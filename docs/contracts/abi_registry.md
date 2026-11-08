@@ -10,7 +10,8 @@
 | 0 | 0 | reserved | 既有空位，禁止擅自使用 |
 | 1 | 66 | allocated | 现有分配，逐项见下表；不重新编号 |
 | 67 | 79 | reserved | 内存线：VMA/映射机制；67 的 PX4-A 提案见下表 |
-| 80 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；具体接口尚未设计 |
+| 80 | 82 | allocated | 通用 IPC channel、readiness 与服务名称注册/连接 |
+| 83 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；具体接口尚未设计 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
@@ -90,6 +91,9 @@
 | 64 | `sys_clock_realtime` | `src/shared/include/xos/process_abi.hpp` |
 | 65 | `sys_display` | `src/shared/include/xos/display_abi.hpp` |
 | 66 | `sys_display_present` | `src/shared/include/xos/display_abi.hpp` |
+| 80 | `sys_ipc_endpoint` | `src/shared/include/xos/process_abi.hpp` |
+| 81 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
+| 82 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
 ## 待实施的具体预分配
 

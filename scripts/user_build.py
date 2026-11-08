@@ -41,11 +41,13 @@ def build_users(root, build, nasm, run, build_id):
              "-o", str(sdk / crt_name), str(root / "src/user/arch/x86_64/start.asm")])
 
     def compile_source(source, extra=()):
-        obj = build / (str(source.relative_to(root)).replace("/", "_") + ".o")
+        object_name = str(source.relative_to(root)).replace("\\", "_").replace("/", "_")
+        obj = build / (object_name + ".o")
         isa_flags = [flag for flag in X86_FLAGS if source.name != "core_probe.cpp" or flag != "-mgeneral-regs-only"]
         run([tool("g++"), *COMMON_FLAGS, *isa_flags, "-I", str(sdk / "include"),
              "-I", str(root / "src/third_party/fatfs"),
              "-I", str(root / "src/user/include"),
+             "-I", str(source.parent),
              *extra, "-ffile-prefix-map=" + str(root) + "=.", "-c", str(source), "-o", str(obj)])
         return str(obj)
 
@@ -57,7 +59,8 @@ def build_users(root, build, nasm, run, build_id):
     core_archive.parent.mkdir(exist_ok=True)
     run([tool("ar"), "rcsD", str(core_archive), thread_core])
     def compile_fatfs(source):
-        obj = build / (str(source.relative_to(root)).replace("/", "_") + ".o")
+        object_name = str(source.relative_to(root)).replace("\\", "_").replace("/", "_")
+        obj = build / (object_name + ".o")
         run([tool("g++"), *COMMON_FLAGS, *X86_FLAGS, "-Os", "-w",
              "-I", str(sdk / "include"), "-I", str(root / "src/third_party/fatfs"),
              "-ffile-prefix-map=" + str(root) + "=.",
@@ -68,6 +71,9 @@ def build_users(root, build, nasm, run, build_id):
                      compile_fatfs(root / "src/user/services/fatfs_diskio.cpp"),
                      compile_fatfs(root / "src/user/services/fatfs_unicode.cpp")]
     file_ui_object = compile_source(root / "src/user/services/file_ui.cpp")
+    interactium_objects = [compile_source(root / "src/user/interactium" / name)
+                          for name in ("window_manager.cpp", "service.cpp", "dispatcher.cpp",
+                                       "service_loop.cpp", "ipc_transport.cpp")]
     archive = sdk / "lib/libxos.a"
     if archive.exists():
         archive.unlink()
@@ -77,7 +83,7 @@ def build_users(root, build, nasm, run, build_id):
     loader_objects.append(compile_source(root / "src/user/arch/x86_64/tls.cpp"))
     loader_archive = sdk / "lib/libxos_loader.a"
     run([tool("ar"), "rcsD", str(loader_archive), *loader_objects])
-    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "xypm_recover", "xos_diag")
+    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag")
     bootstrap_names = ("supervisor", "files")
     libc_programs = ("libc_hello", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "xos_diag")
     disk_programs = ("e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "xos_diag")
@@ -86,7 +92,12 @@ def build_users(root, build, nasm, run, build_id):
               "struct segment { u64 address, offset, files, memory; u32 permissions; };",
               "struct module { const char* name; const u8* bytes; u64 size; };"]
     for name in names:
-        source_path = root / (f"src/user/services/{name}.cpp" if name in ("files", "display") else f"src/user/programs/{name}.cpp")
+        source_path = root / (f"src/user/services/{name}.cpp" if name in ("files", "display") else
+                              "src/user/programs/interactium_demo.cpp" if name == "interactium" else
+                              "src/user/programs/interactium_service.cpp" if name == "interactiumd" else
+                              "src/user/programs/interactium_client.cpp" if name == "ic_client" else
+                              "src/user/programs/ipc_endpoint_probe.cpp" if name == "ipc_probe" else
+                              f"src/user/programs/{name}.cpp")
         if name == "threading_core_probe":
             source_path = root / "tests/fixtures/threading/core_probe.cpp"
         extra_flags = ("-w",) if name in libc_programs else ()
@@ -104,6 +115,7 @@ def build_users(root, build, nasm, run, build_id):
              "-T", str(sdk / "user.ld"), str(sdk / ("crt0_posix.o" if name in ("runtime_probe", "cpp_runtime_probe", "tls_exit_probe") else "crt0_libc.o" if name in libc_programs else "crt0.o")), main,
              *([str(loader_archive)] if name in ("supervisor", "xos_diag") else []), *fault_objects,
              *([str(core_archive), str(loader_archive)] if name in ("threading_core_probe", "gfxdemo") else []),
+             *([*interactium_objects] if name in ("interactium", "interactiumd") else []),
              *([file_ui_object] if name == "supervisor" else []),
              *([*fatfs_objects] if name == "files" else []),
              *(["-Wl,--start-group", str(archive), str(loader_archive), "-L", str(sdk / "lib"),
@@ -172,7 +184,7 @@ def build_users(root, build, nasm, run, build_id):
         "display_extensions": {"version": 1, "syscalls": [65, 66], "pixel_format": "XRGB8888", "surface_count": 1},
         "diagnostic_extensions": {"fault_bundle_format": 1, "loader_receipt": "sha256-held-instance",
                                   "diagnostic_shell_command": "diag"},
-        "process_extensions": {"syscalls": list(range(54, 62)), "file_operations": [20, 21, 22],
+        "process_extensions": {"syscalls": [*range(54, 62), 80, 81, 82], "file_operations": [20, 21, 22],
             "startup_versions": [1, 2, 3], "exec_image_abi": 3, "exec_marker": ".xos.exec",
             "fork_supported": True, "exec_supported": True, "single_main_thread_only": True,
             "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": 32, "spawn_argument_bytes": 255,

@@ -37,13 +37,22 @@ int main() {
     assert(manager.raise_and_focus(one, 11));
     const auto hit = manager.hit_test(50, 60);
     assert(hit.id == one && hit.local_x == 40 && hit.local_y == 40);
+    assert(manager.configure_serial(one) == 0);
+    assert(manager.configure(one, 11, {0, 12, 20, 320, 220, flag_visible, 0}));
+    const auto serial = manager.configure_serial(one);
+    assert(serial != 0);
+    assert(!manager.configure(one, 11, {serial, 12, 20, 320, 220, flag_visible, 0}));
+    assert(manager.configure(one, 11, {serial + 1, 12, 20, 320, 220, flag_visible, 0}));
     assert(manager.accept_frame(one, 11, 1));
     assert(!manager.accept_frame(one, 11, 1));
     compositor composed(manager);
     assert(composed.rebuild() == 2);
     assert(manager.destroy(one, 11));
-    assert(manager.focused().value == 0);
+    assert(manager.focused() == two);
     assert(composed.rebuild() == 1);
+    assert(manager.set_visible(two, 22, false));
+    assert(manager.focused().value == 0);
+    assert(composed.rebuild() == 0);
     assert(service_model.create_window(session_one, first).valid());
     const auto foreign = service_model.create_window(session_two, second);
     assert(foreign.valid());
@@ -163,6 +172,17 @@ int main() {
     std::memcpy(&create_reply, response, sizeof(create_reply));
     assert(reply_status(response) == 0 && create_reply.object != 0);
 
+    const u64 object = create_reply.object;
+    const configure_payload configure{1, 25, 35, 320, 210, flag_visible, 0};
+    request_bytes(request, request_size, 3, client_one.session().value,
+                  message_type::configure, object, &configure, sizeof(configure));
+    assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
+    assert(reply_status(response) == 0);
+    request_bytes(request, request_size, 4, client_one.session().value,
+                  message_type::configure, object, &configure, sizeof(configure));
+    assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
+    assert(reply_status(response) != 0);
+
     request_bytes(request, request_size, 1, client_one.session().value,
                   message_type::hello, 0, &hello, sizeof(hello));
     assert(client_two.dispatch(request, request_size, response, sizeof(response), response_size) ==
@@ -170,26 +190,30 @@ int main() {
     request_bytes(request, request_size, 1, 0, message_type::hello, 0, &hello, sizeof(hello));
     assert(client_two.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
 
-    const u64 object = create_reply.object;
-    const frame_payload frame{1, 300, 200, 1200, pixel_format::argb8888_premultiplied, 240000};
-    request_bytes(request, request_size, 3, client_one.session().value,
+    const frame_payload wrong_frame{1, 300, 200, 1200, pixel_format::argb8888_premultiplied, 240000};
+    request_bytes(request, request_size, 5, client_one.session().value,
+                  message_type::begin_frame, object, &wrong_frame, sizeof(wrong_frame));
+    assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
+    assert(reply_status(response) != 0);
+    const frame_payload frame{2, 320, 210, 1280, pixel_format::argb8888_premultiplied, 268800};
+    request_bytes(request, request_size, 6, client_one.session().value,
                   message_type::begin_frame, object, &frame, sizeof(frame));
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
-    const tile_payload tile{1, 0, 0, 1, 1, 0, 4, 0};
+    const tile_payload tile{2, 0, 0, 1, 1, 0, 4, 0};
     u8 tile_request[sizeof(tile_payload) + 4]{};
     const u8 red_pixel[]{0, 0, 0xff, 0xff};
     std::memcpy(tile_request, &tile, sizeof(tile));
     std::memcpy(tile_request + sizeof(tile), red_pixel, sizeof(red_pixel));
-    request_bytes(request, request_size, 4, client_one.session().value,
+    request_bytes(request, request_size, 7, client_one.session().value,
                   message_type::write_tile, object, tile_request, sizeof(tile_request));
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
     assert(reply_status(response) == 0);
     alignas(8) u8 commit_bytes[sizeof(commit_payload) + sizeof(dirty_rect)]{};
-    const commit_payload commit{1, 1, 0};
+    const commit_payload commit{2, 1, 0};
     const dirty_rect dirty{0, 0, 300, 200};
     std::memcpy(commit_bytes, &commit, sizeof(commit));
     std::memcpy(commit_bytes + sizeof(commit), &dirty, sizeof(dirty));
-    request_bytes(request, request_size, 5, client_one.session().value,
+    request_bytes(request, request_size, 8, client_one.session().value,
                   message_type::commit_frame, object, commit_bytes, sizeof(commit_bytes));
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
     assert(reply_status(response) == 0);

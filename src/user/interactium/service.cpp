@@ -76,6 +76,7 @@ bool service::configure_window(session_token token, window_id id, const configur
     const auto* item = find(token);
     if (!item || !manager_.configure(id, item->owner, request)) return false;
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
+    if ((request.flags & flag_visible) == 0 && pointer_grab_ == id) pointer_grab_ = {};
     damaged_ = true;
     return true;
 }

@@ -17,6 +17,22 @@ const window_state* window_manager::find(window_id id) const {
     return nullptr;
 }
 
+void window_manager::focus_topmost() {
+    window_state* best = nullptr;
+    for (auto& candidate : windows_) {
+        candidate.focused = false;
+        if (!candidate.id.valid() || !candidate.visible ||
+            (best != nullptr && candidate.z_order <= best->z_order)) continue;
+        best = &candidate;
+    }
+    if (best != nullptr) {
+        best->focused = true;
+        focused_ = best->id;
+    } else {
+        focused_ = {};
+    }
+}
+
 window_id window_manager::create(u64 owner, const create_window_payload& request) {
     if (owner == 0 || request.width == 0 || request.height == 0 ||
         request.width > 800 || request.height > 600 ||
@@ -43,20 +59,24 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
 bool window_manager::destroy(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner) return false;
-    if (focused_ == id) focused_ = {};
+    const bool was_focused = focused_ == id;
     *window = {};
+    if (was_focused) focus_topmost();
     return true;
 }
 
 bool window_manager::configure(window_id id, u64 owner, const configure_payload& request) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || request.width == 0 || request.height == 0 ||
-        request.width > 800 || request.height > 600 || request.reserved != 0) return false;
+        request.width > 800 || request.height > 600 || request.reserved != 0 ||
+        (request.configure_serial != 0 && request.configure_serial <= window->configure_serial)) return false;
     window->x = request.x;
     window->y = request.y;
     window->width = request.width;
     window->height = request.height;
     window->flags = request.flags;
+    if (request.configure_serial != 0) window->configure_serial = request.configure_serial;
+    else ++window->configure_serial;
     return true;
 }
 
@@ -64,7 +84,7 @@ bool window_manager::set_visible(window_id id, u64 owner, bool visible) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner) return false;
     window->visible = visible;
-    if (!visible && focused_ == id) focused_ = {};
+    if (!visible && focused_ == id) focus_topmost();
     return true;
 }
 
@@ -85,16 +105,21 @@ bool window_manager::accept_frame(window_id id, u64 owner, u64 frame_serial) {
     return true;
 }
 
+u64 window_manager::configure_serial(window_id id) const {
+    const auto* window = find(id);
+    return window ? window->configure_serial : 0;
+}
+
 u32 window_manager::destroy_owner(u64 owner) {
     if (owner == 0) return 0;
     u32 count = 0;
     for (auto& window : windows_) {
         if (window.id.valid() && window.owner == owner) {
-            if (focused_ == window.id) focused_ = {};
             window = {};
             ++count;
         }
     }
+    if (count != 0) focus_topmost();
     return count;
 }
 

@@ -23,10 +23,15 @@ Display Service -> VBE or VirtIO-GPU
   Qt pointers or client virtual addresses.
 - `src/user/interactium/window_manager.hpp/.cpp` implements the first fixed-capacity
   window table: create/destroy, owner checks, geometry, visibility, z-order, focus, hit
-  testing, and frame sequencing.
+  testing, configuration sequencing, focus fallback, and frame sequencing. A configure
+  request with serial zero receives a local monotonic serial; nonzero serials must be
+  newer than the last accepted request. Destroying or hiding the focused window transfers
+  focus to the visible highest-z window, if any.
 - `src/user/interactium/dispatcher.hpp/.cpp` validates byte messages before forwarding
   them to the service. It checks version, length, sequence number, session identity,
-  frame dimensions, tile bounds, and dirty regions.
+  frame dimensions, tile bounds, and dirty regions. A frame must match the window's
+  current configured size and advance its accepted frame serial; stale configuration
+  and frame requests are rejected before pixel storage is touched.
 - `src/user/interactium/transport.hpp` and `service_loop.hpp/.cpp` define the transport
   adapter boundary. An endpoint provides an authenticated owner, receives one message,
   and sends one reply. Each session-loop step handles at most one message so one client

@@ -21,6 +21,7 @@ struct window_state {
     u32 height = 0;
     u32 flags = 0;
     u32 z_order = 0;
+    u64 configure_serial = 0;
     u64 accepted_frame = 0;
     bool visible = false;
     bool focused = false;
@@ -42,6 +43,7 @@ class window_manager {
 
     window_state* find_mut(window_id id);
     const window_state* find(window_id id) const;
+    void focus_topmost();
 
 public:
     window_id create(u64 owner, const create_window_payload& request);
@@ -55,6 +57,7 @@ public:
     const window_state* at(u32 index) const;
     const window_state* get(window_id id) const { return find(id); }
     window_id focused() const { return focused_; }
+    u64 configure_serial(window_id id) const;
 };
 
 struct composition_item { window_id id{}; u32 z_order = 0; };

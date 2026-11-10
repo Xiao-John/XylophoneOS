@@ -147,10 +147,13 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!object.valid() || !payload_is<frame_payload>(header, request_size) || frame_.active) break;
         frame_payload frame{};
         copy_bytes(&frame, payload, sizeof(frame));
+        const auto* window = service_->get_window(object);
         if (frame.frame_serial == 0 || frame.width == 0 || frame.height == 0 ||
             frame.width > 800 || frame.height > 600 || frame.stride < frame.width * 4u ||
             frame.bytes > max_frame_bytes || frame.bytes < u64(frame.stride) * frame.height ||
-            frame.format != pixel_format::argb8888_premultiplied) break;
+            frame.format != pixel_format::argb8888_premultiplied || window == nullptr ||
+            frame.width != window->width || frame.height != window->height ||
+            frame.frame_serial <= window->accepted_frame) break;
         frame_ = {true, object, frame.frame_serial, frame.width, frame.height,
                   frame.stride, frame.bytes};
         result = 0;

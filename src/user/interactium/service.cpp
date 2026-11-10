@@ -3,6 +3,27 @@
 
 namespace xos::interactium {
 
+void service::mark_damage(i32 x, i32 y, u32 width, u32 height) {
+    if (width == 0 || height == 0) return;
+    const i64 left = x < 0 ? 0 : x;
+    const i64 top = y < 0 ? 0 : y;
+    const i64 right = static_cast<i64>(x) + width > 800 ? 800 : static_cast<i64>(x) + width;
+    const i64 bottom = static_cast<i64>(y) + height > 600 ? 600 : static_cast<i64>(y) + height;
+    if (left >= right || top >= bottom) return;
+    if (damage_count_ == max_dirty_rects) {
+        damage_[0] = {0, 0, 800, 600};
+        damage_count_ = 1;
+        damaged_ = true;
+        return;
+    }
+    damage_[damage_count_++] = {u32(left), u32(top), u32(right - left), u32(bottom - top)};
+    damaged_ = true;
+}
+
+void service::mark_damage(const window_state& window) {
+    mark_damage(window.x, window.y, window.width, window.height);
+}
+
 const service::session* service::find(session_token token) const {
     for (const auto& item : sessions_) if (item.token.value == token.value && token.value != 0) return &item;
     return nullptr;
@@ -32,6 +53,10 @@ bool service::disconnect(session_token token) {
     if (!item) return false;
     if (const auto* grabbed = manager_.get(pointer_grab_); grabbed && grabbed->owner == item->owner)
         pointer_grab_ = {};
+    for (u32 i = 0; i < max_windows_per_session; ++i) {
+        const auto* window = manager_.at(i);
+        if (window && window->owner == item->owner) mark_damage(*window);
+    }
     manager_.destroy_owner(item->owner);
     if (surfaces_) {
         for (u32 i = 0; i < surface_capacity; ++i) {
@@ -39,7 +64,6 @@ bool service::disconnect(session_token token) {
         }
     }
     *item = {};
-    damaged_ = true;
     return true;
 }
 
@@ -58,40 +82,46 @@ window_id service::create_window(session_token token, const create_window_payloa
         for (u32 i = 0; i < surface_pixels; ++i) slot->pixels[i] = 0xff101820;
     }
     (void)manager_.raise_and_focus(id, item->owner);
-    damaged_ = true;
+    if (const auto* window = manager_.get(id)) mark_damage(*window);
     return id;
 }
 
 bool service::destroy_window(session_token token, window_id id) {
     const auto* item = find(token);
+    const auto* old_window = manager_.get(id);
+    window_state old_copy{};
+    if (old_window) old_copy = *old_window;
     if (!item || !manager_.destroy(id, item->owner)) return false;
+    if (old_window) mark_damage(old_copy);
     if (pointer_grab_ == id) pointer_grab_ = {};
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id) surfaces_[i] = {};
-    damaged_ = true;
     return true;
 }
 
 bool service::configure_window(session_token token, window_id id, const configure_payload& request) {
     const auto* item = find(token);
+    const auto* old_window = manager_.get(id);
+    window_state old_copy{};
+    if (old_window) old_copy = *old_window;
     if (!item || !manager_.configure(id, item->owner, request)) return false;
+    if (old_window) mark_damage(old_copy);
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
     if ((request.flags & flag_visible) == 0 && pointer_grab_ == id) pointer_grab_ = {};
-    damaged_ = true;
+    if (const auto* window = manager_.get(id); window && window->visible) mark_damage(*window);
     return true;
 }
 
 bool service::focus_window(session_token token, window_id id) {
     const auto* item = find(token);
     if (!item || !manager_.raise_and_focus(id, item->owner)) return false;
-    damaged_ = true;
+    if (const auto* window = manager_.get(id)) mark_damage(*window);
     return true;
 }
 
 bool service::accept_frame(session_token token, window_id id, u64 frame_serial) {
     const auto* item = find(token);
     if (!item || !manager_.accept_frame(id, item->owner, frame_serial)) return false;
-    damaged_ = true;
     return true;
 }
 
@@ -115,6 +145,8 @@ bool service::write_tile(session_token token, window_id id, const tile_payload& 
             surface->pixels[(tile.y + row) * surface_stride + tile.x + column] = pixel;
         }
     }
+    mark_damage(window->x + static_cast<i32>(tile.x), window->y + static_cast<i32>(tile.y),
+                tile.width, tile.height);
     return true;
 }
 
@@ -189,6 +221,19 @@ bool service::take_input(session_token token, window_id target, input_payload& e
         return true;
     }
     return false;
+}
+
+u32 service::take_damage(dirty_rect* output, u32 capacity) {
+    if (!output || capacity == 0) {
+        damage_count_ = 0;
+        damaged_ = false;
+        return 0;
+    }
+    const u32 count = damage_count_ < capacity ? damage_count_ : capacity;
+    for (u32 i = 0; i < count; ++i) output[i] = damage_[i];
+    damage_count_ = 0;
+    damaged_ = false;
+    return count;
 }
 
 bool service::compose(u32* destination, u32 width, u32 height, u32 background) {

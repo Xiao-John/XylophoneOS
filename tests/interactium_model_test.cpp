@@ -134,6 +134,20 @@ int main() {
     assert(grab_service.take_input(grab_session, right_window, routed));
     assert(routed.input_sequence == 54 && routed.buttons == 0);
 
+    static surface_buffer damage_surfaces[surface_capacity];
+    service damage_service(damage_surfaces);
+    const auto damage_session = damage_service.connect(55);
+    const auto damage_window = damage_service.create_window(
+        damage_session, {20, 30, 100, 80, window_role::normal, 0, 0});
+    dirty_rect damage[ max_dirty_rects ]{};
+    assert(damage_service.take_damage(damage, max_dirty_rects) == 1);
+    assert(damage[0].x == 20 && damage[0].y == 30 && damage[0].width == 100 && damage[0].height == 80);
+    assert(damage_service.take_damage(damage, max_dirty_rects) == 0);
+    const u8 pixel[4] = {0, 0, 0xff, 0xff};
+    assert(damage_service.write_tile(damage_session, damage_window, {1, 0, 0, 1, 1, 0, 4, 0}, pixel, 4));
+    assert(damage_service.take_damage(damage, max_dirty_rects) == 1);
+    assert(damage[0].x == 20 && damage[0].y == 30 && damage[0].width == 1 && damage[0].height == 1);
+
     window_manager pixel_manager;
     const auto red_window = pixel_manager.create(31, {0, 0, 2, 2, window_role::normal, 0, 0});
     const auto green_window = pixel_manager.create(32, {1, 1, 2, 2, window_role::normal, 0, 0});

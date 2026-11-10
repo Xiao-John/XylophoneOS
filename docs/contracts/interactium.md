@@ -27,6 +27,10 @@ Display Service -> VBE or VirtIO-GPU
   request with serial zero receives a local monotonic serial; nonzero serials must be
   newer than the last accepted request. Destroying or hiding the focused window transfers
   focus to the visible highest-z window, if any.
+- `service` records bounded display damage rectangles. Window creation, movement,
+  visibility changes, destruction, and tile writes add clipped rectangles; when the fixed
+  queue overflows it collapses to one full-screen rectangle. The legacy boolean damage
+  query remains available, while the rectangle query is used by later present paths.
 - `src/user/interactium/dispatcher.hpp/.cpp` validates byte messages before forwarding
   them to the service. It checks version, length, sequence number, session identity,
   frame dimensions, tile bounds, and dirty regions. A frame must match the window's

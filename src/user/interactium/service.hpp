@@ -34,9 +34,13 @@ class service {
     u32 mouse_buttons_ = 0;
     window_id pointer_grab_{};
     bool damaged_ = false;
+    dirty_rect damage_[max_dirty_rects]{};
+    u32 damage_count_ = 0;
 
     const session* find(session_token token) const;
     session* find(session_token token);
+    void mark_damage(i32 x, i32 y, u32 width, u32 height);
+    void mark_damage(const window_state& window);
 
 public:
     explicit service(surface_buffer* surfaces = nullptr) : compositor_(manager_), surfaces_(surfaces) {}
@@ -52,7 +56,13 @@ public:
                     const u8* pixels, u32 length);
     bool queue_input(const display_event& event);
     bool take_input(session_token token, window_id target, input_payload& event);
-    bool take_damage() { const bool result = damaged_; damaged_ = false; return result; }
+    bool take_damage() {
+        const bool result = damaged_;
+        damaged_ = false;
+        damage_count_ = 0;
+        return result;
+    }
+    u32 take_damage(dirty_rect* output, u32 capacity);
     hit_result hit_test(i32 x, i32 y) const { return manager_.hit_test(x, y); }
     const window_state* window_at(u32 index) const { return manager_.at(index); }
     const window_state* get_window(window_id id) const { return manager_.get(id); }

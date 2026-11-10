@@ -46,7 +46,10 @@ Display Service -> VBE or VirtIO-GPU
 - `interactiumd` is the sole Display Service client. It maintains a fixed-capacity set
   of server-side pixel surfaces, accepts `BEGIN_FRAME -> WRITE_TILE -> COMMIT_FRAME`,
   composites with CPU source-over blending, and presents the result. Input is routed
-  to the owner of the hit window or focused window. QPA clients no longer open Display
+  to the owner of the hit window or focused window. A pointer button press implicitly
+  grabs the hit window until all buttons are released, so dragging and resize operations
+  continue receiving motion after the pointer leaves the window. Destroying the grabbed
+  window or disconnecting its owner cancels the grab. QPA clients no longer open Display
   v1 directly.
 - `src/ports/qt6/qpa/qxos.cpp` connects to Interactium through the name service. Each
   QPA window maps to a window ID, and the backing store packs dirty regions into tiles
@@ -120,4 +123,4 @@ at the same time as Interactium.
 1. Add guest qualification for Qt Interactium pixels, window lifecycle, and input routing.
 2. Add guest stress tests for the connection queue, unauthorized publication rejection,
    and endpoint-revocation races.
-3. Complete cancellable blocking input and full mouse-grab semantics.
+3. Complete cancellable blocking input and explicit application-requested mouse grabs.

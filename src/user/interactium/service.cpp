@@ -30,6 +30,8 @@ session_token service::connect(u64 owner) {
 bool service::disconnect(session_token token) {
     auto* item = find(token);
     if (!item) return false;
+    if (const auto* grabbed = manager_.get(pointer_grab_); grabbed && grabbed->owner == item->owner)
+        pointer_grab_ = {};
     manager_.destroy_owner(item->owner);
     if (surfaces_) {
         for (u32 i = 0; i < surface_capacity; ++i) {
@@ -63,6 +65,7 @@ window_id service::create_window(session_token token, const create_window_payloa
 bool service::destroy_window(session_token token, window_id id) {
     const auto* item = find(token);
     if (!item || !manager_.destroy(id, item->owner)) return false;
+    if (pointer_grab_ == id) pointer_grab_ = {};
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id) surfaces_[i] = {};
     damaged_ = true;
@@ -118,16 +121,25 @@ bool service::queue_input(const display_event& source) {
     window_id target{};
     if (source.kind == 3) {
         const auto hit = manager_.hit_test(source.x, source.y);
-        target = hit.id.valid() ? hit.id : manager_.focused();
-        const bool pressed = (source.buttons & 1u) != 0;
-        if (pressed && (mouse_buttons_ & 1u) == 0 && hit.id.valid()) {
+        const bool pressed = source.buttons != 0 && mouse_buttons_ == 0;
+        if (pointer_grab_.valid() && !manager_.get(pointer_grab_)) pointer_grab_ = {};
+        if (pressed && hit.id.valid()) {
             const auto* window = manager_.get(hit.id);
-            if (window && manager_.raise_and_focus(hit.id, window->owner)) damaged_ = true;
+            if (window && manager_.raise_and_focus(hit.id, window->owner)) {
+                pointer_grab_ = hit.id;
+                damaged_ = true;
+            }
         }
+        target = pointer_grab_.valid() ? pointer_grab_ :
+                 (hit.id.valid() ? hit.id : manager_.focused());
         mouse_buttons_ = source.buttons;
     } else {
         target = manager_.focused();
-        if (source.kind == 4) mouse_buttons_ = source.buttons;
+        if (source.kind == 4) {
+            if (pointer_grab_.valid() && !manager_.get(pointer_grab_)) pointer_grab_ = {};
+            target = pointer_grab_.valid() ? pointer_grab_ : manager_.focused();
+            mouse_buttons_ = source.buttons;
+        }
     }
     const auto* window = manager_.get(target);
     if (!window) return false;
@@ -152,6 +164,8 @@ bool service::queue_input(const display_event& source) {
     const u32 tail = (input_head_ + input_count_) % display_event_capacity;
     inputs_[tail] = {target, payload, true};
     ++input_count_;
+    if ((source.kind == 3 || source.kind == 4) && source.buttons == 0)
+        pointer_grab_ = {};
     return true;
 }
 

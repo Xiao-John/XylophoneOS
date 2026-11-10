@@ -32,6 +32,7 @@ class service {
     u32 input_head_ = 0;
     u32 input_count_ = 0;
     u32 mouse_buttons_ = 0;
+    window_id pointer_grab_{};
     bool damaged_ = false;
 
     const session* find(session_token token) const;

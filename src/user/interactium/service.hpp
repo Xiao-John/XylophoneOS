@@ -72,6 +72,8 @@ public:
                                    width, height, background);
     }
     bool compose(u32* destination, u32 width, u32 height, u32 background);
+    bool compose_damage(u32* destination, u32 width, u32 height, u32 background,
+                        const dirty_rect* regions, u32 region_count);
     u32 rebuild() { return compositor_.rebuild(); }
     const composition_item* composition() const { return compositor_.items(); }
 };

@@ -164,6 +164,14 @@ int main() {
     assert(composed_pixels[0] == 0x00ff0000);
     assert(composed_pixels[4] == 0x0000ff00);
     assert(composed_pixels[8] == 0x0000807f);
+    u32 partial_pixels[9];
+    for (auto& pixel : partial_pixels) pixel = 0xdeadbeef;
+    const dirty_rect partial_region{0, 0, 2, 2};
+    assert(pixel_compositor.compose_regions(pixel_manager, pixel_surfaces, 2,
+                                            partial_pixels, 3, 3, 0xff0000ff,
+                                            &partial_region, 1));
+    assert(partial_pixels[0] == composed_pixels[0] && partial_pixels[4] == composed_pixels[4]);
+    assert(partial_pixels[8] == 0xdeadbeef);
 
     static surface_buffer protocol_surfaces[surface_capacity];
     service protocol_service(protocol_surfaces);

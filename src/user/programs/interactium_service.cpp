@@ -89,13 +89,24 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             }
         }
         else if (input_result != display_again) return 11;
-        if (manager.take_damage() || pointer_damage) {
+        dirty_rect damage[max_dirty_rects]{};
+        const u32 damage_count = manager.take_damage(damage, max_dirty_rects);
+        if (pointer_damage) {
+            const dirty_rect full{0, 0, mode.width, mode.height};
             if (!manager.compose(display_pixels, mode.width, mode.height, 0xff273342)) return 12;
             draw_cursor(display_pixels, mode.width, mode.height, cursor_x, cursor_y);
             const display_present frame{1, sizeof(display_present), reinterpret_cast<u64>(display_pixels),
-                                        mode.bytes, mode.stride, display_xrgb8888,
-                                        {0, 0, mode.width, mode.height}};
+                                        mode.bytes, mode.stride, display_xrgb8888, full};
             if (display.present(frame) != 0) return 13;
+        } else if (damage_count != 0) {
+            if (!manager.compose_damage(display_pixels, mode.width, mode.height, 0xff273342,
+                                         damage, damage_count)) return 12;
+            draw_cursor(display_pixels, mode.width, mode.height, cursor_x, cursor_y);
+            for (u32 i = 0; i < damage_count; ++i) {
+                const display_present frame{1, sizeof(display_present), reinterpret_cast<u64>(display_pixels),
+                                            mode.bytes, mode.stride, display_xrgb8888, damage[i]};
+                if (display.present(frame) != 0) return 13;
+            }
         }
         yield();
     }

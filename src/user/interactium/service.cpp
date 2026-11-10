@@ -249,4 +249,19 @@ bool service::compose(u32* destination, u32 width, u32 height, u32 background) {
     return compositor_.compose(manager_, views, count, destination, width, height, background);
 }
 
+bool service::compose_damage(u32* destination, u32 width, u32 height, u32 background,
+                             const dirty_rect* regions, u32 region_count) {
+    if (!surfaces_) return false;
+    surface_view views[surface_capacity]{};
+    u32 count = 0;
+    for (u32 i = 0; i < surface_capacity; ++i) {
+        const auto* window = manager_.get(surfaces_[i].id);
+        if (!window) continue;
+        views[count++] = {window->id, surfaces_[i].pixels, window->width, window->height,
+                          surface_stride * 4};
+    }
+    return compositor_.compose_regions(manager_, views, count, destination, width, height,
+                                       background, regions, region_count);
+}
+
 } // namespace xos::interactium

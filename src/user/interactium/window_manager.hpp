@@ -83,6 +83,9 @@ public:
     bool compose(const class window_manager& manager, const struct surface_view* surfaces,
                  u32 surface_count, u32* destination, u32 width, u32 height,
                  u32 background);
+    bool compose_regions(const class window_manager& manager, const struct surface_view* surfaces,
+                         u32 surface_count, u32* destination, u32 width, u32 height,
+                         u32 background, const dirty_rect* regions, u32 region_count);
     u32 count() const { return count_; }
     const composition_item* items() const { return items_; }
 };

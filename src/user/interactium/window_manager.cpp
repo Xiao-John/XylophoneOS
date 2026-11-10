@@ -160,8 +160,25 @@ bool compositor::compose(const window_manager& manager, const surface_view* surf
                          u32 background) {
     if (!destination || width == 0 || height == 0 || width > 800 || height > 600 ||
         width > 0xffffffffu / height) return false;
-    for (u64 i = 0; i < u64(width) * height; ++i) destination[i] = background & 0x00ffffffu;
+    const dirty_rect full{0, 0, width, height};
+    return compose_regions(manager, surfaces, surface_count, destination, width, height,
+                            background, &full, 1);
+}
+
+bool compositor::compose_regions(const window_manager& manager, const surface_view* surfaces,
+                                 u32 surface_count, u32* destination, u32 width, u32 height,
+                                 u32 background, const dirty_rect* regions, u32 region_count) {
+    if (!destination || !regions || region_count == 0 || width == 0 || height == 0 ||
+        width > 800 || height > 600 || width > 0xffffffffu / height) return false;
     rebuild();
+    for (u32 region_index = 0; region_index < region_count; ++region_index) {
+        const auto& region = regions[region_index];
+        if (region.width == 0 || region.height == 0 || region.x >= width || region.y >= height ||
+            region.width > width - region.x || region.height > height - region.y) return false;
+        for (u32 y = region.y; y < region.y + region.height; ++y)
+            for (u32 x = region.x; x < region.x + region.width; ++x)
+                destination[u64(y) * width + x] = background & 0x00ffffffu;
+    }
     for (u32 layer = 0; layer < count_; ++layer) {
         const auto* window = manager.get(items_[layer].id);
         if (!window) continue;
@@ -178,10 +195,20 @@ bool compositor::compose(const window_manager& manager, const surface_view* surf
                               ? width : static_cast<i64>(window->x) + window->width;
         const i64 bottom = static_cast<i64>(window->y) + window->height > height
                                ? height : static_cast<i64>(window->y) + window->height;
-        for (i64 y = top; y < bottom; ++y) {
+        for (u32 region_index = 0; region_index < region_count; ++region_index) {
+            const auto& region = regions[region_index];
+            const i64 region_left = region.x;
+            const i64 region_top = region.y;
+            const i64 region_right = region.x + region.width;
+            const i64 region_bottom = region.y + region.height;
+            const i64 clipped_left = left > region_left ? left : region_left;
+            const i64 clipped_top = top > region_top ? top : region_top;
+            const i64 clipped_right = right < region_right ? right : region_right;
+            const i64 clipped_bottom = bottom < region_bottom ? bottom : region_bottom;
+            for (i64 y = clipped_top; y < clipped_bottom; ++y) {
             const u64 source_row = u64(y - window->y) * (surface->stride / 4u);
             const u64 destination_row = u64(y) * width;
-            for (i64 x = left; x < right; ++x) {
+            for (i64 x = clipped_left; x < clipped_right; ++x) {
                 const u32 source = surface->pixels[source_row + u64(x - window->x)];
                 const u32 alpha = source >> 24;
                 const u32 inverse = 255u - alpha;
@@ -195,6 +222,7 @@ bool compositor::compose(const window_manager& manager, const surface_view* surf
                     (blue > 255u ? 255u : blue);
             }
         }
+    }
     }
     return true;
 }

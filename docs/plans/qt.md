@@ -36,7 +36,13 @@ Qt/字体/图片组件按实际模块核许可与来源；静态分发的源码/
 说明在发行前单独核对，不把Qt整体改为XOS授权，也不以本计划代表许可审计完成。
 
 E16 实际配置、构建/链接、QPA 线程生命周期和复现见 [实施说明](qt_e16_execution.md)。
-G04/G05 仅对各自冻结输入及声明范围通过；G06/G07 未运行，不由首窗或Widgets资格推出。
+本分支 G04/G05 仅对各自冻结输入及声明范围通过；G06/G07 尚未在本分支运行。
+
+PR #198 的 E19/G07 在上游 Qt 6.8.3 glibc 目标上对 Qt Quick 软件场景完成了限定
+客体验证，覆盖真实 scanout、QML 文本与计时动画、键盘和窗口/服务资源回收，见
+[c8f43a1f](../work_log/c8f43a1f_qt_e19_software_quick_guest_smoke.md)。该记录依赖
+上游 E18 glibc Qt/QML 构建链；本分支只引入 PR 的 shader 工具补丁、来源锁、许可资料、夹具、测试与证据文档，
+不能据此声称当前 Widgets 构建可生成或运行 Qt Quick。
 
 E17/G05 已在冻结输入上实现真实 Widgets 与 Aurora Notes，受限功能资格见
 [0078](../work_log/0078_qt_e17_aurora_qualification.md)，构建/保存/复现见

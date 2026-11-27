@@ -6,13 +6,13 @@ FreeType 和 HarfBuzz 已构建，QtBase CMake package 和 QtBase SBOM 已安装
 [宿主 `qsb`](a95b1a20_qt_e19_host_shader_generation.md) 生成场景图 shader。
 
 QtBase 源树首先用 [`prepare_gui_source.py`](../../src/ports/qt6/prepare_gui_source.py)
-校验和准备，再应用 [glibc Core 补丁](../../src/ports/qt6/glibc/glibc_qtcore.patch)
+校验和准备，再应用 [glibc Core 补丁](https://github.com/Xiao-John/XylophoneOS/blob/7f147ad6e352f2c1ad4af2c69bc1e646c263280e/src/ports/qt6/glibc/glibc_qtcore.patch)
 和 [glibc QtGui 平台插件补丁](../../src/ports/qt6/quick/glibc_qtbase_platform.patch)。
 首轮已编译 QtGui，默认目标继续编译的 `QtMinimal` 插件引用 XOS QtGui 未提供的
 通用 Unix dispatcher 私有头文件而失败。补丁只在 XOS glibc 配置跳过上游平台插件，
 该配置的应用链接仓库现有的 Interactium QPA。重配后继续既有构建并完成安装。
 
-沿用 [E18 QtCore](8d6f3d2c_qt_e18_glibc_qtcore_target_build.md) 的
+沿用 [E18 QtCore](https://github.com/Xiao-John/XylophoneOS/blob/7f147ad6e352f2c1ad4af2c69bc1e646c263280e/docs/work_log/8d6f3d2c_qt_e18_glibc_qtcore_target_build.md) 的
 `glibc_toolchain.cmake`、`XOS_GLIBC_*` 与 `XOS_SOURCE_ROOT`，以及同一 C/C++
 候选绑定。GCC、G++、as、ld、ar 和 ranlib 的实际 SHA-256 与 SDK manifest
 一致。传入同版本原生 QtBase 构建树为 `QT_HOST_PATH`，安装到新的目标 prefix。

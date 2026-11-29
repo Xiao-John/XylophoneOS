@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import select
 import selectors
 import socket
 import subprocess
@@ -16,61 +15,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from run_qemu import MACHINE, qemu_command
-
-
-class QmpPipe:
-    """Private local FIFOs for runners without Unix-domain sockets."""
-    def __init__(self, prefix):
-        self.read_fd = self.write_fd = None
-        self.buffer = bytearray()
-        try:
-            for suffix in ('.in', '.out'):
-                os.mkfifo(prefix + suffix, 0o600)
-            # RDWR keeps the private endpoints open while QEMU starts. All
-            # protocol I/O remains bounded even when it exits before greeting.
-            self.read_fd = os.open(prefix + '.out', os.O_RDWR | os.O_NONBLOCK)
-            self.write_fd = os.open(prefix + '.in', os.O_RDWR | os.O_NONBLOCK)
-        except BaseException:
-            self.close()
-            raise
-
-    def readline(self):
-        deadline = time.monotonic() + 5
-        while b'\n' not in self.buffer:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.read_fd], [], [], remaining)[0]:
-                raise TimeoutError('QMP pipe response timed out')
-            data = os.read(self.read_fd, 4096)
-            if not data:
-                raise EOFError('QMP pipe closed')
-            self.buffer.extend(data)
-            if len(self.buffer) > 65536:
-                raise ValueError('QMP pipe response exceeds 64 KiB')
-        end = self.buffer.index(b'\n') + 1
-        value = bytes(self.buffer[:end])
-        del self.buffer[:end]
-        return value
-
-    def write(self, data):
-        deadline = time.monotonic() + 5
-        offset = 0
-        while offset < len(data):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([], [self.write_fd], [], remaining)[1]:
-                raise TimeoutError('QMP pipe request timed out')
-            try:
-                offset += os.write(self.write_fd, data[offset:])
-            except BlockingIOError:
-                continue
-        return offset
-
-    def close(self):
-        for name in ('read_fd', 'write_fd'):
-            fd = getattr(self, name)
-            if fd is not None:
-                os.close(fd)
-                setattr(self, name, None)
+from run_qemu import MACHINE, QmpPipe, qemu_command
 
 
 class Guest:

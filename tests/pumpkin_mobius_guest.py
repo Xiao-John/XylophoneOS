@@ -25,12 +25,17 @@ from work_disk import transfer
 
 
 class monitor:
-    qmp = Guest.qmp
-
     def __init__(self, address):
         self.qmp_path = str(address)
         self.qmp_socket = None
         self.qmp_file = None
+        self.qmp_pipe = None
+        self.qmp_transport = os.environ.get('XOS_QMP_TRANSPORT', 'unix')
+
+    def qmp(self, execute, arguments=None):
+        if self.qmp_transport == 'pipe':
+            return operator.pipe_qmp_command(self.qmp_path, execute, arguments)
+        return Guest.qmp(self, execute, arguments)
 
     def close(self):
         if self.qmp_file is not None:

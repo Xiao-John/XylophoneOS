@@ -102,6 +102,7 @@ def main():
         assert b"INTERACTIUM_CLIENT_PASS" not in guest.output[start:]
         assert resources(guest) == service_resources
 
+        command(guest, "trace on", b"xsh: trace on")
         for entry in ("spawn ic_client prehello", "interactium-run --background ic_client prehello"):
             idle_begin = len(guest.output)
             opened = command(guest, entry, b"INTERACTIUM_PREHELLO_OPENED channels=4", timeout=15)
@@ -110,9 +111,10 @@ def main():
             send_bytes(guest, b"interactium-run ic_client\r\n")
             guest.expect(b"INTERACTIUM_CLIENT_PASS", start=start, timeout=20)
             guest.expect(b"xsh> ", start=start, timeout=20)
-            completed = command(guest, f"wait {idle}", b"kind=exited code=0", timeout=15)
+            expected_wait = f"[wait] pid={idle} kind=exited code=0".encode()
+            completed = command(guest, f"wait {idle}", expected_wait, timeout=15)
             assert b"INTERACTIUM_PREHELLO_RECLAIMED channels=4" in guest.output[idle_begin:]
-            assert b"kind=exited code=0" in completed
+            assert expected_wait in completed
             assert resources(guest) == service_resources
 
         for _ in range(2):
@@ -124,7 +126,8 @@ def main():
         send_bytes(guest, f"kill {service_pid}\r\n".encode())
         guest.expect(b"kill: accepted", start=start, timeout=15)
         guest.expect(b"xsh> ", start=start, timeout=15)
-        command(guest, f"wait {service_pid}", b"kind=killed")
+        command(guest, f"wait {service_pid}", f"[wait] pid={service_pid} kind=killed".encode())
+        command(guest, "trace off", b"xsh: trace off")
         start = len(guest.output)
         send_bytes(guest, b"exec ic_client\r\n")
         guest.expect(b"xsh: program exited with status 20", start=start, timeout=15)

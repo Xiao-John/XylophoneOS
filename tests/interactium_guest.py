@@ -11,6 +11,7 @@ import tempfile
 import struct
 import zlib
 import argparse
+from contextlib import nullcontext
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,16 +25,7 @@ from make_work_disk import create_fat32
 
 
 def qmp_command(guest, execute, arguments=None):
-    request = {"execute": execute}
-    if arguments is not None:
-        request["arguments"] = arguments
-    guest.qmp_file.write(json.dumps(request).encode() + b"\n")
-    while True:
-        response = json.loads(guest.qmp_file.readline())
-        if "error" in response:
-            raise AssertionError(response)
-        if "return" in response:
-            return response["return"]
+    return guest.qmp(execute, arguments)
 
 
 def write_png(path, pixels, width, height):
@@ -54,15 +46,18 @@ def main():
     if not image.is_file():
         raise SystemExit(f"{image} missing; run scripts/build.py first")
     os.environ.setdefault("QEMU", "qemu-system-x86_64")
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        qmp_port = reservation.getsockname()[1]
+    pipe_qmp = os.environ.get("XOS_QMP_TRANSPORT", "unix") == "pipe"
+    qmp_port = None
+    if not pipe_qmp:
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            qmp_port = reservation.getsockname()[1]
     def qemu_tcp(*args, **kwargs):
         kwargs["qmp"] = None
         command = original_qemu_command(*args, **kwargs)
         command += ["-qmp", f"tcp:127.0.0.1:{qmp_port},server=on,wait=off"]
         return command
-    with patch.object(boot_smoke, "qemu_command", qemu_tcp):
+    with (nullcontext() if pipe_qmp else patch.object(boot_smoke, "qemu_command", qemu_tcp)):
         disk_fd, disk_name = tempfile.mkstemp(prefix="xos_interactium_", suffix=".img")
         os.close(disk_fd)
         work_disk = Path(disk_name)
@@ -141,10 +136,11 @@ def main():
         pump(guest, 0.5)
         screenshot = ROOT / "build/interactium_demo.png"
         ppm = ROOT / "build/interactium_demo.ppm"
-        guest.qmp_socket = socket.create_connection(("127.0.0.1", qmp_port), timeout=5)
-        guest.qmp_file = guest.qmp_socket.makefile("rwb", buffering=0)
-        json.loads(guest.qmp_file.readline())
-        qmp_command(guest, "qmp_capabilities")
+        if not pipe_qmp:
+            guest.qmp_socket = socket.create_connection(("127.0.0.1", qmp_port), timeout=5)
+            guest.qmp_file = guest.qmp_socket.makefile("rwb", buffering=0)
+            json.loads(guest.qmp_file.readline())
+            qmp_command(guest, "qmp_capabilities")
         ppm_for_qemu = subprocess.check_output(["cygpath", "-w", str(ppm)], text=True).strip() if os.name == "nt" else str(ppm)
         qmp_command(guest, "screendump", {"filename": ppm_for_qemu})
         ppm_bytes = ppm.read_bytes()

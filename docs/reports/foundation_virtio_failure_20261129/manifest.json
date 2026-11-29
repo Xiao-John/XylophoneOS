@@ -1,0 +1,29 @@
+{
+  "external_bindings": {
+    "derivation": {
+      "method": "Explicit semantic selection; no complete logs, traces, diagnostic capture, source snapshot, helper script or binary retained.",
+      "new_execution": false,
+      "originals_modified": false
+    },
+    "execution_identity": {
+      "build_id": "7c6b6207ce59db67",
+      "profile": "historical_virtio_block_modern",
+      "source_commit_recorded_in_candidate": false,
+      "source_sha256": "7c6b6207ce59db67ac81df192eb9d0c5322d3c9dc991f0fd99a9d428bbffa619",
+      "system_manifest_sha256": "683bae44f2cd5f02a9355a437b44bb8b95b6291160e196b82466b919c26825be"
+    },
+    "private_full_candidate": {
+      "availability": "withheld_private; not included; no public download or remote blob reference",
+      "candidate_file_count": 6,
+      "candidate_total_bytes": 16098,
+      "manifest_bytes": 5442,
+      "manifest_sha256": "437c541e1ec03523bc423ad946edaed8edb4c0be283b7b4f462bb982fa5758b9"
+    },
+    "representation": "minimal_semantic_summary"
+  },
+  "files": {
+    "README.md": "3f2db584611b363668c82f3ef17ba8b460ef4c9619946d8a56f3a7aefa43e653",
+    "report.json": "2d9ba63b61a9f91da80991250b6d54ec2edfd86e02b95884ffc2d4f0febf5b9c"
+  },
+  "version": 1
+}

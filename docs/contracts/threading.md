@@ -180,7 +180,9 @@ TLS/TSD/运行库清理，并仅结束该线程。所有者改为 thread_exit �
 未知 mode、错误 version/size/reserved、无效 deadline/状态返回
 `process_error_invalid`；不可读请求返回 `thread_error_address`；已关闭且调用者
 不是退出所有者返回 `process_error_state`。失败不改变退出所有权、截止时间或
-线程创建能力。每次内核时钟调度边界检查至多 8 个进程，无轮询等待和新增配额。
+线程创建能力。每次内核时钟调度边界检查有界进程对象表，上限由当前构建的
+`XOS_PROCESS_CAPACITY` 决定，默认 64；无轮询等待和新增配额。该预算变化不构成
+新的调度时延资格。
 旧内核拒绝 mode 1；新 glibc 运行库报告失败并退出 127，不回退到先停止持锁者
 再运行回调的路径。回滚须同时回滚 mode 1 消费方，旧 mode 0 二进制保持可用。
 

@@ -87,7 +87,7 @@ SHA-256 不符；type1/type5 非 ELF；type∈{2,3,4} 非 xpk（偏移 257 无 `
 | 机制 | 关系 |
 |---|---|
 | `sys_boot_payload(off, buf, len)` | 按不透明字节分块拷贝；总长与物理地址来自经验证的动态 RAM 载荷描述符 |
-| `install_boot_dash()`（file_ui） | **必须先识别 magic**：是容器则拒绝写入 `/usr/bin/dash`（安装路径 DU4 后续实现）；非容器 ELF 走旧路径 |
+| `install_boot_dash()`（file_ui） | 保留旧入口名，分派至 `install_boot_payload()`；容器先验证再逐成员处理，不把整个容器写入或执行为 dash；非容器 ELF 保留旧路径 |
 | 通用 ELF reader | 内存、内置模块和文件源共用逐页装载；不再要求 128 KiB 整体缓冲。容器不作为 ELF 执行 |
 | P2 xypm 安装 | 容器只负责**运送**；安装仍走 P2 门禁/租约/journal |
 
@@ -112,5 +112,6 @@ F03 的文件生成器 `build_files` 与 `parse_file` 使用有界分块和定�
 实现获得新容量。详见 [boot_streaming.md](boot_streaming.md)。
 
 - 本契约为工程冻结，不是安全证明；摘要不提供 authenticity。
-- 生成器与解析器的往返/畸形测试是前期交付；空盘安装、重启复用、失败恢复、
-  真实 P2 安装矩阵属 DU4 正文，未完成前不声称 ISO 安装可用。
+- DU4 的空盘安装、重启复用、失败恢复与 P2 安装矩阵保留各自冻结证据，见
+  [DU4 交付记录](../plans/daily_utilities_iso_payload.md)。本轮大载荷资格另见
+  [F01–F09 整合验收](../work_log/4fa47c5e_foundation_integration_acceptance.md)，不改绑旧结果。

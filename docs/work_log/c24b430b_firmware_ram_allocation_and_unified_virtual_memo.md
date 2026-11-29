@@ -1,5 +1,7 @@
 # Firmware RAM allocation and unified virtual memory ownership
 
+> 下述原记录保留组件阶段的源码、测试和待办语境；最终整合结果见本文末尾及[整合验收](4fa47c5e_foundation_integration_acceptance.md)。
+
 ## Scope and findings
 
 F01/F07 on base `8165dce04fdf425566a6100fbd8fc2df49624188`. The original
@@ -158,3 +160,14 @@ creation records, repeated or late faults and panics fail. Six host test groups
 pass, including 15 negative variations of this exception; the actual earlier
 serial is accepted with exactly one expected probe fault. No new QEMU run is
 claimed by these host corrections.
+
+
+## 2026-11-29 整合验收完成
+
+当前整合源码通过 1G/5G 高内存与显示检查、VM2 默认 9 项、VM3 的 3 项以及 grant
+9 类 × 3 轮真实客体检查。5G profile 实际分配到 4 GiB 物理地址；两个显示 profile
+各验证 1,920,000 字节并恢复精确余额。匿名 publishing/取消、保护 fault、fork/exec
+回滚均保留独立镜像和回执；没有将 64 GiB 地址预算写成实测 RAM。
+
+最终运行源码为 `86537d8c9555dd1901fe2ca9056b9a2d1106696a`。镜像身份、公开证据、
+宿主范围、失败记录和重现命令统一见[整合验收](4fa47c5e_foundation_integration_acceptance.md)。

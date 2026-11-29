@@ -1,0 +1,89 @@
+{
+  "check_count": 15,
+  "checks": [
+    {
+      "name": "segmented_kernel_exact_probe_and_dynamic_module",
+      "passed": true
+    },
+    {
+      "name": "actual_rodata_readonly_nx_and_full_payload_hash",
+      "passed": true
+    },
+    {
+      "name": "real_boot_module_over_128k_and_zero_fill",
+      "passed": true
+    },
+    {
+      "name": "installed_large_file_uses_common_elf_reader",
+      "passed": true
+    },
+    {
+      "name": "payload_above_32m_streamed_to_fat_exact_hash_and_reserved_across_allocations",
+      "passed": true
+    },
+    {
+      "name": "reject_kernel_size",
+      "passed": true
+    },
+    {
+      "name": "reject_payload_size",
+      "passed": true
+    },
+    {
+      "name": "reject_extent",
+      "passed": true
+    },
+    {
+      "name": "reject_writable_code",
+      "passed": true
+    },
+    {
+      "name": "reject_elf_filesz_overflow",
+      "passed": true
+    },
+    {
+      "name": "reject_elf_phdr_overflow",
+      "passed": true
+    },
+    {
+      "name": "reject_directory_record",
+      "passed": true
+    },
+    {
+      "name": "reject_module_without_a_fitting_usable_ram_interval",
+      "passed": true
+    },
+    {
+      "name": "reject_corrupted_linked_probe_tail",
+      "passed": true
+    },
+    {
+      "name": "delayed_optical_segment_and_payload_reads_complete",
+      "passed": true
+    }
+  ],
+  "delayed_optical_bytes_per_second": 2097152,
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "cc450929958930c8",
+    "profile": "ata_large_kernel",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "insufficient_ram_rejection_mib": 32,
+  "measured_sizes": {
+    "kernel_bytes": 22164472,
+    "kernel_memory_bytes": 23846912,
+    "payload_bytes": 41943373
+  },
+  "not_covered": [
+    "UEFI",
+    "real hardware",
+    "kernel relocation",
+    "optical streaming without RAM module"
+  ],
+  "representation": "minimal_semantic_summary",
+  "scope": "BIOS x86-64, single-CPU emulation; fixed kernel link-base profile.",
+  "status": "passed",
+  "summary": "Large segmented kernel and module loading, installation, memory protections, malformed-input rejection and delayed optical reads passed.",
+  "version": 1
+}

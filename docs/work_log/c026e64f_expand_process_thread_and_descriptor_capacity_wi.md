@@ -1,5 +1,7 @@
 # c026e64f Expand process, thread and descriptor capacity with owned stable tables
 
+> 下述原记录保留组件阶段的源码、测试和待办语境；最终整合结果见本文末尾及[整合验收](4fa47c5e_foundation_integration_acceptance.md)。
+
 ## 范围与基线
 
 基线 `8165dce04fdf425566a6100fbd8fc2df49624188`；本组落实 F05/F06/F08。
@@ -111,3 +113,15 @@ FD/线程耗尽、CLOEXEC/alias、取消/wait/join、TID 和 FD 复用；前后�
 待根代理：与 F01/F07 小块冲突整合，完整 SDK/kernel/QEMU，代码审查、完整 source
 和 artifact 证据封存，最终 PR/合并。glibc 整套重建与真实 expanded pthread guest
 没有由本 host 结果代替宣告完成。
+
+
+## 2026-11-29 整合验收完成
+
+最终 native 容量镜像实际通过 18 进程/49 线程、单进程 32 线程和 12 子进程并发，
+48 独立文件、FD255、耗尽不截断文件、CLOEXEC 标志、别名和复用。回收后恢复为
+6 进程/6 线程，reservation/results 均为 0；48 文件停机后逐一离线核对。两份
+源码轮次各保留原始结果，最终包只绑定 86537d8c 的普通内核容量 profile。完整
+expanded glibc/pthread guest 仍未执行，sys9 大列表的 host 资格也不冒充 guest。
+
+最终运行源码为 `86537d8c9555dd1901fe2ca9056b9a2d1106696a`。镜像身份、公开证据、
+宿主范围、失败记录和重现命令统一见[整合验收](4fa47c5e_foundation_integration_acceptance.md)。

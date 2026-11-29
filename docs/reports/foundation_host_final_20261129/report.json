@@ -1,0 +1,266 @@
+{
+  "additional_supporting_observations": {
+    "included_in_pass_group_counts": false,
+    "summary": "Unbound tasklist/cache observations and empty syntax outputs remain supporting only. Two earlier fixture compilation failures were superseded by later tasklist/capacity checks; neither is converted to a passing attempt."
+  },
+  "classification_counts": {
+    "current_declared_inputs": 10,
+    "current_function_scope": 5,
+    "historical_mixed_attempt": 1,
+    "historical_superseded": 2,
+    "scoped_retained": 4
+  },
+  "counting_rule": "Groups, nested checks and repeated instrumentation are not additive independent tests. Nineteen adopted scoped groups are not nineteen new runs or guests.",
+  "current_scoped_pass_groups": 19,
+  "evidence_class": "host_scoped_and_historical_results",
+  "evidence_group_count": 22,
+  "groups": [
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 6,
+      "declared_input_count": 6,
+      "id": "boot_streaming",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "9 checks; boot/file readers under ASan+UBSan; bundles above 32 MiB and a 48 MiB address-space constraint.",
+      "scope_limit": "Six declared production inputs; synthetic host media and syscall adapters. Bound BIOS assembly is not executed."
+    },
+    {
+      "classification": "current_function_scope",
+      "current_exact_matches": 20,
+      "declared_input_count": 21,
+      "id": "memory_integration",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Seven top-level checks: allocator two groups in ordinary/UBSan; VMA three groups in ordinary/ASan+UBSan; seven grant scenarios per eager/COW profile in both modes; six parser tests.",
+      "scope_limit": "Ten retained production extracts match. One whole-file mismatch is confined to tasklist output. Finite input set, not transitive closure; 28 grant executions are seven scenarios repeated across profiles/modes."
+    },
+    {
+      "classification": "current_function_scope",
+      "current_exact_matches": 51,
+      "declared_input_count": 52,
+      "id": "task_capacity",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Eight groups: 64 process slots, 256 thread slots, 128 completions, failure rollback, exhaustion/reuse, VMA collision, and atomic tasklist.",
+      "scope_limit": "Production extracts with simulated allocator/privilege boundary. One added declaration is unused; no PCI/bootstrap qualification."
+    },
+    {
+      "classification": "current_function_scope",
+      "current_exact_matches": 51,
+      "declared_input_count": 52,
+      "id": "task_capacity_sanitized",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "The same eight capacity groups passed under ASan+UBSan.",
+      "scope_limit": "Same function scope and input mismatch as the ordinary run; allocator ownership/balance assertions remain. LeakSanitizer was not run."
+    },
+    {
+      "classification": "current_function_scope",
+      "current_exact_matches": 47,
+      "declared_input_count": 48,
+      "id": "process_wait",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "pass",
+      "result": "Thirteen process wait/finish/IPC-deadline groups passed in ordinary host mode.",
+      "scope_limit": "Scheduling, page lookup and unrelated teardown are simulated; a fixed completion fixture does not qualify dynamic table allocation. One added declaration is unused."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 7,
+      "declared_input_count": 7,
+      "id": "file_semantics",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "26 Files/FatFs cases passed.",
+      "scope_limit": "Seven declared inputs; host FatFs with a simulated kernel and private memory disk, not a transitive dependency closure."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 7,
+      "declared_input_count": 7,
+      "id": "file_recovery",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "21 Files/FatFs recovery cases passed.",
+      "scope_limit": "Seven declared inputs; host FatFs with a simulated kernel and private memory disk, not a transitive dependency closure."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 4,
+      "declared_input_count": 4,
+      "id": "fatfs_diskio",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Ten disk-I/O cases passed.",
+      "scope_limit": "Four declared inputs; simulated block boundary, not a guest disk run."
+    },
+    {
+      "classification": "historical_superseded",
+      "current_exact_matches": 8,
+      "declared_input_count": 10,
+      "id": "virtio_block",
+      "included_in_current_pass_groups": false,
+      "recorded_status": "passed",
+      "result": "Historical 13-profile driver result: 65,536 queue wraps, nine completion-fault and two timeout profiles; readonly/missing backend modes passed.",
+      "scope_limit": "Superseded pre-handoff driver/fixture. Excluded from current pass groups."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 2,
+      "declared_input_count": 2,
+      "id": "sleep_ticket",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Ten cases passed in ordinary mode and the same ten under ASan+UBSan.",
+      "scope_limit": "Only two declared inputs; repeated instrumentation does not create 20 distinct scenarios. LeakSanitizer was not run."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 65,
+      "declared_input_count": 65,
+      "id": "net2_bridge",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Level polling, absolute timeout, FD leases, half-close, old-server and malformed-reply host checks passed.",
+      "scope_limit": "65 declared inputs; ordinary host IPC/FD/bridge simulation. No unified scenario count is inferred."
+    },
+    {
+      "classification": "scoped_retained",
+      "current_exact_matches": 17,
+      "declared_input_count": 18,
+      "id": "native_fd_identity",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "26 Files, 24 identity and ten native-libc groups passed; four descriptor-capacity subchecks are already included in the native group.",
+      "scope_limit": "Retained legacy wrapper equivalence only; one reviewed source mismatch. No new Virtio transport qualification."
+    },
+    {
+      "classification": "scoped_retained",
+      "current_exact_matches": 87,
+      "declared_input_count": 90,
+      "id": "glibc_files_sanitized",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "63 runtime cases and 16 real Files/FatFs groups passed under ASan+UBSan.",
+      "scope_limit": "Scoped retained wrapper/declaration changes, not a new complete-source execution. LeakSanitizer was not run."
+    },
+    {
+      "classification": "scoped_retained",
+      "current_exact_matches": 147,
+      "declared_input_count": 150,
+      "id": "glibc_files_extra",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Eight real Files/FatFs integration groups passed in ordinary mode.",
+      "scope_limit": "Scoped retained legacy wrapper/declaration changes; no Virtio route qualification."
+    },
+    {
+      "classification": "scoped_retained",
+      "current_exact_matches": 138,
+      "declared_input_count": 140,
+      "id": "glibc_terminal",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "32 libc FD/termios/native-client host cases passed in ordinary mode.",
+      "scope_limit": "Scoped retained unused device declarations; kernel and Files peers are simulated. No new complete-source qualification."
+    },
+    {
+      "classification": "historical_superseded",
+      "current_exact_matches": 5,
+      "declared_input_count": 8,
+      "id": "virtio_block_sanitized_retained",
+      "included_in_current_pass_groups": false,
+      "recorded_status": "passed",
+      "result": "Historical 13-profile driver and readonly/missing modes passed under ASan+UBSan.",
+      "scope_limit": "Superseded pre-handoff driver/fixture. Excluded from current pass groups."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 10,
+      "declared_input_count": 10,
+      "id": "virtio_block_handoff",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "14 driver profiles, 65,536 queue wraps, nine completion-fault profiles, two timeout profiles and 1,843,162 assertions passed; readonly/missing modes also passed.",
+      "scope_limit": "Current production driver in a host device model, including firmware-reset refusal; kernel PCI/grants and guest operation are not executed."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 10,
+      "declared_input_count": 10,
+      "id": "virtio_block_handoff_sanitized",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "The same 14 profiles, 65,536 queue wraps, nine completion-fault profiles, two timeout profiles and 1,843,162 assertions passed under ASan+UBSan; readonly/missing modes passed.",
+      "scope_limit": "Current driver in a host model; no kernel PCI/grants, guest or LeakSanitizer qualification."
+    },
+    {
+      "classification": "current_function_scope",
+      "current_exact_matches": 6,
+      "declared_input_count": 7,
+      "id": "pci_bootstrap_sanitized",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Ten PCI observer/bootstrap scenarios passed under ASan+UBSan after rerunning the same binary with unsupported LeakSanitizer disabled.",
+      "scope_limit": "Six of seven whole files match. The remaining callback guard is absent from host translation units and equivalent under the enabled macro. No whole-file, ATA-build, guest or LeakSanitizer claim."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 5,
+      "declared_input_count": 5,
+      "id": "capacity_layout_roles",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Four cross-policy checks on two unchanged ELF artifacts passed: raw is accepted only for capacity and startup-v3 only for terminal; terminal layout matches its original receipt.",
+      "scope_limit": "Host parsing with two positive/two negative checks. Five declared inputs; no new compilation, guest execution or approved-root authority."
+    },
+    {
+      "classification": "current_declared_inputs",
+      "current_exact_matches": 2,
+      "declared_input_count": 2,
+      "id": "grant_setup_boundary",
+      "included_in_current_pass_groups": true,
+      "recorded_status": "passed",
+      "result": "Ten parser checks passed: one original failed-run sample accepted as already absent, one synthetic successful-stop receipt and eight synthetic rejection cases.",
+      "scope_limit": "Host parsing only; real grant cases remain separate. Timeout propagation was not exercised by these checks."
+    },
+    {
+      "classification": "historical_mixed_attempt",
+      "current_exact_matches": 6,
+      "declared_input_count": 7,
+      "failure_reason": "LeakSanitizer ptrace environment failure",
+      "id": "pci_bootstrap_initial_attempt",
+      "included_in_current_pass_groups": false,
+      "ordinary_scenarios_passed": 10,
+      "recorded_status": "failed",
+      "result": "Ordinary component passed ten PCI scenarios; the initial sanitized component failed with exit -6 because LeakSanitizer cannot run under ptrace.",
+      "sanitized_exit_code": -6,
+      "scope_limit": "The overall historical attempt remains failed and excluded from current pass groups. The same binary has a separately recorded successful no-LSan rerun.",
+      "whole_attempt_passed": false
+    }
+  ],
+  "historical_groups": 3,
+  "identity": {
+    "build_id": "cc450929958930c8",
+    "profile": "host_component_evidence_with_scoped_historical_bindings",
+    "role": "reference_source_freeze_not_group_execution_identity",
+    "scope": "Reference source freeze only; individual host groups retain their stated historical input scopes.",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "new_guest_executions_from_this_package": 0,
+  "not_covered": [
+    "new guest execution by host evidence export",
+    "complete transitive historical input closure",
+    "dynamic completion allocation from fixed grant/wait fixtures",
+    "LeakSanitizer",
+    "SMP",
+    "physical hardware",
+    "long-term stress",
+    "full SDK/release rebuild from cache checks"
+  ],
+  "representation": "minimal_semantic_summary",
+  "status": "passed_with_declared_scope_limits",
+  "summary": "22 host evidence groups retain distinct input scopes, repeated instrumentation and historical failures; none is a new guest execution.",
+  "version": 1
+}

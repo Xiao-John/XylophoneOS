@@ -1,5 +1,7 @@
 # F09 Files block backend and user-space modern Virtio storage
 
+> 下述原记录保留组件阶段的源码、测试和待办语境；最终整合结果见本文末尾及[整合验收](4fa47c5e_foundation_integration_acceptance.md)。
+
 编号 `f03281e5`，由本标题按 `scripts/work_log_id.py` 生成。2026-11-29。
 状态：实现完成，组件宿主验证通过；真实 guest 由 foundation 整合流程串行执行，
 本记录的组件阶段不把未运行客体写成通过。未修改 `docs/state.md`，由整合线归并。
@@ -60,3 +62,15 @@ ATA 用独立默认构建运行同一 fixture。完整命令见块后端契约�
 回滚，解除映射后释放。CPU DMA 指针用授权 VA，不直接解引用设备物理地址。
 build.py/user_build.py 只添加局部选项、封存宏、manifest 与 Files 链接对象，便于和
 boot/memory/capacity 分支整合。没有远端写入或 PR 合并动作。
+
+
+## 2026-11-29 整合验收完成
+
+真实 Virtio 固件交接故障已按两阶段 reset/DMA 门禁修正，保留原失败和 PCI/queue
+诊断。最终源码的 ATA、modern 和 transitional-modern 各通过 3 项：写/sync、
+新 QEMU 进程冷启动读回、离线逐字节核对 8193 字节；普通进程不能认领封存的
+Files 启动设备。物理云主机、NVMe、legacy I/O-port transport 与任意早期 DMA
+退役保证仍未纳入本轮资格。
+
+最终运行源码为 `86537d8c9555dd1901fe2ca9056b9a2d1106696a`。镜像身份、公开证据、
+宿主范围、失败记录和重现命令统一见[整合验收](4fa47c5e_foundation_integration_acceptance.md)。

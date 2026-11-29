@@ -40,7 +40,9 @@ readonly pin 读取；之后映射和转移仍使用这些开放描述，不能�
 | TLS | 检查 PT_TLS 文件/内存长度和对齐，随后由 GNU rtld 建立初始与线程 TLS |
 | 搜索 | 闭包限定查找；未知 dynamic tag、RPATH/RUNPATH、缺失依赖等拒绝 |
 
-bootstrap 自身继续受普通静态 ELF 装载器及 128 KiB 文件界限检查。控制器把
+通用静态 ELF reader 已取消整镜像 128 KiB 缓冲上限；公共动态闭包 bootstrap
+及 dynamic-run 构建入口仍保留独立的 128 KiB 文件准入预算。生产闭包预检和
+两个构建入口分别检查该预算，本轮 F04 不扩大该动态 profile 的容量资格。控制器把
 已验证映射计划、固定批准根、选定 generation、已转移 pin 和启动控制描述
 写入只读 capsule；客体不能修改 capsule 后把新字节当成批准结果。
 capsule 的内部布局版本为 3，显式携带可选 catalog authority binding，固定从
@@ -77,9 +79,10 @@ kernel、SDK 和支持 archive，旧 profile 保留下面的 route-only 边界�
 进程退出产生 EOF。`FD_CLOEXEC` 记录不进入新 FD 表，父进程的表与 token
 所有权保持原样。若一个 kernel route 仅剩 fd >= 3 的别名，原 POSIX stdio
 已关闭，loader 可借用空闲的同方向传输 route；它不会把已关闭的 stdio
-重新加入子 FD 表。该传输机制只有一个读取 route 和两个写入 route，最多
-32 个 FD 是快照及别名数量上限，不表示可继承 32 个独立 pipe 对象；未路由
-pipe 在旧 glibc bridge 明确返回 `ENOTSUP`。新 SDK 的 GNU bridge 显式开启
+重新加入子 FD 表。该传输机制只有一个读取 route 和两个写入 route；v3 快照
+及别名数量受匹配构建的 `XOS_DESCRIPTOR_CAPACITY`（默认 256）与 16 KiB startup
+总预算共同限制。这不表示可继承同样数量的独立 pipe 对象，也不把旧 32 FD
+冻结组合升级为新的 256 FD 客体资格。未路由 pipe 在旧 glibc bridge 明确返回 `ENOTSUP`。新 SDK 的 GNU bridge 显式开启
 sys34 v1 批量传输，保留原生方向并按对象共用一个 child token；默认 native
 option 仍关闭，未显式开启的 caller 继续拒绝未路由 pipe。同 PID `execve` 保留既有
 token，不能套用普通 spawn 的 route 转换。旧静态 v1/v2 降级的准入条件也

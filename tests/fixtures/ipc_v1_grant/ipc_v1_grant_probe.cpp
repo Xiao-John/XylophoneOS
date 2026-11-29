@@ -31,7 +31,11 @@ u64 parse_u64(const char* value) {
     return value ? static_cast<u64>(strtoull(value, nullptr, 10)) : 0;
 }
 
-int child_mode(u64 handle, u64 address) {
+int child_mode(u64 handle, u64 address, u64 parent) {
+    u64 permission = 0, received = 0;
+    if (ipc_v1::delegation_authorize(parent, ipc_v1_object_kind::grant, 3, permission, handle)) {
+        fail("child-consent"); return 10;
+    }
     u64 map_id = 0, length = 0;
     i64 result = static_cast<i64>(ipc_v1_error::invalid_handle);
     for (u32 attempt = 0; attempt < 200; ++attempt) {
@@ -41,6 +45,7 @@ int child_mode(u64 handle, u64 address) {
         (void)thread::sleep_until(thread::clock() + 1000000ull);
     }
     if (result != 0 || length != 8192) { fail("child-map-timeout", result); return 12; }
+    if (ipc_v1::delegation_finish(permission, received) || received != handle) { fail("child-receipt"); return 10; }
     if (ipc_v1::grant_close(handle) != static_cast<i64>(ipc_v1_error::denied)) {
         fail("child-delegated-rights"); return 14;
     }
@@ -52,7 +57,11 @@ int child_mode(u64 handle, u64 address) {
     return 0;
 }
 
-int child_read_only_mode(u64 handle, u64 address) {
+int child_read_only_mode(u64 handle, u64 address, u64 parent) {
+    u64 permission = 0, received = 0;
+    if (ipc_v1::delegation_authorize(parent, ipc_v1_object_kind::grant, 1, permission, handle)) {
+        fail("child-read-only-consent"); return 10;
+    }
     u64 map_id = 0, length = 0;
     // The parent delegates after spawn returns; a child that runs first sees
     // invalid_handle until the same-value delegate lands, exactly like
@@ -66,8 +75,19 @@ int child_read_only_mode(u64 handle, u64 address) {
     if (result != static_cast<i64>(ipc_v1_error::denied)) {
         fail("child-read-write-denied", result); return 14;
     }
+    if (ipc_v1::delegation_finish(permission, received) || received != handle) { fail("child-read-only-receipt"); return 10; }
     printf("[ipc-v1-grant] child-read-only-denied PASS\n");
     return 0;
+}
+
+bool delegate_after_consent(u64 handle, u64 child, u32 rights, u64& output) {
+    for (u32 attempt = 0; attempt < 200; ++attempt) {
+        const auto result = ipc_v1::grant_delegate(handle, child, rights, output);
+        if (!result) return output == handle;
+        if (result != static_cast<i64>(ipc_v1_error::denied)) return false;
+        (void)thread::sleep_until(thread::clock() + 1000000ull);
+    }
+    return false;
 }
 
 bool cross_process_share_and_exit() {
@@ -77,17 +97,18 @@ bool cross_process_share_and_exit() {
     if (ipc_v1::grant_create(reinterpret_cast<u64>(source), sizeof(source), grant_rights, handle, length) != 0 ||
         !handle || length != sizeof(source)) { fail("create-cross-process"); return false; }
     source[0] = 0; // Creation snapshots the caller's buffer.
-    char handle_text[32]{}, address_text[32]{};
+    char handle_text[32]{}, address_text[32]{}, parent_text[32]{};
+    snprintf(parent_text, sizeof(parent_text), "%llu", static_cast<unsigned long long>(own_pid()));
     snprintf(handle_text, sizeof(handle_text), "%llu", static_cast<unsigned long long>(handle));
     constexpr u64 child_address = grant_arena + 0x100000;
     snprintf(address_text, sizeof(address_text), "%llu", static_cast<unsigned long long>(child_address));
-    const char* args[] = {"child", handle_text, address_text};
-    const i64 child = sdk::spawn_file("/bin/ipc_v1_grant_probe.elf", 3, args);
+    const char* args[] = {"child", handle_text, address_text, parent_text};
+    const i64 child = sdk::spawn_file("/bin/ipc_v1_grant_probe.elf", 4, args);
     if (child <= 0) { fail("spawn-child", child); (void)ipc_v1::grant_close(handle); return false; }
     u64 child_handle = 0;
     const u32 child_rights = static_cast<u32>(ipc_v1_grant_right::read_mapping) |
         static_cast<u32>(ipc_v1_grant_right::write_mapping);
-    if (ipc_v1::grant_delegate(handle, static_cast<u64>(child), child_rights, child_handle) != 0 || child_handle != handle) {
+    if (!delegate_after_consent(handle, static_cast<u64>(child), child_rights, child_handle)) {
         fail("delegate-child"); (void)ipc_v1::grant_close(handle); return false;
     }
     process_status status{};
@@ -116,14 +137,14 @@ bool cross_process_share_and_exit() {
     snprintf(ro_handle_text, sizeof(ro_handle_text), "%llu", static_cast<unsigned long long>(ro_handle));
     constexpr u64 ro_child_address = grant_arena + 0x300000;
     snprintf(ro_address_text, sizeof(ro_address_text), "%llu", static_cast<unsigned long long>(ro_child_address));
-    const char* ro_args[] = {"childro", ro_handle_text, ro_address_text};
-    const i64 ro_child = sdk::spawn_file("/bin/ipc_v1_grant_probe.elf", 3, ro_args);
+    const char* ro_args[] = {"childro", ro_handle_text, ro_address_text, parent_text};
+    const i64 ro_child = sdk::spawn_file("/bin/ipc_v1_grant_probe.elf", 4, ro_args);
     if (ro_child <= 0) {
         fail("spawn-childro", ro_child); (void)ipc_v1::grant_close(ro_handle); return false;
     }
     u64 ro_out = 0;
-    if (ipc_v1::grant_delegate(ro_handle, static_cast<u64>(ro_child),
-            static_cast<u32>(ipc_v1_grant_right::read_mapping), ro_out) != 0 || ro_out != ro_handle) {
+    if (!delegate_after_consent(ro_handle, static_cast<u64>(ro_child),
+            static_cast<u32>(ipc_v1_grant_right::read_mapping), ro_out)) {
         fail("delegate-read-only"); (void)ipc_v1::grant_close(ro_handle); return false;
     }
     process_status ro_status{};
@@ -289,12 +310,12 @@ u64 own_pid() {
 int main(int argc, char** argv) {
     if (thread::enable() != 0) { fail("thread-profile"); return 1; }
     if (argv) {
-        for (int i = 0; i + 2 < argc; ++i) {
+        for (int i = 0; i + 3 < argc; ++i) {
             if (argv[i] && argv[i][0] == 'c') {
                 if (argv[i][4] == 'd' && argv[i][5] == 'r') {
-                    return child_read_only_mode(parse_u64(argv[i + 1]), parse_u64(argv[i + 2]));
+                    return child_read_only_mode(parse_u64(argv[i + 1]), parse_u64(argv[i + 2]), parse_u64(argv[i + 3]));
                 }
-                return child_mode(parse_u64(argv[i + 1]), parse_u64(argv[i + 2]));
+                return child_mode(parse_u64(argv[i + 1]), parse_u64(argv[i + 2]), parse_u64(argv[i + 3]));
             }
         }
     }

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Host-only executable reference for the registered IPC v1 contract.
+"""Host-only historical IP2 message/deadline reference model.
 
 This model is not linked into XOS, is not an SDK backend, and provides no
-evidence about kernel safety or performance.
+evidence about kernel safety or performance. The current one-use delegation
+policy, receipts and local release are exercised by ipc_v1_delegation_host_test
+using production kernel code; the historical scheduler model is not that ABI.
 """
 from collections import deque
 from dataclasses import dataclass, field
@@ -416,13 +418,17 @@ class ipc_v1_reference_model_test(unittest.TestCase):
         self.assertEqual(entry, {"abi_version": 1, "syscall": 88,
                                  "status": "supported", "features": [
                                      "endpoint_call_v1", "deadline_v1",
-                                     "notification_v1", "wait_set_v1", "bulk_grant_v1"],
+                                     "notification_v1", "wait_set_v1", "bulk_grant_v1",
+                                     "grant_release_v1", "delegation_consent_v1"],
                                  "guest_qualification": {
                                      "endpoint_call_v1": "previously_qualified",
                                      "deadline_v1": "previously_qualified",
                                      "notification_v1": "previously_qualified",
                                      "wait_set_v1": "previously_qualified",
-                                     "bulk_grant_v1": "not_run"}})
+                                     "bulk_grant_v1": "not_run", "grant_release_v1": "not_run",
+                                     "delegation_consent_v1": "not_run"},
+                                 "delegation_policy": "receiver_one_shot_consent",
+                                 "qualification_scope": "previously_qualified records predate the receiver-consent policy; current guest qualification is separate"})
         root = Path(__file__).resolve().parents[1]
         for builder in (root / "scripts/user_build.py",
                         root / "scripts/build_threading_sdk.py"):

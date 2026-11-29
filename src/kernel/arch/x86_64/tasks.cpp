@@ -83,6 +83,12 @@ struct pipe_object {
     u8 data[process_pipe_bytes];
 };
 
+struct ipc_v1_delegation_permission {
+    u64 id, source_pid, source_generation, target_generation, source_handle, badge;
+    u32 object_kind, rights;
+    u64 received_handle;
+};
+
 struct process_record {
 #if XOS_COW1_PROBE
     bool cow1_probe_enabled;
@@ -95,6 +101,7 @@ struct process_record {
     u64 cr3;
     u64 pid;
     u64 image_generation;
+    ipc_v1_delegation_permission ipc_v1_permission;
     u64 ticks;
     cpu_totals cpu;
     cpu_totals child_cpu;
@@ -348,6 +355,7 @@ struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
 inline constexpr u32 ipc_v1_endpoint_handle_index_capacity = 512;
 ipc_v1_endpoint_handle_index_entry ipc_v1_endpoint_handle_index[ipc_v1_endpoint_handle_index_capacity];
 ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
+u64 ipc_v1_next_authorization = 1;
 ipc_v1_notification_record ipc_v1_notifications[ipc_v1_max_notifications_system];
 ipc_v1_notification_handle_record ipc_v1_notification_handles[
     ipc_v1_max_notifications_system * ipc_v1_max_handles_per_process];
@@ -3072,6 +3080,45 @@ u32 ipc_v1_handle_count(u64 pid) {
     return count;
 }
 
+u32 ipc_v1_object_right_mask(u32 kind) {
+    switch (static_cast<ipc_v1_object_kind>(kind)) {
+    case ipc_v1_object_kind::endpoint: return ipc_v1_right_all;
+    case ipc_v1_object_kind::notification: return ipc_v1_notification_right_all;
+    case ipc_v1_object_kind::wait_set: return ipc_v1_wait_set_right_all;
+    case ipc_v1_object_kind::grant: return ipc_v1_grant_right_all;
+    }
+    return 0;
+}
+
+bool ipc_v1_delegation_allowed(u64 target_pid, ipc_v1_object_kind kind,
+                               u64 source_handle, u32 rights, u64 badge) {
+    if (!current) return false;
+    if (target_pid == current->pid) return true;
+    const auto* target = task_by_pid(target_pid);
+    if (!target) return false;
+    const auto& permission = target->ipc_v1_permission;
+    return permission.id && !permission.received_handle && permission.source_pid == current->pid &&
+        permission.source_generation == current->image_generation &&
+        permission.target_generation == target->image_generation &&
+        permission.object_kind == static_cast<u32>(kind) && permission.rights == rights &&
+        permission.badge == badge && (!permission.source_handle || permission.source_handle == source_handle);
+}
+
+void ipc_v1_consume_delegation(u64 target_pid, u64 received_handle) {
+    if (current && target_pid != current->pid) {
+        if (auto* target = task_by_pid(target_pid)) target->ipc_v1_permission.received_handle = received_handle;
+    }
+}
+
+void ipc_v1_revoke_permissions(u64 pid) {
+    for (auto& task : tasks) {
+        // Accepted references can outlive the sender. Retain their receipt so
+        // the receiver can recover a handle even if the protocol reply is lost.
+        if (task.pid == pid || (task.ipc_v1_permission.source_pid == pid &&
+                               !task.ipc_v1_permission.received_handle)) task.ipc_v1_permission = {};
+    }
+}
+
 ipc_v1_notification_handle_record* ipc_v1_notification_handle_for(u64 value, u64 holder) {
     for (auto& handle : ipc_v1_notification_handles) {
         if (handle.used && handle.value == value && handle.holder_pid == holder) { return &handle; }
@@ -3463,8 +3510,103 @@ void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {
     ipc_v1_notify_wait_sets();
 }
 
+void ipc_v1_close_notification(u32 slot) {
+    if (slot >= ipc_v1_max_notifications_system || !ipc_v1_notifications[slot].used) return;
+    ipc_v1_notifications[slot] = {};
+    for (auto& wait_set : ipc_v1_wait_sets) {
+        if (!wait_set.used) continue;
+        for (auto& source : wait_set.sources) {
+            if (source.used && source.source_kind == static_cast<u32>(ipc_v1_wait_source::notification) &&
+                source.object_slot == slot) source.closed = true;
+        }
+    }
+    for (auto& candidate : ipc_v1_notification_handles)
+        if (candidate.used && candidate.object_slot == slot) candidate = {};
+    for (auto& thread : threads) {
+        if (thread.state == thread_state::blocked && thread.wait_kind == thread_wait_kind::ipc_v1_notification &&
+            thread.ipc_v1_call_slot == slot) {
+            thread.ipc_v1_label = 0;
+            ready_with(thread, static_cast<i64>(ipc_v1_error::closed));
+        }
+    }
+    ipc_v1_notify_wait_sets();
+}
+
+void ipc_v1_close_wait_set(u32 slot) {
+    if (slot >= ipc_v1_max_wait_sets_system || !ipc_v1_wait_sets[slot].used) return;
+    ipc_v1_wait_sets[slot] = {};
+    for (auto& candidate : ipc_v1_wait_set_handles)
+        if (candidate.used && candidate.object_slot == slot) candidate = {};
+    for (auto& thread : threads) {
+        if (thread.state == thread_state::blocked && thread.wait_kind == thread_wait_kind::ipc_v1_wait_set &&
+            thread.ipc_v1_call_slot == slot) {
+            thread.ipc_v1_event_count = 0;
+            ready_with(thread, static_cast<i64>(ipc_v1_error::closed));
+        }
+    }
+}
+
+void ipc_v1_wake_released_handle(u64 value, thread_wait_kind kind) {
+    for (auto& thread : threads) {
+        if (thread.process == current && thread.state == thread_state::blocked &&
+            thread.wait_kind == kind && thread.wait_target == value) {
+            thread.ipc_v1_length = 0; thread.ipc_v1_label = 0; thread.ipc_v1_token = 0;
+            thread.ipc_v1_event_count = 0;
+            ready_with(thread, static_cast<i64>(ipc_v1_error::closed));
+        }
+    }
+}
+
+i64 ipc_v1_release_handle(u64 value, ipc_v1_object_kind kind) {
+    if (!current) return static_cast<i64>(ipc_v1_error::state);
+    if (kind == ipc_v1_object_kind::endpoint) {
+        auto* handle = ipc_v1_handle_for(value, current->pid);
+        if (!handle) return static_cast<i64>(ipc_v1_error::invalid_handle);
+        const u32 slot = handle->endpoint_slot;
+        const bool had_receive = (handle->rights & static_cast<u32>(ipc_v1_right::receive)) != 0;
+        ipc_v1_clear_endpoint_handle(static_cast<u32>(handle - ipc_v1_handles));
+        ipc_v1_wake_released_handle(value, thread_wait_kind::ipc_v1_receive);
+        bool remains = false, receiver_remains = false;
+        for (const auto& other : ipc_v1_handles) {
+            if (!other.used || other.endpoint_slot != slot) continue;
+            remains = true;
+            receiver_remains = receiver_remains || (other.rights & static_cast<u32>(ipc_v1_right::receive));
+        }
+        // Preserve the existing last-receiver lifecycle rule. An ordinary
+        // call-only holder dropping its reference never revokes another holder.
+        if (!remains || (had_receive && !receiver_remains))
+            ipc_v1_close_endpoint(slot, static_cast<i64>(ipc_v1_error::closed));
+        return 0;
+    }
+    if (kind == ipc_v1_object_kind::notification) {
+        auto* handle = ipc_v1_notification_handle_for(value, current->pid);
+        if (!handle) return static_cast<i64>(ipc_v1_error::invalid_handle);
+        const u32 slot = handle->object_slot;
+        *handle = {};
+        ipc_v1_wake_released_handle(value, thread_wait_kind::ipc_v1_notification);
+        for (const auto& other : ipc_v1_notification_handles)
+            if (other.used && other.object_slot == slot) return 0;
+        ipc_v1_close_notification(slot);
+        return 0;
+    }
+    if (kind == ipc_v1_object_kind::wait_set) {
+        auto* handle = ipc_v1_wait_set_handle_for(value, current->pid);
+        if (!handle) return static_cast<i64>(ipc_v1_error::invalid_handle);
+        const u32 slot = handle->object_slot;
+        *handle = {};
+        ipc_v1_wake_released_handle(value, thread_wait_kind::ipc_v1_wait_set);
+        for (const auto& other : ipc_v1_wait_set_handles)
+            if (other.used && other.object_slot == slot) return 0;
+        ipc_v1_close_wait_set(slot);
+        return 0;
+    }
+    // Grant mappings/pins require the separate action24 preflight contract.
+    return static_cast<i64>(ipc_v1_error::invalid_argument);
+}
+
 void ipc_v1_revoke_process(u64 pid) {
     expire_waiters();
+    ipc_v1_revoke_permissions(pid);
     bool had_grant[ipc_v1_max_grants_system]{};
     for (u32 i = 0; i < ipc_v1_max_grant_mappings_system; ++i) {
         if (ipc_v1_grant_mappings[i].used && ipc_v1_grant_mappings[i].holder_pid == pid) {
@@ -3679,7 +3821,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
     const u64 action = frame->rdi, address = frame->rsi, flags = frame->rdx;
     i64 result = static_cast<i64>(ipc_v1_error::invalid_argument);
     const u64 allowed_flags = action == static_cast<u64>(ipc_v1_action::query_features)
-        ? ipc_v1_query_flag_direct_switch_count | ipc_v1_query_flag_grant_release : 0;
+        ? ipc_v1_query_flag_direct_switch_count | ipc_v1_query_flag_grant_release |
+          ipc_v1_query_flag_delegation_consent : 0;
     if ((flags & ~allowed_flags) != 0) { frame->rax = static_cast<u64>(result); return frame; }
     if (action == static_cast<u64>(ipc_v1_action::query_features)) {
         if (!user_range_ok(address, sizeof(ipc_v1_feature_query), false) ||
@@ -3697,8 +3840,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  query.direct_switch_count != 0 || query.reserved != 0) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
         } else {
-            query.known_features = flags & ipc_v1_query_flag_grant_release
-                ? ipc_v1_feature_known_mask : ipc_v1_feature_legacy_mask;
+            query.known_features = flags & ipc_v1_query_flag_delegation_consent ? ipc_v1_feature_known_mask :
+                (flags & ipc_v1_query_flag_grant_release ? ipc_v1_feature_grant_release_mask : ipc_v1_feature_legacy_mask);
             query.supported_features = ipc_v1_feature_supported_mask & query.known_features;
             query.max_message_bytes = ipc_v1_max_message_bytes;
             query.max_handles_per_process = ipc_v1_max_handles_per_process;
@@ -3710,6 +3853,74 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 ? ipc_v1_direct_switch_count : 0;
             copy_to_user(address, &query, sizeof(query)); result = 0;
         }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::delegation_authorize)) {
+        ipc_v1_delegation_authorize request{};
+        if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
+            !user_range_ok(address, sizeof(request), true)) {
+            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+        }
+        copy_from_user(&request, address, sizeof(request));
+        if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
+        else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.reserved32 ||
+                 request.handle_out || request.reserved[0] || request.reserved[1] ||
+                 request.mode > static_cast<u32>(ipc_v1_delegation_mode::query)) {
+            result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!current || current->closing) { result = static_cast<i64>(ipc_v1_error::state); }
+        else if (request.mode == static_cast<u32>(ipc_v1_delegation_mode::query)) {
+            if (request.authorization_id || request.source_pid || request.source_handle || request.badge ||
+                request.object_kind || request.rights) { result = static_cast<i64>(ipc_v1_error::invalid_argument); }
+            else {
+                const auto& permission = current->ipc_v1_permission;
+                request.authorization_id = permission.id; request.source_pid = permission.source_pid;
+                request.source_handle = permission.source_handle; request.badge = permission.badge;
+                request.object_kind = permission.object_kind; request.rights = permission.rights;
+                request.handle_out = permission.received_handle;
+                copy_to_user(address, &request, sizeof(request)); result = 0;
+            }
+        }
+        else if (request.mode == static_cast<u32>(ipc_v1_delegation_mode::finish)) {
+            if (!request.authorization_id || request.source_pid || request.source_handle || request.badge ||
+                request.object_kind || request.rights) { result = static_cast<i64>(ipc_v1_error::invalid_argument); }
+            else if (current->ipc_v1_permission.id != request.authorization_id) {
+                result = static_cast<i64>(ipc_v1_error::stale_token);
+            } else {
+                request.handle_out = current->ipc_v1_permission.received_handle;
+                copy_to_user(address, &request, sizeof(request));
+                current->ipc_v1_permission = {}; result = 0;
+            }
+        } else {
+            const u32 rights_mask = ipc_v1_object_right_mask(request.object_kind);
+            const auto* source = task_by_pid(request.source_pid);
+            if (request.authorization_id || !rights_mask || !request.rights ||
+                (request.rights & ~rights_mask) ||
+                (request.object_kind == static_cast<u32>(ipc_v1_object_kind::grant) && request.badge) ||
+                !source || source == current || source->closing || source->state == task_state::dead ||
+                source->state == task_state::building) { result = static_cast<i64>(ipc_v1_error::invalid_argument); }
+            else if (current->ipc_v1_permission.id) { result = static_cast<i64>(ipc_v1_error::busy); }
+            else if (!ipc_v1_next_authorization) { result = static_cast<i64>(ipc_v1_error::resources); }
+            else {
+                commit_user_output();
+                request.authorization_id = ipc_v1_next_authorization++;
+                current->ipc_v1_permission = {request.authorization_id, source->pid, source->image_generation,
+                    current->image_generation, request.source_handle, request.badge, request.object_kind, request.rights, 0};
+                copy_to_user(address, &request, sizeof(request)); result = 0;
+            }
+        }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::handle_release)) {
+        ipc_v1_handle_release request{};
+        if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
+            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+        }
+        copy_from_user(&request, address, sizeof(request));
+        if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
+        else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.reserved32 ||
+                 request.reserved[0] || request.reserved[1]) {
+            result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else { result = ipc_v1_release_handle(request.handle, static_cast<ipc_v1_object_kind>(request.object_kind)); }
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_create)) {
@@ -3804,11 +4015,17 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  (request.rights & ~source->rights)) { result = static_cast<i64>(ipc_v1_error::denied); }
         else if (!target || target->closing || target->state == task_state::dead || target->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_allowed(request.target_pid, ipc_v1_object_kind::grant,
+                                              request.handle, request.rights, 0)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
+            commit_user_output();
             const u32 slot = ipc_v1_allocate_grant_handle(source->object_slot, request.target_pid, request.rights, source->value);
             if (slot == ipc_v1_max_grants_system * ipc_v1_max_handles_per_process) {
                 result = static_cast<i64>(ipc_v1_error::resources);
-            } else { request.handle_out = ipc_v1_grant_handles[slot].value; copy_to_user(address, &request, sizeof(request)); result = 0; }
+            } else { request.handle_out = ipc_v1_grant_handles[slot].value;
+                ipc_v1_consume_delegation(request.target_pid, request.handle_out);
+                copy_to_user(address, &request, sizeof(request)); result = 0; }
         }
         frame->rax = static_cast<u64>(result); return frame;
     }
@@ -4024,12 +4241,18 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  task_by_pid(request.target_pid)->state == task_state::dead ||
                  task_by_pid(request.target_pid)->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_allowed(request.target_pid, ipc_v1_object_kind::endpoint,
+                                              request.handle, request.rights, request.badge)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
+            commit_user_output();
             const u32 slot = ipc_v1_allocate_handle(source->endpoint_slot, request.target_pid,
                                                      request.rights, request.badge);
             if (slot == ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process) {
                 result = static_cast<i64>(ipc_v1_error::resources);
-            } else { request.handle_out = ipc_v1_handles[slot].value; copy_to_user(address, &request, sizeof(request)); result = 0; }
+            } else { request.handle_out = ipc_v1_handles[slot].value;
+                ipc_v1_consume_delegation(request.target_pid, request.handle_out);
+                copy_to_user(address, &request, sizeof(request)); result = 0; }
         }
         frame->rax = static_cast<u64>(result); return frame;
     }
@@ -4132,13 +4355,18 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  task_by_pid(request.target_pid)->state == task_state::dead ||
                  task_by_pid(request.target_pid)->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_allowed(request.target_pid, notification ? ipc_v1_object_kind::notification :
+                                              ipc_v1_object_kind::wait_set, request.handle, request.rights, request.badge)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
+            commit_user_output();
             if (notification) {
                 const u32 slot = ipc_v1_allocate_notification_handle(notification_source->object_slot,
                                                                       request.target_pid, request.rights, request.badge);
                 if (slot == ipc_v1_max_notifications_system * ipc_v1_max_handles_per_process) {
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else { request.handle_out = ipc_v1_notification_handles[slot].value;
+                    ipc_v1_consume_delegation(request.target_pid, request.handle_out);
                     copy_to_user(address, &request, sizeof(request)); result = 0; }
             } else {
                 const u32 slot = ipc_v1_allocate_wait_set_handle(wait_set_source->object_slot,
@@ -4146,6 +4374,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 if (slot == ipc_v1_max_wait_sets_system * ipc_v1_max_handles_per_process) {
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else { request.handle_out = ipc_v1_wait_set_handles[slot].value;
+                    ipc_v1_consume_delegation(request.target_pid, request.handle_out);
                     copy_to_user(address, &request, sizeof(request)); result = 0; }
             }
         }
@@ -4323,32 +4552,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         } else if (handle == nullptr) { result = static_cast<i64>(ipc_v1_error::invalid_handle); }
         else if ((handle->rights & static_cast<u32>(ipc_v1_notification_right::manage)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
-        } else {
-            const u32 slot = handle->object_slot;
-            ipc_v1_notifications[slot] = ipc_v1_notification_record{};
-            for (auto& wait_set : ipc_v1_wait_sets) {
-                if (!wait_set.used) { continue; }
-                for (auto& source : wait_set.sources) {
-                    if (source.used && source.source_kind == static_cast<u32>(ipc_v1_wait_source::notification) &&
-                        source.object_slot == slot) { source.closed = true; }
-                }
-            }
-            for (auto& candidate : ipc_v1_notification_handles) {
-                if (candidate.used && candidate.object_slot == slot) {
-                    candidate = ipc_v1_notification_handle_record{};
-                }
-            }
-            for (auto& thread : threads) {
-                if (thread.state == thread_state::blocked &&
-                    thread.wait_kind == thread_wait_kind::ipc_v1_notification &&
-                    thread.ipc_v1_call_slot == slot) {
-                    thread.ipc_v1_label = 0;
-                    ready_with(thread, static_cast<i64>(ipc_v1_error::closed));
-                }
-            }
-            ipc_v1_notify_wait_sets();
-            result = 0;
-        }
+        } else { ipc_v1_close_notification(handle->object_slot); result = 0; }
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::wait_set_close)) {
@@ -4365,22 +4569,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         } else if (handle == nullptr) { result = static_cast<i64>(ipc_v1_error::invalid_handle); }
         else if ((handle->rights & static_cast<u32>(ipc_v1_wait_set_right::manage)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
-        } else {
-            const u32 slot = handle->object_slot;
-            ipc_v1_wait_sets[slot] = ipc_v1_wait_set_record{};
-            for (auto& candidate : ipc_v1_wait_set_handles) {
-                if (candidate.used && candidate.object_slot == slot) {
-                    candidate = ipc_v1_wait_set_handle_record{};
-                }
-            }
-            for (auto& thread : threads) {
-                if (thread.state == thread_state::blocked &&
-                    thread.wait_kind == thread_wait_kind::ipc_v1_wait_set && thread.ipc_v1_call_slot == slot) {
-                    ready_with(thread, static_cast<i64>(ipc_v1_error::closed));
-                }
-            }
-            result = 0;
-        }
+        } else { ipc_v1_close_wait_set(handle->object_slot); result = 0; }
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_wait)) {

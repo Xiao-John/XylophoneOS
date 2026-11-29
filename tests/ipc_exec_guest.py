@@ -15,6 +15,7 @@ sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from boot_smoke import Guest
 from build_ipc_exec_probe import INPUTS
 from build_ipc_deadline_probe import INPUTS as DEADLINE_INPUTS
+from build_ipc_delegation_probe import INPUTS as DELEGATION_INPUTS
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from task_smoke import send_bytes, pump
@@ -34,14 +35,18 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--repeat', type=int, default=3, choices=range(1, 17))
     parser.add_argument('--serial-only', action='store_true')
-    parser.add_argument('--suite', choices=('lifecycle', 'deadline'), default='lifecycle')
+    parser.add_argument('--suite', choices=('lifecycle', 'deadline', 'delegation'), default='lifecycle')
     args = parser.parse_args()
     system, fixture, out = args.system.resolve(), args.fixture.resolve(), args.output.absolute()
     out.relative_to(ROOT / 'build')
     out.mkdir(parents=True, exist_ok=False)
-    inputs = DEADLINE_INPUTS if args.suite == 'deadline' else INPUTS
+    inputs = {'lifecycle': INPUTS, 'deadline': DEADLINE_INPUTS, 'delegation': DELEGATION_INPUTS}[args.suite]
     report = {'status': 'not_run', 'suite': args.suite, 'runner_sha256': sha(Path(__file__)), 'checks': [],
               'not_run': ['sys81_explicit_channel_inheritance_stress', 'terminal_display_interactium_regression']}
+    if args.suite == 'delegation':
+        report['scope'] = 'native sys88 consent, four object kinds, local release, exec/fork and worker receipt recovery'
+        report['not_run'] += ['WebKit revision2 rebuilt guest', 'Net2 combined guest',
+                              'real copyout allocation failure injection', 'pthread cancellation']
     guest = None
 
     def verify_inputs():
@@ -77,7 +82,8 @@ def main():
             disk = Path(temporary) / 'work.img'
             create_fat32(disk, 512)
             transfer(disk, 'mkdir', '/bin')
-            binary_name = 'ipc_deadline_probe.elf' if args.suite == 'deadline' else 'ipc_exec_probe.elf'
+            binary_name = {'lifecycle': 'ipc_exec_probe.elf', 'deadline': 'ipc_deadline_probe.elf',
+                           'delegation': 'ipc_delegation_probe.elf'}[args.suite]
             transfer(disk, 'import', '/bin/ipcexec.elf', fixture / binary_name)
             report['initial_disk_sha256'] = sha(disk)
             guest = Guest(system / 'xos-install.iso', str(out.relative_to(ROOT / 'build')) + '/guest',
@@ -110,6 +116,12 @@ def main():
                         'receive_timeout peer_alive', 'send_timeout payload_preserved',
                         'immediate expired readiness_first', 'scope_and_legacy_rejected',
                         'ready_wakes_receive_send', 'close_wakes_both no_wrap timeout_final')]}
+                if args.suite == 'delegation':
+                    cases = {name: [('IPC_DELEGATION_PASS ' + label).encode()] for name, label in (
+                        ('security', 'four_kinds unsolicited_denied full_quota receipt_local_release'),
+                        ('exec', 'failed_exec_preserved receiver_exec_revoked source_exec_revoked'),
+                        ('exit', 'sender_exit receipt_retained holder_release'),
+                        ('recover', 'fork_not_inherited worker_exit_receipt_recovered'))}
                 for mode, expected in cases.items():
                     output = command(guest, 'exec-driver /bin/ipcexec.elf ' + mode + ' ' + nonce,
                                      b'kind=exited code=', timeout=90)

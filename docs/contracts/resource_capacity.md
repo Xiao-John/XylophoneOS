@@ -14,6 +14,7 @@
 | 旧线程 profile | 每进程 4 | 保留已有 ELF/sys52 mode 0 行为 |
 | 显式线程 profile | 每进程 4–32 | sys52 mode 1；包含初始线程、预留和未回收 joinable 线程 |
 | native/glibc FD 和本地 open-description | 每进程各 256 | 初始 32 槽无需分配；后续按 32 槽增长，地址不移动 |
+| glibc 本地 socket 路由 | 每进程 32 | 独立于 FD 预算；`dup` 共享路由并占一个新的 FD |
 | Files 会话与 handle | 64 会话，每会话 256 handle | 仍按认证 PID、会话 generation、独立 handle 检查 |
 | Files open-description | 全局 1024 | 与 FD、别名数和 inode 对象数分别计费 |
 | Files inode 对象/FatFs 锁 | 全局各 256 | 不同路径的独立 inode 消耗锁；同一 inode 的独立 open 共享 inode 缓存 |
@@ -104,8 +105,8 @@ startup v3 沿用已有 24 字节描述项及 u32 fd/object；接收端和 loade
 后的 path/description 数组压入 128 KiB 用户栈。startup 总区仍 16 KiB，参数与描述
 项共享该有限空间，超出返回现有错误。
 
-`sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOFILE)`
-使用实际 FD 表上限；setrlimit 仍未实现。glibc overlay 中容量头与共享头必须逐字
+newlib `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOFILE)`
+使用实际 FD 表上限；glibc `sysconf` 与 `setrlimit` 仍未实现。glibc overlay 中容量头与共享头必须逐字
 一致，避免独立准备 glibc 源码时漏掉系统策略依赖。
 
 ## 验证与边界

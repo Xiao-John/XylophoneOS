@@ -58,13 +58,19 @@ these peers cannot invoke it successfully. Grants and mappings
 remain subject to the existing sys88 per-process and global budgets. A retained
 page has no connection or execution authority.
 
-If a client's local release encounters pins, VM continuation or reservation
-fragment pressure, libc retains that one retired handle and retries during
+If a client's local release returns a recoverable busy, state or resource error,
+libc retains that one retired handle and retries during
 later network cleanup or open. It does not publish or read the retired page,
 open a replacement session over it, or allocate an unbounded list of abandoned
 pages. A new connection reports `EAGAIN` until the recoverable condition clears.
 Process exit also releases the retained reference. Close does not promise that
 a mapping blocked by a concurrent VM operation is removed immediately.
+
+Each grant mapping owns an exact shared VMA. Filling the anonymous reservation
+table or reserving adjacent anonymous pages does not force a split when that
+mapping is released. The guest fragment-release check requires its address to
+be reusable without freeing an unrelated reservation; deferred-error recovery
+is separately exercised by the host bridge fixture.
 
 Only the first 128 bytes have a defined layout; the remaining grant bytes are
 zero. The page contains an eight-byte sequence, four-byte revision and record

@@ -8,7 +8,11 @@ namespace xos::user::boot_payload {
 inline constexpr char reference_magic[] = "XOSBREF1";
 inline constexpr char reference_path[] = "/boot/xos-install.payload";
 inline constexpr u32 reference_bytes = 128;
-inline constexpr u32 read_chunk = file::response_data_size;
+// Share one whole-sector window between source reads and staged writes. A full
+// request payload is larger than a response and would otherwise need two reads.
+inline constexpr u32 read_chunk = (file::request_data_size < file::response_data_size
+    ? file::request_data_size : file::response_data_size) / 512 * 512;
+static_assert(read_chunk != 0);
 
 // The file adapter must acquire an existing immutable-content pin. This reader
 // never substitutes pathname reopens after validation or exposes raw block I/O.

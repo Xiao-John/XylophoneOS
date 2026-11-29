@@ -554,18 +554,17 @@ bool FileDragBroker::eventFilter(QObject *object,QEvent *event){
         if(!m_dragging && (mouse->globalPosition().toPoint()-m_press).manhattanLength()>=QApplication::startDragDistance()){
             const auto ids=m_source->selectedIds();
             if(ids.isEmpty()){cancel();return true;}
-            m_dragging=true;
-            if (m_source->desktop) {
-                m_offer.clear();
-            } else {
-                m_offer=m_store->offer(ids);
+            // A drop on the same desktop repositions icons. Still advertise
+            // the file references so other windows can receive the drag.
+            m_offer=m_store->offer(ids);
 #ifdef __XOS__
-                const auto begin=xos_file_drag_begin(m_source->window()->windowHandle(),m_offer.constData(),unsigned(m_offer.size()));
-                m_nativeDrag=begin==0;
-                std::printf("[mobius-files] drag-ipc begin=%lld\n",begin);
-                if(!m_nativeDrag){cancel();return true;}
+            const auto begin=xos_file_drag_begin(m_source->window()->windowHandle(),
+                                                  m_offer.constData(),unsigned(m_offer.size()));
+            m_nativeDrag=begin==0;
+            std::printf("[mobius-files] drag-ipc begin=%lld\n",begin);
+            if(!m_nativeDrag && !m_source->desktop){cancel();return true;}
 #endif
-            }
+            m_dragging=true;
             QApplication::setOverrideCursor(Qt::ClosedHandCursor);
             auto *badge=new QLabel("Move files (Ctrl: copy)",m_source->window());m_dragBadge=badge;
             badge->setAttribute(Qt::WA_TransparentForMouseEvents);badge->setStyleSheet("background:#eeeeee;color:#222;padding:5px;border:1px solid #777;");badge->adjustSize();badge->show();}

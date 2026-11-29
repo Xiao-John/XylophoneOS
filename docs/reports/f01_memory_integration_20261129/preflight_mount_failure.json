@@ -1,0 +1,14 @@
+{
+  "suite": "foundation_memory_display",
+  "status": "failed",
+  "profiles": [],
+  "not_run": [
+    "hardware",
+    "SMP",
+    "alternate_display_backends",
+    "long_term_stress"
+  ],
+  "build_id": "8670d82667bcfbcc",
+  "source_and_artifact_binding_before": "passed",
+  "error": "Command '['git', 'rev-parse', 'HEAD']' returned non-zero exit status 128."
+}

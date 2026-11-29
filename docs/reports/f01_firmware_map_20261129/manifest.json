@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "62df2547fa173dcef8c6d4ce11d6e2f9a56bacc2f643dba573446885cd15caca",
+    "host.log": "2eb584be6f9d315a97fffce7cfcdfab37e2c5c937c5ee583bd38c4e5807e577b",
+    "normalizer_000.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_010.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_020.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_030.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_040.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_050.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_060.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_070.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_080.serial.log": "d6b5dc282adebfcca11d1a9400d992310f8f0da6f884e6bccb3fffb9586e561b",
+    "normalizer_090.serial.log": "86e134fc409956f1b815d566b0e887323a78f101fa0c8a8eed6fa73988fccaf6",
+    "report.json": "42fb604aa54a66c637c871fcd9c71dabfb8c4a1eb334d48a9d3eaf6db35e442f"
+  }
+}

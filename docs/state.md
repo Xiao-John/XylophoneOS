@@ -1,5 +1,15 @@
 # XOS 当前状态（全局快照）
 
+## 2026-11-29 · F01 固件内存图保守规范化
+
+[PR #477](https://github.com/Xiao-John/XylophoneOS/pull/477) 为三条 BIOS 引导路径
+统一处理乱序、重叠与稀疏固件 RAM 图，保留区域优先，畸形输入及容量溢出停止引导。
+95 项生产 real-mode 例和 allocator/direct-map UBSan 通过；同一新构建 ISO 的
+1 GiB、5 GiB 客体验收通过，包含物理 4 GiB 页面、显示恢复及精确资源回收。
+[实现与边界](work_log/b9ba6441_f01_firmware_map.md) ·
+[独立整机证据](reports/f01_memory_integration_20261129/README.md)。
+UEFI、实际云实例、物理硬件及 SMP 未由这些结果覆盖。
+
 ## 2026-11-29 · xypm 的 GHCR 发版与频道发现
 
 CI 从锁定输入重建并发布 jq、Lua、lz4、zstd 的 `r5` 到各自的 Public GHCR 仓库。

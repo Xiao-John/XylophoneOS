@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "status": "host_passed_guest_not_run",
+  "recorded_utc": "2026-11-29T16:20:19.224057+00:00",
+  "source_commit": "2113b9c002022c6f354788bf1269f24cbc85c02d",
+  "source_tree": "d92fdab23852368a10e25c33c7384f6cd5bb556b",
+  "base_commit": "3fb97f44628872eb8cfb2a20d8b470527fd11a9d",
+  "author": "Xiao-John <75989255+Xiao-John@users.noreply.github.com>",
+  "source_files": {
+    "src/user/services/boot_payload_source.hpp": {
+      "sha256": "2f8e31928222cf4a3c76ae7b7c5fc1b5556e0d4a83de72a4e1f8d7c49a227883",
+      "git_blob": "2df30e5142ec0089a4357e4decf895f5c63fd530"
+    },
+    "src/user/services/file_ui.cpp": {
+      "sha256": "b2be7cd13c36800480c61bac4df27c902ed5ba34d5683ab297e603535b7a418d",
+      "git_blob": "beeaa46cbde72ba480d83500f0e842d962e4a0a0"
+    },
+    "tests/fixtures/boot_payload_source.cpp": {
+      "sha256": "bdeeeda363e6931c3c36f537c56d6d2ec2bce2302eb3d69b1b8de88e935bfde2",
+      "git_blob": "733e1f44af2092d90d20cb58f2de0de62ffc95c2"
+    }
+  },
+  "tools": {
+    "cxx": "c++ (Debian 14.2.0-19) 14.2.0",
+    "python": "Python 3.12.14"
+  },
+  "tests": [
+    {
+      "name": "production_reader_ordinary",
+      "argv": [
+        "python3",
+        "-u",
+        "tests/boot_payload_source_host.py",
+        "--out",
+        "build/f03_window_host_ordinary"
+      ],
+      "exit_code": 0,
+      "log": "reader_ordinary.log"
+    },
+    {
+      "name": "production_reader_ubsan",
+      "argv": [
+        "python3",
+        "-u",
+        "tests/boot_payload_source_host.py",
+        "--sanitize",
+        "--out",
+        "build/f03_window_host_ubsan"
+      ],
+      "exit_code": 0,
+      "log": "reader_ubsan.log"
+    },
+    {
+      "name": "boot_disk_host",
+      "argv": [
+        "python3",
+        "-u",
+        "tests/boot_disk_host.py"
+      ],
+      "exit_code": 0,
+      "passed_tests": 9,
+      "log": "boot_disk_host.log"
+    }
+  ],
+  "reader_observations": {
+    "payload_bytes": 41943373,
+    "shared_window_bytes": 3584,
+    "windows_each_hash_or_copy_pass": 11703,
+    "last_window_bytes": 3405,
+    "one_transport_read_each_full_window": true,
+    "all_copied_bytes_equal": true,
+    "complete_admission_and_copy_sha256_equal": true,
+    "unaligned_larger_request_bytes": 7185,
+    "unaligned_larger_request_offset": 511,
+    "unaligned_larger_request_transport_calls": 3,
+    "prior_short_read_rejection_release_ram_cases_retained_and_passed": true
+  },
+  "review": {
+    "diff_check_passed": true,
+    "index_public_path_scan": {
+      "status": "PUBLIC_READY",
+      "files_selected": 3,
+      "files_scanned": 3,
+      "findings": []
+    }
+  },
+  "unchanged_runner": {
+    "path": "tests/streamed_boot_guest.py",
+    "sha256": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b",
+    "payload_bytes": 41943373,
+    "install_timeout_seconds": 900
+  },
+  "not_run": [
+    "target_system_build_for_this_commit",
+    "QEMU_guest_for_this_commit",
+    "measured_runtime_speedup"
+  ],
+  "notes": [
+    "Only the three listed source/test files are committed. No public report, documentation or historical evidence was changed.",
+    "The original final_combined 259b4b96 Virtio 900-second installation timeout remains a failure and is not replaced by these host results.",
+    "Static copy data RPC count changes from 33113 to 23406; this is a code-path calculation, not a measured guest speedup.",
+    "The boot disk host suite inputs were unchanged by the final additional reader window assertion."
+  ]
+}

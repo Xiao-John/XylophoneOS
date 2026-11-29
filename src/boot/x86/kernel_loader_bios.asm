@@ -273,6 +273,7 @@ load_kernel32:
     jz .fail
 
     mov eax, 16
+    xor edx, edx
     mov edi, 0x2000
     call cd_read_one
     jc .fail
@@ -308,6 +309,7 @@ load_kernel32:
     call check_extent
     jc .fail
     mov edi, 0x2800
+    xor edx, edx
     mov dword [cd_error_message], read_error
     call cd_read_one
     jc .fail
@@ -444,6 +446,7 @@ allocate_payload:
 ; are bounded independently of file size and validated before writing RAM.
 load_elf:
     xor eax, eax
+    xor edx, edx
     mov ecx, 64
     mov edi, 0x4000
     call read_range
@@ -473,10 +476,12 @@ load_elf:
     mov [elf_count], ecx
     imul ecx, 56
     mov eax, [0x4020]
-    cmp dword [0x4024], 0
-    jne .bad
+    mov edx, [0x4024]
+    test edx, edx
+    jnz .headers_offset_ok
     cmp eax, 64
     jb .bad
+.headers_offset_ok:
     mov edi, 0x4000
     call read_range
     jc .bad
@@ -486,8 +491,7 @@ load_elf:
 .validate:
     cmp dword [ebp], 1
     jne .next_header
-    mov eax, [ebp + 12]
-    or eax, [ebp + 20]
+    mov eax, [ebp + 20]
     or eax, [ebp + 28]
     or eax, [ebp + 36]
     or eax, [ebp + 44]
@@ -506,12 +510,16 @@ load_elf:
     cmp edx, kernel_memory_end
     ja .bad
     mov ecx, [ebp + 8]
-    cmp ecx, [cd_file_size]
-    ja .bad
     mov esi, [cd_file_size]
+    mov edi, [cd_file_size + 4]
     sub esi, ecx
+    sbb edi, [ebp + 12]
+    jc .bad
+    test edi, edi
+    jnz .file_bounds_ok
     cmp [ebp + 32], esi
     ja .bad
+.file_bounds_ok:
     mov esi, [ebp + 48]
     test esi, esi
     jz .aligned
@@ -581,6 +589,7 @@ load_elf:
     cmp dword [ebp], 1
     jne .next_load
     mov eax, [ebp + 8]
+    mov edx, [ebp + 12]
     mov ecx, [ebp + 32]
     mov edi, [ebp + 24]
     call read_range
@@ -605,24 +614,31 @@ load_elf:
     stc
     ret
 
-; EAX=byte offset, ECX=length, EDI=destination. Preserve all registers.
+; EDX:EAX=byte offset, ECX=length, EDI=destination. Preserve all registers.
+; Source extents are u64 even though each bounded destination remains below 4G.
 read_range:
     pushad
-    cmp eax, [cd_file_size]
+    mov esi, [cd_file_size]
+    mov ebx, [cd_file_size + 4]
+    sub esi, eax
+    sbb ebx, edx
+    jc .bad
+    test ebx, ebx
+    jnz .bounds_ok
+    cmp ecx, esi
     ja .bad
-    mov edx, [cd_file_size]
-    sub edx, eax
-    cmp ecx, edx
-    ja .bad
+.bounds_ok:
     mov [range_offset], eax
+    mov [range_offset + 4], edx
     mov [range_remaining], ecx
     mov [range_destination], edi
 .next:
     cmp dword [range_remaining], 0
     je .done
     mov eax, [range_offset]
-    shr eax, 11
-    xor edx, edx
+    mov edx, [range_offset + 4]
+    shrd eax, edx, 11
+    shr edx, 11
     add eax, [cd_file_lba]
     adc edx, [cd_file_lba + 4]
     jc .bad
@@ -639,6 +655,7 @@ read_range:
     mov ecx, [range_remaining]
 .amount:
     add [range_offset], ecx
+    adc dword [range_offset + 4], 0
     sub [range_remaining], ecx
     add esi, 0x2000
     mov edi, [range_destination]
@@ -765,15 +782,17 @@ check_ram:
 read_file:
     mov dword [cd_error_message], read_error
 .next:
-    cmp dword [cd_file_sectors], 0
-    je .done
+    mov eax, [cd_file_sectors]
+    or eax, [cd_file_sectors + 4]
+    jz .done
     mov eax, [cd_file_lba]
     mov edx, [cd_file_lba + 4]
     call cd_read_one
     jc .fail
     add dword [cd_file_lba], 1
     adc dword [cd_file_lba + 4], 0
-    dec dword [cd_file_sectors]
+    sub dword [cd_file_sectors], 1
+    sbb dword [cd_file_sectors + 4], 0
     jmp .next
 .done:
     clc
@@ -787,6 +806,8 @@ read_file:
 %else
 ; EAX=LBA, EDI=destination; EDI advances by 2048
 cd_read_one:
+    test edx, edx
+    jnz .fail
     mov [cd_lba], eax
     bswap eax
     mov [cd_packet + 2], eax
@@ -903,7 +924,7 @@ cd_payload_rounded: dd 0
 cd_payload_address: dd 0
 elf_count: dd 0
 elf_entry_found: dd 0
-range_offset: dd 0
+range_offset: dq 0
 range_remaining: dd 0
 range_destination: dd 0
 %ifdef bios_disk_transport
@@ -921,8 +942,8 @@ cd_lba: dd 0
 cd_root_lba: dd 0
 cd_root_size: dd 0
 cd_file_lba: dq 0
-cd_file_size: dd 0
-cd_file_sectors: dd 0
+cd_file_size: dq 0
+cd_file_sectors: dq 0
 cd_dash_lba: dd 0
 cd_dash_size: dd 0
 cd_kernel_name:

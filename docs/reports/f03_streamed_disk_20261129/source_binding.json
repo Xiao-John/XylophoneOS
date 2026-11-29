@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "target_build_source_checkpoint": "be205d05eb0cf41288f0766549f6ca4e1139de37",
+  "streamed_guest_runner_checkpoint": "8c222b3ef8eac922a4e0724fd4afe7894eadc397",
+  "streamed_guest_runner_sha256": "1b1e54da53cc58ede837b681fc00c71344c68430d5ff19a14e8c7a2261f38dd6",
+  "image_publisher_checkpoint": "71fed42f",
+  "image_publisher_sha256": "e554a6941e982d6dab0f6d36a7335e054b9069f697b0dcc58fc12f4b41e5256a",
+  "source_files": {
+    "src/boot/x86/kernel_loader_bios.asm": "a277a6aec823aa2264a370a26bb8349e015dd5d005947d7420419876ea8c1e33",
+    "src/boot/x86/disk_loader.inc": "0eb328eb19c947c508438093a15c25a8f929d14edc8ceee86babccf2b303888b",
+    "src/boot/x86/disk_reader.inc": "757edfb2008745b1ec99e8e1495182641c54008594c0d2daf22097484dbc1d39",
+    "src/user/services/boot_payload_source.hpp": "c832aeb085a975fb41623285e213538bd2a67967da19d48895ca580773e09c74",
+    "src/user/services/file_ui.cpp": "49db159d22bbd18258791e9ce02d474401e30a8bc882cb4fc05630a3738e6404",
+    "scripts/make_boot_disk.py": "e554a6941e982d6dab0f6d36a7335e054b9069f697b0dcc58fc12f4b41e5256a",
+    "tests/boot_disk_host.py": "9117c693515ee705aa8ce7aa55c07d21ba842e2dffaf639a2552054647c85c96",
+    "tests/boot_payload_source_host.py": "92cda0b5defea57a9248a82b32a501e981359c0cba19b72d16b0e9bf373db245",
+    "tests/fixtures/boot_payload_source.cpp": "d29ad4050a046b8c682e00c622cad63e8ca47771692dc4d88896ce5c7357cd11",
+    "tests/boot_disk_guest.py": "9c82b68ff51db83dbabea20fb5e2fbb2f5b2d3e1542c73a25a0463e038f582a5",
+    "tests/iso_file_kernel_smoke.py": "0f19e3efc9e6917fd66a4df478456a2bb92f0118f816486b93653e06e012c26a"
+  },
+  "source_scope": "Ordinary target artifacts were fully rebuilt at the recorded build checkpoint. Later edits to make_boot_disk.py and boot_disk_host.py affect only the host publisher and its directed tests; target loader/kernel/service sources remain identical. Backend selector extension 3372aad1 is not part of this ATA runner execution and awaits separate integrated Virtio qualification.",
+  "actual_backend": "ATA primary-master single disk; supplemental EDD firmware boots use both Virtio identities without claiming Virtio Files here.",
+  "commands": [
+    "python3 scripts/build.py --output-dir build/f03_final/system",
+    "python3 tests/boot_disk_host.py",
+    "python3 tests/boot_payload_source_host.py --sanitize",
+    "env TMPDIR=\"${PWD}/build/f03_final\" XOS_QMP_TRANSPORT=pipe python3 tests/streamed_boot_guest.py --system build/f03_final/system --output build/f03_guest_complete",
+    "env TMPDIR=\"${PWD}/build/f03_final\" XOS_QMP_TRANSPORT=pipe python3 tests/boot_disk_guest.py --system build/f03_final/system --output build/f03_legacy --payload build/f03_final/system/user_hello.elf",
+    "env TMPDIR=\"${PWD}/build/f03_final\" XOS_QMP_TRANSPORT=pipe python3 tests/iso_file_kernel_smoke.py --report build/f03_final/optical_report.json"
+  ],
+  "optical_artifact_access": "Unchanged test reads default build symlinks into build/f03_final/system.",
+  "reference_ram_encoding": {
+    "format": "lowercase hex of exact 128-byte guest physical RAM dump",
+    "original_bytes": 128,
+    "original_sha256": "2f3ec9311e6e8db118f667822c5040afb40498a53c221b8fc1eebfc26b58de54"
+  },
+  "receipt_semantics": "The image receipt is the unchanged pre-validation built_unverified record; the enclosing guest checks qualify that constructed image and its subsequent filesystem changes.",
+  "development_failure": "An earlier runner passed installation/execution/cold boot, then its corruption setup tried CREATE_NEW on an existing file (FatFs ERR8). It was corrected to remove only that disposable fixture source before import. The full corrected six-check runner subsequently passed.",
+  "development_performance": "The initial 512-byte reader run was intentionally stopped after source hash validation during installation. A fixed native Files response-size window replaced it, followed by the recorded full ordinary target rebuild and full guest run.",
+  "command_representation": "Portable reproduction commands from the repository root; TMPDIR expands to the same isolated build directory used by the SDK work mount."
+}

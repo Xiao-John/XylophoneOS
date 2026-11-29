@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "status": "passed",
+  "scope": "BIOS_EDD_kernel_transport",
+  "system_manifest_sha256": "95ae1b1e7e100c9139adb3062ed0a38c49764fc1a00e347dd4b105a8972ec020",
+  "system_build_id": "873bcdcae8996aa9",
+  "kernel_sha256": "902c369c0ee974aef5ba1344b4309074f73a31ea072e11dfd1b3e2a967d1d53a",
+  "loader_sha256": "04b63575d60a8b51ecf976ce489fe736024ae11405e2906ebb7f4d6a1f5a9384",
+  "transport_overlay": null,
+  "checks": [
+    {
+      "name": "no_optical_disk_boot_and_large_dynamic_payload",
+      "passed": true,
+      "bytes": 41943373,
+      "physical": "0x38c000"
+    },
+    {
+      "name": "payload_exact_hash_and_kernel_readonly_nx",
+      "passed": true,
+      "payload_sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "pte": "0x8000000000134021"
+    },
+    {
+      "name": "firmware_transport_virtio",
+      "passed": true
+    },
+    {
+      "name": "firmware_transport_virtio-transitional",
+      "passed": true
+    },
+    {
+      "name": "reject_unknown_version",
+      "passed": true
+    },
+    {
+      "name": "reject_source_outside_disk",
+      "passed": true
+    },
+    {
+      "name": "reject_overlapping_sources",
+      "passed": true
+    },
+    {
+      "name": "reject_image_capacity",
+      "passed": true
+    },
+    {
+      "name": "reject_layout_mismatch",
+      "passed": true
+    },
+    {
+      "name": "reject_reserved_field",
+      "passed": true
+    },
+    {
+      "name": "reject_oversized_ram_module",
+      "passed": true
+    },
+    {
+      "name": "reject_writable_executable_segment",
+      "passed": true
+    }
+  ],
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "SMP",
+    "kernel_relocation",
+    "single_disk_files_partition"
+  ],
+  "image_receipt": {
+    "version": 1,
+    "status": "built_unverified",
+    "profile": "bios_edd_xosboot1",
+    "system_build_id": "873bcdcae8996aa9",
+    "system_manifest_sha256": "95ae1b1e7e100c9139adb3062ed0a38c49764fc1a00e347dd4b105a8972ec020",
+    "image": {
+      "bytes": 44040192,
+      "sha256": "88d679a6ca69fc021eba8c52205f27b32b502878356fb2ae1836094f2eccb160"
+    },
+    "kernel": {
+      "offset": 1048576,
+      "bytes": 1029976,
+      "sha256": "902c369c0ee974aef5ba1344b4309074f73a31ea072e11dfd1b3e2a967d1d53a"
+    },
+    "payload": {
+      "offset": 2078720,
+      "bytes": 41943373,
+      "sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "file_backed": false,
+      "path": null
+    },
+    "data_partition": null,
+    "header_sha256": "6bf6f34f96423a183c143ad5ad609e0b3b77eb41939c828293ab5fa2e37b6c66",
+    "not_run": [
+      "guest_boot",
+      "files_persistence",
+      "cloud_instance",
+      "uefi"
+    ]
+  }
+}

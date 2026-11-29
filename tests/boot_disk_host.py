@@ -31,6 +31,15 @@ class boot_disk_tests(unittest.TestCase):
         self.assertEqual(sum(struct.unpack('<128I', value)) & 0xffffffff, 0)
         self.assertEqual(value[56:64] + value[104:120] + value[124:], bytes(412))
 
+    def test_full_width_kernel_source_length(self):
+        offset, length = 3 << 40, (5 << 30) + 7
+        value = disk.header(disk.aligned(offset + length), offset, length, 0, 0, LAYOUT)
+        self.assertEqual(struct.unpack_from('<Q', value, 32)[0], length)
+        with self.assertRaises(ValueError):
+            disk.header(disk.aligned(offset + length) - 2048, offset, length, 0, 0, LAYOUT)
+        with self.assertRaises(ValueError):
+            disk.header(0xfffffffffffff800, offset, 0xfffffffffffff800, 0, 0, LAYOUT)
+
     def test_range_and_layout_rejections(self):
         base = [0x1000000, 0x100000, 0x200000, 0x300000, 0x100000, LAYOUT]
         bad = ((0, 0xffffffffffffffff), (1, 0x4000), (1, 0x100001),
@@ -160,6 +169,42 @@ class boot_disk_tests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b'keep-original')
             self.assertFalse(list(root.glob('disk.img.*.tmp')))
 
+    def test_single_disk_partition_and_stream_reference(self):
+        from xypm_image import Disk
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            system, output, payload = root / 'system', root / 'disk.img', root / 'payload'
+            self.system(system)
+            payload.write_bytes(b'\x7fELF' + bytes(range(256)) * 1024 + b'end')
+            receipt = disk.build(system, output, payload, data_mib=512, stream_payload=True)
+            with output.open('rb') as stream:
+                mbr = stream.read(512)
+                self.assertEqual(mbr[446:450], b'\x80\xfe\xff\xff')
+                self.assertEqual(mbr[450], 0x0c)
+                self.assertEqual(mbr[462:510], bytes(48))
+                start, length = struct.unpack_from('<II', mbr, 454)
+                self.assertEqual(start * 512, receipt['data_partition']['offset'])
+                self.assertEqual(length * 512, 512 << 20)
+                value = stream.read(512)
+                self.assertEqual(struct.unpack_from('<I', value, 8)[0], 2)
+                self.assertEqual(struct.unpack_from('<QQQ', value, 40), (0, 128, 1))
+                self.assertEqual(sum(struct.unpack('<128I', value)) & 0xffffffff, 0)
+                reference = value[128:256]
+                self.assertEqual(reference[:8], b'XOSBREF1')
+                self.assertEqual(reference[32:64].hex(), disk.digest(payload))
+                self.assertEqual(reference[64:].rstrip(b'\0').decode(), disk.REFERENCE_PATH)
+                stream.seek(start * 512 + 28)
+                self.assertEqual(struct.unpack('<I', stream.read(4))[0], start)
+                stream.seek(receipt['kernel']['offset'])
+                self.assertEqual(stream.read(4), b'\x7fELF')
+            with Disk(output, root) as filesystem:
+                self.assertEqual(disk.digest(filesystem.export(disk.REFERENCE_PATH)), disk.digest(payload))
+                filesystem.command('mkdir', '/persist')
+                filesystem.command('import', '/persist/probe.bin', payload)
+                filesystem.command('sync')
+            with Disk(output, root, read_only=True) as filesystem:
+                self.assertEqual(disk.digest(filesystem.export('/persist/probe.bin')), disk.digest(payload))
+            self.assertTrue(receipt['payload']['file_backed'])
 
 
 if __name__ == '__main__':

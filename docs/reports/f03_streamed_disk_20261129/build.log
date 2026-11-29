@@ -1,0 +1,2 @@
+ISO /work/build/f03_final/system/xos-install.iso sectors=541 boot_sectors=34 boot_bytes=17408 kernel_bytes=0
+Built xos-install.iso + real_mode.img | 873bcdcae8996aa9 | kernel 984288 bytes

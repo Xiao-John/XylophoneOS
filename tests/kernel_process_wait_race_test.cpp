@@ -162,6 +162,16 @@ void generic_endpoint(bool sending = false) {
     endpoints[0].receiver_pid = sending ? 2 : 1;
     endpoints[0].pending = sending;
 }
+void file_reply_endpoint(bool pending = false) {
+    generic_endpoint();
+    endpoints[0].generic = false;
+    endpoints[0].session_response = true;
+    endpoints[0].owner_pid = current->pid;
+    endpoints[0].pending = pending;
+    files_pid = 2;
+    tasks[1].block_access = true;
+    current->recv_handle = current->session_response_handle = 42;
+}
 void deadline_tests() {
     interrupt_frame frame{};
     for (bool sending : {false, true}) {
@@ -227,6 +237,86 @@ void deadline_tests() {
     assert(endpoints[0].pending && schedules == 0);
     assert(wait_ipc(frame, ipc_wait_mode::receive_until, 200) == process_error_denied);
     std::puts("PASS IPC deadlines: legacy indefinite and Files-only deadline precedence stay unchanged");
+
+    file_reply_endpoint(true);
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    assert(schedules == 0 && endpoints[0].pending);
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    assert(schedules == 1 && current_thread->state == thread_state::blocked &&
+           current_thread->wait_kind == thread_wait_kind::ipc_receive &&
+           current_thread->wait_target == 42 &&
+           current_thread->deadline_ns == thread_deadline_infinite);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    assert(current_thread->state == thread_state::blocked);
+    // Model the queue publication, then run the exact production wake routine
+    // used by ipc_send for a session response. Waiting must not consume it.
+    endpoints[0].pending = true;
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(current_thread->state == thread_state::ready &&
+           current_thread->wait_kind == thread_wait_kind::none &&
+           current_thread->wait_target == 0 && static_cast<i64>(frame.rax) == 0 &&
+           endpoints[0].pending);
+    expire_waiters();
+    wake_ipc_waiters(42, pipe_error_broken, thread_wait_kind::ipc_receive);
+    assert(static_cast<i64>(frame.rax) == 0 && endpoints[0].pending);
+    std::puts("PASS Files reply infinity: full-width wait, readiness and production reply wake preserve queue and complete once");
+
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    finish_task(&tasks[1], process_outcome::exited, 0);
+    assert(current_thread->state == thread_state::ready &&
+           current_thread->wait_kind == thread_wait_kind::none &&
+           static_cast<i64>(frame.rax) == pipe_error_broken && !endpoints[0].pending);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(static_cast<i64>(frame.rax) == pipe_error_broken);
+    std::puts("PASS Files reply infinity: service exit wakes broken once without a fabricated reply");
+
+    for (unsigned scenario = 0; scenario < 7; ++scenario) {
+        file_reply_endpoint(true);
+        if (scenario == 0) endpoints[0].session_response = false;
+        if (scenario == 1) endpoints[0].owner_pid = 2;
+        if (scenario == 2) current->recv_handle = 43;
+        if (scenario == 3) current->session_response_handle = 43;
+        if (scenario == 4) endpoints[0].sender_pid = 3;
+        if (scenario == 5) endpoints[0].receiver_pid = 3;
+        if (scenario == 6) endpoints[0].used = false;
+        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) ==
+               process_error_denied);
+        assert(schedules == 0 && endpoints[0].pending);
+    }
+    file_reply_endpoint(true);
+    assert(wait_ipc(frame, ipc_wait_mode::try_send, 0) == process_error_denied);
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, 0) == process_error_invalid);
+    assert(schedules == 0 && endpoints[0].pending);
+    std::puts("PASS Files reply infinity: authenticated owner, route, direction and Files source remain mandatory");
+
+    for (unsigned scenario = 0; scenario < 5; ++scenario) {
+        file_reply_endpoint();
+        if (scenario == 0) tasks[1].state = task_state::dead;
+        if (scenario == 1) tasks[1].closing = true;
+        if (scenario == 2) tasks[1].state = task_state::building;
+        if (scenario == 3) tasks[1].block_access = false;
+        if (scenario == 4) tasks[1].pid = 3;
+        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == pipe_error_broken);
+        assert(schedules == 0 && !endpoints[0].pending);
+    }
+    std::puts("PASS Files reply infinity: absent, dead, closing, building or unauthenticated service never blocks");
+
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    finish_task(current, process_outcome::killed, -9);
+    assert(current_thread->state == thread_state::dead &&
+           current_thread->wait_kind == thread_wait_kind::none);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(current_thread->state == thread_state::dead &&
+           current_thread->wait_kind == thread_wait_kind::none);
+    std::puts("PASS Files reply infinity: client cancellation clears the wait and late wake cannot revive it");
 }
 #endif
 }

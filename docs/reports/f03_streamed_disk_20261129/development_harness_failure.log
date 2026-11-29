@@ -1,0 +1,18 @@
+PASS no_optical_and_only_128_byte_boot_reference
+Progress: complete source hash verified (initial)
+PASS streamed_install_exact_hash_and_execution
+Progress: complete source hash verified (cold)
+PASS cold_boot_persisted_execution
+Traceback (most recent call last):
+  File "/work/tests/streamed_boot_guest.py", line 212, in <module>
+    main()
+    ~~~~^^
+  File "/work/tests/streamed_boot_guest.py", line 173, in main
+    filesystem.command('import', disk.REFERENCE_PATH, changed)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/scripts/xypm_image.py", line 145, in command
+    require(result[0] in ('OK','MISSING'), 'FatFs operation failed: '+str(args[0])+' '+str(result))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/scripts/xypm_format.py", line 30, in require
+    raise PackageError(message)
+xypm_format.PackageError: FatFs operation failed: import ['ERR', '8']

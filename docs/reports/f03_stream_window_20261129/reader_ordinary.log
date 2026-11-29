@@ -1,0 +1,2 @@
+PASS boot_payload_source: 41943373 bytes, 11703 single-read windows per pass, 3405-byte tail
+PASS boot_payload_source: pinned bounded reads, reference rejection, SHA binding, release and legacy RAM

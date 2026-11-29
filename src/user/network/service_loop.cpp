@@ -136,8 +136,8 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
 #endif
     ipc_v1_feature_query features{};
     const u64 page_features = static_cast<u64>(ipc_v1_feature::bulk_grant) |
-        static_cast<u64>(ipc_v1_feature::grant_release);
-    if (!ipc_v1::query_features(features, false, true) &&
+        static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
+    if (!ipc_v1::query_features(features, false, true, true) &&
         (features.supported_features & page_features) == page_features)
         core.enable_readiness_pages();
     result = sdk::ipc_name_publish(net2::service_name);

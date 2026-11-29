@@ -1,12 +1,22 @@
 # XOS 当前状态（全局快照）
 
-## 2026-11-29 · Daybreak 安全修复正在验收
+## 2026-11-29 · Daybreak 七项安全修复验收完成
 
-宿主 SDK 独立信任、newlib 固定来源与有界归档处理已实现，定向宿主回归通过。
-严格隔离 CI 和桌面、IPC、发布流程的整合验收继续进行，尚不宣告本轮全部完成。
+[PR #471](https://github.com/Xiao-John/XylophoneOS/pull/471)、
+[#472](https://github.com/Xiao-John/XylophoneOS/pull/472)、
+[#473](https://github.com/Xiao-John/XylophoneOS/pull/473) 与
+[#470](https://github.com/Xiao-John/XylophoneOS/pull/470) 覆盖宿主 SDK 独立信任与隔离、
+固定来源和有界归档、发布权限交接、明确桌面准入、hello 回收，以及 IPC 接收同意、
+完成回执和持有者本地释放。新 IPC 能力显式查询，旧跨进程调用方须迁移接收许可。
 
-[修复范围与验证边界](work_log/da1f3089_host_sdk_supply_chain.md) ·
-[宿主输入准入契约](contracts/host_sdk_source_admission.md)
+定向宿主与严格实际隔离 CI 通过；跨 runner 交接使用无执行占位资产单独验收。
+真实 Interactium、Pumpkin 独立启动流程、Aurora 静态 launcher，以及 IPC 委托、
+生命周期和持有者释放子集通过。匹配新静态 glibc SDK 的 Net2 子集通过实际 TCP、
+配额恢复、并发关闭、VMA 释放与窗口恢复检查。旧证据保留原执行身份。
+
+完整 Qt/Mobius UI、动态 PT_INTERP 控制组合、WebKit 上游重建与客体、SMP、物理
+硬件和新 Release 不由本轮结果推导。实现与验证边界见
+[安全修复主题记录](history/security.md)。
 
 ## 2026-11-29 · F01–F09 底层扩充验收完成
 

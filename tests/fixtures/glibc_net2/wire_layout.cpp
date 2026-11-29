@@ -59,3 +59,10 @@ static_assert(xos_net2_readiness_bind == static_cast<unsigned>(xos::net2::operat
 static_assert(xos_net2_shutdown_read == static_cast<unsigned>(xos::net2::operation::shutdown_read));
 static_assert(xos_net2_cap_readiness_page == xos::net2::capability_readiness_page);
 static_assert(xos_net2_ready_read_closed == xos::net2::ready_read_closed);
+
+#include <xos/ipc_v1_abi.hpp>
+static_assert(sizeof(xos_net2_delegation_authorize) == sizeof(xos::ipc_v1_delegation_authorize));
+static_assert(__builtin_offsetof(xos_net2_delegation_authorize, authorization_id) ==
+              __builtin_offsetof(xos::ipc_v1_delegation_authorize, authorization_id));
+static_assert(__builtin_offsetof(xos_net2_delegation_authorize, handle_out) ==
+              __builtin_offsetof(xos::ipc_v1_delegation_authorize, handle_out));

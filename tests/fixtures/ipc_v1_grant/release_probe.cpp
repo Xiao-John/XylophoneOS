@@ -149,7 +149,13 @@ int child(u64 handle, const char* mode) {
         require(ipc_v1::grant_release(handle) == invalid_handle, "foreign-release-denied"); return 0;
     }
     ipc_channel channel{}; require(!sdk::ipc_name_connect(name, channel), "child-connect");
+    u64 parent = 0, permission = 0;
+    require(!sdk::ipc_endpoint_peer(channel.receive, parent) && parent, "consent-authenticated-parent");
+    require(!ipc_v1::delegation_authorize(parent, ipc_v1_object_kind::grant, 1, permission, handle), "consent-grant");
+    send(channel, 0);
     require(receive(channel) == 1, "delegate-barrier");
+    u64 received = 0;
+    require(!ipc_v1::delegation_finish(permission, received) && received == handle, "consent-receipt");
     u64 id = 0, length = 0;
     require(ipc_v1::grant_map(handle, arena, ipc_v1_grant_access::read_write, id, length) ==
             static_cast<i64>(ipc_v1_error::denied), "delegate-write-denied");
@@ -185,8 +191,9 @@ void cross_process(const char* mode) {
         process_status status{}; require(!sdk::wait(child_pid, status) && status.code == 0, "foreign-child");
         readable(arena); require(!ipc_v1::grant_release(handle), "foreign-cannot-revoke"); return;
     }
-    u64 delegated = 0; require(!ipc_v1::grant_delegate(handle, child_pid, 1, delegated) && delegated == handle, "delegate");
     ipc_channel channel{}; require(!sdk::ipc_name_accept(channel), "accept");
+    require(receive(channel) == 0, "consent-barrier");
+    u64 delegated = 0; require(!ipc_v1::grant_delegate(handle, child_pid, 1, delegated) && delegated == handle, "delegate");
     send(channel, 1); require(receive(channel) == 1, "child-mapped");
     const auto before = budget();
     if (sdk::equal(mode, "owner_exit")) {

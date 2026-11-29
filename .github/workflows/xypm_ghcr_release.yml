@@ -1,126 +1,282 @@
 name: XYPm public GHCR release
-on:
+'on':
   push:
-    tags: ['xypm-release-r*']
-
+    tags:
+    - xypm-release-r*
 permissions:
   contents: read
-
 concurrency:
   group: xypm-public-ghcr-release
   cancel-in-progress: false
-
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   candidate:
     runs-on: ubuntu-22.04
     timeout-minutes: 100
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.pack.outputs.manifest_sha256 }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Prepare checksum-locked sources and toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bubblewrap zstd
-          python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build
-      - name: Build the matching glibc SDK, packages, and installer
-        run: |
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - name: Prepare checksum-locked sources and toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap zstd
+        python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --source-commit "$GITHUB_SHA"
+    - name: Build the matching glibc SDK, packages, and installer
+      run: |
+        set -euo pipefail
+        [[ "$GITHUB_REF_NAME" =~ ^xypm-release-r([1-9][0-9]{0,8})$ ]]
+        revision="${BASH_REMATCH[1]}"
+        ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^xypm-release-r([1-9][0-9]{0,8})$ ]]
-          revision="${BASH_REMATCH[1]}"
-          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
-            set -euo pipefail
-            cd /work
-            export XOS_RELEASE_REVISION="$1"
-            export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
-            python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build
-          ' xypm-build "$revision"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xypm-ghcr-candidate
-          path: ghcr-build/candidate/
-          if-no-files-found: error
-
-  publish:
-    needs: candidate
+          cd /work
+          export XOS_RELEASE_REVISION="$1"
+          export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
+          python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build --source-commit "$2"
+        ' xypm-build "$revision" "$GITHUB_SHA"
+    - name: Bind candidate data to this run
+      id: pack
+      run: python3 scripts/xypm_ghcr_handoff.py pack-candidate --source ghcr-build/candidate --directory "$RUNNER_TEMP/xypm-candidate-transfer"
+    - name: Transfer exact candidate data
+      id: transfer
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/xypm-candidate-transfer
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
+  stage:
     runs-on: ubuntu-22.04
     timeout-minutes: 100
     permissions:
       contents: read
+      actions: read
       packages: write
+    needs:
+    - candidate
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.stage.outputs.manifest_sha256 }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - uses: oras-project/setup-oras@v1
-        with:
-          version: '1.3.0'
-      - uses: actions/download-artifact@v4
-        with:
-          name: xypm-ghcr-candidate
-          path: candidate
-      - name: Validate the candidate and prepare the acceptance toolchain
-        run: |
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+      with:
+        version: 1.3.0
+    - name: Authenticate data and stage immutable public candidates
+      id: stage
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_CANDIDATE_ID: ${{ needs.candidate.outputs.artifact_id }}
+        EXPECTED_CANDIDATE_ZIP_SHA256: ${{ needs.candidate.outputs.artifact_sha256 }}
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py stage --directory "$RUNNER_TEMP/xypm-stage"
+    - name: Transfer exact staged data
+      id: transfer
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-staged-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/xypm-stage/transfer
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
+  qualify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    needs:
+    - candidate
+    - stage
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.qualify.outputs.manifest_sha256 }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - name: Receive authenticated qualify inputs
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_CANDIDATE_ID: ${{ needs.candidate.outputs.artifact_id }}
+        EXPECTED_CANDIDATE_ZIP_SHA256: ${{ needs.candidate.outputs.artifact_sha256 }}
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+        EXPECTED_STAGED_ID: ${{ needs.stage.outputs.artifact_id }}
+        EXPECTED_STAGED_ZIP_SHA256: ${{ needs.stage.outputs.artifact_sha256 }}
+        EXPECTED_STAGED_MANIFEST_SHA256: ${{ needs.stage.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py receive-required --role qualify --directory xypm-inputs
+    - name: Prepare checksum-locked sources and toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap zstd
+        python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --source-commit "$GITHUB_SHA"
+    - name: Restore and verify the original candidate SDK
+      run: |
+        python3 scripts/build_xypm_ghcr_candidate.py unpack-sdk --bundle xypm-inputs/candidate --output candidate-sdk --source-commit "$GITHUB_SHA"
+    - name: Build both images before promotion and qualify all four packages
+      run: |
+        ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
           set -euo pipefail
-          (cd candidate && sha256sum --strict -c SHA256SUMS)
-          sudo apt-get update
-          sudo apt-get install -y bubblewrap zstd
-          python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build
-      - name: Stage immutable candidates in the independent public repositories
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
+          cd /work
+          export XOS_LWIP_SOURCE_ARCHIVE=/work/xypm-inputs/candidate/lwip.tar.xz
+          for config in catalog stable; do
+            python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch \
+              --net-static-profile xypm-inputs/staged/network.json --xypm-ghcr-catalog "xypm-inputs/staged/$config.json"
+          done
+          python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-catalog/xos-install.iso --system build/ghcr-system-catalog --bundle xypm-inputs/candidate --sdk candidate-sdk --source-commit "$1" --full-lifecycle \
+            --catalog xypm-inputs/staged/catalog.json --profile xypm-inputs/candidate/profile.json \
+            --xypm xypm-inputs/candidate/xypm.elf --ca xypm-inputs/candidate/ca.bin --output candidate-evidence
+        ' xypm-qualify "$GITHUB_SHA"
+    - name: Bind qualification and the prepromotion stable image
+      id: qualify
+      env:
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+        EXPECTED_STAGED_MANIFEST_SHA256: ${{ needs.stage.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py qualify --inputs xypm-inputs --catalog-system build/ghcr-system-catalog --stable-system build/ghcr-system-stable --report candidate-evidence/report.json --directory "$RUNNER_TEMP/xypm-qualified"
+    - name: Transfer exact qualified data
+      id: transfer
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-qualified-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/xypm-qualified/transfer
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
+  promote:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    needs:
+    - candidate
+    - stage
+    - qualify
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.promote.outputs.manifest_sha256 }}
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+      with:
+        version: 1.3.0
+    - name: Authenticate qualification and promote its exact digests
+      id: promote
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_CANDIDATE_ID: ${{ needs.candidate.outputs.artifact_id }}
+        EXPECTED_CANDIDATE_ZIP_SHA256: ${{ needs.candidate.outputs.artifact_sha256 }}
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+        EXPECTED_STAGED_ID: ${{ needs.stage.outputs.artifact_id }}
+        EXPECTED_STAGED_ZIP_SHA256: ${{ needs.stage.outputs.artifact_sha256 }}
+        EXPECTED_STAGED_MANIFEST_SHA256: ${{ needs.stage.outputs.manifest_sha256 }}
+        EXPECTED_QUALIFIED_ID: ${{ needs.qualify.outputs.artifact_id }}
+        EXPECTED_QUALIFIED_ZIP_SHA256: ${{ needs.qualify.outputs.artifact_sha256 }}
+        EXPECTED_QUALIFIED_MANIFEST_SHA256: ${{ needs.qualify.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py promote --directory "$RUNNER_TEMP/xypm-promote"
+    - name: Transfer exact promoted data
+      id: transfer
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-promoted-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/xypm-promote/transfer
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 7
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+    needs:
+    - candidate
+    - stage
+    - qualify
+    - promote
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - name: Receive authenticated smoke inputs
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EXPECTED_CANDIDATE_ID: ${{ needs.candidate.outputs.artifact_id }}
+        EXPECTED_CANDIDATE_ZIP_SHA256: ${{ needs.candidate.outputs.artifact_sha256 }}
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+        EXPECTED_STAGED_ID: ${{ needs.stage.outputs.artifact_id }}
+        EXPECTED_STAGED_ZIP_SHA256: ${{ needs.stage.outputs.artifact_sha256 }}
+        EXPECTED_STAGED_MANIFEST_SHA256: ${{ needs.stage.outputs.manifest_sha256 }}
+        EXPECTED_QUALIFIED_ID: ${{ needs.qualify.outputs.artifact_id }}
+        EXPECTED_QUALIFIED_ZIP_SHA256: ${{ needs.qualify.outputs.artifact_sha256 }}
+        EXPECTED_QUALIFIED_MANIFEST_SHA256: ${{ needs.qualify.outputs.manifest_sha256 }}
+        EXPECTED_PROMOTED_ID: ${{ needs.promote.outputs.artifact_id }}
+        EXPECTED_PROMOTED_ZIP_SHA256: ${{ needs.promote.outputs.artifact_sha256 }}
+        EXPECTED_PROMOTED_MANIFEST_SHA256: ${{ needs.promote.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py receive-required --role smoke --directory xypm-inputs
+    - name: Prepare checksum-locked sources and toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap zstd
+        python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --source-commit "$GITHUB_SHA"
+    - name: Restore and verify the original candidate SDK
+      run: |
+        python3 scripts/build_xypm_ghcr_candidate.py unpack-sdk --bundle xypm-inputs/candidate --output candidate-sdk --source-commit "$GITHUB_SHA"
+    - name: Restore the same stable system without rebuilding
+      run: python3 scripts/build_xypm_ghcr_candidate.py unpack-system --archive xypm-inputs/qualified/stable-system.tar --output build/ghcr-system-stable --source-commit "$GITHUB_SHA"
+    - name: Cold-read promoted zstd from the unchanged stable image
+      run: |
+        ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
           set -euo pipefail
-          printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          python3 scripts/release_xypm_ghcr.py stage --bundle candidate --output ghcr-stage \
-            --owner "${GITHUB_REPOSITORY_OWNER,,}" --source-url "https://github.com/$GITHUB_REPOSITORY" \
-            --ca-generation 20261129
-      - name: Prequalify all packages and build the deployed channel image
-        run: |
-          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
-            set -euo pipefail
-            cd /work
-            export XOS_LWIP_SOURCE_ARCHIVE=/work/candidate/lwip.tar.xz
-            for config in catalog stable; do
-              python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch \
-                --net-static-profile ghcr-stage/network.json --xypm-ghcr-catalog "ghcr-stage/$config.json"
-            done
-            sha256sum build/ghcr-system-stable/xos-install.iso > deployed-iso.sha256
-            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-catalog/xos-install.iso \
-              --catalog ghcr-stage/catalog.json --profile candidate/profile.json \
-              --xypm candidate/xypm.elf --ca candidate/ca.bin --output candidate-evidence
-          '
-      - name: Promote the tested versions and their profile channel
-        run: |
-          python3 scripts/release_xypm_ghcr.py promote --bundle candidate --output ghcr-stage \
-            --report candidate-evidence/report.json --image build/ghcr-system-catalog/xos-install.iso
-      - name: Install the promoted zstd from the unchanged deployed image
-        run: |
-          sha256sum -c deployed-iso.sha256
-          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
-            set -euo pipefail
-            cd /work
-            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-stable/xos-install.iso \
-              --catalog ghcr-stage/stable.json --expected ghcr-stage/catalog.json \
-              --package zstd --profile candidate/profile.json --xypm candidate/xypm.elf \
-              --ca candidate/ca.bin --output stable-evidence
-          '
-          sha256sum -c deployed-iso.sha256
-      - name: Preserve the release pins and guest results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xypm-ghcr-release-evidence
-          path: |
-            ghcr-stage/catalog.json
-            ghcr-stage/stable.json
-            ghcr-stage/versions.json
-            candidate-evidence/
-            stable-evidence/
-            deployed-iso.sha256
+          cd /work
+          python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-stable/xos-install.iso --system build/ghcr-system-stable --bundle xypm-inputs/candidate --sdk candidate-sdk --source-commit "$1" \
+            --catalog xypm-inputs/staged/stable.json --expected xypm-inputs/staged/catalog.json \
+            --package zstd --profile xypm-inputs/candidate/profile.json --xypm xypm-inputs/candidate/xypm.elf \
+            --ca xypm-inputs/candidate/ca.bin --output stable-evidence
+        ' xypm-smoke "$GITHUB_SHA"
+    - name: Verify smoke against authenticated prepromotion image
+      env:
+        EXPECTED_CANDIDATE_MANIFEST_SHA256: ${{ needs.candidate.outputs.manifest_sha256 }}
+        EXPECTED_STAGED_MANIFEST_SHA256: ${{ needs.stage.outputs.manifest_sha256 }}
+        EXPECTED_QUALIFIED_MANIFEST_SHA256: ${{ needs.qualify.outputs.manifest_sha256 }}
+        EXPECTED_PROMOTED_MANIFEST_SHA256: ${{ needs.promote.outputs.manifest_sha256 }}
+      run: python3 scripts/xypm_ghcr_handoff.py verify-smoke --inputs xypm-inputs --system build/ghcr-system-stable --report stable-evidence/report.json
+    - name: Preserve read-only smoke evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-smoke-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+        path: stable-evidence/
+        if-no-files-found: warn
+        retention-days: 7

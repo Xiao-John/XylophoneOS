@@ -53,9 +53,13 @@ def layout(directory, file, release_repository, source=None):
     return entry['digest']
 
 
-def oras(*args, capture=False, cwd=None):
+def oras(*args, capture=False, cwd=None, registry_config=None):
+    command = ['oras', *args]
+    if registry_config is not None:
+        require('--registry-config' not in args, 'duplicate registry configuration')
+        command += ['--registry-config', str(registry_config)]
     for attempt in range(5):
-        result = subprocess.run(['oras', *args], cwd=cwd,
+        result = subprocess.run(command, cwd=cwd,
                                 stdout=subprocess.PIPE if capture else None)
         if result.returncode == 0:
             return result.stdout
@@ -76,6 +80,7 @@ def anonymous_manifest(ref):
 
 
 def stage(args):
+    registry_config = getattr(args, 'registry_config', None)
     profile = load_json(args.bundle / 'profile.json')
     require(profile['id'] == PROFILE and profile['runtime_family'] == 'glibc', 'unexpected release profile')
     args.output.mkdir()
@@ -104,12 +109,14 @@ def stage(args):
         source_ref = source_repository + ':' + source_tag
         oras('push', '--artifact-type', source_type,
              '--annotation', 'org.opencontainers.image.created=1970-01-01T00:00:00Z',
-             source_ref, sources.name + ':' + source_type, cwd=sources.parent)
+             source_ref, sources.name + ':' + source_type, cwd=sources.parent,
+             registry_config=registry_config)
         source_layer, = json.loads(anonymous_manifest(source_ref))['layers']
         require(source_layer['digest'] == 'sha256:' + source_sha, 'public source archive differs')
         digest = layout(directory, file, args.source_url, 'oci://' + source_ref)
         candidate = 'ghcr.io/' + repository + ':candidate-' + digest[7:]
-        oras('cp', '--from-oci-layout', str(directory) + ':xpk', candidate)
+        oras('cp', '--from-oci-layout', str(directory) + ':xpk', candidate,
+             registry_config=registry_config)
         raw = anonymous_manifest('ghcr.io/' + repository + '@' + digest)
         require(hashlib.sha256(raw).hexdigest() == digest[7:], 'anonymous OCI digest differs')
         versions[port] = ref
@@ -127,6 +134,7 @@ def stage(args):
 
 
 def promote(args):
+    registry_config = getattr(args, 'registry_config', None)
     catalog_path = args.output / 'catalog.json'
     catalog = load_catalog(catalog_path)
     versions = load_json(args.output / 'versions.json')
@@ -142,19 +150,22 @@ def promote(args):
         require(tested == {**pins, 'installed': True, 'cold_boot_verified': True}, 'unqualified package: ' + name)
         ref = 'ghcr.io/' + pins['repository']
         tag = versions[name]
-        tags = oras('repo', 'tags', ref, capture=True).decode().splitlines()
+        tags = oras('repo', 'tags', ref, capture=True,
+                    registry_config=registry_config).decode().splitlines()
         if tag in tags:
             data = anonymous_manifest(ref + ':' + tag)
             require(hashlib.sha256(data).hexdigest() == pins['manifest_sha256'], 'version tag already differs')
     for name, pins in catalog['packages'].items():
         ref = 'ghcr.io/' + pins['repository']
         tag = versions[name]
-        oras('tag', ref + '@sha256:' + pins['manifest_sha256'], tag)
+        oras('tag', ref + '@sha256:' + pins['manifest_sha256'], tag,
+             registry_config=registry_config)
         require(hashlib.sha256(anonymous_manifest(ref + ':' + tag)).hexdigest() == pins['manifest_sha256'],
                 'promoted public tag failed verification')
     for pins in catalog['packages'].values():
         ref = 'ghcr.io/' + pins['repository']
-        oras('tag', ref + '@sha256:' + pins['manifest_sha256'], CHANNEL)
+        oras('tag', ref + '@sha256:' + pins['manifest_sha256'], CHANNEL,
+             registry_config=registry_config)
         require(hashlib.sha256(anonymous_manifest(ref + ':' + CHANNEL)).hexdigest() == pins['manifest_sha256'],
                 'promoted public channel failed verification')
 
@@ -167,6 +178,8 @@ def main():
         cmd = sub.add_parser(name)
         for parameter in ('bundle', 'output'):
             cmd.add_argument('--' + parameter, type=Path, required=True)
+        cmd.add_argument('--registry-config', type=Path,
+                         help='explicit credential store for this publication role')
         if name == 'stage':
             cmd.add_argument('--owner', required=True)
             cmd.add_argument('--source-url', required=True)

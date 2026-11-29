@@ -154,11 +154,20 @@ void retained_alias() {
     if (!child) {
         u64 grant = 0, length = 0, delegated = 0;
         need(!ipc_v1::grant_create(0, 4096, ipc_v1_grant_right_all, grant, length), "alias-create");
-        need(!ipc_v1::grant_delegate(grant, parent, ipc_v1_grant_right_all, delegated), "alias-delegate");
+        const u64 consent_deadline = now() + 2'000'000'000;
+        for (;;) {
+            const auto result = ipc_v1::grant_delegate(grant, parent, ipc_v1_grant_right_all, delegated);
+            if (!result) break;
+            need(result == static_cast<i64>(ipc_v1_error::denied) && now() < consent_deadline, "alias-consent-wait", result);
+            sdk::yield();
+        }
         need(sdk::syscall(sys_pipe_write, pipe.write_token, reinterpret_cast<u64>(&delegated), sizeof(delegated)) ==
              sizeof(delegated), "alias-send");
         sdk::exit(0);
     }
+    u64 permission = 0;
+    need(!ipc_v1::delegation_authorize(static_cast<u64>(child), ipc_v1_object_kind::grant,
+                                      ipc_v1_grant_right_all, permission), "alias-consent");
     u64 alias = 0;
     const u64 end = now() + 2'000'000'000;
     for (;;) {
@@ -166,6 +175,8 @@ void retained_alias() {
         if (read == sizeof(alias)) break;
         need(read == process_error_would_block && now() < end, "alias-receive", read); sdk::yield();
     }
+    u64 received = 0;
+    need(!ipc_v1::delegation_finish(permission, received) && received == alias, "alias-consent-receipt");
     wait_child(child);
     const auto retained = snapshot();
     need(retained.usage.processes == 1 && retained.usage.ipc_objects == 1 && !retained.attributed.ipc_objects &&

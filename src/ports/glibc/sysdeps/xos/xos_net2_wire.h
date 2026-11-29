@@ -62,4 +62,10 @@ struct xos_net2_grant_map
 };
 struct xos_net2_grant_close
 { xos_u32 version, size; xos_u64 reserved, handle, reserved2[2]; };
+struct xos_net2_delegation_authorize
+{
+  xos_u32 version, size; xos_u64 reserved, source_pid, source_handle, badge;
+  xos_u32 object_kind, rights; xos_u64 authorization_id;
+  xos_u32 mode, reserved32; xos_u64 handle_out, reserved2[2];
+};
 #endif

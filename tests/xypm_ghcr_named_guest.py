@@ -5,36 +5,105 @@ from contextlib import closing
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+
+from build_xypm_ghcr_candidate import verify_bundle, verify_system
+from build_glibc_sdk import inputs as glibc_inputs
+from glibc_four_ports_guest import run_port
 from native_tls_guest import Guest, boot, command, create_fat32, sha, transfer
-from xypm_ghcr_catalog import load_catalog
+from xypm_format import load_json, require
+from xypm_ghcr_catalog import header, load_catalog
+from xypm_sdk_profile import verify_profile
 
 PROFILE = 'xos-x86_64-glibc-four-ports-v1'
 
 
+def input_identity(args):
+    candidate = verify_bundle(args.bundle, args.source_commit)
+    for name, path in (('profile.json', args.profile), ('xypm.elf', args.xypm), ('ca.bin', args.ca)):
+        require(sha(path) == candidate['files'][name], 'guest input differs from candidate: ' + name)
+    require(args.image.resolve() == (args.system / 'xos-install.iso').resolve(),
+            'guest must boot the bound system ISO')
+    system = verify_system(args.system)
+    manifest = load_json(args.system / 'manifest.json')
+    catalog = load_catalog(args.catalog) if args.catalog else None
+    if args.offline_lifecycle_only:
+        require(catalog is None and args.expected is None and
+                all(manifest.get(key) is None for key in
+                    ('xypm_ghcr_catalog', 'xypm_ghcr_catalog_sha256', 'xypm_ghcr_catalog_header'))
+                and 'xypm_ghcr_catalog.hpp' not in system['artifacts'],
+                'offline-only qualification must use a system without a public catalog')
+    else:
+        require(manifest.get('xypm_ghcr_catalog') == catalog
+                and manifest.get('xypm_ghcr_catalog_sha256') == sha(args.catalog)
+                and manifest.get('xypm_ghcr_catalog_header') == 'xypm_ghcr_catalog.hpp'
+                and (args.system / 'xypm_ghcr_catalog.hpp').read_bytes() == header(catalog).encode(),
+                'catalog is not the one built into this system')
+    sdk = load_json(args.sdk / 'manifest.json')
+    require(sdk['inputs'] == glibc_inputs() and sha(args.sdk / 'manifest.json') ==
+            candidate['sdk_manifest_sha256'], 'guest SDK differs from current candidate sources')
+    profile = load_json(args.profile)
+    binding = verify_profile(profile, 'glibc', args.sdk)
+    if catalog is not None:
+        expected = load_catalog(args.expected) if args.expected else catalog
+        for name, item in expected['packages'].items():
+            require('xpk_sha256' in item and item['xpk_sha256'] == candidate['files'].get(name + '.xpk'),
+                    'expected catalog differs from the actual candidate XPK: ' + name)
+        require(sha(args.ca) == catalog['ca_sha256'], 'CA differs from the built catalog')
+    return {'schema': 1, 'source_commit': args.source_commit, 'candidate': candidate,
+            'system': system, 'sdk_binding': binding, 'catalog_sha256': sha(args.catalog) if catalog else None,
+            'expected_catalog_sha256': sha(args.expected or args.catalog) if catalog else None}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('image', 'catalog', 'profile', 'xypm', 'ca', 'output'):
+    for name in ('image', 'profile', 'xypm', 'ca', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
+    parser.add_argument('--catalog', type=Path)
+    for name in ('bundle', 'system', 'sdk'):
+        parser.add_argument('--' + name, required=True, type=Path)
+    parser.add_argument('--source-commit', required=True)
     parser.add_argument('--expected', type=Path, help='candidate pins expected through a discovery catalog')
     parser.add_argument('--package', action='append', help='only exercise selected names')
+    parser.add_argument('--full-lifecycle', action='store_true',
+                        help='also qualify each candidate on its own install/recover/remove disk')
+    parser.add_argument('--offline-lifecycle-only', action='store_true',
+                        help='read-only PR gate; no registry access and never a promotion qualification')
     args = parser.parse_args()
-    catalog = load_catalog(args.catalog)
+    if args.offline_lifecycle_only:
+        if not args.full_lifecycle or args.catalog or args.expected:
+            parser.error('offline-only gate requires --full-lifecycle and no catalog')
+    elif args.catalog is None:
+        parser.error('--catalog is required for named installation')
+    catalog = load_catalog(args.catalog) if args.catalog else None
     expected = load_catalog(args.expected) if args.expected else catalog
-    names = args.package or list(catalog['packages'])
+    names = args.package or (list(catalog['packages']) if catalog else ['jq', 'lua', 'lz4', 'zstd'])
+    if not names or len(names) != len(set(names)):
+        parser.error('package selection must be nonempty and unique')
+    if args.full_lifecycle and set(names) != {'jq', 'lua', 'lz4', 'zstd'}:
+        parser.error('full lifecycle qualification requires all four packages')
     for name in names:
+        if catalog is None:
+            continue
         if name not in catalog['packages'] or name not in expected['packages']:
             parser.error('package absent from catalogs')
         if catalog['packages'][name]['repository'] != expected['packages'][name]['repository']:
             parser.error('package repository differs')
     profile = json.loads(args.profile.read_bytes())
-    if profile['id'] != PROFILE or sha(args.ca) != catalog['ca_sha256']:
+    if profile['id'] != PROFILE or (catalog and sha(args.ca) != catalog['ca_sha256']):
         parser.error('profile or CA does not match the acceptance configuration')
     args.output.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'failed', 'image_sha256': sha(args.image), 'catalog_sha256': sha(args.catalog),
+    report = {'status': 'failed', 'image_sha256': sha(args.image),
+              'catalog_sha256': sha(args.catalog) if catalog else None,
               'profile': profile['id'], 'profile_sha256': sha(args.profile),
-              'xypm_sha256': sha(args.xypm), 'packages': {}}
+              'xypm_sha256': sha(args.xypm), 'ca_sha256': sha(args.ca), 'packages': {},
+              'full_lifecycle': args.full_lifecycle, 'lifecycle': {},
+              'qualification_scope': ('offline_lifecycle_only' if args.offline_lifecycle_only else
+                                      'full_lifecycle_and_named_install' if args.full_lifecycle else
+                                      'named_install_and_cold_read')}
 
     def expect_exit(guest, line, markers):
         output = command(guest, line, b'kind=exited code=', timeout=120)
@@ -42,6 +111,20 @@ def main():
             raise AssertionError(output)
 
     try:
+        report['inputs_before'] = input_identity(args)
+        if args.full_lifecycle:
+            from types import SimpleNamespace
+            lifecycle = args.output / 'lifecycle'
+            lifecycle.mkdir()
+            settings = SimpleNamespace(profile=args.profile, image=args.image, xypm=args.xypm, output=lifecycle)
+            for name in names:
+                run_port(settings, name, args.bundle / (name + '.xpk'))
+                report['lifecycle'][name] = load_json(lifecycle / name / 'report.json')
+        if args.offline_lifecycle_only:
+            report['inputs_after'] = input_identity(args)
+            require(report['inputs_after'] == report['inputs_before'], 'offline qualification inputs changed')
+            report['status'] = 'passed_offline_lifecycle_subset'
+            return
         with tempfile.TemporaryDirectory(prefix='xos-xypm-named-') as folder:
             disk = Path(folder) / 'work.img'
             create_fat32(disk, 512)
@@ -88,6 +171,8 @@ def main():
                 record = state['packages']['thirdparty.' + name]
                 if record['sha256'] != item['xpk_sha256'] or record['manifest']['id'] != 'thirdparty.' + name:
                     raise AssertionError(f'{name}: installed database identity differs')
+        report['inputs_after'] = input_identity(args)
+        require(report['inputs_after'] == report['inputs_before'], 'qualification inputs changed during guest execution')
         report['status'] = 'passed'
     finally:
         (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')

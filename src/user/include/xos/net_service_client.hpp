@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/net_service_abi.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -16,20 +17,28 @@ public:
     i64 connect(u64 expected_service_pid) {
         if (!expected_service_pid) return invalid;
         if (channel_.send) return resources;
+        if (readiness_receive_.discard()) return resources;
         const i64 result = sdk::ipc_name_connect(service_name, channel_);
-        if (result) { close(); return closed; }
+        if (result) { close_transport(); return closed; }
         u64 send_peer = 0, receive_peer = 0;
         if (sdk::ipc_endpoint_peer(channel_.send, send_peer) || sdk::ipc_endpoint_peer(channel_.receive, receive_peer) ||
             send_peer != expected_service_pid || receive_peer != expected_service_pid) {
-            close(); return denied;
+            close_transport(); return denied;
         }
         peer_pid_ = expected_service_pid;
         return 0;
     }
     void close() {
-        if (channel_.send) (void)sdk::ipc_channel_close(channel_.send);
-        if (channel_.receive) (void)sdk::ipc_channel_close(channel_.receive);
-        channel_ = {}; next_sequence_ = 1; peer_pid_ = 0;
+        close_transport();
+        (void)readiness_receive_.discard();
+    }
+    // Retry only this client's unfinished receipt/release. Such a failed bind
+    // has retired its session; connect must establish a fresh one before
+    // another bind, since the old service session may cache the released grant.
+    i64 recover_readiness() {
+        if (!readiness_receive_.pending()) return 0;
+        close_transport();
+        return readiness_receive_.discard() ? resources : 0;
     }
     // Read-only provenance of the current kernel-authenticated connection.
     u64 authenticated_service_pid() const { return peer_pid_; }
@@ -37,30 +46,30 @@ public:
         reply = {};
         if (!channel_.send || !next_sequence_ || input.length > payload_bytes || input.reserved || input.result) return invalid;
         const i64 began = sdk::syscall(sys_clock_monotonic);
-        if (began < 0) { close(); return io; }
+        if (began < 0) { close_transport(); return io; }
         if (input.deadline <= static_cast<u64>(began) || input.deadline - static_cast<u64>(began) > max_request_ns) {
-            close(); return timeout;
+            close_transport(); return timeout;
         }
         input.version = version; input.sequence = next_sequence_++;
         const bool assigns_object = input.action == operation::open || input.action == operation::resolve_start;
         bool sent = false;
         for (;;) {
             const i64 clock = sdk::syscall(sys_clock_monotonic);
-            if (clock < 0) { close(); return io; }
+            if (clock < 0) { close_transport(); return io; }
             const u64 now = static_cast<u64>(clock);
-            if (now >= input.deadline) { close(); return timeout; }
+            if (now >= input.deadline) { close_transport(); return timeout; }
             if (!sent) {
                 const i64 result = sdk::ipc_send(channel_.send, &input, header_bytes + input.length);
                 if (!result) sent = true;
-                else if (result != ipc_error_full) { close(); return closed; }
+                else if (result != ipc_error_full) { close_transport(); return closed; }
             }
             if (sent) {
                 const i64 received = sdk::ipc_recv(channel_.receive, &reply, sizeof(reply));
-                if (received == -1 || received == ipc_error_broken) { reply = {}; close(); return closed; }
+                if (received == -1 || received == ipc_error_broken) { reply = {}; close_transport(); return closed; }
                 if (received != -3) {
                     const i64 finished = sdk::syscall(sys_clock_monotonic);
                     if (finished < 0 || static_cast<u64>(finished) >= input.deadline) {
-                        reply = {}; close(); return finished < 0 ? io : timeout;
+                        reply = {}; close_transport(); return finished < 0 ? io : timeout;
                     }
                     if (received < header_bytes || reply.version != version || reply.action != input.action ||
                         reply.sequence != input.sequence || reply.deadline || reply.reserved || reply.address ||
@@ -70,13 +79,13 @@ public:
                         (!assigns_object && reply.object != input.object) ||
                         (assigns_object && ((reply.result == 0) != (reply.object != 0))) ||
                         (reply.result > 0 && (input.action != operation::send || static_cast<u64>(reply.result) > input.length))) {
-                        reply = {}; close(); return io;
+                        reply = {}; close_transport(); return io;
                     }
                     return reply.result;
                 }
             }
             const u64 next = input.deadline - now < thread_tick_ns ? input.deadline : now + thread_tick_ns;
-            if (sdk::syscall(sys_sleep_until, next)) { close(); return io; }
+            if (sdk::syscall(sys_sleep_until, next)) { close_transport(); return io; }
         }
     }
     i64 configuration(u64 deadline, config_snapshot& snapshot) {
@@ -113,10 +122,37 @@ public:
         return result;
     }
     i64 readiness_bind(u64 deadline, readiness_binding& binding) {
+        binding = {};
+        if (readiness_receive_.pending()) {
+            const auto recovered = recover_readiness();
+            return recovered ? recovered : closed;
+        }
+        if (!channel_.send || !peer_pid_) return closed;
+        const i64 allowed = readiness_receive_.authorize(peer_pid_, 1);
+        if (allowed) return allowed == static_cast<i64>(ipc_v1_error::busy) ||
+                            allowed == static_cast<i64>(ipc_v1_error::resources) ? resources : denied;
         message input{}, reply{};
         input.action = operation::readiness_bind; input.deadline = deadline;
-        const i64 result = request(input, reply); binding = {};
-        if (!result) __builtin_memcpy(&binding, reply.data, sizeof(binding));
+        const i64 result = request(input, reply);
+        const i64 finished = readiness_receive_.finish();
+        if (finished && finished != static_cast<i64>(ipc_v1_error::stale_token)) {
+            close_transport(); return resources;
+        }
+        const u64 received = readiness_receive_.received_handle();
+        if (!result) {
+            __builtin_memcpy(&binding, reply.data, sizeof(binding));
+            if ((received && binding.grant != received) ||
+                (!received && binding.grant != readiness_binding_grant_)) {
+                binding = {}; close(); return io;
+            }
+            readiness_binding_grant_ = binding.grant;
+            (void)readiness_receive_.take_handle();
+        } else if (received) {
+            // A delivered grant remains recoverable even if the reply is lost.
+            close();
+        }
+        // A valid refusal with no receipt leaves no cached grant to retire.
+        // The finished permit lets a quota retry reuse this authenticated session.
         return result;
     }
     i64 shutdown_read(u64 handle, u64 deadline) {
@@ -163,6 +199,11 @@ public:
         return request(input, reply);
     }
 private:
+    void close_transport() {
+        if (channel_.send) (void)sdk::ipc_channel_close(channel_.send);
+        if (channel_.receive) (void)sdk::ipc_channel_close(channel_.receive);
+        channel_ = {}; next_sequence_ = 1; peer_pid_ = 0; readiness_binding_grant_ = 0;
+    }
     static bool valid_reply(const message& input, const message& reply) {
         if (reply.result < 0) {
             const bool n4 = input.action >= operation::configuration && input.action <= operation::resolve_cancel;
@@ -259,5 +300,7 @@ private:
     ipc_channel channel_{};
     u64 next_sequence_ = 1;
     u64 peer_pid_ = 0;
+    u64 readiness_binding_grant_ = 0;
+    ipc_v1::grant_receive_state readiness_receive_;
 };
 }

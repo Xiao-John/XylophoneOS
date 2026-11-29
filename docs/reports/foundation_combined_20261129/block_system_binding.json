@@ -1,0 +1,155 @@
+{
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "systems": {
+    "final_system_extended_v3": {
+      "binding": {
+        "build_id": "8619656f7f2d1091",
+        "source_sha256": "8619656f7f2d10914934e39652c2f6fc669de44a375ba65a6a47f5b18465bd7f",
+        "system_manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+        "iso_sha256": "660d3a401dd67d678592c3c8d03c6c14c64ab72d9f22fae2035326f3fd7f0b6e",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328,
+        "native_sdk_files_verified": 258,
+        "native_sdk_manifest_sha256": "78976024ae6e7ea6c5c2ff22447640bd6145499cd180901e5c7aa0a760528075",
+        "native_sdk_inventory_sha256": "9fe7050e103f0088530635c8fddb8414c3d309b93be3c10cb9fd493d1dbf5e35"
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "vm1_probe": false,
+      "cow_fork": true
+    },
+    "final_system_virtio49_v3": {
+      "binding": {
+        "build_id": "49749d3cc927b568",
+        "source_sha256": "49749d3cc927b56811db92b3ddc572b0ee393dbfd8eec2daf4141963edcb1152",
+        "system_manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+        "iso_sha256": "c0605b53881f756324b0047de63e512de0f408d5b86cfbd27f53f0a50e6509a7",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328,
+        "native_sdk_files_verified": 258,
+        "native_sdk_manifest_sha256": "588aa68aab3d0dfb9604d99a4eab633ddb3b1a97ea4929c0d099ea5a1cbc0181",
+        "native_sdk_inventory_sha256": "ca41a41dd666417aeb3e68108c95cc3dda5986160643924c20d0d936024b92d8"
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "virtio_blk_modern",
+        "pci_instance": 49,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "initial_files_sealed_device"
+      },
+      "vm1_probe": false,
+      "cow_fork": true
+    }
+  },
+  "actual_tools": {
+    "x86_64-elf-gcc": "x86_64-elf-gcc (GCC) 16.2.0",
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "build_time_qualification_fields": "Original values retained; separate execution and suite reports record later guest tests."
+}

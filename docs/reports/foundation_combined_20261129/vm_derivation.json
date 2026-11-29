@@ -1,0 +1,12 @@
+{
+  "scope": "Only four runner reports have path substitutions. All published logs and execution receipt are byte-for-byte copies.",
+  "rules": [
+    "qemu_command[0] becomes ${XOS_QEMU}.",
+    "Mounted repository root becomes ${XOS_REPO}.",
+    "Temporary work disk path becomes ${XOS_WORK_DISK}; all drive flags stay unchanged.",
+    "Temporary QMP FIFO prefix becomes ${XOS_VM_QMP}; pipe transport stays unchanged."
+  ],
+  "preserved": "All non-qemu_command report fields, flags, counts, resource observations, digest values and serial bytes.",
+  "original_binding_file": "vm_original_bindings.json",
+  "published_hashes": "The final combined root manifest.json covers these leaves; no secondary manifest is created."
+}

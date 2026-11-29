@@ -1,0 +1,16 @@
+patching file dirent/scandir-cancel.c
+patching file dirent/scandir-tail-common.c
+patching file dirent/scandirat64.c
+patching file io/ftw-common.c
+patching file io/stat.c
+patching file io/stat64.c
+patching file io/lstat.c
+patching file io/lstat64.c
+patching file io/mknodat.c
+patching file string/strerror_l.c
+patching file posix/glob64.c
+patching file posix/sysconf.c
+patching file io/fstat.c
+patching file io/fstat64.c
+patching file io/fstatat.c
+patching file io/fstatat64.c

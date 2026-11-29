@@ -1,5 +1,74 @@
 # XOS 当前状态（全局快照）
 
+## F01–F09 · 独立 PR 补齐与组合验收
+
+本轮分别通过 [F01 #477](https://github.com/Xiao-John/XylophoneOS/pull/477)、
+[F02 #478](https://github.com/Xiao-John/XylophoneOS/pull/478)、
+[F03 #482](https://github.com/Xiao-John/XylophoneOS/pull/482)、
+[F04 #479](https://github.com/Xiao-John/XylophoneOS/pull/479)、
+[F05 #480](https://github.com/Xiao-John/XylophoneOS/pull/480)、
+[F06 #481](https://github.com/Xiao-John/XylophoneOS/pull/481)、
+[F07 #483](https://github.com/Xiao-John/XylophoneOS/pull/483)、
+[F08 #484](https://github.com/Xiao-John/XylophoneOS/pull/484) 与
+[F09 #485](https://github.com/Xiao-John/XylophoneOS/pull/485) 交付。
+
+新增保守固件 RAM 图、BIOS EDD 单盘引导与 128 字节固定 Files 来源描述、
+动态 ELF 闭包有界读取、真实容量查询、显式 128 线程高地址区、可选 VMA 与
+FD 配置，以及块设备几何变化后的失效和重新初始化。安装来源不再需要全部驻留
+RAM；保留旧 RAM/光盘路径、默认 FD256、VMA256/512 和旧线程 4／4–32 模式。
+Files/FAT 文件长度仍有明确上限；内核仍为 1 MiB ET_EXEC。
+
+修复后的共同执行源为 `49ba054a014c30dd3ad7bb54613c1275c5e83125`，其公开
+等价源码为 [79d0be61](https://github.com/Xiao-John/XylophoneOS/commit/79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e)。
+三套重新构建的系统分别为扩展 ATA `8619656f7f2d1091`、扩展 Virtio
+`49749d3cc927b568` 和默认 VM 探针 `bea924f488e8396d`。扩展配置为
+FD512／匿名 VMA512／其他 VMA1024，默认 VM 探针保留 FD256／VMA256/512。
+每套 2524 项源码清单与公开树一致。原生客户端改动影响 SDK 输入，因此静态
+GNU SDK 与 terminal adapter 已全新构建；完整核对 411 项输入、1150 项产物，
+以及 terminal 的 172 项输入、173 项产物。旧候选 SDK 保留自身身份和范围。
+
+修复版已通过 FD native/GNU 各两次、GNU128 两次及 legacy 两次、VMA 五项、
+动态闭包 guest 三项及 host 78 项、VM2/VM3 二十七项和三种块后端十三项／
+八次独立启动，并通过同一 ISO 的 1 GiB/5 GiB 高内存、每种内存配置的 23 项
+显示检查和精确回收。现代 Virtio 的 40 MiB＋333 字节完整单盘流式链通过全部
+六项，runner 实际退出码为 0；原 900 秒安装条件保持不变。六项覆盖 128 字节
+来源引用、安装及执行与完整摘要、同盘冷启动、安装写入前拒绝坏源、约 3 TiB
+稀疏盘上大于 4 GiB 的真实 ELF 偏移，以及进入内核前拒绝非法 u64 段边界。
+各模块原始源码、
+失败和成功结果保持独立绑定；64 进程满额与 native128 guard/cancel 的早先
+验收不改称本次组合新运行。
+
+首次组合源 `259b4b96` 的现代 Virtio 安装在原 900 秒门槛超时，失败报告和
+原始摘要绑定保留于 [首次组合证据](reports/foundation_combined_first_20261129/README.md)。
+修复将 3800 字节消费窗口调整为读写两侧均能容纳的整扇区 3584 字节窗口，
+避免每个完整窗口额外的 2 字节读取；实际 40 MiB＋333 字节 host 普通及 UBSan
+检查通过，guest 大小、断言与原超时不变。[第二候选](reports/foundation_combined_second_20261129/README.md)的串口进一步记录
+`bundle-write error=-8`：原生 Files 客户端的无截止时间路径仍有 8192 次轮询上限。
+只读离线核对确认目标文件已完整发布且摘要一致，但不能替代未运行的冷启动与
+负控，原 guest 继续记录失败。当前客户端已使用既有认证回复等待及无限哨兵，
+保持同一请求直到回复；有限截止时间规则不变，真实错误后封存会话且不重发。
+35 项原生客户端、GNU 63 项／Files-FatFs 16 组及 18 组实际内核等待代码 host
+回归和相应 sanitizer 均通过。第二候选 VMA 的一次启动前串口半行解析失败及
+同输入重跑也保留；当前候选 VMA 首次运行通过全部五项。
+
+第三候选的首个流式执行会话中断，未留下最终 runner 报告、串口或退出码；
+已有文件及其摘要独立保留，既不记为通过，也不推断为客体超时或内核故障。
+后续完整重跑使用相同源码、相同系统产物及原大小、断言和超时条件。
+
+[联合验收、重现入口与完整边界](work_log/863376d1_foundation_combined_integration.md) ·
+[联合目标证据](reports/foundation_combined_20261129/README.md) ·
+[源码与历史证据审计](reports/foundation_source_audit_20261129/README.md) ·
+[最终源码与产物身份](reports/foundation_combined_20261129/public_source_mapping.json)
+
+冻结源审计中的 19 个本轮报告目录、352 个清单叶文件全部匹配；对照主线已有的
+384 个报告目录逐字节不变。修复差异独立审计另核对三套构建共 7572 项源码，
+首次组合五个目录的 275 个叶文件，以及第二候选的 253 个叶文件与持久化改名
+前后清单。全库检查保留涉及 12 个
+目录的相同 19 条历史格式错误，不能据此写成全库通过。额外组合报告采用各自
+的新清单，修复版所有叶文件统一由一个平铺清单索引，公开前另行核验。
+UEFI、重定位/KASLR、实际云或物理硬件、SMP、NVMe/IOMMU、掉电原子性和
+完整动态 GNU 组合仍未由这些结果覆盖，也不授予新的 Release 资格。
+
 ## 2026-11-29 · F01 固件内存图保守规范化
 
 [PR #477](https://github.com/Xiao-John/XylophoneOS/pull/477) 为三条 BIOS 引导路径

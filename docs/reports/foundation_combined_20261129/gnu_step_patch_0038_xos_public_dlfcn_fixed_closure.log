@@ -1,0 +1,3 @@
+patching file dlfcn/dlopen.c
+patching file dlfcn/dlmopen.c
+patching file dlfcn/dlclose.c

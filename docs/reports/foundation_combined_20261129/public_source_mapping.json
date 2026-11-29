@@ -1,0 +1,85 @@
+{
+  "fresh_gnu_sdk": {
+    "artifacts": 1150,
+    "inputs": 411,
+    "manifest_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+    "terminal_artifacts": 173,
+    "terminal_inputs": 172,
+    "terminal_manifest_sha256": "23f033e1c313309a30f9ad4a66448f231b5310df3a40005a13da2dc3e46d592d",
+    "verification_receipt": "h3_fresh_sdk_bindings.json"
+  },
+  "identical_git_trees": {
+    "licenses": "a87eaf33da800ddb227d20478aef09995c945214",
+    "scripts": "e745e8e8fd3d43340dbb8572b99897f667ac6ebe",
+    "src": "126a8c4b91cd1dfc6114c23af9517f066f417d7b",
+    "tests": "d393fe7447ecf869176276f25844cc92de947dbb"
+  },
+  "module_pull_requests": {
+    "F01": 477,
+    "F02": 478,
+    "F03": 482,
+    "F04": 479,
+    "F05": 480,
+    "F06": 481,
+    "F07": 483,
+    "F08": 484,
+    "F09": 485
+  },
+  "previous_candidates": [
+    {
+      "local_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+      "public_commit": "609aef3112b8250e5a8baa1b5fe2927b7c696234",
+      "report_directory": "../foundation_combined_first_20261129",
+      "result": "incomplete_streamed_install_timeout"
+    },
+    {
+      "local_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+      "public_commit": "b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+      "report_directory": "../foundation_combined_second_20261129",
+      "result": "incomplete_streamed_reply_wait_failure"
+    }
+  ],
+  "public_source_commit": "79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+  "public_source_tree": "845d3b72dad8f675f403e5b2556df8485a5808c9",
+  "public_source_url": "https://github.com/Xiao-John/XylophoneOS/commit/79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+  "publication_local_commit": "bfc6ff198091a5f2b2c754d15de5106472d8d6cf",
+  "publication_local_tree": "845d3b72dad8f675f403e5b2556df8485a5808c9",
+  "qualified_local_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "qualified_local_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "repository": "Xiao-John/XylophoneOS",
+  "scope": "H3 source and SDK identities only; runtime acceptance is recorded separately. Every source in each new system manifest matches the exact public Git tree bytes and executable mode. Execution and publication commit identities remain distinct. GNU/terminal artifacts were freshly built for the changed native client; no H1/H2 SDK identity is relabeled.",
+  "status": "passed",
+  "systems": [
+    {
+      "build_directory": "build/final_system_extended_v3",
+      "build_id": "8619656f7f2d1091",
+      "inventory_encoding": "UTF-8 JSON; sorted keys; comma and colon separators; no whitespace",
+      "iso_sha256": "660d3a401dd67d678592c3c8d03c6c14c64ab72d9f22fae2035326f3fd7f0b6e",
+      "manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+      "status": "passed"
+    },
+    {
+      "build_directory": "build/final_system_vmprobe_v3",
+      "build_id": "bea924f488e8396d",
+      "inventory_encoding": "UTF-8 JSON; sorted keys; comma and colon separators; no whitespace",
+      "iso_sha256": "43b1d3708935db77c13d5dea328c0b54acc860f0f78aefefe86f4735a983cb64",
+      "manifest_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+      "status": "passed"
+    },
+    {
+      "build_directory": "build/final_system_virtio49_v3",
+      "build_id": "49749d3cc927b568",
+      "inventory_encoding": "UTF-8 JSON; sorted keys; comma and colon separators; no whitespace",
+      "iso_sha256": "c0605b53881f756324b0047de63e512de0f408d5b86cfbd27f53f0a50e6509a7",
+      "manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+      "status": "passed"
+    }
+  ],
+  "version": 1
+}

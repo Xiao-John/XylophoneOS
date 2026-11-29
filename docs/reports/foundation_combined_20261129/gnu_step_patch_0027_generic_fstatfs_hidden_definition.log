@@ -1,0 +1,2 @@
+patching file io/fstatfs.c
+Hunk #1 succeeded at 27 with fuzz 2.

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "status": "passed_source_identity_checks_only",
+  "original_source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "original_source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "repaired_source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "repaired_source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "reviewed_source_only_commit": "72b27329eb98411c511d843544207fc7f70683f6",
+  "recorded_at_utc": "2026-11-29T16:51:32.060955+00:00",
+  "scope": "Only the native file client and four host-test files changed. Zero-deadline calls use existing authenticated IPC wait mode 4 with the infinite deadline sentinel; the finite-deadline branch and all target gate entry points, payload size and timeout assertions remain unchanged. Invalid replies and uncertain wait failures poison the outstanding session; no automatic replay.",
+  "files": [
+    {
+      "path": "src/user/sdk/file_client.cpp",
+      "before_blob": "8a5b32abaec19ed7dde934e8e83d3d4ec63750a1",
+      "after_blob": "addbbd510175ee74d5fee6a95e0b4a4cc2268054",
+      "before_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+      "after_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+    },
+    {
+      "path": "tests/fixtures/dynamic_admission/file_deadline.cpp",
+      "before_blob": "88e724af804afdcb8a8e71eca66c6e32bfefbd55",
+      "after_blob": "b966aa092b9bdc923e5e7a75c4edf30e65aea979",
+      "before_sha256": "62d658637aaaf2124c46c8674d86c53f0714b8f8e5b05a1e2162f67c5d66871a",
+      "after_sha256": "880744f5e51f4c14a9f82957f419c9466dcff909b83acf2afe9e384e7c50cc16"
+    },
+    {
+      "path": "tests/fixtures/fb0/file_client_failure.cpp",
+      "before_blob": "a636f6284e635d8f5597daa3437601aeb98b360f",
+      "after_blob": "9d417e41698dfa697b7b801d812ac83618745dd9",
+      "before_sha256": "bfeffb7dcd9bbc858e76c47b9cbf396d91145d07d5c733ad182dd25072b7ee09",
+      "after_sha256": "356c3225e51f233cb58e05e18d8ed341b14748ecb327798cc5feb87ec94c25a4"
+    },
+    {
+      "path": "tests/kernel_process_wait_race_test.cpp",
+      "before_blob": "27f3c9b815c2c6daec70d3fd3d0b29a1d981f178",
+      "after_blob": "4fb8244eaf9453f96308aca957e5e27009bd590d",
+      "before_sha256": "91ef43e4467e320b5cfbef29a7539a955643495393b18438876778a407c8571d",
+      "after_sha256": "c5311bdbd03c8063676efb95da5cb96646ac4a754e3db5d390981be82379402d"
+    },
+    {
+      "path": "tests/native_file_deadline_host.py",
+      "before_blob": "06022c5f842a05a3d1e9c6232a3559ca9d77c06e",
+      "after_blob": "34b00fa6b9fc689693ae0a7504966279de885d19",
+      "before_sha256": "3b1856b2544c46b57754065b4858817ec705432ffe692812f8fc826cc1621983",
+      "after_sha256": "67fca7ace204cb10c3355cfae8958e0cca315b5d6beb620bd84a6c1155171a6f"
+    }
+  ],
+  "unchanged_guest_and_dynamic_host_entry_points": {
+    "tests/foundation_vma_capacity_guest.py": "3e52e4aa0ba4348fd7042928e0d4a52c0fb11bc9e8a3bece2a6ffc7c38b4efbf",
+    "tests/foundation_fd_capacity_guest.py": "73d833e5a786672ed9a053656a6f92e26b1c4422151f0c55445828fd6e311d70",
+    "tests/extended_threads_guest.py": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1",
+    "tests/dynamic_closure_host.py": "4a7f937a256aee2c6ae9dcfefc79c2eb0d6fefdb38577e122a5051168107b5c8",
+    "tests/foundation_dynamic_reader_guest.py": "a8eca073c33e6ab98bb277ea6680457925ef0a130851b126f324b1e50b971427",
+    "tests/streamed_boot_guest.py": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b",
+    "tests/foundation_memory_guest.py": "94db0e53b0fb69a3131a2429c6264eedbe2616e94899062181be993d11b93be1",
+    "tests/vm2_pages_acceptance.py": "7a2d64abf38305ef15336ec4f100c9e36b959da8bc0c9c5b2cda14c48a2f40e6",
+    "tests/vm2_foundation_acceptance.py": "49d9fbfb7cfa58d6d001c01ce5e9cd5152b2a3665bcae75f6dc5bbd595752326",
+    "tests/vm3_lifecycle_acceptance.py": "e84dfe9eb3b3d433e378b1ccadb33e8802d496b8144a8d75dbd9010e57f3688d",
+    "tests/vm3_libc_acceptance.py": "8a0c5a6eb5af526694ba3e97b7193eee0070abfce0d24596b0412af972204865",
+    "tests/virtio_block_guest.py": "2ea435e4254bb367ef6ee24ea270aa94097a3b09b02ef2f3cc03d59c3fc9b5ae"
+  },
+  "old_sdk_input_check": {
+    "gnu": {
+      "original_manifest": "build/final_glibc_extended/manifest.json",
+      "original_manifest_sha256": "d8694147008e3fac9c6682ae17a223682254a7e2281cb79820aeb11688869587",
+      "input_count": 411,
+      "changed_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "old_input_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_input_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "old_sdk_reusable_under_H3": false
+    },
+    "terminal": {
+      "original_manifest": "build/final_glibc_extended/terminal_support/manifest.json",
+      "original_manifest_sha256": "98661cb3697b9747e4f71038ab29981fefb8005a1795140506ff37f9fa3e28b8",
+      "input_count": 172,
+      "changed_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "old_input_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_input_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "old_sdk_reusable_under_H3": false
+    }
+  },
+  "new_sdk_required": "build/final_glibc_extended_v3",
+  "prior_candidate": "docs/reports/foundation_combined_second_20261129",
+  "prior_candidate_outcome": "incomplete_streamed_reply_wait_failure"
+}

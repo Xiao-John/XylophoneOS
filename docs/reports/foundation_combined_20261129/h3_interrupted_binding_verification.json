@@ -1,0 +1,130 @@
+{
+  "status": "passed",
+  "phase": "after_original_H3_stream_session_became_unavailable_before_same_source_rerun",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "verified_at_utc": "2026-11-29T17:11:10.515591+00:00",
+  "checkers": {
+    "tests/foundation_memory_guest.py": "94db0e53b0fb69a3131a2429c6264eedbe2616e94899062181be993d11b93be1",
+    "tests/foundation_fd_capacity_guest.py": "73d833e5a786672ed9a053656a6f92e26b1c4422151f0c55445828fd6e311d70",
+    "scripts/sdk_receipt.py": "902e3351a5ca7e3fcb99c5f5827ebb983cf65f593fcec52b55a3868388e67bbd",
+    "scripts/archive_member_map.py": "3bb3655e9ca005111ae708347f496f1670bd9c58cee12ff5d675305a25d109d9"
+  },
+  "systems": {
+    "final_system_extended_v3": {
+      "build_id": "8619656f7f2d1091",
+      "source_sha256": "8619656f7f2d10914934e39652c2f6fc669de44a375ba65a6a47f5b18465bd7f",
+      "system_manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+      "iso_sha256": "660d3a401dd67d678592c3c8d03c6c14c64ab72d9f22fae2035326f3fd7f0b6e",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "native_sdk": {
+        "tree_sha256": "4a7e431d1eadd67c5bbdd44d9e7bfcef107eb72e1b16d13bf8f5401b1378d421",
+        "manifest_sha256": "78976024ae6e7ea6c5c2ff22447640bd6145499cd180901e5c7aa0a760528075",
+        "verified_files": 258,
+        "verified_directories": 12
+      }
+    },
+    "final_system_vmprobe_v3": {
+      "build_id": "bea924f488e8396d",
+      "source_sha256": "bea924f488e8396d0d0ee7e78f0bc39bd59d38d00e28464a694e7dc7373b27d5",
+      "system_manifest_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+      "iso_sha256": "43b1d3708935db77c13d5dea328c0b54acc860f0f78aefefe86f4735a983cb64",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "native_sdk": {
+        "tree_sha256": "b0a8d1e6e8b68ab5d9ad6be7bbdf51c2f834b2d7a4b832a15244f28a87dd79fc",
+        "manifest_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+        "verified_files": 258,
+        "verified_directories": 12
+      }
+    },
+    "final_system_virtio49_v3": {
+      "build_id": "49749d3cc927b568",
+      "source_sha256": "49749d3cc927b56811db92b3ddc572b0ee393dbfd8eec2daf4141963edcb1152",
+      "system_manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+      "iso_sha256": "c0605b53881f756324b0047de63e512de0f408d5b86cfbd27f53f0a50e6509a7",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "native_sdk": {
+        "tree_sha256": "70ee845bac6eca36353cc445276eabdd095f3242ef9e0775e26af83e8fece8f8",
+        "manifest_sha256": "588aa68aab3d0dfb9604d99a4eab633ddb3b1a97ea4929c0d099ea5a1cbc0181",
+        "verified_files": 258,
+        "verified_directories": 12
+      }
+    }
+  },
+  "gnu_sdk": {
+    "manifest_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+    "verified_source_inputs": 411,
+    "verified_sysroot_artifacts": 1150,
+    "source_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+    "resource_capacity": {
+      "version": 1,
+      "processes": 64,
+      "kernel_limits_query": {
+        "syscall": 21,
+        "mode": 1,
+        "version": 1,
+        "bytes": 64,
+        "scope": "system_ceilings_and_caller_owned_usage",
+        "authority_or_reservation": false
+      },
+      "system_threads": 256,
+      "thread_profile": {
+        "syscall": 52,
+        "configure_mode": 1,
+        "request_bytes": 24,
+        "legacy_limit": 4,
+        "maximum": 32,
+        "fixed_after": "first_successful_reservation"
+      },
+      "extended_thread_profile": {
+        "syscall": 52,
+        "configure_mode": 2,
+        "request_bytes": 24,
+        "maximum": 128,
+        "arena_begin": "0x220000000000",
+        "slot_bytes": 4194304,
+        "fixed_after": "first_successful_reservation"
+      },
+      "descriptors": 512,
+      "open_descriptions_per_process": 512,
+      "file_handles_per_session": 512,
+      "file_sessions": 64,
+      "file_descriptions_system": 2048,
+      "file_objects_system": 512,
+      "virtual_memory": {
+        "syscall": 67,
+        "capacity_operation": 6,
+        "query_bytes": 128,
+        "anonymous_fragments": 512,
+        "other_fragments": 1024,
+        "anonymous_reserved_bytes": 8796093022208,
+        "reservation_bytes": 4398046511104,
+        "page_batch": 4096,
+        "guest_qualification": "not_run"
+      },
+      "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+      "guest_qualification": "not_run"
+    }
+  },
+  "gnu_terminal_support": {
+    "manifest_sha256": "23f033e1c313309a30f9ad4a66448f231b5310df3a40005a13da2dc3e46d592d",
+    "verified_source_inputs": 172,
+    "verified_sysroot_artifacts": 173,
+    "resource_profile_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc"
+  },
+  "matching_profile_headers": {
+    "build/final_system_extended_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_extended_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended_v3/sysroot/usr/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended_v3/terminal_support/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc"
+  },
+  "remaining_source_changes": [],
+  "streamed_outcome": "interrupted_execution_session_unavailable",
+  "streamed_report_sha256": null,
+  "interruption_receipt_sha256": "9bb42e3719e21dcc54f661863545a83ab0c87580b99e070bc21672ad124afa51"
+}

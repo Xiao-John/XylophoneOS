@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "status": "passed",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "output_directory": "build/final_streamed_virtio_guest_v3_retry",
+  "execution_session": 9158,
+  "completion_tool_chunk": "3987b6",
+  "exit_code": 0,
+  "exit_code_observed": true,
+  "completion_observer": "elf_vm",
+  "completion_observed_at_utc": "2026-11-29T17:34:13.887986+00:00",
+  "completion_confirmation": "The execution owner consumed the final session result. Root and elf_vm both reported exit_code 0; it is not inferred from a report file or a missing process.",
+  "standardized_receipt_written_at_utc": "2026-11-29T17:35:26.183760+00:00",
+  "original_observer_receipt": "h3_stream_execution.json",
+  "original_observer_receipt_sha256": "786a0243104086206482819bcebff90bccc9a4212f88b24a65b5858ecc295bbf",
+  "report_sha256": "1cd5e266909076acc3e0da3e6a1185d0a4a8241e41fabfeba9a8f392f8fbb65a",
+  "report_bytes": 4223,
+  "driver_log_sha256": "5943318cdeede22c872a5c2441a4b478e079a3925c2620515053cc2fbcb2c62a",
+  "driver_log_bytes": 449,
+  "check_count": 6,
+  "checks": [
+    "no_optical_and_only_128_byte_boot_reference",
+    "streamed_install_exact_hash_and_execution",
+    "cold_boot_persisted_execution",
+    "hash_mismatch_rejected_before_any_install_write",
+    "real_ELF_headers_and_segments_above_4GiB_from_disk_above_2TiB",
+    "u64_segment_out_of_bounds_rejected_before_kernel_entry"
+  ],
+  "argv": [
+    "python3",
+    "-u",
+    "tests/streamed_boot_guest.py",
+    "--system",
+    "build/final_system_virtio49_v3",
+    "--backend",
+    "virtio",
+    "--output",
+    "build/final_streamed_virtio_guest_v3_retry"
+  ],
+  "environment": {
+    "XOS_QMP_TRANSPORT": "pipe",
+    "TMPDIR": "${XOS_TEST_TMP}"
+  },
+  "runner_sha256": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b",
+  "original_assertions_retained": true,
+  "timing_scope": "No elapsed-run duration or throughput benchmark is claimed. The tool poll wall time is not the execution duration. The unchanged runner enforced its original deadlines.",
+  "earlier_interrupted_attempt": "final_streamed_virtio_guest_v3_interruption.json"
+}

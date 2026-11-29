@@ -1,0 +1,194 @@
+{
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "started_utc": "2026-11-29T16:53:26.069218+00:00",
+  "status": "passed",
+  "runs": [
+    {
+      "name": "vm2_pages",
+      "command": [
+        "python3",
+        "-u",
+        "tests/vm2_pages_acceptance.py",
+        "--system",
+        "build/final_system_vmprobe_v3",
+        "--output",
+        "build/final_vm2_pages_v3"
+      ],
+      "output": "build/final_vm2_pages_v3",
+      "started_utc": "2026-11-29T16:53:26.399574+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:53:59.439793+00:00",
+      "status": "passed",
+      "checks": [
+        "guest_sparse_4t_fragment_split_and_reuse_0",
+        "user_fault_readwriteexec",
+        "user_fault_readwrite",
+        "user_fault_rxwrite",
+        "user_fault_noneread",
+        "user_fault_nonewrite",
+        "user_fault_noneexec",
+        "kill_during_staging_reclaims",
+        "kill_during_publishing_reclaims"
+      ]
+    },
+    {
+      "name": "vm2_foundation",
+      "command": [
+        "python3",
+        "-u",
+        "tests/vm2_foundation_acceptance.py",
+        "--system",
+        "build/final_system_vmprobe_v3",
+        "--output",
+        "build/final_vm2_foundation_v3"
+      ],
+      "output": "build/final_vm2_foundation_v3",
+      "started_utc": "2026-11-29T16:53:59.463072+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:54:22.264051+00:00",
+      "status": "passed",
+      "checks": [
+        "thread_wait_word_pin_and_release",
+        "ready_process_wait_pin_covers_both_pages_until_copyout",
+        "kill_process_with_pinned_anonymous_wait_word",
+        "same_process_peer_frozen_and_concurrent_vm_transactions",
+        "bounded_completion_monotonic_clock_and_reclamation",
+        "injected_staging_failure_rolls_back",
+        "cancel_preparing_other_process_runs_and_reclaims",
+        "cancel_publishing_other_process_runs_and_reclaims",
+        "parent_cancel_propagates_to_child_before_rollback",
+        "no_other_runnable_process_clock_and_reclamation"
+      ]
+    },
+    {
+      "name": "vm3_lifecycle",
+      "command": [
+        "python3",
+        "-u",
+        "tests/vm3_lifecycle_acceptance.py",
+        "--system",
+        "build/final_system_vmprobe_v3",
+        "--output",
+        "build/final_vm3_lifecycle_v3"
+      ],
+      "output": "build/final_vm3_lifecycle_v3",
+      "started_utc": "2026-11-29T16:54:22.281593+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:55:50.457825+00:00",
+      "status": "passed",
+      "checks": [
+        "lifecycle_fork_oom_exec_0",
+        "lifecycle_fork_oom_exec_1",
+        "cancel_large_fork_and_reclaim"
+      ]
+    },
+    {
+      "name": "vm3_libc",
+      "command": [
+        "python3",
+        "-u",
+        "tests/vm3_libc_acceptance.py",
+        "--system",
+        "build/final_system_vmprobe_v3",
+        "--output",
+        "build/final_vm3_libc_v3"
+      ],
+      "output": "build/final_vm3_libc_v3",
+      "started_utc": "2026-11-29T16:55:50.482708+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:56:16.699744+00:00",
+      "status": "passed",
+      "checks": [
+        "xsh_libc_fork_mapping",
+        "xsh_libc_fork_mapping",
+        "actual_user_fault_none",
+        "actual_user_fault_readonly",
+        "actual_user_fault_rwexec"
+      ]
+    }
+  ],
+  "tool_versions": {
+    "x86_64-elf-gcc": "x86_64-elf-gcc (GCC) 16.2.0",
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "qmp_transport": "pipe",
+  "systems": {
+    "final_system_vmprobe_v3": {
+      "binding": {
+        "build_id": "bea924f488e8396d",
+        "source_sha256": "bea924f488e8396d0d0ee7e78f0bc39bd59d38d00e28464a694e7dc7373b27d5",
+        "system_manifest_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+        "iso_sha256": "43b1d3708935db77c13d5dea328c0b54acc860f0f78aefefe86f4735a983cb64",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328,
+        "native_sdk_files_verified": 258,
+        "native_sdk_manifest_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+        "native_sdk_inventory_sha256": "ae372ce0f80c21b84732c0dde41702b8a2dd4c6876398deeb86bf717b43d0006"
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 256,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "vm1_probe": true,
+      "cow_fork": true
+    }
+  },
+  "preflight": "passed",
+  "postflight": "passed",
+  "finished_utc": "2026-11-29T16:56:17.283620+00:00"
+}

@@ -1,0 +1,27 @@
+{
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "scope": "read-only observations; driver mtime is not a calibrated benchmark or exact expectation start",
+  "observations": [
+    {
+      "observed_at_utc": "2026-11-29T16:55:31.245497+00:00",
+      "driver_last_write_at_utc": "2026-11-29T16:55:02.151778+00:00",
+      "driver_sha256": "589d20ed953f4b3d91f0753649c5bc4d116a60f2aa65765cd576b2c593a0581c",
+      "observed_lines": [
+        "PASS no_optical_and_only_128_byte_boot_reference",
+        "Progress: complete source hash verified (initial)"
+      ],
+      "reported_stage": "initial complete-source hash passed; original installation marker expectation pending",
+      "attempt": "build/final_streamed_virtio_guest_v3"
+    },
+    {
+      "observed_at_utc": "2026-11-29T17:12:10.017714+00:00",
+      "attempt": "build/final_streamed_virtio_guest_v3_retry",
+      "driver_last_write_at_utc": "2026-11-29T17:11:35.704371+00:00",
+      "driver_sha256": "fbab14bd55fb63540b4b328c5cbe0c832698967074f25f7822266876a21970f4",
+      "observed_lines": [
+        "PASS no_optical_and_only_128_byte_boot_reference"
+      ],
+      "reported_stage": "same-source complete rerun in a fresh directory after execution-session interruption; no changed runner/timeout"
+    }
+  ]
+}

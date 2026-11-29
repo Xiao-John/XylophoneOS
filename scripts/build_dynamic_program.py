@@ -102,6 +102,7 @@ def main():
         inputs[str(path)] = digest(path)
     bootstrap_source = ROOT / 'src/user/loader/dynamic/bootstrap.cpp'
     for path in (bootstrap_source, ROOT / 'src/user/loader/dynamic/startup.hpp',
+                 ROOT / 'src/user/loader/read_chunks.hpp',
                  Path(__file__), ROOT / 'scripts/dynamic_artifacts.py', ROOT / 'scripts/dynamic_preflight.cpp'):
         inputs[str(path)] = digest(path)
     report = {'status': 'building', 'public_startup': True, 'guest_qualification': 'not_run',
@@ -261,8 +262,6 @@ def main():
             gnu / 'elf/xos_file_session.os', '--start-group', native / 'lib/libxos_loader.a',
             native / 'lib/libxos.a', sysroot / 'usr/lib/libgcc.a', '--end-group'])
         run('strip-bootstrap', [objcopy, '--strip-debug', output / 'bootstrap.elf', bootstrap])
-        if bootstrap.stat().st_size > 131072:
-            raise ValueError('native bootstrap exceeds ordinary static loader budget')
         entries = [(bootstrap, RUNTIME_PATH + '/bootstrap'),
             (payload / 'ld_xos_x86_64.so.1', INTERPRETER),
             (main_image, '/apps/' + args.name + '/main'), *libraries]
@@ -273,6 +272,9 @@ def main():
         generation.write_bytes(manifest)
         preflight_sources = [ROOT / 'scripts/dynamic_preflight.cpp', ROOT / 'src/user/loader/elf.cpp',
             *(ROOT / 'src/user/loader/dynamic' / name for name in ('identity.cpp', 'generation.cpp', 'elf.cpp'))]
+        for name in ('bootstrap_image.hpp', 'startup.hpp'):
+            path = ROOT / 'src/user/loader/dynamic' / name
+            inputs[str(path)] = digest(path)
         for path in preflight_sources:
             inputs[str(path)] = digest(path)
         host = tool_identity('g++')

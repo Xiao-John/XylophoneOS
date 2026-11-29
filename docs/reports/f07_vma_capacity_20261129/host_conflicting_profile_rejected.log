@@ -1,0 +1,5 @@
+In file included from ${XOS_SOURCE_ROOT}space/scratch/a6ea0b7993ba/f07_vma/src/shared/include/xos/resource_capacity.h:4,
+                 from ${XOS_SOURCE_ROOT}space/scratch/a6ea0b7993ba/f07_vma/build/f07_capacity_host_qualified/profile_probe.cpp:1:
+${XOS_SOURCE_ROOT}space/scratch/a6ea0b7993ba/f07_vma/build/f07_capacity_host_qualified/extended_include/xos/resource_profile.h:5:2: error: #error "conflicting XOS resource profile"
+    5 | #error "conflicting XOS resource profile"
+      |  ^~~~~

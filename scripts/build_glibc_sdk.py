@@ -5,7 +5,7 @@ import argparse
 import hashlib
 import json
 import os
-from resource_capacity_manifest import resource_capacity_manifest_entry
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 from pathlib import Path
 import re
 import shlex
@@ -39,6 +39,7 @@ def inputs():
     paths.extend(terminal_inputs())
     paths.append(ROOT / 'src/shared/include/xos/resource_capacity.h')
     paths.append(ROOT / 'src/shared/include/xos/resource_limits.h')
+    paths.append(ROOT / 'src/shared/include/xos/resource_profile.h')
     return {str(p.relative_to(ROOT)): sha(p) for p in sorted(set(paths))}
 
 
@@ -64,7 +65,17 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--prepare-only', action='store_true')
+    parser.add_argument('--vma-anonymous-capacity', type=int,
+                        help='select 32..4096 anonymous fragments per process (default 256)')
+    parser.add_argument('--vma-other-capacity', type=int,
+                        help='select 32..4096 nonanonymous records per process (default 512)')
     args = parser.parse_args()
+    resource_options = {'vma_anonymous_capacity': args.vma_anonymous_capacity,
+                        'vma_other_capacity': args.vma_other_capacity}
+    try:
+        resource_policy = resource_capacity_manifest_entry(**resource_options)
+    except ValueError as error:
+        parser.error(str(error))
     if args.jobs < 1 or args.jobs > 64:
         parser.error('jobs must be in 1..64')
     archive = args.archive.resolve(strict=True)
@@ -104,7 +115,7 @@ def main():
                   'global_pipe_objects_max': 8, 'posix_spawn_inherited_descriptors': True,
                   'same_pid_exec': 'preserved_existing_handles', 'guest_qualification': 'not_run'},
               'network_readiness': net_readiness_manifest_entry(),
-              'resource_capacity': resource_capacity_manifest_entry(),
+              'resource_capacity': resource_policy,
               'source_sha256': sha(archive),
               'source_authentication': lock['signature_verification'],
               'tools': tools, 'sanitized_environment': removed,
@@ -145,6 +156,7 @@ def main():
         for patch in sorted((PORT / 'patches').glob('*.patch')):
             run('patch-' + patch.stem, ['patch', '-p1', '-i', str(patch)], source)
         shutil.copytree(PORT / 'sysdeps', source / 'sysdeps', dirs_exist_ok=True)
+        write_resource_profile(source / 'sysdeps/xos', **resource_options)
         build = output / 'configure'
         build.mkdir()
         sysroot = output / 'sysroot'

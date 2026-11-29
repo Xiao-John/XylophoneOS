@@ -557,6 +557,13 @@ bulk grant依赖。默认net-start进入服务持有lwIP的多会话模式，旧
 匿名保留和页面操作封装。普通与线程 SDK 的 `vm_extensions.status` 在完整
 V1–V7 验收之前均为 `implemented_unqualified`；这不是已认证的公共能力。
 
+F07 的 `vm_capacity` 显式使用 sys67 op6 查询运行内核的分类限额、fragment 数与
+逻辑保留/提交字节；glibc 安装的 `<xos/vm.h>` 提供等价 `xos_vm_capacity`。输出为
+独立128字节版本化记录，旧 op0 与64字节请求不变；旧内核返回 invalid。系统与
+各 SDK 构建器以 `--vma-anonymous-capacity` / `--vma-other-capacity` 选择32–4096，
+默认仍256/512；生成header与resource_capacity清单绑定实际策略。详见
+[统一VMA容量与输出契约](contracts/virtual_memory_areas.md)。
+
 libc 当前仅实现 `MAP_PRIVATE | MAP_ANONYMOUS` 的 `PROT_NONE` 保留；后续可用
 `mprotect` 在保留区内提交或改变保护，`munmap` 解除匿名映射。文件映射、共享映射、
 覆盖式 `MAP_FIXED` 和原子带权限 `mmap` 不在当前子集中。单线程普通运行时的

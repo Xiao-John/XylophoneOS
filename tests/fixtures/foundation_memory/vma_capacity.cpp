@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "src/kernel/core/anonymous_reservations.hpp"
+#include "src/ports/glibc/sysdeps/xos/xos/vm.h"
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdio>
+
+static_assert(sizeof(xos_vm_capacity_info) == sizeof(xos::vm_capacity_info));
+static_assert(offsetof(xos_vm_capacity_info, anonymous_limit) == offsetof(xos::vm_capacity_info, anonymous_limit));
+static_assert(offsetof(xos_vm_capacity_info, arena_begin) == offsetof(xos::vm_capacity_info, arena_begin));
+static_assert(offsetof(xos_vm_capacity_info, anonymous_reserved_bytes) == offsetof(xos::vm_capacity_info, anonymous_reserved_bytes));
+static_assert(offsetof(xos_vm_capacity_info, reserved) == offsetof(xos::vm_capacity_info, reserved));
+
+using namespace xos;
+namespace {
+constexpr u64 base = anonymous_vm::arena_begin, page = vma::page;
+anonymous_vm::reservations state, staged;
+vma::map before;
+bool equal(const vma::area& a, const vma::area& b) {
+    return a.begin == b.begin && a.end == b.end && a.owner == b.owner && a.type == b.type &&
+           a.protection == b.protection && a.committed == b.committed;
+}
+void unchanged() {
+    assert(state.areas().size() == before.size());
+    for (u32 i = 0; i < before.size(); ++i) assert(equal(state.areas().at(i), before.at(i)));
+}
+void budgets_and_publication() {
+    state.clear();
+    for (u32 i = 0; i < vma::anonymous_limit; ++i)
+        assert(state.reserve(base + i * 4 * page, 3 * page, page, true) > 0);
+    for (u32 i = 0; i < vma::other_limit; ++i) {
+        const u64 address = vma::user_begin + i * 2 * page;
+        assert(!state.areas().insert({address, address + page, i + 1, vma::kind::image, 5, true}));
+    }
+    before = state.areas();
+    assert(state.reserve(base + vma::anonymous_limit * 4 * page, page, page, true) == -4); unchanged();
+    assert(state.unmap(base + page, page) == -4); unchanged();
+    assert(state.stage_pages(base + page, page, 2, 3) == -4); unchanged();
+    const u64 other = vma::user_begin + vma::other_limit * 2 * page;
+    assert(state.areas().insert({other, other + page, 99999, vma::kind::stack}) == -4); unchanged();
+    // Joining two equal neighbours consumes no extra slot even at full capacity.
+    assert(state.reserve(base + 3 * page, page, page, true) > 0);
+    assert(state.count() == vma::anonymous_limit - 1);
+    assert(!state.unmap(base + page, page));
+    assert(state.count() == vma::anonymous_limit);
+    state.clear();
+    assert(state.reserve(base, 5 * page, page, true) > 0);
+    assert(!state.stage_pages(base + page, 3 * page, 2, 3));
+    assert(!state.stage_pages(base + page, 3 * page, 3, 0));
+    auto info = state.capacity_info();
+    assert(info.anonymous_used == 3 && info.anonymous_reserved_bytes == 5 * page);
+    assert(info.anonymous_committed_bytes == 3 * page);
+    assert(!state.stage_pages(base + page, 3 * page, 4, 0));
+    assert(state.count() == 1 && state.capacity_info().anonymous_committed_bytes == 0);
+    assert(!state.areas().insert({base + 8 * page, base + 9 * page, 42, vma::kind::shared, 1, true}));
+    staged = state;
+    assert(!staged.stage_pages(base, 5 * page, 2, 1));
+    state.areas().erase_owner(vma::kind::shared, 42);
+    assert(!state.areas().insert({base + 10 * page, base + 11 * page, 43, vma::kind::device, 3, true}));
+    assert(!state.publish_anonymous(staged));
+    assert(!state.areas().find(base + 8 * page).end);
+    assert(state.areas().find(base + 10 * page).owner == 43);
+    info = state.capacity_info();
+    assert(info.anonymous_committed_bytes == 5 * page && info.other_used == 1);
+    assert(info.other_reserved_bytes == page && info.other_committed_bytes == page);
+    // A newly conflicting live owner makes the entire staged publication fail.
+    staged = state;
+    assert(staged.reserve(base + 12 * page, page, page, true) > 0);
+    assert(!state.areas().insert({base + 12 * page, base + 13 * page, 44, vma::kind::device, 1, true}));
+    before = state.areas();
+    assert(state.publish_anonymous(staged) == -7); unchanged();
+    assert(info.anonymous_limit == vma::anonymous_limit && info.other_limit == vma::other_limit);
+    assert(info.map_storage_bytes == sizeof(vma::map) && info.maximum_page_batch == anonymous_vm::max_page_batch);
+}
+
+struct cell { bool mapped = false, foreign = false, committed = false; u8 protection = 0; };
+constexpr u32 cells = 256;
+using model = std::array<cell, cells>;
+bool same(cell a, cell b) {
+    return a.mapped == b.mapped && a.foreign == b.foreign && a.committed == b.committed && a.protection == b.protection;
+}
+u32 fragments(const model& values, bool foreign) {
+    u32 result = 0;
+    for (u32 i = 0; i < cells; ++i)
+        if (values[i].mapped && values[i].foreign == foreign && (!i || !same(values[i - 1], values[i]))) ++result;
+    return result;
+}
+u64 expected_gap(const model& values, u32 length, u32 alignment, u64 hint) {
+    auto free = [&](u64 address) {
+        if (address < base || address >= base + cells * page || address % (alignment * page) ||
+            length * page > base + cells * page - address) return false;
+        const u32 index = static_cast<u32>((address - base) / page);
+        for (u32 i = 0; i < length; ++i) if (values[index + i].mapped) return false;
+        return true;
+    };
+    if (hint >= base && hint < base + cells * page) {
+        while (hint % (alignment * page)) ++hint;
+        if (free(hint)) return hint;
+    }
+    for (u32 i = 0; i < cells; ++i) if (free(base + i * page)) return base + i * page;
+    return 0;
+}
+void compare(const model& values) {
+    u64 reserved = 0, committed = 0;
+    for (u32 i = 0; i < cells; ++i) {
+        const auto actual = state.areas().find(base + i * page);
+        assert((actual.end != 0) == values[i].mapped);
+        if (!values[i].mapped) continue;
+        assert(actual.type == (values[i].foreign ? vma::kind::shared : vma::kind::anonymous));
+        assert(actual.owner == (values[i].foreign ? 17u : 0u));
+        assert(actual.committed == values[i].committed && actual.protection == values[i].protection);
+        if (!values[i].foreign) { reserved += page; if (values[i].committed) committed += page; }
+    }
+    const auto info = state.capacity_info();
+    assert(info.anonymous_used == fragments(values, false) && info.other_used == fragments(values, true));
+    assert(info.anonymous_reserved_bytes == reserved && info.anonymous_committed_bytes == committed);
+}
+void differential() {
+    state.clear();
+    model values{};
+    for (u32 start : {40u, 120u, 232u}) {
+        assert(!state.areas().insert({base + start * page, base + (start + 3) * page, 17, vma::kind::shared, 1, true}));
+        for (u32 i = start; i < start + 3; ++i) values[i] = {true, true, true, 1};
+    }
+    u32 rng = 0x7a69821u;
+    auto random = [&]() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; };
+    for (u32 iteration = 0; iteration < 24000; ++iteration) {
+        const u32 start = random() % (cells - 16), length = 1 + random() % 16;
+        const u32 operation = random() % 5;
+        const u64 address = base + start * page;
+        model proposed = values;
+        i64 expected = 0;
+        if (operation == 0) {
+            for (u32 i = start; i < start + length; ++i) {
+                if (values[i].mapped) expected = -7;
+                proposed[i] = {true, false, false, 0};
+            }
+        } else if (operation == 1) {
+            for (u32 i = start; i < start + length; ++i) {
+                if (values[i].foreign) expected = -4;
+                proposed[i] = {};
+            }
+        } else {
+            for (u32 i = start; i < start + length; ++i) {
+                if (!values[i].mapped || values[i].foreign) expected = -6;
+                if (operation == 2) { proposed[i].committed = true; proposed[i].protection = 3; }
+                if (operation == 3) proposed[i].protection = 0;
+                if (operation == 4) { proposed[i].committed = false; proposed[i].protection = 0; }
+            }
+        }
+        if (!expected && (fragments(proposed, false) > vma::anonymous_limit ||
+                          fragments(proposed, true) > vma::other_limit)) expected = -4;
+        before = state.areas();
+        const i64 actual = operation == 0 ? state.reserve(address, length * page, page, true) :
+                           operation == 1 ? state.unmap(address, length * page) :
+                           state.stage_pages(address, length * page, operation, operation == 2 ? 3 : 0);
+        assert(actual == (operation == 0 && !expected ? static_cast<i64>(address) : expected));
+        if (expected) unchanged(); else values = proposed;
+        compare(values);
+        const u32 wanted = 1 + random() % 16, alignment = 1u << (random() % 6);
+        const u64 hint = random() % 3 ? base + (random() % cells) * page : 0;
+        assert(state.areas().find_gap(base, base + cells * page, wanted * page, alignment * page, hint) ==
+               expected_gap(values, wanted, alignment, hint));
+    }
+}
+void bounds() {
+    state.clear(); auto& map = state.areas();
+    assert(map.find_gap(vma::user_end - page, vma::user_end, page, page) == vma::user_end - page);
+    assert(!map.find_gap(vma::user_end - page, vma::user_end, 2 * page, page));
+    assert(!map.find_gap(vma::user_end - page, ~u64{0}, page, page));
+    assert(!map.find_gap(base, base + 10 * page, page, 3 * page));
+    assert(!map.find_gap(base, base, page, page));
+    assert(!map.find_gap(base, base + 10 * page, ~u64{0} - page + 1, page));
+    assert(map.find_gap(base, base + 10 * page, 2 * page, 2 * page, base + 9 * page) == base);
+    assert(map.find_gap(base + page, base + 8 * page, 2 * page, 4 * page) == base + 4 * page);
+    assert(!map.insert({base - page, base + 2 * page, 1, vma::kind::shared, 1, true}));
+    assert(!map.insert({base + 7 * page, base + 12 * page, 2, vma::kind::device, 3, true}));
+    assert(map.find_gap(base, base + 10 * page, 5 * page, page) == base + 2 * page);
+    assert(!map.find_gap(base, base + 10 * page, 6 * page, page));
+    const vm_request old_info{1, sizeof(vm_request), 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    assert(!state.apply(old_info, false));
+}
+}
+int main() {
+    budgets_and_publication(); differential(); bounds();
+    std::printf("PASS VMA capacity anon=%u other=%u: exact budgets, split/merge rollback, owner publication, "
+                "hidden commitment, bounds and 24000 interval/gap differential operations\n",
+                vma::anonymous_limit, vma::other_limit);
+}

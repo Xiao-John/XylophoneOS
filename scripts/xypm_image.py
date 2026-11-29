@@ -82,7 +82,8 @@ def host_tool():
                ROOT/'src/user/services/fatfs_unicode.cpp']
     headers = sorted((ROOT/'src/third_party/fatfs').glob('*.h'))
     snapshots = {p.name: p.read_bytes() for p in sources + headers}
-    snapshots['xos/resource_capacity.h'] = (ROOT/'src/shared/include/xos/resource_capacity.h').read_bytes()
+    for name in ('resource_capacity.h', 'resource_profile.h'):
+        snapshots['xos/' + name] = (ROOT/'src/shared/include/xos'/name).read_bytes()
     digest = hashlib.sha256(canonical({n: hashlib.sha256(b).hexdigest() for n,b in snapshots.items()})).hexdigest()
     # Keep the compiled helper outside the SDK tree.  xos_app binds profiles to a
     # hash of the SDK tree; a cache written under SDK/.cache would silently

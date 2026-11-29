@@ -42,6 +42,8 @@ def main():
         tool = xi.host_tool()
         capacity = ROOT / 'src/shared/include/xos/resource_capacity.h'
         assert (tool.parent / 'xos/resource_capacity.h').read_bytes() == capacity.read_bytes()
+        profile = ROOT / 'src/shared/include/xos/resource_profile.h'
+        assert (tool.parent / 'xos/resource_profile.h').read_bytes() == profile.read_bytes()
         stamp = tool.with_suffix('.sha256')
         stamp.write_bytes(b'\xff\xfe')
         assert xi.host_tool() == tool
@@ -49,6 +51,7 @@ def main():
         # The nested include directory cannot redirect snapshot writes outside
         # the owned cache. Rebuild in a new private directory if it was replaced.
         (tool.parent / 'xos/resource_capacity.h').unlink()
+        (tool.parent / 'xos/resource_profile.h').unlink()
         (tool.parent / 'xos').rmdir()
         outside = root / 'outside'
         outside.mkdir()
@@ -62,12 +65,14 @@ def main():
         tree = root / 'snapshot_source'
         for name in ('scripts/xypm_disk_host.cpp', 'src/third_party/fatfs/ff.c',
                      'src/third_party/fatfs/ffconf.h', 'src/user/services/fatfs_unicode.cpp',
-                     'src/shared/include/xos/resource_capacity.h'):
+                     'src/shared/include/xos/resource_capacity.h', 'src/shared/include/xos/resource_profile.h'):
             path = tree / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'original\n')
         header = tree / 'src/shared/include/xos/resource_capacity.h'
+        profile = tree / 'src/shared/include/xos/resource_profile.h'
         compiled = []
+        profiles = []
 
         def compile_snapshot(command, check):
             include = Path(command[command.index('-I') + 1])
@@ -76,6 +81,7 @@ def main():
             assert include != tree / 'src/shared/include'
             captured = (include / 'xos/resource_capacity.h').read_bytes()
             compiled.append(captured)
+            profiles.append((include / 'xos/resource_profile.h').read_bytes())
             if len(compiled) == 1:
                 # The current compile still uses the bytes whose digest chose
                 # its cache directory, even if the checkout changes meanwhile.
@@ -90,6 +96,11 @@ def main():
             assert xi.host_tool() == changed and compiled == [b'original\n', b'changed\n']
             assert original.read_bytes() == b'helper:original\n'
             assert changed.read_bytes() == b'helper:changed\n'
+            profile.write_bytes(b'new profile\n')
+            changed_profile = xi.host_tool()
+            assert changed_profile != changed, 'resource profile did not invalidate cache key'
+            assert xi.host_tool() == changed_profile
+            assert profiles == [b'original\n', b'original\n', b'new profile\n']
     print('XYPm_HOST_CACHE_OK')
 
 

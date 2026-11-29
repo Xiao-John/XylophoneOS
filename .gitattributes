@@ -64,3 +64,5 @@ docs/reports/f04_dynamic_guest_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/f06_native_first_attempt_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/f06_native_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/f06_pthread_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+# Preserve this VMA qualification's original serial and compiler log bytes.
+docs/reports/f07_vma_capacity_20261129/*.log whitespace=-blank-at-eol,cr-at-eol

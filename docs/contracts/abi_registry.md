@@ -162,6 +162,12 @@ sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式�
 首次成功预留后 limit 与 arena 同时固定，详见[容量契约](resource_capacity.md)。
 sys21 mode 1 的原 64-byte `resource_limits` 布局不变，flags 位 8 表示 mode 2。
 
+sys67 operation 6 为显式 VMA capacity 查询；64-byte v1 request 保持，address 指向
+128-byte、8-byte 对齐的 v1 `vm_capacity_info`，length=128，其余操作字段和保留位全零。
+返回实际分类限额、片段用量及逻辑保留/提交字节；旧 op0 仍返回0，旧内核拒绝 op6。
+native `vm_capacity` / glibc `<xos/vm.h>` 使用同一布局与原生错误域。完整权限、COW
+输出原子性与字段表见 [VMA 契约](virtual_memory_areas.md#explicit-capacity-query-sys67-operation-6)。
+
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
 的 Files mode 4 保持；generic 端点新增 sys85 mode 5 `receive_until` 与 mode 6

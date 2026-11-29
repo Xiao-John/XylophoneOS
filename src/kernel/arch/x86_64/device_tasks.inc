@@ -86,9 +86,11 @@ bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
+#if XOS_BLOCK_VIRTIO_INSTANCE
 i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_bootstrap_inspect(instance, rights, out);
 }
+#endif
 bool device_memory_enable_backend(void*, u64 instance) { return platform::device_memory_enable(instance); }
 bool device_dma_start_backend(void*, u64 instance) { return platform::device_dma_start(instance); }
 bool device_dma_stop_backend(void*, u64 instance) { return platform::device_dma_stop(instance); }

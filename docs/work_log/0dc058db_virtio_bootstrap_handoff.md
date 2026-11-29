@@ -50,15 +50,24 @@ python3 tests/virtio_block_host.py --sanitize
 ```
 
 PCI fixture 编译实际 `pci.cpp` 和实际 grant store，仅替换 PIO/页表硬件边界。
-本次普通和 ASan/UBSan 均通过 10 个 marker：既有 observer 生命周期，以及 pending
+本次普通和 ASan/UBSan（关闭 LeakSanitizer）均通过 10 个 marker：既有 observer 生命周期，以及 pending
 reset、封存 owner、MSI 拒绝、首次启用读回、未 reset 的 CLOSE、map 失败 tombstone、
 暂停 BME 读回失败、INTx 读回失败和 disable 读回失败。失败后故意保留的记录以宿主
 子进程隔离测试，未增加用于清空生产状态的接口。
 
-回执位于 `build/foundation_pci_handoff_host/`；根 manifest 绑定源文件和编译器，
-普通与 sanitizer 日志分别保留。用户驱动模型的普通和 sanitizer 回执由集成方保留于
+初次 sanitizer 尝试因宿主 ptrace 环境使 LeakSanitizer fatal，失败报告及完整日志保留于
+`build/foundation_pci_handoff_host/`；该目录的 ordinary 日志独立通过。没有改动 binary
+或 fixture，以 `ASAN_OPTIONS=detect_leaks=0:abort_on_error=1` 和
+`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1` 重跑同一 binary 后全部通过，回执位于
+`build/foundation_pci_handoff_host_noleak/`。此次 LeakSanitizer 未执行，不声称通过。
+根 manifest 绑定源文件、编译器、同一 binary 和原失败回执。
+用户驱动模型的普通和 sanitizer 回执由集成方保留于
 `build/foundation_virtio_handoff_final_host/` 和相应 `_sanitize` 目录，包含实际初始
 status=15/queue enabled、DMA 只能在 status=0 时申请以及 initial reset refusal。
 
-修复后的完整 SDK 构建与真实 Virtio guest 由集成方串行执行；本记录不把待跑项写成
-通过。未运行 QEMU、不发布文件、不操作远端或 Git refs。
+集成方在修复提交上已运行真实 modern/transitional-modern guest；两者分别通过写入、
+冷启动回读及宿主离线 8193 字节逐字节核对，普通进程的启动设备认领均被拒绝。
+随后默认 ATA 构建暴露新 bootstrap 回调没有随使用点一起受配置宏保护，触发
+`-Werror=unused-function`。定义已置于相同 `XOS_BLOCK_VIRTIO_INSTANCE` 条件内，
+保留原失败构建日志，并以新源码身份重建完整组合；旧 Virtio 通过结果不改绑。
+最终组合资格以 [整合记录](4fa47c5e_foundation_integration_acceptance.md) 为准。

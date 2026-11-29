@@ -25,6 +25,7 @@
 #include <QRubberBand>
 #include <QItemSelectionModel>
 #include <QStyledItemDelegate>
+#include <QProxyStyle>
 #ifdef __XOS__
 #include "../../editor/safe_file.hpp"
 extern "C" long long xos_file_drag_begin(QWindow*,const char*,unsigned);
@@ -36,6 +37,37 @@ extern "C" void xos_file_drag_cancel(QWindow*);
 namespace {
 bool within(const QString &path, const QString &base) { return path == base || path.startsWith(base + '/'); }
 QString parentPath(const QString &path) { return path.left(path.lastIndexOf('/')); }
+
+class RenameEditorStyle final : public QProxyStyle {
+public:
+    RenameEditorStyle() : QProxyStyle(QStringLiteral("Fusion")) {}
+    int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override {
+        if (metric == PM_TextCursorWidth) return 0;
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+};
+
+class DesktopRenameEditor final : public QLineEdit {
+public:
+    explicit DesktopRenameEditor(QWidget *parent) : QLineEdit(parent) {
+        auto *caretStyle = new RenameEditorStyle;
+        caretStyle->setParent(this);
+        setStyle(caretStyle);
+        connect(this, &QLineEdit::cursorPositionChanged, this, [this] { update(); });
+        connect(this, &QLineEdit::selectionChanged, this, [this] { update(); });
+    }
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        QLineEdit::paintEvent(event);
+        if (!hasFocus() || hasSelectedText()) return;
+        const QRect cursor = cursorRect();
+        // Qt 6.8 pads the zero-width cursor update rectangle by five pixels on
+        // the left and four on the right. Its center is one pixel left of the caret.
+        const QRect line(cursor.center().x() + 1, cursor.top(), 1, fontMetrics().height());
+        QPainter painter(this);
+        painter.fillRect(line.intersected(contentsRect().adjusted(2, 2, -2, -2)), QColor(96, 96, 96, 128));
+    }
+};
 }
 
 // Desktop labels and their inline editors occupy the same viewport rectangle.
@@ -438,6 +470,7 @@ void FileSurface::mousePressEvent(QMouseEvent *event) {
     if(event->button()==Qt::LeftButton) {
         auto *entry=itemAt(event->position().toPoint());
         if(!entry) {
+            if (desktop) finishRename();
             m_selectionBase=(event->modifiers()&(Qt::ControlModifier|Qt::ShiftModifier))?selectedIds():QStringList{};
             if(m_selectionBase.isEmpty())clearSelection();
             m_selectionStart=event->position().toPoint();m_selecting=true;
@@ -509,17 +542,18 @@ void FileSurface::setDesktopIconSize(int iconSize) {
 }
 void FileSurface::beginRename(const QString &id) {
     if (id.isEmpty() || !m_store || m_store->entry(id).isEmpty()) return;
+    finishRename();
     QListWidgetItem *entryItem = nullptr;
     for (int row = 0; row < count(); ++row)
         if (item(row)->data(FileIdRole).toString() == id) { entryItem = item(row); break; }
     if (!entryItem) return;
-    if (m_renameEditor) { m_renameEditor->deleteLater(); m_renameEditor = nullptr; }
     const QRect itemRect = visualItemRect(entryItem);
     QRect editRect = itemRect;
     if (!desktop) editRect = QRect(itemRect.left() + 5, itemRect.bottom() - 34, itemRect.width() - 10, 32);
     else if (m_desktopDelegate) editRect = m_desktopDelegate->captionRect(itemRect);
-    auto *edit = new QLineEdit(viewport());
+    QLineEdit *edit = desktop ? new DesktopRenameEditor(viewport()) : new QLineEdit(viewport());
     m_renameEditor = edit;
+    m_renameId = id;
     edit->setText(m_store->entry(id).value("name").toString());
     edit->selectAll();
     edit->setStyleSheet("QLineEdit{background:#FFFFFF;color:#303030;border:2px solid #168BFF;border-radius:8px;padding:2px 7px;}");
@@ -533,19 +567,32 @@ void FileSurface::beginRename(const QString &id) {
     // The viewport already clips its children. Intersecting here would shift
     // the text center for a partially visible icon.
     edit->setGeometry(editRect);
-    edit->raise(); edit->show(); edit->setFocus(Qt::OtherFocusReason);
-    auto finish = [this, edit, id] {
-        if (m_renameEditor != edit) return;
-        m_renameEditor = nullptr;
-        if (m_desktopDelegate) m_desktopDelegate->editingIndex = QPersistentModelIndex();
-        const QString name = edit->text().trimmed();
-        if (!name.isEmpty() && name != m_store->entry(id).value("name").toString() && !m_store->renameEntry(id, name))
+    edit->raise();
+    edit->show();
+    // Closing the native context popup clears Qt's active window on XOS.
+    // Restore the host before giving the inline editor keyboard focus.
+    if (desktop) window()->activateWindow();
+    edit->setFocus(Qt::OtherFocusReason);
+    connect(edit, &QLineEdit::editingFinished, this, [this, edit] {
+        if (m_renameEditor == edit) finishRename();
+    });
+}
+void FileSurface::finishRename() {
+    auto *edit = m_renameEditor.data();
+    if (!edit) return;
+    m_renameEditor = nullptr;
+    const QString id = m_renameId;
+    m_renameId.clear();
+    const QString name = edit->text().trimmed();
+    if (m_desktopDelegate) m_desktopDelegate->editingIndex = QPersistentModelIndex();
+    edit->hide();
+    edit->deleteLater();
+    viewport()->update();
+    if (!name.isEmpty() && name != m_store->entry(id).value("name").toString() && !m_store->renameEntry(id, name)) {
+        QTimer::singleShot(0, this, [this] {
             QMessageBox::warning(this, "Rename failed", "The name is invalid or already in use.");
-        edit->deleteLater();
-        viewport()->update();
-    };
-    connect(edit, &QLineEdit::editingFinished, this, finish);
-    connect(edit, &QLineEdit::returnPressed, edit, &QLineEdit::clearFocus);
+        });
+    }
 }
 void FileSurface::contextMenuEvent(QContextMenuEvent *e) {
     auto *entry = itemAt(e->pos());

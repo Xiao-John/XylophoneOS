@@ -71,7 +71,7 @@ def main():
         expect('[sup] demo tasks stopped')
         serial('interactium-start')
         expect('[interactium-service] ready')
-        serial('exec-file /MOBIUS_DESKTOP.ELF')
+        serial(('spawn-file' if args.desktop_caption_only else 'exec-file') + ' /MOBIUS_DESKTOP.ELF')
         expect('[mobius] ready', timeout=120)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)
         stream = sock.makefile('rwb', buffering=0)
@@ -166,8 +166,35 @@ def main():
             click(210,145)
             cleared=snapshot('caption-cleared').crop(cell)
             assert not ImageChops.difference(cleared,idle).getbbox(), 'deselect left a highlight behind'
+            right_click(50,55)
+            click(125,55+6+55+8+4*31+15)
+            def sendkey(key):
+                qmp('human-monitor-command', {'command-line':f'sendkey {key}'})
+                time.sleep(.18)
+            def caret_columns(image):
+                # The half-transparent #606060 caret blends to gray on white.
+                gray={(175,175,175),(176,176,176)}
+                return [x for x in range(left+3,right-3)
+                        if sum(image.getpixel((x,y)) in gray for y in range(top+3,bottom-3))>=9]
+            sendkey('home')
+            home=caret_columns(snapshot('caption-caret-start').crop(cell))
+            sendkey('end')
+            end=caret_columns(snapshot('caption-caret-end').crop(cell))
+            assert len(home)==len(end)==1 and home[0]<end[0], (home,end)
+            sendkey('ctrl-a')
+            for key in ('n','e','w','dot','t','x','t'):
+                sendkey(key)
+            click(210,145)
+            renamed=snapshot('caption-click-committed').crop(cell)
+            assert not blue_pixels(renamed,(left,top,right,bottom)), 'rename box still visible'
+            assert ImageChops.difference(renamed,idle).getbbox(), 'renamed label did not update'
+            start=len(output)
+            serial('cat /Users/Developer/Desktop/new.txt')
+            expect('Welcome to Mobius! This file is on the XOS work disk.', start=start)
+
             (out/'result.json').write_text(json.dumps({'result':'PASS','selection_bands':bands,
-                'caption_bounds':[left,top,right,bottom],'editor_bounds':editor},indent=2))
+                'caption_bounds':[left,top,right,bottom],'editor_bounds':editor,
+                'caret_columns':[home[0],end[0]],'committed_by_click':'new.txt'},indent=2))
             print('PASS: desktop caption geometry and selection in QEMU',flush=True)
             return
         click(316,570)

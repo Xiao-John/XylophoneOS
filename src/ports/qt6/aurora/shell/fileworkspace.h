@@ -95,6 +95,7 @@ public:
     void refreshDesktop();
     void setDesktopIconSize(int iconSize);
     void beginRename(const QString &id);
+    void finishRename();
 protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
@@ -111,6 +112,7 @@ private:
     bool m_selecting = false;
     DesktopItemDelegate *m_desktopDelegate = nullptr;
     QPointer<QLineEdit> m_renameEditor;
+    QString m_renameId;
 };
 
 QIcon mobiusFileIcon(const QString &name);

@@ -19,6 +19,7 @@
 #include <QDebug>
 #include <QResizeEvent>
 #include <QContextMenuEvent>
+#include <QMouseEvent>
 #include <QMessageBox>
 #include <cstdio>
 
@@ -185,6 +186,14 @@ void Background::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     updateShellLayout();
+}
+
+void Background::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        if (auto *desktop = qobject_cast<FileSurface *>(m_desktop)) desktop->finishRename();
+    }
+    QWidget::mousePressEvent(event);
 }
 
 void Background::paintEvent(QPaintEvent *event)

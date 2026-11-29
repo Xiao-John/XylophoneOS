@@ -1,5 +1,13 @@
 # XOS 当前状态（全局快照）
 
+## 2026-11-29 · Daybreak 安全修复正在验收
+
+宿主 SDK 独立信任、newlib 固定来源与有界归档处理已实现，定向宿主回归通过。
+严格隔离 CI 和桌面、IPC、发布流程的整合验收继续进行，尚不宣告本轮全部完成。
+
+[修复范围与验证边界](work_log/da1f3089_host_sdk_supply_chain.md) ·
+[宿主输入准入契约](contracts/host_sdk_source_admission.md)
+
 ## 2026-11-29 · F01–F09 底层扩充验收完成
 
 [PR #469](https://github.com/Xiao-John/XylophoneOS/pull/469) 将固件 RAM bank 管理、动态

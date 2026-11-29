@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Rebuild, package and independently qualify a glibc host SDK on Linux x86-64."""
 import argparse
-import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -12,15 +12,17 @@ import tempfile
 import urllib.request
 
 from package_glibc_host_sdk import LOCK, ROOT, source_snapshot, tree
+from archive_member_map import stream_digest
+from host_archive import (digest_value, extract_verified_tar, host_environment,
+                          read_json, real_directory, verified_snapshot)
 
 
 def sha(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+    return stream_digest(path)
 
 
 def load(path):
-    return json.loads(path.read_text())
+    return read_json(path)
 
 
 def run(command, *, cwd=None):
@@ -35,24 +37,70 @@ def download(url, destination, expected):
         raise ValueError('download SHA-256 mismatch: ' + destination.name)
 
 
-def qualify_archive(output):
-    """Read existing assets and return a fresh consumer result without changing them."""
+def consumer_command(sdk, consumer):
+    """The repository controls isolation; the candidate launcher is never run."""
+    executable = shutil.which('bwrap', path=os.defpath)
+    if not executable:
+        raise ValueError('trusted host bubblewrap is required for SDK qualification')
+    real_directory(sdk / 'rootfs')
+    real_directory(consumer)
+    return [executable, '--die-with-parent', '--new-session',
+            '--unshare-user', '--unshare-pid', '--unshare-net', '--unshare-ipc', '--unshare-uts',
+            '--cap-drop', 'ALL', '--ro-bind', str(sdk / 'rootfs'), '/',
+            '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp',
+            '--bind', str(consumer), '/work', '--chdir', '/work', '--dir', '/tmp/xos-home',
+            '--clearenv', '--setenv', 'HOME', '/tmp/xos-home', '--setenv', 'LANG', 'C.UTF-8',
+            '--setenv', 'TERM', 'dumb', '--setenv', 'TMPDIR', '/tmp',
+            '--setenv', 'PATH', '/opt/xos/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+            '--setenv', 'XOS_SDK', '/opt/xos/glibc/sdk/sysroot',
+            '--setenv', 'XOS_APP_KIT', '/opt/xos/glibc',
+            '--setenv', 'XOS_LEGACY_NEWLIB_SDK', '/opt/xos/legacy/newlib/sdk',
+            '--setenv', 'XOS_SDK_ROOT', '/opt/xos', '/opt/xos/bin/xos-sdk-smoke']
+
+
+def qualify_archive(output, *, expected_archive_sha256, expected_source_archive_sha256,
+                    expected_source_commit):
+    """Authenticate external identities before parsing or running candidate code.
+
+    The three expected values come from the trusted producer or independently
+    authenticated release receipt, never from this candidate's package.json.
+    """
+    digest_value(expected_archive_sha256, 'binary archive SHA-256')
+    digest_value(expected_source_archive_sha256, 'source archive SHA-256')
+    if (not isinstance(expected_source_commit, str) or
+            re.fullmatch(r'[0-9a-f]{40}', expected_source_commit) is None):
+        raise ValueError('invalid independent source commit')
     package = load(output / 'package.json')
-    for field in ('archive', 'source_archive'):
+    tag = package.get('tag', '')
+    if re.fullmatch(r'xos-sdk-glibc-preview-[0-9]+', tag) is None:
+        raise ValueError('invalid SDK package tag')
+    if package['source_commit'] != expected_source_commit:
+        raise ValueError('package source differs from the independent source commit')
+    inputs = (('archive', tag + '-linux-x86_64.tar.zst', expected_archive_sha256),
+              ('source_archive', tag + '-sources.tar.zst', expected_source_archive_sha256))
+    for field, name, expected in inputs:
         asset = package[field]
-        if Path(asset['name']).name != asset['name'] or sha(output / asset['name']) != asset['sha256']:
-            raise ValueError('completed archive differs: ' + field)
-    # Only the final SDK root and this empty consumer directory are mounted.
-    # The launcher does not inherit the build checkout or build SDK mounts.
+        if asset != {'name': name, 'sha256': expected}:
+            raise ValueError('package archive differs from the independent trust input: ' + field)
     with tempfile.TemporaryDirectory(prefix='.sdk-consumer-', dir=output.parent) as temporary:
         check = Path(temporary)
-        run(['tar', '--zstd', '-xf', output / package['archive']['name'], '-C', check])
-        sdk = check / package['archive']['name'].removesuffix('.tar.zst')
+        # Authenticate both immutable snapshots before any tar parser or SDK
+        # process. Neither path replacement nor in-place mutation can change
+        # the exact bytes later extracted.
+        for field, name, expected in inputs:
+            verified_snapshot(output / name, check / name, expected)
+        sdk = extract_verified_tar(check / package['archive']['name'], check,
+                                   tag + '-linux-x86_64', compression='zstd')
         if tree(sdk, exclude=('file-manifest.json',)) != load(sdk / 'file-manifest.json'):
             raise ValueError('fresh extraction differs from the packaged file manifest')
         consumer = check / 'consumer'
         consumer.mkdir()
-        run([sdk / 'xos-sdk', '--workdir', consumer, 'xos-sdk-smoke'])
+        # No credentials, inherited descriptors, host root/HOME, host /proc,
+        # network or candidate outer launcher crosses this boundary. Failure to
+        # establish namespaces is fatal; there is no unsandboxed fallback.
+        subprocess.run(consumer_command(sdk, consumer), env=host_environment,
+                       stdin=subprocess.DEVNULL, check=True, timeout=1800)
+        real_directory(consumer / 'sdk-smoke')
         result = load(consumer / 'sdk-smoke/qualification.json')
         if (result['status'] != 'passed' or result['source_commit'] != package['source_commit'] or
                 result['profile_sha256'] != package['profile_sha256'] or
@@ -61,12 +109,25 @@ def qualify_archive(output):
         result['archive'] = package['archive']
         result['source_archive'] = package['source_archive']
         result['fresh_extraction_verified'] = True
-        result['consumer_mount'] = 'empty consumer directory only; SDK root read-only'
+        result['consumer_mount'] = 'empty consumer directory only; SDK root read-only; no network'
+        result['trust'] = {'source': 'independent caller inputs',
+                           'archive_sha256': expected_archive_sha256,
+                           'source_archive_sha256': expected_source_archive_sha256,
+                           'source_commit': expected_source_commit}
+        result['sandbox'] = 'repository-controlled bubblewrap; candidate launcher not executed'
+        if load(output / 'package.json') != package:
+            raise ValueError('package changed during consumer qualification')
+        for field, name, expected in inputs:
+            if sha(output / name) != expected:
+                raise ValueError('archive changed during consumer qualification: ' + field)
     return package, result
 
 
-def validate(output):
-    package, result = qualify_archive(output)
+def validate(output, *, expected_archive_sha256, expected_source_archive_sha256,
+             expected_source_commit):
+    package, result = qualify_archive(output, expected_archive_sha256=expected_archive_sha256,
+                                     expected_source_archive_sha256=expected_source_archive_sha256,
+                                     expected_source_commit=expected_source_commit)
     (output / 'qualification.json').write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
     # Publish a fixed asset set, excluding build trees, raw command logs and disks.
     assets = [package['archive']['name'], package['source_archive']['name'], 'package.json', 'qualification.json']
@@ -148,7 +209,12 @@ def build(args):
             '--sources', '/work/sources', '--tag', args.tag, '--source-commit', commit,
             '--output', '/work/release'])
     shutil.move(work / 'release', output)
-    validate(output)
+    # This process just ran the trusted committed producer. Bind its actual
+    # output bytes and the Git identity captured before the build; do not let a
+    # package manifest nominate its own trust roots in standalone validation.
+    validate(output, expected_archive_sha256=sha(output / (args.tag + '-linux-x86_64.tar.zst')),
+             expected_source_archive_sha256=sha(output / (args.tag + '-sources.tar.zst')),
+             expected_source_commit=commit)
 
 
 def main():
@@ -161,11 +227,16 @@ def main():
     create.add_argument('--jobs', type=int, choices=range(1, 9), default=2)
     check = commands.add_parser('validate')
     check.add_argument('--output', type=Path, required=True)
+    check.add_argument('--expected-archive-sha256', required=True)
+    check.add_argument('--expected-source-archive-sha256', required=True)
+    check.add_argument('--expected-source-commit', required=True)
     args = parser.parse_args()
     if args.command == 'build':
         build(args)
     else:
-        validate(args.output.resolve(strict=True))
+        validate(args.output.resolve(strict=True), expected_archive_sha256=args.expected_archive_sha256,
+                 expected_source_archive_sha256=args.expected_source_archive_sha256,
+                 expected_source_commit=args.expected_source_commit)
 
 
 if __name__ == '__main__':

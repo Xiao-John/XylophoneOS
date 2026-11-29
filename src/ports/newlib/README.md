@@ -1,7 +1,13 @@
 # newlib UTF-8 candidate
 
-The XOS candidate build uses newlib 4.6.0.20260123 from the SHA-256 pinned by
-`scripts/build_utf8_newlib.py`. `0001-reject-utf8-surrogates.patch` changes its
+The XOS candidate build uses newlib 4.6.0.20260123 from the exact size/SHA-256
+pinned by `source_lock.json`. The ordinary, threading and UTF-8 builders admit
+an authenticated private archive snapshot and require a fresh extraction/build
+directory before any upstream configure or make runs. An existing cached
+source tree is not trusted by the archive hash. The lock does not claim an
+upstream signature or change historical binary qualification; see the
+[host admission contract](../../../docs/contracts/host_sdk_source_admission.md).
+`0001-reject-utf8-surrogates.patch` changes its
 UTF-8 decoding and UCS-4 encoding to reject surrogate code points. The patch is
 applied only to a new extracted build tree; it does not alter the vendored
 prebuilt libraries. The source retains its original notices and the candidate

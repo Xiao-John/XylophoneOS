@@ -9,20 +9,25 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
-import tarfile
 from newlib_patches import apply_patches, patch_root
 from archive_provenance import capture_build
+from archive_member_map import stream_digest
+from newlib_source import extract, load_lock, lock_path, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '4.6.0.20260123'
-SOURCE_NAME = f'newlib-{VERSION}'
-SOURCE_URL = f'https://sourceware.org/pub/newlib/{SOURCE_NAME}.tar.gz'
-SOURCE_SHA256 = '6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3'
+source_lock = load_lock()
+VERSION = source_lock['version']
+SOURCE_NAME = source_lock['source_directory']
+SOURCE_URL = source_lock['upstream_url']
+SOURCE_SHA256 = source_lock['archive_sha256']
 PATCH = ROOT / 'src/ports/newlib/patches/0001-reject-utf8-surrogates.patch'
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # Build-tool and generated-prefix hashes retain their existing symlink
+    # semantics (newlib may install libc aliases). Source archive admission is
+    # separate and deliberately refuses a symlink supplied as the archive.
+    return stream_digest(Path(path).resolve(strict=True))
 
 
 def main():
@@ -34,29 +39,30 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1 or args.jobs > 64:
         parser.error('--jobs must be in 1..64')
-    archive = args.archive.resolve(strict=True)
-    if digest(archive) != SOURCE_SHA256:
-        raise SystemExit('newlib archive does not match the frozen SHA256')
+    archive = args.archive.absolute()
     work = args.output.resolve()
-    if work.exists() or work.is_relative_to(ROOT / 'src') or work.is_relative_to(ROOT / 'localpilot'):
+    if args.output.is_symlink() or work.exists() or work.is_relative_to(ROOT / 'src') or work.is_relative_to(ROOT / 'localpilot'):
         raise SystemExit('output must be a new private directory outside src and localpilot')
     required = ['x86_64-elf-gcc', 'x86_64-elf-as', 'x86_64-elf-ld', 'make', 'patch']
     selected = {name: shutil.which(name) for name in required}
     if any(path is None for path in selected.values()):
         raise SystemExit(f'missing build tool: {selected}')
     work.mkdir(parents=True)
+    work.chmod(0o700)
+    inputs = work / 'inputs'
+    inputs.mkdir()
+    verified_archive = snapshot(archive, inputs)
     versions = {name: subprocess.check_output([path, '--version'], text=True).splitlines()[0]
                 for name, path in selected.items()}
     receipt = {'status': 'building', 'source_url': SOURCE_URL, 'source_sha256': SOURCE_SHA256,
+               'source_lock_sha256': digest(lock_path),
                'script_sha256': digest(Path(__file__)), 'tools': selected, 'tool_versions': versions,
                'commands': [], 'profiles': {}, 'patch_sha256': digest(PATCH),
                'header_patches': {p.name: digest(p) for p in sorted(patch_root.glob('*_*.patch'))},
                'note': 'Build candidate only; no XOS runtime or UTF-8 acceptance.'}
     receipt_path = work / 'receipt.json'
     try:
-        with tarfile.open(archive) as source_archive:
-            source_archive.extractall(work, filter='data')
-        source = work / SOURCE_NAME
+        source = extract(verified_archive, work)
         if not (source / 'configure').is_file():
             raise RuntimeError('archive does not contain expected configure script')
         patch_command = [selected['patch'], '-p1', '--batch', '-i', str(PATCH)]
@@ -77,6 +83,7 @@ def main():
             env = os.environ.copy()
             env.pop('COMPILER_PATH', None)
             build_id = hashlib.sha256(json.dumps({'profile': profile, 'source': SOURCE_SHA256,
+                'source_lock': receipt['source_lock_sha256'],
                 'patch': digest(PATCH), 'headers': receipt['header_patches'],
                 'script': receipt['script_sha256'], 'compiler': digest(Path(selected['x86_64-elf-gcc']))}, sort_keys=True).encode()).hexdigest()
             capture = capture_build(profile_dir, build_id, 'newlib-mixed-source-declarations')
@@ -117,6 +124,7 @@ def main():
             # The threading SDK builder consumes prefix.parent/receipt.json.
             (profile_dir / 'receipt.json').write_text(json.dumps({
                 'status': 'built_unverified', 'source_sha256': SOURCE_SHA256,
+                'source_lock_sha256': receipt['source_lock_sha256'],
                 'profile': profile, 'script_sha256': receipt['script_sha256'],
                 'patch_sha256': receipt['patch_sha256'],
                 'header_patches': receipt['header_patches'],

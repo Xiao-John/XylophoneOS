@@ -64,6 +64,7 @@
       "version": "4.6.0.20260123",
       "path": "src/third_party/newlib",
       "source": "https://sourceware.org/pub/newlib/newlib-4.6.0.20260123.tar.gz",
+      "source_lock": "src/ports/newlib/source_lock.json",
       "license": "per-component; see COPYING.NEWLIB and source-file notices",
       "notices": [
         "src/third_party/newlib/COPYING.NEWLIB"

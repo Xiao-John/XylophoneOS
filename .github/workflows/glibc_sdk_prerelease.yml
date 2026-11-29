@@ -21,119 +21,113 @@ concurrency:
   group: glibc-sdk-prerelease
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  RELEASE_MODE: ${{ inputs.recover_existing && 'recover' || 'fresh' }}
+
 jobs:
-  build-and-release:
+  qualify:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     permissions:
-      contents: write
-    env:
-      RELEASE_TAG: ${{ inputs.tag }}
-      GH_REPO: ${{ github.repository }}
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.pack.outputs.manifest_sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Refuse an existing release or tag
         if: ${{ !inputs.recover_existing }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^xos-sdk-glibc-preview-[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/tag-refs.json"
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          refs = json.loads((Path(os.environ['RUNNER_TEMP']) / 'tag-refs.json').read_text())
-          assert not any(x['ref'] == 'refs/tags/' + os.environ['RELEASE_TAG'] for x in refs), 'tag already exists'
-          PY
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > "$RUNNER_TEMP/release-tags.txt"
-          if grep -Fxq "$RELEASE_TAG" "$RUNNER_TEMP/release-tags.txt"; then
-            echo 'release already exists' >&2
-            exit 1
-          fi
+        run: python3 scripts/sdk_release_handoff.py preflight
       - name: Install host prerequisites
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap zstd
-      - name: Check unprivileged SDK host startup
+      - name: Check the actual SDK isolation boundary
         run: |
-          set -euo pipefail
           test "$(id -u)" -ne 0
-          python3 -c 'import hashlib, sys; assert sys.version_info[:2] == (3, 12); assert callable(hashlib.file_digest); print(sys.version)'
-          bwrap --die-with-parent --unshare-user --unshare-pid --unshare-ipc --unshare-uts \
-            --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --clearenv /usr/bin/true
+          XOS_REQUIRE_SANDBOX=1 python3 tests/test_host_sdk_admission.py sandbox_runtime_tests -v
       - name: Build and qualify the finished SDK
         if: ${{ !inputs.recover_existing }}
         run: |
           python3 scripts/build_glibc_host_sdk.py build \
             --tag "$RELEASE_TAG" --workdir "$RUNNER_TEMP/host-sdk-work" \
             --output "$RUNNER_TEMP/host-sdk-release" --jobs 2
-      - name: Publish the qualified prerelease
-        if: ${{ !inputs.recover_existing }}
+      - name: Download and verify the existing draft
+        id: download
+        if: ${{ inputs.recover_existing }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/host-sdk-release"
-          sha256sum -c SHA256SUMS
-          # Creating the ref is atomic and fails if anyone claimed this tag
-          # after preflight. Never update an existing ref or release.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-            -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$GITHUB_SHA"
-          # --draft prevents partial uploads becoming a public release.
-          gh release create "$RELEASE_TAG" --verify-tag --target "$GITHUB_SHA" --draft --prerelease \
-            --latest=false --title "$RELEASE_TAG" --notes-file release-notes.md \
-            "$RELEASE_TAG-linux-x86_64.tar.zst" "$RELEASE_TAG-sources.tar.zst" \
-            package.json qualification.json SHA256SUMS
-          # The tag endpoint only resolves published releases. Resolve this
-          # authenticated draft by its exact pending tag, then use its ID.
-          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
-            --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id")
-          [[ "$release_id" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > "$RUNNER_TEMP/uploaded-release.json"
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release-ref.json"
-          python3 - <<'PY'
-          import hashlib, json, os
-          from pathlib import Path
-          tag = os.environ['RELEASE_TAG']
-          release = json.loads((Path(os.environ['RUNNER_TEMP']) / 'uploaded-release.json').read_text())
-          names = [tag + '-linux-x86_64.tar.zst', tag + '-sources.tar.zst', 'package.json', 'qualification.json', 'SHA256SUMS']
-          assert release['tag_name'] == tag and release['draft'] and release['prerelease']
-          ref = json.loads((Path(os.environ['RUNNER_TEMP']) / 'release-ref.json').read_text())
-          assert ref['ref'] == 'refs/tags/' + tag and ref['object']['type'] == 'commit'
-          assert ref['object']['sha'] == os.environ['GITHUB_SHA']
-          assert {x['name']: x['size'] for x in release['assets']} == {n: Path(n).stat().st_size for n in names}
-          for asset in release['assets']:
-              with Path(asset['name']).open('rb') as stream:
-                  assert asset['digest'] == 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
-          report = json.loads(Path('qualification.json').read_text())
-          assert report['status'] == 'passed' and report['fresh_extraction_verified']
-          assert report['source_commit'] == os.environ['GITHUB_SHA']
-          PY
-          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
-          gh release view "$RELEASE_TAG" --json url,isDraft,isPrerelease
-      - name: Download and verify the existing draft
-        if: ${{ inputs.recover_existing }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
           python3 scripts/recover_glibc_sdk_release.py download \
             --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
-            --directory "$RUNNER_TEMP/sdk-recovery"
+            --directory "$RUNNER_TEMP/sdk-recovery" > "$RUNNER_TEMP/download-result.json"
+          python3 - "$RUNNER_TEMP/download-result.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          print('receipt_sha256=' + json.load(open(sys.argv[1]))['receipt_sha256'])
+          PY
       - name: Requalify the original SDK in a fresh consumer
         if: ${{ inputs.recover_existing }}
+        env:
+          EXPECTED_RECEIPT_SHA256: ${{ steps.download.outputs.receipt_sha256 }}
         run: |
           python3 scripts/recover_glibc_sdk_release.py qualify \
-            --directory "$RUNNER_TEMP/sdk-recovery"
-      - name: Recheck and publish the existing draft
-        if: ${{ inputs.recover_existing }}
+            --directory "$RUNNER_TEMP/sdk-recovery" \
+            --expected-receipt-sha256 "$EXPECTED_RECEIPT_SHA256"
+      - name: Bind the qualified handoff to this run
+        id: pack
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/host-sdk-release"
+          if [ "$RELEASE_MODE" = recover ]; then source="$RUNNER_TEMP/sdk-recovery"; fi
+          python3 scripts/sdk_release_handoff.py pack --source "$source" \
+            --directory "$RUNNER_TEMP/sdk-handoff" > "$RUNNER_TEMP/handoff-result.json"
+          python3 - "$RUNNER_TEMP/handoff-result.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          print('manifest_sha256=' + json.load(open(sys.argv[1]))['manifest_sha256'])
+          PY
+      - name: Upload the immutable handoff
+        id: transfer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdk-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk-handoff
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: qualify
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify the handoff and publish the exact qualified assets
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED_ARTIFACT_ID: ${{ needs.qualify.outputs.artifact_id }}
+          EXPECTED_ARTIFACT_SHA256: ${{ needs.qualify.outputs.artifact_sha256 }}
+          EXPECTED_MANIFEST_SHA256: ${{ needs.qualify.outputs.manifest_sha256 }}
         run: |
-          python3 scripts/recover_glibc_sdk_release.py publish \
-            --directory "$RUNNER_TEMP/sdk-recovery"
+          python3 scripts/sdk_release_handoff.py receive-and-publish \
+            --directory "$RUNNER_TEMP/verified-sdk-handoff" \
+            --artifact-id "$EXPECTED_ARTIFACT_ID" \
+            --artifact-sha256 "$EXPECTED_ARTIFACT_SHA256" \
+            --manifest-sha256 "$EXPECTED_MANIFEST_SHA256"

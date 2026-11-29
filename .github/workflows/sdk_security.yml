@@ -1,0 +1,39 @@
+name: SDK source and sandbox security
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  host_admission:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install sandbox and archive tools
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap zstd
+      - name: Check bounded archive and source admission
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 tests/archive_member_map_test.py -v
+          python3 tests/archive_provenance_test.py -v
+          python3 tests/archive_resource_limits.py -v
+          python3 tests/xypm_sdk_profile_host.py
+          python3 tests/build_newlib_cache_test.py -v
+          python3 tests/newlib_headers_test.py
+          python3 tests/test_glibc_sdk_release_recovery.py -v
+          python3 tests/test_host_sdk_admission.py admission_tests snapshot_tests extraction_tests -v
+      - name: Require the production sandbox boundary
+        env:
+          XOS_REQUIRE_SANDBOX: '1'
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/test_host_sdk_admission.py sandbox_runtime_tests -v

@@ -1,0 +1,98 @@
+name: SDK release handoff security
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: xos-sdk-glibc-preview-3
+  RELEASE_MODE: fresh
+  XOS_WORKFLOW_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  XOS_WORKFLOW_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  prepare_fixture:
+    name: Test and upload inert fixture
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
+      artifact_sha256: ${{ steps.transfer.outputs.artifact-digest }}
+      manifest_sha256: ${{ steps.pack.outputs.manifest_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Check inert handoff boundaries
+        run: python3 tests/test_sdk_release_handoff.py -v
+      - name: Install test-only YAML parser
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml
+      - name: Check workflow authority and immutable Actions
+        run: |
+          /usr/bin/python3 scripts/check_sdk_release_workflow.py
+          /usr/bin/python3 tests/test_sdk_release_workflow.py -v
+      - name: Create synthetic assets without executing an SDK or guest
+        run: |
+          python3 tests/sdk_release_handoff_fixture.py create \
+            --directory "$RUNNER_TEMP/inert-sdk-fixture"
+      - name: Bind the inert fixture to this run and attempt
+        id: pack
+        run: |
+          set -euo pipefail
+          python3 scripts/sdk_release_handoff.py pack \
+            --source "$RUNNER_TEMP/inert-sdk-fixture" \
+            --directory "$RUNNER_TEMP/inert-sdk-handoff" > "$RUNNER_TEMP/inert-handoff-result.json"
+          python3 - "$RUNNER_TEMP/inert-handoff-result.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          print('manifest_sha256=' + json.load(open(sys.argv[1]))['manifest_sha256'])
+          PY
+      - name: Upload only the synthetic inert fixture
+        id: transfer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sdk-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/inert-sdk-handoff
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  receive_fixture:
+    name: Receive on a fresh runner without publication
+    needs: prepare_fixture
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Authenticate and receive the exact inert artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ARTIFACT_ID: ${{ needs.prepare_fixture.outputs.artifact_id }}
+          EXPECTED_ARTIFACT_SHA256: ${{ needs.prepare_fixture.outputs.artifact_sha256 }}
+          EXPECTED_MANIFEST_SHA256: ${{ needs.prepare_fixture.outputs.manifest_sha256 }}
+        run: |
+          python3 scripts/sdk_release_handoff.py receive \
+            --directory "$RUNNER_TEMP/inert-sdk-received" \
+            --artifact-id "$EXPECTED_ARTIFACT_ID" \
+            --artifact-sha256 "$EXPECTED_ARTIFACT_SHA256" \
+            --manifest-sha256 "$EXPECTED_MANIFEST_SHA256"
+      - name: Assert this is transfer evidence only, with no SDK or guest result
+        run: |
+          python3 tests/sdk_release_handoff_fixture.py verify \
+            --directory "$RUNNER_TEMP/inert-sdk-received"

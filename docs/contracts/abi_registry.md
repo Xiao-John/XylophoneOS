@@ -412,6 +412,26 @@ TLS destructor 留存及最终进程资源回收。父/子或其他进程不由�
 真实目标须覆盖并发调用、TLS destructor 阻止过早 unload、最后引用/依赖释放、
 保持 pin 后路径变化、失败清理，以及原 fixed profile 仍明确拒绝。
 
+## IPC v1 接收同意与本地引用释放（2026-11-29）
+
+安全修复分配 sys88 action **25** `delegation_authorize`、**26** `handle_release`，
+feature **bit 6** `delegation_consent` 和 query-only arg3 **bit 2**（值 `4`）。
+负责人为 IPC delegation 修复分支，状态 `allocated`；定向宿主/客体验收另记，
+不能由编号或运行时 feature 位推导 SDK 已通过客体资格。整合负责人已协调，
+desktop/name-channel 工作不使用这些编号。
+
+action25 使用新的 88-byte 固定结构，接收者授权或条件结束一张单次许可，
+完成回执返回已收到的引用，供协议失败时独立回收；
+action26 使用新的 48-byte 固定结构，只释放调用者的 endpoint、notification、
+wait-set 引用，不要求 manage。grant 继续使用 action24 的映射/pin preflight。
+旧 action/结构/flags 不复用。跨进程 delegate 无接收同意返回 `denied`，这是
+防止向其他进程配额注入的明确安全收紧；self delegation 保持原权限和配额检查。
+
+query flags0/1 保持 `0x1f`，flags2/3 保持 `0x3f`，flags4–7 返回 `0x7f`；
+bit0 仍独立控制直切计数。新 SDK 第四参数 opt-in 默认为 false。
+权限、并发、代际、撤回和调用方迁移见
+[IPC delegation consent](ipc_delegation_consent.md)。
+
 ## 分配流程
 
 1. 使用者先提供最小缺口/探针，说明是否能复用现有SDK/IPC；Qt具体边界见qt_platform.md。

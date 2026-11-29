@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Host-only executable reference for the registered IPC v1 contract.
+"""Host-only historical IP2 message/deadline reference model.
 
 This model is not linked into XOS, is not an SDK backend, and provides no
-evidence about kernel safety or performance.
+evidence about kernel safety or performance. The current one-use delegation
+policy, receipts and local release are exercised by ipc_v1_delegation_host_test
+using production kernel code; the historical scheduler model is not that ABI.
 """
 from collections import deque
 from dataclasses import dataclass, field
@@ -114,18 +116,11 @@ class reference_model:
         self.calls = {}
         self.tokens = {}
         self.receive_waiters = {}
-        self.accepted_peers = set()
         self.next_endpoint_id = 1
         self.next_handle = 1
         self.next_call_id = 1
         self.next_token = 1
         self.next_waiter_id = 1
-
-    def accept_peer(self, recipient_pid, peer_pid):
-        if recipient_pid <= 0 or peer_pid <= 0 or recipient_pid == peer_pid:
-            return ipc_v1_error.invalid_argument
-        self.accepted_peers.add(frozenset((recipient_pid, peer_pid)))
-        return 0
 
     @staticmethod
     def query_features():
@@ -183,8 +178,6 @@ class reference_model:
         if error:
             return error
         if target_pid <= 0 or not granted or int(granted) & ~int(cap.granted):
-            return ipc_v1_error.denied
-        if target_pid != pid and frozenset((pid, target_pid)) not in self.accepted_peers:
             return ipc_v1_error.denied
         owned = self._active_handle_count(target_pid)
         if owned >= ipc_v1_max_handles_per_process:
@@ -411,7 +404,6 @@ class ipc_v1_reference_model_test(unittest.TestCase):
     def setUp(self):
         self.model = reference_model()
         self.server_handle = self.model.create(10)
-        self.assertEqual(self.model.accept_peer(20, 10), 0)
         self.client_handle = self.model.delegate(
             10, self.server_handle, 20, rights.call, 0xabc)
 
@@ -426,13 +418,17 @@ class ipc_v1_reference_model_test(unittest.TestCase):
         self.assertEqual(entry, {"abi_version": 1, "syscall": 88,
                                  "status": "supported", "features": [
                                      "endpoint_call_v1", "deadline_v1",
-                                     "notification_v1", "wait_set_v1", "bulk_grant_v1"],
+                                     "notification_v1", "wait_set_v1", "bulk_grant_v1",
+                                     "grant_release_v1", "delegation_consent_v1"],
                                  "guest_qualification": {
                                      "endpoint_call_v1": "previously_qualified",
                                      "deadline_v1": "previously_qualified",
                                      "notification_v1": "previously_qualified",
                                      "wait_set_v1": "previously_qualified",
-                                     "bulk_grant_v1": "not_run"}})
+                                     "bulk_grant_v1": "not_run", "grant_release_v1": "not_run",
+                                     "delegation_consent_v1": "not_run"},
+                                 "delegation_policy": "receiver_one_shot_consent",
+                                 "qualification_scope": "previously_qualified records predate the receiver-consent policy; current guest qualification is separate"})
         root = Path(__file__).resolve().parents[1]
         for builder in (root / "scripts/user_build.py",
                         root / "scripts/build_threading_sdk.py"):
@@ -457,22 +453,6 @@ class ipc_v1_reference_model_test(unittest.TestCase):
         self.assertEqual(self.model.delegate(10, self.server_handle, 20,
                                              rights.call, 99),
                          ipc_v1_error.resources)
-
-    def test_unaccepted_delegation_preserves_target_quota(self):
-        attacker = self.model.create(30)
-        before = self.model._active_handle_count(20)
-        for badge in range(ipc_v1_max_handles_per_process):
-            self.assertEqual(self.model.delegate(30, attacker, 20, rights.call, badge),
-                             ipc_v1_error.denied)
-        self.assertEqual(self.model._active_handle_count(20), before)
-        self.assertIsInstance(self.model.create(20), int)
-
-    def test_accepted_peer_delegation_remains_available(self):
-        owner = self.model.create(30)
-        self.assertEqual(self.model.accept_peer(40, 30), 0)
-        delegated = self.model.delegate(30, owner, 40, rights.call, 7)
-        self.assertIsInstance(delegated, int)
-        self.assertEqual(self.model.capabilities[delegated].badge, 7)
 
     def test_system_endpoint_quota_and_nonreused_handle(self):
         first = self.model.create(30)

@@ -69,12 +69,12 @@ def shutdown_owner_peer(server, nonce, challenge):
 
 
 def extended_peer(server, mode, nonce, challenge):
-    if mode == 'deferred_release':
+    if mode == 'fragment_release':
         for _ in range(2):
             connection, _ = server.accept()
             with connection:
                 connection.settimeout(25)
-                require(connection.recv(1) == b'', 'deferred release peer received unexpected payload')
+                require(connection.recv(1) == b'', 'fragment release peer received unexpected payload')
         return
     connection, _ = server.accept()
     with connection:
@@ -265,14 +265,14 @@ def run_guest(image, program, stalled_peer, page_probe, out, report, legacy_kern
                         refused.bind(('127.0.0.1', 0))
                         run_case(guest, report, baseline, 'nonblocking_refused', refused.getsockname()[1])
                     close_round = 0
-                    for mode in ('nonblocking', 'read_close', *(('concurrent_close',) * 20), 'deferred_release'):
+                    for mode in ('nonblocking', 'read_close', *(('concurrent_close',) * 20), 'fragment_release'):
                         case_begin = len(guest.output)
                         nonce, challenge = secrets.token_hex(16).encode(), secrets.token_bytes(32)
                         with socket.socket() as server, ThreadPoolExecutor(max_workers=1) as peer:
                             server.bind(('127.0.0.1', 0)); server.settimeout(25); server.listen(1)
                             pending = peer.submit(extended_peer, server, mode, nonce, challenge)
                             run_case(guest, report, baseline, mode, server.getsockname()[1],
-                                     nonce if mode not in ('concurrent_close', 'deferred_release') else b'', challenge)
+                                     nonce if mode not in ('concurrent_close', 'fragment_release') else b'', challenge)
                             pending.result()
                         if mode == 'concurrent_close':
                             close_round += 1

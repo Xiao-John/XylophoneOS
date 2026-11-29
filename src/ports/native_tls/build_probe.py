@@ -18,7 +18,9 @@ from glibc_g1_probe import clean_build_environment, tool_identity
 from xypm_sdk_profile import source_binding
 
 NET_HEADERS = [
+    "src/shared/include/xos/ipc_v1_abi.hpp",
     "src/shared/include/xos/net_service_abi.hpp",
+    "src/user/include/xos/ipc_v1.hpp",
     "src/user/include/xos/net_service_client.hpp",
     "src/user/include/xos/net_transport.hpp",
 ]

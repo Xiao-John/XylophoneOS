@@ -95,6 +95,9 @@ int recipient(u64 parent, const char* nonce) {
         require(!drop(kind, received) && drop(kind, received) == invalid_handle, "holder-local-release");
         full_quota(); send(control, stage + 3, nonce);
     }
+    // close/exit discards queued messages. Keep the final result alive until
+    // the parent has consumed it and completed its own source cleanup.
+    receive(control, 50, nonce);
     close(control); return 0;
 }
 void security(const char* image, const char* nonce) {
@@ -117,6 +120,7 @@ void security(const char* image, const char* nonce) {
         send(control, stage + 2, nonce); receive(control, stage + 3, nonce);
         require(!revoke(kinds[index], sources[index]), "holder-drop-kept-source");
     }
+    send(control, 50, nonce);
     waited(child); close(control);
     sdk::print("IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release\n");
 }

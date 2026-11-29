@@ -205,19 +205,34 @@ exercise_capacity (void)
   CHECK (poll (NULL, 0, 0) == 0);
   struct pollfd invalid = { .fd = 1000, .events = POLLIN };
   CHECK (poll (&invalid, 1, 0) == 1 && invalid.revents == POLLNVAL);
-  int descriptors[32];
+  const long limit = sysconf (_SC_OPEN_MAX);
+  CHECK (limit >= 32 && limit <= 512);
+  const size_t capacity = (size_t) limit;
+  size_t initially_open = 0;
+  for (int fd = 0; fd < limit; ++fd)
+    {
+      if (fcntl (fd, F_GETFD) >= 0) ++initially_open;
+      else CHECK (errno == EBADF);
+    }
+  int *descriptors = calloc (capacity, sizeof (*descriptors));
+  CHECK (descriptors != NULL);
   size_t count = 0;
-  while (count < sizeof (descriptors) / sizeof (descriptors[0]))
+  while (count < capacity)
     {
       int fd = socket (AF_INET, SOCK_STREAM, 0);
-      if (fd < 0) break;
+      if (fd < 0)
+        {
+          CHECK (errno == EMFILE);
+          break;
+        }
       descriptors[count++] = fd;
     }
-  CHECK (count > 0 && count < sizeof (descriptors) / sizeof (descriptors[0]));
+  CHECK (count > 0 && count + initially_open == capacity);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == -1 && errno == EMFILE);
   CHECK (close (descriptors[count - 1]) == 0);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == descriptors[count - 1]);
   for (size_t i = 0; i < count; ++i) CHECK (close (descriptors[i]) == 0);
+  free (descriptors);
 }
 
 static uint64_t clock_ns (void)

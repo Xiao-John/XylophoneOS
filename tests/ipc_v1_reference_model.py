@@ -114,11 +114,18 @@ class reference_model:
         self.calls = {}
         self.tokens = {}
         self.receive_waiters = {}
+        self.accepted_peers = set()
         self.next_endpoint_id = 1
         self.next_handle = 1
         self.next_call_id = 1
         self.next_token = 1
         self.next_waiter_id = 1
+
+    def accept_peer(self, recipient_pid, peer_pid):
+        if recipient_pid <= 0 or peer_pid <= 0 or recipient_pid == peer_pid:
+            return ipc_v1_error.invalid_argument
+        self.accepted_peers.add(frozenset((recipient_pid, peer_pid)))
+        return 0
 
     @staticmethod
     def query_features():
@@ -176,6 +183,8 @@ class reference_model:
         if error:
             return error
         if target_pid <= 0 or not granted or int(granted) & ~int(cap.granted):
+            return ipc_v1_error.denied
+        if target_pid != pid and frozenset((pid, target_pid)) not in self.accepted_peers:
             return ipc_v1_error.denied
         owned = self._active_handle_count(target_pid)
         if owned >= ipc_v1_max_handles_per_process:
@@ -402,6 +411,7 @@ class ipc_v1_reference_model_test(unittest.TestCase):
     def setUp(self):
         self.model = reference_model()
         self.server_handle = self.model.create(10)
+        self.assertEqual(self.model.accept_peer(20, 10), 0)
         self.client_handle = self.model.delegate(
             10, self.server_handle, 20, rights.call, 0xabc)
 
@@ -447,6 +457,22 @@ class ipc_v1_reference_model_test(unittest.TestCase):
         self.assertEqual(self.model.delegate(10, self.server_handle, 20,
                                              rights.call, 99),
                          ipc_v1_error.resources)
+
+    def test_unaccepted_delegation_preserves_target_quota(self):
+        attacker = self.model.create(30)
+        before = self.model._active_handle_count(20)
+        for badge in range(ipc_v1_max_handles_per_process):
+            self.assertEqual(self.model.delegate(30, attacker, 20, rights.call, badge),
+                             ipc_v1_error.denied)
+        self.assertEqual(self.model._active_handle_count(20), before)
+        self.assertIsInstance(self.model.create(20), int)
+
+    def test_accepted_peer_delegation_remains_available(self):
+        owner = self.model.create(30)
+        self.assertEqual(self.model.accept_peer(40, 30), 0)
+        delegated = self.model.delegate(30, owner, 40, rights.call, 7)
+        self.assertIsInstance(delegated, int)
+        self.assertEqual(self.model.capabilities[delegated].badge, 7)
 
     def test_system_endpoint_quota_and_nonreused_handle(self):
         first = self.model.create(30)

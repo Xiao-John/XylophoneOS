@@ -172,6 +172,8 @@ struct endpoint_record {
     bool session_response;
     bool generic_channel;
     bool generic;
+    // Set only when the named service consumes the pending connection.
+    bool peer_accepted;
     u32 channel_id;
     bool pending;
     u32 length;
@@ -1291,6 +1293,14 @@ bool create_generic_channel(u64 sender_pid, u64 receiver_pid, u64 owner_pid,
     sender_channel = {request, response};
     receiver_channel = {response, request};
     return true;
+}
+
+void accept_generic_channel(u32 channel_id) {
+    for (auto& endpoint : endpoints) {
+        if (endpoint.used && endpoint.generic && endpoint.channel_id == channel_id) {
+            endpoint.peer_accepted = true;
+        }
+    }
 }
 
 void wake_ipc_acceptors(u64 service_pid, i64 result) {
@@ -3041,6 +3051,19 @@ void ipc_v1_clear_endpoint_handle(u32 slot) {
     handle = ipc_v1_handle_record{};
 }
 
+bool ipc_v1_delegation_authorized(const process_record& target) {
+    // Charging another process's shared handle quota requires a kernel-authenticated relationship.
+    if (current == nullptr) { return false; }
+    if (&target == current || current->supervisor || target.parent == current->pid ||
+        current->parent == target.pid) { return true; }
+    for (const auto& endpoint : endpoints) {
+        if (!endpoint.used || !endpoint.generic || !endpoint.peer_accepted) { continue; }
+        if ((endpoint.sender_pid == current->pid && endpoint.receiver_pid == target.pid) ||
+            (endpoint.receiver_pid == current->pid && endpoint.sender_pid == target.pid)) { return true; }
+    }
+    return false;
+}
+
 ipc_v1_handle_record* ipc_v1_handle_for(u64 value, u64 holder) {
     if (!value) { return nullptr; }
     u32 position = ipc_v1_endpoint_handle_index_position(value);
@@ -3804,8 +3827,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  (request.rights & ~source->rights)) { result = static_cast<i64>(ipc_v1_error::denied); }
         else if (!target || target->closing || target->state == task_state::dead || target->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_authorized(*target)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
-            const u32 slot = ipc_v1_allocate_grant_handle(source->object_slot, request.target_pid, request.rights, source->value);
+            const u32 slot = ipc_v1_allocate_grant_handle(source->object_slot, target->pid, request.rights, source->value);
             if (slot == ipc_v1_max_grants_system * ipc_v1_max_handles_per_process) {
                 result = static_cast<i64>(ipc_v1_error::resources);
             } else { request.handle_out = ipc_v1_grant_handles[slot].value; copy_to_user(address, &request, sizeof(request)); result = 0; }
@@ -4011,6 +4036,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         }
         copy_from_user(&request, address, sizeof(request));
         auto* source = ipc_v1_handle_for(request.handle, current->pid);
+        process_record* target = task_by_pid(request.target_pid);
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
         else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.flags != 0 ||
                  request.handle_out != 0 || request.reserved[0] != 0 || request.reserved[1] != 0 ||
@@ -4020,12 +4046,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if ((source->rights & static_cast<u32>(ipc_v1_right::delegate)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
         } else if ((request.rights & ~source->rights) != 0) { result = static_cast<i64>(ipc_v1_error::denied); }
-        else if (task_by_pid(request.target_pid) == nullptr || task_by_pid(request.target_pid)->closing ||
-                 task_by_pid(request.target_pid)->state == task_state::dead ||
-                 task_by_pid(request.target_pid)->state == task_state::building) {
+        else if (target == nullptr || target->closing || target->state == task_state::dead ||
+                 target->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_authorized(*target)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
-            const u32 slot = ipc_v1_allocate_handle(source->endpoint_slot, request.target_pid,
+            const u32 slot = ipc_v1_allocate_handle(source->endpoint_slot, target->pid,
                                                      request.rights, request.badge);
             if (slot == ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process) {
                 result = static_cast<i64>(ipc_v1_error::resources);
@@ -4115,6 +4142,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         const bool notification = action == static_cast<u64>(ipc_v1_action::notification_delegate);
         auto* notification_source = notification ? ipc_v1_notification_handle_for(request.handle, current->pid) : nullptr;
         auto* wait_set_source = notification ? nullptr : ipc_v1_wait_set_handle_for(request.handle, current->pid);
+        process_record* target = task_by_pid(request.target_pid);
         const u32 rights_mask = notification ? ipc_v1_notification_right_all : ipc_v1_wait_set_right_all;
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
         else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.flags != 0 ||
@@ -4128,21 +4156,22 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                (request.rights & ~notification_source->rights) != 0)
             : ((wait_set_source->rights & static_cast<u32>(ipc_v1_wait_set_right::delegate)) == 0 ||
                (request.rights & ~wait_set_source->rights) != 0)) { result = static_cast<i64>(ipc_v1_error::denied); }
-        else if (task_by_pid(request.target_pid) == nullptr || task_by_pid(request.target_pid)->closing ||
-                 task_by_pid(request.target_pid)->state == task_state::dead ||
-                 task_by_pid(request.target_pid)->state == task_state::building) {
+        else if (target == nullptr || target->closing || target->state == task_state::dead ||
+                 target->state == task_state::building) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!ipc_v1_delegation_authorized(*target)) {
+            result = static_cast<i64>(ipc_v1_error::denied);
         } else {
             if (notification) {
                 const u32 slot = ipc_v1_allocate_notification_handle(notification_source->object_slot,
-                                                                      request.target_pid, request.rights, request.badge);
+                                                                      target->pid, request.rights, request.badge);
                 if (slot == ipc_v1_max_notifications_system * ipc_v1_max_handles_per_process) {
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else { request.handle_out = ipc_v1_notification_handles[slot].value;
                     copy_to_user(address, &request, sizeof(request)); result = 0; }
             } else {
                 const u32 slot = ipc_v1_allocate_wait_set_handle(wait_set_source->object_slot,
-                                                                  request.target_pid, request.rights, request.badge);
+                                                                  target->pid, request.rights, request.badge);
                 if (slot == ipc_v1_max_wait_sets_system * ipc_v1_max_handles_per_process) {
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else { request.handle_out = ipc_v1_wait_set_handles[slot].value;
@@ -6145,6 +6174,7 @@ void* process_syscall(interrupt_frame* frame) {
             if (!ipc_service_published(current->pid)) { result = process_error_denied; break; }
             for (auto& connection : ipc_connections) {
                 if (!connection.used || connection.service_pid != current->pid) continue;
+                accept_generic_channel(connection.channel_id);
                 copy_to_user(second, &connection.service_channel, sizeof(ipc_channel));
                 connection = ipc_connection_record{};
                 result = 0;

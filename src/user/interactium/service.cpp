@@ -3,25 +3,46 @@
 
 namespace xos::interactium {
 
-void service::mark_damage(i32 x, i32 y, u32 width, u32 height) {
-    if (width == 0 || height == 0) return;
+namespace {
+input_payload make_payload(const display_event& source) {
+    input_payload payload{};
+    payload.kind = source.kind == 1 ? input_kind::key_press :
+                   source.kind == 2 ? input_kind::key_release :
+                   source.kind == 3 ? input_kind::pointer : input_kind::resync;
+    payload.code = source.code;
+    payload.modifiers = source.modifiers;
+    payload.buttons = source.buttons;
+    payload.x = source.x;
+    payload.y = source.y;
+    payload.dx = source.dx;
+    payload.dy = source.dy;
+    payload.lost = source.lost;
+    return payload;
+}
+}
+
+void service::invalidate(i64 x, i64 y, u32 width, u32 height) {
+    const i64 right = x + width > 800 ? 800 : x + width;
+    const i64 bottom = y + height > 600 ? 600 : y + height;
     const i64 left = x < 0 ? 0 : x;
     const i64 top = y < 0 ? 0 : y;
-    const i64 right = static_cast<i64>(x) + width > 800 ? 800 : static_cast<i64>(x) + width;
-    const i64 bottom = static_cast<i64>(y) + height > 600 ? 600 : static_cast<i64>(y) + height;
-    if (left >= right || top >= bottom) return;
-    if (damage_count_ == max_dirty_rects) {
-        damage_[0] = {0, 0, 800, 600};
-        damage_count_ = 1;
-        damaged_ = true;
-        return;
+    if (right <= left || bottom <= top) return;
+    if (!damaged_) {
+        damage_ = {u32(left), u32(top), u32(right - left), u32(bottom - top)};
+    } else {
+        const u32 union_left = u32(left) < damage_.x ? u32(left) : damage_.x;
+        const u32 union_top = u32(top) < damage_.y ? u32(top) : damage_.y;
+        const u32 union_right = u32(right) > damage_.x + damage_.width ?
+                                    u32(right) : damage_.x + damage_.width;
+        const u32 union_bottom = u32(bottom) > damage_.y + damage_.height ?
+                                     u32(bottom) : damage_.y + damage_.height;
+        damage_ = {union_left, union_top, union_right - union_left, union_bottom - union_top};
     }
-    damage_[damage_count_++] = {u32(left), u32(top), u32(right - left), u32(bottom - top)};
     damaged_ = true;
 }
 
-void service::mark_damage(const window_state& window) {
-    mark_damage(window.x, window.y, window.width, window.height);
+void service::invalidate(const window_state& window) {
+    if (window.visible) invalidate(window.x, window.y, window.width, window.height);
 }
 
 const service::session* service::find(session_token token) const {
@@ -51,14 +72,13 @@ session_token service::connect(u64 owner) {
 bool service::disconnect(session_token token) {
     auto* item = find(token);
     if (!item) return false;
-    if (const auto* grabbed = manager_.get(pointer_grab_); grabbed && grabbed->owner == item->owner)
-        pointer_grab_ = {};
-    for (u32 i = 0; i < max_windows_per_session; ++i) {
+    for (u32 i = 0; i < window_table_capacity; ++i) {
         const auto* window = manager_.at(i);
-        if (window && window->owner == item->owner) mark_damage(*window);
+        if (window && window->id.valid() && window->owner == item->owner) {
+            invalidate(*window);
+            release_window(window->id, i);
+        }
     }
-    if(const auto* w=manager_.get(drag_.source);w&&w->owner==item->owner)drag_={};
-    if(const auto* w=manager_.get(drag_.target);w&&w->owner==item->owner)drag_={};
     manager_.destroy_owner(item->owner);
     if (surfaces_) {
         for (u32 i = 0; i < surface_capacity; ++i) {
@@ -74,6 +94,8 @@ window_id service::create_window(session_token token, const create_window_payloa
     if (!item) return {};
     const auto id = manager_.create(item->owner, request);
     if (!id.valid()) return {};
+    // Slots are reused, so a new window starts with clean input bookkeeping.
+    reset_window_state(id);
     if (surfaces_) {
         surface_buffer* slot = nullptr;
         for (u32 i = 0; i < surface_capacity; ++i) {
@@ -84,19 +106,20 @@ window_id service::create_window(session_token token, const create_window_payloa
         for (u32 i = 0; i < surface_pixels; ++i) slot->pixels[i] = 0xff101820;
     }
     (void)manager_.raise_and_focus(id, item->owner);
-    if (const auto* window = manager_.get(id)) mark_damage(*window);
+    invalidate(*manager_.get(id));
     return id;
 }
 
 bool service::destroy_window(session_token token, window_id id) {
     const auto* item = find(token);
-    const auto* old_window = manager_.get(id);
-    window_state old_copy{};
-    if (old_window) old_copy = *old_window;
-    if (!item || !manager_.destroy(id, item->owner)) return false;
-    if (old_window) mark_damage(old_copy);
-    if (pointer_grab_ == id) pointer_grab_ = {};
-    if(drag_.source==id||drag_.target==id)drag_={};
+    if (!item) return false;
+    const auto* window = manager_.get(id);
+    if (!window || window->owner != item->owner) return false;
+    const window_state previous = *window;
+    const u32 slot = window_slot(id);   // resolve before the window disappears
+    if (!manager_.destroy(id, item->owner)) return false;
+    invalidate(previous);
+    release_window(id, slot);
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id) surfaces_[i] = {};
     return true;
@@ -104,31 +127,73 @@ bool service::destroy_window(session_token token, window_id id) {
 
 bool service::configure_window(session_token token, window_id id, const configure_payload& request) {
     const auto* item = find(token);
-    const auto* old_window = manager_.get(id);
-    window_state old_copy{};
-    if (old_window) old_copy = *old_window;
-    if (!item || !manager_.configure(id, item->owner, request)) return false;
-    if (old_window) mark_damage(old_copy);
+    const auto* window = manager_.get(id);
+    if (!item || !window || window->owner != item->owner) return false;
+    const window_state previous = *window;
+    if (!manager_.configure(id, item->owner, request)) return false;
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
-    if ((request.flags & flag_visible) == 0) {
-        if(pointer_grab_==id)pointer_grab_={};
-        if(drag_.source==id||drag_.target==id)drag_={};
+    // A resize preserves only the old/new intersection. Erase every other
+    // pixel, so shrinking and expanding cannot reveal previously hidden data.
+    if (surfaces_ && (previous.width != request.width || previous.height != request.height)) {
+        for (u32 i = 0; i < surface_capacity; ++i) {
+            if (surfaces_[i].id != id) continue;
+            const u32 kept_width = previous.width < request.width ? previous.width : request.width;
+            const u32 kept_height = previous.height < request.height ? previous.height : request.height;
+            for (u32 y = 0; y < 600; ++y)
+                for (u32 x = 0; x < 800; ++x)
+                    if (x >= kept_width || y >= kept_height)
+                        surfaces_[i].pixels[y * surface_stride + x] = 0xff101820;
+        }
     }
-    if (const auto* window = manager_.get(id); window && window->visible) mark_damage(*window);
+    if ((request.flags & flag_visible) == 0 && (drag_.source == id || drag_.target == id)) drag_ = {};
+    // A hidden window cannot receive the event that proves the pointer left it.
+    if ((request.flags & flag_visible) == 0) {
+        if (pointer_target_ == id) pointer_target_ = {};
+        if (pointer_capture_ == id) {
+            pointer_capture_ = {};
+            pointer_suppressed_ = mouse_buttons_ != 0;
+        }
+        purge_input(id);
+    }
+    invalidate(previous);
+    invalidate(*manager_.get(id));
     return true;
 }
 
 bool service::focus_window(session_token token, window_id id) {
     const auto* item = find(token);
     if (!item || !manager_.raise_and_focus(id, item->owner)) return false;
-    if (const auto* window = manager_.get(id)) mark_damage(*window);
+    invalidate(*manager_.get(id));
     return true;
 }
 
-bool service::accept_frame(session_token token, window_id id, u64 frame_serial) {
+bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
+                           const dirty_rect* damage, u32 damage_count) {
     const auto* item = find(token);
     if (!item || !manager_.accept_frame(id, item->owner, frame_serial)) return false;
+    if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
+        if (surfaces_[i].id == id)
+            for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pixels[p] = surfaces_[i].pending_pixels[p];
+    const auto* window = manager_.get(id);
+    if (window && window->visible) {
+        if (damage_count == 0) invalidate(*window);
+        else for (u32 i = 0; i < damage_count; ++i)
+            invalidate(i64(window->x) + damage[i].x, i64(window->y) + damage[i].y,
+                       damage[i].width, damage[i].height);
+    }
     return true;
+}
+
+bool service::begin_frame(session_token token, window_id id) {
+    const auto* item = find(token);
+    const auto* window = manager_.get(id);
+    if (!item || !window || window->owner != item->owner || !surfaces_) return false;
+    for (u32 i = 0; i < surface_capacity; ++i) {
+        if (surfaces_[i].id != id) continue;
+        for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pending_pixels[p] = surfaces_[i].pixels[p];
+        return true;
+    }
+    return false;
 }
 
 bool service::write_tile(session_token token, window_id id, const tile_payload& tile,
@@ -138,71 +203,43 @@ bool service::write_tile(session_token token, window_id id, const tile_payload& 
     if (!owner_session || !window || window->owner != owner_session->owner || !surfaces_ || !pixels ||
         tile.width == 0 || tile.height == 0 || tile.x > window->width || tile.y > window->height ||
         tile.width > window->width - tile.x || tile.height > window->height - tile.y ||
-        u64(tile.width) * tile.height * 4 != length) return false;
+        tile.reserved != 0 || u64(tile.width) * tile.height * 4 != length) return false;
     surface_buffer* surface = nullptr;
     for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id) { surface = &surfaces_[i]; break; }
     if (!surface) return false;
+    // Validate the complete tile before changing any staging pixels.
+    for (u32 offset = 0; offset < length; offset += 4) {
+        const u8 alpha = pixels[offset + 3];
+        if (pixels[offset] > alpha || pixels[offset + 1] > alpha || pixels[offset + 2] > alpha)
+            return false;
+    }
     for (u32 row = 0; row < tile.height; ++row) {
         for (u32 column = 0; column < tile.width; ++column) {
             const u32 source = (row * tile.width + column) * 4;
             const u32 pixel = u32(pixels[source]) | (u32(pixels[source + 1]) << 8) |
                               (u32(pixels[source + 2]) << 16) | (u32(pixels[source + 3]) << 24);
-            surface->pixels[(tile.y + row) * surface_stride + tile.x + column] = pixel;
+            surface->pending_pixels[(tile.y + row) * surface_stride + tile.x + column] = pixel;
         }
     }
-    mark_damage(window->x + static_cast<i32>(tile.x), window->y + static_cast<i32>(tile.y),
-                tile.width, tile.height);
     return true;
 }
 
-bool service::write_frame_batch(session_token token, window_id id, const frame_batch_payload& batch,
-                                const u8* pixels, u32 length) {
-    const auto* owner_session = find(token);
-    const auto* window = manager_.get(id);
-    if (!owner_session || !window || window->owner != owner_session->owner || !surfaces_ || !pixels ||
-        batch.dirty_rect_count == 0 || batch.dirty_rect_count > max_dirty_rects || batch.reserved != 0 ||
-        batch.frame.width != window->width || batch.frame.height != window->height ||
-        batch.frame.stride < batch.frame.width * 4u || batch.frame.stride > 4096 ||
-        batch.frame.bytes < u64(batch.frame.stride) * batch.frame.height ||
-        batch.frame.bytes > surface_pixels * 4ull ||
-        batch.frame.format != pixel_format::argb8888_premultiplied) return false;
-    surface_buffer* surface = nullptr;
-    for (u32 i = 0; i < surface_capacity; ++i)
-        if (surfaces_[i].id == id) { surface = &surfaces_[i]; break; }
-    if (!surface) return false;
-    u64 expected = 0;
-    for (u32 i = 0; i < batch.dirty_rect_count; ++i) {
-        const auto& rect = batch.dirty_rects[i];
-        if (!rect.width || !rect.height || rect.x > window->width || rect.y > window->height ||
-            rect.width > window->width - rect.x || rect.height > window->height - rect.y ||
-            rect.width * 4u > batch.frame.stride) return false;
-        expected += u64(rect.width) * rect.height * 4;
+namespace {
+void project_pointer_outside(display_event& event, const window_state& window) {
+    const i64 right = static_cast<i64>(window.x) + window.width;
+    const i64 bottom = static_cast<i64>(window.y) + window.height;
+    if (event.x >= window.x && event.y >= window.y &&
+        static_cast<i64>(event.x) < right && static_cast<i64>(event.y) < bottom) {
+        if (window.x > -2147483647) event.x = window.x - 1;
+        else if (window.y > -2147483647) event.y = window.y - 1;
     }
-    if (expected != length || !manager_.accept_frame(id, owner_session->owner, batch.frame.frame_serial))
-        return false;
-    u32 offset = 0;
-    for (u32 i = 0; i < batch.dirty_rect_count; ++i) {
-        const auto& rect = batch.dirty_rects[i];
-        const u64 bytes = u64(rect.width) * rect.height * 4;
-        if (offset > length || bytes > length - offset) return false;
-        for (u32 row = 0; row < rect.height; ++row) {
-            const u32* source = reinterpret_cast<const u32*>(pixels + offset + u64(row) * rect.width * 4);
-            u32* destination = surface->pixels + u64(rect.y + row) * surface_stride + rect.x;
-            for (u32 column = 0; column < rect.width; ++column) {
-                destination[column] = source[column];
-            }
-        }
-        offset += static_cast<u32>(bytes);
-        mark_damage(window->x + static_cast<i32>(rect.x), window->y + static_cast<i32>(rect.y),
-                    rect.width, rect.height);
-    }
-    return offset == length;
+}
 }
 
 i64 service::begin_file_drag(session_token token,window_id source,const u8* bytes,u32 length) {
     const auto* owner_session=find(token);const auto* w=manager_.get(source);
-    if(!owner_session||!w||w->owner!=owner_session->owner||!w->visible||pointer_grab_!=source||!(mouse_buttons_&1)||!bytes||!length||length>max_file_offer)return -2;
+    if(!owner_session||!w||w->owner!=owner_session->owner||!w->visible||pointer_capture_!=source||!(mouse_buttons_&1)||!bytes||!length||length>max_file_offer)return -2;
     if(drag_.active||(drag_.target.valid()&&drag_.result==1))return -3;
     drag_={};drag_.source=source;drag_.active=true;drag_.drop.serial=next_drag_++;
     drag_.drop.length=length;for(u32 i=0;i<length;++i)drag_.drop.offer[i]=bytes[i];return 0;
@@ -229,10 +266,38 @@ i64 service::complete_file_drop(session_token token,window_id target,u64 serial,
 }
 
 bool service::queue_input(const display_event& source) {
+    last_modifiers_ = source.modifiers;
+    if (source.kind == 4 || (source.kind == 1 && source.code == 1)) drag_ = {};
     window_id target{};
-    const bool pointer_transition = source.kind == 3 && source.buttons != mouse_buttons_;
-    if(source.kind==4||(source.kind==1&&source.code==1))drag_={};
+    if (source.kind == 4) {
+        pointer_capture_ = {};
+        pointer_suppressed_ = source.buttons != 0;
+        mouse_buttons_ = source.buttons;
+        last_pointer_x_ = source.x;
+        last_pointer_y_ = source.y;
+        const auto hit = manager_.hit_test(source.x, source.y);
+        pointer_target_ = hit.id.valid() ? hit.id : manager_.focused();
+        for (auto& key : pressed_) key = {};
+        // The display queue may have lost a release owned by any window.
+        bool queued = false;
+        for (u32 i = 0; i < window_table_capacity; ++i) {
+            const auto* window = manager_.at(i);
+            if (!window->id.valid()) continue;
+            display_event sync = source;
+            sync.buttons = !pointer_suppressed_ && window->id == pointer_target_ ? mouse_buttons_ : 0;
+            if (window->id != pointer_target_) project_pointer_outside(sync, *window);
+            queued |= enqueue_event(window->id, sync);
+        }
+        return queued;
+    }
     if (source.kind == 3) {
+        if (pointer_suppressed_) {
+            // The press owner disappeared or input was lost. A held drag may
+            // not migrate to the app now underneath the pointer.
+            mouse_buttons_ = source.buttons;
+            if (source.buttons == 0) pointer_suppressed_ = false;
+            return false;
+        }
         const auto hit = manager_.hit_test(source.x, source.y);
         if(drag_.active && (mouse_buttons_&1) && !(source.buttons&1)) {
             drag_.active=false;
@@ -242,68 +307,213 @@ bool service::queue_input(const display_event& source) {
                 drag_.drop.modifiers=source.modifiers;drag_.result=1;
             }
         }
-        const bool pressed = source.buttons != 0 && mouse_buttons_ == 0;
-        if (pointer_grab_.valid() && !manager_.get(pointer_grab_)) pointer_grab_ = {};
-        if (pressed && hit.id.valid()) {
+        const bool new_press = source.buttons != 0 && mouse_buttons_ == 0;
+        if (new_press) pointer_capture_ = hit.id;
+        target = pointer_capture_.valid() ? pointer_capture_ : hit.id;
+        if (new_press && hit.id.valid()) {
             const auto* window = manager_.get(hit.id);
-            if (window && manager_.raise_and_focus(hit.id, window->owner)) {
-                pointer_grab_ = hit.id;
-                damaged_ = true;
-            }
+            if (window && manager_.raise_and_focus(hit.id, window->owner)) invalidate(*window);
         }
-        target = pointer_grab_.valid() ? pointer_grab_ :
-                 (hit.id.valid() ? hit.id : manager_.focused());
         mouse_buttons_ = source.buttons;
+        last_pointer_x_ = source.x;
+        last_pointer_y_ = source.y;
+        // One event is routed to one window, so the previous hit window never
+        // sees the coordinates that prove the pointer left it.
+        if (pointer_target_.valid() && pointer_target_ != target)
+            send_pointer_leave(source, pointer_target_);
+        pointer_target_ = target;
+        if (source.buttons == 0) pointer_capture_ = {};
     } else {
         target = manager_.focused();
-        if (source.kind == 4) {
-            if (pointer_grab_.valid() && !manager_.get(pointer_grab_)) pointer_grab_ = {};
-            target = pointer_grab_.valid() ? pointer_grab_ : manager_.focused();
-            mouse_buttons_ = source.buttons;
+        if (source.kind == 1) {
+            target = note_key_press(target, source.code);
+        } else if (source.kind == 2) {
+            const window_id pressed_at = take_press_target(source.code);
+            // A release belongs to the window that took the press. When that
+            // window is gone the release is dropped rather than leaked into the
+            // window that inherited focus.
+            if (pressed_at.valid()) {
+                if (!manager_.get(pressed_at)) return false;
+                target = pressed_at;
+            }
         }
     }
+    return enqueue_event(target, source);
+}
+
+bool service::enqueue_event(window_id target, const display_event& source) {
     const auto* window = manager_.get(target);
-    if (!window) return false;
-    input_payload payload{};
-    payload.input_sequence = source.sequence;
-    payload.kind = source.kind == 1 ? input_kind::key_press :
-                   source.kind == 2 ? input_kind::key_release :
-                   source.kind == 3 ? (pointer_transition ? input_kind::pointer : input_kind::pointer_motion)
-                                    : input_kind::resync;
-    payload.code = source.code;
-    payload.modifiers = source.modifiers;
-    payload.buttons = source.buttons;
-    payload.x = source.x;
-    payload.y = source.y;
-    payload.dx = source.dx;
-    payload.dy = source.dy;
-    payload.lost = source.lost;
-    if (source.kind == 3 && !pointer_transition && input_count_ != 0) {
-        const u32 tail = (input_head_ + input_count_ - 1) % display_event_capacity;
-        auto& queued = inputs_[tail];
-        if (queued.ready && queued.target == target &&
-            queued.payload.kind == input_kind::pointer_motion && queued.payload.buttons == payload.buttons) {
-            queued.payload = payload;
-            return true;
-        }
+    if (!window || !window->visible) return false;
+    const u32 slot = window_slot(target);
+    // Report earlier drops for this window before delivering new input: the
+    // resync tells the client how much input it missed and lets it drop held
+    // key state, matching the display queue's own kind=4 recovery event. Only
+    // synthesize when it fits for free - under sustained pressure a resync per
+    // event would crowd out the very input it explains, so the count stays
+    // pending until the client drains some room.
+    if (slot < window_table_capacity && pending_lost_[slot] != 0 &&
+        input_count_ < display_event_capacity) {
+        const u32 lost = pending_lost_[slot];
+        pending_lost_[slot] = 0;
+        (void)put_input(target, make_resync(lost, target));
     }
-    if (input_count_ == display_event_capacity) {
-        inputs_[input_head_] = {};
-        input_head_ = (input_head_ + 1) % display_event_capacity;
-        --input_count_;
+    input_payload payload = make_payload(source);
+    payload.input_sequence = assign_sequence(target, source.sequence);
+    return put_input(target, payload);
+}
+
+// Resync payloads reuse the pointer branch of the client, so they carry the
+// last known pointer state instead of zeros to avoid fake enter/leave events.
+input_payload service::make_resync(u32 lost, window_id target) {
+    input_payload sync{};
+    sync.kind = input_kind::resync;
+    sync.lost = lost;
+    sync.x = last_pointer_x_;
+    sync.y = last_pointer_y_;
+    sync.modifiers = last_modifiers_;
+    sync.buttons = !pointer_suppressed_ && pointer_target_ == target ? mouse_buttons_ : 0;
+    sync.input_sequence = assign_sequence(target, 1);
+    return sync;
+}
+
+// Clients learn about drops as soon as they drain their queue, even when no
+// further input arrives for the affected window.
+void service::flush_pending_resyncs() {
+    for (u32 slot = 0; slot < window_table_capacity && input_count_ < display_event_capacity; ++slot) {
+        if (pending_lost_[slot] == 0) continue;
+        const auto* window = manager_.at(slot);
+        if (!window || !window->id.valid()) { pending_lost_[slot] = 0; continue; }
+        const u32 lost = pending_lost_[slot];
+        pending_lost_[slot] = 0;
+        (void)put_input(window->id, make_resync(lost, window->id));
     }
+}
+
+u32 service::window_slot(window_id id) const {
+    if (!id.valid()) return window_table_capacity;
+    for (u32 i = 0; i < window_table_capacity; ++i) {
+        const auto* window = manager_.at(i);
+        if (window && window->id == id) return i;
+    }
+    return window_table_capacity;
+}
+
+// Input sequences stay strictly increasing per window even when the router
+// injects a synthetic event between two display events.
+u64 service::assign_sequence(window_id target, u64 preferred) {
+    const u32 slot = window_slot(target);
+    if (slot >= window_table_capacity) return preferred;
+    const u64 assigned = next_sequence_[slot] > preferred ? next_sequence_[slot] : preferred;
+    next_sequence_[slot] = assigned + 1;
+    return assigned;
+}
+
+void service::record_loss(window_id target, u32 count) {
+    const u32 slot = window_slot(target);
+    if (slot >= window_table_capacity) return;   // window gone: nobody to notify
+    const u32 current = pending_lost_[slot];
+    pending_lost_[slot] = current > 0xffffffffu - count ? 0xffffffffu : current + count;
+}
+
+void service::evict_oldest() {
+    if (input_count_ == 0) return;
+    const queued_input evicted = inputs_[input_head_];
+    inputs_[input_head_] = {};
+    input_head_ = (input_head_ + 1) % display_event_capacity;
+    --input_count_;
+    if (!evicted.ready) return;
+    // A dropped resync only means the report has to be regenerated; counting
+    // it as a lost event would inflate the number the client eventually sees.
+    const u32 carried = evicted.payload.lost;
+    const u32 count = evicted.payload.kind == input_kind::resync ? carried : carried + 1;
+    if (count != 0) record_loss(evicted.target, count);
+}
+
+bool service::put_input(window_id target, const input_payload& payload) {
+    if (input_count_ == display_event_capacity) evict_oldest();
     const u32 tail = (input_head_ + input_count_) % display_event_capacity;
     inputs_[tail] = {target, payload, true};
     ++input_count_;
-    if ((source.kind == 3 || source.kind == 4) && source.buttons == 0)
-        pointer_grab_ = {};
     return true;
+}
+
+void service::purge_input(window_id target) {
+    if (!target.valid() || input_count_ == 0) return;
+    u32 count = 0;
+    for (u32 offset = 0; offset < input_count_; ++offset) {
+        const u32 index = (input_head_ + offset) % display_event_capacity;
+        if (inputs_[index].ready && inputs_[index].target == target) continue;
+        const u32 tail = (input_head_ + count) % display_event_capacity;
+        if (tail != index) inputs_[tail] = inputs_[index];
+        ++count;
+    }
+    for (u32 i = count; i < input_count_; ++i)
+        inputs_[(input_head_ + i) % display_event_capacity] = {};
+    input_count_ = count;
+}
+
+void service::reset_window_state(window_id id) {
+    const u32 slot = window_slot(id);
+    if (slot >= window_table_capacity) return;
+    pending_lost_[slot] = 0;
+    next_sequence_[slot] = 0;
+}
+
+// Called right after a window disappears: its queued input can never be
+// delivered, and its slot may be reused by the next window. Pressed-key
+// entries are kept so a later release is dropped instead of falling through
+// to the window that inherited focus.
+void service::release_window(window_id id, u32 slot) {
+    if (drag_.source == id || drag_.target == id) drag_ = {};
+    if (pointer_target_ == id) pointer_target_ = {};
+    if (pointer_capture_ == id) {
+        pointer_capture_ = {};
+        pointer_suppressed_ = mouse_buttons_ != 0;
+    }
+    purge_input(id);
+    if (slot < window_table_capacity) {
+        pending_lost_[slot] = 0;
+        next_sequence_[slot] = 0;
+    }
+}
+
+window_id service::note_key_press(window_id target, u32 code) {
+    if (!target.valid()) return {};
+    // PS/2 auto-repeat belongs to the original press until its release.
+    for (auto& item : pressed_)
+        if (item.used && item.code == code) return item.target;
+    for (auto& item : pressed_)
+        if (!item.used) { item = {code, target, true}; return target; }
+    // More keys held than tracked slots: recycle the oldest entry.
+    pressed_[pressed_next_] = {code, target, true};
+    pressed_next_ = (pressed_next_ + 1) % pressed_key_capacity;
+    return target;
+}
+
+window_id service::take_press_target(u32 code) {
+    for (auto& item : pressed_) {
+        if (!item.used || item.code != code) continue;
+        const window_id target = item.target;
+        item = {};
+        return target;
+    }
+    return {};
+}
+
+void service::send_pointer_leave(const display_event& source, window_id old_target) {
+    const auto* old_window = manager_.get(old_target);
+    if (!old_window || !old_window->visible) return;   // destroyed or hidden: no recipient
+    display_event leave = source;
+    leave.buttons = 0;
+    project_pointer_outside(leave, *old_window);
+    (void)enqueue_event(old_target, leave);
 }
 
 bool service::take_input(session_token token, window_id target, input_payload& event) {
     const auto* owner_session = find(token);
     const auto* target_window = manager_.get(target);
     if (!owner_session || !target_window || target_window->owner != owner_session->owner) return false;
+    flush_pending_resyncs();
     for (u32 offset = 0; offset < input_count_; ++offset) {
         const u32 index = (input_head_ + offset) % display_event_capacity;
         if (!inputs_[index].ready || inputs_[index].target != target) continue;
@@ -321,34 +531,12 @@ bool service::take_input(session_token token, window_id target, input_payload& e
     return false;
 }
 
-u32 service::take_damage(dirty_rect* output, u32 capacity) {
-    if (!output || capacity == 0) {
-        damage_count_ = 0;
-        damaged_ = false;
-        return 0;
-    }
-    const u32 count = damage_count_ < capacity ? damage_count_ : capacity;
-    for (u32 i = 0; i < count; ++i) output[i] = damage_[i];
-    damage_count_ = 0;
-    damaged_ = false;
-    return count;
-}
-
 bool service::compose(u32* destination, u32 width, u32 height, u32 background) {
-    if (!surfaces_) return false;
-    surface_view views[surface_capacity]{};
-    u32 count = 0;
-    for (u32 i = 0; i < surface_capacity; ++i) {
-        const auto* window = manager_.get(surfaces_[i].id);
-        if (!window) continue;
-        views[count++] = {window->id, surfaces_[i].pixels, window->width, window->height,
-                          surface_stride * 4};
-    }
-    return compositor_.compose(manager_, views, count, destination, width, height, background);
+    return compose_region(destination, width, height, background, {0, 0, width, height});
 }
 
-bool service::compose_damage(u32* destination, u32 width, u32 height, u32 background,
-                             const dirty_rect* regions, u32 region_count) {
+bool service::compose_region(u32* destination, u32 width, u32 height, u32 background,
+                             const dirty_rect& region) {
     if (!surfaces_) return false;
     surface_view views[surface_capacity]{};
     u32 count = 0;
@@ -358,8 +546,7 @@ bool service::compose_damage(u32* destination, u32 width, u32 height, u32 backgr
         views[count++] = {window->id, surfaces_[i].pixels, window->width, window->height,
                           surface_stride * 4};
     }
-    return compositor_.compose_regions(manager_, views, count, destination, width, height,
-                                       background, regions, region_count);
+    return compositor_.compose_region(manager_, views, count, destination, width, height, background, region);
 }
 
 } // namespace xos::interactium

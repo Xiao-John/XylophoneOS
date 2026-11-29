@@ -39,6 +39,43 @@ profile. New local backend/build/test files are Apache-2.0; modified upstream
 files retain their original licenses. The pinned upstream tarball is kept under
 `upstream/` so an offline checkout can build and preinstall dash.
 
+## Static glibc preview
+
+Build an independent script runner with an explicit glibc candidate SDK and
+its verified profile.
+
+```sh
+python3 scripts/build_dash.py --sdk "$XOS_GLIBC_SDK_BUILD/sysroot" \
+    --glibc-profile "$XOS_GLIBC_PROFILE" \
+    --receipt build/dash_glibc_receipt.json
+```
+
+The `dash_glibc_preview` receipt identifies the ELF for explicit import onto a
+test disk. The preview has a separate cache directory. The current SDK and
+system support script builtins, ordinary builtin file redirection, and foreground
+XOS ELF commands with native standard streams. Commands can use an explicit path
+or the shell's PATH lookup. The loader enforces the caller's create authority.
+Child arguments, environment, working directory and exit status use the native
+spawn and wait APIs.
+
+Foreground pipelines can run up to four simple external commands with
+literal arguments and no assignments. Dash starts all stages before waiting and
+uses native pipe EOF, child status and `pipefail`. Native writes to a pipe
+whose read end has closed return `EPIPE`.
+
+Shell file redirections and simple here-documents can supply descriptors 0–2
+to an external ELF whose CRT advertises `.xos.exec`. The loader transfers the
+open file descriptions with their offsets and append mode. Quoted here-document
+delimiters preserve literal text, and unquoted delimiters allow the preview's
+supported expansions. Parent-executed builtins can also read here-documents.
+
+Command substitution uses the upstream expander and a single-thread child with
+the native inherited descriptors. Both `$(...)` and backticks capture stdout,
+strip trailing newlines, and report the child exit status. The existing 1 MiB
+raw output limit applies. Pipeline builtins and functions, compound pipe stages,
+standalone subshell syntax, explicit exec, and executable text-script fallback
+remain outside the preview. The legacy installed C3 route uses newlib.
+
 
 C1 experimental branch adds external-only, foreground pipelines of at most four
 simple-command stages. All stages launch before any blocking wait. Parent pipe

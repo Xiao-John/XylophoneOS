@@ -29,12 +29,12 @@ def main():
     args = parser.parse_args()
     system = json.loads((ROOT / "build/manifest.json").read_text())
     report = {"gate": "ISO boot", "build_id": system["build_id"],
-              "xos_iso_sha256": sha256(ROOT / "build/xos.iso"), "checks": [],
+              "xos_iso_sha256": sha256(ROOT / "build/xos-install.iso"), "checks": [],
               "status": "failed"}
     with tempfile.TemporaryDirectory(prefix="xos_iso_") as folder:
         disk = Path(folder) / "work.img"
         create_fat32(disk, 512)
-        guest = Guest(ROOT / "build/xos.iso", "iso_boot", work_disk=disk, iso=True)
+        guest = Guest(ROOT / "build/xos-install.iso", "iso_boot", work_disk=disk, iso=True)
         try:
             guest.expect(b"xos64> ", timeout=30)
             start = len(guest.output)
@@ -43,9 +43,9 @@ def main():
             pump(guest, 0.5)
             report["checks"].append({"name": "boot-to-shell", "passed": True})
             begin = len(guest.output)
-            send_bytes(guest, b"type hello\r")
-            guest.expect(b"hello", start=begin, timeout=20)
-            guest.expect_any((b"xsh> ", b"sup> "), start=begin, timeout=20)
+            send_bytes(guest, b"type hello.elf\r")
+            guest.expect(b"hello.elf -> /hello.elf", start=begin, timeout=20)
+            guest.expect(b"xsh> ", start=begin, timeout=20)
             report["checks"].append({"name": "files-service", "passed": True})
         finally:
             guest.close()

@@ -2,10 +2,20 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
 #include <xos/file_abi.hpp>
+#include <xos/elf.hpp>
 #include <xos/text.hpp>
 #include <stddef.h>
 #include "ff.h"
 #include "diskio.h"
+#if XOS_FILES_UNCERTAIN_PROBE
+#include "files_uncertain_probe.hpp"
+#endif
+#if XOS_FILES_PRIVATE_STORAGE_PROBE
+#include "files_private_storage.hpp"
+#endif
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+#include "files_private_broker.hpp"
+#endif
 
 namespace {
 using namespace xos;
@@ -14,6 +24,7 @@ using namespace xos::file;
 constexpr char temp_name[] = "XOSTMP.TMP";
 constexpr char backup_name[] = "XOSBAK.TMP";
 constexpr char journal_name[] = "XOSJRNL.TMP";
+constexpr char journal_temp_name[] = "XOSJRNT.TMP";
 constexpr u32 disk_slack_clusters = 2;
 // Eight-character FAT names avoid a second, unreserved short-name alias.
 constexpr u32 anonymous_serial_limit = 100000;
@@ -26,20 +37,43 @@ struct open_record {
     u32 description;
 };
 
-struct open_description {
+// A FIL is the shared inode's cache and FatFs lock. File offsets and access
+// rights belong to descriptions; dup/fork references retain the description.
+constexpr u32 max_file_objects = 256;
+struct file_object {
     bool used;
+    bool directory;
     bool anonymous;
+    bool unlinked;
+    bool null_device;
     bool closed;
     u32 references;
+    u32 parent; // 0 is the permanent volume root.
+    u16 inode;
+    u32 directory_sector;
+    u16 directory_offset;
     FIL file;
-    char path[max_name];
+    char name[max_name];
+    char backing[13]; // Reserved root name for an unlinked, referenced object.
+    u32 metadata_attrib; // FAT attribute snapshot (AM_RDO drives mode projection).
+    u64 mtime_sec;       // FAT mtime in Unix seconds; 0 means unknown.
+};
+
+struct open_description {
+    bool used;
+    u32 references;
+    u32 object;
     u32 flags;
+    u32 position;
 };
 
 struct client_session {
     u64 pid;
+    u64 parent_pid;
     u32 request_handle;
     u32 response_handle;
+    u32 cwd;
+    bool cwd_initialized;
     open_record opens[max_open];
 };
 
@@ -50,6 +84,8 @@ u64 maintenance_writer;
 client_session sessions[max_sessions];
 u32 generations[max_sessions];
 open_description descriptions[max_open_descriptions];
+file_object file_objects[max_file_objects];
+file_object root_object{true, true, false, false, false, true, 0, 0, 1, 0, 0, {}, {}, {}, 0, 0};
 request request_buffer;
 response response_buffer;
 u8 block_bench_buffer[4096];
@@ -57,6 +93,8 @@ FIL staging_file;
 bool staging_active;
 bool staging_open;
 char staging_path[max_name];
+u32 staging_parent;
+char staging_leaf[max_name];
 u64 staging_owner;
 u32 staging_written;
 u32 staging_total;
@@ -67,10 +105,14 @@ struct file_identity_key {
     u16 inode;
 };
 
-// Inode 1 is the volume root. Other identities are issued monotonically and
+constexpr u16 dev_directory_inode = 0xfffe;
+constexpr u16 null_device_inode = 0xffff;
+
+// Inode 1 is the volume root; the top two identities are virtual objects.
+// FAT identities are issued monotonically and
 // never reused during this service lifetime, so removed entries cannot alias a
 // later file. Once the 16-bit namespace is exhausted, identity queries fail.
-constexpr u32 max_file_identities = 65534;
+constexpr u32 max_file_identities = 65532;
 file_identity_key file_identities[max_file_identities];
 u32 file_identity_count;
 u32 next_file_inode = 2;
@@ -91,7 +133,7 @@ file_identity_key identity_key(const FIL& file) {
 }
 
 bool can_allocate_identity() {
-    return file_identity_count < max_file_identities && next_file_inode <= 0xffffu;
+    return file_identity_count < max_file_identities && next_file_inode < dev_directory_inode;
 }
 
 bool identity_for_key(file_identity_key key, u16& inode) {
@@ -163,6 +205,14 @@ bool names_equal(const char* left, const char* right) {
     return left[i] == '\0' && right[i] == '\0';
 }
 
+// Byte-exact spelling comparison. names_equal() folds case, so a caller that
+// must reach FatFs for a case-only rename needs the raw bytes instead.
+bool names_equal_exact(const char* left, const char* right) {
+    u32 i = 0;
+    while (left[i] != '\0' && left[i] == right[i]) { ++i; }
+    return left[i] == right[i];
+}
+
 // FAT long names and generated short aliases can identify the same entry.
 bool same_path_object(const char* left, const char* right) {
     if (names_equal(left, right)) { return true; }
@@ -175,6 +225,34 @@ bool same_path_object(const char* left, const char* right) {
     return ak.sector != 0 && same_identity_key(ak, bk);
 }
 
+// True when `target` names an entry below the directory described by
+// `source`. Comparison uses the on-disk directory entry identity, so FAT long
+// name / short alias spelling differences cannot hide a descendant. Returns
+// -1 on an I/O error so the caller can fail closed instead of continuing.
+int directory_is_ancestor(const FILINFO& source, const char* target) {
+    const file_identity_key source_key = identity_key(source);
+    if (source_key.sector == 0) { return -1; }
+    const u32 target_length = text_length(target, max_name);
+    u32 cut = target_length;
+    while (cut > 0) {
+        while (cut > 0 && target[cut - 1] != '/') { --cut; }
+        if (cut == 0) { break; }
+        const u32 ancestor_length = cut - 1;
+        if (ancestor_length == 0) { break; }
+        char ancestor[max_name]{};
+        for (u32 i = 0; i < ancestor_length; ++i) { ancestor[i] = target[i]; }
+        FILINFO info{};
+        const FRESULT result = f_stat(ancestor, &info);
+        if (result == FR_OK) {
+            if (same_identity_key(identity_key(info), source_key)) { return 1; }
+        } else if (result != FR_NO_FILE && result != FR_NO_PATH) {
+            return -1;
+        }
+        cut = ancestor_length;
+    }
+    return 0;
+}
+
 bool reserved_component(const char* begin, u32 length) {
     // Match the namespace already reserved by the offline disk-transfer API.
     // It includes anonymous backing names and denies normal path operations.
@@ -182,7 +260,7 @@ bool reserved_component(const char* begin, u32 length) {
         upper(begin[2]) == 'S' && begin[length - 4] == '.' &&
         upper(begin[length - 3]) == 'T' && upper(begin[length - 2]) == 'M' &&
         upper(begin[length - 1]) == 'P') { return true; }
-    const char* reserved[] = {temp_name, backup_name, journal_name};
+    const char* reserved[] = {temp_name, backup_name, journal_name, journal_temp_name};
     for (const char* name : reserved) {
         u32 i = 0;
         while (i < length && name[i] != '\0' && upper(begin[i]) == upper(name[i])) { ++i; }
@@ -230,13 +308,48 @@ bool normalize_path(const char* source, u32 source_length, char* output,
     return true;
 }
 
-bool request_path(const request& in, char* output, bool allow_root = false,
-                  bool allow_trailing_slash = false) {
-    if (in.name_length == 0 || in.name_length >= max_name) { return false; }
-    for (u32 i = 0; i < in.name_length; ++i) {
-        if (in.name[i] == '\0') { return false; }
-    }
-    return normalize_path(in.name, in.name_length, output, allow_root, allow_trailing_slash);
+u64 fat_to_unix(u16 fdate, u16 ftime) {
+    if (fdate == 0) { return 0; }
+    const u32 year = 1980u + ((fdate >> 9) & 0x7fu);
+    const u32 month = (fdate >> 5) & 0x0fu;
+    const u32 day = fdate & 0x1fu;
+    const u32 hour = (ftime >> 11) & 0x1fu;
+    const u32 minute = (ftime >> 5) & 0x3fu;
+    const u32 second = (ftime & 0x1fu) * 2u;
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) { return 0; }
+    // Civil-from-days, valid for the FAT range (1980-2107).
+    u32 y = year;
+    const u32 m = month;
+    y -= m <= 2 ? 1 : 0;
+    const u32 era = y / 400u;
+    const u32 yoe = y - era * 400u;
+    const u32 mp = (m + 9u) % 12u;
+    const u32 doy = (153u * mp + 2u) / 5u + day - 1u;
+    const u32 doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+    const u64 days = static_cast<u64>(era) * 146097ull + doe - 719468ull;
+    return days * 86400ull + hour * 3600ull + minute * 60ull + second;
+}
+
+bool unix_to_fat(u64 seconds, u16& fdate, u16& ftime) {
+    if (seconds == 0) { return false; }
+    const u64 days = seconds / 86400ull;
+    const u32 rem = static_cast<u32>(seconds % 86400ull);
+    const u64 z = days + 719468ull;
+    const u64 era = z / 146097ull;
+    const u64 doe = z - era * 146097ull;
+    const u64 yoe = (doe - doe / 1460ull + doe / 36524ull - doe / 146096ull) / 365ull;
+    const u64 year = yoe + era * 400ull;
+    const u64 doy = doe - (365ull * yoe + yoe / 4ull - yoe / 100ull);
+    const u64 mp = (5ull * doy + 2ull) / 153ull;
+    const u64 day = doy - (153ull * mp + 2ull) / 5ull + 1ull;
+    const u64 month = mp < 10ull ? mp + 3ull : mp - 9ull;
+    const u64 calendar_year = month <= 2ull ? year + 1ull : year;
+    if (calendar_year < 1980ull || calendar_year > 2107ull) { return false; }
+    fdate = static_cast<u16>(((calendar_year - 1980ull) << 9)
+                             | (month << 5) | day);
+    ftime = static_cast<u16>(((rem / 3600u) << 11) | (((rem / 60u) % 60u) << 5)
+                             | ((rem % 60u) / 2u));
+    return true;
 }
 
 status from_fr(FRESULT result) {
@@ -248,8 +361,8 @@ status from_fr(FRESULT result) {
     case FR_TOO_MANY_OPEN_FILES: return status::full;
     case FR_LOCKED: return status::busy;
     case FR_EXIST: return status::exists;
-    case FR_DENIED:
-    case FR_WRITE_PROTECTED:
+    case FR_WRITE_PROTECTED: return status::read_only_volume;
+    case FR_DENIED: return status::access_denied;
     case FR_INVALID_OBJECT: return status::invalid;
     case FR_NOT_ENOUGH_CORE:
     case FR_MKFS_ABORTED: return status::no_space;
@@ -257,17 +370,70 @@ status from_fr(FRESULT result) {
     }
 }
 
-bool any_open(const client_session&, const char* path) {
-    FILINFO info{};
-    const FRESULT result = f_stat(path, &info);
-    if (result != FR_OK && result != FR_NO_FILE && result != FR_NO_PATH) { return true; }
-    const bool found = result == FR_OK;
-    const file_identity_key key = found ? identity_key(info) : file_identity_key{};
-    for (const auto& item : descriptions) {
-        if (item.used && (names_equal(item.path, path) ||
-            (found && key.sector != 0 && same_identity_key(key, identity_key(item.file))))) { return true; }
+FIL& file_for(const open_description& description);
+
+status object_path(u32 object, char* path, bool logical);
+status append_path(const char* parent, const char* leaf, char* path);
+
+constexpr u32 mode_regular = 0100000u;
+constexpr u32 mode_directory = 0040000u;
+constexpr u32 metadata_record_bytes = 24;
+
+void write_stat_metadata(response& out, bool directory, u32 attrib, u64 mtime) {
+    const u32 permissions = directory ? 0755u : (((attrib & AM_RDO) != 0) ? 0444u : 0644u);
+    const u32 mode = (directory ? mode_directory : mode_regular) | permissions;
+    u8* record = out.data;
+    record[0] = 'F'; record[1] = 'M'; record[2] = 'E'; record[3] = 'T';
+    record[4] = 1; record[5] = 0;                 // u16 version = 1
+    record[6] = static_cast<u8>(metadata_record_bytes);
+    record[7] = 0;                                // u16 record length = 24
+    for (u32 i = 0; i < 8; ++i) { record[8 + i] = static_cast<u8>(mtime >> (8 * i)); }
+    for (u32 i = 0; i < 4; ++i) { record[16 + i] = 0; } // mtime_nsec = 0 (FAT)
+    for (u32 i = 0; i < 4; ++i) { record[20 + i] = static_cast<u8>(mode >> (8 * i)); }
+    out.length = metadata_record_bytes;
+}
+
+status file_object_path(const file_object& object, char* path) {
+    char parent[max_name];
+    const status code = object_path(object.parent, parent, false);
+    if (code != status::ok) { return code; }
+    return append_path(parent, object.name, path);
+}
+
+status seek_description(open_description& description, u32 position) {
+    return from_fr(f_lseek(&file_for(description), static_cast<FSIZE_t>(position)));
+}
+
+// Write zeros at the current end of file. FatFs extends a file when f_lseek
+// moves past EOF, but the newly allocated clusters are not cleared, so every
+// extension must go through real zero bytes instead of a bare seek.
+status zero_fill(open_description& description, u32 count) {
+    static const u8 zeros[512] = {};
+    while (count != 0) {
+        const UINT chunk = count > sizeof(zeros) ? static_cast<UINT>(sizeof(zeros))
+                                                 : static_cast<UINT>(count);
+        UINT written = 0;
+        const FRESULT result = f_write(&file_for(description), zeros, chunk, &written);
+        if (result != FR_OK) { return from_fr(result); }
+        if (written != chunk) { return status::no_space; }
+        count -= written;
     }
-    return false;
+    return status::ok;
+}
+
+status grow_with_zeros(open_description& description, u32 from, u32 to) {
+    if (to <= from) { return status::ok; }
+    const status seek = seek_description(description, from);
+    if (seek != status::ok) { return seek; }
+    return zero_fill(description, to - from);
+}
+
+file_object& object_for(const open_description& description) {
+    return description.object == 0 ? root_object : file_objects[description.object - 1];
+}
+
+FIL& file_for(const open_description& description) {
+    return object_for(description).file;
 }
 
 open_description* description_for(open_record* item) {
@@ -286,55 +452,518 @@ bool anonymous_path(const char* path) {
     return true;
 }
 
-status cleanup_description(open_description& description) {
-    // A failed close/unlink remains an owned, zero-reference description so a
-    // later service sweep can retry. Never reuse its FIL or forget its path.
-    if (!description.used || description.references != 0) { return status::invalid; }
-    if (description.anonymous && !anonymous_path(description.path)) { return status::io; }
-    file_identity_key identity{};
-    // FatFs keeps dir_sect/dir_ptr after f_close invalidates obj.fs. The volume
-    // and its window are permanent, so pending unlink retains the same key.
-    if (description.file.dir_ptr != nullptr) {
-        const ptrdiff_t offset = description.file.dir_ptr - fs.win;
-        if (offset >= 0 && offset < FF_MAX_SS) {
-            identity = {static_cast<u32>(description.file.dir_sect), static_cast<u16>(offset), 0};
+void retain_object(u32 object) {
+    if (object != 0) { ++file_objects[object - 1].references; }
+}
+
+status release_object(u32 object);
+
+status object_path(u32 object, char* path, bool logical = false) {
+    u32 chain[max_name / 2];
+    u32 count = 0;
+    while (object != 0) {
+        const file_object& item = file_objects[object - 1];
+        if (count == max_name / 2) { return status::name_too_long; }
+        chain[count++] = object;
+        if (item.unlinked) {
+            if (logical) { return status::not_found; }
+            break;
+        }
+        object = item.parent;
+    }
+    u32 used = 0;
+    while (count != 0) {
+        const file_object& item = file_objects[chain[--count] - 1];
+        const char* name = item.unlinked ? item.backing : item.name;
+        const u32 length = text_length(name, max_name);
+        if (used + (used != 0) + length >= max_name) { return status::name_too_long; }
+        if (used != 0) { path[used++] = '/'; }
+        for (u32 i = 0; i < length; ++i) { path[used++] = name[i]; }
+    }
+    path[used] = '\0';
+    return status::ok;
+}
+
+file_identity_key key_for_object(const file_object& object) {
+    return file_identity_key{object.directory_sector, object.directory_offset, object.inode};
+}
+
+u32 find_object(file_identity_key key) {
+    for (u32 i = 0; i < max_file_objects; ++i) {
+        if (file_objects[i].used && same_identity_key(key_for_object(file_objects[i]), key)) {
+            return i + 1;
         }
     }
-    if (!description.closed) {
-        const FRESULT result = f_close(&description.file);
+    return 0;
+}
+
+bool read_image_bytes(void* context, u64 offset, u8* data, u32 length) {
+    auto& file = *static_cast<FIL*>(context);
+    UINT count = 0;
+    return offset <= fat32_max_file_bytes &&
+        f_lseek(&file, static_cast<FSIZE_t>(offset)) == FR_OK &&
+        f_read(&file, data, length, &count) == FR_OK && count == length;
+}
+
+status inspect_image(FIL& file) {
+    elf::load_plan plan{};
+    const auto result = elf::inspect_reader(read_image_bytes, &file, f_size(&file),
+                                            elf::machine_x86_64, plan);
+    if (result == elf::error::none) { return status::ok; }
+    return result == elf::error::io ? status::io : status::access_denied;
+}
+
+status inspect_path_image(const char* path, u32 object) {
+    // Reuse the physical FIL if someone already has the file open. All
+    // service operations have exclusive use of it for one request, and
+    // logical offsets live in open_description, never in the FIL cursor.
+    if (object != 0 && !file_objects[object - 1].closed) {
+        return inspect_image(file_objects[object - 1].file);
+    }
+    FIL local{};
+    const FRESULT opened = f_open(&local, path, FA_READ);
+    if (opened != FR_OK) { return from_fr(opened); }
+    const status result = inspect_image(local);
+    const FRESULT closed = f_close(&local);
+    // No session open or pin survives this request, even if its reply cannot
+    // be delivered. The native loader still validates the object it opens.
+    return closed == FR_OK ? result : from_fr(closed);
+}
+
+status cleanup_object(u32 index) {
+    file_object& object = file_objects[index - 1];
+    if (!object.used || object.references != 0) { return status::invalid; }
+    if (!object.directory && !object.null_device && !object.closed) {
+        const FRESULT result = f_close(&object.file);
         if (result != FR_OK) { return from_fr(result); }
-        description.closed = true;
+        object.closed = true;
     }
-    if (description.anonymous) {
-        const FRESULT result = f_unlink(description.path);
+    if (object.unlinked) {
+        if (!anonymous_path(object.backing)) { return status::io; }
+        const FRESULT result = f_unlink(object.backing);
         if (result != FR_OK && result != FR_NO_FILE && result != FR_NO_PATH) { return from_fr(result); }
-        (void)forget_identity(identity);
+        (void)forget_identity(key_for_object(object));
     }
+    const u32 parent = object.parent;
+    object = file_object{};
+    return release_object(parent);
+}
+
+status release_object(u32 object) {
+    if (object == 0) { return status::ok; }
+    file_object& item = file_objects[object - 1];
+    if (--item.references != 0) { return status::ok; }
+    return cleanup_object(object);
+}
+
+status cleanup_description(open_description& description) {
+    if (!description.used || description.references != 0) { return status::invalid; }
+    const u32 object = description.object;
     description = open_description{};
-    return status::ok;
+    return release_object(object);
 }
 
 status release_open(open_record& item) {
     open_description* description = description_for(&item);
     status result = status::ok;
-    if (description != nullptr) {
-        if (description->references > 1) { --description->references; }
-        else {
-            description->references = 0;
-            result = cleanup_description(*description);
-        }
+    if (description != nullptr && --description->references == 0) {
+        result = cleanup_description(*description);
     }
     item = open_record{};
     return result;
 }
 
 void retry_description_cleanup() {
-    for (auto& description : descriptions) {
-        if (description.used && description.references == 0) { (void)cleanup_description(description); }
+    for (u32 i = 0; i < max_file_objects; ++i) {
+        if (file_objects[i].used && file_objects[i].references == 0) { (void)cleanup_object(i + 1); }
     }
 }
 
+struct path_reference {
+    u32 parent = 0;
+    status error = status::ok;
+    char leaf[max_name]{};
+    char path[max_name]{};
+    ~path_reference() { (void)release_object(parent); }
+};
+
+status append_path(const char* parent, const char* leaf, char* path) {
+    const u32 base = text_length(parent, max_name);
+    const u32 length = text_length(leaf, max_name);
+    if (base + (base != 0 && length != 0) + length >= max_name) { return status::name_too_long; }
+    u32 used = 0;
+    for (; used < base; ++used) { path[used] = parent[used]; }
+    if (base != 0 && length != 0) { path[used++] = '/'; }
+    for (u32 i = 0; i < length; ++i) { path[used++] = leaf[i]; }
+    path[used] = '\0';
+    return status::ok;
+}
+
+// f_stat may echo the requested LFN spelling. Enumerating the parent once
+// when retaining a directory gives getcwd the stored name, including SFN use.
+status directory_name(u32 parent, file_identity_key key, char* name) {
+    char path[max_name]{};
+    status code = object_path(parent, path);
+    if (code != status::ok) { return code; }
+    DIR directory{};
+    FRESULT result = f_opendir(&directory, path);
+    if (result != FR_OK) { return from_fr(result); }
+    FILINFO info{};
+    bool found = false;
+    while ((result = f_readdir(&directory, &info)) == FR_OK && info.fname[0] != '\0') {
+        if (same_identity_key(identity_key(info), key)) {
+            copy_text(name, info.fname);
+            found = true;
+            break;
+        }
+    }
+    const FRESULT closed = f_closedir(&directory);
+    if (result != FR_OK) { return from_fr(result); }
+    if (closed != FR_OK) { return from_fr(closed); }
+    return found ? status::ok : status::not_found;
+}
+
+status acquire_directory(u32 parent, const char* path, u32& index) {
+    FILINFO info{};
+    const FRESULT result = f_stat(path, &info);
+    if (result != FR_OK) { return from_fr(result); }
+    if ((info.fattrib & AM_DIR) == 0) { return status::not_directory; }
+    index = find_object(identity_key(info));
+    if (index != 0) { retain_object(index); return status::ok; }
+    for (u32 i = 0; i < max_file_objects; ++i) {
+        if (file_objects[i].used) { continue; }
+        u16 inode = 0;
+        if (!identity_for_info(info, inode)) { return status::full; }
+        file_object& object = file_objects[i];
+        const status named = directory_name(parent, identity_key(info), object.name);
+        if (named != status::ok) { return named; }
+        object.used = true;
+        object.directory = true;
+        object.references = 1;
+        object.parent = parent;
+        object.inode = inode;
+        object.directory_sector = info.xos_dir_sector;
+        object.directory_offset = info.xos_dir_offset;
+        object.metadata_attrib = info.fattrib;
+        object.mtime_sec = fat_to_unix(info.fdate, info.ftime);
+        retain_object(parent);
+        index = i + 1;
+        return status::ok;
+    }
+    return status::full;
+}
+
+bool equals_path(const char* path, const char* name);
+
+status resolve_service_path(client_session& session, const char* source, u32 length,
+                            path_reference& output, bool allow_root = false,
+                            bool allow_trailing_slash = false) {
+    if (length == 0) { return status::not_found; }
+    if (length >= max_name) { return status::name_too_long; }
+    if (!xos::text::valid(source, length)) { return status::invalid; }
+    for (u32 i = 0; i < length; ++i) {
+        const u8 c = static_cast<u8>(source[i]);
+        if (c < 0x20 || c == 0x7f || c == '\\' || c == ':' || c == '*' || c == '?' ||
+            c == '"' || c == '<' || c == '>' || c == '|') { return status::invalid; }
+    }
+    if (length > 1 && source[length - 1] == '/' && !allow_trailing_slash) { return status::invalid; }
+    output.parent = source[0] == '/' ? 0 : session.cwd;
+    retain_object(output.parent);
+    u32 position = 0;
+    while (position < length) {
+        while (position < length && source[position] == '/') { ++position; }
+        const u32 begin = position;
+        while (position < length && source[position] != '/') { ++position; }
+        const u32 size = position - begin;
+        if (size == 0 || (size == 1 && source[begin] == '.')) { continue; }
+        if (size == 2 && source[begin] == '.' && source[begin + 1] == '.') {
+            const u32 parent = output.parent == 0 ? 0 : file_objects[output.parent - 1].parent;
+            retain_object(parent);
+            (void)release_object(output.parent);
+            output.parent = parent;
+            continue;
+        }
+        if (source[position - 1] == '.' || source[position - 1] == ' ' ||
+            reserved_component(source + begin, size)) { return status::invalid; }
+        if (output.parent != 0 && file_objects[output.parent - 1].unlinked) { return status::not_found; }
+        char parent_path[max_name]{};
+        status code = object_path(output.parent, parent_path);
+        if (code != status::ok) { return code; }
+        for (u32 i = 0; i < size; ++i) { output.leaf[i] = source[begin + i]; }
+        output.leaf[size] = '\0';
+        code = append_path(parent_path, output.leaf, output.path);
+        if (code != status::ok) { return code; }
+        u32 next = position;
+        while (next < length && source[next] == '/') { ++next; }
+        // Recognize dev only after walking preceding components, so missing
+        // intermediate directories still fail even when followed by "..".
+        if (output.parent == 0 && size == 3 && source[begin] == 'd' &&
+            source[begin + 1] == 'e' && source[begin + 2] == 'v') {
+            bool null_device = false;
+            while (next < length) {
+                const u32 part = next;
+                while (next < length && source[next] != '/') { ++next; }
+                const u32 count = next - part;
+                if (count == 1 && source[part] == '.') {
+                    // A dot still requires the preceding object to be a directory.
+                    if (null_device) { return status::not_directory; }
+                } else if (!null_device && count == 4 && source[part] == 'n' &&
+                           source[part + 1] == 'u' && source[part + 2] == 'l' &&
+                           source[part + 3] == 'l') {
+                    null_device = true;
+                } else {
+                    return null_device ? status::not_directory : status::not_found;
+                }
+                while (next < length && source[next] == '/') { ++next; }
+            }
+            if (null_device && source[length - 1] == '/') { return status::not_directory; }
+            copy_text(output.path, null_device ? "dev/null" : "dev");
+            copy_text(output.leaf, null_device ? "null" : "dev");
+            return status::ok;
+        }
+        if (next == length && source[length - 1] != '/') { return status::ok; }
+        u32 directory = 0;
+        code = acquire_directory(output.parent, output.path, directory);
+        if (code != status::ok) { return code; }
+        (void)release_object(output.parent);
+        output.parent = directory;
+        output.leaf[0] = '\0';
+    }
+    if (output.parent == 0 && !allow_root) { return status::invalid; }
+    return object_path(output.parent, output.path);
+}
+
+bool request_path(const request& in, client_session& session, path_reference& output,
+                  bool allow_root = false, bool allow_trailing_slash = false) {
+    output.error = resolve_service_path(session, in.name, in.name_length, output,
+                                        allow_root, allow_trailing_slash);
+    return output.error == status::ok;
+}
+
+bool directory_mutation_path(const request& in, client_session& session, path_reference& output,
+                             bool allow_root = false) {
+    u32 length = in.name_length;
+    if (length < max_name) {
+        while (length > 1 && in.name[length - 1] == '/') { --length; }
+    }
+    output.error = resolve_service_path(session, in.name, length, output, allow_root);
+    return output.error == status::ok;
+}
+
+status directory_from_path(path_reference& path, u32& object) {
+    if (path.leaf[0] == '\0') {
+        object = path.parent;
+        retain_object(object);
+        return status::ok;
+    }
+    return acquire_directory(path.parent, path.path, object);
+}
+
+bool equals_path(const char* path, const char* name) {
+    if (path == nullptr) { return false; }
+    if (path[0] == '/') { ++path; }
+    for (u32 index = 0; ; ++index) {
+        if (path[index] != name[index]) { return false; }
+        if (name[index] == '\0') { return true; }
+    }
+}
+
+bool is_dev_directory(const char* path) { return equals_path(path, "dev"); }
+bool is_null_device(const char* path) { return equals_path(path, "dev/null"); }
+
+status open_null_object(u32& index) {
+    for (u32 i = 0; i < max_file_objects; ++i) {
+        if (file_objects[i].used && file_objects[i].null_device) {
+            index = i + 1;
+            retain_object(index);
+            return status::ok;
+        }
+    }
+    u32 slot = 0;
+    while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
+    if (slot == max_file_objects) { return status::full; }
+    file_object& object = file_objects[slot];
+    object = file_object{};
+    object.used = true;
+    object.null_device = true;
+    object.inode = null_device_inode;
+    object.references = 1;
+    index = slot + 1;
+    return status::ok;
+}
+
+status open_file_object(path_reference& path, u32 flags, u32& index) {
+    const u32 access = flags & open_access_mask;
+    const u32 options = flags & open_option_mask;
+    FILINFO info{};
+    const FRESULT found = f_stat(path.path, &info);
+    if (found != FR_OK && found != FR_NO_FILE) { return from_fr(found); }
+    if (found == FR_OK && (info.fattrib & AM_DIR) != 0) { return status::is_directory; }
+    if (found == FR_OK && (options & open_exclusive) != 0) { return status::exists; }
+    if (found == FR_NO_FILE && (options & open_create) == 0) { return status::not_found; }
+    index = found == FR_OK ? find_object(identity_key(info)) : 0;
+    if (index != 0) {
+        for (const auto& description : descriptions) {
+            if (!description.used || description.object != index) { continue; }
+            if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
+                ((access & write_only) != 0 && (description.flags & open_pin) != 0)) {
+                return status::busy;
+            }
+        }
+        file_object& object = file_objects[index - 1];
+        if ((access & write_only) != 0 &&
+            ((object.file.flag & FA_WRITE) == 0 || (info.fattrib & AM_RDO) != 0)) {
+            return status::access_denied;
+        }
+        retain_object(index);
+    } else {
+        u32 slot = 0;
+        while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
+        u16 known_inode = 0;
+        if (slot == max_file_objects ||
+            (found == FR_OK ? !identity_for_info(info, known_inode) : !can_allocate_identity())) {
+            return status::full;
+        }
+        file_object& object = file_objects[slot];
+        object = file_object{};
+        BYTE mode = FA_READ | FA_WRITE;
+        if (found == FR_OK && (info.fattrib & AM_RDO) != 0) {
+            if ((access & write_only) != 0) { return status::access_denied; }
+            mode = FA_READ;
+        }
+        if ((options & open_exclusive) != 0) { mode |= FA_CREATE_NEW; }
+        else if ((options & open_create) != 0) { mode |= FA_OPEN_ALWAYS; }
+        FRESULT opened = f_open(&object.file, path.path, mode);
+        if ((opened == FR_WRITE_PROTECTED || opened == FR_DENIED) && access == read_only && options == 0) {
+            opened = f_open(&object.file, path.path, FA_READ);
+        }
+        if (opened != FR_OK) { return from_fr(opened); }
+        object.used = true;
+        object.references = 1;
+        object.parent = path.parent;
+        FILINFO opened_info{};
+        if (f_stat(path.path, &opened_info) == FR_OK) {
+            object.metadata_attrib = opened_info.fattrib;
+            object.mtime_sec = fat_to_unix(opened_info.fdate, opened_info.ftime);
+        }
+        copy_text(object.name, path.leaf);
+        retain_object(object.parent);
+        index = slot + 1;
+        const file_identity_key key = identity_key(object.file);
+        object.directory_sector = key.sector;
+        object.directory_offset = key.offset;
+        if (!identity_for_file(object.file, object.inode)) {
+            (void)release_object(index);
+            return status::full;
+        }
+    }
+    if ((options & open_truncate) != 0) {
+        FIL& file = file_objects[index - 1].file;
+        FRESULT result = f_lseek(&file, 0);
+        if (result == FR_OK) { result = f_truncate(&file); }
+        if (result == FR_OK) { result = f_sync(&file); }
+        if (result != FR_OK) {
+            (void)release_object(index);
+            return from_fr(result);
+        }
+    }
+    return status::ok;
+}
+
+status anonymous_name(char* path) {
+    for (u32 attempt = 0; attempt < anonymous_serial_limit; ++attempt) {
+        copy_text(path, "XOS00000.TMP");
+        u32 serial = next_anonymous_serial;
+        next_anonymous_serial = (next_anonymous_serial + 1) % anonymous_serial_limit;
+        for (u32 digit = 0; digit < 5; ++digit) {
+            path[7 - digit] = static_cast<char>('0' + serial % 10);
+            serial /= 10;
+        }
+        FILINFO info{};
+        const FRESULT result = f_stat(path, &info);
+        if (result == FR_NO_FILE) { return status::ok; }
+        if (result != FR_OK) { return from_fr(result); }
+    }
+    return status::full;
+}
+
+status directory_empty(const char* path) {
+    DIR directory{};
+    FRESULT result = f_opendir(&directory, path);
+    if (result != FR_OK) { return from_fr(result); }
+    FILINFO info{};
+    result = f_readdir(&directory, &info);
+    const FRESULT closed = f_closedir(&directory);
+    if (result != FR_OK) { return from_fr(result); }
+    if (closed != FR_OK) { return from_fr(closed); }
+    return info.fname[0] == '\0' ? status::ok : status::not_empty;
+}
+
+status move_disk_object(const char* from, const char* to, const FILINFO& before) {
+    const file_identity_key old_key = identity_key(before);
+    u16 inode = 0;
+    if (!identity_for_info(before, inode)) { return status::full; }
+    const u32 index = find_object(old_key);
+    const FRESULT result = index != 0 && !file_objects[index - 1].directory &&
+        !file_objects[index - 1].closed
+        ? f_rename_open(&file_objects[index - 1].file, from, to) : f_rename(from, to);
+    if (result != FR_OK) {
+        if (result == FR_DISK_ERR || result == FR_INT_ERR) { recovery_failed = true; }
+        return from_fr(result);
+    }
+    FILINFO after{};
+    if (f_stat(to, &after) != FR_OK || !move_identity(old_key, identity_key(after), inode)) {
+        recovery_failed = true;
+        return status::io;
+    }
+    if (index != 0) {
+        file_objects[index - 1].directory_sector = after.xos_dir_sector;
+        file_objects[index - 1].directory_offset = after.xos_dir_offset;
+    }
+    return status::ok;
+}
+
+void relocate_object(u32 index, u32 parent, const char* leaf) {
+    if (index == 0) { return; }
+    file_object& object = file_objects[index - 1];
+    retain_object(parent);
+    const u32 previous = object.parent;
+    object.parent = parent;
+    copy_text(object.name, leaf);
+    (void)release_object(previous);
+}
+
+status detach_object(u32 index, const char* path, const FILINFO& info, const char* reserved = nullptr) {
+    file_object& object = file_objects[index - 1];
+    char hidden[13]{};
+    status code = status::ok;
+    if (reserved) copy_text(hidden, reserved);
+    else code = anonymous_name(hidden);
+    if (code != status::ok) { return code; }
+    code = move_disk_object(path, hidden, info);
+    if (code != status::ok) { return code; }
+    object.unlinked = true;
+    copy_text(object.backing, hidden);
+    return status::ok;
+}
+
+bool refresh_staging_path() {
+    if (!staging_active) { return true; }
+    char parent[max_name]{};
+    return object_path(staging_parent, parent, true) == status::ok &&
+           append_path(parent, staging_leaf, staging_path) == status::ok;
+}
+
+bool cleanup_pending() {
+    for (const auto& object : file_objects) {
+        if (object.used && object.references == 0) { return true; }
+    }
+    return false;
+}
+
 void close_session(client_session& session) {
+    (void)release_object(session.cwd);
+    session.cwd = 0;
     for (auto& item : session.opens) {
         if (item.used) { release_open(item); }
     }
@@ -347,6 +976,8 @@ void close_session(client_session& session) {
         staging_written = 0;
         staging_total = 0;
         staging_path[0] = '\0';
+        (void)release_object(staging_parent);
+        staging_parent = 0;
     }
 }
 
@@ -358,14 +989,29 @@ bool remove_if_present(const char* path) {
 }
 
 bool write_journal(const char* path) {
+    // Publish a complete journal by rename; a short write must not leave a
+    // truncated marker that makes the next boot fail closed forever.
+    (void)remove_if_present(journal_temp_name);
     FIL file{};
-    if (f_open(&file, journal_name, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) { return false; }
+    if (f_open(&file, journal_temp_name, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) { return false; }
     const UINT length = static_cast<UINT>(text_length(path, max_name) + 1);
     UINT written = 0;
     FRESULT result = f_write(&file, path, length, &written);
     if (result == FR_OK) { result = f_sync(&file); }
     const FRESULT closed = f_close(&file);
-    return result == FR_OK && closed == FR_OK && written == length;
+    if (result != FR_OK || closed != FR_OK || written != length) {
+        (void)remove_if_present(journal_temp_name);
+        return false;
+    }
+    if (f_rename(journal_temp_name, journal_name) != FR_OK) {
+        (void)remove_if_present(journal_temp_name);
+        return false;
+    }
+    if (disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
+        (void)remove_if_present(journal_name);
+        return false;
+    }
+    return true;
 }
 
 bool read_journal(char* path) {
@@ -382,9 +1028,10 @@ bool missing(FRESULT result) { return result == FR_NO_FILE || result == FR_NO_PA
 
 // Keep the journal through cleanup and its flush. On an ambiguous final delete/
 // flush error, try to restore the marker; never reopen the service after failure.
-bool finish_recovery(const char* path) {
+bool finish_recovery(const char* path, bool remove_staging = true) {
     if (disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK ||
-        !remove_if_present(temp_name) || !remove_if_present(backup_name) ||
+        (remove_staging && !remove_if_present(temp_name)) || !remove_if_present(journal_temp_name) ||
+        !remove_if_present(backup_name) ||
         disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) { return false; }
     if (f_unlink(journal_name) != FR_OK) { return false; }
     if (disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
@@ -398,7 +1045,8 @@ void recover() {
     FILINFO journal_info{};
     const FRESULT journal_result = f_stat(journal_name, &journal_info);
     if (missing(journal_result)) {
-        if (!remove_if_present(temp_name) || disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
+        if (!remove_if_present(temp_name) || !remove_if_present(journal_temp_name) ||
+            disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
             recovery_failed = true;
         }
         return;
@@ -417,8 +1065,8 @@ void recover() {
     if ((target_result != FR_OK && !missing(target_result)) ||
         (backup_result != FR_OK && !missing(backup_result)) ||
         (temp_result != FR_OK && !missing(temp_result)) ||
-        (target_result == FR_OK && (target_info.fattrib & AM_DIR) != 0) ||
-        (backup_result == FR_OK && (backup_info.fattrib & AM_DIR) != 0) ||
+        (target_result == FR_OK && backup_result == FR_OK &&
+         ((target_info.fattrib ^ backup_info.fattrib) & AM_DIR) != 0) ||
         (temp_result == FR_OK && (temp_info.fattrib & AM_DIR) != 0)) {
         recovery_failed = true; return;
     }
@@ -426,6 +1074,23 @@ void recover() {
         recovery_failed = true; return;
     }
     if (!finish_recovery(path)) { recovery_failed = true; }
+}
+
+void recover_orphans() {
+    DIR directory{};
+    if (f_opendir(&directory, "") != FR_OK) { recovery_failed = true; return; }
+    FILINFO info{};
+    FRESULT result = FR_OK;
+    while ((result = f_readdir(&directory, &info)) == FR_OK && info.fname[0] != '\0') {
+        if (anonymous_path(info.fname) && f_unlink(info.fname) != FR_OK) {
+            recovery_failed = true;
+            break;
+        }
+    }
+    const FRESULT closed = f_closedir(&directory);
+    if (result != FR_OK || closed != FR_OK || disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
+        recovery_failed = true;
+    }
 }
 
 void reply(response& out, const request& in, status code) {
@@ -447,45 +1112,97 @@ bool supported_name(const char* name, u32& length) {
     return true;
 }
 
-void list_directory(const request& in, response& out) {
-    char path[max_name]{};
-    if (!request_path(in, path, true, true)) { reply(out, in, status::invalid); return; }
+open_record* find_open(client_session& session, u32 handle);
+
+void list_directory(const request& in, response& out, client_session& session) {
+    const bool identities = (in.flags & list_identity) != 0;
+    if ((in.flags & ~(list_directories | list_identity)) != 0 || in.reserved != 0 ||
+        in.offset > 0xffffffffu || (identities && in.handle == 0)) {
+        reply(out, in, status::invalid); return;
+    }
+    path_reference resolved;
+    open_description* directory = nullptr;
+    if (in.handle != 0) {
+        open_description* description = description_for(find_open(session, in.handle));
+        if (description == nullptr) { reply(out, in, status::bad_handle); return; }
+        if (!object_for(*description).directory) { reply(out, in, status::not_directory); return; }
+        if (in.name_length != 0) { reply(out, in, status::invalid); return; }
+        directory = description;
+        resolved.error = object_path(description->object, resolved.path);
+        if (resolved.error != status::ok) { reply(out, in, resolved.error); return; }
+    } else if (!request_path(in, session, resolved, true, true)) {
+        reply(out, in, resolved.error); return;
+    }
+    const char* path = resolved.path;
     DIR dir{};
     const FRESULT opened = f_opendir(&dir, path);
     if (opened != FR_OK) { reply(out, in, from_fr(opened)); return; }
     reply(out, in, status::ok);
+    out.flags = identities ? static_cast<u32>(list_identity) : 0u;
     const u32 wanted = in.length == 0 ? 64 : in.length;
-    u64 raw_index = 0;
+    u64 raw_index = identities ? 2 : 0;
     u32 used = 0;
     u32 emitted = 0;
     bool stopped = false;
+    // The versioned format alone contains dot entries. Their identities come
+    // from the same retained objects used by cwd/fstat, including after rename
+    // and unlink; no path lookup can accidentally bind a recreated directory.
+    auto emit = [&](const char* name, u32 name_length, bool is_directory,
+                    u32 size, u16 inode, u64 current) {
+        const u32 header = identities ? list_identity_record_header_size : list_record_header_size;
+        if (emitted >= wanted || header + name_length > sizeof(out.data) - used) {
+            out.value = current;
+            stopped = true;
+            return false;
+        }
+        out.data[used++] = static_cast<u8>(name_length);
+        out.data[used++] = static_cast<u8>(name_length >> 8);
+        out.data[used++] = is_directory ? entry_is_directory : 0;
+        for (u32 shift = 0; shift < 32; shift += 8) { out.data[used++] = static_cast<u8>(size >> shift); }
+        if (identities) {
+            out.data[used++] = static_cast<u8>(inode);
+            out.data[used++] = static_cast<u8>(inode >> 8);
+            const u32 next = static_cast<u32>(current + 1);
+            for (u32 shift = 0; shift < 32; shift += 8) { out.data[used++] = static_cast<u8>(next >> shift); }
+        }
+        for (u32 i = 0; i < name_length; ++i) { out.data[used++] = static_cast<u8>(name[i]); }
+        ++emitted;
+        return true;
+    };
+    if (identities) {
+        const file_object& object = object_for(*directory);
+        const file_object& parent = object.parent == 0 ? root_object : file_objects[object.parent - 1];
+        if (in.offset == 0) { (void)emit(".", 1, true, 0, object.inode, 0); }
+        if (!stopped && in.offset <= 1) { (void)emit("..", 2, true, 0, parent.inode, 1); }
+    }
     FILINFO info{};
-    while (true) {
+    while (!stopped) {
         const FRESULT result = f_readdir(&dir, &info);
         if (result != FR_OK) { out.status_code = static_cast<i32>(from_fr(result)); break; }
         if (info.fname[0] == '\0') { break; }
+        if (raw_index >= 0xffffffffu) { out.status_code = static_cast<i32>(status::full); break; }
         const u64 current = raw_index++;
         if (current < in.offset) { continue; }
         u32 name_length = 0;
         if (!supported_name(info.fname, name_length)) { continue; }
         if (path[0] == '\0' && reserved_component(info.fname, name_length)) { continue; }
-        const u32 record_size = list_record_header_size + name_length;
-        if (emitted >= wanted || record_size > sizeof(out.data) - used) {
+        const u32 header = identities ? list_identity_record_header_size : list_record_header_size;
+        if (emitted >= wanted || header + name_length > sizeof(out.data) - used) {
             out.value = current;
             stopped = true;
             break;
         }
-        out.data[used++] = static_cast<u8>(name_length);
-        out.data[used++] = static_cast<u8>(name_length >> 8);
-        out.data[used++] = (info.fattrib & AM_DIR) != 0 ? entry_is_directory : 0;
-        const u32 size = static_cast<u32>(info.fsize);
-        for (u32 shift = 0; shift < 32; shift += 8) { out.data[used++] = static_cast<u8>(size >> shift); }
-        for (u32 i = 0; i < name_length; ++i) { out.data[used++] = static_cast<u8>(info.fname[i]); }
-        ++emitted;
+        u16 inode = 0;
+        if (identities && !identity_for_info(info, inode)) {
+            out.status_code = static_cast<i32>(status::full); break;
+        }
+        (void)emit(info.fname, name_length, (info.fattrib & AM_DIR) != 0,
+                   static_cast<u32>(info.fsize), inode, current);
     }
-    if (!stopped && out.value == 0) { out.value = 0; }
     out.length = used;
-    (void)f_closedir(&dir);
+    const FRESULT closed = f_closedir(&dir);
+    if (out.status_code == 0 && closed != FR_OK) { out.status_code = static_cast<i32>(from_fr(closed)); }
+    if (out.status_code != 0) { reply(out, in, static_cast<status>(out.status_code)); }
 }
 
 bool next_handle(u32 session_index, u32& value) {
@@ -542,7 +1259,12 @@ status clone_session(client_session& source, u64 child_pid) {
     for (u32 index = 0; index < max_open_descriptions; ++index) {
         if (additions[index] > 0xffffffffu - descriptions[index].references) { return status::full; }
     }
+    retain_object(source.cwd);
+    (void)release_object(target->cwd);
+    target->cwd = source.cwd;
+    target->cwd_initialized = source.cwd_initialized;
     target->pid = child_pid;
+    target->parent_pid = child_info.parent_pid;
     target->request_handle = child_info.request_handle;
     target->response_handle = child_info.response_handle;
     for (u32 index = 0; index < max_open; ++index) {
@@ -562,6 +1284,8 @@ status clone_session(client_session& source, u64 child_pid) {
         for (auto& item : target->opens) {
             if (item.used) { release_open(item); }
         }
+        (void)release_object(target->cwd);
+        target->cwd = 0;
         return status::bad_handle;
     }
     // Staging transactions retain their original owner and are not inherited.
@@ -576,6 +1300,8 @@ void abort_staging() {
     staging_written = 0;
     staging_total = 0;
     staging_path[0] = '\0';
+    (void)release_object(staging_parent);
+    staging_parent = 0;
 }
 
 u64 available_bytes() {
@@ -591,12 +1317,77 @@ u64 required_staging_bytes(u32 bytes) {
     return (content_clusters + disk_slack_clusters) * cluster_bytes;
 }
 
+status replace_namespace(const char* source, const char* target, const FILINFO& source_info,
+                         const FILINFO* target_info, bool journal_new = false) {
+    if (target_info == nullptr) {
+        if (!journal_new) { return move_disk_object(source, target, source_info); }
+        if (!write_journal(target)) { recovery_failed = true; return status::io; }
+        const status code = move_disk_object(source, target, source_info);
+        if (code != status::ok) { recovery_failed = true; return code; }
+        if (!finish_recovery(target, false)) { recovery_failed = true; return status::io; }
+        return status::ok;
+    }
+    const u32 replaced = find_object(identity_key(*target_info));
+    char reserved_hidden[13]{};
+    if (replaced != 0) {
+        const status reserved = anonymous_name(reserved_hidden);
+        if (reserved != status::ok) return reserved;
+    }
+    FILINFO backup_info{};
+    if (!missing(f_stat(backup_name, &backup_info))) { return status::busy; }
+    if (!write_journal(target)) {
+        if (journal_new) { recovery_failed = true; }
+        return status::io;
+    }
+    status code = move_disk_object(target, backup_name, *target_info);
+    if (code != status::ok) { recovery_failed = true; return code; }
+    if (f_stat(backup_name, &backup_info) != FR_OK) { recovery_failed = true; return status::io; }
+    code = move_disk_object(source, target, source_info);
+    if (code != status::ok) {
+        if (move_disk_object(backup_name, target, backup_info) == status::ok) {
+            if (f_unlink(journal_name) != FR_OK) { recovery_failed = true; }
+        } else { recovery_failed = true; }
+        return code;
+    }
+    if (replaced != 0) {
+        code = detach_object(replaced, backup_name, backup_info, reserved_hidden);
+        if (code != status::ok) { recovery_failed = true; return code; }
+    } else {
+        const FRESULT removed = f_unlink(backup_name);
+        if (removed != FR_OK) { recovery_failed = true; return from_fr(removed); }
+        (void)forget_identity(identity_key(backup_info));
+    }
+    // An unrelated replace transaction can still own XOSTMP.TMP. A rename
+    // commits only its journal and backup; never abort that other transaction.
+    if (!finish_recovery(target, false)) { recovery_failed = true; return status::io; }
+    return status::ok;
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
         return;
     }
     const op operation = static_cast<op>(in.operation);
+#if defined(XOS_GLIBC_FILES_DEATH_PROBE) && XOS_GLIBC_FILES_DEATH_PROBE
+    // Dedicated disposable guest only. Exercise real endpoint teardown without
+    // changing the production supervisor's protected-service kill policy.
+    constexpr char death_path[] = "/.glibc_g3_service_death";
+    if (operation == op::open && in.flags == read_only && in.handle == 0 &&
+        in.reserved == 0 && in.offset == 0 && in.length == 0 &&
+        in.name_length == sizeof(death_path) - 1) {
+        bool matches = true;
+        for (u32 i = 0; i < sizeof(death_path); ++i) {
+            matches = matches && in.name[i] == death_path[i];
+        }
+        if (matches) {
+            // This service has no console route. The guest harness verifies
+            // the observed service PID's kernel reclamation trace and the
+            // client's EIO result; no additional authority is needed.
+            sdk::exit(86);
+        }
+    }
+#endif
     if (operation == op::ping) {
         reply(out, in, mounted && !recovery_failed ? status::ok : status::io);
         return;
@@ -607,10 +1398,19 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             return;
         }
         u64 sectors_available = 0;
+#if XOS_FILES_PRIVATE_STORAGE_PROBE
+        LBA_t public_sectors = 0;
+        if (disk_status(0) != 0 || disk_ioctl(0, GET_SECTOR_COUNT, &public_sectors) != RES_OK) {
+            reply(out, in, status::io);
+            return;
+        }
+        sectors_available = public_sectors;
+#else
         if (sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors_available)) != 0) {
             reply(out, in, status::io);
             return;
         }
+#endif
         u32 remaining = (in.length + 511u) / 512u;
         if (static_cast<u64>(remaining) > sectors_available) {
             reply(out, in, status::no_space);
@@ -641,6 +1441,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         for (const auto& description : descriptions) {
             if (description.used) { reply(out, in, status::busy); return; }
         }
+        if (cleanup_pending()) { reply(out, in, status::busy); return; }
         maintenance_writer = session.pid;
         reply(out, in, status::ok); return;
     }
@@ -652,15 +1453,17 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         for (const auto& description : descriptions) {
             if (description.used) { reply(out, in, status::busy); return; }
         }
+        if (cleanup_pending()) { reply(out, in, status::busy); return; }
         if (sdk::syscall(sys_block_sync) != 0) { reply(out, in, status::io); return; }
         maintenance_writer = 0;
         reply(out, in, status::ok); return;
     }
     const bool mutating = operation == op::anonymous || operation == op::anonymous_seal ||
-        operation == op::clone_session || operation == op::write || operation == op::replace_begin ||
+        operation == op::clone_session || operation == op::write || operation == op::write_at || operation == op::replace_begin ||
         operation == op::replace_chunk || operation == op::replace_commit || operation == op::replace_abort ||
-        operation == op::remove || operation == op::mkdir || operation == op::rename || operation == op::sync ||
-        operation == op::truncate ||
+        operation == op::remove || operation == op::remove_directory || operation == op::mkdir ||
+        operation == op::rename || operation == op::sync ||
+        operation == op::truncate || operation == op::set_metadata ||
         (operation == op::open && ((in.flags & open_access_mask) != read_only ||
                                   (in.flags & open_option_mask) != 0));
     if (mutating && (gate.owner_pid != 0 || maintenance_writer != 0) &&
@@ -669,34 +1472,143 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
     }
     switch (operation) {
     case op::list:
-        list_directory(in, out);
+        list_directory(in, out, session);
         break;
     case op::stat: {
-        char path[max_name]{};
-        if (!request_path(in, path, true)) { reply(out, in, status::invalid); break; }
+        path_reference resolved;
+        if (!request_path(in, session, resolved, true, true)) { reply(out, in, resolved.error); break; }
+        const u32 checked = (in.flags & stat_check_exec) != 0 ? stat_exec_checked : 0;
+        const char* path = resolved.path;
         if (path[0] == '\0') {
             reply(out, in, status::ok);
-            out.flags = stat_is_directory;
+            out.flags = stat_is_directory | checked;
             out.reserved = 1;
+            break;
+        }
+        if (is_dev_directory(path)) {
+            reply(out, in, status::ok);
+            out.value = 0;
+            out.reserved = dev_directory_inode;
+            out.flags = stat_is_directory | checked;
+            break;
+        }
+        if (is_null_device(path)) {
+            if (checked != 0) { reply(out, in, status::access_denied); break; }
+            reply(out, in, status::ok);
+            out.value = 0;
+            out.reserved = null_device_inode;
             break;
         }
         FILINFO info{};
         const FRESULT result = f_stat(path, &info);
         if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
+        const bool directory = (info.fattrib & AM_DIR) != 0;
+        const u32 object = find_object(identity_key(info));
+        if (checked != 0 && !directory) {
+            const status inspected = inspect_path_image(path, object);
+            if (inspected != status::ok) { reply(out, in, inspected); break; }
+        }
         u16 inode = 0;
         if (!identity_for_info(info, inode)) { reply(out, in, status::full); break; }
         reply(out, in, status::ok);
         out.value = info.fsize;
         out.reserved = inode;
-        if ((info.fattrib & AM_DIR) != 0) { out.flags = stat_is_directory; }
+        out.flags = (directory ? stat_is_directory : 0) | checked;
+        write_stat_metadata(out, directory, info.fattrib, fat_to_unix(info.fdate, info.ftime));
+        if (object != 0) {
+            const file_object& retained = file_objects[object - 1];
+            if (!retained.directory && !retained.closed) { out.value = f_size(&retained.file); }
+            if (retained.unlinked) { out.flags |= stat_unlinked; }
+        }
         break;
     }
-    case op::anonymous: {
-        bool empty = in.handle == 0 && in.flags == 0 && in.reserved == 0 && in.offset == 0 &&
-            in.length == 0 && in.name_length == 0;
-        for (char byte : in.name) { empty = empty && byte == 0; }
-        for (u8 byte : in.data) { empty = empty && byte == 0; }
-        if (!empty) { reply(out, in, status::invalid); break; }
+    case op::cwd_set: {
+        if ((in.flags & ~1u) != 0 || in.length != 0 || in.reserved != 0) {
+            reply(out, in, status::invalid); break;
+        }
+        client_session* target = &session;
+        if (in.offset != 0 && in.offset != session.pid) {
+            target = nullptr;
+            for (auto& candidate : sessions) {
+                if (candidate.pid == in.offset) { target = &candidate; break; }
+            }
+            if (target == nullptr) { reply(out, in, status::would_block); break; }
+            if (target->parent_pid != session.pid) { reply(out, in, status::invalid); break; }
+            if (target->cwd_initialized) { reply(out, in, status::busy); break; }
+        }
+        if ((in.flags & 1u) != 0 && target->cwd_initialized) { reply(out, in, status::ok); break; }
+        u32 directory = 0;
+        if (in.handle != 0) {
+            open_description* description = description_for(find_open(session, in.handle));
+            if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+            if (!object_for(*description).directory) { reply(out, in, status::not_directory); break; }
+            if (in.name_length != 0) { reply(out, in, status::invalid); break; }
+            directory = description->object;
+            retain_object(directory);
+        } else if (in.name_length == 0) {
+            directory = session.cwd;
+            retain_object(directory);
+        } else {
+            path_reference resolved;
+            if (!request_path(in, session, resolved, true, true)) { reply(out, in, resolved.error); break; }
+            const status code = directory_from_path(resolved, directory);
+            if (code != status::ok) { reply(out, in, code); break; }
+        }
+        const u32 previous = target->cwd;
+        target->cwd = directory;
+        target->cwd_initialized = true;
+        (void)release_object(previous);
+        reply(out, in, status::ok);
+        break;
+    }
+    case op::cwd_get:
+    case op::resolve_path: {
+        path_reference resolved;
+        status code = status::ok;
+        if (operation == op::cwd_get) {
+            code = object_path(session.cwd, resolved.path, true);
+        } else {
+            if (!request_path(in, session, resolved, true, true)) { reply(out, in, resolved.error); break; }
+            char parent[max_name]{};
+            code = object_path(resolved.parent, parent, true);
+        }
+        if (code != status::ok) { reply(out, in, code); break; }
+        const u32 length = text_length(resolved.path, max_name);
+        if (length + 1 >= max_name) { reply(out, in, status::name_too_long); break; }
+        reply(out, in, status::ok);
+        out.name[0] = '/';
+        for (u32 i = 0; i <= length; ++i) { out.name[i + 1] = resolved.path[i]; }
+        out.name_length = length + 1;
+        break;
+    }
+    case op::anonymous:
+    case op::open: {
+        const bool anonymous = operation == op::anonymous;
+        const u32 flags = anonymous ? read_write | open_create | open_exclusive : in.flags;
+        const u32 access = flags & open_access_mask;
+        const u32 options = flags & open_option_mask;
+        const bool directory = (flags & open_directory) != 0;
+        path_reference resolved;
+        if (anonymous) {
+            bool empty = in.handle == 0 && in.flags == 0 && in.reserved == 0 && in.offset == 0 &&
+                in.length == 0 && in.name_length == 0;
+            for (char byte : in.name) { empty = empty && byte == 0; }
+            for (u8 byte : in.data) { empty = empty && byte == 0; }
+            if (!empty) { reply(out, in, status::invalid); break; }
+            const status named = anonymous_name(resolved.path);
+            if (named != status::ok) { reply(out, in, named); break; }
+            copy_text(resolved.leaf, resolved.path);
+        } else if (!request_path(in, session, resolved, directory, directory)) {
+            reply(out, in, resolved.error); break;
+        }
+        if ((flags & ~open_valid_mask) != 0 ||
+            (access != read_only && access != write_only && access != read_write) ||
+            ((options & open_exclusive) != 0 && (options & open_create) == 0) ||
+            ((options & (open_truncate | open_append)) != 0 && (access & write_only) == 0) ||
+            (directory && (access != read_only || options != 0 || (flags & open_pin) != 0)) ||
+            ((flags & open_pin) != 0 && (access != read_only || options != 0))) {
+            reply(out, in, status::invalid); break;
+        }
         u32 slot = max_open, description_slot = max_open_descriptions;
         for (u32 i = 0; i < max_open; ++i) { if (!session.opens[i].used) { slot = i; break; } }
         for (u32 i = 0; i < max_open_descriptions; ++i) {
@@ -704,36 +1616,42 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
         u32 handle = 0;
         if (slot == max_open || description_slot == max_open_descriptions ||
-            next_anonymous_serial >= anonymous_serial_limit || !next_handle(session_index, handle)) {
-            reply(out, in, status::full); break;
+            !next_handle(session_index, handle)) { reply(out, in, status::full); break; }
+        u32 object = 0;
+        if (!directory && is_null_device(resolved.path)) {
+            // /dev/null always exists; O_CREAT|O_EXCL must report that.
+            if ((options & open_exclusive) != 0) { reply(out, in, status::exists); break; }
+            const status opened_null = open_null_object(object);
+            if (opened_null != status::ok) { reply(out, in, opened_null); break; }
+            open_description& null_description = descriptions[description_slot];
+            null_description = open_description{true, 1, object, flags, 0};
+            session.opens[slot] = open_record{true, handle, description_slot + 1};
+            reply(out, in, status::ok);
+            out.handle = handle;
+            out.reserved = object_for(null_description).inode;
+            out.value = 0;
+            break;
         }
+        const status opened = directory ? directory_from_path(resolved, object)
+            : open_file_object(resolved, flags, object);
+        if (opened != status::ok) { reply(out, in, opened); break; }
         open_description& description = descriptions[description_slot];
-        description = open_description{};
-        FRESULT opened = FR_EXIST;
-        char path[] = "XOS00000.TMP";
-        for (u32 attempt = 0; attempt < anonymous_collision_limit &&
-             next_anonymous_serial < anonymous_serial_limit; ++attempt) {
-            u32 serial = next_anonymous_serial++;
-            for (u32 digit = 0; digit < 5; ++digit) {
-                path[7 - digit] = static_cast<char>('0' + serial % 10); serial /= 10;
-            }
-            opened = f_open(&description.file, path, FA_CREATE_NEW | FA_READ | FA_WRITE);
-            if (opened != FR_EXIST) { break; }
+        description = open_description{true, 1, object, flags, 0};
+        file_object& target = object_for(description);
+        if (anonymous) {
+            target.anonymous = true;
+            target.unlinked = true;
+            copy_text(target.backing, resolved.path);
         }
-        if (opened != FR_OK) {
-            // CREATE_NEW never overwrites a collision. An error does not prove
-            // ownership of a pre-existing path, so do not unlink it here.
-            description = open_description{};
-            reply(out, in, from_fr(opened)); break;
+        if (!directory && (options & open_append) != 0 && (options & open_truncate) == 0) {
+            description.position = static_cast<u32>(f_size(&target.file));
         }
-        description.used = true;
-        description.anonymous = true;
-        description.references = 1;
-        description.flags = read_write;
-        copy_text(description.path, path);
         session.opens[slot] = open_record{true, handle, description_slot + 1};
         reply(out, in, status::ok);
         out.handle = handle;
+        out.value = directory ? 0 : f_size(&target.file);
+        out.flags = directory ? stat_is_directory : 0;
+        out.reserved = target.inode;
         break;
     }
     case op::anonymous_seal: {
@@ -743,118 +1661,148 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         for (u8 byte : in.data) { empty = empty && byte == 0; }
         if (!empty) { reply(out, in, status::invalid); break; }
         open_description* description = description_for(find_open(session, in.handle));
-        if (description == nullptr || !description->anonymous || description->closed ||
+        if (description == nullptr || !object_for(*description).anonymous ||
             description->references == 0) { reply(out, in, status::bad_handle); break; }
-        // The one description is shared by all fork/transfer references. Seal
-        // only removes write authority; no FIL close/reopen or seek occurs.
         description->flags = read_only;
         reply(out, in, status::ok);
-        break;
-    }
-    case op::open: {
-        char path[max_name]{};
-        const u32 access = in.flags & open_access_mask;
-        const u32 options = in.flags & open_option_mask;
-        if (!request_path(in, path) || (in.flags & ~open_valid_mask) != 0 ||
-            (access != read_only && access != write_only && access != read_write) ||
-            ((options & open_exclusive) != 0 && (options & open_create) == 0) ||
-            ((options & (open_truncate | open_append)) != 0 && (access & write_only) == 0)) {
-            reply(out, in, status::invalid); break;
-        }
-        u32 slot = max_open;
-        for (u32 i = 0; i < max_open; ++i) { if (!session.opens[i].used) { slot = i; break; } }
-        if (slot == max_open) { reply(out, in, status::full); break; }
-        u32 description_slot = max_open_descriptions;
-        for (u32 i = 0; i < max_open_descriptions; ++i) {
-            if (!descriptions[i].used) { description_slot = i; break; }
-        }
-        if (description_slot == max_open_descriptions) { reply(out, in, status::full); break; }
-        FILINFO info{};
-        const FRESULT stat_result = f_stat(path, &info);
-        if (stat_result == FR_OK && (info.fattrib & AM_DIR) != 0) {
-            reply(out, in, status::invalid); break;
-        }
-        if (stat_result != FR_OK && stat_result != FR_NO_FILE) {
-            reply(out, in, from_fr(stat_result)); break;
-        }
-        u32 handle = 0;
-        if (!next_handle(session_index, handle)) { reply(out, in, status::full); break; }
-        BYTE mode = FA_OPEN_EXISTING;
-        if ((access & read_only) != 0) { mode |= FA_READ; }
-        if ((access & write_only) != 0) { mode |= FA_WRITE; }
-        if ((options & open_exclusive) != 0) { mode |= FA_CREATE_NEW; }
-        else if ((options & open_truncate) != 0) { mode |= FA_CREATE_ALWAYS; }
-        else if ((options & open_append) != 0) { mode |= FA_OPEN_APPEND; }
-        else if ((options & open_create) != 0) { mode |= FA_OPEN_ALWAYS; }
-        open_description& description = descriptions[description_slot];
-        description = open_description{};
-        const FRESULT result = f_open(&description.file, path, mode);
-        if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
-        if ((options & open_append) != 0) {
-            const FRESULT seek_result = f_lseek(&description.file, f_size(&description.file));
-            if (seek_result != FR_OK) {
-                (void)f_close(&description.file);
-                description = open_description{};
-                reply(out, in, from_fr(seek_result));
-                break;
-            }
-        }
-        description.used = true;
-        description.references = 1;
-        description.flags = in.flags;
-        copy_text(description.path, path);
-        open_record& item = session.opens[slot];
-        item = open_record{};
-        item.used = true;
-        item.handle = handle;
-        item.description = description_slot + 1;
-        reply(out, in, status::ok);
-        out.handle = item.handle;
-        out.value = f_size(&description.file);
         break;
     }
     case op::fstat: {
         open_record* item = find_open(session, in.handle);
         open_description* description = description_for(item);
         if (description == nullptr) { reply(out, in, status::bad_handle); break; }
-        u16 inode = 0;
-        if (!identity_for_file(description->file, inode)) { reply(out, in, status::full); break; }
+        const file_object& object = object_for(*description);
+        if (object.null_device) {
+            reply(out, in, status::ok);
+            out.value = 0;
+            out.flags = 0;
+            out.reserved = null_device_inode;
+            break;
+        }
         reply(out, in, status::ok);
-        out.value = f_size(&description->file);
-        out.reserved = inode;
+        out.value = object.directory ? 0 : f_size(&object.file);
+        out.flags = (object.directory ? stat_is_directory : 0) | (object.unlinked ? stat_unlinked : 0);
+        out.reserved = object.inode;
+        write_stat_metadata(out, object.directory, object.metadata_attrib, object.mtime_sec);
         break;
     }
-    case op::read: {
+    case op::read:
+    case op::read_at: {
+        const bool positioned = operation == op::read_at;
+        if (positioned && (in.flags != 0 || in.reserved != 0 || in.name_length != 0 ||
+            in.offset > fat32_max_file_bytes || in.length > sizeof(out.data))) {
+            reply(out, in, status::invalid); break;
+        }
         open_record* item = find_open(session, in.handle);
         open_description* description = description_for(item);
         if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+        if (object_for(*description).directory) { reply(out, in, status::is_directory); break; }
         if ((description->flags & read_only) == 0) { reply(out, in, status::invalid); break; }
-        const UINT wanted = in.length > sizeof(out.data)
-                                ? static_cast<UINT>(sizeof(out.data))
-                                : static_cast<UINT>(in.length);
+        if (object_for(*description).null_device) {
+            reply(out, in, status::ok); out.length = 0; out.value = 0; break;
+        }
+        const u32 position = positioned ? static_cast<u32>(in.offset) : description->position;
+        const u32 size = static_cast<u32>(f_size(&file_for(*description)));
+        if (position >= size) {
+            reply(out, in, status::ok);
+            out.length = 0;
+            out.value = 0;
+            break;
+        }
+        UINT wanted = in.length > sizeof(out.data)
+                          ? static_cast<UINT>(sizeof(out.data))
+                          : static_cast<UINT>(in.length);
+        const u32 remaining = size - position;
+        if (wanted > remaining) { wanted = remaining; }
+        const status seek = seek_description(*description, position);
+        if (seek != status::ok) { reply(out, in, seek); break; }
+        // reply() clears the buffer, so acknowledge before f_read fills data.
         reply(out, in, status::ok);
         UINT read = 0;
-        const FRESULT result = f_read(&description->file, out.data, wanted, &read);
-        if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
+        const FRESULT result = f_read(&file_for(*description), out.data, wanted, &read);
+        if (result != FR_OK && read == 0) { reply(out, in, from_fr(result)); break; }
+        if (!positioned) { description->position += read; }
         out.length = read;
         out.value = read;
         break;
     }
-    case op::write: {
+    case op::write:
+    case op::write_at: {
+        const bool positioned = operation == op::write_at;
+        if (in.length > sizeof(in.data) ||
+            (positioned && (in.flags != 0 || in.reserved != 0 || in.name_length != 0 ||
+                            in.offset > fat32_max_file_bytes))) {
+            reply(out, in, status::invalid); break;
+        }
         open_record* item = find_open(session, in.handle);
         open_description* description = description_for(item);
         if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+        if (object_for(*description).directory) { reply(out, in, status::is_directory); break; }
         if ((description->flags & write_only) == 0) { reply(out, in, status::invalid); break; }
-        if ((description->flags & open_append) != 0) {
-            const FRESULT seek_result = f_lseek(&description->file, f_size(&description->file));
-            if (seek_result != FR_OK) { reply(out, in, from_fr(seek_result)); break; }
+        // POSIX: a zero-byte write is a pure no-op. It must not move the
+        // offset, must not extend the file, and append mode gains nothing.
+        if (in.length == 0) { reply(out, in, status::ok); out.value = 0; break; }
+        u32 position = positioned ? static_cast<u32>(in.offset) : description->position;
+        if (object_for(*description).null_device) {
+            if (position > fat32_max_file_bytes || in.length > fat32_max_file_bytes - position) {
+                reply(out, in, status::no_space); break;
+            }
+            reply(out, in, status::ok);
+            out.value = in.length;
+            if (!positioned) { description->position += in.length; }
+            break;
         }
-        const FSIZE_t position = f_tell(&description->file);
+        const u32 offset_before = description->position;
+        // read_at/write_at are one service request. Only the physical FIL cursor
+        // moves; the retained open-description offset is untouched on every
+        // success, short-I/O and failure path. O_APPEND applies only to write.
+        if (!positioned && (description->flags & open_append) != 0) {
+            position = static_cast<u32>(f_size(&file_for(*description)));
+        }
         if (position > fat32_max_file_bytes || in.length > sizeof(in.data) ||
             in.length > fat32_max_file_bytes - position) { reply(out, in, status::no_space); break; }
+        // A write past EOF leaves a hole that must read back as zeros; FatFs
+        // would otherwise expose whatever the reused clusters contained.
+        const u32 size = static_cast<u32>(f_size(&file_for(*description)));
+        // Undo a failed write: drop any zero-fill extension first, then put
+        // the offset back. The offset never lands past the restored length,
+        // because f_lseek beyond EOF re-extends the file with uncleared
+        // clusters. A failed restore of the length itself is a real fault;
+        // the final reposition is best effort.
+        auto undo_failed_write = [&]() {
+            if (static_cast<u32>(f_size(&file_for(*description))) > size) {
+                if (seek_description(*description, size) != status::ok ||
+                    f_truncate(&file_for(*description)) != FR_OK) { recovery_failed = true; }
+            }
+            const u32 restore = offset_before <= size ? offset_before : size;
+            (void)seek_description(*description, restore);
+            description->position = offset_before;
+        };
+        const status grown = grow_with_zeros(*description, size, position);
+        if (grown != status::ok) {
+            // The caller sees the write fail; undo any zero-fill that already
+            // extended the file so the failed write is not observable.
+            undo_failed_write();
+            reply(out, in, grown); break;
+        }
+        const status seek = seek_description(*description, position);
+        if (seek != status::ok) {
+            // The hole may already be on disk; a failed positioning must leave
+            // the file exactly as it was before the write attempt.
+            undo_failed_write();
+            reply(out, in, seek); break;
+        }
         UINT written = 0;
-        const FRESULT result = f_write(&description->file, in.data, in.length, &written);
-        if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
+        const FRESULT result = f_write(&file_for(*description), in.data, in.length, &written);
+        if (!positioned) { description->position = position + written; }
+        if (written == 0) {
+            // in.length > 0 here, so zero bytes means the media is full
+            // (FR_OK reports the short write) or the write errored outright.
+            const status code = result == FR_OK ? status::no_space : from_fr(result);
+            undo_failed_write();
+            reply(out, in, code);
+            break;
+        }
         reply(out, in, status::ok);
         out.value = written;
         break;
@@ -863,10 +1811,14 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         open_record* item = find_open(session, in.handle);
         open_description* description = description_for(item);
         if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+        if (object_for(*description).directory) { reply(out, in, status::is_directory); break; }
         const i64 displacement = static_cast<i64>(in.offset);
         i64 base = 0;
-        if (in.flags == seek_current) { base = static_cast<i64>(f_tell(&description->file)); }
-        else if (in.flags == seek_end) { base = static_cast<i64>(f_size(&description->file)); }
+        if (in.flags == seek_current) { base = static_cast<i64>(description->position); }
+        else if (in.flags == seek_end) {
+            base = object_for(*description).null_device
+                ? 0 : static_cast<i64>(f_size(&file_for(*description)));
+        }
         else if (in.flags != seek_set) { reply(out, in, status::invalid); break; }
         if ((displacement < 0 && displacement < -base) ||
             (displacement > 0 && base > static_cast<i64>(fat32_max_file_bytes) - displacement)) {
@@ -874,24 +1826,44 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
         const i64 target = base + displacement;
         if (target < 0 || target > fat32_max_file_bytes) { reply(out, in, status::invalid); break; }
-        const FRESULT result = f_lseek(&description->file, static_cast<FSIZE_t>(target));
-        if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
+        // Positioning is logical only: it must not change the file length.
+        description->position = static_cast<u32>(target);
         reply(out, in, status::ok);
-        out.value = f_tell(&description->file);
+        out.value = description->position;
         break;
     }
     case op::truncate: {
         open_record* item = find_open(session, in.handle);
         open_description* description = description_for(item);
         if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+        if (object_for(*description).directory) { reply(out, in, status::is_directory); break; }
         if ((description->flags & write_only) == 0 || in.offset > fat32_max_file_bytes ||
             in.flags != 0 || in.length != 0 || in.name_length != 0) {
             reply(out, in, status::invalid); break;
         }
-        const FRESULT seek_result = f_lseek(&description->file, static_cast<FSIZE_t>(in.offset));
-        if (seek_result != FR_OK) { reply(out, in, from_fr(seek_result)); break; }
-        const FRESULT truncate_result = f_truncate(&description->file);
-        reply(out, in, from_fr(truncate_result));
+        if (object_for(*description).null_device) { reply(out, in, status::ok); break; }
+        const u32 target = static_cast<u32>(in.offset);
+        const u32 current = static_cast<u32>(f_size(&file_for(*description)));
+        if (target > current) {
+            const status grown = grow_with_zeros(*description, current, target);
+            if (grown != status::ok) {
+                // Do not report success for a partial extension: restore the
+                // original length before returning the real failure.
+                if (seek_description(*description, current) == status::ok) {
+                    if (f_truncate(&file_for(*description)) != FR_OK) { recovery_failed = true; }
+                } else { recovery_failed = true; }
+                reply(out, in, grown); break;
+            }
+        } else if (target < current) {
+            const status seek = seek_description(*description, target);
+            if (seek != status::ok) { reply(out, in, seek); break; }
+            const FRESULT truncate_result = f_truncate(&file_for(*description));
+            if (truncate_result != FR_OK) { reply(out, in, from_fr(truncate_result)); break; }
+        }
+        const FRESULT synced = f_sync(&file_for(*description));
+        if (synced != FR_OK) { reply(out, in, from_fr(synced)); break; }
+        // ftruncate never changes the file offset.
+        reply(out, in, status::ok);
         break;
     }
     case op::close: {
@@ -912,6 +1884,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if (sessions[i].pid == in.offset) { target = &sessions[i]; target_index = i; break; }
         }
         if (target == nullptr) { reply(out, in, status::would_block); break; }
+        // A caller-supplied PID is not transfer authority: only the process
+        // that created the target may inject handles. The kernel supplies the
+        // authenticated parent, so an unrelated session cannot fill the quota.
+        if (target->parent_pid == 0 || target->parent_pid != session.pid) {
+            reply(out, in, status::invalid); break;
+        }
         u32 slot = max_open;
         for (u32 i = 0; i < max_open; ++i) {
             if (!target->opens[i].used) { slot = i; break; }
@@ -936,10 +1914,13 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         break;
     }
     case op::replace_begin: {
-        char path[max_name]{};
-        if (!request_path(in, path) || in.length > fat32_max_file_bytes) {
+        path_reference resolved;
+        if (!request_path(in, session, resolved)) { reply(out, in, resolved.error); break; }
+        const char* path = resolved.path;
+        if (is_dev_directory(path) || is_null_device(path)) {
             reply(out, in, status::invalid); break;
         }
+        if (in.length > fat32_max_file_bytes) { reply(out, in, status::invalid); break; }
         if (staging_active) {
             reply(out, in, status::busy);
             break;
@@ -951,7 +1932,6 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (target_result != FR_OK && target_result != FR_NO_FILE) {
             reply(out, in, from_fr(target_result)); break;
         }
-        if (any_open(session, path)) { reply(out, in, status::busy); break; }
         const u64 required = required_staging_bytes(in.length);
         if (required > available_bytes()) { reply(out, in, status::no_space); break; }
         const FRESULT opened = f_open(&staging_file, temp_name, FA_CREATE_ALWAYS | FA_WRITE);
@@ -962,6 +1942,9 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         staging_written = 0;
         staging_total = in.length;
         copy_text(staging_path, path);
+        staging_parent = resolved.parent;
+        retain_object(staging_parent);
+        copy_text(staging_leaf, resolved.leaf);
         reply(out, in, status::ok);
         out.value = staging_total;
         break;
@@ -972,126 +1955,68 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             in.length > staging_total - staging_written) { reply(out, in, status::invalid); break; }
         UINT written = 0;
         const FRESULT result = f_write(&staging_file, in.data, in.length, &written);
-        if (result != FR_OK) { reply(out, in, from_fr(result)); break; }
         staging_written += written;
-        reply(out, in, written == in.length ? status::ok : status::no_space);
+        reply(out, in, result != FR_OK ? from_fr(result) :
+                       written == in.length ? status::ok : status::no_space);
         out.value = staging_written;
         break;
     }
     case op::replace_commit: {
         if (!staging_active || staging_owner != session.pid) { reply(out, in, status::bad_handle); break; }
         if (!staging_open || staging_written != staging_total) { reply(out, in, status::invalid); break; }
-        for (const auto& owner_session : sessions) {
-            if (any_open(owner_session, staging_path)) { reply(out, in, status::busy); return; }
-        }
+        if (!refresh_staging_path()) { abort_staging(); reply(out, in, status::not_found); break; }
         FRESULT result = f_sync(&staging_file);
         const FRESULT closed = f_close(&staging_file);
         if (result == FR_OK) { result = closed; }
-        staging_open = false;
-        if (result != FR_OK) {
-            abort_staging();
-            reply(out, in, from_fr(result));
-            break;
+        if (closed == FR_OK) { staging_open = false; }
+        if (result != FR_OK) { abort_staging(); reply(out, in, from_fr(result)); break; }
+        FILINFO target{}, source{};
+        const FRESULT target_result = f_stat(staging_path, &target);
+        if (target_result != FR_OK && target_result != FR_NO_FILE) {
+            abort_staging(); reply(out, in, from_fr(target_result)); break;
         }
-        FILINFO info{};
-        const FRESULT target_result = f_stat(staging_path, &info);
-        const bool target_exists = target_result == FR_OK;
-        if (!target_exists && target_result != FR_NO_FILE) {
-            abort_staging();
-            reply(out, in, from_fr(target_result));
-            break;
+        if (target_result == FR_OK && (target.fattrib & AM_DIR) != 0) {
+            abort_staging(); reply(out, in, status::is_directory); break;
         }
-        if (target_exists && (info.fattrib & AM_DIR) != 0) {
-            abort_staging();
-            reply(out, in, status::invalid);
-            break;
-        }
-        const file_identity_key old_target_key = target_exists ? identity_key(info) : file_identity_key{};
-        u16 target_inode = 0;
-        if (target_exists) {
-            if (!identity_for_info(info, target_inode)) {
-                abort_staging();
-                reply(out, in, status::full);
-                break;
-            }
-        } else if (!can_allocate_identity()) {
-            abort_staging();
-            reply(out, in, status::full);
-            break;
-        }
-        if (!write_journal(staging_path)) {
-            recovery_failed = true;
+        if (f_stat(temp_name, &source) != FR_OK) { abort_staging(); reply(out, in, status::io); break; }
+        const status committed = replace_namespace(temp_name, staging_path, source,
+            target_result == FR_OK ? &target : nullptr, true);
+        if (committed == status::ok && disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) { recovery_failed = true; }
+        const u32 written = staging_written;
+        if (!recovery_failed) { abort_staging(); }
+        else {
             staging_active = false;
             staging_owner = 0;
-            reply(out, in, status::io);
-            break;
+            (void)release_object(staging_parent);
+            staging_parent = 0;
         }
-        bool failed = false;
-        if (target_exists) {
-            if (!remove_if_present(backup_name) || f_rename(staging_path, backup_name) != FR_OK) {
-                failed = true;
-            }
-        }
-        if (!failed && f_rename(temp_name, staging_path) != FR_OK) {
-            failed = true;
-            if (target_exists) {
-                if (f_rename(backup_name, staging_path) != FR_OK) {
-                    recovery_failed = true;
-                } else {
-                    FILINFO restored_info{};
-                    if (f_stat(staging_path, &restored_info) != FR_OK ||
-                        !move_identity(old_target_key, identity_key(restored_info), target_inode)) {
-                        recovery_failed = true;
-                    }
-                }
-            }
-        }
-        if (failed) {
-            recovery_failed = true;
-            staging_active = false;
-            staging_owner = 0;
-            reply(out, in, status::io);
-            break;
-        }
-        if (disk_ioctl(0, CTRL_SYNC, nullptr) != RES_OK) {
-            recovery_failed = true;
-            staging_active = false;
-            staging_owner = 0;
-            reply(out, in, status::io);
-            break;
-        }
-        FILINFO committed_info{};
-        if (f_stat(staging_path, &committed_info) != FR_OK ||
-            (target_exists
-                ? !move_identity(old_target_key, identity_key(committed_info), target_inode)
-                : !identity_for_info(committed_info, target_inode))) {
-            recovery_failed = true;
-            staging_active = false;
-            staging_owner = 0;
-            reply(out, in, status::io);
-            break;
-        }
-        if (!finish_recovery(staging_path)) { recovery_failed = true; }
-        staging_active = false;
-        staging_owner = 0;
-        reply(out, in, recovery_failed ? status::io : status::ok);
-        out.value = staging_written;
-        staging_written = 0;
-        staging_total = 0;
-        staging_path[0] = '\0';
+        reply(out, in, recovery_failed ? status::io : committed);
+        out.value = written;
         break;
     }
     case op::replace_abort:
         if (!staging_active || staging_owner != session.pid) { reply(out, in, status::bad_handle); break; }
         abort_staging();
-        reply(out, in, status::ok);
+        reply(out, in, recovery_failed ? status::io : status::ok);
         break;
     case op::sync: {
         status code = status::ok;
-        for (auto& item : descriptions) {
-            if (!item.used || (item.flags & write_only) == 0) { continue; }
+        for (auto& item : file_objects) {
+            if (!item.used || item.directory || item.closed) { continue; }
             const FRESULT synced = f_sync(&item.file);
             if (synced != FR_OK) { code = from_fr(synced); break; }
+            // f_sync rewrites the directory entry timestamp; keep the cache in sync.
+            // item.name is the leaf name; use object_path for the full path so
+            // nested and unlinked objects are queried correctly.
+            char full_path[max_name];
+            const u32 index = static_cast<u32>(&item - file_objects) + 1;
+            if (object_path(index, full_path) == status::ok) {
+                FILINFO refreshed_info{};
+                if (f_stat(full_path, &refreshed_info) == FR_OK) {
+                    item.metadata_attrib = refreshed_info.fattrib;
+                    item.mtime_sec = fat_to_unix(refreshed_info.fdate, refreshed_info.ftime);
+                }
+            }
         }
         if (code == status::ok && staging_active && staging_open && f_sync(&staging_file) != FR_OK) {
             code = status::io;
@@ -1100,54 +2025,182 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         reply(out, in, code);
         break;
     }
+    case op::remove_directory:
     case op::remove: {
-        char path[max_name]{};
-        if (!request_path(in, path)) { reply(out, in, status::invalid); break; }
-        if (staging_active && same_path_object(staging_path, path)) { reply(out, in, status::busy); break; }
-        for (const auto& owner_session : sessions) {
-            if (any_open(owner_session, path)) { reply(out, in, status::busy); return; }
+        const bool directory_only = operation == op::remove_directory;
+        if (directory_only && (in.handle != 0 || in.flags != 0 || in.reserved != 0 ||
+                               in.offset != 0 || in.length != 0)) {
+            reply(out, in, status::invalid); break;
+        }
+        path_reference resolved;
+        const bool resolved_path = directory_only ? directory_mutation_path(in, session, resolved)
+                                                 : request_path(in, session, resolved);
+        if (!resolved_path) { reply(out, in, resolved.error); break; }
+        const char* path = resolved.path;
+        if (resolved.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
+        if (directory_only && is_dev_directory(path)) { reply(out, in, status::not_empty); break; }
+        if (directory_only && is_null_device(path)) { reply(out, in, status::not_directory); break; }
+        if (staging_active && refresh_staging_path() && same_path_object(staging_path, path)) {
+            reply(out, in, status::busy); break;
         }
         FILINFO info{};
-        const FRESULT stat_result = f_stat(path, &info);
-        if (stat_result != FR_OK) { reply(out, in, from_fr(stat_result)); break; }
-        const FRESULT result = f_unlink(path);
-        if (result == FR_OK) { (void)forget_identity(identity_key(info)); }
-        reply(out, in, from_fr(result));
+        const FRESULT found = f_stat(path, &info);
+        if (found != FR_OK) { reply(out, in, from_fr(found)); break; }
+        const bool directory = (info.fattrib & AM_DIR) != 0;
+        if (directory_only && !directory) { reply(out, in, status::not_directory); break; }
+        if (directory) {
+            if (!directory_only && (in.flags & allow_directory) == 0) {
+                reply(out, in, status::invalid); break;
+            }
+            const status empty = directory_empty(path);
+            if (empty != status::ok) { reply(out, in, empty); break; }
+        }
+        const u32 object = find_object(identity_key(info));
+        if (object != 0) { reply(out, in, detach_object(object, path, info)); break; }
+        const FRESULT removed = f_unlink(path);
+        if (removed == FR_OK) { (void)forget_identity(identity_key(info)); }
+        reply(out, in, from_fr(removed));
         break;
     }
     case op::mkdir: {
-        char path[max_name]{};
-        if (!request_path(in, path)) { reply(out, in, status::invalid); break; }
-        reply(out, in, from_fr(f_mkdir(path)));
+        path_reference resolved;
+        if (!directory_mutation_path(in, session, resolved, true)) { reply(out, in, resolved.error); break; }
+        if (resolved.leaf[0] == '\0' || is_dev_directory(resolved.path) || is_null_device(resolved.path)) {
+            reply(out, in, status::exists); break;
+        }
+        reply(out, in, from_fr(f_mkdir(resolved.path)));
         break;
     }
     case op::rename: {
-        char old_path[max_name]{};
-        char new_path[max_name]{};
-        if (!request_path(in, old_path) || in.length == 0 || in.length >= max_name ||
-            !normalize_path(reinterpret_cast<const char*>(in.data), in.length, new_path, false)) {
-            reply(out, in, status::invalid); break;
-        }
-        if (staging_active && (same_path_object(staging_path, old_path) || same_path_object(staging_path, new_path))) {
+        path_reference source, target;
+        if (!request_path(in, session, source)) { reply(out, in, source.error); break; }
+        target.error = resolve_service_path(session, reinterpret_cast<const char*>(in.data), in.length, target);
+        if (target.error != status::ok) { reply(out, in, target.error); break; }
+        if (source.leaf[0] == '\0' || target.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
+        const char* old_path = source.path;
+        const char* new_path = target.path;
+        if (staging_active && refresh_staging_path() &&
+            (same_path_object(staging_path, old_path) || same_path_object(staging_path, new_path))) {
             reply(out, in, status::busy); break;
         }
-        for (const auto& owner_session : sessions) {
-            if (any_open(owner_session, old_path) || any_open(owner_session, new_path)) {
-                reply(out, in, status::busy); return;
+        FILINFO old_info{}, new_info{};
+        const FRESULT old_result = f_stat(old_path, &old_info);
+        if (old_result != FR_OK) { reply(out, in, from_fr(old_result)); break; }
+        const FRESULT new_result = f_stat(new_path, &new_info);
+        if (new_result != FR_OK && !missing(new_result)) { reply(out, in, from_fr(new_result)); break; }
+        const bool exists = new_result == FR_OK;
+        const bool directory = (old_info.fattrib & AM_DIR) != 0;
+        const u32 moving = find_object(identity_key(old_info));
+        if (exists && same_identity_key(identity_key(old_info), identity_key(new_info))) {
+            if (names_equal_exact(old_path, new_path)) { reply(out, in, status::ok); break; }
+            const status code = move_disk_object(old_path, new_path, old_info);
+            if (code == status::ok) { relocate_object(moving, target.parent, target.leaf); }
+            reply(out, in, code); break;
+        }
+        if (directory) {
+            const int ancestor = directory_is_ancestor(old_info, new_path);
+            if (ancestor < 0) { reply(out, in, status::io); break; }
+            if (ancestor > 0) { reply(out, in, status::invalid); break; }
+        }
+        if (exists) {
+            const bool target_directory = (new_info.fattrib & AM_DIR) != 0;
+            if (directory != target_directory) {
+                reply(out, in, target_directory ? status::is_directory : status::not_directory); break;
+            }
+            if (directory) {
+                const status empty = directory_empty(new_path);
+                if (empty != status::ok) { reply(out, in, empty); break; }
             }
         }
-        FILINFO old_info{};
-        const FRESULT old_stat = f_stat(old_path, &old_info);
-        if (old_stat != FR_OK) { reply(out, in, from_fr(old_stat)); break; }
-        u16 inode = 0;
-        if (!identity_for_info(old_info, inode)) { reply(out, in, status::full); break; }
-        const FRESULT renamed = f_rename(old_path, new_path);
-        if (renamed != FR_OK) { reply(out, in, from_fr(renamed)); break; }
-        FILINFO new_info{};
-        if (f_stat(new_path, &new_info) != FR_OK ||
-            !move_identity(identity_key(old_info), identity_key(new_info), inode)) {
-            reply(out, in, status::io);
+        const status renamed = replace_namespace(old_path, new_path, old_info, exists ? &new_info : nullptr);
+        if (renamed == status::ok) { relocate_object(moving, target.parent, target.leaf); }
+        reply(out, in, renamed);
+        break;
+    }
+    case op::set_metadata: {
+        if (in.length != sizeof(metadata_request) || in.flags != 0 || in.offset != 0 ||
+            in.reserved != 0 || (in.handle == 0 && in.name_length == 0) ||
+            (in.handle != 0 && in.name_length != 0)) {
+            reply(out, in, status::invalid);
             break;
+        }
+        metadata_request metadata{};
+        for (u32 i = 0; i < sizeof(metadata); ++i) {
+            reinterpret_cast<u8*>(&metadata)[i] = in.data[i];
+        }
+        if (metadata.version != 1 || metadata.reserved != 0 ||
+            (metadata.mask & ~(metadata_read_only | metadata_mtime | metadata_atime)) != 0 ||
+            (metadata.attr & ~static_cast<u16>(AM_RDO)) != 0) {
+            reply(out, in, status::invalid);
+            break;
+        }
+        if (((metadata.mask & metadata_atime) != 0 &&
+             (metadata.atime_nsec < 0 || metadata.atime_nsec >= 1000000000)) ||
+            ((metadata.mask & metadata_mtime) != 0 &&
+             (metadata.mtime_nsec < 0 || metadata.mtime_nsec >= 1000000000))) {
+            reply(out, in, status::invalid);
+            break;
+        }
+        // Each metadata write is a single field; combined fields cannot be
+        // committed atomically on this backend.
+        u32 field_count = 0;
+        for (u32 bit = 0; bit < 3; ++bit) {
+            if ((metadata.mask & (1u << bit)) != 0) { ++field_count; }
+        }
+        if (field_count > 1) { reply(out, in, status::not_supported); break; }
+        char path[max_name]{};
+        file_object* object = nullptr;
+        if (in.handle != 0) {
+            open_description* description = description_for(find_open(session, in.handle));
+            if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+            // Flush pending data so a later f_sync/f_close cannot rewrite the
+            // directory entry with GET_FATTIME() and undo f_utime.  Directories
+            // have no open FIL and must not be synced here.
+            object = &object_for(*description);
+            if (!object->directory) {
+                const FRESULT synced = f_sync(&file_for(*description));
+                if (synced != FR_OK) { reply(out, in, from_fr(synced)); break; }
+            }
+            if (object->null_device || object->unlinked) { reply(out, in, status::not_supported); break; }
+            const status named = file_object_path(*object, path);
+            if (named != status::ok) { reply(out, in, named); break; }
+        } else {
+            path_reference resolved;
+            if (!request_path(in, session, resolved)) { reply(out, in, resolved.error); break; }
+            copy_text(path, resolved.path);
+        }
+        if ((metadata.mask & metadata_atime) != 0) { reply(out, in, status::not_supported); break; }
+        FILINFO info{};
+        const FRESULT found = f_stat(path, &info);
+        if (found != FR_OK) { reply(out, in, from_fr(found)); break; }
+        if ((metadata.mask & metadata_read_only) != 0) {
+            // Directory RDO has no verified write enforcement on this backend.
+            if ((info.fattrib & AM_DIR) != 0) { reply(out, in, status::not_supported); break; }
+            const FRESULT changed = f_chmod(path, (metadata.attr & AM_RDO) != 0 ? AM_RDO : 0, AM_RDO);
+            if (changed != FR_OK) { reply(out, in, from_fr(changed)); break; }
+        }
+        if ((metadata.mask & metadata_mtime) != 0) {
+            u16 fdate = 0, ftime = 0;
+            if (!unix_to_fat(static_cast<u64>(metadata.mtime_sec), fdate, ftime)) {
+                reply(out, in, status::invalid);
+                break;
+            }
+            FILINFO stamp{};
+            stamp.fdate = fdate;
+            stamp.ftime = ftime;
+            const FRESULT touched = f_utime(path, &stamp);
+            if (touched != FR_OK) { reply(out, in, from_fr(touched)); break; }
+        }
+        if (f_stat(path, &info) == FR_OK) {
+            file_object* refreshed = object;
+            if (refreshed == nullptr) {
+                const u32 index = find_object(identity_key(info));
+                if (index != 0) { refreshed = &file_objects[index - 1]; }
+            }
+            if (refreshed != nullptr) {
+                refreshed->metadata_attrib = info.fattrib;
+                refreshed->mtime_sec = fat_to_unix(info.fdate, info.ftime);
+            }
         }
         reply(out, in, status::ok);
         break;
@@ -1163,7 +2216,24 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     const FRESULT mounted_result = f_mount(&fs, "", 1);
     mounted = mounted_result == FR_OK;
-    if (mounted) { recover(); }
+    if (mounted) { recover(); if (!recovery_failed) { recover_orphans(); } }
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+    namespace storage = user::files_private_storage;
+#if XOS_FILES_PRIVATE_DESKTOP_LEASE
+    // The authenticated desktop supervisor owns the backing store for its full session.
+    constexpr auto lease = storage::lease_profile::desktop;
+#else
+    constexpr auto lease = storage::lease_profile::short_operation;
+#endif
+    storage::broker private_broker(storage::private_slot_io(), lease);
+    if (!private_broker.establish_bootstrap()) {
+        recovery_failed = true;
+    }
+#elif XOS_FILES_PRIVATE_STORAGE_PROBE
+    if (mounted && !recovery_failed && !xos::user::files_private_storage::verify_test_slots()) {
+        recovery_failed = true;
+    }
+#endif
     const u64 own_pid = sdk::pid();
     for (;;) {
         retry_description_cleanup();
@@ -1181,11 +2251,25 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                 session = client_session{};
                 session.pid = info.pid;
             }
+            session.parent_pid = info.parent_pid;
             session.request_handle = info.request_handle;
             session.response_handle = info.response_handle;
             request& in = request_buffer;
             const i64 received = sdk::ipc_recv(session.request_handle, &in, sizeof(in));
             if (received <= 0) { continue; }
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+            namespace storage = user::files_private_storage;
+            if (received == sizeof(storage::grant_request) && private_broker.bootstrap_session(info)) {
+                storage::grant_request grant;
+                __builtin_memcpy(static_cast<void*>(&grant), &in, sizeof(grant));
+                const auto offered = private_broker.grant(grant, info, index, mounted && !recovery_failed);
+                if (sdk::ipc_send(session.response_handle, &offered, sizeof(offered)) != 0 &&
+                    offered.status == storage::result::ok) {
+                    private_broker.revoke();
+                }
+                continue;
+            }
+#endif
             response& out = response_buffer;
             out = response{};
             if (received != static_cast<i64>(sizeof(in))) {
@@ -1195,8 +2279,14 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             } else {
                 handle(in, out, session, index);
             }
+#if XOS_FILES_UNCERTAIN_PROBE
+            if (files_uncertain_probe::drop(index, session.pid, in, out)) continue;
+#endif
             (void)sdk::ipc_send(session.response_handle, &out, sizeof(out));
         }
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+        private_broker.poll(mounted && !recovery_failed);
+#endif
         sdk::yield();
     }
 }

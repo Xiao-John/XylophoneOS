@@ -23,10 +23,14 @@ E08-2 新进程布局和运行时边界见 e08.md；ELF解析仍仅在用户态�
 
 ## 默认 BIOS 启动通路
 
-启动扇区仍从 `0x7c00` 将后续 16 扇区装到 `0x8000`，但默认第二阶段改为
-`kernel_loader.asm`。原来的命令行只保留在 `real_mode.img`。
-默认镜像从 LBA 17 起存放由 ELF 导出的原始内核，实际扇区数见 manifest。
-第二阶段逐扇区 CHS 读取，越过磁道时重新计算 C/H/S，读失败最多三次。
+当前常规引导产物是 file-backed 的 `build/xos-install.iso`：El Torito 把只含
+boot sector + loader 的 no-emulation 启动映像装到 `0x7c00`，再由
+`kernel_loader_iso_file` 经 ATAPI/ISO9660 读入 `KERNEL.BIN`（见 E07 段）。
+裸盘/软盘逐扇区装载路径已随 legacy 废除移除，以下保留为机制记录：
+启动扇区曾把后续 16 扇区装到 `0x8000`，第二阶段 `kernel_loader.asm` 从 LBA 17 起
+逐扇区 CHS 读取 ELF 导出的原始内核（扇区数当时见 manifest），越过磁道时重新计算
+C/H/S，读失败最多三次；保留的 `real_mode.img` 练习仍用同样的两阶段装载，
+原第二阶段命令行只保留在该练习镜像。
 每次读取 512 字节，避免跨磁道/64 KiB DMA 边界；不依赖通用文件系统。
 
 引导器检查 CPUID 的 long mode、NX 与 PAE，收集最多 64 个非空 E820 条目，
@@ -112,7 +116,7 @@ GDT 增加 ring3 code/data 描述符（0x2b/0x33）；TSS 仍占两个 GDT 槽�
 
 八个静态任务是 `heartbeat`、`spinner`、`receiver`、`sender`、`probe`、`quitter`、
 `supervisor`、`files`；其中 spinner 永不主动让出，probe 先试非法 IPC 再读内核页，
-quitter 通过 `exit` 退出，supervisor 提供用户态 `sup> ` 终端（`ps`、`kill <pid>`、
+quitter 通过 `exit` 退出，supervisor 提供用户态 `xsh> ` 终端（`ps`、`kill <pid>`、
 `help`），files 是 E05 的 RAM 文件服务。调度为 round-robin，只从 ring3 被中断时
 切换；内核入口保持关中断，不做内核抢占或嵌套调度。
 
@@ -135,7 +139,7 @@ ring3 异常（含 page fault）打印任务 pid/vector/RIP/CR2 后标记该任�
 页表、用户页与内核栈，并打印 `[task] event=reclaimed pid=... pages=...`。
 supervisor 通过 `kill <pid>` 也能终止一个挂起任务并立即回收。
 
-`run` 命令进入用户任务后不返回内核调试控制台；supervisor 的 `sup> ` 是当前
+`run` 命令进入用户任务后不返回内核调试控制台；supervisor 的 `xsh> ` 是当前
 可交互终端，`ps` 能在 spinner 占用时间片时返回任务列表，`kill 2` 能停掉
 spinner 并让 heartbeat 继续。它是最小监督路径，不是完整 shell、登录或服务管理。
 
@@ -171,12 +175,18 @@ supervisor 内置最小编辑器：正文行原样追加（空行、连续空格
 
 工作盘 `work_disk.img` 独立于 `build/`，由 `make disk` 显式创建/格式化；构建和
 启动只打开已有盘。`make run` 默认用带 dash payload 的 install ISO（`build/xos-install-dash.iso`），
-`make run_file` 用 file-backed ISO，`make run_iso` 用嵌入 kernel 的旧 ISO，
-`make run_floppy` 保留 1.44 MiB 软盘路径；工作盘仍是 `if=ide,index=0,media=disk`。
+`make run_file` 用 file-backed ISO（`build/xos-install.iso`，唯一常规内核引导产物，
+任意内核尺寸可用）；工作盘仍是 `if=ide,index=0,media=disk`。
 file-backed ISO 的 no-emulation boot image 只有 boot sector + loader，
 `KERNEL.BIN`/`DASH.ELF` 由 loader 经 ATAPI/ISO9660 读入；boot image 不再承载
-kernel。旧 `xos.iso` 仍把 boot sector、loader 和 kernel 一起装进初始映像，
-受真实模式 640 KiB 边界约束。
+kernel。加载器使用 PIT channel 2 为每次 ATAPI 状态等待提供约一秒上限，使
+光盘读取等待按实际经过的引导时间计量。该计时在进入内核前结束，保留 PIT
+channel 0 供内核初始化。读取超时报告 `BOOT_ERROR: iso_read`，目录格式错误
+报告 `BOOT_ERROR: iso_directory`。
+原嵌入式 kernel ISO 把 boot sector、loader 和 kernel 一起装进初始映像，
+受真实模式 640 KiB 窗口限制：该 legacy 引导产物已随 legacy 废除移除，
+旧的嵌入式 ISO / 软盘内核启动目标一并删除，裸盘/软盘内核镜像不再生成，
+仅 `real_mode.img` 保留 16 位软盘练习路径。
 测试使用临时 FAT16 副本，`make smoke` 不写日常盘。
 
 内核 `platform/pc/ata.cpp` 做 primary master ATA PIO：IDENTIFY、LBA28 读写、

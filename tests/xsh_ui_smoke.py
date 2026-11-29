@@ -17,6 +17,7 @@ from boot_smoke import Guest
 from task_smoke import send_bytes, pump
 from make_work_disk import create_fat32
 from toolchain import COMMON_FLAGS, X86_FLAGS, tool
+from work_disk import host_tool
 
 
 def command(guest, line, prompt=b"xsh> ", timeout=30):
@@ -71,13 +72,13 @@ def main():
     system_dir = args.system_dir.resolve()
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    image = system_dir / "xos.img"
+    image = system_dir / "xos-install.iso"
     manifest_path = system_dir / "manifest.json"
     if not manifest_path.exists():
         manifest_path = system_dir / "system_manifest.json"
     manifest = json.loads(manifest_path.read_text())
     image_sha256 = hashlib.sha256(image.read_bytes()).hexdigest()
-    expected_image_sha256 = manifest.get("artifacts", {}).get("xos.img", {}).get("sha256")
+    expected_image_sha256 = manifest.get("artifacts", {}).get("xos-install.iso", {}).get("sha256")
     if expected_image_sha256 and image_sha256 != expected_image_sha256:
         raise AssertionError("system image differs from its manifest")
 
@@ -112,7 +113,7 @@ def main():
             wrong_isa.write_bytes(wrong_bytes)
             disk = folder / "xsh_ui_work.img"
             create_fat32(disk, 512)
-            helper = ROOT / "build/work_disk_host"
+            helper = host_tool()
             for directory in ("/usr", "/usr/bin", "/bin", "/tests", "/tmp"):
                 transfer(helper, disk, "mkdir", directory)
 
@@ -130,7 +131,7 @@ def main():
             transfer(helper, disk, "import", "/usr/bin/program.txt", hello_probe)
             transfer(helper, disk, "import", "/usr/bin/ui_fault", fault)
             transfer(helper, disk, "import", "/usr/bin/dash", dash)
-            guest = Guest(image, "xsh_ui", work_disk=disk)
+            guest = Guest(image, "xsh_ui", iso=True, work_disk=disk)
             guest.expect(b"xos64> ", timeout=40)
             send_bytes(guest, b"run\r")
             guest.expect(b"Xshell", timeout=30)

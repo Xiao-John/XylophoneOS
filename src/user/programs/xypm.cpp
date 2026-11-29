@@ -11,8 +11,15 @@
 #include "xypm_profile.hpp"
 #include "xypm_native.hpp"
 #include "xypm_journal.hpp"
-// The frozen single-thread SDK uses this weak hook for every file RPC. Share
-// its sequence with the P2 maintenance-acquire extension sent below.
+#include "xypm_repository_io.hpp"
+#ifdef XYP_GLIBC_RUNTIME
+extern "C" xos::i64 xypm_acquire_maintenance() {
+    xos::file::client files;
+    return files.init() ? files.maintenance_acquire() : static_cast<xos::i64>(xos::file::status::io);
+}
+#else
+// The frozen SDK predates the maintenance client method. Share its file RPC
+// sequence with the extension sent below.
 extern "C" xos::u32 xos_file_request_id() {
     static xos::u32 next=0;
     return next==0xffffffffu?0:++next;
@@ -28,6 +35,7 @@ extern "C" xos::i64 xypm_acquire_maintenance() {
         xos::sdk::yield();}
     return -1;
 }
+#endif
 extern "C" int xypm_recover_run();
 namespace {
 constexpr const char* index_path="/var/lib/xypm/index.tsv";
@@ -181,13 +189,20 @@ void validate_planned_dependencies(const char* id,xypm_native::value* manifest,c
 size_t prospective_index(const char* id,const char* replace_id,size_t count,bool adding){if(std::strcmp(id,replace_id)==0){installed_record* old=find_installed(id,count);return old?size_t(old-installed):count;}installed_record* old=find_installed(id,count);return old?size_t(old-installed):SIZE_MAX;}
 void visit_dependency_graph(size_t index,const char* replace_id,xypm_native::value* replacement,size_t count,bool adding,uint8_t* states){size_t total=count+(adding?1:0);xypm_native::require(index<total,"dependency graph references missing package");if(states[index]==2)return;xypm_native::require(states[index]==0,"installed dependency cycle");states[index]=1;const char* id=index==count?replace_id:installed[index].id;xypm_native::value* manifest=std::strcmp(id,replace_id)==0?replacement:installed[index].manifest;for(auto* dep=xypm_native::field(manifest,"runtime_dependencies")->child;dep;dep=dep->next){size_t next=prospective_index(xypm_native::field(dep,"id")->text,replace_id,count,adding);xypm_native::require(next!=SIZE_MAX,"dependency graph references missing package");visit_dependency_graph(next,replace_id,replacement,count,adding,states);}states[index]=2;}
 void validate_planned_cycles(const char* id,xypm_native::value* manifest,size_t count,bool adding){uint8_t states[65]{};size_t total=count+(adding?1:0);for(size_t i=0;i<total;++i)if(states[i]==0)visit_dependency_graph(i,id,manifest,count,adding,states);}
-bool canonical_component_path(const char* absolute){xos::file::Client client;if(!client.init())return false;char prefix[257]="/";const char* cursor=absolute;while(*cursor=='/')++cursor;while(*cursor){const char* end=std::strchr(cursor,'/');size_t n=end?size_t(end-cursor):std::strlen(cursor);if(!n||n>100)return false;char component[101];std::memcpy(component,cursor,n);component[n]=0;char full[257];int length=std::snprintf(full,sizeof(full),"%s%s%s",prefix,std::strcmp(prefix,"/")==0?"":"/",component);if(length<0||size_t(length)>=sizeof(full))return false;struct stat st{};if(stat(full,&st)!=0){if(errno==ENOENT)return true;return false;}char parent[257];copy_text(parent,sizeof(parent),prefix);bool found=false;uint32_t page=0;for(;;){xos::file::entry entries[64]{};uint32_t count=0;int64_t result=client.list(parent,entries,64,count,page);if(result!=0)return false;for(uint32_t i=0;i<count;++i)if(xypm_native::ascii_equal_fold(entries[i].name,component))found=true;if(page==0)break;}if(!found)return false;if(end&& !S_ISDIR(st.st_mode))return false;copy_text(prefix,sizeof(prefix),full);if(!end)break;cursor=end+1;}return true;}
+bool canonical_component_path(const char* absolute){xos::file::client client;if(!client.init())return false;char prefix[257]="/";const char* cursor=absolute;while(*cursor=='/')++cursor;while(*cursor){const char* end=std::strchr(cursor,'/');size_t n=end?size_t(end-cursor):std::strlen(cursor);if(!n||n>100)return false;char component[101];std::memcpy(component,cursor,n);component[n]=0;char full[257];int length=std::snprintf(full,sizeof(full),"%s%s%s",prefix,std::strcmp(prefix,"/")==0?"":"/",component);if(length<0||size_t(length)>=sizeof(full))return false;struct stat st{};if(stat(full,&st)!=0){if(errno==ENOENT)return true;return false;}char parent[257];copy_text(parent,sizeof(parent),prefix);bool found=false;uint32_t page=0;for(;;){xos::file::entry entries[64]{};uint32_t count=0;int64_t result=client.list(parent,entries,64,count,page);if(result!=0)return false;for(uint32_t i=0;i<count;++i)if(xypm_native::ascii_equal_fold(entries[i].name,component))found=true;if(page==0)break;}if(!found)return false;if(end&& !S_ISDIR(st.st_mode))return false;copy_text(prefix,sizeof(prefix),full);if(!end)break;cursor=end+1;}return true;}
 int plan_package(const char* operation,const char* path,FILE** held=nullptr,xypm_native::verified_package* verified=nullptr,bool quiet=false,const char* expected_sha=nullptr){
     xypm_native::verified_package package{};FILE* source=nullptr;if(verify_package_path(path,&package,true,expected_sha,held?&source:nullptr)!=0)return 3;
     jmp_buf recovery;xypm_native::error_target=&recovery;
     if(setjmp(recovery)!=0){xypm_native::error_target=nullptr;if(source)std::fclose(source);std::fprintf(stderr,"xypm: plan rejected: %s\n",xypm_native::last_error);return 3;}
     size_t count=load_installed_database();auto* manifest=package.manifest;const char* id=xypm_native::field(manifest,"id")->text;installed_record* prior=find_installed(id,count);
-    bool upgrade=std::strcmp(operation,"upgrade")==0;xypm_native::require((upgrade&&prior)||(!upgrade&&!prior),upgrade?"package is not installed; choose install":"package already installed; choose upgrade");
+    const bool ensure=std::strcmp(operation,"ensure")==0;
+    if(ensure&&prior&&std::strcmp(prior->sha,package.digest)==0){
+        if(verified)*verified=package;if(held)*held=source;
+        xypm_native::error_target=nullptr;
+        if(!quiet)std::printf("Already installed: %s\n",id);
+        return 1;
+    }
+    bool upgrade=std::strcmp(operation,"upgrade")==0||(ensure&&prior);xypm_native::require((upgrade&&prior)||(!upgrade&&!prior),upgrade?"package is not installed; choose install":"package already installed; choose upgrade");
     xypm_native::require(prior||count<64,"installed package limit exceeded");
     validate_planned_dependencies(id,manifest,package.digest,count);
     validate_planned_cycles(id,manifest,count,prior==nullptr);
@@ -219,12 +234,61 @@ int plan_remove(const char* id,bool quiet=false){
     if(!quiet)std::printf("Plan: remove %s\nFiles: %u\nNo files changed.\n",id,files);return 0;
 }
 #include "xypm_transaction_impl.hpp"
+
+int repository_command(const char* action, const char* directory, const char* lock,
+                       const char* selected, const char* expected_lock_digest) {
+    jmp_buf recovery;
+    xypm_native::error_target = &recovery;
+    if (setjmp(recovery) != 0) {
+        xypm_native::error_target = nullptr;
+        xypm_repository::cleanup();
+        std::fprintf(stderr, "xypm: repository rejected: %s\n", xypm_native::last_error);
+        return 3;
+    }
+    xypm_repository::verify(directory, lock, expected_lock_digest, canonical_component_path);
+    const auto& repository = xypm_repository::active;
+    char digest[65]{}, path[256]{};
+    if (selected) {
+        xypm_native::require(xypm_native::identifier(selected), "invalid selected package id");
+        for (size_t i = 0; i < repository.ordered_count; ++i) {
+            auto* entry = repository.ordered[i];
+            if (!std::strcmp(selected, xypm_native::field(entry, "id")->text))
+                std::memcpy(digest, xypm_native::field(entry, "sha256")->text, sizeof(digest));
+        }
+        xypm_native::require(digest[0] != 0, "package is not selected by lock");
+        xypm_repository::package_path(directory, digest, path);
+    } else {
+        std::printf("Repository closure verified: %u packages\nIndex SHA-256: %s\nLock SHA-256: %s\n",
+                    static_cast<unsigned>(repository.ordered_count), repository.index_digest, repository.lock_digest);
+        if (!std::strcmp(action, "repo-plan")) {
+            std::puts("Dependency-first lock order (one explicit install/upgrade transaction per package):");
+            for (size_t i = 0; i < repository.ordered_count; ++i) {
+                auto* entry = repository.ordered[i];
+                std::printf("%s r%u %s\n", xypm_native::field(entry, "id")->text,
+                            static_cast<unsigned>(xypm_native::field(entry, "revision")->number),
+                            xypm_native::field(entry, "sha256")->text);
+            }
+            std::puts("Existing database, ownership and reverse dependencies are checked by each transaction.");
+        }
+    }
+    xypm_native::error_target = nullptr;
+    xypm_repository::cleanup();
+    // Reverify the selected digest on the handle held by the P2 worker. It
+    // never installs bytes merely because an earlier pathname check passed.
+    return selected ? transaction::run(action + 5, path, 0, digest) : 0;
+}
 }
 int main(int argc,char** argv) {
-    if (argc==2&&!std::strcmp(argv[1],"--version")) {std::puts("xypm 0.3 (P2 transactions)");return 0;}
+    if (argc==2&&!std::strcmp(argv[1],"--version")) {std::puts("xypm 0.4.0 (P3 offline repositories)");return 0;}
     if (argc==1 || (argc==2&&!std::strcmp(argv[1],"--help"))) {
-        std::puts("xypm list | info <package-id> | verify <package.xpk> [sha256]\nxypm plan install|upgrade <package.xpk> | remove <package-id>\nxypm install|upgrade <package.xpk> [--sha256 <digest>] | remove <package-id> | recover (maintenance only)");return 0;
+        std::puts("xypm list | info <package-id> | verify <package.xpk> [sha256]\nxypm plan install|upgrade <package.xpk> | remove <package-id>\nxypm install|upgrade|ensure <package.xpk> [--sha256 <digest>] | remove <package-id> | recover (maintenance only)\nxypm repo-verify|repo-plan <absolute-repository-dir> <absolute-lock.json> [--lock-sha256 <digest>]\nxypm repo-install|repo-upgrade <absolute-repository-dir> <absolute-lock.json> <package-id> [--lock-sha256 <digest>] (maintenance only)");return 0;
     }
+    if ((argc==4||argc==6) && (!std::strcmp(argv[1],"repo-verify")||!std::strcmp(argv[1],"repo-plan")) &&
+        (argc==4||!std::strcmp(argv[4],"--lock-sha256")))
+        return repository_command(argv[1],argv[2],argv[3],nullptr,argc==6?argv[5]:nullptr);
+    if ((argc==5||argc==7) && (!std::strcmp(argv[1],"repo-install")||!std::strcmp(argv[1],"repo-upgrade")) &&
+        (argc==5||!std::strcmp(argv[5],"--lock-sha256")))
+        return repository_command(argv[1],argv[2],argv[3],argv[4],argc==7?argv[6]:nullptr);
     if (argc==2&&!std::strcmp(argv[1],"list")) return query(nullptr);
     if (argc==3&&!std::strcmp(argv[1],"info")&&identifier(argv[2])) return query(argv[2]);
     if ((argc==3||argc==4)&&!std::strcmp(argv[1],"verify")) return verify_package_path(argv[2],nullptr,false,argc==4?argv[3]:nullptr);
@@ -233,8 +297,8 @@ int main(int argc,char** argv) {
 #ifdef XYP_TEST_FAULTS
     if(argc==5&&!std::strcmp(argv[3],"--fault-after")&&(!std::strcmp(argv[1],"install")||!std::strcmp(argv[1],"upgrade")||!std::strcmp(argv[1],"remove"))){char* end=nullptr;unsigned long step=std::strtoul(argv[4],&end,10);if(end&&*end==0&&step>0&&step<=100000)return transaction::run(argv[1],argv[2],static_cast<unsigned>(step));}
 #endif
-    if(argc==5&&(!std::strcmp(argv[1],"install")||!std::strcmp(argv[1],"upgrade"))&&!std::strcmp(argv[3],"--sha256"))return transaction::run(argv[1],argv[2],0,argv[4]);
-    if(argc==3&&(!std::strcmp(argv[1],"install")||!std::strcmp(argv[1],"upgrade")||!std::strcmp(argv[1],"remove")))return transaction::run(argv[1],argv[2]);
+    if(argc==5&&(!std::strcmp(argv[1],"install")||!std::strcmp(argv[1],"upgrade")||!std::strcmp(argv[1],"ensure"))&&!std::strcmp(argv[3],"--sha256"))return transaction::run(argv[1],argv[2],0,argv[4]);
+    if(argc==3&&(!std::strcmp(argv[1],"install")||!std::strcmp(argv[1],"upgrade")||!std::strcmp(argv[1],"ensure")||!std::strcmp(argv[1],"remove")))return transaction::run(argv[1],argv[2]);
     if(argc==2&&!std::strcmp(argv[1],"recover"))return xypm_recover_run()==0?0:3;
     std::fputs("xypm: unsupported command or arguments; use --help\n",stderr);return 2;
 }

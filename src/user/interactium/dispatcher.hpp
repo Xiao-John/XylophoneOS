@@ -28,6 +28,8 @@ class protocol_dispatcher {
         u32 height = 0;
         u32 stride = 0;
         u64 bytes = 0;
+        dirty_rect changed{};
+        bool has_changes = false;
     };
 
     service* service_ = nullptr;
@@ -55,8 +57,7 @@ public:
     }
 
     i32 dispatch(const u8* request, u32 request_size, u8* response,
-                 u32 response_capacity, u32& response_size,
-                 const u8* bulk_buffer = nullptr, u32 bulk_size = 0);
+                 u32 response_capacity, u32& response_size);
     void transport_closed();
     session_token session() const { return session_; }
     bool connected() const { return session_.value != 0; }

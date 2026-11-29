@@ -4,7 +4,9 @@
 （ATA PIO + FatFs），客户端协议、打开实例和编辑器接口保留。持久化/同步/
 恢复边界见 `e07_persistent_work_disk.md`。源码、SDK 与证据见
 `history/e01_e07.md`、`history/e01_e07.md`
-和 `src/shared/include/xos/file_abi.hpp`。
+和 `src/shared/include/xos/file_abi.hpp`。2026-11-12 的共享文件对象、目录引用、
+打开后删除和 cwd 行为见 [文件身份契约](contracts/file_identity.md)；本页其余 E05
+细节保留为历史说明。
 
 ## 角色与拓扑
 
@@ -22,6 +24,9 @@
 
 ## 文件与打开实例
 
+以下条目描述 0008 的 RAM 版本，已被 E07 FAT32 服务取代；现行行为见
+"现行 FAT32 语义"。
+
 - 文件：名字（最多 15 个可打印 ASCII，不含 `/`、`\`）、大小、版本、内容槽。
 - 打开实例：文件索引、游标、读写方向；每个实例独立，两个打开同一文件不会
   共享偏移。
@@ -33,7 +38,30 @@
   `io`、`would_block`；客户端不把错误映射成成功。
 - 打开期间文件替换返回 `busy`；删除有打开实例的文件也返回 `busy`。
 
-## 原子替换与失败一半
+### 现行 FAT16/FAT32 语义（2026-11-12 实现后）
+
+- 路径由 files 服务从会话 cwd 目录对象逐分量解析；中间分量必须存在且为目录，
+  `..` 不能绕过缺失/非目录分量。cwd 跟随目录重命名，旧名字重建不会改变它。
+- 同一 inode 由一个 FatFs `FIL` 承载，多个独立 open 各自保留偏移与访问标志；
+  dup/fork 共享打开描述及偏移。`FF_FS_LOCK=32` 保留。
+- `O_TRUNC`/`O_APPEND` 不带 `O_CREAT` 时文件必须已存在；`lseek` 越过 EOF
+  只改逻辑偏移，实际写入间隙显式置零。`ftruncate` 不改偏移，空间不足尝试回滚；
+  回滚失败置 recovery gate。部分写入返回实际字节数。
+- 打开的文件可以 rename/unlink。旧 FD 保持 inode 与内容；删除后 `st_nlink=0`，
+  最后引用释放才回收簇。原名字重建或被原子替换取得新 inode。
+- rename 可替换普通文件或空目录，包括跨父目录的目录替换；拒绝目录进入自己的
+  后代、非空目录替换及文件/目录类型冲突。LFN/SFN 别名按真实目录项身份比较。
+- 单文件原子保存仍采用 staging/journal/backup 和启动恢复。staging 绑定父目录
+  引用，父目录 rename 后提交到移动后的目录，父目录被移除后提交失败。
+- 目录句柄支持 `opendir/readdir/closedir/dirfd/fchdir`；fork/spawn 保留 cwd 引用，
+  同 PID exec 的 CRT 不把已有 cwd 按旧文本重新打开。
+- 装载器使用显式只读 pin；它与同 inode 的可写打开互斥，普通只读打开则不互斥。
+  替换公共名字不改变 pin 指向的旧 inode。旧静态 libc 需要重建才能采用新 cwd 逻辑。
+
+实际实现、协议 26–28、错误/限额和宿主证据见 [文件身份契约](contracts/file_identity.md)。
+新增客体探针已写，当前缺 NASM 未运行；不能沿用历史报告宣称新组合已验收。
+
+## E05 原子替换与失败一半（历史 RAM 实现）
 
 编辑器和装载器都不直接截断旧文件。替换流程：
 
@@ -61,7 +89,7 @@ staging 带 `owner_pid`：同一客户端重复 begin 返回 busy；不同 PID�
 - `:q` 在 dirty 时拒绝；`:q!` 丢弃；`:wq` 仅在保存成功后退出。
 - 限制：正文不能以 `:` 开头（目前没有转义）；不是全屏编辑器，没有撤销/搜索。
 
-## 装载器改接文件
+## E05 装载器改接文件（历史 RAM 实现）
 
 - `exec-file <file>`：文件服务 `read_all` 先把整个文件读入有界缓冲区，检查
   `stat` 与 `open` 的版本一致，并保留打开实例直到读完；期间替换会被拒绝。
@@ -77,7 +105,7 @@ staging 带 `owner_pid`：同一客户端重复 begin 返回 busy；不同 PID�
 块设备上的持久文件系统，保留 `file_abi.hpp` 的客户端语义和 supervisor 命令。
 当前固定槽不会自动回收成更大的连续空间；删除只释放该名字，不压缩存储。
 
-## 验证与边界
+## E05 验证与边界（历史验收）
 
 `make smoke` 的 E05 8 项覆盖：文件服务启动/列表、短读/EOF/独立打开/容量保留/
 无效句柄、编辑器空行与连续空格、修改既有文件、缺失文件错误、删除、文件装载
@@ -87,3 +115,10 @@ staging 带 `owner_pid`：同一客户端重复 begin 返回 busy；不同 PID�
 崩溃恢复、POSIX errno/open flags、文件时间戳、配额、原生编译、完整 libc。
 E07 已加入同步/恢复和有限掉电边界；E06 已选择 newlib 并接入 SDK。当前服务绑定
 supervisor 单客户端。
+
+## 虚拟设备路径（2026-11-12）
+
+文件服务内置 `/dev` 虚拟目录与 `/dev/null`：`stat` 返回目录/零长文件；`open` 返回可继承
+句柄；写入丢弃、读取 EOF、`lseek` 维护逻辑偏移、`ftruncate` 成功但不改大小。
+`readdir("/dev")` 仍按 FatFs 处理，不会列出 `null`。证据见
+[dev_null_20261112](reports/dev_null_20261112/README.md)。

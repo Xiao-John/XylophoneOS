@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 from sdk_receipt import verify_sdk, verify_runtime, tree_receipt, verify_copied_inputs
+from work_disk import host_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -73,25 +74,54 @@ def prepare_daily_package(package, profile_path, sdk, system, entries, wheel_pac
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--release-dir', type=Path, default=ROOT/'build/releases'/VERSION)
-    p.add_argument('--dash-manifest',type=Path,required=True)
+    p.add_argument('--release-dir', type=Path)
+    p.add_argument('--dash-manifest', type=Path)
     p.add_argument('--cpython-stage',type=Path)
     p.add_argument('--extra-elf',action='append',default=[],metavar='NAME=PATH')
     p.add_argument('--wheel-package',type=Path)
     p.add_argument('--daily-package', type=Path, help='explicit daily utilities candidate XPK')
     p.add_argument('--daily-profile', type=Path, help='profile bound to the daily package and release SDK')
     p.add_argument('--daily-sdk', type=Path, help='composed SDK used by daily utilities; must match system SDK and C++ runtime')
+    p.add_argument('--glibc-candidate', type=Path, help='stock candidate with bound installer guest qualification')
+    p.add_argument('--glibc-app-kit', type=Path, help='application kit used by that candidate')
+    p.add_argument('--cpython-package', type=Path, help='same-profile static CPython/zlib XPK')
+    p.add_argument('--gnu-seed-donor', type=Path, help='frozen image, receipt and corresponding source assets')
+    p.add_argument('--gnu-make-receipt', type=Path, help='GNU Make build receipt for this glibc SDK')
+    p.add_argument('--gnu-make-sources', type=Path, help='locked GNU Make archive, signature and keyring')
     a = p.parse_args()
+    seed = (a.gnu_seed_donor, a.gnu_make_receipt, a.gnu_make_sources)
+    if any(seed) and (not all(seed) or not a.glibc_candidate):
+        p.error('GNU Seed requires --glibc-candidate and all of --gnu-seed-donor, --gnu-make-receipt and --gnu-make-sources')
+    if a.glibc_candidate:
+        if not (a.release_dir and a.glibc_app_kit and a.cpython_package):
+            p.error('--glibc-candidate requires --release-dir, --glibc-app-kit and --cpython-package')
+        if any((a.dash_manifest, a.cpython_stage, a.extra_elf, a.daily_profile, a.daily_sdk)):
+            p.error('glibc candidate supplies its own installer, SDK and profile')
+        out = a.release_dir.resolve()
+        if ROOT / 'build/releases' not in out.parents:
+            p.error('use a dedicated build/releases directory')
+        from package_glibc_release import assemble
+        try:
+            assemble(out, a.glibc_candidate, a.glibc_app_kit,
+                     a.daily_package or a.glibc_candidate / 'stock/daily.xpk',
+                     a.cpython_package, a.wheel_package, archive, seed=seed if all(seed) else None)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            p.exit(1, 'glibc release assembly: ' + str(error) + '\n')
+        return
+    if a.glibc_app_kit or a.cpython_package:
+        p.error('--glibc-app-kit and --cpython-package require --glibc-candidate')
+    if a.dash_manifest is None:
+        p.error('--dash-manifest is required for the historical assembly path')
     if bool(a.daily_package) != bool(a.daily_profile):
         p.error('--daily-package and --daily-profile must be supplied together')
     if a.daily_sdk and not a.daily_package:
         p.error('--daily-sdk requires --daily-package and --daily-profile')
-    out = a.release_dir.resolve(strict=True)
+    out = (a.release_dir or ROOT/'build/releases'/VERSION).resolve(strict=True)
     if ROOT/'build/releases' not in out.parents:
         p.error('use a dedicated build/releases directory')
     system = json.loads((out/'system_manifest.json').read_text())
-    if sha(out/'xos.img') != system['artifacts']['xos.img']['sha256']:
-        p.error('frozen boot image differs from accepted manifest')
+    if sha(out/'xos-install.iso') != system['artifacts']['xos-install.iso']['sha256']:
+        p.error('frozen install ISO differs from accepted manifest')
     sdk_input = verify_sdk(out/'sdk', system)
     target = ROOT/'.cache/xos_seed/gcc/relinks/target_runtime_v5_receipt'
     runtime_input = verify_runtime(target, json.loads((ROOT/'config/release_cpp_runtime_v5.json').read_text()))
@@ -107,13 +137,21 @@ def main():
     disk = image_dir/'work_disk.img'
     if disk.exists():
         p.error('refuse to overwrite release work disk')
-    helper = ROOT/'build/work_disk_host'
-    if not helper.is_file():
-        p.error('build/work_disk_host must already be prepared; do not rebuild shared tools')
+    try:
+        helper = host_tool(build=False)
+    except FileNotFoundError as error:
+        p.error(str(error))
     entries = list(seed['install_files']) + list(sysroot['files'])
+    diagnostic = out / 'user_xos_diag.image.elf'
+    diagnostic_hash = system['artifacts']['user_xos_diag.image.elf']['sha256']
+    if sha(diagnostic) != diagnostic_hash:
+        p.error('frozen xos-diag differs from system manifest')
+    entries.append({'path': str(diagnostic), 'guest_path': '/usr/bin/xos-diag',
+                    'sha256': diagnostic_hash})
     if a.cpython_stage:
         stage_manifest=json.loads(a.cpython_stage.read_text())
-        stage_root=a.cpython_stage.parent/'stage_py3'
+        # Stage directory name mirrors the manifest stem (stage_py3 / stage_py3_b).
+        stage_root=a.cpython_stage.parent/a.cpython_stage.stem.replace('_manifest','')
         for item in stage_manifest['files']:
             source=stage_root/item['path'].lstrip('/')
             if sha(source)!=item['sha256']:raise ValueError('CPython stage changed: '+item['path'])
@@ -133,7 +171,7 @@ def main():
     sdk_dir.mkdir()
     from make_work_disk import create_fat32
     create_fat32(disk, 2048)
-    directories = {'/src','/out','/tmp'}
+    directories = {'/bin','/src','/out','/tmp'}
     for entry in entries:
         source = ROOT/entry['path']
         if sha(source) != entry['sha256']:
@@ -180,9 +218,8 @@ def main():
     for name, body in examples.items():
         path = image_dir/'examples'/name; path.write_text('/* SPDX-License-Identifier: Apache-2.0 */\n'+body)
         transfer('import','/src/'+name,path)
-    shutil.copyfile(out/'xos.img',image_dir/'xos.img')
-    if (out/'xos.iso').is_file():
-        shutil.copyfile(out/'xos.iso',image_dir/'xos.iso')
+    # xos-install.iso is the only regular boot product; legacy floppy/embedded images are gone.
+    shutil.copyfile(out/'xos-install.iso',image_dir/'xos-install.iso')
     shutil.copyfile(out/'xos-install-dash.iso',image_dir/'xos-install-dash.iso')
     shutil.copyfile(out/'install_manifest.json',image_dir/'install_manifest.json')
     shutil.copyfile(ROOT/'scripts/release_launcher.py',image_dir/'launch.py')
@@ -198,6 +235,7 @@ def main():
     for folder in (image_dir,sdk_dir):
         copy_notices(folder)
         shutil.copyfile(notes,folder/'README.md')
+    stage_dev_kit(sdk_dir)
     if verify_sdk(out/'sdk',system) != sdk_input:
         raise ValueError('SDK changed while packaging')
     if verify_runtime(target,json.loads((ROOT/'config/release_cpp_runtime_v5.json').read_text())) != runtime_input:
@@ -212,7 +250,7 @@ def main():
     sdk_binding={'input':sdk_input,'runtime':runtime_input,
                  'packaged':tree_receipt(sdk_dir,exclude=('release.json',))}
     release = {'name':'XylophoneOS Revival version '+VERSION,'version':VERSION,
-               'system_build_id':system['build_id'],'sdk_binding':sdk_binding,'xos_sha256':sha(out/'xos.img'),
+               'system_build_id':system['build_id'],'sdk_binding':sdk_binding,'xos_sha256':sha(out/'xos-install.iso'),
                'seed_manifest_sha256':sha(ROOT/'build/cpp_bundle/seed_manifest.json'),
                'sysroot_manifest_sha256':sha(ROOT/'build/cpp_bundle/sysroot_manifest.json'),
                'install_iso_sha256':sha(out/'xos-install-dash.iso'),
@@ -231,6 +269,70 @@ def main():
     (out/'release_manifest.json').write_text(json.dumps(release,indent=2)+'\n')
     archive(image_dir,out/(PREFIX+'_images.tar.gz'))
     archive(sdk_dir,out/(PREFIX+'_sdk.tar.gz'))
+
+
+
+def stage_dev_kit(sdk_dir):
+    """Attach host-side docs, XPK tools, profiles and a sample project to the packaged SDK."""
+    import shutil
+    docs = sdk_dir / 'docs'
+    (docs / 'usage').mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / 'docs/usage/index.md', docs / 'usage/index.md')
+    userland = ROOT / 'docs/usage/userland'
+    if userland.is_dir():
+        shutil.copytree(userland, docs / 'usage/userland', dirs_exist_ok=True)
+    (docs / 'releases').mkdir(parents=True, exist_ok=True)
+    for name in ('playbook.md', 'SDK_DEVELOPING.md'):
+        src = ROOT / 'docs/releases' / name
+        if src.is_file():
+            shutil.copyfile(src, docs / 'releases' / name)
+    shutil.copyfile(ROOT / 'docs/releases/SDK_DEVELOPING.md', sdk_dir / 'DEVELOPING.md')
+    tools = sdk_dir / 'tools'
+    tools.mkdir(exist_ok=True)
+    for name in ('xos_app.py', 'xypm_format.py', 'xypm.py', 'xypm_image.py', 'xypm_repository.py'):
+        shutil.copyfile(ROOT / 'scripts' / name, tools / name)
+    shutil.copyfile(ROOT / 'scripts/sdk_adopt_profile.py', tools / 'adopt_sdk.py')
+    # xypm_image compiles its private FatFs host backend on first use.  Keep the
+    # relative source layout it expects inside the SDK so offline install works
+    # without the XOS source checkout.
+    host_sources = [
+        ROOT / 'scripts/xypm_disk_host.cpp',
+        ROOT / 'src/user/services/fatfs_unicode.cpp',
+        ROOT / 'src/third_party/fatfs/ff.c',
+        *sorted((ROOT / 'src/third_party/fatfs').glob('*.h')),
+    ]
+    for source in host_sources:
+        destination = sdk_dir / source.relative_to(ROOT)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    cfg = sdk_dir / 'config' / 'package'
+    cfg.mkdir(parents=True, exist_ok=True)
+    for src in sorted((ROOT / 'config/package').glob('*.json')):
+        shutil.copyfile(src, cfg / src.name)
+    sample = sdk_dir / 'examples' / 'xpk_hello'
+    (sample / 'src').mkdir(parents=True, exist_ok=True)
+    (sample / 'src' / 'main.cpp').write_text(
+        '// SPDX-License-Identifier: Apache-2.0\n'
+        '#include <cstdio>\n#include <string>\n'
+        'int main() { std::puts("Hello from XOS package: xos.hello"); return 0; }\n')
+    shutil.copyfile(sdk_dir / 'LICENSE', sample / 'LICENSE')
+    app = {
+        'format_version': 1, 'id': 'xos.hello', 'upstream_version': '0.1.0', 'revision': 0,
+        'target_profile': 'xos-x86_64-sdk-local', 'language': 'cpp',
+        'sources': ['src/main.cpp'],
+        'required_features': ['stdio', 'cxx_runtime'],
+        'runtime_dependencies': [],
+        'files': [
+            {'source': 'build/hello.elf', 'path': 'usr/bin/hello', 'role': 'executable'},
+            {'source': 'LICENSE', 'path': 'usr/share/licenses/xos.hello/LICENSE', 'role': 'data'},
+            {'source': 'src/main.cpp', 'path': 'usr/share/xos.hello/source/main.cpp', 'role': 'data'},
+        ],
+        'licenses': ['usr/share/licenses/xos.hello/LICENSE'],
+    }
+    import hashlib as _hashlib
+    (sample / 'xos_app.json').write_text(
+        json.dumps(app, indent=2, ensure_ascii=False, sort_keys=True) + '\n')
+    (sample / '.gitignore').write_text('build/\ndist/\n')
 
 
 COMPILE_SCRIPT = '''# SPDX-License-Identifier: Apache-2.0

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/sdk.hpp>
 #include <xos/display_client.hpp>
-#include <xos/thread_core.hpp>
+#include <xos/thread_abi.hpp>
 #include "../interactium/ipc_transport.hpp"
 #include "../interactium/service_loop.hpp"
 #include "cursor_assets.hpp"
@@ -12,8 +12,6 @@ using namespace xos::interactium;
 
 surface_buffer surfaces[surface_capacity];
 u32 display_pixels[800 * 600];
-u32 scene_pixels[800 * 600];
-u8 frame_transfer[xos::ipc_buffer_max_bytes];
 
 u32 cursor_index(cursor_shape shape) { return static_cast<u32>(shape); }
 void cursor_origin(cursor_shape shape, i32 x, i32 y, i32 &ox, i32 &oy) {
@@ -54,7 +52,7 @@ void draw_cursor(u32* pixels, const u32* scene, u32 width, u32 height, i32 x, i3
     else if(luminance>=160)target_color=0xff26282b;
     for(u32 c=0;c<3;++c){const i32 old=(color>>(16-8*c))&255, next=(target_color>>(16-8*c))&255; const i32 delta=next-old; const i32 step=delta/16 + (delta>0?1:(delta<0?-1:0)); const i32 value_i=old+step; const u32 value=static_cast<u32>(value_i<0?0:value_i>255?255:value_i); color=(color&~(255u<<(16-8*c)))|(value<<(16-8*c));}
     for(u32 row=0;row<cursor_asset_size;++row)for(u32 column=0;column<cursor_asset_size;++column){const u32 mask=cursor_masks[cursor_index(shape)][row*cursor_asset_size+column];if(!mask)continue;const i32 px=ox+static_cast<i32>(column),py=oy+static_cast<i32>(row);if(px<0||py<0||px>=static_cast<i32>(width)||py>=static_cast<i32>(height))continue;const u32 a=mask*230/255,p=scene[static_cast<u32>(py)*width+static_cast<u32>(px)];pixels[static_cast<u32>(py)*width+static_cast<u32>(px)]=0xff000000u|(blend_channel((p>>16)&255,(color>>16)&255,a)<<16)|(blend_channel((p>>8)&255,(color>>8)&255,a)<<8)|blend_channel(p&255,color&255,a);}
-    if(shape==cursor_shape::background_running)draw_arc(pixels,width,height,ox+26/1,oy+7,5,phase,color,230);
+    if(shape==cursor_shape::background_running)draw_arc(pixels,width,height,ox+26,oy+7,5,phase,color,230);
     if(shape==cursor_shape::busy)draw_arc(pixels,width,height,ox+16,oy+16,9,phase,color,230);
 }
 
@@ -66,10 +64,16 @@ dirty_rect cursor_rect(u32 width,u32 height,i32 x,i32 y) {
     return {static_cast<u32>(left),static_cast<u32>(top),static_cast<u32>(right-left),static_cast<u32>(bottom-top)};
 }
 
-void copy_rect(const u32* source,u32* destination,u32 width,const dirty_rect& rect) {
-    for(u32 row=rect.y;row<rect.y+rect.height;++row) {
-        const u64 offset=u64(row)*width+rect.x;
-        for(u32 column=0;column<rect.width;++column)destination[offset+column]=source[offset+column];
+void draw_default_cursor(u32* pixels, u32 width, u32 height, i32 x, i32 y) {
+    for (u32 row = 0; row < 18; ++row) {
+        const u32 row_width = 1 + row * 12 / 17;
+        for (u32 column = 0; column < row_width; ++column) {
+            const i32 px = x + static_cast<i32>(column);
+            const i32 py = y + static_cast<i32>(row);
+            if (px < 0 || py < 0 || px >= static_cast<i32>(width) || py >= static_cast<i32>(height)) continue;
+            const bool outline = column == 0 || column + 1 == row_width || row == 17;
+            pixels[static_cast<u32>(py) * width + static_cast<u32>(px)] = outline ? 0xff101820 : 0xfff5f7fa;
+        }
     }
 }
 
@@ -101,37 +105,21 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         return 10;
     }
     print("[interactium-service] ready display=800x600\n");
+    manager.invalidate(0, 0, mode.width, mode.height);
     i32 cursor_x = static_cast<i32>(mode.width / 2);
     i32 cursor_y = static_cast<i32>(mode.height / 2);
-    i32 presented_cursor_x=cursor_x,presented_cursor_y=cursor_y;
-    cursor_shape presented_cursor_shape=manager.current_cursor_shape();
-    i32 cursor_phase=0;
-    u32 cursor_color=0xff808080, cursor_target_color=0xfff4f6f8;
-    u64 next_cursor_animation=0;
-    bool scene_ready=false;
 
+    bool desktop_cursor = false;
+    auto shape = manager.current_cursor_shape();
+    u32 cursor_color = 0xff808080, target_color = 0xfff4f6f8;
+    i32 phase = 0;
+    u64 next_cursor_frame = 0;
+    auto invalidate_cursor = [&](i32 x, i32 y) {
+        const auto r = cursor_rect(mode.width, mode.height, x, y);
+        if (r.width && r.height) manager.invalidate(r.x, r.y, r.width, r.height);
+    };
     for (;;) {
-        // Drain a bounded input burst before servicing client frames. Rendering
-        // must not make button/key events wait behind stale mouse samples.
-        bool pointer_damage = false;
-        for (u32 i = 0; i < display_event_capacity; ++i) {
-            display_event event{};
-            const i64 result = display.input(event);
-            if (result == display_again) break;
-            if (result != 0) return 11;
-            (void)manager.queue_input(event);
-            if (event.kind == 3 || event.kind == 4) {
-                pointer_damage |= cursor_x != event.x || cursor_y != event.y;
-                cursor_x = event.x;
-                cursor_y = event.y;
-            }
-        }
-        const auto current_cursor_shape=manager.current_cursor_shape();
-        const u64 now=xos::thread::clock();
-        if(current_cursor_shape==cursor_shape::background_running||current_cursor_shape==cursor_shape::busy) {
-            if(now>=next_cursor_animation){cursor_phase=(cursor_phase+24)%360;next_cursor_animation=now+33000000;pointer_damage=true;}
-        }
-        pointer_damage |= current_cursor_shape!=presented_cursor_shape;
+        bool progressed = false;
         for (auto& client : clients) {
             if (client.active) continue;
             ipc_channel channel{};
@@ -140,6 +128,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                 client.transport.bind(channel);
                 client.loop.bind(client.transport);
                 client.active = true;
+                progressed = true;
             } else if (accepted != process_error_would_block) {
                 return 11;
             }
@@ -147,50 +136,77 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         }
         for (auto& client : clients) {
             if (!client.active) continue;
-            const auto result = client.loop.step(frame_transfer, sizeof(frame_transfer));
-            if (result == loop_result::session_closed || result == loop_result::transport_error) {
+            const auto result = client.loop.step();
+            progressed |= result != loop_result::again;
+            if (result == loop_result::session_closed || result == loop_result::transport_error ||
+                result == loop_result::protocol_error) {
                 client.active = false;
             }
         }
-        dirty_rect damage[max_dirty_rects]{};
-        const u32 damage_count = manager.take_damage(damage, max_dirty_rects);
-        const bool full_scene=!scene_ready;
-        if(full_scene) {
-            if(!manager.compose(scene_pixels,mode.width,mode.height,0xff273342))return 12;
-            scene_ready=true;
-        } else if(damage_count &&
-                  !manager.compose_damage(scene_pixels,mode.width,mode.height,0xff273342,damage,damage_count))return 12;
-
-        dirty_rect present_regions[max_dirty_rects+1]{};
-        u32 present_count=0;
-        if(full_scene)present_regions[present_count++]={0,0,mode.width,mode.height};
-        else for(u32 i=0;i<damage_count;++i)present_regions[present_count++]=damage[i];
-        if(pointer_damage&&!full_scene) {
-            const auto old_cursor=cursor_rect(mode.width,mode.height,presented_cursor_x,presented_cursor_y);
-            const auto new_cursor=cursor_rect(mode.width,mode.height,cursor_x,cursor_y);
-            if(old_cursor.width&&new_cursor.width) {
-                const u32 left=old_cursor.x<new_cursor.x?old_cursor.x:new_cursor.x;
-                const u32 top=old_cursor.y<new_cursor.y?old_cursor.y:new_cursor.y;
-                const u32 right=old_cursor.x+old_cursor.width>new_cursor.x+new_cursor.width?
-                    old_cursor.x+old_cursor.width:new_cursor.x+new_cursor.width;
-                const u32 bottom=old_cursor.y+old_cursor.height>new_cursor.y+new_cursor.height?
-                    old_cursor.y+old_cursor.height:new_cursor.y+new_cursor.height;
-                present_regions[present_count++]={left,top,right-left,bottom-top};
-            } else if(old_cursor.width)present_regions[present_count++]=old_cursor;
-            else if(new_cursor.width)present_regions[present_count++]=new_cursor;
-        }
-        if(present_count) {
-            for(u32 i=0;i<present_count;++i)copy_rect(scene_pixels,display_pixels,mode.width,present_regions[i]);
-            draw_cursor(display_pixels,scene_pixels,mode.width,mode.height,cursor_x,cursor_y,current_cursor_shape,cursor_phase,cursor_color,cursor_target_color);
-            for(u32 i=0;i<present_count;++i) {
-                const auto &rect=present_regions[i];
-                const display_present frame{1,sizeof(display_present),reinterpret_cast<u64>(display_pixels),
-                    mode.bytes,mode.stride,display_xrgb8888,{rect.x,rect.y,rect.width,rect.height}};
-                if(display.present(frame)!=0)return 13;
+        display_event event{};
+        const i64 input_result = display.input(event);
+        if (input_result == 0) {
+            progressed = true;
+            (void)manager.queue_input(event);
+            if (event.kind == 3 || event.kind == 4) {
+                if (cursor_x != event.x || cursor_y != event.y) {
+                    invalidate_cursor(cursor_x, cursor_y);
+                    invalidate_cursor(event.x, event.y);
+                }
+                cursor_x = event.x;
+                cursor_y = event.y;
             }
-            presented_cursor_x=cursor_x;presented_cursor_y=cursor_y;
-            presented_cursor_shape=current_cursor_shape;
         }
-        yield();
+        else if (input_result != display_again) return 11;
+        const auto now = static_cast<u64>(syscall(sys_clock_monotonic));
+        bool next_desktop_cursor = false;
+        for (u32 slot = 0; slot < window_table_capacity; ++slot) {
+            const auto* window = manager.window_at(slot);
+            if (window && window->id.valid() && window->visible && window->role == window_role::desktop) {
+                next_desktop_cursor = true;
+                break;
+            }
+        }
+        const auto next_shape = manager.current_cursor_shape();
+        if (next_desktop_cursor != desktop_cursor || (next_desktop_cursor &&
+            (next_shape != shape || (now >= next_cursor_frame &&
+             (shape == cursor_shape::busy || shape == cursor_shape::background_running ||
+              cursor_color != target_color))))) {
+            desktop_cursor = next_desktop_cursor;
+            invalidate_cursor(cursor_x, cursor_y);
+            shape = next_shape;
+            phase = (phase + 24) % (16 * 24);
+            next_cursor_frame = now + 33000000u;
+        }
+        dirty_rect damage{};
+        if (manager.take_damage(damage)) {
+            progressed = true;
+            const auto cursor = cursor_rect(mode.width, mode.height, cursor_x, cursor_y);
+            const bool overlap = damage.x < cursor.x + cursor.width && cursor.x < damage.x + damage.width &&
+                                 damage.y < cursor.y + cursor.height && cursor.y < damage.y + damage.height;
+            if (overlap) {
+                // Recompose every cursor pixel before blending; this also erases the old cursor.
+                manager.invalidate(damage.x, damage.y, damage.width, damage.height);
+                invalidate_cursor(cursor_x, cursor_y);
+                (void)manager.take_damage(damage);
+            }
+            if (!manager.compose_region(display_pixels, mode.width, mode.height, 0xff273342, damage)) return 12;
+            if (overlap) {
+                if (desktop_cursor) draw_cursor(display_pixels, display_pixels, mode.width, mode.height,
+                                                cursor_x, cursor_y, shape, phase, cursor_color, target_color);
+                else draw_default_cursor(display_pixels, mode.width, mode.height, cursor_x, cursor_y);
+            }
+            const display_present frame{1, sizeof(display_present), reinterpret_cast<u64>(display_pixels),
+                                        mode.bytes, mode.stride, display_xrgb8888,
+                                        {damage.x, damage.y, damage.width, damage.height}};
+            if (display.present(frame) != 0) return 13;
+        }
+        if (progressed) yield();
+        else {
+            // Display v1 and named IPC have no common wait set. Sleep on the
+            // existing monotonic clock between bounded readiness scans; do not
+            // keep an idle desktop runnable or change either public ABI.
+            (void)syscall(sys_sleep_until, now + 10000000u);
+        }
     }
 }

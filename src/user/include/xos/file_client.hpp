@@ -4,6 +4,9 @@
 #include <xos/file_abi.hpp>
 
 namespace xos::file {
+// Local transport result, never a files-v2 service status. A deadline which
+// expires after send poisons the process session; init cannot revive it.
+inline constexpr i64 transport_timeout = -1001;
 struct entry {
     char name[max_name];
     u32 size;
@@ -11,22 +14,46 @@ struct entry {
     bool directory;
 };
 
-class Client {
+class client {
 public:
     bool init();
+    // Zero restores the historical unbounded API. A finite value is an
+    // absolute CLOCK_MONOTONIC nanosecond deadline for every call and lock.
+    bool set_deadline(u64 absolute_ns) {
+        if (absolute_ns > 0x7fffffffffffffffULL) return false;
+        deadline_ = absolute_ns;
+        return true;
+    }
     i64 ping();
     i64 list(entry* entries, u32 capacity, u32& count);
     i64 list(const char* path, entry* entries, u32 capacity, u32& count, u32& cursor);
+    i64 list(u32 directory_handle, entry* entries, u32 capacity, u32& count, u32& cursor);
+    i64 set_cwd(const char* path, u64 target_pid = 0, bool initialize_only = false);
+    i64 set_cwd_handle(u32 directory_handle);
+    i64 get_cwd(char* path, u32 capacity);
+    i64 resolve_path(const char* path, char* absolute, u32 capacity);
     i64 stat(const char* path, u32& size, u32& version);
     i64 stat_info(const char* path, u32& size, u32& attributes);
     i64 stat_info(const char* path, u32& size, u32& attributes, u32& identity);
+    i64 stat_info(const char* path, u32& size, u32& attributes, u32& identity, u64& mtime);
+    i64 stat_info(const char* path, u32& size, u32& attributes, u32& identity,
+                  u64& mtime, u32& mode);
     i64 anonymous(u32& handle);
     i64 seal_anonymous(u32 handle);
     i64 open(const char* path, u32 flags, u32& handle, u32& size, u32& version);
     i64 fstat(u32 handle, u32& size, u32& attributes);
     i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity);
+    i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity, u64& mtime);
+    i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity,
+              u64& mtime, u32& mode);
+    // 0 unknown, 1 legacy (length=0), 2 metadata_v1 (FMET record).
+    u8 metadata_format() const { return metadata_format_; }
+    i64 set_metadata(u32 handle, const char* path, u16 mask, u16 attr,
+                     i64 atime_sec, i64 atime_nsec, i64 mtime_sec, i64 mtime_nsec);
     i64 read(u32 handle, void* data, u32 length);
     i64 write(u32 handle, const void* data, u32 length);
+    i64 read_at(u32 handle, void* data, u32 length, u64 offset);
+    i64 write_at(u32 handle, const void* data, u32 length, u64 offset);
     i64 seek(u32 handle, u32 offset);
     i64 seek(u32 handle, i64 offset, u32 origin);
     i64 truncate(u32 handle, u32 size);
@@ -36,6 +63,7 @@ public:
     i64 replace(const char* path, const void* data, u32 length);
     i64 read_all(const char* path, void* data, u32 capacity, u32& length);
     i64 remove(const char* path);
+    i64 remove_directory(const char* path);
     i64 mkdir(const char* path);
     i64 rename(const char* old_path, const char* new_path);
     i64 block_bench(u32 length);
@@ -48,8 +76,13 @@ public:
     i64 abort_replace();
 
 private:
+    u64 deadline_ = 0;
+    i64 decode_metadata(u64& mtime, u32& mode);
+    u8 metadata_format_ = 0;
     i64 set_path(const char* path, char* target, u32& length);
     i64 call(op operation);
+    i64 decode_list(entry* entries, u32 capacity, u32& count, u32& cursor);
+    i64 copy_response_path(char* path, u32 capacity);
     u32 send_handle_;
     u32 recv_handle_;
     u32 request_id_;

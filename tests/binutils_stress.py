@@ -44,7 +44,7 @@ def main():
 
     report = {
         'stage': 'E08-3 stress', 'status': 'failed', 'started': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
-        'build_id': system['build_id'], 'xos_sha256': system['artifacts']['xos.img']['sha256'],
+        'build_id': system['build_id'], 'xos_sha256': system['artifacts']['xos-install.iso']['sha256'],
         'seed_manifest': str(seed_path.relative_to(ROOT)), 'seed_manifest_sha256': sha(seed_path),
         'seed_build': seed.get('build_id'), 'levels': {}, 'commands': [], 'checks': [],
         'resource_samples': [], 'failures': [],
@@ -109,8 +109,8 @@ def main():
             if match is None:
                 raise AssertionError(f'no result: {line}: {output[-1200:]!r}')
             actual = int(match[1])
-            if code is not None and actual != code:
-                raise AssertionError(f'{line}: expected {code}, got {actual}: {output[-1500:]!r}')
+            if actual != code if code is not None else actual == 0:
+                raise AssertionError(f'{line}: expected {code if code is not None else "nonzero"}, got {actual}: {output[-1500:]!r}')
             if contains is not None and contains not in output:
                 raise AssertionError(f'{line}: missing {contains!r}: {output[-1500:]!r}')
             current = resources(guest)

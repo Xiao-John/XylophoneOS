@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/memory.hpp>
+#include "build_info.hpp"
+#include "../../core/cow_snapshot.hpp"
+#include "cow1_probe.hpp"
+#include <xos/platform.hpp>
 
 namespace xos {
 namespace {
@@ -8,6 +12,10 @@ constexpr u64 present = 1ull << 0;
 constexpr u64 writable = 1ull << 1;
 constexpr u64 user = 1ull << 2;
 constexpr u64 huge = 1ull << 7;
+// Software-owned logical write intent; independent of hardware RW.
+constexpr u64 logical_writable = 1ull << 9;
+constexpr u64 vm_hidden = 1ull << 10;
+constexpr u64 cow_private = 1ull << 11;
 constexpr u64 no_execute = 1ull << 63;
 constexpr u64 address_mask = 0x000ffffffffff000ull;
 
@@ -53,7 +61,9 @@ memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
                           page_permissions permissions) {
     if ((address_space % page_size) != 0 || address_space >= max_managed_phys ||
         (virtual_address % page_size) != 0 || (physical % page_size) != 0 ||
-        physical >= max_managed_phys) {
+        physical >= max_managed_phys ||
+        (permissions.user && (virtual_address < 0x40000000ull ||
+                              virtual_address >= (1ull << 47) || user_page_references(physical) == 0))) {
         return memory_result::invalid;
     }
     u64* pml4 = table(address_space);
@@ -65,8 +75,8 @@ memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
     u64* pt = ensure_table(pd, index_of(virtual_address, 21), permissions.user, &result);
     if (pt == nullptr) { return result; }
     u64& leaf = pt[index_of(virtual_address, 12)];
-    if ((leaf & present) != 0) { return memory_result::already_mapped; }
-    leaf = physical | present | (permissions.writable ? writable : 0) |
+    if ((leaf & (present | vm_hidden)) != 0) { return memory_result::already_mapped; }
+    leaf = physical | present | (permissions.writable ? (writable | logical_writable) : 0) |
            (permissions.user ? user : 0) | (permissions.executable ? 0 : no_execute);
     invalidate(virtual_address);
     return memory_result::none;
@@ -87,6 +97,25 @@ memory_result map_device_page(u64 virtual_address, u64 physical) {
     if ((leaf & present) != 0) { return memory_result::already_mapped; }
     leaf = physical | present | writable | no_execute | (1ull << 3) | (1ull << 4);
     invalidate(virtual_address);
+    return memory_result::none;
+}
+
+memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool write) {
+    if (!space || space % page_size || space >= max_managed_phys || address % page_size ||
+        address < 0x210000000000ull || address >= 0x210010000000ull || physical % page_size ||
+        physical < max_managed_phys || physical >= 0x100000000ull) return memory_result::invalid;
+    memory_result result{};
+    auto* pdpt = ensure_table(table(space), index_of(address, 39), true, &result);
+    if (!pdpt) return result;
+    auto* pd = ensure_table(pdpt, index_of(address, 30), true, &result);
+    if (!pd) return result;
+    auto* pt = ensure_table(pd, index_of(address, 21), true, &result);
+    if (!pt) return result;
+    auto& leaf = pt[index_of(address, 12)];
+    if (leaf & (present | vm_hidden)) return memory_result::already_mapped;
+    leaf = physical | present | user | no_execute | (1ull << 3) | (1ull << 4) |
+           (write ? writable | logical_writable : 0);
+    if (read_cr3() == space) invalidate(address);
     return memory_result::none;
 }
 
@@ -183,67 +212,477 @@ memory_result query_page_in(u64 address_space, u64 virtual_address, u64* physica
     permissions->user = (leaf & pd_entry & pdpt_entry & pml4_entry & user) != 0;
     return memory_result::none;
 }
+memory_result query_logical_write_in(u64 space, u64 address, bool* result) {
+    if (!result || !space || space % page_size || space >= max_managed_phys || address % page_size)
+        return memory_result::invalid;
+    const u64 e4 = table(space)[index_of(address, 39)];
+    if (!(e4 & present) || (e4 & huge)) return memory_result::not_mapped;
+    const u64 e3 = table(e4)[index_of(address, 30)];
+    if (!(e3 & present) || (e3 & huge)) return memory_result::not_mapped;
+    const u64 e2 = table(e3)[index_of(address, 21)];
+    if (!(e2 & present) || (e2 & huge)) return memory_result::not_mapped;
+    const u64 leaf = table(e2)[index_of(address, 12)];
+    if (!(leaf & present)) return memory_result::not_mapped;
+    *result = (leaf & logical_writable) != 0;
+    return memory_result::none;
+}
 memory_result query_page(u64 virtual_address, u64* physical, page_permissions* permissions) {
     return query_page_in(read_cr3(), virtual_address, physical, permissions);
 }
 
-memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
-                                 u32* copied_pages) {
-    if (copied_pages == nullptr) { return memory_result::invalid; }
-    *copied_pages = 0;
-    if (source == 0 || destination == 0 || source == destination ||
-        source % page_size != 0 || destination % page_size != 0 ||
-        source >= max_managed_phys || destination >= max_managed_phys) {
-        return memory_result::invalid;
+namespace {
+constexpr u64 vm_begin = 0x100000000000ull, vm_end = 0x200000000000ull;
+bool valid_vm_location(u64 space, u64 address) {
+    return space && !(space % page_size) && space < max_managed_phys &&
+           !(address % page_size) && address >= vm_begin && address < vm_end;
+}
+bool empty_table(const u64* entries) {
+    for (u32 i=0;i<512;++i) if (entries[i] != 0) return false;
+    return true;
+}
+u64* vm_leaf(u64 space, u64 address) {
+    const u64 e4=table(space)[index_of(address,39)];
+    if ((e4 & (present | user | writable)) != (present | user | writable) || (e4 & huge)) return nullptr;
+    const u64 e3=table(e4)[index_of(address,30)];
+    if ((e3 & (present | user | writable)) != (present | user | writable) || (e3 & huge)) return nullptr;
+    const u64 e2=table(e3)[index_of(address,21)];
+    if ((e2 & (present | user | writable)) != (present | user | writable) || (e2 & huge)) return nullptr;
+    return &table(e2)[index_of(address,12)];
+}
+bool valid_protection(vm_page_protection value) {
+    return value==vm_page_protection::none || value==vm_page_protection::read ||
+           value==vm_page_protection::read_write || value==vm_page_protection::read_execute;
+}
+u64 vm_entry(u64 physical, vm_page_protection protection) {
+    if (protection==vm_page_protection::none) return physical | vm_hidden | user | no_execute;
+    return physical | present | user |
+        (protection==vm_page_protection::read_write ? writable | logical_writable : 0) |
+        (protection==vm_page_protection::read_execute ? 0 : no_execute);
+}
+}
+void vm_prune_empty_page_tables_in(u64 space, u64 address) {
+    if (!valid_vm_location(space,address)) return;
+    u64* pml4=table(space); u64& e4=pml4[index_of(address,39)];
+    if ((e4 & (present | user | writable)) != (present | user | writable) || (e4 & huge)) return;
+    u64* pdpt=table(e4); u64& e3=pdpt[index_of(address,30)];
+    if ((e3 & (present | user | writable)) == (present | user | writable) && !(e3 & huge)) {
+        u64* pd=table(e3); u64& e2=pd[index_of(address,21)];
+        if ((e2 & (present | user | writable)) == (present | user | writable) &&
+            !(e2 & huge) && empty_table(table(e2))) {
+            const u64 physical=e2 & address_mask; e2=0; (void)release_page(physical);
+        }
+        if (empty_table(pd)) {
+            const u64 physical=e3 & address_mask; e3=0; (void)release_page(physical);
+        }
     }
-    // create_address_space gives each process its own PML4[0]/PDPT[1]/PD,
-    // while PDPT[0] is the shared supervisor-only physical identity window.
-    // Only PDPT[1] belongs to the E04 user address interval.
-    const u64 pml4_entry = table(source)[0];
-    if ((pml4_entry & present) == 0 || (pml4_entry & huge) != 0) {
-        return memory_result::invalid;
+    if (empty_table(pdpt)) {
+        const u64 physical=e4 & address_mask; e4=0; (void)release_page(physical);
     }
-    const u64 pdpt_entry = table(pml4_entry)[1];
-    if ((pdpt_entry & present) == 0 || (pdpt_entry & huge) != 0) {
-        return memory_result::invalid;
+}
+memory_result vm_scan_page_in(u64 space, u64* cursor, u64 end, bool* found) {
+    if (!cursor || !found || !valid_vm_location(space,*cursor) || end<=*cursor ||
+        end>0x200000000000ull || (end % page_size)) return memory_result::invalid;
+    const u64 address=*cursor;
+    *found=false;
+    u64* entries=table(space);
+    const u32 shifts[]={39,30,21};
+    for (u32 i=0;i<3;++i) {
+        const u64 entry=entries[index_of(address,shifts[i])];
+        if (!(entry & present)) {
+            const u64 next=(address | ((u64{1} << shifts[i])-1))+1;
+            *cursor=next<end ? next : end;
+            return memory_result::none;
+        }
+        if ((entry & (user | writable)) != (user | writable) || (entry & huge))
+            return memory_result::invalid;
+        entries=table(entry);
     }
-    const u64* pd = table(pdpt_entry);
-    for (u32 index = 0; index < 512; ++index) {
-        const u64 pd_entry = pd[index];
-        if ((pd_entry & present) == 0) { continue; }
-        if ((pd_entry & huge) != 0) { return memory_result::invalid; }
-        const u64* pt = table(pd_entry);
-        for (u32 leaf_index = 0; leaf_index < 512; ++leaf_index) {
-            const u64 leaf = pt[leaf_index];
-            if ((leaf & present) == 0) { continue; }
-            const page_permissions permissions{
-                (leaf & pd_entry & pdpt_entry & pml4_entry & writable) != 0,
-                ((leaf | pd_entry | pdpt_entry | pml4_entry) & no_execute) == 0,
-                (leaf & pd_entry & pdpt_entry & pml4_entry & user) != 0,
-            };
-            const u64 source_physical = leaf & address_mask;
-            if (!permissions.user || source_physical >= max_managed_phys) {
-                return memory_result::invalid;
+    const u64 leaf=entries[index_of(address,12)];
+    if (leaf & (present | vm_hidden)) {
+        u64 physical=0; vm_page_protection protection{};
+        if (vm_lookup_page_in(space,address,&physical,&protection)!=memory_result::none)
+            return memory_result::invalid;
+        *found=true;
+    }
+    *cursor=address+page_size;
+    return memory_result::none;
+}
+memory_result vm_prepare_page_in(u64 space,u64 address) {
+    if (!valid_vm_location(space,address)) return memory_result::invalid;
+    memory_result result=memory_result::none;
+    u64* root=table(space);
+    const u64 prior4=root[index_of(address,39)];
+    if ((prior4 & present) && (prior4 & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pdpt=ensure_table(root,index_of(address,39),true,&result);
+    if (!pdpt) return result;
+    const u64 prior3=pdpt[index_of(address,30)];
+    if ((prior3 & present) && (prior3 & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pd=ensure_table(pdpt,index_of(address,30),true,&result);
+    if (!pd) { vm_prune_empty_page_tables_in(space,address); return result; }
+    const u64 prior2=pd[index_of(address,21)];
+    if ((prior2 & present) && (prior2 & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pt=ensure_table(pd,index_of(address,21),true,&result);
+    if (!pt) { vm_prune_empty_page_tables_in(space,address); return result; }
+    return vm_leaf(space,address) ? memory_result::none : memory_result::invalid;
+}
+memory_result vm_lookup_page_in(u64 space,u64 address,u64* physical,vm_page_protection* protection) {
+    if (!valid_vm_location(space,address) || !physical || !protection) return memory_result::invalid;
+    const u64* leaf=vm_leaf(space,address);
+    if (!leaf || !(*leaf & (present | vm_hidden))) return memory_result::not_mapped;
+    const u64 entry=*leaf;
+    if ((entry & (present | vm_hidden)) == (present | vm_hidden) ||
+        !(entry & user) || !user_page_references(entry & address_mask)) return memory_result::invalid;
+    *physical=entry & address_mask;
+    *protection=(entry & vm_hidden) ? vm_page_protection::none :
+        (entry & logical_writable) ? vm_page_protection::read_write :
+        !(entry & no_execute) ? vm_page_protection::read_execute : vm_page_protection::read;
+    return memory_result::none;
+}
+memory_result vm_install_page_in(u64 space,u64 address,u64 physical,vm_page_protection protection) {
+    if (!valid_vm_location(space,address) || !valid_protection(protection) || !user_page_references(physical)) return memory_result::invalid;
+    u64* leaf=vm_leaf(space,address);
+    if (!leaf) return memory_result::not_mapped;
+    if (*leaf) return memory_result::already_mapped;
+    *leaf=vm_entry(physical,protection); if (read_cr3()==space) invalidate(address);
+    return memory_result::none;
+}
+memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protection) {
+    if (!valid_protection(protection)) return memory_result::invalid;
+    u64 physical=0; vm_page_protection old{};
+    const auto result=vm_lookup_page_in(space,address,&physical,&old);
+    if (result!=memory_result::none) return result;
+    u64 replacement=vm_entry(physical,protection);
+    if (protection==vm_page_protection::read_write && user_page_references(physical)>1)
+        replacement=(replacement & ~writable) | cow_private;
+    *vm_leaf(space,address)=replacement;
+    if (read_cr3()==space) invalidate(address);
+    return memory_result::none;
+}
+memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) {
+    vm_page_protection old{}; u64 page_physical=0;
+    const auto result=vm_lookup_page_in(space,address,&page_physical,&old);
+    if (result!=memory_result::none) return result;
+    *vm_leaf(space,address)=0; if (read_cr3()==space) invalidate(address);
+    if (physical) *physical=page_physical;
+    vm_prune_empty_page_tables_in(space,address);
+    return memory_result::none;
+}
+
+memory_result release_user_pages_batch(u64 space,u64* cursor,u32* released_pages,u32 budget) {
+    constexpr u64 end=u64{1}<<47;
+    if (!space || space%page_size || space>=max_managed_phys || !cursor || !released_pages ||
+        *cursor<0x40000000ull || *cursor>end || *cursor%page_size || !budget)
+        return memory_result::invalid;
+    while (budget-- && *cursor<end) {
+        const u64 address=*cursor;
+        u64* root=table(space); u64& e4=root[index_of(address,39)];
+        if (!(e4 & present)) { *cursor=(address|((u64{1}<<39)-1))+1; continue; }
+        if ((e4 & (user|writable))!=(user|writable) || (e4 & huge)) return memory_result::invalid;
+        u64* pdpt=table(e4); u64& e3=pdpt[index_of(address,30)];
+        if (!(e3 & present)) { *cursor=(address|((u64{1}<<30)-1))+1; continue; }
+        if ((e3 & (user|writable))!=(user|writable) || (e3 & huge)) return memory_result::invalid;
+        u64* pd=table(e3); u64& e2=pd[index_of(address,21)];
+        if (!(e2 & present)) { *cursor=(address|((u64{1}<<21)-1))+1; continue; }
+        if ((e2 & (user|writable))!=(user|writable) || (e2 & huge)) return memory_result::invalid;
+        u64* pt=table(e2);u64& leaf=pt[index_of(address,12)];
+        if (leaf & (present|vm_hidden)) {
+            if ((leaf & (present|vm_hidden))==(present|vm_hidden) || !(leaf & user) ||
+                !user_page_references(leaf & address_mask)) return memory_result::invalid;
+            const u64 physical=leaf & address_mask;
+            leaf=0;if(read_cr3()==space)invalidate(address);
+            if(release_user_page(physical)!=memory_result::none)return memory_result::invalid;
+            ++*released_pages;
+        }
+        *cursor+=page_size;
+        if (empty_table(pt)) {
+            const u64 physical=e2 & address_mask;e2=0;(void)release_page(physical);
+            if (empty_table(pd)) {
+                const u64 parent=e3 & address_mask;e3=0;(void)release_page(parent);
+                if (empty_table(pdpt)) {
+                    const u64 grandparent=e4 & address_mask;e4=0;(void)release_page(grandparent);
+                }
             }
-            if (*copied_pages == page_limit) { return memory_result::out_of_memory; }
-            u64 physical = 0;
-            const memory_result allocated = allocate_page(&physical);
-            if (allocated != memory_result::none) { return allocated; }
-            auto* output = reinterpret_cast<u64*>(physical);
-            const auto* input = reinterpret_cast<const u64*>(source_physical);
-            for (u32 word = 0; word < page_size / sizeof(u64); ++word) { output[word] = input[word]; }
-            const u64 address = 0x40000000ull + static_cast<u64>(index) * 0x200000ull +
-                                static_cast<u64>(leaf_index) * page_size;
-            const memory_result mapped = map_page_in(destination, address, physical, permissions);
-            if (mapped != memory_result::none) {
-                (void)release_page(physical);
-                return mapped;
-            }
-            ++*copied_pages;
         }
     }
     return memory_result::none;
 }
+namespace arch {
+namespace {
+bool cow1_valid_space(u64 space, u64 address) {
+    return space && !(space % page_size) && space < max_managed_phys &&
+           !(address % page_size) && address >= 0x40000000ull && address < (u64{1} << 47);
+}
+u64* cow1_leaf(u64 space, u64 address) {
+    u64* entries = table(space);
+    const u32 shifts[] = {39, 30, 21};
+    for (u32 shift : shifts) {
+        const u64 entry = entries[index_of(address, shift)];
+        if ((entry & (present | user | writable)) != (present | user | writable) ||
+            (entry & huge)) return nullptr;
+        entries = table(entry);
+    }
+    return &entries[index_of(address, 12)];
+}
+}
+memory_result cow1_stage_page(u64 source, u64 destination, u64 address, i64* fail_retain) {
+    if (!cow1_valid_space(source,address) || !cow1_valid_space(destination,address) || source==destination)
+        return memory_result::invalid;
+    const u64* leaf=cow1_leaf(source,address);
+    if (!leaf || !(*leaf & (present | vm_hidden))) return memory_result::not_mapped;
+    const u64 entry=*leaf, physical=entry & address_mask;
+    page_permissions effective{};
+    u64 queried=0;
+    if ((entry & present) && query_page_in(source,address,&queried,&effective)!=memory_result::none)
+        return memory_result::invalid;
+    constexpr u64 allowed=address_mask | present | writable | user | (u64{1}<<5) | (u64{1}<<6) |
+                          logical_writable | vm_hidden | cow_private | no_execute;
+    const cow::snapshot_page facts{bool(entry & present),bool(entry & vm_hidden),bool(entry & user),
+        true,true,bool(entry & writable),bool(entry & logical_writable),
+        (entry & present) ? effective.executable : !(entry & no_execute),
+        bool(entry & cow_private),user_page_references(physical)};
+    const auto action=cow::classify_snapshot(facts);
+    if ((entry & ~allowed) || action==cow::snapshot_action::invalid) return memory_result::invalid;
+    memory_result result=memory_result::none;
+    u64* pml4=table(destination);
+    if ((pml4[index_of(address,39)] & present) &&
+        (pml4[index_of(address,39)] & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pdpt=ensure_table(pml4,index_of(address,39),true,&result);
+    if (!pdpt) return result;
+    if ((pdpt[index_of(address,30)] & present) &&
+        (pdpt[index_of(address,30)] & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pd=ensure_table(pdpt,index_of(address,30),true,&result);
+    if (!pd) return result;
+    if ((pd[index_of(address,21)] & present) &&
+        (pd[index_of(address,21)] & (user | writable)) != (user | writable)) return memory_result::invalid;
+    u64* pt=ensure_table(pd,index_of(address,21),true,&result);
+    if (!pt) return result;
+    u64& target=pt[index_of(address,12)];
+    if (target) return memory_result::already_mapped;
+    if (fail_retain && *fail_retain==0) return memory_result::out_of_memory;
+    result=retain_user_page(physical);
+    if (result!=memory_result::none) return result;
+    if (fail_retain && *fail_retain>0) --*fail_retain;
+    target=entry;
+    if ((entry & present) && !effective.executable) target |= no_execute;
+    if (action==cow::snapshot_action::writable_cow) target=(target & ~writable) | cow_private;
+    return memory_result::none;
+}
+memory_result cow1_publish_page(u64 source, u64 destination, u64 address) {
+    if (!cow1_valid_space(source,address) || !cow1_valid_space(destination,address) || source==destination)
+        return memory_result::invalid;
+    u64* parent=cow1_leaf(source,address); const u64* child=cow1_leaf(destination,address);
+    if (!parent || !child || !(*child & (present | vm_hidden)) ||
+        (*parent & address_mask)!=(*child & address_mask) || user_page_references(*parent & address_mask)<2)
+        return memory_result::invalid;
+    constexpr u64 identity=present | vm_hidden | user | logical_writable | no_execute;
+    u64 normalized=*parent;
+    if (*parent & present) {
+        u64 physical=0; page_permissions effective{};
+        if (query_page_in(source,address,&physical,&effective)!=memory_result::none)
+            return memory_result::invalid;
+        if (!effective.executable) normalized |= no_execute;
+    }
+    if ((normalized & identity)!=(*child & identity) || !(*parent & user) ||
+        ((*parent & writable) && !(*child & cow_private)) || (*child & writable))
+        return memory_result::invalid;
+    if (*child & cow_private) {
+        if (!(*parent & logical_writable) || !(*parent & present) || (normalized & no_execute)==0)
+            return memory_result::invalid;
+        *parent=(*parent & ~writable) | cow_private | no_execute;
+        if (read_cr3()==source) invalidate(address);
+    }
+    return memory_result::none;
+}
+memory_result cow1_resolve_page(u64 space, u64 address) {
+    user_write_page page{};
+    const auto inspected=inspect_user_write_in(space,address,page);
+    if (inspected!=memory_result::none) return inspected;
+    if (page.address==0) return memory_result::invalid;
+    const auto staged=stage_user_write(page);
+    if (staged!=memory_result::none) return staged;
+    if (!user_write_unchanged_in(space,page)) {
+        if (page.replacement) (void)release_user_page(page.replacement);
+        return memory_result::invalid;
+    }
+    publish_user_write_in(space,page);
+    return memory_result::none;
+}
+namespace {
+// Consume at most one leaf or missing-subtree entry per call.
+memory_result cow1_next(u64 space, u64* cursor, bool* found) {
+    constexpr u64 end=u64{1}<<47;
+    const u64 address=*cursor;
+    u64* entries=table(space);
+    const u32 shifts[]={39,30,21};
+    *found=false;
+    for (u32 shift : shifts) {
+        const u64 entry=entries[index_of(address,shift)];
+        if (!(entry & present)) {
+            const u64 next=(address | ((u64{1}<<shift)-1))+1;
+            *cursor=next<end ? next : end;
+            return memory_result::none;
+        }
+        if ((entry & (user | writable))!=(user | writable) || (entry & huge))
+            return memory_result::invalid;
+        entries=table(entry);
+    }
+    const u64 entry=entries[index_of(address,12)];
+    if (entry && !(entry & (present | vm_hidden))) return memory_result::invalid;
+    *found=(entry & (present | vm_hidden))!=0;
+    *cursor=address+page_size;
+    return memory_result::none;
+}
+bool cow1_valid_cursor(u64 space, u64 destination, const u64* cursor, u32 budget) {
+    return cursor && budget && space && destination && space!=destination &&
+           !(space%page_size) && !(destination%page_size) &&
+           space<max_managed_phys && destination<max_managed_phys &&
+           *cursor>=0x40000000ull && *cursor<=(u64{1}<<47) && !(*cursor%page_size);
+}
+}
+memory_result cow1_stage_batch(u64 source, u64 destination, u32 limit,
+                               u32* staged, u64* cursor, u32 budget, i64* fail_retain) {
+    if (!staged || !cow1_valid_cursor(source,destination,cursor,budget)) return memory_result::invalid;
+    while (budget-- && *cursor<(u64{1}<<47)) {
+        const u64 address=*cursor;
+        u64 next=address; bool found=false;
+        const auto scan=cow1_next(source,&next,&found);
+        if (scan!=memory_result::none) return scan;
+        if (found) {
+            if (*staged>=limit) return memory_result::out_of_memory;
+            const auto result=cow1_stage_page(source,destination,address,fail_retain);
+            if (result!=memory_result::none) return result;
+            ++*staged;
+        }
+        *cursor=next;
+    }
+    return memory_result::none;
+}
+memory_result cow1_publish_batch(u64 source, u64 destination, u64* cursor, u32 budget) {
+    if (!cow1_valid_cursor(source,destination,cursor,budget)) return memory_result::invalid;
+    while (budget-- && *cursor<(u64{1}<<47)) {
+        const u64 address=*cursor;
+        u64 next=address; bool found=false;
+        const auto scan=cow1_next(source,&next,&found);
+        if (scan!=memory_result::none) return scan;
+        if (found) {
+            const auto result=cow1_publish_page(source,destination,address);
+            if (result!=memory_result::none) return result;
+        }
+        *cursor=next;
+    }
+    return memory_result::none;
+}
+}
+
+memory_result inspect_user_write_in(u64 space,u64 address,user_write_page& page) {
+    page={};
+    if (!arch::cow1_valid_space(space,address)) return memory_result::invalid;
+    const u64* leaf=arch::cow1_leaf(space,address);
+    if (!leaf || (*leaf & (present | user))!=(present | user)) return memory_result::not_mapped;
+    const u64 entry=*leaf;
+    if (entry & writable) return memory_result::none;
+    constexpr u64 required=present | user | logical_writable | cow_private | no_execute;
+    constexpr u64 allowed=address_mask | required | (u64{1}<<5) | (u64{1}<<6);
+    if ((entry & required)!=required || (entry & ~allowed) ||
+        !user_page_references(entry & address_mask)) return memory_result::invalid;
+    page={address,entry,0};
+    return memory_result::none;
+}
+
+memory_result stage_user_write(user_write_page& page) {
+    const u64 physical=page.mapping & address_mask;
+    if (user_page_references(physical)==1) return memory_result::none;
+    const auto result=allocate_user_page(&page.replacement);
+    if (result!=memory_result::none) return result;
+    auto* destination=reinterpret_cast<u64*>(page.replacement);
+    const auto* source=reinterpret_cast<const u64*>(physical);
+    for (u32 i=0;i<page_size/sizeof(u64);++i) destination[i]=source[i];
+    return memory_result::none;
+}
+
+bool user_write_unchanged_in(u64 space,const user_write_page& page) {
+    const u64* leaf=arch::cow1_leaf(space,page.address);
+    constexpr u64 hardware_observation=(u64{1}<<5) | (u64{1}<<6);
+    return leaf && ((*leaf ^ page.mapping) & ~hardware_observation)==0;
+}
+
+void publish_user_write_in(u64 space,user_write_page& page) {
+    u64* leaf=arch::cow1_leaf(space,page.address);
+    const u64 old=page.mapping & address_mask;
+    const u64 physical=page.replacement ? page.replacement : old;
+    *leaf=((page.mapping & ~address_mask) | physical | writable) & ~cow_private;
+    if (read_cr3()==space) invalidate(page.address);
+    if (page.replacement && release_user_page(old)!=memory_result::none) arch::halt();
+    page.replacement=0;
+}
+
+memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
+                                    u32* copied_pages, u64* cursor, u32 budget) {
+    constexpr u64 end=u64{1}<<47;
+    if (!copied_pages || !cursor || !source || !destination || source==destination ||
+        source%page_size || destination%page_size || source>=max_managed_phys ||
+        destination>=max_managed_phys || *cursor<0x40000000ull || *cursor>end ||
+        (*cursor%page_size) || !budget) return memory_result::invalid;
+    while (budget-- && *cursor<end) {
+        const u64 address=*cursor;
+        const u64* entries=table(source);
+        const u32 shifts[]={39,30,21};
+        u64 parents=present|writable|user;
+        bool skip=false;
+        for (u32 i=0;i<3;++i) {
+            const u64 entry=entries[index_of(address,shifts[i])];
+            if (!(entry & present)) {
+                const u64 next=(address | ((u64{1}<<shifts[i])-1))+1;
+                *cursor=next<end ? next : end; skip=true; break;
+            }
+            if (entry & huge) return memory_result::invalid;
+            parents &= entry;
+            entries=table(entry);
+        }
+        if (skip) continue;
+        const u64 leaf=entries[index_of(address,12)];
+        if (!(leaf & (present|vm_hidden))) { *cursor+=page_size; continue; }
+        const bool hidden=(leaf & vm_hidden)!=0;
+        if ((hidden && (leaf & present)) || !(leaf & parents & user) ||
+            !user_page_references(leaf & address_mask)) return memory_result::invalid;
+        if (*copied_pages>=page_limit) return memory_result::out_of_memory;
+        u64 physical=0;
+        const auto allocated=allocate_user_page(&physical);
+        if (allocated!=memory_result::none) return allocated;
+        auto* output=reinterpret_cast<u64*>(physical);
+        const auto* input=reinterpret_cast<const u64*>(leaf & address_mask);
+        for (u32 word=0;word<page_size/sizeof(u64);++word) output[word]=input[word];
+        memory_result mapped;
+        if (hidden) {
+            mapped=vm_prepare_page_in(destination,address);
+            if (mapped==memory_result::none)
+                mapped=vm_install_page_in(destination,address,physical,vm_page_protection::none);
+            if (mapped!=memory_result::none) vm_prune_empty_page_tables_in(destination,address);
+        } else {
+            const u64 e4=table(source)[index_of(address,39)];
+            const u64 e3=table(e4)[index_of(address,30)];
+            const u64 e2=table(e3)[index_of(address,21)];
+            const page_permissions perms{(leaf & parents & writable)!=0,
+                ((leaf|e2|e3|e4) & no_execute)==0,true};
+            mapped=map_page_in(destination,address,physical,perms);
+        }
+        if (mapped!=memory_result::none) { (void)release_user_page(physical); return mapped; }
+        ++*copied_pages; *cursor+=page_size;
+    }
+    return memory_result::none;
+}
+memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
+                                 u32* copied_pages) {
+    if (!copied_pages) return memory_result::invalid;
+    *copied_pages=0;
+    u64 cursor=0x40000000ull;
+    while (cursor!=(u64{1}<<47)) {
+        const auto result=copy_user_pages_batch(source,destination,page_limit,copied_pages,&cursor,32);
+        if (result!=memory_result::none) return result;
+    }
+    return memory_result::none;
+}
+
 }
 
 namespace xos::arch {
@@ -289,27 +728,33 @@ u64 destroy_address_space(u64 address_space) {
     if (address_space == 0 || (address_space % page_size) != 0 || address_space >= max_managed_phys) { return 0; }
     u64 freed = 0;
     u64* pml4 = table(address_space);
-    const u64 pml4_entry = pml4[0];
-    if ((pml4_entry & present) == 0 || (pml4_entry & huge) != 0) { return 0; }
-    u64* pdpt = table(pml4_entry);
-    const u64 pdpt_entry = pdpt[1];
-    if ((pdpt_entry & present) != 0 && (pdpt_entry & huge) == 0) {
-        u64* pd = table(pdpt_entry);
-        for (u32 i = 0; i < 512; ++i) {
-            if ((pd[i] & present) == 0) { continue; }
-            if ((pd[i] & huge) != 0) { continue; }
-            u64* pt = table(pd[i]);
-            for (u32 j = 0; j < 512; ++j) {
-                if ((pt[j] & present) != 0) {
-                    if (release_page(pt[j] & address_mask) == memory_result::none) { ++freed; }
+    for (u32 l4 = 0; l4 < 256; ++l4) {
+        const u64 e4 = pml4[l4];
+        if (!(e4 & present) || (e4 & huge)) continue;
+        u64* pdpt = table(e4);
+        for (u32 l3 = 0; l3 < 512; ++l3) {
+            if (l4 == 0 && l3 == 0) continue; // shared kernel map
+            const u64 e3 = pdpt[l3];
+            if (!(e3 & present) || (e3 & huge)) continue;
+            u64* pd = table(e3);
+            for (u32 l2 = 0; l2 < 512; ++l2) {
+                const u64 e2 = pd[l2];
+                if (!(e2 & present) || (e2 & huge)) continue;
+                u64* pt = table(e2);
+                for (u32 l1 = 0; l1 < 512; ++l1) {
+                    if (pt[l1] & (present | vm_hidden)) {
+                        const u64 physical = pt[l1] & address_mask;
+                        const bool last_reference = user_page_references(physical) == 1;
+                        if (release_user_page(physical) == memory_result::none && last_reference) ++freed;
+                    }
                 }
+                if (release_page(e2 & address_mask) == memory_result::none) ++freed;
             }
-            if (release_page(pd[i] & address_mask) == memory_result::none) { ++freed; }
+            if (release_page(e3 & address_mask) == memory_result::none) ++freed;
         }
-        if (release_page(pdpt_entry & address_mask) == memory_result::none) { ++freed; }
+        if (release_page(e4 & address_mask) == memory_result::none) ++freed;
     }
-    if (release_page(pml4_entry & address_mask) == memory_result::none) { ++freed; }
-    if (release_page(address_space) == memory_result::none) { ++freed; }
+    if (release_page(address_space) == memory_result::none) ++freed;
     return freed;
 }
 

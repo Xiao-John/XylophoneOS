@@ -3,9 +3,11 @@
 #include <xos/file_client.hpp>
 #include <xos/sdk.hpp>
 
+extern "C" bool xos_dynamic_inspect_hook(const char*, xos::execution::candidate*) __attribute__((weak));
+
 namespace xos::execution {
 namespace {
-file::Client client;
+file::client client;
 bool client_ready;
 
 bool file_read(void* context, u64 offset, u8* destination, u32 length) {
@@ -50,6 +52,7 @@ bool missing_error(i64 error) { return error == static_cast<i64>(file::status::n
 
 candidate inspect(const char* path) {
     candidate result = empty_candidate(path, candidate_kind::unreadable);
+    if (xos_dynamic_inspect_hook != nullptr && xos_dynamic_inspect_hook(path, &result)) return result;
     if (path == nullptr || path[0] == '\0') {
         result.error = static_cast<i64>(file::status::invalid);
         return result;
@@ -72,7 +75,7 @@ candidate inspect(const char* path) {
     }
 
     u32 handle = 0, opened_size = 0, version = 0;
-    const i64 opened = client.open(path, file::read_only, handle, opened_size, version);
+    const i64 opened = client.open(path, file::read_only | file::open_pin, handle, opened_size, version);
     (void)version;
     if (opened < 0) {
         result.error = opened;

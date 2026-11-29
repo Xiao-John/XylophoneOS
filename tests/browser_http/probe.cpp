@@ -27,10 +27,18 @@ int main() {
     for (const auto& p : vectors) ok &= check(resolve(u, p.input, strlen(p.input), v) == error::ok && !strcmp(v.target,p.output), p.input);
     const char* invalid_urls[] = {"http://", "http://u@host/", "http://-bad/", "http://bad../", "http://a:0/", "http://a:65536/", "http://[::1]/", "http://a/%00", "http://a/%0d", "http://a/%", "http://a/\r\nInjected:x", "http://a\\b/", "http://a:999999999999999999999/"};
     for (const auto* p : invalid_urls) ok &= check(parse_url(p, strlen(p), v) == error::invalid, p);
-    ok &= check(parse_url("https://a/",10,v) == error::unsupported, "https_refused");
+    ok &= check(parse_url("https://a/",10,v) == error::ok && v.protocol == scheme::https &&
+                v.port == 443, "https_parsed");
+    url secure = v;
+    ok &= check(resolve(secure,"//other/z",9,v) == error::ok && v.protocol == scheme::https &&
+                v.port == 443 && !strcmp(v.host,"other"), "https_network_reference");
     ok &= check(resolve(u,"javascript:alert(1)",19,v) == error::unsupported, "script_scheme_refused");
     ok &= check(resolve(u,"//other:90/z",12,v) == error::ok && !strcmp(v.host,"other") && v.port==90, "network_reference");
     char request[4096]; size_t size = 0;
+    ok &= check(get_request(secure, request, sizeof request, size) == error::ok && size < sizeof request,
+                "https_request");
+    request[size] = 0;
+    ok &= check(strstr(request, "\r\nHost: a\r\n") != nullptr, "https_default_port_is_implicit");
     ok &= check(get_request(u, request, sizeof request, size) == error::ok && size < sizeof request, "request");
     request[size] = 0;
     ok &= check(!strcmp(request,"GET /a/c?q=1 HTTP/1.1\r\nHost: example.test:8080\r\nConnection: close\r\nAccept-Encoding: identity\r\n\r\n"), "request_bytes");
@@ -63,6 +71,10 @@ int main() {
         ok &= check(parse_response(reinterpret_cast<const unsigned char*>(full),i,true,r) == error::truncated,"premature_eof");
     }
     ok &= check(response_for(full,true,r) == error::ok && r.status == 200 && r.body_length == 5 && !memcmp(full+r.body_offset,"Hello",5),"complete_body");
+    const char* fields_wire = "Content-Length: 5\r\nContent-Type: text/html\r\n";
+    ok &= check(r.headers_offset == strlen("HTTP/1.1 200 OK\r\n") && r.headers_length == strlen(fields_wire) &&
+                !memcmp(full + r.headers_offset, fields_wire, r.headers_length) &&
+                r.headers_offset + r.headers_length + 2 == r.body_offset, "verified_header_bytes");
     const char* bad[] = {
         "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\nx",
         "HTTP/1.1 200 OK\r\nContent-Length : 1\r\n\r\nx",
@@ -82,7 +94,8 @@ int main() {
         "HTTP/1.1 100 Continue\r\n\r\n"
     };
     for (const auto* p : unsupported) ok &= check(response_for(p,true,r)==error::unsupported,"unsupported_framing");
-    ok &= check(response_for("HTTP/1.0 204 Empty\r\n\r\n",true,r)==error::ok && r.body_length==0,"204");
+    ok &= check(response_for("HTTP/1.0 204 Empty\r\n\r\n",true,r)==error::ok && r.body_length==0 &&
+                r.headers_length==0 && r.headers_offset+2==r.body_offset,"204");
     ok &= check(response_for("HTTP/1.1 304 Cached\r\nContent-Length: 100\r\n\r\n",true,r)==error::ok && r.body_length==0,"304_metadata");
     ok &= check(response_for("HTTP/1.1 200 OK\r\nContent-Length: 999999999999999999999999\r\n\r\n",true,r)==error::too_large,"length_overflow");
     ok &= check(response_for("HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: ../next\r\n\r\n",true,r)==error::ok,"redirect_response");

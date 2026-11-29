@@ -3,7 +3,18 @@
 
 namespace xos::interactium {
 
+namespace {
+u32 owner_window_count(const window_state* windows, u32 capacity, u64 owner) {
+    u32 count = 0;
+    for (u32 i = 0; i < capacity; ++i)
+        if (windows[i].id.valid() && windows[i].owner == owner) ++count;
+    return count;
+}
+}
+
+// Slots are zero-initialized, so an invalid id must never match an empty slot.
 window_state* window_manager::find_mut(window_id id) {
+    if (!id.valid()) return nullptr;
     for (auto& window : windows_) {
         if (window.id == id) return &window;
     }
@@ -11,32 +22,33 @@ window_state* window_manager::find_mut(window_id id) {
 }
 
 const window_state* window_manager::find(window_id id) const {
+    if (!id.valid()) return nullptr;
     for (const auto& window : windows_) {
         if (window.id == id) return &window;
     }
     return nullptr;
 }
 
-void window_manager::focus_topmost() {
-    window_state* best = nullptr;
-    for (auto& candidate : windows_) {
-        candidate.focused = false;
-        if (!candidate.id.valid() || !candidate.visible ||
-            (best != nullptr && candidate.z_order <= best->z_order)) continue;
-        best = &candidate;
+void window_manager::refocus_top() {
+    for (auto& window : windows_) window.focused = false;
+    focused_ = {};
+    const window_state* best = nullptr;
+    for (const auto& window : windows_) {
+        if (!window.id.valid() || !window.visible) continue;
+        if (!best || window.z_order > best->z_order) best = &window;
     }
-    if (best != nullptr) {
-        best->focused = true;
-        focused_ = best->id;
-    } else {
-        focused_ = {};
-    }
+    if (!best) return;
+    focused_ = best->id;
+    if (auto* focused_window = find_mut(best->id)) focused_window->focused = true;
 }
 
 window_id window_manager::create(u64 owner, const create_window_payload& request) {
     if (owner == 0 || request.width == 0 || request.height == 0 ||
         request.width > 800 || request.height > 600 ||
-        request.role > window_role::desktop || request.reserved != 0) return {};
+        request.role > window_role::desktop || request.title_length != 0 || request.reserved != 0) return {};
+    // Each session gets its own window quota; table slots are shared.
+    if (owner_window_count(windows_, window_table_capacity, owner) >= max_windows_per_session)
+        return {};
     for (auto& window : windows_) {
         if (!window.id.valid()) {
             window = {};
@@ -48,7 +60,7 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
             window.width = request.width;
             window.height = request.height;
             window.role = request.role;
-            window.z_order = request.role==window_role::desktop?0:next_z_++;
+            window.z_order = window.role == window_role::desktop ? 0 : next_z_++;
             window.flags = static_cast<u32>(request.role);
             window.visible = true;
             return window.id;
@@ -60,9 +72,10 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
 bool window_manager::destroy(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner) return false;
-    const bool was_focused = focused_ == id;
+    const bool lost_focus = focused_ == id;
     *window = {};
-    if (was_focused) focus_topmost();
+    // Keyboard input needs a new owner as soon as the focused window is gone.
+    if (lost_focus) refocus_top();
     return true;
 }
 
@@ -70,14 +83,12 @@ bool window_manager::configure(window_id id, u64 owner, const configure_payload&
     auto* window = find_mut(id);
     if (!window || window->owner != owner || request.width == 0 || request.height == 0 ||
         request.width > 800 || request.height > 600 || request.reserved != 0 ||
-        (request.configure_serial != 0 && request.configure_serial <= window->configure_serial)) return false;
+        (request.flags & ~u32(flag_visible)) != 0) return false;
     window->x = request.x;
     window->y = request.y;
     window->width = request.width;
     window->height = request.height;
     window->flags = request.flags;
-    if (request.configure_serial != 0) window->configure_serial = request.configure_serial;
-    else ++window->configure_serial;
     return true;
 }
 
@@ -85,7 +96,8 @@ bool window_manager::set_visible(window_id id, u64 owner, bool visible) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner) return false;
     window->visible = visible;
-    if (!visible && focused_ == id) focus_topmost();
+    // Hiding the focused window also hands keyboard input to someone else.
+    if (!visible && focused_ == id) refocus_top();
     return true;
 }
 
@@ -93,7 +105,7 @@ bool window_manager::raise_and_focus(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || !window->visible) return false;
     for (auto& candidate : windows_) candidate.focused = false;
-    if(window->role!=window_role::desktop)window->z_order = next_z_++;
+    if (window->role != window_role::desktop) window->z_order = next_z_++;
     window->focused = true;
     focused_ = id;
     return true;
@@ -106,26 +118,23 @@ bool window_manager::accept_frame(window_id id, u64 owner, u64 frame_serial) {
     return true;
 }
 
-u64 window_manager::configure_serial(window_id id) const {
-    const auto* window = find(id);
-    return window ? window->configure_serial : 0;
-}
-
 u32 window_manager::destroy_owner(u64 owner) {
     if (owner == 0) return 0;
     u32 count = 0;
+    bool lost_focus = false;
     for (auto& window : windows_) {
         if (window.id.valid() && window.owner == owner) {
+            lost_focus |= focused_ == window.id;
             window = {};
             ++count;
         }
     }
-    if (count != 0) focus_topmost();
+    if (lost_focus) refocus_top();
     return count;
 }
 
 const window_state* window_manager::at(u32 index) const {
-    return index < max_windows_per_session ? &windows_[index] : nullptr;
+    return index < window_table_capacity ? &windows_[index] : nullptr;
 }
 
 hit_result window_manager::hit_test(i32 x, i32 y) const {
@@ -142,7 +151,7 @@ hit_result window_manager::hit_test(i32 x, i32 y) const {
 
 u32 compositor::rebuild() {
     count_ = 0;
-    for (u32 i = 0; i < max_windows_per_session; ++i) {
+    for (u32 i = 0; i < window_table_capacity; ++i) {
         const auto* window = manager_->at(i);
         if (!window || !window->id.valid() || !window->visible) continue;
         u32 position = count_;
@@ -159,27 +168,23 @@ u32 compositor::rebuild() {
 bool compositor::compose(const window_manager& manager, const surface_view* surfaces,
                          u32 surface_count, u32* destination, u32 width, u32 height,
                          u32 background) {
-    if (!destination || width == 0 || height == 0 || width > 800 || height > 600 ||
-        width > 0xffffffffu / height) return false;
-    const dirty_rect full{0, 0, width, height};
-    return compose_regions(manager, surfaces, surface_count, destination, width, height,
-                            background, &full, 1);
+    return compose_region(manager, surfaces, surface_count, destination, width, height,
+                          background, {0, 0, width, height});
 }
 
-bool compositor::compose_regions(const window_manager& manager, const surface_view* surfaces,
-                                 u32 surface_count, u32* destination, u32 width, u32 height,
-                                 u32 background, const dirty_rect* regions, u32 region_count) {
-    if (!destination || !regions || region_count == 0 || width == 0 || height == 0 ||
-        width > 800 || height > 600 || width > 0xffffffffu / height) return false;
+bool compositor::compose_region(const window_manager& manager, const surface_view* surfaces,
+                                u32 surface_count, u32* destination, u32 width, u32 height,
+                                u32 background, const dirty_rect& region) {
+    if (!destination || width == 0 || height == 0 || width > 800 || height > 600 ||
+        width > 0xffffffffu / height || region.width == 0 || region.height == 0 ||
+        region.x >= width || region.y >= height || region.width > width - region.x ||
+        region.height > height - region.y) return false;
+    const i64 region_right = i64(region.x) + region.width;
+    const i64 region_bottom = i64(region.y) + region.height;
+    for (u32 y = region.y; y < region.y + region.height; ++y)
+        for (u32 x = region.x; x < region.x + region.width; ++x)
+            destination[u64(y) * width + x] = background & 0x00ffffffu;
     rebuild();
-    for (u32 region_index = 0; region_index < region_count; ++region_index) {
-        const auto& region = regions[region_index];
-        if (region.width == 0 || region.height == 0 || region.x >= width || region.y >= height ||
-            region.width > width - region.x || region.height > height - region.y) return false;
-        for (u32 y = region.y; y < region.y + region.height; ++y)
-            for (u32 x = region.x; x < region.x + region.width; ++x)
-                destination[u64(y) * width + x] = background & 0x00ffffffu;
-    }
     for (u32 layer = 0; layer < count_; ++layer) {
         const auto* window = manager.get(items_[layer].id);
         if (!window) continue;
@@ -188,28 +193,19 @@ bool compositor::compose_regions(const window_manager& manager, const surface_vi
             if (surfaces[i].id == window->id) { surface = &surfaces[i]; break; }
         }
         if (!surface || !surface->pixels || surface->width != window->width ||
-            surface->height != window->height || surface->stride < surface->width * 4u) return false;
+            surface->height != window->height || surface->stride < surface->width * 4u ||
+            surface->stride % 4u != 0) return false;
 
-        const i64 left = window->x < 0 ? 0 : window->x;
-        const i64 top = window->y < 0 ? 0 : window->y;
-        const i64 right = static_cast<i64>(window->x) + window->width > width
-                              ? width : static_cast<i64>(window->x) + window->width;
-        const i64 bottom = static_cast<i64>(window->y) + window->height > height
-                               ? height : static_cast<i64>(window->y) + window->height;
-        for (u32 region_index = 0; region_index < region_count; ++region_index) {
-            const auto& region = regions[region_index];
-            const i64 region_left = region.x;
-            const i64 region_top = region.y;
-            const i64 region_right = region.x + region.width;
-            const i64 region_bottom = region.y + region.height;
-            const i64 clipped_left = left > region_left ? left : region_left;
-            const i64 clipped_top = top > region_top ? top : region_top;
-            const i64 clipped_right = right < region_right ? right : region_right;
-            const i64 clipped_bottom = bottom < region_bottom ? bottom : region_bottom;
-            for (i64 y = clipped_top; y < clipped_bottom; ++y) {
+        const i64 left = window->x < i64(region.x) ? region.x : window->x;
+        const i64 top = window->y < i64(region.y) ? region.y : window->y;
+        const i64 right = static_cast<i64>(window->x) + window->width > region_right
+                              ? region_right : static_cast<i64>(window->x) + window->width;
+        const i64 bottom = static_cast<i64>(window->y) + window->height > region_bottom
+                               ? region_bottom : static_cast<i64>(window->y) + window->height;
+        for (i64 y = top; y < bottom; ++y) {
             const u64 source_row = u64(y - window->y) * (surface->stride / 4u);
             const u64 destination_row = u64(y) * width;
-            for (i64 x = clipped_left; x < clipped_right; ++x) {
+            for (i64 x = left; x < right; ++x) {
                 const u32 source = surface->pixels[source_row + u64(x - window->x)];
                 const u32 alpha = source >> 24;
                 const u32 inverse = 255u - alpha;
@@ -223,7 +219,6 @@ bool compositor::compose_regions(const window_manager& manager, const surface_vi
                     (blue > 255u ? 255u : blue);
             }
         }
-    }
     }
     return true;
 }

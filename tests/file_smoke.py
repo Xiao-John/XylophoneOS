@@ -21,7 +21,7 @@ def command(guest, line, expected, timeout=15):
     start = len(guest.output)
     send_bytes(guest, line.encode() + b"\r")
     guest.expect(expected, start=start, timeout=timeout)
-    guest.expect(b"sup> ", start=start, timeout=timeout)
+    guest.expect(b"xsh> ", start=start, timeout=timeout)
     return bytes(guest.output)[start:]
 
 
@@ -39,7 +39,7 @@ def main():
     temporary = tempfile.TemporaryDirectory(prefix="xos_e05_")
     disk = Path(temporary.name) / "work.img"
     disk.write_bytes(make_image())
-    guest = Guest(build / "xos.img", "file_smoke", work_disk=disk)
+    guest = Guest(build / "xos-install.iso", "file_smoke", work_disk=disk, iso=True)
     report["command"] = guest.command
     try:
         for name, digest in manifest["sources"].items():
@@ -48,7 +48,7 @@ def main():
         for name, info in manifest["artifacts"].items():
             if hashlib.sha256((build / name).read_bytes()).hexdigest() != info["sha256"]:
                 raise AssertionError(f"Artifact mismatch: {name}")
-        report["image_sha256"] = manifest["artifacts"]["xos.img"]["sha256"]
+        report["image_sha256"] = manifest["artifacts"]["xos-install.iso"]["sha256"]
         guest.expect(b"xos64> ", timeout=20)
         start = len(guest.output)
         send_bytes(guest, b"run\r")
@@ -67,10 +67,10 @@ def main():
         checks.append("file_service_boot_and_list")
 
         check = command(guest, "filetest", b"[filetest] result=pass")
-        for marker in (b"short=read/eof", b"handles=independent", b"locked=preserved", b"write=actual"):
+        for marker in (b"short=read/eof", b"handles=independent", b"replaced=preserved", b"write=actual"):
             if marker not in check:
                 raise AssertionError(f"filetest missing {marker!r}")
-        checks.append("short_read_eof_independent_handles_lock_and_invalid_reject")
+        checks.append("short_read_eof_independent_handles_replace_and_invalid_reject")
 
         start = len(guest.output)
         send_bytes(guest, b"edit note.txt\r")
@@ -79,7 +79,7 @@ def main():
             editor_line(guest, line)
         send_bytes(guest, b":wq\r")
         guest.expect(b"[edit] saved note.txt", start=start, timeout=10)
-        guest.expect(b"sup> ", start=start, timeout=10)
+        guest.expect(b"xsh> ", start=start, timeout=10)
         checks.append("editor_accepts_blank_lines_and_consecutive_spaces")
 
         cat = command(guest, "cat note.txt", b"first line", timeout=15)
@@ -97,7 +97,7 @@ def main():
         editor_line(guest, b"fourth")
         send_bytes(guest, b":wq\r")
         guest.expect(b"[edit] saved note.txt", start=start, timeout=10)
-        guest.expect(b"sup> ", start=start, timeout=10)
+        guest.expect(b"xsh> ", start=start, timeout=10)
         cat = command(guest, "cat note.txt", b"fourth", timeout=15)
         if b"first line" not in cat or b"fourth" not in cat:
             raise AssertionError("modify did not preserve old lines")
@@ -118,7 +118,7 @@ def main():
         send_bytes(guest, b"exec-file hello.elf\r")
         guest.expect(b"hello from file", start=start, timeout=15)
         guest.expect(b"kind=exited code=0", start=start, timeout=15)
-        guest.expect(b"sup> ", start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
         checks.append("loader_reads_complete_file_snapshot_before_loading")
 
         report["status"] = "passed"

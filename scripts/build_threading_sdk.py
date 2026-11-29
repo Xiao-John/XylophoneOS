@@ -8,9 +8,17 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
+from ipc_v1_manifest import ipc_v1_manifest_entry
+from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
+from observation_manifest import observation_manifest_entry
+from interactium_manifest import interactium_manifest_entry
+from device_manifest import device_manifest_entry
+from archive_provenance import capture_build, copy_archive_provenance
+from archive_member_map import verify_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,8 +40,19 @@ def main():
     parser.add_argument('--newlib-prefix', required=True, type=Path)
     parser.add_argument('--gcc-source', type=Path)
     parser.add_argument('--output', type=Path, default=ROOT / 'build/threading_sdk')
+    parser.add_argument('--logs-dir', type=Path, default=ROOT / 'build/threading_sdk_logs')
+    parser.add_argument('--cpp-work-dir', type=Path, default=ROOT / '.cache/xos_seed/threading_cpp')
+    parser.add_argument('--gcc-objdir', type=Path, help='completed cross-GCC gcc object directory')
+    parser.add_argument('--resume-cpp', action='store_true', help='reuse an existing private C++ work directory')
     parser.add_argument('--cpp', action='store_true')
+    parser.add_argument('--jobs', type=int, default=8, help='positive parallel build job count (default: 8)')
     args = parser.parse_args()
+    if args.resume_cpp and not args.cpp:
+        parser.error('--resume-cpp requires --cpp')
+    if args.cpp_work_dir != ROOT / '.cache/xos_seed/threading_cpp' and args.cpp_work_dir.exists() and not args.resume_cpp:
+        parser.error('a custom --cpp-work-dir must not already exist')
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
     prefix = args.newlib_prefix.resolve()
     if args.cpp and args.gcc_source is None:
         parser.error('--gcc-source is required with --cpp')
@@ -45,12 +64,19 @@ def main():
         if verified_newlib['artifacts']['x86_64-elf/lib/' + name] != sha(prefix / 'x86_64-elf/lib' / name):
             raise SystemExit('newlib archive differs from its build receipt')
     owned_inputs = [*sorted((ROOT / 'src/shared/include').rglob('*.hpp')),
+                    *sorted((ROOT / 'src/shared/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user').rglob('*.hpp')),
                     *sorted((ROOT / 'src/user/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user/threading/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user').rglob('*.cpp')),
                     ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/build_threading_newlib.py',
+                    ROOT / 'scripts/newlib_patches.py',
+                    ROOT / 'scripts/archive_provenance.py', ROOT / 'scripts/archive_member_map.py',
+                    *sorted((ROOT / 'src/ports/newlib/patches').glob('*.patch')),
                     ROOT / 'scripts/build.py', ROOT / 'scripts/toolchain.py', ROOT / 'scripts/user_build.py',
+                    ROOT / 'scripts/ipc_v1_manifest.py', ROOT / 'scripts/device_manifest.py',
+                    ROOT / 'scripts/observation_manifest.py',
+                    ROOT / 'scripts/interactium_manifest.py',
                     ROOT / 'src/ports/gcc/patches/0008-xos-thread-clock-boundary.patch',
                     ROOT / 'src/user/threading/compile.py', ROOT / 'src/user/arch/x86_64/user.ld',
                     ROOT / 'src/user/arch/x86_64/start.asm']
@@ -67,8 +93,14 @@ def main():
     if output.is_symlink():
         raise SystemExit('Refusing a symlinked SDK output directory')
     output.mkdir(parents=True, exist_ok=True)
-    logs = ROOT / 'build/threading_sdk_logs'
-    logs.mkdir(exist_ok=True)
+    build_id = hashlib.sha256(json.dumps({'inputs': initial_inputs,
+        'newlib': sha(prefix.parent / 'receipt.json'), 'gcc': gcc_tree_before}, sort_keys=True).encode()).hexdigest()
+    capture = capture_build(output, build_id, 'xos-source-declarations')
+    archive_manifests = {}
+    logs = args.logs_dir.resolve()
+    if logs != ROOT / 'build' and ROOT / 'build' not in logs.parents:
+        raise SystemExit('logs directory must be build/ or one of its subdirectories')
+    logs.mkdir(parents=True, exist_ok=True)
     commands = []
     def run(command, name, cwd=None, env=None):
         commands.append([str(s) for s in command])
@@ -99,20 +131,32 @@ def main():
     for folder in ['include', 'lib']:
         (output / folder).mkdir(exist_ok=True)
     shutil.copytree(newlib / 'include', output / 'include', dirs_exist_ok=True)
+    from newlib_patches import apply_patches
+    apply_patches(output / 'include', headers=True)
     for name in ['libc.a', 'libm.a']:
         shutil.copyfile(newlib / 'lib' / name, output / 'lib' / name)
+        captured = newlib / 'lib' / (name + '.member_manifest.json')
+        if not captured.is_file():
+            raise SystemExit('newlib requires a build-produced member manifest; rebuild it with the current builder')
+        copied = copy_archive_provenance(captured, prefix.parent, output / 'lib' / name, output)
+        archive_manifests[copied.relative_to(output).as_posix()] = sha(copied)
     for folder in ['src/shared/include/xos', 'src/user/include/xos']:
         shutil.copytree(ROOT / folder, output / 'include/xos', dirs_exist_ok=True)
     for header in (ROOT / 'src/user/include').glob('*.h'):
         shutil.copyfile(header, output / 'include' / header.name)
+    shutil.copytree(ROOT / 'src/user/include/sys', output / 'include/sys', dirs_exist_ok=True)
     shutil.copytree(ROOT / 'src/user/threading/include', output / 'include', dirs_exist_ok=True)
     with (output / 'include/newlib.h').open('a') as header:
         header.write('\n/* XOS E13-T profile: matching archives use __getreent. */\n#define __DYNAMIC_REENT__ 1\n')
     with (output / 'include/time.h').open('a') as header:
         header.write('\n#ifndef CLOCK_MONOTONIC\n#define CLOCK_MONOTONIC 4\n#endif\n'
+                     '#ifndef CLOCK_PROCESS_CPUTIME_ID\n#define CLOCK_PROCESS_CPUTIME_ID 2\n#endif\n'
+                     '#ifndef CLOCK_THREAD_CPUTIME_ID\n#define CLOCK_THREAD_CPUTIME_ID 3\n#endif\n'
                      '#ifdef __cplusplus\nextern "C" {\n#endif\n'
                      'int clock_gettime(clockid_t, struct timespec*);\n'
                      'int clock_getres(clockid_t, struct timespec*);\n'
+                     'int clock_settime(clockid_t, const struct timespec*);\n'
+                     'int clock_nanosleep(clockid_t, int, const struct timespec*, struct timespec*);\n'
                      'int nanosleep(const struct timespec*, struct timespec*);\n'
                      '#ifdef __cplusplus\n}\n#endif\n')
     shutil.copyfile(ROOT / 'src/user/threading/compile.py', output / 'compile.py')
@@ -136,32 +180,43 @@ def main():
              '-fno-pic', '-fno-pie', '-mno-red-zone', '-march=x86-64', '-mcmodel=small',
              '-ftls-model=local-exec', '-DXOS_THREADED_RUNTIME', '-nostdinc++',
              '-I' + str(output / 'include'), '-I' + str(ROOT / 'src/user/threading')]
-    sources = [*sorted((ROOT / 'src/user/libc').glob('*.cpp')),
+    sources = [*sorted(p for p in (ROOT / 'src/user/libc').glob('*.cpp')
+                        if p.name not in ('pthread_single.cpp', 'posix_clock.cpp')),
                ROOT / 'src/user/sdk/file_client.cpp', ROOT / 'src/user/sdk/text.cpp',
+               ROOT / 'src/user/sdk/terminal_client.cpp', ROOT / 'src/user/sdk/launch_control.cpp',
+               *sorted((ROOT / 'src/user/observation').glob('*.cpp')),
                ROOT / 'src/user/arch/x86_64/syscall.cpp', ROOT / 'src/user/arch/x86_64/tls.cpp',
                ROOT / 'src/shared/runtime/memory.cpp',
                *sorted((ROOT / 'src/user/loader').glob('*.cpp')),
+               ROOT / 'src/user/loader/dynamic/generation.cpp',
+               ROOT / 'src/user/loader/dynamic/identity.cpp',
                *sorted((ROOT / 'src/user/threading').glob('*.cpp')),
-               ROOT / 'src/user/arch/x86_64/thread_context.cpp']
+               ROOT / 'src/user/arch/x86_64/thread_context.cpp',
+               ROOT / 'src/user/arch/x86_64/thread_core.cpp']
     compiled = []
     for source in sources:
         target = objects / (str(source.relative_to(ROOT)).replace('/', '_') + '.o')
         target.parent.mkdir(parents=True, exist_ok=True)
-        # pthread_once must unwind its in-progress marker if an initializer throws.
-        extra = ['-fexceptions', '-funwind-tables'] if source.name == 'pthread.cpp' else ['-fno-exceptions']
-        run([cross, *flags, *extra, '-c', str(source), '-o', str(target)], source.stem + '.log')
+        exceptions = ['-fexceptions', '-funwind-tables'] if args.cpp else ['-fno-exceptions']
+        extra = exceptions if source.name == 'pthread.cpp' else ['-fno-exceptions']
+        run([*capture.launcher(), cross, *flags, *extra, '-c', str(source), '-o', str(target)], source.stem + '.log')
         compiled.append(target)
     archive = output / 'lib/libxos.a'
     if archive.exists():
         archive.unlink()
     run(['x86_64-elf-ar', 'rcsD', str(archive), *map(str, compiled)], 'archive.log')
+    captured = capture.archive(archive)
+    archive_manifests[captured.relative_to(output).as_posix()] = sha(captured)
     # Keep the C++ configuration in a private, separate target runtime build.
     if args.cpp:
-        work = ROOT / '.cache/xos_seed/threading_cpp'
+        work = args.cpp_work_dir.resolve()
+        if work == ROOT or work.is_relative_to(ROOT / 'src') or work.is_relative_to(ROOT / 'localpilot'):
+            raise SystemExit('C++ build directory must not be a source directory')
         build = work / 'libstdcxx_build'
         (work / 'libgcc').mkdir(parents=True, exist_ok=True)
         shutil.copyfile(gcc / 'libgcc/gthr-posix.h', work / 'libgcc/gthr-default.h')
         build.mkdir(exist_ok=True)
+        gcc_capture = capture_build(work, build_id, 'gcc-runtime-mixed-source-declarations')
         env = os.environ.copy()
         env.pop('COMPILER_PATH', None)  # Host configure helpers use the native linker.
         target_tools = work / 'target_tools'
@@ -175,11 +230,11 @@ def main():
         include_dir = str(output / 'include')
         if os.name == 'nt':
             include_dir = subprocess.check_output([shutil.which('cygpath'), '-u', include_dir], text=True).strip()
-        env.update(CC='x86_64-elf-gcc -B' + binutils,
-                   CXX='x86_64-elf-g++ -B' + binutils,
+        env.update(CC=shlex.join([*gcc_capture.launcher(), 'x86_64-elf-gcc', '-B' + binutils]),
+                   CXX=shlex.join([*gcc_capture.launcher(), 'x86_64-elf-g++', '-B' + binutils]),
                    AR='x86_64-elf-ar', RANLIB='x86_64-elf-ranlib',
-                   CFLAGS='-O2 -g -mno-red-zone -I' + include_dir,
-                   CXXFLAGS='-O2 -g -mno-red-zone -fno-pie -fno-pic -D__XOS_NO_WALL_CLOCK__ -I' + include_dir,
+                   CFLAGS='-O2 -g -mno-red-zone -DXOS_THREADED_RUNTIME -I' + include_dir,
+                   CXXFLAGS='-O2 -g -mno-red-zone -fno-pie -fno-pic -DXOS_THREADED_RUNTIME -D__XOS_NO_WALL_CLOCK__ -I' + include_dir,
                    gcc_cv_target_thread_file='posix', ac_cv_func_fcntl='yes', ac_cv_func_getexecname='no', ac_cv_func___cxa_thread_atexit='yes')
         run(configure_command(gcc / 'libstdc++-v3/configure', '--host=x86_64-elf',
              '--prefix=' + str(output / 'cpp'), '--with-gxx-include-dir=' + str(output / 'cpp/include'),
@@ -216,7 +271,8 @@ def main():
             experimental_subdir, '$(filesystem_dir) $(backtrace_dir)', 1))
         # Keep libtool's intermediate archive extraction on the MSYS ar. The
         # native target ar is still used for the final XOS runtime archives.
-        run(['make', '-j8', 'AR=ar', 'RANLIB=ranlib'], 'cpp_make.log', cwd=build, env=env)
+        run(['make', '-j' + str(args.jobs), 'AR=ar', 'RANLIB=ranlib'],
+            'cpp_make.log', cwd=build, env=env)
         feature_stamp.write_text(feature_sha)
         run(['make', 'install', 'AR=ar', 'RANLIB=ranlib'],
             'cpp_install.log', cwd=build, env=env)
@@ -233,7 +289,7 @@ def main():
         # available.  Re-running GCC's generator makefiles in this small
         # directory pulls in build-tree libiberty targets that are not part of
         # the SDK and fails before producing the headers.
-        generated_gcc = ROOT / 'build/qt_enabled/gcc_build/gcc'
+        generated_gcc = args.gcc_objdir.resolve(strict=True) if args.gcc_objdir else ROOT / 'build/qt_enabled/gcc_build/gcc'
         required_gcc_headers = ('tm.h', 'tm_p.h', 'tconfig.h', 'libgcc.mvars')
         if not all((generated_gcc / name).is_file() for name in required_gcc_headers):
             run(configure_command(gcc / 'gcc/configure', '--target=x86_64-elf', '--disable-multilib',
@@ -250,7 +306,8 @@ def main():
         else:
             # This fallback is only needed when no completed cross-GCC build
             # is available; avoid rebuilding generator programs on MSYS.
-            run(['make', '-o', 'specs', '-o', 'xgcc.exe', 'libgcc.mvars'],
+            run(['make', '-o', 'specs', '-o', 'xgcc', '-o', 'xgcc.exe',
+                 'libgcc.mvars', 'tm.h', 'tm_p.h', 'tconfig.h'],
                 'gcc_headers_make.log', cwd=compiler_build, env=native)
         for header in ('tm.h', 'tm_p.h', 'tconfig.h'):
             path = compiler_build / header
@@ -268,7 +325,7 @@ def main():
              '--disable-gcov', '--prefix=' + str(output / 'cpp')),
             'libgcc_configure.log', cwd=unwind_build, env=env)
         members = ['unwind-dw2.o', 'unwind-dw2-fde.o', 'unwind-sjlj.o', 'unwind-c.o', 'emutls.o']
-        run(['make', '-j8', 'gcc_objdir=' + str(compiler_build), *members],
+        run(['make', '-j' + str(args.jobs), 'gcc_objdir=' + str(compiler_build), 'libgcc.a', *members],
             'libgcc_make.log', cwd=unwind_build, env=env)
         libgcc = output / 'cpp/lib/libgcc.a'
         original_name = subprocess.check_output([cross, '-print-libgcc-file-name'], text=True).strip()
@@ -276,8 +333,12 @@ def main():
             original_name = subprocess.check_output(
                 [shutil.which('cygpath'), '-w', original_name], text=True).strip()
         original = Path(original_name)
-        shutil.copyfile(original, libgcc)
+        shutil.copyfile(unwind_build / 'libgcc.a', libgcc)
         run(['x86_64-elf-ar', 'rcsD', str(libgcc), *[str(unwind_build / name) for name in members]], 'libgcc_archive.log')
+        for built_archive in sorted((output / 'cpp').rglob('*.a')):
+            captured = gcc_capture.archive(built_archive)
+            copied = copy_archive_provenance(captured, work, built_archive, output)
+            archive_manifests[copied.relative_to(output).as_posix()] = sha(copied)
         for name in ['COPYING3', 'COPYING.RUNTIME']:
             shutil.copyfile(gcc / name, output / 'licenses' / ('gcc-' + name))
     final_inputs = {str(p.relative_to(ROOT)): sha(p) for p in owned_inputs}
@@ -286,12 +347,49 @@ def main():
         raise SystemExit('GCC source tree changed during the runtime build')
     if final_inputs != initial_inputs:
         raise SystemExit('SDK inputs changed during the build; retry with a stable source snapshot')
+    system_manifest = ROOT / 'build/manifest.json'
+    build_id = (json.loads(system_manifest.read_text())['build_id']
+                if system_manifest.is_file() else '')
     receipt = {'profile': 'xos-threading-v1-experimental', 'abi': 1, 'thread_abi': 1,
+               'target': 'x86_64-elf', 'build_id': build_id,
+               'process_exit_cleanup': {'syscall': 51, 'mode': 1, 'request_version': 1,
+                                        'deadline_max_ns': 30000000000, 'guest_qualification': 'not_run'},
+               'archive_provenance': {'version': 1, 'manifests': archive_manifests, 'legacy_archives': {}},
+               'vm_extensions': {'version': 1, 'syscall': 67, 'status': 'implemented_unqualified'},
+               'thread_extensions': {'join_options': {'version': 1, 'syscall': 44, 'size': 32,
+                                                        'third_argument': 'options_pointer'},
+                                     'target_cpu_time': {'version': 1, 'syscall': 41, 'mode': 1, 'size': 56},
+                                     'guest_qualification': 'not_run'},
+               'cpu_time': {'version': 1, 'syscall': 89, 'status': 'implemented_unqualified',
+                            'unit': 'nanoseconds', 'scope': ['process', 'current_thread', 'waited_children']},
                'display_extensions': {'version': 1, 'syscalls': [65, 66], 'pixel_format': 'XRGB8888', 'surface_count': 1},
-               'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': [20,21,22],
+               'interactium': interactium_manifest_entry(),
+               'ipc_v1': ipc_v1_manifest_entry(),
+               'ipc_endpoint': ipc_endpoint_manifest_entry(),
+               'observation': observation_manifest_entry(),
+               'device_authorization': device_manifest_entry(),
+               'network_service': {'wire_version': 2, 'server_selection': 'verified_service_pid',
+                                   'guest_qualification': 'not_run'},
+               'file_identity': {'version': 1, 'wire_version': 2, 'status': 'implemented_unverified',
+                                 'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
+                                 'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
+                                 'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
+               'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
+                   'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},
                    'startup_versions': [1,2,3], 'exec_image_abi': 3, 'exec_marker': '.xos.exec',
                    'fork_supported': False, 'exec_supported': False, 'fd_count': 32,
-                   'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True, 'pipe_atomic_flag': '0x8000000000000000'},
+                   'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True,
+                   'pipe_wait_deadline': 'implemented_unqualified',
+                   'pipe_status_query': {'syscall': 54, 'mode': 1 << 63, 'version': 1,
+                                         'bytes': 32, 'ownership': 'held_pipe_or_stdio_route'},
+                   'stream_lease': {'syscall': 80, 'status': 'claim_unsupported'},
+                   'channel': {'syscall': 81, 'status': 'implemented_unqualified'},
+                   'ipc_wait': {'syscall': 85, 'receive_until_mode': 5, 'send_until_mode': 6,
+                                'deadline': 'absolute_monotonic_ns', 'readiness_before_deadline': True,
+                                'guest_qualification': 'not_run'},
+                   'pio_grant': {'syscall': 82, 'status': 'implemented_unqualified'},
+                   'irq_event': {'syscall': 83, 'status': 'implemented_unqualified'},
+                   'pipe_atomic_flag': '0x8000000000000000'},
                'qualification': 'not_run', 'commands': commands,
                'inputs': initial_inputs,
                'newlib_build_receipt_sha256': sha(prefix.parent / 'receipt.json'),
@@ -303,6 +401,7 @@ def main():
                'base_libgcc_sha256': sha(original) if args.cpp else None,
                'newlib_input': {name: sha(newlib / 'lib' / name) for name in ['libc.a', 'libm.a']},
                'artifacts': {str(p.relative_to(output)): sha(p) for p in output.rglob('*') if p.is_file() and p.name != 'manifest.json'}}
+    verify_bundle(output, receipt['archive_provenance'])
     (output / 'manifest.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print('Built experimental threading SDK:', output)
 

@@ -4,7 +4,16 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
-## 当前ABI速查（0082）
+## 启动控制与公共等待
+
+可选 [launch-control v1](contracts/launch_control.md) 用共享 C wire 与 sys81
+双向单槽对实现 READY/ACK、后继 exec 批准及失败/取消。artifact admission 由
+controller 当前策略决定；执行字节须由加载器独立验证。SDK、newlib、glibc 的
+公共 wait hook 泵全部已登记 child，避免阻塞 sys20 使 READY 无人消费。旧静态
+入口保持原行为；header/archive/调用方成套重建。恢复资格和限制见
+[工作记录](work_log/58ab96c0_launch_control_recovery.md)。
+
+## 当前ABI速查（0086）
 
 共享头是数值来源；下表由`tests/abi_doc_consistency.py`核对，仅对当前说明生效。
 冻结工作记录中的旧编号保留历史，不作为新程序编码依据。
@@ -12,20 +21,32 @@
 | 接口 | 当前编号 |
 |---|---:|
 | `sys_pipe_wait` | 54 |
+| `sys_stream_lease` | 80 |
+| `sys_channel` | 81 |
+| `sys_pio_grant` | 82 |
+| `sys_irq_event` | 83 |
 | `sys_process_guard` | 62 |
 | `sys_random_bytes` | 63 |
 | `sys_clock_realtime` | 64 |
 | `sys_display` | 65 |
 | `sys_display_present` | 66 |
-| `sys_ipc_endpoint` | 80 |
-| `sys_ipc_wait` | 81 |
-| `sys_ipc_name` | 82 |
+| `sys_ipc_endpoint` | 84 |
+| `sys_ipc_wait` | 85 |
+| `sys_ipc_name` | 86 |
+| `sys_process_cpu_time` | 89 |
+| `sys_observe` | 90 |
 | `clone_session` | 20 |
 | `anonymous` | 21 |
 | `anonymous_seal` | 22 |
 | `maintenance_acquire` | 23 |
 | `maintenance_release` | 24 |
 | `truncate` | 25 |
+| `cwd_set` | 26 |
+| `cwd_get` | 27 |
+| `resolve_path` | 28 |
+| `read_at` | 30 |
+| `write_at` | 31 |
+| `remove_directory` | 32 |
 
 ## 谁负责什么
 
@@ -54,7 +75,8 @@ filesz <= memsz、虚拟地址窗口、p_align 的幂与同余、页内偏移同
 不同段共享一页也拒绝，避免合并权限产生 W+X。空 LOAD 不建立映射。
 
 0019新增：静态PT_TLS接受有界初始化模板与零填充区；TLS布局由用户态ISA后端
-完成，内核sys35仅为owned building子任务设置已映射的线程指针。AMD64 variant II
+完成，内核sys35默认模式为owned building子任务设置已映射的线程指针；显式模式1
+允许当前线程安装自身运行库分配的指针，见[线程契约](contracts/threading.md#当前线程安装运行库线程指针)。AMD64 variant II
 使用独立TLS arena和任务FS base；仅local-exec；线程profile静态TLS另见线程契约，无动态模块/DTV。模板1MiB、
 对齐64KiB上限，ELF LOAD不得覆盖TLS arena；失败abort回收。功能证据见0019。
 
@@ -90,12 +112,25 @@ wait 只能收集自己的已提交子任务，未完成则真正挂起父任务
 `exited`（有符号 32 位退出码）、`faulted`（vector/地址/指令）、
 `killed`（-9 为监督终止，-27 为 Escape 取消）。异常不会被伪装成退出码 0。
 
+sys20 新增显式 `process_wait_any`（third bit1，first 必须为 0），与原
+nonblocking bit0 组合；共享 SDK 提供 `wait_any(status, nonblocking)`。
+内核直接从认证 parent 的已发布子进程完成记录选择，exec 后继续有效。
+精确 PID / 任意子进程的并发等待仍唯一消费，失败 copyout 归还领取权，
+最后一份记录被他人消费后唤醒剩余等待者。详细错误、building 准入和验收见
+[process_wait 契约](contracts/process_wait.md)。
+
 资源回收与结果记录分开：死任务在其他任务的内核栈上回收，完成记录保留到 wait。
-修复 E03 漏回收 PDPT 的问题，并让所有创建中途失败走回滚。builder 退出/故障时
-取消其所属子任务并丢弃它的完成记录；没有通用 orphan/adoption 或服务重启机制。
+创建中途失败走回滚。builder 正常退出或 fault 时，building 子任务取消；已提交子任务
+交内核收养（等待父身份变为 0，原父的完成记录释放），继续使用其自身地址空间和
+files 会话，退出后自动回收。独立的取消祖先关系沿最近存活祖先传递，显式 kill/cancel
+仍级联取消后代；权限检查与前台 Escape 入口不扩大。收养不创建新的可 wait 句柄，
+也不转交原父的设备/通道权利；所有者死亡造成的通道关闭仍按对应契约。未实现 POSIX
+进程组、信号、subreaper 或自动服务重启。wait-any 增量的真实客体已验证
+普通 orphan、前台取消及资源回收，证据见
+[8e5c20fa 工作记录](work_log/8e5c20fa_native_wait_any.md)。
 
 前台 `exec` / `wait` 挂起监督任务时，单独按 Escape 可终止被等待子任务并恢复
-`sup> `，所以 `exec spin` 不要求重建镜像。它是固定串口控制机制，不是 POSIX
+`xsh> `，所以 `exec spin` 不要求重建镜像。它是固定串口控制机制，不是 POSIX
 信号或完整 TTY；不撤销程序已产生的副作用。UART 输入仍是有限轮询，取消键应
 单独发送，不保证长串未读输入后的控制键及时性。Ctrl-C 仍由宿主关闭 QEMU。
 
@@ -113,6 +148,35 @@ profile另建且绑定运行库。示例及链接步骤统一见[快速开始](f
 sys_file_session=27 是 files 专属的可信会话枚举；普通程序通过 ipc_handles 获得
 自己的文件端点对。任务结束清理端点，服务按真实 PID 清理文件句柄/staging。
 端点 token 单调不复用。文件协议升级为 v2；细节及界限见 e08.md。
+`file_session_info` 另含内核填写的 `parent_pid`（创建者）：files 只允许父进程把
+句柄转移给尚未启动的子进程，调用方自报的目标 PID 不再构成授权。
+
+2026-11-12 文件身份增量保持 v2 wire 布局及 op 1–25，追加 op26 `cwd_set`、
+op27 `cwd_get`、op28 `resolve_path`。open flags 追加 bit10 `open_directory`、
+bit11 `open_pin`；stat/fstat flags bit1 表示已 unlink；状态 -10/-11/-12/-13
+分别为 not_directory/is_directory/not_empty/name_too_long。目录 list 可使用已有
+目录句柄。`cwd_set` 使用路径、目录句柄或空名继承 cwd，flags bit0 为只初始化，
+offset 为 0/self 或经 kernel parent_pid 认证且尚未初始化的子 PID。
+
+G3 文件扩展追加 op30 `read_at`、31 `write_at`：SDK 的同名方法以 handle 和
+显式 offset 操作，服务在一次请求内保持共享描述的原 position；新系统和 SDK
+一起重建。op2 的可选 `list_identity` bit12 返回真实 inode 与每条 next_cursor，
+旧请求保留 7 字节记录头。glibc 目录流及 pread/pwrite 使用这两个扩展，详情和
+客体复跑入口见 [G3 文件契约](contracts/glibc_files_v1.md#定位读写与目录流)。
+
+files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
+cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。
+装载器显式 readonly pin 与已有可写打开互斥，冲突返回 open 阶段的 busy；普通只读
+打开不再阻止写者。rename/unlink/原子替换可以改变名字，但不能改变 pin 的旧对象。
+装载器对持有的 pin 使用 `read_at` 读取校验、映像回执与映射所需的准确字节，
+每次读取维持独立位置。旧服务首次返回空的 `invalid` 或 `not_supported` 时，
+仅为这次打开切换到原先的 seek/read。短读继续取剩余字节；过早 EOF 或无效回复
+终止装载。文件仍在全部映射完成后、进程可运行前关闭。
+`spawn_verified_file` 在匿名 VM 可用时把完整 SHA-256 校验的同一字节快照用于构造映像，
+避免再从 FAT 拉取 LOAD/TLS 内容。快照是装载器私有的 RW+NX 页，在子进程可运行前释放。
+匿名页不足时沿用同一只读 pin 的流式路径。校验、关闭 pin 或释放快照失败均禁止执行。
+依赖新 cwd/目录流语义的旧静态程序需用新 SDK 重建。协议、生命周期、限额和已运行
+宿主/未运行客体的边界见 [文件身份契约](contracts/file_identity.md)。
 
 0021用户库增量：SDK v5的__cxa_thread_atexit/强exit提供单用户线程的正常TLS析构，
 不改ELF装载/内核ABI；main-return/显式exit的LIFO、TLS先于global/fini已客体验证。
@@ -123,8 +187,10 @@ sys_file_session=27 是 files 专属的可信会话枚举；普通程序通过 i
 新增execution.hpp及loader/command.cpp：候选检查/有序PATH搜索保留在用户态，
 不看扩展名，分missing/directory/executable/not_executable/incompatible/unreadable。
 最终装载仍保持同一打开文件跨校验/映射的锁定，不以预检代替最终保证。
-spawn_file_diagnosed返回open/inspect/prepare/create/map/start阶段、错误码与ELF
-原因；旧spawn接口行为保留。完整策略见xsh.md；不是任意ABI或完整脚本执行支持。
+spawn_file_diagnosed返回open/inspect/prepare/create/map/start/file_setup阶段、错误码与ELF
+原因；file_setup 标识 cwd/文件句柄转交、映像读取或关闭的文件服务错误，使 libc
+不把同值的 kernel/file 错误混淆。普通 spawn 与 exec 使用同一阶段化 errno 映射；
+旧 SDK spawn 接口仍返回原始错误值。完整策略见xsh.md；不是任意ABI或完整脚本执行支持。
 
 新增sys_debug_trace=36：first为0/1，second/third必须0；仅真实bootstrap supervisor
 可改变正常进程生命周期日志，driver构造权不包含该权限。错误输出不受其影响。
@@ -143,9 +209,11 @@ second=目标用户地址，third=长度；third=0且second=0时返回payload总
 payload来自ISO的`DASH.ELF`，上限1 MiB，不授予普通任务；`/usr/bin/dash`已存在
 时安装器不覆盖。旧syscall编号不变。
 
-`spawn_options.delegate_spawn_depth`由用户态启动策略显式设置。Xsh对裸`dash`设为2，dash的
-固定GNU driver profile经xos_posix_spawn_driver给gcc/g++设为1。内核仍只检查调用者、
-直接子任务归属、building状态和深度，不识别文件名、PATH、ELF工具身份或GCC。
+`spawn_options.delegate_spawn_depth`仍由用户态启动策略显式设置（旧轨兼容）。
+SL2 起 xsh 裸命令与 dash `posix_spawn` 走共同 **inherit-create**（`sys_process_authority`
+copy_from_caller），不再按 dash/make/gcc 名称授予深度；内核仍只检查调用者、
+直接子任务归属、building 状态、深度与 `can_create`，不识别文件名、PATH、ELF工具身份或GCC。
+历史 `xos_posix_spawn_driver/make`、`xos_execve_driver/make` 仍导出但双 Shell 已不调用。
 最终客体验收覆盖旧一层兼容、无权委派回滚、dash→GCC/G++→子工具链和资源复原；
 不因此声称任意进程树、fork、collect2或完整POSIX授权。
 
@@ -156,6 +224,12 @@ process_stats 的布局及进程权限含义。共享 ABI 见 `thread_abi.hpp`�
 地址保留与兼容策略见 [线程实现](implementation/threads.md)。
 新 SDK 是独立 profile；旧 ELF 继续装载，若占用新线程 arena，显式 opt-in
 返回 ENOTSUP，不能静默覆盖映射。用户态 ELF 策略仍在 loader，内核不解析 TLS 模板。
+
+2026-11-25 的 sys51 显式 mode 1 增加有界清理窗口：32 字节版本 1 请求登记唯一
+退出所有者、最多 30 秒的绝对单调 deadline 和非零超时状态；现存线程及 I/O 保持
+运行，新线程和本进程映像替换被拒绝，最终 sys_exit 统一回收。机制 SDK 提供
+`xos::thread::begin_process_cleanup`。旧 mode 0 保持，详细兼容、并发退出和失败
+生命周期见 [线程契约](contracts/threading.md#有界进程清理窗口sys51-mode-1)。
 
 ## P2-1通用进程准入与文件写租约（0048实现、PR #2整合后编号）
 
@@ -191,6 +265,104 @@ pipe token 或 0–2 的有效内核 stdio route；console 返回 would_block，
 广播；token 单调不复用。底层 read/write 仍可短读写并返回 EAGAIN，新增 libc
 在管道 EAGAIN 后阻塞重试，不把 console 的旧非阻塞语义改成 EOF。
 
+W1 开发中扩展 sys54：对管道第三参数非零时是绝对单调纳秒截止时间，`UINT64_MAX`
+为无限；就绪优先于过期，过期返回 `thread_error_timeout`。可伪唤醒，调用者必须
+重试读取；单核、10ms 时钟量化。console 仍返回 would_block，普通 libc 的 EAGAIN
+保持。原有内核 UART 数据通路因 C28 撤回，console IRQ 等待尚未实现；此扩展尚未
+客体验收，也不提供前台独占、终端模式、多源等待、EOF 或 POSIX poll。
+
+sys80 `sys_stream_lease` 是开发中的独占字节流读取权机制；参数、委派和回收见
+[专项契约](contracts/stream_lease.md)。C28 迁移期间 claim 返回 unsupported；它不
+提供用户态终端服务、终端模式或 POSIX 作业控制。未显式 claim 时旧读取行为保持。
+
+sys81 `sys_channel` 是开发中的受控单槽 IPC 与等待机制，身份和生命周期见
+[专项契约](contracts/channel.md)；当前未客体验收，不等于用户态终端服务完成。
+试行 `channel_fork` 根据既有双向通道为未运行的直接 fork 子进程派生独立通道对；
+它不等于对端已登记该子进程，申请失败不应提交 fork。
+试行 `wait_many` 只等待调用者有参与权的至多四个通道；立即就绪返回位掩码，
+事件唤醒可伪唤醒并须重查。它不是任意 fd 的 poll，尚未客体验证。
+sys60 试行可显式保留调用者参与的少量空通道；不设置标志时仍关闭全部通道。
+扩展 entry 的校验、故障与在途消息责任见同一契约；不是隐式保留终端会话，
+单线程终端 libc 试行通过该机制交接描述符和下一个请求序号，目标须同时声明
+`.xos.exec` v3 与 `.xos.tty` v1；尚未取得客体资格。
+
+sys88 `sys_ipc_v1` 的 action、固定结构、错误和 capability feature 位由
+[IPC v1 契约](contracts/ipc_v1.md)与 `ipc_v1_abi.hpp` 登记。PR #111 的三轮客体验收后，
+runtime query 与普通/实验线程 SDK manifest 声明 `endpoint_call_v1`、`deadline_v1`、
+`notification_v1`、`wait_set_v1` supported。`bulk_grant_v1` 仍关闭，等待 IP4 客体验收
+（grant 后端与 owner 验收脚本见 PR #112）；
+IP5 快路径另有语义/性能探针，QEMU 测量不视为硬件性能保证。
+默认 `query_features(output)` 保持旧 72 字节查询及零保留字；只有
+`query_features(output, true)` 使用 query 专用 arg3 位 `0x1` 请求直切计数。
+未知位及其他 action 的非零 arg3 仍拒绝，计数选择不改变四个 supported feature。
+
+sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
+`process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计
+user/system、当前线程 user/system、独立的 monotonic elapsed 及计数转换分辨率，
+单位均为纳秒。只查询调用者，不接受目标 PID。参数/地址错返回 -2，写回资源不足
+返回 -5，计时源不可用返回 -19；失败不输出部分结构。普通与线程 SDK 提供
+`sdk::cpu_time`，状态仍为 `implemented_unqualified`，不得把宿主测试当客体资格。
+`times/_times` 的四个 CPU 字段按 `CLOCKS_PER_SEC` 转换，返回值为启动后 monotonic
+ticks；`clock()` 只包含本进程 user+system；`sysconf(_SC_CLK_TCK)` 返回相同单位。
+线程 SDK 的 `CLOCK_PROCESS_CPUTIME_ID`/`CLOCK_THREAD_CPUTIME_ID` 使用同一查询。
+
+Issue #125 的线程扩展另用 sys41 mode 1 查询同进程完整 TID 的 CPU 计数，
+sys44 显式 32 字节 options 提供 try/deadline join；二者的旧零参数模式与
+sys89 v1 不变。普通 SDK 的 mechanism 头、独立线程 SDK 和 glibc 构建清单
+同步登记 `thread_extensions`；具体 guest 资格由专项报告记录。
+glibc `pthread_getcpuclockid` 返回绑定目标的私有负 clock ID，目标退出后
+`clock_gettime/getres` 返回 `ESRCH`；生命周期和旧内核拒绝见
+[线程契约](contracts/threading.md#有界-join-与目标线程-cpu-时钟issue-125)。
+校准与暂停边界见[时间域契约](contracts/time_domains.md#cpu-执行时间-v1)。
+
+sys90 `sys_observe(&request,&snapshot,0)` 提供版本 1 的有界只读观测；请求 48
+字节、结果 120 字节，均为 8 字节对齐。process/resources 仅允许自身与直接
+子进程，service 仅允许经调用者已有 generic IPC 端点观测对端身份。无全局枚举
+或 supervisor 豁免。PID、镜像代次与绝对 monotonic deadline 校验不授予新的
+操作权限。具体字段、错误、撤销、exec/fork 与旧 SDK 兼容边界见
+[native 只读观测契约](contracts/native_observation.md)。
+
+sys82 `sys_pio_grant` 是开发中的固定设备 PIO 授权；COM1 交接/隔离及 PC Speaker
+端口范围、2.5 秒静音租约、主动 release 见[专项契约](contracts/pio_grant.md)。这两类
+资源尚未客体验收，不等于 IRQ 或用户态终端资格。
+
+AU2 音频客户端复用 sys86 命名 IPC 和普通 channel wait/send/receive；共享 wire 布局及
+SDK client 分别位于 `audio_abi.hpp` 与 `audio_client.hpp`，完整版本、限额、job 状态、
+授权链和失败语义见[单音服务协议](contracts/audio_service.md)。supervisor 只委派
+controller 权限给服务；客户端不获 PIO，每个音符由有 2.5 秒租约的隔离 worker 执行。
+worker 镜像经 `/tone_worker.img` 交接，由 supervisor 发布时算出的 SHA-256 作为服务
+`argv[2]` 钉住，服务每个音符重读、验摘要后从已验证内存 spawn，无摘要即拒绝启动，
+见[单音服务协议](contracts/audio_service.md)的"worker 镜像交接"一节。
+代码已实现但未完成目标交叉构建和客体验收。
+
+sys83 `sys_irq_event` 为受控 IRQ 事件、等待和确认；当前仅 IRQ4、未客体验收，
+详见[专项契约](contracts/irq_event.md)。不读取设备数据，不等于 UART 驱动完成。
+
+`spawn_options.prepare_child` 是用户态加载器的临时准备回调，在镜像、栈、TLS 映射及
+文件关闭成功后（终端启动页映射另见下）、
+新子进程运行前调用；不适用于 exec。回调或启动失败时加载器 abort 子进程，调用方
+负责清理自己建立的通道等资源。若回调已成功授予 COM1，后续启动失败仍会隔离设备，
+不保证恢复。该回调和终端控制协议尚未客体验收，不能作为稳定 SDK 资格。
+
+终端启动试行扩展仅供显式 opt-in 的普通 spawn：目标 ELF 须包含只读 ALLOC、16 字节
+`.xos.tty` 标记，magic 为 `terminal_image_abi_magic`、version=1、size=16；三个旧
+stdio 均关闭，且必须提供 prepare 回调与 `terminal_send_handle`。加载器完成其余
+映射和文件关闭后执行回调，回调为 building 子进程授权；非零发送 handle 放入
+startup2 扩展的 flag bit16 和 reserved 字段，再映射启动页，最后启动。失败会 abort
+子进程，调用方仍负责关闭创建的通道。应用用 `connect_startup` 根据内核认证的通道
+信息核对句柄及双方身份；标记不授予权限。单线程 libc 初始 fd 0/1/2 可接该客户端，
+其受限 fork/exec 实现与资格见 [terminal_control](contracts/terminal_control.md)。
+glibc 后端接收 v2 和 v3 的 kind5 终端对象，以固定对象 lease 和会话锁处理多线程
+I/O；v3 沿用真实下一请求序号。当前仅支持原始模式与有限 termios/ioctl，glibc
+出站终端 spawn/exec/fork 单独推进。六次真实客体及未验项见
+[e6b8c410](work_log/e6b8c410_glibc_terminal.md) 和
+[glibc_terminal_v1](contracts/glibc_terminal_v1.md)。旧镜像无标记时拒绝终端启动，
+不影响原有非终端启动路径。
+
+SDK 控制台 read/write 的可选弱符号钩子供单个可执行文件自行接入用户态服务；没有
+定义时直接使用旧 syscall。当前 supervisor 编入试验桥接，默认保持旧路径，不为应用
+授予终端权，也不改变子进程 stdio；该钩子尚未客体验收或冻结。
+
 sys55 `sys_process_foreground(&request,active,0)`：request 为48字节固定宽度
 `process_foreground{version=1,size=48,count,reserved=0,pids[4]}`；未使用 PID 必须0。
 每个 PID 必须有属于调用者的 completion，且不重复。active=1 从开始构造流水线
@@ -211,19 +383,19 @@ O_NONBLOCK等位明确ENOTSUP，writer F_GETFL报告O_WRONLY。未增加异步�
 
 ## 通用 IPC channel
 
-sys80 `sys_ipc_endpoint(create, peer_pid, &channel)` 创建双向 channel；peer_pid=0 表示
+sys84 `sys_ipc_endpoint(create, peer_pid, &channel)` 创建双向 channel；peer_pid=0 表示
 调用进程的直接父进程。返回的本地
 结构为 `{send, receive}`；传给 peer 的句柄顺序为 `{receive, send}`。每个方向是一个
 固定 4096 字节、单条 outstanding 消息的 endpoint，发送和接收仍使用 sys4/sys5。
-sys81 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写；try 模式
+sys85 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写；try 模式
 分别非阻塞探测并返回 would_block。调用方在
-唤醒后仍需重试 I/O。只有创建者可用 sys80 `revoke, endpoint, 0` 撤销整条 channel；
+唤醒后仍需重试 I/O。只有创建者可用 sys84 `revoke, endpoint, 0` 撤销整条 channel；
 创建者或 peer 退出也会撤销并唤醒等待者。内核按绑定的 PID 检查每次操作，不相信消息
-中的身份字段。直连 channel 句柄可通过应用握手传递；sys82 的 name-connect/accept
+中的身份字段。直连 channel 句柄可通过应用握手传递；sys86 的 name-connect/accept
 会自动把反向句柄交给注册服务。channel 句柄泄露给其他 PID 不会授予读写权。
 channel 创建者可 revoke；任一参与方可 close 整个 channel。
 
-sys82 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
+sys86 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
 register/unregister/connect/accept；待 accept 队列最多保留 16 个连接。
 服务进程发布名称，客户端 connect 时内核创建双向 channel 并将服务侧反向句柄自动放入
 accept 队列；`ipc_name_accept()` 等待并收取 channel，`ipc_name_try_accept()` 用于轮询。
@@ -327,3 +499,65 @@ sys65=display控制/认证channel/等待，sys66=服务角色对已接收request
 见[display_backend.md](implementation/display.md)。0059整合保留sys0–64（含熵63/墙钟64）、ELF/startup/thread/file布局
 保持不变；新模块追加目录，不改变原image ID。boot_info v1仍64字节，v2为112
 字节，保留reserved的ISO payload语义。旧内核不能消费新v2引导器。
+
+## N2 原生网络服务 SDK（2026-11-25）
+
+普通/线程SDK均导出`xos/net_service_abi.hpp`和`xos/net_service_client.hpp`。
+会话客户端必须提供可信启动者给出的实际服务PID；核验双向IPC peer后才发送请求。
+version=2的连接句柄独立于POSIX fd，短消息负载最多1024字节，没有newlib内部类型或
+bulk grant依赖。默认net-start进入服务持有lwIP的多会话模式，旧raw探针显式选择
+`net-start 41 raw`。完整布局、权限、错误、兼容及未验收项见
+[网络服务v2契约](contracts/net_service_v2.md)。
+
+构建本身不下载依赖：设置`XOS_LWIP_SOURCE_ARCHIVE`为
+`src/ports/lwip/source_lock.json`锁定的归档。开启/关闭状态与归档hash参与build_id，
+开启时产出`net_lwip_inputs.json`并随系统manifest绑定。未提供归档时v2服务明确不可用，
+独立ARP和可信raw诊断仍可使用。新SDK/镜像须重新构建，guest资格待补。
+
+## VM3 匿名内存与 SDK（恢复中）
+
+`xos/vm_abi.hpp` 定义版本 1 的 `sys_vm` 请求布局，`xos/vm.hpp` 提供当前进程的
+匿名保留和页面操作封装。普通与线程 SDK 的 `vm_extensions.status` 在完整
+V1–V7 验收之前均为 `implemented_unqualified`；这不是已认证的公共能力。
+
+libc 当前仅实现 `MAP_PRIVATE | MAP_ANONYMOUS` 的 `PROT_NONE` 保留；后续可用
+`mprotect` 在保留区内提交或改变保护，`munmap` 解除匿名映射。文件映射、共享映射、
+覆盖式 `MAP_FIXED` 和原子带权限 `mmap` 不在当前子集中。单线程普通运行时的
+fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详细错误与限制见
+[匿名 VM 契约](contracts/anonymous_vm.md)，恢复和验收状态见
+[VM3 工作记录](work_log/58b24599_vm3_lifecycle_sdk.md)。
+
+## 原生动态元数据准入组件（2026-11-27）
+
+`<xos/dynamic_abi.hpp>` 与 `<xos/dynamic.hpp>` 登记并解码只读 native identity note、
+有界 generation 及受信单线程启动者内的易失 activate/capture/revoke/rollback。
+实现随 native `libxos_loader.a` 提供，完整身份、错误、权限与版本边界见
+[dynamic_admission_v1](contracts/dynamic_admission_v1.md)。本组件不修改公开
+spawn/exec 的静态 ELF 限制，也不把元数据检查成功当作 runtime-ready。
+
+## N3 原生网络便利API（2026-11-25）
+
+SDK自动携带`<xos/net_transport.hpp>`，兼容C++17，提供PID固定的connect、TCP/UDP
+open、TCP短read/write、UDP原子send_datagram/receive_datagram、有序close与cancel。
+每次调用传绝对单调deadline；同一事务沿用一个总期限。空UDP与TCP EOF使用不同方法
+区分，UDP容量不足通过required报告并保留报文。此API不引入socket、errno或libc私有类型。
+HTTP库位于`src/ports/browser_http/transport.*`，通过原生TCP完成数字IPv4 GET；调用方
+提供已认证client、固定缓冲区和总期限，成功取得状态、精确body及最终URL。重定向限制
+在同一地址/端口，最多5次；浏览器可用0次并实施自身总请求/字节预算。详见
+[网络契约](contracts/net_service_v2.md)及[N3记录](work_log/e8f504b1_n3_native_tcp_udp_and_http_clients.md)。
+
+`build_net_transport_probe.py`要求网络头与匹配SDK相同，使用原生crt0、libxos及标准
+整数/尺寸头链接，不链接libc。不能把该探针作为dash的exec替换目标；脚本走普通spawn。
+`net_transport_guest.py`补验新镜像/SDK的HTTP/UDP随机挑战，所有既有报告保留原资格。
+
+## P1-B 进程树额度与控制器观察
+
+导出 `<xos/process_budget_abi.hpp>`，通过 sys87 显式 modes 4/5 设置累计六维
+树预算和查询资源归因。父控制器可在 `spawn_options.prepare_child` 中安装子域，
+自身也可在产生后代前缩小预算。fork/spawn 保留全部祖先域，exec 保留同一域；
+异步准备和仍存活的跨进程对象别名都不提前归还额度。现有进程创建权限独立保持。
+
+`dynamic::inspect_controller` 返回版本 1/72-byte 的只读快照，公开首次 Files
+不确定操作、deadline、token、隔离原因与所属 PID；不能清除隔离或重放副作用。
+线程竞争返回即时 `error::state`，失败不覆盖观察输出。完整权限、计费单位、
+失败语义和验证范围见 [P1-B 契约](contracts/process_tree_budget.md)。

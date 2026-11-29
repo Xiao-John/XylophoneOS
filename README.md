@@ -3,12 +3,25 @@
 给自己和朋友玩的独立操作系统：x86-64、BIOS 启动、NASM + 受限 C++ 微内核，
 目标是能在系统内编辑、保存、编译和运行程序。
 
-开发前读 [开发纪律](docs/Discipline.md)、[当前状态](docs/state.md)、
-[项目宪法与当前登记](docs/xos_plan.md)。`localpilot/` 是独立项目，不参与 XOS 构建。
+## SDK 预发布
 
-## 当前发行：0.0.1-1026
+[xos-sdk-preview-2](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-preview-2) 面向 x86-64 Linux 原生开发。
+解压即可使用 GCC/G++、Binutils、NASM、QEMU 和隔离的 GNU 工具。宿主需要 Bubblewrap 和 zstd。
+包内 XOS sysroot 沿用原预览版的 newlib。
 
-[XylophoneOS Revival version 0.0.1-1026](https://github.com/Xiao-John/XylophoneOS/releases/tag/v0.0.1-1026)
+```sh
+sha256sum -c CHECKSUMS.sha256
+tar --zstd -xf xos-sdk-preview-2-linux-x86_64.tar.zst
+./xos-sdk-preview-2-linux-x86_64/xos-sdk --offline xos-sdk-smoke
+```
+
+想体验已发布的 XOS 镜像，从下方稳定发行开始。要参与开发，可直接跳到[从源码构建](#从源码构建)。
+
+## 稳定发行 0.0.2-1103
+
+[XylophoneOS Revival version 0.0.2-1103](https://github.com/Xiao-John/XylophoneOS/releases/tag/v0.0.2-1103)
+
+含 **Qt 6.8.3 静态工具链资产**（`…_qt6_static.tar.gz`）与完整用户态 SDK 开发包。
 
 下载 images 包和 SDK，安装 Python 3 与 QEMU 后：
 
@@ -25,26 +38,28 @@ dash。
 - 64 位内核、多任务、进程隔离、单核多线程与用户态 supervisor/files。
 - 可启动 install ISO；FAT32 工作盘、目录、编辑、保存和重启恢复。
 - xsh 与 dash：流水线、子 Shell、命令替换、Here-document、exec 和 Make。
-- 原生 GCC / G++、GNU Binutils、Make；XOS 内编译运行 C / C++。
+- 原生 `x86_64-elf-gcc` / `x86_64-elf-g++`、GNU Binutils、Make（命令带 `x86_64-elf-` 前缀）；XOS 内编译运行 C / C++。
 - CPython 3.14：交互终端、线程、JSON、zlib / gzip / ZIP 和离线 Python 包。
 - xypm 离线包管理与独立 C / C++ SDK。
 
-发行说明见 [0.0.1-1026](docs/releases/0.0.1-1026.md)，构建与验收证据见
+发行说明见 [0.0.2-1103](docs/releases/0.0.2-1103.md)，构建与验收证据见
 [docs/project_overview.md](docs/project_overview.md)。
-上一次发行 [0.0.1-1024](docs/releases/0.0.1-1024.md) 保留为历史版本。
+历史版本：[0.0.1-1026](docs/releases/0.0.1-1026.md)、[0.0.1-1024](docs/releases/0.0.1-1024.md)。
+发版流程见 [playbook](docs/releases/playbook.md)。
 
 ## 从源码构建
 
+开发前读 [开发纪律](docs/Discipline.md)、[当前状态](docs/state.md)和
+[项目宪法与当前登记](docs/xos_plan.md)。
+
 ```sh
-make build        # kernel、xos.img、file-backed/install ISO、SDK 与 manifest
+make build        # kernel、file-backed ISO（xos-install.iso）、SDK 与 manifest
 make dash         # 构建 dash
 make install-iso  # 构建带 dash payload 的 install ISO
 make license-audit
 make smoke        # 串行跑既有回归与许可材料检查
 make run          # 启动 install ISO（需要已有工作盘）
 make run_file     # 启动无 dash payload 的 file-backed ISO
-make run_iso      # 旧嵌入 kernel ISO，仅兼容
-make run_floppy   # 旧 1.44 MiB 软盘路径，仅兼容
 make disk         # 新建 FAT32 工作盘；dash 由 install ISO 安装
 make clean        # 只删除 build/（含验证产物）
 ```
@@ -52,11 +67,11 @@ make clean        # 只删除 build/（含验证产物）
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。
 
-## 系统能力
+## 稳定版系统能力
 
 BIOS 启动后进入 x86-64 C++ 内核：E820 物理页管理、异常处理、串口控制台、
 ring3 用户任务、每任务地址空间、PIT 抢占、IPC、用户故障隔离、资源回收，
-以及用户态 `sup> ` 监督终端。输入 `run` 启动演示任务，随后由 supervisor 接管。
+以及用户态 `xsh> ` 监督终端。输入 `run` 启动演示任务，随后由 supervisor 接管。
 
 - supervisor：`ps`、`kill`、`images`、`exec`、`spawn`、`wait`、`stats`、
   `elftest` 等；文件命令 `ls`、`cat`、`stat`、`rm`、`edit`、`sync`、
@@ -71,14 +86,15 @@ ring3 用户任务、每任务地址空间、PIT 抢占、IPC、用户故障隔�
 命令逐条说明见 [命令使用手册](docs/usage/index.md)，用户程序开发见
 [给朋友的快速开始](docs/friend_user_program_quickstart.md)。
 
-## 已知边界
+## 稳定版已知边界
 
-- 仅 BIOS/QEMU x86-64；UEFI、SMP、完整 POSIX、Qt 图形尚未完成。
+- 仅 BIOS/QEMU x86-64；UEFI、SMP、完整 POSIX 尚未完成；QML/Quick 未实现。
 - dash 不是完整 POSIX shell：后台/信号/终端语义仍有限。
 - CPython 没有安全熵、墙钟、socket/TLS、fork/subprocess 等完整 POSIX 能力。
 - xypm P2 写入事务/P3 仓库仍未完整交付；签名不等于沙箱。
 - 旧全量压力与部分历史回归未在本发行重跑；未跑项不会被写成通过。
-- Qt 是未来 GUI 主线，目前没有实现；见 [Qt 评估](docs/plans/qt.md)。
+- Qt 6.8.3 静态库**已随 0.0.2-1103 发行**（`qt6_static` 资产）；QML/Quick 未实现。见 [REDISTRIBUTION](src/ports/qt6/REDISTRIBUTION.md)
+  与 [许可证管理](docs/licensing.md)。
 
 ## 文档与许可
 

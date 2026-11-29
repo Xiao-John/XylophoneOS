@@ -15,15 +15,9 @@ public:
     ~session_transport() = default;
     virtual u64 authenticated_owner() const = 0;
     virtual i32 receive(u8* buffer, u32 capacity, u32& size) = 0;
-    virtual i32 receive_buffer(u8* message, u32 message_capacity, u32& message_size,
-                               u8* buffer, u32 buffer_capacity, u32& buffer_size) {
-        (void)buffer;
-        (void)buffer_capacity;
-        buffer_size = 0;
-        return receive(message, message_capacity, message_size);
-    }
     virtual i32 send(const u8* buffer, u32 size) = 0;
     virtual bool closed() const = 0;
+    virtual bool reply_drained() const = 0;
     virtual void close() {}
 };
 

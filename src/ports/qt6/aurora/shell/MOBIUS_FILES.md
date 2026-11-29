@@ -56,7 +56,7 @@ The ELF supports separate process test windows with `--file-peer` and `--notes-p
 
 The QPA timestamps input when the worker receives it rather than after a slow GUI paint, and forwards right-button release as a Qt context-menu event.
 
-Pure pointer motion is coalesced in Interactium's routed queue and again before QPA posts work to the GUI thread. Button and key transitions remain ordered. The cursor is drawn into a retained presentation buffer; pointer motion restores the previous cursor bounds from the retained scene and submits only the swept cursor rectangle. Window damage recomposes only those damaged regions. Per-input and per-frame UART diagnostics are off in normal builds; set XOS_QPA_TRACE=1 while building the Qt ELF to include them for debugging (trace output affects timing).
+The PS/2 queue coalesces trailing motion packets without discarding button or key transitions. Interactium recomposes damaged regions, including old and new cursor bounds, before blending the Mobius cursor. The Qt backend uses the upstream transactional tile protocol over named IPC; the old local batch buffer syscall is not used. Set XOS_QPA_TRACE=1 when building the Qt ELF to enable per-input and per-frame diagnostics (trace output affects timing).
 
 ## Context menu configuration
 

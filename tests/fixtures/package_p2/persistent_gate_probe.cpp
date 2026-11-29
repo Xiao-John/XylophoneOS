@@ -6,7 +6,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
     const char* const* argv = reinterpret_cast<const char* const*>(startup->argv);
     const char* mode = startup->argc > 1 ? argv[1] : "normal";
     if (sdk::equal(mode, "normal")) { sdk::print("GATE_NORMAL\n"); return 0; }
-    file::Client files;
+    file::client files;
     if (!files.init() || files.maintenance_acquire() != 0) { sdk::print("GATE_FAIL acquire\n"); return 1; }
     if (sdk::equal(mode, "keep")) { sdk::print("GATE_KEEP\n"); return 0; }
     if (sdk::equal(mode, "mark")) {
@@ -16,7 +16,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
         sdk::print("GATE_MARKED\n"); return 0;
     }
     if (!sdk::equal(mode, "clear")) { return 2; }
-    if (files.remove("/var/lib/xypm/transaction") != 0 || files.sync() != 0) {
+    if (files.remove_directory("/var/lib/xypm/transaction") != 0 || files.sync() != 0) {
         sdk::print("GATE_FAIL clear\n"); return 3;
     }
     sdk::print("GATE_CLEARED\n"); return 0;

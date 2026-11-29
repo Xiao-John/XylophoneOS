@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -26,6 +27,8 @@ p.add_argument('--payload', type=Path, required=True)
 p.add_argument('--report', type=Path, required=True)
 p.add_argument('--marker', default='[cppthread] thread mutex cond once retry TLS exception guard chrono=ok')
 p.add_argument('--argument', default='', choices=['', 'quota'])
+p.add_argument('--outcome', default='exited', choices=['exited', 'faulted'])
+p.add_argument('--code', default=0, type=int)
 a = p.parse_args()
 a.report.parent.mkdir(parents=True, exist_ok=True)
 report = {'status': 'FAILED', 'image_sha256': hashlib.sha256(a.image.read_bytes()).hexdigest(),
@@ -34,7 +37,7 @@ guest = None
 try:
     with tempfile.TemporaryDirectory(prefix='xos_qt_sdk_probe_') as tmp:
         disk = Path(tmp) / 'work.img'
-        image = Path(tmp) / 'boot.img'
+        image = Path(tmp) / ('boot' + a.image.suffix)
         shutil.copyfile(a.image, image)
         create_fat32(disk, 512)
         transfer(disk, 'mkdir', '/bin')
@@ -46,8 +49,9 @@ try:
         guest.expect_supervisor(trace=True, timeout=30)
         pump(guest, 1.5)
         before = resources(guest)
-        output = command(guest, 'exec-file /bin/cppthread.elf' + (' ' + a.argument if a.argument else ''), b'kind=exited code=', timeout=90)
-        assert b'kind=exited code=0' in output, output[-4000:]
+        output = command(guest, 'exec-file /bin/cppthread.elf' + (' ' + a.argument if a.argument else ''), b'kind=', timeout=90)
+        status = re.search(rb'kind=(exited|faulted) code=(-?[0-9]+)', output)
+        assert status and status[1] == a.outcome.encode() and int(status[2]) == a.code, output[-4000:]
         assert a.marker.encode() in output, output[-4000:]
         after = resources(guest)
         assert before == after, (before, after)

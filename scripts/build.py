@@ -8,10 +8,13 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 from toolchain import LOCK, TARGET, COMMON_FLAGS, X86_FLAGS, audit, tool, output
 from user_build import build_users
+from lwip_service_build import configuration as network_configuration, load_static_profile
+from dhcp_profile import load_dhcp_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -29,21 +32,126 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=BUILD)
+    parser.add_argument("--net-dns-probe", action="store_true",
+                        help="build an isolated Xsh diagnostic with the private resolver")
+    parser.add_argument("--net-dhcp-profile", type=Path,
+                        help="seal DHCP lease authority and application egress into an isolated installation")
+    parser.add_argument("--net-static-profile", type=Path,
+                        help="seal a static resolver and NIC selection into the installed system")
+    parser.add_argument("--quiet-demos-on-launch", action="store_true",
+                        help="stop boot demos before Xsh launches an external ELF unless demo keep was selected")
     parser.add_argument("--capacity-probe", action="store_true",
                         help="link a verified 5 MiB read-only section for the ISO capacity gate")
+    parser.add_argument("--terminal-supervisor-probe", action="store_true",
+                        help="build a dedicated test supervisor; requires an isolated output directory")
+    parser.add_argument("--ncurses-supervisor-probe", action="store_true",
+                        help="build a dedicated ncurses test supervisor; requires an isolated output directory")
     parser.add_argument("--clock-irq-probe", action="store_true",
                         help="link a test-only generic clock/IRQ audit command, excluded from default images")
     parser.add_argument("--gpu-dma-page-limit", type=int, default=512,
                         help="kernel VirtIO-GPU DMA page budget; low values are explicit fault profiles")
     parser.add_argument("--gpu-poll-limit", type=int, default=10000000,
                         help="bounded VirtIO-GPU completion polls; zero is an explicit timeout profile")
+    parser.add_argument("--vm1-probe", action="store_true", help="enable isolated VM1 test-only syscall 67")
+    parser.add_argument("--cow1-probe", action="store_true", help="enable isolated COW1 page-table self-check")
+    parser.add_argument("--eager-fork", action="store_true", help="use the eager-copy fork control profile")
+    parser.add_argument("--files-uncertain-probe", action="store_true",
+                        help="test-only post-commit Files OPEN/CLOSE reply loss; isolated output required")
+    parser.add_argument("--glibc-files-death-probe", action="store_true",
+                        help="test-only files self-exit trigger; requires an isolated output directory")
+    parser.add_argument("--files-private-storage-probe", action="store_true",
+                        help="test-only private storage on a formatted disposable work disk")
+    parser.add_argument("--files-private-client-probe", action="store_true",
+                        help="test-only boot delegation to a private slot client")
+    parser.add_argument("--pumpkin-durable-probe", action="store_true",
+                        help="test-only durable daemon over the private files lease")
+    parser.add_argument("--pumpkin-anchored-probe", action="store_true",
+                        help="headless developer test with an exclusive COM1 generation proxy")
+    parser.add_argument("--pumpkin-provisioning-store", action="store_true",
+                        help="explicit v2 private-region application/catalog transaction profile")
+    parser.add_argument("--pumpkin-native-login", action="store_true",
+                        help="exercise trusted credential delivery in the anchored developer profile")
+    parser.add_argument("--pumpkin-user-login", action="store_true",
+                        help="enable the private operator enrollment and login entry")
+    parser.add_argument("--pumpkin-deployment-realm",
+                        help="bind a unique installation realm to the explicit operator login image")
+    parser.add_argument("--pumpkin-mobius-elf", type=Path,
+                        help="bind the selected Mobius ELF into the private desktop login profile")
+    parser.add_argument("--pumpkin-user-resource", action="store_true",
+                        help="enable a sealed resource for the private operator login entry")
+    parser.add_argument("--pumpkin-named-resource-store", action="store_true",
+                        help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    if args.eager_fork and args.cow1_probe:
+        parser.error("select eager control or the opt-in COW1 probe, not both")
+    if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
+        parser.error("COW1 probe requires --vm1-probe and an isolated output directory")
     if not 1 <= args.gpu_dma_page_limit <= 4096 or not 0 <= args.gpu_poll_limit <= 100000000:
         parser.error("invalid VirtIO-GPU diagnostic budget")
     gpu_config = {"dma_page_limit": args.gpu_dma_page_limit, "poll_limit": args.gpu_poll_limit}
     BUILD = args.output_dir.resolve()
+    if args.net_dns_probe and (BUILD == ROOT / "build" or args.pumpkin_anchored_probe or
+                               args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
+        parser.error("--net-dns-probe requires an isolated output and the Xsh supervisor")
+    if args.net_static_profile and (BUILD == ROOT / "build" or args.net_dns_probe or
+                                    args.pumpkin_anchored_probe or args.terminal_supervisor_probe or
+                                    args.ncurses_supervisor_probe):
+        parser.error("--net-static-profile requires isolated output and the normal Xsh supervisor")
+    if args.net_dhcp_profile and (BUILD == ROOT / "build" or args.net_static_profile or args.net_dns_probe or
+                                  args.pumpkin_anchored_probe or args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
+        parser.error("--net-dhcp-profile requires isolated output and the normal Xsh supervisor")
+    try:
+        net_dhcp_profile = load_dhcp_profile(args.net_dhcp_profile) if args.net_dhcp_profile else None
+        net_static_profile = load_static_profile(args.net_static_profile) if args.net_static_profile else None
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if BUILD != ROOT / "build" and ROOT / "build" not in BUILD.parents:
         raise SystemExit("output directory must be build/ or one of its subdirectories")
+    if args.vm1_probe and BUILD == ROOT / "build":
+        parser.error("VM1 probe requires an isolated build subdirectory")
+    if args.files_uncertain_probe and BUILD == ROOT / "build":
+        parser.error("Files uncertainty probe requires an isolated build subdirectory")
+    if args.glibc_files_death_probe and BUILD == ROOT / "build":
+        parser.error("glibc files death probe requires an isolated build subdirectory")
+    private_profiles = (args.files_private_storage_probe, args.files_private_client_probe,
+                        args.pumpkin_durable_probe, args.pumpkin_anchored_probe)
+    if args.pumpkin_provisioning_store and (not args.pumpkin_anchored_probe or
+                                          args.pumpkin_named_resource_store or args.pumpkin_native_login):
+        parser.error("provisioning requires its dedicated anchored profile")
+    if args.pumpkin_native_login and not args.pumpkin_anchored_probe:
+        parser.error("native Pumpkin login requires the anchored developer profile")
+    if args.pumpkin_user_login and not args.pumpkin_native_login:
+        parser.error("operator login requires the native Pumpkin developer profile")
+    deployment = {}
+    if args.pumpkin_deployment_realm is not None:
+        if not args.pumpkin_user_login:
+            parser.error("a Pumpkin deployment realm requires the private operator login profile")
+        from pumpkin_generation_provider import deployment_realm
+
+        try:
+            deployment = {"pumpkin_deployment_realm": deployment_realm(args.pumpkin_deployment_realm).hex()}
+        except ValueError as error:
+            parser.error(str(error))
+    if args.pumpkin_mobius_elf is not None and not args.pumpkin_user_login:
+        parser.error("Pumpkin Mobius requires the private operator login profile")
+    if args.pumpkin_user_resource and not args.pumpkin_user_login:
+        parser.error("operator resource access requires the private Pumpkin login profile")
+    if args.pumpkin_named_resource_store and (not args.pumpkin_anchored_probe or
+                                             (args.pumpkin_native_login and not args.pumpkin_user_resource)):
+        parser.error("named resource storage requires the anchored replay or operator broker profile")
+    if any(private_profiles) and BUILD == ROOT / "build":
+        parser.error("files private storage probe requires an isolated build subdirectory")
+    if sum(private_profiles) > 1:
+        parser.error("select only one private storage test profile")
+    if args.pumpkin_anchored_probe and (args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
+        parser.error("the anchored probe owns the test supervisor and COM1")
+    if args.terminal_supervisor_probe and args.ncurses_supervisor_probe:
+        parser.error("select at most one test supervisor")
+    if args.quiet_demos_on_launch and (args.terminal_supervisor_probe or
+                                       args.ncurses_supervisor_probe or args.pumpkin_anchored_probe):
+        parser.error("--quiet-demos-on-launch requires the normal Xsh supervisor")
+    if (args.terminal_supervisor_probe or args.ncurses_supervisor_probe) and BUILD == ROOT / "build":
+        parser.error("terminal supervisor probe requires an isolated build subdirectory")
     if args.clean:
         # One fixed generated directory only. Never walk or clean the workspace.
         if BUILD.is_symlink():
@@ -86,22 +194,79 @@ def main():
     sources.extend(p for p in sorted((ROOT / "licenses").glob("*")) if p.is_file())
     for folder in ("src", "scripts", "tests", "config"):
         sources.extend(p for p in sorted((ROOT / folder).rglob("*"))
-                       if p.suffix in (".asm", ".s", ".sh", ".inc", ".py", ".cpp", ".hpp", ".c", ".h", ".ld", ".json", ".lldb"))
+                       if p.suffix in (".asm", ".s", ".sh", ".inc", ".py", ".cpp", ".hpp", ".c", ".h", ".ld", ".json", ".lldb", ".patch"))
     source_hashes = {str(p.relative_to(ROOT)): sha256(p.read_bytes()) for p in sources}
-    source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe, "clock_irq_probe": args.clock_irq_probe, "virtio_gpu": gpu_config}, sort_keys=True).encode())
+    desktop_metadata = {}
+    if args.pumpkin_mobius_elf is not None:
+        if not args.pumpkin_mobius_elf.is_file():
+            parser.error("select a regular Mobius ELF")
+        with args.pumpkin_mobius_elf.open("rb") as executable:
+            source = os.fstat(executable.fileno())
+            if not stat.S_ISREG(source.st_mode) or not 64 <= source.st_size < 2**32:
+                parser.error("select a regular Mobius ELF within the file protocol size")
+            if executable.read(6) != b"\x7fELF\x02\x01":
+                parser.error("select a little-endian ELF64 Mobius executable")
+            executable.seek(0)
+            digest = hashlib.file_digest(executable, "sha256").hexdigest()
+            final = os.fstat(executable.fileno())
+            if (source.st_size, source.st_mtime_ns, source.st_ctime_ns) != (
+                    final.st_size, final.st_mtime_ns, final.st_ctime_ns):
+                parser.error("Mobius executable changed during binding")
+        desktop_metadata = {"pumpkin_mobius_executable": {"sha256": digest, "bytes": source.st_size}}
+        code = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(digest))
+        (BUILD / "pumpkin_desktop_binding.hpp").write_text(
+            f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
+            f"{{{{{code}}}, {source.st_size}u}};\n")
+    source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
+                                      "terminal_supervisor_probe": args.terminal_supervisor_probe,
+                                      "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
+                                      "clock_irq_probe": args.clock_irq_probe, "vm1_probe": args.vm1_probe,
+                                      "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
+                                      "glibc_files_death_probe": args.glibc_files_death_probe,
+                                      "files_uncertain_probe": args.files_uncertain_probe,
+                                      "files_private_storage_probe": args.files_private_storage_probe,
+                                      "files_private_client_probe": args.files_private_client_probe,
+                                      "pumpkin_durable_probe": args.pumpkin_durable_probe,
+                                      **({"pumpkin_anchored_probe": True} if args.pumpkin_anchored_probe else {}),
+                                      **({"pumpkin_native_login": True} if args.pumpkin_native_login else {}),
+                                      **({"pumpkin_user_login": True, "pumpkin_operator_protocol": 2}
+                                         if args.pumpkin_user_login else {}),
+                                      **deployment, **desktop_metadata,
+                                      **({"pumpkin_user_resource": True} if args.pumpkin_user_resource else {}),
+                                      **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
+                                      **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
+                                      **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
+                                      "virtio_gpu": gpu_config,
+                                      "network_service": network_configuration(ROOT, args.net_dns_probe, net_static_profile, net_dhcp_profile)}, sort_keys=True).encode())
     build_id = source_digest[:16]
     eggs = int(TARGET["easter_eggs"])
     (BUILD / "build_info.inc").write_text(
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
-        f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n')
+        f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n')
     commands = []
 
     def run(command):
         commands.append(command)
         subprocess.run(command, check=True)
 
-    user_artifacts = build_users(ROOT, BUILD, nasm, run, build_id)
+    user_artifacts = build_users(ROOT, BUILD, nasm, run, build_id, args.terminal_supervisor_probe,
+                                 args.ncurses_supervisor_probe,
+                                 glibc_files_death_probe=args.glibc_files_death_probe,
+                                 files_uncertain_probe=args.files_uncertain_probe,
+                                 files_private_storage_probe=args.files_private_storage_probe,
+                                 files_private_client_probe=args.files_private_client_probe,
+                                 pumpkin_durable_probe=args.pumpkin_durable_probe,
+                                 pumpkin_anchored_probe=args.pumpkin_anchored_probe,
+                                 pumpkin_native_login=args.pumpkin_native_login,
+                                 pumpkin_user_login=args.pumpkin_user_login,
+                                 pumpkin_deployment_realm=deployment.get("pumpkin_deployment_realm"),
+                                 pumpkin_mobius=bool(desktop_metadata),
+                                 pumpkin_user_resource=args.pumpkin_user_resource,
+                                 pumpkin_named_resource_store=args.pumpkin_named_resource_store,
+                                 pumpkin_provisioning_store=args.pumpkin_provisioning_store,
+                                 quiet_demos_on_launch=args.quiet_demos_on_launch,
+                                 net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile)
     user_programs = ("heartbeat", "spinner", "receiver", "sender", "probe", "quitter")
     header = ["#pragma once", "#include <xos/types.hpp>", "namespace xos::user_blobs {"]
     for name in user_programs:
@@ -188,7 +353,7 @@ def main():
     }
     (BUILD / "kernel_layout.inc").write_text("".join(
         f"%define {name} {value}\n" for name, value in layout.items()))
-    for name in ("boot_sector", "stage_two", "kernel_loader"):
+    for name in ("boot_sector", "stage_two"):
         run([
             # bin + ORG resolves absolute references for 16/32-bit mode transitions.
             nasm, "-f", "bin", "-Wall", "-Wno-reloc-abs-word",
@@ -212,35 +377,18 @@ def main():
     boot = (BUILD / "boot_sector.bin").read_bytes()
     if len(boot) != SECTOR_SIZE or boot[-2:] != b"\x55\xaa":
         raise SystemExit("Invalid boot sector size/signature")
-    legacy_available = len(raw_kernel) <= 512 * 1024 and symbols["kernel_end"] <= 0x400000
-    legacy_stages = [("stage_two", "real_mode.img")]
-    if legacy_available:
-        legacy_stages.append(("kernel_loader", "xos.img"))
-    for stage_name, image_name in legacy_stages:
-        stage = (BUILD / f"{stage_name}.bin").read_bytes()
-        if not 6 <= len(stage) <= STAGE_TWO_SECTORS * SECTOR_SIZE:
-            raise SystemExit(f"{stage_name} must fit in the 16-sector window")
-        if stage[0] != 0xeb or stage[2:6] != b"XOS2":
-            raise SystemExit(f"Invalid {stage_name} entry/header")
-        image = bytearray(IMAGE_SIZE)
-        image[:SECTOR_SIZE] = boot
-        image[SECTOR_SIZE:SECTOR_SIZE + len(stage)] = stage
-        if image_name == "xos.img":
-            offset = (1 + STAGE_TWO_SECTORS) * SECTOR_SIZE
-            image[offset:offset + len(raw_kernel)] = raw_kernel
-        temporary = BUILD / (image_name + ".tmp")
-        temporary.write_bytes(image)
-        temporary.replace(BUILD / image_name)
-    if legacy_available:
-        run([sys.executable, str(ROOT / "scripts/make_iso.py"),
-             "--boot", str(BUILD / "boot_sector_iso.bin"),
-             "--loader", str(BUILD / "kernel_loader_iso.bin"),
-             "--kernel", str(BUILD / "kernel.bin"),
-             "--output", str(BUILD / "xos.iso")])
-    else:
-        # Never leave a stale small-kernel legacy image beside a large ISO build.
-        for name in ("xos.img", "xos.iso"):
-            (BUILD / name).unlink(missing_ok=True)
+    # Retained 16-bit exercise image: boot sector plus stage two only.
+    stage = (BUILD / "stage_two.bin").read_bytes()
+    if not 6 <= len(stage) <= STAGE_TWO_SECTORS * SECTOR_SIZE:
+        raise SystemExit("stage_two must fit in the 16-sector window")
+    if stage[0] != 0xeb or stage[2:6] != b"XOS2":
+        raise SystemExit("Invalid stage_two entry/header")
+    image = bytearray(IMAGE_SIZE)
+    image[:SECTOR_SIZE] = boot
+    image[SECTOR_SIZE:SECTOR_SIZE + len(stage)] = stage
+    temporary = BUILD / "real_mode.img.tmp"
+    temporary.write_bytes(image)
+    temporary.replace(BUILD / "real_mode.img")
     empty = BUILD / "empty.bin"
     empty.write_bytes(b"")
     run([sys.executable, str(ROOT / "scripts/make_iso.py"),
@@ -257,17 +405,31 @@ def main():
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, check=True)
         (BUILD / name).write_text(result.stdout)
-    artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel_loader.bin", "kernel.elf",
+    artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf",
                       "kernel.bin", "boot_sector_iso.bin", "kernel_loader_iso.bin", "kernel_loader_iso_file.bin",
                       "xos-install.iso", "real_mode.img", *user_artifacts]
-    if legacy_available:
-        artifact_names.extend(("xos.img", "xos.iso"))
     artifact_names.extend(str(path.relative_to(BUILD)) for path in sorted((BUILD / "sdk").rglob("*"))
                           if path.is_file())
     manifest = {
         "build_id": build_id,
         "version": (ROOT / "VERSION").read_text().strip(), "source_sha256": source_digest,
-        "capacity_probe": args.capacity_probe, "clock_irq_probe": args.clock_irq_probe, "virtio_gpu": gpu_config, "legacy_images_available": legacy_available,
+        "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
+        "capacity_probe": args.capacity_probe, "terminal_supervisor_probe": args.terminal_supervisor_probe,
+        "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
+        "glibc_files_death_probe": args.glibc_files_death_probe,
+        "files_uncertain_probe": args.files_uncertain_probe,
+        "files_private_storage_probe": args.files_private_storage_probe,
+        "files_private_client_probe": args.files_private_client_probe,
+        "pumpkin_durable_probe": args.pumpkin_durable_probe,
+        **({"pumpkin_anchored_probe": True} if args.pumpkin_anchored_probe else {}),
+        **({"pumpkin_native_login": True} if args.pumpkin_native_login else {}),
+        **({"pumpkin_user_login": True, "pumpkin_operator_protocol": 2} if args.pumpkin_user_login else {}),
+        **deployment, **desktop_metadata,
+        **({"pumpkin_user_resource": True} if args.pumpkin_user_resource else {}),
+        **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
+        **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
+        **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
+        "clock_irq_probe": args.clock_irq_probe, "virtio_gpu": gpu_config,
         "sources": source_hashes,
         "sdk_directories": [p.relative_to(BUILD / "sdk").as_posix()
                             for p in sorted((BUILD / "sdk").rglob("*")) if p.is_dir()],
@@ -281,7 +443,7 @@ def main():
         },
     }
     (BUILD / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"Built xos-install.iso + real_mode.img | {build_id} | kernel {len(raw_kernel)} bytes | legacy={legacy_available}")
+    print(f"Built xos-install.iso + real_mode.img | {build_id} | kernel {len(raw_kernel)} bytes")
 
 
 if __name__ == "__main__":

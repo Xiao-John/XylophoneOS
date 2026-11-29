@@ -180,7 +180,7 @@ void write(u64 offset,const u8* bytes,u64 length){
 bool present(display_rect rect){
  if(!available() || !valid_rect(rect))return false;
  if(!update(1,rect)){ready=false;log("present_failed");release();return false;}
- return true;
+ format::text("[virtio-gpu-frame] x=");format::decimal(rect.x);format::text(" y=");format::decimal(rect.y);format::text(" w=");format::decimal(rect.width);format::text(" h=");format::decimal(rect.height);format::text(" requests=");format::decimal(requests);format::text(" completed=");format::decimal(completions);format::text("\r\n");return true;
 }
 bool self_test(){
  if(!available()){log("selftest unavailable");return false;}

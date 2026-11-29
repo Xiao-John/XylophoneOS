@@ -133,7 +133,6 @@ Key mapKey(xos::u32 code, xos::u32 mods) {
             (mods&6)?QString():QString(QChar::fromLatin1(ch))};
 }
 std::atomic<xos::u64> pauseUntil{0};
-xos::u8 packed_frame[xos::ipc_buffer_max_bytes];
 
 class interactium_connection {
     xos::ipc_channel channel_{};
@@ -147,13 +146,11 @@ class interactium_connection {
                       const void* payload, xos::u32 payload_length,
                       const xos::u8* data, xos::u32 data_length,
                       xos::interactium::wire_header& reply, xos::u8 (&reply_payload)[N],
-                      xos::u32& reply_length, bool hello = false,
-                      const void* bulk_buffer = nullptr, xos::u64 bulk_length = 0) {
+                      xos::u32& reply_length, bool hello = false) {
         using namespace xos;
         using namespace xos::interactium;
         const u64 total = sizeof(wire_header) + u64(payload_length) + data_length;
-        if (total > process_pipe_bytes || (payload_length && !payload) || (data_length && !data) ||
-            (bulk_length && (!bulk_buffer || bulk_length > ipc_buffer_max_bytes)))
+        if (total > process_pipe_bytes || (payload_length && !payload) || (data_length && !data))
             return process_error_invalid;
         QMutexLocker lock(&transaction_);
         alignas(8) u8 request[process_pipe_bytes]{};
@@ -167,8 +164,7 @@ class interactium_connection {
         for (u32 i = 0; i < data_length; ++i)
             out[sizeof(header) + payload_length + i] = data[i];
         if (sdk::ipc_wait(channel_.send, ipc_wait_mode::send) != 0 ||
-            (bulk_length ? sdk::ipc_send_buffer(channel_.send, request, total, bulk_buffer, bulk_length)
-                         : sdk::ipc_send(channel_.send, request, total)) != 0 ||
+            sdk::ipc_send(channel_.send, request, total) != 0 ||
             sdk::ipc_wait(channel_.receive, ipc_wait_mode::receive) != 0) return process_error_state;
         alignas(8) u8 response[process_pipe_bytes]{};
         const i64 received = sdk::ipc_recv(channel_.receive, response, sizeof(response));
@@ -185,15 +181,14 @@ class interactium_connection {
     }
 
     xos::i64 status_call(xos::interactium::message_type type, xos::u64 object,
-                         const void* payload, xos::u32 length,
-                         const void* bulk_buffer = nullptr, xos::u64 bulk_length = 0) {
+                         const void* payload, xos::u32 length) {
         using namespace xos;
         using namespace xos::interactium;
         wire_header reply{};
         u8 body[sizeof(input_payload)]{};
         u32 body_length = 0;
         const i64 rc = exchange(type, object, payload, length, nullptr, 0,
-                                reply, body, body_length, false, bulk_buffer, bulk_length);
+                                reply, body, body_length);
         if (rc != 0) return rc;
         if (reply.type != message_type::ack || body_length != sizeof(status_payload))
             return process_error_invalid;
@@ -258,7 +253,7 @@ public:
         status_payload status{};
         for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
         id = reply.object;
-        return id != 0 ? status.result : process_error_invalid;
+        return status.result != 0 ? status.result : (id != 0 ? 0 : process_error_invalid);
     }
     xos::i64 configure(xos::u64 id, const QRect& geometry, bool visible) {
         const xos::interactium::configure_payload payload{0, geometry.x(), geometry.y(),
@@ -295,10 +290,6 @@ public:
     xos::i64 commit_frame(xos::u64 id, xos::u64 serial) {
         const xos::interactium::commit_payload commit{serial, 0, 0};
         return status_call(xos::interactium::message_type::commit_frame, id, &commit, sizeof(commit));
-    }
-    xos::i64 frame_batch(xos::u64 id, const xos::interactium::frame_batch_payload& batch,
-                         const void* pixels, xos::u64 length) {
-        return status_call(xos::interactium::message_type::frame_batch, id, &batch, sizeof(batch), pixels, length);
     }
     xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
         using namespace xos;
@@ -524,7 +515,8 @@ public:
         if(connected) (void)client_->destroy_window(id_);
         connected=false;
         delivery.reset();
-        std::printf("[qpa] interactium-window-destroyed\n");
+        std::printf(last ? "[qpa] interactium-window-destroyed input-thread-joined\n"
+                         : "[qpa] interactium-window-destroyed\n");
     }
     void setGeometry(const QRect& requested) override {
         if(requested.width()<=0 || requested.height()<=0 || requested.width()>800 || requested.height()>600)
@@ -543,8 +535,9 @@ public:
         if(connected && client_->configure(id_,geometry(),v)!=0)
             qWarning("XOS QPA: Interactium visibility update failed");
         if(v && client_->focus(id_)!=0) qWarning("XOS QPA: Interactium focus failed");
-        WSI::handleFocusWindowChanged(v?QPlatformWindow::window():nullptr);
-        WSI::handleExposeEvent(QPlatformWindow::window(),v?QRegion(geometry()):QRegion());
+        if(v || QGuiApplication::focusWindow()==QPlatformWindow::window())
+            WSI::handleFocusWindowChanged(v?QPlatformWindow::window():nullptr);
+        WSI::handleExposeEvent(QPlatformWindow::window(),v?QRegion(QRect(QPoint(),geometry().size())):QRegion());
     }
     bool isExposed() const override { return visible; }
     void requestActivateWindow() override {
@@ -554,28 +547,36 @@ public:
         using namespace xos;
         using namespace xos::interactium;
         if(!connected) return process_error_state;
-        if(region.isEmpty()) return 0;
         const auto serial=++frame_serial_;
-        QRegion clipped=region.intersected(image.rect());
-        if(clipped.rectCount()>int(max_dirty_rects)) clipped=QRegion(image.rect());
-        frame_batch_payload batch{};
-        batch.frame={serial,u32(image.width()),u32(image.height()),
-                     u32(image.bytesPerLine()),pixel_format::argb8888_premultiplied,
-                     u64(image.sizeInBytes())};
-        u64 packed_size=0;
-        for(const QRect& rect:clipped) {
-            if(rect.isEmpty()) continue;
-            const auto index=batch.dirty_rect_count++;
-            batch.dirty_rects[index]={u32(rect.x()),u32(rect.y()),u32(rect.width()),u32(rect.height())};
-            const u64 bytes=u64(rect.width())*rect.height()*4;
-            if(bytes>sizeof(packed_frame)-packed_size) return process_error_invalid;
-            for(int row=0;row<rect.height();++row)
-                std::memcpy(packed_frame+packed_size+u64(row)*rect.width()*4,
-                            image.constScanLine(rect.y()+row)+rect.x()*4,rect.width()*4);
-            packed_size+=bytes;
+        const frame_payload frame{serial,u32(image.width()),u32(image.height()),
+                                  u32(image.bytesPerLine()),pixel_format::argb8888_premultiplied,
+                                  u64(image.sizeInBytes())};
+        auto rc=client_->begin_frame(id_,frame);
+        if(rc) return rc;
+        u8 packed[4008];
+        for(const QRect& rect:region) {
+            for(int y=rect.y();y<rect.y()+rect.height();) {
+                const int tile_width=qMin(rect.width(),1002);
+                const int tile_height=qMax(1,qMin(rect.y()+rect.height()-y,4008/(tile_width*4)));
+                for(int x=rect.x();x<rect.x()+rect.width();) {
+                    const int width=qMin(tile_width,rect.x()+rect.width()-x);
+                    const int height=qMin(tile_height,rect.y()+rect.height()-y);
+                    const auto bytes=u32(width*height*4);
+                    for(int row=0;row<height;++row) {
+                        const auto* source=image.constScanLine(y+row)+x*4;
+                        for(int column=0;column<width*4;++column)
+                            packed[row*width*4+column]=source[column];
+                    }
+                    const tile_payload tile{serial,u32(x),u32(y),u32(width),u32(height),
+                        u32(y*image.bytesPerLine()+x*4),bytes,0};
+                    rc=client_->write_tile(id_,tile,packed,bytes);
+                    if(rc) return rc;
+                    x+=width;
+                }
+                y+=tile_height;
+            }
         }
-        if(!batch.dirty_rect_count) return 0;
-        return client_->frame_batch(id_,batch,packed_frame,packed_size);
+        return client_->commit_frame(id_,serial);
     }
 };
 class backing_store final : public QPlatformBackingStore {
@@ -599,12 +600,12 @@ public:
         if(!offset.isNull() || w!=window()) qFatal("XOS QPA: child/offset flush unsupported");
         auto *platform=static_cast<::window*>(w->handle());
         const QRegion clipped=region.intersected(image.rect());
-#ifdef XOS_QPA_TRACE
+#ifndef XOS_QPA_QUIET_FRAMES
         const auto begin=xos::thread::clock();
 #endif
         const auto rc=platform->flush(image,clipped);
         if(rc) { qWarning("XOS QPA: Interactium frame commit failed (%lld)",(long long)rc); QCoreApplication::exit(72); return; }
-#ifdef XOS_QPA_TRACE
+#ifndef XOS_QPA_QUIET_FRAMES
         std::printf("[qpa-frame] rects=%d stride=%d ns=%llu\n",clipped.rectCount(),image.bytesPerLine(),
             (unsigned long long)(xos::thread::clock()-begin));
 #endif

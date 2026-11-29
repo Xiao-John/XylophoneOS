@@ -2,11 +2,55 @@
 src/ports/qt6/licenses/ZLIB-LICENSE whitespace=-blank-at-eof
 src/ports/qt6/licenses/Zlib.txt whitespace=-blank-at-eof
 # Unified patch context lines require a leading space, including blank context.
-src/ports/qt6/patches/*.patch whitespace=-blank-at-eol
+src/ports/qt6/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
+# Unified patch context preserves upstream tab indentation after its prefix.
+src/ports/newlib/patches/*.patch whitespace=-space-before-tab
+# glibc unified patches preserve blank and tab-indented upstream context.
+src/ports/glibc/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
+# Report indexes bind exact historical bytes, including JSON and text files.
+# Disable checkout and check-in newline conversion for every frozen report.
+docs/reports/** -text
+# Conversion ledgers and the two GCC build receipts are also byte-indexed.
+docs/evidence_exports/** -text
+src/ports/gcc/e08_5_abi_build_report.json -text
+src/ports/gcc/e08_5_target_runtime_manifest.json -text
+# These migrated host documents are referenced by exact-byte conversion ledgers.
+docs/work_log/0063_input_edit_design.md -text
+docs/work_log/0064_input_edit_first_stage.md -text
+docs/work_log/0075_ncursesw_preliminary_gaps.md -text
+docs/work_log/0076_utf8_link_probe.md -text
+docs/work_log/0077_full_remote_integration.md -text
+docs/work_log/0080_fb0_fault_bundle.md -text
+docs/work_log/0082_network_device_abi_claim.md -text
+docs/work_log/0096_browser_review_fixes.md -text
+docs/work_log/0099_probe_branch_reconciliation.md -text
+docs/work_log/0144_webengine_port_plan_and_c31.md -text
+# Freeze every modern-app evidence byte; evidence_index.json receipts hash all 138 files.
+docs/reports/modern_apps_20261029/** -text
 # Freeze compatibility CSV bytes exactly; csv.writer emits CRLF and receipts hash it.
 docs/reports/modern_apps_20261029/*_matrix.csv -text whitespace=cr-at-eol
 # Preserve the dependency's original license whitespace verbatim.
 licenses/modern_apps/defusedxml_LICENSE -whitespace
-# Frozen serial captures keep their original trailing prompt whitespace.
-docs/reports/aurora_sdk_review_20261030/runs/semantics-dash/serial.log whitespace=-blank-at-eol
-docs/reports/aurora_sdk_review_20261030/runs/semantics-xsh/serial.log whitespace=-blank-at-eol
+# These frozen guest logs contain mixed line endings and trailing prompt spaces.
+# Preserve their exact bytes so the original evidence indexes remain valid.
+docs/reports/aurora_sdk_review_20261030/runs/**/serial.log -text whitespace=-blank-at-eol,cr-at-eol
+docs/reports/net_clock_irq_split_20261030/runs/**/*.log -text whitespace=-blank-at-eol,cr-at-eol
+
+# The pinned liteHTML unified diff preserves upstream tab/blank context bytes.
+src/ports/aurora_browser/patches/*.patch whitespace=-blank-at-eol,-space-before-tab
+
+# Diagnostic unified diffs retain the required leading space on blank context.
+docs/reports/ssg_p3c_engine_neutral_20261031/*.patch whitespace=-blank-at-eol,-space-before-tab
+
+# DHCP unified patch keeps the required prefix on empty upstream context.
+src/ports/lwip/patches/0005_dhcp_absolute_authority.patch whitespace=-blank-at-eol
+
+# Preserve exact serial/diagnostic output from the DHCP qualification.
+docs/reports/p0_dhcp_service_20261128/*.log whitespace=-blank-at-eol,cr-at-eol
+
+# GNU patches retain upstream blank/tab context after the unified-diff prefix.
+src/ports/gnulib/config_sub_xos.patch whitespace=-blank-at-eol,-space-before-tab
+src/ports/gnulib/no_signal_xos.patch whitespace=-blank-at-eol,-space-before-tab
+src/ports/gzip/patches/0001_xos_profile.patch whitespace=-blank-at-eol,-space-before-tab
+# Preserve this qualification's exact mixed-newline serial and final prompt.
+docs/reports/gnulib_gzip_20261128/serial.log whitespace=-blank-at-eol,cr-at-eol

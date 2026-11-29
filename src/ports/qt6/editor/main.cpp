@@ -2,6 +2,10 @@
 #include "safe_file.hpp"
 #include "../aurora/aurora.hpp"
 #include "../aurora/style.hpp"
+#include "../aurora/ssg.hpp"
+#include "../aurora/ssg_pipe_provider.hpp"
+#include <QtCore/QJsonDocument>
+#include <memory>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QPushButton>
@@ -20,6 +24,9 @@
 #include <QtWidgets/QScrollBar>
 #include <QtCore/QTimer>
 #include <QtCore/QtPlugin>
+#ifdef XOS_SSG_TEST_CONTROLS
+#include <QtCore/QCryptographicHash>
+#endif
 #include <xos/thread_core.hpp>
 #include <cstdio>
 Q_IMPORT_PLUGIN(QXosIntegrationPlugin)
@@ -32,6 +39,14 @@ class note_highlight final : public QSyntaxHighlighter {
 public:explicit note_highlight(QTextDocument *doc):QSyntaxHighlighter(doc){}
 };
 class editor final : public aurora::canvas {
+    std::unique_ptr<aurora::qt_scene> scene;
+    std::unique_ptr<aurora::pipe_provider> pipe_provider;
+    quint64 previous_scene=0;
+    QString previous_epoch;
+    void dump_scene(){if(!scene)return;const auto snapshot=scene->snapshot(false,"document");
+        std::printf("SSG_NOTES_SNAPSHOT %s\n",QJsonDocument(snapshot).toJson(QJsonDocument::Compact).constData());
+        std::printf("SSG_NOTES_DIFF %s\n",QJsonDocument(scene->diff(previous_scene,previous_epoch)).toJson(QJsonDocument::Compact).constData());
+        previous_scene=snapshot["sceneVersion"].toString().toULongLong();previous_epoch=snapshot["sourceEpoch"].toString();}
     QLineEdit *path;
     QPlainTextEdit *text;
     QLabel *status,*fileTitle,*sideFile,*position;
@@ -48,8 +63,8 @@ class editor final : public aurora::canvas {
         return bytes;
     }
     void logPoint(const char *name,QWidget *w) {const auto p=w->mapToGlobal(w->rect().center());std::printf("EDITOR_POINT %s=%d,%d\n",name,p.x(),p.y());}
-    void fileLabel() {
-        const auto name=path->text().section('/',-1);
+    void fileLabel(const QString &file) {
+        const auto name=file.section('/',-1);
         sideFile->setText(sideFile->fontMetrics().elidedText(name,Qt::ElideMiddle,140));
         fileTitle->setText(fileTitle->fontMetrics().elidedText("LOCAL / "+name.toUpper(),Qt::ElideMiddle,460));
     }
@@ -68,24 +83,24 @@ class editor final : public aurora::canvas {
         // QTextDocument normalizes some Unicode separators; reject loss before loading.
         QTextDocument check;check.setPlainText(normalized);
         if(check.toPlainText()!=normalized){message("Open refused: unsupported Unicode paragraph separators");return;}
-        fileLabel();
+        fileLabel(path->text());
         loading=true;bom=hasBom;crlf=windows;original=bytes;loadedPath=path->text();
         text->setPlainText(normalized);text->document()->setModified(false);loading=false;uncertain=false;
         message(QString("Opened %1 bytes; UTF-8%2%3").arg(bytes.size()).arg(bom?" BOM":"").arg(crlf?" CRLF":" LF"));
         std::printf("EDITOR_OPEN_OK bytes=%lld\n",(long long)bytes.size());text->setFocus();
     }
-    bool saveFile() {
+    bool saveFile(const QString &target) {
         if(uncertain){message("Save blocked: prior commit outcome unknown; recover first");return false;}
         const auto bytes=encode();
         // Detect changes since load before replacing an existing file. This is a
         // consumer check, not a filesystem CAS or a concurrent-writer guarantee.
-        if(path->text()==loadedPath) {
+        if(target==loadedPath) {
             QByteArray current;QString error;
             if(!xos_editor::read(loadedPath,current,error) || current!=original){message("Save refused: file changed or cannot be read; keep buffer");return false;}
         }
-        const auto result=xos_editor::save(path->text(),bytes);
+        const auto result=xos_editor::save(target,bytes);
         uncertain=result.unknown;message(result.message);
-        if(result.saved){fileLabel();original=bytes;loadedPath=path->text();text->document()->setModified(false);}
+        if(result.saved){fileLabel(target);original=bytes;loadedPath=target;text->document()->setModified(false);}
         return result.saved;
     }
     void request(Pending action) {
@@ -108,7 +123,7 @@ protected:
     }
     void closeEvent(QCloseEvent *event) override {event->ignore();request(Pending::Quit);}
 public:
-    explicit editor(QString initial) {
+    explicit editor(QString initial,bool ssg_probe=false,QString pipe_instance={},bool pipe_text=false) {
         setWindowTitle("Xylophone Notes — Aurora Glass");
         setStyleSheet("QLabel { color: #becce2; background: transparent; } QLineEdit { background: rgba(9,20,40,120); color: #e0eafa; border: 1px solid rgba(180,207,243,35); border-radius: 10px; padding: 6px 10px; selection-background-color: #536eb7; } QLineEdit:focus { border-color: #8abddf; } QPlainTextEdit { color: #dce4f3; background: transparent; border: 0; selection-background-color: #4a5e9d; selection-color: #ffffff; } QScrollBar:vertical { background: transparent; width: 7px; margin: 6px 0; } QScrollBar::handle:vertical { background: #52627e; border-radius: 3px; min-height: 28px; } QScrollBar::handle:vertical:hover { background: #8299bf; } QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height: 0px; } QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical { background: transparent; } QScrollBar:horizontal { background: transparent; height: 7px; } QScrollBar::handle:horizontal { background: #52627e; min-width: 28px; border-radius: 3px; } QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal { width: 0; }");
         auto *shell=new QHBoxLayout(this);shell->setContentsMargins(32,32,32,32);shell->setSpacing(32);
@@ -136,32 +151,95 @@ public:
         status=new QLabel("New document · Local files only");status->setTextFormat(Qt::PlainText);status->setStyleSheet("color: #a8c7c6; font-size: 10px;");status->setWordWrap(true);body->addWidget(status);
         connect(text,&QPlainTextEdit::cursorPositionChanged,this,[this]{const auto c=text->textCursor();position->setText(QString("Ln %1, Col %2  ·  %3 characters  ·  UTF-8%4").arg(c.blockNumber()+1).arg(c.positionInBlock()+1).arg(text->document()->characterCount()-1).arg(crlf?" CRLF":" LF"));});
         connect(open,&QPushButton::clicked,this,[this]{request(Pending::Open);});
-        connect(save,&QPushButton::clicked,this,[this]{saveFile();});
+        connect(save,&QPushButton::clicked,this,[this]{saveFile(path->text());});
         connect(quit,&QPushButton::clicked,this,[this]{request(Pending::Quit);});
-        connect(keep,&QPushButton::clicked,this,[this]{if(saveFile()) perform(pending);});
+        connect(keep,&QPushButton::clicked,this,[this]{
+            // During Open, the path field names the next document, not the save target.
+            const auto target=pending==Pending::Open?loadedPath:path->text();
+            if(pending==Pending::Open && target.isEmpty()){message("Cancel and save the new document before opening another path");return;}
+            if(saveFile(target))perform(pending);
+        });
         connect(discard,&QPushButton::clicked,this,[this]{perform(pending);});
         connect(cancel,&QPushButton::clicked,this,[this]{pending=Pending::None;confirmation->hide();text->setFocus();});
         auto shortcut=[this](QKeySequence seq,auto callback){auto *s=new QShortcut(seq,this);connect(s,&QShortcut::activated,this,callback);};
-        shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{saveFile();});
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{saveFile(path->text());});
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_O),[this]{path->setFocus();path->selectAll();});
         shortcut(QKeySequence(Qt::Key_Escape),[this]{request(Pending::Quit);});
         connect(path,&QLineEdit::returnPressed,this,[this]{request(Pending::Open);});
         connect(text,&QPlainTextEdit::textChanged,this,[this]{if(!loading){message("Modified — not saved");std::printf("EDITOR_CHANGE characters=%d\n",text->document()->characterCount()-1);}});
         connect(text,&QPlainTextEdit::selectionChanged,this,[this]{std::printf("EDITOR_SELECTION start=%d end=%d\n",text->textCursor().selectionStart(),text->textCursor().selectionEnd());});
-        setGeometry(QApplication::primaryScreen()->geometry());showFullScreen();
+        if(ssg_probe){scene=std::make_unique<aurora::qt_scene>(this);scene->host_allow_observation(true);
+            shortcut(QKeySequence(Qt::CTRL|Qt::Key_I),[this]{dump_scene();});}
+        setGeometry(QApplication::primaryScreen()->geometry());
+        // Explicit session-only observation can keep this real document and
+        // widget tree alive without taking the single exclusive surface.
+        bool hidden_session=!pipe_instance.isEmpty() && qApp->arguments().contains("--ssg-session-hidden");
+#ifdef XOS_SSG_TEST_CONTROLS
+        // The current display has one exclusive surface. This separate test
+        // executable may keep the actual Notes widget tree hidden for IPC
+        // qualification; it receives no display input in that mode.
+        hidden_session=hidden_session || (!pipe_instance.isEmpty() && qApp->arguments().contains("--ssg-hidden-test"));
+#endif
+        if(!hidden_session)showFullScreen();
+        else std::printf("SSG_NOTES_SESSION_HIDDEN no_surface=1 no_input=1\n");
         if(!initial.isEmpty()) openFile();text->setFocus();
+        if(!pipe_instance.isEmpty()){
+            if(!scene)scene=std::make_unique<aurora::qt_scene>(this);
+            scene->host_allow_observation(pipe_text);
+            pipe_provider=std::make_unique<aurora::pipe_provider>(*scene,pipe_instance);
+            pipe_provider->start();
+            std::printf("SSG_PROVIDER_READY pid=%llu instance=%s text=%d\n",(unsigned long long)xos::sdk::pid(),pipe_instance.toUtf8().constData(),int(pipe_text));
+        }
+#ifdef XOS_SSG_TEST_CONTROLS
+        // Present only in the separately compiled synthetic-test executable.
+        // These owner-side shortcuts are not exposed through the consumer pipe.
+        auto diagnostic=[this]{const auto value=text->toPlainText();
+            const auto digest=QCryptographicHash::hash(value.toUtf8(),QCryptographicHash::Sha256).toHex();
+            std::printf("SSG_TEST_OWNER_DOCUMENT units=%d sha256=%s\n",value.size(),digest.constData());};
+        connect(text->document(),&QTextDocument::contentsChanged,this,diagnostic);
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_6),[this]{if(scene){scene->host_allow_observation(false);std::printf("SSG_TEST_OWNER_REVOKED\n");}});
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_7),[this]{text->setProperty("xos_ssg_protected",true);std::printf("SSG_TEST_OWNER_DOCUMENT_PROTECTED\n");});
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_8),[paper]{paper->setProperty("xos_ssg_protected",true);std::printf("SSG_TEST_OWNER_ANCESTOR_PROTECTED\n");});
+        // A hidden session can finish before the timer fires; the visible
+        // fixture retains its original single delayed diagnostic.
+        if(qApp->arguments().contains("--ssg-session-hidden") || qApp->arguments().contains("--ssg-hidden-test"))diagnostic();
+        else QTimer::singleShot(300,this,diagnostic);
+#endif
         auto *sampler=new QTimer(this);sampler->setInterval(1000);
         connect(sampler,&QTimer::timeout,this,[this]{xos::thread_stats stats{};
             xos::sdk::syscall(xos::sys_thread_stats,reinterpret_cast<xos::u64>(&stats));
             std::printf("EDITOR_SAMPLE pages=%u threads=%u scroll=%d cursor=%d\n",stats.process_user_pages,stats.threads,text->verticalScrollBar()->value(),text->textCursor().position());
         });sampler->start();
-        QTimer::singleShot(250,this,[this]{logPoint("save",saveButton);logPoint("exit",exitButton);logPoint("document",text->viewport());logPoint("path",path);
+        QTimer::singleShot(250,this,[this,ssg_probe]{logPoint("save",saveButton);logPoint("exit",exitButton);logPoint("document",text->viewport());logPoint("path",path);
+            if(scene && ssg_probe){std::printf("SSG_NOTES_TREE %s\n",QJsonDocument(scene->snapshot()).toJson(QJsonDocument::Compact).constData());dump_scene();}
             std::printf("QT_EDITOR_READY viewport=%dx%d\n",text->viewport()->width(),text->viewport()->height());});
     }
 };
+static void ipc_qt_message(QtMsgType,const QMessageLogContext &,const QString &message){
+    std::printf("QT_MESSAGE %s\n",message.toUtf8().constData());
+}
 int main(int argc,char **argv) {
+    QString instance;bool text_scope=false,probe=false;QString initial;
+    for(int i=1;i<argc;++i){const QByteArray arg(argv[i]);
+        if(arg=="--ssg-ipc-provider" && i+1<argc)instance=QString::fromLatin1(argv[++i]);
+        else if(arg=="--ssg-ipc-text")text_scope=true;
+        else if(arg=="--ssg-probe")probe=true;
+        else if(!arg.startsWith('-') && initial.isEmpty())initial=QString::fromUtf8(arg);
+    }
+    if(!instance.isEmpty()){
+        if(instance.size()!=32 || xos::sdk::syscall(xos::sys_process_stdio,0,0)!=0 ||
+           xos::sdk::syscall(xos::sys_process_stdio,0,2)!=0){std::printf("SSG_PROVIDER_BAD_WIRING\n");return 2;}
+        for(const auto c:instance)if(!((c>='0' && c<='9') || (c>='a' && c<='f')))return 2;
+        qInstallMessageHandler(ipc_qt_message);
+    }
     QApplication app(argc,argv);aurora::initialize(app);
     QFont font(QStringLiteral("DejaVu Sans"));font.setPixelSize(16);app.setFont(font);
-    editor editor(argc>1?QString::fromUtf8(argv[1]):QString());
+    editor window(initial,probe,instance,text_scope);
+
+    if(!instance.isEmpty() && (app.arguments().contains("--ssg-session-hidden")
+#ifdef XOS_SSG_TEST_CONTROLS
+        || app.arguments().contains("--ssg-hidden-test")
+#endif
+        ))app.setQuitOnLastWindowClosed(false);
     return app.exec();
 }

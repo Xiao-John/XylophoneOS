@@ -7,7 +7,7 @@ Interactium 服务送达场景。
 
 ## 构建与复现
 
-复用 [E18 Qt Declarative 源和目标适配](https://github.com/Xiao-John/XylophoneOS/blob/7f147ad6e352f2c1ad4af2c69bc1e646c263280e/docs/work_log/d8bd3467_qt_e18_target_qml_and_vm.md)、
+复用 [E18 Qt Declarative 源和目标适配](d8bd3467_qt_e18_target_qml_and_vm.md)、
 [原生 qsb](a95b1a20_qt_e19_host_shader_generation.md) 与
 [隔离 glibc QtBase 目标 prefix](48bcc2f4_qt_e19_glibc_target_qtgui_packages.md)。
 Qt Declarative 在独立目标构建目录中使用该 QtBase prefix 的 `qt.toolchain.cmake`

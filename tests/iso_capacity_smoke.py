@@ -37,7 +37,9 @@ def main():
     parser.add_argument('--dash-manifest',type=Path,default=ROOT/'.cache/xos_seed/dash/8098a3cc28ff4ce74f5b/manifest.json')
     args=parser.parse_args();build=args.build_dir.resolve();output=build/'acceptance';output.mkdir(exist_ok=True)
     metadata=json.loads((build/'manifest.json').read_text())
-    assert metadata['capacity_probe'] and not metadata['legacy_images_available']
+    # Legacy system images are dropped; only the install ISO and the practice floppy remain.
+    image_artifacts={name for name in metadata['artifacts'] if name.endswith(('.img','.iso'))}
+    assert metadata['capacity_probe'] and image_artifacts=={'xos-install.iso','real_mode.img'}
     assert metadata['artifacts']['kernel.bin']['bytes']>4*1024*1024
     assert sha_file(build/'kernel.bin')==metadata['artifacts']['kernel.bin']['sha256']
     original=json.loads(args.dash_manifest.read_text());dash=Path(original['elf'])
@@ -99,7 +101,7 @@ def main():
         start=len(guest.output);send_bytes(guest,b'dash -i\r')
         guest.expect(b'$ ',start=start,timeout=45)
         start=len(guest.output);send_bytes(guest,b'echo ISO_CAPACITY_OK\r')
-        guest.expect(b'ISO_CAPACITY_OK',start=start,timeout=45)
+        guest.expect(b'\nISO_CAPACITY_OK\n',start=start,timeout=45)
         guest.expect(b'$ ',start=start,timeout=45)
         start=len(guest.output);send_bytes(guest,b'exit\r')
         guest.expect_supervisor(start=start,timeout=45)
@@ -114,6 +116,22 @@ def main():
         # Source payload survives allocations throughout running user tasks.
         serial=(ROOT/'build/iso_capacity/large_serial.log').read_bytes()
         assert b'BOOT_ERROR' not in serial and b'[panic]' not in serial
+        command=boot_smoke.qemu_command
+        optical_bps=512*1024
+        def slow_optical(*a,**kw):
+            result=command(*a,**kw)
+            option=result.index('-cdrom')
+            filename=result[option+1].replace(',',',,')
+            result[option:option+2]=['-drive',
+                f'file={filename},if=ide,index=2,media=cdrom,format=raw,bps_rd={optical_bps}']
+            return result
+        with mock.patch('boot_smoke.qemu_command',slow_optical):
+            guest=Guest(iso,'iso_capacity/slow_optical',iso=True,qmp_enabled=False)
+        guest.expect(b'xos64> ',timeout=45)
+        guest.expect(b'capacity_probe_verified bytes=5242880')
+        guest.expect(f'payload_bytes={payload.stat().st_size}'.encode())
+        guest.close();guest=None
+        mark('delayed_optical_reads_complete',bytes_per_second=optical_bps)
         base=bytearray(iso.read_bytes());entries=records(base)
         failures=[('kernel_size','KERNEL.BIN;1',10,9<<20,b'BOOT_ERROR: iso_kernel_size'),
                   ('payload_size','DASH.ELF;1',10,33<<20,b'BOOT_ERROR: iso_payload_size'),
@@ -130,7 +148,6 @@ def main():
         path=output/'directory.iso';path.write_bytes(malformed)
         guest=Guest(path,'iso_capacity/directory',iso=True);guest.expect(b'BOOT_ERROR: iso_directory',timeout=25)
         guest.close();guest=None;mark('reject_truncated_directory_record')
-        command=boot_smoke.qemu_command
         def small_ram(*a,**kw):
             result=command(*a,**kw);result[result.index('-m')+1]='32M';return result
         with mock.patch('boot_smoke.qemu_command',small_ram):guest=Guest(iso,'iso_capacity/ram',iso=True)

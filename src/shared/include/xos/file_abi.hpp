@@ -28,9 +28,16 @@ enum class op : u16 {
     transfer = 19,
     maintenance_acquire = 23, maintenance_release = 24,
     truncate = 25, // handle + offset=size; FatFs-backed, regular writable file only.
+    cwd_set = 26, // path, or an owned directory handle; survives same-PID exec.
+    cwd_get = 27, // canonical absolute name; unlinked cwd reports not_found.
+    resolve_path = 28, // resolve against the session cwd, return absolute name.
     anonymous_seal = 22, // irrevocably remove write access from an anonymous instance
     anonymous = 21, // private disk-backed open description, unlinked at last close
     clone_session = 20, // source authenticated by session; offset = fork child PID
+    set_metadata = 29, // FAT honest subset: RDO + mtime; payload in request.data.
+    read_at = 30, // handle + absolute offset; never changes the open-description position.
+    write_at = 31, // explicit offset, including O_APPEND; preserves the shared position.
+    remove_directory = 32, // remove an empty directory without accepting a regular file.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -41,13 +48,23 @@ enum flags : u32 {
     open_truncate = 1u << 4, open_append = 1u << 5,
     open_access_mask = read_write,
     open_option_mask = open_create | open_exclusive | open_truncate | open_append,
-    open_valid_mask = open_access_mask | open_option_mask,
+    open_directory = 1u << 10,
+    open_pin = 1u << 11, // explicit immutable-content lease while loading a file.
+    open_valid_mask = open_access_mask | open_option_mask | open_directory | open_pin,
     list_directories = 1u << 8,
+    list_identity = 1u << 12, // op::list, owned directory handle; extended records below.
+    stat_check_exec = 1u << 13, // op::stat, check native image within the request.
+    // op::remove: permit deleting a directory (rmdir semantics). Absent — the
+    // default, since every existing client zeroes the request — a directory is
+    // refused before f_unlink, so rm/unlink can never delete one.
+    allow_directory = 1u << 9,
 };
 
 enum class status : i32 {
     ok = 0, not_found = -1, invalid = -2, full = -3, no_space = -4,
     busy = -5, bad_handle = -6, io = -7, would_block = -8, exists = -9,
+    not_directory = -10, is_directory = -11, not_empty = -12, name_too_long = -13,
+    not_supported = -14, read_only_volume = -15, access_denied = -16,
 };
 
 struct [[gnu::packed]] request {
@@ -85,7 +102,34 @@ struct [[gnu::packed]] response {
 // index in the requested directory (zero when the listing is complete).
 inline constexpr u8 entry_is_directory = 1;
 inline constexpr u32 stat_is_directory = entry_is_directory;
+inline constexpr u32 stat_unlinked = 1u << 1;
+inline constexpr u32 stat_read_only = 1u << 2;
+// Returned on successful stat_check_exec only. An old service omits this bit.
+inline constexpr u32 stat_exec_checked = 1u << 3;
+// op::stat/fstat: first 8 bytes of response.data carry mtime seconds (0 = unknown).
+inline constexpr u32 stat_metadata_bytes = 8;
 inline constexpr u32 list_record_header_size = 7;
+// list_identity requests receive the same response flag and 13-byte headers:
+// [u16 name_bytes, u8 attributes, u32 size, u16 inode, u32 next_cursor, name].
+// This stream includes . and .., with cursors 0 and 1. FAT entries start at 2.
+// next_cursor belongs to this live directory; it is not a snapshot or byte offset.
+inline constexpr u32 list_identity_record_header_size = 13;
+
+enum metadata_mask : u16 {
+    metadata_read_only = 1u << 0,
+    metadata_mtime = 1u << 1,
+    metadata_atime = 1u << 2,
+};
+
+struct [[gnu::packed]] metadata_request {
+    u16 version; // 1
+    u16 mask;
+    u16 attr;    // 0 or AM_RDO
+    u16 reserved;
+    i64 atime_sec, atime_nsec;
+    i64 mtime_sec, mtime_nsec;
+};
+static_assert(sizeof(metadata_request) == 40);
 
 static_assert(sizeof(request) == message_size);
 static_assert(sizeof(response) == message_size);

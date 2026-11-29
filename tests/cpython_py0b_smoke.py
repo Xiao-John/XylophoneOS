@@ -76,7 +76,7 @@ def run(guest, command, timeout=120):
     send_bytes(guest, command.encode() + b"\r")
     guest.expect(b"kind=exited code=", start=start, timeout=timeout)
     exited = guest.output.find(b"kind=exited code=", start)
-    guest.expect(b"sup> ", start=exited, timeout=30)
+    guest.expect(b"xsh> ", start=exited, timeout=30)
     pump(guest, 0.2)
     text = bytes(guest.output[start:]).decode("utf-8", "replace")
     return ANSI.sub("", text)
@@ -85,7 +85,7 @@ def run(guest, command, timeout=120):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path)
-    parser.add_argument("--image", type=Path, default=ROOT / "build/xos.img")
+    parser.add_argument("--image", type=Path, default=ROOT / "build/xos-install.iso")
     args = parser.parse_args()
     work, build_report = (args.work, None) if args.work else latest_work()
     if build_report is None:
@@ -130,7 +130,7 @@ def main():
             source.write_text(text)
             transfer(disk, "import", f"/tmp/{name}", source)
 
-        guest = Guest(args.image, "cpython_py0b", work_disk=disk)
+        guest = Guest(args.image, "cpython_py0b", work_disk=disk, iso=True)
         try:
             guest.expect(b"xos64> ", timeout=30)
             start = len(guest.output)

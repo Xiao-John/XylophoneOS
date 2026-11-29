@@ -54,6 +54,36 @@
 
 ## 创建、栈、TLS 与生命周期
 
+### 当前线程安装运行库线程指针
+
+2026-11-25，glibc G2/G3 候选扩展。glibc 在进程启动后按自身 TCB/DTV 布局
+分配静态 TLS；现有 sys35 只接受父进程设置尚未启动的子进程，不能完成这个
+步骤。TCB 结构和 ELF TLS 模板仍由用户态运行库负责，内核只安装本线程的
+体系结构线程指针。
+
+`sys_process_tls(pid, thread_pointer, mode)` 的第三参数显式选择模式：
+
+| 模式 | 主体、地址与行为 |
+|---|---|
+| 0 `building_child` | 保留已发布行为：调用者拥有的 building 子进程；指针在其静态 TLS arena 内、16 字节对齐，至少 16 字节已映射用户可读写内存。更新该子进程主线程。self 调用仍拒绝。 |
+| 1 `current_thread` | `pid` 必须等于内核认证的当前 PID；仅更新发起调用的线程。指针 16 字节对齐，至少 16 字节在本进程用户地址窗口内已映射且可读写。允许运行库从本进程 heap/匿名映射分配 TCB。 |
+
+未知模式或无效地址返回 `process_error_invalid`，其它 PID 返回
+`process_error_denied`，线程已登记离开或进程正在关闭返回 `process_error_state`。
+所有检查在更新保存的线程指针和 CPU FS base 前完成，失败保持二者不变；后续
+抢占、yield、阻塞和恢复使用保存的值。内核不解引用或解释 TCB 内容、不调整堆、
+不授予其它进程页面或修改同进程其它线程的指针。
+
+调用方在安装前完成 TCB 初始化，并在该线程使用期间保持存储有效。原线程
+保留区仍按原生命周期回收；运行库自分配区域由运行库管理，进程退出统一回收。
+此接口也不延长其它线程所拥有 TLS 页的生命周期。旧二进制第三参数为 0 的
+行为保持；新候选在旧内核上 self 调用明确失败，启动代码须终止并报告错误。
+回滚候选时同时回滚其运行库与接口调用，保留原 newlib SDK 及回归。
+
+验收覆盖自身/他人身份、旧模式、未知模式、未映射/只读/越界/未对齐地址，
+以及主线程和工作线程隔离、抢占后 FS 保持、失败不改变 FS、离开状态拒绝和
+进程资源回收。glibc 公开 API 另按 G2/G3 真实客体用例验收。
+
 ### 创建事务
 
 定义逻辑操作 thread_prepare → thread_start，及失败 thread_abort。prepare 只操作
@@ -107,24 +137,117 @@ joinable线程），全局最多32个线程槽。进程仍共享原256 MiB用户
 
 ### 退出与回收
 
+### 有界进程清理窗口（sys51 mode 1）
+
+2026-11-25 增量：正常退出的调用线程需要运行 TLS 析构、atexit 和 stdio flush；
+提前停止其他线程会留下它们持有的运行库锁。用户态无法原子关闭线程创建入口并
+保证退出所有者失去进展后仍回收进程。因此 sys51 增加通用的、有截止时间的清理
+窗口，内核仅管理进程生命周期，不解释 libc 对象或调用用户回调。
+
+`sys_process_begin_exit(mode, request, 0)` 显式选择：
+
+- mode 0：在尚未进入 mode 1 清理窗口时保留原有 `(0,0,0)` 行为，唯一所有者
+  立即停止、回收其他线程。现有 newlib 运行库继续使用此模式。
+- mode 1：`request` 指向 32 字节 `process_exit_cleanup_request`：16 字节
+  `thread_header {version=1,size=32,reserved=0}`、`u64 deadline_ns`、
+  `i32 timeout_status`、`u32 reserved=0`。deadline 使用统一单调纳秒时域，必须
+  严格晚于当前时间，距离不超过 30 秒，禁止无限值；timeout_status 必须非零。
+  内核完整复制和校验后原子登记当前 TID 为唯一退出所有者并关闭线程 profile、
+  prepare/start 和本进程 exec/fork 入口。已经 prepare 的 fork 也不得在窗口内
+  commit 或发布子进程；原 abort/退出回收路径仍可处理该构建对象。
+  现存线程保持可调度，IPC、文件 I/O、
+  malloc 所需 VM、wait/wake、线程正常清理和 join 保持有效。
+
+窗口期间不设置通用 `closing` 标记，避免将清理所需 IPC/VM 误当成已死亡请求。
+已经在“最后线程”退出握手中领取收尾责任的同一线程可进入 mode 1；其余线程
+已经安全停止。重复 mode 1 由同一所有者调用时返回成功，保留最早的截止时间与
+超时状态，不能延长窗口。其他线程获得 `thread_error_busy`，不能抢占所有权。
+清理窗口存在期间，所有线程（包括退出所有者）调用 mode 0 均返回
+`process_error_state`，保持原截止时间、失败状态和 peer 可调度状态；即使其他
+线程已经自然退出，所有者也不能通过 mode 0 取消有限窗口。
+glibc 并发 exit 的非所有者通过原生 sleep 阻塞等待整个进程终止；递归 exit
+仍由原所有者执行上游递归退出处理。
+
+所有者完成回调/flush 后调用 sys_exit，内核停止全部上下文并按原有回收路径
+发布一次指定退出状态。现存工作线程自行 return/pthread_exit 时仍完成自己的
+TLS/TSD/运行库清理，并仅结束该线程。所有者改为 thread_exit 会以登记的非零
+超时状态结束整个进程；所有者或其他线程 fault、监督 kill 和显式 `_exit` 保留
+原有整进程强制终止语义。截止时间到达时内核同样强制终止，发布 timeout_status，
+启用跟踪时记录 `event=exit_cleanup_timeout`；不在强制停止后继续用户回调。
+
+未知 mode、错误 version/size/reserved、无效 deadline/状态返回
+`process_error_invalid`；不可读请求返回 `thread_error_address`；已关闭且调用者
+不是退出所有者返回 `process_error_state`。失败不改变退出所有权、截止时间或
+线程创建能力。每次内核时钟调度边界检查至多 8 个进程，无轮询等待和新增配额。
+旧内核拒绝 mode 1；新 glibc 运行库报告失败并退出 127，不回退到先停止持锁者
+再运行回调的路径。回滚须同时回滚 mode 1 消费方，旧 mode 0 二进制保持可用。
+
+glibc 静态候选为正常 exit/quick_exit 选择 30 秒窗口和失败状态 127。应用负责
+回调及锁依赖的正确性；不释放锁、回调环或无限执行会得到明确的超时失败。
+其他线程的用户 TLS/TSD 析构仅在其主动 return/pthread_exit 时执行；要求全部
+应用工作完成的程序仍需自行协调和 join。该界限与进程结束时实际页面、句柄、
+等待和线程资源回收分别验收。
+
 | 触发 | 首版语义 |
 |---|---|
 | 线程入口 return / pthread_exit(value) | 只结束调用线程，执行本线程正常清理；join观察同一个value |
-| main return / exit(status) | 进程正常退出；阻止创建，停止并等待其他线程脱离执行，调用者TLS清理后执行进程atexit/fini/stdio收尾，最终发布一次状态 |
+| main return / exit(status) | 进程正常退出；mode 1 先关闭线程创建，保持现有线程运行以释放锁，调用者 TLS/atexit/fini/stdio 收尾后统一停止回收；mode 0 保留旧运行库顺序 |
 | _exit、监督kill/Escape、任意线程致命异常 | 结束整个进程并回收，不执行用户析构；故障保留实际TID/PID、向量和地址 |
 | 最后一个线程正常pthread_exit | 进程退出0；SDK与内核退出仲裁保证其他线程清理已结束，再执行一次进程正常收尾 |
 
-进程关闭阶段禁止 prepare/start；退出并发由唯一仲裁者发布终态。最后线程的
+进程关闭或清理窗口禁止 prepare/start；退出并发由唯一仲裁者发布终态。最后线程的
 “确认最后 + 禁止新线程 + 领取进程收尾责任”必须原子完成，不能在用户态无锁
 数线程。实现需提供对应退出握手；内核绝不直接调用用户析构。exit调用者正常
-清理不保证成功：其他已停止线程可能持有用户锁；首版不承诺exit修复死锁或运行
-其他线程的析构，_exit/监督取消是明确的强制终止路径。用户自行join后exit才有
-完整应用级清理保证；不能为掩盖死锁把析构伪装成已执行。
+清理依赖应用锁和回调能取得进展；旧 mode 0 可能留下已停止线程持有的锁，
+mode 1 保持现存线程运行并用 deadline 终止无法完成的清理。运行库不修复任意
+应用死锁或替其他线程运行析构，_exit/监督取消是强制终止路径。用户协调并 join
+全部线程后才能保证那些线程的应用级清理已经完成。
 
 joinable默认；同进程一个join者取得回收权，返回时目标TLS/reent清理已结束、
 执行已停止，结果只消费一次，栈/TLS可以安全回收。自join报EDEADLK；无效ID报
 ESRCH，已detach/已有join者报EINVAL。不承诺自动发现任意锁/多线程等待环。0037澄清：detach/成功join完成回收后，
 旧TID已失效，后续操作报ESRCH；仍有记录的detached目标/已有join者报EINVAL。
+
+### 有界 join 与目标线程 CPU 时钟（Issue #125）
+
+`sys44` 第三参数为零时保留原有阻塞 join。第三参数非零时指向 32 字节
+`thread_join_options`：v1 header（version=1、size=32、reserved=0）、
+`deadline_ns` 与 `mode`。mode=1 是立即 try（deadline 必须为零）；mode=2
+是绝对单调 deadline。其它 mode、版本、大小、保留位全部拒绝。已经可回收的
+结果优先于期限检查；活目标 try 返回既有 busy，未就绪且到期返回 timeout。
+等待真正进入 scheduler blocked；timeout 原子释放唯一 join 权及输出 pin，
+不消费结果、不改输出，后续 join/detach 可重试。旧二进制 syscall 44 的行为不变。
+
+glibc `pthread_tryjoin_np` 返回 `EBUSY`；`pthread_timedjoin_np` 的绝对期限按
+`CLOCK_REALTIME` 转换为单调期限，超时为 `ETIMEDOUT`。两个运行库都先取样单调
+时间、再取样墙钟；两次 syscall 之间被抢占只会使原生期限偏早，不会把已过期的
+绝对期限延后。原生 timeout 后按原墙钟绝对期限重新取样，仍有剩余时间就再次等待；
+确认到期时以零 deadline 原子检查已完成结果，再返回 timeout。其它错误不重试。
+`pthread_clockjoin_np` 同时接受 `CLOCK_MONOTONIC`；合法的空 deadline 仍为
+阻塞 join。非法纳秒为 `EINVAL`、不可表示期限为 `EOVERFLOW`，负秒或过去的期限
+执行立即检查。pthread 接口返回错误码而不改 errno；失败不改调用者结果槽。
+不新增异步取消、任意等待环检测或墙钟调整后的等待重绑定。
+
+`sys41` 第二参数 mode=1 是独立的 56 字节 `thread_cpu_time` v1 请求/响应：
+16 字节 header、完整 TID、user_ns、system_ns、elapsed_ns、resolution_ns。
+mode=0 保持原 `thread_info`；第三参数必须为零。目标必须是调用进程内已启动、
+尚未结束的线程；其它进程、预留、已退出（即使 join 结果尚存）或陈旧 TID 返回
+not_found。查询只读，不给予 join 权、不延长目标寿命；任意可用 CPU 计数失效都
+真实返回 unavailable。`sys89` v1 的 72 字节布局、当前线程含义及所有字段不变。
+
+`pthread_getcpuclockid` 返回绑定目标身份的运行库私有 clock ID。glibc 的负值族
+为 `-(TID+1)`，只接受 TID `1..INT_MAX-1`，超出返回 `EOVERFLOW`，不会截断；
+`-1`、`INT_MIN` 不属于此族。XOS 当前无其它负 clock 族。legacy newlib 保持其
+既有 unsigned-long `clockid_t`，在同一有界 TID 上使用该表达式的无符号值，
+不修改公共类型或正 `CLOCK_*` 定义。运行库之间不传递私有 clock ID。
+`clock_gettime/getres` 每次向内核查询该 TID，不会改为调用线程；目标退出后
+返回 `ESRCH`，槽重用不能让旧 clock 指向新线程。自身进程/当前线程的固定时钟保留。
+
+兼容与回滚：旧内核的统一参数门在 dispatch 前拒绝 sys41 的非零第二参数和
+sys44 的非零第三参数，绝不会把 try/timed join 降级为无限等待。新运行库在旧
+内核上 target clock 返回 `ENOTSUP`，扩展 join 返回 `EINVAL`；普通 join 仍可用。
+回滚须成套选旧 SDK/镜像，不改变已发布 SDK 的身份。资格由 Issue #125 专项
+真实客体记录给出；manifest 中接口声明不自动等于已验收。
 detach支持运行中或已结束但未被join领取的线程；终止后安全自动回收。线程ID
 不得因槽重用指向后来线程。执行资源死亡后尽快回收，保留小型join结果和配额槽
 直到join/detach；不能累积整份死线程栈。主线程pthread_exit也遵循同样语义。

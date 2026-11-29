@@ -200,7 +200,7 @@ bool FileStore::renameEntry(const QString &id, const QString &name) {
             : QFile::rename(oldNative, newNative);
         if (!moved) return false;
 #ifdef __XOS__
-        xos::file::Client client{};
+        xos::file::client client{};
         if (!client.init() || client.sync() != 0) return false;
 #endif
         ++m_revision;
@@ -249,7 +249,7 @@ bool FileStore::removeEntry(const QString &id) {
         };
         if (!erase(path, 0)) return false;
 #ifdef __XOS__
-        xos::file::Client client{};
+        xos::file::client client{};
         if (!client.init() || client.sync() != 0) return false;
 #endif
         ++m_revision;
@@ -366,7 +366,7 @@ bool FileStore::diskTransfer(const QStringList &ids,const QString &destination,b
         else {if(!QDir().rename(diskPath(roots[n]),diskPath(targets[n]))){rollback();return fail("Move failed; rollback attempted");}moved.append(roots[n]);}
     }
 #ifdef __XOS__
-    xos::file::Client client{};if(!client.init()||client.sync()!=0)return fail("Sync failed; inspect disk before retry");
+    xos::file::client client{};if(!client.init()||client.sync()!=0)return fail("Sync failed; inspect disk before retry");
 #endif
     ++m_revision;emit changed();
     std::printf("[mobius-files] %s items=%d destination=%s\n",copy?"copy":"move",int(ids.size()),qPrintable(destination));return true;

@@ -52,7 +52,7 @@ def main():
     image = parser.parse_args().image.resolve()
     if not image.is_file():
         raise SystemExit(f"{image} missing; run scripts/build.py first")
-    os.environ.setdefault("QEMU", str(Path("C:/msys64/ucrt64/bin/qemu-system-x86_64.exe")))
+    os.environ.setdefault("QEMU", "qemu-system-x86_64")
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         qmp_port = reservation.getsockname()[1]
@@ -72,7 +72,7 @@ def main():
         guest.expect(b"xos64> ", timeout=45)
         start = len(guest.output)
         send_bytes(guest, b"run\r\n")
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
         guest.expect(b"[input] ps2=ready", start=start, timeout=15)
 
         start = len(guest.output)
@@ -81,17 +81,17 @@ def main():
             guest.expect(b"IPC_ENDPOINT_PASS", start=start, timeout=15)
         except AssertionError as error:
             raise AssertionError(bytes(guest.output[start:]).decode("utf-8", "replace")) from error
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
 
         start = len(guest.output)
         send_bytes(guest, b"demo quiet\r\n")
         guest.expect(b"[sup] demo tasks stopped", start=start, timeout=15)
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
 
         start = len(guest.output)
         send_bytes(guest, b"interactium-start\r\n")
         guest.expect(b"[interactium-service] ready", start=start, timeout=15)
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
         service_output = bytes(guest.output[start:])
         service_match = re.search(rb"\[interactium-start\] pid=(\d+)", service_output)
         assert service_match is not None, service_output.decode("utf-8", "replace")
@@ -101,15 +101,15 @@ def main():
             start = len(guest.output)
             send_bytes(guest, b"exec ic_client\r\n")
             guest.expect(b"INTERACTIUM_CLIENT_PASS", start=start, timeout=20)
-            guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=20)
+            guest.expect(b"xsh> ", start=start, timeout=20)
         start = len(guest.output)
         send_bytes(guest, f"kill {service_pid}\r\n".encode())
         guest.expect(b"kill: accepted", start=start, timeout=15)
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
         start = len(guest.output)
         send_bytes(guest, b"exec ic_client\r\n")
         guest.expect(b"xsh: program exited with status 20", start=start, timeout=15)
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
 
         start = len(guest.output)
         send_bytes(guest, b"exec interactium\r\n")
@@ -121,7 +121,7 @@ def main():
         guest.qmp_file = guest.qmp_socket.makefile("rwb", buffering=0)
         json.loads(guest.qmp_file.readline())
         qmp_command(guest, "qmp_capabilities")
-        ppm_for_qemu = subprocess.check_output(["cygpath", "-w", str(ppm)], text=True).strip()
+        ppm_for_qemu = subprocess.check_output(["cygpath", "-w", str(ppm)], text=True).strip() if os.name == "nt" else str(ppm)
         qmp_command(guest, "screendump", {"filename": ppm_for_qemu})
         ppm_bytes = ppm.read_bytes()
         ppm_header = b"P6\n800 600\n255\n"
@@ -148,7 +148,7 @@ def main():
             pump(guest, 0.12)
         dragged_ppm = ROOT / "build/interactium_demo_dragged.ppm"
         dragged_png = ROOT / "build/interactium_demo_dragged.png"
-        dragged_ppm_for_qemu = subprocess.check_output(["cygpath", "-w", str(dragged_ppm)], text=True).strip()
+        dragged_ppm_for_qemu = subprocess.check_output(["cygpath", "-w", str(dragged_ppm)], text=True).strip() if os.name == "nt" else str(dragged_ppm)
         qmp_command(guest, "screendump", {"filename": dragged_ppm_for_qemu})
         dragged = dragged_ppm.read_bytes()[len(ppm_header):]
         def dragged_pixel(x, y):
@@ -163,7 +163,7 @@ def main():
             {"type": "key", "data": {"down": False, "key": {"type": "qcode", "data": "q"}}},
         ]})
         guest.expect(b"[interactium-demo] closed", start=start, timeout=15)
-        guest.expect_any((b"sup> ", b"xsh> "), start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
         print(f"Interactium guest passed; screenshot={screenshot}")
     finally:
         guest.close()

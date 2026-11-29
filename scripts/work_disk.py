@@ -4,38 +4,104 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import platform
 import shutil
+import stat
 import subprocess
+import sys
+import tempfile
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
+HOST_CACHE = f'{sys.platform}-{platform.machine().lower()}'
 
-def host_tool():
+def _uid():
+    return getattr(os, 'getuid', lambda: 0)()
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _trusted_regular(path):
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return (stat.S_ISREG(info.st_mode) and info.st_uid == _uid() and
+            (info.st_mode & 0o022) == 0)
+
+
+def _cache_valid(output, stamp, source_digest):
+    """A cached binary is valid only if the stamp matches sources AND bytes."""
+    if not (_trusted_regular(output) and _trusted_regular(stamp)):
+        return False
+    try:
+        fields = stamp.read_text().split()
+    except (OSError, ValueError):
+        # unreadable or non-UTF-8 stamp bytes invalidate the cache
+        return False
+    if len(fields) != 2 or fields[0] != source_digest:
+        return False
+    return _sha256_file(output) == fields[1]
+
+
+@contextmanager
+def _cache_lock(path):
+    with path.open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def host_tool(*, build=True):
     sources = [ROOT / 'scripts/work_disk_host.cpp', ROOT / 'src/third_party/fatfs/ff.c',
                ROOT / 'src/user/services/fatfs_unicode.cpp']
     headers = list((ROOT / 'src/third_party/fatfs').glob('*.h'))
-    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers) + [Path(__file__)])).hexdigest()
-    output = ROOT / ('build/work_disk_host.exe' if os.name == 'nt' else 'build/work_disk_host')
+    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers))).hexdigest()
+    output = ROOT / 'build/host_tools' / HOST_CACHE / ('work_disk_host.exe' if os.name == 'nt' else 'work_disk_host')
     stamp = output.with_suffix('.sha256')
-    if not output.exists() or not stamp.exists() or stamp.read_text() != digest:
-        output.parent.mkdir(exist_ok=True)
-        # FatFs is C, not C++: MinGW's C++ strchr overloads conflict with its
-        # freestanding C declarations when ff.c is passed directly to g++.
-        cxx = shutil.which('clang++') or shutil.which('g++') or 'c++'
-        cc = shutil.which('clang') if 'clang' in cxx else shutil.which('gcc')
-        fatfs_object = ROOT / 'build/work_disk_fatfs.o'
-        subprocess.run([cc or 'cc', '-std=c11', '-O2', '-w',
-                        '-I', str(ROOT / 'src/third_party/fatfs'), '-c', str(sources[1]),
-                        '-o', str(fatfs_object)], check=True)
-        subprocess.run([cxx, '-std=c++17', '-O2', '-w',
-                        '-I', str(ROOT / 'src/third_party/fatfs'), str(sources[0]), str(sources[2]), str(fatfs_object),
-                        '-o', str(output)], check=True)
-        stamp.write_text(digest)
+    if _cache_valid(output, stamp, digest):
+        return output
+    if not build:
+        raise FileNotFoundError(f'prepare the FAT host tool for {HOST_CACHE} first')
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with _cache_lock(output.with_suffix('.lock')):
+        if _cache_valid(output, stamp, digest):
+            return output
+        with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+            temporary = Path(folder) / output.name
+            include = str(ROOT / 'src/third_party/fatfs')
+            cxx = shutil.which('clang++') or shutil.which('g++') or 'c++'
+            cc = shutil.which('clang') if 'clang' in Path(cxx).name else shutil.which('gcc')
+            fatfs_object = Path(folder) / 'fatfs.o'
+            subprocess.run([cc or 'cc', '-std=c11', '-O2', '-w', '-I', include,
+                            '-c', sources[1], '-o', fatfs_object], check=True)
+            subprocess.run([cxx, '-std=c++17', '-O2', '-w', '-I', include,
+                            sources[0], sources[2], fatfs_object, '-o', temporary], check=True)
+            stamp_tmp = temporary.with_suffix('.sha256')
+            stamp_tmp.write_text(digest + '\n' + _sha256_file(temporary) + '\n')
+            os.replace(temporary, output)
+            os.replace(stamp_tmp, stamp)
     return output
 
 def transfer(image, operation, path, source=None):
     image = Path(image)
     if image.is_symlink() or not image.is_file():
         raise ValueError('Expected an existing regular image, not a symlink or device')
+    # FatFs IsSeparator treats '\' as a path separator, so it can never be literal
+    if '\\' in path:
+        raise ValueError('Backslash is a path separator; use /')
     if not path.startswith('/') or any(x in ('.', '..') for x in path.split('/')):
         raise ValueError('Use an absolute guest path without dot components')
     try:

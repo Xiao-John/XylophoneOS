@@ -2,6 +2,7 @@
 import json
 import re
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 from boot_smoke import Guest
+from make_work_disk import make_image
 
 
 def pump(guest, seconds):
@@ -34,7 +36,13 @@ def main():
     manifest = json.loads((build / "manifest.json").read_text())
     checks = []
     report = {"build_id": manifest["build_id"], "checks": checks, "status": "failed"}
-    guest = Guest(build / "xos.img", "task_smoke")
+    # The supervisor recovery gate fails closed unless the marker stat returns a
+    # definite not_found; without a work disk the files client returns io and the
+    # gate blocks supervisor commands. Attach a fresh disk like the other tests.
+    temporary = tempfile.TemporaryDirectory(prefix="xos_e03_")
+    disk = Path(temporary.name) / "work.img"
+    disk.write_bytes(make_image())
+    guest = Guest(build / "xos-install.iso", "task_smoke", iso=True, work_disk=disk)
     report["command"] = guest.command
     try:
         guest.expect(b"xos64> ", timeout=20)
@@ -46,7 +54,7 @@ def main():
         keep_start = len(guest.output)
         send_bytes(guest, b"demo keep\r")
         guest.expect(b"demo: keep", start=keep_start, timeout=8)
-        guest.expect(b"sup> ", start=keep_start, timeout=8)
+        guest.expect(b"xsh> ", start=keep_start, timeout=8)
         checks.append("ring3_tasks_and_timer_started")
 
         pump(guest, 2.0)
@@ -81,18 +89,18 @@ def main():
             raise AssertionError("heartbeat stopped after the probe fault")
         checks.append("user_fault_isolated_to_probe")
 
-        guest.expect(b"sup> ", start=start, timeout=10)
+        guest.expect(b"xsh> ", start=start, timeout=10)
         ps_start = len(guest.output)
         send_bytes(guest, b"ps\r")
         guest.expect(b"pid=2 name=spinner", start=ps_start, timeout=8)
-        guest.expect(b"sup> ", start=ps_start, timeout=8)
+        guest.expect(b"xsh> ", start=ps_start, timeout=8)
         checks.append("supervisor_terminal_lists_live_tasks")
 
         kill_start = len(guest.output)
         send_bytes(guest, b"kill 2\r")
         guest.expect(b"killed_by_supervisor pid=2", start=kill_start, timeout=8)
         guest.expect(b"[task] event=reclaimed pid=2", start=kill_start, timeout=8)
-        guest.expect(b"sup> ", start=kill_start, timeout=8)
+        guest.expect(b"xsh> ", start=kill_start, timeout=8)
         pump(guest, 0.5)
         after_kill = bytes(guest.output)[kill_start:]
         if after_kill.count(b"A") < 3:
@@ -101,7 +109,7 @@ def main():
 
         second_ps = len(guest.output)
         send_bytes(guest, b"ps\r")
-        guest.expect(b"sup> ", start=second_ps, timeout=8)
+        guest.expect(b"xsh> ", start=second_ps, timeout=8)
         if b"pid=2" in bytes(guest.output)[second_ps:]:
             raise AssertionError("killed task still listed by ps")
         checks.append("killed_task_removed_from_tasklist")
@@ -130,6 +138,7 @@ def main():
         raise
     finally:
         guest.close()
+        temporary.cleanup()
         (build / "task_smoke_report.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

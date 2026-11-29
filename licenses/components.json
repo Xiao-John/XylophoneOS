@@ -4,6 +4,23 @@
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
     {
+      "name": "XOS loader image reader",
+      "path": "src/user/loader/image_reader.hpp",
+      "source": "src/user/loader/load.cpp",
+      "license": "MIT AND Apache-2.0",
+      "notices": [
+        "LICENSE",
+        "licenses/mit_legacy.txt"
+      ],
+      "used_in": [
+        "XOS user-space loader SDK archive"
+      ],
+      "source_files": {
+        "src/user/loader/image_reader.hpp": "MIT AND Apache-2.0"
+      },
+      "modifications": "The reader was extracted from the historical loader while retaining the original mixed-license notice."
+    },
+    {
       "name": "Open Adventure",
       "version": "1.12",
       "path": "src/ports/adventure",
@@ -35,11 +52,11 @@
         "files task",
         "offline installer"
       ],
-      "modifications": "ff_string/configuration and FILINFO SFN directory-entry sector/offset identity extension; preserve upstream notice; details in src/third_party/fatfs/README.md",
+      "modifications": "ff_string/configuration, FILINFO SFN directory-entry identity, and sole-FIL f_rename_open lock-preserving rename extension; preserve upstream notice; details in src/third_party/fatfs/README.md",
       "artifact_sha256": {
-        "src/third_party/fatfs/ff.c": "22610a39c37d1db311a9428e1c618768ce299537a42881da9cdba8f1d0dda8b0",
+        "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
         "licenses/fatfs.txt": "5e865b99f0a4800b699d356a20887741c49681d36f712ba9cd0c2c65dea89f7c",
-        "src/third_party/fatfs/ff.h": "765af966a517fc5dbb2217cb9788d6b7005b35630652a2aa221907dbe66c13a5"
+        "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe"
       }
     },
     {
@@ -60,7 +77,9 @@
       "artifact_sha256": {
         "src/third_party/newlib/COPYING.NEWLIB": "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6",
         "src/third_party/newlib/x86_64-elf/lib/libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
-        "src/third_party/newlib/x86_64-elf/lib/libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80"
+        "src/third_party/newlib/x86_64-elf/lib/libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+        "src/ports/newlib/patches/0001-reject-utf8-surrogates.patch": "786dcff849e2c16fb02383a2e0cc7185bd963b378ef276b93bd15bda32c8291f",
+        "src/user/include/xos/unicode_width_data.hpp": "9e57137d6b1f67774805219b2170d3ef4638b180401ed18ac89fa3610cdb5c11"
       },
       "threading_profile": {
         "source_archive_sha256": "6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3",
@@ -68,7 +87,39 @@
         "configuration": "dynamic __getreent; retargetable locking; global stdio/atexit; separate generated prefix",
         "original_prebuilt_modified": false,
         "receipt": "build/threading_sdk/manifest.json"
-      }
+      },
+      "utf8_candidate": {
+        "source_archive_sha256": "6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3",
+        "build_script": "scripts/build_utf8_newlib.py",
+        "patch": "src/ports/newlib/patches/0001-reject-utf8-surrogates.patch",
+        "modifications": "XOS candidate rejects UTF-8 encodings of surrogate code points and rejects surrogate output on UCS-4 wchar_t; upstream source notices retained",
+        "status": "candidate_not_guest_qualified"
+      },
+      "source_files": {
+        "src/user/include/xos/unicode_width_data.hpp": "LicenseRef-newlib-wcwidth"
+      },
+      "width_data": "combining.t and wide.t from the locked newlib source archive; wcwidth.c permission notice retained in header; Unicode version unspecified"
+    },
+    {
+      "name": "ncurses",
+      "version": "6.5",
+      "path": "src/ports/ncurses",
+      "source": "https://invisible-mirror.net/archives/ncurses/ncurses-6.5.tar.gz",
+      "license": "upstream COPYING and per-file notices; member review not completed",
+      "notices": [
+        "src/ports/ncurses/upstream/COPYING",
+        "src/ports/ncurses/upstream/terminfo-source-notice.txt"
+      ],
+      "used_in": [
+        "ncursesw SDK candidate and bounded guest probes; no target distribution"
+      ],
+      "artifact_sha256": {
+        "src/ports/ncurses/upstream/COPYING": "b2feb54f39529abe226f709a292584fde48a2e5721559fee417d2cdd51cb7cc1",
+        "src/ports/ncurses/source_lock.json": "d4d2d05b79bf7848e1131d462d3d0c55e4d88f8769ec63f934f0b41c5ba7be96",
+        "src/ports/ncurses/upstream/terminfo-source-notice.txt": "41d9c0d38bb763a20b3ee9c0ca98eabaede6d8303352a6aea10c72563f66f20a"
+      },
+      "source_archive_sha256": "136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6",
+      "archive_member_license_audit": "not_completed"
     },
     {
       "name": "GCC/Binutils/NASM/QEMU",
@@ -102,7 +153,7 @@
         "XOS-hosted static Seed on explicit test work disk"
       ],
       "modifications": "XOS port patches/config and exact source/build/SDK provenance retained by scripts/build_binutils.py",
-      "distribution_status": "local_only; public_release_and_corresponding_source_bundle_review_not_completed"
+      "distribution_status": "shipped_in_0.0.1-1024_and_0.0.1-1026_work_disk; corresponding_source_bundle_published_in_those_releases; member_license_review_not_completed; see docs/reports/gnu_seed_distribution_20261103/"
     },
     {
       "name": "bundled zlib",
@@ -144,7 +195,7 @@
         "target application static libstdc++/libsupc++ and GNU libgcc; E08-5 facilities tested separately"
       ],
       "modifications": "Source lock, port patches and original/derived Seed manifests retain build and static link provenance. Patch 0007 repairs lrealpath fallback. Target runtime keeps exceptions/RTTI and uses SDK-provided TLS exit entry; independently derived libraries remove GNU fallback member with _GLIBCXX_HAVE___CXA_THREAD_ATEXIT=1. Original/derived manifests bind inputs separately.",
-      "distribution_status": "local_only; corresponding_source_bundle_and_member_license_review_not_completed",
+      "distribution_status": "shipped_in_0.0.1-1024_and_0.0.1-1026_work_disk_and_sdk; corresponding_source_bundle_published_in_those_releases; member_license_review_not_completed; see docs/reports/gnu_seed_distribution_20261103/",
       "source_archive_sha256": "e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e",
       "target_runtime_source_manifest": "src/ports/gcc/e08_5_target_runtime_manifest.json",
       "frontend_source_manifest": "src/ports/gcc/e08_5_gxx_manifest.json",
@@ -177,7 +228,7 @@
         "XOS-hosted static GCC C Seed; compiler host closure only, not accepted E08-5 target runtime"
       ],
       "modifications": "Source lock, port patches and original/derived Seed manifests retain build and static link provenance. Patch 0007 repairs lrealpath fallback.",
-      "distribution_status": "local_only; corresponding_source_bundle_and_member_license_review_not_completed",
+      "distribution_status": "full_source_shipped_in_0.0.1-1024_and_0.0.1-1026_corresponding_source_bundle; linkage_into_shipped_seed_binaries_inferred_from_build_method_not_member_verified; member_license_review_not_completed; see docs/reports/gnu_seed_distribution_20261103/",
       "source_archive_sha512": "3b684c9bcb9ede2b7e54d0ba4c9764bfa17c20d4f3000017c553b6f1e135b536949580ff37341680c25dc236cfe0ba1db8cfdfe619ce013656189ef0871b89f8"
     },
     {
@@ -198,7 +249,7 @@
         "XOS-hosted static GCC C Seed; compiler host closure only, not accepted E08-5 target runtime"
       ],
       "modifications": "Source lock, port patches and original/derived Seed manifests retain build and static link provenance. Patch 0007 repairs lrealpath fallback.",
-      "distribution_status": "local_only; corresponding_source_bundle_and_member_license_review_not_completed",
+      "distribution_status": "full_source_shipped_in_0.0.1-1024_and_0.0.1-1026_corresponding_source_bundle; linkage_into_shipped_seed_binaries_inferred_from_build_method_not_member_verified; member_license_review_not_completed; see docs/reports/gnu_seed_distribution_20261103/",
       "source_archive_sha512": "0176e50808dcc07afbf5bc3e38bf9b7b21918e5f194aa0bfd860d99b00c470630aef149776c4be814a61c44269c3a5b9a4b0b1c0fcd4c9feb1459d8466452da8"
     },
     {
@@ -217,7 +268,7 @@
         "XOS-hosted static GCC C Seed; compiler host closure only, not accepted E08-5 target runtime"
       ],
       "modifications": "Source lock, port patches and original/derived Seed manifests retain build and static link provenance. Patch 0007 repairs lrealpath fallback.",
-      "distribution_status": "local_only; corresponding_source_bundle_and_member_license_review_not_completed",
+      "distribution_status": "full_source_shipped_in_0.0.1-1024_and_0.0.1-1026_corresponding_source_bundle; linkage_into_shipped_seed_binaries_inferred_from_build_method_not_member_verified; member_license_review_not_completed; see docs/reports/gnu_seed_distribution_20261103/",
       "source_archive_sha512": "4bab4ef6076f8c5dfdc99d810b51108ced61ea2942ba0c1c932d624360a5473df20d32b300fc76f2ba4aa2a97e1f275c9fd494a1ba9f07c4cb2ad7ceaeb1ae97"
     },
     {
@@ -241,7 +292,7 @@
       "name": "sbase",
       "version": "c546c3a5724c81cee9a11d816a38ccdf17472129",
       "path": "src/ports/sbase",
-      "source": "https://git.suckless.org/sbase",
+      "source": "https://git.suckless.org/sbase/commit/c546c3a5724c81cee9a11d816a38ccdf17472129.html",
       "license": "MIT",
       "notices": [
         "src/ports/sbase/upstream/LICENSE"
@@ -296,7 +347,7 @@
       "artifact_sha256": {
         "src/ports/cpython/upstream/zlib-LICENSE": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
         "src/ports/cpython/zlib_patches/0001_xos_errno_header.patch": "da73f294389ce1ebccb101a3b50a13bb3b170946fbe101bc4aff13d8100693c8",
-        "src/ports/cpython/zlib_lock.json": "3d084526751f4b39c750411223dcc09e560c5789aae1ccbd63affb1884d915bc"
+        "src/ports/cpython/zlib_lock.json": "2207e1c58a1cd3fe55299c6669205c9625f443da46fcc6629d0a8aa0a8cd2b26"
       },
       "used_in": [
         "CPython 3.14.9 static zlib module, gzip, deflate ZIP and zipimport"
@@ -308,7 +359,7 @@
       "name": "idna (CPython PY3 A3)",
       "version": "3.20",
       "path": "src/ports/cpython/idna_lock.json",
-      "source": "https://pypi.org/project/idna/3.20/",
+      "source": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
       "license": "BSD-3-Clause",
       "notices": [
         "src/ports/cpython/upstream/idna-LICENSE.md"
@@ -325,10 +376,29 @@
       "wheel_sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
     },
     {
+      "name": "GNU Make for XOS",
+      "version": "4.4.1",
+      "path": "src/ports/gnu_make",
+      "source": "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz",
+      "source_archive_sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+      "license": "GPL-3.0-or-later for GNU Make and its XOS port; preserve applicable upstream per-file notices",
+      "notices": [
+        "src/ports/gnu_make/upstream/COPYING"
+      ],
+      "artifact_sha256": {
+        "src/ports/gnu_make/upstream/COPYING": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b"
+      },
+      "used_in": [
+        "explicit static glibc candidate /usr/bin/gmake on a private guest work disk"
+      ],
+      "modifications": "XOS launch, descriptor and supported-option adaptations in src/ports/gnu_make; source signature, SDK and tool binding recorded by scripts/build_gnu_make.py",
+      "distribution_status": "local guest qualification; retain corresponding source, build recipe, patches and upstream notices for a future release"
+    },
+    {
       "name": "sbase Make",
       "version": "c546c3a5724c81cee9a11d816a38ccdf17472129",
       "path": "src/ports/make",
-      "source": "https://git.suckless.org/sbase",
+      "source": "https://git.suckless.org/sbase/commit/c546c3a5724c81cee9a11d816a38ccdf17472129.html",
       "license": "MIT for retained upstream; Apache-2.0 for independent XOS backend and build code",
       "notices": [
         "src/ports/make/upstream/LICENSE"
@@ -384,7 +454,7 @@
       "name": "tzdata (CPython PY3 B2)",
       "version": "2026.5",
       "path": "src/ports/cpython",
-      "source": "https://pypi.org/project/tzdata/2026.5/",
+      "source": "https://files.pythonhosted.org/packages/94/21/1e5995a1c920cce14e4bffae20c665ec10e7ed03ab25e006cd741092b718/tzdata-2026.5-py2.py3-none-any.whl",
       "source_archive_sha256": "b683bd1b6659ddcd810ff02ad09ba821d4bf1065072805063eb35c49617905ac",
       "license": "Apache-2.0",
       "notices": [
@@ -414,12 +484,15 @@
       "artifact_sha256": {
         "src/ports/cpython/sqlite/UPSTREAM_LICENSE.md": "3a487aaf2da3a06e58adba55c6e507a927cda568bc20d822bf62c36bdeb33d14",
         "src/ports/cpython/sqlite/sqlite_lock.json": "c0f54b2c5682e8d0462183e3f48e69d80e257342a3fdcb660a3ce580fb8d2e73",
-        "src/ports/cpython/sqlite/xos_vfs.c": "1a01a6b34bdb190834ff2bbdade92bf101108242e11f3f7bb7b5871d107550eb"
+        "src/ports/cpython/sqlite/xos_vfs.c": "87e7788346192b17914ff98a3240444dfed5d0a5512e968b284f5d826765b844"
+      },
+      "source_files": {
+        "src/ports/cpython/sqlite/xos_vfs.c": "Apache-2.0"
       },
       "used_in": [
         "Static CPython _sqlite3 module with XOS VFS, rollback journal and one-process database locking"
       ],
-      "modifications": "XOS VFS uses fsync/ftruncate hooks, EOF-safe reads for FatFs, and maps busy open errors to SQLITE_BUSY; WAL and loadable extensions disabled",
+      "modifications": "XOS VFS uses fsync/ftruncate hooks, EOF-safe reads for FatFs, and maps busy open errors to SQLITE_BUSY; compares open files by device and inode, and normalizes paths lexically; WAL and loadable extensions disabled",
       "distribution_status": "local guest-accepted build; source archive retained in local cache; carry matching source and license if binaries are distributed"
     },
     {
@@ -492,8 +565,10 @@
         "src/ports/qt6/licenses/GPL-3.0-only.txt",
         "src/ports/qt6/licenses/LGPL-3.0-only.txt",
         "src/ports/qt6/licenses/LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception.txt",
+        "src/ports/qt6/licenses/LicenseRef-Qt-Commercial.txt",
         "src/ports/qt6/licenses/PCRE2-LICENCE-SLJIT",
         "src/ports/qt6/licenses/PCRE2-LICENCE.md",
+        "src/ports/qt6/licenses/Qt-GPL-exception-1.0.txt",
         "src/ports/qt6/licenses/SHA3-BRG-ENDIAN-LICENSE",
         "src/ports/qt6/licenses/SHA3-CC0-LICENSE",
         "src/ports/qt6/licenses/ZLIB-LICENSE",
@@ -509,8 +584,10 @@
         "src/ports/qt6/licenses/GPL-3.0-only.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
         "src/ports/qt6/licenses/LGPL-3.0-only.txt": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
         "src/ports/qt6/licenses/LicenseRef-BSD-3-Clause-with-PCRE2-Binary-Like-Packages-Exception.txt": "0526625fcc746a42d3f19a0ab357d3dc8479fdbe3bfd168825498f50215c7a63",
+        "src/ports/qt6/licenses/LicenseRef-Qt-Commercial.txt": "9b1f50aae6267f9d5e0ceb6775ee86450262c25ec7c0573e151fe5d3f18a4700",
         "src/ports/qt6/licenses/PCRE2-LICENCE-SLJIT": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb",
         "src/ports/qt6/licenses/PCRE2-LICENCE.md": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a",
+        "src/ports/qt6/licenses/Qt-GPL-exception-1.0.txt": "40678d338ce53cd93f8b22b281a2ecbcaa3ee65ce60b25ffb0c462b0530846b2",
         "src/ports/qt6/licenses/SHA3-BRG-ENDIAN-LICENSE": "2fed6f252ca4a7e813811de3cd3cd08183edd4138bdee909410ef6eee394e82c",
         "src/ports/qt6/licenses/SHA3-CC0-LICENSE": "1f2786e2c5befeb4dcba6638db6528bf96ef5d2cf24bc85ab5a81ef00abef59d",
         "src/ports/qt6/licenses/ZLIB-LICENSE": "d7e3139972874dc8abdbbfce27ec1e6f942b28279dd7d27453630a8b4610e080",
@@ -565,10 +642,108 @@
         "src/ports/qt6/licenses/gui/src/gui/text/qt_attribution.json": "cc5c2eedae7d50df84088f1f73a7e3b4720eb3de07019e0ddcc97af74e631671"
       },
       "used_in": [
-        "static QtGui and QPA local functional qualification; embedded original DejaVuSans.ttf from locked Qt source"
+        "static QtGui and QPA local functional qualification; embedded original DejaVuSans.ttf from locked Qt source",
+        "standalone WebCore glyph prerequisite; native FreeType and HarfBuzz archives and original DejaVuSans.ttf for the local glyph probe"
       ],
-      "modifications": "0008 selects buffered FreeType file backend and excludes unsupported Unix platform services/dispatch; no font modifications",
+      "modifications": "0008 selects the buffered FreeType backend for QtGui; the standalone build uses upstream portable file I/O, bundled FreeType zlib, and separate HarfBuzz FreeType and ICU bindings; no font modifications",
       "distribution_status": "NOT_RUN: member-level audit, security review, complete static relinking/source/notice distribution obligations; no Release authorized"
+    },
+    {
+      "name": "ICU4C for WebKit qualification",
+      "version": "79.1",
+      "path": "src/ports/webkit/icu",
+      "source": "https://github.com/unicode-org/icu/releases/tag/release-79.1",
+      "source_archive_sha256": "06fa63ecb521048f8082f12ad988f6b678d90cbd88aafce24cbc94902b191d99",
+      "license": "Unicode-3.0 and the bundled notices in icu/LICENSE",
+      "notices": [
+        "src/ports/webkit/icu/LICENSE.upstream"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/icu/LICENSE.upstream": "e09827667e0bb3c808b2a463548ba814a5e6249b67353234d70c8dfc2bcc417d"
+      },
+      "used_in": [
+        "static JSCOnly and standalone WebCore glyph prerequisites for local qualification"
+      ],
+      "modifications": "XOS target compiler wrapper and static configuration recorded in the ICU port",
+      "distribution_status": "Local qualification only; member-level review and binary distribution acceptance pending"
+    },
+    {
+      "name": "LibXml2 for WebCore qualification",
+      "version": "2.15.4",
+      "path": "src/ports/webkit/libxml2",
+      "source": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
+      "source_archive_sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
+      "license": "MIT and per-file copyright notices identified in Copyright",
+      "notices": ["src/ports/webkit/libxml2/LICENSE.upstream"],
+      "artifact_sha256": {
+        "src/ports/webkit/libxml2/LICENSE.upstream": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626"
+      },
+      "used_in": ["WebCore static target dependency qualification and XML SAX2 push-parser guest probe"],
+      "distribution_status": "Local qualification; complete binary distribution acceptance pending"
+    },
+    {
+      "name": "WebCore tokenizer qualification",
+      "version": "WPE WebKit 2.54.2",
+      "path": "src/ports/webkit/tokenizer",
+      "source": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
+      "source_archive_sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56",
+      "license": "Per-file terms, including BSD-style and LGPL 2.x notices in the upstream WebCore archive",
+      "notices": [
+        "src/ports/webkit/tokenizer/notices/webcore_apple.txt",
+        "src/ports/webkit/tokenizer/notices/webcore_lgpl_2.txt",
+        "src/ports/webkit/tokenizer/notices/webcore_lgpl_2_1.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/tokenizer/notices/webcore_apple.txt": "0b5d3a7cc325942567373b0ecd757d07c132e0ebd7c97bfc63f7e1a76094edb4",
+        "src/ports/webkit/tokenizer/notices/webcore_lgpl_2.txt": "45decd245a7c2fddf18e215359a3c1892c1770438f7f81a1b21bdd525a942fa7",
+        "src/ports/webkit/tokenizer/notices/webcore_lgpl_2_1.txt": "a4e64e3963a1a06aad897420a99134969a4a1acba8c90b2a05fabe777475ecd5"
+      },
+      "used_in": [
+        "static WebCore HTML tokenizer guest qualification"
+      ],
+      "distribution_status": "Local qualification; full member-level review and binary distribution acceptance pending"
+    },
+    {
+      "name": "Skia for ClarkE CPU raster qualification",
+      "version": "WPE WebKit 2.54.2 snapshot",
+      "path": "src/ports/webkit/raster",
+      "source": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
+      "source_archive_sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56",
+      "license": "Skia LICENSE (BSD-style) and per-file upstream notices",
+      "notices": [
+        "src/ports/webkit/raster/notices/skia_license.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/raster/notices/skia_license.txt": "5f787c1dee3c56547f09ccc2906ab5f5293c4d8dd6c8654e573216c38e908dbd"
+      },
+      "used_in": [
+        "local XOS glibc CPU raster dependency qualification"
+      ],
+      "distribution_status": "Local qualification; member-level and binary distribution acceptance pending"
+    },
+    {
+      "name": "QtBase image codecs for the ClarkE CPU raster qualification",
+      "version": "QtBase 6.8.3; libpng 1.6.47; libjpeg-turbo 3.0.3",
+      "path": "src/ports/webkit/raster",
+      "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz",
+      "source_archive_sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80",
+      "license": "libpng-2.0; IJG, BSD and zlib terms tracked by libjpeg-turbo",
+      "notices": [
+        "src/ports/webkit/raster/notices/libpng_license.txt",
+        "src/ports/webkit/raster/notices/libjpeg_license.txt",
+        "src/ports/webkit/raster/notices/libjpeg_copyright.txt",
+        "src/ports/webkit/raster/notices/libjpeg_ijg.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/raster/notices/libpng_license.txt": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a",
+        "src/ports/webkit/raster/notices/libjpeg_license.txt": "96f5b328adbb78eeaaec6980d73fd558cb1e4d62560ed615646bc3cf5e532430",
+        "src/ports/webkit/raster/notices/libjpeg_copyright.txt": "f26a2c0b6c1ab7e40444de31cc5b112a534cc589d6fd9b93620054e9692b81c6",
+        "src/ports/webkit/raster/notices/libjpeg_ijg.txt": "1cb448f5e2e6d3aca60943f4eee1a04675628dc0266a074a42bc1560ebc28d61"
+      },
+      "used_in": [
+        "local XOS glibc CPU raster dependency qualification"
+      ],
+      "distribution_status": "Local qualification; member-level and binary distribution acceptance pending"
     },
     {
       "name": "Qt Widgets E17 and Xylophone Aurora Glass",
@@ -587,6 +762,34 @@
       ],
       "modifications": "Widgets-only configuration enables actual Widgets and disables unsupported native file-dialog module; opt-in user-space style, no QtCore changes",
       "distribution_status": "NOT_RUN: complete static source/relink materials, member-level license and binary distribution review; no new Release"
+    },
+    {
+      "name": "Qt Declarative E18 and bundled JavaScriptCore Macro Assembler",
+      "version": "6.8.3",
+      "path": "src/ports/qt6/qml",
+      "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtdeclarative-everywhere-src-6.8.3.tar.xz",
+      "source_archive_sha256": "1f03a2b8f5588b4face7da87926e9b2c1372b3a32157c52df07a75067a9db1af",
+      "license": "Qt per-file terms including LGPL-3.0-only, GPL-2.0-only, GPL-3.0-only, Qt commercial and BSD-3-Clause; Macro Assembler BSD-2-Clause",
+      "notices": [
+        "src/ports/qt6/licenses/GPL-2.0-only.txt",
+        "src/ports/qt6/licenses/GPL-3.0-only.txt",
+        "src/ports/qt6/licenses/LGPL-3.0-only.txt",
+        "src/ports/qt6/licenses/LicenseRef-Qt-Commercial.txt",
+        "src/ports/qt6/licenses/Qt-GPL-exception-1.0.txt",
+        "src/ports/qt6/qml/licenses/BSD-2-Clause.txt",
+        "src/ports/qt6/qml/licenses/BSD-3-Clause.txt",
+        "src/ports/qt6/qml/licenses/masm_license.txt",
+        "src/ports/qt6/qml/licenses/masm_qt_attribution.json"
+      ],
+      "artifact_sha256": {
+        "src/ports/qt6/qml/licenses/BSD-2-Clause.txt": "8fda146749ca071ac9cdce2e24d25444676ea48d1f9dccc2b7c15c054b717db8",
+        "src/ports/qt6/qml/licenses/BSD-3-Clause.txt": "9f0490f18656c6f2435bd14f603ef0c96434d1825615363dce43abb42ed1dcce",
+        "src/ports/qt6/qml/licenses/masm_license.txt": "9ba0c20a2972274f27e975d79ed3582e322d6891338266a52e2d3a9417fc0a72",
+        "src/ports/qt6/qml/licenses/masm_qt_attribution.json": "41f6415212dc5a4b54ccd7cc686aeec520e0e03fc2a8e20b1328d342aa24e4e0"
+      },
+      "used_in": ["static host QtQml and E18 XOS glibc interpreter candidate"],
+      "modifications": "The XOS target patch selects the XOS anonymous VM allocator and disables the QML disk cache. Additional module terms are in the locked archive LICENSES tree and per-file declarations.",
+      "distribution_status": "NOT_RUN: archive member and static redistribution/relink review and distribution"
     },
     {
       "name": "Qt Shader Tools E19 host qsb and bundled shader compilers",
@@ -649,7 +852,7 @@
       "used_in": [
         "static local-only Aurora HTML/CSS prototype; actual target engine and parser"
       ],
-      "modifications": "No upstream code patches; XOS QPainter container, read-only content admission, shell and build code Apache-2.0. Exact upstream git archive and per-file hashes in source_lock.json.",
+      "modifications": "XOS read-only render-fragment accessor in patches/0001_readonly_render_fragments.patch; pinned pristine archive/member hashes remain checked, patch applies to a private build copy. No layout/event behavior changes. XOS QPainter container, bounded SSG/content admission, shell and build code Apache-2.0.",
       "distribution_status": "Local guest qualification only; Qt static relinking/source and full binary redistribution review NOT_RUN; no Release."
     },
     {
@@ -674,7 +877,7 @@
       "name": "psutil compatibility probe",
       "version": "7.1.3",
       "path": "tests/fixtures/modern_apps",
-      "source": "https://pypi.org/project/psutil/7.1.3/",
+      "source": "https://files.pythonhosted.org/packages/e1/88/bdd0a41e5857d5d703287598cbf08dad90aed56774ea52ae071bae9071b6/psutil-7.1.3.tar.gz",
       "license": "BSD-3-Clause",
       "notices": [
         "licenses/modern_apps/psutil_LICENSE"
@@ -692,7 +895,7 @@
       "name": "Pillow compatibility probe",
       "version": "11.3.0",
       "path": "tests/fixtures/modern_apps",
-      "source": "https://pypi.org/project/Pillow/11.3.0/",
+      "source": "https://files.pythonhosted.org/packages/f3/0d/d0d6dea55cd152ce3d6767bb38a8fc10e33796ba4ba210cbab9354b6d238/pillow-11.3.0.tar.gz",
       "license": "HPND",
       "notices": [
         "licenses/modern_apps/pillow_LICENSE"
@@ -728,7 +931,8 @@
       "name": "pypdf compatibility probe",
       "version": "6.1.1",
       "path": "tests/fixtures/modern_apps",
-      "source": "https://pypi.org/project/pypdf/",
+      "source": "https://files.pythonhosted.org/packages/07/ed/adae13756d9dabdddee483fc7712905bb5585fbf6e922b1a19aca3a29cd1/pypdf-6.1.1-py3-none-any.whl",
+      "source_archive_sha256": "7781f99493208a37a7d4275601d883e19af24e62a525c25844d22157c2e4cde7",
       "license": "BSD-3-Clause",
       "notices": [
         "licenses/modern_apps/pypdf_LICENSE"
@@ -746,7 +950,7 @@
       "name": "defusedxml compatibility probe",
       "version": "0.7.1",
       "path": "tests/fixtures/modern_apps",
-      "source": "https://pypi.org/project/defusedxml/",
+      "source": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl",
       "license": "PSF-2.0",
       "notices": [
         "licenses/modern_apps/defusedxml_LICENSE"
@@ -754,7 +958,7 @@
       "used_in": [
         "isolated modern application compatibility probes only; not default image application"
       ],
-      "modifications": "QuickJS: two explicit source adaptations in quickjs_xos.patch; other inspected sources unchanged",
+      "modifications": "No upstream source changes: the pinned 0.7.1 wheel is used exactly as downloaded; the XOS-authored Apache-2.0 probe tests/fixtures/modern_apps/python_probe.py imports defusedxml.ElementTree.fromstring and DefusedXmlException only to parse valid XML and assert entity expansion is rejected; upstream license text kept verbatim",
       "artifact_sha256": {
         "licenses/modern_apps/defusedxml_LICENSE": "b80ce9da8c42a1f91079627fbbe2bf27210ae108a0ffe5f077d5b08e076c24c8"
       },
@@ -776,6 +980,77 @@
       "artifact_sha256": {
         "src/ports/cpython/pillow/LICENSE": "17f240ae101143707e5e7303a5d800450d9ccc7475b463cedb555cefdb3c6ece"
       }
+    },
+    {
+      "name": "GFDL manual pages (GNU Seed tools)",
+      "version": "GFDL 1.3 (as shipped with GCC 16.2.0 docs)",
+      "path": "src/ports/gcc",
+      "source": "gcc-16.2.0/gcc/doc/include/fdl.texi (pinned archive sha256 e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e)",
+      "license": "GFDL-1.3",
+      "notices": [
+        "licenses/GFDL-1.3.texi"
+      ],
+      "used_in": [
+        "man7/GFDL.7 and related manual pages on the seed work disk"
+      ],
+      "modifications": "none; text extracted byte-identical from the pinned GCC source archive"
+    },
+    {
+      "name": "lwIP",
+      "version": "2.2.1",
+      "path": "src/ports/lwip",
+      "source": "https://mirrors.aliyun.com/debian/pool/main/l/lwip/lwip_2.2.1+dfsg1.orig.tar.xz",
+      "license": "BSD-3-Clause",
+      "notices": [
+        "licenses/lwip.txt"
+      ],
+      "used_in": [
+        "optional user-mode native network service",
+        "raw diagnostic probes"
+      ],
+      "modifications": "Pinned upstream archive plus ordered, hash-bound DNS reply validation, bounded entropy, and private lifecycle patches in source_lock.json. Original BSD-3-Clause notices retained. XOS NO_SYS adapter remains libc-independent. Production DNS and DHCP remain disabled.",
+      "artifact_sha256": {
+        "licenses/lwip.txt": "ef4aac92e05e87cd1cdc140870ed52206ba03d4a7fe46c1e11d7ffa6c87d252b"
+      }
+    },
+    {
+      "name": "Mbed TLS and bundled TF-PSA-Crypto",
+      "version": "4.1.1 / 1.2.0",
+      "path": "src/ports/native_tls",
+      "source": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-4.1.1/mbedtls-4.1.1.tar.bz2",
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "notices": [
+        "src/ports/native_tls/notices/LICENSE",
+        "src/ports/native_tls/notices/tf-psa-crypto/LICENSE",
+        "src/ports/native_tls/notices/framework/LICENSE"
+      ],
+      "used_in": [
+        "Private XOS native TLS guest proof"
+      ],
+      "modifications": "Unmodified upstream archive; XOS-specific build configuration and user-space transport, entropy, and clock adapters. Apache-2.0 elected for this profile. Source and notice hashes are locked in source_lock.json.",
+      "artifact_sha256": {
+        "src/ports/native_tls/notices/LICENSE": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+        "src/ports/native_tls/notices/tf-psa-crypto/LICENSE": "da8c58f05f135a9d15e9ffad4ecf854cfcc1f014c8abfd75ba05f62630ccc118",
+        "src/ports/native_tls/notices/framework/LICENSE": "11402351e38392230bb8934ba1095c0c0049a296c0f8821f76e4672dff54b490"
+      }
+    },
+    {
+      "name": "GNU gzip and bundled gnulib",
+      "version": "1.14",
+      "path": "src/ports/gzip",
+      "source": "https://ftp.gnu.org/gnu/gzip/gzip-1.14.tar.xz",
+      "license": "GPL-3.0-or-later; gnulib files retain their individual notices",
+      "notices": [
+        "src/ports/gzip/upstream/COPYING"
+      ],
+      "artifact_sha256": {
+        "src/ports/gzip/upstream/COPYING": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "src/ports/gzip/source_lock.json": "a5d24912a3615f5db6bfac108e6862869ccf77927b8941e1e189abc11a2d547c"
+      },
+      "used_in": [
+        "Explicit static glibc GNU gzip and gnulib consumer qualification"
+      ],
+      "modifications": "XOS target recognition, shared honest stub configuration, no-signal cleanup, full-path fallback and explicitly limited metadata handling; original GNU source notices retained. Source-only PR; binary redistribution must include the locked source archive and matching port/SDK materials."
     }
   ]
 }

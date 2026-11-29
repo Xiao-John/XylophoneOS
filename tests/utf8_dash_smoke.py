@@ -15,7 +15,7 @@ from make_work_disk import create_fat32
 from task_smoke import pump, send_bytes
 from work_disk import transfer
 
-PROMPTS = (b"xsh> ", b"sup> ")
+PROMPTS = (b"xsh> ",)
 
 
 def sha256(path):
@@ -29,7 +29,7 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dash", type=Path, required=True)
-    parser.add_argument("--image", type=Path, default=ROOT / "build/xos.img")
+    parser.add_argument("--image", type=Path, default=ROOT / "build/xos-install.iso")
     parser.add_argument("--report", type=Path,
                         default=ROOT / "build/utf8_dash_report.json")
     args = parser.parse_args()
@@ -48,7 +48,7 @@ def main():
         for path in ("/usr", "/usr/bin", "/tmp"):
             transfer(disk, "mkdir", path)
         transfer(disk, "import", "/usr/bin/dash", args.dash)
-        guest = Guest(args.image, "utf8_dash", work_disk=disk)
+        guest = Guest(args.image, "utf8_dash", iso=True, work_disk=disk)
         try:
             guest.expect(b"xos64> ", timeout=30)
             start = len(guest.output)
@@ -74,7 +74,7 @@ def main():
             guest.expect(b"$ ", start=begin, timeout=40)
             pump(guest, 0.3)
 
-            send(b"echo \xe4\xbd\xa0\xe5\xa5\xbd\r", b"\xe4\xbd\xa0\xe5\xa5\xbd")
+            send(b"echo \xe4\xbd\xa0\xe5\xa5\xbd\r", b"\n\xe4\xbd\xa0\xe5\xa5\xbd\n")
             check("echo", True)
 
             text = send(b"echo ab\xc3\xa9\x7fc\r", b"abc")

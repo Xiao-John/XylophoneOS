@@ -72,10 +72,10 @@ def main():
     if sha(sdk_manifest) != seed['sdk_manifest_sha256']:
         raise AssertionError('Seed SDK provenance differs from its manifest')
     system = json.loads((ROOT / 'build/manifest.json').read_text())
-    image_hash = sha(ROOT / 'build/xos.img')
-    recorded_image_hash = system.get('artifacts', {}).get('xos.img', {}).get('sha256')
+    image_hash = sha(ROOT / 'build/xos-install.iso')
+    recorded_image_hash = system.get('artifacts', {}).get('xos-install.iso', {}).get('sha256')
     if recorded_image_hash and recorded_image_hash != image_hash:
-        raise AssertionError('build/xos.img does not match build/manifest.json')
+        raise AssertionError('build/xos-install.iso does not match build/manifest.json')
     sdk_files = verify_current_sdk(sdk_manifest, ROOT / 'build')
     report = {'status': 'failed', 'gate': 'E08-5', 'seed_manifest': str(manifest_path),
               'build_id': system['build_id'], 'xos_sha256': image_hash,
@@ -116,7 +116,7 @@ def main():
             def run(line, expected=0, contains=None, timeout=240):
                 started = time.monotonic()
                 supervisor_line = guest_command(line, (gxx,))
-                output = command(guest, supervisor_line, b'sup> ', timeout=timeout)
+                output = command(guest, supervisor_line, b'xsh> ', timeout=timeout)
                 diagnostic_result = diagnose(output, supervisor_line)
                 match = re.search(rb'kind=exited code=(-?\d+)', output)
                 current = resources(guest)
@@ -168,7 +168,7 @@ def main():
                 start = len(guest.output)
                 send_bytes(guest, f'spawn-file /out/cpp_tls_worker.elf {value}\r'.encode())
                 guest.expect(b'[loader] started pid=', start=start, timeout=30)
-                guest.expect(b'sup> ', start=start, timeout=30)
+                guest.expect(b'xsh> ', start=start, timeout=30)
                 output = bytes(guest.output[start:])
                 match = re.search(rb'\[loader\] started pid=(\d+)', output)
                 if match is None:
@@ -187,7 +187,7 @@ def main():
             report['tls_worker_pids'] = pids
             list_start = len(guest.output)
             send_bytes(guest, b'ls /tmp\r')
-            guest.expect(b'sup> ', start=list_start, timeout=20)
+            guest.expect(b'xsh> ', start=list_start, timeout=20)
             tmp_listing = bytes(guest.output[list_start:])
             report['tls_tmp_listing'] = tmp_listing.decode(errors='replace')
             if b'tls_worker_4.ready' in tmp_listing or b'tls_worker_7.ready' in tmp_listing:

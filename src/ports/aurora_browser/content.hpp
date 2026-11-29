@@ -4,9 +4,19 @@
 #include <QtCore/QDir>
 #include <QtCore/QByteArray>
 #include <QtCore/QStringList>
+#include <cerrno>
+#include <sys/stat.h>
 namespace browser {
-// The provider accepts read-only /web files. No URL grants a file write, spawn,
-// device or kernel privilege. HTTP is a separate future provider.
+// URLs stay in the read-only /web namespace. Installed built-ins are a
+// fallback for the same five public paths on disks without the demo files.
+inline QString installed_builtin(const QString &path) {
+    const QStringList public_files{
+        "/web/start.html", "/web/reading.html", "/web/garden.html",
+        "/web/garden.bmp", "/web/theme.css"
+    };
+    return public_files.contains(path) ? QStringLiteral("/usr/share/xos.clarke") + path : QString{};
+}
+
 inline QString resolve(QString value, const QString &base) {
     if(value.size()>256 || value.contains(QChar('\0')) || value.contains('\\') || value.contains('%')) return {};
     if(value.startsWith("file:")) value=value.mid(5);
@@ -20,9 +30,24 @@ inline QString resolve(QString value, const QString &base) {
 }
 inline bool read(const QString &path,QByteArray &bytes,int limit,QString &error) {
     QFile file(path);
-    if(!file.open(QIODevice::ReadOnly)){error="Page or resource missing";return false;}
-    // Size is checked before allocation; read at most limit+1 handles changes.
-    if(file.size()<0 || file.size()>limit){error="Resource byte budget exceeded";return false;}
+    struct stat metadata{};
+    if (!file.open(QIODevice::ReadOnly)) {
+        const auto builtin = installed_builtin(path);
+        // Open the real page first. The glibc preview can open and stat files
+        // even when the access() path used by QFile::exists is unavailable.
+        if (!builtin.isEmpty() && ::stat(QFile::encodeName(path).constData(), &metadata) == -1
+                && errno == ENOENT) {
+            file.setFileName(builtin);
+            file.open(QIODevice::ReadOnly);
+        }
+        if (!file.isOpen()) { error = "Page or resource missing"; return false; }
+    }
+    if (::fstat(file.handle(), &metadata) != 0 || !S_ISREG(metadata.st_mode)) {
+        error = "Page or resource missing";
+        return false;
+    }
+    // Check the opened instance before allocation. Reading at most limit+1 handles changes.
+    if(metadata.st_size<0 || metadata.st_size>limit){error="Resource byte budget exceeded";return false;}
     bytes=file.read(limit+1);
     if(file.error()!=QFileDevice::NoError || bytes.size()>limit){error="Resource read failed or grew";return false;}
     return true;
@@ -130,7 +155,7 @@ inline bool html_allowed(const QByteArray &input,QString &error) {
         const bool leaf=name=="img"||name=="link"||name=="br"||name=="hr";
         if(closing){if(stack.isEmpty()||stack.takeLast()!=name){error="Unbalanced markup rejected";return false;}}
         else if(!leaf){stack.append(name);if(stack.size()>16){error="HTML nesting budget exceeded";return false;}}
-        if(name=="style"&&!closing){int stop=lower.indexOf("</style",end+1);if(stop<0 || !css_allowed(input.mid(end+1,stop-end-1))){error="Stylesheet budget rejected";return false;}i=stop;continue;}
+        if(name=="style"&&!closing){int stop=lower.indexOf("</style",end+1);if(stop<0 || !css_allowed(input.mid(end+1,stop-end-1))){error="Stylesheet rejected";return false;}i=stop;continue;}
         // Inline style attributes are omitted from this first admitted subset.
         if(token.contains("style=")||token.contains("style =")){error="Use bounded linked or style-block CSS";return false;}
         i=end+1;

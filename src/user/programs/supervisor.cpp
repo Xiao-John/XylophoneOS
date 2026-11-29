@@ -1,16 +1,35 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/audio_client.hpp>
 #include <xos/display_client.hpp>
 #include <xos/elf.hpp>
 #include <xos/execution.hpp>
+#include <xos/fault_sha256.hpp>
 #include <string.h>
 #include <unistd.h>
 #include <xos/file_ui.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/file_client.hpp>
 #include <xos/text.hpp>
+#include <xos/thread_abi.hpp>
+#include <xos/device.hpp>
+#include <xos/net_client.hpp>
+#include <xos/net_service_client.hpp>
 #include "fault_bundle.hpp"
+#include "../services/shell_terminal.hpp"
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+#include "../services/files_private_broker.hpp"
+#endif
+#if XOS_PUMPKIN_DURABLE_PROBE
+#include "../../../tests/fixtures/pumpkin/durable_probe_supervisor.hpp"
+#if XOS_PUMPKIN_NATIVE_LOGIN
+#include "../pumpkin/native_login.hpp"
+#endif
+#if XOS_PUMPKIN_MOBIUS
+#include "pumpkin_desktop_binding.hpp"
+#endif
+#endif
 
 namespace {
 using namespace xos;
@@ -20,11 +39,18 @@ bool demo_keep;
 bool demo_quiet;
 bool verbose_trace;
 bool persistent_recovery_gate;
+xos::audio::client audio_session;
+u64 audio_service_pid, audio_retry_after_ns;
+bool audio_autostart = true;
+u64 network_service_pid;
+#ifdef XOS_NET_STATIC_INSTANCE
+bool network_service_configured;
+#endif
 
 // The transaction directory is a durable recovery marker. Only a definite
 // not-found result permits ordinary startup or release of the admission guard.
 i64 persistent_marker_status(const char* path) {
-    file::Client files;
+    file::client files;
     if (!files.init()) { return static_cast<i64>(file::status::io); }
     u32 size = 0, attributes = 0;
     return files.stat_info(path, size, attributes);
@@ -36,12 +62,16 @@ bool marker_is_absent() {
            persistent_marker_status("/var/lib/xypm/transaction_commit") == static_cast<i64>(file::status::not_found);
 }
 
+void quiet_boot_demos() {
+    for (u64 demo = 1; demo <= 4; ++demo) { (void)syscall(10, demo); }
+    demo_quiet = true;
+}
+
 void start_persistent_recovery_gate() {
     if (marker_is_absent()) { return; }
     persistent_recovery_gate = true;
     // The boot demos are the only ordinary tasks allowed before Xsh starts.
-    for (u64 demo = 1; demo <= 4; ++demo) { (void)syscall(10, demo); }
-    demo_quiet = true;
+    quiet_boot_demos();
     const i64 guarded = syscall(sys_process_guard, static_cast<u64>(process_guard_action::begin));
     print(guarded == 0 ? "maintenance: persistent recovery required\n"
                        : "maintenance: recovery check failed; startup locked\n");
@@ -125,10 +155,16 @@ void display_started(i64 child,i64 result) {
     (void)xos::sdk::write(1,output,used); // one serial write: service startup cannot split this receipt
 }
 
-void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr) {
+void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr,
+                 bool terminal_session = false) {
     process_status status{};
     const i64 result = wait(child, status);
+    if (terminal_session && user::shell_terminal::finish_application() != 0) {
+        if (user::shell_terminal::recover("/bin/terminal.elf") <= 0) return;
+        print("xsh: terminal session failed; service restarted\n");
+    }
     if (result < 0) { print("wait: error="); signed_decimal(result); print("\n"); return; }
+    if (child == network_service_pid) network_service_pid = 0;
     if (!verbose_trace) {
         if (status.outcome == process_outcome::exited) {
             if (status.code != 0 || explicit_wait) {
@@ -162,6 +198,404 @@ u32 image_named(const char* name) {
         if (equal(name, info.name)) { return id; }
     }
     return 0;
+}
+
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+bool private_storage_grant(u64 child, user::files_private_storage::access rights,
+                           user::files_private_storage::grant_reply& offer) {
+    namespace storage = user::files_private_storage;
+    u32 send = 0, receive = 0;
+    storage::grant_request request;
+    request.child = child;
+    request.rights = rights;
+    const auto deadline = storage::exchange_deadline();
+    if (deadline < 0 || ipc_handles(send, receive) != 0 ||
+        ipc_send(send, &request, sizeof(request)) != 0) {
+        return false;
+    }
+    u8 packet[file::message_size]{};
+    do {
+        const i64 bytes = ipc_recv(receive, packet, sizeof(packet));
+        if (bytes == sizeof(offer)) {
+            __builtin_memcpy(static_cast<void*>(&offer), packet, sizeof(offer));
+            if (offer.magic == storage::grant_magic && offer.version == storage::protocol_version &&
+                offer.child == child && offer.reserved == 0) {
+                return offer.status == storage::result::ok;
+            }
+        } else if (bytes < 0 && bytes != process_error_would_block) {
+            return false;
+        }
+    } while (storage::wait_tick(deadline));
+    return false;
+}
+
+#if !XOS_PUMPKIN_DURABLE_PROBE
+void private_storage_probe(const char* mode) {
+    namespace storage = user::files_private_storage;
+    const bool read_only = equal(mode, "check");
+    if (!read_only && !equal(mode, "seed") && !equal(mode, "partial")) {
+        print("pumpkin-store-test: use seed, partial or check\n");
+        return;
+    }
+    constexpr char name[] = "p2_store_probe";
+    const auto image = image_named(name);
+    pipe_handles pipe{};
+    if (image == 0 || syscall(sys_pipe_create, reinterpret_cast<u64>(&pipe)) != 0) {
+        print("pumpkin-store-test: launch unavailable\n");
+        return;
+    }
+    const char* arguments[] = {name, mode};
+    sdk::spawn_options options{};
+    options.stdio[0] = pipe.read_token;
+    const i64 child = spawn_image_options(image, 2, arguments, options);
+    (void)syscall(sys_pipe_close, pipe.read_token);
+    storage::grant_reply reply;
+    if (child <= 0 ||
+        !private_storage_grant(static_cast<u64>(child),
+                               read_only ? storage::access::reader : storage::access::writer, reply) ||
+        syscall(sys_pipe_write, pipe.write_token, reinterpret_cast<u64>(&reply), sizeof(reply)) != sizeof(reply)) {
+        print("pumpkin-store-test: grant unavailable\n");
+    }
+    (void)syscall(sys_pipe_close, pipe.write_token);
+    if (child > 0) {
+        result_line(static_cast<u64>(child));
+    }
+}
+#endif
+#endif
+
+i64 delegate_audio_controller(u64 child, void*) {
+    return xos::sdk::pio_grant(xos::pio_grant_action::delegate, child,
+                               xos::pio_resource_pc_speaker);
+}
+
+// audio_service runs without supervisor rights and cannot read the image
+// catalog (sys_image_info/sys_image_read are supervisor-only), so publish
+// the tone worker image as a regular file the service reads back before
+// spawning. No privilege is granted; the 16 KiB bound fails loudly instead
+// of spawning from a stale copy (the current image is ~9.5 KiB). The file
+// carries no ACL, so the digest published in argv[2] is what lets the
+// service refuse a substituted image (issue G-1).
+i64 publish_tone_worker(u32 tone, char digest_text[audio::worker_digest_hex_length + 1]) {
+    image_info info{};
+    i64 result = sdk::syscall(sys_image_info, tone, reinterpret_cast<u64>(&info));
+    if (result < 0) return result;
+    if (info.size == 0 || info.size > audio::worker_image_limit) return process_error_resources;
+    static u8 worker_image[audio::worker_image_limit];
+    image_read_request request{0, reinterpret_cast<u64>(worker_image), info.size};
+    result = sdk::syscall(sys_image_read, tone, reinterpret_cast<u64>(&request));
+    if (result != static_cast<i64>(info.size)) return result < 0 ? result : process_error_invalid;
+    // Digest of the exact bytes handed to the service: whatever ends up at
+    // worker_image_path must hash to this value or the service refuses it.
+    sha256 hash;
+    hash.update(worker_image, static_cast<xos::usize>(info.size));
+    u8 digest[32];
+    hash.finish(digest);
+    hex_digest(digest, digest_text);
+    file::client files;
+    if (!files.init()) return static_cast<i64>(file::status::io);
+    // replace() chunks past the single-request payload cap, creates the
+    // target when missing, and commits atomically (the plain write() call
+    // rejects anything larger than one request as invalid).
+    return files.replace(audio::worker_image_path, worker_image, static_cast<u32>(info.size));
+}
+
+struct network_launch { u64 instance, grant; u32 channel; };
+i64 prepare_network_driver(u64 child, void* context) {
+    auto& launch = *static_cast<network_launch*>(context);
+    device_output grant{};
+    i64 result = device::grant(child, launch.instance, device_right_all, grant);
+    if (result) return result;
+    launch.grant = grant.token;
+    const channel_create channel{channel_version, sizeof(channel_create), sdk::pid(), child, sizeof(net::bootstrap), 0};
+    result = sdk::channel_open(channel);
+    if (result < 0) return result;
+    launch.channel = static_cast<u32>(result);
+    return 0;
+}
+void start_network(u64 instance, const char* mode) {
+    if (instance == 0 || instance > 65536) { print("net: instance must be 1 + PCI BDF\n"); return; }
+#ifdef XOS_NET_STATIC_INSTANCE
+    if (equal(mode, "serve") && instance != XOS_NET_STATIC_INSTANCE) {
+        print("net: device differs from installed static profile\n"); return;
+    }
+#endif
+    const bool probe = equal(mode, "probe") || equal(mode, "probe_dns");
+    if (!probe && network_service_pid) {
+        process_status status{};
+        const i64 waited = syscall(sys_process_wait, network_service_pid, reinterpret_cast<u64>(&status), 1);
+        if (waited == process_error_would_block) { print("net: owned service already running\n"); return; }
+        if (waited) { print("net: owner status error="); signed_decimal(waited); print("\n"); return; }
+        network_service_pid = 0;
+    }
+    const u32 image = image_named("net_service");
+    if (!image) { print("net: driver image missing\n"); return; }
+    network_launch launch{instance, 0, 0};
+    spawn_options options{}; options.stdio[0] = -2;
+    options.prepare_child = prepare_network_driver; options.prepare_context = &launch;
+    const char* arguments[]{"net_service", mode};
+    const i64 child = sdk::spawn_image_options(image, 2, arguments, options);
+    if (child < 0) {
+        if (launch.channel) (void)sdk::channel_close(launch.channel);
+        if (launch.grant) (void)device::revoke(launch.grant);
+        print("net: start error="); signed_decimal(child); print("\n"); return;
+    }
+    const net::bootstrap message{net::version, sizeof(net::bootstrap), launch.grant};
+    const i64 sent = sdk::ipc_send(launch.channel, &message, sizeof(message));
+    if (sent != 0) {
+        (void)syscall(10, static_cast<u64>(child));
+        (void)sdk::channel_close(launch.channel);
+        (void)device::revoke(launch.grant);
+        print("net: bootstrap error="); signed_decimal(sent); print("\n"); return;
+    }
+    if (probe) result_line(static_cast<u64>(child));
+    else {
+        network_service_pid = static_cast<u64>(child);
+#ifdef XOS_NET_STATIC_INSTANCE
+        network_service_configured = equal(mode, "serve");
+#endif
+        // Publish the whole line in one write so the service's ready message
+        // cannot land between the label and its PID.
+        char line[sizeof("[net-start] pid=") + 21] = "[net-start] pid=";
+        auto value = network_service_pid;
+        const usize prefix = sizeof("[net-start] pid=") - 1;
+        usize digits = 1;
+        for (u64 remaining = value; remaining >= 10; remaining /= 10) ++digits;
+        line[prefix + digits] = '\n';
+        for (usize i = prefix + digits; i > prefix; value /= 10)
+            line[--i] = static_cast<char>('0' + value % 10);
+        print(line);
+    }
+}
+void network_control(net2::operation action, u64 peer = 0) {
+    if (!network_service_pid) { print("net: no owned service\n"); return; }
+    if (action == net2::operation::revoke_peer && !peer) { print("net: invalid peer\n"); return; }
+    const i64 now = syscall(sys_clock_monotonic);
+    if (now < 0) { print("net: clock unavailable\n"); return; }
+    net2::session_client client;
+    i64 result = client.connect(network_service_pid);
+    net2::message request{}, reply{};
+    if (!result) {
+        request.action = action; request.object = peer;
+        request.deadline = static_cast<u64>(now) + 2'000'000'000ull;
+        result = client.request(request, reply);
+    }
+    client.close();
+    if (result) { print("net: control error="); signed_decimal(result); print("\n"); return; }
+    if (action == net2::operation::information) {
+        net2::information info{};
+        __builtin_memcpy(&info, reply.data, sizeof(info));
+        print("[net-info] sessions="); decimal(info.sessions);
+        print(" connections="); decimal(info.connections);
+        print(" udp_dropped="); decimal(info.udp_dropped); print("\n");
+    } else { print("[net-revoke] pid="); decimal(peer); print(" result=0\n"); }
+}
+#if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
+void configure_network_dns(const char* mode) {
+    if (!network_service_pid || (!equal(mode, "on") && !equal(mode, "off"))) {
+        print("net-dns: use on/off with an owned service\n"); return;
+    }
+    const i64 now = syscall(sys_clock_monotonic);
+    if (now < 0) { print("net-dns: clock unavailable\n"); return; }
+    const auto deadline = static_cast<u64>(now) + 2'000'000'000ull;
+    net2::session_client client;
+    net2::config_snapshot configuration{};
+    i64 result = client.connect(network_service_pid);
+    if (!result) result = client.configuration(deadline, configuration);
+    if (!result) result = client.configure(equal(mode, "on") ? net2::network_mode::static_direct :
+                                           net2::network_mode::disabled, configuration.epoch, deadline, configuration);
+    client.close();
+    if (result) { print("[net-dns-config] error="); signed_decimal(result); print("\n"); return; }
+    print("[net-dns-config] epoch="); decimal(configuration.epoch); print("\n");
+}
+#endif
+void stop_network() {
+    if (!network_service_pid) { print("net: no owned service\n"); return; }
+    net::client client;
+    i64 result = client.connect(network_service_pid);
+    if (!result) {
+        net::message response{};
+        result = client.request(net::operation::stop, nullptr, 0, response,
+            static_cast<u64>(syscall(sys_clock_monotonic)) + 2000000000ull);
+    }
+    client.close();
+    if (result) { print("net: stop error="); signed_decimal(result); print("\n"); return; }
+    result_line(network_service_pid); network_service_pid = 0;
+}
+
+i64 start_audio_service() {
+    const u32 image = image_named("audio_service");
+    if (image == 0) return process_error_resources;
+    const u32 tone = image_named("audio_tone");
+    if (tone == 0) return process_error_resources;
+    char worker_digest[audio::worker_digest_hex_length + 1] = {};
+    const i64 published = publish_tone_worker(tone, worker_digest);
+    if (published != 0) return published;
+    // The service runs without supervisor rights and cannot enumerate the
+    // image catalog (sys_image_info is supervisor-only); hand it the tone
+    // image id as argv[1] and the published worker digest as argv[2]
+    // instead of granting privilege.
+    char tone_arg[4] = {};
+    tone_arg[0] = static_cast<char>('0' + (tone / 10) % 10);
+    tone_arg[1] = static_cast<char>('0' + tone % 10);
+    const char* arguments[] = {"audio_service", tone_arg, worker_digest};
+    spawn_options options{};
+    for (u32 i = 0; i < 3; ++i) options.stdio[i] = -2;
+    options.delegate_spawn_depth = 2;
+    options.prepare_child = delegate_audio_controller;
+    const i64 child = xos::sdk::spawn_image_options(image, 3, arguments, options);
+    if (child > 0) {
+        audio_service_pid = static_cast<u64>(child);
+        audio_retry_after_ns = 0;
+    }
+    return child;
+}
+
+i64 ensure_audio_service(bool force = false) {
+    if (!force && !audio_autostart) return process_error_would_block;
+    if (audio_service_pid != 0) {
+        process_status status{};
+        const i64 waited = syscall(sys_process_wait, audio_service_pid,
+                                   reinterpret_cast<u64>(&status), 1);
+        if (waited == process_error_would_block) return 0;
+        if (waited == 0) audio_service_pid = 0;
+        else return waited;
+        const i64 now = syscall(sys_clock_monotonic);
+        if (now >= 0 && static_cast<u64>(now) <= thread_deadline_infinite - 1000000000ull)
+            audio_retry_after_ns = static_cast<u64>(now) + 1000000000ull;
+    }
+    if (!force && audio_retry_after_ns != 0) {
+        const i64 now = syscall(sys_clock_monotonic);
+        if (now >= 0 && static_cast<u64>(now) < audio_retry_after_ns) return process_error_would_block;
+    }
+    const i64 started = start_audio_service();
+    if (started < 0) {
+        const i64 now = syscall(sys_clock_monotonic);
+        if (now >= 0 && static_cast<u64>(now) <= thread_deadline_infinite - 1000000000ull)
+            audio_retry_after_ns = static_cast<u64>(now) + 1000000000ull;
+    }
+    return started < 0 ? started : 0;
+}
+
+i64 stop_audio_service() {
+    (void)audio_session.close();
+    if (audio_service_pid == 0) return 0;
+    const u64 child = audio_service_pid;
+    process_status status{};
+    i64 result = syscall(sys_process_wait, child, reinterpret_cast<u64>(&status), 1);
+    if (result == process_error_would_block) {
+        const i64 cancelled = syscall(sys_process_cancel, child);
+        // The child can exit after the first poll and before cancellation.
+        // Reap its completion without blocking if cancellation failed.
+        result = syscall(sys_process_wait, child, reinterpret_cast<u64>(&status), cancelled != 0);
+        if (cancelled != 0 && result != 0) return cancelled;
+    }
+    if (result == 0) audio_service_pid = 0;
+    return result;
+}
+
+void print_audio_state(xos::audio::job_state state) {
+    using xos::audio::job_state;
+    switch (state) {
+    case job_state::none: print("none"); break;
+    case job_state::accepted: print("accepted"); break;
+    case job_state::playing: print("playing"); break;
+    case job_state::completed: print("completed"); break;
+    case job_state::cancelled: print("cancelled"); break;
+    case job_state::expired: print("expired"); break;
+    case job_state::device_lost: print("device_lost"); break;
+    }
+}
+
+i64 connect_audio_client() {
+    if (audio_session.connected()) return 0;
+    return audio_session.connect();
+}
+
+void submit_audio(const xos::audio::note* notes, u32 count) {
+    i64 result = connect_audio_client();
+    if (result != 0) {
+        print("audio: service unavailable (error="); signed_decimal(result); print(")\n");
+        return;
+    }
+    u64 job = 0;
+    result = audio_session.submit(notes, count, job);
+    if (result != 0) {
+        print("audio: request rejected (error="); signed_decimal(result); print(")\n");
+        return;
+    }
+    print("audio: accepted job="); decimal(job); print("\n");
+}
+
+bool parse_melody(const char* data, u32 length, xos::audio::note* output, u32& count) {
+    count = 0;
+    u32 position = 0;
+    while (position < length) {
+        if (count == xos::audio::max_notes) return false;
+        auto parse_unsigned = [&](u32& value) {
+            const u32 start = position;
+            value = 0;
+            while (position < length && data[position] >= '0' && data[position] <= '9') {
+                const u32 digit = static_cast<u32>(data[position++] - '0');
+                if (value > (0xffffffffu - digit) / 10) return false;
+                value = value * 10 + digit;
+            }
+            return position != start;
+        };
+        xos::audio::note item{};
+        if (!parse_unsigned(item.frequency_hz)) return false;
+        if (position >= length || (data[position] != ' ' && data[position] != '\t')) return false;
+        while (position < length && (data[position] == ' ' || data[position] == '\t')) ++position;
+        if (!parse_unsigned(item.duration_ms)) return false;
+        while (position < length && (data[position] == ' ' || data[position] == '\t')) ++position;
+        if (position < length && data[position] == '\r') ++position;
+        if (position < length && data[position] != '\n') return false;
+        if (position < length) ++position;
+        output[count++] = item;
+    }
+    return xos::audio::validate_sequence(output, count) == 0;
+}
+
+void audio_job_command(u32 argc, char** argv) {
+    using namespace xos::audio;
+    if (argc == 2 && equal(argv[1], "close")) {
+        const i64 result = audio_session.close();
+        print(result == 0 ? "audio: session closed\n" : "audio: close error=");
+        if (result != 0) { signed_decimal(result); print("\n"); }
+        return;
+    }
+    if (argc == 3 && (equal(argv[1], "status") || equal(argv[1], "cancel"))) {
+        const u64 job = number(argv[2]);
+        if (job == 0) { print("Usage: audio status|cancel <job>\n"); return; }
+        i64 result = connect_audio_client();
+        response reply{};
+        if (result == 0) result = equal(argv[1], "status")
+            ? audio_session.status(job, reply) : audio_session.cancel(job, reply);
+        if (result != 0) {
+            print("audio: result unknown or unavailable (error="); signed_decimal(result); print(")\n");
+            return;
+        }
+        print("audio: job="); decimal(job); print(" state=");
+        print_audio_state(static_cast<job_state>(reply.state));
+        print(" notes="); decimal(reply.completed_notes); print("\n");
+        return;
+    }
+    print("Usage: audio status|cancel <job> | audio close|stop|start|restart\n");
+}
+
+void melody_command(const char* path) {
+    char contents[2048]{};
+    u32 length = 0;
+    file::client files;
+    if (!files.init()) { print("melody: files service unavailable\n"); return; }
+    const i64 loaded = files.read_all(path, contents, sizeof(contents), length);
+    if (loaded != 0) { print("melody: cannot read file (error="); signed_decimal(loaded); print(")\n"); return; }
+    xos::audio::note notes[xos::audio::max_notes]{};
+    u32 count = 0;
+    if (!parse_melody(contents, length, notes, count)) {
+        print("melody: invalid sequence\n"); return;
+    }
+    submit_audio(notes, count);
 }
 void image_list() {
     for (u32 id = 1; id < 32; ++id) {
@@ -204,6 +638,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
     case execution::launch_stage::create: return "create process";
     case execution::launch_stage::map: return "load process image";
     case execution::launch_stage::start: return "start process";
+    case execution::launch_stage::file_setup: return "prepare file references";
     case execution::launch_stage::none: return "launch program";
     }
     return "launch program";
@@ -212,51 +647,120 @@ bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
         "sync", "exec-file", "exec-driver", "exd", "spawn-file", "mkdir", "mv", "demo",
-        "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag"};
+        "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
+        "tone", "melody", "audio", "display-start", "interactium-start", "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
 }
-void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool background, bool diagnosed = false) {
+// SL2 authority modes for launch_file:
+//  spawn_depth: legacy grant(1)/delegate(>1) — kept for exec-driver compat.
+//  inherit_create: copy caller's can_create onto the child (common contract).
+//  Ordinary bare commands and tty-run use inherit_create; exec-file uses neither;
+//  exec-driver keeps the historical grant.
+namespace {
+struct launch_prepare_ctx {
+    bool terminal;
+};
+xos::i64 launch_prepare_child(xos::u64 child, void* context) {
+    const i64 auth = syscall(sys_process_authority, child,
+                             static_cast<u64>(process_authority_mode::copy_from_caller));
+    if (auth != 0) { return auth; }
+    auto* ctx = static_cast<launch_prepare_ctx*>(context);
+    if (ctx != nullptr && ctx->terminal) {
+        return user::shell_terminal::prepare_application(child, nullptr);
+    }
+    return 0;
+}
+}  // namespace
+
+void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool background, bool diagnosed = false,
+                 bool terminal_session = false, bool inherit_create = false) {
     const auto candidate = execution::resolve(name, "/usr/bin:/bin:/");
     if (candidate.kind != execution::candidate_kind::executable) {
         candidate_error(name, candidate); return;
+    }
+    if (!terminal_session && user::shell_terminal::active()) {
+        print("xsh: terminal session active; use tty-run for compatible programs\n"); return;
+    }
+#if XOS_QUIET_DEMOS_ON_LAUNCH
+    if (!demo_keep && !demo_quiet) { quiet_boot_demos(); }
+#endif
+    if (terminal_session && !user::shell_terminal::active()) {
+        if (!demo_keep && !demo_quiet) {
+            for (u64 demo = 1; demo <= 4; ++demo) (void)syscall(10, demo);
+            demo_quiet = true;
+        }
+        print("xsh: starting terminal service\n");
+        if (user::shell_terminal::start("/bin/terminal.elf") <= 0 &&
+            user::shell_terminal::recover("/bin/terminal.elf") <= 0) return;
     }
     spawn_options options{};
     fault_bundle::receipt diagnostic_receipt{};
     options.grant_spawn = spawn_depth == 1;
     options.delegate_spawn_depth = spawn_depth > 1 ? spawn_depth : 0;
-    options.environment = kChildPath;
-    options.environment_count = 1;
+    const char* environment[] = {kChildPath[0], "TERM=xterm",
+        "TERMINFO=/usr/local/share/terminfo", "LINES=24", "COLUMNS=80", nullptr};
+    options.environment = environment;
+    options.environment_count = terminal_session ? 5 : 1;
+#ifdef XOS_NET_STATIC_INSTANCE
+    char network_binding[sizeof(net2::service_pid_variable) + 21]{};
+    if (network_service_pid && network_service_configured) {
+        constexpr usize prefix = sizeof(net2::service_pid_variable);
+        memcpy(network_binding, net2::service_pid_variable, prefix - 1);
+        network_binding[prefix - 1] = '=';
+        usize digits = 1;
+        for (u64 remaining = network_service_pid; remaining >= 10; remaining /= 10) ++digits;
+        u64 remaining = network_service_pid;
+        for (usize cursor = prefix + digits; cursor > prefix; remaining /= 10)
+            network_binding[--cursor] = static_cast<char>('0' + remaining % 10);
+        environment[options.environment_count++] = network_binding;
+    }
+#endif
+    launch_prepare_ctx prepare_ctx{terminal_session};
+    if (terminal_session) {
+        for (u32 fd = 0; fd < 3; ++fd) options.stdio[fd] = -2;
+        options.terminal_send_handle = user::shell_terminal::application_send_handle();
+    }
+    if (inherit_create || terminal_session) {
+        options.prepare_child = launch_prepare_child;
+        options.prepare_context = &prepare_ctx;
+    }
     execution::launch_diagnostic diagnostic{};
     const i64 child = diagnosed
         ? execution::spawn_file_diagnosed_receipt(candidate.path, argc, argv, options, diagnostic, diagnostic_receipt)
         : execution::spawn_file_diagnosed(candidate.path, argc, argv, options, diagnostic);
     if (child < 0) {
+        if (terminal_session && *options.terminal_send_handle != 0 &&
+            user::shell_terminal::finish_application() != 0)
+            (void)user::shell_terminal::recover("/bin/terminal.elf");
+        else if (terminal_session && !user::shell_terminal::active())
+            (void)user::shell_terminal::recover("/bin/terminal.elf");
         print("xsh: cannot "); print(launch_stage_name(diagnostic.stage)); print(": "); print(candidate.path);
         print(" (error="); signed_decimal(child); print(")\n");
         return;
     }
-    if (verbose_trace) {
+    if (verbose_trace && !terminal_session) {
         print("[loader] started pid="); decimal(static_cast<u64>(child));
         print(" file="); print(candidate.path); print("\n");
     } else if (background) {
         print("xsh: started pid="); decimal(static_cast<u64>(child)); print("\n");
     }
-    if (!background) { result_line(static_cast<u64>(child), false, diagnosed ? &diagnostic_receipt : nullptr); }
+    if (!background) { result_line(static_cast<u64>(child), false, diagnosed ? &diagnostic_receipt : nullptr,
+                                   terminal_session); }
 }
 // Explicit supervisor entry; filenames do not confer maintenance authority.
-void maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = false) {
+bool maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = false) {
     process_guard_info gate{};
     if (syscall(sys_process_guard, static_cast<u64>(process_guard_action::query),
-                reinterpret_cast<u64>(&gate)) != 0) { print("maintenance: unavailable\n"); return; }
-    file::Client files;
-    if (!files.init()) { print("maintenance: files unavailable\n"); return; }
+                reinterpret_cast<u64>(&gate)) != 0) { print("maintenance: unavailable\n"); return false; }
+    file::client files;
+    if (!files.init()) { print("maintenance: files unavailable\n"); return false; }
     i64 result;
     if (recovering) {
         if (gate.owner_pid == 0 && persistent_recovery_gate) {
             result = syscall(sys_process_guard, static_cast<u64>(process_guard_action::begin));
         } else {
-            if (gate.owner_pid != pid()) { print("maintenance: no retained session\n"); return; }
+            if (gate.owner_pid != pid()) { print("maintenance: no retained session\n"); return false; }
             // Releasing only the file lease leaves the kernel admission barrier up.
             result = files.maintenance_release();
             if (result == 0) { result = syscall(sys_process_guard, static_cast<u64>(process_guard_action::rearm)); }
@@ -265,7 +769,7 @@ void maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = f
         result = syscall(sys_process_guard, static_cast<u64>(process_guard_action::begin));
     }
     if (result != 0) {
-        print("maintenance: busy or denied error="); signed_decimal(result); print("\n"); return;
+        print("maintenance: busy or denied error="); signed_decimal(result); print("\n"); return false;
     }
     i64 child = -1;
     if (boot_image) {
@@ -287,7 +791,7 @@ void maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = f
     const bool completed = child > 0 && wait(static_cast<u64>(child), outcome) == 0;
     const bool success = completed && outcome.outcome == process_outcome::exited && outcome.code == 0;
     if (!success && (child > 0 || recovering)) {
-        print("maintenance: retained; run maint-recover with a recovery tool\n"); return;
+        print("maintenance: retained; run maint-recover with a recovery tool\n"); return false;
     }
     if (!marker_is_absent()) {
         persistent_recovery_gate = true;
@@ -302,15 +806,20 @@ void maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = f
             process_status recovery_outcome{};
             const bool cleaned = recovery_child > 0 && wait(static_cast<u64>(recovery_child), recovery_outcome) == 0 &&
                 recovery_outcome.outcome == process_outcome::exited && recovery_outcome.code == 0;
-            if (!cleaned) { print("maintenance: retained; automatic recovery failed\n"); return; }
+            if (!cleaned) { print("maintenance: retained; automatic recovery failed\n"); return false; }
         }
-        if (!marker_is_absent()) { print("maintenance: retained; persistent recovery is required\n"); return; }
+        if (!marker_is_absent()) { print("maintenance: retained; persistent recovery is required\n"); return false; }
     }
     result = files.maintenance_release();
     if (result == 0) { result = syscall(sys_process_guard, static_cast<u64>(process_guard_action::end)); }
-    if (result != 0) { print("maintenance: retained; cleanup error="); signed_decimal(result); print("\n"); }
-    else { persistent_recovery_gate = false; if (child > 0) { print("maintenance: completed\n"); }
-        else { print("maintenance: program unavailable; session closed\n"); } }
+    if (result != 0) {
+        print("maintenance: retained; cleanup error="); signed_decimal(result); print("\n");
+        return false;
+    }
+    persistent_recovery_gate = false;
+    if (child > 0) { print("maintenance: completed\n"); }
+    else { print("maintenance: program unavailable; session closed\n"); }
+    return success;
 }
 void show_stats() {
     const auto state = stats();
@@ -383,12 +892,30 @@ void execute(u32 argc, char** argv) {
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
     }
+#if XOS_FILES_PRIVATE_CLIENT_PROBE
+#if XOS_PUMPKIN_DURABLE_PROBE
+    if (argc == 2 && equal(argv[0], "pumpkin-durable-test")) {
+        user::pumpkin::durable_probe::run(image_named("pumpkin_durable"), private_storage_grant, argv[1]);
+        return;
+    }
+#else
+    if (argc == 2 && equal(argv[0], "pumpkin-store-test")) {
+        private_storage_probe(argv[1]);
+        return;
+    }
+#endif
+#endif
     if (equal(argv[0], "help")) {
         print("Files     ls [path] | cat/stat/rm/edit <file> | mkdir <path> | mv <old> <new> | sync\n"
               "Programs  <command> [args] | exd <command> [args] | type <command>\n"
               "          exec-file | exec-driver (exd) | spawn-file | exec | spawn | wait\n"
+              "          tty-run <terminal-compatible program> [args]\n"
               "Maintain  maint-run <program> [args] | maint-recover <program> [args] | maint-recover-boot | maint-status\n"
               "Shell     dash -i starts dash; exit inside dash returns here\n"
+              "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
+              "          audio start|restart manages the user-mode audio service\n"
+              "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
+              "          net-info | net-revoke <pid>\n"
               "Display   display-start | interactium-start | exec gfxdemo [check|fault|hold|stop]\n"
               "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
@@ -422,8 +949,26 @@ void execute(u32 argc, char** argv) {
         print(syscall(10, number(argv[1])) == 0 ? "kill: accepted\n" : "kill: invalid pid\n");
     } else if (equal(argv[0], "images") && argc == 1) {
         image_list();
-    } else if (equal(argv[0], "display-start") && (argc==1 || (argc==2 && equal(argv[1],"fault")))) {
-        const char* args[]={"display",argc==2?"fault":"normal"};
+    } else if ((equal(argv[0], "net-start") || equal(argv[0], "net-probe")) &&
+               (argc == 2 || (argc == 3 && equal(argv[0], "net-start") && equal(argv[2], "raw")))) {
+        start_network(number(argv[1]), equal(argv[0], "net-probe") ? "probe" : argc == 3 ? "serve_raw" : "serve");
+#ifdef XOS_NET_DNS_PROBE
+    } else if (equal(argv[0], "net-dns-probe") && argc == 2) {
+        start_network(number(argv[1]), "probe_dns");
+#endif
+#if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
+    } else if (equal(argv[0], "net-dns-configure") && argc == 2) {
+        configure_network_dns(argv[1]);
+#endif
+    } else if (equal(argv[0], "net-stop") && argc == 1) {
+        stop_network();
+    } else if (equal(argv[0], "net-info") && argc == 1) {
+        network_control(net2::operation::information);
+    } else if (equal(argv[0], "net-revoke") && argc == 2) {
+        network_control(net2::operation::revoke_peer, number(argv[1]));
+    } else if (equal(argv[0], "display-start") && (argc==1 || (argc==2 &&
+               (equal(argv[1],"fault") || equal(argv[1],"fault-present"))))) {
+        const char* args[]={"display",argc==2?argv[1]:"normal"};
         const i64 child=spawn(image_named("display"),2,args);
         const i64 granted=child>0?display_control(display_action::grant_service,static_cast<u64>(child)):child;
         display_started(child,granted);
@@ -444,6 +989,9 @@ void execute(u32 argc, char** argv) {
         print("[interactium-start] pid=");signed_decimal(child);print(" display=");
         signed_decimal(display_pid);print("\n");
     } else if ((equal(argv[0], "exec") || equal(argv[0], "spawn")) && argc >= 2) {
+        if (user::shell_terminal::active()) {
+            print("xsh: legacy image unavailable in terminal session\n"); return;
+        }
         const u32 image = image_named(argv[1]);
         if (image == 0) { print("exec: unknown image\n"); return; }
         const i64 child = spawn(image, argc - 1, argv + 1);
@@ -485,8 +1033,45 @@ void execute(u32 argc, char** argv) {
                                    reinterpret_cast<u64>(&gate));
         print("maintenance: owner="); decimal(gate.owner_pid); print(" worker="); decimal(gate.worker_pid);
         print(" error="); signed_decimal(result); print("\n");
-    } else if (equal(argv[0], "diag") && argc >= 2) {
-        launch_file(argv[1], argc - 1, argv + 1, 0, false, true);
+    } else if (equal(argv[0], "tone") && argc == 3) {
+        const u64 frequency = number(argv[1]), duration = number(argv[2]);
+        if (frequency < audio::min_frequency_hz || frequency > audio::max_frequency_hz ||
+            duration < audio::min_note_ms || duration > audio::max_note_ms) {
+            print("Usage: tone <40..5000 Hz> <10..2000 ms>\n"); return;
+        }
+        const audio::note item{static_cast<u32>(frequency), static_cast<u32>(duration)};
+        submit_audio(&item, 1);
+    } else if (equal(argv[0], "melody") && argc == 2) {
+        melody_command(argv[1]);
+    } else if (equal(argv[0], "audio") && argc == 2 && equal(argv[1], "stop")) {
+        audio_autostart = false;
+        const i64 result = stop_audio_service();
+        if (result == 0) { print("audio: service stopped\n"); }
+        else { print("audio: service stop failed (error="); signed_decimal(result); print(")\n"); }
+    } else if (equal(argv[0], "audio") && argc == 2 && equal(argv[1], "start")) {
+        audio_autostart = true;
+        const i64 result = ensure_audio_service(true);
+        if (result == 0) { print("audio: service running\n"); }
+        else { print("audio: service start failed (error="); signed_decimal(result); print(")\n"); }
+    } else if (equal(argv[0], "audio") && argc == 2 && equal(argv[1], "restart")) {
+        const i64 stopped = stop_audio_service();
+        if (stopped != 0) {
+            print("audio: service stop failed (error="); signed_decimal(stopped); print(")\n");
+            return;
+        }
+        audio_autostart = true;
+        audio_retry_after_ns = 0;
+        const i64 result = ensure_audio_service(true);
+        if (result == 0) { print("audio: service restarted; reconnect for a new session\n"); }
+        else { print("audio: restart failed (error="); signed_decimal(result); print(")\n"); }
+    } else if (equal(argv[0], "audio") && argc >= 2) {
+        audio_job_command(argc, argv);
+    } else if (equal(argv[0], "tty-run") && argc >= 2) {
+        launch_file(argv[1], argc - 1, argv + 1, 0, false, false, true, true);
+    } else if (equal(argv[0], "diag")) {
+        if (argc < 2) { print("Usage: diag <program> [args]\n"); return; }
+        // Diagnosed target uses the common inherit-create contract (SL3).
+        launch_file(argv[1], argc - 1, argv + 1, 0, false, true, false, true);
     } else if ((equal(argv[0], "exec-file") || equal(argv[0], "spawn-file") ||
                 equal(argv[0], "exec-driver") || equal(argv[0], "exd")) && argc >= 2) {
         const bool driver = equal(argv[0], "exec-driver") || equal(argv[0], "exd");
@@ -519,12 +1104,9 @@ void execute(u32 argc, char** argv) {
         print(checked == 24 && before.free_pages == after.free_pages ? " result=pass resources=stable\n"
                                                                     : " result=FAILED\n");
     } else {
-        // dash is the explicitly configured development shell; make is the
-        // pinned explicit -B build tool. Both may delegate smaller construction
-        // depths to the other and to GNU compiler drivers. Other bare commands
-        // retain the legacy direct-child construction authority.
-        const bool development_tool = equal(argv[0], "dash") || equal(argv[0], "make");
-        launch_file(argv[0], argc, argv, development_tool ? 3u : 1u, false);
+        // SL2: every bare command uses the common inherit-create contract;
+        // no name-based depth grants (shell_launch contract §4).
+        launch_file(argv[0], argc, argv, 0, false, false, false, true);
     }
 }
 }
@@ -535,14 +1117,75 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     const auto trace_result = syscall(sys_debug_trace, 0);
     if (trace_result < 0) { print("xsh: lifecycle trace control unavailable\n"); }
     start_persistent_recovery_gate();
+#if XOS_PUMPKIN_ANCHORED_PROBE
+    // The dedicated serial owner must start before UI, bundle or shell paths
+    // can launch anything from the disposable work disk.
+    if (persistent_recovery_gate) return 21;
+    u32 holder = 0;
+    u32 broker = 0;
+#if XOS_PUMPKIN_NATIVE_LOGIN
+    // The headless login run needs one more process than the generation-only
+    // probe. Release the boot demos before creating any protected endpoints.
+    quiet_boot_demos();
+    holder = image_named(user::pumpkin::native_login::holder_image);
+#endif
+#if XOS_PUMPKIN_USER_RESOURCE
+    broker = image_named(user::pumpkin::native_login::broker_image_name);
+#endif
+#if XOS_PUMPKIN_MOBIUS
+    const user::pumpkin::native_login::desktop_session desktop{
+        image_named("display"), image_named("interactiumd"), pumpkin_mobius_executable};
+    return user::pumpkin::durable_probe::run_anchored(image_named("pumpkin_durable"),
+        image_named("p2_anchor_proxy"), private_storage_grant, holder, broker, &desktop);
+#else
+    return user::pumpkin::durable_probe::run_anchored(image_named("pumpkin_durable"),
+        image_named("p2_anchor_proxy"), private_storage_grant, holder, broker);
+#endif
+#endif
     // Bootstrap installation must not run when marker inspection or guard
     // establishment fails; doing so could modify a disk awaiting recovery.
     process_guard_info startup_gate{};
     const i64 gate_query = syscall(sys_process_guard, static_cast<u64>(process_guard_action::query),
                                    reinterpret_cast<u64>(&startup_gate));
-    if (!persistent_recovery_gate || (gate_query == 0 && startup_gate.owner_pid == pid())) { ui::init(); }
+    const bool ui_ran = !persistent_recovery_gate ||
+                        (gate_query == 0 && startup_gate.owner_pid == pid());
+    if (ui_ran) {
+        // Stop the installer demos before processing the large typed payload.
+        if (!demo_quiet && ui::boot_bundle_present()) { quiet_boot_demos(); }
+        ui::init();
+    }
     print("\nWelcome to Xshell | XylophoneOS\n"
           "help: commands   dash -i: POSIX shell   trace on: diagnostics\n\n");
+    // The P2 guard needs exclusive admission before ordinary services start.
+    if (ui_ran && ui::bundle_install_ok() && ui::staged_count() > 0 &&
+        !ui::bundle_marker_present()) {
+        if (!demo_keep && !demo_quiet) {
+            for (u64 demo = 1; demo <= 4; ++demo) { (void)syscall(10, demo); }
+            demo_quiet = true;
+        }
+        bool all_ok = true;
+        for (u32 i = 0; i < ui::staged_count(); ++i) {
+            const char* path = ui::staged_path(i);
+            if (path == nullptr) { all_ok = false; continue; }
+            char program[] = "xypm";
+            // ensure is idempotent: an already-installed identical package is
+            // a success, so a partial first boot can finish on retry.
+            char action[] = "ensure";
+            char* args[] = {program, action, const_cast<char*>(path)};
+            if (!maintenance_run(3, args, false)) { all_ok = false; }
+        }
+        if (all_ok && ui::bundle_marker_write()) {
+            print("[files] bundle packages installed\n");
+        } else if (all_ok) {
+            print("[files] bundle marker write failed; will retry next boot\n");
+        } else {
+            print("[files] bundle package install incomplete; will retry next boot\n");
+        }
+    }
+#ifdef XOS_NET_STATIC_INSTANCE
+    if (!persistent_recovery_gate) start_network(XOS_NET_STATIC_INSTANCE, "serve");
+#endif
+    (void)ensure_audio_service();
     bool last_cr = false;
     for (;;) {
         print("xsh> ");
@@ -587,6 +1230,18 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             char byte;
             const auto got = xos::sdk::read(0, &byte, 1);
             if (got <= 0) {
+                if (got < 0 && user::shell_terminal::needs_recovery()) {
+                    if (user::shell_terminal::recover("/bin/terminal.elf") > 0) {
+                        used = cursor = pending_size = escape_state = sequence_size = 0;
+                        overflow = invalid = false; line[0] = 0;
+                        print("\nxsh: terminal service restarted; input discarded\nxsh> ");
+                    } else {
+                        const i64 now = syscall(sys_clock_monotonic);
+                        if (now >= 0) (void)syscall(sys_sleep_until, static_cast<u64>(now) + 100000000ull);
+                        else yield();
+                    }
+                    continue;
+                }
                 if (escape_state != 0 && ticks() - escape_tick >= 20) {
                     if (escape_state == 1) { escape_state = 0; }
                     else { escape_state = 3; invalid = true; }
@@ -600,6 +1255,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                     demo_quiet = true;
                     if (killed) { print(verbose_trace ? "\n[xsh] demo tasks stopped\nxsh> " : "\nxsh> "); }
                 }
+                (void)ensure_audio_service();
                 yield();
                 continue;
             }

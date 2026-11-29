@@ -9,6 +9,7 @@ from make_work_disk import create_fat32
 from work_disk import transfer
 from task_smoke import send_bytes,pump
 from process_smoke import command,resources
+from graphics_guest import start_graphics, stop_graphics
 p=argparse.ArgumentParser()
 for n in ('image','target','output'):p.add_argument('--'+n,type=Path,required=True)
 p.add_argument('--apps',type=Path)
@@ -72,11 +73,11 @@ try:
   for name,data in fixtures.items():f=Path(tmp)/name;f.write_bytes(data);transfer(disk,'import',('/web/' if name.endswith('.html') else '/')+name,f)
   if a.dash and a.case=='dash':
    transfer(disk,'import','/bin/dash',a.dash)
-   script=Path(tmp)/'check.sh';script.write_text('/bin/desktop.elf\necho DESKTOP_DASH_STATUS:$?\n/bin/semantics.elf\necho SEMANTIC_DASH_STATUS:$?\n/bin/gap.elf\necho GAP_DASH_STATUS:$?\n/bin/session.elf\necho SESSION_DASH_STATUS:$?\n')
+   script=Path(tmp)/'check.sh';script.write_text('/bin/desktop.elf\necho DESKTOP_DASH_STATUS:$?\n/bin/semantics.elf\necho SEMANTIC_DASH_STATUS:$?\n/bin/gap.elf occupied\necho GAP_DASH_STATUS:$?\n/bin/session.elf\necho SESSION_DASH_STATUS:$?\n')
    transfer(disk,'import','/check.sh',script)
   g=Guest(a.image.resolve(),str(out.relative_to(ROOT/'build'))+'/guest',work_disk=disk);report['qemu_command']=g.command
   g.expect(b'xos64> ',timeout=45);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.3);base=resources(g)
-  service_result=command(g,'display-start',b'result=0');service=int(re.search(rb'\[display-start\] pid=(\d+)',service_result)[1]);g.expect(b'[display-service] ready');active=resources(g)
+  service, compositor = start_graphics(g);active=resources(g)
   report['resources']={'idle_baseline':base,'display_active':active}
   def launch(name,args='',ready=None):
    b=len(g.output);send_bytes(g,f'exec-file /bin/{name}.elf {args}\r'.encode());g.expect(ready or (name.upper()+'_READY').encode(),start=b,timeout=90);pump(g,.4);return b
@@ -89,12 +90,14 @@ try:
     for _ in range(16):stroke('a')
     g.expect(b'RENDER_EDIT count=16 ',start=sb);pump(g,.2);data=bytes(g.output)[sb:]
     gens=list(map(int,re.findall(rb'RENDER_EDIT[^\n]* generations=(\d+)',data)));assert gens and all(v==row['generations'] for v in gens)
-    row['input_delivery_ns']=[int(y)-int(x) for x,y in re.findall(rb'\[qpa-input\][^\n]* ns=(\d+) kind=1 [^\n]* gui_ns=(\d+)',data)]
-    row['dirty_present_ns']='not sampled; per-frame tracing is disabled'
+    row['input_delivery_ns']=[]
+    row['input_delivery_status']='not_measured_current_protocol_has_no_source_timestamp'
+    row['input_key_events']=len(re.findall(rb'\[qpa-input\] seq=\d+ kind=1\b',data))
+    row['dirty_present_ns']=list(map(int,re.findall(rb'\[qpa-frame\][^\n]* ns=(\d+)',data)))
     updates=re.findall(rb'RENDER_UPDATE_BEGIN\r?\n(.*?)RENDER_UPDATE_END ns=(\d+)',data,re.S)
-    row['widget_update_paint_ns']=[int(ns) for _,ns in updates]
-    assert row['widget_update_paint_ns'],'no widget update timing was measured'
-    row['idle_flushes_1s']='not sampled; frame tracing is disabled'
+    row['widget_update_paint_and_present_ns']=[int(ns) for body,ns in updates if b'[qpa-frame]' in body]
+    assert row['widget_update_paint_and_present_ns'],'no synchronous paint/present update was measured'
+    idle=len(g.output);pump(g,1.0);row['idle_flushes_1s']=bytes(g.output)[idle:].count(b'[qpa-flush]')
     shot('render-'+str(i)+'-'+mode);finish(b);report['runs'].append(row);mark('render_'+str(i)+'_'+mode)
    assert next(x for x in report['runs'] if x['mode']=='budget')['effective']==3
    assert next(x for x in report['runs'] if x['mode']=='budget')['cache_bytes']==0
@@ -138,17 +141,35 @@ try:
    for name,value in [('first',first),('changed',changed),('scrolled',scrolled)]: (out/(name+'.json')).write_text(json.dumps(value,indent=2)+'\n')
    shot('notes-scrolled');stroke('esc');g.expect(b'EDITOR_UNSAVED_GUARD',start=b);pump(g,.3);click_xy(*point(rb'EDITOR_POINT discard=(\d+),(\d+)'));g.expect(b'kind=exited code=0',start=b);g.expect_supervisor(start=b);assert resources(g)==active;mark('notes_ssg_exit_exact_resources')
   elif a.case=='browser':
+   def verify_fragment_clipping(snapshot):
+    if not any('visibleFragments' in node for node in snapshot['nodes']):
+     return  # Legacy providers have no per-fragment clipping output.
+    vx,vy,vw,vh=snapshot['metadata']['viewport']
+    for node in snapshot['nodes']:
+     expected=[]
+     for x,y,w,h in node['fragments']:
+      left,top=max(x,vx),max(y,vy)
+      right,bottom=min(x+w,vx+vw),min(y+h,vy+vh)
+      if left<right and top<bottom:expected.append([left,top,right-left,bottom-top])
+     assert node['visibleFragments']==expected,node['id']
    b=launch('browser','--ssg-probe',b'BROWSER_READY')
    def navigate(path,expected=None):
     sb=len(g.output);chord('ctrl','l');type_text(path);stroke('ret');g.expect(expected or b'BROWSER_LOADED path='+path.encode(),start=sb,timeout=30);pump(g,.3)
    navigate('/web/ssg.html');first,_=snapshot(b'BROWSER');assert first['status']=='OK'
    texts=[n for n in first['nodes'] if n.get('role')=='text'];assert 'Visible' in ''.join(n.get('text','') for n in texts)
    hidden=[n for n in texts if 'HIDDEN_SECRET' in n.get('text','')];assert hidden and all(n['visibility']=='not-rendered' for n in hidden)
-   assert any(n['visibility']=='scroll-required' for n in first['nodes']);mark('browser_dom_layout_hidden_and_offviewport')
+   assert any(n['visibility']=='scroll-required' for n in first['nodes']);verify_fragment_clipping(first);mark('browser_dom_layout_hidden_and_offviewport')
    link=next(n for n in first['nodes'] if n.get('href')=='start.html');assert link['fragments'] and link['visibility'].startswith('viewport')
    x,y,w,h=link['fragments'][0];shot('browser-dom-first');click_xy(x+min(8,w//2),y+min(8,h//2));g.expect(b'BROWSER_LOADED path=/web/start.html',start=b);mark('ssg_link_geometry_matches_actual_engine_hit')
-   navigate('/web/ssg.html');again,_=snapshot(b'BROWSER');assert again['sourceEpoch']!=first['sourceEpoch'];stroke('end');bottom,delta=snapshot(b'BROWSER');assert bottom['sourceEpoch']==again['sourceEpoch'] and delta['status']=='OK'
-   assert any(n.get('text','').find('Below')>=0 and n['visibility'].startswith('viewport') for n in bottom['nodes']);mark('browser_scroll_changes_visibility_with_stable_epoch')
+   navigate('/web/ssg.html');again,_=snapshot(b'BROWSER');assert again['sourceEpoch']!=first['sourceEpoch'];stroke('end');bottom,delta=snapshot(b'BROWSER');assert bottom['sourceEpoch']==again['sourceEpoch']
+   assert bottom['metadata']['queryScope']==again['metadata']['queryScope']
+   assert bottom['metadata']['scrollY']>again['metadata']['scrollY']
+   # The SDK must not infer removals from an incomplete traversal.
+   capped=again['capped'] or bottom['capped']
+   assert delta['status']==('RESET_REQUIRED' if capped else 'OK'),delta['status']
+   if capped:assert 'removed' not in delta and 'changed' not in delta
+   verify_fragment_clipping(bottom)
+   assert any(n.get('text','').find('Below')>=0 and n['visibility'].startswith('viewport') for n in bottom['nodes']);mark('browser_scroll_changes_visibility_with_stable_epoch',diff_status=delta['status'],capped=capped)
    sb=len(g.output);chord('ctrl','r');g.expect(b'BROWSER_LOADED path=/web/ssg.html',start=sb);reload,diff=snapshot(b'BROWSER');assert reload['sourceEpoch']!=bottom['sourceEpoch'] and diff['status']=='SOURCE_REPLACED';mark('reload_invalidates_old_document_references')
    navigate('/web/unsupported.html',b'Unsupported HTML tag');retained,_=snapshot(b'BROWSER');assert retained['sourceEpoch']==reload['sourceEpoch'];mark('unsupported_canvas_rejected_no_fabricated_semantics')
    for name,value in [('first',first),('bottom',bottom),('reload',reload),('reload-diff',diff)]: (out/(name+'.json')).write_text(json.dumps(value,indent=2)+'\n')
@@ -156,7 +177,7 @@ try:
   else:
    assert a.dash
    b=len(g.output);send_bytes(g,b'exec-driver /bin/dash /check.sh\r');g.expect(b'DESKTOP_READY',start=b,timeout=90);chord('ctrl','q');g.expect(b'DESKTOP_DASH_STATUS:0',start=b);g.expect(b'SEMANTIC_READY',start=b,timeout=90);stroke('esc');g.expect(b'SEMANTIC_DASH_STATUS:0',start=b);g.expect(b'GAP_DASH_STATUS:0',start=b);g.expect(b'SESSION_START_FAILED error=-1',start=b);g.expect(b'SESSION_DASH_STATUS:1',start=b);g.expect_supervisor(start=b,timeout=40);assert resources(g)==active;mark('dash_real_desktop_and_semantic_elf_lifecycle')
-  command(g,'exec gfxdemo stop',b'kind=exited code=0');command(g,f'wait {service}',b'kind=exited code=0');assert resources(g)==base;report['resources']['after_cleanup']=resources(g);command(g,'sync',b'[files] sync=ok');mark('serial_file_service_and_resource_baseline');report['status']='PASSED'
+  stop_graphics(g, service, compositor);assert resources(g)==base;report['resources']['after_cleanup']=resources(g);command(g,'sync',b'[files] sync=ok');mark('serial_file_service_and_resource_baseline');report['status']='PASSED'
 except Exception as error:report['error']=repr(error);raise
 finally:
  if g:(out/'serial.log').write_bytes(g.output);g.close()

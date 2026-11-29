@@ -16,7 +16,7 @@ directory created[max_directories]{};
 package_view packages[64]{};
 char db_data[metadata_limit+1], index_data[metadata_limit+1];
 size_t item_count,created_count,package_count,db_length,index_length;
-xos::file::Client files;
+xos::file::client files;
 FILE* held_package;
 unsigned char io_buffer[2048];
 #ifdef XYP_TEST_FAULTS
@@ -83,7 +83,7 @@ void cleanup_old_preparation(){
     if(absent(prep_dir))return;
     xos::file::entry entries[4]{};u32 count=0,cursor=0;must(files.list(prep_dir,entries,4,count,cursor)==0&&cursor==0&&count<=1,"stale preparation contains unexpected files");
     if(count){must(!entries[0].directory&&std::strcmp(entries[0].name,"prepare")==0,"stale preparation contains unknown data");u8 stamp[8];u32 length=0;must(files.read_all(prep_stamp,stamp,sizeof(stamp),length)==0&&length==8&&!std::memcmp(stamp,prepare_magic,8),"stale preparation marker is invalid");must(files.remove(prep_stamp)==0,"cannot clean stale preparation marker");}
-    must(files.remove(prep_dir)==0&&files.sync()==0,"cannot clean stale preparation");
+    must(files.remove_directory(prep_dir)==0&&files.sync()==0,"cannot clean stale preparation");
 }
 void begin_preparation(){
     ensure_directory("/var");ensure_directory("/var/lib");ensure_directory("/var/lib/xypm");
@@ -124,7 +124,15 @@ int run(const char* operation,const char* target,unsigned injected=0,const char*
     if(!recovery_abi||std::strcmp(recovery_abi,"1")!=0){std::fputs("xypm: compatible immutable recovery image required\n",stderr);return 3;}
     held_package=nullptr;xypm_native::verified_package package{};bool removing=std::strcmp(operation,"remove")==0;
     if(removing){if(!xypm_native::identifier(target)||plan_remove(target,true)!=0)return 3;}
-    else if(plan_package(operation,target,&held_package,&package,true,expected_sha)!=0)return 3;
+    else {
+        const int planned=plan_package(operation,target,&held_package,&package,true,expected_sha);
+        if(planned==1){
+            if(held_package){std::fclose(held_package);held_package=nullptr;}
+            std::printf("xypm: ensure %s already installed\n",xypm_native::field(package.manifest,"id")->text);
+            return 0;
+        }
+        if(planned!=0)return 3;
+    }
     const char* id=removing?target:xypm_native::field(package.manifest,"id")->text;
     jmp_buf recovery;xypm_native::error_target=&recovery;
     if(setjmp(recovery)!=0){xypm_native::error_target=nullptr;if(held_package){std::fclose(held_package);held_package=nullptr;}std::fprintf(stderr,"xypm: transaction stopped: %s; recovery may be required\n",xypm_native::last_error);return 3;}

@@ -35,7 +35,7 @@ def run(guest, line, timeout=240):
     send_bytes(guest, line.encode() + b"\r")
     guest.expect(b"kind=exited code=", start=start, timeout=timeout)
     exited = guest.output.find(b"kind=exited code=", start)
-    guest.expect_any((b"xsh> ", b"sup> "), start=exited, timeout=30)
+    guest.expect(b"xsh> ", start=exited, timeout=30)
     pump(guest, 0.3)
     return bytes(guest.output[start:])
 
@@ -63,7 +63,7 @@ def main():
     report = {
         "gate": "U0/U1 native UTF-8 example",
         "build_id": system["build_id"],
-        "xos_image_sha256": sha256(ROOT / "build/xos.img"),
+        "xos_image_sha256": sha256(ROOT / "build/xos-install.iso"),
         "seed_manifest_sha256": sha256(seed_path),
         "source_sha256": sha256(SOURCE),
         "expected_sha256": hashlib.sha256(EXPECTED).hexdigest(),

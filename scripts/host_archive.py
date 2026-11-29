@@ -35,6 +35,8 @@ def verified_snapshot(source, destination, expected, *, size=None, maximum=archi
 
     The destination is exclusively created in a caller-owned private directory;
     only the returned copy may be parsed or executed. Failed copies are removed.
+    Metadata is only an additional mutation guard. The independent digest of
+    exactly the copied bytes is required even when all metadata is unchanged.
     """
     digest_value(expected)
     descriptor, before = open_regular(Path(source), maximum)

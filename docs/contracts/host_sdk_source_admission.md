@@ -43,6 +43,10 @@ descriptor identity, and removes a failed copy. Both SDK archives are admitted
 before the binary tar is parsed. Only the authenticated private copy is
 extracted, so later replacement of the supplied path cannot change executed
 bytes. Inputs are rechecked after the consumer run before reporting success.
+Descriptor metadata is a supplemental change detector: same-size writes can
+share timestamps. Equal metadata never authorizes input bytes. The independent
+SHA-256 must match exactly the bytes written to the private snapshot, including
+when the supplied file is rewritten during copying without a metadata change.
 
 Extraction requires one expected root. Parent traversal, foreign roots,
 duplicate members, sparse/device/FIFO entries and writes through archive-created
@@ -123,7 +127,10 @@ notices and the licensing open items remain in force.
 
 `tests/test_host_sdk_admission.py` rejects self-consistent candidate tampering,
 wrong independent identities, unsafe extraction, archive drift and report
-symlinks before a successful qualification can be produced. Its runtime
+symlinks before a successful qualification can be produced. Regressions also
+model identical metadata across real same-size rewrites, require digest
+rejection before extraction/execution, and verify partial-snapshot cleanup.
+Its runtime
 sandbox test constructs a minimal rootfs from trusted host `/bin/sh`,
 `readlink` and their `ldd` dependency closure. It checks token removal, host
 sentinel invisibility, read-only SDK mounts, consumer writes and a distinct

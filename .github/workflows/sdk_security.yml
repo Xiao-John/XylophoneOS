@@ -31,7 +31,7 @@ jobs:
           python3 tests/build_newlib_cache_test.py -v
           python3 tests/newlib_headers_test.py
           python3 tests/test_glibc_sdk_release_recovery.py -v
-          python3 tests/test_host_sdk_admission.py admission_tests extraction_tests -v
+          python3 tests/test_host_sdk_admission.py admission_tests snapshot_tests extraction_tests -v
       - name: Require the production sandbox boundary
         env:
           XOS_REQUIRE_SANDBOX: '1'

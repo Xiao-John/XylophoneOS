@@ -72,14 +72,18 @@ python3 scripts/archive_member_map.py build/<tree>/lib/member_manifest.json --bu
 重复名字拒绝语义保留。thin/BSD archive 不在此读取器范围。
 
 索引是打开文件的视图，**不是可跨原地修改复用的快照**。每次 payload 查询与
-摘要读取前后复验设备/inode/长度/mtime/ctime。调用者应及时关闭；要修改同一
-归档，必须先保存所需成员摘要并关闭旧索引，再重开验证。glibc C++ unwinder
+摘要读取前后复验设备/inode/长度/mtime/ctime。这只是尽力检测变化：同长度写入
+可能具有相同时间戳，元数据相等不证明内容未变，也不保证并发读取的原子性。
+内容身份须比较实际读取字节的摘要；执行准入另用独立可信摘要认证私有快照。
+调用者不得在使用索引期间并发修改文件，应及时关闭；要修改同一归档，必须先
+保存所需成员摘要并关闭旧索引，再重开验证。glibc C++ unwinder
 组合路径已按此处理，保留未替换成员的精确摘要和 strong pthread 符号门禁。
 来源捕获和 SDK admission 使用流式摘要/有界 ELF 前缀，不通过 `items()` 间接
 恢复整归档内存副本。
 
 `tests/archive_resource_limits.py` 覆盖超长稀疏输入的读前拒绝、FIFO/symlink、
-成员/名字/清单预算、读取期间修改、合法大归档和真实 ar 替换。合法正例含四个
+成员/名字/清单预算、长度变化、相同元数据下的内容摘要拒绝、合法大归档和真实
+ar 替换。合法正例含四个
 128 MiB ELF 成员，逻辑总长 536,871,160 bytes；独立子进程在 96 MiB
 `RLIMIT_AS` 下完成归档/成员哈希、清单和 SDK target 检查。它证明大合法归档
 可以流式验证，不把此单个样本的 RSS 推广为所有输入的固定内存上界。

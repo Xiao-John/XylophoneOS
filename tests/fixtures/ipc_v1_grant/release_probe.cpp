@@ -103,13 +103,10 @@ void fragments() {
         require(result == static_cast<i64>(address), "fragment-reserve", result); reserved[count] = address;
     }
     require(count > 2 && count < 300, "finite-fragment-budget");
-    require(!vm(vm_operation::unmap, reserved[--count]), "free-one-fragment");
-    // Each middle mapping needs a split. One free slot is insufficient for
-    // both; failure must preserve the first mapping too.
-    require(ipc_v1::grant_release(handle) == static_cast<i64>(ipc_v1_error::resources), "aggregate-preflight");
+    // Grant-owned areas no longer merge into their anonymous neighbors.
+    // Even a full anonymous table can retire exact holder-owned mappings.
     readable(first); readable(second_map);
-    require(!vm(vm_operation::unmap, reserved[--count]), "free-second-fragment");
-    require(!ipc_v1::grant_release(handle), "aggregate-release-retry"); released(handle);
+    require(!ipc_v1::grant_release(handle), "release-at-full-anonymous-budget"); released(handle);
     for (u32 i = 0; i < count; ++i) require(!vm(vm_operation::unmap, reserved[i]), "fragment-cleanup");
     for (auto address : neighbors)
         require(!vm(vm_operation::unmap, address), "neighbor-cleanup");

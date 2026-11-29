@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
+#include <xos/resource_capacity.h>
 #include <xos/abi_types.hpp>
 
 namespace xos::file {
@@ -14,9 +15,9 @@ inline constexpr u32 message_size = 4096;
 inline constexpr u32 max_name = 256; // UTF-8 bytes including room for NUL.
 inline constexpr u32 fat32_max_file_bytes = 0xfffffffeu;
 inline constexpr u32 max_block_bench_bytes = 8 * 1024 * 1024;
-inline constexpr u32 max_open = 16;
-inline constexpr u32 max_sessions = 8;
-inline constexpr u32 max_open_descriptions = 32;
+inline constexpr u32 max_open = XOS_DESCRIPTOR_CAPACITY;
+inline constexpr u32 max_sessions = XOS_PROCESS_CAPACITY;
+inline constexpr u32 max_open_descriptions = XOS_DESCRIPTOR_CAPACITY * 4;
 inline constexpr u32 request_data_size = message_size - 40 - max_name;
 inline constexpr u32 response_data_size = message_size - 42 - max_name;
 

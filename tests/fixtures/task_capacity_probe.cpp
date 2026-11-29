@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: Apache-2.0
+#include <xos/thread_core.hpp>
+#include <xos/resource_capacity.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <unistd.h>
+#include <stdio.h>
+using namespace xos;
+namespace {
+u32 gate;
+__thread u64 tls_value = 17;
+[[noreturn]] void fail(const char* label, i64 value = 0) {
+    sdk::print("CAPACITY_FAIL "); sdk::print(label); sdk::print(" result=");
+    sdk::signed_decimal(value); sdk::print("\n"); sdk::exit(92);
+}
+void require(bool good, const char* label, i64 value = 0) { if (!good) fail(label, value); }
+u32 image_id(const char* name) {
+    for (u32 i = 1; i < 128; ++i) {
+        image_info info{};
+        if (sdk::syscall(sys_image_info, i, reinterpret_cast<u64>(&info)) != 0) break;
+        if (sdk::equal(name, info.name)) return i;
+    }
+    fail("image_missing");
+}
+void launch_hello() {
+    const char* args[]{"hello"};
+    const auto pid = sdk::spawn(image_id("hello"), 1, args);
+    require(pid > 0, "hello_load", pid);
+    process_status status{};
+    require(sdk::wait(static_cast<u64>(pid), status) == 0 && status.outcome == process_outcome::exited && status.code == 0,
+            "hello_image_exit");
+}
+void files() {
+    require(sysconf(_SC_OPEN_MAX) == XOS_DESCRIPTOR_CAPACITY, "open_max");
+    int independent[48]{};
+    for (u32 i = 0; i < 48; ++i) {
+        char name[24]; (void)snprintf(name, sizeof(name), "/cap%02u", i);
+        independent[i] = open(name, O_CREAT | O_TRUNC | O_RDWR | O_CLOEXEC, 0666);
+        require(independent[i] >= 0, "distinct_open", errno);
+        const char byte = static_cast<char>('A' + i % 26);
+        require(write(independent[i], &byte, 1) == 1, "distinct_write", errno);
+    }
+    for (u32 i = 0; i < 48; ++i) {
+        char byte = 0;
+        require(lseek(independent[i], 0, SEEK_SET) == 0 && read(independent[i], &byte, 1) == 1 && byte == static_cast<char>('A' + i % 26),
+                "distinct_read");
+        require(fcntl(independent[i], F_GETFD) == FD_CLOEXEC, "cloexec");
+    }
+    const int seed = independent[0];
+    const int high = dup2(seed, XOS_DESCRIPTOR_CAPACITY - 1);
+    require(high == XOS_DESCRIPTOR_CAPACITY - 1, "high_alias", errno);
+    require(fcntl(high, F_GETFD) == 0 && lseek(high, 0, SEEK_SET) == 0, "alias_flags");
+    char byte = 0;
+    require(read(seed, &byte, 1) == 1 && byte == 'A' && lseek(high, 0, SEEK_CUR) == 1, "alias_offset");
+    require(close(high) == 0, "alias_close");
+    for (u32 i = 1; i < 48; ++i) require(close(independent[i]) == 0, "distinct_close");
+    int aliases[XOS_DESCRIPTOR_CAPACITY]{}; u32 count = 0;
+    for (;;) {
+        const int next = dup(seed);
+        if (next < 0) { require(errno == EMFILE, "exhaustion_errno", errno); break; }
+        require(count < XOS_DESCRIPTOR_CAPACITY, "fd_ceiling"); aliases[count++] = next;
+    }
+    require(count >= XOS_DESCRIPTOR_CAPACITY - 4, "full_fd_budget", count);
+    require(open("/cap00", O_RDWR | O_TRUNC) < 0 && errno == EMFILE, "full_open_preserves_file");
+    for (u32 i = 0; i < count; ++i) require(close(aliases[i]) == 0, "alias_cleanup");
+    require(lseek(seed, 0, SEEK_SET) == 0 && read(seed, &byte, 1) == 1 && byte == 'A', "no_failed_truncate");
+    require(close(seed) == 0, "seed_close");
+    const int reused = open("/cap00", O_RDONLY);
+    require(reused == seed && close(reused) == 0, "fd_reuse");
+    sdk::print("CAPACITY_PASS independent_files=48 high_fd="); sdk::decimal(XOS_DESCRIPTOR_CAPACITY - 1);
+    sdk::print(" exhaustion_reuse_cloexec_alias\n");
+}
+u64 worker(void* argument) {
+    const u64 index = reinterpret_cast<u64>(argument);
+    require(tls_value == 17, "worker_tls_template"); tls_value = 1000 + index;
+    while (!__atomic_load_n(&gate, __ATOMIC_ACQUIRE)) {
+        const i64 result = thread::wait(&gate, 0);
+        require(result == 0 || result == thread_value_changed, "worker_wait", result);
+    }
+    require(tls_value == 1000 + index, "worker_tls_isolation");
+    return 100 + index;
+}
+}
+extern "C" int xos_user_main(const startup_info*) {
+    files(); launch_hello();
+    // A completed child can still be awaiting the next reaper turn. Stabilize
+    // before comparing the owned object counts across the expansion exercise.
+    for (u32 i = 0; i < 8; ++i) sdk::yield();
+    thread_stats baseline{};
+    require(sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&baseline)) == 0, "baseline_stats");
+    u64 children[12]{};
+    const u32 spin = image_id("spin"); const char* args[]{"capacity_child"};
+    for (auto& child : children) {
+        const i64 result = sdk::spawn(spin, 1, args);
+        require(result > 0, "process_growth", result); child = static_cast<u64>(result);
+    }
+    require(thread::enable() == 0 && thread::configure(32) == 0, "configure_after_legacy_crt");
+    u64 tids[31]{};
+    for (u64 i = 0; i < 31; ++i) require(thread::create(tids[i], worker, reinterpret_cast<void*>(i), thread_stack_min) == 0,
+                                        "thread_growth", static_cast<i64>(i));
+    u64 overflow = 0;
+    require(thread::create(overflow, worker, nullptr, thread_stack_min) == process_error_resources, "thread_ceiling");
+    require(thread::configure(16) == process_error_state, "prepared_budget_fixed");
+    thread_stats stats{};
+    require(sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&stats)) == 0 && stats.processes >= 14 && stats.threads >= 44,
+            "global_live_capacity", stats.threads);
+    sdk::print("CAPACITY_PASS concurrent_children=12 process_threads=32 global_processes="); sdk::decimal(stats.processes);
+    sdk::print(" global_threads="); sdk::decimal(stats.threads); sdk::print("\n");
+    __atomic_store_n(&gate, 1u, __ATOMIC_RELEASE); (void)thread::wake(&gate, 32);
+    for (u64 i = 0; i < 31; ++i) {
+        u64 result = 0;
+        require(thread::join(tids[i], result) == 0 && result == 100 + i, "worker_join");
+    }
+    u64 result = 0; require(thread::join(tids[0], result) == thread_error_not_found, "stale_tid");
+    for (const auto child : children) {
+        require(sdk::syscall(sys_process_cancel, child) == 0, "child_cancel");
+        process_status status{};
+        require(sdk::wait(child, status) == 0 && status.outcome == process_outcome::killed, "child_wait");
+    }
+    u64 reused = 0;
+    require(thread::create(reused, worker, nullptr, thread_stack_min) == 0 && reused != tids[0], "tid_reuse_generation");
+    require(thread::join(reused, result) == 0 && result == 100, "reused_join");
+    launch_hello();
+    thread_stats after{};
+    bool recovered = false;
+    for (u32 i = 0; i < 128; ++i) {
+        sdk::yield();
+        require(sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&after)) == 0, "after_stats");
+        if (after.processes == baseline.processes && after.threads == baseline.threads &&
+            after.results == baseline.results && after.reserved == baseline.reserved &&
+            after.process_kernel_stack_pages == baseline.process_kernel_stack_pages) {
+            recovered = true; break;
+        }
+    }
+    require(recovered, "process_thread_owned_counts_recovered");
+    sdk::print("CAPACITY_PASS recovered_processes="); sdk::decimal(after.processes);
+    sdk::print(" recovered_threads="); sdk::decimal(after.threads);
+    sdk::print(" reserved="); sdk::decimal(after.reserved); sdk::print(" results="); sdk::decimal(after.results);
+    sdk::print("\nCAPACITY_PASS process_thread_reap_reuse_and_loader\nCAPACITY_ALL_PASS\n");
+    return 0;
+}

@@ -172,8 +172,8 @@ def main():
         installer = load_json(args.install_manifest)
         files = iso_files(args.install_iso)
         if (installer["build_id"] != system["build_id"] or
-                installer["kernel_sha256"] != system["artifacts"]["kernel.bin"]["sha256"] or
-                files["KERNEL.BIN"] != installer["kernel_sha256"] or
+                installer["kernel_sha256"] != system["artifacts"][system.get("boot_kernel", "kernel.bin")]["sha256"] or
+                files[system.get("boot_kernel_iso_name", "KERNEL.BIN")] != installer["kernel_sha256"] or
                 files["DASH.ELF"] != installer["dash_sha256"]):
             raise ValueError("Install medium does not contain the bound system and dash")
         sdk_profile = load_json(args.profile)

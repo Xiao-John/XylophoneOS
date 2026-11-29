@@ -2,6 +2,7 @@
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
 #include <xos/thread_abi.hpp>
+#include <xos/resource_capacity.h>
 using namespace xos;
 
 namespace {
@@ -16,7 +17,7 @@ static u64 deadline() {
 // sys_tasklist exposes process state. The protocol below ensures that after
 // the second handshake the parent has no other blocking operation pending.
 static bool process_waiting(u64 pid) {
-    char buffer[768]{};
+    static char buffer[128 * XOS_PROCESS_CAPACITY];
     const i64 length = sdk::syscall(9, reinterpret_cast<u64>(buffer), sizeof(buffer));
     if (length <= 0 || length > static_cast<i64>(sizeof(buffer))) return false;
     char digits[24]{};

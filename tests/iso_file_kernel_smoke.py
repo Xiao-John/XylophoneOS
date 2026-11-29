@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A2: boot a kernel read from the ISO9660 KERNEL.BIN file."""
+"""A2: boot a kernel read from the current ISO9660 kernel extent."""
 
 import argparse
 import hashlib

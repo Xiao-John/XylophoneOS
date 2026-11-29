@@ -106,7 +106,7 @@ bool configure_queue(){
  write16(24,queue_length);if(read16(24)!=queue_length)return false;write16(26,0xffff);
  const u64 location=u64(read16(30))*notify_multiplier;if(location>notify_length || notify_length-location<2 || (location&1))return false;
  doorbell=reinterpret_cast<volatile u16*>(notify+location);
- *reinterpret_cast<volatile u16*>(ring_page+256)=1; // suppress queue interrupts
+ *static_cast<volatile u16*>(physical_pointer(ring_page+256))=1; // suppress queue interrupts
  write64(32,ring_page);write64(40,ring_page+256);write64(48,ring_page+512);write16(28,1);if(read16(28)!=1)return false;
  write8(20,15);if(read8(20)!=15)return false;
  format::text("[virtio-gpu] negotiated VERSION_1 queue=0 length=16 ring_phys=");format::hex(ring_page);format::text(" polling=1\r\n");return true;
@@ -119,20 +119,20 @@ header* begin(u32 type,u32 length){
 u32 submit(u32 length){
  if(failed || !doorbell || length<sizeof(header) || length>sizeof(scratch))return 0;
  const auto fence=reinterpret_cast<header*>(scratch)->fence;
- for(u32 i=0;i<length;++i)reinterpret_cast<u8*>(command_pages[i/4096])[i%4096]=scratch[i];
- auto* descriptors=reinterpret_cast<volatile descriptor*>(ring_page);
+ for(u32 i=0;i<length;++i)static_cast<u8*>(physical_pointer(command_pages[i/4096]))[i%4096]=scratch[i];
+ auto* descriptors=static_cast<volatile descriptor*>(physical_pointer(ring_page));
  descriptors[0].address=command_pages[0];descriptors[0].length=length>4096?4096:length;descriptors[0].flags=1;descriptors[0].next=length>4096?1:2;
  if(length>4096){descriptors[1].address=command_pages[1];descriptors[1].length=length-4096;descriptors[1].flags=1;descriptors[1].next=2;}
  descriptors[2].address=response_page;descriptors[2].length=4096;descriptors[2].flags=2;descriptors[2].next=0;
- auto* response=reinterpret_cast<volatile header*>(response_page);response->type=0;response->flags=0;response->fence=0;
- auto* avail=reinterpret_cast<volatile u16*>(ring_page+256);avail[2+(available_index%queue_length)]=0;
+ auto* response=static_cast<volatile header*>(physical_pointer(response_page));response->type=0;response->flags=0;response->fence=0;
+ auto* avail=static_cast<volatile u16*>(physical_pointer(ring_page+256));avail[2+(available_index%queue_length)]=0;
  barrier();avail[1]=++available_index;barrier();*doorbell=0;++requests;
- auto* used=reinterpret_cast<volatile u16*>(ring_page+512);
+ auto* used=static_cast<volatile u16*>(physical_pointer(ring_page+512));
  bool complete=false;
  for(u32 remaining=XOS_VGPU_POLL_LIMIT;remaining!=0;--remaining){if(used[1]!=used_index){complete=true;break;}__asm__ volatile("pause" ::: "memory");}
  barrier();
  if(!complete){failed=true;ready=false;log("queue_timeout");return 0;}
- auto* elements=reinterpret_cast<volatile used_element*>(ring_page+516);
+ auto* elements=static_cast<volatile used_element*>(physical_pointer(ring_page+516));
  const auto& item=elements[used_index%queue_length];
  if(u16(used[1]-used_index)!=1 || item.id!=0 || item.length<sizeof(header) || item.length>4096 || response->flags!=1 || response->fence!=fence){failed=true;ready=false;log("invalid_completion");return 0;}
  response_length=item.length;++used_index;++completions;return response->type;
@@ -164,7 +164,7 @@ bool init(){
  format::text("[virtio-gpu] display_config scanouts=");format::decimal(scanouts);format::text("\r\n");
  auto* h=begin(0x100,sizeof(header));(void)h;
  if(submit(sizeof(header))!=0x1101 || response_length<24+16*24){log("display_info_failed");release();return false;}
- const auto* info=reinterpret_cast<const u32*>(response_page+24);
+ const auto* info=static_cast<const u32*>(physical_pointer(response_page+24));
  if(!info[4] || !info[2] || !info[3]){log("scanout0_unavailable");release();return false;}
  for(u32 i=0;i<frame_pages;++i){if(!allocate(pixels[i])){log("DMA_budget_or_memory_exhausted");release();return false;}++pixel_count;}
  if(!create(1) || !attach(1) || !scanout(1) || !update(1,{0,0,width,height})){log("resource_init_failed");release();return false;}
@@ -175,7 +175,7 @@ bool available(){return ready && !failed;}
 display_mode mode(){return {1,sizeof(display_mode),width,height,width*4,display_xrgb8888,frame_bytes};}
 void write(u64 offset,const u8* bytes,u64 length){
  if(!available() || offset>frame_bytes || length>frame_bytes-offset)return;
- while(length){const u64 page=offset/4096,in_page=offset%4096,n=length<4096-in_page?length:4096-in_page;auto* destination=reinterpret_cast<u8*>(pixels[page]+in_page);for(u64 i=0;i<n;++i)destination[i]=bytes[i];offset+=n;bytes+=n;length-=n;}
+ while(length){const u64 page=offset/4096,in_page=offset%4096,n=length<4096-in_page?length:4096-in_page;auto* destination=static_cast<u8*>(physical_pointer(pixels[page]+in_page));for(u64 i=0;i<n;++i)destination[i]=bytes[i];offset+=n;bytes+=n;length-=n;}
 }
 bool present(display_rect rect){
  if(!available() || !valid_rect(rect))return false;

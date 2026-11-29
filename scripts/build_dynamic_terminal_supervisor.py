@@ -76,6 +76,9 @@ def bind_supervisor(directory, root=ROOT):
     directory = Path(directory).resolve(strict=True)
     receipt = directory / 'receipt.json'
     report = json.loads(receipt.read_bytes())
+    if report.get('scope') == 'explicit_task_capacity_supervisor_v1':
+        from build_task_capacity_probe import bind_supervisor as bind_capacity
+        return bind_capacity(directory, root)
     if report.get('status') != 'built_not_run' or report.get('scope') != 'explicit_dynamic_terminal_supervisor_v1':
         raise ValueError('a completed explicit terminal supervisor build is required')
     for name, expected in report['inputs'].items():
@@ -100,6 +103,9 @@ def bind_supervisor(directory, root=ROOT):
 
 
 def verify_native_payload(report, sdk):
+    if report.get('scope') == 'explicit_task_capacity_supervisor_v1':
+        from build_task_capacity_probe import verify_native_payload as verify_capacity
+        return verify_capacity(report, sdk)
     current = native_payload(Path(sdk))
     if current != report['native_payload']:
         changed = sorted(set(current) ^ set(report['native_payload']))

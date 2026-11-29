@@ -4,6 +4,8 @@
 
 # work_log 编号索引
 
+F09 存储后端记录：[f03281e5 — Files block backend and user-space modern Virtio storage](f03281e5_foundation_block_storage.md)。
+
 新增记录：[2c4b8ec3 — 网络纵切复核与 lwIP](2c4b8ec3_lwip.md)、
 [615bd706 — 文件元数据 M0](615bd706_metadata_m0.md)、
 [ebd84ab1 — system/popen/pclose](ebd84ab1_system_popen.md)、

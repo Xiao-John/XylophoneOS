@@ -22,7 +22,7 @@
 | 90 | 90 | allocated | `sys_observe` v1：自身/直接子进程、持有 IPC 端点的有界只读观测；[契约](native_observation.md)，资格见专项记录 |
 | 91 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；其余接口尚未登记 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
-| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。grant/MMIO/DMA/IRQ/撤销已实现，已有[网络纵切限定客体证据](net_user_driver.md)，通用资格见[契约](device_authorization_v1.md)§9 |
+| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
 | 128 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
@@ -157,6 +157,9 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 85 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
+sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式选择
+4–32，首次成功预留后固定，详见[容量契约](resource_capacity.md)。
+
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
 的 Files mode 4 保持；generic 端点新增 sys85 mode 5 `receive_until` 与 mode 6
@@ -205,6 +208,12 @@ claimed必须位于对应reserved段，不能与现有接口或其他认领重�
 create/delegate/map/unmap/close（delegate 保持同值句柄），supported mask `0x1f` 表示可调用机制；SDK manifest
 另列 bulk `guest_qualification=not_run`。sys112 沿用操作 1–11，不另占号，有限资源与
 配置快照按其契约 §9 登记。旧客体和 IP5 性能记录不重绑，不以 feature 位表示已通过验证。
+
+2026-11-29 F09 追加 sys112 operation 12 `bootstrap_claim`，请求仍为 v1/64 字节、
+输出仍为 56 字节，无输入且 token=0；不增加错误数值。授权为内核初始 Files 身份与
+构建封存设备实例，固定 QUERY | MMIO | DMA；普通进程和 supervisor 均无此权利。
+SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方失败关闭。
+设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
 
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
@@ -360,6 +369,13 @@ unsupported。SDK 第三个 `include_grant_release` 参数默认 false；Net2 �
 记录九组场景三轮：quota、foreign handle、请求形状、pin/region 失败原子性、
 owner/holder 先释放或退出及原预算归属，资源逐次精确恢复。Net2 producer/libc
 consumer 的组合资格由 P1-H 独立报告，不从这份原生机制证据推导。
+
+F07 实现核对补充：base `8165dce04fdf425566a6100fbd8fc2df49624188` 的共享头、SDK
+和上述登记已包含 action24，但该基线 `tasks.cpp` 缺少 release dispatch/preflight，
+且 query 未保持 legacy mask。本次按既有登记修复实现与 opt-in 查询；没有分配新号、
+feature 或布局。[统一 VMA 契约](virtual_memory_areas.md)与
+[工作记录 c24b430b](../work_log/c24b430b_firmware_ram_allocation_and_unified_virtual_memo.md)
+区分当前 host 检查和待组合 guest 门禁，不复用历史报告为当前源码通过证明。
 
 ## P1-K3 online library profile 分配与受限资格（2026-11-28）
 

@@ -5,6 +5,7 @@
 #include "../../core/cow_snapshot.hpp"
 #include "cow1_probe.hpp"
 #include <xos/platform.hpp>
+#include "direct_map.hpp"
 
 namespace xos {
 namespace {
@@ -18,6 +19,8 @@ constexpr u64 vm_hidden = 1ull << 10;
 constexpr u64 cow_private = 1ull << 11;
 constexpr u64 no_execute = 1ull << 63;
 constexpr u64 address_mask = 0x000ffffffffff000ull;
+arch::direct_map_tables ram_tables;
+bool ram_map_ready;
 
 u64 read_cr3() {
     u64 value;
@@ -30,7 +33,11 @@ void flush_tlb() {
 }
 
 u64* table(u64 entry) {
-    return reinterpret_cast<u64*>(entry & address_mask);
+    const u64 physical = entry & address_mask;
+    // Loader-owned low page tables remain accessible even if firmware reserves
+    // their page; all allocator-owned tables use the RAM direct map.
+    if (!ram_map_ready || physical < 0x100000) return reinterpret_cast<u64*>(physical);
+    return static_cast<u64*>(physical_pointer(physical));
 }
 
 u64 index_of(u64 address, u32 shift) {
@@ -55,6 +62,26 @@ u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* resu
 void invalidate(u64 virtual_address) {
     __asm__ volatile("invlpg (%0)" : : "r"(virtual_address) : "memory");
 }
+}
+
+
+u64 supported_physical_address_limit() {
+    u32 a = 0x80000000u, b = 0, c = 0, d = 0;
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
+    if (a < 0x80000008u) return u64{1} << 36;
+    a = 0x80000008u; c = 0;
+    __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
+    const u32 bits = a & 255;
+    if (bits < 32) return 0;
+    const u64 cpu_limit = bits >= 36 ? max_managed_phys : u64{1} << bits;
+    return cpu_limit < max_managed_phys ? cpu_limit : max_managed_phys;
+}
+void* physical_pointer(u64 physical) {
+    return reinterpret_cast<void*>(arch::ram_direct_base + physical);
+}
+u64 physical_address(const void* pointer) {
+    const u64 value = reinterpret_cast<u64>(pointer);
+    return value >= arch::ram_direct_base ? value - arch::ram_direct_base : value;
 }
 
 memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
@@ -85,7 +112,8 @@ memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
 memory_result map_device_page(u64 virtual_address, u64 physical) {
     if (virtual_address < 0x30000000ull || virtual_address >= 0x31000000ull ||
         virtual_address % page_size != 0 || physical % page_size != 0 ||
-        physical < max_managed_phys || physical >= 0x100000000ull) {
+        physical < 0x100000ull || physical >= dma32_physical_limit ||
+        physical_range_overlaps_ram(physical, page_size)) {
         return memory_result::invalid;
     }
     u64* pdpt = table(table(read_cr3())[0]);
@@ -103,7 +131,8 @@ memory_result map_device_page(u64 virtual_address, u64 physical) {
 memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool write) {
     if (!space || space % page_size || space >= max_managed_phys || address % page_size ||
         address < 0x210000000000ull || address >= 0x210010000000ull || physical % page_size ||
-        physical < max_managed_phys || physical >= 0x100000000ull) return memory_result::invalid;
+        physical < 0x100000ull || physical >= dma32_physical_limit ||
+        physical_range_overlaps_ram(physical, page_size)) return memory_result::invalid;
     memory_result result{};
     auto* pdpt = ensure_table(table(space), index_of(address, 39), true, &result);
     if (!pdpt) return result;
@@ -122,7 +151,8 @@ memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool writ
 memory_result map_pci_device_page(u64 virtual_address, u64 physical) {
     if (virtual_address < 0x32000000ull || virtual_address >= 0x33000000ull ||
         virtual_address % page_size != 0 || physical % page_size != 0 ||
-        physical < max_managed_phys || physical >= 0x100000000ull) {
+        physical < 0x100000ull || physical >= dma32_physical_limit ||
+        physical_range_overlaps_ram(physical, page_size)) {
         return memory_result::invalid;
     }
     u64* pdpt = table(table(read_cr3())[0]);
@@ -261,7 +291,10 @@ u64 vm_entry(u64 physical, vm_page_protection protection) {
 }
 }
 void vm_prune_empty_page_tables_in(u64 space, u64 address) {
-    if (!valid_vm_location(space,address)) return;
+    // Image/thread, anonymous and device VMAs share the same user page-table
+    // lifecycle. In particular the device arena is above the anonymous arena.
+    if (!space || space % page_size || space >= max_managed_phys || address % page_size ||
+        address < 0x40000000ull || address >= (u64{1} << 47)) return;
     u64* pml4=table(space); u64& e4=pml4[index_of(address,39)];
     if ((e4 & (present | user | writable)) != (present | user | writable) || (e4 & huge)) return;
     u64* pdpt=table(e4); u64& e3=pdpt[index_of(address,30)];
@@ -594,8 +627,8 @@ memory_result stage_user_write(user_write_page& page) {
     if (user_page_references(physical)==1) return memory_result::none;
     const auto result=allocate_user_page(&page.replacement);
     if (result!=memory_result::none) return result;
-    auto* destination=reinterpret_cast<u64*>(page.replacement);
-    const auto* source=reinterpret_cast<const u64*>(physical);
+    auto* destination=static_cast<u64*>(physical_pointer(page.replacement));
+    const auto* source=static_cast<const u64*>(physical_pointer(physical));
     for (u32 i=0;i<page_size/sizeof(u64);++i) destination[i]=source[i];
     return memory_result::none;
 }
@@ -649,8 +682,8 @@ memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
         u64 physical=0;
         const auto allocated=allocate_user_page(&physical);
         if (allocated!=memory_result::none) return allocated;
-        auto* output=reinterpret_cast<u64*>(physical);
-        const auto* input=reinterpret_cast<const u64*>(leaf & address_mask);
+        auto* output=static_cast<u64*>(physical_pointer(physical));
+        const auto* input=static_cast<const u64*>(physical_pointer(leaf & address_mask));
         for (u32 word=0;word<page_size/sizeof(u64);++word) output[word]=input[word];
         memory_result mapped;
         if (hidden) {
@@ -685,6 +718,7 @@ memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
 
 }
 
+extern "C" xos::u8 kernel_start[], data_start[];
 namespace xos::arch {
 u64 create_address_space() {
     u64 pml4_physical = 0;
@@ -718,6 +752,7 @@ u64 create_address_space() {
     }
     u64* new_pml4 = table(pml4_physical);
     u64* new_pdpt = table(pdpt_physical);
+    for (u32 i = 256; i < 512; ++i) new_pml4[i] = current_pml4[i] & ~user;
     new_pml4[0] = pdpt_physical | present | writable | user;
     new_pdpt[0] = (kernel_pd_entry & address_mask) | present | writable;
     new_pdpt[1] = user_pd_physical | present | writable | user;
@@ -759,28 +794,15 @@ u64 destroy_address_space(u64 address_space) {
 }
 
 void paging_init(const boot_info& info, const memory_region* regions) {
-    // The loader maps 0-4 MiB with 4 KiB leaves. Extend the same identity range
-    // with 2 MiB leaves so allocator pages above 4 MiB remain reachable while
-    // the bootstrap has no higher-half/direct-map split yet.
-    u64 highest = 4ull * 1024 * 1024;
-    for (u32 i = 0; i < info.region_count; ++i) {
-        if (regions[i].kind != memory_kind::usable) { continue; }
-        const u64 end = regions[i].base + regions[i].length;
-        if (end > highest) { highest = end; }
+    // Bootstrap low mappings are owned by the loader. RAM expansion uses a
+    // different, supervisor-only upper-half slot; user VA starts at 1 GiB.
+    if (!ram_tables.build(regions, info.region_count, supported_physical_address_limit(), physical_address,
+                          reinterpret_cast<u64>(kernel_start), reinterpret_cast<u64>(data_start))) {
+        halt();
     }
-    if (highest > max_managed_phys) { highest = max_managed_phys; }
-    constexpr u64 huge_page = 2ull * 1024 * 1024;
-    highest = (highest + huge_page - 1) & ~(huge_page - 1);
-
-    u64* pml4 = table(read_cr3());
-    u64* pdpt = table(pml4[0]);
-    u64* pd = table(pdpt[0]);
-    for (u64 address = huge_page * 2; address < highest; address += huge_page) {
-        const u64 entry = address >> 21;
-        if ((pd[entry] & present) == 0) {
-            pd[entry] = address | present | writable | huge | no_execute;
-        }
-    }
+    auto* pml4 = table(read_cr3());
+    pml4[256] = physical_address(ram_tables.pdpt) | present | writable | no_execute;
     flush_tlb();
+    ram_map_ready = true;
 }
 }

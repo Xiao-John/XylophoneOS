@@ -299,6 +299,7 @@ def stage_dev_kit(sdk_dir):
         ROOT / 'scripts/xypm_disk_host.cpp',
         ROOT / 'src/user/services/fatfs_unicode.cpp',
         ROOT / 'src/third_party/fatfs/ff.c',
+        ROOT / 'src/shared/include/xos/resource_capacity.h',
         *sorted((ROOT / 'src/third_party/fatfs').glob('*.h')),
     ]
     for source in host_sources:

@@ -5,8 +5,19 @@
 
 namespace xos {
 inline constexpr u64 page_size = 4096;
-// Bootstrap cap: paging_init maps this entire identity window.
-inline constexpr u64 max_managed_phys = 512ull * 1024 * 1024;
+// Current physical-address budget, not a firmware capacity claim. RAM above
+// this exclusive limit is reported but not managed by this kernel profile.
+inline constexpr u64 max_managed_phys = 64ull * 1024 * 1024 * 1024;
+inline constexpr u64 dma32_physical_limit = 1ull << 32;
+// Firmware and CPU limits are intersected with the profile budget at boot.
+u64 supported_physical_address_limit();
+// Only use these conversions for known RAM/kernel-owned pointers, never MMIO
+// or arbitrary user pointers. Physical numbers are not C++ pointers.
+void* physical_pointer(u64 physical);
+u64 physical_address(const void* pointer);
+// True on ANY overlap with firmware RAM (including ACPI/bad RAM); device
+// apertures must reject partial overlap as well as wholly RAM-backed ranges.
+bool physical_range_overlaps_ram(u64 physical, u64 bytes);
 
 enum class memory_result : u8 {
     none,
@@ -24,6 +35,9 @@ struct memory_stats {
     u32 total_pages;
     u32 free_pages;
     u32 allocated_pages;
+    u32 reserved_pages;
+    u64 metadata_bytes;
+    u64 supported_limit;
 };
 
 struct page_permissions {
@@ -32,14 +46,21 @@ struct page_permissions {
     bool user;
 };
 
-// Physical pages are 4 KiB, identity-accessible after paging_init, and zeroed
-// when allocated. Released pages are not scrubbed.
+// Physical pages are 4 KiB and accessible through physical_pointer after
+// paging_init. Allocations are zeroed; released pages are not scrubbed.
 void memory_init(const boot_info& info, const memory_region* regions);
 memory_stats memory_status();
 memory_result allocate_page(u64* physical);
+// Physical placement constraints are exclusive bounds, not virtual addresses.
+memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical);
 memory_result release_page(u64 physical);
+// Kernel metadata blocks: contiguous RAM with no user-page references. A
+// failed allocation/release leaves the entire block and counters unchanged.
+memory_result allocate_kernel_pages(u32 count, u64* physical);
+memory_result release_kernel_pages(u64 physical, u32 count);
 // User data-page references are separate from page-table/kernel allocations.
 memory_result allocate_user_page(u64* physical);
+// Existing device ABI is DMA32; each successful block lies wholly below 4 GiB.
 memory_result allocate_contiguous_user_pages(u32 count, u64 alignment, u64* physical);
 memory_result retain_user_page(u64 physical);
 memory_result release_user_page(u64 physical);
@@ -73,7 +94,7 @@ i64 memory_self_test_remaining();
 bool memory_self_check();
 const char* memory_result_name(memory_result result);
 
-// E03 address spaces: a new PML4 shares the kernel mappings (0-64 MiB) and
+// E03 address spaces: a new PML4 shares bootstrap and supervisor RAM mappings and
 // starts with an empty user half. map_page_in does not require the space to be
 // active; it is used to populate a task before its first switch.
 memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
@@ -89,6 +110,7 @@ memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_p
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
+// Prunes empty user tables across all VMA arenas; never the shared kernel map.
 void vm_prune_empty_page_tables_in(u64 space, u64 address);
 // Advance over one sparse page-table entry; found is a committed page.
 memory_result vm_scan_page_in(u64 space, u64* cursor, u64 end, bool* found);

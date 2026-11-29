@@ -74,6 +74,7 @@ i64 sys_device(u64 request_address);   // request_address: 调用者64字节请�
 | 9 | IRQ_ACK | 事件 owner | 对应序号；校验 owner/代际/序号，重复与过期拒绝 |
 | 10 | REVOKE | 设备授权者 | grant token；停止新操作、唤醒 WAIT、进入 §5 终止序 |
 | 11 | CLOSE | owner | 关闭自身 grant；语义同 REVOKE |
+| 12 | BOOTSTRAP_CLAIM | 内核创建的初始 Files 身份 | 无输入、object_token=0 → 封存存储设备的 `token,generation,rights`；见 §10 |
 
 ### 2.4 权利位（冻结）
 
@@ -167,20 +168,27 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 | IRQ_BIND | 16：index=6、reserved | token=事件、generation、offset=当前序号、attributes=IRQ |
 | IRQ_WAIT / IRQ_ACK | 16：sequence、reserved | WAIT 同 IRQ_BIND；ACK 无输出 |
 | REVOKE / CLOSE | 0 | 无；request.object_token 为 grant |
+| BOOTSTRAP_CLAIM | 0；input_address/object_token 均为 0 | token、generation、rights；无调用者选择的设备、目标或权利 |
 
 所有 reserved 必须为零。device_instance 编码为 `1 + (bus<<8 | slot<<3 | function)`，
-范围 1..65536。授权仅限真实 bootstrap supervisor 对其 owned building child；不支持
+范围 1..65536。GRANT 授权仅限真实 bootstrap supervisor 对其 owned building child；不支持
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
-均触发统一撤销。当前只接收未启用 bus mastering 的 network-class PCI type-0 function，
-避免夺取内核仍使用的显示、存储等设备。PIO、全局 PCI 扫描、任意 config 写接口均未开放。
+均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
+network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
+现代 Virtio 块设备；其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
+PIO、全局 PCI 扫描、任意 config 写接口均未开放。
 
 QUERY 索引 0..5 是完整页隔离的 memory BAR，6 是独占 legacy IRQ；不存在的资源返回
 NO_DEVICE。MAP permissions 仅 1（读）或 3（读写），user/NX/UC；BAR 边界、页对齐与
-页粒度隔离在入口校验。只允许 512 MiB..4 GiB 的平台设备窗口，不能映射 RAM。
+页粒度隔离在入口校验。平台 BAR 必须是非零、完整位于 4 GiB 以下的窗口；与规范化
+固件 RAM 范围有任何重叠即拒绝。RAM 分配器的容量上限不再充当 MMIO 地址下界。
 QUERY 的 0x100..0x13f 为**已授予设备的只读 256 字节配置快照**：length=4、offset 为
 配置字节偏移、attributes 低 32 位为 8，高 32 位为配置 dword；物理 BAR base、ROM base
 和 MSI message address 已清除。这个有限机制使用户驱动能发现 vendor capabilities，
 不必授予 PCI I/O 端口；不解释 VirtIO 队列、不开放任意设备配置。
+
+未授予 IRQ 的轮询设备在资源接纳时关闭 PCI INTx，MSI/MSI-X 必须原本已关闭。
+队列的通知抑制不能替代这个机制；只有合法 IRQ_BIND/ACK 后端能重新启用对应中断。
 
 系统最多 16 grants，派生映射总计 128；每进程 16 个 16 MiB slot，窗口
 `0x210000000000..0x210010000000`。MMIO/DMA 映射同时受 process_max_pages 约束。
@@ -190,8 +198,9 @@ refcount 用同一 allocator，失败回滚，不把任意既存用户页“声�
 2=from_device、3=bidirectional；from_device 的 CPU 映射只读，其他两种读写。无 IOMMU
 时方向和页配额不约束恶意设备的总线访问，仍要求受信设备与驱动组合。
 
-当前可安全回收 DMA 的设备限于 VirtIO-net `1af4:1041`、以及具有 modern common
-capability 的 `1af4:1000`。用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
+当前可安全回收 DMA 的设备限于 VirtIO-net `1af4:1041` / `1af4:1000`，以及
+Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capability。
+用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
 只读观察器核对该完成状态，同时禁用并读回 Bus Master Enable，然后才归还页。
 依据 [VirtIO 1.2 §2.4.1 / §2.4.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)：
 设备报告 reset 完成后不得继续访问队列。该观察器只服务回收证明，不在内核驱动协议、
@@ -216,3 +225,21 @@ WAIT 仅接受上次已确认序号；0 deadline 或已过期且无 pending 返�
 宿主入口 `tests/ipc_device_host.py` 测真实 store/allocator；它替代硬件边界，不能证明
 PCI、PIC、TLB 或 guest 调度正确。客体入口 `tests/device_abi_guest.py` 与
 `tests/virtio_net_guest.py` 均未在本轮运行；完整负向权限、并发与同镜像回归仍待客体执行。
+
+## 10. F09 初始 Files 的封存设备认领
+
+operation 12 `BOOTSTRAP_CLAIM` 是 v1 的追加操作。`object_token/input_address/input_length`
+必须为 0，output_length 必须为 56，其他请求约束与原 v1 相同。SDK 入口为
+`xos::device::bootstrap_claim(device_output&)`。旧 operations 1–11 与结构尺寸不变，
+旧内核拒绝未知 operation，调用方不得用旧 GRANT 伪造替代授权。
+
+内核只允许当前进程等于其启动时建立的初始 `files_pid`，同时具有 Files 角色标记、
+非 supervisor、非 closing、无 pending replacement。调用者无法指定设备、PID、
+权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 由系统构建封存；0 的默认 ATA 构建没有
+可认领设备，非零构建固定授予 QUERY | MMIO | DMA。普通进程与 supervisor 返回
+DENIED；无配置的真实 Files 返回 NO_DEVICE。单 owner、资源配额、代际、失败回滚、
+退出撤销和 DMA quarantine 均复用原 store，不引入旁路。
+
+C20 必要性、现代 PCI profile、用户态队列及可执行验证见
+[Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
+内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。

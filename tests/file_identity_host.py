@@ -54,7 +54,7 @@ def main():
         run([service_test, image])
 
         runtime = output / "runtime.o"
-        run([*runtime_flags, "-c", repo_root / "src/user/libc/newlib_syscalls.cpp", "-o", runtime])
+        run([*runtime_flags, "-Dmalloc=xos_capacity_test_malloc", "-c", repo_root / "src/user/libc/newlib_syscalls.cpp", "-o", runtime])
         symbols = subprocess.check_output([nm_program(), *nm_defined_args(), runtime], text=True)
         mapping = output / "symbols.txt"
         renamed = []
@@ -78,7 +78,9 @@ def main():
 
     paths = ["src/user/services/files.cpp", "src/user/libc/newlib_syscalls.cpp",
              "src/user/sdk/file_client.cpp", "src/shared/include/xos/file_abi.hpp",
-             "src/third_party/fatfs/ff.c", "src/third_party/fatfs/ff.h",
+             "src/third_party/fatfs/ff.c", "src/third_party/fatfs/ff.h", "src/third_party/fatfs/ffconf.h",
+             "src/shared/include/xos/resource_capacity.h", "src/user/include/xos/slot_array.hpp",
+             "tests/fixtures/file_semantics/capacity_cases.hpp",
              "src/user/loader/elf.cpp", "src/user/include/xos/elf.hpp"]
     paths.extend(str(path.relative_to(repo_root)) for path in
                  sorted((repo_root / "tests/fixtures/file_semantics").glob("*.cpp")))

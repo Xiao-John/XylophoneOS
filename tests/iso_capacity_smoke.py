@@ -34,9 +34,26 @@ def records(image):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-dir',type=Path,default=ROOT/'build/iso_capacity')
-    parser.add_argument('--dash-manifest',type=Path,default=ROOT/'.cache/xos_seed/dash/8098a3cc28ff4ce74f5b/manifest.json')
+    parser.add_argument('--dash-manifest',type=Path)
     args=parser.parse_args();build=args.build_dir.resolve();output=build/'acceptance';output.mkdir(exist_ok=True)
     metadata=json.loads((build/'manifest.json').read_text())
+    if metadata.get('boot_kernel_iso_name') == 'KERNEL.ELF':
+        # The modern loader has no fixed 32 MiB module address or flat bitmap.
+        # Keep the original checks below only for explicitly supplied historical
+        # KERNEL.BIN images; current builds use the actual ELF/E820 verifier.
+        command = [sys.executable, str(ROOT/'tests/foundation_boot_guest.py'),
+                   '--system', str(build), '--output', str(output)]
+        if metadata.get('capacity_probe_mib', 0) >= 20:
+            command.append('--require-new-capacity')
+        if args.dash_manifest is not None:
+            original=json.loads(args.dash_manifest.read_text());dash=Path(original['elf'])
+            if not dash.is_absolute():dash=ROOT/dash
+            assert sha_file(dash)==original['sha256']
+            command.extend(['--payload-elf', str(dash)])
+        subprocess.run(command, check=True)
+        return
+    if args.dash_manifest is None:
+        args.dash_manifest=ROOT/'.cache/xos_seed/dash/8098a3cc28ff4ce74f5b/manifest.json'
     # Legacy system images are dropped; only the install ISO and the practice floppy remain.
     image_artifacts={name for name in metadata['artifacts'] if name.endswith(('.img','.iso'))}
     assert metadata['capacity_probe'] and image_artifacts=={'xos-install.iso','real_mode.img'}

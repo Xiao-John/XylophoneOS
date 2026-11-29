@@ -37,7 +37,8 @@ bool memory_bar(function f,u8 index,bar& result){
  write32(f,offset,low);if(type==2)write32(f,offset+4,high);write16(f,4,command);
  const u64 base=(u64(high)<<32)|(low&~15u);u64 mask=(u64(mask_high)<<32)|mask_low;
  const u64 size=~mask+1;
- if(!base || !size || (size&(size-1)) || base<max_managed_phys || base>=0x100000000ull || size>0x100000000ull-base)return false;
+ if(!base || !size || (size&(size-1)) || base>=0x100000000ull || size>0x100000000ull-base ||
+    physical_range_overlaps_ram(base,size))return false;
  result={base,size,true};return true;
 }
 void* map_bar_range(const bar& b,u32 offset,u32 length){
@@ -91,7 +92,8 @@ bool exclusive_irq(pci::function owner, u8 irq) {
 bool observe_supported_reset(u64 instance, pci::function function, const device_grants::description& resources) {
     const u32 identity = resources.configuration[0];
     const u16 product = static_cast<u16>(identity >> 16);
-    if (static_cast<u16>(identity) != 0x1af4 || (product != 0x1000 && product != 0x1041)) return false;
+    if (static_cast<u16>(identity) != 0x1af4 ||
+        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042)) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
     // device-generation identity and must never authorize a cached pointer.
     for (const auto& observer : reset_observers) if (observer.instance == instance) return false;
@@ -126,9 +128,14 @@ i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
     const auto function = device_function(instance);
     const u32 identity = pci::read32(function, 0);
     if (static_cast<u16>(identity) == 0xffff) return device_no_device;
-    // Display/storage remain kernel-owned. The first user-driver profile is an
-    // unused network function; an executable name never enters this decision.
-    if ((pci::read32(function, 8) >> 24) != 2 || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
+    // Display and the legacy ATA controller remain kernel-owned. Unused
+    // network functions and the two modern-capable Virtio block IDs can be
+    // granted; all queue/feature/request handling belongs to user space.
+    const u32 device_class = pci::read32(function, 8) >> 24;
+    const u16 product = static_cast<u16>(identity >> 16);
+    const bool block = device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
+        (product == 0x1001 || product == 0x1042);
+    if ((device_class != 2 && !block) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
     if (pci::read16(function, 4) & 4) return device_busy;
     const u16 msi = capability(function, 5), msix = capability(function, 0x11);
     if (msi > 0xe8 || msix > 0xf4) return device_io;
@@ -146,6 +153,12 @@ i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
     out.irq = static_cast<u8>(route);
     out.irq_available = (route & 0xff00) && exclusive_irq(function, out.irq);
     if ((rights & device_right_irq) && !out.irq_available) return device_busy;
+    if (!(rights & device_right_irq)) {
+        // A polling grant cannot drive an unbound INTx line. MSI/MSI-X was
+        // already checked disabled. Notification suppression is only a hint.
+        pci::write16(function, 4, static_cast<u16>(pci::read16(function, 4) | 0x400));
+        if (!(pci::read16(function, 4) & 0x400)) return device_io;
+    }
     for (u32 word = 0; word < 64; ++word) out.configuration[word] = pci::read32(function, static_cast<u16>(word * 4));
     // Discovery exposes BAR types and capability offsets, not physical bases.
     for (u32 word = 4; word < 10; ++word) out.configuration[word] &= 15;

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+from resource_capacity_manifest import resource_capacity_manifest_entry
 from pathlib import Path
 import re
 import shlex
@@ -23,7 +24,7 @@ SDK_SCRIPTS = (
     'archive_member_map.py', 'build_glibc_program.py', 'build_glibc_sdk.py',
     'build_glibc_terminal_support.py', 'glibc_g1_deps.py', 'glibc_g1_probe.py',
     'verify_glibc_source.py', 'xos_app.py', 'xypm_format.py', 'xypm_sdk_profile.py',
-    'net_readiness_manifest.py',
+    'net_readiness_manifest.py', 'resource_capacity_manifest.py',
 )
 
 
@@ -36,6 +37,7 @@ def inputs():
     paths = [p for p in sorted(PORT.rglob('*')) if p.is_file()]
     paths.extend(ROOT / 'scripts' / name for name in SDK_SCRIPTS)
     paths.extend(terminal_inputs())
+    paths.append(ROOT / 'src/shared/include/xos/resource_capacity.h')
     return {str(p.relative_to(ROOT)): sha(p) for p in sorted(set(paths))}
 
 
@@ -100,6 +102,7 @@ def main():
                   'global_pipe_objects_max': 8, 'posix_spawn_inherited_descriptors': True,
                   'same_pid_exec': 'preserved_existing_handles', 'guest_qualification': 'not_run'},
               'network_readiness': net_readiness_manifest_entry(),
+              'resource_capacity': resource_capacity_manifest_entry(),
               'source_sha256': sha(archive),
               'source_authentication': lock['signature_verification'],
               'tools': tools, 'sanitized_environment': removed,

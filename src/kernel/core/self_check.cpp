@@ -71,7 +71,7 @@ bool vm_page_check() {
     u64 physical=0, found=0; vm_page_protection protection{}; page_permissions hardware{};
     bool owned=false, installed=false;
     bool ok=allocate_user_page(&physical)==memory_result::none;
-    if (ok) { owned=true; *reinterpret_cast<u64*>(physical)=check_pattern; }
+    if (ok) { owned=true; *static_cast<u64*>(physical_pointer(physical))=check_pattern; }
     if (ok) ok=vm_prepare_page_in(space,address)==memory_result::none;
     if (ok) { installed=vm_install_page_in(space,address,physical,vm_page_protection::none)==memory_result::none; ok=installed; }
     if (ok) ok=vm_lookup_page_in(space,address,&found,&protection)==memory_result::none &&
@@ -80,7 +80,7 @@ bool vm_page_check() {
         map_page_in(space,address,physical,{true,false,true})==memory_result::already_mapped;
     if (ok) ok=vm_protect_page_in(space,address,vm_page_protection::read_write)==memory_result::none &&
         query_page_in(space,address,&found,&hardware)==memory_result::none && hardware.user &&
-        hardware.writable && !hardware.executable && *reinterpret_cast<u64*>(found)==check_pattern;
+        hardware.writable && !hardware.executable && *static_cast<u64*>(physical_pointer(found))==check_pattern;
     if (ok) ok=vm_protect_page_in(space,address,vm_page_protection::read_execute)==memory_result::none &&
         query_page_in(space,address,&found,&hardware)==memory_result::none && !hardware.writable && hardware.executable;
     if (ok) ok=vm_protect_page_in(space,address,vm_page_protection::none)==memory_result::none &&
@@ -103,7 +103,7 @@ bool vm_batch_copy_check() {
         u64 physical=0;
         ok=allocate_user_page(&physical)==memory_result::none;
         if (!ok) break;
-        *reinterpret_cast<u64*>(physical)=check_pattern+i;
+        *static_cast<u64*>(physical_pointer(physical))=check_pattern+i;
         const u64 current=address+u64{i}*page_size;
         if (vm_prepare_page_in(source,current)!=memory_result::none ||
             vm_install_page_in(source,current,physical,i==16 ? vm_page_protection::none :
@@ -120,7 +120,7 @@ bool vm_batch_copy_check() {
         const u64 current=address+u64{i}*page_size;
         ok=vm_lookup_page_in(source,current,&original,&a)==memory_result::none &&
            vm_lookup_page_in(destination,current,&clone,&b)==memory_result::none &&
-           original!=clone && a==b && *reinterpret_cast<u64*>(clone)==check_pattern+i;
+           original!=clone && a==b && *static_cast<u64*>(physical_pointer(clone))==check_pattern+i;
     }
     u64 release_cursor=0x40000000ull;u32 released=0;
     for(u32 i=0;ok && release_cursor!=(u64{1}<<47) && i<128;++i)
@@ -131,6 +131,60 @@ bool vm_batch_copy_check() {
     const auto after=memory_status();const auto users_after=user_pages_status();
     return ok && before.free_pages==after.free_pages && before.allocated_pages==after.allocated_pages &&
            users_before.unique_pages==users_after.unique_pages && users_before.references==users_after.references;
+}
+
+bool user_arena_rollback_check() {
+    constexpr u64 address = 0x210000000000ull;
+    const auto before = memory_status();
+    const u64 space = arch::create_address_space();
+    u64 physical = 0;
+    bool ok = space && allocate_user_page(&physical) == memory_result::none;
+    for (i64 fail = 0; ok && fail < 3; ++fail) {
+        const auto checkpoint = memory_status();
+        memory_self_test_fail_after(fail);
+        const auto mapped = map_page_in(space, address, physical, {true, false, true});
+        memory_self_test_fail_after(-1);
+        vm_prune_empty_page_tables_in(space, address);
+        ok = mapped == memory_result::out_of_memory &&
+             memory_status().free_pages == checkpoint.free_pages && user_page_references(physical) == 1;
+    }
+    memory_self_test_fail_after(-1);
+    if (physical) (void)release_user_page(physical);
+    if (space) (void)arch::destroy_address_space(space);
+    return ok && memory_status().free_pages == before.free_pages;
+}
+
+bool high_memory_check() {
+    constexpr u64 thresholds[] = {512ull << 20, 4ull << 30};
+    for (const u64 high_begin : thresholds) {
+        const auto before = memory_status();
+        u64 physical = 0;
+        const auto limit = supported_physical_address_limit();
+        const auto allocated = high_begin < limit ? allocate_page_in_range(high_begin, limit, &physical)
+                                                 : memory_result::out_of_memory;
+        if (allocated == memory_result::out_of_memory) {
+            format::text("[physical-memory] high_page=skip minimum="); format::hex(high_begin);
+            format::text(" reason=no_free_RAM_in_range\r\n"); continue;
+        }
+        if (allocated != memory_result::none) return false;
+        auto* direct = static_cast<volatile u64*>(physical_pointer(physical));
+        *direct = check_pattern;
+        bool mapped = map_page(check_virtual, physical, {true, false, false}) == memory_result::none;
+        u64 found = 0; page_permissions permission{};
+        bool ok = mapped && *reinterpret_cast<volatile u64*>(check_virtual) == check_pattern &&
+            query_page(check_virtual, &found, &permission) == memory_result::none &&
+            found == physical && permission.writable && !permission.user && !permission.executable;
+        if (mapped) ok = unmap_page(check_virtual) == memory_result::none && ok;
+        ok = release_page(physical) == memory_result::none && ok;
+        const auto after = memory_status();
+        ok = ok && before.free_pages == after.free_pages && before.allocated_pages == after.allocated_pages;
+        format::text("[physical-memory] high_page="); format::text(ok ? "pass" : "fail");
+        format::text(" minimum="); format::hex(high_begin); format::text(" physical="); format::hex(physical);
+        format::text(" managed_bytes="); format::decimal(before.managed_bytes);
+        format::text(" metadata_bytes="); format::decimal(before.metadata_bytes); format::text("\r\n");
+        if (!ok) return false;
+    }
+    return true;
 }
 
 bool user_ownership_check() {
@@ -149,13 +203,13 @@ bool user_ownership_check() {
     if (ok) { mapped = map_page_in(source, address, physical, {true, false, true}) == memory_result::none; ok = mapped; }
     if (!mapped && physical) (void)release_user_page(physical);
     if (ok) {
-        *reinterpret_cast<u64*>(physical) = check_pattern;
+        *static_cast<u64*>(physical_pointer(physical)) = check_pattern;
         u32 copied = 0;
         ok = copy_user_pages_in(source, destination, 0, &copied) == memory_result::out_of_memory && copied == 0;
         if (ok) ok = copy_user_pages_in(source, destination, 1, &copied) == memory_result::none && copied == 1;
         u64 clone = 0; page_permissions permissions{}; bool logical = false;
         if (ok) ok = query_page_in(destination, address, &clone, &permissions) == memory_result::none &&
-            clone != physical && *reinterpret_cast<u64*>(clone) == check_pattern && permissions.user &&
+            clone != physical && *static_cast<u64*>(physical_pointer(clone)) == check_pattern && permissions.user &&
             permissions.writable && !permissions.executable &&
             query_logical_write_in(destination, address, &logical) == memory_result::none && logical;
     }
@@ -200,6 +254,8 @@ bool memory_self_check() {
         report("fail", "mismatch");
         return false;
     }
+    if (!user_arena_rollback_check()) { report("fail", "user_arena_rollback"); return false; }
+    if (!high_memory_check()) { report("fail", "high_memory"); return false; }
     if (!user_ownership_check()) { report("fail", "user_ownership"); return false; }
     if (!user_rollback_check()) { report("fail", "user_rollback"); return false; }
     if (!vm_page_check()) { report("fail", "vm_page"); return false; }

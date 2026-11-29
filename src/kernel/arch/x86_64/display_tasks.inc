@@ -52,7 +52,7 @@ i64 display_present_channel(u64 handle) {
             const u64 amount=remaining<page_size-in_page?remaining:page_size-in_page;
             u64 physical=0;page_permissions permissions{};
             (void)query_page_in(client->cr3,source&~(page_size-1),&physical,&permissions);
-            display::write(destination,reinterpret_cast<const u8*>(physical+in_page),amount);
+            display::write(destination,static_cast<const u8*>(physical_pointer(physical+in_page)),amount);
             source+=amount;destination+=amount;remaining-=amount;
         }
     }

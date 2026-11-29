@@ -1,0 +1,121 @@
+# Files 块后端与现代 Virtio 块设备
+
+## 实现范围
+
+F09 将 Files 的块访问统一到 `src/user/services/block_backend.hpp`：FatFs `diskio`、
+私有持久槽、维护释放前的同步，以及 `block_bench` 都调用同一个扇区接口。
+该接口的 `info/read/write/sync/read_only` 与文件协议分离，512 字节扇区、每次最多
+8 扇区。FatFs 在适配层拆分更大的请求；范围检查采用减法，避免扇区加法回绕。
+
+后端由系统构建封存，并写入 source digest 与 `manifest.json.storage_backend`。
+默认 `--virtio-block-instance 0` 使用原有 ATA primary-master 系统调用。
+非零值选择用户态现代 Virtio 驱动，设备实例编码为 `1 + PCI BDF`。
+初始化或 I/O 失败不会回退至另一块盘，也不会格式化介质。
+
+Virtio 驱动代码位于 `src/user/drivers/virtio_block.*`，原生适配器为
+`virtio_block_native.cpp`，由受信 Files 用户态服务持有。设备协议、协商、队列、
+描述符、请求与 FLUSH 均在用户态执行；内核没有新增块设备业务驱动。
+此实现不迁移现有 ATA PIO 内核代码。ATA 仍是 C26 登记的存量 C28 整改对象，
+它的存在不构成新增内核驱动的依据。
+
+## C20：初始 Files 如何取得设备权利
+
+现有 sys112 GRANT 只能由真实 bootstrap supervisor 授予其 owned building child。
+Files 由内核启动流程创建，既不是该 supervisor 的 building child，也没有设备权限。
+用户态包装、程序路径或请求自报身份无法补足这一权限。因此在已有设备授权入口
+登记 operation **12，BOOTSTRAP_CLAIM**，不增加新的块 I/O 系统调用。
+
+它只接受内核保存的初始 `files_pid` 对应的当前 Files 进程，且要求已有 Files 角色标记、
+非 supervisor、非 closing、无 pending replacement。进程名、可执行文件路径与请求
+均不参与认证。输入必须为空，object_token 必须为 0；调用者无法选择 BDF、目标 PID
+或权利。设备实例来自系统构建，权利固定为 QUERY | MMIO | DMA。
+普通进程和 supervisor 调用均返回 DENIED；默认 ATA 构建中真实 Files 调用返回
+NO_DEVICE。输出缓冲在任何副作用前验证与 pin，沿用 64 字节请求、56 字节输出和
+现有错误数值。旧内核对 operation 12 返回 INVALID，operations 1–11 行为不变。
+
+授权复用现有单 owner / generation / quota / revoke 表。重复占用返回 BUSY，
+未能停止的旧生命周期保持 quarantine 并拒绝重新授予。exit、exec、故障和关闭
+使用同一撤销路径。新增内核代码只负责主体认证、只读资源描述、可撤销 MMIO、
+固定 DMA 页及停止证据观察；不处理请求类型或 Virtio 队列。
+
+## 支持的设备 profile
+
+实现依据 [OASIS Virtio 1.2 CS01](https://docs.oasis-open.org/virtio/virtio/v1.2/cs01/virtio-v1.2-cs01.html)
+§2.1/§2.4 设备状态与复位、§2.7 split virtqueue、§3.1 初始化、§4.1 PCI transport、
+§5.2 block device。以下是本驱动的精确子集，不能据此宣称任意云服务器或 NVMe 支持。
+
+| 项目 | 实现与限制 |
+|---|---|
+| 平台 | 单核 x86-64、小端、缓存一致的受信 DMA 设备；无热插拔 |
+| PCI 身份 | `1af4:1042` 现代块设备；或 `1af4:1001` transitional 设备的现代 capability 接口 |
+| 传输 | PCI type 0，4 GiB 以下且不与固件 RAM 重叠的完整页隔离 memory BAR；不用 legacy I/O port transport |
+| capabilities | 各一个 common、notify、ISR、device configuration；检查链循环、对齐、长度与 BAR 范围 |
+| 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供必须为 512 |
+| 初始化 | reset→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
+| 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
+| 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
+| DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
+| 通知 | 轮询完成，单调绝对期限；关闭 PCI INTx，未启用 MSI/MSI-X，avail NO_INTERRUPT 仅作辅助抑制 |
+| 请求 | IN、OUT、FLUSH；IN 的 data/status 可写，OUT 的 data 只读，FLUSH 没有 data descriptor |
+| 非目标 | NVMe、AHCI、legacy virtio、4 KiB 逻辑扇区、共享中断、IOMMU、SMP、通用 ECS 资格 |
+
+未协商 CONFIG_WCE。按规范，在协商 FLUSH 的此 profile 中按 writeback 缓存处理，
+每个 `sync()` 都提交真实 FLUSH 并等待成功状态；没有“无 FLUSH 就返回成功”的路径。
+RO 特性由驱动与 FatFs STA_PROTECT 同时反映；写入在发布描述符前拒绝。
+RO 设备也必须提供 FLUSH，这是当前 profile 的明确限制。
+
+## 队列与失败语义
+
+header、data、status 分别放在独立 DMA 页内。发布前填好描述符、ring entry 与
+status 哨兵，再经屏障更新 avail index 并通知设备。完成后先读取 used index，
+屏障后检查：只前进一项、head ID 精确为 0、used length 不越过可写总量、status
+属于已定义值。成功读必须覆盖全部 data 加 status；成功写和 FLUSH 必须覆盖
+status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索引或拷贝长度。
+只有成功且完整的读才把 DMA 数据拷贝给调用者。u16 索引自然回绕，环位置独立取模。
+
+描述符尚未发布时已过期，返回 TIMEOUT，未执行 I/O。已发布后超时、设备要求 reset
+或完成记录损坏，返回 UNKNOWN，关闭并禁用此驱动实例，不自动重试，也不再次认领。
+这类写请求可能已经改变介质，Files 适配层报告 I/O 错误，不能宣称未发生。
+设备正常完成的 IOERR/UNSUPP 返回 I/O 错误，不拷贝读数据。
+
+用户驱动先写 status=0 并有界等待，之后关闭 grant。内核独立关闭 BME 并读取
+受支持设备的 reset status；只有 status=0 证明设备已停止队列访问才允许归还 DMA。
+reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先 DMA_RELEASE。
+原始 CPU 映射撤销不等于 DMA 停止。受权驱动与设备仍属于信任边界，未实现 IOMMU。
+
+## 可执行验证路径
+
+宿主：
+
+```sh
+python3 tests/virtio_block_host.py --sanitize
+python3 tests/fatfs_diskio_cases.py
+python3 tests/pci_observer_host.py
+python3 tests/ipc_device_host.py
+```
+
+驱动模型运行生产驱动代码，模拟设备侧 MMIO/DMA 完成；覆盖 feature 拒绝、RO、
+范围、描述符方向、真实 FLUSH 结构、65536 次索引回绕、used id/length/index/status
+错误、deadline 与 reset 拒绝。ASan/UBSan 检查与 guest 资格分别记录。
+PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现代块 ID、RAM 冲突、
+未绑定 INTx 屏蔽与 reset observer。它们不构成真实硬件或云平台证明。
+
+在具有仓库工具链的环境中：
+
+```sh
+python3 scripts/build.py --output-dir build/storage_virtio --virtio-block-instance 49
+python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio --output build/storage_guest_modern
+python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio-transitional --output build/storage_guest_transitional
+python3 scripts/build.py --output-dir build/storage_ata
+python3 tests/virtio_block_guest.py --system build/storage_ata --backend ata --output build/storage_guest_ata
+```
+
+QEMU 将 work disk 以 `if=none` 加 `virtio-blk-pci,addr=06.0` 连接；纯现代与
+transitional-modern 分别设置 `disable-legacy=on/off`，均显式启用 modern。
+Virtio case 不附加 ATA 工作盘。boot 介质采用构建产物 `xos-install.iso`。
+fixture 通过 Files 写入、sync 并读回 8193 字节，关闭 QEMU 后用全新进程再次启动
+并逐字节验证，最后离线 host export 再验证一遍；同时验证普通进程无法认领初始
+Files 的设备。报告绑定 system source/artifact、fixture、镜像与 payload SHA-256。
+
+该 runner 只操作新建的临时普通镜像。正常 sync 后冷启动持久性不等同于掉电原子性。
+实际结果以对应运行报告与工作记录为准；本契约不把未执行的 guest 项写成通过。

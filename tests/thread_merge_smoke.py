@@ -107,7 +107,9 @@ def main():
             empty=system/'merge_empty_kernel.bin';empty.write_bytes(b'')
             subprocess.run([sys.executable,str(ROOT/'scripts/make_iso.py'),'--boot',str(system/'boot_sector_iso.bin'),
                             '--loader',str(system/'kernel_loader_iso_file.bin'),'--kernel',str(empty),'--output',str(iso),
-                            '--file','KERNEL.BIN='+str(system/'kernel.bin'),'--file','DASH.ELF='+str(binary)],check=True,stdout=subprocess.DEVNULL)
+                            '--loader-slot',str(metadata['configuration'].get('iso_loader_slot_bytes',4096)),
+                            '--file',metadata.get('boot_kernel_iso_name','KERNEL.BIN')+'='+str(system/metadata.get('boot_kernel','kernel.bin')),
+                            '--file','DASH.ELF='+str(binary)],check=True,stdout=subprocess.DEVNULL)
             fresh=folder/'iso_work.img';create_fat32(fresh,512)
             guest=Guest(iso,'thread_merge_iso',iso=True,work_disk=fresh)
             guest.expect(b'xos64> ',timeout=40);send_bytes(guest,b'run\r');guest.expect_supervisor(timeout=40)

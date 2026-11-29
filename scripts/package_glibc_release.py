@@ -44,7 +44,7 @@ def inspect_candidate(root, kit):
     dash = load_json(paths['dash_manifest.json'])
     bundle = installer['boot_bundle']
     members = {(item['type'], item['name']): item['sha256'] for item in bundle['members']}
-    kernel = system['artifacts']['kernel.bin']['sha256']
+    kernel = system['artifacts'][system.get('boot_kernel', 'kernel.bin')]['sha256']
     require(candidate['build_id'] == ordinary['build_id'] == installer['build_id']
             and installer['kernel_sha256'] == kernel and bundle['format'] == 'XOSBND1'
             and bundle['container_sha256'] == installer['dash_sha256']
@@ -59,7 +59,7 @@ def inspect_candidate(root, kit):
     require(tested['status'] == stock['status'] == 'passed'
             and tested['build_id'] == stock['system_build_id'] == ordinary['build_id']
             and tested['iso_sha256'] == stock['installer_iso_sha256'] == artifacts['system/' + INSTALLER]
-            and tested['iso_files']['KERNEL.BIN'] == kernel
+            and tested['iso_files'][system.get('boot_kernel_iso_name', 'KERNEL.BIN')] == kernel
             and tested['iso_files']['DASH.ELF'] == bundle['container_sha256']
             and stock['image_sha256'] == ordinary['iso']['sha256']
             and stock['xypm_elf_sha256'] == artifacts['stock/xypm.elf']

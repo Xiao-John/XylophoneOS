@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Build the install ISO with KERNEL.BIN, DASH.ELF and an ISO manifest."""
+"""Build the install ISO with a segmented kernel ELF and streaming payload."""
 
 import argparse
 import hashlib
@@ -36,7 +36,10 @@ def main():
     args.manifest = args.manifest or build / "install_manifest.json"
     boot = build / "boot_sector_iso.bin"
     loader = build / "kernel_loader_iso_file.bin"
-    kernel = build / "kernel.bin"
+    system = json.loads((build / "manifest.json").read_text())
+    kernel_name = system.get("boot_kernel", "kernel.bin")
+    kernel_iso_name = system.get("boot_kernel_iso_name", "KERNEL.BIN")
+    kernel = build / kernel_name
     for path in (boot, loader, kernel):
         if not path.is_file():
             raise SystemExit(f"missing build artifact: {path}; run make build first")
@@ -45,29 +48,28 @@ def main():
     dash = (project_root(manifest) / dash_data["elf"]).resolve(strict=True)
     if sha256(dash) != dash_data["sha256"]:
         raise SystemExit("dash ELF does not match its manifest")
-    system = json.loads((build / "manifest.json").read_text())
     configuration = system["configuration"]
-    if not 0 < kernel.stat().st_size <= configuration["kernel_max_file_bytes"]:
+    if not 0 < kernel.stat().st_size <= configuration.get("iso_file_max_bytes", configuration.get("kernel_max_file_bytes", 0)):
         raise SystemExit("kernel exceeds the qualified ISO file budget")
-    if not 0 < dash.stat().st_size <= configuration["iso_payload_max_bytes"]:
+    if not 0 < dash.stat().st_size <= configuration.get("iso_file_max_bytes", configuration.get("iso_payload_max_bytes", 0)):
         raise SystemExit("dash payload exceeds the qualified ISO payload budget")
     bundle_members = None
     if args.member:
         import xos_bundle
-        bundle_members = [(xos_bundle.TYPE_DASH, "dash", dash.read_bytes())]
+        bundle_members = [(xos_bundle.TYPE_DASH, "dash", dash)]
         for spec in args.member:
             try:
                 type_s, rest = spec.split(":", 1)
                 name, path_s = rest.split("=", 1)
-                bundle_members.append((int(type_s), name, Path(path_s).read_bytes()))
+                bundle_members.append((int(type_s), name, Path(path_s)))
             except ValueError as exc:
                 raise SystemExit(f"bad --member {spec!r}: {exc}")
         bundle_path = build / "xos_boot_bundle.bin"
-        bundle_path.write_bytes(xos_bundle.build(bundle_members))
-        if bundle_path.stat().st_size > configuration["iso_payload_max_bytes"]:
+        xos_bundle.build_files(bundle_members, bundle_path)
+        if bundle_path.stat().st_size > configuration.get("iso_file_max_bytes", configuration.get("iso_payload_max_bytes", 0)):
             raise SystemExit("bundle exceeds the qualified ISO payload budget")
         dash = bundle_path
-    for name, path in (("kernel.bin", kernel), ("boot_sector_iso.bin", boot), ("kernel_loader_iso_file.bin", loader)):
+    for name, path in ((kernel_name, kernel), ("boot_sector_iso.bin", boot), ("kernel_loader_iso_file.bin", loader)):
         expected = system["artifacts"].get(name)
         if expected is not None and sha256(path) != expected["sha256"]:
             raise SystemExit("stale system artifact: " + name)
@@ -76,12 +78,14 @@ def main():
         "version": system.get("version", (ROOT/"VERSION").read_text().strip()),
         "build_id": system["build_id"],
         "kernel_sha256": sha256(kernel),
+        "kernel_artifact": kernel_name,
+        "kernel_iso_name": kernel_iso_name,
         "dash_sha256": sha256(dash),
         "dash_bytes": dash.stat().st_size,
     }
     if bundle_members is not None:
         import xos_bundle as _xb
-        info = _xb.parse(dash.read_bytes())
+        info = _xb.parse_file(dash)
         metadata["boot_bundle"] = {
             "format": "XOSBND1",
             "container_sha256": sha256(dash),
@@ -102,8 +106,9 @@ def main():
     subprocess.run([
         sys.executable, str(ROOT / "scripts/make_iso.py"),
         "--boot", str(boot), "--loader", str(loader), "--kernel", str(empty),
+        "--loader-slot", str(configuration.get("iso_loader_slot_bytes", 4096)),
         "--output", str(args.output),
-        "--file", f"KERNEL.BIN={kernel}",
+        "--file", f"{kernel_iso_name}={kernel}",
         "--file", f"DASH.ELF={dash}",
         "--file", f"MANIFEST.TXT={text}",
     ], check=True)

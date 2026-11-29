@@ -27,11 +27,18 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def file_sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
 def main():
     global BUILD
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=BUILD)
+    parser.add_argument("--virtio-block-instance", type=int, default=0,
+                        help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -41,7 +48,9 @@ def main():
     parser.add_argument("--quiet-demos-on-launch", action="store_true",
                         help="stop boot demos before Xsh launches an external ELF unless demo keep was selected")
     parser.add_argument("--capacity-probe", action="store_true",
-                        help="link a verified 5 MiB read-only section for the ISO capacity gate")
+                        help="link a verified kernel section and a >128 KiB boot module for capacity gates")
+    parser.add_argument("--capacity-probe-mib", type=int, default=5,
+                        help="size of the explicit capacity probe (1..128 MiB)")
     parser.add_argument("--terminal-supervisor-probe", action="store_true",
                         help="build a dedicated test supervisor; requires an isolated output directory")
     parser.add_argument("--ncurses-supervisor-probe", action="store_true",
@@ -90,6 +99,16 @@ def main():
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    if not 1 <= args.capacity_probe_mib <= 128:
+        parser.error("capacity probe size must be 1..128 MiB")
+    if not 0 <= args.virtio_block_instance <= 65536:
+        parser.error("Virtio block instance must be 0 (ATA) or 1 + a 16-bit PCI BDF")
+    storage_configuration = {
+        "backend": "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
+        "pci_instance": args.virtio_block_instance,
+        "sector_bytes": 512, "max_transfer_sectors": 8,
+        "authority": "initial_files_sealed_device" if args.virtio_block_instance else "legacy_files_block_access",
+    }
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -251,6 +270,8 @@ def main():
             f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
             f"{{{{{code}}}, {source.st_size}u}};\n")
     source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
+                                      "capacity_probe_mib": args.capacity_probe_mib,
+                                      "storage_backend": storage_configuration,
                                       "terminal_supervisor_probe": args.terminal_supervisor_probe,
                                       "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
                                       "clock_irq_probe": args.clock_irq_probe, "vm1_probe": args.vm1_probe,
@@ -276,7 +297,8 @@ def main():
     (BUILD / "build_info.inc").write_text(
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
-        f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n')
+        f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
+        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n')
     commands = []
 
     def run(command):
@@ -303,7 +325,9 @@ def main():
                                  pumpkin_launch_storage_lease=args.pumpkin_launch_storage_lease,
                                  quiet_demos_on_launch=args.quiet_demos_on_launch,
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
-                                 dynamic_terminal_supervisor=terminal_binary)
+                                 dynamic_terminal_supervisor=terminal_binary,
+                                 virtio_block_instance=args.virtio_block_instance,
+                                 boot_image_probe=args.capacity_probe)
     if terminal_report is not None:
         verify_native_payload(terminal_report, BUILD / "sdk")
         if bind_supervisor(args.dynamic_terminal_supervisor, ROOT)[1] != terminal_metadata["dynamic_terminal_probe"]:
@@ -356,7 +380,7 @@ def main():
         probe = BUILD / "capacity_probe.asm"
         probe.write_text("section .rodata.capacity_probe align=4096\n"
                          "global capacity_probe_begin, capacity_probe_end\n"
-                         "capacity_probe_begin:\n times 5242880 db 0xa5\ncapacity_probe_end:\n"
+                         f"capacity_probe_begin:\n times {args.capacity_probe_mib * 1024 * 1024} db 0xa5\ncapacity_probe_end:\n"
                          "section .note.GNU-stack noalloc noexec nowrite progbits\n")
         obj = BUILD / "capacity_probe.o"
         run([nasm, "-f", "elf64", str(probe), "-o", str(obj)])
@@ -370,7 +394,9 @@ def main():
     if output([tool("nm"), "-u", str(kernel)]):
         raise SystemExit("Unresolved kernel symbols")
     run([tool("objcopy"), "-O", "binary", str(kernel), str(BUILD / "kernel.bin")])
-    raw_kernel = (BUILD / "kernel.bin").read_bytes()
+    boot_kernel = BUILD / "kernel_boot.elf"
+    run([tool("objcopy"), "--strip-debug", str(kernel), str(boot_kernel)])
+    kernel_bytes = (BUILD / "kernel.bin").stat().st_size
     symbols = {}
     for line in output([tool("nm"), "-n", str(kernel)]).splitlines():
         fields = line.split()
@@ -378,19 +404,19 @@ def main():
             symbols[fields[2]] = int(fields[0], 16)
     if (symbols["kernel_start"] != TARGET["kernel_base"] or
             symbols["kernel_entry"] != TARGET["kernel_base"] or
-            symbols["kernel_end"] - symbols["kernel_start"] > TARGET["kernel_max_memory_bytes"] or
-            not 1 <= len(raw_kernel) <= TARGET["kernel_max_file_bytes"]):
-        raise SystemExit("Kernel exceeds fixed bootstrap layout")
+            symbols["kernel_end"] >= TARGET["kernel_virtual_limit"] or
+            not 1 <= boot_kernel.stat().st_size <= TARGET["iso_file_max_bytes"]):
+        raise SystemExit("Kernel exceeds the BIOS ELF address or ISO extent format")
     layout = {
         "kernel_load_address": symbols["kernel_start"],
         "kernel_memory_end": symbols["kernel_end"],
         "kernel_rodata_start": symbols["rodata_start"],
         "kernel_data_start": symbols["data_start"],
-        "kernel_file_bytes": len(raw_kernel),
-        "kernel_disk_sectors": (len(raw_kernel) + 511) // 512,
-        "iso_kernel_max_file_bytes": TARGET["kernel_max_file_bytes"],
-        "iso_payload_address": TARGET["iso_payload_address"],
-        "iso_payload_max_bytes": TARGET["iso_payload_max_bytes"],
+        "kernel_bootstrap_tables": symbols["kernel_bootstrap_tables"],
+        "kernel_elf_bytes": boot_kernel.stat().st_size,
+        "kernel_file_bytes": kernel_bytes,
+        "kernel_disk_sectors": (kernel_bytes + 511) // 512,
+        "iso_file_max_bytes": TARGET["iso_file_max_bytes"],
     }
     (BUILD / "kernel_layout.inc").write_text("".join(
         f"%define {name} {value}\n" for name, value in layout.items()))
@@ -436,7 +462,8 @@ def main():
          "--boot", str(BUILD / "boot_sector_iso.bin"),
          "--loader", str(BUILD / "kernel_loader_iso_file.bin"),
          "--kernel", str(empty),
-         "--file", f"KERNEL.BIN={BUILD / 'kernel.bin'}",
+         "--loader-slot", str(TARGET["iso_loader_slot_bytes"]),
+         "--file", f"KERNEL.ELF={boot_kernel}",
          "--output", str(BUILD / "xos-install.iso")])
     for name, command in {
         "kernel_disassembly.log": [tool("objdump"), "-d", str(kernel)],
@@ -446,16 +473,19 @@ def main():
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, check=True)
         (BUILD / name).write_text(result.stdout)
-    artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf",
+    artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf", "kernel_boot.elf",
                       "kernel.bin", "boot_sector_iso.bin", "kernel_loader_iso.bin", "kernel_loader_iso_file.bin",
                       "xos-install.iso", "real_mode.img", *user_artifacts]
     artifact_names.extend(str(path.relative_to(BUILD)) for path in sorted((BUILD / "sdk").rglob("*"))
                           if path.is_file())
     manifest = {
         "build_id": build_id,
+        "storage_backend": storage_configuration,
         "version": (ROOT / "VERSION").read_text().strip(), "source_sha256": source_digest,
         "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
-        "capacity_probe": args.capacity_probe, "terminal_supervisor_probe": args.terminal_supervisor_probe,
+        "capacity_probe": args.capacity_probe, "capacity_probe_mib": args.capacity_probe_mib,
+        "boot_kernel": "kernel_boot.elf", "boot_kernel_iso_name": "KERNEL.ELF",
+        "terminal_supervisor_probe": args.terminal_supervisor_probe,
         "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
         "glibc_files_death_probe": args.glibc_files_death_probe,
         "files_uncertain_probe": args.files_uncertain_probe,
@@ -480,11 +510,11 @@ def main():
             "bss_end", "kernel_stack_bottom", "kernel_stack_top", "rodata_start", "data_start")},
         "artifacts": {
             name: {"bytes": (BUILD / name).stat().st_size,
-                   "sha256": sha256((BUILD / name).read_bytes())} for name in artifact_names
+                   "sha256": file_sha256(BUILD / name)} for name in artifact_names
         },
     }
     (BUILD / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"Built xos-install.iso + real_mode.img | {build_id} | kernel {len(raw_kernel)} bytes")
+    print(f"Built xos-install.iso + real_mode.img | {build_id} | kernel {kernel_bytes} bytes")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+#include <xos/device_abi.hpp>
+
+namespace xos::virtio_block {
+// The transport seam is also used by the host device model. Production uses
+// the same driver and queue code with device_authorization_v1 and volatile MMIO.
+struct transport {
+    void* context;
+    i64 (*control)(void*, device_operation, u64, const void*, u32, device_output*);
+    u64 (*now)(void*);
+    void (*wait)(void*);
+    u64 (*read)(void*, u64, u32);
+    void (*write)(void*, u64, u32, u64);
+};
+transport native_transport();
+
+inline constexpr u32 sector_bytes = 512, max_sectors = 8;
+inline constexpr u32 queue_size = 8, dma_bytes = 16384;
+inline constexpr u32 available_offset = 128, used_offset = 256;
+inline constexpr u32 header_offset = 4096, data_offset = 8192, status_offset = 12288;
+struct descriptor { u64 address; u32 length; u16 flags, next; };
+struct used_element { u32 id, length; };
+static_assert(sizeof(descriptor) == 16 && sizeof(used_element) == 8);
+
+class driver {
+public:
+    i64 open(const transport& io);
+    i64 read(u64 sector, void* data, u32 count, u64 deadline = 0);
+    i64 write(u64 sector, const void* data, u32 count, u64 deadline = 0);
+    i64 flush(u64 deadline = 0);
+    i64 close();
+    u64 sectors() const { return sectors_; }
+    bool read_only() const { return read_only_; }
+    bool ready() const { return ready_; }
+
+private:
+    struct region { u32 bar, offset, length; u64 address; };
+    transport io_{};
+    region common_{}, notify_{}, isr_{}, configuration_{};
+    u64 grant_ = 0, dma_physical_ = 0, sectors_ = 0;
+    u8* dma_ = nullptr;
+    u32 notify_multiplier_ = 0, notify_offset_ = 0;
+    u16 available_ = 0, used_ = 0;
+    bool ready_ = false, active_ = false, read_only_ = false, failed_ = false;
+    i64 control(device_operation op, u64 token, const void* input = nullptr,
+                u32 length = 0, device_output* out = nullptr);
+    i64 config(u32 offset, u32& value);
+    i64 discover();
+    i64 map(region& area, bool writable);
+    bool reset();
+    bool alive();
+    u64 load(const region& area, u32 offset, u32 bytes) const;
+    void store(const region& area, u32 offset, u32 bytes, u64 value);
+    void store_address(u32 offset, u64 value);
+    i64 fail(i64 result);
+    i64 request(u32 type, u64 sector, void* data, u32 count, u64 deadline);
+};
+}

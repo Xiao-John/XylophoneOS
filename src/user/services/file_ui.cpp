@@ -574,7 +574,9 @@ void install_boot_payload() {
     boot_payload_installed = false;
     const i64 size = syscall(sys_boot_payload, 0, 0, 0);
     if (size <= 0) { boot_payload_installed = true; return; }
-    if (static_cast<u64>(size) > 32ull * 1024 * 1024) {
+    // The install transport streams each member through a fixed-size buffer.
+    // The native file protocol and FAT32 retain their explicit 32-bit file size.
+    if (static_cast<u64>(size) > file::fat32_max_file_bytes) {
         print("[files] boot payload too large\n");
         return;
     }

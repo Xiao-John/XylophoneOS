@@ -2,6 +2,7 @@
 #ifndef XOS_GLIBC_FILE_RUNTIME_H
 #define XOS_GLIBC_FILE_RUNTIME_H 1
 #include "xos_file_session.h"
+#include "xos_file_limits.h"
 #include <stddef.h>
 #include <sys/stat.h>
 #ifdef __cplusplus
@@ -42,8 +43,8 @@ long __xos_file_spawn_begin (struct xos_spawn_stdio *) __attribute__ ((visibilit
 void __xos_file_spawn_end (struct xos_spawn_stdio *) __attribute__ ((visibility ("hidden")));
 
 struct xos_exec_descriptors {
-  struct xos_file_startup_descriptor items[32];
-  xos_u32 count, retained[32], terminal_channels[2];
+  struct xos_file_startup_descriptor items[xos_file_descriptor_limit];
+  xos_u32 count, retained[xos_file_object_limit], terminal_channels[2];
   xos_u64 terminal_sequence;
   int terminal_locked;
 };

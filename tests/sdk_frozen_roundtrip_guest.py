@@ -106,7 +106,8 @@ def main():
             if path.is_relative_to(ROOT) and path.suffix == '.py':
                 names.append(str(path.relative_to(ROOT)))
     names += ['scripts/work_disk_host.cpp', 'scripts/xypm_disk_host.cpp',
-              'src/third_party/fatfs/ff.c', 'src/user/services/fatfs_unicode.cpp']
+              'src/third_party/fatfs/ff.c', 'src/user/services/fatfs_unicode.cpp',
+              'src/shared/include/xos/resource_capacity.h']
     names += [str(path.relative_to(ROOT)) for path in (ROOT / 'src/third_party/fatfs').glob('*.h')]
     names = sorted(set(names))
     source_hashes = lambda: {name: sha_file(ROOT / name) for name in names}

@@ -66,6 +66,13 @@ int main() {
     ok &= expect("wrong_substructure_size", device_call(reinterpret_cast<u64>(request)), xos::device_invalid);
     reset(); request->output_length -= 8;
     ok &= expect("short_output_no_grant", device_call(reinterpret_cast<u64>(request)), xos::device_invalid);
+    reset(); request->operation = device_operation::bootstrap_claim;
+    request->input_address = 0; request->input_length = 0;
+    ok &= expect("ordinary_process_cannot_claim_bootstrap_device", device_call(reinterpret_cast<u64>(request)), device_denied);
+    request->object_token = 1;
+    ok &= expect("bootstrap_claim_has_no_caller_token", device_call(reinterpret_cast<u64>(request)), device_invalid);
+    request->object_token = 0; request->input_address = reinterpret_cast<u64>(&grant); request->input_length = sizeof(grant);
+    ok &= expect("bootstrap_claim_has_no_caller_identity", device_call(reinterpret_cast<u64>(request)), device_invalid);
     if (!ok) { emit("DEVICE_ABI_PROBE done_with_failures\n"); return 1; }
     emit("DEVICE_ABI_PROBE ok\n"); return 0;
 }

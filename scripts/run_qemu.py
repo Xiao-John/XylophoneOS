@@ -14,7 +14,12 @@ MACHINE = "pc-i440fx-10.0"
 
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
-                 network_peer_port=None, network_device_id=None, qtest_pipe=None):
+                 network_peer_port=None, network_device_id=None, qtest_pipe=None,
+                 work_disk_backend="ata", work_disk_read_only=False):
+    if work_disk_backend not in ("ata", "virtio", "virtio-transitional"):
+        raise ValueError("unknown work-disk backend")
+    if not isinstance(work_disk_read_only, bool):
+        raise ValueError("work_disk_read_only must be a boolean")
     if network_capture is not None and not network:
         raise ValueError("network_capture requires the explicit network profile")
     if network_peer_port is not None and (not network or isinstance(network_peer_port, bool) or
@@ -47,7 +52,14 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         "-display", display or ("sdl" if vga else "none"),
     ]
     if work_disk is not None:
-        command += ["-drive", f"file={work_disk},format=raw,if=ide,index=0,media=disk,cache=writeback"]
+        disk_path = str(work_disk).replace(",", ",,")
+        read_only = ",readonly=on" if work_disk_read_only else ""
+        if work_disk_backend == "ata":
+            command += ["-drive", f"file={disk_path},format=raw,if=ide,index=0,media=disk,cache=writeback{read_only}"]
+        else:
+            legacy = "on" if work_disk_backend == "virtio" else "off"
+            command += ["-drive", f"file={disk_path},format=raw,if=none,id=xoswork,cache=writeback{read_only}",
+                        "-device", f"virtio-blk-pci,drive=xoswork,disable-legacy={legacy},disable-modern=off,addr=06.0"]
     if network:
         backend = ("user,id=xosnet" if network_peer_port is None else
                    f"socket,id=xosnet,connect=127.0.0.1:{network_peer_port}")
@@ -81,6 +93,9 @@ def main():
     parser.add_argument("--real-mode", action="store_true", help="run the original 16-bit exercise")
     parser.add_argument("--debug-port", type=int, help="pause at reset and listen on loopback for LLDB/GDB")
     parser.add_argument("--work-disk", type=Path, help="existing FAT16/FAT32 work disk image")
+    parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata",
+                        help="Virtio uses modern PCI transport at instance 49; requires a matching system build")
+    parser.add_argument("--work-disk-read-only", action="store_true")
     parser.add_argument("--image", type=Path,
                         help="explicit boot image; .iso files boot with -cdrom, others as floppy")
     parser.add_argument("--iso-file", action="store_true", help="boot the file-backed build/xos-install.iso")
@@ -105,6 +120,8 @@ def main():
         subprocess.run(qemu_command(image, vga=args.vga, display=args.display,
                                     debug_port=args.debug_port,
                                     work_disk=None if args.real_mode else work_disk,
+                                    work_disk_backend=args.work_disk_backend,
+                                    work_disk_read_only=args.work_disk_read_only,
                                     network=args.network,
                                     iso=iso_boot), check=True)
     except KeyboardInterrupt:

@@ -16,6 +16,7 @@
 #include <xos/device.hpp>
 #include <xos/net_client.hpp>
 #include <xos/net_service_client.hpp>
+#include <xos/resource_capacity.h>
 #include "fault_bundle.hpp"
 #include "../services/shell_terminal.hpp"
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
@@ -939,7 +940,7 @@ void execute(u32 argc, char** argv) {
             } else { candidate_error(argv[1], candidate); }
         }
     } else if (equal(argv[0], "ps") && argc == 1) {
-        char buffer[768];
+        static char buffer[128 * XOS_PROCESS_CAPACITY];
         const i64 count = syscall(9, reinterpret_cast<u64>(buffer), sizeof(buffer));
         if (count < 0) { print("ps: error="); signed_decimal(count); print("\n"); return; }
         for (i64 offset = 0; count > 0 && offset < count;) {
@@ -1156,8 +1157,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     const bool ui_ran = !persistent_recovery_gate ||
                         (gate_query == 0 && startup_gate.owner_pid == pid());
     if (ui_ran) {
-        // Stop the installer demos before processing the large typed payload.
-        if (!demo_quiet && ui::boot_bundle_present()) { quiet_boot_demos(); }
+        // Every installation payload can be large, including a raw ELF.
+        // Quiesce the same boot demos before either streaming install path.
+        if (!demo_quiet && syscall(sys_boot_payload, 0, 0, 0) > 0) { quiet_boot_demos(); }
         ui::init();
     }
     print("\nWelcome to Xshell | XylophoneOS\n"

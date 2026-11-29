@@ -12,6 +12,7 @@
 #include <xos/syscall.hpp>
 #include <xos/format.hpp>
 #include <xos/platform.hpp>
+#include "core/object_table.hpp"
 #include "core/thread_lifecycle.hpp"
 #include "core/stream_lease.hpp"
 #include "core/vm_pin.hpp"
@@ -23,6 +24,9 @@
 #include "arch/x86_64/frame.hpp"
 
 xos::u64 host_active_cr3;
+// The host fixture constructs its own root page tables, so paging_init's ELF
+// linker boundary is only a link port and is never read by this test.
+extern "C" { xos::u8 kernel_start[1]; }
 namespace {
 using namespace xos;
 constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
@@ -56,6 +60,10 @@ namespace {
 #include "kernel_copyout_records.inc"
 process_record owner;
 thread_record caller;
+// The full dynamic table is covered by task_capacity_host. Here two rows make
+// tasklist cross a COW page boundary while using the real output transaction.
+process_record tasks[2];
+thread_record threads[1];
 process_record* current = &owner;
 thread_record* current_thread = &caller;
 endpoint_record endpoints[1];
@@ -75,6 +83,7 @@ bool device_grant_allowed(void*, u64 issuer, u64 target) { return issuer == 2 &&
 i64 device_description(void*, u64, u64, device_grants::description& out) {
     out = {}; out.bars[0] = {0xe0000000, 16384}; return 0;
 }
+i64 device_bootstrap_claim(device_output&) { std::abort(); }
 void* schedule(interrupt_frame*) { std::abort(); }
 void* device_authorize_syscall(interrupt_frame*);
 void* dispatch_syscall(interrupt_frame* frame) {
@@ -118,7 +127,14 @@ int main() {
 
     device_backend.authorized = device_grant_allowed;
     device_backend.inspect = device_description;
-    for (u32 scenario = 0; scenario < 6; ++scenario) {
+    for (u32 i = 0; i < 2; ++i) {
+        tasks[i].state = task_state::building;
+        tasks[i].pid = i + 1;
+        tasks[i].name[0] = static_cast<char>('a' + i);
+    }
+    constexpr char expected_list[] = "pid=1 name=a state=B ticks=0\npid=2 name=b state=B ticks=0\n";
+    constexpr u64 list_address = user_address + page_size - 16;
+    for (u32 scenario = 0; scenario < 8; ++scenario) {
         owner = {};
         caller = {};
         owner.pid = 1;
@@ -133,7 +149,7 @@ int main() {
             auto* bytes = reinterpret_cast<u8*>(originals[i]);
             for (u32 j = 0; j < page_size; ++j) { bytes[j] = 0x77; }
             assert(map_page_in(owner.cr3, user_address + i * page_size, originals[i],
-                              {!(scenario == 2 && i == 1), false, true}) == memory_result::none);
+                              {!((scenario == 2 || scenario == 7) && i == 1), false, true}) == memory_result::none);
             assert(cow1_stage_page(owner.cr3, child, user_address + i * page_size, nullptr) == memory_result::none);
             assert(cow1_publish_page(owner.cr3, child, user_address + i * page_size) == memory_result::none);
         }
@@ -204,7 +220,7 @@ int main() {
             assert(invoke(sys_random_bytes, []() { return random_bytes(user_address, 32); }) == random_error_io);
             memory_self_test_fail_after(-1);
             assert(memory_status().allocated_pages == before);
-        } else {
+        } else if (scenario == 5) {
             memory_self_test_fail_after(1);
             assert(invoke(sys_device, nullptr, device_request_address) == device_resources);
             memory_self_test_fail_after(-1);
@@ -215,6 +231,22 @@ int main() {
             assert(output.token == grant.token && output.length == 16384 && output.address == 0);
             assert(output.attributes == (device_attribute_mmio | device_attribute_uncached));
             assert(!caller.ipc_v1_pins[0].active());
+        } else if (scenario == 6) {
+            assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, sizeof(expected_list) - 2); })
+                   == sys_error_invalid_argument);
+            assert(memory_status().allocated_pages == before);
+            memory_self_test_fail_after(1);
+            assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, 128); }) == sys_error_full);
+            memory_self_test_fail_after(-1);
+            assert(memory_status().allocated_pages == before);
+            assert(user_page_references(originals[0]) == 2 && user_page_references(originals[1]) == 2);
+            assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, 128); }) == sizeof(expected_list) - 1);
+            const auto* output = reinterpret_cast<const char*>(list_address);
+            for (u32 i = 0; i < sizeof(expected_list) - 1; ++i) assert(output[i] == expected_list[i]);
+        } else {
+            assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, 128); }) == sys_error_invalid_argument);
+            assert(memory_status().allocated_pages == before);
+            assert(user_page_references(originals[0]) == 2 && user_page_references(originals[1]) == 2);
         }
         for (u32 i = 0; i < 2; ++i) {
             const auto* bytes = reinterpret_cast<const u8*>(originals[i]);
@@ -228,5 +260,5 @@ int main() {
     assert(munmap(reinterpret_cast<void*>(user_address), 2 * page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(physical_base), physical_bytes) == 0);
     assert(close(physical_fd) == 0);
-    std::puts("PASS real pipe/stdio/recv/random/device copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, parent-child isolation and cleanup");
+    std::puts("PASS real pipe/stdio/recv/random/device/tasklist copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete tasklist preflight, parent-child isolation and cleanup");
 }

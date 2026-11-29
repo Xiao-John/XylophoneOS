@@ -5,7 +5,7 @@ namespace xos {
 struct task_snapshot {
     u32 pid;
     u64 ticks;
-    const char* name;
+    char name[12];
 };
 
 bool tasks_init();

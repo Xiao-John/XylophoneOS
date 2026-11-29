@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import shlex
+from resource_capacity_manifest import resource_capacity_manifest_entry
 from pathlib import Path
 import shutil
 import subprocess
@@ -69,7 +70,7 @@ def main():
                     *sorted((ROOT / 'src/user/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user/threading/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user').rglob('*.cpp')),
-                    ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/build_threading_newlib.py',
+                    ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/resource_capacity_manifest.py', ROOT / 'scripts/build_threading_newlib.py',
                     ROOT / 'scripts/newlib_patches.py',
                     ROOT / 'scripts/archive_provenance.py', ROOT / 'scripts/archive_member_map.py',
                     *sorted((ROOT / 'src/ports/newlib/patches').glob('*.patch')),
@@ -374,10 +375,11 @@ def main():
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
+               'resource_capacity': resource_capacity_manifest_entry(),
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},
                    'startup_versions': [1,2,3], 'exec_image_abi': 3, 'exec_marker': '.xos.exec',
-                   'fork_supported': False, 'exec_supported': False, 'fd_count': 32,
+                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_capacity_manifest_entry()['descriptors'],
                    'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True,
                    'pipe_wait_deadline': 'implemented_unqualified',
                    'pipe_status_query': {'syscall': 54, 'mode': 1 << 63, 'version': 1,

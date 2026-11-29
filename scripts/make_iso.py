@@ -2,13 +2,27 @@
 """Build a minimal BIOS El Torito ISO whose boot image contains boot+loader+kernel."""
 
 import argparse
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 SECTOR = 2048
 BOOT_LOAD_SEGMENT = 0
 BOOT_RBA = 26
 BOOT_CATALOG_RBA = 25
+
+
+def read_small(path, limit, label):
+    """The firmware stages are bounded before reading, including changed inputs."""
+    with path.open('rb') as stream:
+        size = os.fstat(stream.fileno()).st_size
+        if size > limit:
+            raise SystemExit(f'{label} exceeds its real-mode budget')
+        data = stream.read(limit + 1)
+        if len(data) > limit or len(data) != size:
+            raise SystemExit(f'{label} changed size or exceeds its real-mode budget')
+        return data
 
 
 def both16(value):
@@ -49,16 +63,16 @@ def main():
     parser.add_argument('--loader-slot', type=lambda value: int(value, 0),
                         default=0x1000, help='bytes reserved for the boot loader')
     args = parser.parse_args()
-    boot = args.boot.read_bytes()
-    loader = args.loader.read_bytes()
-    kernel = args.kernel.read_bytes()
+    if not 0 < args.loader_slot <= 0x4000 or args.loader_slot % 512:
+        raise SystemExit('loader slot must be sector-aligned and fit below 0xc000')
+    boot = read_small(args.boot, 512, 'boot sector')
+    loader = read_small(args.loader, args.loader_slot, 'ISO loader')
+    kernel_offset = 0x400 + args.loader_slot
+    kernel = read_small(args.kernel, 0xA0000 - 0x7C00 - kernel_offset - 1, 'legacy embedded kernel')
     if len(boot) != 512:
         raise SystemExit('boot sector must be exactly 512 bytes')
-    if len(loader) > 0x1000:
-        raise SystemExit('ISO loader exceeds the 4 KiB slot')
     if len(loader) > args.loader_slot:
         raise SystemExit('loader exceeds --loader-slot')
-    kernel_offset = 0x400 + args.loader_slot
     blob = bytearray(kernel_offset + len(kernel))
     blob[0:512] = boot
     blob[0x400:0x400 + len(loader)] = loader
@@ -89,12 +103,17 @@ def main():
         if folded in seen:
             raise SystemExit(f'duplicate ISO file name: {name!r}')
         seen.add(folded)
-        data = Path(source).read_bytes()
-        blocks = max(1, (len(data) + SECTOR - 1) // SECTOR)
-        files.append((name, data, next_lba))
+        source = Path(source)
+        size = source.stat().st_size
+        if size > 0xfffff800:
+            raise SystemExit('ISO single-extent file exceeds the 32-bit sector-rounded format')
+        blocks = max(1, (size + SECTOR - 1) // SECTOR)
+        files.append((name, source, size, next_lba))
         next_lba += blocks
     total = next_lba
-    image = bytearray(total * SECTOR)
+    if total > 0xffffffff:
+        raise SystemExit('ISO volume exceeds its 32-bit sector format')
+    pieces = {}
 
     pvd = bytearray(SECTOR)
     pvd[0] = 1
@@ -111,7 +130,7 @@ def main():
     pvd[148:152] = struct.pack('>I', path_lba + 1)
     pvd[156:190] = record(root_lba, SECTOR, 2, b'\x00')
     pvd[881] = 1
-    image[16 * SECTOR:17 * SECTOR] = pvd
+    pieces[16 * SECTOR] = pvd
 
     boot_record = bytearray(SECTOR)
     boot_record[0] = 0
@@ -119,13 +138,13 @@ def main():
     boot_record[6] = 1
     boot_record[7:39] = b'EL TORITO SPECIFICATION'.ljust(32, b'\x00')
     boot_record[71:75] = struct.pack('<I', BOOT_CATALOG_RBA)
-    image[17 * SECTOR:18 * SECTOR] = boot_record
+    pieces[17 * SECTOR] = boot_record
 
     term = bytearray(SECTOR)
     term[0] = 255
     term[1:6] = b'CD001'
     term[6] = 1
-    image[18 * SECTOR:19 * SECTOR] = term
+    pieces[18 * SECTOR] = term
 
     catalog = bytearray(SECTOR)
     validation = bytearray(32)
@@ -144,10 +163,10 @@ def main():
     struct.pack_into('<I', initial, 8, BOOT_RBA)
     catalog[0:32] = validation
     catalog[32:64] = initial
-    image[BOOT_CATALOG_RBA * SECTOR:(BOOT_CATALOG_RBA + 1) * SECTOR] = catalog
+    pieces[BOOT_CATALOG_RBA * SECTOR] = catalog
 
     start = BOOT_RBA * SECTOR
-    image[start:start + len(blob)] = blob
+    pieces[start] = blob
 
     root = bytearray(SECTOR)
     dot = record(root_lba, SECTOR, 2, b'\x00')
@@ -156,16 +175,13 @@ def main():
     for entry in (dot, dotdot):
         root[pos:pos + len(entry)] = entry
         pos += len(entry)
-    for name, data, extent in files:
-        entry = record(extent, len(data), 0, (name + ';1').encode('ascii'))
+    for name, source, size, extent in files:
+        entry = record(extent, size, 0, (name + ';1').encode('ascii'))
         root[pos:pos + len(entry)] = entry
         pos += len(entry)
     if pos > SECTOR:
         raise SystemExit('ISO root directory exceeds one sector')
-    image[root_lba * SECTOR:(root_lba + 1) * SECTOR] = root
-    for name, data, extent in files:
-        start = extent * SECTOR
-        image[start:start + len(data)] = data
+    pieces[root_lba * SECTOR] = root
 
     path = bytearray(SECTOR)
     path[0] = 1
@@ -173,13 +189,47 @@ def main():
     path[2:6] = struct.pack('<I', root_lba)
     path[6:8] = struct.pack('<H', 1)
     path[8:10] = b'\x00\x00'
-    image[path_lba * SECTOR:(path_lba + 1) * SECTOR] = path
+    pieces[path_lba * SECTOR] = bytes(path)
     path[2:6] = struct.pack('>I', root_lba)
     path[6:8] = struct.pack('>H', 1)
-    image[(path_lba + 1) * SECTOR:(path_lba + 2) * SECTOR] = path
+    pieces[(path_lba + 1) * SECTOR] = path
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(image)
+    destination = args.output.resolve()
+    if destination in {path.resolve() for path in (args.boot, args.loader, args.kernel)} or any(
+            destination == source.resolve() for _, source, _, _ in files):
+        raise SystemExit('ISO output must not replace an input file')
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=args.output.parent, prefix=args.output.name + '.',
+                                         suffix='.tmp', delete=False) as output:
+            temporary = Path(output.name)
+            output.truncate(total * SECTOR)
+            for offset, data in pieces.items():
+                output.seek(offset)
+                output.write(data)
+            for name, source, size, extent in files:
+                output.seek(extent * SECTOR)
+                with source.open('rb') as stream:
+                    before = os.fstat(stream.fileno())
+                    if before.st_size != size:
+                        raise SystemExit(f'ISO input changed size: {name}')
+                    remaining = size
+                    while remaining:
+                        block = stream.read(min(remaining, 1 << 20))
+                        if not block:
+                            raise SystemExit(f'ISO input truncated: {name}')
+                        output.write(block)
+                        remaining -= len(block)
+                    after = os.fstat(stream.fileno())
+                    if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                            after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                        raise SystemExit(f'ISO input changed during copy: {name}')
+        temporary.replace(args.output)
+        temporary = None
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     print(f'ISO {args.output} sectors={total} boot_sectors={boot_sectors} '
           f'boot_bytes={len(blob)} kernel_bytes={len(kernel)}')
 

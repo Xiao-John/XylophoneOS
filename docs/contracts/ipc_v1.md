@@ -268,7 +268,8 @@ user-page quota。初始 rights 为 read_mapping=1、write_mapping=2、manage=4�
 delegate 只能缩权，grant badge 必须为零。grant delegate 在目标进程安装与源句柄相同的值，
 `handle_out` 返回该值；目标已持有该值时返回 `resources`，不产生新句柄。映射只能 read 或 read_write，永不 executable；
 grant 不授予任意物理地址、DMA 或 MMIO。使用者指定页对齐的高位 VM arena 地址；
-映射预约同一匿名 VM reservation 集合，防止地址碰撞。活动 grant 映射期间，VM
+映射在[统一 VMA 地址图](virtual_memory_areas.md)登记独立 shared owner，以 kernel map_id
+区分生命周期并防止地址碰撞；不再与邻接匿名片段合并。活动 grant 映射期间，VM
 commit/protect/decommit/unmap 对重叠区间返回 IPC busy。每个映射有单调 map_id，只有
 同一进程持有对应 grant handle 才能 unmap。manage close 先整体检查所有进程的阻塞 pin，
 若任何映射被 pin 则无副作用地返回 busy；否则同步撤销所有映射、handle 与 backing

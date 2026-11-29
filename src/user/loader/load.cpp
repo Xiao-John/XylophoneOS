@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/elf.hpp>
+#include <xos/resource_capacity.h>
 #include <xos/tls.hpp>
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
@@ -18,18 +19,10 @@ namespace xos::sdk {
 namespace {
 // The supervisor is single threaded. Keep large working objects out of its
 // roughly 12 KiB user stack; only one spawn operation can use them at a time.
-u8 image_buffer[131072];
 alignas(16) u8 startup_page[startup_page_count * 4096];
 alignas(16) u8 page_buffer[4096];
 file::client file_client;
 bool file_client_ready;
-
-bool buffer_read(void* context, u64 offset, u8* destination, u32 length) {
-    const auto* bytes = static_cast<const u8*>(context);
-    if (bytes == nullptr) { return false; }
-    for (u32 i = 0; i < length; ++i) { destination[i] = bytes[offset + i]; }
-    return true;
-}
 
 using loader::file_read;
 using loader::opened_file;
@@ -354,7 +347,7 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
     }
 
     if (descriptor_startup) {
-        if (options->descriptor_count > 32 ||
+        if (options->descriptor_count > XOS_DESCRIPTOR_CAPACITY ||
             (options->descriptor_count && options->descriptors == nullptr)) {
             return fail_before_create(process_error_invalid);
         }
@@ -423,14 +416,14 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
         if (result >= 0 && descriptor_startup) {
             const auto* descriptor_extension = reinterpret_cast<const startup_exec_extension*>(page + startup_exec_offset);
             auto* descriptors = reinterpret_cast<startup_descriptor*>(page + descriptor_extension->descriptors - startup_address);
-            u32 transferred[32]{};
-            u32 object_routes[32]{};
-            u32 object_pipes[32]{};
+            u32 transferred[XOS_DESCRIPTOR_CAPACITY]{};
+            u32 object_routes[XOS_DESCRIPTOR_CAPACITY]{};
+            u32 object_pipes[XOS_DESCRIPTOR_CAPACITY]{};
             process_pipe_transfer pipe_transfer{1, sizeof(process_pipe_transfer), 0, 0, {}};
             u32 used_routes = 0;
             for (u32 i = 0; result >= 0 && i < options->descriptor_count; ++i) {
                 auto& descriptor = descriptors[i];
-                if (descriptor.fd >= 32 || descriptor.object >= 32 || descriptor.reserved
+                if (descriptor.fd >= XOS_DESCRIPTOR_CAPACITY || descriptor.object >= XOS_DESCRIPTOR_CAPACITY || descriptor.reserved
                     || descriptor.kind < 1 || descriptor.kind > 5) {
                     result = process_error_invalid;
                     break;
@@ -658,19 +651,21 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
 
 i64 spawn_buffer(const char* name, const u8* bytes, u64 size, u32 argc,
                  const char* const* argv) {
-    if (name == nullptr || bytes == nullptr || size == 0 || size > sizeof(image_buffer)) {
+    if (name == nullptr || bytes == nullptr || size == 0) {
         return process_error_invalid;
     }
-    return spawn_reader(name, size, buffer_read, const_cast<u8*>(bytes), argc, argv,
+    loader::memory_image source{bytes, size};
+    return spawn_reader(name, size, loader::memory_read, &source, argc, argv,
                         false, 0);
 }
 
 i64 spawn_buffer_options(const char* name, const u8* bytes, u64 size, u32 argc,
                          const char* const* argv, const spawn_options& options) {
-    if (name == nullptr || bytes == nullptr || size == 0 || size > sizeof(image_buffer)) {
+    if (name == nullptr || bytes == nullptr || size == 0) {
         return process_error_invalid;
     }
-    return spawn_reader(name, size, buffer_read, const_cast<u8*>(bytes), argc, argv,
+    loader::memory_image source{bytes, size};
+    return spawn_reader(name, size, loader::memory_read, &source, argc, argv,
                         false, 0, &options);
 }
 
@@ -763,9 +758,10 @@ i64 spawn_file_diagnosed_impl(const char* path, u32 argc, const char* const* arg
     }
     // A verified snapshot and the original pin name the same bytes. Map
     // them directly, still holding the pin through completion of all copies.
+    loader::memory_image captured_source{captured, size};
     const i64 child = captured == nullptr
         ? spawn_reader(path, size, file_read, &source, argc, argv, true, handle, &options, &diagnostic)
-        : spawn_reader(path, size, buffer_read, captured, argc, argv, true, handle,
+        : spawn_reader(path, size, loader::memory_read, &captured_source, argc, argv, true, handle,
                        &options, &diagnostic, &snapshot);
     if (child < 0 && receipt != nullptr) {
         for (u32 i = 0; i < sizeof(receipt->digest); ++i) receipt->digest[i] = 0;
@@ -797,15 +793,9 @@ i64 spawn(u32 image, u32 argc, const char* const* argv) {
     image_info image_metadata{};
     i64 result = syscall(sys_image_info, image, reinterpret_cast<u64>(&image_metadata));
     if (result < 0) { return result; }
-    if (image_metadata.size > sizeof(image_buffer)) { return process_error_resources; }
-    image_read_request read_request{0, reinterpret_cast<u64>(image_buffer), image_metadata.size};
-    result = syscall(sys_image_read, image, reinterpret_cast<u64>(&read_request));
-    if (result != static_cast<i64>(image_metadata.size)) {
-        return result < 0 ? result : process_error_invalid;
-    }
-    // The boot-module path remains bounded by the legacy 128 KiB bootstrap
-    // staging area. File-backed ELF uses spawn_file and has no image-size cap.
-    return spawn_buffer(image_metadata.name, image_buffer, image_metadata.size, argc, argv);
+    loader::boot_image source{image, image_metadata.size};
+    return spawn_reader(image_metadata.name, image_metadata.size, loader::boot_read, &source,
+                        argc, argv, false, 0);
 }
 
 i64 spawn_image_options(u32 image, u32 argc, const char* const* argv,
@@ -814,14 +804,9 @@ i64 spawn_image_options(u32 image, u32 argc, const char* const* argv,
     image_info image_metadata{};
     i64 result = syscall(sys_image_info, image, reinterpret_cast<u64>(&image_metadata));
     if (result < 0) { return result; }
-    if (image_metadata.size > sizeof(image_buffer)) { return process_error_resources; }
-    image_read_request read_request{0, reinterpret_cast<u64>(image_buffer), image_metadata.size};
-    result = syscall(sys_image_read, image, reinterpret_cast<u64>(&read_request));
-    if (result != static_cast<i64>(image_metadata.size)) {
-        return result < 0 ? result : process_error_invalid;
-    }
-    return spawn_buffer_options(image_metadata.name, image_buffer, image_metadata.size,
-                                argc, argv, options);
+    loader::boot_image source{image, image_metadata.size};
+    return spawn_reader(image_metadata.name, image_metadata.size, loader::boot_read, &source,
+                        argc, argv, false, 0, &options);
 }
 }
 

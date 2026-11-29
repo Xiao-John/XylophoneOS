@@ -2,6 +2,8 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #define _POSIX_C_SOURCE 200809L
 #include <xos/file_client.hpp>
+#include <xos/resource_capacity.h>
+#include <xos/slot_array.hpp>
 #include <xos/runtime_lock.hpp>
 #include <xos/thread_abi.hpp>
 #include <xos/elf.hpp>
@@ -47,8 +49,8 @@ using xos::u32;
 struct __posix_spawnattr { short flags; };
 
 namespace {
-constexpr int fd_count = 32;
-constexpr int object_count = 32;
+constexpr int fd_count = XOS_DESCRIPTOR_CAPACITY;
+constexpr int object_count = XOS_DESCRIPTOR_CAPACITY;
 constexpr int directory_count = 8;
 constexpr int action_set_count = 4;
 constexpr int action_count = 16;
@@ -67,7 +69,7 @@ struct open_object {
     signed char stdio_source;
     char path[max_path];
 };
-struct fd_slot { signed char object; bool close_on_exec; };
+struct fd_slot { int object = -1; bool close_on_exec = false; };
 struct directory_state {
     bool active;
     bool eof;
@@ -98,13 +100,14 @@ struct pipe_handles { u32 read_token; u32 write_token; };
 xos::file::client file_client;
 xos::terminal::client terminal_client;
 bool runtime_ready;
-fd_slot descriptors[fd_count];
-open_object objects[object_count];
+constinit xos::slot_array<fd_slot, fd_count> descriptors;
+constinit xos::slot_array<open_object, object_count> objects;
 directory_state directories[directory_count];
 action_set action_sets[action_set_count];
 using xos::libc::runtime_guard;
 using xos::libc::runtime_mutex;
-runtime_mutex fd_table_lock, object_locks[object_count], directory_lock, cwd_lock, spawn_lock, break_lock;
+runtime_mutex fd_table_lock, directory_lock, cwd_lock, spawn_lock, break_lock;
+constinit xos::slot_array<runtime_mutex, object_count> object_locks;
 
 
 int error_from_file(xos::i64 result) {
@@ -222,7 +225,9 @@ bool copy_argument(const char* source, char* target, u32 capacity) {
 
 int alloc_object(object_kind kind, u32 handle, u32 flags = 0) {
     runtime_guard guard(fd_table_lock);
+    errno = EMFILE;
     for (int i = 0; i < object_count; ++i) {
+        if (!objects.ensure(i) || !object_locks.ensure(i)) { errno = ENOMEM; return -1; }
         if (objects[i].kind == object_kind::none) {
             objects[i].kind = kind;
             objects[i].references = 1;
@@ -237,19 +242,21 @@ int alloc_object(object_kind kind, u32 handle, u32 flags = 0) {
 }
 
 int alloc_fd(int minimum = 3) {
+    errno = EMFILE;
     for (int fd = minimum; fd < fd_count; ++fd) {
+        if (!descriptors.ensure(fd)) { errno = ENOMEM; return -1; }
         if (descriptors[fd].object == -1) { return fd; }
     }
     return -1;
 }
 
-bool valid_fd(int fd) { return fd >= 0 && fd < fd_count && descriptors[fd].object >= 0; }
+bool valid_fd(int fd) { return fd >= 0 && fd < descriptors.capacity() && descriptors[fd].object >= 0; }
 
 int release_object(int index) {
     open_object object{};
     {
         runtime_guard guard(fd_table_lock);
-        if (index < 0 || index >= object_count || objects[index].kind == object_kind::none) { return 0; }
+        if (index < 0 || index >= objects.capacity() || objects[index].kind == object_kind::none) { return 0; }
         if (--objects[index].references != 0) { return 0; }
         object = objects[index]; objects[index] = open_object{};
     }
@@ -294,7 +301,7 @@ int close_fd(int fd) {
 }
 
 void close_runtime_descriptors() {
-    for (int fd = 0; fd < fd_count; ++fd) {
+    for (int fd = 0; fd < descriptors.capacity(); ++fd) {
         if (valid_fd(fd)) { (void)close_fd(fd); }
     }
 }
@@ -340,27 +347,33 @@ int open_normalized(const char* path, int flags) {
     u32 translated = 0;
     const int error = open_flags_to_file(flags, translated);
     if (error != 0) { errno = error; return -1; }
-    int fd;
+    int fd, object;
     {
         runtime_guard guard(fd_table_lock);
+        errno = EMFILE;
         fd = alloc_fd(0);
-        if (fd < 0) { errno = EMFILE; return -1; }
+        if (fd < 0) return -1;
+        // Reserve both local owners before a potentially destructive OPEN.
+        // Metadata allocation failure must not truncate a remote file.
+        object = alloc_object(object_kind::file, 0, static_cast<u32>(flags));
+        if (object < 0) return -1;
         descriptors[fd].object = -2;
     }
     u32 handle = 0, size = 0, version = 0;
     const xos::i64 result = file_client.open(normalized, translated, handle, size, version);
-    int object = -1;
     {
         runtime_guard guard(fd_table_lock);
-        if (result == 0) { object = alloc_object(object_kind::file, handle, static_cast<u32>(flags)); }
-        if (object >= 0) {
+        if (result == 0) {
+            objects[object].handle = handle;
             memcpy(objects[object].path, normalized, strlen(normalized) + 1);
-            descriptors[fd].object = static_cast<signed char>(object);
+            descriptors[fd].object = object;
             descriptors[fd].close_on_exec = (flags & O_CLOEXEC) != 0;
-        } else { descriptors[fd].object = -1; }
+        } else {
+            objects[object] = open_object{};
+            descriptors[fd].object = -1;
+        }
     }
     if (result != 0) { errno = error_from_file(result); return -1; }
-    if (object < 0) { (void)file_client.close(handle); errno = EMFILE; return -1; }
 
     return fd;
 }
@@ -432,6 +445,12 @@ static int restore_exec_descriptors(const xos::startup_info* startup) {
     const auto* list = reinterpret_cast<const xos::startup_descriptor*>(extension->descriptors);
     // Initial stdio objects only borrow the kernel routes. Rebuild the whole FD
     // table without releasing routes that non-CLOEXEC aliases still own.
+    // Validate and allocate all incoming indices before restoring ownership.
+    for (u32 i = 0; i < extension->count; ++i) {
+        if (list[i].object >= object_count || (list[i].fd != 0xffffffffu && list[i].fd >= fd_count)) { errno = EINVAL; return -1; }
+        if (!objects.ensure(static_cast<int>(list[i].object)) || !object_locks.ensure(static_cast<int>(list[i].object)) ||
+            (list[i].fd != 0xffffffffu && !descriptors.ensure(static_cast<int>(list[i].fd)))) { errno = ENOMEM; return -1; }
+    }
     for (auto& fd : descriptors) { fd = {-1, false}; }
     for (auto& object : objects) object = open_object{};
     for (u32 i = 0; i < extension->count; ++i) {
@@ -450,7 +469,7 @@ static int restore_exec_descriptors(const xos::startup_info* startup) {
             errno = EINVAL; return -1;
         }
         ++object.references;
-        descriptors[item.fd] = {static_cast<signed char>(item.object), false};
+        descriptors[item.fd] = {static_cast<int>(item.object), false};
     }
     for (u32 i = 0; i < extension->count; ++i) {
         const auto& item = list[i];
@@ -475,11 +494,11 @@ static int restore_exec_descriptors(const xos::startup_info* startup) {
 
 extern "C" int xos_libc_init(const xos::startup_info* startup) {
     if (startup == nullptr || !file_client.init()) { errno = EIO; return -1; }
-    for (int i = 0; i < fd_count; ++i) {
+    for (int i = 0; i < descriptors.capacity(); ++i) {
         descriptors[i] = fd_slot{};
         descriptors[i].object = -1;
     }
-    for (int i = 0; i < object_count; ++i) { objects[i] = open_object{}; }
+    for (int i = 0; i < objects.capacity(); ++i) { objects[i] = open_object{}; }
     for (int i = 0; i < directory_count; ++i) { directories[i] = directory_state{}; }
     for (int i = 0; i < action_set_count; ++i) { action_sets[i] = action_set{}; }
     const xos::startup_extension* extension = nullptr;
@@ -509,7 +528,7 @@ extern "C" int xos_libc_init(const xos::startup_info* startup) {
             const int object = alloc_object(object_kind::terminal, 0, O_RDWR);
             if (object < 0) { xos::terminal::close(terminal_client); errno = EMFILE; return -1; }
             objects[object].references = 3;
-            for (int fd = 0; fd < 3; ++fd) descriptors[fd] = {static_cast<signed char>(object), false};
+            for (int fd = 0; fd < 3; ++fd) descriptors[fd] = {object, false};
         }
 #endif
     }
@@ -518,7 +537,7 @@ extern "C" int xos_libc_init(const xos::startup_info* startup) {
         if (extension != nullptr && (extension->flags & (1u << fd)) != 0) { continue; }
         const int object = alloc_object(object_kind::kernel, startup->handles[fd], fd == 0 ? O_RDONLY : O_WRONLY);
         if (object < 0) { errno = EMFILE; return -1; }
-        descriptors[fd].object = static_cast<signed char>(object);
+        descriptors[fd].object = object;
         descriptors[fd].close_on_exec = false;
         objects[object].stdio_source = static_cast<signed char>(fd);
     }
@@ -548,7 +567,7 @@ extern "C" int xos_libc_init(const xos::startup_info* startup) {
                         descriptors[fd].object = -1;
                     } else { (void)close_fd(fd); }
                 }
-                descriptors[fd].object = static_cast<signed char>(inherited);
+                descriptors[fd].object = inherited;
                 descriptors[fd].close_on_exec = false;
                 continue;
             }
@@ -579,7 +598,7 @@ extern "C" int xos_libc_init(const xos::startup_info* startup) {
                     descriptors[fd].object = -1;
                 } else { (void)close_fd(fd); }
             }
-            descriptors[fd].object = static_cast<signed char>(source_object);
+            descriptors[fd].object = source_object;
             descriptors[fd].close_on_exec = false;
             descriptors[opened].object = -1;
         }
@@ -1018,11 +1037,12 @@ extern "C" int dup2(int old_fd, int new_fd) {
         runtime_guard guard(fd_table_lock);
         if (!valid_fd(old_fd) || new_fd < 0 || new_fd >= fd_count) { errno = EBADF; return -1; }
         if (old_fd == new_fd) { return new_fd; }
+        if (!descriptors.ensure(new_fd)) { errno = ENOMEM; return -1; }
         if (descriptors[new_fd].object == -2) { errno = EBUSY; return -1; }
         if (valid_fd(new_fd)) { previous = descriptors[new_fd].object; }
         const int index = descriptors[old_fd].object;
         ++objects[index].references;
-        descriptors[new_fd].object = static_cast<signed char>(index);
+        descriptors[new_fd].object = index;
         descriptors[new_fd].close_on_exec = false;
     }
     if (previous >= 0) { release_object(previous); }
@@ -1033,11 +1053,11 @@ extern "C" int dup(int fd) {
     runtime_guard guard(fd_table_lock);
     if (!valid_fd(fd)) { errno = EBADF; return -1; }
     const int duplicate = alloc_fd(0);
-    if (duplicate < 0) { errno = EMFILE; return -1; }
+    if (duplicate < 0) return -1;
     const int index = descriptors[fd].object;
-    if (objects[index].references == 0xff) { errno = EMFILE; return -1; }
+    if (objects[index].references == UINT_MAX) { errno = EMFILE; return -1; }
     ++objects[index].references;
-    descriptors[duplicate].object = static_cast<signed char>(index);
+    descriptors[duplicate].object = index;
     descriptors[duplicate].close_on_exec = false;
     return duplicate;
 }
@@ -1071,13 +1091,12 @@ extern "C" int fcntl(int fd, int command, ...) {
         if (minimum < 0 || minimum >= fd_count) { errno = EINVAL; }
         else {
             const int duplicate = alloc_fd(minimum);
-            if (duplicate < 0) { errno = EMFILE; }
-            else {
+            if (duplicate >= 0) {
                 const int index = descriptors[fd].object;
-                if (objects[index].references == 0xff) { errno = EMFILE; }
+                if (objects[index].references == UINT_MAX) { errno = EMFILE; }
                 else {
                     ++objects[index].references;
-                    descriptors[duplicate].object = static_cast<signed char>(index);
+                    descriptors[duplicate].object = index;
                     descriptors[duplicate].close_on_exec = false;
 #ifdef F_DUPFD_CLOEXEC
                     if (command == F_DUPFD_CLOEXEC) { descriptors[duplicate].close_on_exec = true; }
@@ -1099,28 +1118,30 @@ extern "C" int pipe(int output[2]) {
     // that still hold active pipe endpoints, so nothing may reserve 0-2 here
     // (narrowing the #105 min-3 rule per the R4-2 ruling).
     const int read_fd = alloc_fd(0);
-    if (read_fd < 0) { errno = EMFILE; return -1; }
+    if (read_fd < 0) return -1;
     int write_fd = -1;
     for (int fd = read_fd + 1; fd < fd_count; ++fd) {
+        if (!descriptors.ensure(fd)) { errno = ENOMEM; break; }
         if (descriptors[fd].object == -1) { write_fd = fd; break; }
     }
-    if (write_fd < 0) { errno = EMFILE; return -1; }
+    if (write_fd < 0) return -1;
     pipe_handles handles{};
     const xos::i64 result = xos::sdk::syscall(xos::sys_pipe_create, reinterpret_cast<xos::u64>(&handles));
     if (result < 0 || handles.read_token < pipe_token_base || handles.write_token < pipe_token_base) {
         errno = error_from_kernel(result); return -1;
     }
     const int read_object = alloc_object(object_kind::pipe_read, handles.read_token);
-    const int write_object = alloc_object(object_kind::pipe_write, handles.write_token, O_WRONLY);
+    const int write_object = read_object < 0 ? -1 : alloc_object(object_kind::pipe_write, handles.write_token, O_WRONLY);
     if (read_object < 0 || write_object < 0) {
+        const int allocation_error = errno;
         if (read_object >= 0) { release_object(read_object); }
         else { (void)xos::sdk::syscall(xos::sys_pipe_close, handles.read_token); }
         if (write_object >= 0) { release_object(write_object); }
         else { (void)xos::sdk::syscall(xos::sys_pipe_close, handles.write_token); }
-        errno = EMFILE; return -1;
+        errno = allocation_error; return -1;
     }
-    descriptors[read_fd].object = static_cast<signed char>(read_object);
-    descriptors[write_fd].object = static_cast<signed char>(write_object);
+    descriptors[read_fd].object = read_object;
+    descriptors[write_fd].object = write_object;
     descriptors[read_fd].close_on_exec = false;
     descriptors[write_fd].close_on_exec = false;
     output[0] = read_fd; output[1] = write_fd;
@@ -1395,26 +1416,32 @@ static int posix_spawn_with_depth(pid_t* output_pid, const char* path,
     runtime_guard cwd_guard(cwd_lock);
     struct spawn_snapshot {
         fd_slot fds[fd_count];
-        open_object open[object_count + action_count]{};
+        open_object* open = nullptr;
         bool pinned[object_count]{};
         spawn_snapshot(const spawn_snapshot&) = delete;
         spawn_snapshot& operator=(const spawn_snapshot&) = delete;
         spawn_snapshot() {
             runtime_guard guard(fd_table_lock);
-            memcpy(fds, descriptors, sizeof(fds)); memcpy(open, objects, sizeof(objects));
+            open = static_cast<open_object*>(calloc(object_count + action_count, sizeof(open_object)));
+            if (!open) return;
+            for (auto& fd : fds) fd = {-1, false};
+            for (int i = 0; i < descriptors.capacity(); ++i) fds[i] = descriptors[i];
+            for (int i = 0; i < objects.capacity(); ++i) open[i] = objects[i];
             for (auto& fd : fds) {
                 if (fd.object >= 0 && !pinned[fd.object]) { pinned[fd.object] = true; ++objects[fd.object].references; }
             }
         }
         ~spawn_snapshot() {
+            if (!open) return;
             for (int i = 0; i < object_count; ++i) { if (pinned[i]) { release_object(i); } }
             for (int i = object_count; i < object_count + action_count; ++i) {
                 if (open[i].kind == object_kind::file) { (void)file_client.close(open[i].handle); }
             }
+            free(open);
         }
         void assign(int fd, int object, bool cloexec = false) {
             const int previous = fds[fd].object;
-            fds[fd].object = static_cast<signed char>(object);
+            fds[fd].object = object;
             fds[fd].close_on_exec = cloexec;
             if (previous >= object_count) {
                 bool used = false;
@@ -1445,6 +1472,7 @@ static int posix_spawn_with_depth(pid_t* output_pid, const char* path,
         }
         bool valid(int fd) { return fd >= 0 && fd < fd_count && fds[fd].object >= 0; }
     } snapshot;
+    if (!snapshot.open) return ENOMEM;
     char normalized_path[max_path];
     bool path_trailing = false;
     const int path_resolved = prepare_path(path, normalized_path, path_trailing);
@@ -1730,13 +1758,13 @@ static int exec_image(const char* path, char* const argv[], char* const envp[], 
     bool kept[object_count]{};
     {
         runtime_guard guard(fd_table_lock);
-        for (u32 fd = 0; fd < fd_count; ++fd) {
+        for (u32 fd = 0; fd < static_cast<u32>(descriptors.capacity()); ++fd) {
             if (!valid_fd(static_cast<int>(fd)) || descriptors[fd].close_on_exec) continue;
             const auto index = static_cast<u32>(descriptors[fd].object);
             const auto& object = objects[index]; kept[index] = true;
             entries[count++] = {fd, index, static_cast<u32>(object.kind), object.handle, object.flags & ~O_CLOEXEC, 0};
         }
-        for (u32 index = 0; index < object_count; ++index) {
+        for (u32 index = 0; index < static_cast<u32>(objects.capacity()); ++index) {
             const auto& object = objects[index];
             if (object.kind == object_kind::none || kept[index] || object.kind == object_kind::terminal) continue;
             if (count == fd_count) { errno = EMFILE; return -1; }
@@ -1745,7 +1773,7 @@ static int exec_image(const char* path, char* const argv[], char* const envp[], 
     }
     const u32 terminal_channels[] = {terminal_client.send_handle, terminal_client.receive_handle};
     bool terminal_kept = false;
-    for (u32 index = 0; index < object_count; ++index)
+    for (u32 index = 0; index < static_cast<u32>(objects.capacity()); ++index)
         if (kept[index] && objects[index].kind == object_kind::terminal) terminal_kept = true;
     if (terminal_kept) {
         if (terminal_channels[0] == 0 || terminal_channels[1] == 0 || terminal_client.next_sequence == 0) {
@@ -1816,9 +1844,9 @@ extern "C" int xos_open_anonymous(void) {
         runtime_guard guard(fd_table_lock);
         // POSIX lowest free slot, same rule as pipe()/open(): no stdio reservation.
         fd = alloc_fd(0); object = fd < 0 ? -1 : alloc_object(object_kind::file, handle, O_RDWR);
-        if (object >= 0) descriptors[fd] = {static_cast<signed char>(object), true};
+        if (object >= 0) descriptors[fd] = {object, true};
     }
-    if (object < 0) { (void)file_client.close(handle); errno = EMFILE; return -1; }
+    if (object < 0) { const int allocation_error = errno; (void)file_client.close(handle); errno = allocation_error; return -1; }
     return fd;
 }
 extern "C" int vfork(void) { errno = ENOSYS; return -1; }

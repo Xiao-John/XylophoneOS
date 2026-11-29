@@ -335,6 +335,8 @@ static void basic() {
     assert(__xos_file_isatty(1) == 1 && __xos_file_isatty(0) == -ENOTTY);
 }
 
+extern "C" void* xos_capacity_test_calloc(size_t count, size_t size) { return std::calloc(count, size); }
+
 static void bounds() {
     char path[257]; std::memset(path, 'a', sizeof(path)); path[256] = 0;
     assert(__xos_file_open(nullptr, O_RDONLY) == -EFAULT);
@@ -347,7 +349,7 @@ static void bounds() {
     int fd = static_cast<int>(__xos_file_open("/fixture", O_RDWR));
     assert(__xos_file_write(fd, nullptr, 1) == -EFAULT);
     assert(__xos_file_read(fd, nullptr, 0) == 0);
-    assert(__xos_file_dup(fd, 32, 1, 0) == -EBADF);
+    assert(__xos_file_dup(fd, xos_file_descriptor_limit, 1, 0) == -EBADF);
     assert(__xos_file_dup(31, 31, 1, 0) == -EBADF);
     assert(__xos_file_dup(fd, fd, 1, 0) == fd);
     assert(__xos_file_fcntl(fd, F_SETFD, 2) == -EINVAL);
@@ -358,11 +360,11 @@ static void bounds() {
     assert(__xos_file_read(fd, bytes, sizeof(bytes)) == 3798);
     assert(__xos_file_truncate(fd, -1) == -EINVAL);
     assert(__xos_file_truncate(fd, 0x100000000L) == -EFBIG);
-    for (int i = 4; i < 32; ++i) assert(__xos_file_dup(fd, 0, 0, 0) == i);
+    for (int i = 4; i < xos_file_descriptor_limit; ++i) assert(__xos_file_dup(fd, 0, 0, 0) == i);
     const unsigned int before = sends;
     assert(__xos_file_open("/fixture", O_TRUNC | O_RDWR) == -EMFILE);
     assert(sends == before && content_size == 3800);
-    for (int i = 3; i < 32; ++i) assert(__xos_file_close(i) == 0);
+    for (int i = 3; i < xos_file_descriptor_limit; ++i) assert(__xos_file_close(i) == 0);
     assert(closes == 1);
 }
 

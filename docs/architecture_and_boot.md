@@ -2,7 +2,11 @@
 
 E01–E08-1 实施记录，2026-10-24。当前仅实现 x86-64 / QEMU PC / BIOS。
 E08-1 的资源/文件会话更新见 e08.md；下文 E03/E05 段落保留阶段历史。
-E08-2 新进程布局和运行时边界见 e08.md；ELF解析仍仅在用户态。
+E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在用户态。
+2026-11-29 底层扩充的当前机制见
+[物理内存契约](contracts/physical_memory.md)与
+[分段引导及流式装载契约](contracts/boot_streaming.md)。下文标记阶段历史的
+512 MiB identity 窗口、静态对象数量和早期载荷预算不再定义当前实现。
 
 ## 依赖方向
 
@@ -25,7 +29,7 @@ E08-2 新进程布局和运行时边界见 e08.md；ELF解析仍仅在用户态�
 
 当前常规引导产物是 file-backed 的 `build/xos-install.iso`：El Torito 把只含
 boot sector + loader 的 no-emulation 启动映像装到 `0x7c00`，再由
-`kernel_loader_iso_file` 经 ATAPI/ISO9660 读入 `KERNEL.BIN`（见 E07 段）。
+`kernel_loader_iso_file` 经 ATAPI/ISO9660 分段读入 `KERNEL.ELF`。
 裸盘/软盘逐扇区装载路径已随 legacy 废除移除，以下保留为机制记录：
 启动扇区曾把后续 16 扇区装到 `0x8000`，第二阶段 `kernel_loader.asm` 从 LBA 17 起
 逐扇区 CHS 读取 ELF 导出的原始内核（扇区数当时见 manifest），越过磁道时重新计算
@@ -36,7 +40,8 @@ C/H/S，读失败最多三次；保留的 `real_mode.img` 练习仍用同样的�
 引导器检查 CPUID 的 long mode、NX 与 PAE，收集最多 64 个非空 E820 条目，
 忽略被禁用条目、将未知类型当作保留内存，拒绝失败/不完整/过大的内存图。
 检查内核含 BSS 的目的范围被可用 RAM 覆盖，启用并探测 A20。
-进入 32 位保护模式后将内核从低内存临时副本复制到 1 MiB，再建立临时页表、
+进入 32 位保护模式后通过 2 KiB 缓冲按 PT_LOAD 装入内核并清零段尾，再建立按
+实际 kernel_end 分配的临时页表。可选安装载荷在 E820 可用区间动态放置，然后
 启用 long mode/NX/WP，跳转到独立 ELF 的 `kernel_entry`。
 
 这仍是限定 QEMU 机型的 bootstrap，不保证任意 BIOS/固件、硬盘或真机启动。
@@ -178,7 +183,7 @@ supervisor 内置最小编辑器：正文行原样追加（空行、连续空格
 `make run_file` 用 file-backed ISO（`build/xos-install.iso`，唯一常规内核引导产物，
 任意内核尺寸可用）；工作盘仍是 `if=ide,index=0,media=disk`。
 file-backed ISO 的 no-emulation boot image 只有 boot sector + loader，
-`KERNEL.BIN`/`DASH.ELF` 由 loader 经 ATAPI/ISO9660 读入；boot image 不再承载
+`KERNEL.ELF`/`DASH.ELF` 由 loader 经 ATAPI/ISO9660 读入；boot image 不再承载
 kernel。加载器使用 PIT channel 2 为每次 ATAPI 状态等待提供约一秒上限，使
 光盘读取等待按实际经过的引导时间计量。该计时在进入内核前结束，保留 PIT
 channel 0 供内核初始化。读取超时报告 `BOOT_ERROR: iso_read`，目录格式错误

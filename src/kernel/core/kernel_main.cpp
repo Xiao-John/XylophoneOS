@@ -73,7 +73,7 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
     xos::arch::paging_init(*info, regions);
     if (info->reserved != 0) {
         const auto& payload = *reinterpret_cast<const xos::boot_payload_descriptor*>(info->reserved);
-        xos::boot_payload = reinterpret_cast<const xos::u8*>(payload.address);
+        xos::boot_payload = static_cast<const xos::u8*>(xos::physical_pointer(payload.address));
         xos::boot_payload_size = payload.size;
         xos::format::text("[boot] payload_bytes=");
         xos::format::decimal(payload.size);

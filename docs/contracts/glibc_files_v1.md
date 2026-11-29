@@ -35,12 +35,13 @@ FAT 的权限和时间投影遵循文件元数据契约：创建 mode 由服务�
 
 ## FD、并发与服务会话
 
-每进程有 32 个 FD 和 32 个本地 open-description 记录。普通文件句柄的实际
-并发上限由 files 服务的 16 handle 配额决定。`dup` 与 `dup2` 引用同一个记录，
+每进程默认上限为 256 个 FD 和 256 个本地 open-description，初始 32 槽，随后
+按稳定 chunk 增长。Files 每会话默认 256 handle，另有全局 1024 description 和
+256 inode/FatFs 锁预算；见[资源容量契约](resource_capacity.md)。`dup` 与 `dup2` 引用同一个记录，
 因此共享服务侧 offset；CLOEXEC 则属于各个 FD。独立 `open` 保持独立 offset。
 
 `getdtablesize()` 和 `getrlimit(RLIMIT_NOFILE)` 从 FD 表使用的同一私有容量常量
-返回 32，后者的 soft/hard 值均为 32；上游 `getrlimit64` 转接得到相同结果。
+返回实际预算（默认 256），后者的 soft/hard 值相同；上游 `getrlimit64` 转接得到相同结果。
 文件、console、terminal、pipe 和 socket 共用此表，不按打开对象种类另算配额。
 查询不修改限制、不新增 syscall，也不扩大 files 服务独立 open-description 的配额。
 其它有效资源种类返回 `ENOSYS`，无效种类返回 `EINVAL`，失败不覆盖输出；
@@ -149,7 +150,7 @@ G2 基础 console profile 仍可单独链接。终端 startup v2/v3、kind5 与�
 - v1：接收 0/1/2 标准 route。
 - v2：接收 loader 已授权转移的文件句柄和关闭 mask，不重新按路径打开。
   重复转移 handle、非法 flags、孤立字段和未支持的路径重定向显式失败。
-- v3：接收最多 32 项描述快照；相同 object 的 aliases 共享一个记录。
+- v3：接收不超过实际 FD 预算的描述快照（默认 256 项，总 startup 区仍 16 KiB）；相同 object 的 aliases 共享一个记录。
   先验证整张表，再执行 CLOEXEC-only 清理项；重复 FD、重复 cleanup、同一个
   handle 的多个 ownership 记录，以及 cleanup/live 重叠均拒绝。
   存活 FD 的 CLOEXEC 位已清除，唯一 CLOEXEC 描述在接收端关闭。

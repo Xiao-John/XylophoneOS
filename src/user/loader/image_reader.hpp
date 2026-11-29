@@ -3,8 +3,47 @@
 #pragma once
 
 #include <xos/file_client.hpp>
+#include <xos/sdk.hpp>
 
 namespace xos::loader {
+// All image sources feed the same ELF inspector and page-at-a-time mapper.
+// Keeping the source extent here also protects non-ELF metadata reads.
+struct memory_image {
+    const u8* bytes;
+    u64 size;
+};
+
+inline bool memory_read(void* context, u64 offset, u8* destination, u32 length) {
+    if (context == nullptr) { return false; }
+    const auto& source = *static_cast<const memory_image*>(context);
+    if (source.bytes == nullptr || offset > source.size || length > source.size - offset ||
+        (length != 0 && destination == nullptr)) { return false; }
+    for (u32 i = 0; i < length; ++i) { destination[i] = source.bytes[offset + i]; }
+    return true;
+}
+
+struct boot_image {
+    u32 id;
+    u64 size;
+};
+
+inline bool boot_read(void* context, u64 offset, u8* destination, u32 length) {
+    if (context == nullptr) { return false; }
+    const auto& source = *static_cast<const boot_image*>(context);
+    if (source.id == 0 || offset > source.size || length > source.size - offset ||
+        (length != 0 && destination == nullptr)) { return false; }
+    u32 done = 0;
+    while (done < length) {
+        const u32 remaining = length - done;
+        const u32 amount = remaining > 4096 ? 4096 : remaining;
+        image_read_request request{offset + done, reinterpret_cast<u64>(destination + done), amount};
+        const i64 got = sdk::syscall(sys_image_read, source.id, reinterpret_cast<u64>(&request));
+        if (got <= 0 || static_cast<u64>(got) > amount) { return false; }
+        done += static_cast<u32>(got);
+    }
+    return true;
+}
+
 enum class file_read_mode { probe, positioned, sequential };
 
 // The caller owns the read-only pin and the live files session. D1 uses

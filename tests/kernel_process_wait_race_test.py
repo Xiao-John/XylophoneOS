@@ -43,6 +43,10 @@ def main():
     source_sha256 = hashlib.sha256(source_bytes).hexdigest()
     records = source[source.index("constexpr u64 user_base"):
                      source.index("enum class ipc_v1_call_state")]
+    # This focused wait fixture owns its explicit completion records; the
+    # production allocation/reclamation path is tested by task_capacity_host.
+    records = records.replace('object_table<completion_record, completion_capacity> completions;',
+                              'completion_record completions[16];')
     signatures = (
         "void copy_bytes(void* destination, const void* source, u64 length) {",
         "void copy_from_user(void* destination, u64 source, u64 length) {",

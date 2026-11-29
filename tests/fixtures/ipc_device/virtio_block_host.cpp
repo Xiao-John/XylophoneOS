@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: Apache-2.0
+// Device-side model around the production driver. DMA addresses deliberately
+// differ from host pointers; incorrect physical-pointer dereferences fail.
+#include "drivers/virtio_block.hpp"
+#include "ff.h"
+#include "diskio.h"
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <initializer_list>
+
+using namespace xos;
+namespace vb = xos::virtio_block;
+namespace {
+unsigned assertions = 0;
+void require(bool value, const char* stage) {
+    ++assertions;
+    if (!value) { std::fprintf(stderr, "FAIL %s\n", stage); std::exit(1); }
+}
+enum class completion { good, io_error, unsupported, bad_id, long_length, short_length,
+                        zero_length, bad_index, bad_status, stalled, needs_reset };
+struct model {
+    alignas(4096) u8 registers[16384]{};
+    alignas(4096) u8 memory[vb::dma_bytes]{};
+    u8 disk[128 * vb::sector_bytes]{};
+    u32 configuration[64]{};
+    u32 low_features = (1u << 9) | (1u << 6), high_features = 1;
+    u32 feature_select = 0, accepted_select = 0, accepted[2]{};
+    u16 maximum_queue = 16, completions = 0;
+    u64 time = 1000, physical = 0x400000;
+    unsigned claims = 0, allocations = 0, closes = 0, resets = 0, quarantines = 0, requests = 0, flushes = 0;
+    bool claimed = false, closed = false, reject_features = false, refuse_reset = false;
+    bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
+    completion next = completion::good;
+
+    model() {
+        configuration[0] = 0x10421af4;
+        configuration[1] = 0x00100000;
+        configuration[0x34 / 4] = 0x40;
+        capability(0x40, 0x50, 1, 16, 0, 56);
+        capability(0x50, 0x64, 2, 20, 4096, 64);
+        configuration[0x60 / 4] = 4;
+        capability(0x64, 0x74, 3, 16, 8192, 1);
+        capability(0x74, 0, 4, 16, 12288, 24);
+        put(18, 2, 1); put(24, 2, maximum_queue); put(30, 2, 2);
+        put(12288, 4, 128); put(12288 + 20, 4, 512);
+        for (unsigned i = 0; i < sizeof(disk); ++i) disk[i] = static_cast<u8>(i * 17 + i / 512);
+    }
+    void capability(u32 offset, u32 following, u32 kind, u32 length, u32 start, u32 bytes) {
+        configuration[offset / 4] = 9 | (following << 8) | (length << 16) | (kind << 24);
+        configuration[offset / 4 + 1] = 0;
+        configuration[offset / 4 + 2] = start;
+        configuration[offset / 4 + 3] = bytes;
+    }
+    u64 get(u64 offset, u32 bytes) const {
+        require(offset <= sizeof(registers) && bytes <= sizeof(registers) - offset, "MMIO read bounds");
+        u64 value = 0; std::memcpy(&value, registers + offset, bytes); return value;
+    }
+    void put(u64 offset, u32 bytes, u64 value) {
+        require(offset <= sizeof(registers) && bytes <= sizeof(registers) - offset, "MMIO write bounds");
+        std::memcpy(registers + offset, &value, bytes);
+    }
+    u8* dma(u64 address, u32 bytes) {
+        require(address >= physical && address - physical <= sizeof(memory) &&
+                bytes <= sizeof(memory) - (address - physical), "device DMA bounds");
+        return memory + address - physical;
+    }
+    void notify() {
+        ++requests;
+        require(get(20, 1) == 15 && get(28, 2) == 1, "DRIVER_OK before notification");
+        require(get(32, 8) == physical && get(40, 8) == physical + vb::available_offset &&
+                get(48, 8) == physical + vb::used_offset, "device sees physical ring addresses");
+        require(accepted[1] == 1 && (accepted[0] & (1u << 9)), "VERSION_1 and FLUSH accepted");
+        require(get(16, 2) == 0xffff && get(26, 2) == 0xffff, "polling vectors");
+        const auto* descriptors = reinterpret_cast<const vb::descriptor*>(memory);
+        const auto* available = reinterpret_cast<const u16*>(memory + vb::available_offset);
+        require(available[0] == 1 && static_cast<u16>(available[1] - completions) == 1 &&
+                available[2 + completions % vb::queue_size] == 0, "one published head and interrupt suppression");
+        require(descriptors[0].flags == 1 && descriptors[0].length == 16 &&
+                descriptors[2].flags == 2 && descriptors[2].length == 1, "header and status descriptor directions");
+        const auto* header = dma(descriptors[0].address, descriptors[0].length);
+        u32 type = 0; u64 sector = 0;
+        std::memcpy(&type, header, 4); std::memcpy(&sector, header + 8, 8);
+        require(*reinterpret_cast<const u32*>(header + 4) == 0, "reserved header is zero");
+        u32 written = 1;
+        if (type == 4) {
+            ++flushes;
+            require(sector == 0 && descriptors[0].next == 2, "FLUSH omits data descriptor");
+        } else {
+            require(type <= 1 && descriptors[0].next == 1 && descriptors[1].next == 2 &&
+                    descriptors[1].length && descriptors[1].length <= vb::sector_bytes * vb::max_sectors &&
+                    descriptors[1].length % vb::sector_bytes == 0, "bounded data chain");
+            require(descriptors[1].flags == (type == 0 ? 3 : 1), "read/write data direction");
+            auto* buffer = dma(descriptors[1].address, descriptors[1].length);
+            require(sector < 128 && descriptors[1].length <= sizeof(disk) - sector * 512, "disk request extent");
+            if (type == 0) { std::memcpy(buffer, disk + sector * 512, descriptors[1].length); written += descriptors[1].length; }
+            else std::memcpy(disk + sector * 512, buffer, descriptors[1].length);
+        }
+        if (next == completion::needs_reset) { put(20, 1, 79); return; }
+        if (next == completion::stalled) return;
+        *dma(descriptors[2].address, 1) = next == completion::io_error ? 1 :
+            next == completion::unsupported ? 2 : next == completion::bad_status ? 7 : 0;
+        auto* used = reinterpret_cast<vb::used_element*>(memory + vb::used_offset + 4);
+        used[completions % vb::queue_size] = {next == completion::bad_id ? 8u : 0u,
+            next == completion::long_length ? written + 1 : next == completion::short_length ? written - 1 :
+            next == completion::zero_length ? 0 : written};
+        completions = static_cast<u16>(completions + (next == completion::bad_index ? 2 : 1));
+        *reinterpret_cast<u16*>(memory + vb::used_offset + 2) = completions;
+    }
+    static i64 control(void* context, device_operation op, u64 token, const void* input, u32 bytes, device_output* out) {
+        auto& m = *static_cast<model*>(context);
+        if (op == device_operation::bootstrap_claim) {
+            ++m.claims;
+            require(!token && !input && !bytes && out, "claim has no caller-selected authority");
+            if (m.deny_claim) return device_denied;
+            if (m.claimed) return device_busy;
+            m.claimed = true; m.closed = false;
+            out->token = 1; out->rights = device_right_query | device_right_mmio | device_right_dma;
+            return 0;
+        }
+        if (!m.claimed || m.closed || token != 1) return device_stale;
+        if (op == device_operation::query) {
+            require(bytes == sizeof(device_resource_input), "query request shape");
+            const auto index = static_cast<const device_resource_input*>(input)->index;
+            if (index >= device_configuration_index && index < device_configuration_index + 64)
+                out->attributes = static_cast<u64>(m.configuration[index - device_configuration_index]) << 32;
+            else if (index == 0) { out->length = sizeof(m.registers); out->attributes = device_attribute_mmio; }
+            else return device_no_device;
+            return 0;
+        }
+        if (op == device_operation::map) {
+            const auto& request = *static_cast<const device_map_input*>(input);
+            require(bytes == sizeof(request) && request.index == 0 && !(request.offset & 4095) &&
+                    request.offset <= sizeof(m.registers) && request.length <= sizeof(m.registers) - request.offset,
+                    "BAR mapping is page-bounded");
+            out->address = reinterpret_cast<u64>(m.registers + request.offset); out->length = request.length; return 0;
+        }
+        if (op == device_operation::dma_alloc) {
+            const auto& request = *static_cast<const device_dma_input*>(input);
+            require(bytes == sizeof(request) && request.length == vb::dma_bytes && request.alignment == 4096 &&
+                    request.direction == device_dma_direction::bidirectional, "bounded bidirectional DMA request");
+            require(m.resets && m.get(20, 1) == 11, "reset and FEATURES_OK precede DMA setup");
+            ++m.allocations; m.reset_seen_before_dma = true;
+            out->address = reinterpret_cast<u64>(m.memory); out->length = vb::dma_bytes;
+            out->offset = m.physical + (m.malformed_dma ? 1 : 0); return 0;
+        }
+        if (op == device_operation::close) {
+            ++m.closes; m.closed = true;
+            if (m.get(20, 1) != 0) { ++m.quarantines; return device_unknown; }
+            m.claimed = false; return 0;
+        }
+        require(false, "no unsafe DMA release or unexpected device operation"); return device_invalid;
+    }
+    static u64 now(void* context) { return static_cast<model*>(context)->time; }
+    static void wait(void* context) { static_cast<model*>(context)->time += 100000000; }
+    static u64 read(void* context, u64 address, u32 bytes) {
+        auto& m = *static_cast<model*>(context);
+        require(!m.closed, "no MMIO after grant close");
+        const u64 offset = address - reinterpret_cast<u64>(m.registers);
+        if (offset == 4) return m.feature_select ? m.high_features : m.low_features;
+        if (offset == 21 && m.unstable_config) { const auto old = m.get(offset, 1); m.put(offset, 1, old + 1); return old; }
+        return m.get(offset, bytes);
+    }
+    static void write(void* context, u64 address, u32 bytes, u64 value) {
+        auto& m = *static_cast<model*>(context);
+        require(!m.closed, "no MMIO write after grant close");
+        const u64 offset = address - reinterpret_cast<u64>(m.registers);
+        if (offset == 0) m.feature_select = value;
+        else if (offset == 8) m.accepted_select = value;
+        else if (offset == 12) { require(m.accepted_select <= 1, "feature selector bound"); m.accepted[m.accepted_select] = value; }
+        else if (offset == 20 && value == 0) {
+            ++m.resets;
+            if (m.refuse_reset && m.requests) return;
+            m.put(20, 1, 0); m.put(28, 2, 0); m.put(24, 2, m.maximum_queue); m.completions = 0;
+            return;
+        } else if (offset == 20 && value == 11 && m.reject_features) value = 3;
+        m.put(offset, bytes, value);
+        if (offset == 4096 + 8) m.notify();
+    }
+    vb::transport transport() { return {this, control, now, wait, read, write}; }
+};
+
+void success_paths() {
+    model m; vb::driver driver; u8 buffer[4096]{};
+    require(driver.open(m.transport()) == 0 && driver.sectors() == 128 && !driver.read_only(), "modern open");
+    require(driver.open(m.transport()) == device_busy, "duplicate open rejected");
+    require(driver.read(3, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 3 * 512, sizeof(buffer)), "read through real ring");
+    std::memset(buffer, 0xa5, sizeof(buffer));
+    require(driver.write(7, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 7 * 512, sizeof(buffer)), "write through real ring");
+    require(driver.flush() == 0 && m.flushes == 1, "real flush completion");
+    const auto submitted = m.requests;
+    require(driver.read(128, buffer, 1) == device_invalid && driver.read(~u64{0}, buffer, 2) == device_invalid &&
+            driver.read(127, buffer, 2) == device_invalid && driver.read(0, buffer, 9) == device_invalid &&
+            driver.read(0, nullptr, 1) == device_invalid && driver.write(0, buffer, 0) == device_invalid,
+            "range/count/null guards");
+    require(driver.flush(m.time) == device_timeout && submitted == m.requests, "expired deadline publishes nothing");
+    // Exercise both 16-bit producer/consumer wrap and every ring slot using
+    // actual descriptor submission, completion parsing, and status checking.
+    for (unsigned i = 0; i < 65536; ++i) require(driver.flush() == 0, "queue index wrap");
+    require(driver.close() == 0 && m.closes == 1 && !m.quarantines && m.reset_seen_before_dma,
+            "normal close proves reset before DMA release");
+}
+void reject_profiles() {
+    for (unsigned scenario = 0; scenario < 11; ++scenario) {
+        model m; vb::driver driver;
+        if (scenario == 0) m.high_features = 0;
+        if (scenario == 1) m.low_features &= ~(1u << 9);
+        if (scenario == 2) m.reject_features = true;
+        if (scenario == 3) m.put(12288 + 20, 4, 4096);
+        if (scenario == 4) m.unstable_config = true;
+        if (scenario == 5) m.maximum_queue = 2;
+        if (scenario == 6) m.configuration[0x60 / 4] = 0x80000000;
+        if (scenario == 7) m.configuration[0x74 / 4] |= 0x7400; // capability loop
+        if (scenario == 8) m.configuration[0x40 / 4 + 2] = 0xfffffff0;
+        if (scenario == 9) m.deny_claim = true;
+        if (scenario == 10) m.malformed_dma = true;
+        require(driver.open(m.transport()) != 0 && !driver.ready() && !m.requests, "unsupported or malformed profile rejected");
+        require(m.closes == (scenario == 9 ? 0u : 1u), "failed initialization revokes its grant");
+    }
+    model legacy; vb::driver driver;
+    legacy.configuration[0] = 0x10011af4;
+    require(driver.open(legacy.transport()) == 0 && driver.close() == 0, "transitional device through modern capabilities");
+    model read_only; vb::driver ro;
+    read_only.low_features |= 1u << 5;
+    u8 data[512]{};
+    require(ro.open(read_only.transport()) == 0 && ro.read_only() && ro.write(0, data, 1) == device_denied &&
+            !read_only.requests && ro.read(0, data, 1) == 0 && ro.flush() == 0 && ro.close() == 0, "RO negotiation and enforcement");
+}
+void bad_completions() {
+    for (completion kind : {completion::bad_id, completion::long_length, completion::short_length,
+             completion::zero_length, completion::bad_index, completion::bad_status, completion::needs_reset}) {
+        model m; vb::driver driver; u8 data[512]; std::memset(data, 0xcc, sizeof(data));
+        require(driver.open(m.transport()) == 0, "malformed completion setup"); m.next = kind;
+        require(driver.read(0, data, 1) == device_unknown && !driver.ready() && m.closes == 1,
+                "bad completion retires queue and reports uncertain outcome");
+        for (u8 byte : data) require(byte == 0xcc, "invalid read never copied to caller");
+        require(driver.open(m.transport()) == device_closed && m.claims == 1, "uncertain failure cannot silently regrant");
+    }
+    for (completion kind : {completion::io_error, completion::unsupported}) {
+        model m; vb::driver driver; u8 data[512]; std::memset(data, 0xcc, sizeof(data));
+        require(driver.open(m.transport()) == 0, "device error setup"); m.next = kind;
+        require(driver.read(0, data, 1) == device_io && driver.ready(), "device status error is not success");
+        for (u8 byte : data) require(byte == 0xcc, "failed read never copied to caller");
+        m.next = completion::good;
+        require(driver.flush() == 0 && driver.close() == 0, "completed error can retire safely");
+    }
+    for (bool refuses : {false, true}) {
+        model m; vb::driver driver; u8 data[512]{};
+        require(driver.open(m.transport()) == 0, "timeout setup");
+        m.next = completion::stalled; m.refuse_reset = refuses;
+        const auto deadline = m.time + 200000000;
+        require(driver.write(0, data, 1, deadline) == device_unknown && !driver.ready(), "inflight timeout never implies no write");
+        require(m.closes == 1 && m.quarantines == (refuses ? 1u : 0u), "reset refusal quarantines device-owned DMA");
+        require(driver.flush() == device_closed && m.requests == 1, "no late retry after timeout");
+    }
+}
+model backend_model;
+void fatfs_backend(bool read_only, bool missing) {
+    backend_model.deny_claim = missing;
+    if (read_only) backend_model.low_features |= 1u << 5;
+    if (missing) {
+        require((disk_initialize(0) & (STA_NOINIT | STA_NODISK)) == (STA_NOINIT | STA_NODISK),
+                "missing Virtio backend does not fall back to ATA");
+        require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_ERROR, "unavailable backend cannot claim sync success");
+        return;
+    }
+    require(disk_initialize(0) == (read_only ? STA_PROTECT : 0), "FatFs reflects backend write protection");
+    LBA_t sectors = 0;
+    require(disk_ioctl(0, GET_SECTOR_COUNT, &sectors) == RES_OK && sectors == 128, "FatFs capacity uses selected backend");
+    u8 buffer[20 * 512]{};
+    require(disk_read(0, buffer, 1, 20) == RES_OK && backend_model.requests == 3 &&
+            !std::memcmp(buffer, backend_model.disk + 512, sizeof(buffer)), "FatFs chunks large reads through Virtio");
+    std::memset(buffer, 0x52, sizeof(buffer));
+    const auto before = backend_model.requests;
+    if (read_only) require(disk_write(0, buffer, 1, 20) == RES_WRPRT && backend_model.requests == before,
+                           "FatFs write protection publishes nothing");
+    else require(disk_write(0, buffer, 1, 20) == RES_OK && backend_model.requests == before + 3 &&
+                 !std::memcmp(buffer, backend_model.disk + 512, sizeof(buffer)), "FatFs chunks large writes through Virtio");
+    require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_OK && backend_model.flushes == 1, "FatFs sync submits real FLUSH");
+}
+}
+namespace xos::virtio_block {
+transport native_transport() { return backend_model.transport(); }
+}
+int main(int argc, char** argv) {
+    if (argc == 2) {
+        const bool read_only = !std::strcmp(argv[1], "readonly"), missing = !std::strcmp(argv[1], "missing");
+        require(read_only || missing, "known fixture mode");
+        fatfs_backend(read_only, missing);
+        std::printf("VIRTIO_BLOCK_FATFS_PASS mode=%s assertions=%u\n", argv[1], assertions);
+        return 0;
+    }
+    success_paths(); reject_profiles(); bad_completions();
+    fatfs_backend(false, false);
+    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=13 queue_wrap=65536 completion_faults=9 timeout_profiles=2\n", assertions);
+}

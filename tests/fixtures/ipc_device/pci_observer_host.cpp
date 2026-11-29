@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <sys/mman.h>
 
 using namespace xos;
@@ -14,6 +15,7 @@ u32 selected = 0;
 u64 mapped_address = 0, mapped_physical = 0;
 u32 maps = 0, unmaps = 0;
 bool fail_map = false, fail_unmap = false;
+bool bar_overlaps_ram = false;
 constexpr u64 instance = 41;
 void device(u32 base) {
     std::memset(config, 0, sizeof(config));
@@ -52,6 +54,7 @@ void out_word(u16 port, u16 value) {
 }
 }
 namespace xos {
+bool physical_range_overlaps_ram(u64, u64) { return bar_overlaps_ram; }
 memory_result map_pci_device_page(u64 address, u64 physical) {
     if (fail_map) return memory_result::out_of_memory;
     assert(!mapped_address && address >= 0x32000000 && address < 0x33000000);
@@ -105,5 +108,26 @@ int main() {
     assert(platform::device_inspect(instance, device_right_all, result) == 0 && maps == 3);
     platform::device_disable(instance);
     assert(unmaps == 3 && !mapped_address);
+    // A large physical allocator must not turn the PCI aperture into RAM.
+    // Conversely even a partial firmware RAM overlap refuses the whole BAR.
+    device(0xe3000000); bar_overlaps_ram = true;
+    assert(platform::device_inspect(instance, device_right_all, result) == device_no_device && maps == 3);
+    bar_overlaps_ram = false;
+    for (u32 product : {0x1042u, 0x1001u}) {
+        device(0xe3000000);
+        config[0] = (product << 16) | 0x1af4; config[2] = 0x01000000;
+        const auto polling_rights = device_right_query | device_right_mmio | device_right_dma;
+        assert(platform::device_inspect(instance, polling_rights, result) == 0);
+        assert(config[1] & 0x400); // No unbound INTx from a polling grant.
+        assert(platform::device_dma_start(instance) && (config[1] & 0x400));
+        auto* block_status = reinterpret_cast<volatile u8*>(mapped_address + 20);
+        *block_status = 15;
+        assert(!platform::device_dma_stop(instance));
+        *block_status = 0;
+        assert(platform::device_dma_stop(instance));
+        platform::device_disable(instance);
+    }
+    device(0xe3000000); config[0] = 0x29228086; config[2] = 0x01060000;
+    assert(platform::device_inspect(instance, device_right_all, result) == device_denied); // AHCI is not admitted.
     std::puts("PCI_OBSERVER_FRESH_MAPPING_PASS");
 }

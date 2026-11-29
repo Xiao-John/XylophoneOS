@@ -4,6 +4,16 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
+## F09 设备认领扩展
+
+`xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。
+请求/输出尺寸、已有操作与错误保持 device_authorization_v1；wrapper 无设备、进程或
+权利参数。它只对内核认证的初始 Files 服务及系统构建封存的存储实例有效，普通程序
+包含头文件不获得任何新权利。SDK manifest 列出操作与权限边界，具体系统的
+`storage_backend` 配置决定是否可用；旧内核返回 INVALID，默认 ATA 的 Files 返回
+NO_DEVICE。详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)
+及[用户态块后端](contracts/block_backend.md)。
+
 ## 启动控制与公共等待
 
 可选 [launch-control v1](contracts/launch_control.md) 用共享 C wire 与 sys81
@@ -107,8 +117,9 @@ create 得到 constructing 状态的子任务和父任务私有控制句柄（�
 进程句柄按父任务身份查验，PID 不重用，溢出前拒绝创建，旧句柄不指向新资源。
 
 wait 只能收集自己的已提交子任务，未完成则真正挂起父任务，由子任务完成唤醒。
-每个子任务预留一个完成记录；最多 16 份未收集记录，满时拒绝创建，不淘汰旧结果。
-系统最多 8 个任务（含构造中任务与启动夹具）。结果只可收集一次：
+每个子任务预留一个完成记录；默认最多 128 份未收集记录，满时拒绝创建，不淘汰旧结果。
+系统默认最多 64 个任务（含构造中任务与启动夹具），真实对象按需分配和回收；
+系统/SDK 预算与显式线程 profile 见[资源容量契约](contracts/resource_capacity.md)。结果只可收集一次：
 `exited`（有符号 32 位退出码）、`faulted`（vector/地址/指令）、
 `killed`（-9 为监督终止，-27 为 Escape 取消）。异常不会被伪装成退出码 0。
 
@@ -137,7 +148,7 @@ files 会话，退出后自动回收。独立的取消祖先关系沿最近存�
 ## 当前startup、FD与SDK
 
 startup v1/v2/v3按匹配profile/CRT准入；x86-64入口按对应CRT处理，不能当作Linux初始栈。
-当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层FD表32项，
+当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层 FD 表默认上限 256 项、按需分块增长，
 Shell重定向仍限0–2。console、pipe和文件打开描述按身份/所有者继承，CLOEXEC作用于FD。
 旧未知CRT的文件stdio/exec继承明确拒绝，不静默丢FD后继续运行。
 SDK产物包含头、CRT、libxos/libxos_loader、newlib、user.ld与manifest/许可；线程/C++

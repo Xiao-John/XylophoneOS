@@ -15,3 +15,11 @@ PR 后续把 Actions 固定到 CI 已解析的相同提交。
 成功。四个独立仓库的公开版本与频道均匿名复核。用提升前构建的频道 ISO 运行
 `xypm --install zstd` 后，断网冷启动查到 `1.5.7-r5`，数据库摘要匹配。
 [可复核回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。
+
+## 主线兼容性回放
+
+主线 `f2e51629` 更新 IPC 授权与 Net2 客户端后，组合源码 `3febc12f` 重建系统
+`be5dff80a08bf049`、glibc SDK 及同 profile xypm，再次安装 CI 发布的 zstd 并
+断网冷启通过。macOS 构建改用 GNU patch 和 GNU Make。新增报告完整性检查通过，
+全库的 19 项既有报告清单错误所指文件与主线一致。两项主线 IPC/Net2 宿主测试
+在 macOS 受 Mach-O section 和 C 类型差异限制，本次未取得通过结果。

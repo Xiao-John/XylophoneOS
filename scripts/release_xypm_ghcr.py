@@ -9,6 +9,7 @@ import re
 import socket
 import subprocess
 import tempfile
+import time
 
 from xypm_format import canonical, load_json, require, sha_file, verify_package
 from xypm_ghcr_catalog import load_catalog
@@ -52,9 +53,15 @@ def layout(directory, file, release_repository, source=None):
     return entry['digest']
 
 
-def oras(*args, capture=False):
-    return subprocess.run(['oras', *args], check=True,
-                          stdout=subprocess.PIPE if capture else None).stdout
+def oras(*args, capture=False, cwd=None):
+    for attempt in range(5):
+        result = subprocess.run(['oras', *args], cwd=cwd,
+                                stdout=subprocess.PIPE if capture else None)
+        if result.returncode == 0:
+            return result.stdout
+        if attempt == 4:
+            result.check_returncode()
+        time.sleep(2 ** attempt)
 
 
 def anonymous(*args):
@@ -95,10 +102,9 @@ def stage(args):
         repository = f'{args.owner}/xypm-{port}'
         source_repository = 'ghcr.io/' + repository
         source_ref = source_repository + ':' + source_tag
-        subprocess.run(['oras', 'push', '--artifact-type', source_type,
-                        '--annotation', 'org.opencontainers.image.created=1970-01-01T00:00:00Z',
-                        source_ref, sources.name + ':' + source_type],
-                       cwd=sources.parent, check=True)
+        oras('push', '--artifact-type', source_type,
+             '--annotation', 'org.opencontainers.image.created=1970-01-01T00:00:00Z',
+             source_ref, sources.name + ':' + source_type, cwd=sources.parent)
         source_layer, = json.loads(anonymous_manifest(source_ref))['layers']
         require(source_layer['digest'] == 'sha256:' + source_sha, 'public source archive differs')
         digest = layout(directory, file, args.source_url, 'oci://' + source_ref)

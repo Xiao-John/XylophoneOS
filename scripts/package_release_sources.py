@@ -4,6 +4,8 @@
 from __future__ import annotations
 import argparse, hashlib, json, os, shutil, subprocess, tarfile
 from pathlib import Path, PurePosixPath
+from host_archive import verified_snapshot
+from newlib_source import load_lock as newlib_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'build/releases/0.0.1-1024/sources'
@@ -23,6 +25,16 @@ def copy_file(src, dst, root_label, records, expected=None, algo='sha256'):
     dst=Path(dst); dst.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(src,dst)
     records.append({'source':root_label,'path':str(src),'sha256':digest(dst),'size':dst.stat().st_size})
     return dst
+
+def copy_newlib_source(source, destination, records):
+    lock = newlib_lock()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    verified_snapshot(source, destination, lock['archive_sha256'], size=lock['archive_bytes'])
+    records.append({'source': str(source), 'path': str(source),
+                    'sha256': lock['archive_sha256'], 'size': lock['archive_bytes'],
+                    'source_lock': 'src/ports/newlib/source_lock.json',
+                    'verified_against_lock': True, 'verification_algorithm': 'sha256'})
+    return destination
 
 def archive_members(archive):
     result={}
@@ -74,7 +86,11 @@ def overlay(archive, tree, outdir, label, cache):
       'changed_or_added':changed,'deleted':sorted(deleted),'changed_count':len(changed),'deleted_count':len(deleted)}
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--output-dir',default=str(DEST)); a=ap.parse_args()
+    lock = newlib_lock()
+    ap=argparse.ArgumentParser(); ap.add_argument('--output-dir',default=str(DEST))
+    ap.add_argument('--newlib-archive', type=Path,
+                    default=ROOT/'.cache/xos_seed/newlib'/lock['archive'])
+    a=ap.parse_args()
     dest=Path(a.output_dir).resolve()
     if dest!=DEST.resolve(): raise SystemExit('output directory is fixed to build/releases/0.0.1-1024/sources')
     if PAYLOAD.exists(): shutil.rmtree(PAYLOAD)
@@ -88,11 +104,15 @@ def main():
       (ROOT/'.cache/xos_seed/gcc/mpfr-4.2.2.tar.bz2','archives/mpfr-4.2.2.tar.bz2','sha512',gcc_lock['dependencies']['mpfr']['sha512']),
       (ROOT/'.cache/xos_seed/gcc/mpc-1.3.1.tar.gz','archives/mpc-1.3.1.tar.gz','sha512',gcc_lock['dependencies']['mpc']['sha512']),
       (ROOT/'.cache/xos_seed/binutils/binutils-2.47.tar.xz','archives/binutils-2.47.tar.xz','sha256',bin_lock['sha256']),
-      (Path('/tmp/newlib.tar.gz'),'archives/newlib-original.tar.gz','sha256',None),
+      (a.newlib_archive,'archives/newlib-original.tar.gz','sha256',lock['archive_sha256']),
     ]
     copied={}
     for src,rel,algo,expected in arc_specs:
-        dst=copy_file(src,PAYLOAD/rel,str(src),records,expected,algo); copied[src.name]=dst
+        if rel == 'archives/newlib-original.tar.gz':
+            dst=copy_newlib_source(src,PAYLOAD/rel,records)
+        else:
+            dst=copy_file(src,PAYLOAD/rel,str(src),records,expected,algo)
+        copied[src.name]=dst
         records[-1]['verified_against_lock']=bool(expected); records[-1]['verification_algorithm']=algo
     ovs=[]
     upstream_cache={}
@@ -102,7 +122,7 @@ def main():
       ('binutils',copied['binutils-2.47.tar.xz'],ROOT/'.cache/xos_seed/binutils/source/binutils-2.47')]:
         ovs.append(overlay(arc,tree,PAYLOAD/'overlays'/label,label,upstream_cache))
     # Port patches, headers, scripts, manifests, and notices (not caches or binaries).
-    for sub in ['src/ports/gcc','src/ports/binutils']:
+    for sub in ['src/ports/gcc','src/ports/binutils','src/ports/newlib']:
         for p in (ROOT/sub).rglob('*'):
             if not p.is_file() or '.git' in p.parts: continue
             if any(x in p.parts for x in ['build','source','install']): continue
@@ -129,7 +149,7 @@ def main():
         records.append({'source':'command: /opt/homebrew/bin/x86_64-elf-gcc -v','path':'captured output','sha256':digest(PAYLOAD/'materials/host_toolchain/x86_64-elf-gcc-v.txt'),'size':(PAYLOAD/'materials/host_toolchain/x86_64-elf-gcc-v.txt').stat().st_size})
     except Exception as e: print('warning: unable to capture gcc -v:',e)
     manifest={'format':'xos-gnu-source-materials-v1','created_by':'scripts/package_release_sources.py','archives':records[:len(arc_specs)],'materials':records[len(arc_specs):], 'overlays':ovs,
-      'notes':['Archive hashes are checked against repository source locks where available.','newlib archive has no pinned upstream hash in the repository; recorded SHA256 is observational only.','Overlay is a path/content/mode comparison against archive members; symlink overlays are represented by a marker file and must be restored as symlinks.','This is source correspondence material, not a per-member legal audit.']}
+      'notes':['All upstream archives, including newlib, are checked against reviewed repository source locks.','The newlib lock pins exact source bytes; it does not retroactively authenticate old prebuilt libraries or claim upstream signature verification.','Overlay is a path/content/mode comparison against archive members; symlink overlays are represented by a marker file and must be restored as symlinks.','This is source correspondence material, not a per-member legal audit.']}
     (PAYLOAD/'source-materials-manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n',encoding='utf-8')
     (PAYLOAD/'README.txt').write_text('XOS GNU Seed corresponding source materials\n\nStart from archives/ and apply each overlay directory to the matching extracted source tree, deleting paths listed in source-materials-manifest.json. Original upstream archive bytes are preserved. For symlink entries represented in overlay files, recreate the link target recorded in the local source comparison procedure; inspect upstream and patch/config materials.\n\nThis collection does not certify per-member licensing or library-object provenance. See source-materials-manifest.json and the project licensing notes.\n',encoding='utf-8')
     tarout=dest/'xos-0.0.1-1024-gnu-sources.tar.gz'; tarout.parent.mkdir(parents=True,exist_ok=True)

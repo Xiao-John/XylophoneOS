@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "component": "newlib",
+  "version": "4.6.0.20260123",
+  "archive": "newlib-4.6.0.20260123.tar.gz",
+  "source_directory": "newlib-4.6.0.20260123",
+  "upstream_url": "https://sourceware.org/pub/newlib/newlib-4.6.0.20260123.tar.gz",
+  "archive_bytes": 9208322,
+  "archive_sha256": "6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3",
+  "status": "repository_hash_locked",
+  "verification": "Re-read the official Sourceware archive over HTTPS on 2026-11-29; exact bytes and SHA-256 agree with the pre-existing UTF-8 and threading builder pins. No upstream signature verification is claimed.",
+  "trust": "This reviewed repository lock, not a downloaded checksum or cached source directory, authorizes extraction and subsequent build execution. Updating it requires source review.",
+  "use": "Optional isolated builds and source correspondence packaging; no change to vendored libraries, runtime qualification or per-member licensing conclusions."
+}

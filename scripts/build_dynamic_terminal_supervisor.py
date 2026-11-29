@@ -29,8 +29,8 @@ def payload_digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def runtime_layout(path):
-    """All loaded bytes/layout and allocated metadata, independent of symbols."""
+def read_image_layout(path):
+    """Bounded ELF layout and section names, without a startup ABI policy."""
     data = Path(path).read_bytes()
     if len(data) < 64 or data[:7] != b'\x7fELF\x02\x01\x01':
         raise ValueError('terminal fixture must be a little-endian ELF64 image')
@@ -55,21 +55,31 @@ def runtime_layout(path):
     sections = [struct.unpack_from('<II4QII2Q', table, i * shsize) for i in range(shnum)]
     names = bounded(sections[shstrings][4], sections[shstrings][5])
     allocated = []
+    section_names = []
     for name, kind, flags, address, offset, size, link, info, alignment, entry_bytes in sections:
+        if name >= len(names) or b'\0' not in names[name:]:
+            raise ValueError('fixture section has no bounded name')
+        raw_name = names[name:names.index(b'\0', name)]
+        section_names.append(raw_name.decode('ascii', errors='surrogateescape'))
         if not flags & 2:
             continue
-        if name >= len(names) or b'\0' not in names[name:]:
-            raise ValueError('allocated terminal fixture section has no bounded name')
-        name = names[name:names.index(b'\0', name)].decode('ascii')
+        name = raw_name.decode('ascii')
         allocated.append({'name': name, 'type': kind, 'flags': flags, 'address': address, 'bytes': size,
             'alignment': alignment, 'entry_bytes': entry_bytes,
             'sha256': None if kind == 8 else hashlib.sha256(bounded(offset, size)).hexdigest()})
-    marker = [item for item in allocated if item['name'] == '.xos.exec']
+    return {'identity_and_entry': data[16:32].hex(), 'program_headers_sha256': hashlib.sha256(headers).hexdigest(),
+            'loadable_segments': loadable, 'allocated_sections': allocated, 'section_names': section_names}
+
+
+def runtime_layout(path):
+    """Terminal observer layout with its required startup-v3 declaration."""
+    layout = read_image_layout(path)
+    layout.pop('section_names')
+    marker = [item for item in layout['allocated_sections'] if item['name'] == '.xos.exec']
     expected_marker = hashlib.sha256(struct.pack('<QII', 0x3349424143455858, 3, 16)).hexdigest()
     if len(marker) != 1 or marker[0]['bytes'] != 16 or marker[0]['sha256'] != expected_marker:
         raise ValueError('terminal observer descriptor startup marker differs')
-    return {'identity_and_entry': data[16:32].hex(), 'program_headers_sha256': hashlib.sha256(headers).hexdigest(),
-            'loadable_segments': loadable, 'allocated_sections': allocated}
+    return layout
 
 
 def bind_supervisor(directory, root=ROOT):

@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from toolchain import tool, audit, COMMON_FLAGS, X86_FLAGS
 from xos_app import tree_receipt
-from build_dynamic_terminal_supervisor import native_payload as terminal_native_payload, payload_digest, runtime_layout
+from build_dynamic_terminal_supervisor import native_payload as terminal_native_payload, payload_digest, read_image_layout
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
 from shell_launch_support import bind_system, relative_file
@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 
 SCOPE = 'explicit_task_capacity_supervisor_v1'
+
+def bootstrap_layout(path):
+    """A bootstrap-only image must not declare the startup-v3 exec contract."""
+    layout = read_image_layout(path)
+    if '.xos.exec' in layout.pop('section_names'):
+        raise ValueError('capacity bootstrap image must not declare a .xos.exec startup marker')
+    return layout
 
 def native_payload(sdk):
     result = terminal_native_payload(sdk)
@@ -35,7 +42,7 @@ def bind_supervisor(directory, root=ROOT):
     binary = directory / 'task_capacity.elf'
     if set(report['artifacts']) != {binary.name}: raise ValueError('unexpected capacity artifact inventory')
     if sha(binary) != report['artifacts'][binary.name]: raise ValueError('capacity ELF differs')
-    if runtime_layout(binary) != report['loaded_image_layout']: raise ValueError('capacity ELF layout differs')
+    if bootstrap_layout(binary) != report['loaded_image_layout']: raise ValueError('capacity ELF layout differs')
     if payload_digest(report['native_payload']) != report['native_payload_sha256']:
         raise ValueError('capacity native payload digest differs')
     metadata = {'version': 1, 'scope': SCOPE, 'receipt_sha256': sha(receipt), 'elf_sha256': sha(binary),
@@ -97,7 +104,7 @@ def main():
         'inputs': inputs, 'sdk_tree_sha256': sdk_tree, 'base_system_build_id': base['build_id'],
         'base_system_manifest_sha256': base_manifest, 'base_native_sdk_binding': base_receipt,
         'native_payload': payload, 'native_payload_sha256': payload_digest(payload),
-        'loaded_image_layout': runtime_layout(binary), 'toolchain': audit(),
+        'loaded_image_layout': bootstrap_layout(binary), 'toolchain': audit(),
         'commands': commands, 'artifacts': {binary.name: sha(binary)}, 'guest': 'not_run',
         'profile': 'native bootstrap capacity supervisor with raw CRT and explicit startup-v1 libc initialization; thread-core workers use only raw SDK operations'}, indent=2) + '\n')
     print(binary)

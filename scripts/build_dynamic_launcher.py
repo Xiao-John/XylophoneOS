@@ -180,8 +180,6 @@ def main():
              '-T', str(native_copy / 'user.ld'), str(native_copy / 'crt0.o'), '-Wl,--start-group',
              str(native_copy / 'lib/libxos.a'), str(native_copy / 'lib/libxos_loader.a'), '-Wl,--end-group', '-o', str(binary)], 'launcher')
         run([tool('objcopy'), '--strip-debug', str(binary)], 'strip')
-        if binary.stat().st_size > 131072:
-            raise ValueError('native controller exceeds the ordinary loader file bound')
         if source_hashes != {str(p.relative_to(ROOT)): sha(p) for p in inputs}:
             raise ValueError('controller build source changed')
         if any(sha(path) != digest for path, digest in original_generations.items()):

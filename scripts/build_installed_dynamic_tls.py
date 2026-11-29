@@ -82,6 +82,8 @@ def main():
         inputs[str(path)] = digest(path)
     bootstrap_source = repository_root / 'src/user/loader/dynamic/bootstrap.cpp'
     for path in (bootstrap_source, repository_root / 'src/user/loader/dynamic/startup.hpp',
+                 repository_root / 'src/user/loader/dynamic/bootstrap_image.hpp',
+                 repository_root / 'src/user/loader/read_chunks.hpp',
                  Path(__file__), repository_root / 'scripts/dynamic_artifacts.py', repository_root / 'scripts/dynamic_preflight.cpp',
                  repository_root / 'scripts/build_dynamic_program.py', repository_root / 'scripts/installed_dynamic_tls_support.py'):
         inputs[str(path)] = digest(path)
@@ -152,8 +154,6 @@ def main():
             gnu / 'elf/xos_file_session.os', '--start-group', native / 'lib/libxos_loader.a',
             native / 'lib/libxos.a', sysroot / 'usr/lib/libgcc.a', '--end-group'])
         run('strip-bootstrap', [objcopy, '--strip-debug', output / 'bootstrap.elf', bootstrap])
-        if bootstrap.stat().st_size > 131072:
-            raise ValueError('native bootstrap exceeds ordinary static loader budget')
         entries = [(bootstrap, runtime_path + '/bootstrap'),
             (payload / 'ld_xos_x86_64.so.1', INTERPRETER),
             (main_image, '/usr/lib/xos/' + args.name + '/main'), *libraries]

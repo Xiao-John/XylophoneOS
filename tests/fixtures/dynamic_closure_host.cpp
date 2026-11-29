@@ -5,6 +5,7 @@
 #include <xos/fault_sha256.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_abi.hpp>
+#include "../../src/user/loader/dynamic/bootstrap_image.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -20,6 +21,7 @@ using namespace xos::dynamic;
 u64 clock_value = 1'000'000, read_advance = 0;
 u32 next_token = 10, next_inode = 1, opens = 0, closes = 0, reads = 0;
 u32 fail_close = 0, unknown_open = 0, unknown_read = 0;
+u32 read_limit = 0, oversized_read = 0, truncated_read = 0;
 bool poisoned = false;
 struct object { std::vector<u8> bytes; u32 inode; };
 std::map<std::string, std::shared_ptr<object>> names;
@@ -130,6 +132,23 @@ launch::artifact artifact(u32 index) {
 }
 void negative_bootstrap(const std::string& name) {
     auto& bytes = names["/app/bootstrap"]->bytes;
+    if (name == "bootstrap_wx" || name == "bootstrap_truncated" || name == "bootstrap_overflow") {
+        const u64 first = program_header(bytes, 1);
+        if (name == "bootstrap_wx") put(bytes, first + 4, 7, 4);
+        else if (name == "bootstrap_truncated") put(bytes, first + 32, bytes.size() + 1, 8);
+        else put(bytes, first + 8, ~u64{0} - 31, 8);
+        for (u32 i = 0; i < 2; ++i) {
+            hash(bytes.data(), static_cast<u32>(bytes.size()), generations[i].objects[0].sha256);
+            install_manifest(i);
+        }
+        elf::load_plan plan{};
+        require(inspect_bootstrap(fixture_read, &bytes, bytes.size(), plan) == error::header,
+                "producer and runtime static bootstrap inspector reject malformed large ELF");
+        const auto expected = name == "bootstrap_wx" ? error::writable_identity : error::bounds;
+        require(configure(initial, deadline()) == expected && !configured() && handles.empty(),
+                "approved digest cannot authorize an unsafe or truncated large bootstrap");
+        return;
+    }
     const u64 target = name == "bootstrap_thread_arena" ? 0x70000000 : 0x71000000;
     const u64 first_load = program_header(bytes, 1);
     const u64 base = integer(bytes, first_load + 16, 8);
@@ -279,7 +298,10 @@ i64 client::read_at(u32 handle, void* data, u32 length, u64 offset) {
     const auto& bytes = found->second->bytes;
     require(offset <= bytes.size(), "read offset");
     const u64 remaining = bytes.size() - offset;
-    const u32 amount = remaining < length ? static_cast<u32>(remaining) : length;
+    if (oversized_read == reads) return static_cast<i64>(length) + 1;
+    if (truncated_read == reads) return 0;
+    u32 amount = remaining < length ? static_cast<u32>(remaining) : length;
+    if (read_limit && amount > read_limit) amount = read_limit;
     std::memcpy(data, bytes.data() + offset, amount); clock_value += read_advance; return amount;
 }
 i64 client::close(u32 handle) {
@@ -310,6 +332,18 @@ int main(int argc, char** argv) {
     } else if (name == "wrong_sdk") {
         initial.sdk_sha256[0] ^= 1;
         require(configure(initial, deadline()) == error::sdk && !configured() && handles.empty(), "trusted SDK identity mismatch");
+    } else if (name == "short_reads") {
+        read_limit = 29;
+        configure_ok();
+        require(acquire("/app/main", deadline(), selected) == error::none && selected.live,
+                "all large closure roles tolerate repeated short positioned replies");
+        require(!release(selected) && handles.empty(), "short read closure releases every pin");
+    } else if (name == "oversized_reads" || name == "truncated_reads") {
+        if (name == "oversized_reads") oversized_read = 2;
+        else truncated_read = 2;
+        require(configure(initial, deadline()) == error::io && !configured(),
+                "invalid transport lengths cannot publish a verified generation");
+        require(reads == 2, "invalid reply stops transport immediately");
     } else if (name.starts_with("online_")) {
         auto value = generations[0];
         value.header.version = generation_online_version;
@@ -358,7 +392,40 @@ int main(int argc, char** argv) {
         require(configure(initial, deadline()) == error::state && opens == before, "unknown open cannot replay");
     } else {
         configure_ok();
-        if (name == "acquire_pins") {
+        if (name == "large_closure") {
+            require(acquire("/app/main", deadline(), selected) == error::none && selected.live,
+                    "large bootstrap interpreter PIE and DSO admitted together");
+            for (u32 i = 0; i < selected.value.header.object_count; ++i) {
+                require(selected.value.objects[i].file_bytes > 131072, "every object exceeds old file cap");
+                const char* paths[]{"/app/bootstrap", interpreter_path, "/app/main", "/lib/libstdc++.so.6"};
+                const auto& bytes = names[paths[i]]->bytes;
+                const u64 phoff = integer(bytes, 32, 8), count = integer(bytes, 56, 2);
+                bool large = false, bss = false;
+                for (u64 p = 0; p < count; ++p) if (integer(bytes, phoff + p * 56, 4) == 1) {
+                    const u64 file_bytes = integer(bytes, phoff + p * 56 + 32, 8);
+                    large = large || file_bytes > 131072;
+                    bss = bss || integer(bytes, phoff + p * 56 + 40, 8) > file_bytes;
+                }
+                require(large, "large initialized PT_LOAD rather than a trailer");
+                require(!i || bss, "dynamic object contains an admitted BSS tail");
+            }
+            require(!release(selected) && handles.empty(), "large closure exact pin reclamation");
+        } else if (name == "large_tail_digest") {
+            auto corrupted = std::make_shared<object>(*names["/app/bootstrap"]);
+            corrupted->bytes[180000] ^= 1; names["/app/bootstrap"] = corrupted;
+            require(acquire("/app/main", deadline(), selected) == error::digest && !selected.live && handles.empty(),
+                    "authentication includes bootstrap bytes beyond former file cap");
+        } else if (name == "reader_bounds") {
+            require(acquire("/app/main", deadline(), selected) == error::none, "acquire before bounds checks");
+            auto& pin = selected.pins[0];
+            const u32 before = reads;
+            u8 bytes[2]{};
+            require(!pin_read(nullptr, 0, bytes, 1) && !pin_read(&pin, ~u64{0}, bytes, 1)
+                    && !pin_read(&pin, pin.size, bytes, 1) && !pin_read(&pin, 0, nullptr, 1)
+                    && pin_read(&pin, pin.size, nullptr, 0) && reads == before,
+                    "overflow truncation and null output fail before transport; EOF empty read is valid");
+            require(!release(selected) && handles.empty(), "bounds failure retains reclaimable pins");
+        } else if (name == "acquire_pins") {
             require(acquire("/app/main", deadline(), selected) == error::none && selected.live && handles.size() == 4, "whole real ELF closure");
             const auto old = names["/app/main"];
             names["/app/main"] = std::make_shared<object>(object{{1, 2, 3}, next_inode++});

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "startup.hpp"
 #include "../glibc_d1/interpreter_entry.hpp"
+#include "../read_chunks.hpp"
 #include <xos/sdk.hpp>
 #include <xos/file_abi.hpp>
 
@@ -42,17 +43,17 @@ long call(xos_file_session& session, file::op operation, u32 handle, u32 length 
     return __xos_file_session_call_until(&session, &request, &response, capsule->prefix.control.deadline);
 }
 bool positioned(void* raw, u64 offset, u8* output, u32 length) {
+    if (!raw) return false;
     auto& input = *static_cast<source*>(raw);
-    if (offset > input.bytes || length > input.bytes - offset) return false;
-    for (u32 copied = 0; copied < length;) {
-        const u32 remaining = length - copied;
-        const u32 amount = remaining > sizeof(response.data) ? sizeof(response.data) : remaining;
-        if (call(*input.session, file::op::read_at, input.handle, amount, offset + copied) != 0
-            || response.length != amount) return false;
-        for (u32 i = 0; i < amount; ++i) output[copied + i] = response.data[i];
-        copied += amount;
-    }
-    return true;
+    if (!input.session || !input.handle) return false;
+    return loader::read_chunks(input.bytes, offset, output, length, sizeof(response.data),
+        [&](u64 at, u8* destination, u32 amount) -> i64 {
+            const i64 result = call(*input.session, file::op::read_at, input.handle, amount, at);
+            if (result != 0) return result < 0 ? result : static_cast<i64>(file::status::io);
+            if (response.length > amount) return static_cast<i64>(file::status::io);
+            for (u32 i = 0; i < response.length; ++i) destination[i] = response.data[i];
+            return response.length;
+        }, static_cast<i64>(file::status::io)) == 0;
 }
 bool entropy(u8* bytes, u32 length) {
     return sdk::syscall(sys_random_bytes, reinterpret_cast<u64>(bytes), length) == 0;

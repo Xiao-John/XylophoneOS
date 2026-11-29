@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "startup.hpp"
 #include "authority.hpp"
+#include "bootstrap_image.hpp"
+#include "../read_chunks.hpp"
 #include <xos/sdk.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -204,26 +206,7 @@ error acquire_inner(const launch_policy& selected, u32 index, const char* reques
         if (result == error::none) result = verify_object(pin_read, &pin, object);
         if (result == error::none && i == 0) {
             elf::load_plan bootstrap{};
-            if (object.file_bytes > 131072) result = error::budget;
-            else {
-                const auto parsed = elf::inspect_reader(pin_read, &pin, object.file_bytes,
-                                                        elf::machine_x86_64, bootstrap);
-                if (parsed != elf::error::none)
-                    result = parsed == elf::error::io ? error::io : error::header;
-                else for (u32 segment = 0; segment < bootstrap.count; ++segment) {
-                    const auto& load = bootstrap.segments[segment];
-                    const u64 first = load.address & ~u64{4095};
-                    const u64 end = (load.address + load.memory_bytes + 4095) & ~u64{4095};
-                    // Ordinary static ELFs retain their legacy address range.
-                    // This bootstrap must also leave worker storage and the
-                    // read-only launch capsule available to the new image.
-                    if ((first < thread_arena_end && thread_arena_begin < end)
-                        || (first < capsule_end && XOS_DYNAMIC_STARTUP_ADDRESS < end)) {
-                        result = error::bounds;
-                        break;
-                    }
-                }
-            }
+            result = inspect_bootstrap(pin_read, &pin, object.file_bytes, bootstrap);
         } else if (result == error::none) {
             result = inspect_elf(pin_read, &pin, output.value, i, output.images[i]);
         }
@@ -270,19 +253,13 @@ bool pin_read(void* context, u64 offset, u8* destination, u32 length) {
             const u32 available = pin.size - pin.cache_begin;
             const u32 wanted = available < sizeof(pin.cache) ? available : sizeof(pin.cache);
             pin.cache_length = 0;
-            while (pin.cache_length < wanted) {
-                const u32 remaining = wanted - pin.cache_length;
-                const u32 count = remaining < file::response_data_size ? remaining : file::response_data_size;
-                note_operation(controller_operation::read, pin.handle, pin.deadline);
-                const i64 received = pin.client->read_at(pin.handle, pin.cache + pin.cache_length,
-                                                        count, u64{pin.cache_begin} + pin.cache_length);
-                if (received <= 0 || static_cast<u64>(received) > count) {
-                    pin.native_error = received < 0 ? received : static_cast<i64>(file::status::io);
-                    pin.cache_length = 0;
-                    return false;
-                }
-                pin.cache_length += static_cast<u32>(received);
-            }
+            pin.native_error = loader::read_chunks(pin.size, pin.cache_begin, pin.cache,
+                wanted, file::response_data_size, [&](u64 at, u8* output, u32 count) {
+                    note_operation(controller_operation::read, pin.handle, pin.deadline);
+                    return pin.client->read_at(pin.handle, output, count, at);
+                }, static_cast<i64>(file::status::io));
+            if (pin.native_error) return false;
+            pin.cache_length = wanted;
         }
         const u32 within = static_cast<u32>(offset - pin.cache_begin);
         const u32 available = pin.cache_length - within;

@@ -1,0 +1,19 @@
+[install]
+xsh> xypm --install zstd
+XYP_GHCR_TOKEN_OK
+XYP_GHCR_MANIFEST sha256:d260ae2a60021cce8b504dbaea09a3addde140222f2a518a84c9e22866cbe87b
+XYP_GHCR_VERIFIED path=/.xypm-1040000000/package.xpk sha256=0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384
+[wait] pid=9 kind=exited code=0
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xypm: installed zstd
+[cold]
+xsh> exec-file /usr/bin/xypm info thirdparty.zstd
+id: thirdparty.zstd
+version: 1.5.7
+revision: 5
+sha256: 0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=11 kind=exited code=0
+xsh> exec-file /usr/bin/zstd --version
+[wait] pid=12 kind=exited code=0

@@ -37,3 +37,9 @@ revision，同一 revision 不覆盖。GitHub Actions 自动执行以下步骤�
 
 GHCR 标签按仓库更新。如果正式标签提升中途失败，使用同一候选输入恢复，先核对
 已经写入的标签。部署环境中 GHCR/CDN 的 IPv4 地址变化时，需更新网络配置。
+
+## 首次发版回执
+
+`xypm-release-r5` 发布 jq `1.8.2-r5`、Lua `5.4.9-r5`、lz4 `1.10.0-r5` 和
+zstd `1.5.7-r5`。已部署频道镜像通过 `xypm --install zstd` 安装新版本，断网冷启动
+后回读 revision 和包摘要。[发版回执与串口摘录](../reports/xypm_ghcr_ci_release_20261129/README.md)

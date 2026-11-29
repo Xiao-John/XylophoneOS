@@ -92,5 +92,8 @@ smoke 只恢复原 stable 系统，不重建；报告 scope 为 `named_install_a
 `offline_lifecycle_only`，不能作为 GHCR 发布资格，生产 verifier 明确拒绝。
 
 synthetic 库存、fake registry 和宿主测试均不是客体资格。旧固定 catalog 报告
-保持原件，不能改绑 mutable channel、新源码或新 SDK。代码准备和宿主检查完成
-不自动关闭首次真实 GHCR 发布门；仍须实际 tag workflow 完成全部五个 job。
+保持原件，不能改绑 mutable channel、新源码或新 SDK。原两角色流程的
+`xypm-release-r5` 已完成，来源为 `c9fd663d`，原始范围见
+[首发回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。该结果不覆盖
+当前 IPC 组合与五角色流程。后续使用新流程公开发布时，必须完成全部五个 job；
+只读 PR gate 的离线子集不能替代对应的公开 named 安装与通道 smoke 资格。

@@ -18,7 +18,7 @@
 #include "core/vm_pin.hpp"
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
-#include "core/vm_areas.hpp"
+#include "core/anonymous_reservations.hpp"
 #include "core/cpu_accounting.hpp"
 #include "core/device_grants.hpp"
 #include "arch/x86_64/cow1_probe.hpp"
@@ -69,7 +69,8 @@ process_record tasks[2];
 thread_record threads[1];
 process_record* current = &owner;
 thread_record* current_thread = &caller;
-vma::map owner_areas;
+anonymous_vm::reservations vm_regions;
+vma::map& owner_areas = vm_regions.areas();
 vma::map& process_areas(process_record* process) { assert(process == &owner); return owner_areas; }
 endpoint_record endpoints[1];
 pipe_object pipes[process_max_pipes];
@@ -141,7 +142,7 @@ int main() {
     }
     constexpr char expected_list[] = "pid=1 name=a state=B ticks=0\npid=2 name=b state=B ticks=0\n";
     constexpr u64 list_address = user_address + page_size - 16;
-    for (u32 scenario = 0; scenario < 8; ++scenario) {
+    for (u32 scenario = 0; scenario < 10; ++scenario) {
         owner = {};
         caller = {};
         owner.pid = 1;
@@ -156,7 +157,7 @@ int main() {
             auto* bytes = reinterpret_cast<u8*>(originals[i]);
             for (u32 j = 0; j < page_size; ++j) { bytes[j] = 0x77; }
             assert(map_page_in(owner.cr3, user_address + i * page_size, originals[i],
-                              {!((scenario == 2 || scenario == 7) && i == 1), false, true}) == memory_result::none);
+                              {!((scenario == 2 || scenario == 7 || scenario == 9) && i == 1), false, true}) == memory_result::none);
             assert(cow1_stage_page(owner.cr3, child, user_address + i * page_size, nullptr) == memory_result::none);
             assert(cow1_publish_page(owner.cr3, child, user_address + i * page_size) == memory_result::none);
         }
@@ -250,10 +251,41 @@ int main() {
             assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, 128); }) == sizeof(expected_list) - 1);
             const auto* output = reinterpret_cast<const char*>(list_address);
             for (u32 i = 0; i < sizeof(expected_list) - 1; ++i) assert(output[i] == expected_list[i]);
-        } else {
+        } else if (scenario == 7) {
             assert(invoke(sys_tasklist, []() { return tasklist_output(list_address, 128); }) == sys_error_invalid_argument);
             assert(memory_status().allocated_pages == before);
             assert(user_page_references(originals[0]) == 2 && user_page_references(originals[1]) == 2);
+        } else {
+            constexpr u64 output_address = user_address + page_size - 64;
+            vm_regions.clear();
+            assert(vm_regions.reserve(vm_arena_begin, 3 * page_size, page_size, true) > 0);
+            assert(vm_regions.stage_pages(vm_arena_begin + page_size, page_size, 2, 3) == 0);
+            assert(vm_regions.stage_pages(vm_arena_begin + page_size, page_size, 3, 0) == 0);
+            auto query = []() -> i64 {
+                const vm_request request{1, sizeof(vm_request), 6, 0, output_address,
+                                         sizeof(vm_capacity_info), 0, 0, 0, 0, 0};
+                return query_vm_capacity(request, vm_regions, false);
+            };
+            if (scenario == 8) {
+                memory_self_test_fail_after(1);
+                assert(invoke(sys_vm, query) == vm_error_resources);
+                memory_self_test_fail_after(-1);
+                assert(memory_status().allocated_pages == before);
+                assert(user_page_references(originals[0]) == 2 && user_page_references(originals[1]) == 2);
+                for (u32 i = 0; i < sizeof(vm_capacity_info); ++i)
+                    assert(reinterpret_cast<const u8*>(output_address)[i] == 0x77);
+                assert(invoke(sys_vm, query) == 0);
+                const auto& output = *reinterpret_cast<const vm_capacity_info*>(output_address);
+                assert(output.version == 1 && output.size == sizeof(output));
+                assert(output.anonymous_limit == vma::anonymous_limit && output.other_limit == vma::other_limit);
+                assert(output.anonymous_used == 3 && output.anonymous_reserved_bytes == 3 * page_size);
+                assert(output.anonymous_committed_bytes == page_size && output.other_used == 0);
+                assert(output.map_storage_bytes == sizeof(vma::map) && !output.reserved);
+            } else {
+                assert(invoke(sys_vm, query) == vm_error_address);
+                assert(memory_status().allocated_pages == before);
+                assert(user_page_references(originals[0]) == 2 && user_page_references(originals[1]) == 2);
+            }
         }
         for (u32 i = 0; i < 2; ++i) {
             const auto* bytes = reinterpret_cast<const u8*>(originals[i]);
@@ -264,7 +296,7 @@ int main() {
         destroy_address_space(child);
         assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
     }
-    owner = {}; caller = {};
+    owner = {}; caller = {}; vm_regions.clear();
     owner.pid = 1; owner.cr3 = create_address_space();
     caller.process = &owner; caller.state = thread_state::running;
     assert(owner.cr3);
@@ -362,7 +394,7 @@ int main() {
     assert(munmap(reinterpret_cast<void*>(user_address), 2 * page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(physical_base), physical_bytes) == 0);
     assert(close(physical_fd) == 0);
-    std::puts("PASS real pipe/stdio/recv/random/device/tasklist copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete tasklist preflight, parent-child isolation and cleanup");
+    std::puts("PASS real pipe/stdio/recv/random/device/tasklist/VM-capacity copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete preflight, hidden commitment, parent-child isolation and cleanup");
     std::puts("PASS extended worker arena real PTE copyin/copyout, explicit profile gate, unmapped guard, range overflow and exact page reclaim");
     std::puts("PASS production thread teardown prunes empty PT/PD/PDPT, preserves live sibling/image/anon mappings, COW references and guard ledgers");
 }

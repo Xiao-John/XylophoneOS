@@ -32,6 +32,7 @@ def main():
         "void commit_user_output() {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool user_range_ok(u64 address, u64 length, bool write) {",
+        "i64 query_vm_capacity(",
         "void decommit_area_page(process_record* process, u64 address) {",
         "void release_thread_range(thread_record& thread, u64 begin, u64 end) {",
         "void release_thread_areas(thread_record& thread) {",

@@ -55,7 +55,8 @@ def host_tool(*, build=True):
                ROOT / 'src/user/services/fatfs_unicode.cpp']
     headers = sorted((ROOT / 'src/third_party/fatfs').glob('*.h'))
     snapshots = {path.name: path.read_bytes() for path in sources + headers}
-    snapshots['xos/resource_capacity.h'] = (ROOT / 'src/shared/include/xos/resource_capacity.h').read_bytes()
+    for name in ('resource_capacity.h', 'resource_profile.h'):
+        snapshots['xos/' + name] = (ROOT / 'src/shared/include/xos' / name).read_bytes()
     digest = hashlib.sha256(b''.join(name.encode() + b'\0' + hashlib.sha256(data).digest()
                                    for name, data in sorted(snapshots.items()))).hexdigest()
     output = ROOT / 'build/host_tools' / HOST_CACHE / 'work_disk_host'

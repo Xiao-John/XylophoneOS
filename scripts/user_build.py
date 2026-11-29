@@ -2,7 +2,7 @@
 # Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 """Build and export the small SDK; package user ELFs as immutable boot modules."""
 import json
-from resource_capacity_manifest import resource_capacity_manifest_entry
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 from pathlib import Path
 import shutil
 import struct
@@ -25,7 +25,10 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 net_static_profile=None, pumpkin_deployment_realm=None, net_dhcp_profile=None,
                 files_uncertain_probe=False, pumpkin_catalog_fixture=False,
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
-                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False):
+                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
+                vma_anonymous_capacity=None, vma_other_capacity=None):
+    resource_options = {'vma_anonymous_capacity': vma_anonymous_capacity,
+                        'vma_other_capacity': vma_other_capacity}
     capture = capture_build(build, build_id, 'xos-source-declarations')
     sdk = build / "sdk"
     if sdk.is_symlink():
@@ -46,6 +49,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             if header.name == "thread_core.hpp":
                 continue  # T0 mechanism API is not part of the legacy libc SDK.
             shutil.copyfile(header, sdk / "include/xos" / header.name)
+    write_resource_profile(sdk / "include", **resource_options)
     for header in sorted((root / "src/user/include").glob("*.h")):
         shutil.copyfile(header, sdk / "include" / header.name)
     shutil.copytree(root / "src/user/include/sys", sdk / "include/sys", dirs_exist_ok=True)
@@ -437,7 +441,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                           "cwd_operations": [26, 27, 28], "directory_flag": 1024, "pin_flag": 2048,
                           "list_identity_flag": 4096, "list_identity_record_bytes": 13,
                           "positioned_operations": [30, 31], "positioned_preserves_offset": True},
-        "resource_capacity": resource_capacity_manifest_entry(),
+        "resource_capacity": resource_capacity_manifest_entry(**resource_options),
         "process_extensions": {"syscalls": [*range(54, 62), *range(80, 87)], "file_operations": list(range(20, 32)),
             "wait": {"syscall": 20, "nonblocking_flag": 1, "any_flag": 2,
                      "any_target": 0, "completion_bytes": 48, "guest_qualification": "not_run"},

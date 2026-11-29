@@ -1,0 +1,11 @@
+{
+  "syscall": 67,
+  "capacity_operation": 6,
+  "query_bytes": 128,
+  "anonymous_fragments": 512,
+  "other_fragments": 1024,
+  "anonymous_reserved_bytes": 8796093022208,
+  "reservation_bytes": 4398046511104,
+  "page_batch": 4096,
+  "guest_qualification": "not_run"
+}

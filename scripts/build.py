@@ -16,6 +16,7 @@ from toolchain import LOCK, TARGET, COMMON_FLAGS, X86_FLAGS, audit, tool, output
 from user_build import build_users
 from lwip_service_build import configuration as network_configuration, load_static_profile
 from dhcp_profile import load_dhcp_profile
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -79,6 +80,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=BUILD)
+    parser.add_argument("--vma-anonymous-capacity", type=int,
+                        help="select 32..4096 anonymous fragments per process (default 256)")
+    parser.add_argument("--vma-other-capacity", type=int,
+                        help="select 32..4096 nonanonymous records per process (default 512)")
     parser.add_argument("--virtio-block-instance", type=int, default=0,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
     parser.add_argument("--net-dns-probe", action="store_true",
@@ -142,6 +147,12 @@ def main():
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    resource_options = {'vma_anonymous_capacity': args.vma_anonymous_capacity,
+                        'vma_other_capacity': args.vma_other_capacity}
+    try:
+        resource_policy = resource_capacity_manifest_entry(**resource_options)
+    except ValueError as error:
+        parser.error(str(error))
     if not 1 <= args.capacity_probe_mib <= 128:
         parser.error("capacity probe size must be 1..128 MiB")
     if not 0 <= args.virtio_block_instance <= 65536:
@@ -254,6 +265,8 @@ def main():
     if not nasm:
         raise SystemExit("NASM not found; install it or set NASM=/path/to/nasm")
     BUILD.mkdir(parents=True, exist_ok=True)
+    resource_include = BUILD / "resource_include"
+    write_resource_profile(resource_include, **resource_options)
     catalog_metadata = {}
     if args.pumpkin_catalog_fixture is not None:
         from pumpkin_catalog_fixture import emit
@@ -317,6 +330,7 @@ def main():
             f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
             f"{{{{{code}}}, {source.st_size}u}};\n")
     source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
+                                      "resource_capacity": resource_policy,
                                       "capacity_probe_mib": args.capacity_probe_mib,
                                       "storage_backend": storage_configuration,
                                       "terminal_supervisor_probe": args.terminal_supervisor_probe,
@@ -377,7 +391,8 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
-                                 boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog))
+                                 boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog),
+                                 **resource_options)
     if terminal_report is not None:
         verify_native_payload(terminal_report, BUILD / "sdk")
         if bind_supervisor(args.dynamic_terminal_supervisor, ROOT)[1] != terminal_metadata["dynamic_terminal_probe"]:
@@ -409,6 +424,7 @@ def main():
         gpu_flags = ["-DXOS_VGPU_DMA_PAGE_LIMIT=" + str(args.gpu_dma_page_limit),
                      "-DXOS_VGPU_POLL_LIMIT=" + str(args.gpu_poll_limit)] if source.name == "virtio_gpu.cpp" else []
         run([tool("g++"), *COMMON_FLAGS, *X86_FLAGS, *gpu_flags,
+             "-I", str(resource_include),
              "-I", str(ROOT / "src/kernel/include"), "-I", str(ROOT / "src/kernel"),
              "-I", str(ROOT / "src/shared/include"),
              "-I", str(source.parent),
@@ -525,6 +541,7 @@ def main():
                                 text=True, check=True)
         (BUILD / name).write_text(result.stdout)
     artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf", "kernel_boot.elf",
+                      "resource_include/xos/resource_profile.h",
                       "kernel.bin", "boot_sector_iso.bin", "kernel_loader_iso.bin", "kernel_loader_iso_file.bin",
                       "boot_sector_disk.bin", "kernel_loader_disk.bin",
                       "xos-install.iso", "real_mode.img", *user_artifacts]
@@ -533,6 +550,7 @@ def main():
     catalog_artifacts = bind_xypm_catalog_artifact(args.xypm_ghcr_catalog, xypm_catalog_binding, BUILD)
     manifest = {
         "build_id": build_id,
+        "resource_capacity": resource_policy,
         "storage_backend": storage_configuration,
         "version": (ROOT / "VERSION").read_text().strip(), "source_sha256": source_digest,
         "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,

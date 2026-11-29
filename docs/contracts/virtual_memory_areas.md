@@ -1,8 +1,9 @@
 # Unified process virtual memory areas
 
 F07 makes one process-owned address map the admission and lifetime record for
-all existing user mapping classes. The wire ABI remains unchanged: `sys_vm` 67
-operates only on the existing anonymous arena and its existing 64-byte request.
+all existing user mapping classes. `sys_vm` 67 retains its existing 64-byte
+request and operations 0–5. The explicit operation 6 capacity query below adds
+a separate versioned output; mapping operations still use the existing anonymous arena.
 Image construction, heap, threads, IPC grants and devices retain their own
 kernel-authenticated authorities. A shared implementation does not grant one
 interface permission to change another interface's mappings.
@@ -36,14 +37,37 @@ publication still belong to the page-table layer.
 | Shared grant | Existing grant handle rights and holder PID; the kernel map ID is the owner key. Neighboring anonymous ranges cannot absorb it. |
 | Device and DMA | Existing authorized device store; exact page records follow its map/unmap callbacks. The kernel address key prevents different handle mappings from being coalesced during teardown. |
 
-The existing anonymous budget remains **256 fragments**, at most 8 TiB reserved,
+The default anonymous budget remains **256 fragments**, at most 8 TiB reserved,
 4 TiB per reservation and the original alignment/operation limits. Protection
-and commitment boundaries count as fragments. Other classes share an explicit
+and commitment boundaries count as fragments. Other classes default to an explicit
 **512-record per-process budget**; records are metadata, not page credit. Device
 pages count individually in that budget. Physical page limits, process-tree
 budgets, device DMA limits and pin limits remain independent. Exhaustion fails
 before publishing a new owner or physical mapping; it is not an architectural
 address-space limit.
+
+System, native SDK, threading SDK and glibc SDK builders accept
+`--vma-anonymous-capacity` and `--vma-other-capacity`, independently in 32–4096.
+The shared `XOS_VMA_ANONYMOUS_CAPACITY` and `XOS_VMA_OTHER_CAPACITY` policy macros
+drive the production map storage and admission checks. A generated
+`xos/resource_profile.h` binds both selected values into kernel and installed
+SDK headers; conflicting compiler overrides fail compilation. The selected
+values are part of the build identity and `resource_capacity.virtual_memory`
+manifest. The glibc overlay carries matching headers. These are explicit build
+policies, not a runtime caller's permission to enlarge a process's budget.
+Small policies may reject images/threads requiring more metadata; large policies
+consume larger owned metadata blocks and still fail cleanly on physical OOM.
+
+`vma::map::find_gap` is the common placement primitive. Its caller supplies an
+authorized half-open window, requested page length, power-of-two alignment and
+optional hint. Every mapping class blocks placement. A usable aligned hint is
+preferred; otherwise the first fitting aligned interval is returned. Checked
+subtraction prevents wrapping the window/length/alignment calculation. Finding
+a gap is read-only; admission still publishes through `insert` and its budget
+and collision checks. Anonymous policy uses this primitive in its existing
+arena. Other interfaces retain their authenticated compatibility windows. The
+generic map covers the lower canonical user range through `1 << 47`; a fixed
+legacy window is not a generic VMA implementation limit or new authority.
 
 The legacy `anonymous_vm::reservations` name is a compatibility policy facade over
 this map. Its public count/bytes/at/contains operations describe anonymous owners;
@@ -52,6 +76,50 @@ Per-process map storage is owned with the process companion object. Its class
 size is bounded; it is never copied onto a 4 KiB kernel stack. One bounded,
 shared staging array handles interval rewrites under existing single-core
 serialization. This does not provide an SMP or reentrant map implementation.
+
+## Explicit capacity query: sys67 operation 6
+
+The native wrapper is `xos::sdk::vm_capacity(vm_capacity_info&)`; glibc installs
+`<xos/vm.h>` with `xos_vm_capacity(struct xos_vm_capacity_info*)`. Both return the
+native result without errno translation. A caller on an older kernel receives
+`invalid` (-1) for the unknown operation and must handle that absence explicitly.
+There is no fallback that invents current usage. The old operation 0 still
+accepts only its original zero fields and returns 0; it is not reinterpreted.
+
+The request must have version 1, size 64, operation 6, `address` pointing to an
+eight-byte-aligned 128-byte output, and `length = 128`. Flags, alignment,
+protection and all reserved fields must be zero. The second and third syscall
+arguments remain zero. No old reserved bit/field acquires a hidden meaning.
+
+| Output offset | Type/fields | Meaning |
+|---:|---|---|
+| 0 | u32 version, size | 1, 128 |
+| 8 | u32 anonymous_limit, anonymous_used | Actual configured fragment ceiling and live anonymous record count |
+| 16 | u32 other_limit, other_used | Actual configured ceiling and live count across all other owners |
+| 24 | u64 page_size | 4096 |
+| 32 | u64 arena_begin, arena_end | Anonymous compatibility window |
+| 48 | u64 maximum_reservation, maximum_reserved | 4 TiB per reservation, 8 TiB total anonymous virtual ownership |
+| 64 | u64 maximum_alignment, maximum_page_batch | 1 TiB alignment, 4096 pages per bounded page operation |
+| 80 | u64 anonymous_reserved_bytes, anonymous_committed_bytes | Actual anonymous bounds/backing state from the map |
+| 96 | u64 other_reserved_bytes, other_committed_bytes | Corresponding sums across other mapping classes |
+| 112 | u64 map_storage_bytes, reserved | Size of the production map object; reserved is zero |
+
+Committed bytes include hidden PROT_NONE backing and do not count uncommitted
+reservations. They are logical mapped bytes, not unique physical pages, page-table
+bytes, free RAM or credit. COW/shared references may share physical storage.
+`map_storage_bytes` excludes allocator rounding, physical references, page tables
+and a separately owned active continuation. Admission totals and physical
+allocator accounting remain distinct.
+
+Input is copied before output preparation, so request/output aliasing is safe.
+The complete writable output range is checked and all COW replacements prepared
+before the first output byte is published. Invalid/readonly/unmapped output
+returns `address` (-2) with no partial write; COW preparation OOM rolls back all
+staged references and returns the VM `resources` (-4), not the process error
+domain. Version/size/flags/reserved/length errors return `invalid` (-1).
+Closing or active-continuation state returns `closing` (-8). The query is
+synchronous under existing syscall serialization and does not retain a user
+pointer or alter pins, VM ownership or page protection.
 
 ## Transactions and failure behavior
 
@@ -119,6 +187,27 @@ error behavior. An exact grant-owned VMA can be released when all anonymous
 fragment slots are used; it no longer needs to split an unrelated anonymous owner.
 
 ## Verification and remaining integration gate
+
+`tests/foundation_vma_capacity_host.py --output NEW_DIR` exercises the production
+map under 32/32, default 256/512, extended 512/1024 and maximum 4096/4096 budgets,
+in ordinary and ASan/UBSan modes. Each runs a separate page-state reference model
+for 24,000 randomized reserve/unmap/commit/protect/decommit and aligned-gap queries.
+It checks exact classified exhaustion, final-merge admission at a full table,
+split failure with unchanged state, live owner revocation/conflict during staged
+publication, hidden commitment, canonical end bounds, C/C++ output layout and
+generated profile/manifest agreement. It also runs the existing lifecycle gate
+and the real-PTE COW output fixture. The latter injects failure on the second
+cross-page query output replacement, checks both original references/content,
+then tests successful isolation and a read-only trailing page.
+
+`tests/foundation_vma_capacity_guest.py --system SYSTEM --output NEW_DIR` uses a
+fully source-bound new system/SDK and compares the running kernel's limits with
+its manifest. It exercises strict request and output errors, atomic read-only
+tail rejection, output aliasing, hidden/decommitted/recommitted state, W+X refusal,
+the actual full anonymous fragment budget, rollback, merging, splitting and
+resource recovery. This gate is independent of a complete libc release or SMP
+qualification. Record actual execution results in the module work log; merely
+adding the entry point does not claim a guest pass.
 
 `python3 tests/foundation_vma_host.py` compiles the production lifecycle functions
 extracted from `tasks.cpp`, the production interval map and physical allocator.

@@ -1,0 +1,42 @@
+In file included from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ffconf.h:283,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ff.h:30,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5${XOS_SOURCE_ROOT}_disk_host.cpp:10:
+${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/xos/resource_capacity.h:4:10: fatal error: xos/resource_profile.h: No such file or directory
+    4 | #include <xos/resource_profile.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ffconf.h:283,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ff.h:30,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ff.c:23:
+${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/xos/resource_capacity.h:4:10: fatal error: xos/resource_profile.h: No such file or directory
+    4 | #include <xos/resource_profile.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ffconf.h:283,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ff.h:30,
+                 from ${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/fatfs_unicode.cpp:2:
+${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/xos/resource_capacity.h:4:10: fatal error: xos/resource_profile.h: No such file or directory
+    4 | #include <xos/resource_profile.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+Traceback (most recent call last):
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 88, in <module>
+    main()
+    ~~~~^^
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 52, in main
+    transfer(disk, 'mkdir', '/bin')
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/scripts${XOS_SOURCE_ROOT}_disk.py", line 106, in transfer
+    command = [str(host_tool()), str(image.resolve()), operation, path]
+                   ~~~~~~~~~^^
+  File "${XOS_SOURCE_ROOT}/scripts${XOS_SOURCE_ROOT}_disk.py", line 79, in host_tool
+    subprocess.run([shutil.which('clang++') or 'c++', '-std=c++17', '-O2', '-w',
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    '-I', str(snapshot), *[str(snapshot / path.name) for path in sources],
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    '-o', str(temporary)], check=True)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['c++', '-std=c++17', '-O2', '-w', '-I', '${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5', '${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5${XOS_SOURCE_ROOT}_disk_host.cpp', '${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/ff.c', '${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5/fatfs_unicode.cpp', '-o', '${XOS_SOURCE_ROOT}/build/host_tools/linux-x86_64/tmps5zrnee5${XOS_SOURCE_ROOT}_disk_host']' returned non-zero exit status 1.

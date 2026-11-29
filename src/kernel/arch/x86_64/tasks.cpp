@@ -708,6 +708,22 @@ bool user_range_ok(u64 address, u64 length, bool write) {
     return true;
 }
 
+i64 query_vm_capacity(const anonymous_vm::request& request, const anonymous_vm::reservations& regions,
+                      bool process_closing) {
+    if (request.version != vm_abi_version || request.size != sizeof(request) ||
+        request.operation != static_cast<u32>(vm_operation::capacity) || request.flags ||
+        request.length != sizeof(vm_capacity_info) || request.alignment || request.protection ||
+        request.reserved0 || request.reserved1 || request.reserved2) return vm_error_invalid;
+    if (process_closing) return vm_error_closing;
+    if ((request.address & 7) || !user_range_ok(request.address, sizeof(vm_capacity_info), true))
+        return vm_error_address;
+    // All destination pages, including COW replacements, are prepared before
+    // the first byte is published. Logical commitment is independent of COW.
+    const auto output = regions.capacity_info();
+    copy_to_user(request.address, &output, sizeof(output));
+    return 0;
+}
+
 
 #include "process_budget_tasks.inc"
 
@@ -2162,8 +2178,8 @@ struct vm2_page_transaction {
     u32 operation, protection, pages, cursor, prepared, staged_count;
     bool allocation_pass, rollback_started, trace, staging_reported, publish_reported;
     i64 fail_page, fail_table;
-    u64 staged[4096];
-    u64 committed[4096];
+    u64 staged[anonymous_vm::max_page_batch];
+    u64 committed[anonymous_vm::max_page_batch];
     anonymous_vm::reservations regions;
 };
 object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
@@ -2201,7 +2217,7 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
                 result=anonymous_vm::invalid; return vm_step::failed;
             }
             if (found) {
-                if (tx.staged_count==4096) { result=anonymous_vm::resources; return vm_step::failed; }
+                if (tx.staged_count==anonymous_vm::max_page_batch) { result=anonymous_vm::resources; return vm_step::failed; }
                 tx.committed[tx.staged_count++]=address;
             }
         }
@@ -6620,6 +6636,11 @@ void* dispatch_syscall(interrupt_frame* frame) {
         if (frame->rsi || frame->rdx) { result = anonymous_vm::invalid; break; }
         anonymous_vm::request request{};
         copy_from_user(&request, frame->rdi, sizeof(request));
+        if (request.operation == static_cast<u32>(vm_operation::capacity)) {
+            result = query_vm_capacity(request, vm1_probe_regions[slot_index(tasks, current)],
+                                       current->closing || current->continuation.active());
+            break;
+        }
 #if XOS_VM1_PROBE
 #if XOS_COW1_PROBE
         // Private opt-in: never available in ordinary or VM-only images.
@@ -6749,7 +6770,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             auto& regions=vm1_probe_regions[slot];
             if (request.operation!=5 && !regions.contains(request.address,request.length)) { result=-6; break; }
             if (request.operation==5 && pinned_range(current,request.address,request.address+request.length)) { result=-5; break; }
-            if (request.operation!=5 && request.length/page_size>4096) { result=anonymous_vm::resources; break; }
+            if (request.operation!=5 && request.length/page_size>anonymous_vm::max_page_batch) { result=anonymous_vm::resources; break; }
             if (!vm2_page_transactions.ensure(slot)) { result = anonymous_vm::resources; break; }
             auto& tx=vm2_page_transactions[slot];
             tx.owner=current; tx.address=request.address; tx.end=request.address+request.length; tx.scan=tx.address;
@@ -6828,6 +6849,7 @@ void* syscall_entry(interrupt_frame* frame) {
         else if (number == sys_display || number == sys_display_present) error = display_resources;
         else if (number == sys_ipc_v1) error = static_cast<i64>(ipc_v1_error::resources);
         else if (number == sys_device) error = device_resources;
+        else if (number == sys_vm) error = vm_error_resources;
         frame->rax = static_cast<u64>(error);
     }
     caller->output.reset();

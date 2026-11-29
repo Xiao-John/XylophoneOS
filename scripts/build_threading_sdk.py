@@ -72,6 +72,8 @@ def main():
                     *sorted((ROOT / 'src/user').rglob('*.cpp')),
                     ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/resource_capacity_manifest.py', ROOT / 'scripts/build_threading_newlib.py',
                     ROOT / 'scripts/newlib_patches.py',
+                    ROOT / 'scripts/newlib_source.py', ROOT / 'scripts/host_archive.py',
+                    ROOT / 'src/ports/newlib/source_lock.json',
                     ROOT / 'scripts/archive_provenance.py', ROOT / 'scripts/archive_member_map.py',
                     *sorted((ROOT / 'src/ports/newlib/patches').glob('*.patch')),
                     ROOT / 'scripts/build.py', ROOT / 'scripts/toolchain.py', ROOT / 'scripts/user_build.py',

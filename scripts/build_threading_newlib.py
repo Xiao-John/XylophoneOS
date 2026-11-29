@@ -8,11 +8,12 @@ import shlex
 from pathlib import Path
 import shutil
 import subprocess
-import tarfile
 from newlib_patches import apply_patches, patch_root
 from archive_provenance import capture_build
+from archive_member_map import stream_digest
+from newlib_source import extract, load_lock, lock_path, snapshot
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_SHA256 = '6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3'
+SOURCE_SHA256 = load_lock()['archive_sha256']
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -20,16 +21,18 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / '.cache/xos_seed/threading_newlib')
     parser.add_argument('--jobs', type=int, default=8, help='positive parallel build job count (default: 8)')
     args = parser.parse_args()
-    if args.jobs < 1:
-        parser.error('--jobs must be positive')
-    if hashlib.sha256(args.archive.read_bytes()).hexdigest() != SOURCE_SHA256:
-        raise SystemExit('newlib source archive SHA256 differs from the frozen input')
+    if not 1 <= args.jobs <= 64:
+        parser.error('--jobs must be in 1..64')
+    if args.output.is_symlink():
+        parser.error('output must be a new real directory')
     work = args.output.resolve()
-    work.mkdir(parents=True, exist_ok=True)
-    source = work / 'newlib-4.6.0.20260123'
-    if not source.exists():
-        with tarfile.open(args.archive) as archive:
-            archive.extractall(work, filter='data')
+    # An old extracted tree/build directory is not authenticated by the input
+    # archive's hash. Refuse it rather than running a cached configure/Makefile.
+    work.mkdir(parents=True, exist_ok=False)
+    work.chmod(0o700)
+    inputs = work / 'inputs'
+    inputs.mkdir()
+    source = extract(snapshot(args.archive, inputs), work)
     apply_patches(source)
     tools = work / 'target_tools'
     tools.mkdir(exist_ok=True)
@@ -47,7 +50,8 @@ def main():
     env = os.environ.copy()
     env.pop('COMPILER_PATH', None)
     patches = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(patch_root.glob('*.patch'))}
-    build_id = hashlib.sha256(json.dumps({'source': SOURCE_SHA256, 'patches': patches,
+    build_id = hashlib.sha256(json.dumps({'source': SOURCE_SHA256,
+        'source_lock': stream_digest(lock_path), 'patches': patches,
         'script': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'capture_generator': hashlib.sha256((ROOT / 'scripts/archive_provenance.py').read_bytes()).hexdigest(),
         'compiler': hashlib.sha256(Path(shutil.which('x86_64-elf-gcc')).read_bytes()).hexdigest()}, sort_keys=True).encode()).hexdigest()
@@ -68,6 +72,7 @@ def main():
     artifacts = {str(p.relative_to(prefix)): hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in prefix.rglob('*') if p.is_file()}
     (work / 'receipt.json').write_text(json.dumps({'source_sha256': SOURCE_SHA256,
+        'source_lock_sha256': stream_digest(lock_path),
         'build_id': build_id, 'archive_manifests': archive_manifests, 'patches': patches,
         'commands': commands, 'environment': {k: env[k] for k in ['CC_FOR_TARGET', 'CCAS_FOR_TARGET', 'CFLAGS_FOR_TARGET']},
         'artifacts': artifacts}, indent=2) + '\n')

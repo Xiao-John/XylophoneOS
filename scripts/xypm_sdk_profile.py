@@ -146,20 +146,20 @@ def strong_undefined_symbols(data, label='glibc unwinder'):
 def link_inputs(root, archives, objects, archive_member_hashes=None):
     members = {}
     for name in archives:
-        archive = read_archive(relative_file(root, name))
-        require(archive, 'SDK archive is empty: ' + name)
-        for member, data in archive.items():
-            target_object(data, name + ':' + member)
-        for member, expected in (archive_member_hashes or {}).get(name, {}).items():
-            require(member in archive and hashlib.sha256(archive[member]).hexdigest() == expected,
-                    'SDK archive member digest mismatch: ' + name + ':' + member)
-        if name == 'usr/lib/libgcc.a' and name in (archive_member_hashes or {}):
-            symbols = set()
-            for member in ('unwind-dw2-fde.o', 'unwind-dw2.o'):
-                symbols.update(strong_undefined_symbols(archive[member]))
-            require(GLIBC_UNWINDER_SYMBOLS <= symbols,
-                    'glibc C++ unwinder lacks strong pthread dependencies')
-        members[name] = len(archive)
+        with read_archive(relative_file(root, name)) as archive:
+            require(archive, 'SDK archive is empty: ' + name)
+            for member in archive:
+                target_object(archive.prefix(member, 64), name + ':' + member)
+            for member, expected in (archive_member_hashes or {}).get(name, {}).items():
+                require(member in archive and archive.member_digest(member) == expected,
+                        'SDK archive member digest mismatch: ' + name + ':' + member)
+            if name == 'usr/lib/libgcc.a' and name in (archive_member_hashes or {}):
+                symbols = set()
+                for member in ('unwind-dw2-fde.o', 'unwind-dw2.o'):
+                    symbols.update(strong_undefined_symbols(archive[member]))
+                require(GLIBC_UNWINDER_SYMBOLS <= symbols,
+                        'glibc C++ unwinder lacks strong pthread dependencies')
+            members[name] = len(archive)
     for name in objects:
         target_object(relative_file(root, name).read_bytes(), name)
     script = relative_file(root, 'user.ld').read_text()

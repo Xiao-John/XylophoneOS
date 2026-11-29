@@ -9,6 +9,7 @@ import re
 import subprocess
 
 from build_glibc_host_sdk import load, qualify_archive, sha
+from host_archive import read_json, read_regular_bytes
 
 
 def require(condition, message):
@@ -90,7 +91,7 @@ def verify_downloaded(directory, state):
         require('sha256:' + digests[asset['name']] == asset['digest'],
                 'downloaded asset API digest differs: ' + asset['name'])
     sums = {}
-    for line in (assets / 'SHA256SUMS').read_text().splitlines():
+    for line in read_regular_bytes(assets / 'SHA256SUMS', maximum=4096).decode('utf-8').splitlines():
         match = re.fullmatch(r'([0-9a-f]{64})  ([^/\\]+)', line)
         require(match is not None and match[2] not in sums, 'invalid or duplicate checksum entry')
         sums[match[2]] = match[1]
@@ -130,22 +131,32 @@ def download(repository, tag, directory):
     verify_downloaded(directory, state)
     write_json(directory / 'download-receipt.json', state)
     print(json.dumps({'status': 'downloaded_and_verified', 'release_id': release['id'],
-                      'source_commit': state['source_commit'], 'assets': release['assets']}, sort_keys=True))
+                      'source_commit': state['source_commit'], 'assets': release['assets'],
+                      'receipt_sha256': sha(directory / 'download-receipt.json')}, sort_keys=True))
 
 
-def qualify(directory):
+def qualify(directory, *, expected_receipt_sha256):
     require(not os.environ.get('GH_TOKEN') and not os.environ.get('GITHUB_TOKEN'),
             'consumer qualification must run without a GitHub token')
-    state = load(directory / 'download-receipt.json')
+    # The digest is passed from the authenticated download step/immutable job
+    # handoff. A user-supplied directory cannot authenticate its own receipt.
+    state = read_json(directory / 'download-receipt.json', expected=expected_receipt_sha256)
     require(state['validation_commit'] == workflow_commit(), 'recovery workflow changed')
     package = verify_downloaded(directory, state)
-    fresh_package, fresh = qualify_archive(directory / 'assets')
+    digests = {item['name']: item['digest'].removeprefix('sha256:')
+               for item in state['release']['assets']}
+    fresh_package, fresh = qualify_archive(directory / 'assets',
+        expected_archive_sha256=digests[state['tag'] + '-linux-x86_64.tar.zst'],
+        expected_source_archive_sha256=digests[state['tag'] + '-sources.tar.zst'],
+        expected_source_commit=state['source_commit'])
     require(fresh_package == package, 'package changed during consumer qualification')
     verify_qualification(fresh, package)
     verify_downloaded(directory, state)
+    require(sha(directory / 'download-receipt.json') == expected_receipt_sha256,
+            'authenticated receipt changed during qualification')
     proof = {'schema': 1, 'status': 'passed', 'release_id': state['release']['id'],
              'source_commit': state['source_commit'], 'validation_commit': state['validation_commit'],
-             'download_receipt_sha256': sha(directory / 'download-receipt.json'),
+             'download_receipt_sha256': expected_receipt_sha256,
              'original_qualification_sha256': sha(directory / 'assets/qualification.json'),
              'qualification': fresh}
     write_json(directory / 'recovery-qualification.json', proof)
@@ -192,14 +203,16 @@ def main():
     get = sub.add_parser('download')
     get.add_argument('--repository', required=True)
     get.add_argument('--tag', required=True)
-    for command in (get, sub.add_parser('qualify'), sub.add_parser('publish')):
+    check = sub.add_parser('qualify')
+    check.add_argument('--expected-receipt-sha256', required=True)
+    for command in (get, check, sub.add_parser('publish')):
         command.add_argument('--directory', type=Path, required=True)
     args = parser.parse_args()
     directory = args.directory.resolve()
     if args.command == 'download':
         download(args.repository, args.tag, directory)
     elif args.command == 'qualify':
-        qualify(directory)
+        qualify(directory, expected_receipt_sha256=args.expected_receipt_sha256)
     else:
         publish(directory)
 

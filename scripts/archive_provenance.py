@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from archive_member_map import read_archive, verify_manifest
+from archive_member_map import read_archive, stream_digest, verify_manifest
 
 
 def main():
@@ -100,9 +100,12 @@ class capture_build:
     def archive(self, archive):
         archive = Path(archive).resolve()
         if not archive.is_relative_to(self.root):
-            snapshot = self.directory / 'archives' / digest(archive.read_bytes()) / archive.name
+            source_digest = stream_digest(archive)
+            snapshot = self.directory / 'archives' / source_digest / archive.name
             snapshot.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(archive, snapshot)
+            if stream_digest(snapshot) != source_digest:
+                raise ValueError('archive changed while capturing its private snapshot')
             archive = snapshot
         records = [json.loads(path.read_text()) for path in sorted(self.records.glob('*.json'))]
         by_hash = {}
@@ -111,20 +114,22 @@ class capture_build:
                 raise ValueError('foreign compiler record in capture directory')
             by_hash.setdefault(record['object_sha256'], []).append(record)
         members = []
-        for name, payload in read_archive(archive).items():
-            matches = by_hash.get(digest(payload), [])
-            named = [record for record in matches if Path(record['object']).name == name]
-            matches = named or matches
-            identities = {(record['source'], record['declaration_class']) for record in matches}
-            if len(identities) != 1:
-                raise ValueError(f'{archive.name}:{name}: no unique captured compilation ({len(identities)})')
-            record = matches[0]
-            members.append({key: record[key] for key in
-                            ('source', 'source_sha256', 'source_name', 'declaration_class',
-                             'object_sha256', 'command_sha256')} | {'member': name, 'derived': False})
+        with read_archive(archive) as indexed:
+            for name in indexed:
+                matches = by_hash.get(indexed.member_digest(name), [])
+                named = [record for record in matches if Path(record['object']).name == name]
+                matches = named or matches
+                identities = {(record['source'], record['declaration_class']) for record in matches}
+                if len(identities) != 1:
+                    raise ValueError(f'{archive.name}:{name}: no unique captured compilation ({len(identities)})')
+                record = matches[0]
+                members.append({key: record[key] for key in
+                                ('source', 'source_sha256', 'source_name', 'declaration_class',
+                                 'object_sha256', 'command_sha256')} | {'member': name, 'derived': False})
+            archive_hash = indexed.archive_digest()
         path = archive.with_name(archive.name + '.member_manifest.json')
         write_json(path, {'version': 1, 'archive': archive.relative_to(self.root).as_posix(),
-                         'archive_sha256': digest(archive.read_bytes()), 'build_id': self.build_id,
+                         'archive_sha256': archive_hash, 'build_id': self.build_id,
                          'generator': self.generator.relative_to(self.root).as_posix(),
                          'generator_sha256': digest(self.generator.read_bytes()),
                          'capture': 'compiler-invocation-and-object-bytes', 'members': members})
@@ -145,7 +150,7 @@ def copy_archive_provenance(manifest, source_root, destination, root):
     destination, root = Path(destination).resolve(), Path(root).resolve()
     content = json.loads(manifest.read_text())
     verify_manifest(manifest, source_root, content['build_id'])
-    if digest(destination.read_bytes()) != content['archive_sha256']:
+    if stream_digest(destination) != content['archive_sha256']:
         raise ValueError('imported archive differs from the captured artifact')
     directory = root / 'provenance' / 'imports' / digest(manifest.read_bytes())[:20]
     directory.mkdir(parents=True, exist_ok=True)

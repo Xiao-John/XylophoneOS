@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Publication boundaries for recovery of already uploaded SDK bytes."""
 import copy
+import json
 import os
 from pathlib import Path
 import sys
@@ -54,6 +55,7 @@ class RecoveryTests(unittest.TestCase):
                       'source_commit': self.source, 'validation_commit': self.validator,
                       'release': recovery.release_snapshot(self.release, self.tag)}
         recovery.write_json(self.directory / 'download-receipt.json', self.state)
+        self.receipt_sha256 = recovery.sha(self.directory / 'download-receipt.json')
         self.environment = patch.dict(os.environ, {'GITHUB_SHA': self.validator}, clear=True)
         self.environment.start()
 
@@ -62,13 +64,52 @@ class RecoveryTests(unittest.TestCase):
         self.temp.cleanup()
 
     def proof(self):
-        with patch.object(recovery, 'qualify_archive', return_value=(self.package, self.qualification)), \
+        with patch.object(recovery, 'qualify_archive', return_value=(self.package, self.qualification)) as consumer, \
                 patch('builtins.print'):
-            recovery.qualify(self.directory)
+            recovery.qualify(self.directory, expected_receipt_sha256=self.receipt_sha256)
+        consumer.assert_called_once_with(self.assets,
+            expected_archive_sha256=self.package['archive']['sha256'],
+            expected_source_archive_sha256=self.package['source_archive']['sha256'],
+            expected_source_commit=self.source)
+
+    def test_forged_self_consistent_receipt_rejected_before_consumer(self):
+        state = copy.deepcopy(self.state)
+        state['repository'] = 'attacker/candidate'
+        recovery.write_json(self.directory / 'download-receipt.json', state)
+        with patch.object(recovery, 'qualify_archive') as consumer:
+            with self.assertRaisesRegex(ValueError, 'independent trust input'):
+                recovery.qualify(self.directory, expected_receipt_sha256=self.receipt_sha256)
+            consumer.assert_not_called()
+
+    def test_receipt_drift_during_consumer_rejected(self):
+        def mutate(*args, **kwargs):
+            with (self.directory / 'download-receipt.json').open('a') as stream:
+                stream.write(' ')
+            return self.package, self.qualification
+        with patch.object(recovery, 'qualify_archive', side_effect=mutate):
+            with self.assertRaisesRegex(ValueError, 'receipt changed'):
+                recovery.qualify(self.directory, expected_receipt_sha256=self.receipt_sha256)
+        self.assertFalse((self.directory / 'recovery-qualification.json').exists())
 
     def test_original_source_is_kept_when_workflow_commit_differs(self):
         self.assertNotEqual(self.source, self.validator)
         self.assertEqual(recovery.verify_downloaded(self.directory, self.state)['source_commit'], self.source)
+
+    def test_authenticated_download_prints_final_receipt_digest_for_independent_handoff(self):
+        target = self.directory / 'downloaded'
+        by_id = {str(item['id']): item['name'] for item in self.release['assets']}
+        def download_bytes(command, *, stdout, check):
+            self.assertTrue(check)
+            name = by_id[command[2].rsplit('/', 1)[1]]
+            stdout.write((self.assets / name).read_bytes())
+        with patch.object(recovery, 'gh_json', return_value=self.release), \
+                patch.object(recovery, 'tag_commit', return_value=self.source), \
+                patch.object(recovery.subprocess, 'run', side_effect=download_bytes), \
+                patch('builtins.print') as output:
+            recovery.download('example/sdk', self.tag, target)
+        receipt = json.loads(output.call_args.args[0])
+        self.assertEqual(receipt['receipt_sha256'], recovery.sha(target / 'download-receipt.json'))
+        self.assertEqual(receipt['source_commit'], self.source)
 
     def test_fresh_report_does_not_change_any_original_asset(self):
         before = {p.name: p.read_bytes() for p in self.assets.iterdir()}
@@ -82,7 +123,7 @@ class RecoveryTests(unittest.TestCase):
         with patch.dict(os.environ, {'GH_TOKEN': 'unit-test-token'}), \
                 patch.object(recovery, 'qualify_archive') as consumer:
             with self.assertRaisesRegex(ValueError, 'without a GitHub token'):
-                recovery.qualify(self.directory)
+                recovery.qualify(self.directory, expected_receipt_sha256=self.receipt_sha256)
             consumer.assert_not_called()
 
     def test_original_digest_change_is_rejected(self):

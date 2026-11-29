@@ -104,3 +104,36 @@ geometry. It does not hash or claim to publish the multi-TiB logical image.
 
 No real ECS host, UEFI, relocation, private Pumpkin partition support or FAT32
 file above 4 GiB is claimed. The existing frozen F01/F02 reports are unchanged.
+
+## Shared-window correction after combined Virtio timeout
+
+The first combined source `259b4b96` (equivalent public production source
+`609aef3112b8250e5a8baa1b5fe2927b7c696234`) verified its complete 40 MiB +
+333-byte pinned source but exceeded the unchanged 900-second installation
+wait. Its failed report and original disk/log bindings remain in the separate
+first combined evidence. The earlier ATA qualification above retains its
+original scope; it does not qualify that failed combined Virtio run.
+
+Source-only correction `2113b9c002022c6f354788bf1269f24cbc85c02d`, tree
+`d92fdab23852368a10e25c33c7384f6cd5bb556b`, is based on F03 publication
+preparation `3fb97f44`. It changes `boot_payload_source.hpp` and `file_ui.cpp`
+to share `min(request_data_size, response_data_size) / 512 * 512`, currently
+3584 bytes, and adds the actual production-reader regression in
+`tests/fixtures/boot_payload_source.cpp`. This avoids splitting each former
+3800-byte installation request into a 3798-byte read and a second 2-byte read.
+The source pin, complete hash, arbitrary final short block, short-read loop and
+staged commit/abort behavior are unchanged; no ABI or guest runner changes.
+
+The ordinary and UBSan host fixtures both passed over 41,943,373 deterministic
+bytes. Each hash/copy pass recorded 11,703 single-read windows with a 3405-byte
+tail, complete byte/digest agreement and a larger unaligned read; the prior
+short-read and rejection tests also passed. All nine boot-disk host tests
+passed. The exact commands, host tools, source blobs and verbatim logs are
+published in [the shared-window host report](../reports/f03_stream_window_20261129/README.md).
+The calculated copy data RPC count changes from 33,113 to 23,406; this is not
+a measured guest throughput result and excludes other operations and retries.
+
+Fresh target systems and the original 40 MiB + 333-byte, 900-second guest gate
+are required for the repaired combined candidate. Their outcomes will be
+recorded separately after execution. This host correction does not relabel
+the earlier timeout or claim a new guest pass.

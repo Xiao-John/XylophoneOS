@@ -27,7 +27,7 @@ i64 payload_file_read(void*, u32 handle, u64 offset, void* output, u32 count) {
 }
 i64 payload_close(void*, u32 handle) { return client.close(handle); }
 u8 image_buffer[24576];
-u8 dash_buffer[file::request_data_size];
+u8 dash_buffer[user::boot_payload::read_chunk];
 u8 editor_buffer[8192];
 u32 editor_length;
 constexpr u32 max_staged_packages = 16;

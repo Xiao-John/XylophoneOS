@@ -21,7 +21,7 @@ SCOPE = 'explicit_task_capacity_supervisor_v1'
 
 def native_payload(sdk):
     result = terminal_native_payload(sdk)
-    for name in ('crt0_libc.o', 'lib/libc.a', 'lib/libm.a'):
+    for name in ('lib/libc.a', 'lib/libm.a'):
         result[name] = sha(relative_file(sdk, name))
     return result
 
@@ -83,7 +83,7 @@ def main():
         binary = out / 'task_capacity.elf'
         command = [tool('g++'), *X86_FLAGS, '-nostdlib', '-static', '-no-pie',
                    '-Wl,--gc-sections,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096',
-                   '-T', str(sdk / 'user.ld'), str(sdk / 'crt0_libc.o'), *map(str, objects),
+                   '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), *map(str, objects),
                    '-Wl,--start-group', str(sdk / 'lib/libxos.a'), str(sdk / 'lib/libxos_loader.a'),
                    '-L', str(sdk / 'lib'), '-lc', '-lm', '-lgcc', '-Wl,--end-group', '-o', str(binary)]
         commands.append(command); subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT)
@@ -99,6 +99,6 @@ def main():
         'native_payload': payload, 'native_payload_sha256': payload_digest(payload),
         'loaded_image_layout': runtime_layout(binary), 'toolchain': audit(),
         'commands': commands, 'artifacts': {binary.name: sha(binary)}, 'guest': 'not_run',
-        'profile': 'native capacity supervisor; thread-core workers use only raw SDK operations'}, indent=2) + '\n')
+        'profile': 'native bootstrap capacity supervisor with raw CRT and explicit startup-v1 libc initialization; thread-core workers use only raw SDK operations'}, indent=2) + '\n')
     print(binary)
 if __name__ == '__main__': main()

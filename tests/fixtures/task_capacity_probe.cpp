@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <xos/thread_core.hpp>
 #include <xos/resource_capacity.h>
+#include <xos/libc_runtime.hpp>
 #include <fcntl.h>
 #include <errno.h>
 #include <unistd.h>
@@ -82,7 +83,16 @@ u64 worker(void* argument) {
     return 100 + index;
 }
 }
-extern "C" int xos_user_main(const startup_info*) {
+extern "C" int xos_user_main(const startup_info* startup) {
+    // The trusted bootstrap supervisor enters without a loader startup block.
+    // Describe only its existing stdio routes. libc obtains the authenticated
+    // Files channels from sys_ipc_handles; this local data grants no authority.
+    require(startup == nullptr, "bootstrap_entry");
+    const char* arguments[]{"task_capacity", nullptr};
+    const startup_info bootstrap{startup_magic, 1, sizeof(startup_info), 1, 3,
+        reinterpret_cast<u64>(arguments), {0, 1, 2}, 0};
+    const int initialized = xos_libc_init(&bootstrap);
+    require(initialized == 0, "bootstrap_libc_init", initialized);
     files(); launch_hello();
     // A completed child can still be awaiting the next reaper turn. Stabilize
     // before comparing the owned object counts across the expansion exercise.
@@ -138,5 +148,6 @@ extern "C" int xos_user_main(const startup_info*) {
     sdk::print(" recovered_threads="); sdk::decimal(after.threads);
     sdk::print(" reserved="); sdk::decimal(after.reserved); sdk::print(" results="); sdk::decimal(after.results);
     sdk::print("\nCAPACITY_PASS process_thread_reap_reuse_and_loader\nCAPACITY_ALL_PASS\n");
+    xos_libc_finish();
     return 0;
 }

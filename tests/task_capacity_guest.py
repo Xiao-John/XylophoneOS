@@ -98,8 +98,11 @@ def main():
                 [str(executable), '--version'], text=True, timeout=10))
             guest.expect(b'xos64> ', timeout=90)
             send_bytes(guest, b'run\r')
-            result = guest.expect_any((b'CAPACITY_ALL_PASS', b'CAPACITY_FAIL'), timeout=240)
-            require(result == b'CAPACITY_ALL_PASS', 'Capacity program rejected a real guest operation')
+            result = guest.expect_any((b'CAPACITY_ALL_PASS', b'CAPACITY_FAIL',
+                                       b'[task] event=reclaimed pid=7 ',
+                                       b'[task] event=fault pid=7 '), timeout=240)
+            require(result == b'CAPACITY_ALL_PASS',
+                    'Capacity supervisor failed before completion: ' + result.decode())
             guest.expect(b'[task] event=reclaimed pid=7 ', timeout=30)
             pump(guest, 0.2)
             report['observed'] = check_serial(bytes(guest.output), manifest['build_id'], capacities['descriptors'])

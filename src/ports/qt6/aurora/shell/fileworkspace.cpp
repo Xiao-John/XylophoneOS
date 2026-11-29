@@ -574,17 +574,19 @@ bool FileDragBroker::eventFilter(QObject *object,QEvent *event){
     if(event->type()==QEvent::MouseButtonRelease && m_dragging){auto *mouse=static_cast<QMouseEvent*>(event);if(mouse->button()!=Qt::LeftButton)return false;
         auto *hit=QApplication::widgetAt(mouse->globalPosition().toPoint());
         const auto source=m_source;const auto offer=m_offer;
-        if (source && source->desktop && hit && (source==hit || source->isAncestorOf(hit)) &&
-            !source->itemAt(source->viewport()->mapFromGlobal(mouse->globalPosition().toPoint()))) {
-            source->placeSelection(mouse->globalPosition().toPoint());
-            cancel(); return true;
-        }
+        // QWidget hit testing cannot see another process's window. Check the
+        // compositor's physical drop route before treating it as desktop space.
 #ifdef __XOS__
         if(m_nativeDrag) {
             const auto routed=xos_file_drag_status(source->window()->windowHandle());
             if(routed!=0) {m_nativeDrag=false;cancel();return true;}
         }
 #endif
+        if (source && source->desktop && hit && (source==hit || source->isAncestorOf(hit)) &&
+            !source->itemAt(source->viewport()->mapFromGlobal(mouse->globalPosition().toPoint()))) {
+            source->placeSelection(mouse->globalPosition().toPoint());
+            cancel(); return true;
+        }
         cancel();
         const QPoint point=mouse->globalPosition().toPoint();
         receiveOffer(offer,point,mouse->modifiers()&Qt::ControlModifier);

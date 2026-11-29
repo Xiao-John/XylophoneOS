@@ -21,6 +21,8 @@ from verify_gcc_shared_source import read_lock as gcc_lock, verify_source as ver
 from xypm_sdk_profile import inspect_sdk, metadata_snapshot, relative_file
 from dynamic_artifacts import write_note
 from build_glibc_terminal_support import input_paths as native_input_paths
+from resource_capacity_manifest import (copy_resource_profile, resource_capacity_manifest_entry,
+                                        resource_options_from_manifest, write_resource_profile)
 
 
 # This is the existing native _dl_sysdep_start composition. The official
@@ -42,6 +44,17 @@ PUBLIC_NATIVE_SOURCES = NATIVE_SOURCES + (
     'src/user/loader/dynamic/closure.cpp', 'src/user/loader/dynamic/authority.cpp',
     'src/user/loader/dynamic/startup.cpp',
     'src/user/loader/dynamic/spawn.cpp', 'src/user/loader/dynamic/rtld_control.cpp')
+
+
+def stage_resource_profile(metadata, sysroot, include_root):
+    """Bind a GNU rebuild to the complete policy exported by its selected SDK."""
+    options = resource_options_from_manifest(metadata.get('resource_capacity'))
+    profile = write_resource_profile(include_root, **options)
+    installed = relative_file(sysroot, 'usr/include/xos/resource_profile.h')
+    if installed.read_bytes() != profile.read_bytes():
+        raise ValueError('C SDK resource profile differs from its manifest')
+    return {'resource_capacity': resource_capacity_manifest_entry(**options),
+            'resource_profile_sha256': sha(profile)}
 
 
 def extract_pic_crt_source(archive, verified, destination):
@@ -117,7 +130,7 @@ def main():
         'build_glibc_shared_runtime.py', 'build_glibc_shared_gcc.py', 'build_glibc_sdk.py',
         'verify_glibc_source.py', 'verify_gcc_shared_source.py', 'glibc_g1_probe.py',
         'xypm_sdk_profile.py', 'xos_app.py', 'xypm_format.py', 'archive_member_map.py',
-        'dynamic_artifacts.py', 'build_glibc_terminal_support.py')]
+        'dynamic_artifacts.py', 'build_glibc_terminal_support.py', 'resource_capacity_manifest.py')]
     recipe_paths += [ROOT / 'src/ports/gcc/shared_source_auth.json', ROOT / 'src/ports/gcc/source_lock.json']
     recipe_inputs = {path: sha(path) for path in recipe_paths}
     port_inputs = {path: sha(path) for path in PORT.rglob('*') if path.is_file()}
@@ -185,6 +198,9 @@ def main():
         for patch in sorted((PORT / 'patches').glob('*.patch')):
             run('patch-' + patch.stem, ['patch', '-p1', '-i', patch], source)
         shutil.copytree(PORT / 'sysdeps', source / 'sysdeps', dirs_exist_ok=True)
+        # GNU libc and the native PIC adapter must use every selected SDK
+        # budget, including nondefault VMA counts, throughout this rebuild.
+        report.update(stage_resource_profile(metadata, sdk / 'sysroot', source / 'sysdeps/xos'))
         # GNU's lib pass also builds its hosted audit utility module. The
         # native startup profile explicitly rejects audit; it has no host
         # CRT and does not distribute that utility. Give this one output a
@@ -241,6 +257,7 @@ def main():
                     if destination.exists() and destination.read_bytes() != path.read_bytes():
                         raise ValueError('conflicting native support header')
                     shutil.copyfile(path, destination)
+        copy_resource_profile(sdk / 'sysroot/usr/include', native / 'include')
         # Receipts are data, never a source of executable command lines.
         flags = [tools['g++']['path'], '--sysroot=' + str(sdk / 'sysroot'), '-std=gnu++20',
                  '-O2', '-g', '-mno-red-zone', '-fPIC', '-fno-omit-frame-pointer', '-ffreestanding',

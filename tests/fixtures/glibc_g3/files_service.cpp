@@ -76,6 +76,7 @@ extern "C" void* xos_capacity_test_calloc(size_t count, size_t size) {
 struct glibc_capacity_runtime {
     static long open(const char* p, int f) { return __xos_file_open(p, f); }
     static long close(int fd) { return __xos_file_close(fd); }
+    static long remove(const char* path) { return __xos_file_path_op(path, static_cast<int>(xos::file::op::remove)); }
     static long write(int fd, const void* p, size_t n) { return __xos_file_write(fd, p, n); }
     static long read(int fd, void* p, size_t n) { return __xos_file_read(fd, p, n); }
     static long seek(int fd, long n) { return __xos_file_seek(fd, n, SEEK_SET); }

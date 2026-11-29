@@ -1,0 +1,195 @@
+{
+  "status": "passed",
+  "scope": "profile headers and production libc limits",
+  "guest": "not_run_by_this_runner",
+  "sources": {
+    "tests/descriptor_profile_host.py": "59b67ec7b8c6de45249e797c349ab695a29939ba2f910e151f68399983ca778a",
+    "tests/fixtures/file_semantics/descriptor_queries.c": "1ed227776c5b459fe30f6e45e9b9429407b55113216ff52d44787f26af1e5519",
+    "tests/fixtures/glibc_g3/host_aliases.h": "1e0f469d53f9a8a3ecde19b2088993cda051453bd7c8a677a519e0746c6903c0",
+    "scripts/resource_capacity_manifest.py": "8cae4af410dbddac7a691ce7381ed22c1666144dccf12db568e7699c2fd3208c",
+    "src/shared/include/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/ports/glibc/sysdeps/xos/getrlimit.c": "38da2e39ffd8254b04b91f0457c9212260448b608d89dad3011325df06dc18cf",
+    "src/ports/glibc/sysdeps/xos/getdtsz.c": "5d74e3bf9c28d01c4cdd29cf9784ff8ffdc63c1f5b5ba1f0fac2caf3b8f3723b",
+    "src/ports/glibc/sysdeps/xos/xos_file_limits.h": "df1ef5c68c7c927df165e50d295df83c1e2c65d9470d15cc9e535b7902fa2fba",
+    "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/ports/glibc/sysdeps/xos/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27"
+  },
+  "profiles": [
+    {
+      "capacity": 32,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 32,
+        "open_descriptions_per_process": 32,
+        "file_handles_per_session": 32,
+        "file_sessions": 64,
+        "file_descriptions_system": 128,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "9f18e9ab290fafa7de6610803da3fb4005ce91054b66b43111a820b35e17fac0",
+      "output": "FD_QUERY_PASS descriptors=32 file_objects=256 checks=10\n"
+    },
+    {
+      "capacity": 256,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 256,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6",
+      "output": "FD_QUERY_PASS descriptors=256 file_objects=256 checks=10\n"
+    },
+    {
+      "capacity": 512,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "f35b47971e9d45551a35d828ec50ed6034ff16d7d240eb32eef3622abe8cf9fa",
+      "output": "FD_QUERY_PASS descriptors=512 file_objects=512 checks=10\n"
+    }
+  ],
+  "invalid_profiles_rejected": [
+    0,
+    31,
+    33,
+    513,
+    -32,
+    true,
+    "512"
+  ],
+  "default_descriptors": 256
+}

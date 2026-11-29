@@ -1,0 +1,457 @@
+{
+  "status": "passed",
+  "scope": "mixed FD/VMA SDK staging and production consumers",
+  "guest": "not_run",
+  "gnu_build": "not_run",
+  "native_build": "header_staging_only",
+  "sources": {
+    "tests/resource_profile_integration_host.py": "ff400cde99cadc6351ab1528d2c2417c44b7e1c6a2aac21da4ecdc5af54ee349",
+    "scripts/resource_capacity_manifest.py": "8cae4af410dbddac7a691ce7381ed22c1666144dccf12db568e7699c2fd3208c",
+    "scripts/build.py": "efd5d6c43cba4a3ef880db71e0e840dc98f2e9bf631bc804aae75e5d0fd326be",
+    "scripts/user_build.py": "a11576b4ebc54640c90008b3a85cce147f0309c3926dac774d218c4d32c0851b",
+    "scripts/build_threading_sdk.py": "6ba3a22fd56b856a14e9a935268c2d10ff187b8ec0f593baa97d28cb5f04fb08",
+    "scripts/build_glibc_sdk.py": "2fffe76808177f9e6821ff385a70e26e4f6beda48b62478787fe5da025e6c3c6",
+    "scripts/build_glibc_shared_runtime.py": "6dfa4fde0629ed6a05f69fe196455e096e917c2e0dd6e03b169d7d3aa725942a",
+    "scripts/build_glibc_terminal_support.py": "b1417ee4cd29869c76f8ed1d00e6c6d9162a705d1d3b1c7e94a198fe42a318b0",
+    "src/kernel/core/vm_areas.hpp": "7241e5db5ca8167ea81e26b8d98725142a82c58462eaa02f15405a42556ceeb6",
+    "src/kernel/core/anonymous_reservations.hpp": "bddc74713aa7475ab7b198becd4a9ae444bdf836fa3455cb495762e642f1b02d",
+    "src/ports/glibc/sysdeps/xos/getrlimit.c": "38da2e39ffd8254b04b91f0457c9212260448b608d89dad3011325df06dc18cf",
+    "src/ports/glibc/sysdeps/xos/getdtsz.c": "5d74e3bf9c28d01c4cdd29cf9784ff8ffdc63c1f5b5ba1f0fac2caf3b8f3723b",
+    "src/ports/glibc/sysdeps/xos/xos_file_limits.h": "df1ef5c68c7c927df165e50d295df83c1e2c65d9470d15cc9e535b7902fa2fba",
+    "tests/fixtures/file_semantics/descriptor_queries.c": "1ed227776c5b459fe30f6e45e9b9429407b55113216ff52d44787f26af1e5519",
+    "tests/fixtures/glibc_g3/host_aliases.h": "1e0f469d53f9a8a3ecde19b2088993cda051453bd7c8a677a519e0746c6903c0",
+    "tests/fixtures/foundation_memory/vma_capacity.cpp": "1e5a6ec4b1064cf4385e7b8ed70f27ed88efda39e2313a6b2edacfeeabc1b859",
+    "src/shared/include/xos/abi_types.hpp": "2a417532cbdafc1d7545064ef78fe692b07ab0ec430f44367d779415fdc48478",
+    "src/shared/include/xos/audio_abi.hpp": "6b9e27332b5163d2eceb9e364581a80f74be098c8b47711f7b577f7e9b4b901d",
+    "src/shared/include/xos/catalog_abi.hpp": "334e1473a39983a0f2d5cc521d5ce5d01dddaf1e26e0e4473dd440dafd3221b4",
+    "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "src/shared/include/xos/display_abi.hpp": "cb68448ca2d8d72622698a1e95441ae665a25e484a8abdcb94f29036378e1622",
+    "src/shared/include/xos/dynamic_abi.hpp": "01db9fe156a0276bd479a5b48b309933a78669a66b0d8d4f5e9949e8f0ada1d8",
+    "src/shared/include/xos/dynamic_startup_abi.h": "a3f1bd01da4ba1f7513fe867a1353397f16d77aa45b260ced4309b763a3b3a31",
+    "src/shared/include/xos/file_abi.hpp": "ce10d3a6989905e45527c6d9bd8e68b41ce277d92171d0de5973ab498f278e94",
+    "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
+    "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
+    "src/shared/include/xos/interactium_control_abi.hpp": "7887ff3c3d42df9d965e85effd2768691cea44718f6a86e93d591f5d7fde965d",
+    "src/shared/include/xos/ipc_v1_abi.hpp": "81c04da3d507d78ad79003e7fa7cd2a854c7dbc4158f35338ac721c2a74e65d5",
+    "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
+    "src/shared/include/xos/net_abi.hpp": "14e0baf22c2de09588c8924b07a05a7b6095fc4db0b9d408405efbaa18cd819e",
+    "src/shared/include/xos/net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476",
+    "src/shared/include/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+    "src/shared/include/xos/observation_service_abi.hpp": "0c832f6eba5fed6871bbc3e652cda743ef5548f1a0aadaa77c1b58e00bb09fed",
+    "src/shared/include/xos/process_abi.hpp": "97753af4202ae0a4686c386cf20f039270206eab21dd2b39cb6544d74f240e18",
+    "src/shared/include/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+    "src/shared/include/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/shared/include/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+    "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/shared/include/xos/terminal_abi.hpp": "ed6087dda8d402f1ea36f5fadd36b97d9e3ce759d234479ec1c0ff36593607c7",
+    "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+    "src/shared/include/xos/vm_abi.hpp": "499a25b28405118de485b258547267b1c082bac153a1c0c4dabc77595485fd55",
+    "src/ports/glibc/sysdeps/xos/xos/resource.h": "d86e01e39ccd932cebb48fad892b68a80c59ef4248d6a8d510c4c612c8f52732",
+    "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/ports/glibc/sysdeps/xos/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+    "src/ports/glibc/sysdeps/xos/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/ports/glibc/sysdeps/xos/xos/sleep.h": "4749c44fa159c436892becee78f9731e30c3bf3ac86f23b8d0fa9bce81019377",
+    "src/ports/glibc/sysdeps/xos/xos/thread.h": "5b0b35f9c03940386008d49d78d048dcc73f883b8d57c045e8bac3f3d5cf2479",
+    "src/ports/glibc/sysdeps/xos/xos/vm.h": "0f34a50a9d537eb4d167ed3159749cf7a7aacedfc6d05c281aaf47033f516b24"
+  },
+  "results": [
+    {
+      "name": "descriptor_positional_compatibility",
+      "status": "passed"
+    },
+    {
+      "name": "gnu_and_native_overlay_preserve_all_budgets",
+      "status": "passed"
+    },
+    {
+      "name": "ordinary_native_builder_real_header_staging",
+      "status": "passed"
+    },
+    {
+      "name": "mixed_libc_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "mixed_libc_queries",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "mixed_vma_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "mixed_vma",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "mixed_vma_sanitized_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "mixed_vma_sanitized",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "conflict_xos_descriptor_capacity",
+      "status": "passed",
+      "returncode": 1
+    },
+    {
+      "name": "conflict_xos_file_object_capacity",
+      "status": "passed",
+      "returncode": 1
+    },
+    {
+      "name": "conflict_xos_vma_anonymous_capacity",
+      "status": "passed",
+      "returncode": 1
+    },
+    {
+      "name": "conflict_xos_vma_other_capacity",
+      "status": "passed",
+      "returncode": 1
+    },
+    {
+      "name": "manifest_mismatch_descriptors",
+      "status": "passed"
+    },
+    {
+      "name": "manifest_mismatch_file_handles_per_session",
+      "status": "passed"
+    },
+    {
+      "name": "manifest_mismatch_file_objects_system",
+      "status": "passed"
+    },
+    {
+      "name": "missing_manifest_anonymous_fragments",
+      "status": "passed"
+    },
+    {
+      "name": "missing_manifest_other_fragments",
+      "status": "passed"
+    },
+    {
+      "name": "missing_sdk_profile",
+      "status": "passed"
+    },
+    {
+      "name": "sdk_header_manifest_mismatch",
+      "status": "passed"
+    },
+    {
+      "name": "build--descriptor-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build--vma-anonymous-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build--vma-other-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_glibc_sdk--descriptor-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_glibc_sdk--vma-anonymous-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_glibc_sdk--vma-other-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_threading_sdk--descriptor-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_threading_sdk--vma-anonymous-capacity",
+      "status": "passed",
+      "returncode": 2
+    },
+    {
+      "name": "build_threading_sdk--vma-other-capacity",
+      "status": "passed",
+      "returncode": 2
+    }
+  ],
+  "commands": [
+    {
+      "name": "mixed_libc_compile",
+      "argv": [
+        "cc",
+        "-std=c11",
+        "-D_GNU_SOURCE",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-D__getrlimit=xos_test_getrlimit",
+        "-D__getdtablesize=xos_test_getdtablesize",
+        "-include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/glibc_g3/host_aliases.h",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/gnu_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/ports/glibc/sysdeps/xos",
+        "${XOS_SOURCE_ROOT}/src/ports/glibc/sysdeps/xos/getrlimit.c",
+        "${XOS_SOURCE_ROOT}/src/ports/glibc/sysdeps/xos/getdtsz.c",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_queries.c",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/queries"
+      ]
+    },
+    {
+      "name": "mixed_libc_queries",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/queries"
+      ]
+    },
+    {
+      "name": "mixed_vma_compile",
+      "argv": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-I",
+        "${XOS_SOURCE_ROOT}",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/mixed_vma"
+      ]
+    },
+    {
+      "name": "mixed_vma",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/mixed_vma"
+      ]
+    },
+    {
+      "name": "mixed_vma_sanitized_compile",
+      "argv": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-I",
+        "${XOS_SOURCE_ROOT}",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/mixed_vma_sanitized"
+      ]
+    },
+    {
+      "name": "mixed_vma_sanitized",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/mixed_vma_sanitized"
+      ]
+    },
+    {
+      "name": "conflict_xos_descriptor_capacity",
+      "argv": [
+        "cc",
+        "-std=c11",
+        "-fsyntax-only",
+        "-DXOS_DESCRIPTOR_CAPACITY=32",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/profile.c"
+      ]
+    },
+    {
+      "name": "conflict_xos_file_object_capacity",
+      "argv": [
+        "cc",
+        "-std=c11",
+        "-fsyntax-only",
+        "-DXOS_FILE_OBJECT_CAPACITY=32",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/profile.c"
+      ]
+    },
+    {
+      "name": "conflict_xos_vma_anonymous_capacity",
+      "argv": [
+        "cc",
+        "-std=c11",
+        "-fsyntax-only",
+        "-DXOS_VMA_ANONYMOUS_CAPACITY=32",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/profile.c"
+      ]
+    },
+    {
+      "name": "conflict_xos_vma_other_capacity",
+      "argv": [
+        "cc",
+        "-std=c11",
+        "-fsyntax-only",
+        "-DXOS_VMA_OTHER_CAPACITY=32",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/profile.c"
+      ]
+    },
+    {
+      "name": "build--descriptor-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build.py",
+        "--descriptor-capacity",
+        "33"
+      ]
+    },
+    {
+      "name": "build--vma-anonymous-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build.py",
+        "--vma-anonymous-capacity",
+        "31"
+      ]
+    },
+    {
+      "name": "build--vma-other-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build.py",
+        "--vma-other-capacity",
+        "4097"
+      ]
+    },
+    {
+      "name": "build_glibc_sdk--descriptor-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_glibc_sdk.py",
+        "--archive",
+        "absent",
+        "--output",
+        "absent_output",
+        "--descriptor-capacity",
+        "33"
+      ]
+    },
+    {
+      "name": "build_glibc_sdk--vma-anonymous-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_glibc_sdk.py",
+        "--archive",
+        "absent",
+        "--output",
+        "absent_output",
+        "--vma-anonymous-capacity",
+        "31"
+      ]
+    },
+    {
+      "name": "build_glibc_sdk--vma-other-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_glibc_sdk.py",
+        "--archive",
+        "absent",
+        "--output",
+        "absent_output",
+        "--vma-other-capacity",
+        "4097"
+      ]
+    },
+    {
+      "name": "build_threading_sdk--descriptor-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_threading_sdk.py",
+        "--newlib-prefix",
+        "absent",
+        "--descriptor-capacity",
+        "33"
+      ]
+    },
+    {
+      "name": "build_threading_sdk--vma-anonymous-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_threading_sdk.py",
+        "--newlib-prefix",
+        "absent",
+        "--vma-anonymous-capacity",
+        "31"
+      ]
+    },
+    {
+      "name": "build_threading_sdk--vma-other-capacity",
+      "argv": [
+        "${XOS_PYTHON}",
+        "${XOS_SOURCE_ROOT}/scripts/build_threading_sdk.py",
+        "--newlib-prefix",
+        "absent",
+        "--vma-other-capacity",
+        "4097"
+      ]
+    }
+  ],
+  "tools": {
+    "cc": {
+      "version": "cc (Debian 14.2.0-19) 14.2.0",
+      "sha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f"
+    },
+    "cxx": {
+      "version": "c++ (Debian 14.2.0-19) 14.2.0",
+      "sha256": "6b3696e4dcb85e1c949c732a02befa50e3983ecf94ce7e8e58d9d503b954b79d"
+    }
+  }
+}

@@ -122,6 +122,9 @@ def main():
     (share / "samples").mkdir()
     shutil.copyfile(HERE / "samples/sample.txt", share / "samples/sample.txt")
 
+    revision = int(os.environ.get("XOS_PACKAGE_REVISION", "0"))
+    if not 0 <= revision <= 0xffffffff:
+        raise ValueError("package revision out of range")
     package = port["package"]["id"]
     license_dir = tree / f"usr/share/licenses/{package}"
     license_dir.mkdir(parents=True)
@@ -162,7 +165,7 @@ def main():
         "format_version": 1,
         "package_id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
+        "revision": revision,
         "status": "cross_built_guest_not_run",
         "recipe_sha256": sha256(HERE / "build.py"),
         "sdk": provenance["build"],
@@ -192,7 +195,7 @@ def main():
         "format_version": 1,
         "id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
+        "revision": revision,
         "target_profile": glibc.profile["id"] if glibc else port["package"]["target_profile"],
         "required_features": ["stdio", "heap", "file_io", "threads"],
         "runtime_dependencies": [],

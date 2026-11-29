@@ -70,7 +70,7 @@ class ReleaseTests(unittest.TestCase):
             with patch.object(release, 'oras', return_value=b'') as oras, \
                     patch.object(release, 'anonymous_manifest', return_value=manifest):
                 release.promote(args)
-                self.assertEqual(sum(call.args[0] == 'tag' for call in oras.call_args_list), 4)
+                self.assertEqual(sum(call.args[0] == 'tag' for call in oras.call_args_list), 8)
 
 
 if __name__ == '__main__':

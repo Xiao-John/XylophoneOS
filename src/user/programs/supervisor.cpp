@@ -866,17 +866,41 @@ void install_public_package(const char* name) {
     constexpr char suffix[] = "/package.xpk";
     for (usize i = 0; i < sizeof suffix; ++i) payload[offset + i] = suffix[i];
     constexpr char installer[] = "/usr/bin/xypm";
+    const bool discover = !package->xpk[0];
+    char expected_id[52] = "thirdparty.";
+    usize id_offset = sizeof("thirdparty.") - 1;
+    for (usize i = 0; name[i]; ++i) expected_id[id_offset++] = name[i];
+    expected_id[id_offset] = '\0';
     const char* fetch[] = {installer, "ghcr-fetch", service, registry_ip, blob_ip,
                            "/etc/xypm-ca.bin", ca_generation, ca_sha256,
-                           package->repository, package->manifest, directory};
+                           package->repository, package->manifest, directory, expected_id};
     execution::launch_diagnostic diagnostic{};
     spawn_options options{};
     options.environment = kChildPath;
     options.environment_count = 1;
-    const auto child = execution::spawn_file_diagnosed(installer, 11, fetch, options, diagnostic);
+    pipe_handles pipe{};
+    if (discover) {
+        if (syscall(sys_pipe_create, reinterpret_cast<u64>(&pipe)) != 0) {
+            print("xypm: digest pipe unavailable\n");
+            return;
+        }
+        options.stdio[1] = pipe.write_token;
+    }
+    const auto child = execution::spawn_file_diagnosed(installer, discover ? 12 : 11, fetch, options, diagnostic);
+    if (discover) (void)syscall(sys_pipe_close, pipe.write_token);
     process_status outcome{};
-    if (child <= 0 || wait(static_cast<u64>(child), outcome) != 0 ||
-        outcome.outcome != process_outcome::exited || outcome.code != 0) {
+    const bool fetched = child > 0 && wait(static_cast<u64>(child), outcome) == 0 &&
+                         outcome.outcome == process_outcome::exited && outcome.code == 0;
+    char digest[65]{};
+    bool valid_receipt = true;
+    if (discover) {
+        valid_receipt = fetched && syscall(sys_pipe_read, pipe.read_token, reinterpret_cast<u64>(digest), 64) == 64;
+        (void)syscall(sys_pipe_close, pipe.read_token);
+        for (usize i = 0; valid_receipt && i < 64; ++i) {
+            valid_receipt = (digest[i] >= '0' && digest[i] <= '9') || (digest[i] >= 'a' && digest[i] <= 'f');
+        }
+    }
+    if (!fetched || !valid_receipt) {
         print("xypm: verified download failed\n");
         return;
     }
@@ -887,7 +911,7 @@ void install_public_package(const char* name) {
     if (!network_service_pid && audio_stopped == 0) {
         char action[] = "ensure", sha_option[] = "--sha256";
         char* install[] = {const_cast<char*>(installer), action, payload, sha_option,
-                           const_cast<char*>(package->xpk)};
+                           discover ? digest : const_cast<char*>(package->xpk)};
         installed = maintenance_run(5, install, false);
     }
     process_guard_info gate{};

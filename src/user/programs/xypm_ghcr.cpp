@@ -143,18 +143,20 @@ bool decode_manifest(char* blob, size_t& size) {
     return true;
 }
 
-bool verify_download(FILE* file, size_t size, const char* digest) {
+bool verify_download(FILE* file, size_t size, const char* digest, const char* package_id) {
     jmp_buf recovery;
     error_target = &recovery;
     if (setjmp(recovery)) { error_target = nullptr; return false; }
     const auto verified = verify_package(file, size);
     error_target = nullptr;
-    return !strcmp(verified.digest, digest + 7);
+    return !strcmp(verified.digest, digest + 7) &&
+           (!package_id || !strcmp(field(verified.manifest, "id")->text, package_id));
 }
 }
 
 int xypm_ghcr_fetch(int argc, char** argv) {
-    if (argc != 10) {
+    const bool channel = argc == 11;
+    if (argc != 10 && !channel) {
         fputs("usage: xypm-ghcr NET_PID GHCR_IP BLOB_IP CA_FILE CA_GENERATION CA_SHA256 OWNER/NAME MANIFEST_DIGEST NEW_DIRECTORY\n", stderr);
         return 2;
     }
@@ -166,7 +168,9 @@ int xypm_ghcr_fetch(int argc, char** argv) {
     pin.generation = strtoull(argv[5], &end, 10);
     if (!pin.generation || *end || !parse_pin(argv[6], pin.sha256) ||
         !xos::net2::parse_ipv4(argv[2], registry_ip) || !xos::net2::parse_ipv4(argv[3], blob_ip) ||
-        !repository_name(argv[7]) || !valid_digest(argv[8]) || argv[9][0] != '/' ||
+        !repository_name(argv[7]) ||
+        (channel ? (strcmp(argv[8], "stable-glibc-four-ports-v1") || !identifier(argv[10]))
+                 : !valid_digest(argv[8])) || argv[9][0] != '/' ||
         strlen(argv[9]) > 220) return fail("invalid configuration");
     native_tls::trust_store trust;
     const auto ca_status = trust.load_file(argv[4], pin);
@@ -190,7 +194,7 @@ int xypm_ghcr_fetch(int argc, char** argv) {
                           collect, nullptr, sizeof metadata, reply, deadline);
     if (status || reply.status != 200 || !decode_token())
         return fail("GHCR anonymous token", status ? status : reply.status);
-    puts("XYP_GHCR_TOKEN_OK");
+    fputs("XYP_GHCR_TOKEN_OK\n", channel ? stderr : stdout);
 
     metadata_size = 0;
     snprintf(target.target, sizeof target.target, "/v2/%s/manifests/%s", argv[7], argv[8]);
@@ -199,7 +203,21 @@ int xypm_ghcr_fetch(int argc, char** argv) {
     char digest[72];
     size_t size = 0;
     if (status || reply.status != 200) return fail("GHCR manifest", status ? status : reply.status);
-    if (!verify_manifest_digest(argv[8])) return fail("GHCR manifest digest mismatch");
+    char resolved[72] = "sha256:";
+    if (channel) {
+        sha256 hash;
+        hash.update(metadata, metadata_size);
+        unsigned char bytes[32];
+        hash.finish(bytes);
+        hex_digest(bytes, resolved + 7);
+        metadata_size = 0;
+        snprintf(target.target, sizeof target.target, "/v2/%s/manifests/%s", argv[7], resolved);
+        status = request(service, registry_ip, trust, target, manifest_type, token,
+                         collect, nullptr, sizeof metadata, reply, deadline);
+        if (status || reply.status != 200) return fail("GHCR pinned manifest", status ? status : reply.status);
+        fprintf(stderr, "XYP_GHCR_MANIFEST %s\n", resolved);
+    }
+    if (!verify_manifest_digest(channel ? resolved : argv[8])) return fail("GHCR manifest digest mismatch");
     if (!decode_manifest(digest, size)) return fail("OCI manifest is not an XPK artifact");
 
     if (mkdir(argv[9], 0700)) return fail("create new output directory");
@@ -229,13 +247,18 @@ int xypm_ghcr_fetch(int argc, char** argv) {
                          write, file, size, reply, deadline);
     }
     if (status || reply.status != 200 || reply.body_length != size || fflush(file) ||
-        !verify_download(file, size, digest)) { discard(); return fail("download or XPK verification", status); }
+        !verify_download(file, size, digest, channel ? argv[10] : nullptr)) { discard(); return fail("download or XPK verification", status); }
     if (fclose(file) || rename(stage, output)) {
         (void)unlink(stage);
         (void)rmdir(argv[9]);
         return fail("publish verified XPK");
     }
-    printf("XYP_GHCR_VERIFIED path=%s sha256=%s\n", output, digest + 7);
+    fprintf(channel ? stderr : stdout, "XYP_GHCR_VERIFIED path=%s sha256=%s\n", output, digest + 7);
+    if (channel && xos::sdk::write(1, digest + 7, 64) != 64) {
+        (void)unlink(output);
+        (void)rmdir(argv[9]);
+        return fail("deliver verified SHA-256 to installer");
+    }
     return 0;
 }
 

@@ -14,6 +14,7 @@ from xypm_ghcr_catalog import load_catalog
 
 PORTS = ('jq', 'lua', 'lz4', 'zstd')
 PROFILE = 'xos-x86_64-glibc-four-ports-v1'
+CHANNEL = 'stable-glibc-four-ports-v1'
 XPK = 'application/vnd.xos.xpk.v1'
 MANIFEST = 'application/vnd.oci.image.manifest.v1+json'
 
@@ -102,6 +103,9 @@ def stage(args):
                                      'xpk_sha256': xpk_sha}
     (args.output / 'catalog.json').write_bytes(canonical(catalog))
     (args.output / 'versions.json').write_bytes(canonical(versions))
+    stable = {**catalog, 'packages': {name: {'repository': entry['repository'], 'channel': CHANNEL}
+                                     for name, entry in catalog['packages'].items()}}
+    (args.output / 'stable.json').write_bytes(canonical(stable))
     rules = [{'cidr': address + '/32', 'protocol': 'tcp', 'ports': [443, 443]}
              for address in sorted({catalog['registry_ip'], catalog['blob_ip']})]
     (args.output / 'network.json').write_bytes(canonical(
@@ -134,6 +138,12 @@ def promote(args):
         oras('tag', ref + '@sha256:' + pins['manifest_sha256'], tag)
         require(hashlib.sha256(anonymous_manifest(ref + ':' + tag)).hexdigest() == pins['manifest_sha256'],
                 'promoted public tag failed verification')
+    for pins in catalog['packages'].values():
+        ref = 'ghcr.io/' + pins['repository']
+        oras('tag', ref + '@sha256:' + pins['manifest_sha256'], CHANNEL)
+        require(hashlib.sha256(anonymous_manifest(ref + ':' + CHANNEL)).hexdigest() == pins['manifest_sha256'],
+                'promoted public channel failed verification')
+
 
 
 def main():

@@ -117,7 +117,8 @@ def main():
          f"-DCMAKE_TOOLCHAIN_FILE={toolchain}", "-DBUILD_SHARED_LIBS=OFF",
          "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_C_FLAGS={shlex.join(cflags)}"])
     run([cmake, "--build", str(onig_build), "--target", "onig", "-j", "4"])
-    configure = ["./configure", "--host=x86_64-elf", "--build=aarch64-apple-darwin",
+    build_triplet = subprocess.check_output(["sh", "config/config.guess"], cwd=source, text=True).strip()
+    configure = ["./configure", "--host=x86_64-elf", f"--build={build_triplet}",
                  f"--with-oniguruma={prefix}", "--disable-maintainer-mode", "--disable-docs",
                  "--disable-shared", "--enable-static", f"CC={cc}", f"CFLAGS={shlex.join(cflags)}",
                  f"LDFLAGS={shlex.join(start)}", f"LIBS={shlex.join(end)}"]
@@ -167,6 +168,9 @@ def main():
     for sample in sorted((HERE / "samples").iterdir()):
         shutil.copyfile(sample, share / "samples" / sample.name)
 
+    revision = int(os.environ.get("XOS_PACKAGE_REVISION", "0"))
+    if not 0 <= revision <= 0xffffffff:
+        raise ValueError("package revision out of range")
     package = port["package"]["id"]
     license_dir = tree / f"usr/share/licenses/{package}"
     license_dir.mkdir(parents=True)
@@ -210,7 +214,7 @@ def main():
         "format_version": 1,
         "package_id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
+        "revision": revision,
         "status": "cross_built_guest_not_run",
         "recipe_sha256": sha256(HERE / "build.py"),
         "sdk": provenance["build"],
@@ -239,7 +243,7 @@ def main():
         "format_version": 1,
         "id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
+        "revision": revision,
         "target_profile": glibc.profile["id"] if glibc else port["package"]["target_profile"],
         "required_features": ["stdio", "heap", "file_io"],
         "runtime_dependencies": [],

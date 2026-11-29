@@ -17,8 +17,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('image', 'catalog', 'profile', 'xypm', 'ca', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
+    parser.add_argument('--expected', type=Path, help='candidate pins expected through a discovery catalog')
+    parser.add_argument('--package', action='append', help='only exercise selected names')
     args = parser.parse_args()
     catalog = load_catalog(args.catalog)
+    expected = load_catalog(args.expected) if args.expected else catalog
+    names = args.package or list(catalog['packages'])
+    for name in names:
+        if name not in catalog['packages'] or name not in expected['packages']:
+            parser.error('package absent from catalogs')
+        if catalog['packages'][name]['repository'] != expected['packages'][name]['repository']:
+            parser.error('package repository differs')
     profile = json.loads(args.profile.read_bytes())
     if profile['id'] != PROFILE or sha(args.ca) != catalog['ca_sha256']:
         parser.error('profile or CA does not match the acceptance configuration')
@@ -45,11 +54,14 @@ def main():
                                qmp_enabled=False, log_dir=args.output)) as guest:
                 report['qemu'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
                 boot(guest)
-                for name, entry in catalog['packages'].items():
+                for name in names:
+                    entry = expected['packages'][name]
                     row = command(guest, 'xypm --install ' + name, b'xsh> ', timeout=1000)
                     markers = (b'XYP_GHCR_TOKEN_OK', b'XYP_GHCR_VERIFIED',
                                f"sha256={entry['xpk_sha256']}".encode(),
                                b'committed transaction cleaned', f'xypm: installed {name}\n'.encode())
+                    if 'channel' in catalog['packages'][name]:
+                        markers += (f"XYP_GHCR_MANIFEST sha256:{entry['manifest_sha256']}".encode(),)
                     if not all(marker in row for marker in markers):
                         raise AssertionError(row)
                     report['packages'][name] = {**entry, 'installed': True}

@@ -35,6 +35,7 @@ jobs:
             set -euo pipefail
             cd /work
             export XOS_RELEASE_REVISION="$1"
+            export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
             python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build
           ' xypm-build "$revision"
       - uses: actions/upload-artifact@v4

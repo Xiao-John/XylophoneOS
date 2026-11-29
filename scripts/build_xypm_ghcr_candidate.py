@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build a complete, same-profile GHCR candidate from checksum-locked inputs."""
 import argparse
-import json
 import os
 from pathlib import Path
 import shutil
@@ -12,6 +11,9 @@ import time
 from build_glibc_host_sdk import LOCK, download, load
 from release_xypm_ghcr import PORTS, PROFILE
 from xypm_format import sha_file
+
+CMAKE_ARCHIVE = 'cmake-3.31.8-linux-x86_64.tar.gz'
+CMAKE_SHA256 = '630615d8e98ac33eba7fbe472626dff5c899c85af3c024585ae109166a6909d0'
 
 
 def run(*command, **kwargs):
@@ -49,12 +51,8 @@ def inside(directory, generation):
     run('python3', 'scripts/package_tls_trust_store.py', '--pem', pem,
         '--source-sha256', sha_file(pem), '--source-url', 'https://packages.ubuntu.com/jammy/ca-certificates',
         '--generation', str(generation), '--output', bundle / 'ca.bin')
-    staged_source = directory / 'port_source.tar'
-    with staged_source.open('wb') as stream:
-        subprocess.run(['git', 'archive', 'HEAD', 'LICENSE', 'scripts', 'src/ports',
-                        'src/shared', 'src/user', 'config'], stdout=stream, check=True)
     with tarfile.open(bundle / 'sources.tar.gz', 'w:gz') as archive:
-        archive.add(staged_source, arcname='xos-source.tar')
+        archive.add(directory / 'port_source.tar', arcname='xos-source.tar')
         archive.add(sources, arcname='upstream')
         archive.add(sdk / 'glibc-2.44', arcname='glibc-2.44-patched')
     entries = sorted(bundle.iterdir())
@@ -65,6 +63,14 @@ def prepare(directory):
     directory.mkdir()
     sources = directory / 'inputs'
     sources.mkdir()
+    with (directory / 'port_source.tar').open('wb') as stream:
+        subprocess.run(['git', 'archive', 'HEAD', 'LICENSE', 'scripts', 'src/ports',
+                        'src/shared', 'src/user', 'config'], stdout=stream, check=True)
+    cmake = directory / CMAKE_ARCHIVE
+    download('https://github.com/Kitware/CMake/releases/download/v3.31.8/' + CMAKE_ARCHIVE,
+             cmake, CMAKE_SHA256)
+    with tarfile.open(cmake) as archive:
+        archive.extractall(directory, filter='data')
     locks = [Path('src/ports') / port / 'source_lock.json' for port in (*PORTS, 'lwip')]
     locks.append(Path('src/ports/jq/oniguruma.lock.json'))
     upstream = [load(lock) for lock in locks]

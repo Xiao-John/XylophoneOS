@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from build_candidate import validate_install_identity
+from install_dash import project_root
 import foundation_boot_guest as boot
 import virtio_block_guest as block
 from report_manifest_check import check_reports
@@ -94,6 +95,8 @@ class DeliveryChecks(unittest.TestCase):
                 installer = Path(arguments[arguments.index('--manifest') + 1])
                 self.assertFalse(payload.is_relative_to(output))
                 self.assertFalse(installer.is_relative_to(output))
+                self.assertTrue(payload.is_relative_to(ROOT / 'build'))
+                self.assertEqual(project_root(payload), ROOT)
                 record = json.loads(payload.read_text())
                 self.assertEqual(record['sha256'], boot.sha(Path(record['elf'])))
                 raise RuntimeError('installer builder rejected fixture')
@@ -112,6 +115,13 @@ class DeliveryChecks(unittest.TestCase):
             self.assertIn('install_build.log', manifest['files'])
             self.assertFalse((output / 'payload_manifest.json').exists())
             self.assertFalse((output / 'install_manifest.json').exists())
+
+    def test_real_builder_rejects_manifest_outside_project(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            manifest = Path(temporary) / 'payload_manifest.json'
+            manifest.write_text('{}')
+            with self.assertRaisesRegex(SystemExit, 'cannot locate project root'):
+                project_root(manifest)
 
     def test_block_guest_and_cleanup_failures_keep_raw_logs(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -103,9 +103,11 @@ def main():
             stream.seek(-257, 2)
             stream.write(bytes(range(256)) + b'!')
         iso = output / 'large.iso'
-        # These are the install builder's protocol inputs/outputs, not report
-        # leaves. The final ISO and payload are covered once by the root index.
-        with tempfile.TemporaryDirectory(prefix='xos_boot_inputs_') as temporary:
+        # The builder locates the project by walking up from its input manifest.
+        # Keep protocol inputs/outputs below the project, outside report leaves.
+        input_root = ROOT / 'build'
+        input_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='xos_boot_inputs_', dir=input_root) as temporary:
             work = Path(temporary)
             payload_manifest = work / 'payload_manifest.json'
             payload_manifest.write_text(json.dumps({'elf': str(payload), 'sha256': sha(payload)}))

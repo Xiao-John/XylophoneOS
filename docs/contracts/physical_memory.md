@@ -7,8 +7,15 @@ validation stay in the loader; no E820/UEFI structure enters the generic allocat
 A page is eligible only inside a wholly page-aligned `usable` interval. Low loader
 RAM, the complete kernel memory image (including BSS/bootstrap tables), the boot
 payload, and allocator metadata are reserved before publishing free pages.
-Overlapping or overflowing regions fail closed. Holes, ACPI memory, bad memory,
-and firmware reservations never become allocations.
+The BIOS loader canonicalizes translated firmware entries before destination
+admission: it sorts interval boundaries, subtracts every nonusable overlap from
+usable RAM, merges adjacent equal kinds and leaves holes absent. Conflicting
+nonusable types use the larger normalized kind (bad, NVS, reclaim, reserved),
+which never makes a reserved page usable. Raw maps and the canonical result each
+have a 64-record budget; an output split exceeding that budget fails before any
+kernel/module write. Zero lengths, invalid attributes/types and 64-bit endpoint
+overflow fail closed. The kernel still rejects noncanonical overlapping input.
+Holes, ACPI memory, bad memory, and firmware reservations never become allocations.
 
 The current x86-64 profile has a **64 GiB physical-address budget**, intersected
 with CPUID physical-address width. This is an implementation budget, not firmware
@@ -74,6 +81,12 @@ bound. BAR authorization and device reset-before-release remain separate device
 contracts; the allocator does not grant device authority.
 
 ## Verification
+
+`tests/firmware_memory_map_guest.py` executes the shared production real-mode
+normalizer in QEMU, including unsorted/duplicate maps, nested nonusable overlays,
+4 GiB carries, sparse high RAM, the last representable endpoint and both record
+budgets. Its reference checks the complete canonical interval list; it does not
+substitute a C++ model for the assembly that the three BIOS loaders call.
 
 `tests/foundation_memory_host.py` runs the production allocator against a sparse
 host RAM fixture and walks the production direct-map tables. Cases cover memory

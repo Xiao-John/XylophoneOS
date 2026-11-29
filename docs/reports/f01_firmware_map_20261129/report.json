@@ -1,0 +1,561 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "scope": "production_real_mode_firmware_map",
+  "base_commit": "3c5ffdfa5fa48499618962b728dfd6a0d7e97cb8",
+  "source_files": {
+    "src/boot/x86/memory_map.inc": "0caa1f811b8679d27662288f5c6f411753573ef2d18d3954b6b9018fad11d8c6",
+    "src/boot/x86/kernel_loader.asm": "b5bff939594e24d87e6d088a47aaa4205bcc32c868614ae41408bffee6a2ba02",
+    "src/boot/x86/kernel_loader_iso.asm": "79d83ee2528e9a3eb2aef48ffe1e1059c87c87fccbb1b2a47e0dbb2b9c9a5504",
+    "src/boot/x86/kernel_loader_iso_file.asm": "75904ddd2f952e1989c48a577121b366f8196ca260c588b6e82a99b43276c170",
+    "tests/firmware_memory_map_guest.py": "08d7a3a621490935ef6aa0cfbe3d34b0c577dbcba631bb175bb8ecdf6a9e8f54"
+  },
+  "tools": {
+    "nasm": "NASM version 3.02 compiled on Jun 29 2026",
+    "qemu": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "images": [
+    {
+      "name": "normalizer_000.img",
+      "sha256": "3aee3b6d581250237b619869b73f1e8e4a09f78973671842ba5f097285ef5582",
+      "serial": "normalizer_000.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_010.img",
+      "sha256": "fd57a12515e754503114d919eb10e1936ab393e76c7deee2e51d4de356064b8c",
+      "serial": "normalizer_010.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_020.img",
+      "sha256": "8fd564406cee37c870e0811bb6ece5954eb5aecc69dea8ba6bc36639bc802d11",
+      "serial": "normalizer_020.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_030.img",
+      "sha256": "2a8b49a1e9b1fc435d18cabf21b6830908e93b0c6cd683b63e1097a7cb5c32c4",
+      "serial": "normalizer_030.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_040.img",
+      "sha256": "f16346e221e64806bbf66a98a187e9cd66c05650a80056cbda72a5f5a7a492d3",
+      "serial": "normalizer_040.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_050.img",
+      "sha256": "faf00ffae2ba0219138144b61ece0e720a8e3fc6e4a568e3874d3ff982dac2c7",
+      "serial": "normalizer_050.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_060.img",
+      "sha256": "8182b4fae8b968102d23eb15d2030c6f3c72efb11c87b0f629d400355d22a165",
+      "serial": "normalizer_060.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_070.img",
+      "sha256": "94a864ab9e70fee8ab077ac3167551a5f7c9a419c33bc6037a4174edfe9fe061",
+      "serial": "normalizer_070.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_080.img",
+      "sha256": "d4cef20ff975414a1d082e7d7ebdf08e5007827b1aa949e24686ee3b098d3baf",
+      "serial": "normalizer_080.serial.log",
+      "exit_status": 33
+    },
+    {
+      "name": "normalizer_090.img",
+      "sha256": "51b9fb44bbfdbdfe43c9a51f6b91c19061a194ea3248b95ebb26e53a4a065aa1",
+      "serial": "normalizer_090.serial.log",
+      "exit_status": 33
+    }
+  ],
+  "cases": [
+    {
+      "name": "unsorted_merge",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "reserved_inside_ram",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "nested_non_ram",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "duplicate_ram",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "low_word_carry",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "sparse_high_ram",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "highest_endpoint",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "overflow",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "empty",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "zero_length",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "bad_kind",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "disabled",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "input_capacity",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "output_capacity",
+      "status": "pass",
+      "normalization": "rejected"
+    },
+    {
+      "name": "exact_output_budget",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_00",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_01",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_02",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_03",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_04",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_05",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_06",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_07",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_08",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_09",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_10",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_11",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_12",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_13",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_14",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_15",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_16",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_17",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_18",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_19",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_20",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_21",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_22",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_23",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_24",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_25",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_26",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_27",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_28",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_29",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_30",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_31",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_32",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_33",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_34",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_35",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_36",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_37",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_38",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_39",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_40",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_41",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_42",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_43",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_44",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_45",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_46",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_47",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_48",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_49",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_50",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_51",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_52",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_53",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_54",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_55",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_56",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_57",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_58",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_59",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_60",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_61",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_62",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_63",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_64",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_65",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_66",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_67",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_68",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_69",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_70",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_71",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_72",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_73",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_74",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_75",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_76",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_77",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_78",
+      "status": "pass",
+      "normalization": "canonical"
+    },
+    {
+      "name": "random_79",
+      "status": "pass",
+      "normalization": "canonical"
+    }
+  ],
+  "not_run": [
+    "physical_firmware",
+    "uefi",
+    "full_kernel_combination"
+  ]
+}

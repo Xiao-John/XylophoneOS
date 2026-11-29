@@ -22,13 +22,31 @@
 `scripts/check_sdk_release_workflow.py` 一并核对。
 
 本地专项宿主回归、既有交接回归、两套 workflow guard 和公开路径检查已通过。
-新增只读 PR gate 尚未执行，其真实构建和离线客体结果须由 CI 独立记录。
+真实候选构建和离线客体结果由新增只读 PR gate 独立记录，状态见下节。
+
+### 公开 CI 状态
+
+以下为 [PR #475](https://github.com/Xiao-John/XylophoneOS/pull/475) 的
+`261051a9` 在 2026-11-29 的实际结果；客体报告绑定其测试合并提交 `d3d030e3`。
+后续收尾仅更新文档，本表保留原执行身份。
+
+| 检查 | 结果 | 公开 CI |
+| --- | --- | --- |
+| GHCR 交接宿主回归与 workflow guard | 通过 | [运行记录](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310269) |
+| SDK 严格实际隔离 | 通过 | [运行记录](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310204) |
+| 跨 runner 无执行占位资产交接 | 通过 | [运行记录](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310181) |
+| 公开证据路径 | 通过 | [运行记录](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310184) |
+| 只读真实候选构建与四包离线生命周期 | 离线子集通过，原 SDK 恢复校验及四包 install/recover/removed 均通过 | [运行记录](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310268) |
+
+该客体结果明确为 `passed_offline_lifecycle_subset` / `offline_lifecycle_only`，
+运行前后 candidate、SDK、系统与源码身份一致；没有 registry stage/promote 或
+在线 named 安装结果。
 
 fake registry、synthetic 包/库存夹具只验证宿主行为，不代表真实 SDK、客体或
 公开仓库运行通过。完整运行材料私有保留，不把原始日志加入本记录。旧报告
 未改写、未改绑。新增只读 PR gate 的离线子集与生产完整资格明确区分。
 
-本地修复准备没有触发 tag、GHCR publication 或 QEMU。作者原两角色流程已完成
+修复工作未触发发版 tag 或 GHCR 写入；只读 PR gate 不执行发布。作者原两角色流程已完成
 `xypm-release-r5`，来源为 `c9fd663d`；其回执和后续 Action 固定修正随作者历史
 原样整合。作者另在 `3febc12f` 完成已发布 zstd 与当前 IPC 主线组合的安装和
 冷启动重放，其原始记录也完整保留。#474 已合入主线，配套修复 #475 改为直接

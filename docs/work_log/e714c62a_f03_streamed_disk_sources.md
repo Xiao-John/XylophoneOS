@@ -137,3 +137,65 @@ Fresh target systems and the original 40 MiB + 333-byte, 900-second guest gate
 are required for the repaired combined candidate. Their outcomes will be
 recorded separately after execution. This host correction does not relabel
 the earlier timeout or claim a new guest pass.
+
+## Native unbounded reply correction after the second combined failure
+
+The shared-window H2 candidate `2a620d80` still failed the unchanged modern
+Virtio 40 MiB + 333-byte installation gate: its original 900-second wait did
+not see the installed marker, and serial output recorded Files bundle-write
+and bootstrap errors `-8`. H2 remains failed. Its preserved read-only disk
+diagnostic found a complete published dash with the source length and digest;
+that supports the false client-failure diagnosis but does not replace the
+unreached cold-boot, corruption and sparse-u64 checks. The full second-candidate
+failure and diagnostics are retained separately in
+`docs/reports/foundation_combined_second_20261129/`; no earlier evidence is
+rewritten by this correction.
+
+Source-only commit `72b27329eb98411c511d843544207fc7f70683f6`, tree
+`3373de06bab007efb4e1228e666c5724eb678910`, changes the native Files fallback
+exchange in `src/user/sdk/file_client.cpp`. A documented zero/unbounded
+deadline no longer ends after 8192 receive/yield attempts. Empty receive now
+waits with existing sys85 mode 4, authenticated `file_reply_until`, and
+`thread_deadline_infinite` (`UINT64_MAX`), retaining the same request until its
+matching response. Only `-2` permits the old-kernel yield fallback. That
+compatibility path has no polling cutoff but cannot guarantee Files peer-death
+detection; current mode 4 authenticates the route and wakes broken on service
+exit. No kernel, ABI, driver, streaming-window or guest-runner change is made.
+
+Malformed/wrong-ID replies and real receive/wait failures seal the shared
+fallback session and return I/O error without replay or cleanup sends.
+Reinitializing another client or trying abort does not revive it. A valid
+Files service `would_block` (`-8`) remains a valid response and leaves the
+session usable. Existing finite-deadline behavior and GNU session-owner hooks
+retain their paths. Definite send rejection still returns before receive/wait.
+
+The [independent host report](../reports/f03_file_reply_wait_20261129/README.md)
+records native 35 cases (13 existing + 22 new) in ordinary and UBSan builds;
+GNU 63 runtime cases plus 16 actual Files/FatFs groups in ordinary and
+ASan/UBSan builds; 18 production-kernel extraction groups (13 existing + 5 new)
+in ordinary and ASan/UBSan builds; and the FB0 broken-route/rejected-send
+fixture in ordinary and UBSan builds. All passed. Both delayed native commit
+cases hold one send and one request ID through 9000 empty receives/waits,
+covering supported waiting and unsupported-kernel yielding. The kernel fixture
+uses actual extracted wait/exit/wake code with modeled queue publication; it
+does not claim a full guest IPC execution. LeakSanitizer was not run.
+
+The source inputs and five changed files are bound to `72b27329`; every
+runner-recorded input matches that commit. Public logs retain their original
+bytes. Four reports only parameterize the checkout prefix in compile-command
+paths, with original/public digests and changed fields explicitly recorded.
+One flat manifest covers the complete report. Documentation is a subsequent
+commit, distinct from the source checkpoint used for these tests.
+
+The new report passes its full leaf index and public-path checks. The separate
+whole-repository `report_manifest_check.py` run remains failed with 19 findings
+in unchanged existing report directories; its raw output is published in the
+new report and no historical report is edited. The checker recognizes this
+new report directory as compliant. The host-suite pass above does not imply
+that this broader documentation gate passed.
+
+H3 needs fresh target systems and a fresh GNU SDK/terminal adapter because the
+modified client is in their source input graph. Those builds and guest runs
+are separate qualification, using the original runner conditions and new
+outputs. This host correction claims no H3 target pass and does not transfer
+the earlier standalone ATA result to the failed combined Virtio candidates.

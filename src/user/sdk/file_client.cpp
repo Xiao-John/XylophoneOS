@@ -3,6 +3,7 @@
 #include <xos/file_client.hpp>
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
+#include <xos/thread_abi.hpp>
 
 extern "C" void xos_file_session_lock() __attribute__((weak));
 extern "C" void xos_file_session_unlock() __attribute__((weak));
@@ -97,7 +98,7 @@ i64 client::call(op operation) {
         if (deadline) fallback_poisoned = true;
         return status_value(status::io);
     }
-    for (u32 attempt = 0; deadline || attempt < 8192; ++attempt) {
+    for (;;) {
         const i64 received = sdk::ipc_recv(recv_handle_, &response_, sizeof(response_));
         i64 now = 0;
         if (deadline) {
@@ -111,11 +112,11 @@ i64 client::call(op operation) {
             response_.magic == response_magic && response_.version == abi_version &&
             response_.request_id == request_.request_id) {
             if (response_.length > sizeof(response_.data)) {
-                if (deadline) fallback_poisoned = true;
+                fallback_poisoned = true;
                 return status_value(status::io);
             }
-            if (deadline && (response_.name_length >= sizeof(response_.name)
-                || response_.status_code > 0 || response_.status_code < -16)) {
+            if (response_.name_length >= sizeof(response_.name)
+                || response_.status_code > 0 || response_.status_code < -16) {
                 fallback_poisoned = true;
                 return status_value(status::io);
             }
@@ -138,9 +139,25 @@ i64 client::call(op operation) {
             fallback_poisoned = true;
             return waiting == -13 ? transport_timeout : status_value(status::io);
         }
-        sdk::yield();
+        if (received != process_error_would_block) {
+            fallback_poisoned = true;
+            return status_value(status::io);
+        }
+        // An unbounded call must retain this request until its matching reply.
+        // Readiness registration is atomic with the authenticated queue check;
+        // a scheduling count cannot establish whether Files committed a write.
+        const i64 waiting = sdk::syscall(sys_ipc_wait, recv_handle_,
+            static_cast<u64>(ipc_wait_mode::file_reply_until), thread_deadline_infinite);
+        if (waiting == 0) continue;
+        if (waiting == process_error_invalid) {
+            // Older kernels lack file_reply_until. Keep the same outstanding
+            // request and yield, without inventing a finite polling deadline.
+            sdk::yield();
+            continue;
+        }
+        fallback_poisoned = true;
+        return status_value(status::io);
     }
-    return status_value(status::would_block);
 }
 
 i64 client::set_path(const char* path, char* target, u32& length) {

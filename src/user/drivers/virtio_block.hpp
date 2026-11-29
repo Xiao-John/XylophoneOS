@@ -29,6 +29,8 @@ public:
     i64 read(u64 sector, void* data, u32 count, u64 deadline = 0);
     i64 write(u64 sector, const void* data, u32 count, u64 deadline = 0);
     i64 flush(u64 deadline = 0);
+    // Verify the same live device geometry without publishing a request.
+    i64 check();
     i64 close();
     u64 sectors() const { return sectors_; }
     bool read_only() const { return read_only_; }
@@ -43,6 +45,7 @@ private:
     u32 notify_multiplier_ = 0, notify_offset_ = 0;
     u16 available_ = 0, used_ = 0;
     bool ready_ = false, active_ = false, read_only_ = false, failed_ = false;
+    bool block_size_feature_ = false;
     i64 control(device_operation op, u64 token, const void* input = nullptr,
                 u32 length = 0, device_output* out = nullptr);
     i64 config(u32 offset, u32& value);
@@ -50,6 +53,7 @@ private:
     i64 map(region& area, bool writable);
     bool reset();
     bool alive();
+    bool read_geometry(u64& sectors);
     u64 load(const region& area, u32 offset, u32 bytes) const;
     void store(const region& area, u32 offset, u32 bytes, u64 value);
     void store_address(u32 offset, u64 value);

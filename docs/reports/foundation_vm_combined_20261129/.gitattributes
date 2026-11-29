@@ -1,0 +1,2 @@
+# Preserve the exact mixed-newline serial and final prompt bytes in this receipt.
+*.log whitespace=-blank-at-eol,cr-at-eol

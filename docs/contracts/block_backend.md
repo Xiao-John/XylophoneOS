@@ -111,6 +111,29 @@ status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索�
 reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先 DMA_RELEASE。
 原始 CPU 映射撤销不等于 DMA 停止。受权驱动与设备仍属于信任边界，未实现 IOMMU。
 
+## F09 生命周期与容量变化
+
+`disk_read`、`disk_write` 和全部有效 `disk_ioctl` 命令都要求已初始化的当前设备。
+未初始化、失联或已失败状态返回 `RES_NOTRDY`，不提交请求、不填充容量输出，
+也不把 `CTRL_SYNC` 当作成功。每次状态核对使用同一原始设备容量；容量改变
+撤销旧状态，不能把旧文件系统直接解释为另一个容量。私有区仍独立记住原始
+设备容量和公开区域容量，不产生双重分区偏移。
+
+任一读写/flush错误使 FatFs 适配层清除该次初始化和容量。设备明确完成的 I/O
+错误可由显式 `disk_initialize` 重新检查后恢复；未知完成、设备退出或几何变化
+已关闭的 Virtio 实例不自动重新认领。失败的同步不能被下一次缓存命中改写为成功。
+
+Virtio 的 `check()` 和每次提交、完成检查都在配置 generation 前后相等时读取
+完整64位容量和逻辑扇区尺寸。容量缩小/增大/归零、非512逻辑扇区或持续变化的
+配置均关闭旧队列。提交前发现变化不发布描述符；提交后发现变化返回 UNKNOWN，
+不复制读取数据，仍沿原 reset/grant-close/DMA quarantine 流程清退。此行为是拒绝
+在线更换几何，不是在线 resize 或热插拔支持。generation变化而几何相同可继续。
+
+`virtio_block_guest.py --partitioned` 将已有 FatFs 工作卷放在首个MBR分区，后端
+始终使用整盘LBA，分区位移由FatFs独占处理。现代及transitional客体增加一次全新
+只读启动：真实Files写入返回read-only-volume，完整读取和真实FLUSH通过，退出后
+全盘摘要不变。ATA只验证既有读写和冷启动，未借用Virtio的RO特性资格。
+
 ## 可执行验证路径
 
 宿主：

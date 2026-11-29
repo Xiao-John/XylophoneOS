@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "status": "passed",
+  "original_source_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "original_source_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "repaired_source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "repaired_source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "scope": "The only source delta is two production window declarations and the expanded production-reader host fixture. Guest entry points, payload size, timeout assertions, ABI, permissions, pin ownership and publication flow remain unchanged.",
+  "files": [
+    {
+      "path": "src/user/services/boot_payload_source.hpp",
+      "before_blob": "e44b00268220a26930e9691487297191a745c725",
+      "after_blob": "2df30e5142ec0089a4357e4decf895f5c63fd530",
+      "before_sha256": "c832aeb085a975fb41623285e213538bd2a67967da19d48895ca580773e09c74",
+      "after_sha256": "2f8e31928222cf4a3c76ae7b7c5fc1b5556e0d4a83de72a4e1f8d7c49a227883"
+    },
+    {
+      "path": "src/user/services/file_ui.cpp",
+      "before_blob": "8dffc187817ea0226752b8df2699b1f477f0a85a",
+      "after_blob": "beeaa46cbde72ba480d83500f0e842d962e4a0a0",
+      "before_sha256": "49db159d22bbd18258791e9ce02d474401e30a8bc882cb4fc05630a3738e6404",
+      "after_sha256": "b2be7cd13c36800480c61bac4df27c902ed5ba34d5683ab297e603535b7a418d"
+    },
+    {
+      "path": "tests/fixtures/boot_payload_source.cpp",
+      "before_blob": "b8457d08c3c40811185e6acf488135a8e1e4582b",
+      "after_blob": "733e1f44af2092d90d20cb58f2de0de62ffc95c2",
+      "before_sha256": "d29ad4050a046b8c682e00c622cad63e8ca47771692dc4d88896ce5c7357cd11",
+      "after_sha256": "bdeeeda363e6931c3c36f537c56d6d2ec2bce2302eb3d69b1b8de88e935bfde2"
+    }
+  ],
+  "unchanged_guest_and_dynamic_host_entry_points": {
+    "tests/foundation_vma_capacity_guest.py": "3e52e4aa0ba4348fd7042928e0d4a52c0fb11bc9e8a3bece2a6ffc7c38b4efbf",
+    "tests/foundation_fd_capacity_guest.py": "73d833e5a786672ed9a053656a6f92e26b1c4422151f0c55445828fd6e311d70",
+    "tests/extended_threads_guest.py": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1",
+    "tests/dynamic_closure_host.py": "4a7f937a256aee2c6ae9dcfefc79c2eb0d6fefdb38577e122a5051168107b5c8",
+    "tests/foundation_dynamic_reader_guest.py": "a8eca073c33e6ab98bb277ea6680457925ef0a130851b126f324b1e50b971427",
+    "tests/streamed_boot_guest.py": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b",
+    "tests/foundation_memory_guest.py": "94db0e53b0fb69a3131a2429c6264eedbe2616e94899062181be993d11b93be1",
+    "tests/vm2_pages_acceptance.py": "7a2d64abf38305ef15336ec4f100c9e36b959da8bc0c9c5b2cda14c48a2f40e6",
+    "tests/vm2_foundation_acceptance.py": "49d9fbfb7cfa58d6d001c01ce5e9cd5152b2a3665bcae75f6dc5bbd595752326",
+    "tests/vm3_lifecycle_acceptance.py": "e84dfe9eb3b3d433e378b1ccadb33e8802d496b8144a8d75dbd9010e57f3688d",
+    "tests/vm3_libc_acceptance.py": "8a0c5a6eb5af526694ba3e97b7193eee0070abfce0d24596b0412af972204865",
+    "tests/virtio_block_guest.py": "2ea435e4254bb367ef6ee24ea270aa94097a3b09b02ef2f3cc03d59c3fc9b5ae"
+  }
+}

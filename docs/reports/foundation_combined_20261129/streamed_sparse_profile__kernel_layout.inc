@@ -1,0 +1,9 @@
+%define kernel_load_address 1048576
+%define kernel_memory_end 3780608
+%define kernel_rodata_start 1265664
+%define kernel_data_start 2031616
+%define kernel_bootstrap_tables 3768320
+%define kernel_elf_bytes 4296009608
+%define kernel_file_bytes 996576
+%define kernel_disk_sectors 1947
+%define iso_file_max_bytes 4294965248

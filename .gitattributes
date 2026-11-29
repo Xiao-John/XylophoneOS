@@ -67,3 +67,5 @@ docs/reports/f06_native_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eo
 docs/reports/f06_pthread_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
 # Preserve this VMA qualification's original serial and compiler log bytes.
 docs/reports/f07_vma_capacity_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+# Preserve the frozen H2 diagnostic diff's required blank-context prefix.
+docs/reports/foundation_combined_second_20261129/h2_source_delta.diff whitespace=-blank-at-eol

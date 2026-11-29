@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "status": "passed",
+  "scope": "single_BIOS_disk_Files_and_u64_kernel_sources",
+  "system_manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+  "system_build_id": "49749d3cc927b568",
+  "backend": "virtio",
+  "storage_backend": {
+    "backend": "virtio_blk_modern",
+    "pci_instance": 49,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "initial_files_sealed_device"
+  },
+  "negative_only": false,
+  "checks": [
+    {
+      "name": "no_optical_and_only_128_byte_boot_reference",
+      "passed": true,
+      "payload_bytes": 41943373,
+      "boot_module_bytes": 128,
+      "physical": "0x39b000"
+    },
+    {
+      "name": "streamed_install_exact_hash_and_execution",
+      "passed": true,
+      "installed_sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+      "boot_prefix_sha256": "44fbeef54fff37e5cc81d4baef780a9aa0921538aa2815ff874136b939364c26"
+    },
+    {
+      "name": "cold_boot_persisted_execution",
+      "passed": true,
+      "installed_sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+      "boot_prefix_sha256": "44fbeef54fff37e5cc81d4baef780a9aa0921538aa2815ff874136b939364c26"
+    },
+    {
+      "name": "hash_mismatch_rejected_before_any_install_write",
+      "passed": true
+    },
+    {
+      "name": "real_ELF_headers_and_segments_above_4GiB_from_disk_above_2TiB",
+      "passed": true,
+      "logical_image_bytes": 3302830893056,
+      "source_offset": 3298534883328,
+      "kernel_source_bytes": 4296009608,
+      "program_header_offset": 4294967360,
+      "original_kernel_sha256": "c2cebc6e374c9a92b63906ebff7bad61f9e96f0d9a11c14c0bf067598ca955b6",
+      "shifted_extent_sha256": "e992153d6b844d6530ebca86eeb87338e3afdf11f51feabe1fa89508a0a9285d",
+      "low_header_sha256": "e137a06bff73519bec85585d6898e56c3bb6abec48dde2b5dadd639e3de6906c",
+      "loader_sha256": "a5da3905eb11d2f43c259e10d2a02bd70b9f237e4ed85009bf0ffd7b9b4fc8cd",
+      "source_header_sha256": "a6f9261b5dafade1a14a5218cf0a399d300beb74a0170913eee7e0d50b55291d",
+      "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+    },
+    {
+      "name": "u64_segment_out_of_bounds_rejected_before_kernel_entry",
+      "passed": true
+    }
+  ],
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "kernel_relocation",
+    "private_Pumpkin_storage",
+    "FAT32_files_above_4GiB"
+  ],
+  "image_receipt": {
+    "version": 1,
+    "status": "built_unverified",
+    "profile": "bios_edd_xosboot1",
+    "system_build_id": "49749d3cc927b568",
+    "system_manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+    "image": {
+      "bytes": 538968064,
+      "sha256": "fad643c4e3a5549bdce74c4da957fcf4702965abf089841dcd88f9d5c79ea6b2"
+    },
+    "kernel": {
+      "offset": 1048576,
+      "bytes": 1042312,
+      "sha256": "c2cebc6e374c9a92b63906ebff7bad61f9e96f0d9a11c14c0bf067598ca955b6"
+    },
+    "payload": {
+      "offset": 0,
+      "bytes": 41943373,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+      "file_backed": true,
+      "path": "/boot/xos-install.payload"
+    },
+    "data_partition": {
+      "offset": 2097152,
+      "bytes": 536870912
+    },
+    "header_sha256": "dd1edf7add3b98801ea3891717bac0f1290c2c79e0848299c9fa347b2ce9aeed",
+    "not_run": [
+      "guest_boot",
+      "files_persistence",
+      "cloud_instance",
+      "uefi"
+    ]
+  },
+  "sparse_fixture": {
+    "logical_image_bytes": 3302830893056,
+    "source_offset": 3298534883328,
+    "kernel_source_bytes": 4296009608,
+    "program_header_offset": 4294967360,
+    "original_kernel_sha256": "c2cebc6e374c9a92b63906ebff7bad61f9e96f0d9a11c14c0bf067598ca955b6",
+    "shifted_extent_sha256": "e992153d6b844d6530ebca86eeb87338e3afdf11f51feabe1fa89508a0a9285d",
+    "low_header_sha256": "e137a06bff73519bec85585d6898e56c3bb6abec48dde2b5dadd639e3de6906c",
+    "loader_sha256": "a5da3905eb11d2f43c259e10d2a02bd70b9f237e4ed85009bf0ffd7b9b4fc8cd",
+    "source_header_sha256": "a6f9261b5dafade1a14a5218cf0a399d300beb74a0170913eee7e0d50b55291d",
+    "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+  }
+}

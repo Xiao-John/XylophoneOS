@@ -1,0 +1,144 @@
+{
+  "build_commands": [
+    [
+      "${XOS_TOOLCHAIN}/bin/x86_64-elf-gcc",
+      "-O2",
+      "-std=c11",
+      "-mno-red-zone",
+      "-fno-pie",
+      "-fno-pic",
+      "-fno-stack-protector",
+      "-ftls-model=local-exec",
+      "-idirafter",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/include",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/user.ld",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/crt0_posix.o",
+      "${XOS_SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_guest.c",
+      "-Wl,--start-group",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/lib/libxos.a",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/lib/libxos_loader.a",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/lib/libc.a",
+      "${XOS_SOURCE_ROOT}/build/final_system_extended_v3/sdk/lib/libm.a",
+      "${XOS_HOST_TOOLS}/Cellar/x86_64-elf-gcc/16.2.0/lib/gcc/x86_64-elf/16.2.0/libgcc.a",
+      "-Wl,--end-group",
+      "-o",
+      "${XOS_SOURCE_ROOT}/build/final_fd_capacity_guest_v3/native.elf"
+    ],
+    [
+      "${XOS_PYTHON}",
+      "${XOS_SOURCE_ROOT}/scripts/build_glibc_program.py",
+      "--sdk",
+      "${XOS_SOURCE_ROOT}/build/final_glibc_extended_v3/sysroot",
+      "--source",
+      "${XOS_SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_guest.c",
+      "--output",
+      "${XOS_SOURCE_ROOT}/build/final_fd_capacity_guest_v3/glibc.elf"
+    ]
+  ],
+  "build_id": "8619656f7f2d1091",
+  "checks": [
+    {
+      "distinct_files": 508,
+      "family": "native",
+      "high_fd": 511,
+      "iteration": 1,
+      "resources_after": [
+        129339,
+        3,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "distinct_files": 508,
+      "family": "native",
+      "high_fd": 511,
+      "iteration": 2,
+      "resources_after": [
+        129339,
+        3,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "distinct_files": 508,
+      "family": "glibc",
+      "high_fd": 511,
+      "iteration": 1,
+      "resources_after": [
+        129339,
+        3,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "distinct_files": 508,
+      "family": "glibc",
+      "high_fd": 511,
+      "iteration": 2,
+      "resources_after": [
+        129339,
+        3,
+        1
+      ],
+      "status": "passed"
+    }
+  ],
+  "initial_resources": [
+    129339,
+    3,
+    1
+  ],
+  "not_run": [
+    "dynamic_glibc",
+    "smp",
+    "hardware",
+    "long_term_stress"
+  ],
+  "offline_samples": 6,
+  "qemu_command_recipe": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${QMP_ENDPOINT}"
+  ],
+  "scope": "native and static glibc 512-FD profile",
+  "source_and_artifact_binding_before_and_after": "passed",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "status": "passed"
+}

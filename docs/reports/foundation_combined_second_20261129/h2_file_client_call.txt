@@ -1,0 +1,27 @@
+
+build/final_system_virtio49_v2/user_supervisor.elf:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000400115b0 <_ZN3xos4file6client4callENS0_2opE>:
+    400115b0:	b8 00 00 00 00       	mov    $0x0,%eax
+    400115b5:	48 85 c0             	test   %rax,%rax
+    400115b8:	74 36                	je     400115f0 <_ZN3xos4file6client4callENS0_2opE+0x40>
+    400115ba:	48 8b 17             	mov    (%rdi),%rdx
+    400115bd:	66 89 77 26          	mov    %si,0x26(%rdi)
+    400115c1:	48 85 d2             	test   %rdx,%rdx
+    400115c4:	74 1a                	je     400115e0 <_ZN3xos4file6client4callENS0_2opE+0x30>
+    400115c6:	b8 00 00 00 00       	mov    $0x0,%eax
+    400115cb:	48 85 c0             	test   %rax,%rax
+    400115ce:	74 28                	je     400115f8 <_ZN3xos4file6client4callENS0_2opE+0x48>
+    400115d0:	48 8d b7 20 10 00 00 	lea    0x1020(%rdi),%rsi
+    400115d7:	48 83 c7 20          	add    $0x20,%rdi
+    400115db:	e9 20 ea fe bf       	jmp    0 <__xos_tls_alignment-0x1>
+    400115e0:	48 8d b7 20 10 00 00 	lea    0x1020(%rdi),%rsi
+    400115e7:	48 83 c7 20          	add    $0x20,%rdi
+    400115eb:	e9 10 ea fe bf       	jmp    0 <__xos_tls_alignment-0x1>
+    400115f0:	0f b7 f6             	movzwl %si,%esi
+    400115f3:	e9 c8 f8 ff ff       	jmp    40010ec0 <_ZN3xos4file6client4callENS0_2opE.part.0>
+    400115f8:	48 c7 c0 f2 ff ff ff 	mov    $0xfffffffffffffff2,%rax
+    400115ff:	c3                   	ret

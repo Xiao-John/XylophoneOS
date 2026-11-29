@@ -1,0 +1,235 @@
+{
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "started_utc": "2026-11-29T16:32:26.455924+00:00",
+  "status": "passed",
+  "runs": [
+    {
+      "name": "ata",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "ata",
+        "--system",
+        "build/final_system_extended_v2",
+        "--output",
+        "build/final_block_ata_guest_v2"
+      ],
+      "output": "build/final_block_ata_guest_v2",
+      "started_utc": "2026-11-29T16:32:27.121437+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:32:32.625503+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "offline_host_readback_exact_8193_bytes"
+      ]
+    },
+    {
+      "name": "virtio",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "virtio",
+        "--system",
+        "build/final_system_virtio49_v2",
+        "--output",
+        "build/final_block_virtio_guest_v2"
+      ],
+      "output": "build/final_block_virtio_guest_v2",
+      "started_utc": "2026-11-29T16:32:32.642591+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:32:47.462224+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ]
+    },
+    {
+      "name": "transitional",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "virtio-transitional",
+        "--system",
+        "build/final_system_virtio49_v2",
+        "--output",
+        "build/final_block_transitional_guest_v2"
+      ],
+      "output": "build/final_block_transitional_guest_v2",
+      "started_utc": "2026-11-29T16:32:47.507662+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:33:02.796302+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ]
+    }
+  ],
+  "tool_versions": {
+    "x86_64-elf-gcc": "x86_64-elf-gcc (GCC) 16.2.0",
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "qmp_transport": "pipe",
+  "systems": {
+    "final_system_extended_v2": {
+      "binding": {
+        "build_id": "b218acc64b144a0d",
+        "source_sha256": "b218acc64b144a0d81301f2b7580ae85d9f4878f3d51d7fde3fbbfab3f6030e7",
+        "system_manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+        "iso_sha256": "2a6a1ce116163501556864be1953b16f21d1576163ee9c7640802a77dd2d14d5",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "vm1_probe": false,
+      "cow_fork": true
+    },
+    "final_system_virtio49_v2": {
+      "binding": {
+        "build_id": "1d2903453b891a0a",
+        "source_sha256": "1d2903453b891a0a7bce0a50dc658671b9736e23ef4b0278035cabb48fa8a218",
+        "system_manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+        "iso_sha256": "caa8bb52c7043150a4dde8b4082dc27f8a1ba156fd06aa9c569ac824ed4b1322",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "virtio_blk_modern",
+        "pci_instance": 49,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "initial_files_sealed_device"
+      },
+      "vm1_probe": false,
+      "cow_fork": true
+    }
+  },
+  "preflight": "passed",
+  "postflight": "passed",
+  "finished_utc": "2026-11-29T16:33:03.251844+00:00"
+}

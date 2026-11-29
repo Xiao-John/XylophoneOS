@@ -1,0 +1,76 @@
+{
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "status": "passed",
+  "runs": [
+    {
+      "name": "vma",
+      "argv": [
+        "${XOS_PYTHON}",
+        "-u",
+        "tests/foundation_vma_capacity_guest.py",
+        "--system",
+        "build/final_system_extended_v2",
+        "--output",
+        "build/final_vma_capacity_guest_v2_retry"
+      ],
+      "runner_sha256": "3e52e4aa0ba4348fd7042928e0d4a52c0fb11bc9e8a3bece2a6ffc7c38b4efbf",
+      "started_utc": "2026-11-29T16:27:06.330184+00:00",
+      "returncode": 0,
+      "finished_utc": "2026-11-29T16:27:10.332827+00:00"
+    },
+    {
+      "name": "fd",
+      "argv": [
+        "${XOS_PYTHON}",
+        "-u",
+        "tests/foundation_fd_capacity_guest.py",
+        "--system",
+        "build/final_system_extended_v2",
+        "--glibc-sdk",
+        "build/final_glibc_extended",
+        "--output",
+        "build/final_fd_capacity_guest_v2"
+      ],
+      "runner_sha256": "73d833e5a786672ed9a053656a6f92e26b1c4422151f0c55445828fd6e311d70",
+      "started_utc": "2026-11-29T16:27:10.333298+00:00",
+      "returncode": 0,
+      "finished_utc": "2026-11-29T16:28:18.435132+00:00"
+    },
+    {
+      "name": "threads",
+      "argv": [
+        "${XOS_PYTHON}",
+        "-u",
+        "tests/extended_threads_guest.py",
+        "--system-build",
+        "build/final_system_extended_v2",
+        "--glibc-build",
+        "build/final_glibc_extended",
+        "--output",
+        "build/final_extended_threads_guest_v2"
+      ],
+      "runner_sha256": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1",
+      "started_utc": "2026-11-29T16:28:18.435863+00:00",
+      "returncode": 0,
+      "finished_utc": "2026-11-29T16:28:27.305186+00:00"
+    },
+    {
+      "name": "dynamic_guest",
+      "argv": [
+        "${XOS_PYTHON}",
+        "-u",
+        "tests/foundation_dynamic_reader_guest.py",
+        "--system",
+        "build/final_system_extended_v2",
+        "--fixture-build",
+        "build/final_dynamic_closure_host_v2",
+        "--output",
+        "build/final_dynamic_reader_guest_v2"
+      ],
+      "runner_sha256": "a8eca073c33e6ab98bb277ea6680457925ef0a130851b126f324b1e50b971427",
+      "started_utc": "2026-11-29T16:28:27.307681+00:00",
+      "returncode": 0,
+      "finished_utc": "2026-11-29T16:28:41.022049+00:00"
+    }
+  ]
+}

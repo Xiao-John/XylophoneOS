@@ -1,0 +1,241 @@
+{
+  "source_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "source_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "started_utc": "2026-11-29T16:00:05.632030+00:00",
+  "systems": {
+    "final_system_extended": {
+      "binding": {
+        "build_id": "946b7bec8a279878",
+        "source_sha256": "946b7bec8a27987895aedab7fcfbaa2fd314aff7a8a5d88423ca5f3116169a97",
+        "system_manifest_sha256": "1ffb8d6bcd2716ff8cb5b7f15c79e1c1038582647ee99945168fd61e5c611162",
+        "iso_sha256": "cdcf90bc598dd9602fcec32b62e575d722e9f3ee8abb9f19e50781e6cc90dc21",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "vm1_probe": false
+    },
+    "final_system_virtio49": {
+      "binding": {
+        "build_id": "755696607e880f6b",
+        "source_sha256": "755696607e880f6b09748efba147433f5d4baacefd8f0417d32441a2ad541d2d",
+        "system_manifest_sha256": "859713576fe2fab8c4178e58d4ef6d971de17544133e64f2d56b7d046da2e972",
+        "iso_sha256": "2fa7efbca7ec0d7f8f34fa8dbfc214e277f131ae2c692b055ea2029078c242a3",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328
+      },
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "storage_backend": {
+        "backend": "virtio_blk_modern",
+        "pci_instance": 49,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "initial_files_sealed_device"
+      },
+      "vm1_probe": false
+    }
+  },
+  "runs": [
+    {
+      "name": "ata",
+      "backend": "ata",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "ata",
+        "--system",
+        "build/final_system_extended",
+        "--output",
+        "build/final_block_ata_guest"
+      ],
+      "system": "build/final_system_extended",
+      "output": "build/final_block_ata_guest",
+      "started_utc": "2026-11-29T16:00:06.401147+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:00:11.539715+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "original_manifest_sha256": "79862bfb941c6fa39f84f13332cafd1ac17eadfdc4c4d849919328f5a2e9b19e",
+      "original_manifest_file_count": 9,
+      "original_manifest_verification": "passed"
+    },
+    {
+      "name": "virtio",
+      "backend": "virtio",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "virtio",
+        "--system",
+        "build/final_system_virtio49",
+        "--output",
+        "build/final_block_virtio_guest"
+      ],
+      "system": "build/final_system_virtio49",
+      "output": "build/final_block_virtio_guest",
+      "started_utc": "2026-11-29T16:00:11.540952+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:00:26.529741+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "original_manifest_sha256": "0142e87eaa776088e456dcb7969a53a9140287a38f8cdb32a0213ab0c3a4043d",
+      "original_manifest_file_count": 12,
+      "original_manifest_verification": "passed"
+    },
+    {
+      "name": "transitional",
+      "backend": "virtio-transitional",
+      "command": [
+        "python3",
+        "-u",
+        "tests/virtio_block_guest.py",
+        "--partitioned",
+        "--backend",
+        "virtio-transitional",
+        "--system",
+        "build/final_system_virtio49",
+        "--output",
+        "build/final_block_transitional_guest"
+      ],
+      "system": "build/final_system_virtio49",
+      "output": "build/final_block_transitional_guest",
+      "started_utc": "2026-11-29T16:00:26.531276+00:00",
+      "exit_code": 0,
+      "finished_utc": "2026-11-29T16:00:42.159816+00:00",
+      "status": "passed",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "original_manifest_sha256": "296b80a5054e01b78c1f1a7c50cd4fa24a1d3018cc16382dd3b04b3939c9a962",
+      "original_manifest_file_count": 12,
+      "original_manifest_verification": "passed"
+    }
+  ],
+  "status": "passed",
+  "preflight": "passed",
+  "postflight": "passed",
+  "finished_utc": "2026-11-29T16:00:42.578528+00:00"
+}

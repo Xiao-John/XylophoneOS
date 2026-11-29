@@ -1,0 +1,13 @@
+{
+  "system": {
+    "build_id": "8619656f7f2d1091",
+    "source_sha256": "8619656f7f2d10914934e39652c2f6fc669de44a375ba65a6a47f5b18465bd7f",
+    "system_manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+    "iso_sha256": "660d3a401dd67d678592c3c8d03c6c14c64ab72d9f22fae2035326f3fd7f0b6e",
+    "verified_source_files": 2524,
+    "verified_artifact_files": 328
+  },
+  "sdk_manifest_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+  "qemu_executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf",
+  "runner_sha256": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1"
+}

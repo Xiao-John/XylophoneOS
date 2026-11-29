@@ -1,0 +1,421 @@
+diff --git a/src/user/sdk/file_client.cpp b/src/user/sdk/file_client.cpp
+index 8a5b32ab..addbbd51 100644
+--- a/src/user/sdk/file_client.cpp
++++ b/src/user/sdk/file_client.cpp
+@@ -3,6 +3,7 @@
+ #include <xos/file_client.hpp>
+ #include <xos/sdk.hpp>
+ #include <xos/text.hpp>
++#include <xos/thread_abi.hpp>
+ 
+ extern "C" void xos_file_session_lock() __attribute__((weak));
+ extern "C" void xos_file_session_unlock() __attribute__((weak));
+@@ -97,7 +98,7 @@ i64 client::call(op operation) {
+         if (deadline) fallback_poisoned = true;
+         return status_value(status::io);
+     }
+-    for (u32 attempt = 0; deadline || attempt < 8192; ++attempt) {
++    for (;;) {
+         const i64 received = sdk::ipc_recv(recv_handle_, &response_, sizeof(response_));
+         i64 now = 0;
+         if (deadline) {
+@@ -111,11 +112,11 @@ i64 client::call(op operation) {
+             response_.magic == response_magic && response_.version == abi_version &&
+             response_.request_id == request_.request_id) {
+             if (response_.length > sizeof(response_.data)) {
+-                if (deadline) fallback_poisoned = true;
++                fallback_poisoned = true;
+                 return status_value(status::io);
+             }
+-            if (deadline && (response_.name_length >= sizeof(response_.name)
+-                || response_.status_code > 0 || response_.status_code < -16)) {
++            if (response_.name_length >= sizeof(response_.name)
++                || response_.status_code > 0 || response_.status_code < -16) {
+                 fallback_poisoned = true;
+                 return status_value(status::io);
+             }
+@@ -138,9 +139,25 @@ i64 client::call(op operation) {
+             fallback_poisoned = true;
+             return waiting == -13 ? transport_timeout : status_value(status::io);
+         }
+-        sdk::yield();
++        if (received != process_error_would_block) {
++            fallback_poisoned = true;
++            return status_value(status::io);
++        }
++        // An unbounded call must retain this request until its matching reply.
++        // Readiness registration is atomic with the authenticated queue check;
++        // a scheduling count cannot establish whether Files committed a write.
++        const i64 waiting = sdk::syscall(sys_ipc_wait, recv_handle_,
++            static_cast<u64>(ipc_wait_mode::file_reply_until), thread_deadline_infinite);
++        if (waiting == 0) continue;
++        if (waiting == process_error_invalid) {
++            // Older kernels lack file_reply_until. Keep the same outstanding
++            // request and yield, without inventing a finite polling deadline.
++            sdk::yield();
++            continue;
++        }
++        fallback_poisoned = true;
++        return status_value(status::io);
+     }
+-    return status_value(status::would_block);
+ }
+ 
+ i64 client::set_path(const char* path, char* target, u32& length) {
+diff --git a/tests/fixtures/dynamic_admission/file_deadline.cpp b/tests/fixtures/dynamic_admission/file_deadline.cpp
+index 88e724af..b966aa09 100644
+--- a/tests/fixtures/dynamic_admission/file_deadline.cpp
++++ b/tests/fixtures/dynamic_admission/file_deadline.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+ #include <xos/file_client.hpp>
+ #include <xos/sdk.hpp>
++#include <xos/thread_abi.hpp>
+ #include <cassert>
+ #include <cstdio>
+ #include <cstring>
+@@ -8,25 +9,41 @@ using namespace xos;
+ namespace {
+ file::request request;
+ u64 now = 100, observed_deadline = 0;
+-u32 sends = 0, waits = 0, receives = 0, sleeps = 0;
++u32 sends = 0, waits = 0, receives = 0, sleeps = 0, yields = 0, clocks = 0;
++constexpr u32 delayed_replies = 9000;
+ const char* scenario;
+ bool mode(const char* value) { return std::strcmp(scenario, value) == 0; }
++bool unbounded() { return std::strncmp(scenario, "unbounded_", 10) == 0; }
++bool delayed() { return mode("unbounded_delayed_commit") || mode("unbounded_legacy_commit"); }
++bool invalid_reply(const char* value) {
++    return mode(value) || (unbounded() && std::strcmp(scenario + 10, value) == 0);
++}
+ }
+ namespace xos::sdk {
+ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
+     if (number == 6) return 77;
+     if (number == 22) { auto* handles = reinterpret_cast<u32*>(a); handles[0] = 100; handles[1] = 101; return 0; }
+-    if (number == 46) return static_cast<i64>(now++);
++    if (number == 46) { ++clocks; assert(!unbounded()); return static_cast<i64>(now++); }
+     if (number == 47) { ++sleeps; now = a; return 0; }
++    if (number == 3) { assert(mode("unbounded_legacy_commit")); ++yields; return 0; }
+     if (number == 4) {
+         assert(a == 100 && c == sizeof(request));
+         request = *reinterpret_cast<const file::request*>(b);
+         assert(request.request_id == ++sends);
++        if (delayed() && sends == 1) assert(request.operation == static_cast<u16>(file::op::replace_commit));
+         return mode("send_failure") ? -1 : 0;
+     }
+     if (number == 5) {
+         assert(a == 101 && c == sizeof(file::response));
+         ++receives;
++        if (unbounded()) {
++            if (delayed() && sends == 1 && receives <= delayed_replies) return process_error_would_block;
++            if ((mode("unbounded_ready") && !waits) ||
++                std::strncmp(scenario, "unbounded_wait_", 15) == 0) return process_error_would_block;
++            if (mode("unbounded_closed")) return -1;
++            if (mode("unbounded_recv_zero")) return 0;
++            if (mode("unbounded_recv_unknown")) return -99;
++        }
+         if (mode("timeout") || mode("legacy_timeout") || ((mode("ready") || mode("at_deadline")) && !waits)) return -3;
+         if (mode("closed")) return -1;
+         auto& response = *reinterpret_cast<file::response*>(b);
+@@ -34,17 +51,34 @@ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
+         response.magic = file::response_magic;
+         response.version = file::abi_version;
+         response.request_id = request.request_id;
+-        if (mode("bad_magic")) response.magic = 0;
+-        if (mode("bad_sequence")) ++response.request_id;
+-        if (mode("bad_size")) return 1;
+-        if (mode("bad_status")) response.status_code = -17;
+-        if (mode("bad_length")) response.length = sizeof(response.data) + 1;
++        if (invalid_reply("bad_magic")) response.magic = 0;
++        if (invalid_reply("bad_version")) ++response.version;
++        if (invalid_reply("bad_sequence")) ++response.request_id;
++        if (invalid_reply("bad_size")) return 1;
++        if (invalid_reply("oversized_reply")) return sizeof(response) + 1;
++        if (invalid_reply("bad_status")) response.status_code = -17;
++        if (invalid_reply("positive_status")) response.status_code = 1;
++        if (invalid_reply("bad_length")) response.length = sizeof(response.data) + 1;
++        if (invalid_reply("bad_name")) response.name_length = sizeof(response.name);
++        if (mode("unbounded_service_would_block") && sends == 1)
++            response.status_code = static_cast<i32>(file::status::would_block);
+         return sizeof(response);
+     }
+     if (number == sys_ipc_wait) {
+         assert(a == 101 && b == 4);
+         ++waits;
+         if (observed_deadline) assert(observed_deadline == c); else observed_deadline = c;
++        if (unbounded()) {
++            assert(c == thread_deadline_infinite && sends == 1 && request.request_id == 1);
++            assert(waits <= delayed_replies + 1);
++            if (mode("unbounded_legacy_commit")) return process_error_invalid;
++            if (mode("unbounded_wait_denied")) return process_error_denied;
++            if (mode("unbounded_wait_broken")) return pipe_error_broken;
++            if (mode("unbounded_wait_timeout")) return thread_error_timeout;
++            if (mode("unbounded_wait_unknown")) return -99;
++            if (mode("unbounded_wait_positive")) return 1;
++            return 0;
++        }
+         if (mode("timeout")) return -13;
+         if (mode("legacy_timeout")) return -2;
+         if (mode("at_deadline")) now = c;
+@@ -59,6 +93,38 @@ int main(int argc, char** argv) {
+     file::client first, second;
+     assert(first.init() && second.init());
+     assert(!first.set_deadline(1ULL << 63));
++    if (unbounded()) {
++        // Both calls begin with the real client's default zero deadline. The
++        // delayed cases use the mutating commit operation and one request ID
++        // throughout more empty observations than the former polling limit.
++        const i64 result = delayed() ? first.commit_replace() : first.ping();
++        const u32 initial_sends = sends;
++        const bool success = delayed() || mode("unbounded_ready") || mode("unbounded_immediate");
++        if (success || mode("unbounded_service_would_block")) {
++            assert(result == (success ? 0 : static_cast<i64>(file::status::would_block)));
++            assert(sends == 1);
++            if (delayed()) {
++                assert(receives == delayed_replies + 1 && waits == delayed_replies);
++                assert(yields == (mode("unbounded_legacy_commit") ? delayed_replies : 0));
++            } else {
++                assert(waits == (mode("unbounded_ready") ? 1u : 0u));
++                assert(yields == 0);
++            }
++            assert(second.ping() == 0 && sends == 2);
++        } else {
++            assert(result == static_cast<i64>(file::status::io) && sends == 1);
++            const u32 received_before = receives;
++            assert(first.init() && second.init());
++            assert(first.abort_replace() == static_cast<i64>(file::status::io));
++            assert(second.ping() == static_cast<i64>(file::status::io));
++            assert(sends == 1 && receives == received_before && yields == 0);
++            assert(waits == (std::strncmp(scenario, "unbounded_wait_", 15) == 0 ? 1u : 0u));
++        }
++        assert(!clocks && !sleeps);
++        std::printf("PASS native_file_reply %s initial_sends=%u total_sends=%u waits=%u receives=%u yields=%u\n",
++                    scenario, initial_sends, sends, waits, receives, yields);
++        return 0;
++    }
+     const bool expired = mode("expired"), ready = mode("ready"), ordinary = mode("ordinary");
+     assert(first.set_deadline(expired ? 1 : 1000000));
+     const auto result = first.ping();
+diff --git a/tests/fixtures/fb0/file_client_failure.cpp b/tests/fixtures/fb0/file_client_failure.cpp
+index a636f628..9d417e41 100644
+--- a/tests/fixtures/fb0/file_client_failure.cpp
++++ b/tests/fixtures/fb0/file_client_failure.cpp
+@@ -1,20 +1,53 @@
+ // SPDX-License-Identifier: Apache-2.0
+-// Host-only deterministic test of the unmodified client IPC failure behavior.
++// Host-only production-client check: broken reply routes and rejected sends.
+ #include <xos/file_client.hpp>
+ #include <xos/sdk.hpp>
++#include <xos/thread_abi.hpp>
++#include <cassert>
+ #include <cstdio>
+-static int sends,receives,yields;static bool fail_send;
++
++static xos::u64 caller_pid = 42;
++static unsigned sends, receives, waits;
++static bool fail_send;
++
+ namespace xos::sdk {
+-i64 syscall(u64 n,u64 a,u64,u64){
+- if(n==6)return 42;
+- if(n==sys_ipc_handles){auto* p=reinterpret_cast<u32*>(a);p[0]=12;p[1]=13;return 0;}
+- if(n==4){++sends;return fail_send?-1:0;}
+- if(n==5){++receives;return process_error_would_block;}
+- if(n==3){++yields;return 0;}
+- return -1;
++i64 syscall(u64 number, u64 first, u64 second, u64 third) {
++    if (number == 6) return static_cast<i64>(caller_pid);
++    if (number == sys_ipc_handles) {
++        auto* handles = reinterpret_cast<u32*>(first);
++        handles[0] = 12; handles[1] = 13;
++        return 0;
++    }
++    if (number == 4) { ++sends; return fail_send ? -1 : 0; }
++    if (number == 5) { ++receives; return process_error_would_block; }
++    if (number == sys_ipc_wait) {
++        assert(first == 13 && second == static_cast<u64>(ipc_wait_mode::file_reply_until));
++        assert(third == thread_deadline_infinite);
++        ++waits;
++        return pipe_error_broken;
++    }
++    assert(false);
++    return -1;
+ }
+ }
+-int main(){xos::file::client client{};if(!client.init())return 1;
+- const auto timeout=client.ping();if(timeout!=static_cast<xos::i64>(xos::file::status::would_block)||sends!=1||receives!=8192||yields!=8192)return 2;
+- fail_send=true;const auto failed=client.ping();if(failed!=static_cast<xos::i64>(xos::file::status::io)||sends!=2)return 3;
+- std::printf("PASS IPC no response=%lld receives=%d yields=%d; send failure=%lld\n",(long long)timeout,receives,yields,(long long)failed);return 0;}
++
++int main() {
++    xos::file::client client{}, another{};
++    assert(client.init() && another.init());
++    const auto broken = client.ping();
++    assert(broken == static_cast<xos::i64>(xos::file::status::io));
++    assert(sends == 1 && receives == 1 && waits == 1);
++    assert(client.init() && another.init());
++    assert(client.abort_replace() == broken && another.ping() == broken && sends == 1);
++    // A distinct process has its own fallback failure state. Its rejected send
++    // must return without waiting for a response to an unqueued request.
++    ++caller_pid;
++    fail_send = true;
++    xos::file::client fresh{};
++    assert(fresh.init());
++    const auto failed = fresh.ping();
++    assert(failed == static_cast<xos::i64>(xos::file::status::io));
++    assert(sends == 2 && receives == 1 && waits == 1);
++    std::printf("PASS IPC broken route poisons without cleanup replay; rejected send=%lld\n",
++                static_cast<long long>(failed));
++}
+diff --git a/tests/kernel_process_wait_race_test.cpp b/tests/kernel_process_wait_race_test.cpp
+index 27f3c9b8..4fb8244e 100644
+--- a/tests/kernel_process_wait_race_test.cpp
++++ b/tests/kernel_process_wait_race_test.cpp
+@@ -162,6 +162,16 @@ void generic_endpoint(bool sending = false) {
+     endpoints[0].receiver_pid = sending ? 2 : 1;
+     endpoints[0].pending = sending;
+ }
++void file_reply_endpoint(bool pending = false) {
++    generic_endpoint();
++    endpoints[0].generic = false;
++    endpoints[0].session_response = true;
++    endpoints[0].owner_pid = current->pid;
++    endpoints[0].pending = pending;
++    files_pid = 2;
++    tasks[1].block_access = true;
++    current->recv_handle = current->session_response_handle = 42;
++}
+ void deadline_tests() {
+     interrupt_frame frame{};
+     for (bool sending : {false, true}) {
+@@ -227,6 +237,86 @@ void deadline_tests() {
+     assert(endpoints[0].pending && schedules == 0);
+     assert(wait_ipc(frame, ipc_wait_mode::receive_until, 200) == process_error_denied);
+     std::puts("PASS IPC deadlines: legacy indefinite and Files-only deadline precedence stay unchanged");
++
++    file_reply_endpoint(true);
++    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
++    assert(schedules == 0 && endpoints[0].pending);
++    file_reply_endpoint();
++    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
++    assert(schedules == 1 && current_thread->state == thread_state::blocked &&
++           current_thread->wait_kind == thread_wait_kind::ipc_receive &&
++           current_thread->wait_target == 42 &&
++           current_thread->deadline_ns == thread_deadline_infinite);
++    clock::host_now = thread_deadline_infinite;
++    expire_waiters();
++    assert(current_thread->state == thread_state::blocked);
++    // Model the queue publication, then run the exact production wake routine
++    // used by ipc_send for a session response. Waiting must not consume it.
++    endpoints[0].pending = true;
++    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
++    assert(current_thread->state == thread_state::ready &&
++           current_thread->wait_kind == thread_wait_kind::none &&
++           current_thread->wait_target == 0 && static_cast<i64>(frame.rax) == 0 &&
++           endpoints[0].pending);
++    expire_waiters();
++    wake_ipc_waiters(42, pipe_error_broken, thread_wait_kind::ipc_receive);
++    assert(static_cast<i64>(frame.rax) == 0 && endpoints[0].pending);
++    std::puts("PASS Files reply infinity: full-width wait, readiness and production reply wake preserve queue and complete once");
++
++    file_reply_endpoint();
++    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
++    finish_task(&tasks[1], process_outcome::exited, 0);
++    assert(current_thread->state == thread_state::ready &&
++           current_thread->wait_kind == thread_wait_kind::none &&
++           static_cast<i64>(frame.rax) == pipe_error_broken && !endpoints[0].pending);
++    clock::host_now = thread_deadline_infinite;
++    expire_waiters();
++    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
++    assert(static_cast<i64>(frame.rax) == pipe_error_broken);
++    std::puts("PASS Files reply infinity: service exit wakes broken once without a fabricated reply");
++
++    for (unsigned scenario = 0; scenario < 7; ++scenario) {
++        file_reply_endpoint(true);
++        if (scenario == 0) endpoints[0].session_response = false;
++        if (scenario == 1) endpoints[0].owner_pid = 2;
++        if (scenario == 2) current->recv_handle = 43;
++        if (scenario == 3) current->session_response_handle = 43;
++        if (scenario == 4) endpoints[0].sender_pid = 3;
++        if (scenario == 5) endpoints[0].receiver_pid = 3;
++        if (scenario == 6) endpoints[0].used = false;
++        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) ==
++               process_error_denied);
++        assert(schedules == 0 && endpoints[0].pending);
++    }
++    file_reply_endpoint(true);
++    assert(wait_ipc(frame, ipc_wait_mode::try_send, 0) == process_error_denied);
++    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, 0) == process_error_invalid);
++    assert(schedules == 0 && endpoints[0].pending);
++    std::puts("PASS Files reply infinity: authenticated owner, route, direction and Files source remain mandatory");
++
++    for (unsigned scenario = 0; scenario < 5; ++scenario) {
++        file_reply_endpoint();
++        if (scenario == 0) tasks[1].state = task_state::dead;
++        if (scenario == 1) tasks[1].closing = true;
++        if (scenario == 2) tasks[1].state = task_state::building;
++        if (scenario == 3) tasks[1].block_access = false;
++        if (scenario == 4) tasks[1].pid = 3;
++        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == pipe_error_broken);
++        assert(schedules == 0 && !endpoints[0].pending);
++    }
++    std::puts("PASS Files reply infinity: absent, dead, closing, building or unauthenticated service never blocks");
++
++    file_reply_endpoint();
++    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
++    finish_task(current, process_outcome::killed, -9);
++    assert(current_thread->state == thread_state::dead &&
++           current_thread->wait_kind == thread_wait_kind::none);
++    clock::host_now = thread_deadline_infinite;
++    expire_waiters();
++    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
++    assert(current_thread->state == thread_state::dead &&
++           current_thread->wait_kind == thread_wait_kind::none);
++    std::puts("PASS Files reply infinity: client cancellation clears the wait and late wake cannot revive it");
+ }
+ #endif
+ }
+diff --git a/tests/native_file_deadline_host.py b/tests/native_file_deadline_host.py
+index 06022c5f..34b00fa6 100644
+--- a/tests/native_file_deadline_host.py
++++ b/tests/native_file_deadline_host.py
+@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--output', type=Path, required=True)
++    parser.add_argument('--sanitize', action='store_true')
+     args = parser.parse_args()
+     out = args.output.resolve()
+     out.mkdir(parents=True, exist_ok=False)
+@@ -27,11 +28,19 @@ def main():
+                '-Wconversion', '-Wshadow', '-ffunction-sections', '-fdata-sections',
+                '-I', str(ROOT / 'src/shared/include'), '-I', str(ROOT / 'src/user/include'),
+                *map(str, paths), '-Wl,--gc-sections', '-o', str(out / 'test')]
++    if args.sanitize:
++        command += ['-g', '-fsanitize=undefined', '-fno-sanitize-recover=all']
+     with (out / 'compile.log').open('w') as stream:
+         subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
+     results = []
+     for case in ('ordinary', 'expired', 'ready', 'timeout', 'legacy_timeout', 'at_deadline',
+-                 'send_failure', 'closed', 'bad_magic', 'bad_sequence', 'bad_size', 'bad_status', 'bad_length'):
++                 'send_failure', 'closed', 'bad_magic', 'bad_sequence', 'bad_size', 'bad_status', 'bad_length',
++                 'unbounded_immediate', 'unbounded_ready', 'unbounded_delayed_commit', 'unbounded_legacy_commit',
++                 'unbounded_service_would_block', 'unbounded_closed', 'unbounded_recv_zero', 'unbounded_recv_unknown',
++                 'unbounded_wait_denied', 'unbounded_wait_broken', 'unbounded_wait_timeout',
++                 'unbounded_wait_unknown', 'unbounded_wait_positive', 'unbounded_bad_magic',
++                 'unbounded_bad_version', 'unbounded_bad_sequence', 'unbounded_bad_size', 'unbounded_oversized_reply',
++                 'unbounded_bad_status', 'unbounded_positive_status', 'unbounded_bad_length', 'unbounded_bad_name'):
+         run = subprocess.run([str(out / 'test'), case], capture_output=True, text=True, timeout=5)
+         (out / (case + '.log')).write_text(run.stdout + run.stderr)
+         results.append({'case': case, 'returncode': run.returncode})
+@@ -39,7 +48,8 @@ def main():
+             raise RuntimeError(case + ' failed')
+         print(run.stdout.strip())
+     (out / 'report.json').write_text(json.dumps({'status': 'passed', 'scope': 'native client with kernel trap injection',
+-        'guest': 'not_run', 'command': command, 'inputs': inputs, 'results': results}, indent=2) + '\n')
++        'guest': 'not_run', 'sanitizers': ['undefined'] if args.sanitize else [],
++        'command': command, 'inputs': inputs, 'results': results}, indent=2) + '\n')
+ 
+ 
+ if __name__ == '__main__':

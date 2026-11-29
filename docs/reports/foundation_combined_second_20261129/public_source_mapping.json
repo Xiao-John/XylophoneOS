@@ -1,0 +1,62 @@
+{
+  "identical_git_trees": {
+    "licenses": "a87eaf33da800ddb227d20478aef09995c945214",
+    "scripts": "e745e8e8fd3d43340dbb8572b99897f667ac6ebe",
+    "src": "b44022ea119b021ea39a0fc1fac155b748100d41",
+    "tests": "191d0fc7abffde6f0c5f488ea9785abd3347924b"
+  },
+  "module_pull_requests": {
+    "F01": 477,
+    "F02": 478,
+    "F03": 482,
+    "F04": 479,
+    "F05": 480,
+    "F06": 481,
+    "F07": 483,
+    "F08": 484,
+    "F09": 485
+  },
+  "previous_candidate": {
+    "local_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+    "public_commit": "609aef3112b8250e5a8baa1b5fe2927b7c696234",
+    "report_directory": "../foundation_combined_first_20261129",
+    "result": "incomplete_streamed_install_timeout"
+  },
+  "public_source_commit": "b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+  "public_source_tree": "85fc24e65c3140c4325ff4d6d2fcc1fe545b6200",
+  "public_source_url": "https://github.com/Xiao-John/XylophoneOS/commit/b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+  "publication_local_commit": "3c72ae9dcb58c9b38bd350aed7365a3f55fbd79b",
+  "publication_local_tree": "85fc24e65c3140c4325ff4d6d2fcc1fe545b6200",
+  "qualified_local_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "qualified_local_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "repository": "Xiao-John/XylophoneOS",
+  "scope": "H2 source only: all 2524 source files in each new system manifest match the public API source tree. Actual execution commit and public commit identities remain distinct. Four Git subtrees match exactly. Report-only changes do not alter source bytes.",
+  "status": "passed",
+  "systems": [
+    {
+      "build_id": "b218acc64b144a0d",
+      "iso_sha256": "2a6a1ce116163501556864be1953b16f21d1576163ee9c7640802a77dd2d14d5",
+      "manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "status": "passed"
+    },
+    {
+      "build_id": "5410f427fa26a61d",
+      "iso_sha256": "35096eadd0abf6805631e1fbdc8fa7f9a977321e14ebbec94d08e7388274e0ee",
+      "manifest_sha256": "a1f27c4f9ae5fb5ad371081efa188c8c2df6a7a2034c72fa122dae18e67ec11b",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "status": "passed"
+    },
+    {
+      "build_id": "1d2903453b891a0a",
+      "iso_sha256": "caa8bb52c7043150a4dde8b4082dc27f8a1ba156fd06aa9c569ac824ed4b1322",
+      "manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "status": "passed"
+    }
+  ],
+  "version": 1
+}

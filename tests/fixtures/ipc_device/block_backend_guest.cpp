@@ -32,7 +32,8 @@ extern "C" int xos_user_main(const startup_info* startup) {
     if (!startup || startup->argc != 2) return failure("arguments");
     const auto* argv = reinterpret_cast<const char* const*>(startup->argv);
     const bool write = sdk::equal(argv[1], "write"), verify = sdk::equal(argv[1], "verify");
-    if (!write && !verify) return failure("mode");
+    const bool readonly = sdk::equal(argv[1], "readonly");
+    if (!write && !verify && !readonly) return failure("mode");
     if (!authority_checks()) return failure("ordinary_process_authority");
     sdk::print("BLOCK_BACKEND_AUTHORITY_PASS\n");
     for (u32 index = 0; index < payload_bytes; ++index) expected[index] = static_cast<u8>(index * 29 + index / 509 + 7);
@@ -41,12 +42,21 @@ extern "C" int xos_user_main(const startup_info* startup) {
         return failure("files_init");
     if (write && (files.replace("/blkproof.bin", expected, payload_bytes) != 0 || files.sync() != 0))
         return failure("write_sync");
+    if (readonly) {
+        expected[0] ^= 0xff;
+        const i64 denied = files.replace("/blkproof.bin", expected, payload_bytes);
+        expected[0] ^= 0xff;
+        if (denied != static_cast<i64>(file::status::read_only_volume))
+            return failure("readonly_write_denied");
+        if (files.sync() != 0) return failure("readonly_real_flush");
+    }
     u32 bytes = 0;
     if (files.read_all("/blkproof.bin", received, payload_bytes, bytes) != 0 || bytes != payload_bytes)
         return failure("read_size");
     for (u32 index = 0; index < payload_bytes; ++index)
         if (received[index] != expected[index]) return failure("read_bytes");
     if (files.block_bench(16384) != 16384) return failure("block_bench_backend");
-    sdk::print(write ? "BLOCK_BACKEND_WRITE_PASS\n" : "BLOCK_BACKEND_REBOOT_READ_PASS\n");
+    sdk::print(write ? "BLOCK_BACKEND_WRITE_PASS\n" : readonly ?
+               "BLOCK_BACKEND_READONLY_PASS unchanged_bytes real_flush\n" : "BLOCK_BACKEND_REBOOT_READ_PASS\n");
     return 0;
 }

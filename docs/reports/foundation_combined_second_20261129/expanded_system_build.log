@@ -1,0 +1,2 @@
+ISO ${XOS_SOURCE_ROOT}/build/final_system_extended_v2/xos-install.iso sectors=543 boot_sectors=34 boot_bytes=17408 kernel_bytes=0
+Built xos-install.iso + real_mode.img | b218acc64b144a0d | kernel 988384 bytes

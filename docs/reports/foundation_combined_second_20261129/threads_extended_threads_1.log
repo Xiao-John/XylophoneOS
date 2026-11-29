@@ -1,0 +1,13 @@
+exec-driver /bin/extended_threads
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x0000000000434000
+[loader] started pid=10 file=/bin/extended_threadsF06_PTHREAD_BEGIN explicit_high_arena
+
+[process] event=wait_blocked parent=7 child=10
+F06_PTHREAD_PASS round=0 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim
+F06_PTHREAD_PASS round=1 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim
+F06_PTHREAD_PASS round=2 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim
+F06_PTHREAD_PASS join detach interruptible_sleep pthread_cancel_explicit_enotsup complete
+[task] event=reclaimed pid=10 pages=243
+[wait] pid=10 kind=exited code=0
+xsh> 

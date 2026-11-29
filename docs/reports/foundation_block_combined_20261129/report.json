@@ -1,0 +1,115 @@
+{
+  "status": "passed",
+  "source_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "source_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "profile": {
+    "descriptors": 512,
+    "anonymous_fragments": 512,
+    "other_fragments": 1024,
+    "vm1_probe": false
+  },
+  "checks_passed": 13,
+  "independent_qemu_boots": 8,
+  "backends": {
+    "ata": {
+      "backend": "ata",
+      "status": "passed",
+      "build_id": "946b7bec8a279878",
+      "storage_backend": {
+        "authority": "legacy_files_block_access",
+        "backend": "ata_primary_master",
+        "max_transfer_sectors": 8,
+        "pci_instance": 0,
+        "sector_bytes": 512
+      },
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 3,
+      "boot_phases": [
+        "write",
+        "verify"
+      ],
+      "verified_payload_bytes": 8193,
+      "partitioned": true,
+      "source_and_artifact_binding_before": "passed",
+      "source_and_artifact_binding_after": "passed",
+      "report": "ata_report.json"
+    },
+    "virtio": {
+      "backend": "virtio",
+      "status": "passed",
+      "build_id": "755696607e880f6b",
+      "storage_backend": {
+        "authority": "initial_files_sealed_device",
+        "backend": "virtio_blk_modern",
+        "max_transfer_sectors": 8,
+        "pci_instance": 49,
+        "sector_bytes": 512
+      },
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 5,
+      "boot_phases": [
+        "write",
+        "verify",
+        "readonly"
+      ],
+      "verified_payload_bytes": 8193,
+      "partitioned": true,
+      "source_and_artifact_binding_before": "passed",
+      "source_and_artifact_binding_after": "passed",
+      "report": "virtio_report.json"
+    },
+    "transitional": {
+      "backend": "virtio-transitional",
+      "status": "passed",
+      "build_id": "755696607e880f6b",
+      "storage_backend": {
+        "authority": "initial_files_sealed_device",
+        "backend": "virtio_blk_modern",
+        "max_transfer_sectors": 8,
+        "pci_instance": 49,
+        "sector_bytes": 512
+      },
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 5,
+      "boot_phases": [
+        "write",
+        "verify",
+        "readonly"
+      ],
+      "verified_payload_bytes": 8193,
+      "partitioned": true,
+      "source_and_artifact_binding_before": "passed",
+      "source_and_artifact_binding_after": "passed",
+      "report": "transitional_report.json"
+    }
+  },
+  "not_run": [
+    "physical cloud instance",
+    "physical hardware",
+    "NVMe",
+    "legacy Virtio I/O-port transport",
+    "power-loss atomicity",
+    "untrusted DMA isolation",
+    "hotplug",
+    "online resize",
+    "SMP",
+    "long-term stress",
+    "ATA read-only feature qualification"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "build_id": "5410f427fa26a61d",
+  "image_sha256": "35096eadd0abf6805631e1fbdc8fa7f9a977321e14ebbec94d08e7388274e0ee",
+  "probe_sha256": "bdaf7001e512edc7ebe3d6860416ba2d67e998a87184c69203f0c196823d7a68",
+  "checks": [
+    "lifecycle_fork_oom_exec_0",
+    "lifecycle_fork_oom_exec_1",
+    "cancel_large_fork_and_reclaim"
+  ],
+  "qemu_command": [
+    "${XOS_QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_REPO}/build/final_system_vmprobe_v2/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${XOS_VM_QMP}"
+  ],
+  "baseline": [
+    129456,
+    4,
+    1
+  ],
+  "resource_samples": [
+    [
+      [
+        129456,
+        4,
+        1
+      ]
+    ],
+    [
+      [
+        129456,
+        4,
+        1
+      ]
+    ]
+  ]
+}

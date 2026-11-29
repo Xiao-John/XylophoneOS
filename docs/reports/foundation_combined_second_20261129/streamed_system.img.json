@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "status": "built_unverified",
+  "profile": "bios_edd_xosboot1",
+  "system_build_id": "1d2903453b891a0a",
+  "system_manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+  "image": {
+    "bytes": 538968064,
+    "sha256": "f6e96282b3721edf8d17f3be0b52679eeddd5bfb7b16d9d97dc026c83f5d2c9b"
+  },
+  "kernel": {
+    "offset": 1048576,
+    "bytes": 1042312,
+    "sha256": "108cbb081320fb728c07401cab2d6e687b37b17dc6eb1e41c036487f9c861601"
+  },
+  "payload": {
+    "offset": 0,
+    "bytes": 41943373,
+    "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+    "file_backed": true,
+    "path": "/boot/xos-install.payload"
+  },
+  "data_partition": {
+    "offset": 2097152,
+    "bytes": 536870912
+  },
+  "header_sha256": "dd1edf7add3b98801ea3891717bac0f1290c2c79e0848299c9fa347b2ce9aeed",
+  "not_run": [
+    "guest_boot",
+    "files_persistence",
+    "cloud_instance",
+    "uefi"
+  ]
+}

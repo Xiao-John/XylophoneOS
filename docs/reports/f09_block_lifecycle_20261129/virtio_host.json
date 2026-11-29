@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "sanitizers": true,
+  "guest": "not_run_by_this_runner",
+  "output": "VIRTIO_BLOCK_HOST_PASSED assertions=3159511 profiles=14 queue_wrap=65536 completion_faults=9 timeout_profiles=2 geometry_profiles=8\nVIRTIO_BLOCK_FATFS_PASS mode=readonly assertions=408\nVIRTIO_BLOCK_FATFS_PASS mode=missing assertions=9\n",
+  "stderr": "",
+  "sources": {
+    "tests/fixtures/ipc_device/virtio_block_host.cpp": "e53d5b28dc6c06b56d820a3a84796cd62e7df706c921d9de04579d9d584daa1f",
+    "src/user/drivers/virtio_block.cpp": "99c35f0254ca62d6084eea1b840f8dad14dc0bc451decb4c5deb8b66238c4ed5",
+    "src/user/services/block_backend.cpp": "767a9625be6fb7e318f2d303ab00e4d39c4feb46a122138d7c517cb19ca6f4e7",
+    "src/user/services/fatfs_diskio.cpp": "2972681b52cffa28ed8a9d0fb955aeaadf1064628cd8e2be9f7f836db1390e9b",
+    "src/user/drivers/virtio_block.hpp": "cb2ade93fbb7028ae7738bac2dd7c433ab0d61e4f078cc186136751b3f8c4cce",
+    "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "src/user/services/block_backend.hpp": "8f4f37666510184ca74583d510d064a657df794afee86cb8b226dfb8c56183e4",
+    "tests/virtio_block_host.py": "8d3d0b80150dff8ea42cb5b3c26c1c10f3865f65d1854dd7ebe99f8ff8cdfa93",
+    "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+    "src/shared/include/xos/resource_capacity.h": "21fc77493d2af3dd86ccd506393e9fa690b2fb591d2ed508911a434fb08f8085"
+  }
+}

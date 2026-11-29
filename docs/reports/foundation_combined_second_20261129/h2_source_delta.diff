@@ -1,0 +1,118 @@
+diff --git a/src/user/services/boot_payload_source.hpp b/src/user/services/boot_payload_source.hpp
+index e44b0026..2df30e51 100644
+--- a/src/user/services/boot_payload_source.hpp
++++ b/src/user/services/boot_payload_source.hpp
+@@ -8,7 +8,11 @@ namespace xos::user::boot_payload {
+ inline constexpr char reference_magic[] = "XOSBREF1";
+ inline constexpr char reference_path[] = "/boot/xos-install.payload";
+ inline constexpr u32 reference_bytes = 128;
+-inline constexpr u32 read_chunk = file::response_data_size;
++// Share one whole-sector window between source reads and staged writes. A full
++// request payload is larger than a response and would otherwise need two reads.
++inline constexpr u32 read_chunk = (file::request_data_size < file::response_data_size
++    ? file::request_data_size : file::response_data_size) / 512 * 512;
++static_assert(read_chunk != 0);
+ 
+ // The file adapter must acquire an existing immutable-content pin. This reader
+ // never substitutes pathname reopens after validation or exposes raw block I/O.
+diff --git a/src/user/services/file_ui.cpp b/src/user/services/file_ui.cpp
+index 8dffc187..beeaa46c 100644
+--- a/src/user/services/file_ui.cpp
++++ b/src/user/services/file_ui.cpp
+@@ -27,7 +27,7 @@ i64 payload_file_read(void*, u32 handle, u64 offset, void* output, u32 count) {
+ }
+ i64 payload_close(void*, u32 handle) { return client.close(handle); }
+ u8 image_buffer[24576];
+-u8 dash_buffer[file::request_data_size];
++u8 dash_buffer[user::boot_payload::read_chunk];
+ u8 editor_buffer[8192];
+ u32 editor_length;
+ constexpr u32 max_staged_packages = 16;
+diff --git a/tests/fixtures/boot_payload_source.cpp b/tests/fixtures/boot_payload_source.cpp
+index b8457d08..733e1f44 100644
+--- a/tests/fixtures/boot_payload_source.cpp
++++ b/tests/fixtures/boot_payload_source.cpp
+@@ -10,7 +10,9 @@ using namespace xos;
+ using user::boot_payload::source;
+ 
+ struct fixture {
++    struct read_request { u64 offset; u32 count; };
+     std::vector<u8> memory, file;
++    std::vector<read_request> requests;
+     u32 opened = 0, closed = 0, reads = 0, largest = 0;
+     u32 short_limit = user::boot_payload::read_chunk;
+     int read_failure = 0;
+@@ -38,6 +40,7 @@ struct fixture {
+         assert(handle == 37 && self.opened == 1 && self.closed == 0);
+         self.largest = std::max(self.largest, count);
+         ++self.reads;
++        self.requests.push_back({offset, count});
+         if (self.read_failure == 1) return 0;
+         if (self.read_failure == 2) return -1;
+         if (self.read_failure == 3) return count + 1;
+@@ -56,8 +59,8 @@ struct fixture {
+     void little(u32 offset, u64 value, u32 count) {
+         for (u32 i = 0; i < count; ++i) memory[offset + i] = static_cast<u8>(value >> (i * 8));
+     }
+-    fixture() {
+-        file.resize((2u << 20) + 257);
++    explicit fixture(usize length = (2u << 20) + 257) {
++        file.resize(length);
+         for (usize i = 0; i < file.size(); ++i) file[i] = static_cast<u8>(i * 73 + 11);
+         std::memcpy(file.data(), "XOSBND1", 8);
+         memory.resize(128);
+@@ -73,6 +76,54 @@ struct fixture {
+ };
+ 
+ int main() {
++    {
++        // Exercise the actual reader at the guest's large-payload size. Both
++        // admission hashing and installation must issue one full transport
++        // read per shared window, followed by an arbitrary final short block.
++        fixture f((40u << 20) + 333);
++        source input;
++        assert(input.prepare(f.adapter()) && input.file_backed());
++        constexpr u32 window = user::boot_payload::read_chunk;
++        assert(window % 512 == 0 && window <= file::request_data_size &&
++               window <= file::response_data_size);
++        const usize windows = (f.file.size() + window - 1) / window;
++        assert(f.requests.size() == windows && f.reads == windows);
++        assert(f.opened == 1 && f.closed == 0);
++        for (usize i = 0; i < windows; ++i) {
++            const usize offset = i * window;
++            const u32 count = static_cast<u32>(std::min<usize>(window, f.file.size() - offset));
++            assert(f.requests[i].offset == offset && f.requests[i].count == count);
++        }
++        u8 buffer[window]{};
++        sha256 copied_hash;
++        usize offset = 0;
++        while (offset < f.file.size()) {
++            const u32 count = static_cast<u32>(std::min<usize>(sizeof(buffer), f.file.size() - offset));
++            const u32 before = f.reads;
++            assert(input.read(offset, buffer, count));
++            assert(f.reads == before + 1);
++            assert(f.requests.back().offset == offset && f.requests.back().count == count);
++            assert(!std::memcmp(buffer, f.file.data() + offset, count));
++            copied_hash.update(buffer, count);
++            offset += count;
++        }
++        assert(f.reads == 2 * windows && offset == f.file.size());
++        assert(f.requests.back().count == f.file.size() % window);
++        u8 copied_digest[32]{}, admitted_digest[32]{};
++        copied_hash.finish(copied_digest);
++        assert(input.digest(admitted_digest));
++        assert(!std::memcmp(copied_digest, f.memory.data() + 32, 32));
++        assert(!std::memcmp(admitted_digest, copied_digest, 32));
++        // Larger, unaligned caller requests still split without dropping bytes.
++        u8 crossing[2 * window + 17]{};
++        const u32 before = f.reads;
++        assert(input.read(511, crossing, sizeof(crossing)));
++        assert(f.reads == before + 3);
++        assert(!std::memcmp(crossing, f.file.data() + 511, sizeof(crossing)));
++        assert(input.close() && f.closed == 1);
++        std::printf("PASS boot_payload_source: %zu bytes, %zu single-read windows per pass, %u-byte tail\n",
++                    f.file.size(), windows, f.requests[windows - 1].count);
++    }
+     {
+         fixture f;
+         f.short_limit = 71;

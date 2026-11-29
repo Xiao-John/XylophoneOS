@@ -14,6 +14,8 @@
 # define XOS_DESCRIPTOR_CAPACITY 256
 #endif
 #define XOS_CONFIGURABLE_THREAD_CAPACITY 32
+/* Explicit sys52 mode 2 selects a separate high-address worker arena. */
+#define XOS_EXTENDED_THREAD_CAPACITY 128
 /* Files owns at most this many distinct inodes globally; aliases do not
    consume another FatFs lock. This is independent of per-process FDs. */
 #define XOS_FILE_OBJECT_CAPACITY 256

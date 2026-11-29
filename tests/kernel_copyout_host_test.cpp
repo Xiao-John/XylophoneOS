@@ -18,6 +18,7 @@
 #include "core/vm_pin.hpp"
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
+#include "core/vm_areas.hpp"
 #include "core/cpu_accounting.hpp"
 #include "core/device_grants.hpp"
 #include "arch/x86_64/cow1_probe.hpp"
@@ -31,13 +32,15 @@ namespace {
 using namespace xos;
 constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
 constexpr u64 user_address = 0x40000000;
+constexpr u64 extended_address = 0x220000400000ull;
 int physical_fd;
 u32 console_reads, wakeups;
 }
 
 void host_invalidate(xos::u64 address) {
     using namespace xos;
-    if (address < user_address || address >= user_address + 2 * page_size) { return; }
+    if ((address < user_address || address >= user_address + 2 * page_size) &&
+        address != extended_address) { return; }
     u64 physical;
     page_permissions permissions{};
     if (query_page_in(host_active_cr3, address, &physical, &permissions) != memory_result::none) { return; }
@@ -66,6 +69,8 @@ process_record tasks[2];
 thread_record threads[1];
 process_record* current = &owner;
 thread_record* current_thread = &caller;
+vma::map owner_areas;
+vma::map& process_areas(process_record* process) { assert(process == &owner); return owner_areas; }
 endpoint_record endpoints[1];
 pipe_object pipes[process_max_pipes];
 stream_lease input_lease;
@@ -112,6 +117,8 @@ int main() {
                 MAP_SHARED | MAP_FIXED_NOREPLACE, physical_fd, 0) == reinterpret_cast<void*>(physical_base));
     assert(mmap(reinterpret_cast<void*>(user_address), 2 * page_size, PROT_NONE,
                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(user_address));
+    assert(mmap(reinterpret_cast<void*>(extended_address), page_size, PROT_NONE,
+                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(extended_address));
     boot_info info{};
     info.reserved_low_end = physical_base;
     info.region_count = 1;
@@ -257,8 +264,105 @@ int main() {
         destroy_address_space(child);
         assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
     }
+    owner = {}; caller = {};
+    owner.pid = 1; owner.cr3 = create_address_space();
+    caller.process = &owner; caller.state = thread_state::running;
+    assert(owner.cr3);
+    u64 extended_page;
+    assert(allocate_user_page(&extended_page) == memory_result::none);
+    assert(map_page_in(owner.cr3, extended_address, extended_page, {true, false, true}) == memory_result::none);
+    host_active_cr3 = owner.cr3; host_invalidate(extended_address);
+    assert(!user_range_ok(extended_address, 16, false));
+    owner.threads_enabled = true; owner.thread_limit = 32;
+    assert(!user_range_ok(extended_address, 16, false));
+    owner.thread_limit = 128; owner.thread_arena_base = thread_extended_arena_begin;
+    assert(user_range_ok(extended_address, 16, false));
+    assert(!user_range_ok(extended_address + page_size, 16, false));
+    assert(!user_range_ok(extended_address + page_size - 8, 16, false));
+    assert(!user_range_ok(thread_extended_arena_end - 8, 16, false));
+    assert(!user_range_ok(extended_address, ~u64{0}, false));
+    assert(invoke(sys_read, []() {
+        if (!user_range_ok(extended_address, 16, true)) return i64{-1};
+        const u64 values[2] = {0x123456789abcdef0ull, 0xfedcba9876543210ull};
+        copy_to_user(extended_address, values, sizeof(values)); return i64{0};
+    }) == 0);
+    assert(reinterpret_cast<const u64*>(extended_address)[0] == 0x123456789abcdef0ull &&
+           reinterpret_cast<const u64*>(extended_address)[1] == 0xfedcba9876543210ull);
+    assert(invoke(sys_read, []() {
+        return user_range_ok(extended_address + page_size - 8, 16, true) ? i64{-1} : i64{0};
+    }) == 0);
+
+    // Exercise the production thread teardown against real, shared upper
+    // tables. A COW child retains the TLS frame after this owner's unmap.
+    constexpr u64 stack_top = extended_address + thread_slot_bytes;
+    constexpr u64 stack_bottom = stack_top - thread_stack_min;
+    constexpr u64 sibling_address = extended_address + thread_slot_bytes;
+    constexpr u64 anonymous_address = 0x100000000000ull;
+    thread_record retiring{}, sibling{};
+    retiring.process = &owner; retiring.tid = 44;
+    retiring.tls_begin = extended_address; retiring.tls_end = extended_address + page_size;
+    retiring.stack_bottom = stack_bottom; retiring.stack_top = stack_top;
+    sibling.process = &owner; sibling.tid = 45;
+    sibling.tls_begin = sibling_address; sibling.tls_end = sibling_address + page_size;
+    assert(!owner_areas.insert({retiring.tls_begin, retiring.tls_end, retiring.tid, vma::kind::tls, 3, true}));
+    assert(!owner_areas.insert({retiring.tls_end, retiring.stack_bottom, retiring.tid, vma::kind::guard}));
+    assert(!owner_areas.insert({retiring.stack_bottom, retiring.stack_top, retiring.tid, vma::kind::stack, 3, true}));
+    for (u64 address = stack_bottom; address < stack_top; address += page_size) {
+        u64 physical;
+        assert(allocate_user_page(&physical) == memory_result::none);
+        assert(map_page_in(owner.cr3, address, physical, {true, false, true}) == memory_result::none);
+    }
+    const u64 neighbors[] = {sibling_address, user_address, anonymous_address};
+    const vma::kind kinds[] = {vma::kind::tls, vma::kind::image, vma::kind::anonymous};
+    u64 neighbor_pages[3]{};
+    for (u32 index = 0; index < 3; ++index) {
+        assert(allocate_user_page(&neighbor_pages[index]) == memory_result::none);
+        assert(map_page_in(owner.cr3, neighbors[index], neighbor_pages[index], {true, false, true}) == memory_result::none);
+        assert(!owner_areas.insert({neighbors[index], neighbors[index] + page_size,
+            index == 0 ? sibling.tid : 0, kinds[index], 3, true}));
+    }
+    assert(!owner_areas.insert({sibling.tls_end, sibling.tls_end + page_size, sibling.tid, vma::kind::guard}));
+    owner.user_pages = thread_stack_min / page_size + 4;
+    const u64 retained_child = create_address_space();
+    assert(retained_child && cow1_stage_page(owner.cr3, retained_child, extended_address, nullptr) == memory_result::none &&
+           cow1_publish_page(owner.cr3, retained_child, extended_address) == memory_result::none);
+    assert(user_page_references(extended_page) == 2);
+    const u32 before_reclaim = memory_status().allocated_pages;
+    release_thread_range(retiring, retiring.stack_bottom, retiring.stack_top);
+    release_thread_range(retiring, retiring.tls_begin, retiring.tls_end);
+    assert(memory_status().allocated_pages + thread_stack_min / page_size + 2 == before_reclaim);
+    assert(owner.user_pages == 3 && user_page_references(extended_page) == 1);
+    u64 kept_page; page_permissions kept_permissions{};
+    assert(query_page_in(retained_child, extended_address, &kept_page, &kept_permissions) == memory_result::none &&
+           kept_page == extended_page && !kept_permissions.writable);
+    assert(reinterpret_cast<const u64*>(extended_page)[0] == 0x123456789abcdef0ull);
+    assert(owner_areas.find(retiring.tls_end).type == vma::kind::guard &&
+           owner_areas.find(retiring.tls_end).owner == retiring.tid);
+    for (u32 index = 0; index < 3; ++index) {
+        assert(query_page_in(owner.cr3, neighbors[index], &kept_page, &kept_permissions) == memory_result::none &&
+               kept_page == neighbor_pages[index] && kept_permissions.user && kept_permissions.writable);
+        assert(owner_areas.find(neighbors[index]).committed && owner_areas.find(neighbors[index]).type == kinds[index]);
+    }
+    release_thread_areas(retiring);
+    assert(!owner_areas.find(retiring.tls_end).end &&
+           owner_areas.find(sibling.tls_end).type == vma::kind::guard);
+    const u32 before_last_worker = memory_status().allocated_pages;
+    release_thread_range(sibling, sibling.tls_begin, sibling.tls_end);
+    // Last high-arena user frame + PT + PD + PDPT, with image/anon roots intact.
+    assert(memory_status().allocated_pages + 4 == before_last_worker && owner.user_pages == 2);
+    release_thread_areas(sibling);
+    for (u32 index = 1; index < 3; ++index)
+        assert(query_page_in(owner.cr3, neighbors[index], &kept_page, &kept_permissions) == memory_result::none &&
+               kept_page == neighbor_pages[index]);
+    host_active_cr3 = bootstrap;
+    destroy_address_space(owner.cr3);
+    destroy_address_space(retained_child);
+    assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
+    assert(munmap(reinterpret_cast<void*>(extended_address), page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(user_address), 2 * page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(physical_base), physical_bytes) == 0);
     assert(close(physical_fd) == 0);
     std::puts("PASS real pipe/stdio/recv/random/device/tasklist copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete tasklist preflight, parent-child isolation and cleanup");
+    std::puts("PASS extended worker arena real PTE copyin/copyout, explicit profile gate, unmapped guard, range overflow and exact page reclaim");
+    std::puts("PASS production thread teardown prunes empty PT/PD/PDPT, preserves live sibling/image/anon mappings, COW references and guard ledgers");
 }

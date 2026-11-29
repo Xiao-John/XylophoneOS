@@ -9,6 +9,19 @@ CI 从锁定输入重建并发布 jq、Lua、lz4、zstd 的 `r5` 到各自的 Pu
 [发版手册](releases/xypm_ghcr_release.md) ·
 [CI 与主线复跑证据](reports/xypm_ghcr_ci_release_20261129/README.md)
 
+## 2026-11-29 · xypm 发布交接加固
+
+[PR #475](https://github.com/Xiao-John/XylophoneOS/pull/475) 将发布拆为 candidate、
+stage、qualify、promote、smoke 五个角色；写权限阶段只静态核验和发布数据，
+构建及客体运行由只读阶段承担。交接核对独立 Artifact 身份、源码、完整 SDK、
+包回执、catalog 和系统产物，客体运行前后复核相同输入。
+
+宿主交接、严格隔离、跨 runner 无执行占位资产和公开路径 CI 已通过。真实候选构建、
+原 SDK 恢复校验及四包离线生命周期也通过；各项结果保留其实际执行身份，见
+[工作记录](work_log/44489e9e_authenticated_xypm_ghcr_release_handoff.md)。
+只读 PR gate 的离线子集不能作为生产发布资格；五角色公开发布和原 stable ISO
+smoke 须由对应流程独立验收，作者既有发版与重放记录保留原范围。
+
 ## 2026-11-29 · Daybreak 七项安全修复验收完成
 
 [PR #471](https://github.com/Xiao-John/XylophoneOS/pull/471)、

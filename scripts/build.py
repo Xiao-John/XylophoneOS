@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from toolchain import LOCK, TARGET, COMMON_FLAGS, X86_FLAGS, audit, tool, output
 from user_build import build_users
 from lwip_service_build import configuration as network_configuration, load_static_profile
@@ -32,8 +33,48 @@ def file_sha256(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def capture_xypm_catalog(path):
+    """Validate one captured byte sequence, retaining its original identity."""
+    from xypm_format import MAX_MANIFEST
+    from xypm_ghcr_catalog import load_catalog
+    binding = {"xypm_ghcr_catalog": None, "xypm_ghcr_catalog_sha256": None,
+               "xypm_ghcr_catalog_header": None}
+    if path is None:
+        return binding
+    with Path(path).open('rb') as stream:
+        original = stream.read(MAX_MANIFEST + 1)
+    # The existing strict validator accepts a path. Give it only the captured
+    # bytes, so parsing and hashing cannot observe two different source reads.
+    with tempfile.TemporaryDirectory(prefix='xos-ghcr-catalog-') as directory:
+        snapshot = Path(directory) / 'catalog.json'
+        snapshot.write_bytes(original)
+        catalog = load_catalog(snapshot)
+    digest = sha256(original)
+    if file_sha256(Path(path)) != digest:
+        raise ValueError('GHCR catalog changed during capture')
+    binding.update(xypm_ghcr_catalog=catalog, xypm_ghcr_catalog_sha256=digest,
+                   xypm_ghcr_catalog_header='xypm_ghcr_catalog.hpp')
+    return binding
+
+
+def bind_xypm_catalog_artifact(path, binding, build):
+    """Refuse changed inputs/header before publishing the system manifest."""
+    from xypm_ghcr_catalog import header
+    if path is None:
+        if any(value is not None for value in binding.values()):
+            raise ValueError('GHCR catalog binding without an input')
+        return {}
+    if file_sha256(Path(path)) != binding['xypm_ghcr_catalog_sha256']:
+        raise ValueError('GHCR catalog changed during build')
+    name = binding['xypm_ghcr_catalog_header']
+    generated = (build / name).read_bytes()
+    if generated != header(binding['xypm_ghcr_catalog']).encode('utf-8'):
+        raise ValueError('GHCR catalog header changed during build')
+    return {name: {"bytes": len(generated), "sha256": sha256(generated)}}
+
+
 def main():
-    from xypm_ghcr_catalog import header, load_catalog
+    from xypm_ghcr_catalog import header
     global BUILD
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
@@ -128,7 +169,8 @@ def main():
     if args.net_dns_probe and (BUILD == ROOT / "build" or args.pumpkin_anchored_probe or
                                args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
         parser.error("--net-dns-probe requires an isolated output and the Xsh supervisor")
-    catalog = load_catalog(args.xypm_ghcr_catalog) if args.xypm_ghcr_catalog else None
+    xypm_catalog_binding = capture_xypm_catalog(args.xypm_ghcr_catalog)
+    catalog = xypm_catalog_binding['xypm_ghcr_catalog']
     if catalog and not args.net_static_profile:
         parser.error("--xypm-ghcr-catalog requires --net-static-profile")
     if args.net_static_profile and (BUILD == ROOT / "build" or args.net_dns_probe or
@@ -295,7 +337,7 @@ def main():
                                       **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
                                       **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
                                       **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
-                                      **({"xypm_ghcr_catalog": catalog} if catalog else {}),
+                                      **xypm_catalog_binding,
                                       "virtio_gpu": gpu_config,
                                       "network_service": network_configuration(ROOT, args.net_dns_probe, net_static_profile, net_dhcp_profile)}, sort_keys=True).encode())
     build_id = source_digest[:16]
@@ -312,7 +354,7 @@ def main():
         subprocess.run(command, check=True)
 
     if catalog:
-        (BUILD / "xypm_ghcr_catalog.hpp").write_text(header(catalog))
+        (BUILD / xypm_catalog_binding['xypm_ghcr_catalog_header']).write_bytes(header(catalog).encode('utf-8'))
     user_artifacts = build_users(ROOT, BUILD, nasm, run, build_id, args.terminal_supervisor_probe,
                                  args.ncurses_supervisor_probe,
                                  glibc_files_death_probe=args.glibc_files_death_probe,
@@ -486,6 +528,7 @@ def main():
                       "xos-install.iso", "real_mode.img", *user_artifacts]
     artifact_names.extend(str(path.relative_to(BUILD)) for path in sorted((BUILD / "sdk").rglob("*"))
                           if path.is_file())
+    catalog_artifacts = bind_xypm_catalog_artifact(args.xypm_ghcr_catalog, xypm_catalog_binding, BUILD)
     manifest = {
         "build_id": build_id,
         "storage_backend": storage_configuration,
@@ -509,6 +552,7 @@ def main():
         **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
         **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
         "clock_irq_probe": args.clock_irq_probe, "virtio_gpu": gpu_config,
+        **xypm_catalog_binding,
         "sources": source_hashes,
         "sdk_directories": [p.relative_to(BUILD / "sdk").as_posix()
                             for p in sorted((BUILD / "sdk").rglob("*")) if p.is_dir()],
@@ -517,8 +561,9 @@ def main():
             "kernel_entry", "kernel_main", "kernel_start", "kernel_end", "bss_start",
             "bss_end", "kernel_stack_bottom", "kernel_stack_top", "rodata_start", "data_start")},
         "artifacts": {
-            name: {"bytes": (BUILD / name).stat().st_size,
-                   "sha256": file_sha256(BUILD / name)} for name in artifact_names
+            **{name: {"bytes": (BUILD / name).stat().st_size,
+                      "sha256": file_sha256(BUILD / name)} for name in artifact_names},
+            **catalog_artifacts,
         },
     }
     (BUILD / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

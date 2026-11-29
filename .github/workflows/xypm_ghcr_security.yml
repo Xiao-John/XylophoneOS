@@ -1,0 +1,39 @@
+name: XYPm GHCR handoff security
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  host_security:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Check inert data and role boundaries
+        run: |
+          python3 tests/test_xypm_ghcr_handoff.py -v
+          python3 tests/test_xypm_ghcr_roles.py -v
+          python3 tests/test_xypm_ghcr_phases.py -v
+          python3 tests/xypm_ghcr_provenance_host.py -v
+          python3 tests/xypm_ghcr_catalog_binding.py -v
+          python3 tests/xypm_ghcr_release.py -v
+      - name: Install test-only YAML parser
+        run: sudo apt-get update && sudo apt-get install -y python3-yaml
+      - name: Check release authority and independent artifact identities
+        run: |
+          /usr/bin/python3 scripts/check_xypm_ghcr_workflow.py
+          /usr/bin/python3 tests/test_xypm_ghcr_workflow.py -v

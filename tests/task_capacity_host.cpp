@@ -44,6 +44,7 @@ memory_result allocate_page(u64* p) { return allocate_kernel_pages(1, p); }
 memory_result allocate_user_page(u64* p) { return allocate_page(p); }
 memory_result release_page(u64 p) { return release_kernel_pages(p, 1); }
 memory_result release_user_page(u64 p) { return release_page(p); }
+memory_stats memory_status() { memory_stats value{}; value.free_pages = 4096; return value; }
 u64 create_address_space() { u64 p = 0; (void)allocate_page(&p); return p; }
 u64 destroy_address_space(u64 cr3) {
     u64 count = 1;
@@ -185,6 +186,55 @@ void check_tasklist() {
     std::puts("PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer");
 }
 void run() {
+    auto* queried = prepare_task("query"); assert(queried); select(queried);
+    resource_limits limits{};
+    limits.version = XOS_RESOURCE_LIMITS_VERSION; limits.size = sizeof(limits);
+    assert(!queried->supervisor);
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == 0);
+    assert(limits.processes == process_capacity && limits.system_threads == system_thread_capacity &&
+           limits.completions == completion_capacity && limits.process_threads == 1 &&
+           limits.owned_pages == 0 && limits.owned_threads == 1 && limits.flags == 0 &&
+           limits.pid == queried->pid && limits.image_generation == 1);
+    assert(legacy_enable() == 0);
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == 0);
+    assert(limits.process_threads == 4 && limits.flags == XOS_RESOURCE_THREADS_ENABLED);
+    auto original = limits;
+    output_allowed = false;
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == process_error_invalid);
+    assert(!std::memcmp(&limits, &original, sizeof(limits))); output_allowed = true;
+    limits.version = 2; original = limits;
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == process_error_invalid);
+    assert(!std::memcmp(&limits, &original, sizeof(limits)));
+    limits.version = 1; limits.reserved = 1; original = limits;
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == process_error_invalid);
+    assert(!std::memcmp(&limits, &original, sizeof(limits)));
+    limits.reserved = 0; limits.size = 16; original = limits;
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == process_error_invalid);
+    assert(!std::memcmp(&limits, &original, sizeof(limits)));
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits, 1) == process_error_invalid);
+    process_stats legacy_stats{};
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&legacy_stats)) == process_error_denied);
+    queried->supervisor = true;
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&legacy_stats)) == 0 &&
+           legacy_stats.tasks == 1 && legacy_stats.completions == 0);
+    reset(); std::puts("PASS kernel_capacity_query_caller_scope_format_and_legacy_authority");
+
+    auto* first_process = prepare_task("old_pid"); assert(first_process);
+    const u64 old_pid = first_process->pid;
+    const u32 reused_slot = slot_index(tasks, first_process);
+    destroy_task(first_process); reap_dead();
+    auto* second_process = prepare_task("new_pid"); assert(second_process);
+    assert(slot_index(tasks, second_process) == reused_slot && second_process->pid > old_pid &&
+           task_by_pid(old_pid) == nullptr && task_by_pid(second_process->pid) == second_process);
+    reset();
+    const u64 saved_pid = next_pid, saved_tid = next_tid;
+    next_pid = 0x8000000000000000ull;
+    assert(!prepare_task("pid_wrap") && allocations.empty());
+    next_pid = saved_pid; next_tid = 0x8000000000000000ull;
+    assert(!prepare_task("tid_wrap") && allocations.empty());
+    next_tid = saved_tid;
+    std::puts("PASS process_identity_slot_reuse_and_no_signed_id_wrap");
+
     for (u32 i = 0; i < process_capacity; ++i) {
         auto* task = prepare_task("capacity"); assert(task && task->state == task_state::building);
         assert(slot_index(tasks, task) == i && main_thread(task).process == task);

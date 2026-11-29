@@ -17,8 +17,9 @@ def main():
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     output = args.output.resolve(); output.mkdir(parents=True, exist_ok=True)
-    if (ROOT / 'src/shared/include/xos/resource_capacity.h').read_bytes() != (ROOT / 'src/ports/glibc/sysdeps/xos/xos/resource_capacity.h').read_bytes():
-        raise ValueError('glibc/shared capacity headers differ')
+    for name in ('resource_capacity.h', 'resource_limits.h'):
+        if (ROOT / 'src/shared/include/xos' / name).read_bytes() != (ROOT / 'src/ports/glibc/sysdeps/xos/xos' / name).read_bytes():
+            raise ValueError('glibc/shared capacity headers differ: ' + name)
     source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
     records = source[source.index('constexpr u64 user_base'):source.index('enum class ipc_v1_call_state')]
     for signature in ('struct fork_copy_transaction', 'struct vm2_failure_injection', 'struct vm2_page_transaction'):
@@ -45,6 +46,7 @@ def main():
         'void release_thread_areas(thread_record& thread)',
         'bool reserve_thread_areas(thread_record& thread)',
         'process_record* prepare_task(const char* name)',
+        'process_record* task_by_pid(u64 pid) {',
         'bool add_user_page(process_record* task, u64 address, const u8* bytes, u32 size,',
         'u32 task_index(process_record* task) {', 'bool fork_child_staged(const process_record* task)',
         'void destroy_task(process_record* task) {', 'void reap_dead() {',
@@ -57,16 +59,16 @@ def main():
     )
     implementation = ''.join(definition(source, signature) for signature in signatures)
     implementation += '''
-i64 capacity_syscall(u64 number, u64 first, u64 second = 0) {
+i64 capacity_syscall(u64 number, u64 first, u64 second = 0, u64 third = 0) {
     interrupt_frame storage{};
-    storage.rdi = first; storage.rsi = second;
+    storage.rdi = first; storage.rsi = second; storage.rdx = third;
     auto* frame = &storage;
     i64 result = process_error_invalid;
     switch (number) {
 '''
     implementation += ''.join(definition(source, signature) for signature in (
         'case sys_thread_profile: {', 'case sys_thread_prepare: {', 'case sys_thread_abort: {',
-        'case sys_tasklist: {'))
+        'case sys_tasklist: {', 'case sys_process_stats: {'))
     implementation += '} return result; }\n'
     (output / 'capacity_implementation.inc').write_text(implementation)
     command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
@@ -78,18 +80,31 @@ i64 capacity_syscall(u64 number, u64 first, u64 second = 0) {
         command[1:1] = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
         environment['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=1'
         environment['UBSAN_OPTIONS'] = 'halt_on_error=1:print_stacktrace=1'
-    paths = [ROOT / 'src/kernel/arch/x86_64/tasks.cpp', Path(__file__).resolve(), ROOT / 'tests/task_capacity_host.cpp']
+    paths = [ROOT / 'src/kernel/arch/x86_64/tasks.cpp', Path(__file__).resolve(), ROOT / 'tests/task_capacity_host.cpp',
+             ROOT / 'tests/resource_limits_sdk_host.cpp', ROOT / 'src/user/include/xos/sdk.hpp',
+             ROOT / 'src/ports/glibc/sysdeps/xos/xos/resource.h', ROOT / 'src/ports/glibc/sysdeps/xos/xos/resource_limits.h']
     for folder in ('src/kernel/core', 'src/kernel/include', 'src/shared/include'):
         paths += [p for p in (ROOT / folder).rglob('*') if p.suffix in ('.h', '.hpp')]
     sources = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(set(paths))}
     with (output / 'compile.log').open('w') as log:
         subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True)
+        wrapper_command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-Wall', '-Wextra', '-Werror',
+                           '-I', str(ROOT / 'src/user/include'), '-I', str(ROOT / 'src/shared/include'),
+                           str(ROOT / 'tests/resource_limits_sdk_host.cpp'), '-o', str(output / 'sdk_test')]
+        subprocess.run(wrapper_command, stdout=log, stderr=subprocess.STDOUT, check=True)
+        subprocess.run([str(output / 'sdk_test')], stdout=log, stderr=subprocess.STDOUT, check=True)
+        public_header = output / 'resource_header.c'
+        public_header.write_text('#include <xos/resource.h>\nlong check(struct xos_resource_limits *p) { return xos_query_resource_limits(p); }\n')
+        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
+                        '-I', str(ROOT / 'src/ports/glibc/sysdeps/xos'), '-c', str(public_header),
+                        '-o', str(output / 'resource_header.o')], stdout=log, stderr=subprocess.STDOUT, check=True)
     run = subprocess.run([str(output / 'test')], capture_output=True, text=True, env=environment, timeout=120)
     (output / 'host.log').write_text(run.stdout + run.stderr)
     print(run.stdout + run.stderr, end='')
     report = {'status': 'passed' if run.returncode == 0 else 'failed', 'guest': 'not_run',
               'scope': 'production object_table, prepare_task, destroy/reap, VMA ownership and sys9/sys52/sys38/sys40; simulated page allocator and privilege boundary',
-              'sources': sources, 'command': command, 'sanitizers': ['address', 'undefined'] if args.sanitize else [],
+              'sources': sources, 'command': command, 'sdk_wrapper_command': wrapper_command,
+              'sdk_wrapper_and_c_header': 'passed', 'sanitizers': ['address', 'undefined'] if args.sanitize else [],
               'leak_sanitizer': 'not_run_ptrace_environment; allocator ownership ledger asserted empty',
               'results': [line for line in run.stdout.splitlines() if line.startswith('PASS ')]}
     (output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')

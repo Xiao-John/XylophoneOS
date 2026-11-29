@@ -19,7 +19,7 @@ from task_smoke import pump, send_bytes
 from xypm_image import Disk
 
 
-def check_serial(data, build_id, descriptors):
+def check_serial(data, build_id, descriptors, process_limit=None):
     require(re.findall(rb'\[boot\] event=kernel_enter arch=x86_64 build=([0-9a-f]+)', data)
             == [build_id.encode()], 'Missing, repeated or wrong guest build identity')
     # The boot profile deliberately demonstrates one user page fault before the
@@ -37,6 +37,14 @@ def check_serial(data, build_id, descriptors):
     file_result = re.findall(rb'CAPACITY_PASS independent_files=(\d+) high_fd=(\d+) '
                              rb'exhaustion_reuse_cloexec_alias', data)
     require(file_result == [(b'48', str(descriptors - 1).encode())], 'FD capacity evidence differs')
+    process_result = re.findall(rb'CAPACITY_PASS process_limit=(\d+) concurrent_children=(\d+) '
+                                rb'overflow_atomic stale_pid_denied exact_reclaim', data)
+    require(len(process_result) == 1, 'Missing process ceiling, rejection and recovery evidence')
+    declared_processes, full_children = map(int, process_result[0])
+    require(full_children > 12 and declared_processes > full_children,
+            'Process capacity boundary was not exercised')
+    if process_limit is not None:
+        require(declared_processes == process_limit, 'Guest ceiling differs from the selected kernel profile')
     concurrent = re.findall(rb'CAPACITY_PASS concurrent_children=12 process_threads=32 '
                             rb'global_processes=(\d+) global_threads=(\d+)', data)
     require(len(concurrent) == 1, 'Missing actual concurrent task counts')
@@ -49,6 +57,8 @@ def check_serial(data, build_id, descriptors):
     require(b'CAPACITY_PASS process_thread_reap_reuse_and_loader' in data and
             b'[task] event=reclaimed pid=7 ' in data, 'Capacity supervisor did not finish and reclaim')
     return {'independent_files': 48, 'highest_fd': descriptors - 1,
+            'process_limit': declared_processes, 'full_capacity_children': full_children,
+            'process_overflow_atomic': True, 'stale_pid_denied': True, 'exact_process_reclaim': True,
             'concurrent_children': 12, 'process_threads': 32,
             'global_processes': processes, 'global_threads': threads,
             'recovered_processes': int(restored[0][0]), 'recovered_threads': int(restored[0][1]),
@@ -105,7 +115,7 @@ def main():
                     'Capacity supervisor failed before completion: ' + result.decode())
             guest.expect(b'[task] event=reclaimed pid=7 ', timeout=30)
             pump(guest, 0.2)
-            report['observed'] = check_serial(bytes(guest.output), manifest['build_id'], capacities['descriptors'])
+            report['observed'] = check_serial(bytes(guest.output), manifest['build_id'], capacities['descriptors'], capacities['processes'])
             require(guest.process.poll() is None, 'QEMU exited before final observation')
             guest.close()
             guest = None

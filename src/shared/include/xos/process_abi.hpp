@@ -2,6 +2,7 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
 #include <xos/abi_types.hpp>
+#include <xos/resource_limits.h>
 
 namespace xos {
 // Internal E04 ABI; rebuild kernel and SDK together. No Linux ABI promise.
@@ -10,6 +11,8 @@ inline constexpr u64 sys_image_info = 14, sys_image_read = 15;
 inline constexpr u64 sys_process_create = 16, sys_process_map = 17;
 inline constexpr u64 sys_process_start = 18, sys_process_abort = 19;
 inline constexpr u64 sys_process_wait = 20, sys_process_stats = 21;
+inline constexpr u64 process_stats_limits = XOS_RESOURCE_LIMITS_MODE;
+using resource_limits = ::xos_resource_limits;
 // sys20 flags: legacy exact-PID blocking/nonblocking remain 0/1.
 // wait_any is an explicit extension and requires target PID zero.
 inline constexpr u64 process_wait_nonblocking = 1, process_wait_any = 2;

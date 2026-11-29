@@ -32,6 +32,56 @@ void launch_hello() {
     require(sdk::wait(static_cast<u64>(pid), status) == 0 && status.outcome == process_outcome::exited && status.code == 0,
             "hello_image_exit");
 }
+void process_capacity() {
+    resource_limits limits{};
+    require(sdk::query_resource_limits(limits) == 0 && limits.processes == XOS_PROCESS_CAPACITY &&
+            limits.pid == static_cast<u64>(sdk::syscall(6)) && limits.image_generation == 1,
+            "kernel_capacity_query");
+    for (u32 i = 0; i < 8; ++i) sdk::yield();
+    const auto baseline = sdk::stats();
+    require(baseline.tasks < limits.processes, "process_capacity_baseline");
+    const u32 count = limits.processes - baseline.tasks;
+    u64 children[XOS_PROCESS_CAPACITY]{};
+    const u32 spin = image_id("spin"); const char* args[]{"capacity_child"};
+    for (u32 i = 0; i < count; ++i) {
+        const i64 result = sdk::spawn(spin, 1, args);
+        require(result > 0, "process_full_growth", result);
+        children[i] = static_cast<u64>(result);
+    }
+    const auto full = sdk::stats();
+    require(full.tasks == limits.processes && full.completions == baseline.completions + count,
+            "process_declared_limit", full.tasks);
+    for (u32 i = 0; i < 3; ++i)
+        require(sdk::syscall(sys_process_create, 7) == process_error_resources, "process_overflow");
+    const auto rejected = sdk::stats();
+    require(rejected.tasks == full.tasks && rejected.completions == full.completions &&
+            rejected.free_pages == full.free_pages, "process_overflow_atomicity");
+
+    const u64 stale = children[0];
+    require(sdk::syscall(sys_process_cancel, stale) == 0, "process_reuse_cancel");
+    process_status status{};
+    require(sdk::wait(stale, status) == 0 && status.outcome == process_outcome::killed, "process_reuse_wait");
+    for (u32 i = 0; i < 4; ++i) sdk::yield();
+    const i64 replacement = sdk::spawn(spin, 1, args);
+    require(replacement > 0 && static_cast<u64>(replacement) > stale, "process_slot_new_identity", replacement);
+    children[0] = static_cast<u64>(replacement);
+    require(sdk::syscall(sys_process_cancel, stale) == process_error_denied &&
+            sdk::syscall(sys_process_abort, stale) == process_error_denied &&
+            sdk::wait_flags(stale, status, process_wait_nonblocking) == process_error_denied,
+            "stale_process_identity_denied");
+    for (u32 i = 0; i < count; ++i) {
+        require(sdk::syscall(sys_process_cancel, children[i]) == 0, "full_process_cancel");
+        require(sdk::wait(children[i], status) == 0 && status.outcome == process_outcome::killed,
+                "full_process_wait");
+    }
+    for (u32 i = 0; i < 8; ++i) sdk::yield();
+    const auto after = sdk::stats();
+    require(after.tasks == baseline.tasks && after.completions == baseline.completions &&
+            after.free_pages == baseline.free_pages, "full_process_exact_reclaim");
+    sdk::print("CAPACITY_PASS process_limit="); sdk::decimal(limits.processes);
+    sdk::print(" concurrent_children="); sdk::decimal(count);
+    sdk::print(" overflow_atomic stale_pid_denied exact_reclaim\n");
+}
 void files() {
     require(sysconf(_SC_OPEN_MAX) == XOS_DESCRIPTOR_CAPACITY, "open_max");
     int independent[48]{};
@@ -93,7 +143,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
         reinterpret_cast<u64>(arguments), {0, 1, 2}, 0};
     const int initialized = xos_libc_init(&bootstrap);
     require(initialized == 0, "bootstrap_libc_init", initialized);
-    files(); launch_hello();
+    files(); launch_hello(); process_capacity();
     // A completed child can still be awaiting the next reaper turn. Stabilize
     // before comparing the owned object counts across the expansion exercise.
     for (u32 i = 0; i < 8; ++i) sdk::yield();

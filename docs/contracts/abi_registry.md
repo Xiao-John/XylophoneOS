@@ -456,3 +456,10 @@ bit0 仍独立控制直切计数。新 SDK 第四参数 opt-in 默认为 false�
 
 当前登记已随 PR #5 合入 main；PR #8 复用现有 ABI，没有新增分配。原始编号/迁移证据见history/delivery_audit.md与
 history/boot_display.md。没有预先给Qt保留专属syscall或通用内核对象类型。
+
+## F05 资源容量查询扩展
+
+sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
+`src/shared/include/xos/resource_limits.h` 的 64 字节版本化系统上限与调用者
+资源快照。无新 syscall 编号、无他人进程查询权限。见
+[资源容量契约](resource_capacity.md)。

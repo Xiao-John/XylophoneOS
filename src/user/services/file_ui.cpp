@@ -6,6 +6,7 @@
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include "shell_terminal.hpp"
+#include "boot_payload_source.hpp"
 
 namespace xos::ui {
 namespace {
@@ -13,6 +14,18 @@ using namespace xos;
 using namespace xos::sdk;
 
 file::client client;
+user::boot_payload::source payload_source;
+i64 payload_memory(void*, u64 offset, void* output, u32 count) {
+    return syscall(sys_boot_payload, offset, reinterpret_cast<u64>(output), count);
+}
+i64 payload_pin(void*, const char* path, u32& handle, u32& length) {
+    u32 version = 0;
+    return client.open(path, file::read_only | file::open_pin, handle, length, version);
+}
+i64 payload_file_read(void*, u32 handle, u64 offset, void* output, u32 count) {
+    return client.read_at(handle, output, count, offset);
+}
+i64 payload_close(void*, u32 handle) { return client.close(handle); }
 u8 image_buffer[24576];
 u8 dash_buffer[file::request_data_size];
 u8 editor_buffer[8192];
@@ -327,11 +340,7 @@ struct bundle_entry {
 };
 
 bool boot_payload_is_bundle(u64 size) {
-    if (size < 8) { return false; }
-    u8 magic[8] = {};
-    if (syscall(sys_boot_payload, 0, reinterpret_cast<u64>(magic), 8) != 8) { return false; }
-    return magic[0]=='X' && magic[1]=='O' && magic[2]=='S' && magic[3]=='B' &&
-           magic[4]=='N' && magic[5]=='D' && magic[6]=='1' && magic[7]==0;
+    return size >= 8 && payload_source.is_bundle();
 }
 
 bool read_payload(u64 offset, void* dst, u32 length) {
@@ -340,9 +349,7 @@ bool read_payload(u64 offset, void* dst, u32 length) {
     while (done < length) {
         u32 chunk = length - done;
         if (chunk > sizeof(dash_buffer)) { chunk = sizeof(dash_buffer); }
-        const i64 got = syscall(sys_boot_payload, offset + done,
-                                reinterpret_cast<u64>(dash_buffer), chunk);
-        if (got != static_cast<i64>(chunk)) { return false; }
+        if (!payload_source.read(offset + done, dash_buffer, chunk)) { return false; }
         for (u32 i = 0; i < chunk; ++i) { out[done + i] = dash_buffer[i]; }
         done += chunk;
     }
@@ -425,7 +432,12 @@ bool payload_is_zero(u64 offset, u64 length) {
 }
 
 bool payload_digest(u8 digest[32]) {
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
+    u8 verified[32]{};
+    if (payload_source.digest(verified)) {
+        for (u32 i = 0; i < 32; ++i) digest[i] = verified[i];
+        return true;
+    }
+    const i64 size = payload_source.size();
     if (size <= 0) { return false; }
     sha256 hash;
     u64 offset = 0;
@@ -572,8 +584,9 @@ bool install_member_file(const char* path, u64 length, const u8 want_sha[32], u6
 
 void install_boot_payload() {
     boot_payload_installed = false;
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
-    if (size <= 0) { boot_payload_installed = true; return; }
+    const i64 size = payload_source.size();
+    if (size < 0) { print("[files] boot payload source rejected\n"); return; }
+    if (size == 0) { boot_payload_installed = true; return; }
     // The install transport streams each member through a fixed-size buffer.
     // The native file protocol and FAT32 retain their explicit 32-bit file size.
     if (static_cast<u64>(size) > file::fat32_max_file_bytes) {
@@ -849,12 +862,24 @@ void install_boot_payload() {
 }
 
 void install_boot_dash() {
-    // Keep the historical name for callers; dispatch to payload installer.
+    // Keep the immutable source pinned through validation and every install
+    // transaction. The verified digest remains available for the marker after
+    // releasing the pin; all source reads are finished by this point.
+    (void)payload_source.prepare({nullptr, payload_memory, payload_pin,
+                                  payload_file_read, payload_close});
+    if (payload_source.file_backed()) {
+        print("[files] boot payload source=file bytes=");
+        decimal(static_cast<u64>(payload_source.size())); print("\n");
+    }
     install_boot_payload();
+    if (!payload_source.close()) {
+        boot_payload_installed = false;
+        print("[files] boot payload close failed\n");
+    }
 }
 
 bool boot_bundle_present() {
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
+    const i64 size = payload_source.size();
     return size > 0 && boot_payload_is_bundle(static_cast<u64>(size));
 }
 

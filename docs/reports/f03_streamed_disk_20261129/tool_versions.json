@@ -1,0 +1,6 @@
+{
+  "host_cpp": "c++ (Debian 14.2.0-19) 14.2.0",
+  "host_python": "Python 3.12.14",
+  "qemu_version": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)",
+  "qemu_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+}

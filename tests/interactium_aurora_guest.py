@@ -69,7 +69,7 @@ def main():
         expect('[sup] demo tasks stopped')
         serial('interactium-start')
         expect('[interactium-service] ready')
-        serial('exec-file /AURORA_DESKTOP.ELF')
+        serial('interactium-run /AURORA_DESKTOP.ELF')
         expect('[aurora] ready', timeout=120)
         expect('[qpa-frame]', timeout=120)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)

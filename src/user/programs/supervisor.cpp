@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
 #include <xos/display_client.hpp>
 #include <xos/elf.hpp>
@@ -41,6 +42,7 @@ bool demo_quiet;
 bool verbose_trace;
 bool persistent_recovery_gate;
 xos::audio::client audio_session;
+xos::interactium::desktop_controller desktop_control;
 u64 audio_service_pid, audio_retry_after_ns;
 bool audio_autostart = true;
 u64 network_service_pid;
@@ -649,7 +651,8 @@ bool builtin_named(const char* name) {
         "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
         "sync", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
-        "tone", "melody", "audio", "display-start", "interactium-start", "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
+        "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
+        "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
 }
@@ -675,7 +678,8 @@ xos::i64 launch_prepare_child(xos::u64 child, void* context) {
 }  // namespace
 
 void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool background, bool diagnosed = false,
-                 bool terminal_session = false, bool inherit_create = false) {
+                 bool terminal_session = false, bool inherit_create = false, u32 desktop_mode = 0) {
+    if (desktop_mode && !desktop_control.live()) { print("xsh: no controlled Interactium session\n"); return; }
     const auto candidate = execution::resolve(name, "/usr/bin:/bin:/");
     if (candidate.kind != execution::candidate_kind::executable) {
         candidate_error(name, candidate); return;
@@ -726,10 +730,14 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         options.prepare_child = launch_prepare_child;
         options.prepare_context = &prepare_ctx;
     }
+    interactium::desktop_launch desktop_admission{desktop_control};
+    desktop_admission.launcher = desktop_mode == 2;
+    if (desktop_mode) desktop_admission.install(options);
     execution::launch_diagnostic diagnostic{};
     const i64 child = diagnosed
         ? execution::spawn_file_diagnosed_receipt(candidate.path, argc, argv, options, diagnostic, diagnostic_receipt)
         : execution::spawn_file_diagnosed(candidate.path, argc, argv, options, diagnostic);
+    if (desktop_mode) desktop_admission.finish(child);
     if (child < 0) {
         if (terminal_session && *options.terminal_send_handle != 0 &&
             user::shell_terminal::finish_application() != 0)
@@ -748,6 +756,9 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
     }
     if (!background) { result_line(static_cast<u64>(child), false, diagnosed ? &diagnostic_receipt : nullptr,
                                    terminal_session); }
+    if (!background && desktop_mode == 2) (void)desktop_control.detach_launcher();
+    else if (!background && desktop_mode == 1)
+        (void)desktop_control.revoke(static_cast<u64>(child), desktop_admission.generation);
 }
 // Explicit supervisor entry; filenames do not confer maintenance authority.
 bool maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = false) {
@@ -918,7 +929,9 @@ void execute(u32 argc, char** argv) {
               "          audio start|restart manages the user-mode audio service\n"
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
-              "Display   display-start | interactium-start | exec gfxdemo [check|fault|hold|stop]\n"
+              "Display   display-start | interactium-start [existing-display]\n"
+              "GUI       interactium-run [--background] APP | interactium-session APP\n"
+              "          exec gfxdemo [check|fault|hold|stop]\n"
               "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
     } else if (equal(argv[0], "trace")) {
@@ -975,21 +988,60 @@ void execute(u32 argc, char** argv) {
         const i64 granted=child>0?display_control(display_action::grant_service,static_cast<u64>(child)):child;
         display_started(child,granted);
         if(child>0 && granted!=0){(void)syscall(10,static_cast<u64>(child));result_line(static_cast<u64>(child));}
-    } else if (equal(argv[0], "interactium-start") && argc == 1) {
-        const char* display_args[]={"display","normal"};
-        const i64 display_pid=spawn(image_named("display"),2,display_args);
-        const i64 granted=display_pid>0?display_control(display_action::grant_service,
-                                                          static_cast<u64>(display_pid)):display_pid;
-        display_started(display_pid,granted);
-        if(display_pid>0 && granted!=0){
-            (void)syscall(10,static_cast<u64>(display_pid));
-            result_line(static_cast<u64>(display_pid));
-            return;
+    } else if (equal(argv[0], "interactium-start") && (argc == 1 ||
+               (argc == 2 && equal(argv[1], "existing-display")))) {
+        if (desktop_control.live()) { print("interactium: session already active\n"); return; }
+        desktop_control.close();
+        i64 display_pid = 0;
+        if (argc == 1) {
+            const char* display_args[]={"display","normal"};
+            display_pid=spawn(image_named("display"),2,display_args);
+            const i64 granted=display_pid>0?display_control(display_action::grant_service,
+                                                              static_cast<u64>(display_pid)):display_pid;
+            display_started(display_pid,granted);
+            if (display_pid <= 0 || granted != 0) {
+                if (display_pid > 0) { (void)syscall(10,static_cast<u64>(display_pid)); result_line(static_cast<u64>(display_pid)); }
+                return;
+            }
         }
         const char* args[]={"interactiumd"};
-        const i64 child=spawn(image_named("interactiumd"),1,args);
+        spawn_options options{};
+        options.prepare_child = interactium::desktop_controller::prepare_service;
+        options.prepare_context = &desktop_control;
+        const i64 child=spawn_image_options(image_named("interactiumd"),1,args,options);
         print("[interactium-start] pid=");signed_decimal(child);print(" display=");
         signed_decimal(display_pid);print("\n");
+        const auto ready = desktop_control.await_service(child);
+        if (ready != 0) {
+            print("interactium: control startup failed error="); signed_decimal(ready); print("\n");
+            if (child > 0) { (void)syscall(10, static_cast<u64>(child)); result_line(static_cast<u64>(child)); }
+            if (display_pid > 0) { (void)syscall(10, static_cast<u64>(display_pid)); result_line(static_cast<u64>(display_pid)); }
+        }
+    } else if ((equal(argv[0], "interactium-run") || equal(argv[0], "interactium-session")) && argc >= 2) {
+        const bool launcher = equal(argv[0], "interactium-session");
+        const bool background = !launcher && argc >= 3 && equal(argv[1], "--background");
+        const u32 first = background ? 2 : 1;
+        if (!desktop_control.live()) { print("xsh: no controlled Interactium session\n"); return; }
+        const u32 image = image_named(argv[first]);
+        if (image != 0 && !launcher && user::shell_terminal::active()) {
+            print("xsh: legacy image unavailable in terminal session\n"); return;
+        }
+        if (image == 0 || launcher) {
+            launch_file(argv[first], argc - first, argv + first, launcher ? 1 : 0,
+                        background, false, false, false, launcher ? 2 : 1);
+        } else {
+            spawn_options options{};
+            interactium::desktop_launch admission{desktop_control};
+            admission.install(options);
+            const i64 child = spawn_image_options(image, argc - first, argv + first, options);
+            admission.finish(child);
+            if (child < 0) { print("interactium: launch error="); signed_decimal(child); print("\n"); return; }
+            if (background || verbose_trace) { print("[loader] started pid="); decimal(static_cast<u64>(child)); print("\n"); }
+            if (!background) {
+                result_line(static_cast<u64>(child));
+                (void)desktop_control.revoke(static_cast<u64>(child), admission.generation);
+            }
+        }
     } else if ((equal(argv[0], "exec") || equal(argv[0], "spawn")) && argc >= 2) {
         if (user::shell_terminal::active()) {
             print("xsh: legacy image unavailable in terminal session\n"); return;

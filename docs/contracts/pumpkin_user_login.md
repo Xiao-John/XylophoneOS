@@ -64,10 +64,15 @@ python3 scripts/pumpkin_user_login.py desktop --system "$SYSTEM" --state "$STATE
 ```
 
 持有者在普通 Pumpkin 连接上核对完整持久身份，随后在启动者已验证的私用通道报告就绪。
-启动者委托既有 Display 服务并启动 Interactium，核对会合对象的内核对端。Mobius 从同一
+启动者委托既有 Display 服务，在 `prepare_child` 中为 Interactium 建立私有控制双通道，
+核对实际父子关系、双向内核对端及镜像代次。Mobius 从同一
 只读 pin 校验并装载，按普通进程权限运行，启动参数只含程序路径。凭据、会话号、身份和
 登记端在各自受信进程内。宿主在一次私有发送结束时立即清除自己的钱包工作副本。
 运行阶段监督器约每秒让持有者重新向 Pumpkin 核对身份。
+在 Mobius 首次 runnable 前，启动者通过该私有控制域登记其 PID/image_generation 与
+desktop 准入；Mobius 本身没有管理通道或注册其他 PID 的权力。身份断开、注销、吊销或
+桌面结束都会先关闭该控制域，清除窗口输入与排队授权，再清理所属进程。重登建立新域。
+详细协议、失败和宿主/客体验证边界见[显式桌面准入](desktop_admission.md)。
 该镜像的受信 files 在原有授予检查后提供 31 分钟的私有存储租约，覆盖有界的桌面会话。
 断连、控制端失效和 files 的原有回收规则继续生效。
 会话随原连接到期，桌面结束和认证中断均触发所属进程回收。正常关闭桌面后，持有者执行

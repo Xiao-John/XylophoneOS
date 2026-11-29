@@ -70,7 +70,7 @@ def main():
                 start = len(guest.output)
                 mode = '' if i == 1 else ' --old-instance ' + old_instance
                 mode += ' --browser-text --notes-text'
-                send_bytes(guest, ('exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt' + mode + '\r').encode())
+                send_bytes(guest, ('interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt' + mode + '\r').encode())
                 guest.expect(b'P3B_BOTH_STARTED', start=start, timeout=150)
                 guest.expect(b'P3B_CAPTURE_COMPLETE', start=start, timeout=360)
                 key(guest, 'esc')

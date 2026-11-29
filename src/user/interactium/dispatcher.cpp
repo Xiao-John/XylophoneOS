@@ -84,7 +84,7 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
             hello.requested_width > 800 || hello.requested_height > 600) {
             return static_cast<i32>(dispatch_result::unsupported);
         }
-        const auto session = service_->connect(owner_);
+        const auto session = service_->connect(owner_, launch_activation_);
         if (session.value == 0) return static_cast<i32>(dispatch_result::resources);
         session_ = session;
         last_sequence_ = header.sequence;

@@ -265,7 +265,7 @@ def main():
 
             def launch(route):
                 offset = len(guest.output)
-                send_bytes(guest, f"exec-file /{EXECUTABLE} --network-service-pid {service} https://{authority}{route}\r".encode())
+                send_bytes(guest, f"interactium-run /{EXECUTABLE} --network-service-pid {service} https://{authority}{route}\r".encode())
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=offset, timeout=90)
                 return offset
 

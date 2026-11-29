@@ -50,7 +50,7 @@ def screenshot(name):
  im=Image.open(out/(name+'.ppm'));assert im.size==(800,600);im.save(out/(name+'.png'))
  report.setdefault('screenshots',{})[name]=sha(out/(name+'.png'))
 def start(path='/note.txt',background=False):
- b=len(g.output);send_bytes(g,('spawn-file' if background else 'exec-file').encode()+b' /bin/notes.elf '+path.encode()+b'\r')
+ b=len(g.output);send_bytes(g,('interactium-run --background' if background else 'interactium-run').encode()+b' /bin/notes.elf '+path.encode()+b'\r')
  g.expect(b'QT_EDITOR_READY',start=b,timeout=90);pump(g,.3);return b
 def finish(b,code=0,background=False):
  if background:

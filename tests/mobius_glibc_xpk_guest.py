@@ -126,7 +126,7 @@ def main():
             legacy_logs.mkdir()
             evidence['removed'] = {}
             run_mobius(image, removed, legacy_logs, evidence['removed'],
-                       launchers=(('legacy', 'exec-file ' + LEGACY),))
+                       launchers=(('legacy', 'interactium-run ' + LEGACY),))
             require(sha_file(source) == source_sha, 'package lifecycle changed the original disk')
             evidence['checks'].append('removed_package_legacy_desktop_and_preferences_preserved')
             evidence['status'] = 'PASSED'

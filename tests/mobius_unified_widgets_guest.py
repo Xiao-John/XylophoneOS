@@ -20,8 +20,8 @@ from xos_app import application_sdk_check, sdk_notices
 from xypm_format import canonical, load_json, require, verify_package
 from xypm_image import Disk, query_image, transact
 
-SESSION = ("session", "exec-driver /usr/bin/mobius-session.elf")
-SHELLS = (("xsh", "exec-file /usr/bin/mobius.elf"), ("dash", "dash -c /usr/bin/mobius.elf"))
+SESSION = ("session", "interactium-session /usr/bin/mobius-session.elf")
+SHELLS = (("xsh", "interactium-run /usr/bin/mobius.elf"), ("dash", "dash -c /usr/bin/mobius.elf"))
 USER_DRAFT = "/usr/share/xos.mobius/user_draft.txt"
 
 
@@ -155,7 +155,8 @@ def main():
                 serial = uart.read_bytes()
                 dash_run = serial.split(b"dash -c /usr/bin/mobius.elf", 1)[1]
                 require(re.search(rb"\[loader\] started pid=\d+ file=/usr/bin/dash", dash_run) is not None
-                        and b"DESKTOP_READY" in dash_run, "Dash desktop route did not run")
+                        and b"XOS QPA: Interactium connect/hello failed" in dash_run,
+                        "ordinary Dash did not exercise the explicit admission refusal")
                 data["serial_sha256"] = sha(uart)
                 report["phases"][name] = data
 

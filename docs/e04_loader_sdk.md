@@ -416,6 +416,14 @@ register/unregister/connect/accept；待 accept 队列最多保留 16 个连接�
 accept 队列；`ipc_name_accept()` 等待并收取 channel，`ipc_name_try_accept()` 用于轮询。
 名称属于注册进程，进程退出自动注销；名称不是访问权限，channel 仍按 peer PID 校验。
 
+Interactium 另外执行[显式桌面准入](contracts/desktop_admission.md)：受信 controller
+通过既有 sys81 私用双通道、sys90 PID/image_generation 观测及 `prepare_child` 回调，
+在 GUI 子进程首次 runnable 前授权。SDK 导出 `interactium_control.hpp` 和独立版本1
+`interactium_control_abi.hpp`；普通窗口 wire 不变，未分配新 syscall 或 sys88 action。
+`interactium-run` 只授权一个 GUI 镜像；`interactium-session` 显式给予非 GUI launcher
+管理通道和原有子启动权，GUI 子进程不继承二者。普通 exec/Dash 不自动获得桌面准入。
+sys84–86 的成功 exec 撤销和 sys81 控制通道的镜像代次检查共同阻止旧会话继承。
+
 
 ## C2 单线程完整复制fork
 

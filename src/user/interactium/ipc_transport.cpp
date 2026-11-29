@@ -5,8 +5,10 @@
 namespace xos::interactium {
 
 u64 ipc_session_transport::authenticated_owner() const {
-    u64 peer = 0;
-    return sdk::ipc_endpoint_peer(channel_.receive, peer) == 0 ? peer : 0;
+    u64 receive_peer = 0, send_peer = 0;
+    return channel_.receive != channel_.send &&
+        sdk::ipc_endpoint_peer(channel_.receive, receive_peer) == 0 &&
+        sdk::ipc_endpoint_peer(channel_.send, send_peer) == 0 && receive_peer == send_peer ? receive_peer : 0;
 }
 
 i32 ipc_session_transport::receive(u8* buffer, u32 capacity, u32& size) {

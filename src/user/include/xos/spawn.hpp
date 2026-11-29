@@ -77,6 +77,10 @@ struct spawn_options {
     // owned building child. Default false retains the legacy route-only rule.
     // The native limit is 16 references, including fixed stdio routes.
     bool transfer_independent_pipes = false;
+    // Explicit parent-side composition of dynamic ready/ack controls with
+    // other sys81 controls. Selects existing create_extended (six total),
+    // grants no new authority and does not populate terminal startup fields.
+    bool extended_control_channels = false;
 };
 i64 spawn_file_options(const char* path, u32 argc, const char* const* argv,
                        const spawn_options& options);

@@ -6,6 +6,7 @@
 #include "../ssg/watch_adapters.hpp"
 #include "../ssg/watch_service.hpp"
 #include "../ssg/pipe_event_sink.hpp"
+#include <xos/interactium_control.hpp>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -15,6 +16,7 @@
 #include <utility>
 using namespace xos;
 using namespace ssg_multi;
+static interactium::desktop_controller desktop_control;
 
 struct session_source {
     const char *slot;char instance[33]{};u32 input=0,output=0;i64 pid=-1;
@@ -32,11 +34,13 @@ static bool launch(session_source &s,const char *program,const char *document,bo
     if(!random_instance(s.instance) || sdk::syscall(sys_pipe_create,reinterpret_cast<u64>(&request))!=0)return false;
     if(sdk::syscall(sys_pipe_create,reinterpret_cast<u64>(&response))!=0){close_token(request.read_token);close_token(request.write_token);return false;}
     sdk::spawn_options options{};options.stdio[0]=request.read_token;options.stdio[2]=response.write_token;
+    interactium::desktop_launch admission{desktop_control};admission.install(options);
     const char *args[7]={program,document,"--ssg-ipc-provider",s.instance};unsigned count=4;
     if(text)args[count++]="--ssg-ipc-text";
     if(hidden_test)args[count++]=std::strcmp(s.slot,"notes")==0?"--ssg-session-hidden":"--ssg-hidden-test";
     if(fault)args[count++]=fault;
     s.pid=sdk::spawn_file_options(program,count,args,options);
+    admission.finish(s.pid);
     close_token(request.read_token);close_token(response.write_token);
     if(s.pid<0){close_token(request.write_token);close_token(response.read_token);return false;}
     s.input=response.read_token;s.output=request.write_token;
@@ -447,6 +451,7 @@ static bool run_watch(multi_source_client &bc,multi_source_client &nc,session_so
     return outcome.output_ok && !control_failed && subscriber_clean;
 }
 int main(int argc,char **argv){
+    if(desktop_control.adopt_launcher()!=0){std::printf("P3B_ADMISSION DENIED\n");return 5;}
     QCoreApplication app(argc,argv);
     const char *browser=argc>1?argv[1]:"/web/ssg.html",*notes=argc>2?argv[2]:"/synthetic.txt";
     // Each text scope is an independent, explicit session grant. A refusal

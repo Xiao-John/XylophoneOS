@@ -22,7 +22,7 @@ try:
   for i in range(3):
    pair={}
    for mode in ('baseline','aurora'):
-    result=command(g,'exec-file /bin/memory.elf '+mode,b'kind=exited code=0',timeout=90);m=re.search(rb'WIDGETS_MEMORY mode=\w+ pages=(\d+) threads=(\d+)',result);assert m;pair[mode]=int(m[1]);pair[mode+'_threads']=int(m[2]);assert 2<=int(m[2])<=4;assert resources(g)==base
+    result=command(g,'interactium-run /bin/memory.elf '+mode,b'kind=exited code=0',timeout=90);m=re.search(rb'WIDGETS_MEMORY mode=\w+ pages=(\d+) threads=(\d+)',result);assert m;pair[mode]=int(m[1]);pair[mode+'_threads']=int(m[2]);assert 2<=int(m[2])<=4;assert resources(g)==base
    pair['additional_sampled_bytes']=(pair['aurora']-pair['baseline'])*4096;report['runs'].append(pair)
   report['status']='PASSED'
 except Exception as e:report['error']=str(e);raise

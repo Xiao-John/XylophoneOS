@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "b3da790c5610ed7e44b402a257151385d49fe7174c6440383d9e1a79f504672a",
+    "build.log": "f176b3ef1e02b0519849ef294cd7e89445b1e8b3d8b24ed4099d67179289b79a",
+    "compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dynamic_reader_roots.hpp": "35685a6db024d81c9811a1cc86812376b49bd88fd0b5a738618a2b76160f16ef",
+    "guest.serial.log": "59e3281ed2ffc039dd0f81d2d57b25045a95a5e0be278d378cc3269a4d96ad7b",
+    "guest_report.json": "d872896906244c51bdbee98648a054bc5c708b654be12f1d32b40a72f9b337bb",
+    "host_report.json": "0ffde388581c3629ea34875b5c4418e52e2b29235d69f21471617aa435dee75d",
+    "original_hashes.json": "3896f248d8bf3b5b245904589815a1a7c5dc3beecbe4a4b196fbe3c90417de49",
+    "public_paths.json": "a77277171bfaddb5a7175913e6c8c5d858d80919563716447a1531d43747dd5f",
+    "qemu.log": "bfb87e787f266f3bb41d9f164ebd3aee38cb6d80faa63858b6f2c826e1aaebf5",
+    "system_manifest.json.gz": "a3b346d231f81e5939a779454287eb4fc9b63c224e68780e0cb500263e4ad673"
+  }
+}

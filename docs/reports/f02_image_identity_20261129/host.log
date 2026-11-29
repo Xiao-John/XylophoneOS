@@ -1,0 +1,12 @@
+test_bounded_copy_and_exact_extents (__main__.boot_disk_tests.test_bounded_copy_and_exact_extents) ... ok
+test_changed_input_preserves_existing_output (__main__.boot_disk_tests.test_changed_input_preserves_existing_output) ... ok
+test_header_and_64_bit_source_offsets (__main__.boot_disk_tests.test_header_and_64_bit_source_offsets) ... ok
+test_manifest_change_before_publication_preserves_output (__main__.boot_disk_tests.test_manifest_change_before_publication_preserves_output) ... ok
+test_manifest_identity_survives_input_capture_race (__main__.boot_disk_tests.test_manifest_identity_survives_input_capture_race) ... ok
+test_payload_keeps_its_first_captured_identity (__main__.boot_disk_tests.test_payload_keeps_its_first_captured_identity) ... ok
+test_range_and_layout_rejections (__main__.boot_disk_tests.test_range_and_layout_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.479s
+
+OK

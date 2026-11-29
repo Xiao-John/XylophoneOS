@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tracemalloc
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -92,6 +93,73 @@ class boot_disk_tests(unittest.TestCase):
                 disk.build(system, output)
             self.assertEqual(output.read_bytes(), b'keep-original')
             self.assertFalse(list(root.glob('disk.img.*.tmp')))
+
+    def test_manifest_identity_survives_input_capture_race(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            system, output = root / 'system', root / 'disk.img'
+            self.system(system)
+            output.write_bytes(b'keep-original')
+            original = disk.checked_source
+
+            def change_after_admission(directory, manifest, name):
+                source = original(directory, manifest, name)
+                if name == 'kernel_loader_disk.bin':
+                    with (directory / 'kernel_boot.elf').open('r+b') as stream:
+                        stream.write(b'!')
+                return source
+
+            with mock.patch.object(disk, 'checked_source', side_effect=change_after_admission):
+                with self.assertRaises(ValueError):
+                    disk.build(system, output)
+            self.assertEqual(output.read_bytes(), b'keep-original')
+            self.assertFalse(list(root.glob('disk.img.*.tmp')))
+
+    def test_manifest_change_before_publication_preserves_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            system, output = root / 'system', root / 'disk.img'
+            self.system(system)
+            output.write_bytes(b'keep-original')
+            original = disk.copy_source
+
+            def change_after_copy(stream, source, size, sha):
+                original(stream, source, size, sha)
+                if source.name == 'kernel_boot.elf':
+                    with (system / 'manifest.json').open('a') as changed:
+                        changed.write(' ')
+
+            with mock.patch.object(disk, 'copy_source', side_effect=change_after_copy):
+                with self.assertRaises(ValueError):
+                    disk.build(system, output)
+            self.assertEqual(output.read_bytes(), b'keep-original')
+            self.assertFalse(list(root.glob('disk.img.*.tmp')))
+
+    def test_payload_keeps_its_first_captured_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            system, output, payload = root / 'system', root / 'disk.img', root / 'payload'
+            self.system(system)
+            output.write_bytes(b'keep-original')
+            payload.write_bytes(b'original-payload')
+            original = disk.digest
+            captured = False
+
+            def change_after_capture(path):
+                nonlocal captured
+                result = original(path)
+                if Path(path) == payload and not captured:
+                    captured = True
+                    payload.write_bytes(b'modified-payload')
+                return result
+
+            with mock.patch.object(disk, 'digest', side_effect=change_after_capture):
+                with self.assertRaises(ValueError):
+                    disk.build(system, output, payload)
+            self.assertTrue(captured)
+            self.assertEqual(output.read_bytes(), b'keep-original')
+            self.assertFalse(list(root.glob('disk.img.*.tmp')))
+
 
 
 if __name__ == '__main__':

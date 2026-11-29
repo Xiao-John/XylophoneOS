@@ -97,7 +97,10 @@ def copy_source(output, source, expected_bytes, expected_digest):
 
 def build(system, output, payload=None, kernel_offset=1 << 20):
     system, output = system.resolve(), output.resolve()
-    manifest = json.loads((system / 'manifest.json').read_text())
+    manifest_path = system / 'manifest.json'
+    manifest_bytes = manifest_path.read_bytes()
+    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    manifest = json.loads(manifest_bytes)
     if manifest.get('disk_boot_profile') != 'bios_edd_xosboot1':
         raise ValueError('system manifest lacks the BIOS/EDD disk profile')
     kernel_name = manifest.get('boot_kernel')
@@ -109,8 +112,9 @@ def build(system, output, payload=None, kernel_offset=1 << 20):
     if not 6 <= loader.stat().st_size <= LOADER_BYTES:
         raise ValueError('disk loader exceeds its bounded stage slot')
     payload = payload.resolve() if payload else None
-    kernel_bytes = kernel.stat().st_size
+    kernel_bytes = manifest['artifacts'][kernel_name]['bytes']
     payload_bytes = payload.stat().st_size if payload else 0
+    payload_hash = digest(payload) if payload else None
     if payload and not payload_bytes:
         raise ValueError('empty supplied payload')
     payload_offset = kernel_offset + aligned(kernel_bytes) if payload else 0
@@ -118,11 +122,17 @@ def build(system, output, payload=None, kernel_offset=1 << 20):
     source_header = header(image_bytes, kernel_offset, kernel_bytes, payload_offset, payload_bytes,
                            manifest['kernel_layout'])
     sources = [(0, boot), (LOADER_OFFSET, loader), (kernel_offset, kernel)]
+    # Carry original manifest identities through every copy. Recapturing a
+    # source digest after admission would accept a file changed in between.
+    inputs = []
+    for offset, source in sources:
+        record = manifest['artifacts'][source.relative_to(system).as_posix()]
+        inputs.append((offset, source, record['bytes'], record['sha256']))
     if payload:
         sources.append((payload_offset, payload))
-    if output in {source for _, source in sources} or (output.exists() and not output.is_file()):
+        inputs.append((payload_offset, payload, payload_bytes, payload_hash))
+    if output in {source for _, source in sources} or output == payload or (output.exists() and not output.is_file()):
         raise ValueError('output must be an ordinary image separate from every input')
-    inputs = [(offset, source, source.stat().st_size, digest(source)) for offset, source in sources]
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -137,6 +147,9 @@ def build(system, output, payload=None, kernel_offset=1 << 20):
             stream.write(source_header)
             stream.flush()
             os.fsync(stream.fileno())
+        image_hash = digest(temporary)
+        if digest(manifest_path) != manifest_hash:
+            raise ValueError('system manifest changed before disk image publication')
         temporary.replace(output)
         temporary = None
     finally:
@@ -144,11 +157,12 @@ def build(system, output, payload=None, kernel_offset=1 << 20):
             temporary.unlink(missing_ok=True)
     receipt = {'version': 1, 'status': 'built_unverified', 'profile': 'bios_edd_xosboot1',
                'system_build_id': manifest.get('build_id'),
-               'system_manifest_sha256': digest(system / 'manifest.json'),
-               'image': {'bytes': image_bytes, 'sha256': digest(output)},
-               'kernel': {'offset': kernel_offset, 'bytes': kernel_bytes, 'sha256': digest(kernel)},
+               'system_manifest_sha256': manifest_hash,
+               'image': {'bytes': image_bytes, 'sha256': image_hash},
+               'kernel': {'offset': kernel_offset, 'bytes': kernel_bytes,
+                          'sha256': manifest['artifacts'][kernel_name]['sha256']},
                'payload': {'offset': payload_offset, 'bytes': payload_bytes,
-                           'sha256': digest(payload) if payload else None},
+                           'sha256': payload_hash},
                'header_sha256': hashlib.sha256(source_header).hexdigest(),
                'not_run': ['guest_boot', 'files_partition', 'cloud_instance', 'uefi']}
     output.with_suffix(output.suffix + '.json').write_text(json.dumps(receipt, indent=2) + '\n')

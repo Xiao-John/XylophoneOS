@@ -59,3 +59,20 @@ isolated ordinary output directory; no production or test source was changed.
 This regression qualifies the shared loader's optical compatibility after the
 F02 refactor. It does not replace the separately recorded EDD payload and
 rejection-path evidence or add an ECS/UEFI claim.
+
+## Image publisher identity race correction
+
+A final host review found that recapturing a source digest after manifest
+admission could accept a changed input. The publisher now snapshots the raw
+manifest once, derives header kernel size and all boot/kernel copy identities
+from that snapshot, and checks the captured manifest hash again immediately
+before atomic image replacement. Optional payload copies retain their first
+captured size/hash. The image receipt uses captured component identities and
+the completed temporary image hash rather than reopening mutable input paths.
+
+Seven host tests passed, including deterministic artifact-after-admission,
+manifest-before-publication and payload-after-capture mutations. Every rejected
+case preserves the prior output and removes its temporary file. Evidence is
+`docs/reports/f02_image_identity_20261129/`. This host-only correction changes no
+loader/kernel bytes; the earlier guest qualifications retain their exact
+recorded source/artifact identities and are not relabeled as new guest runs.

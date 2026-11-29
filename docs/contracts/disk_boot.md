@@ -66,9 +66,11 @@ python3 scripts/run_qemu.py --image build/disk_system/xos-system.img --disk-boot
 ```
 
 An optional `--payload` supplies an opaque install module. The builder checks
-all boot/kernel inputs against the system manifest, copies through a bounded
-1 MiB buffer, verifies unchanged inputs and atomically replaces only its output
-image. The receipt is `built_unverified` until an actual guest run qualifies it.
+all boot/kernel inputs against one captured system manifest, copies through a
+bounded 1 MiB buffer using the original manifest identities, rechecks the raw
+manifest hash before publication and atomically replaces only its output image.
+The receipt retains those captured component hashes even if an input pathname
+changes after copying. The receipt is `built_unverified` until an actual guest run qualifies it.
 `--boot-disk-backend virtio` and `virtio-transitional` select explicit QEMU
 firmware transports; the kernel's independently sealed Files backend must match
 the disk used for persistent I/O. A boot success alone does not qualify Files.

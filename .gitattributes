@@ -58,3 +58,5 @@ docs/reports/gnulib_gzip_20261128/serial.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/f02_bios_edd_20261129/*_serial.log whitespace=-blank-at-eol,cr-at-eol
 
 /docs/reports/f02_ordinary_20261129/*_serial.log -whitespace
+# Preserve F04's original mixed-newline serial output and final prompt spaces.
+docs/reports/f04_dynamic_guest_20261129/*.log whitespace=-blank-at-eol,cr-at-eol

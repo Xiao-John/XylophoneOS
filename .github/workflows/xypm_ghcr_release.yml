@@ -88,25 +88,25 @@ jobs:
             cd /work
             export XOS_LWIP_SOURCE_ARCHIVE=/work/candidate/lwip.tar.xz
             for config in catalog stable; do
-              python3 scripts/build.py --output-dir "system-$config" --quiet-demos-on-launch \
+              python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch \
                 --net-static-profile ghcr-stage/network.json --xypm-ghcr-catalog "ghcr-stage/$config.json"
             done
-            sha256sum system-stable/xos-install.iso > deployed-iso.sha256
-            python3 tests/xypm_ghcr_named_guest.py --image system-catalog/xos-install.iso \
+            sha256sum build/ghcr-system-stable/xos-install.iso > deployed-iso.sha256
+            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-catalog/xos-install.iso \
               --catalog ghcr-stage/catalog.json --profile candidate/profile.json \
               --xypm candidate/xypm.elf --ca candidate/ca.bin --output candidate-evidence
           '
       - name: Promote the tested versions and their profile channel
         run: |
           python3 scripts/release_xypm_ghcr.py promote --bundle candidate --output ghcr-stage \
-            --report candidate-evidence/report.json --image system-catalog/xos-install.iso
+            --report candidate-evidence/report.json --image build/ghcr-system-catalog/xos-install.iso
       - name: Install the promoted zstd from the unchanged deployed image
         run: |
           sha256sum -c deployed-iso.sha256
           ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
             set -euo pipefail
             cd /work
-            python3 tests/xypm_ghcr_named_guest.py --image system-stable/xos-install.iso \
+            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-stable/xos-install.iso \
               --catalog ghcr-stage/stable.json --expected ghcr-stage/catalog.json \
               --package zstd --profile candidate/profile.json --xypm candidate/xypm.elf \
               --ca candidate/ca.bin --output stable-evidence

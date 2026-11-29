@@ -94,6 +94,8 @@ smoke 只恢复原 stable 系统，不重建；报告 scope 为 `named_install_a
 synthetic 库存、fake registry 和宿主测试均不是客体资格。旧固定 catalog 报告
 保持原件，不能改绑 mutable channel、新源码或新 SDK。原两角色流程的
 `xypm-release-r5` 已完成，来源为 `c9fd663d`，原始范围见
-[首发回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。该结果不覆盖
-当前 IPC 组合与五角色流程。后续使用新流程公开发布时，必须完成全部五个 job；
+[首发回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。作者另在
+`3febc12f` 与当前 IPC 主线组合上完成已发布 zstd 的安装和冷启动重放；该记录
+保留自身系统、SDK 与包身份，不作为新候选或五角色流程的资格。
+后续使用新流程公开发布时，必须完成全部五个 job；
 只读 PR gate 的离线子集不能替代对应的公开 named 安装与通道 smoke 资格。

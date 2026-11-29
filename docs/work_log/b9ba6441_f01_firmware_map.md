@@ -39,9 +39,17 @@ binary relocation options, QEMU snapshot temporary directory and an unavailable
 worktree Git mount); these were fixed before the recorded run. They are not
 reported as kernel failures or silent passes.
 
-## Remaining integration
+## Whole-system integration
 
-The normal system build and whole-kernel boot must be run on the combined branch
-before merge; this component record does not borrow #469's guest qualification.
-UEFI firmware normalization, arbitrary hardware firmware and SMP are unrun.
+The ordinary system rebuilt from the public F01 production tree and passed
+`foundation_memory_guest.py` at 1 GiB and 5 GiB with one bound ISO, build ID
+`8670d82667bcfbcc`, source commit `a2a0609c494f4cd1faa8285c6c15d4242eac9761`.
+The 5 GiB guest checked a page at physical 4 GiB; both profiles passed 23 display
+checks and exact page/process/object recovery. The source and artifact identities
+were checked before and after execution. See
+`docs/reports/f01_memory_integration_20261129/` for the original serial reports,
+system manifest and losslessly compressed pixel dumps. An earlier SDK worktree
+mount preflight failure is retained separately and never counted as a guest run.
+
+UEFI firmware normalization, arbitrary hardware firmware and SMP remain unrun.
 F02/F03 add separate boot transport work; this module changes no user ABI.

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "files": {
+    "1g_framebuffer.bin.gz": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+    "1g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+    "1g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+    "1g_serial.log": "3db3543f74735d177f7435acfe4debf7a8d3bfcffc8e7a51e0e42ad566178282",
+    "5g_framebuffer.bin.gz": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+    "5g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+    "5g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+    "5g_serial.log": "28ccada3a86583bc41ac254b425a359475f0d3e1c77ac47631bd9a9b8b4da107",
+    "README.md": "f1ef1eecd63ee4bf1aac84a9fc107cd34ea8efe70d93c1bf9b197904c2444d7e",
+    "preflight_mount_failure.json": "22e78fbc4f6671f23b102d47b401eb87c1d5f8950dbdc965e2c5a661b9fc5549",
+    "report.json": "14bc8c06a4c4087d36671cc6d44420948e9b1c65407a332f29727477ce54f157"
+  },
+  "external_bindings": {
+    "system": {
+      "build_id": "8670d82667bcfbcc",
+      "source_sha256": "8670d82667bcfbcc38e0d258961b6160193cefcb3f2388f99fb28fcc26ca009c",
+      "system_manifest_sha256": "7f72518b6df376732800eef89cf8b7996f36d2194cc76caed1df935fa9335cfd",
+      "iso_sha256": "dd07bde5dceea14a9df7bd1bff2b4e88aee28a7654f4ecd137774beae080b035",
+      "verified_source_files": 2488,
+      "verified_artifact_files": 323
+    },
+    "qemu": {
+      "1g": {
+        "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+      },
+      "5g": {
+        "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+      }
+    },
+    "uncompressed_framebuffers": {
+      "1g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "5g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc"
+    }
+  }
+}

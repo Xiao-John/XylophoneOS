@@ -45,8 +45,8 @@ FAT 的权限和时间投影遵循文件元数据契约：创建 mode 由服务�
 文件、console、terminal、pipe 和 socket 共用此表，不按打开对象种类另算配额。
 查询不修改限制、不新增 syscall，也不扩大 files 服务独立 open-description 的配额。
 其它有效资源种类返回 `ENOSYS`，无效种类返回 `EINVAL`，失败不覆盖输出；
-`getrlimit` 的空输出指针返回 `EFAULT`。`setrlimit` 保持未实现，`sysconf` 的其它
-能力不由本次资源查询推定。真实 FD 耗尽与 gnulib 消费者由
+`getrlimit` 的空输出指针返回 `EFAULT`。glibc `setrlimit` 与 `sysconf` 保持未实现。
+真实 FD 耗尽与 gnulib 消费者由
 `tests/fixtures/gnulib/consumer.c` 和 `tests/gnu_gzip_guest.py` 验证。
 
 一把进程私有锁串行化完整 request/reply 与文件 FD 变更；等待使用现有

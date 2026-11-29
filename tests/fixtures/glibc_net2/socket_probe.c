@@ -228,10 +228,27 @@ exercise_capacity (void)
         }
       descriptors[count++] = fd;
     }
-  CHECK (count > 0 && count + initially_open == capacity);
+  /* Net2 has a separate 32-route budget; dup shares a route but consumes an FD. */
+  const size_t available = capacity - initially_open;
+  const size_t expected_sockets = available < 32 ? available : 32;
+  CHECK (count > 0 && count == expected_sockets);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == -1 && errno == EMFILE);
   CHECK (close (descriptors[count - 1]) == 0);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == descriptors[count - 1]);
+  while (count + initially_open < capacity)
+    {
+      int fd = dup (descriptors[0]);
+      CHECK (fd >= 0);
+      descriptors[count++] = fd;
+    }
+  CHECK (count + initially_open == capacity);
+  CHECK (dup (descriptors[0]) == -1 && errno == EMFILE);
+  CHECK (socket (AF_INET, SOCK_STREAM, 0) == -1 && errno == EMFILE);
+  if (count > 1)
+    {
+      CHECK (close (descriptors[count - 1]) == 0);
+      CHECK (dup (descriptors[0]) == descriptors[count - 1]);
+    }
   for (size_t i = 0; i < count; ++i) CHECK (close (descriptors[i]) == 0);
   free (descriptors);
 }

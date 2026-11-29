@@ -93,7 +93,7 @@ def main():
             original_header = stream.read(512)
         malformed = output / 'malformed.img'
         cases = [
-            ('unknown_version', 8, '<I', 2),
+            ('unknown_version', 8, '<I', 3),
             ('source_outside_disk', 24, '<Q', receipt['image']['bytes']),
             ('overlapping_sources', 40, '<Q', receipt['kernel']['offset']),
             ('image_capacity', 16, '<Q', receipt['image']['bytes'] + 2048),

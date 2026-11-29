@@ -14,6 +14,20 @@ using xos::u64;
 using xos::i64;
 static DSTATUS g_status = STA_NOINIT;
 static u64 g_sectors;
+static u64 g_backend_sectors;
+
+static DRESULT io_result(i64 result) {
+    if (result == 0) return RES_OK;
+    // A failed write/flush must not be followed by a claimed successful sync
+    // from cached state. Only explicit initialization can admit a fresh epoch.
+    g_status = STA_NOINIT;
+    g_sectors = g_backend_sectors = 0;
+    if (result == xos::block_error_no_device) {
+        g_status |= STA_NODISK;
+        return RES_NOTRDY;
+    }
+    return RES_ERROR;
+}
 
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
 namespace xos::user::files_private_storage {
@@ -76,11 +90,20 @@ bool verify_test_slots() {
 
 extern "C" DSTATUS disk_status(BYTE pdrv) {
     if (pdrv != 0) { return STA_NOINIT | STA_NODISK; }
+    if (!(g_status & STA_NOINIT)) {
+        u64 sectors = 0;
+        const i64 result = xos::user::block_backend::info(sectors);
+        if (result != 0 || sectors != g_backend_sectors) {
+            (void)io_result(result ? result : xos::block_error_no_device);
+        }
+    }
     return g_status;
 }
 
 extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     if (pdrv != 0) { return STA_NOINIT | STA_NODISK; }
+    g_status = STA_NOINIT;
+    g_sectors = g_backend_sectors = 0;
     u64 sectors = 0;
     const xos::i64 result = xos::user::block_backend::info(sectors);
     if (result != 0 || sectors == 0) {
@@ -88,6 +111,7 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
         g_sectors = 0;
         return g_status;
     }
+    const u64 backend_sectors = sectors;
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
     auto& region = xos::user::files_private_storage::private_region;
     if (!region.open(sectors)) {
@@ -98,13 +122,15 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     sectors = region.public_sectors();
 #endif
     g_sectors = sectors;
+    g_backend_sectors = backend_sectors;
     g_status = xos::user::block_backend::read_only() ? STA_PROTECT : 0;
     return g_status;
 }
 
 extern "C" DRESULT disk_read(BYTE pdrv, BYTE* buffer, LBA_t sector, UINT count) {
-    if (pdrv != 0 || buffer == nullptr || count == 0 ||
-        static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
+    if (pdrv != 0 || buffer == nullptr || count == 0) return RES_PARERR;
+    if (disk_status(pdrv) & STA_NOINIT) return RES_NOTRDY;
+    if (static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
         return RES_PARERR;
     }
     u64 offset = 0;
@@ -114,7 +140,7 @@ extern "C" DRESULT disk_read(BYTE pdrv, BYTE* buffer, LBA_t sector, UINT count) 
         const xos::i64 result = xos::user::block_backend::read(
             static_cast<xos::u64>(sector) + offset, buffer + offset * 512, chunk);
         if (result != 0) {
-            return result == xos::block_error_no_device ? RES_NOTRDY : RES_ERROR;
+            return io_result(result);
         }
         offset += chunk;
     }
@@ -122,8 +148,9 @@ extern "C" DRESULT disk_read(BYTE pdrv, BYTE* buffer, LBA_t sector, UINT count) 
 }
 
 extern "C" DRESULT disk_write(BYTE pdrv, const BYTE* buffer, LBA_t sector, UINT count) {
-    if (pdrv != 0 || buffer == nullptr || count == 0 ||
-        static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
+    if (pdrv != 0 || buffer == nullptr || count == 0) return RES_PARERR;
+    if (disk_status(pdrv) & STA_NOINIT) return RES_NOTRDY;
+    if (static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
         return RES_PARERR;
     }
     if (g_status & STA_PROTECT) return RES_WRPRT;
@@ -134,7 +161,7 @@ extern "C" DRESULT disk_write(BYTE pdrv, const BYTE* buffer, LBA_t sector, UINT 
         const xos::i64 result = xos::user::block_backend::write(
             static_cast<xos::u64>(sector) + offset, buffer + offset * 512, chunk);
         if (result != 0) {
-            return result == xos::block_error_no_device ? RES_NOTRDY : RES_ERROR;
+            return io_result(result);
         }
         offset += chunk;
     }
@@ -143,10 +170,14 @@ extern "C" DRESULT disk_write(BYTE pdrv, const BYTE* buffer, LBA_t sector, UINT 
 
 extern "C" DRESULT disk_ioctl(BYTE pdrv, BYTE command, void* buffer) {
     if (pdrv != 0) { return RES_PARERR; }
+    if (command != CTRL_SYNC && command != GET_SECTOR_COUNT &&
+        command != GET_SECTOR_SIZE && command != GET_BLOCK_SIZE) return RES_PARERR;
+    if (command != CTRL_SYNC && buffer == nullptr) return RES_PARERR;
+    if (disk_status(pdrv) & STA_NOINIT) return RES_NOTRDY;
     switch (command) {
     case CTRL_SYNC: {
         const xos::i64 result = xos::user::block_backend::sync();
-        return result == 0 ? RES_OK : RES_ERROR;
+        return io_result(result);
     }
     case GET_SECTOR_COUNT:
         if (buffer == nullptr) { return RES_PARERR; }

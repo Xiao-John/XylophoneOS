@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "scope": "FatFs diskio guard arithmetic with stubbed block calls",
+  "guest": "not_run_by_this_runner",
+  "output": "FATFS_DISKIO_CASES_PASSED=29\n",
+  "command": [
+    "c++",
+    "-std=c++17",
+    "-O1",
+    "-w",
+    "-I${SOURCE_ROOT}/src/third_party/fatfs",
+    "-I${SOURCE_ROOT}/src/user/include",
+    "-I${SOURCE_ROOT}/src/shared/include",
+    "${SOURCE_ROOT}/tests/fixtures/fatfs_diskio/diskio_cases.cpp",
+    "${SOURCE_ROOT}/src/user/services/fatfs_diskio.cpp",
+    "-o",
+    "${SOURCE_ROOT}/build/fatfs_diskio/diskio_cases"
+  ],
+  "sources": {
+    "src/user/services/fatfs_diskio.cpp": "2972681b52cffa28ed8a9d0fb955aeaadf1064628cd8e2be9f7f836db1390e9b",
+    "tests/fixtures/fatfs_diskio/diskio_cases.cpp": "03861155cde085b69b77585b04dfd4cd402fe927a726f63227077ce750f452cc",
+    "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+    "src/shared/include/xos/resource_capacity.h": "21fc77493d2af3dd86ccd506393e9fa690b2fb591d2ed508911a434fb08f8085"
+  }
+}

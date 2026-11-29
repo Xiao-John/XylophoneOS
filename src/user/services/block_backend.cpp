@@ -25,7 +25,8 @@ i64 info(u64& sectors) {
         const i64 result = storage.open(virtio_block::native_transport());
         if (result) return error(result);
     }
-    if (!storage.ready()) return block_error_no_device;
+    const i64 result = storage.check();
+    if (result) return error(result);
     sectors = storage.sectors();
     return 0;
 }

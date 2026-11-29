@@ -31,6 +31,7 @@ struct model {
     unsigned claims = 0, allocations = 0, closes = 0, resets = 0, quarantines = 0, requests = 0, flushes = 0;
     bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
+    bool resize_on_notify = false;
     completion next = completion::good;
 
     model() {
@@ -96,6 +97,7 @@ struct model {
             if (type == 0) { std::memcpy(buffer, disk + sector * 512, descriptors[1].length); written += descriptors[1].length; }
             else std::memcpy(disk + sector * 512, buffer, descriptors[1].length);
         }
+        if (resize_on_notify) put(12288, 4, 64);
         if (next == completion::needs_reset) { put(20, 1, 79); return; }
         if (next == completion::stalled) return;
         *dma(descriptors[2].address, 1) = next == completion::io_error ? 1 :
@@ -258,6 +260,34 @@ void bad_completions() {
         require(driver.flush() == device_closed && m.requests == 1, "no late retry after timeout");
     }
 }
+void geometry_lifetime() {
+    for (unsigned scenario = 0; scenario < 6; ++scenario) {
+        model m; vb::driver driver; u8 data[512]; std::memset(data, 0xcc, sizeof(data));
+        require(driver.open(m.transport()) == 0, "geometry setup");
+        if (scenario == 0) m.put(12288, 4, 64);
+        if (scenario == 1) m.put(12288, 4, 256);
+        if (scenario == 2) m.put(12288, 4, 0);
+        if (scenario == 3) m.put(12288 + 20, 4, 4096);
+        if (scenario == 4) m.unstable_config = true;
+        if (scenario == 5) m.put(20, 1, 79);
+        require(driver.read(0, data, 1) == device_closed && !driver.ready() &&
+                m.requests == 0 && m.closes == 1, "changed geometry retires before submission");
+        for (u8 byte : data) require(byte == 0xcc, "geometry rejection preserves caller bytes");
+        require(driver.open(m.transport()) == device_closed && m.claims == 1,
+                "changed disk never silently regranted");
+    }
+    model m; vb::driver driver; u8 data[512]; std::memset(data, 0xcc, sizeof(data));
+    require(driver.open(m.transport()) == 0, "inflight geometry setup");
+    m.resize_on_notify = true;
+    require(driver.read(0, data, 1) == device_unknown && !driver.ready() && m.requests == 1,
+            "inflight geometry change is uncertain and closes queue");
+    for (u8 byte : data) require(byte == 0xcc, "inflight geometry failure copies nothing");
+    model unchanged; vb::driver same;
+    require(same.open(unchanged.transport()) == 0, "unchanged geometry setup");
+    unchanged.put(21, 1, 1);
+    require(same.check() == 0 && same.read(0, data, 1) == 0 && same.close() == 0,
+            "generation change with identical stable geometry remains usable");
+}
 model backend_model;
 void fatfs_backend(bool read_only, bool missing) {
     backend_model.deny_claim = missing;
@@ -265,7 +295,7 @@ void fatfs_backend(bool read_only, bool missing) {
     if (missing) {
         require((disk_initialize(0) & (STA_NOINIT | STA_NODISK)) == (STA_NOINIT | STA_NODISK),
                 "missing Virtio backend does not fall back to ATA");
-        require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_ERROR, "unavailable backend cannot claim sync success");
+        require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_NOTRDY, "unavailable backend cannot claim sync success");
         return;
     }
     require(disk_initialize(0) == (read_only ? STA_PROTECT : 0), "FatFs reflects backend write protection");
@@ -281,6 +311,27 @@ void fatfs_backend(bool read_only, bool missing) {
     else require(disk_write(0, buffer, 1, 20) == RES_OK && backend_model.requests == before + 3 &&
                  !std::memcmp(buffer, backend_model.disk + 512, sizeof(buffer)), "FatFs chunks large writes through Virtio");
     require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_OK && backend_model.flushes == 1, "FatFs sync submits real FLUSH");
+    if (!read_only) {
+        backend_model.next = completion::io_error;
+        require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_ERROR, "failed FLUSH remains a failure");
+        const auto failed_requests = backend_model.requests;
+        sectors = 0x12345678;
+        require((disk_status(0) & STA_NOINIT) &&
+                disk_ioctl(0, GET_SECTOR_COUNT, &sectors) == RES_NOTRDY && sectors == 0x12345678,
+                "failed epoch clears geometry and preserves output");
+        require(disk_ioctl(0, CTRL_SYNC, nullptr) == RES_NOTRDY &&
+                disk_read(0, buffer, 0, 1) == RES_NOTRDY && backend_model.requests == failed_requests,
+                "no implicit retry or fake sync after failure");
+        backend_model.next = completion::good;
+        require(disk_initialize(0) == 0 && disk_read(0, buffer, 0, 1) == RES_OK,
+                "explicit reinitialize can recover completed error");
+    }
+    const auto stable_requests = backend_model.requests;
+    backend_model.put(12288, 4, 64);
+    require((disk_status(0) & STA_NOINIT) && disk_ioctl(0, CTRL_SYNC, nullptr) == RES_NOTRDY &&
+            disk_initialize(0) & STA_NOINIT, "online geometry change cannot reopen old backend");
+    require(backend_model.requests == stable_requests && backend_model.claims == 1,
+            "geometry loss causes no request or new claim");
 }
 }
 namespace xos::virtio_block {
@@ -294,7 +345,7 @@ int main(int argc, char** argv) {
         std::printf("VIRTIO_BLOCK_FATFS_PASS mode=%s assertions=%u\n", argv[1], assertions);
         return 0;
     }
-    success_paths(); reject_profiles(); bad_completions();
+    success_paths(); reject_profiles(); bad_completions(); geometry_lifetime();
     fatfs_backend(false, false);
-    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=14 queue_wrap=65536 completion_faults=9 timeout_profiles=2\n", assertions);
+    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=14 queue_wrap=65536 completion_faults=9 timeout_profiles=2 geometry_profiles=8\n", assertions);
 }

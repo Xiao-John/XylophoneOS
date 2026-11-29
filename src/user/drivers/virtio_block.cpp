@@ -34,6 +34,35 @@ bool driver::alive() {
     u32 identity = 0;
     return grant_ && config(0, identity) == 0;
 }
+bool driver::read_geometry(u64& sectors) {
+    for (u32 attempt = 0; attempt < 8; ++attempt) {
+        const u8 generation = static_cast<u8>(load(common_, 21, 1));
+        const u64 low = load(configuration_, 0, 4), high = load(configuration_, 4, 4);
+        u32 block_size = sector_bytes;
+        if (block_size_feature_) {
+            if (configuration_.length < 24) return false;
+            block_size = static_cast<u32>(load(configuration_, 20, 4));
+        }
+        barrier();
+        if (generation == load(common_, 21, 1)) {
+            const u64 capacity = low | (high << 32);
+            if (!capacity || block_size != sector_bytes) return false;
+            sectors = capacity;
+            return true;
+        }
+    }
+    return false;
+}
+i64 driver::check() {
+    if (!ready_) return device_closed;
+    if (active_) return device_busy;
+    if (!alive() || load(common_, 20, 1) != 15) return fail(device_closed);
+    u64 capacity = 0;
+    // This profile does not implement online filesystem resize. Retire the
+    // old queue rather than sending requests against cached geometry.
+    if (!read_geometry(capacity) || capacity != sectors_) return fail(device_closed);
+    return 0;
+}
 bool driver::reset() {
     if (!common_.address || !alive()) return false;
     store(common_, 20, 1, 0);
@@ -137,28 +166,13 @@ i64 driver::open(const transport& io) {
     if (!(offered & feature_flush)) return fail(device_no_device);
     const u32 accepted = offered & (feature_ro | feature_block_size | feature_flush);
     read_only_ = (accepted & feature_ro) != 0;
+    block_size_feature_ = (accepted & feature_block_size) != 0;
     store(common_, 8, 4, 1); store(common_, 12, 4, 1);
     store(common_, 8, 4, 0); store(common_, 12, 4, accepted);
     store(common_, 16, 2, 0xffff); // No MSI-X vector; this profile polls.
     store(common_, 20, 1, 11);
     if (load(common_, 20, 1) != 11) return fail(device_io);
-    bool stable = false;
-    for (u32 attempt = 0; attempt < 8; ++attempt) {
-        const u8 generation = static_cast<u8>(load(common_, 21, 1));
-        const u64 low = load(configuration_, 0, 4), high = load(configuration_, 4, 4);
-        u32 block_size = sector_bytes;
-        if (accepted & feature_block_size) {
-            if (configuration_.length < 24) return fail(device_invalid);
-            block_size = static_cast<u32>(load(configuration_, 20, 4));
-        }
-        barrier();
-        if (generation == load(common_, 21, 1)) {
-            sectors_ = low | (high << 32);
-            if (!sectors_ || block_size != sector_bytes) return fail(device_no_device);
-            stable = true; break;
-        }
-    }
-    if (!stable) return fail(device_busy);
+    if (!read_geometry(sectors_)) return fail(device_no_device);
     store(common_, 22, 2, 0);
     if (load(common_, 18, 2) < 1 || load(common_, 24, 2) < queue_size || load(common_, 28, 2))
         return fail(device_no_device);
@@ -215,7 +229,8 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     const u64 now = io_.now(io_.context);
     if (!deadline) deadline = deadline_after(now, request_timeout);
     if (now >= deadline) return device_timeout; // No descriptor has been published.
-    if (!alive() || load(common_, 20, 1) != 15) return fail(device_closed);
+    const i64 checked = check();
+    if (checked) return checked;
     auto* used_index = reinterpret_cast<volatile u16*>(dma_ + used_offset + 2);
     if (*used_index != used_) return fail(device_io);
     const u32 bytes = count * sector_bytes;
@@ -238,6 +253,8 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     for (;;) {
         if (!alive()) return fail(device_unknown);
         if (load(common_, 20, 1) != 15) return fail(device_unknown);
+        u64 capacity = 0;
+        if (!read_geometry(capacity) || capacity != sectors_) return fail(device_unknown);
         const u16 observed = *used_index;
         if (observed != used_) {
             barrier();

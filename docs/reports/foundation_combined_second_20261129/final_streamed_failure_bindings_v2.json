@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "recorded_at_utc": "2026-11-29T16:42:39.753790+00:00",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "system_build_id": "1d2903453b891a0a",
+  "status": "failed",
+  "reason": "original 900-second installation-marker timeout; serial contains bundle-write error=-8 and bootstrap error=-8",
+  "failure_namespace": "not yet attributed; preserve exact raw result",
+  "scope": "original post-exit failure artifacts; no complete installation, cold-boot, hash-mismatch or sparse-u64 result claimed",
+  "image_state": "post-failure disk preserved; original image receipt binds pre-boot state",
+  "files": {
+    "build/final_streamed_virtio_guest_v2/report.json": {
+      "bytes": 1869,
+      "sha256": "46d491ae83a85853b1d1b2146c3aa1da6cf4048fa243dcf72a7759e62367f097"
+    },
+    "build/final_streamed_virtio_guest_v2/install_serial.log": {
+      "bytes": 2600,
+      "sha256": "a05ad183b70f06696fc1d29ed3c8a88d0f6da81bedfc29dd879c1ed008f06a43"
+    },
+    "build/final_streamed_virtio_guest_v2/install_qemu.log": {
+      "bytes": 66,
+      "sha256": "bfb87e787f266f3bb41d9f164ebd3aee38cb6d80faa63858b6f2c826e1aaebf5"
+    },
+    "build/final_streamed_virtio_guest_v2/system.img": {
+      "bytes": 538968064,
+      "sha256": "81b3feee3a773c0edb2b3474b4f9afcd3fd21c949d944fa9766dff0ffd3309b9"
+    },
+    "build/final_streamed_virtio_guest_v2/system.img.json": {
+      "bytes": 953,
+      "sha256": "0f4cf4cc3d6bbf2fd6300cf83ba4cd320e0b537a6c6831a91bc76196523b0e48"
+    },
+    "build/final_streamed_virtio_guest_v2/payload.elf": {
+      "bytes": 41943373,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b"
+    },
+    "build/final_streamed_virtio_guest_v2/reference_ram.bin": {
+      "bytes": 128,
+      "sha256": "7c74045feac86e44042ec7f7e4d4e5d21c8790e1bf8f16b5ba8c284385535c7f"
+    },
+    "build/final_streamed_virtio_guest_v2_driver.log": {
+      "bytes": 2057,
+      "sha256": "8ceedb9ba7f0bc31c6b58c47c3eff835335155afd6bb83e0aa74c393a64f718b"
+    }
+  }
+}

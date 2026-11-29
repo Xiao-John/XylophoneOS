@@ -1,0 +1,94 @@
+{
+  "actual_source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "exports": {
+    "1g_framebuffer.bin": {
+      "original_sha256": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "published_file": "memory_1g_framebuffer.bin.gz",
+      "published_sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "transformation": "deterministic gzip; original bytes recovered losslessly"
+    },
+    "1g_qemu.log": {
+      "original_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "published_file": "memory_1g_qemu.log",
+      "published_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "transformation": "verbatim"
+    },
+    "1g_qemu_version.txt": {
+      "original_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "published_file": "memory_1g_qemu_version.txt",
+      "published_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "transformation": "verbatim"
+    },
+    "1g_serial.log": {
+      "original_sha256": "80b84900f02ea80e04d9cd089736fb1284a01f8b32246e7fde540b254c7d7302",
+      "published_file": "memory_1g_serial.log",
+      "published_sha256": "80b84900f02ea80e04d9cd089736fb1284a01f8b32246e7fde540b254c7d7302",
+      "transformation": "verbatim"
+    },
+    "5g_framebuffer.bin": {
+      "original_sha256": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "published_file": "memory_5g_framebuffer.bin.gz",
+      "published_sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "transformation": "deterministic gzip; original bytes recovered losslessly"
+    },
+    "5g_qemu.log": {
+      "original_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "published_file": "memory_5g_qemu.log",
+      "published_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "transformation": "verbatim"
+    },
+    "5g_qemu_version.txt": {
+      "original_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "published_file": "memory_5g_qemu_version.txt",
+      "published_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "transformation": "verbatim"
+    },
+    "5g_serial.log": {
+      "original_sha256": "d2dc489bd795a4a6c514781e4fd7b18b1430321f1eecd484010521164468af88",
+      "published_file": "memory_5g_serial.log",
+      "published_sha256": "d2dc489bd795a4a6c514781e4fd7b18b1430321f1eecd484010521164468af88",
+      "transformation": "verbatim"
+    },
+    "report.json": {
+      "original_sha256": "728b7d9164632da870b71da190d09174ff148552c637f5f37b35f494f5a01bd3",
+      "published_file": "memory_report.json",
+      "published_sha256": "728b7d9164632da870b71da190d09174ff148552c637f5f37b35f494f5a01bd3",
+      "transformation": "verbatim"
+    }
+  },
+  "original_run_manifest": {
+    "external_bindings": {
+      "qemu": {
+        "1g": {
+          "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+        },
+        "5g": {
+          "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+        }
+      },
+      "system": {
+        "build_id": "b218acc64b144a0d",
+        "iso_sha256": "2a6a1ce116163501556864be1953b16f21d1576163ee9c7640802a77dd2d14d5",
+        "source_sha256": "b218acc64b144a0d81301f2b7580ae85d9f4878f3d51d7fde3fbbfab3f6030e7",
+        "system_manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+        "verified_artifact_files": 328,
+        "verified_source_files": 2524
+      }
+    },
+    "files": {
+      "1g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "1g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "1g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "1g_serial.log": "80b84900f02ea80e04d9cd089736fb1284a01f8b32246e7fde540b254c7d7302",
+      "5g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "5g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "5g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "5g_serial.log": "d2dc489bd795a4a6c514781e4fd7b18b1430321f1eecd484010521164468af88",
+      "report.json": "728b7d9164632da870b71da190d09174ff148552c637f5f37b35f494f5a01bd3"
+    },
+    "version": 1
+  },
+  "original_run_manifest_sha256": "5eca3e009e95239dcd25f09c2a1958bf130459997926b245c9486efc67b2b3ff",
+  "status": "passed",
+  "version": 1
+}

@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "${XOS_SOURCE_ROOT}/tests/streamed_boot_guest.py", line 230, in <module>
+    main()
+    ~~~~^^
+  File "${XOS_SOURCE_ROOT}/tests/streamed_boot_guest.py", line 136, in main
+    guest.expect(b'xos64> ', timeout=90)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/tests/boot_smoke.py", line 69, in expect
+    return self.expect_any(alternatives, start=start, timeout=timeout)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/tests/boot_smoke.py", line 81, in expect_any
+    raise AssertionError(f"{self.name}: QEMU exited {self.process.returncode}")
+AssertionError: install: QEMU exited 1

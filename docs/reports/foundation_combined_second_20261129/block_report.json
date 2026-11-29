@@ -1,0 +1,71 @@
+{
+  "status": "passed",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "checks_passed": 13,
+  "independent_qemu_boots": 8,
+  "backends": {
+    "ata": {
+      "status": "passed",
+      "backend": "ata",
+      "build_id": "b218acc64b144a0d",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 3,
+      "independent_qemu_boots": 2,
+      "partitioned": true,
+      "report": "block_ata_report.json",
+      "payload": "block_ata_payload_readback.bin"
+    },
+    "virtio": {
+      "status": "passed",
+      "backend": "virtio",
+      "build_id": "1d2903453b891a0a",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 5,
+      "independent_qemu_boots": 3,
+      "partitioned": true,
+      "report": "block_virtio_report.json",
+      "payload": "block_virtio_payload_readback.bin"
+    },
+    "transitional": {
+      "status": "passed",
+      "backend": "virtio-transitional",
+      "build_id": "1d2903453b891a0a",
+      "checks": [
+        "write_files_bytes_and_ordinary_process_denied",
+        "verify_files_bytes_and_ordinary_process_denied",
+        "readonly_files_bytes_and_ordinary_process_denied",
+        "readonly_whole_disk_hash_unchanged",
+        "offline_host_readback_exact_8193_bytes"
+      ],
+      "check_count": 5,
+      "independent_qemu_boots": 3,
+      "partitioned": true,
+      "report": "block_transitional_report.json",
+      "payload": "block_transitional_payload_readback.bin"
+    }
+  },
+  "not_run": [
+    "physical hardware or cloud host",
+    "NVMe",
+    "legacy Virtio I/O-port transport",
+    "power-loss atomicity",
+    "IOMMU/untrusted DMA isolation",
+    "hotplug",
+    "online resize",
+    "SMP",
+    "long-term stress",
+    "new host-driver qualification",
+    "GNU libc compatibility"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "checked_files": 81,
+  "differences": [],
+  "structural_checks": [
+    {
+      "check": "native/GNU source header equality: resource_capacity.h",
+      "status": "PASS"
+    },
+    {
+      "check": "native/GNU source header equality: resource_limits.h",
+      "status": "PASS"
+    },
+    {
+      "check": "native/GNU source header equality: resource_profile.h",
+      "status": "PASS"
+    },
+    {
+      "check": "firmware normalizer call and include: kernel_loader.asm",
+      "status": "PASS"
+    },
+    {
+      "check": "firmware normalizer call and include: kernel_loader_iso.asm",
+      "status": "PASS"
+    },
+    {
+      "check": "firmware normalizer call and include: kernel_loader_bios.asm",
+      "status": "PASS"
+    },
+    {
+      "check": "one captured payload hash assignment in publisher",
+      "status": "PASS"
+    },
+    {
+      "check": "combined build.py equals prepared mixed-profile builder plus exactly three BIOS disk additions",
+      "source": "285bf97c7359e081c0389aa662a87f047b86cfb1",
+      "source_blob": "c14435450e8d643ce3e34bf7bd47d5d601c201c8",
+      "final_blob": "c90fb8e06c801fdfd977aaffdcb6d9fb4842d840",
+      "sha256": "72104773bc58f9670b26bbce74482a3b08068e6f5a6eba4b77b7be399c6db556",
+      "status": "PASS"
+    }
+  ]
+}

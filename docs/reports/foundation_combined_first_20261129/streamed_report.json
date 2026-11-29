@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "status": "failed",
+  "scope": "single_BIOS_disk_Files_and_u64_kernel_sources",
+  "system_manifest_sha256": "859713576fe2fab8c4178e58d4ef6d971de17544133e64f2d56b7d046da2e972",
+  "system_build_id": "755696607e880f6b",
+  "backend": "virtio",
+  "storage_backend": {
+    "backend": "virtio_blk_modern",
+    "pci_instance": 49,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "initial_files_sealed_device"
+  },
+  "negative_only": false,
+  "checks": [
+    {
+      "name": "no_optical_and_only_128_byte_boot_reference",
+      "passed": true,
+      "payload_bytes": 41943373,
+      "boot_module_bytes": 128,
+      "physical": "0x39b000"
+    }
+  ],
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "kernel_relocation",
+    "private_Pumpkin_storage",
+    "FAT32_files_above_4GiB"
+  ],
+  "image_receipt": {
+    "version": 1,
+    "status": "built_unverified",
+    "profile": "bios_edd_xosboot1",
+    "system_build_id": "755696607e880f6b",
+    "system_manifest_sha256": "859713576fe2fab8c4178e58d4ef6d971de17544133e64f2d56b7d046da2e972",
+    "image": {
+      "bytes": 538968064,
+      "sha256": "1aec906833df28599d0695f684670fce90dcd0efb368c9d6186da0bb0ba0a699"
+    },
+    "kernel": {
+      "offset": 1048576,
+      "bytes": 1042312,
+      "sha256": "d585fdc38e15625f55a69bdc1a9f3baa6f9325860eea44b35ef0877afa418f7e"
+    },
+    "payload": {
+      "offset": 0,
+      "bytes": 41943373,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+      "file_backed": true,
+      "path": "/boot/xos-install.payload"
+    },
+    "data_partition": {
+      "offset": 2097152,
+      "bytes": 536870912
+    },
+    "header_sha256": "dd1edf7add3b98801ea3891717bac0f1290c2c79e0848299c9fa347b2ce9aeed",
+    "not_run": [
+      "guest_boot",
+      "files_persistence",
+      "cloud_instance",
+      "uefi"
+    ]
+  }
+}

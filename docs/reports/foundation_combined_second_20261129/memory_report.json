@@ -1,0 +1,199 @@
+{
+  "suite": "foundation_memory_display",
+  "status": "passed",
+  "profiles": [
+    {
+      "profile": "1g",
+      "qemu_memory": "1G",
+      "status": "passed",
+      "serial_log": "1g_serial.log",
+      "qemu_log": "1g_qemu.log",
+      "qemu_command_recipe": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "1G",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+        "-qmp",
+        "pipe:${QMP_ENDPOINT}"
+      ],
+      "high_memory": [
+        {
+          "minimum": 536870912,
+          "status": "pass",
+          "serial_record": "[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x0000000020000000 managed_bytes=1072562176 metadata_bytes=1114112",
+          "physical": 536870912,
+          "managed_bytes": 1072562176,
+          "metadata_bytes": 1114112
+        },
+        {
+          "minimum": 4294967296,
+          "status": "skip",
+          "serial_record": "[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range"
+        }
+      ],
+      "display": {
+        "status": "passed",
+        "service_pid": 10,
+        "checks": 23,
+        "baseline": [
+          260275,
+          3,
+          1
+        ],
+        "with_service": [
+          260213,
+          4,
+          2
+        ],
+        "after_client_samples": [
+          [
+            260213,
+            4,
+            2
+          ]
+        ],
+        "after_service_samples": [
+          [
+            260275,
+            3,
+            1
+          ]
+        ],
+        "framebuffer_file": "1g_framebuffer.bin",
+        "verified_framebuffer_bytes": 1920000,
+        "framebuffer_physical": 4244635648,
+        "expected_startup_probe_faults": 1,
+        "path": "gfxdemo full + dirty present -> display_present_channel -> display::write"
+      }
+    },
+    {
+      "profile": "5g",
+      "qemu_memory": "5G",
+      "status": "passed",
+      "serial_log": "5g_serial.log",
+      "qemu_log": "5g_qemu.log",
+      "qemu_command_recipe": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "5G",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+        "-qmp",
+        "pipe:${QMP_ENDPOINT}"
+      ],
+      "high_memory": [
+        {
+          "minimum": 536870912,
+          "status": "pass",
+          "serial_record": "[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x0000000020000000 managed_bytes=5367529472 metadata_bytes=5570560",
+          "physical": 536870912,
+          "managed_bytes": 5367529472,
+          "metadata_bytes": 5570560
+        },
+        {
+          "minimum": 4294967296,
+          "status": "pass",
+          "serial_record": "[physical-memory] high_page=pass minimum=0x0000000100000000 physical=0x0000000100000000 managed_bytes=5367529472 metadata_bytes=5570560",
+          "physical": 4294967296,
+          "managed_bytes": 5367529472,
+          "metadata_bytes": 5570560
+        }
+      ],
+      "display": {
+        "status": "passed",
+        "service_pid": 10,
+        "checks": 23,
+        "baseline": [
+          1307763,
+          3,
+          1
+        ],
+        "with_service": [
+          1307701,
+          4,
+          2
+        ],
+        "after_client_samples": [
+          [
+            1307701,
+            4,
+            2
+          ]
+        ],
+        "after_service_samples": [
+          [
+            1307763,
+            3,
+            1
+          ]
+        ],
+        "framebuffer_file": "5g_framebuffer.bin",
+        "verified_framebuffer_bytes": 1920000,
+        "framebuffer_physical": 4244635648,
+        "expected_startup_probe_faults": 1,
+        "path": "gfxdemo full + dirty present -> display_present_channel -> display::write"
+      }
+    }
+  ],
+  "not_run": [
+    "hardware",
+    "SMP",
+    "alternate_display_backends",
+    "long_term_stress"
+  ],
+  "build_id": "b218acc64b144a0d",
+  "source_and_artifact_binding_before": "passed",
+  "git_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_and_artifact_binding_after": "passed"
+}

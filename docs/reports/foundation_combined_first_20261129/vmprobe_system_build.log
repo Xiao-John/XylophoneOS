@@ -1,0 +1,2 @@
+ISO ${XOS_SOURCE_ROOT}/build/final_system_vmprobe/xos-install.iso sectors=546 boot_sectors=34 boot_bytes=17408 kernel_bytes=0
+Built xos-install.iso + real_mode.img | e659f8d729c504e5 | kernel 992480 bytes

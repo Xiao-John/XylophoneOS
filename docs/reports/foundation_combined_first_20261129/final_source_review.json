@@ -1,0 +1,62 @@
+{
+  "status": "passed",
+  "scope": "critical source and main F05 evidence preservation",
+  "groups": {
+    "prepared_capacity_kernel": {
+      "source": "963983b3",
+      "files": {
+        "src/kernel/arch/x86_64/tasks.cpp": "4f6cf874f31021765de90e1dfb1911f6e12432f72fbde5ae80d7d84687939846",
+        "src/kernel/core/anonymous_reservations.hpp": "bddc74713aa7475ab7b198becd4a9ae444bdf836fa3455cb495762e642f1b02d",
+        "src/kernel/core/vm_areas.hpp": "7241e5db5ca8167ea81e26b8d98725142a82c58462eaa02f15405a42556ceeb6"
+      },
+      "status": "byte_equal"
+    },
+    "prepared_capacity_builders": {
+      "source": "963983b3",
+      "files": {
+        "scripts/resource_capacity_manifest.py": "8cae4af410dbddac7a691ce7381ed22c1666144dccf12db568e7699c2fd3208c",
+        "scripts/build_glibc_sdk.py": "2fffe76808177f9e6821ff385a70e26e4f6beda48b62478787fe5da025e6c3c6",
+        "scripts/build_glibc_shared_runtime.py": "6dfa4fde0629ed6a05f69fe196455e096e917c2e0dd6e03b169d7d3aa725942a",
+        "scripts/build_glibc_terminal_support.py": "b1417ee4cd29869c76f8ed1d00e6c6d9162a705d1d3b1c7e94a198fe42a318b0",
+        "scripts/build_threading_sdk.py": "6ba3a22fd56b856a14e9a935268c2d10ff187b8ec0f593baa97d28cb5f04fb08",
+        "scripts/user_build.py": "a11576b4ebc54640c90008b3a85cce147f0309c3926dac774d218c4d32c0851b",
+        "src/shared/include/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+        "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3"
+      },
+      "status": "byte_equal"
+    },
+    "qualified_dynamic_loader": {
+      "source": "de159d25",
+      "files": {
+        "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+        "src/user/loader/dynamic/elf.cpp": "2085c444ede175841482dd8cc014b4b8c2c210d3dbc8e8dd5c5d6c0263aeb21c",
+        "src/user/loader/dynamic/startup.cpp": "f52c0ffc8f6887b3299b5c8f2be77576d9ef9d563ed95dfa0221530f49a5b926",
+        "src/user/loader/dynamic/rtld_control.cpp": "3cbe121865786858bd12569171c82d59ef892c0e6580299ab29f05fd191f0511"
+      },
+      "status": "byte_equal"
+    },
+    "streamed_boot_sources": {
+      "source": "3372aad1",
+      "files": {
+        "scripts/make_boot_disk.py": "e554a6941e982d6dab0f6d36a7335e054b9069f697b0dcc58fc12f4b41e5256a",
+        "src/boot/x86/disk_loader.inc": "0eb328eb19c947c508438093a15c25a8f929d14edc8ceee86babccf2b303888b",
+        "src/boot/x86/kernel_loader_bios.asm": "a277a6aec823aa2264a370a26bb8349e015dd5d005947d7420419876ea8c1e33",
+        "src/user/services/boot_payload_source.hpp": "c832aeb085a975fb41623285e213538bd2a67967da19d48895ca580773e09c74",
+        "src/user/services/file_ui.cpp": "49db159d22bbd18258791e9ce02d474401e30a8bc882cb4fc05630a3738e6404",
+        "tests/boot_disk_host.py": "9117c693515ee705aa8ce7aa55c07d21ba842e2dffaf639a2552054647c85c96",
+        "tests/streamed_boot_guest.py": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b"
+      },
+      "status": "byte_equal"
+    },
+    "block_epoch": {
+      "source": "82af6844",
+      "files": {
+        "src/user/drivers/virtio_block.cpp": "99c35f0254ca62d6084eea1b840f8dad14dc0bc451decb4c5deb8b66238c4ed5",
+        "src/user/drivers/virtio_block.hpp": "cb2ade93fbb7028ae7738bac2dd7c433ab0d61e4f078cc186136751b3f8c4cce",
+        "src/user/services/block_backend.cpp": "767a9625be6fb7e318f2d303ab00e4d39c4feb46a122138d7c517cb19ca6f4e7",
+        "src/user/services/fatfs_diskio.cpp": "2972681b52cffa28ed8a9d0fb955aeaadf1064628cd8e2be9f7f836db1390e9b"
+      },
+      "status": "byte_equal"
+    }
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "audit_revision": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "baseline_revision": "de159d25f28235011c002fcd040b34cdc173ed52",
+  "original_directory": "build/audit_final",
+  "public_directory": "docs/reports/foundation_source_audit_20261129",
+  "original_manifest_sha256": "f1c7276b5bcd938a3f7dd71e32011024b4a1e8d4c2d7c785b38f77b9b7cc890c",
+  "original_indexed_files": 18,
+  "preserved_original_files": [
+    {
+      "path": "README.md",
+      "original_sha256": "425c1a31e43349386ddbc25da4d54a3d21ff51915bc43cd0b5b88f5987e38865",
+      "public_sha256": "425c1a31e43349386ddbc25da4d54a3d21ff51915bc43cd0b5b88f5987e38865",
+      "bytes": 7148,
+      "transformation": "none"
+    },
+    {
+      "path": "abi/abi_doc_report.json",
+      "original_sha256": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+      "public_sha256": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+      "bytes": 765,
+      "transformation": "none"
+    },
+    {
+      "path": "audit_frozen_docs.py",
+      "original_sha256": "153e103bb758b31dc91db60e7111b51332e4945464bc18160719bc04e4ed36f6",
+      "public_sha256": "153e103bb758b31dc91db60e7111b51332e4945464bc18160719bc04e4ed36f6",
+      "bytes": 3577,
+      "transformation": "none"
+    },
+    {
+      "path": "audit_frozen_evidence.py",
+      "original_sha256": "1e1d405a158bb89eaf5d87b1f51158281345ad8af91679e8773577f8de27ac75",
+      "public_sha256": "1e1d405a158bb89eaf5d87b1f51158281345ad8af91679e8773577f8de27ac75",
+      "bytes": 9211,
+      "transformation": "none"
+    },
+    {
+      "path": "audit_source_retention.py",
+      "original_sha256": "8268b410b0e5beeaf6ec99f64403d0f606780e93a006fa3959072c0b258ddb35",
+      "public_sha256": "8268b410b0e5beeaf6ec99f64403d0f606780e93a006fa3959072c0b258ddb35",
+      "bytes": 9134,
+      "transformation": "none"
+    },
+    {
+      "path": "composite_build.diff",
+      "original_sha256": "5e39007214be55c242ad270ed9d45d48cb7983e1474db4bda708e907789a1ea0",
+      "public_sha256": "5e39007214be55c242ad270ed9d45d48cb7983e1474db4bda708e907789a1ea0",
+      "bytes": 1796,
+      "transformation": "none"
+    },
+    {
+      "path": "docs/docs_report.json",
+      "original_sha256": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+      "public_sha256": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+      "bytes": 101,
+      "transformation": "none"
+    },
+    {
+      "path": "documentation_binding.json",
+      "original_sha256": "ee8c142c3b55c7835f9a711d118196e0d3d9f525cc9eb569dd71c65aa0b30966",
+      "public_sha256": "ee8c142c3b55c7835f9a711d118196e0d3d9f525cc9eb569dd71c65aa0b30966",
+      "bytes": 816,
+      "transformation": "none"
+    },
+    {
+      "path": "evidence_stdout.log",
+      "original_sha256": "f273425f4e63c3a9d6d8cd8f3afe5437fe53a2cedaa008dca22e5ad5a7227943",
+      "public_sha256": "f273425f4e63c3a9d6d8cd8f3afe5437fe53a2cedaa008dca22e5ad5a7227943",
+      "bytes": 1674,
+      "transformation": "none"
+    },
+    {
+      "path": "evidence_summary.json",
+      "original_sha256": "0e74520cf7265bde612ee185ac25b8fd5b29a4780c8754b0c7852788db87d130",
+      "public_sha256": "0e74520cf7265bde612ee185ac25b8fd5b29a4780c8754b0c7852788db87d130",
+      "bytes": 15308,
+      "transformation": "none"
+    },
+    {
+      "path": "frozen_abi/abi_doc_report.json",
+      "original_sha256": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+      "public_sha256": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+      "bytes": 765,
+      "transformation": "none"
+    },
+    {
+      "path": "frozen_abi_stdout.log",
+      "original_sha256": "9fc1e74b5a4d4726bf19ae60d72f7457f37c01694b45d0b235b512e285547c8d",
+      "public_sha256": "9fc1e74b5a4d4726bf19ae60d72f7457f37c01694b45d0b235b512e285547c8d",
+      "bytes": 598,
+      "transformation": "none"
+    },
+    {
+      "path": "frozen_docs_report.json",
+      "original_sha256": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+      "public_sha256": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+      "bytes": 101,
+      "transformation": "none"
+    },
+    {
+      "path": "legacy_format_details.json",
+      "original_sha256": "05cdee4c9840f212bdbf62eaa7966c61f194c5dd03c609ca5f61a88342286bc9",
+      "public_sha256": "05cdee4c9840f212bdbf62eaa7966c61f194c5dd03c609ca5f61a88342286bc9",
+      "bytes": 5140,
+      "transformation": "none"
+    },
+    {
+      "path": "manifest_baseline.json",
+      "original_sha256": "3bd8615f03014eda5f7efc025f06dbdd4e078b1309c45980a870264a39c7dba0",
+      "public_sha256": "3bd8615f03014eda5f7efc025f06dbdd4e078b1309c45980a870264a39c7dba0",
+      "bytes": 16082,
+      "transformation": "none"
+    },
+    {
+      "path": "manifest_final.json",
+      "original_sha256": "7793460bcb6b950dee3cd1484124b77aa0a4f458b63f19fbdeb19a32cfb85be7",
+      "public_sha256": "7793460bcb6b950dee3cd1484124b77aa0a4f458b63f19fbdeb19a32cfb85be7",
+      "bytes": 16594,
+      "transformation": "none"
+    },
+    {
+      "path": "source_retention.json",
+      "original_sha256": "c903bc09feb595fc6e14d492c0907d4159dcd984c1db7e7a2eac090c77ade6ad",
+      "public_sha256": "c903bc09feb595fc6e14d492c0907d4159dcd984c1db7e7a2eac090c77ade6ad",
+      "bytes": 38152,
+      "transformation": "none"
+    },
+    {
+      "path": "source_retention_stdout.log",
+      "original_sha256": "0b034353780a64d4158c9d0139314b9c7748471077f5a80b476078e9134be941",
+      "public_sha256": "0b034353780a64d4158c9d0139314b9c7748471077f5a80b476078e9134be941",
+      "bytes": 1285,
+      "transformation": "none"
+    }
+  ],
+  "path_transformations": [],
+  "excluded_scope": "Any combined runtime/memory/VM evidence added after the frozen audit revision, including currently untracked directories.",
+  "publication_method": "Copy all originally indexed audit leaves verbatim; add publication notes, a byte ledger, scoped Git attributes and a public-path receipt; regenerate only the new public directory flat manifest."
+}

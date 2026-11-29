@@ -31,6 +31,11 @@ hash_chunk_bytes = 1024 * 1024
 
 
 def file_identity(info):
+    """Best-effort mutation guard, not a content identity or snapshot.
+
+    Same-size writes can share timestamps. Authentication must compare the
+    digest of the bytes actually read against an independent expected digest.
+    """
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
@@ -100,6 +105,8 @@ class archive_members(Mapping):
     Use the context manager when keeping an index across other work. Existing
     mapping callers keep byte-valued lookup/items, with an explicit per-lookup
     allocation limit. Hash-only and ELF-header consumers need no whole member.
+    A descriptor-backed index is a live view: callers must not mutate its file
+    while using it. Metadata checks do not make concurrent reads atomic.
     """
     def __init__(self, path, limits=default_limits, *, data=None):
         self.descriptor, self.buffer = None, None

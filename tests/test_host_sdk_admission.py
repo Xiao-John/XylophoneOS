@@ -3,6 +3,7 @@
 """External SDK trust, exact-byte admission and repository-owned sandbox tests."""
 import copy
 from dataclasses import replace
+import hashlib
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import archive_member_map as archive_map
 import build_glibc_host_sdk as sdk
 import host_archive
 
@@ -135,6 +137,46 @@ class admission_tests(unittest.TestCase):
                 sdk.qualify_archive(self.output, **{**self.expected, 'expected_source_commit': '9' * 40})
             run.assert_not_called()
 
+    def test_same_metadata_tampering_is_rejected_before_extract_or_execution(self):
+        real_identity, real_pread = archive_map.file_identity, os.pread
+        for field in ('archive', 'source_archive'):
+            with self.subTest(field=field):
+                path = self.output / self.package[field]['name']
+                original = path.read_bytes()
+                target = real_identity(path.stat())[:2]
+                observations, changed = [], False
+                def same_tick(info):
+                    value = real_identity(info)[:3] + (0, 0)
+                    if value[:2] == target:
+                        observations.append(value)
+                    return value
+                def tamper_before_read(descriptor, count, offset):
+                    nonlocal changed
+                    if not changed and real_identity(os.fstat(descriptor))[:2] == target:
+                        # Rewrite after open_regular's admission stat, retaining
+                        # inode/size. Model a shared timestamp tick below.
+                        with path.open('r+b') as stream:
+                            stream.write(bytes([original[0] ^ 1]))
+                        changed = True
+                    return real_pread(descriptor, count, offset)
+                try:
+                    with patch.object(archive_map, 'file_identity', side_effect=same_tick), \
+                            patch.object(host_archive, 'file_identity', side_effect=same_tick), \
+                            patch.object(host_archive.os, 'pread', side_effect=tamper_before_read), \
+                            patch.object(sdk, 'extract_verified_tar') as extract, \
+                            patch.object(sdk.subprocess, 'run') as run:
+                        with self.assertRaisesRegex(ValueError, 'independent trust input'):
+                            sdk.qualify_archive(self.output, **self.expected)
+                        extract.assert_not_called()
+                        run.assert_not_called()
+                    self.assertTrue(changed)
+                    self.assertGreaterEqual(len(observations), 2)
+                    self.assertTrue(all(value == observations[0] for value in observations))
+                    self.assertFalse(self.canary.exists())
+                    self.assertEqual(list(self.root.glob('.sdk-consumer-*')), [])
+                finally:
+                    path.write_bytes(original)
+
     def test_snapshot_survives_path_replacement_but_final_asset_drift_rejected(self):
         original = sdk.extract_verified_tar
         def replace(archive, *args, **kwargs):
@@ -162,6 +204,43 @@ class admission_tests(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
         self.assertFalse(self.canary.exists())
         self.assertFalse((self.output / 'qualification.json').exists())
+
+
+class snapshot_tests(unittest.TestCase):
+    def test_same_metadata_mid_copy_tampering_removes_partial_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source, destination = Path(temporary) / 'source', Path(temporary) / 'snapshot'
+            data = b'a' * host_archive.chunk_bytes + b'b' * host_archive.chunk_bytes
+            expected = hashlib.sha256(data).hexdigest()
+            source.write_bytes(data)
+            real_identity, real_pread = archive_map.file_identity, os.pread
+            observations, offsets = [], []
+            def same_tick(info):
+                value = real_identity(info)[:3] + (0, 0)
+                observations.append(value)
+                return value
+            def tamper_unread_tail(descriptor, count, offset):
+                block = real_pread(descriptor, count, offset)
+                offsets.append(offset)
+                if offset == 0:
+                    with source.open('r+b') as stream:
+                        stream.seek(host_archive.chunk_bytes)
+                        stream.write(b'c' * host_archive.chunk_bytes)
+                return block
+            with patch.object(archive_map, 'file_identity', side_effect=same_tick), \
+                    patch.object(host_archive, 'file_identity', side_effect=same_tick), \
+                    patch.object(host_archive.os, 'pread', side_effect=tamper_unread_tail):
+                with self.assertRaisesRegex(ValueError, 'independent trust input'):
+                    host_archive.verified_snapshot(source, destination, expected)
+            self.assertEqual(offsets, [0, host_archive.chunk_bytes])
+            self.assertEqual(len(observations), 2)
+            self.assertEqual(observations[0], observations[1])
+            self.assertFalse(destination.exists())
+            # The same admission primitive still accepts the independently
+            # expected bytes; a failed attempt does not poison the destination.
+            source.write_bytes(data)
+            self.assertEqual(host_archive.verified_snapshot(source, destination, expected), destination)
+            self.assertEqual(destination.read_bytes(), data)
 
 
 class extraction_tests(unittest.TestCase):

@@ -93,14 +93,44 @@ class archive_budget_tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'materialization'):
                 index['one.o']
 
-    def test_index_detects_file_mutation_and_closes(self):
+    def test_index_detects_size_mutation_and_closes(self):
         archive(self.path, [('one.o/', b'abc')])
         with archive_map.read_archive(self.path) as index:
-            archive(self.path, [('one.o/', b'xyz')])
+            # A length change is deterministic even when writes share a
+            # filesystem timestamp tick. Metadata is not a content snapshot.
+            archive(self.path, [('one.o/', b'changed size')])
             with self.assertRaisesRegex(ValueError, 'changed'):
                 index.member_digest('one.o')
         with self.assertRaisesRegex(ValueError, 'closed'):
             index.prefix('one.o', 2)
+
+    def test_same_metadata_rewrite_is_rejected_by_content_digest(self):
+        archive(self.path, [('one.o/', b'abc')])
+        source = self.folder / 'source.c'
+        source.write_text('int fixture;\n')
+        manifest = {'version': 1, 'build_id': 'fixture', 'archive': self.path.name,
+                    'archive_sha256': archive_map.stream_digest(self.path),
+                    'generator': 'generator.py',
+                    'members': [{'member': 'one.o', 'source': source.name,
+                                 'source_sha256': archive_map.stream_digest(source),
+                                 'object_sha256': hashlib.sha256(b'abc').hexdigest(),
+                                 'declaration_class': 'test'}]}
+        manifest_path = self.folder / 'manifest.json'
+        manifest_path.write_text(json.dumps(manifest))
+        real_identity = archive_map.file_identity
+        def same_tick(info):
+            return real_identity(info)[:3] + (0, 0)
+        # Model identical mtime/ctime without relying on the host clock or
+        # changing the content reads/hashes. Device, inode and size stay real.
+        with patch.object(archive_map, 'file_identity', side_effect=same_tick):
+            self.assertEqual(archive_map.verify_manifest(manifest_path, self.folder, 'fixture')['members'], 1)
+            with archive_map.read_archive(self.path) as index:
+                archive(self.path, [('one.o/', b'xyz')])
+                self.assertEqual(same_tick(os.fstat(index.descriptor)), index.identity)
+                self.assertEqual(index.member_digest('one.o'), hashlib.sha256(b'xyz').hexdigest())
+                self.assertNotEqual(index.archive_digest(), manifest['archive_sha256'])
+                with self.assertRaisesRegex(ValueError, 'sha256 mismatch'):
+                    archive_map.verify_manifest(manifest_path, self.folder, 'fixture')
 
     def test_resident_parser_is_lazy_and_requires_immutable_bytes(self):
         archive(self.path, [('one.o/', b'abc')])

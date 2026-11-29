@@ -34,7 +34,7 @@ The wallpaper is generated for this task; source, conversion and hashes are in
 `assets/provenance.json`. Code is Apache-2.0. Qt/dependency/font notices remain in
 `../licenses/`; complete static-distribution/member/relink review is NOT_RUN.
 
-## Aurora Desktop (GUI-Desktop rewrite)
+## Mobius Desktop (GUI-Desktop rewrite)
 
 The desktop now directly ports Background, Docker, Status, ApplicationBrowser
 and WindowEdge from GUI-Desktop. The old approximate shell has been replaced.

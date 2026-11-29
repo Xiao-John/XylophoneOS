@@ -10,7 +10,7 @@ shell = root / 'shell'
 subprocess.run([sys.executable, shell / 'prepare_assets.py'], check=True)
 command = [sys.executable, root.parent / 'build_widgets_fixture.py',
            '--source', root / 'desktop_shell.cpp', '--resource-qrc', shell / 'shell.qrc']
-for name in ('background', 'docker', 'applicationbrowser', 'windowedge', 'status'):
+for name in ('background', 'docker', 'applicationbrowser', 'application_manager', 'filewindow', 'fileworkspace', 'contextmenu', 'windowedge', 'status'):
     command += ['--extra-source', shell / (name + '.cpp'), '--moc-header', shell / (name + '.h')]
 subprocess.run([*command, *sys.argv[1:]], check=True)
 output = Path(sys.argv[sys.argv.index('--output') + 1]).resolve()

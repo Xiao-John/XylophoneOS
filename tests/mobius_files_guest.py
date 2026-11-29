@@ -1,0 +1,261 @@
+"""Exercise the Mobius file workspace through real QEMU PS/2 input and QMP.
+
+Works on Windows as well as POSIX: serial output uses a reader thread, not
+selectors on Windows anonymous pipes. Never imports into or edits a live disk.
+"""
+import argparse
+import json
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import threading
+import time
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from run_qemu import qemu_command
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--disk', type=Path, required=True)
+    parser.add_argument('--iso', type=Path, default=ROOT / 'build/xos-install.iso')
+    parser.add_argument('--output', type=Path, default=ROOT / 'build/mobius_files_v1/guest')
+    parser.add_argument('--context-menu-only', action='store_true')
+    args = parser.parse_args()
+    out = args.output.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    with socket.socket() as reservation:
+        reservation.bind(('127.0.0.1', 0))
+        port = reservation.getsockname()[1]
+    command = qemu_command(args.iso.resolve(), iso=True,
+                           display='none', work_disk=args.disk.resolve())
+    command += ['-qmp', f'tcp:127.0.0.1:{port},server=on,wait=off']
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, bufsize=0)
+    output = bytearray()
+    def read():
+        with (out / 'serial.log').open('wb') as log:
+            while True:
+                data = process.stdout.read(4096)
+                if not data:
+                    break
+                output.extend(data)
+                log.write(data)
+                log.flush()
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    def expect(text, start=0, timeout=60):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if text.encode() in output[start:]:
+                return
+            if process.poll() is not None:
+                break
+            time.sleep(.05)
+        raise AssertionError(f'Missing {text!r}: {bytes(output[-3000:]).decode(errors="replace")}')
+    def serial(text):
+        for byte in (text + '\r\n').encode():
+            process.stdin.write(bytes([byte]))
+            time.sleep(.004)
+    sock = None
+    try:
+        expect('xos64> ')
+        serial('run')
+        expect('xsh> ')
+        serial('demo quiet')
+        expect('[sup] demo tasks stopped')
+        serial('interactium-start')
+        expect('[interactium-service] ready')
+        serial('exec-file /MOBIUS_DESKTOP.ELF')
+        expect('[mobius] ready', timeout=120)
+        sock = socket.create_connection(('127.0.0.1', port), timeout=15)
+        stream = sock.makefile('rwb', buffering=0)
+        json.loads(stream.readline())
+        def qmp(execute, arguments=None):
+            request = {'execute': execute}
+            if arguments is not None:
+                request['arguments'] = arguments
+            stream.write(json.dumps(request).encode() + b'\n')
+            while True:
+                response = json.loads(stream.readline())
+                if 'error' in response:
+                    raise AssertionError(response)
+                if 'return' in response:
+                    return response['return']
+        qmp('qmp_capabilities')
+        def snapshot(name):
+            time.sleep(1)
+            qmp('screendump', {'filename': str(out / (name + '.ppm'))})
+            image = Image.open(out / (name + '.ppm')).convert('RGB')
+            image.save(out / (name + '.png'))
+            return image
+        def event(kind, data):
+            qmp('input-send-event', {'events': [{'type': kind, 'data': data}]})
+        def move(x, y):
+            # Clamp against the top-left before moving to the requested point.
+            # Keep each packet within PS/2's signed motion range.
+            for _ in range(9):
+                for axis in ('x', 'y'):
+                    event('rel', {'axis': axis, 'value': -100})
+                time.sleep(.04)
+            for axis, distance in (('x', x), ('y', y)):
+                while distance:
+                    step = min(distance, 80)
+                    event('rel', {'axis': axis, 'value': step})
+                    distance -= step
+                    time.sleep(.04)
+            time.sleep(.5)
+        def click(x, y):
+            move(x, y)
+            event('btn', {'button': 'left', 'down': True})
+            time.sleep(.15)
+            event('btn', {'button': 'left', 'down': False})
+            time.sleep(2)
+        def move_by(dx, dy):
+            while dx or dy:
+                sx = max(-80, min(80, dx))
+                sy = max(-80, min(80, dy))
+                event('rel', {'axis': 'x', 'value': sx})
+                event('rel', {'axis': 'y', 'value': sy})
+                dx -= sx
+                dy -= sy
+                time.sleep(.04)
+        def right_click(x, y):
+            move(x, y)
+            event('btn', {'button': 'right', 'down': True})
+            time.sleep(.15)
+            event('btn', {'button': 'right', 'down': False})
+            time.sleep(.5)
+        def blue_pixels(image, box):
+            return sum(pixel == (22, 139, 255) for pixel in image.crop(box).get_flattened_data())
+        def light_pixels(image, box):
+            return sum(min(pixel) > 220 for pixel in image.crop(box).get_flattened_data())
+        time.sleep(2)
+        baseline=snapshot('01-desktop')
+        assert baseline.size==(800,600)
+        click(316,570)
+        expect('[mobius-file] directory=/Users/Developer')
+        snapshot('02-file-home')
+        click(105,213)
+        expect('[mobius-file] directory=/Users/Developer/Documents')
+        snapshot('03-documents')
+        right_click(445,165)
+        snapshot('04-file-context')
+        scale=600/768
+        menu_x,menu_y=445,165
+        menu_width=round(220*scale);margin=round(8*scale)
+        row=round(40*scale);header=round(70*scale)
+        cell=(menu_width-2*margin)//3
+        quick_point=(menu_x+margin+cell//2,menu_y+margin+header//2)
+        move_by(quick_point[0]-445,quick_point[1]-165)
+        quick_hover=snapshot('05-quick-hover')
+        quick_rect=(menu_x+margin,menu_y+margin,menu_x+margin+cell,menu_y+margin+header)
+        assert blue_pixels(quick_hover,quick_rect)>100,'top action hover highlight'
+        list_top=margin+header+8
+        open_point=(menu_x+margin+menu_width//2,menu_y+list_top+row//2)
+        move_by(open_point[0]-quick_point[0],open_point[1]-quick_point[1])
+        list_hover=snapshot('06-list-hover')
+        assert blue_pixels(list_hover,quick_rect)==0,'list hover clears top action highlight'
+        open_rect=(menu_x+margin,menu_y+list_top,menu_x+menu_width-margin,menu_y+list_top+row)
+        assert blue_pixels(list_hover,open_rect)>100,'list row receives hover highlight'
+        # Open As opens the application chooser; Compress owns the submenu.
+        trigger_top=list_top+5*row
+        trigger_point=(open_point[0],menu_y+trigger_top+row//2)
+        move_by(trigger_point[0]-open_point[0],trigger_point[1]-open_point[1])
+        submenu_point=(menu_x+menu_width+margin+menu_width//2,
+                       menu_y+trigger_top+margin+row//2)
+        move_by(submenu_point[0]-trigger_point[0],submenu_point[1]-trigger_point[1])
+        submenu_hover=snapshot('07-submenu-hover')
+        submenu_row=(menu_x+menu_width+margin+2,menu_y+trigger_top+2,
+                     menu_x+2*menu_width-margin-2,menu_y+trigger_top+row-2)
+        assert light_pixels(submenu_hover,submenu_row)>100,'disabled submenu option aligns with Compress row'
+        if not args.context_menu_only:
+            qmp('human-monitor-command',{'command-line':'sendkey esc'})
+            time.sleep(.4)
+        if args.context_menu_only:
+            # Rounded popup corners must show the underlying File surface.
+            assert min(list_hover.getpixel((menu_x,menu_y)))>30, 'transparent corner must not be opaque black'
+            # Outside presses can be delivered to the active popup by Qt.
+            click(720,470)
+            outside=snapshot('08-outside-dismissed')
+            assert blue_pixels(outside,open_rect)==0,'outside click closes context menu'
+            # Exercise two submenus with different heights on a blank File area.
+            right_click(680,415)
+            # This menu is clamped at the screen edge and expands to the left.
+            move(700,430)
+            snapshot('09-view-submenu')
+            move(700,462)
+            snapshot('10-create-submenu')
+            click(400,510)
+            # Reopen at a stable point, click an unlinked Settings action, and
+            # verify a dialog is painted while the desktop process stays alive.
+            right_click(650,390)
+            click(700,474)
+            expect('[mobius-context] action=setting')
+            dialog=snapshot('11-settings-message')
+            assert b'[fault]' not in output and b'PANIC' not in output and b'program exited' not in output and b'failed (11)' not in output,'dialog must not crash guest'
+            qmp('human-monitor-command',{'command-line':'sendkey ret'})
+            time.sleep(1)
+            checks=['File context menu','quick action highlight','exclusive hover highlight','submenu first row alignment','transparent rounded corner','outside dismissal','View/Create switch','Settings dialog survives']
+            (out/'result.json').write_text(json.dumps({'result':'PASS','checks':checks},indent=2))
+            print('PASS: Mobius context menu real QEMU',flush=True)
+            return
+        # Drag the third sorted document to exposed Desktop space.
+        move(575,165)
+        event('btn',{'button':'left','down':True})
+        time.sleep(.15)
+        event('rel',{'axis':'x','value':-80})
+        time.sleep(.1)
+        for _ in range(6):
+            event('rel',{'axis':'x','value':-80});time.sleep(.08)
+        event('rel',{'axis':'x','value':5})
+        event('rel',{'axis':'y','value':80})
+        event('rel',{'axis':'y','value':55})
+        time.sleep(.4)
+        event('btn',{'button':'left','down':False})
+        expect('[mobius-files] move items=1 destination=/Users/Developer/Desktop')
+        snapshot('04-document-to-desktop')
+        # Double-click another text document to open Notes through association.
+        click(445,165)
+        event('btn',{'button':'left','down':True})
+        event('btn',{'button':'left','down':False})
+        time.sleep(.10)
+        event('btn',{'button':'left','down':True})
+        event('btn',{'button':'left','down':False})
+        expect('[mobius-files] open path=/Users/Developer/Documents/archive.notes.txt')
+        time.sleep(2)
+        snapshot('05-open-notes')
+        # Hide both apps, then inspect the desktop and its configurable menu.
+        click(483,570)
+        click(316,570)
+        snapshot('06-desktop-files')
+        move(400,250)
+        event('btn',{'button':'right','down':True})
+        event('btn',{'button':'right','down':False})
+        time.sleep(1)
+        expect('[mobius-files] menu=desktop')
+        menu=snapshot('07-desktop-menu')
+        assert menu.crop((400,250,650,360)).tobytes()!=baseline.crop((400,250,650,360)).tobytes()
+        (out/'result.json').write_text(json.dumps({'result':'PASS','checks':[
+            'XOS Mobius desktop','File Dock launch','Documents navigation',
+            'PS/2 file drag to Desktop','double-click text association to Notes',
+            'desktop context menu']},indent=2))
+        print('PASS: Mobius files real QEMU',flush=True)
+    finally:
+        if sock:
+            sock.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        reader.join(timeout=5)
+
+
+if __name__ == '__main__':
+    main()

@@ -45,6 +45,15 @@ inline constexpr u64 sys_process_foreground = 55, sys_process_cancel = 56;
 inline constexpr u64 sys_process_fork_prepare = 57, sys_process_fork_commit = 58;
 inline constexpr u64 sys_process_fork_files = 59;
 inline constexpr u64 sys_ipc_endpoint = 80, sys_ipc_wait = 81, sys_ipc_name = 82;
+// A bounded, read-only buffer offer belongs to one pending generic IPC message.
+// Only its receiver can copy it, before consuming the message. No mapping or
+// foreign address is exposed to userspace; the sender keeps storage alive until
+// acknowledgement. Both address spaces are revalidated at copy time.
+inline constexpr u64 sys_ipc_buffer = 83;
+inline constexpr u64 ipc_buffer_max_bytes = 2 * 1024 * 1024;
+enum class ipc_buffer_action : u64 { send = 0, receive = 1 };
+struct ipc_buffer_send_request { u64 message, message_bytes, buffer, buffer_bytes; };
+struct ipc_buffer_receive_request { u64 message, message_capacity, buffer, buffer_capacity, buffer_bytes; };
 // C3: prepare an unstarted replacement (same signature as create, mask=0),
 // then commit(entry, depth_mode): 0 retains depth; n>0 requests depth n-1,
 // which must be strictly smaller than current authority.

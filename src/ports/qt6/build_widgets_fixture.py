@@ -180,6 +180,7 @@ flags=['-std=c++17','-O2','-fPIC','-mno-red-zone','-fno-stack-protector','-ftls-
        '-I'+str(overlay/'QtCore/6.8.3'),'-I'+str(qt/'include/QtCore/6.8.3'),'-I'+str(qt/'include/QtCore/6.8.3/QtCore'),
        '-I'+str(overlay/'QtGui/6.8.3'),'-I'+str(qt/'include/QtGui/6.8.3'),'-I'+str(qt/'include/QtGui/6.8.3/QtGui'),
        '-I'+str(here/'runtime'),'-I'+str(out.parent)]
+if os.environ.get('XOS_QPA_TRACE') == '1': flags.append('-DXOS_QPA_TRACE')
 flags += ['-I'+p.resolve().parent.as_posix() for p in a.extra_source]
 run([host_tool('moc'),*[f for f in flags if f.startswith(('-I','-D'))],here/'qpa/qxos.cpp','-o',out.parent/'qxos.moc'])
 cxx=shutil.which('x86_64-elf-g++');ar=shutil.which('x86_64-elf-ar')

@@ -33,9 +33,17 @@ class service {
     u32 input_count_ = 0;
     u32 mouse_buttons_ = 0;
     window_id pointer_grab_{};
+    struct file_drag {
+        window_id source{}, target{};
+        file_drop_payload drop{};
+        bool active = false, delivered = false;
+        i64 result = 0;
+    } drag_{};
+    u64 next_drag_ = 1;
     bool damaged_ = false;
     dirty_rect damage_[max_dirty_rects]{};
     u32 damage_count_ = 0;
+    cursor_shape cursor_shape_ = cursor_shape::arrow;
 
     const session* find(session_token token) const;
     session* find(session_token token);
@@ -54,8 +62,17 @@ public:
     bool accept_frame(session_token token, window_id id, u64 frame_serial);
     bool write_tile(session_token token, window_id id, const tile_payload& tile,
                     const u8* pixels, u32 length);
+    bool write_frame_batch(session_token token, window_id id, const frame_batch_payload& batch,
+                           const u8* pixels, u32 length);
     bool queue_input(const display_event& event);
+    bool set_cursor_shape(cursor_shape shape) { if (cursor_shape_ == shape) return true; cursor_shape_ = shape; damaged_ = true; return true; }
+    cursor_shape current_cursor_shape() const { return cursor_shape_; }
     bool take_input(session_token token, window_id target, input_payload& event);
+    i64 begin_file_drag(session_token token, window_id source, const u8* bytes, u32 length);
+    i64 cancel_file_drag(session_token token, window_id source);
+    i64 file_drag_status(session_token token, window_id source) const;
+    bool take_file_drop(session_token token, window_id target, file_drop_payload& drop);
+    i64 complete_file_drop(session_token token, window_id target, u64 serial, i64 result);
     bool take_damage() {
         const bool result = damaged_;
         damaged_ = false;

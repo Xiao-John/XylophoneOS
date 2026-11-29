@@ -134,6 +134,31 @@ int main() {
     assert(grab_service.take_input(grab_session, right_window, routed));
     assert(routed.input_sequence == 54 && routed.buttons == 0);
 
+    service motion_service;
+    const auto motion_session=motion_service.connect(45);
+    const auto motion_window=motion_service.create_window(
+        motion_session,{0,0,100,100,window_role::normal,0,0});
+    display_event motion{};motion.kind=3;motion.sequence=60;motion.x=1;motion.y=2;
+    assert(motion_service.queue_input(motion));
+    motion.sequence=61;motion.x=10;motion.y=20;
+    assert(motion_service.queue_input(motion));
+    motion.sequence=62;motion.x=30;motion.y=40;
+    assert(motion_service.queue_input(motion));
+    assert(motion_service.take_input(motion_session,motion_window,routed));
+    assert(routed.input_sequence==62&&routed.x==30&&routed.y==40);
+    motion.sequence=63;motion.buttons=1;
+    assert(motion_service.queue_input(motion));
+    motion.sequence=64;motion.x=50;
+    assert(motion_service.queue_input(motion));
+    motion.sequence=65;motion.buttons=0;
+    assert(motion_service.queue_input(motion));
+    assert(motion_service.take_input(motion_session,motion_window,routed));
+    assert(routed.input_sequence==63&&routed.buttons==1);
+    assert(motion_service.take_input(motion_session,motion_window,routed));
+    assert(routed.input_sequence==64&&routed.x==50&&routed.buttons==1);
+    assert(motion_service.take_input(motion_session,motion_window,routed));
+    assert(routed.input_sequence==65&&routed.buttons==0);
+
     static surface_buffer damage_surfaces[surface_capacity];
     service damage_service(damage_surfaces);
     const auto damage_session = damage_service.connect(55);
@@ -147,6 +172,18 @@ int main() {
     assert(damage_service.write_tile(damage_session, damage_window, {1, 0, 0, 1, 1, 0, 4, 0}, pixel, 4));
     assert(damage_service.take_damage(damage, max_dirty_rects) == 1);
     assert(damage[0].x == 20 && damage[0].y == 30 && damage[0].width == 1 && damage[0].height == 1);
+    frame_batch_payload batch{};
+    batch.frame = {1, 100, 80, 400, pixel_format::argb8888_premultiplied, 32000};
+    batch.dirty_rect_count = 1;
+    batch.dirty_rects[0] = {2, 3, 2, 1};
+    const u32 batch_pixels[] = {0x80123456, 0x00000000};
+    assert(damage_service.write_frame_batch(damage_session, damage_window, batch,
+        reinterpret_cast<const u8*>(batch_pixels), sizeof(batch_pixels)));
+    assert(damage_surfaces[0].pixels[3 * surface_stride + 2] == 0x80123456);
+    assert(damage_surfaces[0].pixels[3 * surface_stride + 3] == 0x00000000);
+    assert(damage_service.take_damage(damage, max_dirty_rects) == 1);
+    assert(!damage_service.write_frame_batch(damage_session, damage_window, batch,
+        reinterpret_cast<const u8*>(batch_pixels), sizeof(batch_pixels)));
 
     window_manager pixel_manager;
     const auto red_window = pixel_manager.create(31, {0, 0, 2, 2, window_role::normal, 0, 0});

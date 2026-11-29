@@ -57,6 +57,8 @@ bool service::disconnect(session_token token) {
         const auto* window = manager_.at(i);
         if (window && window->owner == item->owner) mark_damage(*window);
     }
+    if(const auto* w=manager_.get(drag_.source);w&&w->owner==item->owner)drag_={};
+    if(const auto* w=manager_.get(drag_.target);w&&w->owner==item->owner)drag_={};
     manager_.destroy_owner(item->owner);
     if (surfaces_) {
         for (u32 i = 0; i < surface_capacity; ++i) {
@@ -94,6 +96,7 @@ bool service::destroy_window(session_token token, window_id id) {
     if (!item || !manager_.destroy(id, item->owner)) return false;
     if (old_window) mark_damage(old_copy);
     if (pointer_grab_ == id) pointer_grab_ = {};
+    if(drag_.source==id||drag_.target==id)drag_={};
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id) surfaces_[i] = {};
     return true;
@@ -107,7 +110,10 @@ bool service::configure_window(session_token token, window_id id, const configur
     if (!item || !manager_.configure(id, item->owner, request)) return false;
     if (old_window) mark_damage(old_copy);
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
-    if ((request.flags & flag_visible) == 0 && pointer_grab_ == id) pointer_grab_ = {};
+    if ((request.flags & flag_visible) == 0) {
+        if(pointer_grab_==id)pointer_grab_={};
+        if(drag_.source==id||drag_.target==id)drag_={};
+    }
     if (const auto* window = manager_.get(id); window && window->visible) mark_damage(*window);
     return true;
 }
@@ -150,10 +156,92 @@ bool service::write_tile(session_token token, window_id id, const tile_payload& 
     return true;
 }
 
+bool service::write_frame_batch(session_token token, window_id id, const frame_batch_payload& batch,
+                                const u8* pixels, u32 length) {
+    const auto* owner_session = find(token);
+    const auto* window = manager_.get(id);
+    if (!owner_session || !window || window->owner != owner_session->owner || !surfaces_ || !pixels ||
+        batch.dirty_rect_count == 0 || batch.dirty_rect_count > max_dirty_rects || batch.reserved != 0 ||
+        batch.frame.width != window->width || batch.frame.height != window->height ||
+        batch.frame.stride < batch.frame.width * 4u || batch.frame.stride > 4096 ||
+        batch.frame.bytes < u64(batch.frame.stride) * batch.frame.height ||
+        batch.frame.bytes > surface_pixels * 4ull ||
+        batch.frame.format != pixel_format::argb8888_premultiplied) return false;
+    surface_buffer* surface = nullptr;
+    for (u32 i = 0; i < surface_capacity; ++i)
+        if (surfaces_[i].id == id) { surface = &surfaces_[i]; break; }
+    if (!surface) return false;
+    u64 expected = 0;
+    for (u32 i = 0; i < batch.dirty_rect_count; ++i) {
+        const auto& rect = batch.dirty_rects[i];
+        if (!rect.width || !rect.height || rect.x > window->width || rect.y > window->height ||
+            rect.width > window->width - rect.x || rect.height > window->height - rect.y ||
+            rect.width * 4u > batch.frame.stride) return false;
+        expected += u64(rect.width) * rect.height * 4;
+    }
+    if (expected != length || !manager_.accept_frame(id, owner_session->owner, batch.frame.frame_serial))
+        return false;
+    u32 offset = 0;
+    for (u32 i = 0; i < batch.dirty_rect_count; ++i) {
+        const auto& rect = batch.dirty_rects[i];
+        const u64 bytes = u64(rect.width) * rect.height * 4;
+        if (offset > length || bytes > length - offset) return false;
+        for (u32 row = 0; row < rect.height; ++row) {
+            const u32* source = reinterpret_cast<const u32*>(pixels + offset + u64(row) * rect.width * 4);
+            u32* destination = surface->pixels + u64(rect.y + row) * surface_stride + rect.x;
+            for (u32 column = 0; column < rect.width; ++column) {
+                destination[column] = source[column];
+            }
+        }
+        offset += static_cast<u32>(bytes);
+        mark_damage(window->x + static_cast<i32>(rect.x), window->y + static_cast<i32>(rect.y),
+                    rect.width, rect.height);
+    }
+    return offset == length;
+}
+
+i64 service::begin_file_drag(session_token token,window_id source,const u8* bytes,u32 length) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||!w->visible||pointer_grab_!=source||!(mouse_buttons_&1)||!bytes||!length||length>max_file_offer)return -2;
+    if(drag_.active||(drag_.target.valid()&&drag_.result==1))return -3;
+    drag_={};drag_.source=source;drag_.active=true;drag_.drop.serial=next_drag_++;
+    drag_.drop.length=length;for(u32 i=0;i<length;++i)drag_.drop.offer[i]=bytes[i];return 0;
+}
+i64 service::cancel_file_drag(session_token token,window_id source) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.source!=source)return -2;
+    drag_={};return 0;
+}
+i64 service::file_drag_status(session_token token,window_id source) const {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.source!=source)return -2;
+    return drag_.result;
+}
+bool service::take_file_drop(session_token token,window_id target,file_drop_payload& drop) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(target);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.target!=target||drag_.delivered||drag_.result!=1)return false;
+    drag_.delivered=true;drop=drag_.drop;return true;
+}
+i64 service::complete_file_drop(session_token token,window_id target,u64 serial,i64 result) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(target);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.target!=target||!drag_.delivered||drag_.drop.serial!=serial||drag_.result!=1)return -2;
+    drag_.result=result==0?2:-1;return 0;
+}
+
 bool service::queue_input(const display_event& source) {
     window_id target{};
+    const bool pointer_transition = source.kind == 3 && source.buttons != mouse_buttons_;
+    if(source.kind==4||(source.kind==1&&source.code==1))drag_={};
     if (source.kind == 3) {
         const auto hit = manager_.hit_test(source.x, source.y);
+        if(drag_.active && (mouse_buttons_&1) && !(source.buttons&1)) {
+            drag_.active=false;
+            const auto* from=manager_.get(drag_.source);const auto* to=manager_.get(hit.id);
+            if(from&&to&&from->owner!=to->owner) {
+                drag_.target=hit.id;drag_.drop.x=source.x;drag_.drop.y=source.y;
+                drag_.drop.modifiers=source.modifiers;drag_.result=1;
+            }
+        }
         const bool pressed = source.buttons != 0 && mouse_buttons_ == 0;
         if (pointer_grab_.valid() && !manager_.get(pointer_grab_)) pointer_grab_ = {};
         if (pressed && hit.id.valid()) {
@@ -180,7 +268,8 @@ bool service::queue_input(const display_event& source) {
     payload.input_sequence = source.sequence;
     payload.kind = source.kind == 1 ? input_kind::key_press :
                    source.kind == 2 ? input_kind::key_release :
-                   source.kind == 3 ? input_kind::pointer : input_kind::resync;
+                   source.kind == 3 ? (pointer_transition ? input_kind::pointer : input_kind::pointer_motion)
+                                    : input_kind::resync;
     payload.code = source.code;
     payload.modifiers = source.modifiers;
     payload.buttons = source.buttons;
@@ -189,6 +278,15 @@ bool service::queue_input(const display_event& source) {
     payload.dx = source.dx;
     payload.dy = source.dy;
     payload.lost = source.lost;
+    if (source.kind == 3 && !pointer_transition && input_count_ != 0) {
+        const u32 tail = (input_head_ + input_count_ - 1) % display_event_capacity;
+        auto& queued = inputs_[tail];
+        if (queued.ready && queued.target == target &&
+            queued.payload.kind == input_kind::pointer_motion && queued.payload.buttons == payload.buttons) {
+            queued.payload = payload;
+            return true;
+        }
+    }
     if (input_count_ == display_event_capacity) {
         inputs_[input_head_] = {};
         input_head_ = (input_head_ + 1) % display_event_capacity;

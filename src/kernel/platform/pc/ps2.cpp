@@ -10,6 +10,8 @@ u32 head,count,lost,modifiers,buttons;
 u64 sequence;
 i32 x,y;
 bool focused,extended;
+bool tail_motion;
+u32 queued_buttons;
 u8 pause_bytes,packet[3],packet_index;
 bool keys[512];
 bool writable(){
@@ -32,11 +34,20 @@ void enqueue(display_event event){
     if(!focused){return;}
     event.sequence=++sequence;event.modifiers=modifiers;event.buttons=buttons;
     event.x=x;event.y=y;
+    // Keep the newest location before the service can drain the hardware FIFO.
+    // Never merge across button transitions or keyboard events.
+    const bool motion=event.kind==3 && event.buttons==queued_buttons;
+    queued_buttons=event.buttons;
+    if(motion && tail_motion && count!=0){
+        const u32 tail=(head+count-1)%display_event_capacity;
+        if(queue[tail].kind==3 && queue[tail].buttons==event.buttons){queue[tail]=event;return;}
+    }
     if(count==display_event_capacity){
         lost+=count+1;head=0;count=0;
         event.kind=4;event.code=0;event.dx=0;event.dy=0;event.lost=lost;
     }
     queue[(head+count)%display_event_capacity]=event;++count;
+    tail_motion=motion && event.kind==3;
 }
 void keyboard(u8 value,u64 now){
     if(value==0xfa || value==0xfe){return;}
@@ -71,6 +82,7 @@ void mouse(u8 value,u64 now){
 }
 void input_reset(bool active){
     focused=active;head=0;count=0;lost=0;modifiers=0;buttons=0;
+    tail_motion=false;queued_buttons=0;
     extended=false;pause_bytes=0;packet_index=0;
     for(auto& key:keys){key=false;}
     x=static_cast<i32>(mode().width/2);y=static_cast<i32>(mode().height/2);

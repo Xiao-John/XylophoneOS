@@ -94,6 +94,7 @@ public:
         setAttribute(Qt::WA_NoSystemBackground);
     }
 
+    void prepareIcon(int side) { m_svg.prepare(side); }
     void setProgress(qreal progress) { m_progress = progress; update(); }
 
 protected:
@@ -103,10 +104,9 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setOpacity(m_progress);
         const qreal side = width();
-        const qreal scaledSide = side * m_progress;
-        const QRectF imageRect((side - scaledSide) / 2.0, (side - scaledSide) / 2.0,
-                               scaledSide, scaledSide);
-        if (m_svg.isValid() && scaledSide > 0.0) {
+        const qreal scaledSide = side;
+        const QRectF imageRect(0, 0, scaledSide, scaledSide);
+        if (m_svg.isValid()) {
             painter.save();
             QPainterPath clip;
             clip.addRoundedRect(imageRect, scaledSide * 0.15, scaledSide * 0.15);
@@ -119,10 +119,6 @@ protected:
         painter.setFont(font());
         const QString caption = QFontMetrics(font()).elidedText(m_name, Qt::ElideRight, width());
         const QRectF captionRect(0, side + side * 0.07, width(), height() - side * 1.07);
-        const QPointF center = captionRect.center();
-        painter.translate(center);
-        painter.scale(m_progress, m_progress);
-        painter.translate(-center);
         painter.drawText(captionRect,
                          Qt::AlignHCenter | Qt::AlignTop, caption);
     }
@@ -258,6 +254,7 @@ void ApplicationBrowser::rebuildGroups()
         tile->setFont(font);
         tile->setGeometry((groupIndex % columns) * (side + gap),
                           y + (groupIndex / columns) * (tileHeight + gap), side, tileHeight);
+        static_cast<ApplicationTile *>(tile)->prepareIcon(side);
         tile->installEventFilter(this);
         connect(tile, &QToolButton::clicked, this, [this, name] { closeAnimated(name); });
         m_tiles.append(tile);
@@ -303,28 +300,32 @@ void ApplicationBrowser::applyProgress(qreal progress)
         palette.setColor(QPalette::WindowText, QColor(245, 245, 248, qRound(235 * m_progress)));
         heading->setPalette(palette);
     }
-    update();
 }
 
 void ApplicationBrowser::captureBackground()
 {
-    // Cache both desktop states once; the transition only crossfades these images.
+    // Work at quarter resolution so Qt's software blur scales with 1/16 as many pixels.
     m_snapshot = parentWidget()->grab();
-    // Blur once per opening, then crossfade cached images during the animation.
-    // This avoids running a full-window blur on every frame or blurring the controls.
+    const QSize reducedSize(qMax(1, m_snapshot.width() / 4), qMax(1, m_snapshot.height() / 4));
+    const QPixmap reduced = m_snapshot.scaled(reducedSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     QGraphicsScene scene;
-    auto *item = scene.addPixmap(m_snapshot);
+    auto *item = scene.addPixmap(reduced);
     auto *blur = new QGraphicsBlurEffect;
-    blur->setBlurHints(QGraphicsBlurEffect::QualityHint);
-    blur->setBlurRadius(18 * m_scale);
+    blur->setBlurHints(QGraphicsBlurEffect::AnimationHint);
+    blur->setBlurRadius(4.5 * m_scale);
     item->setGraphicsEffect(blur);
-    QPixmap result(size() * m_snapshot.devicePixelRatio());
-    result.setDevicePixelRatio(m_snapshot.devicePixelRatio());
-    result.fill(Qt::transparent);
-    QPainter painter(&result);
-    scene.render(&painter, QRectF(rect()), QRectF(rect()));
+    QPixmap reducedBlur(reducedSize);
+    reducedBlur.fill(Qt::transparent);
+    QPainter painter(&reducedBlur);
+    scene.render(&painter, QRectF(reducedBlur.rect()), QRectF(reduced.rect()));
     painter.end();
-    m_blurredSnapshot = result;
+    const QPixmap blurred = reducedBlur.scaled(m_snapshot.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    m_blurredSnapshot = QPixmap(m_snapshot.size());
+    m_blurredSnapshot.setDevicePixelRatio(m_snapshot.devicePixelRatio());
+    m_blurredSnapshot.fill(Qt::transparent);
+    QPainter composite(&m_blurredSnapshot);
+    composite.drawPixmap(m_blurredSnapshot.rect(), blurred);
+    composite.fillRect(m_blurredSnapshot.rect(), QColor(0, 0, 0, 128));
 }
 
 void ApplicationBrowser::open()
@@ -396,12 +397,7 @@ bool ApplicationBrowser::eventFilter(QObject *watched, QEvent *event)
 void ApplicationBrowser::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-    painter.drawPixmap(rect(), m_snapshot);
-    painter.setOpacity(m_progress);
     painter.drawPixmap(rect(), m_blurredSnapshot);
-    painter.setOpacity(1.0);
-    // Paint the dimming above the snapshot, below the search and app controls.
-    painter.fillRect(rect(), QColor(0, 0, 0, qRound(128 * m_progress)));
 }
 
 void ApplicationBrowser::resizeEvent(QResizeEvent *event)

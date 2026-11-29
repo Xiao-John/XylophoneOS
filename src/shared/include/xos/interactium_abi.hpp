@@ -26,11 +26,34 @@ enum class message_type : u32 {
     close_request = 12,
     disconnect = 13,
     ack = 14,
+    file_drag_begin = 15,
+    file_drag_cancel = 16,
+    file_drop_poll = 17,
+    file_drag_status = 18,
+    file_drop_complete = 19,
+    frame_batch = 20,
+    cursor_shape = 21,
 };
 
-enum class window_role : u32 { normal = 0, overlay = 1 };
+enum class cursor_shape : u32 {
+    arrow = 0,
+    left = 1,
+    hover = 2,
+    background_running = 3,
+    busy = 4,
+    unavailable = 5,
+    move = 6,
+    left_right = 7,
+    up_down = 8,
+    left_angled = 9,
+    right_angled = 10,
+    zoom_in = 11,
+    zoom_out = 12,
+};
+
+enum class window_role : u32 { normal = 0, overlay = 1, desktop = 2 };
 enum class pixel_format : u32 { argb8888_premultiplied = 1 };
-enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4 };
+enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4, pointer_motion = 5 };
 
 enum wire_flags : u32 {
     flag_none = 0,
@@ -116,6 +139,7 @@ struct commit_payload {
 };
 
 struct dirty_rect { u32 x, y, width, height; };
+struct frame_batch_payload { frame_payload frame; u32 dirty_rect_count, reserved; dirty_rect dirty_rects[max_dirty_rects]; };
 
 struct input_payload {
     u64 input_sequence;
@@ -131,14 +155,28 @@ struct input_payload {
 };
 
 struct close_payload { u32 reason; u32 reserved; };
+struct cursor_shape_payload { cursor_shape shape; u32 reserved; };
 struct status_payload { i64 result; };
+
+// Bounded file-reference offer; no client addresses or file bytes on the wire.
+inline constexpr u32 max_file_offer = 3072;
+struct file_drop_payload {
+    u64 serial;
+    i32 x, y;
+    u32 modifiers;
+    u32 length;
+    u8 offer[max_file_offer];
+};
+static_assert(sizeof(file_drop_payload) == 3096);
 
 static_assert(sizeof(wire_header) == 48);
 static_assert(sizeof(hello_payload) == 16 && sizeof(hello_reply_payload) == 32);
 static_assert(sizeof(create_window_payload) == 28 && sizeof(configure_payload) == 32);
 static_assert(sizeof(frame_payload) == 32 && sizeof(tile_payload) == 40);
 static_assert(sizeof(commit_payload) == 16 && sizeof(dirty_rect) == 16);
+static_assert(sizeof(frame_batch_payload) == 296);
 static_assert(sizeof(input_payload) == 48 && sizeof(close_payload) == 8);
+static_assert(sizeof(cursor_shape_payload) == 8);
 static_assert(sizeof(status_payload) == 8);
 
 } // namespace xos::interactium

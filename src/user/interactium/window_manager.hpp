@@ -15,6 +15,7 @@ struct window_id {
 struct window_state {
     window_id id{};
     u64 owner = 0;
+    window_role role = window_role::normal;
     i32 x = 0;
     i32 y = 0;
     u32 width = 0;

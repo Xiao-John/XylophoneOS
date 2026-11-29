@@ -34,7 +34,7 @@ public:
         transport_ = &transport;
         closed_ = false;
     }
-    loop_result step();
+    loop_result step(u8* bulk_buffer = nullptr, u32 bulk_capacity = 0, u32* bulk_size = nullptr);
     bool connected() const { return dispatcher_.connected(); }
 };
 

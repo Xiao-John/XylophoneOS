@@ -115,6 +115,6 @@ except Exception as e:report['error']=str(e);raise
 finally:
  if g:shutdown('final')
  data=b''.join(p.read_bytes() for p in out.glob('*.serial.log'))
- report['measurements']={'sampled_peak_pages':max([int(x) for x in re.findall(rb'EDITOR_SAMPLE pages=(\d+)',data)] or [0]),'input_latency_ns':[int(x) for x in re.findall(rb'EDITOR_KEY[^\n]* latency_ns=(\d+)',data)],'present_ns':[int(x) for x in re.findall(rb'\[qpa-frame\][^\n]* ns=(\d+)',data)],'visual_cache':[(int(x),int(y)) for x,y in re.findall(rb'AURORA_CACHE bytes=(\d+) ns=(\d+)',data)],'absolute_peak':'NOT_RUN','clock_resolution_ns':10000000}
+ report['measurements']={'sampled_peak_pages':max([int(x) for x in re.findall(rb'EDITOR_SAMPLE pages=(\d+)',data)] or [0]),'input_latency_ns':[int(x) for x in re.findall(rb'EDITOR_KEY[^\n]* latency_ns=(\d+)',data)],'present_ns':'not sampled; per-frame tracing is disabled','visual_cache':[(int(x),int(y)) for x,y in re.findall(rb'AURORA_CACHE bytes=(\d+) ns=(\d+)',data)],'absolute_peak':'NOT_RUN','clock_resolution_ns':10000000}
  (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
 print(report['status'])

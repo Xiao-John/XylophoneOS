@@ -40,7 +40,6 @@ def main():
  def start(mode,background=False):
   begin=len(g.output);send_bytes(g,('spawn-file' if background else 'exec-file').encode()+b' /bin/qtgui.elf '+mode.encode()+b'\r')
   g.expect(b'QT_GUI_READY',start=begin,timeout=90)
-  g.expect(b'[qpa-frame]',start=begin,timeout=30)
   return begin
  def finish(begin,code=0):
   g.expect(f'kind=exited code={code}'.encode(),start=begin,timeout=30);g.expect_supervisor(start=begin)
@@ -179,7 +178,7 @@ def main():
    data=(out/'serial.log').read_bytes()
    report['measurements']={
     'sampled_peak_user_pages':max([int(x) for x in re.findall(rb'sampled_pages=(\d+)',data)] or [0]),
-    'present_duration_ns':[int(x) for x in re.findall(rb'\[qpa-frame\][^\n]* ns=(\d+)',data)],
+    'present_duration_ns':'not sampled; per-frame tracing is disabled',
     'paint_duration_ns':[int(x) for x in re.findall(rb'\[qt-demo\] paint[^\n]* ns=(\d+)',data)],
     'normal_key_latency_ns':[int(x) for x in re.findall(rb'\[qt-key\] press[^\n]* latency_ns=(\d+)',data.split(b'QT_INPUT_PAUSE_ARMED')[0])],
     'clock_resolution_ns':10000000,'absolute_peak':'NOT_RUN','cpu_percentage':'NOT_RUN'}

@@ -21,6 +21,20 @@ inline i64 ipc_send(u32 handle, const void* data, u64 length) {
 inline i64 ipc_recv(u32 handle, void* data, u64 length) {
     return syscall(5, handle, reinterpret_cast<u64>(data), length);
 }
+inline i64 ipc_send_buffer(u32 handle, const void* message, u64 message_bytes,
+                           const void* buffer, u64 buffer_bytes) {
+    const ipc_buffer_send_request request{reinterpret_cast<u64>(message), message_bytes,
+                                          reinterpret_cast<u64>(buffer), buffer_bytes};
+    return syscall(sys_ipc_buffer, static_cast<u64>(ipc_buffer_action::send), handle,
+                   reinterpret_cast<u64>(&request));
+}
+inline i64 ipc_receive_buffer(u32 handle, void* message, u64 message_capacity,
+                              void* buffer, u64 buffer_capacity, u64& buffer_bytes) {
+    const ipc_buffer_receive_request request{reinterpret_cast<u64>(message), message_capacity,
+        reinterpret_cast<u64>(buffer), buffer_capacity, reinterpret_cast<u64>(&buffer_bytes)};
+    return syscall(sys_ipc_buffer, static_cast<u64>(ipc_buffer_action::receive), handle,
+                   reinterpret_cast<u64>(&request));
+}
 inline i64 ipc_handles(u32& send_handle, u32& recv_handle) {
     u32 values[2]{};
     const i64 result = syscall(sys_ipc_handles, reinterpret_cast<u64>(values), 0, 0);

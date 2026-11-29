@@ -16,6 +16,8 @@ public:
 
     u64 authenticated_owner() const override;
     i32 receive(u8* buffer, u32 capacity, u32& size) override;
+    i32 receive_buffer(u8* message, u32 message_capacity, u32& message_size,
+                       u8* buffer, u32 buffer_capacity, u32& buffer_size) override;
     i32 send(const u8* buffer, u32 size) override;
     bool closed() const override;
     void close() override;

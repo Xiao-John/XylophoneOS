@@ -36,7 +36,7 @@ void window_manager::focus_topmost() {
 window_id window_manager::create(u64 owner, const create_window_payload& request) {
     if (owner == 0 || request.width == 0 || request.height == 0 ||
         request.width > 800 || request.height > 600 ||
-        request.role > window_role::overlay || request.reserved != 0) return {};
+        request.role > window_role::desktop || request.reserved != 0) return {};
     for (auto& window : windows_) {
         if (!window.id.valid()) {
             window = {};
@@ -47,7 +47,8 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
             window.y = request.y;
             window.width = request.width;
             window.height = request.height;
-            window.z_order = next_z_++;
+            window.role = request.role;
+            window.z_order = request.role==window_role::desktop?0:next_z_++;
             window.flags = static_cast<u32>(request.role);
             window.visible = true;
             return window.id;
@@ -92,7 +93,7 @@ bool window_manager::raise_and_focus(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || !window->visible) return false;
     for (auto& candidate : windows_) candidate.focused = false;
-    window->z_order = next_z_++;
+    if(window->role!=window_role::desktop)window->z_order = next_z_++;
     window->focused = true;
     focused_ = id;
     return true;

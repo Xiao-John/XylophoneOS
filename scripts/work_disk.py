@@ -2,6 +2,7 @@
 """Explicit OFFLINE file transfer to a regular XOS disk image. Never run with QEMU open."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,13 +13,21 @@ def host_tool():
     sources = [ROOT / 'scripts/work_disk_host.cpp', ROOT / 'src/third_party/fatfs/ff.c',
                ROOT / 'src/user/services/fatfs_unicode.cpp']
     headers = list((ROOT / 'src/third_party/fatfs').glob('*.h'))
-    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers))).hexdigest()
-    output = ROOT / 'build/work_disk_host'
+    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers) + [Path(__file__)])).hexdigest()
+    output = ROOT / ('build/work_disk_host.exe' if os.name == 'nt' else 'build/work_disk_host')
     stamp = output.with_suffix('.sha256')
     if not output.exists() or not stamp.exists() or stamp.read_text() != digest:
         output.parent.mkdir(exist_ok=True)
-        subprocess.run([shutil.which('clang++') or 'c++', '-std=c++17', '-O2', '-w',
-                        '-I', str(ROOT / 'src/third_party/fatfs'), *map(str, sources),
+        # FatFs is C, not C++: MinGW's C++ strchr overloads conflict with its
+        # freestanding C declarations when ff.c is passed directly to g++.
+        cxx = shutil.which('clang++') or shutil.which('g++') or 'c++'
+        cc = shutil.which('clang') if 'clang' in cxx else shutil.which('gcc')
+        fatfs_object = ROOT / 'build/work_disk_fatfs.o'
+        subprocess.run([cc or 'cc', '-std=c11', '-O2', '-w',
+                        '-I', str(ROOT / 'src/third_party/fatfs'), '-c', str(sources[1]),
+                        '-o', str(fatfs_object)], check=True)
+        subprocess.run([cxx, '-std=c++17', '-O2', '-w',
+                        '-I', str(ROOT / 'src/third_party/fatfs'), str(sources[0]), str(sources[2]), str(fatfs_object),
                         '-o', str(output)], check=True)
         stamp.write_text(digest)
     return output

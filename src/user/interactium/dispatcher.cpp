@@ -58,7 +58,8 @@ i32 protocol_dispatcher::write_status(const wire_header& request, window_id obje
 }
 
 i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* response,
-                                   u32 response_capacity, u32& response_size) {
+                                   u32 response_capacity, u32& response_size,
+                                   const u8* bulk_buffer, u32 bulk_size) {
     response_size = 0;
     if (!request || !response || request_size < sizeof(wire_header) ||
         response_capacity < sizeof(wire_header)) return static_cast<i32>(dispatch_result::malformed);
@@ -108,6 +109,14 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::cursor_shape: {
+        if (header.object != 0 || !payload_is<cursor_shape_payload>(header, request_size)) break;
+        cursor_shape_payload cursor{};
+        copy_bytes(&cursor, payload, sizeof(cursor));
+        if (cursor.reserved != 0 || static_cast<u32>(cursor.shape) > static_cast<u32>(cursor_shape::zoom_out)) break;
+        result = service_->set_cursor_shape(cursor.shape) ? 0 : static_cast<i64>(dispatch_result::denied);
+        break;
+    }
     case message_type::create_window: {
         if (header.object != 0 || !payload_is<create_window_payload>(header, request_size)) break;
         create_window_payload create{};
@@ -142,6 +151,53 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         }
         result = static_cast<i64>(dispatch_result::busy);
         break;
+    }
+    case message_type::frame_batch: {
+        if (!object.valid() || !payload_is<frame_batch_payload>(header, request_size)) break;
+        frame_batch_payload batch{};
+        copy_bytes(&batch, payload, sizeof(batch));
+        u64 expected = 0;
+        bool valid = batch.dirty_rect_count > 0 && batch.dirty_rect_count <= max_dirty_rects &&
+                     batch.reserved == 0 && batch.frame.frame_serial != 0 &&
+                     batch.frame.width > 0 && batch.frame.width <= 800 &&
+                     batch.frame.height > 0 && batch.frame.height <= 600 &&
+                     batch.frame.stride >= batch.frame.width * 4u && batch.frame.stride <= 4096 &&
+                     batch.frame.bytes >= u64(batch.frame.stride) * batch.frame.height &&
+                     batch.frame.bytes <= max_frame_bytes &&
+                     batch.frame.format == pixel_format::argb8888_premultiplied && bulk_buffer;
+        for (u32 i = 0; valid && i < batch.dirty_rect_count; ++i) {
+            const auto& rect = batch.dirty_rects[i];
+            valid = checked_rect(rect, batch.frame.width, batch.frame.height);
+            expected += u64(rect.width) * rect.height * 4;
+        }
+        if (valid && expected == bulk_size && service_->write_frame_batch(session_, object, batch,
+                                                                            bulk_buffer, bulk_size))
+            result = 0;
+        else result = static_cast<i64>(dispatch_result::denied);
+        break;
+    }
+    case message_type::file_drag_begin:
+        if(!object.valid()||!header.payload_length||header.payload_length>max_file_offer)break;
+        result=service_->begin_file_drag(session_,object,payload,header.payload_length);break;
+    case message_type::file_drag_cancel:
+        if(!empty_payload(header,request_size))break;
+        result=service_->cancel_file_drag(session_,object);break;
+    case message_type::file_drag_status:
+        if(!empty_payload(header,request_size))break;
+        result=service_->file_drag_status(session_,object);break;
+    case message_type::file_drop_poll: {
+        if(!empty_payload(header,request_size))break;
+        file_drop_payload drop{};
+        if(service_->take_file_drop(session_,object,drop)) {
+            last_sequence_=header.sequence;
+            return write_reply(header,message_type::file_drop_poll,object,0,&drop,sizeof(drop),response,response_capacity,response_size);
+        }
+        result=static_cast<i64>(dispatch_result::busy);break;
+    }
+    case message_type::file_drop_complete: {
+        if(header.payload_length!=16)break;
+        u64 serial{};i64 outcome{};copy_bytes(&serial,payload,8);copy_bytes(&outcome,payload+8,8);
+        result=service_->complete_file_drop(session_,object,serial,outcome);break;
     }
     case message_type::begin_frame: {
         if (!object.valid() || !payload_is<frame_payload>(header, request_size) || frame_.active) break;

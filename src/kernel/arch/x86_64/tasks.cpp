@@ -111,6 +111,8 @@ struct endpoint_record {
     bool pending;
     u32 length;
     u8 data[file_message_bytes];
+    u64 buffer_address;
+    u64 buffer_length;
 };
 struct ipc_name_record { bool used; u64 owner_pid; char name[32]; };
 struct ipc_connection_record {
@@ -724,6 +726,8 @@ i64 ipc_send(u64 handle, u64 address, u64 length) {
     if (!user_range_ok(address, length, false)) { return sys_error_invalid_argument; }
     copy_from_user(endpoint->data, address, length);
     endpoint->length = static_cast<u32>(length);
+    endpoint->buffer_address = 0;
+    endpoint->buffer_length = 0;
     endpoint->pending = true;
     if (endpoint->generic) { wake_ipc_waiters(endpoint->handle, 0, thread_wait_kind::ipc_receive); }
     if(handle==display_response_handle){display_delivered=false;display_presented=false;}
@@ -750,10 +754,70 @@ i64 ipc_recv(u64 handle, u64 address, u64 length) {
     copy_to_user(address, endpoint->data, endpoint->length);
     const u32 length_received = endpoint->length;
     endpoint->pending = false;
+    endpoint->buffer_address = 0;
+    endpoint->buffer_length = 0;
     if (endpoint->generic) { wake_ipc_waiters(endpoint->handle, 0, thread_wait_kind::ipc_send); }
     if(handle==display_request_handle){display_delivered=true;display_presented=false;}
     else {endpoint->length = 0;}
     return static_cast<i64>(length_received);
+}
+
+bool space_range_ok(u64 space, u64 address, u64 length, bool write);
+
+// The offer is authenticated by the existing endpoint, not a caller-supplied
+// PID/address. Syscalls are non-preemptible on this single-core target. Preflight
+// both complete ranges before writing any destination byte.
+i64 ipc_buffer(ipc_buffer_action action, u64 handle, u64 request_address) {
+    auto* endpoint = endpoint_for(handle);
+    if (!endpoint || !endpoint->generic) return process_error_denied;
+    if (action == ipc_buffer_action::send) {
+        if (endpoint->sender_pid != current->pid) return process_error_denied;
+        if (!user_range_ok(request_address, sizeof(ipc_buffer_send_request), false)) return process_error_invalid;
+        ipc_buffer_send_request request{};
+        copy_from_user(&request, request_address, sizeof(request));
+        if (!request.buffer_bytes || request.buffer_bytes > ipc_buffer_max_bytes ||
+            !user_range_ok(request.buffer, request.buffer_bytes, false)) return process_error_invalid;
+        const auto result = ipc_send(handle, request.message, request.message_bytes);
+        if (result != 0) return result;
+        endpoint->buffer_address = request.buffer;
+        endpoint->buffer_length = request.buffer_bytes;
+        return 0;
+    }
+    if (action != ipc_buffer_action::receive || endpoint->receiver_pid != current->pid)
+        return process_error_denied;
+    if (!endpoint->pending) return process_error_would_block;
+    if (!user_range_ok(request_address, sizeof(ipc_buffer_receive_request), false)) return process_error_invalid;
+    ipc_buffer_receive_request request{};
+    copy_from_user(&request, request_address, sizeof(request));
+    const u64 length = endpoint->buffer_length;
+    if (request.message_capacity < endpoint->length ||
+        !user_range_ok(request.message, endpoint->length, true) ||
+        !user_range_ok(request.buffer_bytes, sizeof(u64), true)) return process_error_invalid;
+    if (length) {
+        auto* sender = task_by_pid(endpoint->sender_pid);
+        if (!sender || sender->closing || sender->state == task_state::dead) return pipe_error_broken;
+        if (request.buffer_capacity < length || !user_range_ok(request.buffer, length, true) ||
+            !space_range_ok(sender->cr3, endpoint->buffer_address, length, false)) return process_error_invalid;
+        u64 source = endpoint->buffer_address, destination = request.buffer, remaining = length;
+        while (remaining) {
+            const u64 offset = source & (page_size - 1);
+            const u64 amount = remaining < page_size - offset ? remaining : page_size - offset;
+            u64 physical = 0;
+            page_permissions permissions{};
+            (void)query_page_in(sender->cr3, source & ~(page_size - 1), &physical, &permissions);
+            copy_to_user(destination, reinterpret_cast<const u8*>(physical + offset), amount);
+            source += amount; destination += amount; remaining -= amount;
+        }
+    }
+    const u32 message_length = endpoint->length;
+    copy_to_user(request.message, endpoint->data, message_length);
+    copy_to_user(request.buffer_bytes, &length, sizeof(length));
+    endpoint->pending = false;
+    endpoint->buffer_address = 0;
+    endpoint->buffer_length = 0;
+    if (endpoint->generic) wake_ipc_waiters(endpoint->handle, 0, thread_wait_kind::ipc_send);
+    else endpoint->length = 0;
+    return static_cast<i64>(message_length);
 }
 
 i64 pipe_read_from(u32 pipe_index, u64 address, u64 length) {
@@ -2548,7 +2612,7 @@ void* syscall_entry(interrupt_frame* frame) {
     if(current->pid==display_service_pid &&
        (number==sys_process_create || number==sys_process_exec_prepare || number==sys_process_fork_prepare ||
         number==sys_process_delegate || number==sys_process_grant ||
-        number==sys_ipc_endpoint || number==sys_ipc_wait || number==sys_ipc_name)) {
+        number==sys_ipc_endpoint || number==sys_ipc_wait || number==sys_ipc_name || number==sys_ipc_buffer)) {
         frame->rax=static_cast<u64>(display_denied);return frame;
     }
     if (number >= sys_thread_prepare && number <= sys_thread_profile) { return thread_syscall(frame); }
@@ -2558,6 +2622,9 @@ void* syscall_entry(interrupt_frame* frame) {
     if(number==sys_display || number==sys_display_present){return display_syscall(frame);}
     i64 result = sys_error_invalid_argument;
     switch (number) {
+    case sys_ipc_buffer:
+        result = ipc_buffer(static_cast<ipc_buffer_action>(frame->rdi), frame->rsi, frame->rdx);
+        break;
     case sys_write: {
         const u64 address = frame->rdi;
         const u64 length = frame->rsi;

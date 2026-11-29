@@ -23,6 +23,8 @@ public:
     explicit WindowEdge(QWidget *parent = nullptr);
     /** Set both the native window title and the custom painted title text. */
     void setWindowName(const QString &name);
+    /** Install the application client area below the title bar. */
+    void setContentWidget(QWidget *content);
     /** Launch or restore using the current Dock icon as the transition origin. */
     void openAnimated(const QRect &dockIconGlobalGeometry);
     /** Transition the live window toward its Dock icon and mark it minimized. */
@@ -38,6 +40,8 @@ signals:
     void stackingRequested();
 
 protected:
+    void setChrome(qreal titleHeight, const QColor &surface, bool showTitle, qreal controlSize = 22);
+    qreal desktopScale() const { return m_scale; }
     bool eventFilter(QObject *watched, QEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -60,6 +64,10 @@ private:
 
     WindowControl *m_controls[3] = {};
     qreal m_scale = 1.0;
+    qreal m_titleHeight = 40;
+    qreal m_controlSize = 22;
+    QColor m_surface = Qt::black;
+    bool m_showTitle = true;
     QPoint m_dragOffset;
     // Preserve the user's last windowed geometry across maximize/restore cycles.
     QRect m_normalGeometry;
@@ -76,6 +84,7 @@ private:
     Qt::Edges m_resizeEdges;
     QRect m_resizeStartGeometry;
     QPoint m_resizeStartGlobal;
+    QWidget *m_content = nullptr;
 };
 
 #endif // WINDOWEDGE_H

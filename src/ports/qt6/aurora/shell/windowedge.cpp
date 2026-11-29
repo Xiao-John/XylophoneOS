@@ -117,7 +117,8 @@ WindowEdge::WindowEdge(QWidget *parent) : QWidget(parent), m_windowAnimation(thi
     setAttribute(Qt::WA_TranslucentBackground); setAutoFillBackground(false);
     setMouseTracking(true);
     if (!parent) setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    resize(418, 418);
+    if (parent) m_scale = qMax(0.1, parent->height() / 768.0);
+    resize(qRound(418*m_scale), qRound(418*m_scale));
     const char *names[] = { "MinimizeButton", "MaximizeButton", "CloseButton" };
     for (int i = 0; i < 3; ++i) {
         m_controls[i] = new WindowControl(i, this, [this] { updateChildGeometry(); update(); });
@@ -244,6 +245,19 @@ void WindowEdge::closeEvent(QCloseEvent *event)
 
 void WindowEdge::setWindowName(const QString &name) { setWindowTitle(name); update(); }
 
+void WindowEdge::setContentWidget(QWidget *content)
+{
+    if (m_content == content) return;
+    if (m_content) m_content->hide();
+    m_content = content;
+    if (m_content) {
+        m_content->setParent(this);
+        m_content->setAttribute(Qt::WA_TransparentForMouseEvents, false);
+        m_content->show();
+    }
+    updateChildGeometry();
+}
+
 bool WindowEdge::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == parentWidget() && event->type() == QEvent::Resize) {
@@ -277,15 +291,18 @@ bool WindowEdge::eventFilter(QObject *watched, QEvent *event)
 
 void WindowEdge::updateChildGeometry()
 {
-    int right = width() - qRound(8 * m_scale);
+    int right = width() - qRound((m_showTitle ? 8 : 16) * m_scale);
     // Lay out from the right: expanding a control moves only its left neighbours.
     for (int i = 2; i >= 0; --i) {
         if (!m_controls[i]) continue;
-        m_controls[i]->setScale(m_scale);
+        m_controls[i]->setScale(m_scale * m_controlSize / 22);
         const int w = m_controls[i]->animatedWidth();
-        m_controls[i]->setGeometry(right - w, qRound(9 * m_scale), w, qMax(1, qRound(22 * m_scale)));
-        right -= w + qRound(6 * m_scale);
+        m_controls[i]->setGeometry(right - w, qRound((m_titleHeight - m_controlSize) / 2 * m_scale), w, qMax(1, qRound(m_controlSize * m_scale)));
+        right -= w + qRound((m_showTitle ? 6 : 8) * m_scale);
     }
+    if (m_content)
+        m_content->setGeometry(0, qRound(m_titleHeight * m_scale), width(),
+                               qMax(1, height() - qRound(m_titleHeight * m_scale)));
 }
 
 void WindowEdge::paintEvent(QPaintEvent *)
@@ -295,12 +312,13 @@ void WindowEdge::paintEvent(QPaintEvent *)
     silhouette.addRoundedRect(QRectF(rect()), 12 * m_scale, 12 * m_scale);
     // Clip both surfaces to the same shape, preserving all four rounded corners.
     p.setClipPath(silhouette);
-    p.fillRect(rect(), Qt::black);
-    p.fillRect(QRectF(0, 0, width(), 40 * m_scale), QColor("#E6E6E6"));
+    p.fillRect(rect(), m_surface);
+    p.fillRect(QRectF(0, 0, width(), m_titleHeight * m_scale), m_showTitle ? QColor("#E6E6E6") : m_surface);
+    if (!m_showTitle) return;
     p.setPen(QColor("#3B3B3B"));
     QFont f = font(); f.setPixelSize(qMax(1, qRound(14 * m_scale))); f.setBold(true); p.setFont(f);
     const int reserve = width() - m_controls[0]->x() + qRound(8 * m_scale);
-    const QRect titleRect(reserve, 0, qMax(0, width() - reserve * 2), qRound(40 * m_scale));
+    const QRect titleRect(reserve, 0, qMax(0, width() - reserve * 2), qRound(m_titleHeight * m_scale));
     p.drawText(titleRect, Qt::AlignCenter,
                QFontMetrics(f).elidedText(windowTitle(), Qt::ElideRight, titleRect.width()));
 }
@@ -323,7 +341,7 @@ void WindowEdge::mousePressEvent(QMouseEvent *event)
             return;
         }
     }
-    if (event->button() == Qt::LeftButton && event->position().y() < 40 * m_scale) {
+    if (event->button() == Qt::LeftButton && event->position().y() < m_titleHeight * m_scale) {
         m_dragging = !m_maximized && m_windowAnimation.state() != QAbstractAnimation::Running;
         m_dragOffset = event->globalPosition().toPoint() - mapToGlobal(QPoint()); event->accept();
     } else QWidget::mousePressEvent(event);
@@ -357,9 +375,20 @@ void WindowEdge::mouseMoveEvent(QMouseEvent *event)
         const QPoint target = event->globalPosition().toPoint() - m_dragOffset;
         QPoint position = parentWidget() ? parentWidget()->mapFromGlobal(target) : target;
         if (parentWidget()) {
-            const QRect area = availableGeometry();
-            position.setX(qBound(area.left(), position.x(), qMax(area.left(), area.right() - width() + 1)));
-            position.setY(qBound(area.top(), position.y(), qMax(area.top(), area.bottom() - height() + 1)));
+            const QRect screenArea = parentWidget()->rect();
+            const QRect workArea = availableGeometry();
+            // Let windows extend beyond the desktop while keeping a usable title-bar
+            // strip visible so they can always be dragged back into view.
+            const int titleHeight = qMax(1, qRound(m_titleHeight * m_scale));
+            const int visibleTitleHeight = qMin(titleHeight, qMax(1, qRound(16 * m_scale)));
+            const int visibleDragWidth = qMin(width(), qMax(1, qRound(48 * m_scale)));
+            const int controlsWidth = m_controls[0] ? width() - m_controls[0]->x() : 0;
+            const int visibleRightWidth = qMin(width(), controlsWidth + visibleDragWidth);
+            position.setX(qBound(screenArea.left() - width() + visibleRightWidth, position.x(),
+                                 screenArea.right() - visibleDragWidth + 1));
+            const int top = qMax(screenArea.top() - titleHeight + visibleTitleHeight,
+                                 workArea.top() - titleHeight + visibleTitleHeight);
+            position.setY(qBound(top, position.y(), screenArea.bottom() - visibleTitleHeight + 1));
         }
         move(position); event->accept();
     } else QWidget::mouseMoveEvent(event);
@@ -372,7 +401,7 @@ void WindowEdge::mouseReleaseEvent(QMouseEvent *event)
 
 void WindowEdge::mouseDoubleClickEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::LeftButton && event->position().y() < 40 * m_scale) {
+    if (event->button() == Qt::LeftButton && event->position().y() < m_titleHeight * m_scale) {
         toggleMaximized(); event->accept();
     } else QWidget::mouseDoubleClickEvent(event);
 }
@@ -439,4 +468,10 @@ void WindowEdge::leaveEvent(QEvent *event)
 {
     if (!m_resizeEdges) unsetCursor();
     QWidget::leaveEvent(event);
+}
+
+void WindowEdge::setChrome(qreal titleHeight, const QColor &surface, bool showTitle, qreal controlSize)
+{
+    m_titleHeight = titleHeight; m_surface = surface; m_showTitle = showTitle;
+    m_controlSize = controlSize; updateChildGeometry(); update();
 }

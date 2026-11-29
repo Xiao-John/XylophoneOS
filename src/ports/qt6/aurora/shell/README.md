@@ -1,4 +1,6 @@
-# Aurora Desktop
+# Mobius Desktop
+
+The File and interactive desktop extension is documented in [MOBIUS_FILES.md](MOBIUS_FILES.md).
 
 This directory replaces the earlier approximate desktop with the five Qt Widgets
 components from GUI-Desktop. The design source is [GUI_DESIGN.md](GUI_DESIGN.md)
@@ -23,12 +25,12 @@ layer and hides/reappears in response to the pointer at the bottom edge.
 
 ## XOS Adaptation and Limits
 
-- Aurora does not read `basicconfig.json`. `system_context.h` obtains screen dimensions
+- Mobius does not read `basicconfig.json`. `system_context.h` obtains screen dimensions
   from the QPA screen, which comes from the Interactium handshake. XOS currently reports
   800x600, scaled using H/768.
 - The application catalog is an explicit built-in prototype catalog. Only
-  `examplewindow` has an implemented window; File, Settings, Browser, and Trash remain
-  design entries without pretending to be complete applications. A future system
+  `examplewindow` (Counter) and `notes` have implemented windows; File, Settings,
+  Browser, and Trash remain design entries without pretending to be complete applications. A future system
   application registry can replace the catalog; no such service exists yet.
 - The clock reads XOS system time and displays the system's current time zone; it does
   not emulate the host Windows time zone.
@@ -38,9 +40,11 @@ layer and hides/reappears in response to the pointer at the bottom edge.
   Lossless vector scaling on large displays still requires QtSvg.
 - The Dock name capsule is a desktop child widget to avoid a native opaque Tooltip
   window in the current QPA.
-- QPA reports the actual pointer position; the Interactium service draws the triangle
-  pointer above all clients. The service currently draws only this triangle and does
-  not change it for Qt resize or pointing-hand cursor shapes.
+- QPA reports the actual pointer position and cursor shape; Interactium composites the
+  matching 32px mask above all clients. The masks are generated from the
+  `src/user/programs/cursor_assets` SVGs. Pointer color follows the local scene
+  luminance with a short transition, opacity is 90%, and the background-running and
+  busy activity rings are redrawn as rotating overlays.
 - As in the source project, application windows are QWidgets within the desktop.
   Decorations for arbitrary independent-process windows, application registration,
   and desktop-file management are outside this prototype.
@@ -53,7 +57,7 @@ layer and hides/reappears in response to the pointer at the bottom edge.
 Run this from PowerShell at the XylophoneOS repository root:
 
 ```powershell
-python scripts/run_qemu.py --iso-file --image build/aurora_desktop_rewrite/system/xos-install.iso --vga --work-disk build/aurora_desktop_rewrite/aurora.img
+python scripts/run_qemu.py --iso-file --image build/mobius_target/system/xos-install.iso --vga --work-disk build/mobius_target/mobius.img
 ```
 
 At the QEMU serial console, enter:
@@ -62,17 +66,18 @@ At the QEMU serial console, enter:
 run
 demo quiet
 interactium-start
-exec-file /AURORA_DESKTOP.ELF
+exec-file /MOBIUS_DESKTOP.ELF
 ```
 
-Click **E** in the Dock to open Example Window; click it again to minimize, then click
-again to restore. The leftmost arrow opens the application menu. Click the search field,
-type `example` to filter, and press Escape to dismiss. The window controls on the right
-minimize, maximize/restore, and close. After maximizing, move the pointer to the bottom
-edge to reveal the Dock. Drag the title bar to move the window; resize from the left,
-right, and bottom edges.
+Click **E** in the Dock to open Counter; click it again to minimize, then click again to
+restore. Click **N** to open Notes, type into its line edit, and press Add note or Enter.
+The leftmost arrow opens the application menu. Click the search field, type `notes` to
+filter, and press Escape to dismiss. The window controls on the right minimize,
+maximize/restore, and close. After maximizing, move the pointer to the bottom edge to
+reveal the Dock. Drag a title bar to move a window; resize from the left, right, and
+bottom edges.
 
-`aurora.img` is a separate 512 MiB FAT32 work disk with `AURORA_DESKTOP.ELF` imported.
+`mobius.img` is a separate 512 MiB FAT32 work disk with `MOBIUS_DESKTOP.ELF` imported.
 The system ISO includes the Interactium pointer implementation built for this version;
 older ISOs do not draw this pointer in the service.
 
@@ -85,14 +90,14 @@ Python when updating PATH so MSYS Python is not selected accidentally.
 ```powershell
 $Python = (Get-Command python).Source
 $env:PATH = "$PWD/build/qt_enabled/cross/bin;C:/msys64/ucrt64/bin;C:/msys64/usr/bin;" + $env:PATH
-& $Python src/ports/qt6/aurora/build_desktop.py --sdk build/interactium_aurora/current_thread_sdk --qt-build build/interactium_aurora/qt_widgets_build2 --core-build build/interactium_aurora/qt_widgets_build2 --qt-source build/interactium_aurora/qt_widgets_source --host-qt build/qt_enabled/host_qt --binutils build/interactium_aurora/system5/target_tools --generated-qt-build build/interactium_aurora/qt_widgets_build2 --output build/aurora_desktop_rewrite/AURORA_DESKTOP.ELF
+& $Python src/ports/qt6/aurora/build_desktop.py --sdk build/interactium_aurora/current_thread_sdk --qt-build build/interactium_aurora/qt_widgets_build2 --core-build build/interactium_aurora/qt_widgets_build2 --qt-source build/interactium_aurora/qt_widgets_source --host-qt build/qt_enabled/host_qt --binutils build/interactium_aurora/system5/target_tools --generated-qt-build build/interactium_aurora/qt_widgets_build2 --output build/mobius_target/MOBIUS_DESKTOP.ELF
 $env:NASM = 'C:/Users/d2015/AppData/Local/bin/NASM/nasm.exe'
-& $Python scripts/build.py --output-dir build/aurora_desktop_rewrite/system
+& $Python scripts/build.py --output-dir build/mobius_target/system
 ```
 
 The build does not replace an ELF already on a disk. To update it, close QEMU using
 that disk, create a new work disk, then deploy with
-`scripts/work_disk.py NEW_DISK import /AURORA_DESKTOP.ELF NEW_ELF`. Import refuses to
+`scripts/work_disk.py NEW_DISK import /MOBIUS_DESKTOP.ELF NEW_ELF`. Import refuses to
 overwrite an existing file. The ELF `.receipt.json` records build commands and input hashes.
 
 ## Verification
@@ -100,7 +105,7 @@ overwrite an existing file. The ELF `.receipt.json` records build commands and i
 Run the real-QEMU test:
 
 ```powershell
-python tests/aurora_desktop_guest.py --iso build/aurora_desktop_rewrite/system/xos-install.iso --disk build/aurora_desktop_rewrite/aurora.img
+python tests/aurora_desktop_guest.py --iso build/mobius_target/system/xos-install.iso --disk build/mobius_target/mobius.img
 ```
 
 Serial logs, interaction screenshots, and the test result are saved under

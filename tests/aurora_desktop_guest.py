@@ -1,4 +1,4 @@
-"""Exercise the deployed Aurora desktop through real QEMU PS/2 input and QMP.
+"""Exercise the deployed Mobius desktop through real QEMU PS/2 input and QMP.
 
 Works on Windows as well as POSIX: serial output uses a reader thread, not
 selectors on Windows anonymous pipes. Never imports into or edits a live disk.
@@ -68,9 +68,8 @@ def main():
         expect('[sup] demo tasks stopped')
         serial('interactium-start')
         expect('[interactium-service] ready')
-        serial('exec-file /AURORA_DESKTOP.ELF')
-        expect('[aurora] ready', timeout=120)
-        expect('[qpa-frame]', timeout=120)
+        serial('exec-file /MOBIUS_DESKTOP.ELF')
+        expect('[mobius] ready', timeout=120)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)
         stream = sock.makefile('rwb', buffering=0)
         json.loads(stream.readline())
@@ -113,35 +112,57 @@ def main():
             time.sleep(.15)
             event('btn', {'button': 'left', 'down': False})
             time.sleep(2)
+        def drag(start, end):
+            move(*start)
+            event('btn', {'button': 'left', 'down': True})
+            time.sleep(.15)
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            while dx or dy:
+                sx = max(-80, min(80, dx))
+                sy = max(-80, min(80, dy))
+                event('rel', {'axis': 'x', 'value': sx})
+                event('rel', {'axis': 'y', 'value': sy})
+                dx -= sx
+                dy -= sy
+                time.sleep(.04)
+            event('btn', {'button': 'left', 'down': False})
+            time.sleep(2)
         time.sleep(2)
         baseline = snapshot('desktop')
         assert baseline.size == (800, 600)
-        move(462, 570)
+        move(441, 570)
         time.sleep(1)
         hover = snapshot('dock_hover')
         assert hover.crop((280, 485, 520, 530)).tobytes() != baseline.crop((280, 485, 520, 530)).tobytes(), 'Dock hover name capsule'
-        click(462, 570)  # examplewindow, fifth slot
+        click(441, 570)  # Counter, fifth slot
         window = snapshot('window')
         assert window.getpixel((400, 350)) == (0, 0, 0), 'Dock launch'
-        click(462, 570)
+        click(441, 570)
         minimized = snapshot('minimized')
         assert minimized.getpixel((400, 350)) == baseline.getpixel((400, 350)), 'minimize'
-        click(462, 570)
+        click(441, 570)
         restored = snapshot('restored')
         assert restored.getpixel((400, 350)) == (0, 0, 0), 'restore'
-        click(527, 152)
+        drag((400, 140), (0, 140))
+        partial = snapshot('partially_offscreen')
+        assert partial.getpixel((50, 300)) == (0, 0, 0), 'window can cross the left screen edge'
+        assert partial.getpixel((200, 300)) == baseline.getpixel((200, 300)), 'offscreen portion is clipped'
+        drag((0, 140), (400, 140))
+        dragged_back = snapshot('dragged_back')
+        assert dragged_back.getpixel((400, 350)) == (0, 0, 0), 'visible title bar restores offscreen window'
+        click(515, 156)  # Counter maximize control
         maximized = snapshot('maximized')
-        assert maximized.getpixel((400, 570)) == (0, 0, 0), 'maximized Dock hides'
+        assert maximized.getpixel((400, 300)) == (0, 0, 0), 'maximized Dock hides'
         move(400, 599)
         time.sleep(1)
         revealed = snapshot('dock_revealed')
         assert revealed.getpixel((400, 570)) != (0, 0, 0), 'bottom edge reveals Dock'
         move(600, 300)
         time.sleep(2)
-        assert snapshot('dock_hidden').getpixel((400, 570)) == (0, 0, 0), 'leave Dock hides again'
-        click(765, 38)
+        assert snapshot('dock_hidden').getpixel((400, 300)) == (0, 0, 0), 'leave Dock hides again'
+        click(753, 42)  # restore the maximized Counter
         assert snapshot('unmaximized').getpixel((100, 300)) == baseline.getpixel((100, 300)), 'restore geometry'
-        click(296, 570)  # muti
+        click(273, 570)  # muti
         browser = snapshot('browser')
         assert browser.getpixel((80, 140)) != restored.getpixel((80, 140)), 'browser opens'
         click(400, 52)
@@ -156,9 +177,9 @@ def main():
         assert dismissed.getpixel((400, 300)) == (0, 0, 0), 'Escape dismisses menu'
         (out / 'result.json').write_text(json.dumps({'result': 'PASS', 'checks': [
             '800x600 real XOS frame', 'Dock hover name capsule', 'Dock launch', 'minimize', 'restore',
-            'maximize', 'Dock autohide / bottom-edge reveal', 'unmaximize',
+            'left-edge partial window drag and recovery', 'maximize', 'Dock autohide / bottom-edge reveal', 'unmaximize',
             'application browser', 'keyboard search screenshot', 'Escape dismissal']}, indent=2))
-        print('PASS: Aurora real QEMU mouse/keyboard and screenshots', flush=True)
+        print('PASS: Mobius real QEMU mouse/keyboard and screenshots', flush=True)
     finally:
         if sock:
             sock.close()

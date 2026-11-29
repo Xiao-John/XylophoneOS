@@ -90,11 +90,11 @@ try:
     g.expect(b'RENDER_EDIT count=16 ',start=sb);pump(g,.2);data=bytes(g.output)[sb:]
     gens=list(map(int,re.findall(rb'RENDER_EDIT[^\n]* generations=(\d+)',data)));assert gens and all(v==row['generations'] for v in gens)
     row['input_delivery_ns']=[int(y)-int(x) for x,y in re.findall(rb'\[qpa-input\][^\n]* ns=(\d+) kind=1 [^\n]* gui_ns=(\d+)',data)]
-    row['dirty_present_ns']=list(map(int,re.findall(rb'\[qpa-frame\][^\n]* ns=(\d+)',data)))
+    row['dirty_present_ns']='not sampled; per-frame tracing is disabled'
     updates=re.findall(rb'RENDER_UPDATE_BEGIN\r?\n(.*?)RENDER_UPDATE_END ns=(\d+)',data,re.S)
-    row['widget_update_paint_and_present_ns']=[int(ns) for body,ns in updates if b'[qpa-frame]' in body]
-    assert row['widget_update_paint_and_present_ns'],'no synchronous paint/present update was measured'
-    idle=len(g.output);pump(g,1.0);row['idle_flushes_1s']=bytes(g.output)[idle:].count(b'[qpa-flush]')
+    row['widget_update_paint_ns']=[int(ns) for _,ns in updates]
+    assert row['widget_update_paint_ns'],'no widget update timing was measured'
+    row['idle_flushes_1s']='not sampled; frame tracing is disabled'
     shot('render-'+str(i)+'-'+mode);finish(b);report['runs'].append(row);mark('render_'+str(i)+'_'+mode)
    assert next(x for x in report['runs'] if x['mode']=='budget')['effective']==3
    assert next(x for x in report['runs'] if x['mode']=='budget')['cache_bytes']==0

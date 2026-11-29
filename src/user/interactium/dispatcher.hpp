@@ -55,7 +55,8 @@ public:
     }
 
     i32 dispatch(const u8* request, u32 request_size, u8* response,
-                 u32 response_capacity, u32& response_size);
+                 u32 response_capacity, u32& response_size,
+                 const u8* bulk_buffer = nullptr, u32 bulk_size = 0);
     void transport_closed();
     session_token session() const { return session_; }
     bool connected() const { return session_.value != 0; }

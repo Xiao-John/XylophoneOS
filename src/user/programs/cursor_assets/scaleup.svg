@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">scaleup</title>
+  <g fill="#595959" stroke="#595959" stroke-linecap="round" stroke-linejoin="round">
+    <g fill="none"><path d="M96 105 L128 147" stroke-width="11"/><circle cx="80" cy="76" r="31" stroke-width="11"/><path d="M63 76 H97" stroke-width="7"/><path d="M80 59 V93" stroke-width="7"/></g>
+  </g>
+</svg>

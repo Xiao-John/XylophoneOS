@@ -15,7 +15,7 @@ resource = SubElement(rcc, 'qresource', prefix='/aurora')
 bindings = {}
 for source in sorted((root / 'artwork/icon').rglob('*.svg')):
     relative = source.relative_to(root / 'artwork').as_posix()
-    destination = out / (source.stem + '.argb')
+    destination = out / (relative.replace('/', '_').replace('.svg', '.argb'))
     image = QImage(192, 192, QImage.Format_ARGB32_Premultiplied)
     image.fill(0)
     renderer = QSvgRenderer(str(source))
@@ -37,6 +37,8 @@ image = image.scaledToWidth(1024, Qt.SmoothTransformation)
 if not image.save(str(out / 'wallpaper.bmp'), 'BMP'):
     raise RuntimeError('Wallpaper conversion failed')
 SubElement(resource, 'file', alias='wallpaper.bmp').text = 'generated/wallpaper.bmp'
+config_resource = SubElement(rcc, 'qresource', prefix='/mobius')
+SubElement(config_resource, 'file', alias='file-actions.json').text = 'file-actions.json'
 ElementTree(rcc).write(root / 'shell.qrc', encoding='utf-8')
 bindings['Curvive.png'] = hashlib.sha256((root / 'artwork/Curvive.png').read_bytes()).hexdigest()
 (out / 'artwork.json').write_text(json.dumps(bindings, indent=2) + '\n')

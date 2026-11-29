@@ -47,10 +47,13 @@ def main():
     parser.add_argument('--resume-cpp', action='store_true', help='reuse an existing private C++ work directory')
     parser.add_argument('--cpp', action='store_true')
     parser.add_argument('--jobs', type=int, default=8, help='positive parallel build job count (default: 8)')
+    parser.add_argument('--descriptor-capacity', type=int,
+                        help='compile and export a matching 32..512 FD profile (multiple of 32)')
     parser.add_argument('--vma-anonymous-capacity', type=int)
     parser.add_argument('--vma-other-capacity', type=int)
     args = parser.parse_args()
-    resource_options = {'vma_anonymous_capacity': args.vma_anonymous_capacity,
+    resource_options = {'descriptor_capacity': args.descriptor_capacity,
+                        'vma_anonymous_capacity': args.vma_anonymous_capacity,
                         'vma_other_capacity': args.vma_other_capacity}
     try:
         resource_policy = resource_capacity_manifest_entry(**resource_options)
@@ -390,7 +393,7 @@ def main():
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},
                    'startup_versions': [1,2,3], 'exec_image_abi': 3, 'exec_marker': '.xos.exec',
-                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_capacity_manifest_entry()['descriptors'],
+                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_policy['descriptors'],
                    'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True,
                    'pipe_wait_deadline': 'implemented_unqualified',
                    'pipe_status_query': {'syscall': 54, 'mode': 1 << 63, 'version': 1,

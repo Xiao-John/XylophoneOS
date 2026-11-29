@@ -1,0 +1,53 @@
+{
+  "build_commands": [
+    [
+      "${CROSS_TOOLS}/x86_64-elf-gcc",
+      "-O2",
+      "-std=c11",
+      "-mno-red-zone",
+      "-fno-pie",
+      "-fno-pic",
+      "-fno-stack-protector",
+      "-ftls-model=local-exec",
+      "-idirafter",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/include",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/user.ld",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/crt0_posix.o",
+      "${SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_guest.c",
+      "-Wl,--start-group",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libxos.a",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libxos_loader.a",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libc.a",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libm.a",
+      "${SOURCE_ROOT}/build/f08/system512_v2/sdk/cpp/lib/libgcc.a",
+      "-Wl,--end-group",
+      "-o",
+      "${SOURCE_ROOT}/build/f08/guest512_v2/native.elf"
+    ],
+    [
+      "python3",
+      "${SOURCE_ROOT}/scripts/build_glibc_program.py",
+      "--sdk",
+      "${SOURCE_ROOT}/build/f08/glibc512/sysroot",
+      "--source",
+      "${SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_guest.c",
+      "--output",
+      "${SOURCE_ROOT}/build/f08/guest512_v2/glibc.elf"
+    ]
+  ],
+  "checks": [],
+  "error": "Command '['${CROSS_TOOLS}/x86_64-elf-gcc', '-O2', '-std=c11', '-mno-red-zone', '-fno-pie', '-fno-pic', '-fno-stack-protector', '-ftls-model=local-exec', '-idirafter', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/include', '-nostdlib', '-static', '-no-pie', '-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096', '-T', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/user.ld', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/crt0_posix.o', '${SOURCE_ROOT}/tests/fixtures/file_semantics/descriptor_guest.c', '-Wl,--start-group', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libxos.a', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libxos_loader.a', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libc.a', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/lib/libm.a', '${SOURCE_ROOT}/build/f08/system512_v2/sdk/cpp/lib/libgcc.a', '-Wl,--end-group', '-o', '${SOURCE_ROOT}/build/f08/guest512_v2/native.elf']' returned non-zero exit status 1.",
+  "not_run": [
+    "dynamic_glibc",
+    "smp",
+    "hardware",
+    "long_term_stress"
+  ],
+  "scope": "native and static glibc 512-FD profile",
+  "status": "failed"
+}

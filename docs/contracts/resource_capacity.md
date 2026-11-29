@@ -21,7 +21,18 @@
 | Files inode 对象/FatFs 锁 | 全局各 256 | 不同路径的独立 inode 消耗锁；同一 inode 的独立 open 共享 inode 缓存 |
 
 构建策略宏允许进程 8–256、全局线程 32–1024、FD 32–512（32 的倍数）。
-必须成套构建内核、服务与 SDK；发行清单记录该构建使用的共享头默认值。
+`build.py`、`build_threading_sdk.py` 和 `build_glibc_sdk.py` 提供显式
+`--descriptor-capacity N`（32–512、32 的倍数），默认仍为 256。生成的
+`xos/resource_profile.h` 在 kernel、Files、native/newlib/glibc 编译和 SDK 导出中
+选择同一容量；清单记录实际选择并纳入构建身份。512 配置同步提供 512 个 Files
+inode/FatFs 锁，不会先撞上隐藏的 256 inode 上限。共享 GNU runtime 从输入 C SDK
+清单取得同一策略，不一致即拒绝。必须成套构建、部署内核、服务与 SDK。
+与 F07 同时选择的 `--vma-anonymous-capacity` 和 `--vma-other-capacity` 必须
+沿相同入口透传。资源 helper 的首个位置参数继续表示 FD，VMA 参数按名字传递。
+共享 GNU runtime 验证完整 FD/VMA 清单与已安装 profile 的字节一致，再分别用于
+GNU 源码和 native PIC 私有头；静态 terminal adapter 也保留安装的完整 profile。
+缺少完整策略或 profile 的旧 SDK 必须重建，不会推测成默认值。生成器本身纳入
+这些构建的输入摘要，任何一项宏与 SDK 冲突时均在编译期拒绝。
 外部单独改编译宏不是对已安装发行包的运行时调参，也不能沿用旧资格。
 Files 的独立 inode 预算、全局 8 个 pipe、每进程 16 个 native pipe 引用，以及
 IPC/设备各自的预算继续存在。扩大 FD 不产生这些资源的额外授权或配额。
@@ -187,9 +198,11 @@ startup v3 沿用已有 24 字节描述项及 u32 fd/object；接收端和 loade
 后的 path/description 数组压入 128 KiB 用户栈。startup 总区仍 16 KiB，参数与描述
 项共享该有限空间，超出返回现有错误。
 
-newlib `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOFILE)`
-使用实际 FD 表上限；glibc `sysconf` 与 `setrlimit` 仍未实现。glibc overlay 中容量头与共享头必须逐字
-一致，避免独立准备 glibc 源码时漏掉系统策略依赖。
+newlib 与 glibc `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 和
+`getrlimit(RLIMIT_NOFILE)` 使用实际 FD 表上限。glibc 补丁只把 `_SC_OPEN_MAX`
+转到既有 `__getdtablesize`，保留其它 generic `sysconf` 行为；`setrlimit` 仍未
+提供运行时改额。glibc overlay 中容量头与共享头保持一致，生成的 profile 明确随
+安装 SDK 导出，避免独立准备 glibc 源码时漏掉系统策略依赖。
 
 ## 验证与边界
 
@@ -200,7 +213,7 @@ newlib `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOF
 COW 输出事务验证 tasklist 跨页 OOM、只读尾页和成功完整复制。它们不替代 guest。
 
 `tests/file_identity_host.py` 与 `tests/glibc_g3_files_host.py` 都连接真实运行库、Files
-和 FatFs，验证 48 个不同 inode 同时 open/read/write/close、最高 FD、CLOEXEC、共享
+和 FatFs，默认配置验证 48 个、512 配置验证 508 个不同 inode 同时 open/read/write/close、最高 FD、CLOEXEC、共享
 offset、FD 耗尽后内容不变、对象增长失败先于 O_TRUNC，以及回收后复用。
 
 原生入口：先构建当前整合系统 SDK，再运行 `scripts/build_task_capacity_probe.py`

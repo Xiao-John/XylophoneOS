@@ -1,0 +1,27 @@
+--- a/posix/sysconf.c
++++ b/posix/sysconf.c
+@@ -40,6 +40,10 @@ __sysconf (int name)
+       __set_errno (EINVAL);
+       return -1;
+ 
++    case _SC_OPEN_MAX:
++      /* The XOS backend uses its installed descriptor profile.  */
++      return __getdtablesize ();
++
+     case _SC_TZNAME_MAX:
+       return -1;
+ 
+@@ -152,7 +156,6 @@ __sysconf (int name)
+     case _SC_CHILD_MAX:
+     case _SC_CLK_TCK:
+     case _SC_NGROUPS_MAX:
+-    case _SC_OPEN_MAX:
+     case _SC_STREAM_MAX:
+     case _SC_JOB_CONTROL:
+     case _SC_SAVED_IDS:
+@@ -301,5 +304,3 @@ __sysconf (int name)
+ 
+ weak_alias (__sysconf, sysconf)
+ libc_hidden_def (__sysconf)
+-
+-stub_warning (sysconf)

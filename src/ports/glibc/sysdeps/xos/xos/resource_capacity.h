@@ -25,7 +25,9 @@
 #define XOS_EXTENDED_THREAD_CAPACITY 128
 /* Files owns at most this many distinct inodes globally; aliases do not
    consume another FatFs lock. This is independent of per-process FDs. */
-#define XOS_FILE_OBJECT_CAPACITY 256
+#ifndef XOS_FILE_OBJECT_CAPACITY
+# define XOS_FILE_OBJECT_CAPACITY 256
+#endif
 #if XOS_PROCESS_CAPACITY < 8 || XOS_PROCESS_CAPACITY > 256
 # error "process capacity must be in 8..256"
 #endif
@@ -34,6 +36,9 @@
 #endif
 #if XOS_DESCRIPTOR_CAPACITY < 32 || XOS_DESCRIPTOR_CAPACITY > 512 || XOS_DESCRIPTOR_CAPACITY % 32
 # error "descriptor capacity must be a multiple of 32 in 32..512"
+#endif
+#if XOS_FILE_OBJECT_CAPACITY < 32 || XOS_FILE_OBJECT_CAPACITY > 512
+# error "file object capacity must be in 32..512"
 #endif
 #if XOS_VMA_ANONYMOUS_CAPACITY < 32 || XOS_VMA_ANONYMOUS_CAPACITY > 4096
 # error "anonymous VMA capacity must be in 32..4096"

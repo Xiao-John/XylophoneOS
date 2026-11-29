@@ -26,8 +26,9 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 files_uncertain_probe=False, pumpkin_catalog_fixture=False,
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
                 dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
-                vma_anonymous_capacity=None, vma_other_capacity=None):
-    resource_options = {'vma_anonymous_capacity': vma_anonymous_capacity,
+                descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None):
+    resource_options = {'descriptor_capacity': descriptor_capacity,
+                        'vma_anonymous_capacity': vma_anonymous_capacity,
                         'vma_other_capacity': vma_other_capacity}
     capture = capture_build(build, build_id, 'xos-source-declarations')
     sdk = build / "sdk"
@@ -448,7 +449,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             "thread_pointer": {"syscall": 35, "current_thread_mode": 1, "guest_qualification": "not_run"},
             "startup_versions": [1, 2, 3], "exec_image_abi": 3, "exec_marker": ".xos.exec",
             "fork_supported": True, "exec_supported": True, "single_main_thread_only": True,
-            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_capacity_manifest_entry()["descriptors"], "spawn_argument_bytes": 255,
+            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_capacity_manifest_entry(**resource_options)["descriptors"], "spawn_argument_bytes": 255,
             "exec_argument_bytes": 4095, "startup_bytes": 16384, "pipe_atomic_bytes": 4096,
             "pipe_wait_write_minimum": True, "pipe_wait_deadline": "implemented_unqualified",
             "pipe_status_query": {"syscall": 54, "mode": 1 << 63, "version": 1,

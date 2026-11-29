@@ -1,0 +1,213 @@
+{
+  "format": "public path derivative ledger",
+  "substitutions": [
+    "checkout path -> ${XOS_SOURCE_ROOT}",
+    "Python executable path -> ${XOS_PYTHON}",
+    "temporary directory -> ${XOS_TEST_TMP}"
+  ],
+  "files": [
+    {
+      "original": "build/f08_mixed_integration_host/build--descriptor-capacity.log",
+      "published": "mixed_build--descriptor-capacity.log",
+      "original_sha256": "001acfd1ec01342ce67dac7579e36c936af7870a6a460c6e3cd6bdd78c738768",
+      "published_sha256": "001acfd1ec01342ce67dac7579e36c936af7870a6a460c6e3cd6bdd78c738768",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build--vma-anonymous-capacity.log",
+      "published": "mixed_build--vma-anonymous-capacity.log",
+      "original_sha256": "8e27b0d651ef78cbdf99b68522b379ec895628cfec75c129ba2ab4310c043185",
+      "published_sha256": "8e27b0d651ef78cbdf99b68522b379ec895628cfec75c129ba2ab4310c043185",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build--vma-other-capacity.log",
+      "published": "mixed_build--vma-other-capacity.log",
+      "original_sha256": "cf7e9c3eca80528afc1e15e66b9020c13cd3ed9a60f2088108e5f1a9f771521e",
+      "published_sha256": "cf7e9c3eca80528afc1e15e66b9020c13cd3ed9a60f2088108e5f1a9f771521e",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_glibc_sdk--descriptor-capacity.log",
+      "published": "mixed_build_glibc_sdk--descriptor-capacity.log",
+      "original_sha256": "2eb23242cde8c25e1ad60a76658e4445e43b7bf0103e59dd909c08194048a5f1",
+      "published_sha256": "2eb23242cde8c25e1ad60a76658e4445e43b7bf0103e59dd909c08194048a5f1",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_glibc_sdk--vma-anonymous-capacity.log",
+      "published": "mixed_build_glibc_sdk--vma-anonymous-capacity.log",
+      "original_sha256": "17aca820b1ca3eb441d5c2e27101c4a62efde923f1b172331ca2146720e015b2",
+      "published_sha256": "17aca820b1ca3eb441d5c2e27101c4a62efde923f1b172331ca2146720e015b2",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_glibc_sdk--vma-other-capacity.log",
+      "published": "mixed_build_glibc_sdk--vma-other-capacity.log",
+      "original_sha256": "17d44eed4401a9c165359f773246f1133b16efe0b3e7c74fa8f6118aaa834302",
+      "published_sha256": "17d44eed4401a9c165359f773246f1133b16efe0b3e7c74fa8f6118aaa834302",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_threading_sdk--descriptor-capacity.log",
+      "published": "mixed_build_threading_sdk--descriptor-capacity.log",
+      "original_sha256": "0f890da0f4daec01804337ddaa1f7747954288879376aac60282be874240885c",
+      "published_sha256": "0f890da0f4daec01804337ddaa1f7747954288879376aac60282be874240885c",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_threading_sdk--vma-anonymous-capacity.log",
+      "published": "mixed_build_threading_sdk--vma-anonymous-capacity.log",
+      "original_sha256": "31090a807d4e297478a8e2a9084960c06e359b1a49fbb57cd0f8fca05733ace5",
+      "published_sha256": "31090a807d4e297478a8e2a9084960c06e359b1a49fbb57cd0f8fca05733ace5",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/build_threading_sdk--vma-other-capacity.log",
+      "published": "mixed_build_threading_sdk--vma-other-capacity.log",
+      "original_sha256": "351d093d52e55c4122327095e74eb0d2b45001f2b9e7f3938e26aaff95735515",
+      "published_sha256": "351d093d52e55c4122327095e74eb0d2b45001f2b9e7f3938e26aaff95735515",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/conflict_xos_descriptor_capacity.log",
+      "published": "mixed_conflict_xos_descriptor_capacity.log",
+      "original_sha256": "200a3b0650e7167f6991ec307e35208bd096facf8ce4b37d19fc41dc85a001cb",
+      "published_sha256": "6eae9b2c42007ea665dc7f4e31d4a0b1ac309791c99b09dade05ccc126756884",
+      "transformation": "host path parameters only"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/conflict_xos_file_object_capacity.log",
+      "published": "mixed_conflict_xos_file_object_capacity.log",
+      "original_sha256": "c1c41b29993c2c956677e90660386fed88f2a59effba308a558315279047d1ec",
+      "published_sha256": "4469d8f015c9bdaaab20e694d8140d91a4df0bf20f54b898e34a5edd71d35136",
+      "transformation": "host path parameters only"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/conflict_xos_vma_anonymous_capacity.log",
+      "published": "mixed_conflict_xos_vma_anonymous_capacity.log",
+      "original_sha256": "ede3e5fb91b29fc903b3c5afa897d3d51a1de2bfd240ec82d6230fc588180130",
+      "published_sha256": "66353cff0bc0166002afab4bbbc93c95ba5ac9ac7609be4c532091aef26093ad",
+      "transformation": "host path parameters only"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/conflict_xos_vma_other_capacity.log",
+      "published": "mixed_conflict_xos_vma_other_capacity.log",
+      "original_sha256": "b2eeb8c2c2cbc9450137c8db52b4dec2f3198c5d9bf52d877654d462f2464e7c",
+      "published_sha256": "409533497c5dafa06a5e435dc8acd9dbdd2b2782fdbf06ef7e247c11c6f1ae50",
+      "transformation": "host path parameters only"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_libc_compile.log",
+      "published": "mixed_mixed_libc_compile.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_libc_queries.log",
+      "published": "mixed_mixed_libc_queries.log",
+      "original_sha256": "849869335fdc8b5d078774c23e60c47bf9546faeeaabc38759944b741558dd85",
+      "published_sha256": "849869335fdc8b5d078774c23e60c47bf9546faeeaabc38759944b741558dd85",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_vma.log",
+      "published": "mixed_mixed_vma.log",
+      "original_sha256": "c3fd1680b439f14e2a83c87200d355ae125c01f7cb10ec885fc826681aec063a",
+      "published_sha256": "c3fd1680b439f14e2a83c87200d355ae125c01f7cb10ec885fc826681aec063a",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_vma_compile.log",
+      "published": "mixed_mixed_vma_compile.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_vma_sanitized.log",
+      "published": "mixed_mixed_vma_sanitized.log",
+      "original_sha256": "c3fd1680b439f14e2a83c87200d355ae125c01f7cb10ec885fc826681aec063a",
+      "published_sha256": "c3fd1680b439f14e2a83c87200d355ae125c01f7cb10ec885fc826681aec063a",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/mixed_vma_sanitized_compile.log",
+      "published": "mixed_mixed_vma_sanitized_compile.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/policy.json",
+      "published": "mixed_policy.json",
+      "original_sha256": "1c54fa4f511b3cb3b22b8d4b0e2bc286461b01d3f4751e356c307831a9b421ce",
+      "published_sha256": "1c54fa4f511b3cb3b22b8d4b0e2bc286461b01d3f4751e356c307831a9b421ce",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/report.json",
+      "published": "mixed_report.json",
+      "original_sha256": "be589b8542b93646c471b373e4b29a3c9076ed2daf0c0775380cfcf94524caec",
+      "published_sha256": "b8e2cc6325c3534e4a8db450ff3a8fb1873c2b17b66edf7b9e691219b082afb5",
+      "transformation": "host path parameters only"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/sysroot/usr/include/xos/resource_profile.h",
+      "published": "mixed_sysroot_usr_include_xos_resource_profile.h",
+      "original_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "published_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/gnu_include/xos/resource_profile.h",
+      "published": "mixed_gnu_include_xos_resource_profile.h",
+      "original_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "published_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/native_include/xos/resource_profile.h",
+      "published": "mixed_native_include_xos_resource_profile.h",
+      "original_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "published_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_mixed_integration_host/ordinary_staging/sdk/include/xos/resource_profile.h",
+      "published": "mixed_ordinary_staging_sdk_include_xos_resource_profile.h",
+      "original_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "published_sha256": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_descriptor_integration_host/report.json",
+      "published": "descriptor_report.json",
+      "original_sha256": "37f4ac2a0ec12327f1ce41901ebbbac5d757ad9f353f678ab79755455d6951c2",
+      "published_sha256": "37f4ac2a0ec12327f1ce41901ebbbac5d757ad9f353f678ab79755455d6951c2",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_descriptor_integration_host/256/run.log",
+      "published": "descriptor_256_run.log",
+      "original_sha256": "e202659bbe0d7ab1e77ef7be046dc79732d4c65335661a69562c1ca30761b9a7",
+      "published_sha256": "e202659bbe0d7ab1e77ef7be046dc79732d4c65335661a69562c1ca30761b9a7",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_descriptor_integration_host/32/run.log",
+      "published": "descriptor_32_run.log",
+      "original_sha256": "b0640473a36503813ba5f90a6b4ab6bd4848cdbc3c226b2aeacc743e8983fcc3",
+      "published_sha256": "b0640473a36503813ba5f90a6b4ab6bd4848cdbc3c226b2aeacc743e8983fcc3",
+      "transformation": "byte-preserved"
+    },
+    {
+      "original": "build/f08_descriptor_integration_host/512/run.log",
+      "published": "descriptor_512_run.log",
+      "original_sha256": "849869335fdc8b5d078774c23e60c47bf9546faeeaabc38759944b741558dd85",
+      "published_sha256": "849869335fdc8b5d078774c23e60c47bf9546faeeaabc38759944b741558dd85",
+      "transformation": "byte-preserved"
+    }
+  ]
+}

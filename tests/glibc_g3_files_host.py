@@ -5,11 +5,14 @@ import argparse
 import hashlib
 import json
 import os
+import struct
 from pathlib import Path
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 CASES = [
     "basic", "bounds", "access_legacy_stat", "spawn_cwd_serialization", "concurrent",
     "public_lease", "poll_deferred_lease", "native_read_capacity",
@@ -34,9 +37,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/glibc_g3_files_host")
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--descriptor-capacity", type=int)
     args = parser.parse_args()
+    policy = resource_capacity_manifest_entry(args.descriptor_capacity)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    profile_header = write_resource_profile(output / 'include', args.descriptor_capacity)
     overlay = ROOT / "src/ports/glibc/sysdeps/xos"
     terminal_sources = [str(ROOT / 'src/ports/glibc/terminal_support.cpp'),
                         str(ROOT / 'src/user/sdk/terminal_client.cpp')]
@@ -45,6 +51,8 @@ def main():
                ROOT / "src/shared/include/xos/file_abi.hpp", Path(__file__).resolve()]
     sources += list(overlay.glob("xos_file*"))
     sources += [overlay / "xos/resource_capacity.h", ROOT / "src/shared/include/xos/resource_capacity.h",
+                overlay / 'xos/resource_profile.h', ROOT / 'src/shared/include/xos/resource_profile.h',
+                ROOT / 'scripts/resource_capacity_manifest.py',
                 ROOT / "src/third_party/fatfs/ffconf.h", ROOT / "tests/fixtures/file_semantics/capacity_cases.hpp"]
     sources += [overlay / "writev.c", overlay / "bits/stat.h", overlay / "bits/fcntl.h",
                 ROOT / "tests/fixtures/glibc_g3/host_aliases.h",
@@ -60,7 +68,7 @@ def main():
     source_inputs = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
                      for path in sorted(set(sources))}
     flags = ["-D_GNU_SOURCE", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
-             "-Wconversion", "-Wshadow", "-I", str(overlay)]
+             "-Wconversion", "-Wshadow", "-I", str(output / 'include'), "-I", str(overlay)]
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                   "-fno-omit-frame-pointer"]
@@ -99,6 +107,7 @@ def main():
             "sanitizers": ["address", "undefined"] if args.sanitize else [],
             "leak_sanitizer": "not_run" if args.sanitize else "not_requested",
             "guest": "not_run", "results": results, "sources": source_inputs,
+            "resource_capacity": policy, "resource_profile_sha256": hashlib.sha256(profile_header.read_bytes()).hexdigest(),
             "status": "running" if run.returncode == 0 else "failed",
         }, indent=2) + "\n")
         if run.returncode != 0:
@@ -108,6 +117,7 @@ def main():
     # Run the real files service and FatFs in a separate TU with host headers;
     # only the IPC trap/session identity boundary is replaced.
     service_flags = ["-std=c++20", "-O1", "-g", "-ffunction-sections", "-fdata-sections",
+                     "-I", str(output / 'include'),
                      "-I", str(ROOT / "src/user/include"), "-I", str(ROOT / "src/shared/include"),
                      "-I", str(ROOT / "src/third_party/fatfs")]
     if args.sanitize:
@@ -132,7 +142,13 @@ def main():
     sys.path.insert(0, str(ROOT / "scripts"))
     from make_work_disk import make_image
     private_image = output / "private_test.img"
-    private_image.write_bytes(make_image())
+    # Keep the FAT16 data-cluster count unchanged while expanding its fixed
+    # root directory. The 512-object test also has pre-existing named files;
+    # their directory entries are independent of the Files object budget.
+    root_entries = 1024 if policy['file_objects_system'] > 256 else 512
+    image = make_image(16 * 1024 * 1024 + (root_entries - 512) * 32)
+    struct.pack_into('<H', image, 17, root_entries)
+    private_image.write_bytes(image)
     run = subprocess.run([str(service_exe), str(private_image)], text=True, capture_output=True,
                          env=environment, timeout=60)
     (output / "real_service.log").write_text(run.stdout + run.stderr)

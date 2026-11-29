@@ -2,8 +2,9 @@
 
 当前实现补充：[F07 统一 VMA 所有权](virtual_memory_areas.md)。下文开头保留历史提案
 状态；已实现的 wire 编号与权限以 ABI registry 和后续实现记录为准。F07 保持 sys67
-wire 不变，将匿名、映像、堆、线程、共享授权与设备映射接入同一内核地址图；匿名
-操作仍仅能修改自身 anonymous owners。
+旧64字节请求与 op0–5，将匿名、映像、堆、线程、共享授权与设备映射接入同一内核
+地址图；新增显式 op6/128-byte 输出查询实际 VMA 预算及用量，见上方当前实现契约。
+默认片段预算256/512可成套构建配置，匿名操作仍仅能修改自身 anonymous owners。
 
 2026-10-29，**PROPOSED / implementation BLOCKED**。本分支认领 `sys_vm` 67，
 必须由维护者审查并合入[ABI登记](abi_registry.md)后另开实现PR。

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "files": {
+    "extended_threads.elf": "de93aa639dc545d528ade621ee4d1afe6245093e56a71a15c6e250120187721a",
+    "extended_threads.elf.build/compile-0.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "extended_threads.elf.build/link.log": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0",
+    "extended_threads.elf.build/program_0.o": "aa6050a312cd0e9a6a4cb2e7082224637c76437d1ffc7ec544324de3c5370138",
+    "extended_threads_1.log": "2d79bdd148ed41103032aa135ce8dd798afe5acc4d7ed80b02c5db79b616d321",
+    "extended_threads_2.log": "5e1d024716ccc65b8beb08b4d232eee3ca0248c78fe523fda149578607550c53",
+    "extended_threads_build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "f06_threads_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+    "f06_threads_serial.log": "e28d6fe5ef4efd77e97dc04a354ba3606cf6bb035bc06beda567610ea4081a11",
+    "legacy_detached.elf": "24f411b31472ea9f1cbdb58b1fb14a33eff2638d9b07f592d16248511ace6b4e",
+    "legacy_detached.elf.build/compile-0.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "legacy_detached.elf.build/link.log": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0",
+    "legacy_detached.elf.build/program_0.o": "8cc434f60301ba4c1d2d90e032ba4baf26b5869c991f89efbbe828edf053639f",
+    "legacy_detached_1.log": "bf98f4f9f6af3c40412e1733cac1038e7d53c83fb16fc69f72845b39c61bd850",
+    "legacy_detached_build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "legacy_threads.elf": "94e2e8b81d77403947d7189342d8b0c95978b5153d227474b4392e4912469bfd",
+    "legacy_threads.elf.build/compile-0.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "legacy_threads.elf.build/link.log": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0",
+    "legacy_threads.elf.build/program_0.o": "92dce538e89c758dcbb969c0094ead5035b0429d72e4c50cfe07e503a361509b",
+    "legacy_threads_1.log": "a3aedffa7bbcbd565f152c218c0f51568da1988d6af6f610f60827f71eece9d6",
+    "legacy_threads_build.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+    "report.json": "245092be5d769ee0baef2e461c8ec3197588bc26926f0dfa6ea32b29fe287ae2"
+  },
+  "external_bindings": {
+    "system": {
+      "build_id": "8e9c2c6d63fbe97c",
+      "source_sha256": "8e9c2c6d63fbe97ce39e9330a6cb927a2bd334fafcf15d5306af63e85f04d671",
+      "system_manifest_sha256": "2afb9ef4ccb7125051ce25530bf6e879b98118686cd8abe01bfc2bc2a1be0881",
+      "iso_sha256": "080e2d0fec81ea684dcddf318c9bf5ca259d4ee1e5d02bd1b643e81dbc21a45d",
+      "verified_source_files": 2493,
+      "verified_artifact_files": 324
+    },
+    "sdk_manifest_sha256": "17959bef239d777b9d134d678e5eb6ec2a2586928677e2623b2e429b2f1c2709",
+    "qemu_executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf",
+    "runner_sha256": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1"
+  }
+}

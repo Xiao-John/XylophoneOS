@@ -65,9 +65,12 @@ def main():
         (tree / "src/user/services/fatfs_unicode.cpp").write_text("// stub\n")
         capacity = tree / "src/shared/include/xos/resource_capacity.h"
         capacity.write_bytes(b"original\n")
+        profile = tree / "src/shared/include/xos/resource_profile.h"
+        profile.write_bytes(b"profile\n")
         (tree / "build/work_disk_host").write_bytes(b"legacy-helper-for-another-host")
 
         captured_headers = []
+        captured_profiles = []
         mutate_during_compile = False
 
         def _fake_compile(command, check):
@@ -77,6 +80,7 @@ def main():
             assert include != tree / "src/third_party/fatfs"
             captured = (include / "xos/resource_capacity.h").read_bytes()
             captured_headers.append(captured)
+            captured_profiles.append((include / "xos/resource_profile.h").read_bytes())
             if mutate_during_compile:
                 capacity.write_bytes(b"after\n")
             Path(command[command.index("-o") + 1]).write_bytes(b"rebuilt-helper:" + captured)
@@ -109,7 +113,16 @@ def main():
                 mutate_during_compile = False
                 assert work_disk.host_tool() == rebuilt
                 assert work_disk.host_tool(build=False) == rebuilt
-        assert captured_headers == [b"original\n"] * 3 + [b"before\n", b"after\n"]
+                profile.write_bytes(b"new profile\n")
+                try:
+                    work_disk.host_tool(build=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise AssertionError('resource profile change accepted the previous snapshot')
+                assert work_disk.host_tool() == rebuilt
+        assert captured_headers == [b"original\n"] * 3 + [b"before\n", b"after\n", b"after\n"]
+        assert captured_profiles == [b"profile\n"] * 5 + [b"new profile\n"]
         assert rebuilt.read_bytes() == b"rebuilt-helper:after\n"
         sources = [tree / "scripts/work_disk_host.cpp",
                    tree / "src/third_party/fatfs/ff.c",
@@ -117,6 +130,7 @@ def main():
         headers = list((tree / "src/third_party/fatfs").glob("*.h"))
         snapshots = {path.name: path.read_bytes() for path in sources + sorted(headers)}
         snapshots["xos/resource_capacity.h"] = capacity.read_bytes()
+        snapshots["xos/resource_profile.h"] = profile.read_bytes()
         tree_digest = hashlib.sha256(b"".join(name.encode() + b"\0" + hashlib.sha256(data).digest()
                                            for name, data in sorted(snapshots.items()))).hexdigest()
         assert work_disk._cache_valid(rebuilt, rebuilt.with_suffix(".sha256"), tree_digest)

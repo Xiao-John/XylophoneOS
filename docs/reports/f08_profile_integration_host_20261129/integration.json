@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "source_commit": "e04471bcd1d57ee39c38df2347655f451328df88",
+  "source_tree": "58cc2fa096ea4c349b0f0517e6a65b730d4205ec",
+  "base_commit": "657ba0d0d992ecf055865a67ad97b774ca82edb4",
+  "mixed_checks": 29,
+  "descriptor_profiles": 3,
+  "target_build": "not_run_on_this_integration_tree",
+  "guest": "not_run_on_this_integration_tree",
+  "commands": [
+    "python3 tests/resource_profile_integration_host.py --output build/f08_mixed_integration_host",
+    "python3 tests/descriptor_profile_host.py --output build/f08_descriptor_integration_host"
+  ]
+}

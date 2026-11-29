@@ -4,6 +4,7 @@
 #include <pthreadP.h>
 #include <string.h>
 #include "xos_thread_name.h"
+#include "xos/resource_capacity.h"
 
 static pthread_t current = 100;
 
@@ -58,6 +59,12 @@ main (void)
   assert (__pthread_getname_np (101, name, sizeof (name)) == 0);
   assert (strcmp (name, "worker") == 0);
   assert (__xos_thread_name_add (102) == 0);
+  for (unsigned int i = 4; i < XOS_EXTENDED_THREAD_CAPACITY; ++i)
+    {
+      assert (__xos_thread_name_add (1000 + i) == 0);
+      assert (__pthread_getname_np (1000 + i, name, sizeof (name)) == 0);
+      assert (strcmp (name, "worker") == 0);
+    }
   assert (__xos_thread_name_add (103) == EAGAIN);
   assert (__pthread_setname_np (102, "") == 0);
   assert (__pthread_getname_np (102, name, sizeof (name)) == 0);
@@ -72,4 +79,13 @@ main (void)
   assert (__xos_thread_name_add (103) == 0);
   assert (__pthread_getname_np (103, name, sizeof (name)) == 0);
   assert (strcmp (name, "creator") == 0);
+  assert (__xos_thread_name_add (104) == EAGAIN);
+  __xos_thread_name_after_fork (100, 10000);
+  current = 10000;
+  assert (__pthread_getname_np (current, name, sizeof (name)) == 0);
+  assert (strcmp (name, "creator") == 0);
+  assert (__pthread_getname_np (103, name, sizeof (name)) == ESRCH);
+  for (unsigned int i = 1; i < XOS_EXTENDED_THREAD_CAPACITY; ++i)
+    assert (__xos_thread_name_add (20000 + i) == 0);
+  assert (__xos_thread_name_add (30000) == EAGAIN);
 }

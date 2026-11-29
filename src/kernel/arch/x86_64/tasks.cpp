@@ -142,6 +142,7 @@ struct process_record {
     bool threads_enabled;
     bool threads_prepared;
     u32 thread_limit = thread_max_per_process;
+    u64 thread_arena_base = thread_arena_begin;
     u32 primary_thread_slot = system_thread_capacity;
     bool closing;
     u64 exit_owner;
@@ -687,7 +688,10 @@ bool user_range_ok(u64 address, u64 length, bool write) {
                        length <= 0x200000000000ull-address;
     const bool device = address >= device_window_begin && address < device_window_end &&
                         length <= device_window_end - address;
-    if (!low && !arena && !device) { return false; }
+    const u64 worker_end = current->thread_arena_base + u64{current->thread_limit} * thread_slot_bytes;
+    const bool worker = current->threads_enabled && address >= current->thread_arena_base &&
+                        address < worker_end && length <= worker_end - address;
+    if (!low && !arena && !device && !worker) { return false; }
     const u64 first = address & ~(page_size - 1);
     const u64 last = (address + length - 1) & ~(page_size - 1);
     if (write) {
@@ -702,6 +706,22 @@ bool user_range_ok(u64 address, u64 length, bool write) {
         if (!permissions.user) { return false; }
     }
     return true;
+}
+
+i64 query_vm_capacity(const anonymous_vm::request& request, const anonymous_vm::reservations& regions,
+                      bool process_closing) {
+    if (request.version != vm_abi_version || request.size != sizeof(request) ||
+        request.operation != static_cast<u32>(vm_operation::capacity) || request.flags ||
+        request.length != sizeof(vm_capacity_info) || request.alignment || request.protection ||
+        request.reserved0 || request.reserved1 || request.reserved2) return vm_error_invalid;
+    if (process_closing) return vm_error_closing;
+    if ((request.address & 7) || !user_range_ok(request.address, sizeof(vm_capacity_info), true))
+        return vm_error_address;
+    // All destination pages, including COW replacements, are prepared before
+    // the first byte is published. Logical commitment is independent of COW.
+    const auto output = regions.capacity_info();
+    copy_to_user(request.address, &output, sizeof(output));
+    return 0;
 }
 
 
@@ -2158,8 +2178,8 @@ struct vm2_page_transaction {
     u32 operation, protection, pages, cursor, prepared, staged_count;
     bool allocation_pass, rollback_started, trace, staging_reported, publish_reported;
     i64 fail_page, fail_table;
-    u64 staged[4096];
-    u64 committed[4096];
+    u64 staged[anonymous_vm::max_page_batch];
+    u64 committed[anonymous_vm::max_page_batch];
     anonymous_vm::reservations regions;
 };
 object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
@@ -2197,7 +2217,7 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
                 result=anonymous_vm::invalid; return vm_step::failed;
             }
             if (found) {
-                if (tx.staged_count==4096) { result=anonymous_vm::resources; return vm_step::failed; }
+                if (tx.staged_count==anonymous_vm::max_page_batch) { result=anonymous_vm::resources; return vm_step::failed; }
                 tx.committed[tx.staged_count++]=address;
             }
         }
@@ -2322,6 +2342,10 @@ void release_thread_range(thread_record& thread, u64 begin, u64 end) {
             decommit_area_page(thread.process, address);
             if (thread.process->user_pages != 0) { --thread.process->user_pages; }
         }
+        // A completed worker owns no future use of these leaf tables. Keep
+        // populated siblings, but return empty user tables just as VM/device
+        // teardown does; the high arena otherwise retains two PTs per slot.
+        vm_prune_empty_page_tables_in(thread.process->cr3, address);
     }
 }
 
@@ -2490,33 +2514,40 @@ void* thread_syscall(interrupt_frame* frame) {
         if (current->cow1_probe_enabled) { result = thread_error_unsupported; break; }
 #endif
         u32 requested_limit = thread_max_per_process;
-        if (second == thread_profile_configure) {
+        u64 requested_arena = thread_arena_begin;
+        if (second == thread_profile_configure || second == thread_profile_extended) {
             thread_capacity_request request{};
             result = read_thread_request(first, request);
             if (result) break;
-            if (request.reserved || request.limit < thread_max_per_process || request.limit > thread_configurable_max) {
+            const u32 maximum = second == thread_profile_extended ? thread_extended_max : thread_configurable_max;
+            if (request.reserved || request.limit < thread_max_per_process || request.limit > maximum) {
                 result = process_error_invalid; break;
             }
             requested_limit = request.limit;
+            if (second == thread_profile_extended) requested_arena = thread_extended_arena_begin;
         } else if (second == 0) {
             thread_header header{};
             if (!user_range_ok(first, sizeof(header), false)) { result = thread_error_address; break; }
             copy_from_user(&header, first, sizeof(header));
             if (!valid_header(header, sizeof(header))) break;
-            if (current->threads_enabled) requested_limit = current->thread_limit;
+            if (current->threads_enabled) {
+                requested_limit = current->thread_limit;
+                requested_arena = current->thread_arena_base;
+            }
         } else break;
-        if (current->threads_prepared && requested_limit != current->thread_limit) {
+        if (current->threads_prepared && (requested_limit != current->thread_limit || requested_arena != current->thread_arena_base)) {
             result = process_error_state; break;
         }
         if (current->closing || current->exit_cleanup_deadline_ns != 0) { result = process_error_state; break; }
-        if (!current->threads_enabled || requested_limit != current->thread_limit) {
+        if (!current->threads_enabled || requested_limit != current->thread_limit || requested_arena != current->thread_arena_base) {
             // Explicit opt-in: an old ELF with a LOAD in this formerly available
             // interval remains executable but cannot opt into the new profile.
             const bool occupied = process_areas(current).overlaps(
-                thread_arena_begin, thread_arena_begin + u64{requested_limit} * thread_slot_bytes);
+                requested_arena, requested_arena + u64{requested_limit} * thread_slot_bytes);
             if (occupied) { result = thread_error_unsupported; break; }
             current->threads_enabled = true;
             current->thread_limit = requested_limit;
+            current->thread_arena_base = requested_arena;
             auto& main = main_thread(current);
             main.tls_begin = process_tls_begin;
             main.tls_end = process_tls_end;
@@ -2535,7 +2566,7 @@ void* thread_syscall(interrupt_frame* frame) {
             request.tls_bytes > thread_tls_max || (request.flags & ~thread_flag_detached) != 0) {
             result = process_error_invalid; break;
         }
-        bool occupied[thread_configurable_max]{};
+        bool occupied[thread_extended_max]{};
         for (const auto& peer : threads)
             if (peer.process == current && peer.state != thread_state::free) occupied[peer.arena_slot] = true;
         u32 arena_slot = 0;
@@ -2551,7 +2582,7 @@ void* thread_syscall(interrupt_frame* frame) {
         target->state = thread_state::reserved;
         target->detached = (request.flags & thread_flag_detached) != 0;
         const u64 slot = target->arena_slot;
-        const u64 base = thread_arena_begin + slot * thread_slot_bytes;
+        const u64 base = current->thread_arena_base + slot * thread_slot_bytes;
         target->stack_top = base + thread_slot_bytes;
         target->stack_bottom = target->stack_top - request.stack_bytes;
         target->tls_begin = base;
@@ -5737,7 +5768,10 @@ void* process_syscall(interrupt_frame* frame) {
             if (current->closing || current_thread->leaving) { result = process_error_state; break; }
             const bool image_or_heap = second >= process_user_begin && second <= process_user_end - 16;
             const bool anonymous = second >= vm_arena_begin && second <= vm_arena_end - 16;
-            if ((!image_or_heap && !anonymous) || second % 16 != 0 ||
+            const u64 worker_end = current->thread_arena_base + u64{current->thread_limit} * thread_slot_bytes;
+            const bool worker = current->threads_enabled && second >= current->thread_arena_base &&
+                                second <= worker_end - 16;
+            if ((!image_or_heap && !anonymous && !worker) || second % 16 != 0 ||
                 !user_range_ok(second, 16, true)) { break; }
             // Keep the scheduler's saved pointer and active CPU register in sync.
             // The runtime owns the TCB layout and its storage lifetime.
@@ -6170,6 +6204,8 @@ void* process_syscall(interrupt_frame* frame) {
             if (current->threads_enabled) status.flags |= XOS_RESOURCE_THREADS_ENABLED;
             if (current->threads_prepared) status.flags |= XOS_RESOURCE_THREADS_FIXED;
             if (current->closing) status.flags |= XOS_RESOURCE_CLOSING;
+            if (current->threads_enabled && current->thread_arena_base == thread_extended_arena_begin)
+                status.flags |= XOS_RESOURCE_EXTENDED_THREADS;
             status.pid = current->pid;
             status.image_generation = current->image_generation;
             copy_to_user(first, &status, sizeof(status)); result = 0;
@@ -6600,6 +6636,11 @@ void* dispatch_syscall(interrupt_frame* frame) {
         if (frame->rsi || frame->rdx) { result = anonymous_vm::invalid; break; }
         anonymous_vm::request request{};
         copy_from_user(&request, frame->rdi, sizeof(request));
+        if (request.operation == static_cast<u32>(vm_operation::capacity)) {
+            result = query_vm_capacity(request, vm1_probe_regions[slot_index(tasks, current)],
+                                       current->closing || current->continuation.active());
+            break;
+        }
 #if XOS_VM1_PROBE
 #if XOS_COW1_PROBE
         // Private opt-in: never available in ordinary or VM-only images.
@@ -6729,7 +6770,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             auto& regions=vm1_probe_regions[slot];
             if (request.operation!=5 && !regions.contains(request.address,request.length)) { result=-6; break; }
             if (request.operation==5 && pinned_range(current,request.address,request.address+request.length)) { result=-5; break; }
-            if (request.operation!=5 && request.length/page_size>4096) { result=anonymous_vm::resources; break; }
+            if (request.operation!=5 && request.length/page_size>anonymous_vm::max_page_batch) { result=anonymous_vm::resources; break; }
             if (!vm2_page_transactions.ensure(slot)) { result = anonymous_vm::resources; break; }
             auto& tx=vm2_page_transactions[slot];
             tx.owner=current; tx.address=request.address; tx.end=request.address+request.length; tx.scan=tx.address;
@@ -6808,6 +6849,7 @@ void* syscall_entry(interrupt_frame* frame) {
         else if (number == sys_display || number == sys_display_present) error = display_resources;
         else if (number == sys_ipc_v1) error = static_cast<i64>(ipc_v1_error::resources);
         else if (number == sys_device) error = device_resources;
+        else if (number == sys_vm) error = vm_error_resources;
         frame->rax = static_cast<u64>(error);
     }
     caller->output.reset();

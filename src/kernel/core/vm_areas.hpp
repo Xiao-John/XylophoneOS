@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/types.hpp>
+#include <xos/resource_capacity.h>
 
 namespace xos::vma {
 inline constexpr u64 page = 4096;
 inline constexpr u64 user_begin = 0x40000000ull, user_end = u64{1} << 47;
-inline constexpr u32 anonymous_limit = 256, other_limit = 512, area_limit = anonymous_limit + other_limit;
+inline constexpr u32 anonymous_limit = XOS_VMA_ANONYMOUS_CAPACITY;
+inline constexpr u32 other_limit = XOS_VMA_OTHER_CAPACITY, area_limit = anonymous_limit + other_limit;
 enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma };
 struct area {
     u64 begin = 0, end = 0, owner = 0;
@@ -61,6 +63,32 @@ public:
             if (areas_[i].end > begin) return true;
         }
         return false;
+    }
+    // Policy supplies an authorized window. Every owner blocks placement;
+    // a hint is advisory, followed by deterministic first fit in that window.
+    // Zero means invalid input or no space, and never publishes a reservation.
+    u64 find_gap(u64 begin, u64 end, u64 length, u64 alignment, u64 hint = 0) const {
+        if (end <= begin || !valid(begin, end - begin) || !length || length % page ||
+            length > end - begin || alignment < page || alignment > user_end ||
+            (alignment & (alignment - 1))) return 0;
+        auto align = [&](u64 value) -> u64 {
+            if (value < begin || value >= end) return 0;
+            const u64 padding = (alignment - (value & (alignment - 1))) & (alignment - 1);
+            return padding <= end - value && length <= end - value - padding ? value + padding : 0;
+        };
+        if (const u64 preferred = align(hint);
+            preferred && !overlaps(preferred, preferred + length)) return preferred;
+        u64 candidate = align(begin);
+        if (!candidate) return 0;
+        for (u32 i = 0; i < count_; ++i) {
+            const auto& occupied = areas_[i];
+            if (occupied.end <= candidate) continue;
+            if (occupied.begin >= end) break;
+            if (occupied.begin >= candidate && length <= occupied.begin - candidate) return candidate;
+            candidate = align(occupied.end);
+            if (!candidate) return 0;
+        }
+        return candidate;
     }
     bool contains(u64 begin, u64 length, kind type, u64 owner = 0) const {
         if (!valid(begin, length)) return false;

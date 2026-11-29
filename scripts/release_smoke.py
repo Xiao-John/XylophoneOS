@@ -43,7 +43,8 @@ def check_sdk_devkit(sdk, metadata, binding, report):
     for name in ('scripts/xypm_disk_host.cpp', 'src/user/services/fatfs_unicode.cpp',
                  'src/third_party/fatfs/ff.c', 'src/third_party/fatfs/ff.h',
                  'src/third_party/fatfs/ffconf.h', 'src/third_party/fatfs/ff_string.h',
-                 'src/third_party/fatfs/diskio.h', 'src/shared/include/xos/resource_capacity.h'):
+                 'src/third_party/fatfs/diskio.h', 'src/shared/include/xos/resource_capacity.h',
+                 'src/shared/include/xos/resource_profile.h'):
         require((sdk / name).is_file(), 'SDK xypm host source missing: ' + name)
     probe = ('import xos_app, xypm, xypm_format, xypm_image; '
              'print(xypm_image.host_tool())')

@@ -73,6 +73,7 @@ struct native_capacity_runtime {
     static long checked(long result) { return result < 0 ? -saved_errno : result; }
     static long open(const char* p, int f) { return checked(audit_open(p, f, 0666)); }
     static long close(int fd) { return checked(audit_close(fd)); }
+    static long remove(const char* path) { return checked(audit_unlink(path)); }
     static long write(int fd, const void* p, size_t n) { return checked(audit_write(fd, p, n)); }
     static long read(int fd, void* p, size_t n) { return checked(audit_read(fd, p, n)); }
     static long seek(int fd, off_t n) { return checked(audit_lseek(fd, n, SEEK_SET)); }

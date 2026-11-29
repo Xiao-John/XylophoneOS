@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 import shlex
-from resource_capacity_manifest import resource_capacity_manifest_entry
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,7 +47,18 @@ def main():
     parser.add_argument('--resume-cpp', action='store_true', help='reuse an existing private C++ work directory')
     parser.add_argument('--cpp', action='store_true')
     parser.add_argument('--jobs', type=int, default=8, help='positive parallel build job count (default: 8)')
+    parser.add_argument('--descriptor-capacity', type=int,
+                        help='compile and export a matching 32..512 FD profile (multiple of 32)')
+    parser.add_argument('--vma-anonymous-capacity', type=int)
+    parser.add_argument('--vma-other-capacity', type=int)
     args = parser.parse_args()
+    resource_options = {'descriptor_capacity': args.descriptor_capacity,
+                        'vma_anonymous_capacity': args.vma_anonymous_capacity,
+                        'vma_other_capacity': args.vma_other_capacity}
+    try:
+        resource_policy = resource_capacity_manifest_entry(**resource_options)
+    except ValueError as error:
+        parser.error(str(error))
     if args.resume_cpp and not args.cpp:
         parser.error('--resume-cpp requires --cpp')
     if args.cpp_work_dir != ROOT / '.cache/xos_seed/threading_cpp' and args.cpp_work_dir.exists() and not args.resume_cpp:
@@ -145,6 +156,7 @@ def main():
         archive_manifests[copied.relative_to(output).as_posix()] = sha(copied)
     for folder in ['src/shared/include/xos', 'src/user/include/xos']:
         shutil.copytree(ROOT / folder, output / 'include/xos', dirs_exist_ok=True)
+    write_resource_profile(output / 'include', **resource_options)
     for header in (ROOT / 'src/user/include').glob('*.h'):
         shutil.copyfile(header, output / 'include' / header.name)
     shutil.copytree(ROOT / 'src/user/include/sys', output / 'include/sys', dirs_exist_ok=True)
@@ -377,11 +389,11 @@ def main():
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
-               'resource_capacity': resource_capacity_manifest_entry(),
+               'resource_capacity': resource_policy,
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},
                    'startup_versions': [1,2,3], 'exec_image_abi': 3, 'exec_marker': '.xos.exec',
-                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_capacity_manifest_entry()['descriptors'],
+                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_policy['descriptors'],
                    'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True,
                    'pipe_wait_deadline': 'implemented_unqualified',
                    'pipe_status_query': {'syscall': 54, 'mode': 1 << 63, 'version': 1,

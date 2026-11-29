@@ -10,6 +10,7 @@ import shutil
 import subprocess
 
 from glibc_g1_probe import clean_build_environment, tool_identity
+from resource_capacity_manifest import copy_resource_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ('src/ports/glibc/terminal_support.cpp', 'src/user/sdk/terminal_client.cpp',
@@ -35,6 +36,7 @@ def input_paths():
     paths += list((ROOT / 'src/user/loader').rglob('*.hpp'))
     paths += list((ROOT / 'src/ports/glibc/sysdeps/xos').rglob('*.h'))
     paths += [Path(__file__).resolve(), ROOT / 'scripts/glibc_g1_probe.py',
+              ROOT / 'scripts/resource_capacity_manifest.py',
               ROOT / 'LICENSE', ROOT / 'licenses/mit_legacy.txt']
     return sorted(set(paths))
 
@@ -92,6 +94,10 @@ def main():
                 if target.exists() and target.read_bytes() != path.read_bytes():
                     raise RuntimeError('conflicting native header: ' + str(target))
                 shutil.copyfile(path, target)
+        # The native adapter keeps the SDK's complete FD/VMA policy when its
+        # private include root otherwise contains the source default header.
+        profile = copy_resource_profile(sdk / 'usr/include', private_headers.parent)
+        report['resource_profile_sha256'] = sha(profile)
         flags = [tools['x86_64-elf-g++']['path'], '--sysroot=' + str(sdk),
                  '-std=gnu++20', '-O2', '-g', '-mno-red-zone', '-fno-pie',
                  '-fno-omit-frame-pointer', '-ffreestanding', '-fno-builtin',

@@ -13,6 +13,7 @@
 | 进程完成记录 | 128 | 独立拥有的页；只有 wait 消费或原有父退出路径清空后回收 |
 | 旧线程 profile | 每进程 4 | 保留已有 ELF/sys52 mode 0 行为 |
 | 显式线程 profile | 每进程 4–32 | sys52 mode 1；包含初始线程、预留和未回收 joinable 线程 |
+| 显式高地址线程 profile | 每进程 4–128 | sys52 mode 2；主线程仍在原位，worker 使用独立高地址 arena |
 | native/glibc FD 和本地 open-description | 每进程各 256 | 初始 32 槽无需分配；后续按 32 槽增长，地址不移动 |
 | glibc 本地 socket 路由 | 每进程 32 | 独立于 FD 预算；`dup` 共享路由并占一个新的 FD |
 | Files 会话与 handle | 64 会话，每会话 256 handle | 仍按认证 PID、会话 generation、独立 handle 检查 |
@@ -20,7 +21,18 @@
 | Files inode 对象/FatFs 锁 | 全局各 256 | 不同路径的独立 inode 消耗锁；同一 inode 的独立 open 共享 inode 缓存 |
 
 构建策略宏允许进程 8–256、全局线程 32–1024、FD 32–512（32 的倍数）。
-必须成套构建内核、服务与 SDK；发行清单记录该构建使用的共享头默认值。
+`build.py`、`build_threading_sdk.py` 和 `build_glibc_sdk.py` 提供显式
+`--descriptor-capacity N`（32–512、32 的倍数），默认仍为 256。生成的
+`xos/resource_profile.h` 在 kernel、Files、native/newlib/glibc 编译和 SDK 导出中
+选择同一容量；清单记录实际选择并纳入构建身份。512 配置同步提供 512 个 Files
+inode/FatFs 锁，不会先撞上隐藏的 256 inode 上限。共享 GNU runtime 从输入 C SDK
+清单取得同一策略，不一致即拒绝。必须成套构建、部署内核、服务与 SDK。
+与 F07 同时选择的 `--vma-anonymous-capacity` 和 `--vma-other-capacity` 必须
+沿相同入口透传。资源 helper 的首个位置参数继续表示 FD，VMA 参数按名字传递。
+共享 GNU runtime 验证完整 FD/VMA 清单与已安装 profile 的字节一致，再分别用于
+GNU 源码和 native PIC 私有头；静态 terminal adapter 也保留安装的完整 profile。
+缺少完整策略或 profile 的旧 SDK 必须重建，不会推测成默认值。生成器本身纳入
+这些构建的输入摘要，任何一项宏与 SDK 冲突时均在编译期拒绝。
 外部单独改编译宏不是对已安装发行包的运行时调参，也不能沿用旧资格。
 Files 的独立 inode 预算、全局 8 个 pipe、每进程 16 个 native pipe 引用，以及
 IPC/设备各自的预算继续存在。扩大 FD 不产生这些资源的额外授权或配额。
@@ -66,7 +78,8 @@ native 使用 `sdk::query_resource_limits`；glibc 使用 `<xos/resource.h>` 的
 不返回其他进程、系统剩余额度或任意目标的状态，不授予创建权限、不预留资源。
 进程未启用线程时 `process_threads=1`；启用后的有效上限包含主线程、reserved
 和尚待回收的结果。`flags` 的 1/2/4 分别表示已启用线程、首次 worker 预留后配置
-固定、进程关闭中。进程树累计预算仍从 sys87 mode 5 查询并继续限制准入。
+固定、进程关闭中；位 8 表示显式 mode 2 高地址 profile。进程树累计预算仍从
+sys87 mode 5 查询并继续限制准入。
 
 该结果来自运行内核，不把独立 SDK 的编译默认值冒充当前系统值。格式、保留位、
 第三参数或输出地址错误返回 `process_error_invalid`，输出保持原样；使用现有
@@ -114,6 +127,60 @@ glibc 的 name/attribute registry、online DTV retirement 和 sleep ticket 表�
 显式 profile，避免 pthread 的伴随资源仍卡在旧 4 槽。GNU pthread/TLS 生命周期和
 legacy profile 未改变；此变更不把机制 API 声明为普通单线程 libc 的线程安全承诺。
 
+## sys52 mode 2：显式 128 线程高地址 profile
+
+`sys_thread_profile(&request, 2, 0)` 复用上面的 24 字节 v1 请求，`limit` 为
+4–128，包含主线程、reserved 和未消费的 joinable 结果。mode 0 的默认 4、
+mode 1 的 4–32 和原低地址 arena 全部保留；新程序使用
+`xos::thread::configure_extended(limit)` 或 glibc `<xos/thread.h>` 的
+`xos_thread_configure_extended(limit)` 显式选择。旧内核拒绝未知 mode，包装器
+直接返回该错误。首次 worker 成功预留前可切换；之后固定 **limit 与 arena**，
+重复相同选择幂等，mode 0 不会覆盖已选配置。失败不改变之前的配置。
+
+高地址区为 `[0x220000000000, 0x220000000000 + limit * 4 MiB)`；最大区间
+512 MiB，低于 x86-64 用户 canonical 上界。它与 16–32 TiB 匿名 VM、33 TiB
+设备窗口、低地址 ELF/堆/主栈/TLS 分离。目录保留 slot 0 给主线程身份，主线程
+映射不移动；worker 使用 slot 1–127。若把原低区直接扩大到 128 槽，会进入原
+主栈边界，所以本扩展采用独立地址选择，不放宽旧 mode 的范围。
+
+每个 worker 仍独立拥有 TLS、不可执行栈、不可映射的 guard gap 和内核栈，
+按需分配，最大栈 2 MiB、最小 64 KiB，沿用原用户页与进程树预算。高地址
+user-copy 和当前 TLS pointer 安装只在该进程选中对应 arena 后接受，并继续
+核对真实 PTE 权限；未分配 slot 和 guard 不因地址在 arena 内就变成可访问。
+127 workers 的 TLS/guard/stack 共 381 条非匿名 VMA，受统一目录预算约束。
+128 是线程准入上限，不保证所有线程同时用最大栈仍满足共享 256 MiB 用户页预算。
+
+glibc 的 name/attribute、online DTV retirement、sleep ticket 伴随目录覆盖 128
+条记录。GNU pthread 创建、join、detach、TLS/TSD 清理与名称查询继续使用真实
+单调 TID，回收后旧 TID 不得访问已释放 TCB。online DTV 只从非 leaving 线程
+排空，reserve/cancel/retire/drain 的所有权顺序不变。`pthread_cancel` 仍明确
+返回 `ENOTSUP`；native 未启动 reservation abort、整个受控进程 cancel，以及
+sleep ticket interrupt 是各自已有的独立操作，不宣称 POSIX 线程取消已实现。
+
+`tests/task_capacity_host.py` 增加 127 workers 同时预留、high TLS/stack/guard、
+超限输出保持、profile 冻结、旧 TID 拒绝、精确页/VMA 回收。真实页表
+`kernel_copyout_host_test.py` 检查高地址 copyin/copyout、profile gate、guard 和
+跨界拒绝。GNU name、DTV retirement 与 sleep ticket host fixtures 验证目录
+满 128、耗尽和复用；DTV 与 sleep 路径同时运行 ASan/UBSan。
+
+原生客体构建器的 `--thread-limit 128` 选择 mode 2，并在 receipt 和最终系统
+binding 中记录选择。探针执行 127 个 TLS workers 的 join/detach、reservation
+abort、实际 guard page fault，以及带 128 条活线程的子进程强制取消；父进程
+检查终态、旧身份与精确资源回收。`tests/extended_threads_guest.py` 使用匹配
+静态 GNU SDK 执行 128 pthread 的 join、detach、127 个同时 sleep ticket 中断、
+TLS/TSD/name/stack 属性和 EAGAIN 原子性，并重跑旧 4 线程 guest。共享在线 GNU
+128 线程组合、SMP、长时间压力和实机必须分别给出证据，不能由 host 或静态
+GNU 结果推定通过。公开 host 记录见
+[F06 容量证据](../reports/f06_extended_threads_host_20261129/README.md)。
+首次真实客体揭示空worker页表留存后，thread teardown增加既有空页表裁剪；
+只有不再含有效子项的owned用户表可释放。真实PTE检查包括共享上级表的其他
+worker/image/anon映射、COW引用与guard ledger，见
+[回收修复证据](../reports/f06_thread_reclaim_host_20261129/README.md)。
+修复后的 [native真实客体](../reports/f06_native_threads_20261129/README.md) 与
+[静态GNU128线程客体](../reports/f06_pthread_threads_20261129/README.md) 分别
+绑定独立源码/SDK/镜像和运行结果；首次失败保留，未将共享在线GNU/SMP/实机
+未运行范围写成通过。
+
 ## FD 增长、失败与交接
 
 FD 槽引用本地 open-description，描述符号为完整 int，引用计数为 u32。
@@ -131,9 +198,11 @@ startup v3 沿用已有 24 字节描述项及 u32 fd/object；接收端和 loade
 后的 path/description 数组压入 128 KiB 用户栈。startup 总区仍 16 KiB，参数与描述
 项共享该有限空间，超出返回现有错误。
 
-newlib `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOFILE)`
-使用实际 FD 表上限；glibc `sysconf` 与 `setrlimit` 仍未实现。glibc overlay 中容量头与共享头必须逐字
-一致，避免独立准备 glibc 源码时漏掉系统策略依赖。
+newlib 与 glibc `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 和
+`getrlimit(RLIMIT_NOFILE)` 使用实际 FD 表上限。glibc 补丁只把 `_SC_OPEN_MAX`
+转到既有 `__getdtablesize`，保留其它 generic `sysconf` 行为；`setrlimit` 仍未
+提供运行时改额。glibc overlay 中容量头与共享头保持一致，生成的 profile 明确随
+安装 SDK 导出，避免独立准备 glibc 源码时漏掉系统策略依赖。
 
 ## 验证与边界
 
@@ -144,12 +213,13 @@ newlib `sysconf(_SC_OPEN_MAX)`、glibc `getdtablesize` 与 `getrlimit(RLIMIT_NOF
 COW 输出事务验证 tasklist 跨页 OOM、只读尾页和成功完整复制。它们不替代 guest。
 
 `tests/file_identity_host.py` 与 `tests/glibc_g3_files_host.py` 都连接真实运行库、Files
-和 FatFs，验证 48 个不同 inode 同时 open/read/write/close、最高 FD、CLOEXEC、共享
+和 FatFs，默认配置验证 48 个、512 配置验证 508 个不同 inode 同时 open/read/write/close、最高 FD、CLOEXEC、共享
 offset、FD 耗尽后内容不变、对象增长失败先于 O_TRUNC，以及回收后复用。
 
 原生入口：先构建当前整合系统 SDK，再运行 `scripts/build_task_capacity_probe.py`
 生成带完整 source/SDK/ELF binding 的独立 supervisor 目录；传给已有
 `build.py --dynamic-terminal-supervisor` 显式入口。该 scope 是
 `explicit_task_capacity_supervisor_v1`，没有动态闭包/approved roots，也不借用 terminal
-资格。实际运行 12 个 spin 子进程与 31 个 TLS worker、独立文件和回收复用，末行
+资格。默认实际运行 12 个 spin 子进程与 31 个 TLS worker，显式 128 profile
+运行 127 个 worker；两者均覆盖独立文件和回收复用，末行
 `CAPACITY_ALL_PASS`。最终集成 guest 证据由对应整合提交单独记录，未运行不记通过。

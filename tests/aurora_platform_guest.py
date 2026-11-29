@@ -9,7 +9,7 @@ from make_work_disk import create_fat32
 from work_disk import transfer
 from task_smoke import send_bytes,pump
 from process_smoke import command,resources
-from graphics_guest import start_graphics, stop_graphics
+from graphics_guest import start_graphics, stop_graphics, ungranted_gui
 p=argparse.ArgumentParser()
 for n in ('image','target','output'):p.add_argument('--'+n,type=Path,required=True)
 p.add_argument('--apps',type=Path)
@@ -80,7 +80,7 @@ try:
   service, compositor = start_graphics(g);active=resources(g)
   report['resources']={'idle_baseline':base,'display_active':active}
   def launch(name,args='',ready=None):
-   b=len(g.output);send_bytes(g,f'exec-file /bin/{name}.elf {args}\r'.encode());g.expect(ready or (name.upper()+'_READY').encode(),start=b,timeout=90);pump(g,.4);return b
+   b=len(g.output);send_bytes(g,f'interactium-run /bin/{name}.elf {args}\r'.encode());g.expect(ready or (name.upper()+'_READY').encode(),start=b,timeout=90);pump(g,.4);return b
   def finish(b):stroke('esc');g.expect(b'kind=exited code=0',start=b,timeout=40);g.expect_supervisor(start=b);assert resources(g)==active
   if a.case=='render':
    for i,mode in enumerate(['high','balanced','low','safe','off','budget','opaque','balanced','opaque','balanced','opaque']):
@@ -103,7 +103,7 @@ try:
    assert next(x for x in report['runs'] if x['mode']=='budget')['cache_bytes']==0
    mark('budget_denial_safe_fallback_no_cache_rebuild_on_typing')
   elif a.case=='semantic':
-   b=len(g.output);send_bytes(g,b'exec-file /bin/semantics.elf\r')
+   b=len(g.output);send_bytes(g,b'interactium-run /bin/semantics.elf\r')
    marker=g.expect_any((b'SEMANTIC_READY',b'kind=exited code=1',b'kind=faulted',b'kind=killed'),start=b,timeout=90)
    if marker!=b'SEMANTIC_READY':raise AssertionError('semantic guest failed before readiness: '+repr(bytes(g.output)[b:]))
    pump(g,.4);data=bytes(g.output)[b:]
@@ -119,12 +119,11 @@ try:
    result=latest(b'SSG_AGENT_RESULT',sb);assert any(n.get('nativeName')=='draft-title' and n.get('text')=='mock-agent-verified' for n in result['nodes'])
    shot('semantic-authorized-local-result');mark('query_propose_explicit_fixture_authorize_execute_verify');finish(b);report['resources']['after_xsh_semantics']=resources(g);mark('semantic_app_exact_resource_return')
    if a.dash:
-    start=len(g.output);send_bytes(g,b'exec-driver /bin/dash /semantic-dash.sh\r');g.expect(b'SEMANTIC_READY',start=start,timeout=90);pump(g,.4)
-    data=bytes(g.output)[start:];dash_checks=re.findall(rb'SEMANTIC_CHECK ([^\r\n]+)=PASS',data)
-    assert len(dash_checks)>=19 and b'=FAIL' not in data
-    stroke('esc');g.expect(b'kind=exited code=0',start=start,timeout=40);g.expect_supervisor(start=start);assert resources(g)==active;report['resources']['after_dash_semantics']=resources(g)
-    report['dash_checks']=[name.decode() for name in dash_checks];mark('dash_semantics_lifecycle_and_resource_return',native_checks=len(dash_checks))
-   restart=len(g.output);send_bytes(g,b'spawn-file /bin/semantics.elf\r');g.expect(b'SEMANTIC_READY',start=restart,timeout=90);pump(g,.4)
+    refused=ungranted_gui(g,'exec-driver /bin/dash /semantic-dash.sh')
+    status=re.search(rb'SEMANTIC_DASH_STATUS:(\d+)',refused);assert status and int(status[1])!=0
+    assert b'SEMANTIC_READY' not in refused and resources(g)==active
+    report['resources']['after_dash_refusal']=resources(g);mark('dash_gui_without_private_control_denied')
+   restart=len(g.output);send_bytes(g,b'interactium-run --background /bin/semantics.elf\r');g.expect(b'SEMANTIC_READY',start=restart,timeout=90);pump(g,.4)
    pid=int(re.search(rb'\[loader\] started pid=(\d+)',bytes(g.output)[restart:])[1])
    click_xy(*point(rb'SEMANTIC_POINT name=proposal xy=(\d+),(\d+)'));type_text(proposal)
    sb=len(g.output);click_xy(*point(rb'SEMANTIC_POINT name=authorize xy=(\d+),(\d+)'));g.expect(b'SEMANTIC_REJECT WRONG_SCOPE',start=sb)
@@ -176,7 +175,11 @@ try:
    shot('browser-dom-reload');finish(b);mark('browser_ssg_exit_exact_resources')
   else:
    assert a.dash
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/dash /check.sh\r');g.expect(b'DESKTOP_READY',start=b,timeout=90);chord('ctrl','q');g.expect(b'DESKTOP_DASH_STATUS:0',start=b);g.expect(b'SEMANTIC_READY',start=b,timeout=90);stroke('esc');g.expect(b'SEMANTIC_DASH_STATUS:0',start=b);g.expect(b'GAP_DASH_STATUS:0',start=b);g.expect(b'SESSION_START_FAILED error=-1',start=b);g.expect(b'SESSION_DASH_STATUS:1',start=b);g.expect_supervisor(start=b,timeout=40);assert resources(g)==active;mark('dash_real_desktop_and_semantic_elf_lifecycle')
+   refused=ungranted_gui(g,'exec-driver /bin/dash /check.sh',expected_failures=2)
+   for marker in (b'DESKTOP_DASH_STATUS',b'SEMANTIC_DASH_STATUS'):
+    status=re.search(marker+rb':(\d+)',refused);assert status and int(status[1])!=0
+   assert b'GAP_DASH_STATUS:0' in refused and b'SESSION_ADMISSION_DENIED' in refused and b'SESSION_DASH_STATUS:5' in refused
+   assert b'SEMANTIC_READY' not in refused and resources(g)==active;mark('dash_gui_and_ungranted_session_denied_headless_gap_preserved')
   stop_graphics(g, service, compositor);assert resources(g)==base;report['resources']['after_cleanup']=resources(g);command(g,'sync',b'[files] sync=ok');mark('serial_file_service_and_resource_baseline');report['status']='PASSED'
 except Exception as error:report['error']=repr(error);raise
 finally:

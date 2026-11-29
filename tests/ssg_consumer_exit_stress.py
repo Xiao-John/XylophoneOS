@@ -69,7 +69,7 @@ def main():
             active = resources(guest)
             for index in range(args.rounds):
                 begin = len(guest.output)
-                send_bytes(guest, b'exec-driver /bin/session.elf /web/ssg.html snapshot --browser content\r')
+                send_bytes(guest, b'interactium-session /bin/session.elf /web/ssg.html snapshot --browser content\r')
                 guest.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=1', start=begin, timeout=100)
                 guest.expect(b'BROWSER_READY', start=begin, timeout=60)
                 result = response(bytes(guest.output)[begin:])

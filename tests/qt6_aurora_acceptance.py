@@ -21,7 +21,7 @@ try:
   disk=Path(tmp)/'work.img';create_fat32(disk,512);transfer(disk,'mkdir','/bin');transfer(disk,'import','/bin/aurora.elf',a.payload)
   g=Guest(a.image.resolve(),str(out.relative_to(ROOT/'build'))+'/guest',work_disk=disk);report['qemu_command']=g.command
   g.expect(b'xos64> ',timeout=40);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.3);service, compositor = start_graphics(g);base=resources(g)
-  b=len(g.output);send_bytes(g,b'exec-file /bin/aurora.elf\r');g.expect(b'AURORA_SHOWCASE_READY',start=b,timeout=90);pump(g,.2)
+  b=len(g.output);send_bytes(g,b'interactium-run /bin/aurora.elf\r');g.expect(b'AURORA_SHOWCASE_READY',start=b,timeout=90);pump(g,.2)
   def shot(name):
    g.qmp('screendump',{'filename':str(out/(name+'.ppm'))})
    from PIL import Image

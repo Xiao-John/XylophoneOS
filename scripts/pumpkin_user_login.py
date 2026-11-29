@@ -23,7 +23,7 @@ import time
 from make_work_disk import create_fat32
 from pumpkin_generation_authority import generation_authority, generation_error, generation_mark, publish_result
 from pumpkin_generation_provider import developer_realm, encode_mark, load_profile, provider_client, require_uid
-from run_qemu import qemu_command
+from run_qemu import QmpPipe, pipe_qmp_command, qemu_command
 
 
 realm = developer_realm
@@ -491,6 +491,9 @@ class private_vm:
 
 
 def quit_qmp(path):
+    if os.environ.get('XOS_QMP_TRANSPORT', 'unix') == 'pipe':
+        pipe_qmp_command(path, 'quit')
+        return
     def reply(stream, key):
         for _ in range(16):
             entry = json.loads(stream.readline(65536))
@@ -580,15 +583,23 @@ def boot(system, state, command, authority, previous, path, stored, account, sel
          *, first_account=False, installation_realm=realm, expected_iso_sha256=None):
     with tempfile.TemporaryDirectory(prefix="pumpkin_user_") as private, ExitStack() as close_wallet:
         monitor = Path(private) / "qmp"
+        transport = os.environ.get('XOS_QMP_TRANSPORT', 'unix')
+        require(transport in ('unix', 'pipe'), 'XOS_QMP_TRANSPORT must be unix or pipe')
+        if transport == 'pipe':
+            pipe = QmpPipe(monitor)
+            close_wallet.callback(pipe.close)
         drive = str(state / "work.img").replace(",", ",,")
         image = system / "xos-install.iso"
         descriptors = ()
         if expected_iso_sha256 is not None:
             image, pinned = close_wallet.enter_context(sealed_login_image(image, expected_iso_sha256))
             descriptors = (pinned,)
-        vm = private_vm(qemu_command(image, iso=True, work_disk=drive, qmp=monitor, display=display),
+        vm = private_vm(qemu_command(image, iso=True, work_disk=drive, qmp=monitor,
+                                    qmp_transport=transport, display=display),
                         pass_fds=descriptors)
         try:
+            if transport == 'pipe':
+                monitor.touch(exist_ok=False)
             vm.scan_boot(b"xos64> ")
             vm.send(b"run\r")
             marker = header.pack(b"PKA1", 1, ready, 0, 0)

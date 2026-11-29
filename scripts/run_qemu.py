@@ -3,13 +3,146 @@
 """Run XOS on the one supported virtual machine configuration."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
+import select
+import stat
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 MACHINE = "pc-i440fx-10.0"
+
+
+class QmpPipe:
+    """Private local FIFOs for runners without Unix-domain sockets."""
+    def __init__(self, prefix, *, create=True):
+        prefix = str(prefix)
+        self.read_fd = self.write_fd = None
+        self.buffer = bytearray()
+        try:
+            if create:
+                for suffix in ('.in', '.out'):
+                    os.mkfifo(prefix + suffix, 0o600)
+            # RDWR keeps the private endpoints open while QEMU starts. All
+            # protocol I/O remains bounded even when it exits before greeting.
+            self.read_fd = os.open(prefix + '.out', os.O_RDWR | os.O_NONBLOCK | os.O_NOFOLLOW)
+            self.write_fd = os.open(prefix + '.in', os.O_RDWR | os.O_NONBLOCK | os.O_NOFOLLOW)
+            if any(not stat.S_ISFIFO(os.fstat(fd).st_mode) for fd in (self.read_fd, self.write_fd)):
+                raise ValueError('QMP pipe endpoints must be FIFOs')
+        except BaseException:
+            self.close()
+            raise
+
+    def readline(self, *, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic() + 5
+        while b'\n' not in self.buffer:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([self.read_fd], [], [], remaining)[0]:
+                raise TimeoutError('QMP pipe response timed out')
+            data = os.read(self.read_fd, 4096)
+            if not data:
+                raise EOFError('QMP pipe closed')
+            self.buffer.extend(data)
+            if len(self.buffer) > 65536:
+                raise ValueError('QMP pipe response exceeds 64 KiB')
+        end = self.buffer.index(b'\n') + 1
+        value = bytes(self.buffer[:end])
+        del self.buffer[:end]
+        return value
+
+    def write(self, data, *, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic() + 5
+        offset = 0
+        while offset < len(data):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([], [self.write_fd], [], remaining)[1]:
+                raise TimeoutError('QMP pipe request timed out')
+            try:
+                offset += os.write(self.write_fd, data[offset:])
+            except BlockingIOError:
+                continue
+        return offset
+
+    def close(self):
+        for name in ('read_fd', 'write_fd'):
+            fd = getattr(self, name)
+            if fd is not None:
+                os.close(fd)
+                setattr(self, name, None)
+
+
+def pipe_qmp_command(prefix, execute, arguments=None, *, timeout=8):
+    """One bounded command on a private, shared Pumpkin monitor connection.
+
+    A pipe has one greeting for its lifetime. Observers and the operator's final
+    quit therefore share negotiation state and serialize complete exchanges.
+    The creator keeps a QmpPipe open until QEMU exits; each caller only attaches.
+    Guest's single-owner QMP connection continues to negotiate itself.
+    """
+    import fcntl
+
+    prefix = str(prefix)
+    deadline = time.monotonic() + timeout
+    marker = b'xos-qmp-pipe-v1\n'
+    lock = os.open(prefix + '.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(lock, 'r+b', buffering=0):
+        if not stat.S_ISREG(os.fstat(lock).st_mode):
+            raise ValueError('QMP pipe lock must be a regular file')
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('QMP pipe monitor is busy')
+                time.sleep(min(remaining, 0.01))
+        pipe = QmpPipe(prefix, create=False)
+        try:
+            identity = f'{os.getpid()}-{time.monotonic_ns()}'
+
+            def request(name, identifier, parameters=None):
+                packet = {'execute': name, 'id': identifier}
+                if parameters is not None:
+                    packet['arguments'] = parameters
+                pipe.write(json.dumps(packet).encode() + b'\n', deadline=deadline)
+                for _ in range(16):
+                    response = json.loads(pipe.readline(deadline=deadline))
+                    if not isinstance(response, dict):
+                        raise ValueError('Invalid QMP pipe response')
+                    if response.get('id') != identifier:
+                        continue
+                    if 'error' in response:
+                        raise AssertionError(response)
+                    if 'return' in response:
+                        return response['return']
+                raise ValueError('QMP pipe response bound exceeded')
+
+            try:
+                negotiated = os.open(prefix + '.negotiated', os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            except FileNotFoundError:
+                greeting = json.loads(pipe.readline(deadline=deadline))
+                if not isinstance(greeting, dict) or 'QMP' not in greeting:
+                    raise ValueError('Invalid QMP pipe greeting')
+                request('qmp_capabilities', identity + '-capabilities')
+                negotiated = os.open(prefix + '.negotiated',
+                                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(negotiated, 'wb') as output:
+                    output.write(marker)
+            else:
+                with os.fdopen(negotiated, 'rb') as state:
+                    if not stat.S_ISREG(os.fstat(negotiated).st_mode):
+                        raise ValueError('QMP pipe negotiation state must be a regular file')
+                    if state.read(len(marker) + 1) != marker:
+                        raise ValueError('Invalid QMP pipe negotiation state')
+            return request(execute, identity, arguments)
+        finally:
+            pipe.close()
 
 
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,

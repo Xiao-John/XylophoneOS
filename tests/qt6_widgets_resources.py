@@ -22,9 +22,9 @@ try:
   g=Guest(a.image.resolve(),str(out.relative_to(ROOT/'build'))+'/guest',work_disk=disk);report['qemu_command']=g.command;g.expect(b'xos64> ',timeout=40);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.3);base=resources(g)
   service, compositor = start_graphics(g);with_service=resources(g)
   for mode,marker in [('oom',b'WIDGETS_OOM_NULL'),('quota',b'input thread resource allocation failed'),('fault',b'kind=faulted')]:
-   result=command(g,'exec-file /bin/resources.elf '+mode,b'kind=faulted' if mode=='fault' else b'kind=exited',timeout=90);assert marker in result,result[-1800:];assert resources(g)==with_service;report['checks'].append({'name':mode,'status':'PASSED','resources':with_service})
+   result=command(g,'interactium-run /bin/resources.elf '+mode,b'kind=faulted' if mode=='fault' else b'kind=exited',timeout=90);assert marker in result,result[-1800:];assert resources(g)==with_service;report['checks'].append({'name':mode,'status':'PASSED','resources':with_service})
   stop_graphics(g, service, compositor);assert resources(g)==base
-  service, compositor = start_graphics(g, fault_present=True);result=command(g,'exec-file /bin/resources.elf oom',b'kind=exited',timeout=90)
+  service, compositor = start_graphics(g, fault_present=True);result=command(g,'interactium-run /bin/resources.elf oom',b'kind=exited',timeout=90)
   stage=check_first_present_fault(result)
   command(g,f'wait {service}',b'kind=faulted');reap_compositor(g,compositor);assert resources(g)==base;report['checks'].append({'name':'first_compositor_present_fault','status':'PASSED','client_failure_stage':stage,'resources':base});report['status']='PASSED'
 except Exception as e:report['error']=str(e);raise

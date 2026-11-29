@@ -138,7 +138,7 @@ def main():
             if not (a.default_denied or a.ordinary_default_denied):
                 if not a.browser_denied: mode += ' --browser-text'
                 if not a.notes_denied: mode += ' --notes-text'
-            send_bytes(guest, ('exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt' + mode + '\r').encode())
+            send_bytes(guest, ('interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt' + mode + '\r').encode())
             guest.expect(b'P3B_BOTH_STARTED', start=start, timeout=150)
             if a.case not in ('baseline', 'notes-timeout', 'notes-truncated', 'notes-cancel', 'pipe-isolation'):
                 marker = (b'P3B_BROWSER_EXIT_READY' if a.case == 'browser-exit' else

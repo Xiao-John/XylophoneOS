@@ -123,21 +123,25 @@ At the serial console:
 
 ```text
 run
-display-start
-exec-driver /bin/session.elf
+interactium-start
+interactium-session /bin/session.elf
 ```
 
-`exec-driver` is the existing explicit bounded child-spawn grant entry; its name
-does not grant MMIO/DMA/device access. The ordinary session parent starts the
-desktop without child-spawn authority. App selection returns a bounded request
+`interactium-session` explicitly grants this non-GUI launcher the existing bounded
+child-spawn authority and a private compositor-management pair. The launcher
+registers each building GUI child's PID/image generation before it runs. GUI
+children receive neither the management pair nor child-spawn authority. This
+entry grants no MMIO/DMA/device access. App selection returns a bounded request
 through normal exit status; the parent validates its whitelist, waits for the
 desktop to release its Surface, launches the selected independent application,
 waits and restores the desktop. No application-specific kernel operation exists.
 Unprivileged startup without that explicit grant fails honestly.
 
-Direct `exec-file /usr/bin/mobius.elf` is a preview. It can exercise native settings
+Direct `interactium-run /usr/bin/mobius.elf` is a preview. It can exercise native settings
 and controls, but app launch explains that a session parent is needed.
 Settings are session/process local. A real live settings broker is not implemented.
+Ordinary exec and Dash launches have no desktop admission and are explicit refusal
+controls in the guest tests. See the [admission contract](../../../docs/contracts/desktop_admission.md).
 Shell appearance is retained across child launches; legacy Notes/Browser still
 use their existing E17 dark shells rather than claiming full G3 theme migration.
 

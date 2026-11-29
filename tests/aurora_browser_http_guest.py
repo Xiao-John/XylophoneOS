@@ -213,7 +213,7 @@ def main():
             url = "http://" + authority + page_path
             for cycle in range(3):
                 begin = len(guest.output)
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {url}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {url}\r".encode())
                 guest.expect(b"BROWSER_LOADED path=" + url.encode(), start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
                 for name, digest in report["challenge_sha256"].items():
@@ -240,7 +240,7 @@ def main():
             for target in denied_styles:
                 begin = len(guest.output)
                 candidate = "http://" + authority + target
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
                 guest.expect(b"BROWSER_RESOURCE_REJECT css", start=begin, timeout=90)
                 guest.expect(b"Page error: Stylesheet rejected", start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
@@ -251,7 +251,7 @@ def main():
             for target, (_, _, marker) in error_pages.items():
                 begin = len(guest.output)
                 candidate = "http://" + authority + target
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
                 guest.expect(marker, start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
                 exit_browser(guest, begin, baseline)

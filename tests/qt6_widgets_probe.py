@@ -27,7 +27,7 @@ try:
   g.expect(b'xos64> ',timeout=45);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1)
   service, compositor = start_graphics(g)
   report['baseline']=resources(g)
-  b=len(g.output);send_bytes(g,b'exec-file /bin/probe.elf\r')
+  b=len(g.output);send_bytes(g,b'interactium-run /bin/probe.elf\r')
   g.expect(b'QT_WIDGETS_READY',start=b,timeout=90)
   def key(k,down):g.qmp('input-send-event',{'events':[{'type':'key','data':{'down':down,'key':{'type':'qcode','data':k}}}]})
   key('a',True);key('a',False);g.expect(b'QT_WIDGETS_TEXT',start=b);pump(g,.3)
@@ -37,7 +37,7 @@ try:
   # Kill via the retained serial supervisor; following run verifies normal teardown.
   # foreground execution can be cancelled via existing Ctrl+C serial mechanism.
   key('esc',True);key('esc',False);g.expect(b'kind=exited code=0',start=b,timeout=15);g.expect_supervisor(start=b)
-  result=command(g,'exec-file /bin/probe.elf auto',b'kind=exited code=0',timeout=90)
+  result=command(g,'interactium-run /bin/probe.elf auto',b'kind=exited code=0',timeout=90)
   assert b'QT_WIDGETS_OK' in result
   assert resources(g)==report['baseline']
   report['status']='PASSED'

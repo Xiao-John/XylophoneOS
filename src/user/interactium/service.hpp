@@ -24,7 +24,7 @@ struct session_token { u64 value = 0; };
 // Policy shared by the deployed endpoint loop. It authenticates every operation
 // against an owner-bound session before forwarding it to the window model.
 class service {
-    struct session { session_token token{}; u64 owner = 0; };
+    struct session { session_token token{}; u64 owner = 0; bool launch_activation = false; };
     session sessions_[max_sessions]{};
     u64 next_session_ = 1;
     window_manager manager_{};
@@ -72,7 +72,7 @@ class service {
 public:
     explicit service(surface_buffer* surfaces = nullptr) : compositor_(manager_), surfaces_(surfaces) {}
 
-    session_token connect(u64 owner);
+    session_token connect(u64 owner, bool launch_activation = true);
     bool disconnect(session_token token);
     window_id create_window(session_token token, const create_window_payload& request);
     bool destroy_window(session_token token, window_id id);

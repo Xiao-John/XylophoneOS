@@ -26,7 +26,7 @@ try:
   g=Guest(a.image.resolve(),str(out.relative_to(ROOT/'build'))+'/guest',work_disk=disk);report['qemu_command']=g.command
   g.expect(b'xos64> ',timeout=45);send_bytes(g,b'run\r');g.expect_supervisor(trace=True,timeout=45)
   command(g,'demo quiet',b'demo tasks stopped');service, compositor = start_graphics(g);report['resources_before']=resources(g)
-  start=len(g.output);send_bytes(g,b'exec-driver /bin/probe.elf\r');g.expect(b'SSG_RANGE_TEST_DONE',start=start,timeout=120);g.expect_supervisor(start=start,timeout=60)
+  start=len(g.output);send_bytes(g,b'interactium-run /bin/probe.elf\r');g.expect(b'SSG_RANGE_TEST_DONE',start=start,timeout=120);g.expect_supervisor(start=start,timeout=60)
   output=bytes(g.output)[start:];report['checks']=[{'name':n.decode(),'status':s.decode()} for n,s in re.findall(rb'SSG_RANGE_CHECK ([a-z_]+)=(PASS|FAIL)',output)]
   report['resources_after']=resources(g)
   if len(report['checks'])==13 and all(c['status']=='PASS' for c in report['checks']) and report['resources_before']==report['resources_after'] and b'SSG_RANGE_TEST_DONE checks=13 failures=0' in output and b'kind=exited code=0' in output: report['status']='PASSED'

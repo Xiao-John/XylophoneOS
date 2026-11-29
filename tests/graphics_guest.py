@@ -5,6 +5,23 @@ import time
 
 from process_smoke import command
 from task_smoke import pump
+from task_smoke import send_bytes
+
+
+def ungranted_gui(guest, invocation, *, timeout=90, expected_failures=1):
+    """A completed ambient launch must reach QPA's explicit admission failure.
+
+    The runtime may report abort as an exited or faulted application. A missing
+    image, silent nonzero result, timeout, or successful frame is not this case.
+    """
+    begin = len(guest.output)
+    send_bytes(guest, (invocation + '\r').encode())
+    guest.expect_supervisor(start=begin, timeout=timeout)
+    output = bytes(guest.output[begin:])
+    assert output.count(b'XOS QPA: Interactium connect/hello failed') == expected_failures, output
+    assert b'[qpa-frame]' not in output and b'DESKTOP_READY' not in output, output
+    assert re.search(rb'\[wait\] pid=\d+ kind=(exited|faulted)\b', output), output
+    return output
 
 
 def start_graphics(guest, *, fault_present=False, check_display=False):
@@ -16,8 +33,8 @@ def start_graphics(guest, *, fault_present=False, check_display=False):
     if check_display:
         command(guest, 'exec gfxdemo check', b'checks=pass')
     begin = len(guest.output)
-    result = command(guest, 'spawn interactiumd', b'[loader] started pid=')
-    compositor = int(re.search(rb'\[loader\] started pid=(\d+)', result)[1])
+    result = command(guest, 'interactium-start existing-display', b'[interactium-start] pid=')
+    compositor = int(re.search(rb'\[interactium-start\] pid=(\d+)', result)[1])
     guest.expect(b'[interactium-service] ready', start=begin, timeout=120)
     return display, compositor
 

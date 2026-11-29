@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from boot_smoke import Guest
-from graphics_guest import start_graphics, stop_graphics
+from graphics_guest import start_graphics, stop_graphics, ungranted_gui
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from qt6_quick_guest import digest
@@ -79,7 +79,7 @@ def main():
         assert report["kit_manifest_sha256"] == app["kit_manifest_sha256"]
         assert app["status"] == "static_quick_application_linked"
         operations = [("mkdir", "/bin"), ("import", "/bin/quick.elf", payload)]
-        launch = "exec-file /bin/quick.elf"
+        launch = "interactium-run /bin/quick.elf"
         if args.dash_manifest:
             dash = json.loads(args.dash_manifest.read_text())
             dash_elf = ROOT / dash["elf"]
@@ -87,8 +87,8 @@ def main():
             assert dash["sdk_manifest_sha256"] == system["artifacts"]["sdk/manifest.json"]["sha256"]
             assert digest(dash_elf) == dash["sha256"]
             operations += [("mkdir", "/usr"), ("mkdir", "/usr/bin"), ("import", "/usr/bin/dash", dash_elf)]
-            launch = "dash -c /bin/quick.elf"
-            report.update(launcher="dash", dash_manifest_sha256=digest(args.dash_manifest),
+            launch = "interactium-run /bin/quick.elf"
+            report.update(launcher="xsh_explicit_with_dash_refusal", dash_manifest_sha256=digest(args.dash_manifest),
                           dash_elf_sha256=dash["sha256"])
         with tempfile.TemporaryDirectory(prefix="xos_quick_kit_") as temp:
             disk = Path(temp) / "work.img"
@@ -108,6 +108,10 @@ def main():
                 report["baseline"] = resources(guest)
                 display, compositor = start_graphics(guest)
                 report["with_graphics"] = resources(guest)
+                if args.dash_manifest:
+                    ungranted_gui(guest, "dash -c /bin/quick.elf")
+                    assert resources(guest) == report["with_graphics"]
+                    report["ordinary_dash_admission"] = "denied_without_control"
                 begin = len(guest.output)
                 send_bytes(guest, launch.encode() + b"\r")
                 guest.expect(b"QT_QUICK_EXTERNAL_FRAME", start=begin, timeout=60)

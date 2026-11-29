@@ -43,7 +43,7 @@ try:
     result=command(g,'exec-file /bin/gui.elf auto',b'kind=exited',timeout=90);assert b'Interactium connect/hello failed' in result;assert resources(g)==base
    else:
     service, compositor = start_graphics(g);with_service=resources(g)
-    result=command(g,'exec-file /bin/gui.elf auto',b'kind=exited code=0',timeout=90);assert b'QT_GUI_OK' in result;assert resources(g)==with_service
+    result=command(g,'interactium-run /bin/gui.elf auto',b'kind=exited code=0',timeout=90);assert b'QT_GUI_OK' in result;assert resources(g)==with_service
     stop_graphics(g, service, compositor);assert resources(g)==base
    report['checks'].append({'name':name,'status':'PASSED','image_sha256':sha(system/'xos-install.iso'),'build_id':manifest['build_id'],'configuration':manifest.get('virtio_gpu'),'resources':base,'qemu_command':g.command})
    (out/(name+'.serial.log')).write_bytes(g.output);g.close();g=None;print(name,'PASSED',flush=True)

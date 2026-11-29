@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/sdk.hpp>
 #include <xos/interactium_abi.hpp>
+#include <xos/thread_abi.hpp>
 
 namespace {
 using namespace xos;
@@ -31,11 +32,30 @@ bool read_header(const u8* response, u32 size, wire_header& header) {
     return header.version == protocol_version && header.size == size &&
            header.payload_length == size - sizeof(header);
 }
+
+int prehello_probe() {
+    ipc_channel channels[4]{};
+    for (auto& channel : channels)
+        if (sdk::ipc_name_connect("interactium", channel) != 0) return 30;
+    sdk::print("INTERACTIUM_PREHELLO_OPENED channels=4\n");
+    const i64 began = sdk::syscall(sys_clock_monotonic);
+    if (began < 0 || static_cast<u64>(began) > ~u64{0} - 3000000000ull) return 31;
+    if (sdk::syscall(sys_sleep_until, static_cast<u64>(began) + 3000000000ull) != 0) return 32;
+    for (const auto& channel : channels) {
+        u64 peer = 0;
+        if (sdk::ipc_endpoint_peer(channel.receive, peer) == 0 ||
+            sdk::ipc_endpoint_peer(channel.send, peer) == 0) return 33;
+    }
+    sdk::print("INTERACTIUM_PREHELLO_RECLAIMED channels=4\n");
+    return 0;
+}
 }
 
-extern "C" int xos_user_main(const xos::startup_info*) {
+extern "C" int xos_user_main(const xos::startup_info* startup) {
     using namespace xos;
     using namespace xos::interactium;
+    if (startup && startup->argc == 2 && startup->argv &&
+        sdk::equal(reinterpret_cast<const char* const*>(startup->argv)[1], "prehello")) return prehello_probe();
     ipc_channel channel{};
     if (sdk::ipc_name_connect("interactium", channel) != 0) return 20;
 

@@ -14,7 +14,7 @@ sys.path[:0]=[str(ROOT/'tests'),str(ROOT/'scripts')]
 from boot_smoke import Guest
 from make_work_disk import create_fat32
 from process_smoke import command,resources
-from graphics_guest import start_graphics, stop_graphics
+from graphics_guest import start_graphics, stop_graphics, ungranted_gui
 from task_smoke import pump,send_bytes
 from work_disk import transfer
 
@@ -37,7 +37,7 @@ try:
   g.expect(b'xos64> ',timeout=45);send_bytes(g,b'run\r');g.expect_supervisor(trace=True,timeout=45)
   command(g,'demo quiet',b'demo tasks stopped',timeout=20);base=resources(g);report['baseline_resources']=base
   service, compositor = start_graphics(g);active=resources(g)
-  start=len(g.output);send_bytes(g,b'exec-file /bin/standard.elf\r');g.expect(b'AURORA_STANDARD_READY failures=',start=start,timeout=90);pump(g,.5)
+  start=len(g.output);send_bytes(g,b'interactium-run /bin/standard.elf\r');g.expect(b'AURORA_STANDARD_READY failures=',start=start,timeout=90);pump(g,.5)
   data=bytes(g.output)[start:];checks=re.findall(rb'AURORA_STANDARD_CHECK ([a-z_]+)=(PASS|FAIL)',data)
   report['checks']=[{'name':name.decode(),'status':status.decode()} for name,status in checks]
   g.qmp('screendump',{'filename':str(out/'scanout.ppm')})
@@ -46,12 +46,10 @@ try:
   for down in (True,False):g.qmp('input-send-event',{'events':[{'type':'key','data':{'down':down,'key':{'type':'qcode','data':'esc'}}}]})
   g.expect(b'kind=exited code=0',start=start,timeout=30);g.expect_supervisor(start=start,timeout=30);assert resources(g)==active
   if a.dash:
-   start=len(g.output);send_bytes(g,b'exec-driver /bin/dash /standard-dash.sh\r');g.expect(b'AURORA_STANDARD_READY failures=0',start=start,timeout=90)
-   data=bytes(g.output)[start:];dash_checks=re.findall(rb'AURORA_STANDARD_CHECK ([a-z_]+)=(PASS|FAIL)',data)
-   assert len(dash_checks)==3 and all(status==b'PASS' for _,status in dash_checks)
-   for down in (True,False):g.qmp('input-send-event',{'events':[{'type':'key','data':{'down':down,'key':{'type':'qcode','data':'esc'}}}]})
-   g.expect(b'AURORA_STANDARD_DASH_STATUS:0',start=start,timeout=30);g.expect_supervisor(start=start,timeout=30);assert resources(g)==active
-   report['dash_checks']=[{'name':name.decode(),'status':status.decode()} for name,status in dash_checks]
+   denied=ungranted_gui(g,'exec-driver /bin/dash /standard-dash.sh')
+   status=re.search(rb'AURORA_STANDARD_DASH_STATUS:(\d+)',denied);assert status and int(status[1])!=0
+   assert b'AURORA_STANDARD_READY' not in denied and resources(g)==active
+   report['dash_admission']='denied_without_private_control'
   stop_graphics(g, service, compositor);report['after_resources']=resources(g);assert report['after_resources']==base
   report['status']='PASSED' if len(checks)==3 and all(status==b'PASS' for _,status in checks) else 'FAILED'
 except Exception as error:

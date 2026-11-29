@@ -11,7 +11,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from boot_smoke import Guest
-from graphics_guest import start_graphics, stop_graphics
+from graphics_guest import start_graphics, stop_graphics, ungranted_gui
 from make_work_disk import create_fat32
 from process_smoke import resources
 from task_smoke import pump, send_bytes
@@ -44,7 +44,7 @@ def guest_products(image, disk, output, checks):
         )
         for name, marker, key, modifier in products:
             start = len(guest.output)
-            send_bytes(guest, f'exec-file /usr/bin/{name}.elf\r'.encode())
+            send_bytes(guest, f'interactium-run /usr/bin/{name}.elf\r'.encode())
             guest.expect(marker, start=start, timeout=90)
             if name == 'clarke':
                 guest.expect(b'BROWSER_LOADED path=/web/start.html', start=start, timeout=30)
@@ -53,16 +53,13 @@ def guest_products(image, disk, output, checks):
             guest.expect_supervisor(start=start, timeout=45)
             require(resources(guest) == active, f'{name} xsh resource drift')
             checks.append(name + '_xsh')
-        start = len(guest.output)
-        send_bytes(guest, b'exec-driver /usr/bin/dash /desktop-products.sh\r')
+        refused = ungranted_gui(guest, 'exec-driver /usr/bin/dash /desktop-products.sh', expected_failures=2)
         for name, marker, key, modifier in products:
-            guest.expect(marker, start=start, timeout=90)
-            if name == 'clarke':
-                guest.expect(b'BROWSER_LOADED path=/web/start.html', start=start, timeout=30)
-            press(guest, key, modifier)
-            guest.expect(f'{name.upper()}_STATUS:0'.encode(), start=start, timeout=45)
-            checks.append(name + '_dash')
-        guest.expect_supervisor(start=start, timeout=45)
+            import re
+            status = re.search((name.upper() + r'_STATUS:(\d+)').encode(), refused)
+            require(status is not None and int(status[1]) != 0 and marker not in refused,
+                    f'{name} ordinary Dash unexpectedly acquired desktop admission')
+            checks.append(name + '_dash_admission_denied')
         require(resources(guest) == active, 'dash resource drift')
         stop_graphics(guest, *graphics)
         require(resources(guest) == baseline, 'graphics resource drift')

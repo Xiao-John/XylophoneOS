@@ -4,6 +4,8 @@
 #include <xos/thread_abi.hpp>
 #include "../interactium/ipc_transport.hpp"
 #include "../interactium/service_loop.hpp"
+#include "../interactium/client_gate.hpp"
+#include "../interactium/control_server.hpp"
 
 namespace {
 using namespace xos;
@@ -28,9 +30,8 @@ void draw_cursor(u32* pixels, u32 width, u32 height, i32 x, i32 y) {
 
 struct client_slot {
     ipc_session_transport transport{};
-    service_loop loop;
-    bool active = false;
-    explicit client_slot(service& manager) : loop(manager) {}
+    client_gate gate;
+    explicit client_slot(service& manager) : gate(manager) {}
 };
 }
 
@@ -38,6 +39,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::sdk;
     service manager(surfaces);
+    admission_table admission;
+    control_server control(admission);
+    if (!control.open()) return 14;
     display_client display;
     if (display.open() != 0) return 8;
     display_mode mode{};
@@ -53,36 +57,55 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         (void)display.close();
         return 10;
     }
-    print("[interactium-service] ready display=800x600\n");
     manager.invalidate(0, 0, mode.width, mode.height);
     i32 cursor_x = static_cast<i32>(mode.width / 2);
     i32 cursor_y = static_cast<i32>(mode.height / 2);
 
+    const auto shutdown = [&](int code) {
+        control.close();
+        for (auto& client : clients) client.gate.close();
+        (void)ipc_name_unpublish("interactium");
+        (void)display.focus(false);
+        (void)display.close();
+        return code;
+    };
+
+    const i64 ready_at = syscall(sys_clock_monotonic);
+    if (ready_at < 0 || !control.ready(static_cast<u64>(ready_at))) return shutdown(14);
+    print("[interactium-service] ready display=800x600\n");
+
     for (;;) {
         bool progressed = false;
+        const i64 sampled = syscall(sys_clock_monotonic);
+        if (sampled < 0 || !control.poll(static_cast<u64>(sampled))) return shutdown(14);
+        const u64 now = static_cast<u64>(sampled);
+        // Revocations and expired handshakes release their windows and slot
+        // before considering another connection or delivering hardware input.
         for (auto& client : clients) {
-            if (client.active) continue;
-            ipc_channel channel{};
-            const i64 accepted = ipc_name_try_accept(channel);
-            if (accepted == 0) {
-                client.transport.bind(channel);
-                client.loop.bind(client.transport);
-                client.active = true;
-                progressed = true;
-            } else if (accepted != process_error_would_block) {
-                return 11;
-            }
-            break;
-        }
-        for (auto& client : clients) {
-            if (!client.active) continue;
-            const auto result = client.loop.step();
+            if (!client.gate.active()) continue;
+            const auto result = client.gate.step(now);
             progressed |= result != loop_result::again;
-            if (result == loop_result::session_closed || result == loop_result::transport_error ||
-                result == loop_result::protocol_error) {
-                client.active = false;
-            }
         }
+        // Drain one connection even if all window slots are occupied. An
+        // ungranted peer never consumes a slot, and cannot block private control.
+        ipc_channel channel{};
+        const i64 accepted = ipc_name_try_accept(channel);
+        if (accepted == 0) {
+            bool attached = false;
+            ipc_session_transport candidate(channel);
+            const u64 peer = candidate.authenticated_owner();
+            observe_native::snapshot identity{};
+            if (peer && control_detail::observe(observe_native::query::service, channel.receive, identity, peer) == observe_native::result::ok) {
+                for (auto& client : clients) {
+                    if (client.gate.active()) continue;
+                    client.transport.bind(channel);
+                    attached = client.gate.bind(client.transport, admission, peer, identity.image_generation, now);
+                    break;
+                }
+            }
+            if (!attached) candidate.close();
+            progressed = true;
+        } else if (accepted != process_error_would_block) return shutdown(11);
         display_event event{};
         const i64 input_result = display.input(event);
         if (input_result == 0) {
@@ -97,23 +120,22 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                 cursor_y = event.y;
             }
         }
-        else if (input_result != display_again) return 11;
+        else if (input_result != display_again) return shutdown(11);
         dirty_rect damage{};
         if (manager.take_damage(damage)) {
             progressed = true;
-            if (!manager.compose_region(display_pixels, mode.width, mode.height, 0xff273342, damage)) return 12;
+            if (!manager.compose_region(display_pixels, mode.width, mode.height, 0xff273342, damage)) return shutdown(12);
             draw_cursor(display_pixels, mode.width, mode.height, cursor_x, cursor_y);
             const display_present frame{1, sizeof(display_present), reinterpret_cast<u64>(display_pixels),
                                         mode.bytes, mode.stride, display_xrgb8888,
                                         {damage.x, damage.y, damage.width, damage.height}};
-            if (display.present(frame) != 0) return 13;
+            if (display.present(frame) != 0) return shutdown(13);
         }
         if (progressed) yield();
         else {
             // Display v1 and named IPC have no common wait set. Sleep on the
             // existing monotonic clock between bounded readiness scans; do not
             // keep an idle desktop runnable or change either public ABI.
-            const auto now = static_cast<u64>(syscall(sys_clock_monotonic));
             (void)syscall(sys_sleep_until, now + 10000000u);
         }
     }

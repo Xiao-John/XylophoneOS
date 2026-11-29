@@ -115,7 +115,7 @@ def main():
         def spawn(role, service):
             start = len(guest.output)
             prefix = ('MOBIUS_READY role=' + role).encode()
-            command(guest, f'spawn-file /bin/mobwin.elf {role} {service}', prefix, timeout=30)
+            command(guest, f'interactium-run --background /bin/mobwin.elf {role} {service}', prefix, timeout=30)
             # Serial fields are separate writes. The marker alone does not
             # imply the PID and token at the end of the line have arrived.
             ready = guest.output.find(prefix, start)
@@ -158,13 +158,13 @@ def main():
             mark('two_independent_pids_render', pids=[left, right], windows=[left_window, right_window])
             if args.threading_sdk:
                 mark('matching_threading_crt_newlib_pthread_tls_errno_and_join')
-            completed = command(guest, f'exec-file /bin/mobwin.elf negative {service} {left_window}',
+            completed = command(guest, f'interactium-run /bin/mobwin.elf negative {service} {left_window}',
                                 b'kind=exited code=0', timeout=30)
             assert b'MOBIUS_NEGATIVE_PASS role=negative checks=11' in completed
             mark('foreign_tokens_alpha_resize_retirement_and_stale_tokens', checks=11)
             for role, pid, marker in [('wrong-peer', service + 1, b'MOBIUS_WRONG_PEER_PASS'),
                                       ('malformed', service, b'MOBIUS_MALFORMED_PASS')]:
-                completed = command(guest, f'exec-file /bin/mobwin.elf {role} {pid}',
+                completed = command(guest, f'interactium-run /bin/mobwin.elf {role} {pid}',
                                     b'kind=exited code=0', timeout=15)
                 assert marker in completed
                 mark(role)
@@ -230,10 +230,9 @@ def main():
             command(guest, f'wait {stalled}', b'kind=killed')
             reclaim(with_display); mark('live_unresponsive_service_obeys_original_deadline')
             # The existing display service remains owned and alive. Restart
-            # only its ordinary compositor client; interactium-start creates
-            # a display service as well and correctly rejects a second owner.
-            restarted = command(guest, 'spawn interactiumd', b'[interactium-service] ready', timeout=30)
-            new_service = int(re.search(rb'\[loader\] started pid=(\d+)', restarted)[1])
+            # only the controlled compositor; retain the existing Display grant.
+            restarted = command(guest, 'interactium-start existing-display', b'[interactium-service] ready', timeout=30)
+            new_service = int(re.search(rb'\[interactium-start\] pid=(\d+)', restarted)[1])
             assert new_service != service
             left, _ = spawn('left', new_service); right, _ = spawn('right', new_service)
             pixels = snapshot('fresh_service_epoch')

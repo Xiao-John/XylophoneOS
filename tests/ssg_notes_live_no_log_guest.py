@@ -54,7 +54,7 @@ def main():
             service, compositor = start_graphics(guest)
             before = resources(guest)
             start = len(guest.output)
-            send_bytes(guest, b'exec-driver /bin/session.elf /synthetic.txt text-range-live --text\r')
+            send_bytes(guest, b'interactium-session /bin/session.elf /synthetic.txt text-range-live --text\r')
             guest.expect(b'SSG_TEXT_TRANSACTION COMMITTED units=4114 revision=0', start=start, timeout=120)
             guest.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=0', start=start, timeout=60)
             key(guest, 'esc')

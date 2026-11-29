@@ -17,7 +17,7 @@ struct diagnostic {
 // callback permits only an all-zero artifact; an identity is not authority.
 using admission_check = i64 (*)(void* context, u64 child, const artifact& current,
                                 const artifact& requested, u64 absolute_deadline);
-// Only explicit terminal + launch-control composition selects the six-channel
+// Explicit terminal/desktop + launch-control composition selects the six-channel
 // mode. Ordinary registrations retain the legacy four-channel owner limit.
 i64 record_child(u64 child, u64 absolute_deadline, descriptor& output,
                  const artifact& initial = {}, admission_check check = nullptr,

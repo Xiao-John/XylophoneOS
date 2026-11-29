@@ -110,6 +110,17 @@ bool window_manager::raise_and_focus(window_id id, u64 owner) {
     return true;
 }
 
+bool window_manager::lower(window_id id, u64 owner) {
+    auto* window = find_mut(id);
+    if (!window || window->owner != owner) return false;
+    for (auto& other : windows_) {
+        if (other.id.valid() && other.id != id) ++other.z_order;
+    }
+    window->z_order = 0;
+    ++next_z_;
+    return true;
+}
+
 bool window_manager::accept_frame(window_id id, u64 owner, u64 frame_serial) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || frame_serial <= window->accepted_frame) return false;

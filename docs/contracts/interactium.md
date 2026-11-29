@@ -5,6 +5,11 @@ window policy and protocol model are established. Generic IPC channels, service-
 discovery, and endpoint transport are integrated without changing the existing
 single-client semantics of Display v1.
 
+Desktop admission is now explicit. The [desktop admission contract](desktop_admission.md)
+defines the private controller, image-generation binding, bounded prehello slots,
+one-launch activation and revocation. A named IPC connection by itself has no GUI
+authority; ordinary exec and a nonzero peer PID are insufficient.
+
 ```text
 Qt / native GUI clients
         | Interactium protocol (controlled IPC)
@@ -73,14 +78,15 @@ Display Service -> VBE or VirtIO-GPU
   mouse activation and title-bar dragging, and exits on Q or Escape. Both owners are
   still simulated inside one process in this visual demo.
 - `interactiumd` and `ic_client` are separate-process IPC qualification programs. In
-  the guest, run `spawn interactiumd`, wait for the service-ready message, then run
-  `exec ic_client` twice. Each client tests name-based connection, automatic channel
+  the guest, run `interactium-start`, wait for the service-ready message, then run
+  `interactium-run ic_client` twice. Each client tests name-based connection, automatic channel
   handle delivery, protocol hello, window creation, and disconnect. After killing the
   service, a new client should report that the service name is unavailable.
 
 At the guest `xos64>` prompt, enter `run`; at `xsh>`, run `interactium-start`. The
-supervisor starts Display Service and grants its service role, then starts the ordinary
-user-space `interactiumd`. That service occupies the only Display client slot, accepts
+supervisor starts Display Service and grants its service role, then starts
+`interactiumd` with a private management channel before the child becomes runnable.
+That service occupies the only Display client slot, accepts explicitly admitted
 QPA clients, and presents the composite. It shares the display exclusively with
 `display-start` and `gfxdemo`; they cannot run simultaneously. The two-window model
 demo can still be run with:
@@ -98,7 +104,7 @@ Enter appends text. Each window has its own close button; Escape exits the appli
 The sample calls `aurora::initialize(app)` and uses `desktop_surface` and standard Qt
 Widgets. Build an ELF with `build_widgets_fixture.py` using the Qt Widgets, SDK, host
 moc/rcc, and target binutils that match the current profile. Import it to the work disk
-as `/AURORA.ELF`; after `interactium-start`, run `exec /AURORA.ELF`. Press Escape to exit.
+as `/AURORA.ELF`; after `interactium-start`, run `interactium-run /AURORA.ELF`. Press Escape to exit.
 
 Windows appear on the QEMU display. Clicking a window raises it; dragging its title bar
 moves it. Press Q or Escape to return to the shell. The host-side guest test command is

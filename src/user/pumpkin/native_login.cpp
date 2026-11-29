@@ -10,6 +10,7 @@
 #endif
 #if XOS_PUMPKIN_MOBIUS
 #include <xos/display_client.hpp>
+#include <xos/interactium_control.hpp>
 #endif
 
 namespace xos::user::pumpkin::native_login {
@@ -331,17 +332,6 @@ int hold_desktop(const ipc_channel& parental, ipc_client& owner, wire_id session
     }
 }
 
-bool compositor_ready(u64 compositor) {
-    const auto end = deadline();
-    do {
-        endpoints peer;
-        if (sdk::ipc_name_connect("interactium", peer.pair) == 0) {
-            return authenticated_peer(peer.pair) == compositor;
-        }
-    } while (wait_tick(end));
-    return false;
-}
-
 enum class desktop_outcome { failed, closed, revoked };
 
 desktop_outcome monitor_desktop(child_process& desktop, const ipc_channel& owner,
@@ -378,6 +368,7 @@ desktop_outcome monitor_desktop(child_process& desktop, const ipc_channel& owner
 desktop_outcome run_desktop(const desktop_session& configuration, const ipc_channel& owner,
                             const anchor_guest::pair& proxy, ipc_client& registrar, account_name account) {
     child_process display, compositor, desktop;
+    interactium::desktop_controller controller;
     sdk::spawn_options options{};
     for (auto& fd : options.stdio) { fd = -2; }
     const char* display_args[]{"display", "normal"};
@@ -386,14 +377,20 @@ desktop_outcome run_desktop(const desktop_session& configuration, const ipc_chan
     display.pid = static_cast<u64>(display_pid);
     if (sdk::display_control(display_action::grant_service, display.pid) != 0) return desktop_outcome::failed;
     const char* compositor_args[]{"interactiumd"};
+    options.prepare_child = interactium::desktop_controller::prepare_service;
+    options.prepare_context = &controller;
     const auto compositor_pid = sdk::spawn_image_options(configuration.compositor_image, 1, compositor_args, options);
     if (compositor_pid <= 0) return desktop_outcome::failed;
     compositor.pid = static_cast<u64>(compositor_pid);
-    if (!compositor_ready(compositor.pid)) return desktop_outcome::failed;
+    if (controller.await_service(compositor_pid) != 0) return desktop_outcome::failed;
 
     static constexpr char path[] = "/usr/bin/mobius.elf";
     const char* desktop_args[]{path};
+    options.prepare_child = nullptr; options.prepare_context = nullptr;
+    interactium::desktop_launch admission{controller, interactium::control_wire::client_role::desktop};
+    admission.install(options);
     const auto desktop_pid = execution::spawn_verified_file(path, 1, desktop_args, options, configuration.executable);
+    admission.finish(desktop_pid);
     if (desktop_pid <= 0) return desktop_outcome::failed;
     desktop.pid = static_cast<u64>(desktop_pid);
     return monitor_desktop(desktop, owner, configuration.managed ? &proxy : nullptr, registrar, account);

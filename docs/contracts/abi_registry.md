@@ -236,6 +236,16 @@ wire operation or syscall is repurposed. Independent ordinary/threading SDK
 [guest qualifications](../reports/p1_g_multiwindow_20261128/README.md) preserve
 previous single-surface reports as separate evidence.
 
+The separate [desktop admission protocol](desktop_admission.md) uses existing
+sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
+registers user-space version 1, 56-byte requests / 32-byte responses and operations
+initialize=1, authorize=2, revoke=3, attach_launcher=4, detach_launcher=5. These
+operation numbers are local to this private protocol, not sys88 or the window
+wire. The native SDK manifest declares PID/image-generation admission, one
+reserved desktop plus three application slots, one connection per PID, a
+two-second hello deadline and one explicit-launch activation. Matching guest
+qualification remains separate; no old report is relabeled for this change.
+
 ## P1-H / P1-K1 协作认领（2026-11-28）
 
 本节只协调下一实现的公共接口；`claimed` 不生成源码常量、能力位或资格。

@@ -10,6 +10,7 @@
 #define XOS_RESOURCE_THREADS_ENABLED 1
 #define XOS_RESOURCE_THREADS_FIXED 2
 #define XOS_RESOURCE_CLOSING 4
+#define XOS_RESOURCE_EXTENDED_THREADS 8
 struct xos_resource_limits {
     __UINT32_TYPE__ version, size;
     __UINT64_TYPE__ reserved;

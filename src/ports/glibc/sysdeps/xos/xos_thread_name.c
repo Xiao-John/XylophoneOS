@@ -15,7 +15,7 @@ struct thread_name
 
 /* Cover the largest explicit native thread budget. Store values here
    so name readers never dereference a kernel-owned TCB after reaping. */
-static struct thread_name names[XOS_CONFIGURABLE_THREAD_CAPACITY];
+static struct thread_name names[XOS_EXTENDED_THREAD_CAPACITY];
 static int names_lock;
 
 static struct thread_name *

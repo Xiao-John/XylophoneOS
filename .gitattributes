@@ -60,3 +60,7 @@ docs/reports/f02_bios_edd_20261129/*_serial.log whitespace=-blank-at-eol,cr-at-e
 /docs/reports/f02_ordinary_20261129/*_serial.log -whitespace
 # Preserve F04's original mixed-newline serial output and final prompt spaces.
 docs/reports/f04_dynamic_guest_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+# F06 preserves original mixed-newline serial and terminal prompt bytes.
+docs/reports/f06_native_first_attempt_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/f06_native_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/f06_pthread_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol

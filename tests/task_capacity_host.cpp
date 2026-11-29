@@ -131,6 +131,10 @@ i64 configure(u32 limit) {
     thread_capacity_request request{{1, sizeof(request), 0}, limit, 0};
     return capacity_syscall(sys_thread_profile, reinterpret_cast<u64>(&request), thread_profile_configure);
 }
+i64 configure_extended(u32 limit) {
+    thread_capacity_request request{{1, sizeof(request), 0}, limit, 0};
+    return capacity_syscall(sys_thread_profile, reinterpret_cast<u64>(&request), thread_profile_extended);
+}
 i64 legacy_enable() {
     thread_header request{1, sizeof(request), 0};
     return capacity_syscall(sys_thread_profile, reinterpret_cast<u64>(&request));
@@ -313,6 +317,69 @@ void run() {
     assert(configure(32) == thread_error_unsupported && !task->threads_enabled);
     assert(legacy_enable() == 0 && task->thread_limit == 4);
     reset(); std::puts("PASS uncommitted_vma_collision_preserves_legacy_profile");
+
+    task = prepare_task("extended"); select(task);
+    assert(configure(128) == process_error_invalid && !task->threads_enabled);
+    assert(configure_extended(129) == process_error_invalid && !task->threads_enabled);
+    assert(configure_extended(3) == process_error_invalid && !task->threads_enabled);
+    assert(legacy_enable() == 0 && task->thread_arena_base == thread_arena_begin);
+    assert(configure_extended(128) == 0 && task->thread_limit == 128 &&
+           task->thread_arena_base == thread_extended_arena_begin);
+    assert(configure(32) == 0 && task->thread_arena_base == thread_arena_begin);
+    assert(configure_extended(128) == 0 && legacy_enable() == 0 &&
+           task->thread_limit == 128 && task->thread_arena_base == thread_extended_arena_begin);
+    limits = {}; limits.version = 1; limits.size = sizeof(limits);
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == 0);
+    assert(limits.process_threads == 128 && limits.owned_threads == 1 &&
+           limits.flags == (XOS_RESOURCE_THREADS_ENABLED | XOS_RESOURCE_EXTENDED_THREADS));
+    const auto extended_baseline = allocations.size();
+    const auto extended_areas = process_areas(task);
+    thread_reservation workers[127]{};
+    for (u32 index = 0; index < 127; ++index) {
+        auto& worker = workers[index];
+        assert(reserve(worker) == 0);
+        const u64 expected_base = thread_extended_arena_begin + u64{index + 1} * thread_slot_bytes;
+        assert(worker.tls_begin == expected_base && worker.tls_end == expected_base + page_size &&
+               worker.stack_top == expected_base + thread_slot_bytes &&
+               worker.stack_bottom == worker.stack_top - thread_stack_min);
+        const auto* record = thread_by_id(worker.tid);
+        assert(record && record->arena_slot == index + 1 && record->state == thread_state::reserved);
+        u64 physical = 0; page_permissions permissions{};
+        assert(query_page_in(task->cr3, worker.tls_begin, &physical, &permissions) == memory_result::none &&
+               permissions.user && permissions.writable && !permissions.executable);
+        assert(query_page_in(task->cr3, worker.stack_bottom - page_size, &physical, &permissions) == memory_result::not_mapped);
+        assert(query_page_in(task->cr3, worker.stack_bottom, &physical, &permissions) == memory_result::none &&
+               permissions.user && permissions.writable && !permissions.executable);
+    }
+    const auto extended_full = allocations.size();
+    const auto full_areas = process_areas(task);
+    const auto full_tid = next_tid;
+    std::memset(&overflow, 0xa5, sizeof(overflow)); const auto untouched = overflow;
+    assert(reserve(overflow) == process_error_resources && next_tid == full_tid &&
+           allocations.size() == extended_full && !std::memcmp(&overflow, &untouched, sizeof(overflow)));
+    assert_same_areas(full_areas, process_areas(task));
+    assert(configure_extended(128) == 0 && legacy_enable() == 0);
+    assert(configure_extended(127) == process_error_state && configure(32) == process_error_state);
+    assert(capacity_syscall(sys_process_stats, reinterpret_cast<u64>(&limits), process_stats_limits) == 0 &&
+           limits.owned_threads == 128 && limits.process_threads == 128 &&
+           limits.flags == (XOS_RESOURCE_THREADS_ENABLED | XOS_RESOURCE_THREADS_FIXED | XOS_RESOURCE_EXTENDED_THREADS));
+    const u64 retired = workers[0].tid;
+    for (const auto& worker : workers) assert(capacity_syscall(sys_thread_abort, worker.tid) == 0);
+    reap_dead();
+    assert(task->user_pages == 0 && allocations.size() == extended_baseline && !thread_by_id(retired));
+    assert_same_areas(extended_areas, process_areas(task));
+    assert(capacity_syscall(sys_thread_abort, retired) == thread_error_not_found);
+    assert(reserve(overflow) == 0 && overflow.tid > retired && overflow.tls_begin == workers[0].tls_begin);
+    assert(capacity_syscall(sys_thread_abort, overflow.tid) == 0);
+    reset(); std::puts("PASS extended_128_thread_profile_high_arena_guard_overflow_freeze_reclaim");
+
+    task = prepare_task("high_collision"); select(task);
+    assert(legacy_enable() == 0);
+    assert(process_areas(task).insert({thread_extended_arena_begin, thread_extended_arena_begin + page_size, 0,
+                                      vma::kind::image}) == 0);
+    assert(configure_extended(128) == thread_error_unsupported && task->threads_enabled &&
+           task->thread_limit == 4 && task->thread_arena_base == thread_arena_begin);
+    reset(); std::puts("PASS extended_high_vma_collision_preserves_selected_legacy_profile");
 }
 } }
 int main() { xos::arch::run(); }

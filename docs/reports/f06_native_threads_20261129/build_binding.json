@@ -1,0 +1,46 @@
+{
+  "production_local_commit": "0298e2b16f3f53494ca1dc788e98916e9af8e552",
+  "production_tree": "69432d8008b66ada940634eb1f4d7e9ffb980948",
+  "source_and_artifact_binding": "runner verified before and after; public API commit/tree mapping belongs to the integration record",
+  "public_inventory": "top-level manifest binds published files; original runner inventory is retained as guest_manifest.json; non-published ELF/object/build-log bytes retain their original hash bindings",
+  "base_system_build_id": "8e9c2c6d63fbe97c",
+  "guest_system_build_id": "e727bf3f3fbe1897",
+  "thread_capacity_profile": {
+    "mode": 2,
+    "limit": 128
+  },
+  "commands": [
+    [
+      "python3",
+      "scripts/build.py",
+      "--output-dir",
+      "build/f06_repaired_system"
+    ],
+    [
+      "python3",
+      "scripts/build_task_capacity_probe.py",
+      "--sdk",
+      "build/f06_repaired_system/sdk",
+      "--output",
+      "build/f06_repaired_probe128",
+      "--thread-limit",
+      "128"
+    ],
+    [
+      "python3",
+      "scripts/build.py",
+      "--output-dir",
+      "build/f06_repaired_probe_system",
+      "--dynamic-terminal-supervisor",
+      "build/f06_repaired_probe128"
+    ],
+    [
+      "python3",
+      "tests/task_capacity_guest.py",
+      "--system",
+      "build/f06_repaired_probe_system",
+      "--output",
+      "build/f06_native_repaired_guest_20261129"
+    ]
+  ]
+}

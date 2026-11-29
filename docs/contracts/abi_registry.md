@@ -158,7 +158,9 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
 sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式选择
-4–32，首次成功预留后固定，详见[容量契约](resource_capacity.md)。
+4–32；mode 2 复用该请求显式选择 4–128 与 `0x220000000000` 高地址 arena。
+首次成功预留后 limit 与 arena 同时固定，详见[容量契约](resource_capacity.md)。
+sys21 mode 1 的原 64-byte `resource_limits` 布局不变，flags 位 8 表示 mode 2。
 
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)

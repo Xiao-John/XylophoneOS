@@ -19,7 +19,7 @@ from task_smoke import pump, send_bytes
 from xypm_image import Disk
 
 
-def check_serial(data, build_id, descriptors, process_limit=None):
+def check_serial(data, build_id, descriptors, process_limit=None, thread_limit=32):
     require(re.findall(rb'\[boot\] event=kernel_enter arch=x86_64 build=([0-9a-f]+)', data)
             == [build_id.encode()], 'Missing, repeated or wrong guest build identity')
     # The boot profile deliberately demonstrates one user page fault before the
@@ -27,8 +27,22 @@ def check_serial(data, build_id, descriptors, process_limit=None):
     expected = (b'[task] event=fault pid=5 vector=14 rip=0x0000000040000060 '
                 b'cr2=0x0000000000100000 result=killed tid=5')
     faults = re.findall(rb'\[task\] event=fault[^\r\n]*', data)
-    require(faults == [expected] and b'[task] event=created pid=5 name=probe\r\n' in data,
-            'Unexpected guest fault or missing intentional startup probe')
+    require(faults and faults[0] == expected and b'[task] event=created pid=5 name=probe\r\n' in data,
+            'Missing intentional startup probe')
+    if thread_limit == 128:
+        guard = re.findall(rb'CAPACITY_PASS extended_guard_fault pid=(\d+) address=(\d+)', data)
+        require(len(guard) == 1 and len(faults) == 2, 'Missing unique extended guard fault')
+        pid, address = map(int, guard[0])
+        actual = re.fullmatch(rb'\[task\] event=fault pid=(\d+) vector=14 rip=0x([0-9a-f]+) '
+                              rb'cr2=0x([0-9a-f]+) result=killed tid=(\d+)', faults[1])
+        require(actual is not None and int(actual[1]) == pid and int(actual[3], 16) == address and
+                address == 0x220000000000 + 2 * 4194304 - 65536 - 8 and int(actual[4]) > 0,
+                'Guard fault does not match the parent-authenticated child status')
+        for marker in (b'CAPACITY_PASS extended_threads=128 tls_stack_guard join_detach_abort exact_reclaim',
+                       b'CAPACITY_PASS extended_child_guard_and_cancel threads=128 exact_reclaim'):
+            require(data.count(marker) == 1, 'Missing extended lifecycle evidence')
+    else:
+        require(faults == [expected], 'Unexpected guest fault in the legacy arena profile')
     require(data.index(expected) < data.index(b'CAPACITY_PASS '),
             'Startup probe fault occurred after capacity work began')
     for marker in (b'CAPACITY_FAIL', b'[panic]', b'BOOT_ERROR', b'event=exit_cleanup_timeout', b'kind=faulted'):
@@ -45,11 +59,11 @@ def check_serial(data, build_id, descriptors, process_limit=None):
             'Process capacity boundary was not exercised')
     if process_limit is not None:
         require(declared_processes == process_limit, 'Guest ceiling differs from the selected kernel profile')
-    concurrent = re.findall(rb'CAPACITY_PASS concurrent_children=12 process_threads=32 '
+    concurrent = re.findall(rb'CAPACITY_PASS concurrent_children=12 process_threads=' + str(thread_limit).encode() + rb' '
                             rb'global_processes=(\d+) global_threads=(\d+)', data)
     require(len(concurrent) == 1, 'Missing actual concurrent task counts')
     processes, threads = map(int, concurrent[0])
-    require(processes >= 14 and threads >= 44, 'Old task limits were not crossed')
+    require(processes >= 14 and threads >= thread_limit + 12, 'Selected task limits were not exercised')
     restored = re.findall(rb'CAPACITY_PASS recovered_processes=(\d+) recovered_threads=(\d+) '
                           rb'reserved=(\d+) results=(\d+)', data)
     require(len(restored) == 1 and restored[0][2:] == (b'0', b'0'),
@@ -59,7 +73,9 @@ def check_serial(data, build_id, descriptors, process_limit=None):
     return {'independent_files': 48, 'highest_fd': descriptors - 1,
             'process_limit': declared_processes, 'full_capacity_children': full_children,
             'process_overflow_atomic': True, 'stale_pid_denied': True, 'exact_process_reclaim': True,
-            'concurrent_children': 12, 'process_threads': 32,
+            'concurrent_children': 12, 'process_threads': thread_limit,
+            'high_arena_tls_stack_guard_join_detach_abort': thread_limit == 128,
+            'guard_fault_and_128_thread_process_cancel_exact_reclaim': thread_limit == 128,
             'global_processes': processes, 'global_threads': threads,
             'recovered_processes': int(restored[0][0]), 'recovered_threads': int(restored[0][1]),
             'reserved_after': 0, 'thread_results_after': 0, 'expected_startup_probe_faults': 1}
@@ -89,9 +105,16 @@ def main():
                 'Embedded supervisor differs from its build receipt')
         sdk = verify_sdk(system / 'sdk', manifest)
         capacities = json.loads((system / 'sdk/manifest.json').read_text())['resource_capacity']
+        profile = supervisor.get('thread_capacity_profile', {'mode': 1, 'limit': 32})
+        require(profile in ({'mode': 1, 'limit': 32}, {'mode': 2, 'limit': 128}), 'Unknown thread capacity selection')
+        thread_limit = profile['limit']
         require(capacities['processes'] >= 18 and capacities['system_threads'] >= 49 and
                 capacities['thread_profile']['maximum'] == 32 and capacities['descriptors'] >= 64,
                 'System budget is too small for this explicit acceptance profile')
+        if thread_limit == 128:
+            require(capacities.get('extended_thread_profile', {}).get('maximum') == 128 and
+                    capacities['extended_thread_profile'].get('configure_mode') == 2,
+                    'Extended native SDK profile differs')
         bindings.update(system=system_binding, supervisor=supervisor,
                         sdk={'tree_sha256': sdk['tree_sha256'], 'manifest_sha256': sdk['manifest_sha256']})
         report.update(build_id=manifest['build_id'], capacity_profile=capacities,
@@ -111,11 +134,14 @@ def main():
             result = guest.expect_any((b'CAPACITY_ALL_PASS', b'CAPACITY_FAIL',
                                        b'[task] event=reclaimed pid=7 ',
                                        b'[task] event=fault pid=7 '), timeout=240)
+            if result == b'CAPACITY_FAIL':
+                pump(guest, 0.2)  # Preserve the complete diagnostic before closing QEMU.
             require(result == b'CAPACITY_ALL_PASS',
                     'Capacity supervisor failed before completion: ' + result.decode())
             guest.expect(b'[task] event=reclaimed pid=7 ', timeout=30)
             pump(guest, 0.2)
-            report['observed'] = check_serial(bytes(guest.output), manifest['build_id'], capacities['descriptors'], capacities['processes'])
+            report['observed'] = check_serial(bytes(guest.output), manifest['build_id'], capacities['descriptors'],
+                                              capacities['processes'], thread_limit)
             require(guest.process.poll() is None, 'QEMU exited before final observation')
             guest.close()
             guest = None

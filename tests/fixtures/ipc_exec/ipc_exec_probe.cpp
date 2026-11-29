@@ -150,7 +150,13 @@ int authority_child(u64 parent, const char* nonce) {
             process_error_denied, "restricted-child-cannot-create");
     ipc_channel control{}; require(!sdk::ipc_name_connect(parent_name, control), "authority-control");
     authenticate(control, parent); send(control, 30, nonce);
+    const packet offered = receive(control, 35, nonce);
+    u64 permission = 0, accepted = 0;
+    require(!ipc_v1::delegation_authorize(parent, ipc_v1_object_kind::endpoint, call_right | delegate_right,
+                                         permission, offered.value, delegated_badge), "delegate-consent");
+    send(control, 36, nonce);
     const packet rights = receive(control, 31, nonce);
+    require(!ipc_v1::delegation_finish(permission, accepted) && accepted == rights.value, "delegate-consent-receipt");
     require(ipc_v1::endpoint_close(rights.extra) == ipc_error(ipc_v1_error::invalid_handle), "foreign-handle-denied");
     require(ipc_v1::endpoint_close(rights.value) == ipc_error(ipc_v1_error::denied), "attenuated-manage-denied");
     u64 output = 123;
@@ -190,12 +196,17 @@ void authority_case(const char* image, const char* nonce) {
     const i64 pid = sdk::spawn_file(image, 4, args); require(pid > 0, "spawn-authority-child", pid);
     ipc_channel control = accept(static_cast<u64>(pid)); receive(control, 30, nonce);
     u64 owner = 0, child = 0;
-    require(!ipc_v1::endpoint_create(ipc_v1_right_all, owner) &&
-            !ipc_v1::endpoint_delegate(owner, static_cast<u64>(pid), delegated_badge,
+    require(!ipc_v1::endpoint_create(ipc_v1_right_all, owner), "delegate-owner");
+    send(control, 35, nonce, owner); receive(control, 36, nonce);
+    require(!ipc_v1::endpoint_delegate(owner, static_cast<u64>(pid), delegated_badge,
                                       call_right | delegate_right, child), "delegate-child");
     require(ipc_v1::endpoint_close(child) == ipc_error(ipc_v1_error::invalid_handle), "parent-cannot-use-child-handle");
+    u64 permission = 0, accepted = 0;
+    require(!ipc_v1::delegation_authorize(static_cast<u64>(pid), ipc_v1_object_kind::endpoint, call_right,
+                                         permission, child, 7), "redelegate-consent");
     send(control, 31, nonce, child, owner);
     const packet returned = receive(control, 32, nonce);
+    require(!ipc_v1::delegation_finish(permission, accepted) && accepted == returned.value, "redelegate-consent-receipt");
     require(ipc_v1::endpoint_close(returned.value) == ipc_error(ipc_v1_error::denied), "redelegated-manage-denied");
     char message[32]{};
     ipc_v1_receive input{}; input.handle = owner; input.deadline_ns = now() + 5'000'000'000ull;

@@ -303,13 +303,22 @@ sys60 试行可显式保留调用者参与的少量空通道；不设置标志�
 
 sys88 `sys_ipc_v1` 的 action、固定结构、错误和 capability feature 位由
 [IPC v1 契约](contracts/ipc_v1.md)与 `ipc_v1_abi.hpp` 登记。PR #111 的三轮客体验收后，
-runtime query 与普通/实验线程 SDK manifest 声明 `endpoint_call_v1`、`deadline_v1`、
-`notification_v1`、`wait_set_v1` supported。`bulk_grant_v1` 仍关闭，等待 IP4 客体验收
-（grant 后端与 owner 验收脚本见 PR #112）；
+普通/实验线程 SDK manifest 分别登记可调用接口和 guest 资格。当前还有
+`bulk_grant_v1`、`grant_release_v1`、`delegation_consent_v1` 可调用，
+历史资格不重绑到本次接收同意安全收紧；新组合 guest 是否运行另记。
 IP5 快路径另有语义/性能探针，QEMU 测量不视为硬件性能保证。
 默认 `query_features(output)` 保持旧 72 字节查询及零保留字；只有
 `query_features(output, true)` 使用 query 专用 arg3 位 `0x1` 请求直切计数。
-未知位及其他 action 的非零 arg3 仍拒绝，计数选择不改变四个 supported feature。
+第三参数 opt-in action24（flag2）使 known/supported 为 `0x3f`；第四参数 opt-in
+接收同意与局部引用释放（flag4）使其为 `0x7f`，原 flags0/1 保持 `0x1f`。
+未知位及其他 action 的非零 arg3 仍拒绝。跨进程 delegation 必须先由接收方
+调用 `delegation_authorize`，完成或失败后用 `delegation_finish` 取回转交回执并
+撤回未消费许可；失联线程的进程级恢复入口为只读 `delegation_query`。
+串行 grant 接收可用 `grant_receive_state` 保存自有 id 和待回收引用，finish 或
+release 暂时失败后原状态可重试；在清理成功或显式转移引用之前须保留该对象。
+缺少同意的旧调用明确返回 denied，不能把 PID 或父子关系作为授权。
+非 grant holder 可用 `handle_release` 独立归还引用，grant 继续用 action24。
+固定布局、并发和迁移见[接收同意契约](contracts/ipc_delegation_consent.md)。
 
 sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
 `process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计

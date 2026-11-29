@@ -122,5 +122,10 @@ fixture 只允许空 startup-v3 FD snapshot，并验证镜像、SDK、源码和�
 创建权默认不继承、sys88 句柄按主体绑定、委派只能缩权、reply token 单次消费、
 配额失败与回收通过同一客体探针交叉检查，不能将名称或消息中的数字视为授权。
 
+2026-11-29 sys88 跨进程转交另需[接收方单次同意](ipc_delegation_consent.md)。
+权限探针已加入双方许可握手，旧报告仍属于修改前的构建；action25/26 的新增
+`ipc_exec_guest.py --suite delegation` 独立检查无同意注入、局部释放、丢失回复回执、
+双向 exec、fork 不继承与 worker 退出恢复，未运行时不继承既有 lifecycle 的通过资格。
+
 网络业务的恢复由 `tests/net_service_guest.py` 的专项验收覆盖；完整终端/显示/
 Interactium 重跑、sys81 继承压力、SMP 与物理硬件资格单独记录。

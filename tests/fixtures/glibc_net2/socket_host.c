@@ -19,6 +19,12 @@ static int old_server, malformed, move_fd_on_sleep, no_reply, legacy_kernel;
 static int page_mode, freeze_page, nonblocking, pending_connect, closed_read, closed_write;
 static int release_error, move_fd_on_reply, current_busy, busy_after_reply;
 static unsigned int release_attempts, name_connections;
+static xos_u64 consent_id, consent_receipt, next_consent_id = 1;
+static int consent_busy, drop_bind_reply, wrong_binding;
+static unsigned int finish_failures, finish_attempts, authorize_attempts;
+static unsigned int held_handle_credits;
+static xos_u64 consent_buffer;
+static int server_bound;
 static struct xos_net2_readiness_page shared_page;
 static struct xos_net2_readiness_snapshot model_readiness (void)
 {
@@ -71,7 +77,32 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
   if (number == 88)
     {
       if (first == 21) { struct xos_net2_grant_map *map = (void *) second; assert (map->handle == 991 && map->access == 1); map->address = (xos_u64) &shared_page; map->map_id = 3; map->length = 4096; return 0; }
-      if (first == 24) { ++release_attempts; return release_error; }
+      if (first == 24)
+        {
+          const struct xos_net2_grant_close *release = (void *) second;
+          if (release->handle == 990) { assert (held_handle_credits); --held_handle_credits; return 0; }
+          assert (release->handle == 991); ++release_attempts; return release_error;
+        }
+      if (first == 25)
+        {
+          struct xos_net2_delegation_authorize *permit = (void *) second;
+          assert (permit->version == 1 && permit->size == sizeof (*permit) && !third);
+          if (!permit->mode)
+            {
+              ++authorize_attempts;
+              if (consent_busy) return -114;
+              assert (!consent_id && permit->source_pid == 42 && permit->object_kind == 4 && permit->rights == 1);
+              consent_buffer = second;
+              permit->authorization_id = consent_id = next_consent_id++; consent_receipt = 0; return 0;
+            }
+          assert (permit->mode == 1 && second == consent_buffer && !permit->source_pid &&
+                  !permit->source_handle && !permit->badge && !permit->object_kind &&
+                  !permit->rights && !permit->handle_out);
+          ++finish_attempts;
+          if (permit->authorization_id != consent_id) return -111;
+          if (finish_failures) { --finish_failures; return -113; }
+          permit->handle_out = consent_receipt; consent_id = consent_receipt = 0; return 0;
+        }
     }
   if (number == 47)
     {
@@ -79,12 +110,13 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       if (move_fd_on_sleep) { route_for_fd[3] = route_for_fd[5]; move_fd_on_sleep = 0; }
       return 0;
     }
-  if (number == 86) { ++name_connections; xos_u32 *pair = (xos_u32 *) third; pair[0] = 11; pair[1] = 12; return 0; }
+  if (number == 86) { ++name_connections; server_bound = 0; xos_u32 *pair = (xos_u32 *) third; pair[0] = 11; pair[1] = 12; return 0; }
   if (number == 85)
     {
       assert (second == 5 || second == 6);
       if (legacy_kernel) return -2;
-      if (second == 5 && no_reply) { now = third; return -13; }
+      if (second == 5 && (no_reply || (drop_bind_reply && request.action == xos_net2_readiness_bind)))
+        { now = third; return -13; }
       return 0;
     }
   if (number == 84)
@@ -93,18 +125,20 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
         if (advance_page_on_peer) { advance_page_on_peer = 0; ++now; publish_page (); }
         *(xos_u64 *) third = 42; return 0;
       }
-      if (first == 3) { ++closes; return 0; }
+      if (first == 3) { ++closes; server_bound = 0; return 0; }
     }
   if (number == 4)
     {
       assert (first == 11 && third <= sizeof (request));
       memcpy (&request, (const void *) second, third);
+      if (request.action == xos_net2_readiness_bind && page_mode && !server_bound && held_handle_credits < 8)
+        { assert (consent_id); consent_receipt = 991; server_bound = 1; }
       assert (request.action < 21); ++calls[request.action]; return 0;
     }
   if (number == 5)
     {
       assert (first == 12 && third == sizeof (request));
-      if (no_reply) return -3;
+      if (no_reply || (drop_bind_reply && request.action == xos_net2_readiness_bind)) return -3;
       struct xos_net2_message *reply = (void *) second;
       *reply = (struct xos_net2_message) { .version = 2, .action = request.action,
         .sequence = request.sequence, .object = request.object };
@@ -130,8 +164,12 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       else if (request.action == xos_net2_readiness_bind)
         {
           assert (page_mode);
-          const struct xos_net2_readiness_binding binding = { 1, 4096, 991, 13, 0 };
-          memcpy (reply->data, &binding, sizeof (binding)); reply->length = sizeof (binding);
+          if (!server_bound) reply->result = xos_net2_resources;
+          else
+            {
+              const struct xos_net2_readiness_binding binding = { 1, 4096, wrong_binding ? 992 : 991, 13, 0 };
+              memcpy (reply->data, &binding, sizeof (binding)); reply->length = sizeof (binding);
+            }
         }
       else if (request.action == xos_net2_shutdown_read) closed_read = 1;
       else if (request.action == xos_net2_shutdown_write) closed_write = 1;
@@ -148,6 +186,9 @@ static void reset_fixture (void)
   page_mode = freeze_page = nonblocking = pending_connect = closed_read = closed_write = 0;
   release_error = move_fd_on_reply = current_busy = busy_after_reply = 0;
   release_attempts = name_connections = 0;
+  consent_id = consent_receipt = 0; consent_busy = drop_bind_reply = wrong_binding = 0;
+  finish_failures = finish_attempts = authorize_attempts = 0; consent_buffer = 0; server_bound = 0;
+  held_handle_credits = 0;
   shared_page = (struct xos_net2_readiness_page) { 0 };
   route_for_fd[3] = route_for_fd[4] = __xos_net2_alloc ();
   route_for_fd[5] = __xos_net2_alloc ();
@@ -281,6 +322,47 @@ int main (void)
   release_error = 0;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && release_attempts == 3);
   __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
-  puts ("PASS actual glibc Net2 bridge: level polling, absolute timeout, FD leases, half-close, old server, malformed reply");
+  reset_fixture (); page_mode = drop_bind_reply = 1;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) < 0 && !consent_id && release_attempts == 1);
+  reset_fixture (); page_mode = wrong_binding = 1;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EPROTO && !consent_id && release_attempts == 1);
+  reset_fixture (); page_mode = consent_busy = 1; consent_id = 999;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EAGAIN && consent_id == 999 &&
+          !calls[xos_net2_readiness_bind] && !release_attempts);
+  consent_id = 0;
+  reset_fixture (); page_mode = 1;
+  /* Boundary model of a full eight-handle budget, followed by one local release. */
+  held_handle_credits = 8;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENOBUFS && !consent_id &&
+          !consent_receipt && !server_bound && !closes && name_connections == 1 &&
+          authorize_attempts == 1 && finish_attempts == 1 && !release_attempts && held_handle_credits == 8);
+  const xos_u64 quota_sequence = request.sequence;
+  struct xos_net2_grant_close held = { .version = 1, .size = sizeof (held), .handle = 990 };
+  assert (!__xos_file_test_trap (88, 24, (xos_u64) &held, 0) && held_handle_credits == 7);
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !consent_id && server_bound &&
+          !closes && name_connections == 1 && authorize_attempts == 2 && finish_attempts == 2 &&
+          !release_attempts && calls[xos_net2_capabilities] == 1 && calls[xos_net2_readiness_bind] == 2 &&
+          calls[xos_net2_open] == 1 && request.sequence == quota_sequence + 2);
+  reset_fixture (); page_mode = 1; finish_failures = 1;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENOBUFS && consent_id &&
+          consent_receipt == 991 && !server_bound && closes);
+  const xos_u64 retained = consent_id;
+  const unsigned int previous_authorizations = authorize_attempts, previous_connections = name_connections;
+  finish_failures = 1;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENOBUFS && consent_id == retained &&
+          authorize_attempts == previous_authorizations && name_connections == previous_connections);
+  release_error = -107;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EAGAIN && !consent_id &&
+          name_connections == previous_connections && release_attempts == 1);
+  release_error = 0;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !consent_id &&
+          name_connections == previous_connections + 1 && release_attempts == 2 && calls[xos_net2_readiness_bind] == 2);
+  reset_fixture (); page_mode = 1; finish_failures = 1;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENOBUFS && consent_id);
+  consent_id = 999; consent_busy = 1; /* Our old id is stale; another caller now owns the slot. */
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EAGAIN && consent_id == 999 && !release_attempts);
+  consent_busy = 0; consent_id = 0;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !consent_id);
+  puts ("PASS actual glibc Net2 bridge: polling, timeout, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
   return 0;
 }

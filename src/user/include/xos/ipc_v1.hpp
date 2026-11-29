@@ -14,7 +14,7 @@ inline i64 invoke(ipc_v1_action action, T& request) {
 }
 
 inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_switch_count = false,
-                          bool include_grant_release = false) {
+                          bool include_grant_release = false, bool include_delegation_consent = false) {
     output = {};
     output.header.version = ipc_v1_version;
     output.header.size = sizeof(output);
@@ -22,9 +22,12 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
         static_cast<u64>(ipc_v1_action::query_features),
         reinterpret_cast<u64>(&output),
         (include_direct_switch_count ? ipc_v1_query_flag_direct_switch_count : 0) |
-        (include_grant_release ? ipc_v1_query_flag_grant_release : 0));
+        (include_grant_release ? ipc_v1_query_flag_grant_release : 0) |
+        (include_delegation_consent ? ipc_v1_query_flag_delegation_consent : 0));
     if (result != 0) return result;
-    if (output.known_features != (include_grant_release ? ipc_v1_feature_known_mask : ipc_v1_feature_legacy_mask) ||
+    const u64 expected = include_delegation_consent ? ipc_v1_feature_known_mask :
+        (include_grant_release ? ipc_v1_feature_grant_release_mask : ipc_v1_feature_legacy_mask);
+    if (output.known_features != expected ||
         (output.supported_features & ~output.known_features) != 0 ||
         output.max_message_bytes != ipc_v1_max_message_bytes ||
         output.max_handles_per_process != ipc_v1_max_handles_per_process ||
@@ -37,6 +40,40 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
         return static_cast<i64>(ipc_v1_error::state);
     }
     return 0;
+}
+
+// At most one outstanding permission per process. A busy result preserves the
+// other thread's permission; cancellation is conditional on this returned id.
+inline i64 delegation_authorize(u64 source_pid, ipc_v1_object_kind kind, u32 rights,
+                                 u64& authorization_id, u64 source_handle = 0, u64 badge = 0) {
+    ipc_v1_delegation_authorize request{};
+    request.source_pid = source_pid; request.source_handle = source_handle;
+    request.badge = badge; request.object_kind = static_cast<u32>(kind); request.rights = rights;
+    const i64 result = invoke(ipc_v1_action::delegation_authorize, request);
+    authorization_id = result == 0 ? request.authorization_id : 0;
+    return result;
+}
+// Finish revokes an unused permission, or returns the accepted handle receipt.
+// On protocol failure the receiver can release that handle without a reply.
+inline i64 delegation_finish(u64 authorization_id, u64& received_handle) {
+    ipc_v1_delegation_authorize request{};
+    request.mode = static_cast<u32>(ipc_v1_delegation_mode::finish);
+    request.authorization_id = authorization_id;
+    const i64 result = invoke(ipc_v1_action::delegation_authorize, request);
+    received_handle = result == 0 ? request.handle_out : 0;
+    return result;
+}
+// Explicit process-level recovery if the initiating thread exits or is
+// cancelled before publishing its id. Observation never replaces a permission.
+inline i64 delegation_query(ipc_v1_delegation_authorize& output) {
+    output = {};
+    output.mode = static_cast<u32>(ipc_v1_delegation_mode::query);
+    return invoke(ipc_v1_action::delegation_authorize, output);
+}
+inline i64 handle_release(u64 handle, ipc_v1_object_kind kind) {
+    ipc_v1_handle_release request{};
+    request.handle = handle; request.object_kind = static_cast<u32>(kind);
+    return invoke(ipc_v1_action::handle_release, request);
 }
 
 inline i64 endpoint_create(u32 rights, u64& handle) {
@@ -93,6 +130,58 @@ inline i64 grant_release(u64 handle) {
     ipc_v1_object_close request{}; request.handle=handle;
     return invoke(ipc_v1_action::grant_release, request);
 }
+
+// One serialized receive operation. Keep this object alive until finish and
+// discard succeed, or transfer its received handle to an explicit owner. The
+// same writable request buffer is reused; an output failure keeps our exact id.
+// No operation queries or cancels another thread's process-wide permission.
+class grant_receive_state {
+    ipc_v1_delegation_authorize request_{};
+    u64 grant_ = 0;
+public:
+    grant_receive_state() = default;
+    grant_receive_state(const grant_receive_state&) = delete;
+    grant_receive_state& operator=(const grant_receive_state&) = delete;
+    bool pending() const { return request_.authorization_id || grant_; }
+    u64 authorization_id() const { return request_.authorization_id; }
+    u64 received_handle() const { return grant_; }
+    i64 authorize(u64 source_pid, u32 rights, u64 source_handle = 0) {
+        if (pending()) return static_cast<i64>(ipc_v1_error::busy);
+        request_ = {};
+        request_.source_pid = source_pid; request_.source_handle = source_handle;
+        request_.object_kind = static_cast<u32>(ipc_v1_object_kind::grant); request_.rights = rights;
+        const auto result = invoke(ipc_v1_action::delegation_authorize, request_);
+        if (result) request_ = {};
+        return result;
+    }
+    i64 finish() {
+        const u64 id = request_.authorization_id;
+        if (!id) return 0;
+        request_ = {};
+        request_.mode = static_cast<u32>(ipc_v1_delegation_mode::finish);
+        request_.authorization_id = id;
+        const auto result = invoke(ipc_v1_action::delegation_authorize, request_);
+        if (!result) {
+            grant_ = request_.handle_out;
+            request_ = {};
+        } else if (result == static_cast<i64>(ipc_v1_error::stale_token)) request_ = {};
+        return result;
+    }
+    u64 take_handle() {
+        if (request_.authorization_id) return 0;
+        const auto value = grant_; grant_ = 0; return value;
+    }
+    i64 discard() {
+        const auto completed = finish();
+        if (completed && completed != static_cast<i64>(ipc_v1_error::stale_token)) return completed;
+        if (grant_) {
+            const auto released = grant_release(grant_);
+            if (released && released != static_cast<i64>(ipc_v1_error::invalid_handle)) return released;
+            grant_ = 0;
+        }
+        return 0;
+    }
+};
 
 inline i64 notification_create(u32 rights, u64& handle) {
     ipc_v1_object_create request{}; request.rights = rights;

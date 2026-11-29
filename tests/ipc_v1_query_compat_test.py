@@ -14,6 +14,7 @@ import tempfile
 
 repo_root = Path(__file__).resolve().parents[1]
 baseline_commit = "e6246faf8eefac305a99528f727b1592ee93a5b2"
+grant_release_commit = "e0ef4a9edd7d9473132524dde072e1c57b68003e"
 
 
 def main():
@@ -31,14 +32,14 @@ def main():
         obj = directory / "kernel.o"
         subprocess.run([*common, "-I", str(directory / "new"), "-c", str(kernel),
                         "-o", str(obj)], check=True)
-        for revision in ("old", "new"):
+        for revision in ("old", "grant_release", "new"):
             client = directory / f"{revision}.cpp"
             client.write_text(client_source(revision))
             binary = directory / f"{revision}_query"
             subprocess.run([*common, "-I", str(directory / revision), str(client),
                             str(obj), "-o", str(binary)], check=True)
             subprocess.run([str(binary)], check=True)
-    print("IPC_V1_QUERY_COMPAT_CASES_PASSED=9")
+    print("IPC_V1_QUERY_COMPAT_PROFILES_PASSED=3")
 
 
 def definition(source, signature):
@@ -61,13 +62,14 @@ def write_headers(directory):
         "ipc_v1_abi.hpp": "src/shared/include/xos/ipc_v1_abi.hpp",
         "ipc_v1.hpp": "src/user/include/xos/ipc_v1.hpp",
     }
-    for revision in ("old", "new"):
+    for revision in ("old", "grant_release", "new"):
         headers = directory / revision / "xos"
         headers.mkdir(parents=True)
         for name, path in paths.items():
+            commit = baseline_commit if revision == "old" else grant_release_commit
             contents = (subprocess.check_output(
-                ["git", "show", f"{baseline_commit}:{path}"], cwd=repo_root, text=True)
-                if revision == "old" else (repo_root / path).read_text())
+                ["git", "show", f"{commit}:{path}"], cwd=repo_root, text=True)
+                if revision != "new" else (repo_root / path).read_text())
             (headers / name).write_text(contents)
         (headers / "sdk.hpp").write_text(
             "#pragma once\nnamespace xos::sdk { "
@@ -138,7 +140,7 @@ int main() {
     }
 }
 """
-    return preamble + r"""
+    current = preamble + r"""
         assert(query.direct_switch_count==0 && query.reserved==0);
         assert(ipc_v1::query_features(query,true)==0);
         assert(query.supported_features==0x1f);
@@ -147,8 +149,17 @@ int main() {
         assert(query.known_features==0x3f && query.supported_features==0x3f && query.direct_switch_count==0);
         assert(ipc_v1::query_features(query,true,true)==0);
         assert(query.known_features==0x3f && query.supported_features==0x3f && query.direct_switch_count==counter);
+"""
+    if revision == "new":
+        current += r"""
+        assert(ipc_v1::query_features(query,false,false,true)==0);
+        assert(query.known_features==0x7f && query.supported_features==0x7f && !query.direct_switch_count);
+        assert(ipc_v1::query_features(query,true,true,true)==0);
+        assert(query.known_features==0x7f && query.supported_features==0x7f && query.direct_switch_count==counter);
+"""
+    return current + r"""
     }
-    for(u64 flags=4; flags<8; ++flags) {
+    for(u64 flags=8; flags<16; ++flags) {
         ipc_v1_feature_query query{};
         query.header.version=ipc_v1_version; query.header.size=sizeof(query);
         assert(sdk::syscall(sys_ipc_v1,static_cast<u64>(ipc_v1_action::query_features),

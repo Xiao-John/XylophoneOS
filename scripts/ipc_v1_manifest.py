@@ -14,6 +14,7 @@ def ipc_v1_manifest_entry():
             "wait_set_v1",
             "bulk_grant_v1",
             "grant_release_v1",
+            "delegation_consent_v1",
         ],
         "guest_qualification": {
             "endpoint_call_v1": "previously_qualified",
@@ -22,5 +23,8 @@ def ipc_v1_manifest_entry():
             "wait_set_v1": "previously_qualified",
             "bulk_grant_v1": "not_run",
             "grant_release_v1": "not_run",
+            "delegation_consent_v1": "not_run",
         },
+        "delegation_policy": "receiver_one_shot_consent",
+        "qualification_scope": "previously_qualified records predate the receiver-consent policy; current guest qualification is separate",
     }

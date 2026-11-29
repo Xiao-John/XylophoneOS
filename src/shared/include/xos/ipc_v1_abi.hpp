@@ -3,8 +3,8 @@
 #include <xos/abi_types.hpp>
 
 namespace xos {
-// IPC v1 stable ABI. Runtime support is separately gated by guest qualification
-// and is advertised only by SDK profiles whose feature matrix has passed.
+// IPC v1 stable ABI. Runtime queries advertise callable operations; SDK
+// manifests separately identify their guest qualification and policy scope.
 inline constexpr u64 sys_ipc_v1 = 88;
 inline constexpr u32 ipc_v1_version = 1;
 inline constexpr u32 ipc_v1_max_message_bytes = 256;
@@ -17,6 +17,7 @@ inline constexpr u64 ipc_v1_deadline_poll = 0;
 inline constexpr u64 ipc_v1_deadline_infinite = ~u64{0};
 inline constexpr u64 ipc_v1_query_flag_direct_switch_count = 1ull << 0;
 inline constexpr u64 ipc_v1_query_flag_grant_release = 1ull << 1;
+inline constexpr u64 ipc_v1_query_flag_delegation_consent = 1ull << 2;
 
 enum class ipc_v1_action : u64 {
     query_features = 0,
@@ -43,7 +44,9 @@ enum class ipc_v1_action : u64 {
     grant_map = 21,
     grant_unmap = 22,
     grant_close = 23,
-    grant_release = 24
+    grant_release = 24,
+    delegation_authorize = 25,
+    handle_release = 26
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -76,10 +79,12 @@ enum class ipc_v1_feature : u64 {
     notification = 1ull << 2,
     wait_set = 1ull << 3,
     bulk_grant = 1ull << 4,
-    grant_release = 1ull << 5
+    grant_release = 1ull << 5,
+    delegation_consent = 1ull << 6
 };
-inline constexpr u64 ipc_v1_feature_known_mask = 0x3full;
+inline constexpr u64 ipc_v1_feature_known_mask = 0x7full;
 inline constexpr u64 ipc_v1_feature_legacy_mask = 0x1full;
+inline constexpr u64 ipc_v1_feature_grant_release_mask = 0x3full;
 inline constexpr u64 ipc_v1_feature_ip2_mask =
     static_cast<u64>(ipc_v1_feature::endpoint_call) |
     static_cast<u64>(ipc_v1_feature::deadline);
@@ -89,7 +94,13 @@ inline constexpr u64 ipc_v1_feature_ip3_mask =
 inline constexpr u64 ipc_v1_feature_supported_mask =
     ipc_v1_feature_ip2_mask | ipc_v1_feature_ip3_mask |
     static_cast<u64>(ipc_v1_feature::bulk_grant) |
-    static_cast<u64>(ipc_v1_feature::grant_release);
+    static_cast<u64>(ipc_v1_feature::grant_release) |
+    static_cast<u64>(ipc_v1_feature::delegation_consent);
+
+// A live cross-process transfer needs the recipient's one-use permission.
+// Zero source_handle selects the next matching object from that sender image.
+enum class ipc_v1_object_kind : u32 { endpoint = 1, notification = 2, wait_set = 3, grant = 4 };
+enum class ipc_v1_delegation_mode : u32 { authorize = 0, finish = 1, query = 2 };
 
 // These values are scoped to sys_ipc_v1 and are not errno values.
 enum class ipc_v1_error : i64 {
@@ -120,6 +131,27 @@ struct ipc_v1_header {
     u32 version;
     u32 size;
     u64 reserved;
+};
+
+struct ipc_v1_delegation_authorize {
+    ipc_v1_header header;
+    u64 source_pid;
+    u64 source_handle;
+    u64 badge;
+    u32 object_kind;
+    u32 rights;
+    u64 authorization_id;
+    u32 mode;
+    u32 reserved32;
+    u64 handle_out;
+    u64 reserved[2];
+};
+struct ipc_v1_handle_release {
+    ipc_v1_header header;
+    u64 handle;
+    u32 object_kind;
+    u32 reserved32;
+    u64 reserved[2];
 };
 
 struct ipc_v1_object_create {
@@ -260,6 +292,13 @@ struct ipc_v1_reply_receive {
 };
 
 static_assert(sizeof(ipc_v1_header) == 16);
+static_assert(sizeof(ipc_v1_delegation_authorize) == 88);
+static_assert(sizeof(ipc_v1_handle_release) == 48);
+static_assert(__builtin_offsetof(ipc_v1_delegation_authorize, authorization_id) == 48 &&
+              __builtin_offsetof(ipc_v1_delegation_authorize, mode) == 56 &&
+              __builtin_offsetof(ipc_v1_delegation_authorize, handle_out) == 64 &&
+              __builtin_offsetof(ipc_v1_delegation_authorize, reserved) == 72);
+static_assert(__builtin_offsetof(ipc_v1_handle_release, object_kind) == 24);
 static_assert(sizeof(ipc_v1_grant_create) == 72 && sizeof(ipc_v1_grant_map) == 72);
 static_assert(sizeof(ipc_v1_grant_unmap) == 48);
 static_assert(sizeof(ipc_v1_feature_query) == 72);

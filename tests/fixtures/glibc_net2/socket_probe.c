@@ -205,19 +205,52 @@ exercise_capacity (void)
   CHECK (poll (NULL, 0, 0) == 0);
   struct pollfd invalid = { .fd = 1000, .events = POLLIN };
   CHECK (poll (&invalid, 1, 0) == 1 && invalid.revents == POLLNVAL);
-  int descriptors[32];
+  /* This SDK exposes its implemented descriptor budget through getdtablesize. */
+  const long limit = getdtablesize ();
+  CHECK (limit >= 32 && limit <= 512);
+  const size_t capacity = (size_t) limit;
+  size_t initially_open = 0;
+  for (int fd = 0; fd < limit; ++fd)
+    {
+      if (fcntl (fd, F_GETFD) >= 0) ++initially_open;
+      else CHECK (errno == EBADF);
+    }
+  int *descriptors = calloc (capacity, sizeof (*descriptors));
+  CHECK (descriptors != NULL);
   size_t count = 0;
-  while (count < sizeof (descriptors) / sizeof (descriptors[0]))
+  while (count < capacity)
     {
       int fd = socket (AF_INET, SOCK_STREAM, 0);
-      if (fd < 0) break;
+      if (fd < 0)
+        {
+          CHECK (errno == EMFILE);
+          break;
+        }
       descriptors[count++] = fd;
     }
-  CHECK (count > 0 && count < sizeof (descriptors) / sizeof (descriptors[0]));
+  /* Net2 has a separate 32-route budget; dup shares a route but consumes an FD. */
+  const size_t available = capacity - initially_open;
+  const size_t expected_sockets = available < 32 ? available : 32;
+  CHECK (count > 0 && count == expected_sockets);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == -1 && errno == EMFILE);
   CHECK (close (descriptors[count - 1]) == 0);
   CHECK (socket (AF_INET, SOCK_STREAM, 0) == descriptors[count - 1]);
+  while (count + initially_open < capacity)
+    {
+      int fd = dup (descriptors[0]);
+      CHECK (fd >= 0);
+      descriptors[count++] = fd;
+    }
+  CHECK (count + initially_open == capacity);
+  CHECK (dup (descriptors[0]) == -1 && errno == EMFILE);
+  CHECK (socket (AF_INET, SOCK_STREAM, 0) == -1 && errno == EMFILE);
+  if (count > 1)
+    {
+      CHECK (close (descriptors[count - 1]) == 0);
+      CHECK (dup (descriptors[0]) == descriptors[count - 1]);
+    }
   for (size_t i = 0; i < count; ++i) CHECK (close (descriptors[i]) == 0);
+  free (descriptors);
 }
 
 static uint64_t clock_ns (void)
@@ -337,7 +370,7 @@ static long reserve_fragment (uint32_t operation, uint64_t address)
     { 1, 64, operation, operation == 1 ? 1 : 0, address, 4096, operation == 1 ? 4096 : 0, 0, 0, 0, 0 };
   return native_trap (67, (uint64_t) &request, 0);
 }
-static void exercise_deferred_release (unsigned int port)
+static void exercise_fragment_release (unsigned int port)
 {
   const uint64_t page = 0x100000a00000ULL, arena = 0x100070000000ULL;
   int fd = socket (AF_INET, SOCK_STREAM, 0);
@@ -351,14 +384,16 @@ static void exercise_deferred_release (unsigned int port)
     CHECK (result == (long) (arena + count * 12288ULL));
   }
   CHECK (count > 0 && count < 300 && close (fd) == 0);
+  /* The grant owns an exact shared VMA; anonymous neighbors cannot require a
+     split on release. Its old address must already be reusable at this budget. */
+  CHECK (reserve_fragment (1, page) == (long) page);
+  CHECK (reserve_fragment (5, page) == 0);
   fd = socket (AF_INET, SOCK_STREAM, 0);
-  CHECK (fd >= 0 && dial (fd, 0x0a000202, port) == -1 && errno == EAGAIN);
-  CHECK (reserve_fragment (5, arena + --count * 12288ULL) == 0);
-  CHECK (dial (fd, 0x0a000202, port) == 0 && close (fd) == 0);
+  CHECK (fd >= 0 && dial (fd, 0x0a000202, port) == 0 && close (fd) == 0);
   for (unsigned int i = 0; i < count; ++i)
     CHECK (reserve_fragment (5, arena + i * 12288ULL) == 0);
   CHECK (reserve_fragment (5, page - 4096) == 0 && reserve_fragment (5, page + 4096) == 0);
-  puts ("GLIBC_NET2_DEFERRED_RELEASE_RECOVERED");
+  puts ("GLIBC_NET2_FRAGMENT_RELEASE_REUSED");
 }
 static void exercise_concurrent_close (unsigned int port)
 {
@@ -425,7 +460,7 @@ main (int argc, char **argv)
   else if (!strcmp (argv[1], "read_close")) { CHECK (argc == 4); exercise_read_close (port, argv[3]); }
   else if (!strcmp (argv[1], "window")) { CHECK (argc == 4); exercise_window (port, argv[3]); }
   else if (!strcmp (argv[1], "concurrent_close")) exercise_concurrent_close (port);
-  else if (!strcmp (argv[1], "deferred_release")) exercise_deferred_release (port);
+  else if (!strcmp (argv[1], "fragment_release")) exercise_fragment_release (port);
   else if (!strcmp (argv[1], "pipe_poll")) exercise_pipe_poll ();
   else if (!strcmp (argv[1], "capacity")) exercise_capacity ();
   else

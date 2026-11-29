@@ -17,6 +17,7 @@ _Static_assert (sizeof (struct xos_net2_readiness_snapshot) == 32, "Net2 readine
 _Static_assert (sizeof (struct xos_net2_readiness_binding) == 32, "Net2 binding layout");
 _Static_assert (sizeof (struct xos_net2_readiness_page) == 128, "Net2 page layout");
 _Static_assert (sizeof (struct xos_net2_grant_map) == 72, "grant map layout");
+_Static_assert (sizeof (struct xos_net2_delegation_authorize) == 88, "delegation consent layout");
 
 struct socket_route
 {
@@ -31,6 +32,9 @@ static struct ipc_pair channel;
 static xos_u32 net_lock, retired, grant_retired;
 static xos_u32 capability_flags, capabilities_known, capability_legacy;
 static xos_u64 readiness_grant, readiness_generation, service_pid;
+/* This bridge's one receive, protected by net_lock. Reuse its successfully
+   authorized output buffer and keep its id until finish succeeds or is stale. */
+static struct xos_net2_delegation_authorize readiness_permission;
 static volatile struct xos_net2_readiness_page *readiness_page;
 static long capability_error;
 static int deadline_modes_known;
@@ -103,14 +107,36 @@ release_readiness_grant (void)
   return 0;
 }
 
+static int
+finish_readiness_permission (void)
+{
+  const xos_u64 id = readiness_permission.authorization_id;
+  if (!id) return 0;
+  readiness_permission = (struct xos_net2_delegation_authorize) {
+    .version = 1, .size = sizeof (readiness_permission), .authorization_id = id, .mode = 1 };
+  long result = file_trap (88, 25, (xos_u64) &readiness_permission, 0);
+  if (result && result != -111)
+    {
+      __atomic_store_n (&grant_retired, 1, __ATOMIC_RELEASE);
+      return -ENOBUFS;
+    }
+  if (!result && readiness_permission.handle_out)
+    readiness_grant = readiness_permission.handle_out;
+  readiness_permission = (struct xos_net2_delegation_authorize) { 0 };
+  return 0;
+}
+
+static int
+recover_readiness (void)
+{
+  int completed = finish_readiness_permission ();
+  return completed ? completed : release_readiness_grant ();
+}
+
 static void
-drop_session (void)
+retire_session (void)
 {
   readiness_page = 0; readiness_generation = service_pid = 0;
-  /* VM continuation/pins/fragment pressure may defer local unmapping. Retain
-     one reference until a later reap/open succeeds; never overwrite it with
-     a replacement session. Process exit remains the final cleanup boundary. */
-  (void) release_readiness_grant ();
   if (channel.send) (void) file_trap (ipc_endpoint, endpoint_close, channel.send, 0);
   if (channel.receive) (void) file_trap (ipc_endpoint, endpoint_close, channel.receive, 0);
   channel = (struct ipc_pair) { 0 };
@@ -118,11 +144,22 @@ drop_session (void)
   capability_flags = capabilities_known = capability_legacy = 0; capability_error = 0; query_pending = 0; deadline_modes_known = 0;
 }
 
+static void
+drop_session (void)
+{
+  /* A bind may have succeeded at the server before its local finish failed.
+     Retire the old session before recovering/releasing its cached grant. */
+  retire_session ();
+  /* Keep our id or reference on a transient failure for the next reap/open.
+     Never cancel another library's process-wide authorization. */
+  (void) recover_readiness ();
+}
+
 static int
 open_session (void)
 {
   if (channel.send) return 0;
-  int released = release_readiness_grant ();
+  int released = recover_readiness ();
   if (released) return released;
   const char *value = getenv ("XOS_NET_SERVICE_PID");
   if (!value || !*value) return -ENETDOWN;
@@ -453,6 +490,8 @@ __xos_net2_after_fork (void)
   generation = sequence = retired = net_lock = 0;
   capability_flags = capabilities_known = capability_legacy = 0; capability_error = 0; query_pending = 0; deadline_modes_known = 0;
   readiness_page = 0; readiness_generation = service_pid = 0;
+  /* A fork child never inherits its parent's kernel authorization record. */
+  readiness_permission = (struct xos_net2_delegation_authorize) { 0 };
   (void) release_readiness_grant ();
   memset (routes, 0, sizeof (routes));
 }
@@ -464,12 +503,30 @@ bind_readiness_page (xos_u64 deadline)
   long result = require_capability (xos_net2_cap_readiness_page, deadline);
   if (result) return result == -EOPNOTSUPP ? 0 : result;
   if (readiness_page) return 0;
+  if (readiness_permission.authorization_id || readiness_grant) return -ENOBUFS;
+  /* The peer was authenticated at session creation. Authorize exactly one
+     read-only grant; the global Net2 lock serializes this process's bridge. */
+  readiness_permission = (struct xos_net2_delegation_authorize) { .version = 1, .size = sizeof (readiness_permission),
+    .source_pid = service_pid, .object_kind = 4, .rights = 1 };
+  result = file_trap (88, 25, (xos_u64) &readiness_permission, 0);
+  if (result) return result == -114 ? -EAGAIN : -ENOBUFS;
   struct xos_net2_message request = { .action = xos_net2_readiness_bind }, reply;
   result = exchange (&request, &reply, deadline);
-  if (result) return result;
+  long completion = finish_readiness_permission ();
+  if (completion) { retire_session (); return completion; }
+  /* Preserve a delivered reference even when the IPC reply was lost: the
+     ordinary readiness cleanup can release/retry it through action24. */
+  if (result)
+    {
+      /* A valid quota refusal delivered no reference and finished its permit;
+         keep this authenticated session for a retry after a credit is freed. */
+      if (readiness_grant) drop_session ();
+      return result;
+    }
   struct xos_net2_readiness_binding binding;
   memcpy (&binding, reply.data, sizeof (binding));
-  readiness_grant = binding.grant;
+  if (!readiness_grant || binding.grant != readiness_grant)
+    { drop_session (); return -EPROTO; }
   struct xos_net2_grant_map mapping = { .version = 1, .size = sizeof (mapping),
     .handle = binding.grant, .address = 0x100000a00000ULL, .access = 1 };
   if (file_trap (88, 21, (xos_u64) &mapping, 0) || mapping.length != binding.bytes || !mapping.map_id)

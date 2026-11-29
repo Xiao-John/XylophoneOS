@@ -1,6 +1,10 @@
 # IPC v1：稳定接口与实现契约
 
-2026-11-12，**IP2/IP3 有既有客体资格，IP4 采用已合入 PR #112 的公开 grant ABI 和后端；当前五组功能均可调用（query 与两 manifest = 0x1f）。本轮组合版本的 bulk guest 未运行，旧验收记录保持原范围。**
+2026-11-29 扩展：**跨进程 delegate 现要求接收方单次同意，新增 action25/26
+与 feature bit6，见[接收同意契约](ipc_delegation_consent.md)。action24 继续遵守
+[grant 本地释放契约](ipc_grant_release.md)。默认 query 保持 `0x1f`，flags2/3
+为 `0x3f`，flags4–7 为 `0x7f`；SDK manifest 的可调用接口与 guest 资格分列。
+IP2/IP3 等旧客体记录保持原来源，不作为本次安全收紧的组合资格。**
 路线见 [IPC 计划](../plans/ipc_sel4.md)；现行 [通道契约](channel.md)、
 [Interactium](interactium.md)、[线程](threading.md)与[ABI 登记](abi_registry.md)
 继续有效。IP1 的固定 ABI 位于 `src/shared/include/xos/ipc_v1_abi.hpp`，syscall 88
@@ -32,12 +36,12 @@ IP0 冻结逻辑语义；IP1 冻结下列 x86-64 v1 ABI 数字、结构布局、
 命名。注册不提供已验的运行时能力。`ipc_open` 等逻辑名仍是概念接口，
 不得当作当前头文件符号。普通与线程 SDK manifest 的 features 声明可调用实现，
 guest_qualification 单独记录资格。编译期有 ABI 头不代表运行时可用；当前 IP2/IP3/IP4
-均已有实际后端，查询包含五个位，调用者仍须按操作错误码处理资源与生命周期限制。
+均已有实际后端，默认查询包含五个位，新扩展显式 opt-in；调用者仍须按操作错误码处理资源与生命周期限制。
 
 能力分组：`endpoint_call_v1`（受控端点、短消息 call/receive/reply）、
 `deadline_v1`（统一单调绝对期限）、`notification_v1`（通知）、`wait_set_v1`
 （多源等待）、`bulk_grant_v1`（大块共享授予）；各组独立登记和报告。不存在的组
-不得在 manifest 标 supported。当前 supported=0x1f；IP2/IP3 的历史资格与 IP4 旧 owner
+不得在 manifest 标 supported。当前默认查询 supported=0x1f；IP2/IP3 的历史资格与 IP4 旧 owner
 验收仍指向其原构建，本轮 bulk 组合版本资格为 not_run。
 接口使用 `(version, size)`、固定宽度整数、保留字段必须为零，未知版本/flag 拒绝。
 `ipc_v1_feature_query.direct_switch_count` 为显式选择的短消息直切累计（输入仍须为零）；
@@ -63,7 +67,7 @@ arg3 为 0 时该字段输出 0，其他 action 的 arg3 仍必须为 0，未知
 |---|---:|---|---:|---|
 | `query_features` | 0 | `ipc_v1_feature_query` | 72 | 返回 known/supported mask 与固定资源上限 |
 | `endpoint_create` | 1 | `ipc_v1_endpoint_create` | 48 | 创建 endpoint，调用者指定非零初始权利子集 |
-| `endpoint_delegate` | 2 | `ipc_v1_endpoint_delegate` | 72 | 向存活目标 PID 派生新 handle，权利只能缩减并设置 badge |
+| `endpoint_delegate` | 2 | `ipc_v1_endpoint_delegate` | 72 | 向已给出单次许可的存活目标派生新 handle，权利只能缩减并设置 badge |
 | `endpoint_close` | 3 | `ipc_v1_endpoint_close` | 40 | manage 权利持有者关闭 endpoint |
 | `call` | 4 | `ipc_v1_call` | 88 | 快照请求 payload 并同步等待 reply，返回 reply label |
 | `receive` | 5 | `ipc_v1_receive` | 88 | 接收请求并返回内核生成的一次性 reply token |
@@ -83,7 +87,7 @@ capacity 时，`buffer_too_small` 返回 server，token 仍归 server 持有以�
 | ABI 项 | 冻结值 |
 |---|---|
 | 权利位 | `call=0x1`, `receive=0x2`, `manage=0x4`, `delegate=0x8` |
-| feature 位 | `endpoint_call_v1=0x1`, `deadline_v1=0x2`, `notification_v1=0x4`, `wait_set_v1=0x8`, `bulk_grant_v1=0x10`；known mask `0x1f` |
+| feature 位 | `endpoint_call_v1=0x1`, `deadline_v1=0x2`, `notification_v1=0x4`, `wait_set_v1=0x8`, `bulk_grant_v1=0x10`, `grant_release_v1=0x20`, `delegation_consent_v1=0x40`；legacy known mask `0x1f`，扩展按 query flags 选择 |
 | message label / badge / handle / reply token | 独立 `u64`；label/badge 是数据，handle/token 是 opaque 值 |
 | payload | 0–256 字节；label 不计入 payload 上限；空 payload 合法，不携带 cap/fd/pointer |
 | quota | 系统 32 个 open endpoint、16 个 grant、64 个 grant mapping；每进程 8 个有效 IPC handle、65536 个用户页；系统 32 个 queued/delivered call；每 endpoint 最多 8 个 queued call；每 receiver 8 个未消费 reply token；单 grant 最多 64 页 |
@@ -91,7 +95,8 @@ capacity 时，`buffer_too_small` 返回 server，token 仍归 server 持有以�
 | deadline | 单调绝对纳秒；0=只尝试当前可配对路径，不排队（无配对则 `would_block`）；`UINT64_MAX`=无限；就绪先于超时判定 |
 | FIFO | endpoint 内按成功入队次序交付；不承诺跨 endpoint 顺序、优先级或跨 endpoint 公平性 |
 
-`query_features.known_features` 固定为 `0x1f`，`supported_features` 必须是其子集。
+`query_features.known_features` 在旧 flags0/1 查询中固定为 `0x1f`，`supported_features` 必须是其子集。
+flags2/3 使用 `0x3f`，flags4–7 使用 `0x7f`；布局仍为72 bytes。
 当前 IP2/IP3 mask 为 `0x0f`，加入可调用 IP4 bulk 后 supported 为 `0x1f`；两个实际
 SDK manifest 同步登记五个 feature，并分开列 guest 资格。
 `query_features(output)` 保持 arg3=0；`query_features(output, true)` 显式请求计数。
@@ -103,7 +108,7 @@ ABI 头已登记但 syscall 未实现时，运行时返回 `unsupported`，不�
 | 名称 | 数值 | 意义 |
 |---|---:|---|
 | `invalid_handle` | -101 | handle 不存在或不属于当前主体 |
-| `denied` | -102 | 缺少权利，或 delegate 试图增加权利 |
+| `denied` | -102 | 缺少权利、delegate 试图增加权利，或缺少匹配的接收者单次许可 |
 | `invalid_argument` | -103 | 尺寸、地址、flag、保留字段、长度或参数无效 |
 | `unsupported` | -104 | 未实现操作/feature/ABI 版本 |
 | `would_block` | -105 | poll 没有立即可配对的请求/接收者 |
@@ -183,14 +188,17 @@ badge=0 合法，身份审计要同时考虑 endpoint/委派链。受控原始 e
 
 IP1 将 handle 绑定到进程主体，不绑定可用户自报的 PID。创建 endpoint 的 holder 获得
 endpoint_create 的 rights 必须是已知权利位的非零子集；调用者只能持有所请求的权利。
-delegate 只可删减现有 rights，指定存活 target PID 与
-u64 badge，并为目标生成新 handle。target PID 仅标识被授予者，不构成授权证明；只有拥有
+delegate 只可删减现有 rights，指定存活 target PID 与 u64 badge；跨进程转交前须由
+接收者通过 action25 允许这一来源镜像、类别、rights、badge 和可选精确 source_handle，
+成功分配一个 handle 才消费一次许可并留下完成回执。target PID 仅标识被授予者，不构成授权证明；只有拥有
 派生 handle 的主体才能使用它。新分配的 handle 值在本次启动期单调唯一、不重用；grant
 delegate 安装的同值记录按持有进程区分，操作须同时匹配值与持有进程。目标进程 exit、
 fault 或成功 exec 后其 handles 与持有的 reply tokens 撤销，fork 不继承，failed exec 不变。
 endpoint 最后一个 receive 权利撤销时立即关闭：未交付 calls 返回 closed，已交付 calls
 置结果未知并撤销 token。manage holder 关闭 endpoint 时所有 handle 失效，未交付请求不再
 可接收，已交付请求的后续回复返回 stale_token。关闭不表示已交付的业务操作被撤回。
+action26 允许 holder 放弃自身非 grant 引用，不要求 manage；action24 处理 grant。
+成功/失败 exec、线程失联恢复、完成回执与 last-receiver 规则见接收同意契约。
 
 reply token 由 receive 原子地产生，只能由接收该调用时的 receiver 进程使用；不能通过
 delegate、fork、exec 或消息负载转移。token 单调、不复用；reply 成功恰好消费一次，endpoint

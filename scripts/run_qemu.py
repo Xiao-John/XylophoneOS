@@ -148,11 +148,18 @@ def pipe_qmp_command(prefix, execute, arguments=None, *, timeout=8):
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
-                 work_disk_backend="ata", work_disk_read_only=False):
+                 work_disk_backend="ata", work_disk_read_only=False,
+                 disk_boot=False, boot_disk_backend="ata"):
     if work_disk_backend not in ("ata", "virtio", "virtio-transitional"):
         raise ValueError("unknown work-disk backend")
     if not isinstance(work_disk_read_only, bool):
         raise ValueError("work_disk_read_only must be a boolean")
+    if not isinstance(disk_boot, bool) or (disk_boot and iso):
+        raise ValueError("disk boot and optical boot are distinct profiles")
+    if boot_disk_backend not in ("ata", "virtio", "virtio-transitional"):
+        raise ValueError("unknown boot-disk backend")
+    if disk_boot and work_disk is not None and Path(image).resolve() == Path(work_disk).resolve():
+        raise ValueError("the boot disk must not be attached twice")
     if network_capture is not None and not network:
         raise ValueError("network_capture requires the explicit network profile")
     if network_peer_port is not None and (not network or isinstance(network_peer_port, bool) or
@@ -175,7 +182,19 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         "-m", "512M", "-smp", "1", "-nic", "none", "-vga", "std",
         "-rtc", "base=utc,clock=host",
     ]
-    if iso:
+    if disk_boot:
+        boot_path = str(image).replace(",", ",,")
+        command += ["-drive", f"file={boot_path},format=raw,if=none,id=xosboot,cache=writeback"]
+        if boot_disk_backend == "ata":
+            unit = 1 if work_disk is not None and work_disk_backend == "ata" else 0
+            command += ["-device", f"ide-hd,drive=xosboot,bus=ide.0,unit={unit},bootindex=1"]
+        else:
+            if work_disk is not None and work_disk_backend != "ata":
+                raise ValueError("two sealed Virtio work disks require distinct explicit instance assignments")
+            legacy = "on" if boot_disk_backend == "virtio" else "off"
+            command += ["-device", f"virtio-blk-pci,drive=xosboot,disable-legacy={legacy},disable-modern=off,addr=06.0,bootindex=1"]
+        command += ["-boot", "order=c,strict=on", "-no-reboot"]
+    elif iso:
         command += ["-cdrom", str(image), "-boot", "order=d,strict=on", "-no-reboot"]
     else:
         command += ["-drive", f"file={image},format=raw,if=floppy,index=0,readonly=on",
@@ -229,6 +248,8 @@ def main():
     parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata",
                         help="Virtio uses modern PCI transport at instance 49; requires a matching system build")
     parser.add_argument("--work-disk-read-only", action="store_true")
+    parser.add_argument("--disk-boot", action="store_true", help="boot an explicit BIOS/EDD system disk without an optical drive")
+    parser.add_argument("--boot-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata")
     parser.add_argument("--image", type=Path,
                         help="explicit boot image; .iso files boot with -cdrom, others as floppy")
     parser.add_argument("--iso-file", action="store_true", help="boot the file-backed build/xos-install.iso")
@@ -241,9 +262,9 @@ def main():
     if not image.is_file():
         raise SystemExit("Run make build first")
     # .iso images boot via -cdrom; raw images (real_mode.img) keep the floppy path.
-    iso_boot = image.suffix.lower() == ".iso"
+    iso_boot = image.suffix.lower() == ".iso" and not args.disk_boot
     work_disk = args.work_disk
-    if work_disk is None and not args.real_mode:
+    if work_disk is None and not args.real_mode and not args.disk_boot:
         work_disk = ROOT / "work_disk.img"
         if not work_disk.is_file():
             raise SystemExit("Work disk missing; run 'make disk' once, or pass --work-disk")
@@ -256,7 +277,8 @@ def main():
                                     work_disk_backend=args.work_disk_backend,
                                     work_disk_read_only=args.work_disk_read_only,
                                     network=args.network,
-                                    iso=iso_boot), check=True)
+                                    iso=iso_boot, disk_boot=args.disk_boot,
+                                    boot_disk_backend=args.boot_disk_backend), check=True)
     except KeyboardInterrupt:
         pass
 

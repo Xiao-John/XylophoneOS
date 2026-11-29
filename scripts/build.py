@@ -481,7 +481,8 @@ def main():
             "-o", str(BUILD / f"{name}.bin"),
             str(ROOT / f"src/boot/x86/{name}.asm"),
         ])
-    for name in ("boot_sector_iso", "kernel_loader_iso", "kernel_loader_iso_file"):
+    for name in ("boot_sector_iso", "kernel_loader_iso", "kernel_loader_iso_file",
+                 "boot_sector_disk", "kernel_loader_disk"):
         run([
             nasm, "-f", "bin", "-Wall", "-Wno-reloc-abs-word",
             "-Wno-reloc-abs-dword", "-Werror",
@@ -525,6 +526,7 @@ def main():
         (BUILD / name).write_text(result.stdout)
     artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf", "kernel_boot.elf",
                       "kernel.bin", "boot_sector_iso.bin", "kernel_loader_iso.bin", "kernel_loader_iso_file.bin",
+                      "boot_sector_disk.bin", "kernel_loader_disk.bin",
                       "xos-install.iso", "real_mode.img", *user_artifacts]
     artifact_names.extend(str(path.relative_to(BUILD)) for path in sorted((BUILD / "sdk").rglob("*"))
                           if path.is_file())
@@ -536,6 +538,7 @@ def main():
         "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
         "capacity_probe": args.capacity_probe, "capacity_probe_mib": args.capacity_probe_mib,
         "boot_kernel": "kernel_boot.elf", "boot_kernel_iso_name": "KERNEL.ELF",
+        "disk_boot_profile": "bios_edd_xosboot1",
         "terminal_supervisor_probe": args.terminal_supervisor_probe,
         "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
         "glibc_files_death_probe": args.glibc_files_death_probe,

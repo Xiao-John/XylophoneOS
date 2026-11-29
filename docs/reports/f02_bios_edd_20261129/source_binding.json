@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "source_files": {
+    "scripts/make_boot_disk.py": "c39fc699d3515bd10320cb22d64e63212024aecfaa224cdd2da42278dfa5603f",
+    "scripts/run_qemu.py": "db095a05fc11ae7ba135bbae43c2f71cbd867d74176da40b973c01c5c9aec2f0",
+    "scripts/build.py": "64e6a06a5a505bfa04baf6ea11bf2ec6eaf5f72399139c0166f6bda5898efad9",
+    "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+    "tests/boot_disk_host.py": "ebe8ed1eb93756ff4da941ca2b71351e060904c91263e2b5b72b7bba88ec519c",
+    "tests/boot_disk_guest.py": "99eebf6229f1b0abe431b4c6dafc5e70c214f38108cc3361c44a6a69325cf18b"
+  }
+}

@@ -1,0 +1,9 @@
+test_bounded_copy_and_exact_extents (__main__.boot_disk_tests.test_bounded_copy_and_exact_extents) ... ok
+test_changed_input_preserves_existing_output (__main__.boot_disk_tests.test_changed_input_preserves_existing_output) ... ok
+test_header_and_64_bit_source_offsets (__main__.boot_disk_tests.test_header_and_64_bit_source_offsets) ... ok
+test_range_and_layout_rejections (__main__.boot_disk_tests.test_range_and_layout_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.633s
+
+OK

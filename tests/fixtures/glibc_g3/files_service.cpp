@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <initializer_list>
+#include "../file_semantics/capacity_cases.hpp"
 
 extern "C" void identity_service_mount(const char*);
 extern "C" void identity_service_request(const xos::file::request*, xos::file::response*);
@@ -68,9 +69,27 @@ static int open_file(const char* path, int flags = O_RDWR) {
 }
 static void checked(const char* name) { ++cases; std::printf("PASS real_service %s\n", name); }
 
+static bool fail_capacity_allocation;
+extern "C" void* xos_capacity_test_calloc(size_t count, size_t size) {
+    return fail_capacity_allocation ? nullptr : std::calloc(count, size);
+}
+struct glibc_capacity_runtime {
+    static long open(const char* p, int f) { return __xos_file_open(p, f); }
+    static long close(int fd) { return __xos_file_close(fd); }
+    static long write(int fd, const void* p, size_t n) { return __xos_file_write(fd, p, n); }
+    static long read(int fd, void* p, size_t n) { return __xos_file_read(fd, p, n); }
+    static long seek(int fd, long n) { return __xos_file_seek(fd, n, SEEK_SET); }
+    static long flags(int fd, int c, int a) { return __xos_file_fcntl(fd, c, a); }
+    static long duplicate(int fd) { return __xos_file_dup(fd, 0, 0, 0); }
+    static long dup_to(int fd, int target) { return __xos_file_dup(fd, target, 1, 0); }
+    static void fail_allocation(bool fail) { fail_capacity_allocation = fail; }
+};
+
 int main(int argc, char** argv) {
     assert(argc == 2);
     identity_service_mount(argv[1]);
+    descriptor_capacity_cases<glibc_capacity_runtime>();
+    checked("descriptor_capacity_real_service");
     xos_file_request anonymous{}; xos_file_response created{};
     anonymous.operation = 21;
     assert(__xos_file_exchange(&anonymous, &created) == 0);
@@ -113,7 +132,7 @@ int main(int argc, char** argv) {
     assert(__xos_file_write(ordinary, "x", 1) == 1);
     assert(__xos_file_close(ordinary) == 0);
     checked("anonymous_fd_cloexec_seal_alias_and_failed_seal");
-    unsigned int anonymous_handles[16]{};
+    unsigned int anonymous_handles[xos::file::max_open]{};
     for (unsigned int& handle : anonymous_handles) {
         anonymous = {}; anonymous.operation = 21;
         assert(__xos_file_exchange(&anonymous, &created) == 0);
@@ -212,8 +231,8 @@ int main(int argc, char** argv) {
     assert(__xos_file_close(first) == 0);
     checked("reserved_device_identity");
 
-    int slots[16];
-    for (int i = 0; i < 16; ++i) slots[i] = open_file("/g3", O_RDONLY);
+    int slots[xos_file_descriptor_limit - 3];
+    for (int i = 0; i < xos_file_descriptor_limit - 3; ++i) slots[i] = open_file("/g3", O_RDONLY);
     assert(__xos_file_open("/g3", O_RDONLY) == -EMFILE);
     for (int slot : slots) assert(__xos_file_close(slot) == 0);
     checked("service_quota_and_reuse");

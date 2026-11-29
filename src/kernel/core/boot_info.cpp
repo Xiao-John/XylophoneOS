@@ -39,9 +39,12 @@ boot_error validate_boot_info(const boot_info& info, const memory_region* region
             return boot_error::invalid_header;
         }
         const auto& payload = *reinterpret_cast<const boot_payload_descriptor*>(info.reserved);
+        const u64 physical_limit = supported_physical_address_limit();
         if (payload.magic != boot_payload_magic || payload.size == 0 ||
-            payload.size > boot_payload_max_bytes || payload.address < info.kernel_end ||
-            payload.address > max_managed_phys - payload.size) { return boot_error::invalid_header; }
+            payload.size > physical_limit || payload.address < info.reserved_low_end ||
+            payload.address > physical_limit - payload.size ||
+            (payload.address < info.kernel_end &&
+             info.kernel_start < payload.address + payload.size)) { return boot_error::invalid_header; }
         bool payload_covered = false;
         for (u32 i = 0; i < info.region_count; ++i) {
             if (regions[i].kind == memory_kind::usable && regions[i].base <= payload.address &&

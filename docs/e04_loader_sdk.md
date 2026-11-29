@@ -4,6 +4,16 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
+## F09 设备认领扩展
+
+`xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。
+请求/输出尺寸、已有操作与错误保持 device_authorization_v1；wrapper 无设备、进程或
+权利参数。它只对内核认证的初始 Files 服务及系统构建封存的存储实例有效，普通程序
+包含头文件不获得任何新权利。SDK manifest 列出操作与权限边界，具体系统的
+`storage_backend` 配置决定是否可用；旧内核返回 INVALID，默认 ATA 的 Files 返回
+NO_DEVICE。详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)
+及[用户态块后端](contracts/block_backend.md)。
+
 ## 启动控制与公共等待
 
 可选 [launch-control v1](contracts/launch_control.md) 用共享 C wire 与 sys81
@@ -84,12 +94,16 @@ filesz <= memsz、虚拟地址窗口、p_align 的幂与同余、页内偏移同
 PHDR。NULL/NOTE/PHDR/GNU_RELRO 与非执行 GNU_STACK 只作为不参与装载的元数据，
 不提供动态重定位、动态TLS 或 RELRO 后续重保护。节表不参与运行时重定位。
 
-只读启动模块文件上限 128 KiB；E08-1 的工作盘 ELF 按段读取、不受该限制。
+F04 将内存、内置模块和文件源统一到静态 ELF reader，取消该路径的整镜像
+128 KiB 缓冲与准入上限；仍检查 ELF 几何、地址、页数和启动数据预算。公共动态
+闭包 bootstrap 与 dynamic-run 控制器的独立 128 KiB 预算见
+[动态启动契约](contracts/public_dynamic_runtime_v1.md)，不由此扩充自动取消。
 每程序最多65536个用户页（256MiB），当前普通栈32页/128KiB、startup4页/16KiB，
 另有guard；LOAD/heap/TLS/线程arena边界按process_abi.hpp与thread_abi.hpp校验，
-不沿用初版4页栈地址。当前用户窗口[0x40000000,0x80000000)，保留区域不得覆盖。
+不沿用初版4页栈地址。当前静态 ELF 地址窗口[0x40000000,0x80000000)，保留区域不得覆盖；其他映射
+与统一所有权见[VMA 契约](contracts/virtual_memory_areas.md)。
 ELF 各段逐页清零，再复制实际文件字节；BSS 与段尾保持零。实际页表按 RX/R/RW+NX
-建立，所有用户页私有；内核的共享低地址映射仍为 supervisor-only。
+建立；用户私有页与 COW 复制依各自契约管理，内核共享映射仍为 supervisor-only。
 
 解析器接受 machine 参数；架构特定 machine、syscall 指令和入口在
 `src/user/arch/x86_64/`。解析器、装载策略、通用 SDK 和共享 memset 均通过
@@ -107,8 +121,9 @@ create 得到 constructing 状态的子任务和父任务私有控制句柄（�
 进程句柄按父任务身份查验，PID 不重用，溢出前拒绝创建，旧句柄不指向新资源。
 
 wait 只能收集自己的已提交子任务，未完成则真正挂起父任务，由子任务完成唤醒。
-每个子任务预留一个完成记录；最多 16 份未收集记录，满时拒绝创建，不淘汰旧结果。
-系统最多 8 个任务（含构造中任务与启动夹具）。结果只可收集一次：
+每个子任务预留一个完成记录；默认最多 128 份未收集记录，满时拒绝创建，不淘汰旧结果。
+系统默认最多 64 个任务（含构造中任务与启动夹具），真实对象按需分配和回收；
+系统/SDK 预算与显式线程 profile 见[资源容量契约](contracts/resource_capacity.md)。结果只可收集一次：
 `exited`（有符号 32 位退出码）、`faulted`（vector/地址/指令）、
 `killed`（-9 为监督终止，-27 为 Escape 取消）。异常不会被伪装成退出码 0。
 
@@ -137,7 +152,7 @@ files 会话，退出后自动回收。独立的取消祖先关系沿最近存�
 ## 当前startup、FD与SDK
 
 startup v1/v2/v3按匹配profile/CRT准入；x86-64入口按对应CRT处理，不能当作Linux初始栈。
-当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层FD表32项，
+当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层 FD 表默认上限 256 项、按需分块增长，
 Shell重定向仍限0–2。console、pipe和文件打开描述按身份/所有者继承，CLOEXEC作用于FD。
 旧未知CRT的文件stdio/exec继承明确拒绝，不静默丢FD后继续运行。
 SDK产物包含头、CRT、libxos/libxos_loader、newlib、user.ld与manifest/许可；线程/C++
@@ -404,6 +419,10 @@ accept 队列；`ipc_name_accept()` 等待并收取 channel，`ipc_name_try_acce
 
 ## C2 单线程完整复制fork
 
+下述完整复制成本描述 eager 对照 profile；当前默认构建选择 COW，具体页引用、
+保护、回滚及资格范围见[COW 契约](contracts/cow0.md)。两者使用同一 fork ABI
+和当前构建的资源预算，不把旧 C2 组合资格改绑到新系统。
+
 sys57 prepare(0,0,0)为具构造权的普通、未启用线程profile的主线程复制完整用户
 页（有效RW/X）、heap、TLS/FPU、stdio/pipe引用与raw token。新PID/TID/内核栈/
 文件端点/完成记录独立，child保持building，复制帧在child返回0。fork继承同一
@@ -418,15 +437,16 @@ sys58 commit(child,0,0)限源父且要求files已ACK，才允许复制帧运行�
 
 libc fork按prepare→有界克隆RPC重试→commit执行，失败abort；线程SDK与线程
 profile明确ENOTSUP，普通无权EPERM，深度/配额/物理页不足返回真实资源错误。
-进程数仍8，用户页限仍256MiB，fork代价为全部已映射用户页+页表+内核栈。
+进程对象上限由当前构建的 `XOS_PROCESS_CAPACITY` 决定，默认 64；用户页限仍
+256 MiB。eager 对照的复制成本为全部已映射用户页、页表与内核栈。
 完整SDK必须和当前头/库共同重建；旧静态工具的sys0–56与文件v2行为保留。
 
 
 ## C3 exec v3与匿名输入实例
 
 sys61 exec_prepare(0,name_ptr,name_len)允许普通无构造权任务准备自己的唯一replacement
-事务（重复EBUSY），保护supervisor/files，拒绝线程profile/非唯一main。stage占全局8
-进程配额但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
+事务（重复EBUSY），保护supervisor/files，拒绝线程profile/非唯一main。stage 占用同一
+`XOS_PROCESS_CAPACITY` 进程对象预算（默认 64），但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
 普通start/grant/delegate/stdio不能把它变成可运行子任务。
 
 sys60 exec_commit(stage,&entry,depth_mode)在同一不可抢占提交前完整验证stage所有权、

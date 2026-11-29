@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include "ff.h"
 #include "diskio.h"
+#include "block_backend.hpp"
 #if XOS_FILES_UNCERTAIN_PROBE
 #include "files_uncertain_probe.hpp"
 #endif
@@ -39,7 +40,7 @@ struct open_record {
 
 // A FIL is the shared inode's cache and FatFs lock. File offsets and access
 // rights belong to descriptions; dup/fork references retain the description.
-constexpr u32 max_file_objects = 256;
+constexpr u32 max_file_objects = XOS_FILE_OBJECT_CAPACITY;
 struct file_object {
     bool used;
     bool directory;
@@ -1406,7 +1407,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
         sectors_available = public_sectors;
 #else
-        if (sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors_available)) != 0) {
+        if (user::block_backend::info(sectors_available) != 0) {
             reply(out, in, status::io);
             return;
         }
@@ -1419,8 +1420,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         u64 sector = 0;
         while (remaining != 0) {
             const u32 count = remaining > 8 ? 8 : remaining;
-            const i64 read = sdk::syscall(sys_block_read, sector,
-                                          reinterpret_cast<u64>(block_bench_buffer), count);
+            const i64 read = user::block_backend::read(sector, block_bench_buffer, count);
             if (read != 0) { reply(out, in, status::io); return; }
             sector += count;
             remaining -= count;
@@ -1454,7 +1454,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if (description.used) { reply(out, in, status::busy); return; }
         }
         if (cleanup_pending()) { reply(out, in, status::busy); return; }
-        if (sdk::syscall(sys_block_sync) != 0) { reply(out, in, status::io); return; }
+        if (user::block_backend::sync() != 0) { reply(out, in, status::io); return; }
         maintenance_writer = 0;
         reply(out, in, status::ok); return;
     }

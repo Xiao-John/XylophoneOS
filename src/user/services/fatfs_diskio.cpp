@@ -1,6 +1,7 @@
 #include "ff.h"
 #include "diskio.h"
 #include <xos/sdk.hpp>
+#include "block_backend.hpp"
 
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
 #include "files_private_storage.hpp"
@@ -81,8 +82,7 @@ extern "C" DSTATUS disk_status(BYTE pdrv) {
 extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     if (pdrv != 0) { return STA_NOINIT | STA_NODISK; }
     u64 sectors = 0;
-    const xos::i64 result = xos::sdk::syscall(xos::sys_block_info,
-                                              reinterpret_cast<xos::u64>(&sectors));
+    const xos::i64 result = xos::user::block_backend::info(sectors);
     if (result != 0 || sectors == 0) {
         g_status = STA_NOINIT | STA_NODISK;
         g_sectors = 0;
@@ -98,22 +98,21 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     sectors = region.public_sectors();
 #endif
     g_sectors = sectors;
-    g_status = 0;
+    g_status = xos::user::block_backend::read_only() ? STA_PROTECT : 0;
     return g_status;
 }
 
 extern "C" DRESULT disk_read(BYTE pdrv, BYTE* buffer, LBA_t sector, UINT count) {
     if (pdrv != 0 || buffer == nullptr || count == 0 ||
-        static_cast<u64>(sector) + count > g_sectors) {
+        static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
         return RES_PARERR;
     }
     u64 offset = 0;
     while (offset < count) {
         const UINT remaining = static_cast<UINT>(count - offset);
         const UINT chunk = remaining > 8 ? 8 : remaining;
-        const xos::i64 result = xos::sdk::syscall(
-            xos::sys_block_read, static_cast<xos::u64>(sector) + offset,
-            reinterpret_cast<xos::u64>(buffer + offset * 512), chunk);
+        const xos::i64 result = xos::user::block_backend::read(
+            static_cast<xos::u64>(sector) + offset, buffer + offset * 512, chunk);
         if (result != 0) {
             return result == xos::block_error_no_device ? RES_NOTRDY : RES_ERROR;
         }
@@ -124,16 +123,16 @@ extern "C" DRESULT disk_read(BYTE pdrv, BYTE* buffer, LBA_t sector, UINT count) 
 
 extern "C" DRESULT disk_write(BYTE pdrv, const BYTE* buffer, LBA_t sector, UINT count) {
     if (pdrv != 0 || buffer == nullptr || count == 0 ||
-        static_cast<u64>(sector) + count > g_sectors) {
+        static_cast<u64>(sector) >= g_sectors || count > g_sectors - static_cast<u64>(sector)) {
         return RES_PARERR;
     }
+    if (g_status & STA_PROTECT) return RES_WRPRT;
     u64 offset = 0;
     while (offset < count) {
         const UINT remaining = static_cast<UINT>(count - offset);
         const UINT chunk = remaining > 8 ? 8 : remaining;
-        const xos::i64 result = xos::sdk::syscall(
-            xos::sys_block_write, static_cast<xos::u64>(sector) + offset,
-            reinterpret_cast<xos::u64>(buffer + offset * 512), chunk);
+        const xos::i64 result = xos::user::block_backend::write(
+            static_cast<xos::u64>(sector) + offset, buffer + offset * 512, chunk);
         if (result != 0) {
             return result == xos::block_error_no_device ? RES_NOTRDY : RES_ERROR;
         }
@@ -146,7 +145,7 @@ extern "C" DRESULT disk_ioctl(BYTE pdrv, BYTE command, void* buffer) {
     if (pdrv != 0) { return RES_PARERR; }
     switch (command) {
     case CTRL_SYNC: {
-        const xos::i64 result = xos::sdk::syscall(xos::sys_block_sync);
+        const xos::i64 result = xos::user::block_backend::sync();
         return result == 0 ? RES_OK : RES_ERROR;
     }
     case GET_SECTOR_COUNT:

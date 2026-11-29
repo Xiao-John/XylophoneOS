@@ -53,8 +53,11 @@ def _cache_valid(output, stamp, source_digest):
 def host_tool(*, build=True):
     sources = [ROOT / 'scripts/work_disk_host.cpp', ROOT / 'src/third_party/fatfs/ff.c',
                ROOT / 'src/user/services/fatfs_unicode.cpp']
-    headers = list((ROOT / 'src/third_party/fatfs').glob('*.h'))
-    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers))).hexdigest()
+    headers = sorted((ROOT / 'src/third_party/fatfs').glob('*.h'))
+    snapshots = {path.name: path.read_bytes() for path in sources + headers}
+    snapshots['xos/resource_capacity.h'] = (ROOT / 'src/shared/include/xos/resource_capacity.h').read_bytes()
+    digest = hashlib.sha256(b''.join(name.encode() + b'\0' + hashlib.sha256(data).digest()
+                                   for name, data in sorted(snapshots.items()))).hexdigest()
     output = ROOT / 'build/host_tools' / HOST_CACHE / 'work_disk_host'
     stamp = output.with_suffix('.sha256')
     if _cache_valid(output, stamp, digest):
@@ -68,9 +71,13 @@ def host_tool(*, build=True):
         if _cache_valid(output, stamp, digest):
             return output
         with tempfile.TemporaryDirectory(dir=output.parent) as folder:
-            temporary = Path(folder) / output.name
+            snapshot = Path(folder)
+            (snapshot / 'xos').mkdir(mode=0o700)
+            for name, data in snapshots.items():
+                (snapshot / name).write_bytes(data)
+            temporary = snapshot / output.name
             subprocess.run([shutil.which('clang++') or 'c++', '-std=c++17', '-O2', '-w',
-                            '-I', str(ROOT / 'src/third_party/fatfs'), *map(str, sources),
+                            '-I', str(snapshot), *[str(snapshot / path.name) for path in sources],
                             '-o', str(temporary)], check=True)
             stamp_tmp = temporary.with_suffix('.sha256')
             stamp_tmp.write_text(digest + '\n' + _sha256_file(temporary) + '\n')

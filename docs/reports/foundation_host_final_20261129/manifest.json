@@ -1,0 +1,31 @@
+{
+  "external_bindings": {
+    "derivation": {
+      "method": "Explicit semantic selection; no complete logs, traces, diagnostic capture, source snapshot, helper script or binary retained.",
+      "new_execution": false,
+      "originals_modified": false
+    },
+    "private_full_candidate": {
+      "availability": "withheld_private; not included; no public download or remote blob reference",
+      "candidate_file_count": 196,
+      "candidate_total_bytes": 734615,
+      "manifest_bytes": 569887,
+      "manifest_sha256": "c65f30a4343187354219e6a96d1ef5ae76c6709f2efc502ea6f4eb171ad0aba2"
+    },
+    "reference_source_freeze": {
+      "build_id": "cc450929958930c8",
+      "profile": "host_component_evidence_with_scoped_historical_bindings",
+      "role": "reference_source_freeze_not_group_execution_identity",
+      "scope": "Reference source freeze only; individual host groups retain their stated historical input scopes.",
+      "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a",
+      "source_sha256": "cc450929958930c86fecf128e9d7adcf90d3f561d2b66ced533d13c82caf77e7",
+      "system_manifest_sha256": "96fd0981c8ca2bc445ba1f145a9b0355c7fa3ed4071068c81f269bdcc885a62f"
+    },
+    "representation": "minimal_semantic_summary"
+  },
+  "files": {
+    "README.md": "05279a4eb35d1ee04fad31bbce9b1f4d4ede5554ee5706345ca67c618bb580c1",
+    "report.json": "bd414a657f5353ae91908f10faae64027b8660ca354eb746389d7bc8af222594"
+  },
+  "version": 1
+}

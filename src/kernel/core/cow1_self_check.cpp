@@ -15,7 +15,7 @@ bool cow1_family_check() {
     bool ok=parent && child && grandchild;
     if (ok) ok=allocate_user_page(&physical)==memory_result::none;
     if (ok) {
-        *reinterpret_cast<u64*>(physical)=pattern;
+        *static_cast<u64*>(physical_pointer(physical))=pattern;
         if (map_page_in(parent,address,physical,{true,false,true})!=memory_result::none) {
             (void)release_user_page(physical); physical=0; ok=false;
         }
@@ -30,11 +30,11 @@ bool cow1_family_check() {
                arch::cow1_resolve_page(grandchild,address)==memory_result::none;
     u64 copy=0; page_permissions permissions{};
     if (ok) ok=query_page_in(grandchild,address,&copy,&permissions)==memory_result::none &&
-               permissions.writable && copy!=physical && *reinterpret_cast<u64*>(copy)==pattern &&
+               permissions.writable && copy!=physical && *static_cast<u64*>(physical_pointer(copy))==pattern &&
                user_page_references(physical)==1;
     if (ok) {
-        *reinterpret_cast<u64*>(copy)=pattern+1;
-        ok=*reinterpret_cast<u64*>(physical)==pattern &&
+        *static_cast<u64*>(physical_pointer(copy))=pattern+1;
+        ok=*static_cast<u64*>(physical_pointer(physical))==pattern &&
            arch::cow1_resolve_page(child,address)==memory_result::none;
     }
     if (grandchild) (void)arch::destroy_address_space(grandchild);
@@ -54,7 +54,7 @@ bool cow1_self_check() {
     bool ok=parent && child;
     if (ok) ok=allocate_user_page(&data)==memory_result::none;
     if (ok) {
-        *reinterpret_cast<u64*>(data)=pattern;
+        *static_cast<u64*>(physical_pointer(data))=pattern;
         if (map_page_in(parent,rw,data,{true,false,true})!=memory_result::none) {
             (void)release_user_page(data); data=0; ok=false;
         }
@@ -65,7 +65,7 @@ bool cow1_self_check() {
     }
     if (ok) ok=allocate_user_page(&concealed)==memory_result::none;
     if (ok) {
-        *reinterpret_cast<u64*>(concealed)=pattern+1;
+        *static_cast<u64*>(physical_pointer(concealed))=pattern+1;
         if (vm_prepare_page_in(parent,hidden)!=memory_result::none ||
             vm_install_page_in(parent,hidden,concealed,vm_page_protection::none)!=memory_result::none) {
             (void)release_user_page(concealed); concealed=0; ok=false;
@@ -105,24 +105,24 @@ bool cow1_self_check() {
         const auto failure=arch::cow1_resolve_page(child,rw);
         memory_self_test_fail_after(-1);
         ok=failure==memory_result::out_of_memory && user_page_references(data)==2 &&
-           *reinterpret_cast<u64*>(data)==pattern;
+           *static_cast<u64*>(physical_pointer(data))==pattern;
     }
     if (ok) ok=arch::cow1_resolve_page(child,rw)==memory_result::none &&
                query_page_in(child,rw,&child_page,&cp)==memory_result::none && cp.writable &&
-               child_page!=data && *reinterpret_cast<u64*>(child_page)==pattern;
+               child_page!=data && *static_cast<u64*>(physical_pointer(child_page))==pattern;
     if (ok) {
-        *reinterpret_cast<u64*>(child_page)=pattern+2;
+        *static_cast<u64*>(physical_pointer(child_page))=pattern+2;
         memory_self_test_fail_after(0);
         const auto unique=arch::cow1_resolve_page(parent,rw);
         memory_self_test_fail_after(-1);
-        ok=unique==memory_result::none && *reinterpret_cast<u64*>(data)==pattern;
+        ok=unique==memory_result::none && *static_cast<u64*>(physical_pointer(data))==pattern;
     }
     if (ok) ok=arch::cow1_resolve_page(child,rx)==memory_result::invalid &&
                vm_protect_page_in(child,hidden,vm_page_protection::read_write)==memory_result::none &&
                query_page_in(child,hidden,&child_page,&cp)==memory_result::none && !cp.writable &&
                arch::cow1_resolve_page(child,hidden)==memory_result::none &&
                query_page_in(child,hidden,&child_page,&cp)==memory_result::none && cp.writable &&
-               *reinterpret_cast<u64*>(child_page)==pattern+1;
+               *static_cast<u64*>(physical_pointer(child_page))==pattern+1;
     memory_self_test_fail_after(-1);
     if (child) (void)arch::destroy_address_space(child);
     if (parent) (void)arch::destroy_address_space(parent);

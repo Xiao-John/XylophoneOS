@@ -1,0 +1,27 @@
+{
+  "cause_basis": "Reviewed claim-path source and the separate pre-fix firmware-queue diagnostic for the same recorded build; the runner directly observed Files initialization failure.",
+  "completed_storage_checks": 0,
+  "correction": "Use the sealed bootstrap handoff with a pending owner, verified DMA pause and user-driver reset before the first new DMA allocation; ordinary claim restrictions remain.",
+  "evidence_class": "historical_guest_storage_initialization_failure",
+  "identity": {
+    "build_id": "7c6b6207ce59db67",
+    "profile": "historical_virtio_block_modern",
+    "source_commit_recorded_in_candidate": false
+  },
+  "not_covered": [
+    "post-fix behavior in this attempt",
+    "physical_cloud_host",
+    "nvme",
+    "legacy_virtio_io_port_transport",
+    "power_loss_atomicity",
+    "untrusted_dma_isolation",
+    "hotplug",
+    "smp"
+  ],
+  "observed_error_code": -7,
+  "representation": "minimal_semantic_summary",
+  "reviewed_cause": "The firmware retained bus mastering and a non-reset Virtio state, which the ordinary claim gate rejected.",
+  "status": "failed",
+  "summary": "Files initialization failed before storage assertions and entered persistent recovery; no block checks completed.",
+  "version": 1
+}

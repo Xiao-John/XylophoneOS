@@ -1,0 +1,25 @@
+{
+  "compile_log_bytes": 0,
+  "compiler_and_linker_completed": true,
+  "complete_probe_receipt_generated": false,
+  "correction": "Separate bounded ELF layout extraction from role contracts; terminal keeps mandatory startup-v3, capacity keeps the raw/no-marker contract.",
+  "evidence_class": "historical_acceptance_builder_contract_failure",
+  "guest_started": false,
+  "identity": {
+    "build_id": "e75c001edf7b07d3",
+    "profile": "historical_native_capacity_fixture",
+    "source_commit": "521375167d163d0b200a29cfc592baa618571a47"
+  },
+  "kernel_function_failure_observed": false,
+  "not_covered": [
+    "a completed accepted capacity probe receipt in this attempt",
+    "capacity guest runtime and assertions in this attempt",
+    "post-correction builder or guest results"
+  ],
+  "produced_elf_bytes": 151680,
+  "representation": "minimal_semantic_summary",
+  "returncode": 1,
+  "status": "failed_builder_layout_contract",
+  "summary": "runtime_layout applied the terminal startup-v3 marker requirement to the raw bootstrap capacity ELF.",
+  "version": 1
+}

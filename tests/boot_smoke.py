@@ -76,7 +76,7 @@ class QmpPipe:
 class Guest:
     def __init__(self, image, name, *, cpu="qemu64,+rdrand", debug_port=None, work_disk=None, iso=None, network=False,
                  qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None, network_device_id=None,
-                 qtest_enabled=False):
+                 qtest_enabled=False, work_disk_backend="ata", work_disk_read_only=False):
         # Boot medium follows the image suffix unless the caller overrides:
         # .iso files need -cdrom, everything else (real_mode.img) stays floppy.
         if iso is None:
@@ -96,7 +96,8 @@ class Guest:
                                     cpu=cpu, debug_port=debug_port,
                                     work_disk=work_disk, iso=iso, network=network, network_capture=network_capture,
                                     network_peer_port=network_peer_port, network_device_id=network_device_id,
-                                    qtest_pipe=qtest_path)
+                                    qtest_pipe=qtest_path, work_disk_backend=work_disk_backend,
+                                    work_disk_read_only=work_disk_read_only)
         self.stderr = (self.log_dir / f'{name}_qemu.log').open('wb')
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=self.stderr)

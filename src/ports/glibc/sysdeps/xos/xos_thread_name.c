@@ -4,6 +4,7 @@
 #include <lowlevellock.h>
 #include <string.h>
 #include "xos_thread_name.h"
+#include "xos/resource_capacity.h"
 
 struct thread_name
 {
@@ -12,9 +13,9 @@ struct thread_name
   struct xos_thread_attributes attributes;
 };
 
-/* The kernel allows up to four threads per process. Store values here
+/* Cover the largest explicit native thread budget. Store values here
    so name readers never dereference a kernel-owned TCB after reaping. */
-static struct thread_name names[4];
+static struct thread_name names[XOS_CONFIGURABLE_THREAD_CAPACITY];
 static int names_lock;
 
 static struct thread_name *

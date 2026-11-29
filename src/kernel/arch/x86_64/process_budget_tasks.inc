@@ -94,7 +94,7 @@ i64 budget_set(process_record& target, u64 address) {
         return process_error_invalid;
     // A fresh local domain can only narrow every inherited domain. No mode
     // clears/replaces an ancestor; a fork never copies fresh quota credits.
-    const process_budget_vector system_bounds{8, 8 * u64{process_max_pages} + ipc_v1_max_grants_system * u64{ipc_v1_max_grant_pages}, thread_max_total,
+    const process_budget_vector system_bounds{process_capacity, process_capacity * u64{process_max_pages} + ipc_v1_max_grants_system * u64{ipc_v1_max_grant_pages}, system_thread_capacity,
                                                max_endpoints + ipc_v1_max_endpoints_system + ipc_v1_max_notifications_system +
                                                ipc_v1_max_wait_sets_system + ipc_v1_max_grants_system, 8, process_max_pipes};
     if (!request.limits.processes || !request.limits.threads ||

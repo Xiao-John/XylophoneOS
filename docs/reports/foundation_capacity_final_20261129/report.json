@@ -1,0 +1,51 @@
+{
+  "configured_budgets": {
+    "descriptors": 256,
+    "file_descriptions_system": 1024,
+    "file_handles_per_session": 256,
+    "file_objects_system": 256,
+    "file_sessions": 64,
+    "open_descriptions_per_process": 256,
+    "processes": 64,
+    "system_threads": 256
+  },
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "12f5f0b712e06c3c",
+    "profile": "native_capacity_supervisor",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "not_covered": [
+    "expanded_glibc_pthread_guest",
+    "SMP",
+    "long_term_stress",
+    "physical_hardware"
+  ],
+  "observed": {
+    "concurrent_children": 12,
+    "expected_startup_probe_faults": 1,
+    "global_processes": 18,
+    "global_threads": 49,
+    "highest_fd": 255,
+    "independent_files": 48,
+    "process_threads": 32,
+    "recovered_processes": 6,
+    "recovered_threads": 6,
+    "reserved_after": 0,
+    "thread_results_after": 0
+  },
+  "offline_files_verified": 48,
+  "representation": "minimal_semantic_summary",
+  "scope": "Observed guest concurrency is 18 processes and 49 threads; configured ceilings are separate from exercised guest counts. Workers use the native thread interface.",
+  "status": "passed",
+  "summary": "Native capacity guest passed concurrent process/thread use, 48 independent files, high-FD alias/exhaustion/reuse checks and exact task/thread reservation recovery.",
+  "thread_profile": {
+    "configure_mode": 1,
+    "fixed_after": "first_successful_reservation",
+    "legacy_limit": 4,
+    "maximum": 32,
+    "request_bytes": 24,
+    "syscall": 52
+  },
+  "version": 1
+}

@@ -65,8 +65,8 @@ def main():
         shutil.copytree(newlib / 'include', sdk / 'include')
         (sdk / 'include/xos').mkdir(exist_ok=True)
         for folder in ('src/shared/include/xos', 'src/user/include/xos'):
-            for header in sorted((ROOT / folder).glob('*.hpp')):
-                if header.name != 'thread_core.hpp':
+            for header in sorted((ROOT / folder).iterdir()):
+                if header.is_file() and header.suffix in ('.h', '.hpp') and header.name != 'thread_core.hpp':
                     shutil.copyfile(header, sdk / 'include/xos' / header.name)
         for header in sorted((ROOT / 'src/user/include').glob('*.h')):
             shutil.copyfile(header, sdk / 'include' / header.name)

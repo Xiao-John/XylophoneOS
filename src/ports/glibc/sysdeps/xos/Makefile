@@ -54,7 +54,7 @@ CFLAGS-set-freeres.os += -DXOS_FREERES_WITHOUT_LOGIN
 endif
 endif
 ifeq ($(subdir),posix)
-sysdep_headers += xos/sleep.h
+sysdep_headers += xos/sleep.h xos/thread.h xos/resource_capacity.h
 sysdep_routines += xos_sleep
 ifeq ($(filter nss,$(subdirs)),)
 CPPFLAGS-glob.os += -DXOS_TILDE_WITHOUT_NSS

@@ -2,10 +2,14 @@
 // Production PCI observer with hardware PIO and page-table boundaries replaced.
 #include <xos/device_backend.hpp>
 #include <xos/memory.hpp>
+#include "../../../src/kernel/core/device_grants.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 using namespace xos;
 namespace {
@@ -14,7 +18,12 @@ u32 selected = 0;
 u64 mapped_address = 0, mapped_physical = 0;
 u32 maps = 0, unmaps = 0;
 bool fail_map = false, fail_unmap = false;
+bool bar_overlaps_ram = false;
+bool keep_bme = false, refuse_bme = false, refuse_intx = false, keep_memory = false;
+u8 initial_status = 0;
+u32 command_writes = 0, bootstrap_inspections = 0;
 constexpr u64 instance = 41;
+constexpr u64 polling_rights = device_right_query | device_right_mmio | device_right_dma;
 void device(u32 base) {
     std::memset(config, 0, sizeof(config));
     config[0] = 0x10411af4;
@@ -25,8 +34,36 @@ void device(u32 base) {
     config[0x3c / 4] = 0x010a;
     config[0x40 / 4] = 9 | (16u << 16) | (1u << 24);
     config[0x4c / 4] = 56;
+    keep_bme = refuse_bme = refuse_intx = keep_memory = false;
+    initial_status = 0;
 }
+void firmware_block() {
+    device(0xe3000000);
+    config[0] = 0x10421af4; config[2] = 0x01000000;
+    config[1] |= 7; initial_status = 15;
+}
+volatile u8& device_status() { assert(mapped_address); return *reinterpret_cast<volatile u8*>(mapped_address + 20); }
 bool target() { return (selected & 0xffffff00u) == 0x80002800u; }
+void scenario(const char* name, void (*body)()) {
+    // Failed handoffs deliberately retain tombstones until reboot. Separate
+    // processes exercise every failure without adding a production reset API.
+    std::fflush(nullptr);
+    const auto child = fork(); assert(child >= 0);
+    if (!child) { body(); _exit(0); }
+    int status = 0; assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    std::puts(name);
+}
+device_grants::backend bootstrap_backend() {
+    device_grants::backend io{};
+    io.authorized = [](void*, u64 issuer, u64 owner) { return issuer == 8 && owner == 8; };
+    io.inspect = [](void*, u64 id, u64 rights, device_grants::description& resources) {
+        ++bootstrap_inspections;
+        return platform::device_bootstrap_inspect(id, rights, resources);
+    };
+    io.disable = [](void*, u64 id) { platform::device_disable(id); };
+    return io;
+}
 }
 
 namespace xos::arch {
@@ -46,12 +83,20 @@ u32 in_dword(u16 port) {
 void out_word(u16 port, u16 value) {
     assert(port == 0xcfc || port == 0xcfe);
     if (!target()) return;
+    if ((selected & 255) == 4 && port == 0xcfc) {
+        ++command_writes;
+        if (keep_bme) value |= 4;
+        if (refuse_bme) value &= ~4u;
+        if (refuse_intx) value &= ~0x400u;
+        if (keep_memory) value |= 2;
+    }
     auto& current = config[(selected & 255) / 4];
     const u32 shift = (port - 0xcfc) * 8;
     current = (current & ~(0xffffu << shift)) | (u32{value} << shift);
 }
 }
 namespace xos {
+bool physical_range_overlaps_ram(u64, u64) { return bar_overlaps_ram; }
 memory_result map_pci_device_page(u64 address, u64 physical) {
     if (fail_map) return memory_result::out_of_memory;
     assert(!mapped_address && address >= 0x32000000 && address < 0x33000000);
@@ -59,6 +104,7 @@ memory_result map_pci_device_page(u64 address, u64 physical) {
                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     assert(page == reinterpret_cast<void*>(address));
     mapped_address = address; mapped_physical = physical; ++maps;
+    *reinterpret_cast<volatile u8*>(address + 20) = initial_status;
     return memory_result::none;
 }
 memory_result unmap_page(u64 address) {
@@ -105,5 +151,147 @@ int main() {
     assert(platform::device_inspect(instance, device_right_all, result) == 0 && maps == 3);
     platform::device_disable(instance);
     assert(unmaps == 3 && !mapped_address);
+    // A large physical allocator must not turn the PCI aperture into RAM.
+    // Conversely even a partial firmware RAM overlap refuses the whole BAR.
+    device(0xe3000000); bar_overlaps_ram = true;
+    assert(platform::device_inspect(instance, device_right_all, result) == device_no_device && maps == 3);
+    bar_overlaps_ram = false;
+    for (u32 product : {0x1042u, 0x1001u}) {
+        device(0xe3000000);
+        config[0] = (product << 16) | 0x1af4; config[2] = 0x01000000;
+        const auto polling_rights = device_right_query | device_right_mmio | device_right_dma;
+        assert(platform::device_inspect(instance, polling_rights, result) == 0);
+        assert(config[1] & 0x400); // No unbound INTx from a polling grant.
+        assert(platform::device_dma_start(instance) && (config[1] & 0x400));
+        auto* block_status = reinterpret_cast<volatile u8*>(mapped_address + 20);
+        *block_status = 15;
+        assert(!platform::device_dma_stop(instance));
+        *block_status = 0;
+        assert(platform::device_dma_stop(instance));
+        platform::device_disable(instance);
+    }
+    device(0xe3000000); config[0] = 0x29228086; config[2] = 0x01060000;
+    assert(platform::device_inspect(instance, device_right_all, result) == device_denied); // AHCI is not admitted.
     std::puts("PCI_OBSERVER_FRESH_MAPPING_PASS");
+
+    scenario("PCI_BOOTSTRAP_PENDING_RESET_PASS", [] {
+        firmware_block(); device_grants::description resources{};
+        const auto before = command_writes;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_busy);
+        assert(command_writes == before && (config[1] & 7) == 7 && !mapped_address);
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == 0);
+        assert((config[1] & 0x404) == 0x400 && device_status() == 15);
+        const auto paused = command_writes;
+        for (u8 status : {15, 11}) {
+            device_status() = status;
+            assert(!platform::device_dma_start(instance));
+            assert(command_writes == paused && !(config[1] & 4) && device_status() == status);
+        }
+        device_status() = 0;
+        assert(platform::device_dma_start(instance) && (config[1] & 0x406) == 0x406);
+        device_status() = 15;
+        assert(platform::device_dma_start(instance)); // The pending gate applies only to first activation.
+        assert(!platform::device_dma_stop(instance));
+        device_status() = 0; assert(platform::device_dma_stop(instance));
+        platform::device_disable(instance); assert(!mapped_address);
+    });
+    scenario("PCI_BOOTSTRAP_SEALED_OWNER_PASS", [] {
+        firmware_block(); device_grants::store grants;
+        auto io = bootstrap_backend(); device_output out{};
+        const device_grant_input input{8, instance, polling_rights, 0};
+        const auto before = command_writes, inspections = bootstrap_inspections;
+        assert(grants.grant(io, 9, input, out) == device_denied);
+        assert(command_writes == before && bootstrap_inspections == inspections);
+        assert(grants.grant(io, 8, input, out) == 0);
+        const u64 token = out.token;
+        device_status() = 0; assert(platform::device_dma_start(instance)); device_status() = 15;
+        const auto active = command_writes;
+        assert(grants.grant(io, 8, input, out) == device_busy);
+        assert(command_writes == active && bootstrap_inspections == inspections + 1 &&
+               (config[1] & 4) && device_status() == 15);
+        device_status() = 0;
+        assert(grants.close(io, 8, token, false) == 0 && !mapped_address);
+    });
+    scenario("PCI_BOOTSTRAP_MSI_REFUSAL_PASS", [] {
+        for (u32 kind : {5u, 0x11u}) {
+            firmware_block(); device_grants::description resources{};
+            config[0x40 / 4] |= 0x60u << 8;
+            config[0x60 / 4] = kind | ((kind == 5 ? 1u : 0x8000u) << 16);
+            const auto before = command_writes;
+            assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_busy);
+            assert(command_writes == before && (config[1] & 7) == 7 && !mapped_address);
+        }
+        device(0xe3000000); device_grants::description resources{};
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_denied);
+        firmware_block();
+        assert(platform::device_bootstrap_inspect(instance, device_right_all, resources) == device_denied);
+    });
+    scenario("PCI_BOOTSTRAP_START_READBACK_PASS", [] {
+        firmware_block(); device_grants::description resources{};
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == 0);
+        device_status() = 0; refuse_bme = true;
+        assert(!platform::device_dma_start(instance));
+        refuse_bme = false; device_status() = 15;
+        const auto before = command_writes;
+        assert(!platform::device_dma_start(instance) && command_writes == before);
+        device_status() = 0; assert(platform::device_dma_start(instance));
+        platform::device_disable(instance); assert(!mapped_address);
+    });
+    scenario("PCI_BOOTSTRAP_CLOSE_PENDING_PASS", [] {
+        firmware_block(); device_grants::store grants;
+        auto io = bootstrap_backend(); device_output out{};
+        const device_grant_input input{8, instance, polling_rights, 0};
+        assert(grants.grant(io, 8, input, out) == 0);
+        assert(device_status() == 15 && grants.close(io, 8, out.token, false) == 0);
+        assert(mapped_address && device_status() == 15 && !(config[1] & 6));
+        io.inspect = [](void*, u64 id, u64 rights, device_grants::description& resources) {
+            return platform::device_inspect(id, rights, resources);
+        };
+        const auto before = command_writes;
+        for (u64 rights : {polling_rights, u64{device_right_query | device_right_mmio}}) {
+            const device_grant_input retry{8, instance, rights, 0};
+            assert(grants.grant(io, 8, retry, out) == device_no_device);
+        }
+        assert(command_writes == before && device_status() == 15);
+    });
+    scenario("PCI_BOOTSTRAP_MAP_FAILURE_QUARANTINE_PASS", [] {
+        firmware_block(); device_grants::description resources{}; fail_map = true;
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_no_device);
+        fail_map = false;
+        assert(!mapped_address && !(config[1] & 4) && !platform::device_dma_start(instance));
+        assert(!platform::device_dma_stop(instance));
+        platform::device_disable(instance);
+        const auto before = command_writes;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+        assert(platform::device_inspect(instance, device_right_query | device_right_mmio, resources) == device_no_device);
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_no_device);
+        assert(command_writes == before && !mapped_address);
+    });
+    scenario("PCI_BOOTSTRAP_PAUSE_READBACK_QUARANTINE_PASS", [] {
+        firmware_block(); device_grants::description resources{}; keep_bme = true;
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_io);
+        keep_bme = false;
+        assert(!mapped_address && !platform::device_dma_start(instance));
+        platform::device_disable(instance);
+        const auto before = command_writes;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+        assert(command_writes == before);
+    });
+    scenario("PCI_BOOTSTRAP_INTX_READBACK_QUARANTINE_PASS", [] {
+        firmware_block(); device_grants::description resources{}; refuse_intx = true;
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_io);
+        refuse_intx = false; platform::device_disable(instance);
+        assert(!mapped_address && !platform::device_dma_start(instance));
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+    });
+    scenario("PCI_BOOTSTRAP_DISABLE_READBACK_PASS", [] {
+        firmware_block(); device_grants::description resources{};
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == 0);
+        device_status() = 0; assert(platform::device_dma_start(instance)); keep_memory = true;
+        const auto before = unmaps;
+        platform::device_disable(instance);
+        assert(unmaps == before && mapped_address);
+        assert(platform::device_inspect(instance, device_right_query | device_right_mmio, resources) == device_no_device);
+        keep_memory = false; platform::device_disable(instance); assert(!mapped_address);
+    });
 }

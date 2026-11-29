@@ -5,11 +5,15 @@ void granted_memory_release(void*, u64 physical) {
 }
 bool granted_memory_map(void*, u64 pid, u64 address, u64 physical, bool writable) {
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages >= process_max_pages ||
-        retain_user_page(physical) != memory_result::none) return false;
+    if (!process || process->user_pages >= process_max_pages || !reserve_device_vma(process, address, writable, true))
+        return false;
+    if (retain_user_page(physical) != memory_result::none) {
+        release_device_vma(process, address); return false;
+    }
     if (map_page_in(process->cr3, address, physical, {writable, false, true}) != memory_result::none) {
         (void)release_user_page(physical);
         vm_prune_empty_page_tables_in(process->cr3, address);
+        release_device_vma(process, address);
         return false;
     }
     ++process->user_pages;
@@ -22,6 +26,7 @@ void granted_memory_unmap(void*, u64 pid, u64 address) {
         release_user_page(physical) != memory_result::none) halt();
     --process->user_pages;
     vm_prune_empty_page_tables_in(process->cr3, address);
+    release_device_vma(process, address);
 }
 bool granted_memory_pinned(void*, u64 pid, u64 begin, u64 end) {
     return pinned_range(task_by_pid(pid), begin, end);
@@ -45,7 +50,7 @@ void cancel_granted_memory_pins(void*, u64 pid, u64 begin, u64 end) {
             thread.wait_kind == thread_wait_kind::ipc_v1_wait_set;
         if (thread.wait_kind == thread_wait_kind::ipc_v1_call && thread.ipc_v1_call_slot < ipc_v1_max_pending_calls) {
             auto& call = ipc_v1_calls[thread.ipc_v1_call_slot];
-            if (call.caller_thread_slot == static_cast<u32>(&thread - threads)) call = {};
+            if (call.caller_thread_slot == slot_index(threads, &thread)) call = {};
         }
         if (thread.wait_kind == thread_wait_kind::ipc_v1_receive && thread.ipc_v1_token) {
             for (u32 i = 0; i < ipc_v1_max_pending_calls; ++i) {
@@ -74,9 +79,18 @@ bool device_grant_authorized(void*, u64 issuer, u64 target) {
     const auto* child = owned_process(target);
     return child && child->state == task_state::building && !child->closing && !child->replacement_pending;
 }
+bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
+    return current && files_pid && current->pid == files_pid && issuer == files_pid && target == files_pid &&
+        current->block_access && !current->supervisor && !current->closing && !current->replacement_pending;
+}
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
+#if XOS_BLOCK_VIRTIO_INSTANCE
+i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
+    return platform::device_bootstrap_inspect(instance, rights, out);
+}
+#endif
 bool device_memory_enable_backend(void*, u64 instance) { return platform::device_memory_enable(instance); }
 bool device_dma_start_backend(void*, u64 instance) { return platform::device_dma_start(instance); }
 bool device_dma_stop_backend(void*, u64 instance) { return platform::device_dma_stop(instance); }
@@ -87,9 +101,10 @@ bool device_dma_allocate_backend(void*, u32 pages, u64 alignment, u64& physical)
 bool device_map_backend(void* context, u64 pid, u64 address, u64 physical, bool write, bool dma) {
     if (dma) return granted_memory_map(context, pid, address, physical, write);
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages >= process_max_pages) return false;
+    if (!process || process->user_pages >= process_max_pages || !reserve_device_vma(process, address, write, false)) return false;
     if (map_device_page_in(process->cr3, address, physical, write) != memory_result::none) {
-        vm_prune_empty_page_tables_in(process->cr3, address); return false;
+        vm_prune_empty_page_tables_in(process->cr3, address);
+        release_device_vma(process, address); return false;
     }
     ++process->user_pages; return true;
 }
@@ -99,6 +114,7 @@ void device_unmap_backend(void* context, u64 pid, u64 address, bool dma) {
     if (!process || unmap_page_in(process->cr3, address, nullptr) != memory_result::none) halt();
     --process->user_pages;
     vm_prune_empty_page_tables_in(process->cr3, address);
+    release_device_vma(process, address);
 }
 void device_mask_backend(void*, u8 irq) { platform::irq_mask(irq); }
 bool device_unmask_backend(void*, u64 instance, u8 irq) { return platform::device_irq_enable(instance, irq); }
@@ -117,6 +133,25 @@ device_grants::backend device_backend{nullptr, device_grant_authorized, device_i
     granted_memory_pinned, cancel_granted_memory_pins, device_mask_backend, device_unmask_backend, device_wake_backend};
 void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend, pid); }
 
+i64 device_bootstrap_claim(device_output& out) {
+    if (!current || !device_bootstrap_authorized(nullptr, current->pid, current->pid)) return device_denied;
+#if XOS_BLOCK_VIRTIO_INSTANCE
+    // This configuration comes from the system build, never from the request,
+    // executable name, environment, or an untrusted self-reported role.
+    auto bootstrap_backend = device_backend;
+    bootstrap_backend.authorized = device_bootstrap_authorized;
+    // store.grant checks the sealed caller and existing owner before inspect
+    // may pause firmware DMA. Repeated claims cannot reset an active grant.
+    bootstrap_backend.inspect = device_bootstrap_inspect_backend;
+    const device_grant_input grant{files_pid, XOS_BLOCK_VIRTIO_INSTANCE,
+        device_right_query | device_right_mmio | device_right_dma, 0};
+    return device_store.grant(bootstrap_backend, files_pid, grant, out);
+#else
+    (void)out;
+    return device_no_device;
+#endif
+}
+
 union device_input_snapshot {
     device_grant_input grant;
     device_resource_input resource;
@@ -130,12 +165,13 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     copy_from_user(&request, frame->rdi, sizeof(request));
     const auto operation = static_cast<u32>(request.operation);
     if (request.version != 1 || request.size != sizeof(request) || request.flags || request.reserved ||
-        operation < 1 || operation > 11 || (request.deadline_ns && request.operation != device_operation::irq_wait))
+        operation < 1 || operation > 12 || (request.deadline_ns && request.operation != device_operation::irq_wait))
         return device_invalid;
     u32 input_length = 0;
     bool output = false;
     switch (request.operation) {
     case device_operation::grant: input_length = sizeof(device_grant_input); output = true; break;
+    case device_operation::bootstrap_claim: output = true; break;
     case device_operation::query: case device_operation::irq_bind:
         input_length = sizeof(device_resource_input); output = true; break;
     case device_operation::map: input_length = sizeof(device_map_input); output = true; break;
@@ -147,7 +183,8 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     if (request.input_length != input_length || request.output_length != (output ? sizeof(device_output) : 0) ||
         (!input_length && request.input_address) || (!output && request.output_address) ||
         (request.input_address & 7) || (request.output_address & 7) ||
-        ((request.operation == device_operation::grant) != (request.object_token == 0))) return device_invalid;
+        (((request.operation == device_operation::grant || request.operation == device_operation::bootstrap_claim)) !=
+         (request.object_token == 0))) return device_invalid;
     if (input_length) {
         if (!user_range_ok(request.input_address, input_length, false)) return device_fault;
         copy_from_user(&input, request.input_address, input_length);
@@ -170,6 +207,7 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     const u64 pid = current->pid, token = request.object_token;
     switch (request.operation) {
     case device_operation::grant: result = device_store.grant(device_backend, pid, input.grant, out); break;
+    case device_operation::bootstrap_claim: result = device_bootstrap_claim(out); break;
     case device_operation::query: result = device_store.query(pid, token, input.resource.index, out); break;
     case device_operation::map: result = device_store.map(device_backend, pid, token, input.map, out); break;
     case device_operation::unmap: result = device_store.unmap(device_backend, pid, token); break;

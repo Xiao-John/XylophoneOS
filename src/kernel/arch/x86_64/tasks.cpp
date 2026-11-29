@@ -6,6 +6,8 @@
 #include <xos/observation_abi.hpp>
 #include <xos/process_budget_abi.hpp>
 #include "../../core/thread_lifecycle.hpp"
+#include "../../core/object_table.hpp"
+#include <xos/resource_capacity.h>
 #include "../../core/stream_lease.hpp"
 #include "../../core/vm_pin.hpp"
 #include "../../core/user_copyout.hpp"
@@ -52,8 +54,11 @@ constexpr u64 user_stack_top = 0x40020000ull;
 constexpr u64 user_stack_bottom = user_stack_top - 4 * page_size;
 constexpr u64 user_limit = process_user_end;
 // E03 receiver, supervisor/files bootstrap channels, and bounded generic IPC.
-constexpr u32 max_endpoints = 37;
-constexpr u32 file_session_count = 8;
+constexpr u32 process_capacity = XOS_PROCESS_CAPACITY;
+constexpr u32 system_thread_capacity = XOS_SYSTEM_THREAD_CAPACITY;
+constexpr u32 completion_capacity = process_capacity * 2;
+constexpr u32 max_endpoints = process_capacity * 2 + 21;
+constexpr u32 file_session_count = process_capacity;
 constexpr u32 default_message_bytes = 64;
 constexpr u32 file_message_bytes = 4096;
 constexpr u32 kernel_stack_bytes = 4096;
@@ -128,6 +133,9 @@ struct process_record {
     u32 completion_slot;
     u64 heap_break;
     bool threads_enabled;
+    bool threads_prepared;
+    u32 thread_limit = thread_max_per_process;
+    u32 primary_thread_slot = system_thread_capacity;
     bool closing;
     u64 exit_owner;
     // A live cleanup window keeps IPC/VM usable; closing denotes forced stop.
@@ -151,7 +159,7 @@ struct process_record {
 };
 
 struct completion_record { bool used; bool ready; bool published; u64 parent; process_status status; cpu_totals cpu; };
-completion_record completions[16];
+object_table<completion_record, completion_capacity> completions;
 
 struct endpoint_record {
     bool used;
@@ -180,6 +188,7 @@ struct ipc_connection_record {
 
 struct thread_record : thread_lifetime {
     process_record* process;
+    u32 arena_slot;
     u64 kernel_rsp;
     u64 kernel_stack_top;
     u64 thread_pointer;
@@ -265,7 +274,7 @@ struct ipc_v1_call_record {
     u8 reply[ipc_v1_max_message_bytes];
 };
 
-process_record tasks[8];
+object_table<process_record, process_capacity> tasks;
 struct fork_copy_transaction {
     process_record* owner=nullptr;
     process_record* child=nullptr;
@@ -278,18 +287,18 @@ struct fork_copy_transaction {
     i64 prepared_pid=0;
     i64 fail_retain=-1;
 };
-fork_copy_transaction fork_copies[8];
+object_table<fork_copy_transaction, process_capacity> fork_copies;
 bool fork_child_staged(const process_record* task) {
     for (const auto& tx : fork_copies)
         if (tx.child==task && tx.owner && tx.owner->continuation.active()) return true;
     return false;
 }
-anonymous_vm::reservations vm1_probe_regions[8];
+object_table<anonymous_vm::reservations, process_capacity> vm1_probe_regions;
 // Close preflight is serialized by the syscall gate; its 4 KiB scratch must not
 // consume the thread's 4 KiB kernel stack.
 anonymous_vm::reservations ipc_v1_close_regions;
 struct vm2_failure_injection { i64 page=-1, table=-1, fork=-1; bool trace=false; };
-vm2_failure_injection vm2_failures[8];
+object_table<vm2_failure_injection, process_capacity> vm2_failures;
 #if XOS_VM1_PROBE
 struct vm2_probe_state {
     u64 pages[4096];
@@ -299,7 +308,7 @@ struct vm2_probe_state {
     const u64* process_ticks;
     u64 initial_ticks;
 };
-vm2_probe_state vm2_probe_states[8];
+object_table<vm2_probe_state, process_capacity> vm2_probe_states;
 vm_step vm2_probe_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
     auto& state = *static_cast<vm2_probe_state*>(opaque);
     if (*state.process_ticks != state.initial_ticks) { state.error=process_error_state; }
@@ -332,7 +341,7 @@ vm_step vm2_probe_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
 }
 
 #endif
-thread_record threads[thread_max_total];
+object_table<thread_record, system_thread_capacity> threads;
 ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system];
 ipc_v1_handle_record ipc_v1_handles[ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process];
 struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
@@ -369,7 +378,7 @@ u64 next_vm_continuation_generation = 1;
 u64 next_tid = 1;
 u64 next_wait_order = 1;
 thread_record& main_thread(process_record* process) {
-    return threads[static_cast<u32>(process - tasks) * thread_max_per_process];
+    return threads[process->primary_thread_slot];
 }
 
 u32 task_total;
@@ -383,7 +392,7 @@ ipc_connection_record ipc_connections[16];
 u64 files_pid;
 pipe_object pipes[process_max_pipes];
 u64 next_pipe_token = process_pipe_token_min;
-bool reap_pending[8];
+bool reap_pending[process_capacity];
 u8 block_buffer[4096];
 alignas(16) u8 fpu_template[512];
 bool process_trace_enabled = true;
@@ -631,6 +640,22 @@ char state_label(const process_record& task) {
     return '?';
 }
 
+u32 tasklist_line(char (&buffer)[128], const process_record& task) {
+    // Even two full u64 decimals and an 11-byte process name need only 77
+    // bytes. Keep one row on the kernel stack, independent of process count.
+    u32 used = 0;
+    append_text(buffer, used, sizeof(buffer), "pid=");
+    append_decimal(buffer, used, sizeof(buffer), task.pid);
+    append_text(buffer, used, sizeof(buffer), " name=");
+    append_text(buffer, used, sizeof(buffer), task.name);
+    append_text(buffer, used, sizeof(buffer), " state=");
+    buffer[used++] = state_label(task);
+    append_text(buffer, used, sizeof(buffer), " ticks=");
+    append_decimal(buffer, used, sizeof(buffer), task.ticks);
+    buffer[used++] = '\n';
+    return used;
+}
+
 void copy_from_user(void* destination, u64 source, u64 length) {
     copy_bytes(destination, reinterpret_cast<const void*>(source), length);
 }
@@ -783,11 +808,31 @@ bool inherit_stdio(process_record* child, process_record* parent, u32 mask) {
     return true;
 }
 
+bool primary_thread_record(const thread_record& thread, const process_record* except = nullptr) {
+    const u32 slot = slot_index(threads, &thread);
+    for (const auto& task : tasks)
+        if (&task != except && task.state != task_state::free && task.primary_thread_slot == slot) return true;
+    return false;
+}
+thread_record* free_thread(process_record* owner) {
+    return threads.find_free([&](const thread_record& thread) {
+        return thread.state == thread_state::free && !primary_thread_record(thread, owner);
+    });
+}
+void release_process_metadata(process_record* task);
+void collect_vm_metadata();
 process_record* free_slot() {
-    for (u32 i = 0; i < 8; ++i) {
-        if (tasks[i].state == task_state::free) { return &tasks[i]; }
+    auto* task = tasks.find_free([](const process_record& item) { return item.state == task_state::free; });
+    if (!task) return nullptr;
+    const u32 index = slot_index(tasks, task);
+    if (!fork_copies.ensure(index) || !vm1_probe_regions.ensure(index) || !vm2_failures.ensure(index)) {
+        release_process_metadata(task);
+        return nullptr;
     }
-    return nullptr;
+    return task;
+}
+completion_record* free_completion() {
+    return completions.find_free([](const completion_record& item) { return !item.used; });
 }
 
 bool map_user(u64 cr3, u64 virtual_address, u64 physical, page_permissions permissions) {
@@ -796,29 +841,104 @@ bool map_user(u64 cr3, u64 virtual_address, u64 physical, page_permissions permi
 
 void destroy_task(process_record* task);
 
+vma::map& process_areas(process_record* process) {
+    return vm1_probe_regions[slot_index(tasks, process)].areas();
+}
+bool initialize_process_areas(process_record* process) {
+    auto& areas = process_areas(process);
+    return !areas.insert({process_heap_begin, process_heap_end, 0, vma::kind::heap}) &&
+        !areas.insert({process_tls_begin, process_tls_end, 0, vma::kind::tls}) &&
+        !areas.insert({process_stack_guard, process_stack_bottom, 0, vma::kind::guard}) &&
+        !areas.insert({process_stack_bottom, process_startup_begin, 0, vma::kind::stack}) &&
+        !areas.insert({process_startup_begin, process_user_end, 0, vma::kind::startup});
+}
+vma::kind image_page_kind(u64 address) {
+    if (address >= process_heap_begin && address < process_heap_end) return vma::kind::heap;
+    if (address >= process_tls_begin && address < process_tls_end) return vma::kind::tls;
+    if (address >= process_startup_begin && address < process_user_end) return vma::kind::startup;
+    if (address >= process_stack_bottom && address < process_startup_begin) return vma::kind::stack;
+    return vma::kind::image;
+}
+bool claim_area_page(process_record* process, u64 address, vma::kind type, u64 owner,
+                     u8 protection, vma::area& previous) {
+    auto& areas = process_areas(process);
+    previous = areas.find(address);
+    if (!previous.end) return !areas.insert({address, address + page_size, owner, type, protection, true});
+    return !previous.committed && previous.type == type && previous.owner == owner &&
+        !areas.change(address, page_size, type, owner, protection, true);
+}
+void restore_area_page(process_record* process, u64 address, const vma::area& previous) {
+    auto& areas = process_areas(process);
+    const auto now = areas.find(address);
+    const auto result = previous.end
+        ? areas.change(address, page_size, previous.type, previous.owner, previous.protection, previous.committed)
+        : areas.erase(address, page_size, now.type, now.owner);
+    if (result) halt();
+}
+void decommit_area_page(process_record* process, u64 address) {
+    auto& areas = process_areas(process);
+    const auto area = areas.find(address);
+    if (!area.end || areas.change(address, page_size, area.type, area.owner, 0, false)) halt();
+}
+void release_thread_areas(thread_record& thread) {
+    auto& areas = process_areas(thread.process);
+    areas.erase_owner(vma::kind::stack, thread.tid);
+    areas.erase_owner(vma::kind::tls, thread.tid);
+    areas.erase_owner(vma::kind::guard, thread.tid);
+}
+bool reserve_thread_areas(thread_record& thread) {
+    auto& areas = process_areas(thread.process);
+    if (areas.insert({thread.tls_begin, thread.tls_end, thread.tid, vma::kind::tls}) ||
+        areas.insert({thread.tls_end, thread.stack_bottom, thread.tid, vma::kind::guard}) ||
+        areas.insert({thread.stack_bottom, thread.stack_top, thread.tid, vma::kind::stack})) {
+        release_thread_areas(thread); return false;
+    }
+    return true;
+}
+bool reserve_device_vma(process_record* process, u64 address, bool write, bool dma) {
+    return process && !process_areas(process).insert({address, address + page_size, address,
+        dma ? vma::kind::dma : vma::kind::device, static_cast<u8>(write ? 3 : 1), true});
+}
+void release_device_vma(process_record* process, u64 address) {
+    auto& areas = process_areas(process);
+    const auto area = areas.find(address);
+    if ((area.type != vma::kind::dma && area.type != vma::kind::device) ||
+        areas.erase(address, page_size, area.type, area.owner)) halt();
+}
+
 process_record* prepare_task(const char* name) {
     process_record* task = free_slot();
-    if (task == nullptr || next_pid == 0 || next_pid > 0x7fffffffffffffff ||
-        next_tid == 0 || next_tid > 0x7fffffffffffffff) { return nullptr; }
+    if (task == nullptr) return nullptr;
+    if (next_pid == 0 || next_pid > 0x7fffffffffffffff ||
+        next_tid == 0 || next_tid > 0x7fffffffffffffff) { release_process_metadata(task); return nullptr; }
     *task = process_record{};
-    vm1_probe_regions[static_cast<u32>(task - tasks)].clear();
-    vm2_failures[static_cast<u32>(task - tasks)] = vm2_failure_injection{};
+    vm1_probe_regions[slot_index(tasks, task)].clear();
+    vm2_failures[slot_index(tasks, task)] = vm2_failure_injection{};
+    if (!initialize_process_areas(task)) { release_process_metadata(task); return nullptr; }
     task->pid = next_pid++;
     task->image_generation = 1;
     copy_name(task->name, name);
     task->cr3 = create_address_space();
-    if (task->cr3 == 0) { *task = process_record{}; return nullptr; }
+    if (task->cr3 == 0) { release_process_metadata(task); return nullptr; }
     u64 kernel_stack = 0;
     if (allocate_page(&kernel_stack) != memory_result::none) {
-        (void)destroy_address_space(task->cr3); *task = process_record{}; return nullptr;
+        (void)destroy_address_space(task->cr3); release_process_metadata(task); return nullptr;
     }
-    auto& thread = main_thread(task);
+    auto* selected = free_thread(task);
+    if (!selected) {
+        (void)release_page(kernel_stack);
+        (void)destroy_address_space(task->cr3);
+        release_process_metadata(task);
+        return nullptr;
+    }
+    task->primary_thread_slot = slot_index(threads, selected);
+    auto& thread = *selected;
     thread = thread_record{};
     thread.process = task;
     thread.tid = next_tid++;
     thread.main = true;
     thread.state = thread_state::fresh;
-    thread.kernel_stack_top = kernel_stack + kernel_stack_bytes;
+    thread.kernel_stack_top = reinterpret_cast<u64>(physical_pointer(kernel_stack)) + kernel_stack_bytes;
     thread.stack_bottom = process_stack_bottom;
     thread.stack_top = process_startup_begin;
     copy_bytes(thread.fpu_state, fpu_template, sizeof(fpu_template));
@@ -835,16 +955,24 @@ process_record* prepare_task(const char* name) {
 }
 
 bool add_user_page(process_record* task, u64 address, const u8* bytes, u32 size,
-                   u32 offset, page_permissions permissions) {
+                   u32 offset, page_permissions permissions, vma::kind type = vma::kind::image, u64 owner = 0) {
+    if (type == vma::kind::image) type = image_page_kind(address);
     if (task->user_pages == process_max_pages || offset > page_size || size > page_size - offset ||
         !budget_admit(*task, {0, 1, 0, 0, 0, 0})) {
         return false;
     }
+    vma::area previous{};
+    const u8 protection = permissions.executable ? 5 : permissions.writable ? 3 : 1;
+    if (!claim_area_page(task, address, type, owner, protection, previous)) return false;
     u64 physical = 0;
-    if (allocate_user_page(&physical) != memory_result::none) { return false; }
-    if (size != 0) { copy_bytes(reinterpret_cast<u8*>(physical) + offset, bytes, size); }
+    if (allocate_user_page(&physical) != memory_result::none) {
+        restore_area_page(task, address, previous); return false;
+    }
+    if (size != 0) { copy_bytes(static_cast<u8*>(physical_pointer(physical)) + offset, bytes, size); }
     if (!map_user(task->cr3, address, physical, permissions)) {
-        (void)release_user_page(physical); return false;
+        (void)release_user_page(physical);
+        vm_prune_empty_page_tables_in(task->cr3, address);
+        restore_area_page(task, address, previous); return false;
     }
     ++task->user_pages;
     return true;
@@ -871,7 +999,7 @@ process_record* create_task(const char* name, const u8* blob, u32 size) {
     }
 
     for (u32 i = 0; i < 4; ++i) {
-        if (!add_user_page(task, user_stack_bottom + i * page_size, nullptr, 0, 0, {true, false, true})) {
+        if (!add_user_page(task, user_stack_bottom + i * page_size, nullptr, 0, 0, {true, false, true}, vma::kind::stack)) {
             destroy_task(task); return nullptr;
         }
     }
@@ -1352,7 +1480,7 @@ i64 block_status(block::result result) {
 }
 
 u32 task_index(process_record* task) {
-    return static_cast<u32>(task - tasks);
+    return slot_index(tasks, task);
 }
 
 void mark_reap(process_record* task) {
@@ -1385,13 +1513,14 @@ void destroy_task(process_record* task) {
         if (thread.process != task) { continue; }
         thread.output.reset();
         if (thread.kernel_stack_top != 0 &&
-            release_page(thread.kernel_stack_top - kernel_stack_bytes) == memory_result::none) { ++freed; }
+            release_page(physical_address(reinterpret_cast<void*>(thread.kernel_stack_top - kernel_stack_bytes))) == memory_result::none) { ++freed; }
         thread = thread_record{};
     }
     if (task->cr3 != 0) { freed += destroy_address_space(task->cr3); }
-    vm1_probe_regions[static_cast<u32>(task - tasks)].clear();
-    vm2_failures[static_cast<u32>(task - tasks)] = vm2_failure_injection{};
+    vm1_probe_regions[slot_index(tasks, task)].clear();
+    vm2_failures[slot_index(tasks, task)] = vm2_failure_injection{};
     *task = process_record{};
+    release_process_metadata(task);
     if (task_total > 0) { --task_total; }
     if (process_trace_enabled) {
         format::text("[task] event=reclaimed pid="); format::decimal(pid);
@@ -1400,9 +1529,15 @@ void destroy_task(process_record* task) {
 }
 
 void reap_dead() {
-    for (u32 i = 0; i < 8; ++i) {
-        if (reap_pending[i] && &tasks[i] != current) { destroy_task(&tasks[i]); }
+    for (u32 i = 0; i < process_capacity; ++i) {
+        auto* task = tasks.get(i);
+        if (task && reap_pending[i] && task != current) destroy_task(task);
     }
+    threads.collect([](const thread_record& thread) {
+        return thread.state == thread_state::free && &thread != current_thread && !primary_thread_record(thread);
+    });
+    completions.collect([](const completion_record& item) { return !item.used; });
+    collect_vm_metadata();
 }
 
 completion_record* completion_for(u64 parent, u64 pid) {
@@ -1462,7 +1597,6 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
         }
     }
     if (cpu_usage.process == &task->cpu) { cpu_usage.stop(execution_counter()); }
-    ipc_v1_revoke_process(task->pid);
     device_revoke_process(task->pid);
     release_pc_speaker(task);
     revoke_pc_speaker_controller(task);
@@ -1483,6 +1617,12 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
         }
         return;
     }
+    // An anonymous transaction may have prepared empty tables next to a
+    // shared-grant leaf. Revoking that leaf can prune those tables before
+    // the publishing phase installs its staged pages. Keep IPC mappings
+    // alive until cancellation finishes publishing or rolling back; the
+    // closing process cannot return to user code in the meantime.
+    ipc_v1_revoke_process(task->pid);
     quarantine_com1(task);
     release_channels(task->pid);
     (void)input_lease.remove(task->pid);
@@ -1537,7 +1677,7 @@ bool cancel_foreground() {
         process_record* target = nullptr;
         u64 expected_parent = parent.process->pid;
         u64 expected_pid = parent.wait_target;
-        for (u32 depth = 0; depth < 8; ++depth) {
+        for (u32 depth = 0; depth < process_capacity; ++depth) {
             process_record* next = nullptr;
             for (auto& child : tasks) {
                 if (child.pid == expected_pid && child.parent == expected_parent &&
@@ -1707,15 +1847,17 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
 }
 
 thread_record* pick_ready() {
-    for (u32 i = 0; i < thread_max_total; ++i) {
-        const u32 index = (cursor + i) % thread_max_total;
-        thread_record& thread = threads[index];
+    for (u32 i = 0; i < system_thread_capacity; ++i) {
+        const u32 index = (cursor + i) % system_thread_capacity;
+        auto* selected = threads.get(index);
+        if (!selected) continue;
+        thread_record& thread = *selected;
         if (thread.process == nullptr || thread.process->state == task_state::building ||
             thread.process->state == task_state::dead) { continue; }
         if (thread.process->continuation.active() &&
             thread.tid != thread.process->continuation.owner_tid) { continue; }
         if (thread.state == thread_state::ready || thread.state == thread_state::fresh) {
-            cursor = (index + 1) % thread_max_total;
+            cursor = (index + 1) % system_thread_capacity;
             return &thread;
         }
     }
@@ -1787,7 +1929,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                  candidate->tid == candidate->process->continuation.owner_tid)) {
                 next = candidate;
                 ++ipc_v1_direct_switch_count;
-                cursor = (static_cast<u32>(candidate - threads) + 1) % thread_max_total;
+                cursor = (slot_index(threads, candidate) + 1) % system_thread_capacity;
             }
         }
         if (next == nullptr) { next = pick_ready(); }
@@ -1926,19 +2068,16 @@ i64 set_heap_break(u64 requested) {
         }
         u64 address = old_end;
         for (; address < new_end; address += page_size) {
-            u64 physical = 0;
-            if (allocate_user_page(&physical) != memory_result::none) { break; }
-            if (map_page_in(current->cr3, address, physical, {true, false, true}) != memory_result::none) {
-                (void)release_user_page(physical);
-                break;
-            }
-            ++current->user_pages;
+            if (!add_user_page(current, address, nullptr, 0, 0, {true, false, true}, vma::kind::heap)) break;
         }
         if (address != new_end) {
+            if (address > old_end && process_areas(current).change(old_end, address - old_end,
+                    vma::kind::heap, 0, 0, false)) halt();
             for (u64 rollback = old_end; rollback < address; rollback += page_size) {
                 u64 physical = 0;
                 if (unmap_page_in(current->cr3, rollback, &physical) == memory_result::none) {
                     (void)release_user_page(physical);
+                    decommit_area_page(current, rollback);
                     if (current->user_pages != 0) { --current->user_pages; }
                 }
             }
@@ -1955,10 +2094,13 @@ i64 set_heap_break(u64 requested) {
                 query_logical_write_in(current->cr3, address, &logical_write) != memory_result::none ||
                 !logical_write) { return process_error_state; }
         }
+        if (process_areas(current).change(new_end, old_end - new_end, vma::kind::heap, 0, 0, false))
+            return process_error_resources;
         for (u64 address = new_end; address < old_end; address += page_size) {
             u64 physical = 0;
             if (unmap_page_in(current->cr3, address, &physical) != memory_result::none ||
                 release_user_page(physical) != memory_result::none) { return process_error_state; }
+            decommit_area_page(current, address);
             if (current->user_pages != 0) { --current->user_pages; }
         }
     }
@@ -2012,7 +2154,30 @@ struct vm2_page_transaction {
     u64 committed[4096];
     anonymous_vm::reservations regions;
 };
-vm2_page_transaction vm2_page_transactions[8];
+object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
+void release_process_metadata(process_record* task) {
+    const u32 index = slot_index(tasks, task);
+    fork_copies.release(index);
+    vm1_probe_regions.release(index);
+    vm2_failures.release(index);
+    vm2_page_transactions.release(index);
+#if XOS_VM1_PROBE
+    vm2_probe_states.release(index);
+#endif
+    tasks.release(index);
+}
+void collect_vm_metadata() {
+    for (u32 index = 0; index < process_capacity; ++index) {
+        const auto* task = tasks.get(index);
+        if (!task || !task->continuation.active()) {
+            vm2_page_transactions.release(index);
+#if XOS_VM1_PROBE
+            vm2_probe_states.release(index);
+#endif
+        }
+    }
+}
+
 vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
     auto& tx=*static_cast<vm2_page_transaction*>(opaque);
     auto& owner=*tx.owner;
@@ -2078,7 +2243,11 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
         }
         if (tx.cursor==tx.pages) {
             tx.cursor=0;
-            if (!tx.allocation_pass) { tx.allocation_pass=true; return vm_step::again; }
+            if (!tx.allocation_pass) {
+                result = tx.regions.stage_pages(tx.address, tx.end - tx.address, tx.operation, tx.protection);
+                if (result) return vm_step::failed;
+                tx.allocation_pass=true; return vm_step::again;
+            }
             return vm_step::prepared;
         }
         return vm_step::again;
@@ -2124,7 +2293,7 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             } else if (lookup!=memory_result::not_mapped || tx.operation==5) halt();
         }
         if (tx.cursor==count) {
-            if (tx.operation==5) vm1_probe_regions[static_cast<u32>(&owner-tasks)]=tx.regions;
+            if (vm1_probe_regions[slot_index(tasks, &owner)].publish_anonymous(tx.regions)) halt();
             result=0; return vm_step::finished;
         }
         return vm_step::again;
@@ -2133,10 +2302,16 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
 }
 
 void release_thread_range(thread_record& thread, u64 begin, u64 end) {
+    if (begin < end) {
+        auto& areas = process_areas(thread.process);
+        const auto owner = areas.find(begin);
+        if (!owner.end || areas.change(begin, end - begin, owner.type, owner.owner, 0, false)) halt();
+    }
     for (u64 address = begin; address < end; address += page_size) {
         u64 physical = 0;
         if (unmap_page_in(thread.process->cr3, address, &physical) == memory_result::none) {
             (void)release_user_page(physical);
+            decommit_area_page(thread.process, address);
             if (thread.process->user_pages != 0) { --thread.process->user_pages; }
         }
     }
@@ -2167,8 +2342,9 @@ void reap_threads() {
                 pinned_range(thread.process, thread.tls_begin, thread.tls_end)) { continue; }
             release_thread_range(thread, thread.stack_bottom, thread.stack_top);
             release_thread_range(thread, thread.tls_begin, thread.tls_end);
+            release_thread_areas(thread);
             if (thread.kernel_stack_top != 0) {
-                (void)release_page(thread.kernel_stack_top - kernel_stack_bytes);
+                (void)release_page(physical_address(reinterpret_cast<void*>(thread.kernel_stack_top - kernel_stack_bytes)));
                 thread.kernel_stack_top = 0;
             }
             thread.reaped = true;
@@ -2184,7 +2360,7 @@ void reap_threads() {
                 if (waiter.user_pin.begin == address && waiter.user_pin.end == address + sizeof(u64) &&
                     query_page_in(waiter.process->cr3, address & ~(page_size - 1), &physical, &permissions)
                     == memory_result::none && permissions.user && permissions.writable) {
-                    copy_bytes(reinterpret_cast<void*>(physical + (address & (page_size - 1))),
+                    copy_bytes(physical_pointer(physical + (address & (page_size - 1))),
                                &thread.result, sizeof(u64));
                     ready_with(waiter, 0);
                 } else { ready_with(waiter, thread_error_address); }
@@ -2292,7 +2468,7 @@ void* thread_syscall(interrupt_frame* frame) {
     const u64 first = frame->rdi, second = frame->rsi;
     if ((frame->rdx != 0 && frame->rax != sys_thread_join) || (second != 0 && frame->rax != sys_thread_prepare &&
         frame->rax != sys_thread_join && frame->rax != sys_wake_word &&
-        frame->rax != sys_process_begin_exit && frame->rax != sys_thread_info) ||
+        frame->rax != sys_process_begin_exit && frame->rax != sys_thread_info && frame->rax != sys_thread_profile) ||
         (frame->rax == sys_thread_begin_exit && first != 0)) {
         frame->rax = static_cast<u64>(process_error_invalid); return frame;
     }
@@ -2305,23 +2481,34 @@ void* thread_syscall(interrupt_frame* frame) {
         // COW1 deliberately does not implement the threaded copyout/pin paths.
         if (current->cow1_probe_enabled) { result = thread_error_unsupported; break; }
 #endif
-        thread_header header{};
-        if (!user_range_ok(first, sizeof(header), false)) { result = thread_error_address; break; }
-        copy_from_user(&header, first, sizeof(header));
-        if (!valid_header(header, sizeof(header))) { break; }
+        u32 requested_limit = thread_max_per_process;
+        if (second == thread_profile_configure) {
+            thread_capacity_request request{};
+            result = read_thread_request(first, request);
+            if (result) break;
+            if (request.reserved || request.limit < thread_max_per_process || request.limit > thread_configurable_max) {
+                result = process_error_invalid; break;
+            }
+            requested_limit = request.limit;
+        } else if (second == 0) {
+            thread_header header{};
+            if (!user_range_ok(first, sizeof(header), false)) { result = thread_error_address; break; }
+            copy_from_user(&header, first, sizeof(header));
+            if (!valid_header(header, sizeof(header))) break;
+            if (current->threads_enabled) requested_limit = current->thread_limit;
+        } else break;
+        if (current->threads_prepared && requested_limit != current->thread_limit) {
+            result = process_error_state; break;
+        }
         if (current->closing || current->exit_cleanup_deadline_ns != 0) { result = process_error_state; break; }
-        if (!current->threads_enabled) {
+        if (!current->threads_enabled || requested_limit != current->thread_limit) {
             // Explicit opt-in: an old ELF with a LOAD in this formerly available
             // interval remains executable but cannot opt into the new profile.
-            bool occupied = false;
-            for (u64 address = thread_arena_begin; address < thread_arena_end; address += page_size) {
-                u64 physical = 0; page_permissions permissions{};
-                if (query_page_in(current->cr3, address, &physical, &permissions) == memory_result::none) {
-                    occupied = true; break;
-                }
-            }
+            const bool occupied = process_areas(current).overlaps(
+                thread_arena_begin, thread_arena_begin + u64{requested_limit} * thread_slot_bytes);
             if (occupied) { result = thread_error_unsupported; break; }
             current->threads_enabled = true;
+            current->thread_limit = requested_limit;
             auto& main = main_thread(current);
             main.tls_begin = process_tls_begin;
             main.tls_end = process_tls_end;
@@ -2340,44 +2527,51 @@ void* thread_syscall(interrupt_frame* frame) {
             request.tls_bytes > thread_tls_max || (request.flags & ~thread_flag_detached) != 0) {
             result = process_error_invalid; break;
         }
-        thread_record* target = nullptr;
-        const u32 offset = task_index(current) * thread_max_per_process;
-        // A safely reaped/detached original thread can donate its quota slot.
-        for (u32 i = 0; i < thread_max_per_process; ++i) {
-            if (threads[offset + i].state == thread_state::free) { target = &threads[offset + i]; break; }
-        }
-        if (target == nullptr || next_tid == 0 || next_tid > 0x7fffffffffffffff ||
+        bool occupied[thread_configurable_max]{};
+        for (const auto& peer : threads)
+            if (peer.process == current && peer.state != thread_state::free) occupied[peer.arena_slot] = true;
+        u32 arena_slot = 0;
+        while (arena_slot < current->thread_limit && occupied[arena_slot]) ++arena_slot;
+        if (arena_slot == current->thread_limit || next_tid == 0 || next_tid > 0x7fffffffffffffff ||
             !budget_admit(*current, {0, 0, 1, 0, 0, 0})) {
             result = process_error_resources; break;
         }
+        thread_record* target = free_thread(current);
+        if (!target) { result = process_error_resources; break; }
         *target = thread_record{}; target->process = current; target->tid = next_tid++;
+        target->arena_slot = arena_slot;
         target->state = thread_state::reserved;
         target->detached = (request.flags & thread_flag_detached) != 0;
-        const u64 slot = static_cast<u64>(target - threads) % thread_max_per_process;
+        const u64 slot = target->arena_slot;
         const u64 base = thread_arena_begin + slot * thread_slot_bytes;
         target->stack_top = base + thread_slot_bytes;
         target->stack_bottom = target->stack_top - request.stack_bytes;
         target->tls_begin = base;
         target->tls_end = page_align_up(base + request.tls_bytes);
         u64 kernel_stack = 0;
+        if (!reserve_thread_areas(*target)) {
+            *target = thread_record{}; result = thread_error_memory; break;
+        }
         bool success = allocate_page(&kernel_stack) == memory_result::none;
-        if (success) { target->kernel_stack_top = kernel_stack + kernel_stack_bytes; }
+        if (success) { target->kernel_stack_top = reinterpret_cast<u64>(physical_pointer(kernel_stack)) + kernel_stack_bytes; }
         for (u64 address = target->tls_begin; success && address < target->tls_end; address += page_size) {
-            success = add_user_page(current, address, nullptr, 0, 0, {true, false, true});
+            success = add_user_page(current, address, nullptr, 0, 0, {true, false, true}, vma::kind::tls, target->tid);
         }
         for (u64 address = target->stack_bottom; success && address < target->stack_top; address += page_size) {
-            success = add_user_page(current, address, nullptr, 0, 0, {true, false, true});
+            success = add_user_page(current, address, nullptr, 0, 0, {true, false, true}, vma::kind::stack, target->tid);
         }
         if (!success) {
             release_thread_range(*target, target->stack_bottom, target->stack_top);
             release_thread_range(*target, target->tls_begin, target->tls_end);
             if (kernel_stack != 0) { (void)release_page(kernel_stack); }
+            release_thread_areas(*target);
             *target = thread_record{}; result = thread_error_memory; break;
         }
         copy_bytes(target->fpu_state, fpu_template, sizeof(fpu_template));
         thread_reservation reservation{{thread_abi_version, sizeof(thread_reservation), 0}, target->tid,
             target->stack_bottom, target->stack_top, target->tls_begin, target->tls_end};
         copy_to_user(second, &reservation, sizeof(reservation));
+        current->threads_prepared = true;
         result = 0; break;
     }
     case sys_thread_start: {
@@ -2625,11 +2819,14 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
     auto* child=tx.child;auto* frame=tx.frame;
     if (!child || child->state!=task_state::building || !files_service_live()) return process_error_state;
     completion_record* completion=nullptr;
-    for(auto& item:completions) if(!item.used) { completion=&item;break; }
+    completion = free_completion();
     u32 free_endpoints=0;
     for(const auto& endpoint:endpoints) if(!endpoint.used) ++free_endpoints;
     if(!completion || free_endpoints<2 || next_endpoint_handle>0xfffffffeull) return process_error_resources;
-    vm1_probe_regions[static_cast<u32>(child-tasks)]=vm1_probe_regions[static_cast<u32>(current-tasks)];
+    vm1_probe_regions[slot_index(tasks, child)]=vm1_probe_regions[slot_index(tasks, current)];
+    process_areas(child).rekey(vma::kind::stack, current_thread->tid, main_thread(child).tid);
+    process_areas(child).rekey(vma::kind::tls, current_thread->tid, main_thread(child).tid);
+    process_areas(child).rekey(vma::kind::guard, current_thread->tid, main_thread(child).tid);
     if (!inherit_stdio(child, current, current->stdio_mask)) {
         return process_error_resources;
     }
@@ -2675,7 +2872,7 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
     completion->used = true;
     completion->parent = current->pid;
     completion->status.pid = child->pid;
-    child->completion_slot = static_cast<u32>(completion - completions) + 1;
+    child->completion_slot = slot_index(completions, completion) + 1;
     if (process_trace_enabled) {
         format::text("[process] event=fork_prepared pid="); format::decimal(child->pid);
         format::text(" parent="); format::decimal(child->parent);
@@ -2763,10 +2960,9 @@ i64 prepare_fork(interrupt_frame* frame) {
         if (mapping.used && mapping.holder_pid == current->pid) return process_error_busy;
     }
     if (current->fork_depth >= process_fork_depth_max || !files_service_live()) return process_error_resources;
-    u32 free_endpoints=0;bool free_completion=false;
-    for(const auto& item:completions) if(!item.used) { free_completion=true;break; }
+    u32 free_endpoints=0;bool has_completion = free_completion() != nullptr;
     for(const auto& endpoint:endpoints) if(!endpoint.used) ++free_endpoints;
-    if(!free_completion || free_endpoints<2 || next_endpoint_handle>0xfffffffeull) return process_error_resources;
+    if(!has_completion || free_endpoints<2 || next_endpoint_handle>0xfffffffeull) return process_error_resources;
     if (!budget_admit(*current, {1, current->user_pages, 1, 0, 0, 0})) return process_error_resources;
     process_record* child=prepare_task(current->name);
     if(!child)return process_error_resources;
@@ -2777,7 +2973,7 @@ i64 prepare_fork(interrupt_frame* frame) {
     child->fork_source=current->pid;child->fork_depth=current->fork_depth+1;child->fork_pending=true;
     child->heap_break=current->heap_break;child->entry=current->entry;
     child->initial_stack=current->initial_stack;child->startup=current->startup;
-    auto& tx=fork_copies[static_cast<u32>(current-tasks)];
+    auto& tx=fork_copies[slot_index(tasks, current)];
     tx.owner=current;tx.child=child;tx.frame=frame;
     tx.copy_cursor=0x40000000ull;tx.release_cursor=0x40000000ull;tx.released=0;tx.fail_after=-1;
     tx.cow=XOS_COW_FORK; tx.publish_cursor=0x40000000ull; tx.prepared_pid=0; tx.fail_retain=-1;
@@ -2788,8 +2984,8 @@ i64 prepare_fork(interrupt_frame* frame) {
     current->cow1_probe_inject_retain=false;
 #endif
 #if XOS_VM1_PROBE
-    tx.fail_after=vm2_failures[static_cast<u32>(current-tasks)].fork;
-    vm2_failures[static_cast<u32>(current-tasks)].fork=-1;
+    tx.fail_after=vm2_failures[slot_index(tasks, current)].fork;
+    vm2_failures[slot_index(tasks, current)].fork=-1;
 #endif
     fpu_save(current_thread->fpu_state);
     if(!begin_vm_continuation(*current,*current_thread,&tx,fork_copy_step)) {
@@ -2923,10 +3119,10 @@ bool ipc_v1_grant_overlap(u64 pid, u64 begin, u64 end) {
     return false;
 }
 
-i64 ipc_v1_grant_close_status(u32 slot) {
+i64 ipc_v1_grant_preflight(u32 slot, u64 holder) {
     bool continuing = false;
     for (const auto& mapping : ipc_v1_grant_mappings) {
-        if (!mapping.used || mapping.grant_slot != slot) continue;
+        if (!mapping.used || mapping.grant_slot != slot || (holder && mapping.holder_pid != holder)) continue;
         auto* owner = task_by_pid(mapping.holder_pid);
         if (owner && pinned_range(owner, mapping.address,
                 mapping.address + u64{mapping.page_count} * page_size)) {
@@ -2935,16 +3131,23 @@ i64 ipc_v1_grant_close_status(u32 slot) {
         continuing = continuing || (owner && owner->continuation.active());
     }
     for (auto& owner : tasks) {
-        ipc_v1_close_regions = vm1_probe_regions[static_cast<u32>(&owner - tasks)];
+        if (holder && owner.pid != holder) continue;
+        ipc_v1_close_regions = vm1_probe_regions[slot_index(tasks, &owner)];
         for (const auto& mapping : ipc_v1_grant_mappings) {
             if (mapping.used && mapping.grant_slot == slot && mapping.holder_pid == owner.pid &&
-                ipc_v1_close_regions.unmap(mapping.address, u64{mapping.page_count} * page_size) != 0) {
+                (!ipc_v1_close_regions.areas().contains(mapping.address, u64{mapping.page_count} * page_size,
+                                                      vma::kind::shared, mapping.map_id) ||
+                 ipc_v1_close_regions.areas().erase(mapping.address, u64{mapping.page_count} * page_size,
+                                                   vma::kind::shared, mapping.map_id) != 0)) {
                 return static_cast<i64>(ipc_v1_error::resources);
             }
         }
     }
     return continuing ? static_cast<i64>(ipc_v1_error::state) : 0;
 }
+
+i64 ipc_v1_grant_close_status(u32 slot) { return ipc_v1_grant_preflight(slot, 0); }
+i64 ipc_v1_grant_release_status(u32 slot, u64 holder) { return ipc_v1_grant_preflight(slot, holder); }
 
 void ipc_v1_remove_grant_mapping(u32 mapping_slot) {
     if (mapping_slot >= ipc_v1_max_grant_mappings_system || !ipc_v1_grant_mappings[mapping_slot].used) { return; }
@@ -2954,14 +3157,10 @@ void ipc_v1_remove_grant_mapping(u32 mapping_slot) {
     const u32 owner_index = task_index(owner);
     auto& regions = vm1_probe_regions[owner_index];
     const u64 length = u64{mapping.page_count} * page_size;
-    // Preflight before any page-table or grant-page change: on a full
-    // fragment table with this range strictly inside one interval, unmap()
-    // reports resources. Live callers (grant_unmap/grant_close) preflight and
-    // return that recoverable error before reaching here; only a dying task
-    // (exit/exec) can arrive with the preflight false, and its table is
-    // cleared on death - keep the interval and continue the removal rather
-    // than panicking on a capacity condition.
-    const bool release_reservation = regions.can_unmap(mapping.address, length);
+    // Each mapping owns an exact VMA under its kernel-generated map_id.
+    // Removing it never splits an adjacent anonymous/image/device owner.
+    const bool release_reservation = regions.areas().contains(mapping.address, length, vma::kind::shared, mapping.map_id) &&
+        regions.areas().can_erase(mapping.address, length, vma::kind::shared, mapping.map_id);
     for (u32 page = 0; page < mapping.page_count; ++page) {
         const u64 address = mapping.address + u64{page} * page_size;
         u64 physical = 0;
@@ -2973,7 +3172,7 @@ void ipc_v1_remove_grant_mapping(u32 mapping_slot) {
         --owner->user_pages;
         vm_prune_empty_page_tables_in(owner->cr3, address);
     }
-    if (release_reservation) { (void)regions.unmap(mapping.address, length); }
+    if (release_reservation) { (void)regions.areas().erase(mapping.address, length, vma::kind::shared, mapping.map_id); }
     ipc_v1_grant_mappings[mapping_slot] = ipc_v1_grant_mapping_record{};
 }
 
@@ -2991,6 +3190,24 @@ void ipc_v1_destroy_grant(u32 slot) {
         if (release_user_page(ipc_v1_grants[slot].pages[i]) != memory_result::none) { halt(); }
     }
     ipc_v1_grants[slot] = ipc_v1_grant_record{};
+}
+
+i64 ipc_v1_release_grant(u64 value, u64 holder) {
+    auto* handle = ipc_v1_grant_handle_for(value, holder);
+    if (!handle) return static_cast<i64>(ipc_v1_error::invalid_handle);
+    const u32 slot = handle->object_slot;
+    const auto status = ipc_v1_grant_release_status(slot, holder);
+    if (status) return status;
+    for (u32 i = 0; i < ipc_v1_max_grant_mappings_system; ++i) {
+        const auto& mapping = ipc_v1_grant_mappings[i];
+        if (mapping.used && mapping.grant_slot == slot && mapping.holder_pid == holder)
+            ipc_v1_remove_grant_mapping(i);
+    }
+    *handle = ipc_v1_grant_handle_record{};
+    for (const auto& reference : ipc_v1_grant_handles)
+        if (reference.used && reference.object_slot == slot) return 0;
+    ipc_v1_destroy_grant(slot);
+    return 0;
 }
 
 u32 ipc_v1_allocate_wait_set_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {
@@ -3075,16 +3292,17 @@ u32 ipc_v1_consume_wait_set(u32 object_slot, ipc_v1_wait_event* output, u32 capa
 }
 
 void ipc_v1_notify_wait_sets() {
-    bool visited[thread_max_total]{};
-    for (u32 n = 0; n < thread_max_total; ++n) {
-        u32 selected = thread_max_total;
-        for (u32 i = 0; i < thread_max_total; ++i) {
+    bool visited[system_thread_capacity]{};
+    for (u32 n = 0; n < system_thread_capacity; ++n) {
+        u32 selected = system_thread_capacity;
+        for (u32 i = 0; i < system_thread_capacity; ++i) {
+            if (!threads.get(i)) continue;
             const auto& thread = threads[i];
             if (visited[i] || thread.state != thread_state::blocked ||
                 thread.wait_kind != thread_wait_kind::ipc_v1_wait_set) { continue; }
-            if (selected == thread_max_total || thread.wait_order < threads[selected].wait_order) { selected = i; }
+            if (selected == system_thread_capacity || thread.wait_order < threads[selected].wait_order) { selected = i; }
         }
-        if (selected == thread_max_total) { return; }
+        if (selected == system_thread_capacity) { return; }
         visited[selected] = true;
         auto& thread = threads[selected];
         ipc_v1_ready_event ready[ipc_v1_max_wait_set_sources]{};
@@ -3195,7 +3413,7 @@ u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge)
 void ipc_v1_wake_call(u32 slot, i64 result) {
     if (slot >= ipc_v1_max_pending_calls) { return; }
     const auto& call = ipc_v1_calls[slot];
-    if (call.caller_thread_slot >= thread_max_total) { return; }
+    if (call.caller_thread_slot >= system_thread_capacity || !threads.get(call.caller_thread_slot)) { return; }
     auto& waiter = threads[call.caller_thread_slot];
     if (waiter.state != thread_state::blocked || waiter.wait_kind != thread_wait_kind::ipc_v1_call ||
         waiter.ipc_v1_call_slot != slot) { return; }
@@ -3461,7 +3679,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
     const u64 action = frame->rdi, address = frame->rsi, flags = frame->rdx;
     i64 result = static_cast<i64>(ipc_v1_error::invalid_argument);
     const u64 allowed_flags = action == static_cast<u64>(ipc_v1_action::query_features)
-        ? ipc_v1_query_flag_direct_switch_count : 0;
+        ? ipc_v1_query_flag_direct_switch_count | ipc_v1_query_flag_grant_release : 0;
     if ((flags & ~allowed_flags) != 0) { frame->rax = static_cast<u64>(result); return frame; }
     if (action == static_cast<u64>(ipc_v1_action::query_features)) {
         if (!user_range_ok(address, sizeof(ipc_v1_feature_query), false) ||
@@ -3479,8 +3697,9 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  query.direct_switch_count != 0 || query.reserved != 0) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
         } else {
-            query.known_features = ipc_v1_feature_known_mask;
-            query.supported_features = ipc_v1_feature_supported_mask;
+            query.known_features = flags & ipc_v1_query_flag_grant_release
+                ? ipc_v1_feature_known_mask : ipc_v1_feature_legacy_mask;
+            query.supported_features = ipc_v1_feature_supported_mask & query.known_features;
             query.max_message_bytes = ipc_v1_max_message_bytes;
             query.max_handles_per_process = ipc_v1_max_handles_per_process;
             query.max_endpoints_system = ipc_v1_max_endpoints_system;
@@ -3537,7 +3756,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     u64 physical = 0;
                     if (allocate_user_page(&physical) != memory_result::none) { allocated = false; break; }
                     grant.pages[i] = physical;
-                    auto* bytes = reinterpret_cast<u8*>(physical);
+                    auto* bytes = static_cast<u8*>(physical_pointer(physical));
                     for (u32 j = 0; j < page_size; ++j) { bytes[j] = 0; }
                     const u64 count = request.length - offset < page_size ? request.length - offset : page_size;
                     if (request.source && count) {
@@ -3634,8 +3853,9 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             else {
                 auto& grant = ipc_v1_grants[handle->object_slot];
                 const u32 page_count = grant.page_count;
-                const auto reserved = vm1_probe_regions[static_cast<u32>(current - tasks)].reserve(
-                    request.address, rounded, page_size, true);
+                const auto reserved = process_areas(current).insert({request.address, request.address + rounded,
+                    ipc_v1_next_map_id, vma::kind::shared, static_cast<u8>(request.access ==
+                        static_cast<u32>(ipc_v1_grant_access::read) ? 1 : 3), true});
                 if (reserved < 0) { result = reserved == anonymous_vm::collision
                     ? static_cast<i64>(ipc_v1_error::address) : static_cast<i64>(ipc_v1_error::resources); }
                 else {
@@ -3668,12 +3888,9 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                                 release_user_page(physical) != memory_result::none) { halt(); }
                             vm_prune_empty_page_tables_in(current->cr3, request.address + u64{i} * page_size);
                         }
-                        // unmap() preflights the split capacity before
-                        // mutating anything: on the impossible-full path it
-                        // returns resources and keeps the interval (cleared
-                        // with the task), so a capacity condition never
-                        // becomes a kernel halt.
-                        (void)vm1_probe_regions[static_cast<u32>(current - tasks)].unmap(request.address, rounded);
+                        // The unpublished mapping owns an exact, nonmerged
+                        // VMA; removing it needs no extra fragment on rollback.
+                        (void)process_areas(current).erase(request.address, rounded, vma::kind::shared, ipc_v1_next_map_id);
                         result = static_cast<i64>(ipc_v1_error::resources);
                     } else {
                         current->user_pages += page_count;
@@ -3712,8 +3929,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 const auto mapping = ipc_v1_grant_mappings[found];
                 if (pinned_range(current, mapping.address, mapping.address + u64{mapping.page_count} * page_size)) {
                     result = static_cast<i64>(ipc_v1_error::busy);
-                } else if (!vm1_probe_regions[static_cast<u32>(current - tasks)].can_unmap(
-                               mapping.address, u64{mapping.page_count} * page_size)) {
+                } else if (!process_areas(current).contains(mapping.address, u64{mapping.page_count} * page_size,
+                                                           vma::kind::shared, mapping.map_id) ||
+                           !process_areas(current).can_erase(mapping.address, u64{mapping.page_count} * page_size,
+                                                            vma::kind::shared, mapping.map_id)) {
                     // Recoverable capacity error before any state changes.
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else if (current->continuation.active()) {
@@ -3726,7 +3945,9 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         }
         frame->rax = static_cast<u64>(result); return frame;
     }
-    if (action == static_cast<u64>(ipc_v1_action::grant_close)) {
+    if (action == static_cast<u64>(ipc_v1_action::grant_close) ||
+        action == static_cast<u64>(ipc_v1_action::grant_release)) {
+        const bool local_release = action == static_cast<u64>(ipc_v1_action::grant_release);
         ipc_v1_object_close request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
             frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
@@ -3737,7 +3958,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.reserved[0] || request.reserved[1]) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
         } else if (!handle) { result = static_cast<i64>(ipc_v1_error::invalid_handle); }
-        else if (!(handle->rights & static_cast<u32>(ipc_v1_grant_right::manage))) { result = static_cast<i64>(ipc_v1_error::denied); }
+        else if (!local_release && !(handle->rights & static_cast<u32>(ipc_v1_grant_right::manage))) { result = static_cast<i64>(ipc_v1_error::denied); }
+        else if (local_release) { result = ipc_v1_release_grant(request.handle, current->pid); }
         else {
             const u32 slot = handle->object_slot;
             result = ipc_v1_grant_close_status(slot);
@@ -4258,7 +4480,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     commit_user_output();
                     auto& call = ipc_v1_calls[slot]; call = ipc_v1_call_record{};
                     call.state = ipc_v1_call_state::queued; call.endpoint_slot = endpoint_slot;
-                    call.caller_thread_slot = static_cast<u32>(current_thread - threads);
+                    call.caller_thread_slot = slot_index(threads, current_thread);
                     call.caller_pid = current->pid; call.deadline_ns = request.deadline_ns;
                     call.order = ipc_v1_next_wait_order++; call.label = request.label;
                     call.badge = handle->badge;
@@ -5033,8 +5255,7 @@ void* process_syscall(interrupt_frame* frame) {
         // slots, stdio/pipe references, fork depth, and its active kernel stack.
         stage->cr3 = old_space;
         stage->user_pages = old_pages;
-        vm1_probe_regions[static_cast<u32>(stage - tasks)] = vm1_probe_regions[static_cast<u32>(current - tasks)];
-        vm1_probe_regions[static_cast<u32>(current - tasks)].clear();
+        vm1_probe_regions[slot_index(tasks, stage)].swap(vm1_probe_regions[slot_index(tasks, current)]);
         load_address_space(current->cr3);
         set_thread_pointer(current_thread->thread_pointer);
         if (process_trace_enabled) {
@@ -5201,7 +5422,7 @@ void* process_syscall(interrupt_frame* frame) {
             (third != 0 && !user_range_ok(second, third, false))) { break; }
         if (!files_service_live()) { result = process_error_resources; break; }
         completion_record* slot = nullptr;
-        for (auto& item : completions) { if (!item.used) { slot = &item; break; } }
+        slot = free_completion();
         if (slot == nullptr) { result = process_error_resources; break; }
         if (!budget_admit(*current, {1, 0, 1, 0, 0, 0})) { result = process_error_resources; break; }
         char name[12] = "elf";
@@ -5232,7 +5453,7 @@ void* process_syscall(interrupt_frame* frame) {
         }
         *slot = completion_record{};
         slot->used = true; slot->parent = current->pid; slot->status.pid = task->pid;
-        task->completion_slot = static_cast<u32>(slot - completions) + 1;
+        task->completion_slot = slot_index(completions, slot) + 1;
         if (admission_guard.owner_pid != 0) { admission_guard.worker_pid = task->pid; }
         result = static_cast<i64>(task->pid);
         break;
@@ -5630,7 +5851,9 @@ void* process_syscall(interrupt_frame* frame) {
         if (first >= file_session_count ||
             !user_range_ok(second, sizeof(file_session_info), true)) { break; }
         file_session_info info{};
-        const process_record& client = tasks[first];
+        const auto* found = tasks.get(static_cast<u32>(first));
+        if (!found) { copy_to_user(second, &info, sizeof(info)); result = 0; break; }
+        const process_record& client = *found;
         if (client.state != task_state::free && client.state != task_state::dead &&
             client.session_request_handle != 0 && client.session_response_handle != 0) {
             info.pid = client.pid;
@@ -6128,29 +6351,25 @@ void* dispatch_syscall(interrupt_frame* frame) {
             result = sys_error_invalid_argument;
             break;
         }
-        char buffer[768];
-        u32 used = 0;
-        for (u32 i = 0; i < 8; ++i) {
-            const process_record& task = tasks[i];
+        char line[128];
+        u64 used = 0;
+        for (const auto& task : tasks) {
             if (task.state == task_state::free || task.state == task_state::dead) { continue; }
-            append_text(buffer, used, sizeof(buffer), "pid=");
-            append_decimal(buffer, used, sizeof(buffer), task.pid);
-            append_text(buffer, used, sizeof(buffer), " name=");
-            append_text(buffer, used, sizeof(buffer), task.name);
-            append_text(buffer, used, sizeof(buffer), " state=");
-            if (used + 1 < sizeof(buffer)) {
-                buffer[used++] = state_label(task);
-            }
-            append_text(buffer, used, sizeof(buffer), " ticks=");
-            append_decimal(buffer, used, sizeof(buffer), task.ticks);
-            if (used + 1 < sizeof(buffer)) {
-                buffer[used++] = '\n';
-            }
+            used += tasklist_line(line, task);
         }
         if (used > length || !user_range_ok(address, used, true)) {
             result = sys_error_invalid_argument;
         } else {
-            copy_to_user(address, buffer, used);
+            // Syscalls serialize task state. Prepare and publish the complete
+            // destination before writing the first row, including COW pages.
+            commit_user_output();
+            u64 offset = 0;
+            for (const auto& task : tasks) {
+                if (task.state == task_state::free || task.state == task_state::dead) { continue; }
+                const u32 count = tasklist_line(line, task);
+                copy_to_user(address + offset, line, count);
+                offset += count;
+            }
             result = static_cast<i64>(used);
         }
         break;
@@ -6233,14 +6452,14 @@ void* dispatch_syscall(interrupt_frame* frame) {
         if (request.operation==0xfffb && request.version==1 && request.size==sizeof(request) &&
             !request.flags && !request.address && !request.length && !request.alignment &&
             !request.protection && !request.reserved0 && !request.reserved1 && !request.reserved2) {
-            vm2_failures[static_cast<u32>(current-tasks)].trace=true; result=0; break;
+            vm2_failures[slot_index(tasks, current)].trace=true; result=0; break;
         }
         // Probe-only scoped allocation failure. The global allocator hook is
         // active only inside one non-yielding page-table preparation call.
         if (request.operation==0xfffc && request.version==1 && request.size==sizeof(request) &&
             request.flags<=1 && request.address<=4096 && !request.length && !request.alignment &&
             !request.protection && !request.reserved0 && !request.reserved1 && !request.reserved2) {
-            auto& injection=vm2_failures[static_cast<u32>(current-tasks)];
+            auto& injection=vm2_failures[slot_index(tasks, current)];
             injection.page=request.flags==0 ? static_cast<i64>(request.address) : -1;
             injection.table=request.flags==1 ? static_cast<i64>(request.address) : -1;
             result=0; break;
@@ -6256,7 +6475,9 @@ void* dispatch_syscall(interrupt_frame* frame) {
             ((!request.flags && !request.length) || (request.flags == 1 && request.length > 0 && request.length < request.address)) &&
             !request.alignment && !request.protection && !request.reserved0 && !request.reserved1 && !request.reserved2) {
             if (current->closing || current->continuation.active()) { result=process_error_state; break; }
-            auto& state=vm2_probe_states[static_cast<u32>(current - tasks)];
+            const u32 probe_slot = slot_index(tasks, current);
+            if (!vm2_probe_states.ensure(probe_slot)) { result = thread_error_memory; break; }
+            auto& state=vm2_probe_states[probe_slot];
             state.target=static_cast<u32>(request.address); state.count=0; state.error=0;
             state.fail_after=static_cast<u32>(request.length);
             state.process_ticks=&current->ticks; state.initial_ticks=current->ticks;
@@ -6269,7 +6490,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
         if (request.operation==0xfffa && request.version==1 && request.size==sizeof(request) &&
             !request.flags && request.address<=65536 && !request.length && !request.alignment &&
             !request.protection && !request.reserved0 && !request.reserved1 && !request.reserved2) {
-            vm2_failures[static_cast<u32>(current-tasks)].fork=static_cast<i64>(request.address); result=0; break;
+            vm2_failures[slot_index(tasks, current)].fork=static_cast<i64>(request.address); result=0; break;
         }
 #endif
         if (request.operation>=2 && request.operation<=5) {
@@ -6283,7 +6504,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
                 (request.operation==2 && !request.protection) ||
                 (request.operation>=4 && request.protection)) { result=anonymous_vm::invalid; break; }
             if (current->closing || current->continuation.active()) { result=anonymous_vm::closing; break; }
-            const u32 slot=static_cast<u32>(current-tasks);
+            const u32 slot=slot_index(tasks, current);
             if (ipc_v1_grant_overlap(current->pid, request.address, request.address + request.length)) {
                 result = static_cast<i64>(ipc_v1_error::busy); break;
             }
@@ -6291,6 +6512,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (request.operation!=5 && !regions.contains(request.address,request.length)) { result=-6; break; }
             if (request.operation==5 && pinned_range(current,request.address,request.address+request.length)) { result=-5; break; }
             if (request.operation!=5 && request.length/page_size>4096) { result=anonymous_vm::resources; break; }
+            if (!vm2_page_transactions.ensure(slot)) { result = anonymous_vm::resources; break; }
             auto& tx=vm2_page_transactions[slot];
             tx.owner=current; tx.address=request.address; tx.end=request.address+request.length; tx.scan=tx.address;
             tx.operation=request.operation; tx.protection=request.protection;
@@ -6299,15 +6521,15 @@ void* dispatch_syscall(interrupt_frame* frame) {
             tx.fail_page=vm2_failures[slot].page; tx.fail_table=vm2_failures[slot].table;
             tx.trace=vm2_failures[slot].trace; tx.staging_reported=false; tx.publish_reported=false;
             vm2_failures[slot]=vm2_failure_injection{};
+            tx.regions=regions;
             if (request.operation==5) {
-                tx.regions=regions;
                 result=tx.regions.unmap(request.address,request.length);
                 if (result) break;
             }
             if (!begin_vm_continuation(*current,*current_thread,&tx,vm2_page_step)) { result=anonymous_vm::closing; break; }
             frame->rax=0; return schedule(frame);
         }
-        result = vm1_probe_regions[static_cast<u32>(current - tasks)].apply(request, current->closing);
+        result = vm1_probe_regions[slot_index(tasks, current)].apply(request, current->closing);
         break;
     }
     case sys_random_bytes:
@@ -6325,7 +6547,8 @@ void* dispatch_syscall(interrupt_frame* frame) {
         }
         const u64 pid = frame->rdi;
         process_record* target = nullptr;
-        for (u32 i = 0; i < 8; ++i) {
+        for (u32 i = 0; i < process_capacity; ++i) {
+            if (!tasks.get(i)) continue;
             if (tasks[i].state != task_state::free && tasks[i].pid == pid) {
                 target = &tasks[i];
                 break;
@@ -6485,11 +6708,14 @@ u32 snapshot_count() {
 
 task_snapshot snapshot_at(u32 index) {
     task_snapshot snapshot{};
-    if (index >= 8) { return snapshot; }
-    const process_record& task = tasks[index];
-    snapshot.pid = static_cast<u32>(task.pid);
-    snapshot.ticks = task.ticks;
-    snapshot.name = task.name;
+    for (const auto& task : tasks) {
+        if (task.state == task_state::free) continue;
+        if (index-- != 0) continue;
+        snapshot.pid = static_cast<u32>(task.pid);
+        snapshot.ticks = task.ticks;
+        copy_name(snapshot.name, task.name);
+        break;
+    }
     return snapshot;
 }
 }

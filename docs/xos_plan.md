@@ -80,9 +80,10 @@ v1.7修订（2026-10-31，经用户明确确认）：删除localpilot隔离底�
 
 | 面 | 当前登记 | 证据/入口 |
 |---|---|---|
-| 引导/核心 | x86-64 / PC / BIOS，QEMU单核512MiB；隔离、抢占、受保护IPC、用户态ELF装载 | [架构](architecture_and_boot.md)、[E01–E07](history/e01_e07.md) |
-| 文件/工具链 | 用户态FatFs、正常sync重启、原生GCC/G++/Binutils、受限静态C/C++开发 | [SDK](e04_loader_sdk.md)、[E08](e08.md) |
-| 线程 | T0–T2、T3-PY有独立资格；Qt QThread受限实测，完整T3-QT未单列 | [契约](contracts/threading.md)、[实现](implementation/threads.md) |
+| 引导/核心 | x86-64 / PC / BIOS、单核；按固件 RAM banks 管理，当前物理地址预算 64 GiB；PT_LOAD 分段装载、动态载荷位置、通用用户态 ELF reader | [架构](architecture_and_boot.md)、[物理内存](contracts/physical_memory.md)、[流式引导](contracts/boot_streaming.md) |
+| 地址空间/容量 | 统一 VMA 所有权与事务生命周期；按需稳定对象表，默认 64 进程、256 全局线程、256 FD，独立预算按契约生效 | [VMA](contracts/virtual_memory_areas.md)、[资源容量](contracts/resource_capacity.md)、[F01–F09 整合](work_log/4fa47c5e_foundation_integration_acceptance.md) |
+| 文件/工具链 | 用户态 FatFs 与块后端抽象；ATA 和用户态 Virtio modern；正常 sync 重启、原生 GCC/G++/Binutils、受限静态 C/C++ 开发 | [块后端](contracts/block_backend.md)、[SDK](e04_loader_sdk.md)、[E08](e08.md) |
+| 线程 | legacy 每进程 4，显式配置 4–32；T0–T2、T3-PY 保留独立资格，扩容不改绑既有 Qt/glibc pthread 资格 | [容量](contracts/resource_capacity.md)、[契约](contracts/threading.md)、[实现](implementation/threads.md) |
 | Shell | xsh默认；dash C1–C3受限gate已过；不是完整POSIX | [范围](implementation/shell.md)、[Make](implementation/make.md) |
 | 显示/输入 | E14/G02原分支受限已验；PR #4组合显示65/66与熵63/墙钟64共存定向已验 | [显示](implementation/display.md)、[整合证据](history/delivery_audit.md) |
 | CPython | PY0–PY2、T3-PY、PY3 A1–A3与B1–B4按各自输入已验 | [移植](plans/cpython.md)、[扩展](plans/cpython_extensions.md)、[证据](history/userland.md) |

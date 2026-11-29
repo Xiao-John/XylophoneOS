@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/process_abi.hpp>
+#include <xos/resource_capacity.h>
 
 namespace xos {
 // E13-T v1. Numbers 0..37 retain their existing process semantics.
@@ -10,6 +11,10 @@ inline constexpr u64 sys_thread_join = 44, sys_thread_detach = 45, sys_clock_mon
 inline constexpr u64 sys_sleep_until = 47, sys_wait_word = 48, sys_wake_word = 49;
 inline constexpr u64 sys_thread_stats = 50, sys_process_begin_exit = 51, sys_thread_profile = 52;
 inline constexpr u32 thread_abi_version = 1, thread_max_per_process = 4, thread_max_total = 32;
+// The original v1 constants describe the legacy opt-in. Explicit sys52 mode 1
+// chooses a larger per-process budget without expanding an old ELF's arena.
+inline constexpr u64 thread_profile_configure = 1;
+inline constexpr u32 thread_configurable_max = XOS_CONFIGURABLE_THREAD_CAPACITY;
 inline constexpr u64 thread_arena_begin = 0x70000000, thread_slot_bytes = 0x400000;
 inline constexpr u64 thread_arena_end = thread_arena_begin + thread_max_per_process * thread_slot_bytes;
 inline constexpr u64 thread_stack_default = 256 * 1024, thread_stack_min = 64 * 1024;
@@ -23,6 +28,7 @@ inline constexpr i64 thread_error_not_found = -15, thread_error_deadlock = -16;
 inline constexpr i64 thread_error_memory = -17, thread_error_unsupported = -18;
 
 struct thread_header { u32 version; u32 size; u64 reserved; };
+struct thread_capacity_request { thread_header header; u32 limit; u32 reserved; };
 struct process_exit_cleanup_request {
     thread_header header;
     u64 deadline_ns;
@@ -62,6 +68,7 @@ struct thread_stats {
 };
 inline constexpr u64 thread_flag_detached = 1;
 static_assert(sizeof(thread_header) == 16 && sizeof(thread_prepare_request) == 40);
+static_assert(sizeof(thread_capacity_request) == 24);
 static_assert(sizeof(process_exit_cleanup_request) == 32);
 static_assert(sizeof(thread_reservation) == 56 && sizeof(thread_start_request) == 56);
 static_assert(sizeof(thread_info) == 56 && sizeof(thread_wait_request) == 40);

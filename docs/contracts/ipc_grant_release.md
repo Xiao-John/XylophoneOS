@@ -29,6 +29,13 @@ unmap returns `resources`; a VM continuation on an affected holder returns
 `state`. All mappings and the handle remain intact on these failures. Foreign
 holders' pins, regions and continuations do not block local release.
 
+F07 records each grant mapping as an exact shared-owner VMA, separate from
+adjacent anonymous intervals. Releasing it therefore needs no extra anonymous
+fragment, even when all 256 anonymous slots are occupied. Preflight still
+validates the complete holder-owned set before any page/handle change. The
+baseline source mismatch and current implementation checks are recorded in
+[the unified VMA contract](virtual_memory_areas.md).
+
 After successful preflight, the kernel removes only the caller's mappings and
 handle. Other references and their mappings remain usable. The final reference
 reclaims the grant object and backing pages. The existing `owner_pid` and

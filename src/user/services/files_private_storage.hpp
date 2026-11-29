@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/sdk.hpp>
+#include "block_backend.hpp"
 
 namespace xos::user::files_private_storage {
 
@@ -18,16 +19,17 @@ inline constexpr u32 slot_bytes = slot_sectors * sector_bytes;
 inline constexpr u32 slot_count = 2;
 inline constexpr u32 tail_sectors = 1 + slot_count * slot_sectors;
 inline constexpr u64 min_public_sectors = (512ull << 20) / sector_bytes;
-inline constexpr u64 max_ata_sectors = 0x0fffffffull;
+inline constexpr u64 max_public_sectors = 0xffffffffull; // FAT32 BPB_TotSec32, independent of transport.
 
 class region {
 public:
     bool open(u64 device_sectors) {
         public_sectors_ = 0;
-        if (device_sectors < min_public_sectors + tail_sectors || device_sectors > max_ata_sectors) {
+        if (device_sectors < min_public_sectors + tail_sectors) {
             return false;
         }
         const u64 prefix = device_sectors - tail_sectors;
+        if (prefix > max_public_sectors) return false;
         u8 sector[sector_bytes]{};
         if (!read_sectors(prefix, sector, 1) || !valid_descriptor(sector, prefix) ||
             !read_sectors(0, sector, 1) || !valid_boot_sector(sector, prefix) ||
@@ -63,7 +65,7 @@ public:
             if (!write_sectors(sector + offset, data + offset * sector_bytes, count)) { return false; }
             offset += count;
         }
-        return sdk::syscall(sys_block_sync) == 0;
+        return block_backend::sync() == 0;
     }
 
 private:
@@ -111,11 +113,11 @@ private:
     }
 
     static bool read_sectors(u64 start, u8* output, u32 count) {
-        return sdk::syscall(sys_block_read, start, reinterpret_cast<u64>(output), count) == 0;
+        return block_backend::read(start, output, count) == 0;
     }
 
     static bool write_sectors(u64 start, const u8* input, u32 count) {
-        return sdk::syscall(sys_block_write, start, reinterpret_cast<u64>(input), count) == 0;
+        return block_backend::write(start, input, count) == 0;
     }
 
     u64 slot_start(u32 slot) const {

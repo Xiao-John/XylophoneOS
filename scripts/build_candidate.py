@@ -17,6 +17,13 @@ from xypm_sdk_profile import metadata_snapshot, relative_file, sdk_snapshot, ver
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def validate_install_identity(system, install):
+    kernel_name = system.get('boot_kernel', 'kernel.bin')
+    if (install['build_id'] != system['build_id'] or
+            install['kernel_sha256'] != system['artifacts'][kernel_name]['sha256']):
+        raise ValueError('install ISO does not belong to the final system build')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True, help='new directory below build/candidates/')
@@ -108,8 +115,7 @@ def main():
                 raise RuntimeError(name + ' failed; see ' + str(output / step['log']))
         system = json.loads((ROOT / 'build/manifest.json').read_text())
         install = json.loads((ROOT / 'build/install_manifest.json').read_text())
-        if install['build_id'] != system['build_id'] or install['kernel_sha256'] != system['artifacts']['kernel.bin']['sha256']:
-            raise ValueError('install ISO does not belong to the final system build')
+        validate_install_identity(system, install)
         if app_sdk is not None:
             require(inspect_app_kit(args.glibc_app_kit) == app_sdk,
                     'application kit changed while building the candidate')

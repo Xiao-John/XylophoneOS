@@ -10,6 +10,7 @@
 #include <xos/device_abi.hpp>
 #include <xos/format.hpp>
 #include "core/thread_lifecycle.hpp"
+#include "core/object_table.hpp"
 #include "core/stream_lease.hpp"
 #include "core/vm_pin.hpp"
 #include "core/vm_continuation.hpp"

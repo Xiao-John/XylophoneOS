@@ -36,7 +36,8 @@ static_assert(__builtin_offsetof(boot_info, kernel_start) == 32);
 static_assert(__builtin_offsetof(boot_info, firmware) == 48);
 // Boot data has no firmware record or instruction-set dependency.
 inline constexpr u64 boot_payload_magic = 0x31444c50534f5858ull; // XXOSPLD1
-inline constexpr u64 boot_payload_max_bytes = 32ull * 1024 * 1024;
+// The descriptor is an opaque physical RAM extent; firmware/transport profiles
+// impose their own address and on-disk format bounds, not a 32 MiB ABI window.
 struct boot_payload_descriptor {
     u64 magic;
     u64 address;

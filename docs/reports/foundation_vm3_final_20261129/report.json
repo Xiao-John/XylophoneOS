@@ -1,0 +1,37 @@
+{
+  "baseline_and_restored": [
+    129467,
+    4,
+    1
+  ],
+  "check_count": 3,
+  "checks": [
+    "lifecycle_fork_oom_exec_0",
+    "lifecycle_fork_oom_exec_1",
+    "cancel_large_fork_and_reclaim"
+  ],
+  "equal_resource_observations": 4,
+  "evidence_class": "guest_acceptance",
+  "fork_oom_exec_rounds": 2,
+  "identity": {
+    "build_id": "8e7905d80ae16ac1",
+    "profile": "vm1_probe",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "not_covered": [
+    "separate COW2 parent-exit-before-child-write run",
+    "threaded libc/pthread guest",
+    "VM2 long sweep",
+    "SMP",
+    "physical hardware"
+  ],
+  "representation": "minimal_semantic_summary",
+  "resource_counter_order": [
+    "free",
+    "tasks",
+    "completions"
+  ],
+  "status": "passed",
+  "summary": "Two fork-OOM/exec rounds and cancellation of a large fork passed, with all four recorded baseline/restoration observations equal.",
+  "version": 1
+}

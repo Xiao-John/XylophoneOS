@@ -9,11 +9,14 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "capacity_cases.hpp"
 
 extern "C" int audit_xos_libc_init(const xos::startup_info*);
 extern "C" void audit_xos_libc_finish();
 extern "C" int audit_open(const char*, int, ...);
 extern "C" int audit_close(int);
+extern "C" int audit_dup(int);
+extern "C" int audit_dup2(int, int);
 extern "C" int audit_fcntl(int, int, ...);
 extern "C" int audit_read(int, void*, size_t);
 extern "C" int audit_write(int, const void*, size_t);
@@ -62,6 +65,23 @@ bool listed(DIR* directory, const char* name) {
 }
 }
 
+static bool fail_capacity_allocation;
+extern "C" void* xos_capacity_test_malloc(size_t size) {
+    return fail_capacity_allocation ? nullptr : malloc(size);
+}
+struct native_capacity_runtime {
+    static long checked(long result) { return result < 0 ? -saved_errno : result; }
+    static long open(const char* p, int f) { return checked(audit_open(p, f, 0666)); }
+    static long close(int fd) { return checked(audit_close(fd)); }
+    static long write(int fd, const void* p, size_t n) { return checked(audit_write(fd, p, n)); }
+    static long read(int fd, void* p, size_t n) { return checked(audit_read(fd, p, n)); }
+    static long seek(int fd, off_t n) { return checked(audit_lseek(fd, n, SEEK_SET)); }
+    static long flags(int fd, int c, int a) { return checked(audit_fcntl(fd, c, a)); }
+    static long duplicate(int fd) { return checked(audit_dup(fd)); }
+    static long dup_to(int fd, int target) { return checked(audit_dup2(fd, target)); }
+    static void fail_allocation(bool fail) { fail_capacity_allocation = fail; }
+};
+
 extern "C" int* __errno() { return &saved_errno; }
 namespace xos::sdk {
 u16 target_elf_machine() { return 62; }
@@ -100,6 +120,8 @@ int main(int argc, char** argv) {
     require(audit_xos_libc_init(startup) == 0, "real libc initializes cwd through service");
     expect_cwd("/");
     checked("startup_cwd_protocol");
+    descriptor_capacity_cases<native_capacity_runtime>();
+    checked("descriptor_capacity_real_service");
 
     create("/data", "abc");
     const int writer = audit_open("/data", O_RDWR);

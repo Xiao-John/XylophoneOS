@@ -4,9 +4,10 @@
 
 #include <pthread.h>
 #include <stdint.h>
+#include <xos/resource_capacity.h>
 
 #define XOS_SLEEP_TICKET_VERSION 1U
-#define XOS_SLEEP_CAPACITY 4U
+#define XOS_SLEEP_CAPACITY XOS_CONFIGURABLE_THREAD_CAPACITY
 
 /* One active elapsed-time wait, local to the process which issued it.
    Copying this value never grants access to another process.  */

@@ -102,7 +102,7 @@ def main():
                                (5, 'xypm'): report['xypm_elf_sha256']}, 'installer bundle membership differs')
             files = iso_files(args.installer_iso)
             require(install['build_id'] == system['build_id'] and
-                    files['KERNEL.BIN'] == install['kernel_sha256'] == system['artifacts']['kernel.bin']['sha256'] and
+                    files[system.get('boot_kernel_iso_name', 'KERNEL.BIN')] == install['kernel_sha256'] == system['artifacts'][system.get('boot_kernel', 'kernel.bin')]['sha256'] and
                     files['DASH.ELF'] == install['boot_bundle']['container_sha256'], 'installer ISO differs from its manifest')
             report['installer_iso_sha256'] = sha_file(args.installer_iso)
             report['not_run'].remove('iso_install')

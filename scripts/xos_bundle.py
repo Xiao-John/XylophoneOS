@@ -4,8 +4,10 @@
 import argparse
 import hashlib
 import json
+import os
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 MAGIC = b'XOSBND1\x00'
@@ -14,7 +16,7 @@ HEADER_SIZE = 64
 ENTRY_SIZE = 64
 MAX_MEMBERS = 16
 MAX_NAMES = 2048
-MAX_TOTAL = 33554432  # iso_payload_max_bytes
+MAX_TOTAL = 0xfffff800  # sector-rounded ISO single-extent/FAT32 transport
 MAX_NAME = 127
 
 TYPE_DASH = 1
@@ -130,12 +132,127 @@ def build(members, total_align=4) -> bytes:
     return out
 
 
+def build_files(members, destination) -> dict:
+    """Write a container from paths with bounded memory and atomic publication.
+
+    The wire layout remains XOSBND1. A member is hashed while copied; the
+    directory is filled only after its complete extent has been captured.
+    """
+    if not 1 <= len(members) <= MAX_MEMBERS:
+        raise BundleError('member_count out of range')
+    destination = Path(destination)
+    names, folded, sources = bytearray(), set(), []
+    types = []
+    for typ, name, source in members:
+        if type(typ) is not int or typ not in _VALID_TYPES:
+            raise BundleError(f'unknown type {typ!r}')
+        raw = _check_name(name)
+        key = name.upper()
+        if key in folded or (typ == TYPE_TOOL and key == 'DASH'):
+            raise BundleError(f'duplicate or colliding name: {name}')
+        folded.add(key)
+        types.append(typ)
+        source = Path(source)
+        if source.resolve() == destination.resolve():
+            raise BundleError('bundle output must not replace a member')
+        size = source.stat().st_size
+        if not 1 <= size <= MAX_TOTAL:
+            raise BundleError(f'member size out of range: {name}')
+        sources.append((typ, name, source, size, len(names), len(raw)))
+        names += raw
+    if len(names) > MAX_NAMES or types.count(TYPE_DASH) != 1 or \
+            types.count(TYPE_XYPm) > 1 or types.count(TYPE_DAILY) > 1:
+        raise BundleError('invalid names size or member roles')
+    names_end = HEADER_SIZE + ENTRY_SIZE * len(sources) + len(names)
+    cursor = (names_end + 3) & ~3
+    extents = []
+    for typ, name, source, size, noff, nlen in sources:
+        extents.append((typ, name, source, size, noff, nlen, cursor))
+        cursor = (cursor + size + 3) & ~3
+        if cursor > MAX_TOTAL:
+            raise BundleError('total exceeds ISO single-extent transport')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.',
+                                         suffix='.tmp', delete=False) as output:
+            temporary = Path(output.name)
+            output.truncate(cursor)
+            entries = []
+            for typ, name, source, size, noff, nlen, offset in extents:
+                output.seek(offset)
+                digest = hashlib.sha256()
+                with source.open('rb') as stream:
+                    before = os.fstat(stream.fileno())
+                    if before.st_size != size:
+                        raise BundleError(f'member changed size: {name}')
+                    remaining = size
+                    while remaining:
+                        block = stream.read(min(remaining, 1 << 20))
+                        if not block:
+                            raise BundleError(f'member truncated: {name}')
+                        output.write(block)
+                        digest.update(block)
+                        remaining -= len(block)
+                    after = os.fstat(stream.fileno())
+                    if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                            after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                        raise BundleError(f'member changed during copy: {name}')
+                entries.append(struct.pack('<IIIIQQ', typ, noff, nlen, 0, offset, size) + digest.digest())
+            output.seek(0)
+            output.write(struct.pack('<8sIIQII16s16s', MAGIC, VERSION, len(sources), cursor,
+                                     len(names), 0, b'\0' * 16, b'\0' * 16))
+            output.write(b''.join(entries))
+            output.write(names)
+        info = parse_file(temporary)
+        temporary.replace(destination)
+        temporary = None
+        return info
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def parse_file(path, **kwargs) -> dict:
+    """Validate with bounded positioned reads, including bounded resident memory."""
+    with Path(path).open('rb') as stream:
+        before = os.fstat(stream.fileno())
+        if before.st_size < HEADER_SIZE:
+            raise BundleError('truncated header')
+        if before.st_size > MAX_TOTAL:
+            raise BundleError('total exceeds ISO single-extent transport')
+
+        class file_view:
+            def __len__(self):
+                return before.st_size
+
+            def __getitem__(self, span):
+                if not isinstance(span, slice) or span.step not in (None, 1):
+                    raise TypeError('file view requires contiguous slices')
+                start, end, _ = span.indices(before.st_size)
+                size = max(0, end - start)
+                if size > 1 << 20:
+                    raise BundleError('validator read exceeds its bounded buffer')
+                stream.seek(start)
+                data = stream.read(size)
+                if len(data) != size:
+                    raise BundleError('container truncated during validation')
+                return data
+
+        result = parse(file_view(), **kwargs)
+        after = os.fstat(stream.fileno())
+        if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise BundleError('container changed during validation')
+        return result
+
+
 def parse(blob: bytes, *, check_hashes=True, check_magic_bytes=True) -> dict:
     """Validate and return {'members': [{'type','name','data_off','data_len','sha256'}], ...}."""
     if len(blob) < HEADER_SIZE:
         raise BundleError('truncated header')
-    magic, version, count, total, names_bytes, reserved0, r1, r2 = struct.unpack_from(
-        '<8sIIQII16s16s', blob, 0)
+    magic, version, count, total, names_bytes, reserved0, r1, r2 = struct.unpack(
+        '<8sIIQII16s16s', blob[:HEADER_SIZE])
     if magic != MAGIC:
         raise BundleError('bad magic')
     if version != VERSION:
@@ -145,7 +262,7 @@ def parse(blob: bytes, *, check_hashes=True, check_magic_bytes=True) -> dict:
     if total != len(blob):
         raise BundleError(f'total_bytes {total} != file size {len(blob)}')
     if total > MAX_TOTAL:
-        raise BundleError('total exceeds 32MiB budget')
+        raise BundleError('total exceeds ISO single-extent transport')
     if names_bytes > MAX_NAMES:
         raise BundleError('names_bytes exceeds limit')
     if reserved0 != 0 or r1 != b'\x00' * 16 or r2 != b'\x00' * 16:
@@ -166,8 +283,9 @@ def parse(blob: bytes, *, check_hashes=True, check_magic_bytes=True) -> dict:
     spans = []
     name_spans = []
     for i in range(count):
-        typ, noff, nlen, reserved, doff, dlen = struct.unpack_from(
-            '<IIIIQQ', blob, entries_off + i * ENTRY_SIZE)
+        entry_start = entries_off + i * ENTRY_SIZE
+        typ, noff, nlen, reserved, doff, dlen = struct.unpack(
+            '<IIIIQQ', blob[entry_start:entry_start + 32])
         digest = blob[entries_off + i * ENTRY_SIZE + 32:entries_off + i * ENTRY_SIZE + 64]
         if reserved != 0:
             raise BundleError(f'entry {i} reserved must be 0')
@@ -211,15 +329,19 @@ def parse(blob: bytes, *, check_hashes=True, check_magic_bytes=True) -> dict:
 
     # Padding and every inter-member/trailing gap must be zero. Overlap alone
     # does not cover those bytes, which no member digest authenticates.
+    def nonzero(start, end):
+        return any(any(blob[offset:min(offset + (1 << 20), end)])
+                   for offset in range(start, end, 1 << 20))
+
     spans_sorted = sorted(spans)
     cursor = names_end
     for start, end in spans_sorted:
         if start < cursor:
             raise BundleError('member data regions overlap')
-        if any(b != 0 for b in blob[cursor:start]):
+        if nonzero(cursor, start):
             raise BundleError('non-zero alignment padding')
         cursor = end
-    if any(b != 0 for b in blob[cursor:]):
+    if nonzero(cursor, len(blob)):
         raise BundleError('non-zero trailing padding')
 
     if types.count(TYPE_DASH) != 1:
@@ -235,16 +357,20 @@ def parse(blob: bytes, *, check_hashes=True, check_magic_bytes=True) -> dict:
         if m['type'] == TYPE_TOOL and folded == 'DASH':
             raise BundleError('type 5 name collides with type 1 target: dash')
         seen_names.add(folded)
-        data = blob[m['data_off']:m['data_off'] + m['data_len']]
-        if check_hashes and _sha256(data) != m['sha256']:
-            raise BundleError(f"sha256 mismatch: {m['name']}")
+        start, end = m['data_off'], m['data_off'] + m['data_len']
+        if check_hashes:
+            digest = hashlib.sha256()
+            for offset in range(start, end, 1 << 20):
+                digest.update(blob[offset:min(offset + (1 << 20), end)])
+            if digest.digest() != m['sha256']:
+                raise BundleError(f"sha256 mismatch: {m['name']}")
         if check_magic_bytes:
             if m['type'] in (TYPE_DASH, TYPE_TOOL):
-                if data[:4] != b'\x7fELF':
+                if blob[start:start + 4] != b'\x7fELF':
                     raise BundleError(f"type {m['type']} is not ELF: {m['name']}")
             else:
                 # xpk v1: POSIX ustar magic at offset 257 of the first header
-                if len(data) < 263 or data[257:263] != b'ustar\x00':
+                if m['data_len'] < 263 or blob[start + 257:start + 263] != b'ustar\x00':
                     raise BundleError(f"xpk missing ustar magic: {m['name']}")
 
     return {
@@ -271,20 +397,15 @@ def main() -> int:
             spec = json.loads(args.manifest.read_text())
             members = []
             for item in spec:
-                data = Path(item['path']).read_bytes()
-                members.append((int(item['type']), item['name'], data))
-            blob = build(members)
-            # Self-check before writing so a failed build keeps no half product.
-            info = parse(blob)
-            args.output.write_bytes(blob)
+                members.append((int(item['type']), item['name'], Path(item['path'])))
+            info = build_files(members, args.output)
             print(json.dumps({
-                'output': str(args.output), 'bytes': len(blob),
+                'output': str(args.output), 'bytes': info['total_bytes'],
                 'members': [{'type': m['type'], 'name': m['name'],
                              'data_len': m['data_len']} for m in info['members']],
             }, indent=2))
         else:
-            blob = args.container.read_bytes()
-            info = parse(blob)
+            info = parse_file(args.container)
             if args.json:
                 print(json.dumps(info, default=lambda o: o.hex() if isinstance(o, bytes) else o,
                                  indent=2))

@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <string.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include "xos_file_runtime.h"
 #include "xos_file_limits.h"
@@ -29,8 +30,48 @@ enum { kind_none, kind_kernel, kind_file, kind_pipe_read, kind_pipe_write, kind_
 _Static_assert (kind_socket == (int) xos_file_kind_socket, "FD socket route identity");
 struct fd_slot { int object; unsigned int close_on_exec; };
 struct open_object { unsigned int kind, handle, flags, references; };
-static struct fd_slot descriptors[fd_limit];
-static struct open_object objects[object_limit];
+/* The initial 32 slots are allocation-free, including early stdio startup.
+   Additional chunks never move: outstanding I/O/poll leases remain valid.
+   The session lock serializes publication; chunks live until process exit. */
+enum { table_chunk = 32, table_chunks = (fd_limit + table_chunk - 1) / table_chunk };
+static struct fd_slot initial_descriptors[table_chunk];
+static struct open_object initial_objects[table_chunk];
+static struct fd_slot *descriptor_chunks[table_chunks];
+static struct open_object *object_chunks[table_chunks];
+static int descriptor_capacity = table_chunk, object_capacity = table_chunk;
+static struct fd_slot *descriptor_at (int index)
+{ return index < table_chunk ? &initial_descriptors[index]
+    : &descriptor_chunks[index / table_chunk][index % table_chunk]; }
+static struct open_object *object_at (int index)
+{ return index < table_chunk ? &initial_objects[index]
+    : &object_chunks[index / table_chunk][index % table_chunk]; }
+static int ensure_descriptor (int index)
+{
+  if (index < 0 || index >= fd_limit) return 0;
+  while (index >= descriptor_capacity)
+    {
+      struct fd_slot *chunk = calloc (table_chunk, sizeof (*chunk));
+      if (!chunk) return 0;
+      for (int i = 0; i < table_chunk; ++i) chunk[i].object = -1;
+      descriptor_chunks[descriptor_capacity / table_chunk] = chunk;
+      descriptor_capacity += table_chunk;
+    }
+  return 1;
+}
+static int ensure_object (int index)
+{
+  if (index < 0 || index >= object_limit) return 0;
+  while (index >= object_capacity)
+    {
+      struct open_object *chunk = calloc (table_chunk, sizeof (*chunk));
+      if (!chunk) return 0;
+      object_chunks[object_capacity / table_chunk] = chunk;
+      __atomic_store_n (&object_capacity, object_capacity + table_chunk, __ATOMIC_RELEASE);
+    }
+  return 1;
+}
+static void clear_objects (void)
+{ for (int i = 0; i < object_capacity; ++i) *object_at (i) = (struct open_object) { 0 }; }
 static xos_u32 poll_releases[object_limit];
 static xos_u32 session_lock, spawn_cwd_lock;
 static int initialized, initialization_error;
@@ -182,10 +223,16 @@ restore_descriptors (const struct xos_file_startup *startup, int terminal_startu
                               (xos_u64) exec->count * sizeof (struct xos_file_startup_descriptor)))
     return -EINVAL;
   const struct xos_file_startup_descriptor *items = (const void *) exec->descriptors;
+  for (unsigned int i = 0; i < exec->count; ++i)
+    {
+      if (items[i].object >= object_limit || (items[i].fd != ~(xos_u32) 0 && items[i].fd >= fd_limit)) return -EINVAL;
+      if (!ensure_object ((int) items[i].object)
+          || (items[i].fd != ~(xos_u32) 0 && !ensure_descriptor ((int) items[i].fd))) return -ENOMEM;
+    }
   unsigned int cleanup[object_limit] = { 0 };
   int terminal_object = -1;
-  memset (objects, 0, sizeof (objects));
-  for (int i = 0; i < fd_limit; ++i) descriptors[i].object = -1;
+  clear_objects ();
+  for (int i = 0; i < descriptor_capacity; ++i) (*descriptor_at ((int) i)).object = -1;
   for (unsigned int i = 0; i < exec->count; ++i)
     {
       const struct xos_file_startup_descriptor *item = &items[i];
@@ -205,7 +252,7 @@ restore_descriptors (const struct xos_file_startup *startup, int terminal_startu
           if (item->flags != O_RDWR) return -ENOTSUP;
           terminal_object = (int) item->object;
         }
-      struct open_object *object = &objects[item->object];
+      struct open_object *object = &(*object_at ((int) item->object));
       if (object->kind != 0
           && (object->kind != item->kind || object->handle != item->handle
               || object->flags != item->flags))
@@ -213,8 +260,8 @@ restore_descriptors (const struct xos_file_startup *startup, int terminal_startu
       if (object->kind == 0)
         {
           /* One ownership record per actual handle; aliases name an object. */
-          for (int j = 0; j < object_limit; ++j)
-            if (objects[j].kind == item->kind && objects[j].handle == item->handle)
+          for (int j = 0; j < object_capacity; ++j)
+            if ((*object_at ((int) j)).kind == item->kind && (*object_at ((int) j)).handle == item->handle)
               return -EINVAL;
           *object = (struct open_object) { item->kind, item->handle, item->flags, 0 };
         }
@@ -225,9 +272,9 @@ restore_descriptors (const struct xos_file_startup *startup, int terminal_startu
         }
       else
         {
-          if (cleanup[item->object] || descriptors[item->fd].object >= 0)
+          if (cleanup[item->object] || (*descriptor_at ((int) item->fd)).object >= 0)
             return -EINVAL;
-          descriptors[item->fd] = (struct fd_slot) { (int) item->object, 0 };
+          (*descriptor_at ((int) item->fd)) = (struct fd_slot) { (int) item->object, 0 };
           ++object->references;
         }
     }
@@ -244,10 +291,10 @@ restore_descriptors (const struct xos_file_startup *startup, int terminal_startu
       long result = __xos_terminal_restore (startup);
       if (result < 0) return (int) result;
     }
-  for (int i = 0; i < object_limit; ++i)
+  for (int i = 0; i < object_capacity; ++i)
     if (cleanup[i])
       {
-        objects[i].references = 1;
+        (*object_at ((int) i)).references = 1;
         long result = close_object_until (i, deadline);
         if (result < 0)
           {
@@ -272,16 +319,16 @@ static int
 initialize_from (const struct xos_file_startup *startup, xos_u64 deadline)
 {
   initialized = 1;
-  for (int i = 0; i < fd_limit; ++i) descriptors[i].object = -1;
+  for (int i = 0; i < descriptor_capacity; ++i) (*descriptor_at ((int) i)).object = -1;
   if (startup != 0 && !valid_startup_header (startup))
     return initialization_error = -EINVAL;
   for (int i = 0; i < 3; ++i)
     {
       const unsigned int handle = startup ? startup->handles[i] : (unsigned int) i;
       if (handle > 2) return initialization_error = -EINVAL;
-      objects[i] = (struct open_object) { kind_kernel, handle,
+      (*object_at ((int) i)) = (struct open_object) { kind_kernel, handle,
         (unsigned int) (i == 0 ? O_RDONLY : O_WRONLY), 1 };
-      descriptors[i].object = i;
+      (*descriptor_at ((int) i)).object = i;
     }
   if (startup == 0 || startup->version == 1) return 0;
   const struct xos_file_startup_extension *extension =
@@ -304,17 +351,17 @@ initialize_from (const struct xos_file_startup *startup, xos_u64 deadline)
             || extension->open_flags[i] != 0) return initialization_error = -EINVAL;
       long result = __xos_terminal_restore (startup);
       if (result < 0) return initialization_error = (int) result;
-      memset (objects, 0, sizeof (objects));
-      objects[0] = (struct open_object) { kind_terminal, 0, O_RDWR, 3 };
-      for (int i = 0; i < 3; ++i) descriptors[i] = (struct fd_slot) { 0, 0 };
+      clear_objects ();
+      (*object_at ((int) 0)) = (struct open_object) { kind_terminal, 0, O_RDWR, 3 };
+      for (int i = 0; i < 3; ++i) (*descriptor_at ((int) i)) = (struct fd_slot) { 0, 0 };
       return 0;
     }
   for (int i = 0; i < 3; ++i)
     {
       if ((extension->flags & (1U << i)) != 0)
         {
-          objects[i] = (struct open_object) { 0 };
-          descriptors[i].object = -1;
+          (*object_at ((int) i)) = (struct open_object) { 0 };
+          (*descriptor_at ((int) i)).object = -1;
         }
       if ((extension->flags & (1U << (8 + i))) != 0)
         {
@@ -322,12 +369,12 @@ initialize_from (const struct xos_file_startup *startup, xos_u64 deadline)
               || extension->open_paths[i] != 0)
             return initialization_error = -EINVAL;
           for (int previous = 0; previous < i; ++previous)
-            if (objects[previous].kind == kind_file
-                && objects[previous].handle == extension->file_handles[i])
+            if ((*object_at ((int) previous)).kind == kind_file
+                && (*object_at ((int) previous)).handle == extension->file_handles[i])
               return initialization_error = -EINVAL;
-          objects[i] = (struct open_object) { kind_file, extension->file_handles[i],
+          (*object_at ((int) i)) = (struct open_object) { kind_file, extension->file_handles[i],
                                             extension->open_flags[i], 1 };
-          descriptors[i].object = i;
+          (*descriptor_at ((int) i)).object = i;
         }
       else if (extension->open_paths[i] != 0)
         {
@@ -401,11 +448,11 @@ initialize_until (xos_u64 deadline)
 static void
 drain_poll_releases (int allow_io)
 {
-  for (int index = 0; index < object_limit; ++index)
+  for (int index = 0; index < object_capacity; ++index)
     {
       xos_u32 count = __atomic_exchange_n (&poll_releases[index], 0, __ATOMIC_ACQUIRE);
       if (!count) continue;
-      struct open_object *object = &objects[index];
+      struct open_object *object = &(*object_at ((int) index));
       if (object->references > count) object->references -= count;
       else if (object->references == count && (allow_io || object->kind == kind_socket))
         {
@@ -481,10 +528,10 @@ __xos_file_fork (void)
       return result;
     }
   int terminal_inherited = 0;
-  for (unsigned int i = 0; i < object_limit; ++i)
-    if (objects[i].references != 0)
+  for (unsigned int i = 0; i < (unsigned int) object_capacity; ++i)
+    if ((*object_at ((int) i)).references != 0)
       {
-        if (objects[i].kind == kind_socket)
+        if ((*object_at ((int) i)).kind == kind_socket)
           {
             unlock_session ();
 #ifdef XOS_PUBLIC_DYNAMIC_STARTUP
@@ -492,7 +539,7 @@ __xos_file_fork (void)
 #endif
             return -ENOTSUP;
           }
-        if (objects[i].kind == kind_terminal) terminal_inherited = 1;
+        if ((*object_at ((int) i)).kind == kind_terminal) terminal_inherited = 1;
       }
 
   const long now = file_trap (46, 0, 0, 0);
@@ -575,24 +622,30 @@ __xos_file_fork (void)
 static int
 object_for (int fd)
 {
-  if (fd < 0 || fd >= fd_limit) return -1;
-  return descriptors[fd].object;
+  if (fd < 0 || fd >= descriptor_capacity) return -1;
+  return (*descriptor_at ((int) fd)).object;
 }
 
 static int
 free_descriptor (int minimum)
 {
   for (int i = minimum; i < fd_limit; ++i)
-    if (descriptors[i].object < 0) return i;
-  return -1;
+    {
+      if (!ensure_descriptor (i)) return -ENOMEM;
+      if ((*descriptor_at ((int) i)).object < 0) return i;
+    }
+  return -EMFILE;
 }
 
 static int
 free_object (int minimum)
 {
   for (int i = minimum; i < object_limit; ++i)
-    if (objects[i].references == 0) return i;
-  return -1;
+    {
+      if (!ensure_object (i)) return -ENOMEM;
+      if ((*object_at ((int) i)).references == 0) return i;
+    }
+  return -EMFILE;
 }
 
 long
@@ -606,14 +659,14 @@ __xos_file_socket (int flags)
   error = begin ();
   if (error) return error;
   int fd = free_descriptor (0), index = free_object (0);
-  long result = -EMFILE;
+  long result = fd < 0 ? fd : index < 0 ? index : -EMFILE;
   if (fd >= 0 && index >= 0)
     {
       result = __xos_net2_alloc ();
       if (result >= 0)
         {
-          objects[index] = (struct open_object) { kind_socket, (unsigned int) result, O_RDWR | ((unsigned int) flags & O_NONBLOCK), 1 };
-          descriptors[fd] = (struct fd_slot) { index, (flags & O_CLOEXEC) != 0 };
+          (*object_at ((int) index)) = (struct open_object) { kind_socket, (unsigned int) result, O_RDWR | ((unsigned int) flags & O_NONBLOCK), 1 };
+          (*descriptor_at ((int) fd)) = (struct fd_slot) { index, (flags & O_CLOEXEC) != 0 };
           result = fd;
         }
     }
@@ -626,7 +679,7 @@ open_file (const char *path, int flags, unsigned int operation)
 {
   if (!valid_flags ((unsigned int) flags)) return -EINVAL;
   int fd = free_descriptor (0), index = free_object (0);
-  if (fd < 0 || index < 0) return -EMFILE;
+  if (fd < 0 || index < 0) return fd < 0 ? fd : index;
   memset (&request, 0, sizeof (request));
   if (operation == file_open)
     {
@@ -646,13 +699,13 @@ open_file (const char *path, int flags, unsigned int operation)
     return session_fault (EIO);
   if ((response.flags & 1) != ((request.flags & 1024) != 0))
     return session_fault (EIO);
-  for (int i = 0; i < object_limit; ++i)
-    if (objects[i].kind == kind_file && objects[i].handle == response.handle)
+  for (int i = 0; i < object_capacity; ++i)
+    if ((*object_at ((int) i)).kind == kind_file && (*object_at ((int) i)).handle == response.handle)
       return session_fault (EIO);
-  objects[index] = (struct open_object) { kind_file, response.handle,
+  (*object_at ((int) index)) = (struct open_object) { kind_file, response.handle,
     ((unsigned int) flags & (O_ACCMODE | O_APPEND | O_NONBLOCK))
       | (response.flags & 1 ? O_DIRECTORY : 0), 1 };
-  descriptors[fd] = (struct fd_slot) { index, (flags & O_CLOEXEC) != 0 };
+  (*descriptor_at ((int) fd)) = (struct fd_slot) { index, (flags & O_CLOEXEC) != 0 };
   return fd;
 }
 
@@ -685,7 +738,7 @@ __xos_file_seal_anonymous (int fd)
   long result = -EBADF;
   if (index >= 0)
     {
-      struct open_object *object = &objects[index];
+      struct open_object *object = &(*object_at ((int) index));
       result = -EINVAL;
       if (object->kind == kind_file)
         {
@@ -711,10 +764,10 @@ __xos_file_pipe (int output[2], int flags)
   /* Reserve two of each in the same locked transaction. Native allocation
      begins only after local capacity has been checked. */
   int reader = free_descriptor (0);
-  int writer = reader < 0 ? -1 : free_descriptor (reader + 1);
+  int writer = reader < 0 ? reader : free_descriptor (reader + 1);
   int read_object = free_object (0);
-  int write_object = read_object < 0 ? -1 : free_object (read_object + 1);
-  long result = -EMFILE;
+  int write_object = read_object < 0 ? read_object : free_object (read_object + 1);
+  long result = writer < 0 ? writer : write_object < 0 ? write_object : -EMFILE;
   if (writer >= 0 && write_object >= 0)
     {
       xos_u32 tokens[2] = { 0, 0 };
@@ -734,12 +787,12 @@ __xos_file_pipe (int output[2], int flags)
         {
           unsigned int status = (unsigned int) flags & O_NONBLOCK;
           unsigned int close_on_exec = (flags & O_CLOEXEC) != 0;
-          objects[read_object] = (struct open_object) {
+          (*object_at ((int) read_object)) = (struct open_object) {
             kind_pipe_read, tokens[0], status | O_RDONLY, 1 };
-          objects[write_object] = (struct open_object) {
+          (*object_at ((int) write_object)) = (struct open_object) {
             kind_pipe_write, tokens[1], status | O_WRONLY, 1 };
-          descriptors[reader] = (struct fd_slot) { read_object, close_on_exec };
-          descriptors[writer] = (struct fd_slot) { write_object, close_on_exec };
+          (*descriptor_at ((int) reader)) = (struct fd_slot) { read_object, close_on_exec };
+          (*descriptor_at ((int) writer)) = (struct fd_slot) { write_object, close_on_exec };
           output[0] = reader;
           output[1] = writer;
           result = 0;
@@ -752,7 +805,7 @@ __xos_file_pipe (int output[2], int flags)
 static long
 close_object_until (int index, xos_u64 deadline)
 {
-  struct open_object *object = &objects[index];
+  struct open_object *object = &(*object_at ((int) index));
   if (--object->references != 0) return 0;
   long result;
   if (object->kind == kind_file)
@@ -787,10 +840,10 @@ __xos_file_spawn_begin (struct xos_spawn_stdio *stdio)
   error = begin ();
   if (error == 0)
     {
-      for (int fd = 0; fd < fd_limit; ++fd)
+      for (int fd = 0; fd < descriptor_capacity; ++fd)
         {
           int index = object_for (fd);
-          if (descriptors[fd].close_on_exec) index = -1;
+          if ((*descriptor_at ((int) fd)).close_on_exec) index = -1;
           if (fd >= 3)
             {
               if (index >= 0) { error = -ENOTSUP; break; }
@@ -801,7 +854,7 @@ __xos_file_spawn_begin (struct xos_spawn_stdio *stdio)
           stdio->file_handle[fd] = 0;
           stdio->open_flags[fd] = 0;
           if (index < 0) continue;
-          const struct open_object *object = &objects[index];
+          const struct open_object *object = &(*object_at ((int) index));
           if (object->kind == kind_file)
             {
               stdio->route[fd] = -1;
@@ -822,7 +875,7 @@ __xos_file_spawn_begin (struct xos_spawn_stdio *stdio)
         }
       if (error == 0)
         for (int fd = 0; fd < 3; ++fd)
-          if (stdio->object[fd] >= 0) ++objects[stdio->object[fd]].references;
+          if (stdio->object[fd] >= 0) ++(*object_at ((int) stdio->object[fd])).references;
       unlock_session ();
     }
   if (error != 0) unlock_runtime (&spawn_cwd_lock);
@@ -852,11 +905,11 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
   if (error != 0) { unlock_runtime (&spawn_cwd_lock); return error; }
   unsigned int kept[object_limit] = { 0 };
   int terminal = 0;
-  for (int fd = 0; fd < fd_limit; ++fd)
+  for (int fd = 0; fd < descriptor_capacity; ++fd)
     {
       const int index = object_for (fd);
-      if (index < 0 || descriptors[fd].close_on_exec) continue;
-      const struct open_object *object = &objects[index];
+      if (index < 0 || (*descriptor_at ((int) fd)).close_on_exec) continue;
+      const struct open_object *object = &(*object_at ((int) index));
       if (object->kind == kind_socket) { error = -ENOTSUP; break; }
       kept[index] = 1;
       terminal |= object->kind == kind_terminal;
@@ -865,9 +918,9 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
         object->flags & ~(unsigned int) O_CLOEXEC, 0
       };
     }
-  for (int index = 0; error == 0 && index < object_limit; ++index)
+  for (int index = 0; error == 0 && index < object_capacity; ++index)
     {
-      const struct open_object *object = &objects[index];
+      const struct open_object *object = &(*object_at ((int) index));
       if (object->kind == kind_socket && object->references) { error = -ENOTSUP; break; }
       if (object->kind == kind_none || kept[index] || object->kind == kind_terminal) continue;
       if (snapshot->count == fd_limit) { error = -EMFILE; break; }
@@ -877,9 +930,9 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
       };
     }
   if (error == 0)
-    for (int index = 0; index < object_limit; ++index)
-      if (objects[index].kind != kind_none && objects[index].references)
-        { ++objects[index].references; snapshot->retained[index] = 1; }
+    for (int index = 0; index < object_capacity; ++index)
+      if ((*object_at ((int) index)).kind != kind_none && (*object_at ((int) index)).references)
+        { ++(*object_at ((int) index)).references; snapshot->retained[index] = 1; }
   unlock_session ();
   if (error != 0) { unlock_runtime (&spawn_cwd_lock); return error; }
   if (terminal)
@@ -898,12 +951,12 @@ __xos_file_exec_end (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
   if (snapshot->terminal_locked) __xos_terminal_exec_end ();
   if (lock_runtime_until (&session_lock, deadline) == 0)
     {
-      for (int index = 0; index < object_limit; ++index)
+      for (int index = 0; index < object_capacity; ++index)
         if (snapshot->retained[index]) (void) close_object_until (index, deadline);
       unlock_session ();
     }
   else
-    for (int index = 0; index < object_limit; ++index)
+    for (int index = 0; index < object_capacity; ++index)
       if (snapshot->retained[index])
         (void) __atomic_fetch_add (&poll_releases[index], 1, __ATOMIC_RELEASE);
   unlock_runtime (&spawn_cwd_lock);
@@ -914,7 +967,7 @@ close_descriptor (int fd)
 {
   int index = object_for (fd);
   if (index < 0) return -EBADF;
-  descriptors[fd] = (struct fd_slot) { -1, 0 };
+  (*descriptor_at ((int) fd)) = (struct fd_slot) { -1, 0 };
   return close_object (index);
 }
 
@@ -938,7 +991,7 @@ __xos_file_close_range (unsigned int first, unsigned int last)
   if (error != 0) return error;
   /* Closing retires the descriptor even if its final release reports an
      error. The range operation ignores those individual close results. */
-  for (unsigned int fd = first; fd < fd_limit && fd <= last; ++fd)
+  for (unsigned int fd = first; fd < (unsigned int) descriptor_capacity && fd <= last; ++fd)
     (void) close_descriptor ((int) fd);
   unlock_session ();
   __xos_net2_reap ();
@@ -1003,7 +1056,7 @@ file_io (int fd, void *buffer, size_t length, int writing)
   int index = object_for (fd);
   long result = -EBADF;
   if (index < 0) goto done;
-  struct open_object *object = &objects[index];
+  struct open_object *object = &(*object_at ((int) index));
   if ((object->flags & O_ACCMODE) == (unsigned int) (writing ? O_RDONLY : O_WRONLY)
       || object->kind == (unsigned int) (writing ? kind_pipe_read : kind_pipe_write))
     goto done;
@@ -1063,10 +1116,10 @@ __xos_file_seek (int fd, long offset, int origin)
   int index = object_for (fd);
   long result = -EBADF;
   if (index < 0) goto done;
-  if (objects[index].kind != kind_file) { result = -ESPIPE; goto done; }
+  if ((*object_at ((int) index)).kind != kind_file) { result = -ESPIPE; goto done; }
   if (origin < 0 || origin > 2) { result = -EINVAL; goto done; }
   memset (&request, 0, sizeof (request));
-  request.handle = objects[index].handle;
+  request.handle = (*object_at ((int) index)).handle;
   request.offset = (xos_u64) offset;
   request.flags = (unsigned int) origin;
   result = call_service (7);
@@ -1141,7 +1194,7 @@ __xos_file_stat (int fd, const char *path, struct stat *output)
     {
       int index = object_for (fd);
       if (index < 0) { result = -EBADF; goto done; }
-      struct open_object *object = &objects[index];
+      struct open_object *object = &(*object_at ((int) index));
       if (object->kind != kind_file)
         {
           memset (output, 0, sizeof (*output));
@@ -1227,10 +1280,11 @@ __xos_file_dup (int fd, int target, int exact, int close_on_exec)
   if (!exact && (target < 0 || target >= fd_limit)) { result = -EINVAL; goto done; }
   if (exact && fd == target) { result = close_on_exec ? -EINVAL : fd; goto done; }
   if (!exact) target = free_descriptor (target);
-  if (target < 0) { result = -EMFILE; goto done; }
-  const int previous = descriptors[target].object;
-  ++objects[index].references;
-  descriptors[target] = (struct fd_slot) { index, close_on_exec != 0 };
+  if (target < 0) { result = target; goto done; }
+  if (!ensure_descriptor (target)) { result = -ENOMEM; goto done; }
+  const int previous = (*descriptor_at ((int) target)).object;
+  ++(*object_at ((int) index)).references;
+  (*descriptor_at ((int) target)) = (struct fd_slot) { index, close_on_exec != 0 };
   if (previous >= 0) (void) close_object (previous);
   result = target;
 done:
@@ -1249,22 +1303,22 @@ __xos_file_fcntl (int fd, int command, int argument)
   int index = object_for (fd);
   long result = -EBADF;
   if (index < 0) goto done;
-  if (command == F_GETFD) result = descriptors[fd].close_on_exec ? FD_CLOEXEC : 0;
+  if (command == F_GETFD) result = (*descriptor_at ((int) fd)).close_on_exec ? FD_CLOEXEC : 0;
   else if (command == F_SETFD)
     {
       if ((argument & ~FD_CLOEXEC) != 0) result = -EINVAL;
-      else { descriptors[fd].close_on_exec = argument != 0; result = 0; }
+      else { (*descriptor_at ((int) fd)).close_on_exec = argument != 0; result = 0; }
     }
   else if (command == F_GETFL)
-    result = objects[index].flags & (O_ACCMODE | O_APPEND | O_NONBLOCK | O_DIRECTORY);
+    result = (*object_at ((int) index)).flags & (O_ACCMODE | O_APPEND | O_NONBLOCK | O_DIRECTORY);
   else if (command == F_SETFL)
     {
-      const unsigned int old = objects[index].flags;
+      const unsigned int old = (*object_at ((int) index)).flags;
       if ((argument & ~(O_ACCMODE | O_APPEND | O_NONBLOCK | O_DIRECTORY)) != 0
           || (((unsigned int) argument ^ old) & O_APPEND) != 0
-          || (objects[index].kind == kind_terminal && (argument & O_NONBLOCK) != 0))
+          || ((*object_at ((int) index)).kind == kind_terminal && (argument & O_NONBLOCK) != 0))
         result = -ENOTSUP;
-      else { objects[index].flags = (old & ~(unsigned int) O_NONBLOCK)
+      else { (*object_at ((int) index)).flags = (old & ~(unsigned int) O_NONBLOCK)
           | ((unsigned int) argument & O_NONBLOCK); result = 0; }
     }
   else result = -ENOTSUP;
@@ -1310,12 +1364,12 @@ __xos_file_truncate (int fd, long length)
   int index = object_for (fd);
   long result = -EBADF;
   if (index < 0) goto done;
-  if (objects[index].kind != kind_file) { result = -EINVAL; goto done; }
-  if ((objects[index].flags & O_ACCMODE) == O_RDONLY) { result = -EBADF; goto done; }
+  if ((*object_at ((int) index)).kind != kind_file) { result = -EINVAL; goto done; }
+  if (((*object_at ((int) index)).flags & O_ACCMODE) == O_RDONLY) { result = -EBADF; goto done; }
   if (length < 0) { result = -EINVAL; goto done; }
   if ((xos_u64) length > 0xfffffffeULL) { result = -EFBIG; goto done; }
   memset (&request, 0, sizeof (request));
-  request.handle = objects[index].handle; request.offset = (xos_u64) length;
+  request.handle = (*object_at ((int) index)).handle; request.offset = (xos_u64) length;
   result = call_service (25);
   if (result == 0 && response.length != 0) result = session_fault (EIO);
 done:
@@ -1332,7 +1386,7 @@ __xos_file_sync (int fd)
   long result = -EBADF;
   if (index >= 0)
     {
-      if (objects[index].kind != kind_file) result = -EINVAL;
+      if ((*object_at ((int) index)).kind != kind_file) result = -EINVAL;
       else
         {
           memset (&request, 0, sizeof (request));
@@ -1353,11 +1407,11 @@ __xos_file_isatty (int fd)
   long result = -EBADF;
   if (index >= 0)
     {
-      if (objects[index].kind == kind_terminal) result = 1;
-      else if (objects[index].kind != kind_kernel) result = -ENOTTY;
+      if ((*object_at ((int) index)).kind == kind_terminal) result = 1;
+      else if ((*object_at ((int) index)).kind != kind_kernel) result = -ENOTTY;
       else
         {
-          result = file_trap (34, 0, objects[index].handle, 0);
+          result = file_trap (34, 0, (*object_at ((int) index)).handle, 0);
           result = result == 1 ? 1 : result == 0 ? -ENOTTY : kernel_error (result);
         }
     }
@@ -1377,7 +1431,7 @@ __xos_file_lease_acquire (int fd, int access, struct xos_file_lease *lease)
   long result = index < 0 ? -EBADF : 0;
   if (index >= 0)
     {
-      struct open_object *object = &objects[index];
+      struct open_object *object = &(*object_at ((int) index));
       unsigned int mode = object->flags & O_ACCMODE;
       if ((access == 0 && mode == O_WRONLY) || (access == 1 && mode == O_RDONLY))
         result = -EBADF;
@@ -1408,7 +1462,7 @@ __xos_file_poll_lease_acquire (int fd, struct xos_file_lease *lease)
       if (index < 0) result = -EBADF;
       else
         {
-          struct open_object *object = &objects[index];
+          struct open_object *object = &(*object_at ((int) index));
           if (object->references == ~(unsigned int) 0) result = -EOVERFLOW;
           else
             {
@@ -1427,8 +1481,8 @@ __xos_file_poll_lease_current (int fd, const struct xos_file_lease *lease)
   if (!lease || fd < 0 || fd >= fd_limit || lease->object < 0) return -EBADF;
   if (__atomic_exchange_n (&session_lock, 1, __ATOMIC_ACQUIRE) != 0) return -EAGAIN;
   const int index = object_for (fd);
-  const long result = index == lease->object && objects[index].references
-    && objects[index].kind == lease->kind && objects[index].handle == lease->handle ? 0 : -EBADF;
+  const long result = index == lease->object && (*object_at ((int) index)).references
+    && (*object_at ((int) index)).kind == lease->kind && (*object_at ((int) index)).handle == lease->handle ? 0 : -EBADF;
   unlock_session ();
   return result;
 }
@@ -1436,7 +1490,7 @@ __xos_file_poll_lease_current (int fd, const struct xos_file_lease *lease)
 void
 __xos_file_poll_lease_release (struct xos_file_lease *lease)
 {
-  if (!lease || lease->object < 0 || lease->object >= object_limit) return;
+  if (!lease || lease->object < 0 || lease->object >= __atomic_load_n (&object_capacity, __ATOMIC_ACQUIRE)) return;
   (void) __atomic_fetch_add (&poll_releases[lease->object], 1, __ATOMIC_RELEASE);
   lease->object = -1;
   if (__atomic_exchange_n (&session_lock, 1, __ATOMIC_ACQUIRE) == 0)
@@ -1450,10 +1504,10 @@ long
 __xos_file_lease_release (struct xos_file_lease *lease)
 {
   if (lease == 0) return -EFAULT;
-  if (lease->object < 0 || lease->object >= object_limit) return -EINVAL;
+  if (lease->object < 0 || lease->object >= __atomic_load_n (&object_capacity, __ATOMIC_ACQUIRE)) return -EINVAL;
   int error = lock_session ();
   if (error != 0) return error;
-  struct open_object *object = &objects[lease->object];
+  struct open_object *object = &(*object_at ((int) lease->object));
   long result = -EINVAL;
   if (object->references != 0 && object->kind == lease->kind && object->handle == lease->handle)
     {

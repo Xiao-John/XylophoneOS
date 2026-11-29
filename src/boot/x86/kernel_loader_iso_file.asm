@@ -8,8 +8,8 @@ org 0x8000
 %define memory_map_address 0x6000
 %define boot_info_address 0x6800
 %define payload_descriptor 0x6900
-%define page_table_base 0x10000
-%define low_map_bytes 0x1200000
+%define page_table_base kernel_bootstrap_tables
+%define low_map_bytes ((kernel_memory_end + 0x1fffff) & ~0x1fffff)
 
     jmp short loader_start
     dd stage_two_magic
@@ -134,8 +134,8 @@ loader_start:
     jmp memory_failure
 .kernel_ram_ok:
 
-    ; The complete boot image is already at 0x7C00; the kernel follows the
-    ; loader at a fixed offset. Copy it straight from there in long mode.
+    ; Only boot stages occupy low RAM. ELF segments and the opaque install
+    ; module are read from ISO extents after entering protected mode.
     ; Fast A20 gate, then verify with a restored alias probe at 0x500/0x100500.
     in al, 0x92
     and al, 0xfe
@@ -305,9 +305,9 @@ load_kernel32:
     cmp edx, [ebx + 14]
     jne .fail
     mov dword [cd_error_message], kernel_size_error
-    cmp eax, kernel_file_bytes
+    cmp eax, kernel_elf_bytes
     jne .fail
-    cmp eax, iso_kernel_max_file_bytes
+    cmp eax, iso_file_max_bytes
     ja .fail
     mov [cd_file_size], eax
     add eax, 2047
@@ -318,8 +318,11 @@ load_kernel32:
     mov [cd_file_lba], eax
     call check_extent
     jc .fail
-    mov edi, kernel_load_address
-    call read_file
+    mov eax, kernel_load_address
+    mov edx, kernel_memory_end
+    call check_ram
+    jc .fail
+    call load_elf
     jc .fail
 
     mov ebp, cd_dash_name
@@ -338,18 +341,15 @@ load_kernel32:
     mov dword [cd_error_message], payload_size_error
     test eax, eax
     jz .fail
-    cmp eax, iso_payload_max_bytes
+    cmp eax, iso_file_max_bytes
     ja .fail
     mov [cd_payload_size], eax
     add eax, 2047
     jc .fail
     and eax, ~2047
-    mov edx, eax
-    add edx, iso_payload_address
-    jc .fail
-    mov eax, iso_payload_address
+    mov [cd_payload_rounded], eax
     mov dword [cd_error_message], payload_memory_error
-    call check_ram
+    call allocate_payload
     jc .fail
     mov eax, [ebx + 2]
     mov [cd_file_lba], eax
@@ -359,12 +359,13 @@ load_kernel32:
     mov [cd_file_sectors], eax
     call check_extent
     jc .fail
-    mov edi, iso_payload_address
+    mov edi, [cd_payload_address]
     call read_file
     jc .fail
     mov dword [payload_descriptor], 0x534f5858
     mov dword [payload_descriptor + 4], 0x31444c50
-    mov dword [payload_descriptor + 8], iso_payload_address
+    mov eax, [cd_payload_address]
+    mov [payload_descriptor + 8], eax
     mov dword [payload_descriptor + 12], 0
     mov eax, [cd_payload_size]
     mov [payload_descriptor + 16], eax
@@ -375,6 +376,259 @@ load_kernel32:
     clc
     ret
 .fail:
+    stc
+    ret
+
+; Allocate the module from complete, non-overlapping usable E820 RAM. Its
+; address is a result, not a fixed 32 MiB window. BIOS transfers stay below 4G.
+allocate_payload:
+    push ebx
+    mov esi, memory_map_address
+    mov ecx, [boot_info_address + 16]
+.next:
+    cmp dword [esi + 16], 1
+    jne .skip
+    cmp dword [esi + 4], 0
+    jne .skip
+    mov eax, [esi]
+    cmp eax, kernel_memory_end
+    jae .above_kernel
+    mov eax, kernel_memory_end
+.above_kernel:
+    add eax, 4095
+    jc .skip
+    and eax, ~4095
+    mov edx, eax
+    add edx, [cd_payload_rounded]
+    jc .skip
+    mov [cd_payload_address], eax
+    push ecx
+    push esi
+    call check_ram
+    pop esi
+    pop ecx
+    jnc .found
+.skip:
+    add esi, 24
+    loop .next
+    pop ebx
+    stc
+    ret
+.found:
+    pop ebx
+    clc
+    ret
+
+; ELF64 ET_EXEC compatibility profile. The transport never stages the whole
+; file: each PT_LOAD is copied through one 2 KiB sector buffer. Program headers
+; are bounded independently of file size and validated before writing RAM.
+load_elf:
+    xor eax, eax
+    mov ecx, 64
+    mov edi, 0x4000
+    call read_range
+    jc .bad
+    mov dword [cd_error_message], kernel_elf_error
+    cmp dword [0x4000], 0x464c457f
+    jne .bad
+    cmp dword [0x4004], 0x00010102
+    jne .bad
+    cmp dword [0x4010], 0x003e0002
+    jne .bad
+    cmp dword [0x4014], 1
+    jne .bad
+    cmp dword [0x4018], kernel_load_address
+    jne .bad
+    cmp dword [0x401c], 0
+    jne .bad
+    cmp word [0x4034], 64
+    jne .bad
+    cmp word [0x4036], 56
+    jne .bad
+    movzx ecx, word [0x4038]
+    test ecx, ecx
+    jz .bad
+    cmp ecx, 16
+    ja .bad
+    mov [elf_count], ecx
+    imul ecx, 56
+    mov eax, [0x4020]
+    cmp dword [0x4024], 0
+    jne .bad
+    cmp eax, 64
+    jb .bad
+    mov edi, 0x4000
+    call read_range
+    jc .bad
+    mov dword [cd_error_message], kernel_elf_error
+    mov ebp, 0x4000
+    mov dword [elf_entry_found], 0
+.validate:
+    cmp dword [ebp], 1
+    jne .next_header
+    mov eax, [ebp + 12]
+    or eax, [ebp + 20]
+    or eax, [ebp + 28]
+    or eax, [ebp + 36]
+    or eax, [ebp + 44]
+    or eax, [ebp + 52]
+    jnz .bad
+    mov eax, [ebp + 16]
+    cmp eax, [ebp + 24]
+    jne .bad
+    cmp eax, kernel_load_address
+    jb .bad
+    mov edx, [ebp + 40]
+    cmp edx, [ebp + 32]
+    jb .bad
+    add edx, eax
+    jc .bad
+    cmp edx, kernel_memory_end
+    ja .bad
+    mov ecx, [ebp + 8]
+    cmp ecx, [cd_file_size]
+    ja .bad
+    mov esi, [cd_file_size]
+    sub esi, ecx
+    cmp [ebp + 32], esi
+    ja .bad
+    mov esi, [ebp + 48]
+    test esi, esi
+    jz .aligned
+    lea edi, [esi - 1]
+    test esi, edi
+    jnz .bad
+    sub ecx, eax
+    test ecx, edi
+    jnz .bad
+.aligned:
+    mov ecx, [ebp + 4]
+    cmp ecx, 5
+    je .text
+    cmp ecx, 4
+    je .rodata
+    cmp ecx, 6
+    jne .bad
+    cmp eax, kernel_data_start
+    jb .bad
+    jmp .overlaps
+.text:
+    cmp edx, kernel_rodata_start
+    ja .bad
+    cmp eax, kernel_load_address
+    jne .overlaps
+    cmp edx, eax
+    jbe .bad
+    mov dword [elf_entry_found], 1
+    jmp .overlaps
+.rodata:
+    cmp eax, kernel_rodata_start
+    jb .bad
+    cmp edx, kernel_data_start
+    ja .bad
+.overlaps:
+    mov esi, 0x4000
+.prior:
+    cmp esi, ebp
+    jae .next_header
+    cmp dword [esi], 1
+    jne .prior_next
+    cmp dword [esi + 40], 0
+    je .prior_next
+    cmp dword [ebp + 40], 0
+    je .prior_next
+    mov ecx, [esi + 16]
+    cmp ecx, edx
+    jae .prior_next
+    add ecx, [esi + 40]
+    cmp eax, ecx
+    jb .bad
+.prior_next:
+    add esi, 56
+    jmp .prior
+.next_header:
+    add ebp, 56
+    mov eax, ebp
+    sub eax, 0x4000
+    mov ecx, [elf_count]
+    imul ecx, 56
+    cmp eax, ecx
+    jb .validate
+    cmp dword [elf_entry_found], 1
+    jne .bad
+    mov ebp, 0x4000
+.load:
+    cmp dword [ebp], 1
+    jne .next_load
+    mov eax, [ebp + 8]
+    mov ecx, [ebp + 32]
+    mov edi, [ebp + 24]
+    call read_range
+    jc .bad
+    mov edi, [ebp + 24]
+    add edi, [ebp + 32]
+    mov ecx, [ebp + 40]
+    sub ecx, [ebp + 32]
+    xor eax, eax
+    rep stosb
+.next_load:
+    add ebp, 56
+    mov eax, ebp
+    sub eax, 0x4000
+    mov ecx, [elf_count]
+    imul ecx, 56
+    cmp eax, ecx
+    jb .load
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+; EAX=byte offset, ECX=length, EDI=destination. Preserve all registers.
+read_range:
+    pushad
+    cmp eax, [cd_file_size]
+    ja .bad
+    mov edx, [cd_file_size]
+    sub edx, eax
+    cmp ecx, edx
+    ja .bad
+    mov [range_offset], eax
+    mov [range_remaining], ecx
+    mov [range_destination], edi
+.next:
+    cmp dword [range_remaining], 0
+    je .done
+    mov eax, [range_offset]
+    shr eax, 11
+    add eax, [cd_file_lba]
+    jc .bad
+    mov edi, 0x2000
+    mov dword [cd_error_message], read_error
+    call cd_read_one
+    jc .bad
+    mov esi, [range_offset]
+    and esi, 2047
+    mov ecx, 2048
+    sub ecx, esi
+    cmp ecx, [range_remaining]
+    jbe .amount
+    mov ecx, [range_remaining]
+.amount:
+    add [range_offset], ecx
+    sub [range_remaining], ecx
+    add esi, 0x2000
+    mov edi, [range_destination]
+    rep movsb
+    mov [range_destination], edi
+    jmp .next
+.done:
+    popad
+    clc
+    ret
+.bad:
+    popad
     stc
     ret
 
@@ -616,9 +870,17 @@ cd_volume_sectors: dd 0
 cd_name_length: dd 0
 cd_missing: dd 0
 cd_payload_size: dd 0
+cd_payload_rounded: dd 0
+cd_payload_address: dd 0
+elf_count: dd 0
+elf_entry_found: dd 0
+range_offset: dd 0
+range_remaining: dd 0
+range_destination: dd 0
 read_error: db "BOOT_ERROR: iso_read", 13, 10, 0
 directory_error: db "BOOT_ERROR: iso_directory", 13, 10, 0
 kernel_size_error: db "BOOT_ERROR: iso_kernel_size", 13, 10, 0
+kernel_elf_error: db "BOOT_ERROR: iso_kernel_elf", 13, 10, 0
 payload_size_error: db "BOOT_ERROR: iso_payload_size", 13, 10, 0
 payload_memory_error: db "BOOT_ERROR: iso_payload_memory", 13, 10, 0
 extent_error: db "BOOT_ERROR: iso_extent", 13, 10, 0
@@ -631,12 +893,12 @@ cd_file_sectors: dd 0
 cd_dash_lba: dd 0
 cd_dash_size: dd 0
 cd_kernel_name:
-    db 'KERNEL.BIN;1'
+    db 'KERNEL.ELF;1'
 cd_dash_name:
     db 'DASH.ELF;1'
 load_done_32:
 
-    ; Nine leaf tables at 0x10000 cover 18 MiB, preserving kernel W^X beyond 4 MiB.
+    ; The linker reserves exactly enough leaf tables for the kernel span.
     mov edi, 0x1000
     xor eax, eax
     mov ecx, 0x5000 / 4
@@ -665,7 +927,7 @@ load_done_32:
     jz .null_page
     cmp ebx, 0x8000
     jb .kernel_permissions
-    cmp ebx, 0xa000
+    cmp ebx, 0xc000
     jae .kernel_permissions
     and eax, ~2
     xor edx, edx              ; loader transition code is read-only executable

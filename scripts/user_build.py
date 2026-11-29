@@ -2,6 +2,7 @@
 # Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 """Build and export the small SDK; package user ELFs as immutable boot modules."""
 import json
+from resource_capacity_manifest import resource_capacity_manifest_entry
 from pathlib import Path
 import shutil
 import struct
@@ -24,7 +25,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 net_static_profile=None, pumpkin_deployment_realm=None, net_dhcp_profile=None,
                 files_uncertain_probe=False, pumpkin_catalog_fixture=False,
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
-                dynamic_terminal_supervisor=None):
+                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False):
     capture = capture_build(build, build_id, 'xos-source-declarations')
     sdk = build / "sdk"
     if sdk.is_symlink():
@@ -125,9 +126,14 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     private_storage_flags = (("-DXOS_FILES_PRIVATE_STORAGE_PROBE=1", *private_client_flags)
                              if files_private_storage_probe or files_slot_broker else ())
     private_storage_flags += provisioning_flags
+    private_storage_flags += (f"-DXOS_BLOCK_VIRTIO_INSTANCE={virtio_block_instance}u",)
     fatfs_objects = [compile_fatfs(root / "src/third_party/fatfs/ff.c"),
                      compile_fatfs(root / "src/user/services/fatfs_diskio.cpp", private_storage_flags),
                      compile_fatfs(root / "src/user/services/fatfs_unicode.cpp")]
+    if virtio_block_instance:
+        fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
+            "src/user/services/block_backend.cpp", "src/user/drivers/virtio_block.cpp",
+            "src/user/drivers/virtio_block_native.cpp"))
     private_broker_objects = [compile_source(root / "src/user/services" / name, provisioning_flags) for name in
                               ("files_private_broker.cpp", "files_private_lease.cpp")] if files_slot_broker else []
     durable_objects = {}
@@ -219,6 +225,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             source_path = root / "tests/fixtures/ncursesw/ncurses_supervisor_probe.cpp"
         if name == "threading_core_probe":
             source_path = root / "tests/fixtures/threading/core_probe.cpp"
+        if name == "hello" and boot_image_probe:
+            source_path = root / "tests/fixtures/foundation_boot/large_boot_module.cpp"
         if name == "terminal_app_probe":
             source_path = root / "tests/fixtures/ncursesw/terminal_app_probe.cpp"
         if name == "p2_store_probe":
@@ -340,8 +348,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             if loadable(executable) != loadable(image):
                 raise SystemExit("catalog symbol stripping changed an entry or load segment")
         data = image.read_bytes()
-        if name not in disk_programs and len(data) > 131072:
-            raise SystemExit(f"User ELF {name} exceeds image read limit")
+        # Embedded modules use the same bounded reader as file-backed ELF.
+        # A syscall transfer limit is not a whole-image admission limit.
         if name not in disk_programs:
             values = ",".join(f"0x{value:02x}" for value in data)
             header.append(f"inline constexpr u8 {name}[] = {{ {values} }};")
@@ -427,13 +435,14 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                           "cwd_operations": [26, 27, 28], "directory_flag": 1024, "pin_flag": 2048,
                           "list_identity_flag": 4096, "list_identity_record_bytes": 13,
                           "positioned_operations": [30, 31], "positioned_preserves_offset": True},
+        "resource_capacity": resource_capacity_manifest_entry(),
         "process_extensions": {"syscalls": [*range(54, 62), *range(80, 87)], "file_operations": list(range(20, 32)),
             "wait": {"syscall": 20, "nonblocking_flag": 1, "any_flag": 2,
                      "any_target": 0, "completion_bytes": 48, "guest_qualification": "not_run"},
             "thread_pointer": {"syscall": 35, "current_thread_mode": 1, "guest_qualification": "not_run"},
             "startup_versions": [1, 2, 3], "exec_image_abi": 3, "exec_marker": ".xos.exec",
             "fork_supported": True, "exec_supported": True, "single_main_thread_only": True,
-            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": 32, "spawn_argument_bytes": 255,
+            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_capacity_manifest_entry()["descriptors"], "spawn_argument_bytes": 255,
             "exec_argument_bytes": 4095, "startup_bytes": 16384, "pipe_atomic_bytes": 4096,
             "pipe_wait_write_minimum": True, "pipe_wait_deadline": "implemented_unqualified",
             "pipe_status_query": {"syscall": 54, "mode": 1 << 63, "version": 1,

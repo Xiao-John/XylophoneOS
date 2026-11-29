@@ -44,6 +44,8 @@ def main():
                ROOT / "src/third_party/fatfs/ff.c",
                ROOT / "src/shared/include/xos/file_abi.hpp", Path(__file__).resolve()]
     sources += list(overlay.glob("xos_file*"))
+    sources += [overlay / "xos/resource_capacity.h", ROOT / "src/shared/include/xos/resource_capacity.h",
+                ROOT / "src/third_party/fatfs/ffconf.h", ROOT / "tests/fixtures/file_semantics/capacity_cases.hpp"]
     sources += [overlay / "writev.c", overlay / "bits/stat.h", overlay / "bits/fcntl.h",
                 ROOT / "tests/fixtures/glibc_g3/host_aliases.h",
                 ROOT / "tests/fixtures/file_semantics/libc_service.cpp",
@@ -67,7 +69,8 @@ def main():
     runtime_objects = []
     for name in ("xos_file_runtime", "xos_file_session", "xos_net2_socket"):
         obj = output / (name + ".o")
-        subprocess.run([cc, "-std=c11", "-DXOS_GLIBC_FILE_TEST", *flags, "-c",
+        subprocess.run([cc, "-std=c11", "-DXOS_GLIBC_FILE_TEST",
+                        *(["-Dcalloc=xos_capacity_test_calloc"] if name == "xos_file_runtime" else []), *flags, "-c",
                         str(overlay / (name + ".c")), "-o", str(obj)], check=True)
         runtime_objects.append(str(obj))
     writev = output / "writev.o"
@@ -138,7 +141,7 @@ def main():
     if run.returncode != 0:
         raise SystemExit(f"FAIL real files/FatFs integration\n{run.stdout}{run.stderr}")
     report = json.loads((output / "report.json").read_text())
-    report["real_files_fatfs"] = {"status": "pass", "groups": 15,
+    report["real_files_fatfs"] = {"status": "pass", "groups": 16,
                                  "kernel_transport": "simulated"}
     after = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
              for path in sorted(set(sources))}

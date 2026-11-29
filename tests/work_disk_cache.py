@@ -57,15 +57,29 @@ def main():
         (tree / "scripts").mkdir(parents=True)
         (tree / "src/third_party/fatfs").mkdir(parents=True)
         (tree / "src/user/services").mkdir(parents=True)
+        (tree / "src/shared/include/xos").mkdir(parents=True)
         (tree / "build").mkdir(parents=True)
         (tree / "scripts/work_disk_host.cpp").write_text("// stub\n")
         (tree / "src/third_party/fatfs/ff.c").write_text("/* stub */\n")
         (tree / "src/third_party/fatfs/ff.h").write_text("/* stub */\n")
         (tree / "src/user/services/fatfs_unicode.cpp").write_text("// stub\n")
+        capacity = tree / "src/shared/include/xos/resource_capacity.h"
+        capacity.write_bytes(b"original\n")
         (tree / "build/work_disk_host").write_bytes(b"legacy-helper-for-another-host")
 
+        captured_headers = []
+        mutate_during_compile = False
+
         def _fake_compile(command, check):
-            Path(command[command.index("-o") + 1]).write_bytes(b"rebuilt-helper")
+            include = Path(command[command.index("-I") + 1])
+            source_paths = [Path(part) for part in command if part.endswith((".c", ".cpp"))]
+            assert source_paths and all(path.parent == include for path in source_paths)
+            assert include != tree / "src/third_party/fatfs"
+            captured = (include / "xos/resource_capacity.h").read_bytes()
+            captured_headers.append(captured)
+            if mutate_during_compile:
+                capacity.write_bytes(b"after\n")
+            Path(command[command.index("-o") + 1]).write_bytes(b"rebuilt-helper:" + captured)
 
         with patch.object(work_disk, 'ROOT', tree), patch.object(work_disk.subprocess, 'run', _fake_compile):
             with patch.object(work_disk, 'HOST_CACHE', 'linux-aarch64'):
@@ -82,12 +96,29 @@ def main():
                 assert rebuilt != linux
                 rebuilt.with_suffix('.sha256').write_bytes(b"\xff\xfe\x00broken")
                 assert work_disk.host_tool() == rebuilt
-        assert rebuilt.read_bytes() == b"rebuilt-helper"
+                capacity.write_bytes(b"before\n")
+                mutate_during_compile = True
+                assert work_disk.host_tool() == rebuilt
+                assert rebuilt.read_bytes() == b"rebuilt-helper:before\n"
+                try:
+                    work_disk.host_tool(build=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise AssertionError('capacity header change accepted the previous snapshot')
+                mutate_during_compile = False
+                assert work_disk.host_tool() == rebuilt
+                assert work_disk.host_tool(build=False) == rebuilt
+        assert captured_headers == [b"original\n"] * 3 + [b"before\n", b"after\n"]
+        assert rebuilt.read_bytes() == b"rebuilt-helper:after\n"
         sources = [tree / "scripts/work_disk_host.cpp",
                    tree / "src/third_party/fatfs/ff.c",
                    tree / "src/user/services/fatfs_unicode.cpp"]
         headers = list((tree / "src/third_party/fatfs").glob("*.h"))
-        tree_digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources + sorted(headers))).hexdigest()
+        snapshots = {path.name: path.read_bytes() for path in sources + sorted(headers)}
+        snapshots["xos/resource_capacity.h"] = capacity.read_bytes()
+        tree_digest = hashlib.sha256(b"".join(name.encode() + b"\0" + hashlib.sha256(data).digest()
+                                           for name, data in sorted(snapshots.items()))).hexdigest()
         assert work_disk._cache_valid(rebuilt, rebuilt.with_suffix(".sha256"), tree_digest)
     print("WORK_DISK_CACHE_OK")
 

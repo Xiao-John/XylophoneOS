@@ -1,0 +1,91 @@
+# Firmware RAM and kernel physical access
+
+## Mechanism and authority
+
+F01 consumes the normalized `boot_info` memory map. Firmware collection and
+validation stay in the loader; no E820/UEFI structure enters the generic allocator.
+A page is eligible only inside a wholly page-aligned `usable` interval. Low loader
+RAM, the complete kernel memory image (including BSS/bootstrap tables), the boot
+payload, and allocator metadata are reserved before publishing free pages.
+Overlapping or overflowing regions fail closed. Holes, ACPI memory, bad memory,
+and firmware reservations never become allocations.
+
+The current x86-64 profile has a **64 GiB physical-address budget**, intersected
+with CPUID physical-address width. This is an implementation budget, not firmware
+capacity. `memory_status().usable_bytes` reports usable firmware bytes;
+`managed_bytes` and `total_pages` count only clipped, page-aligned usable banks
+above the loader reservation, including their explicit kernel/payload/metadata
+reservations. `high_address` is a physical high-water address and can include
+holes below it; it is not a byte-capacity statistic.
+
+Two allocation bitmaps and user reference counts use dense bank-relative indexes.
+A sparse bank above 4 GiB does not allocate descriptors for the hole below it.
+Metadata costs two bits plus four bytes per managed page, rounded to pages. One
+contiguous usable extent owns it for the kernel lifetime. Insufficient metadata
+space publishes no free pages. There are at most 64 normalized firmware regions;
+there is no implicit reclaim of firmware, payload, or kernel pages.
+
+## Virtual access and isolation
+
+Physical numbers are never dereferenced as pointers. `physical_pointer` accesses
+known RAM through a shared supervisor-only upper-half direct map. It does not
+validate arbitrary input and must not be used with a userspace pointer or MMIO.
+`physical_address` reverses that conversion for kernel-owned RAM pointers and
+supports bootstrap identity addresses while constructing the map.
+
+The x86 four-level profile uses PML4 entry 256, starting at
+`0xffff800000000000`. Every direct-map entry is supervisor-only and NX. Kernel
+text/rodata also have read-only direct-map aliases. The loader's low mappings
+remain unchanged; adding RAM never expands an identity mapping into user VA.
+Each process shares the upper mapping and the existing low kernel mapping.
+Address-space retirement frees only process-owned lower-half tables.
+
+Aligned, wholly usable 2 MiB ranges use large leaves. Region edges and kernel
+read-only boundaries use 4 KiB leaves; reserved holes are not rounded into RAM.
+Bootstrap metadata is 64 page directories plus one PDPT and at most 130 edge page
+tables, all kernel-image storage. This is bounded independently of free RAM and
+requires no recursively available allocator.
+
+These are x86 profile choices, not portable core assumptions. Intel's System
+Programming Guide describes four-level canonical addresses, MAXPHYADDR, 2 MiB
+leaf alignment, and the U/S and XD permission checks (Volume 3, chapter 5):
+<https://cdrdv2-public.intel.com/922486/325384-092-sdm-vol-3abcd.pdf>.
+
+## Allocation, rollback and devices
+
+All allocation APIs zero pages before returning them. A failed allocation leaves
+ownership counters and the caller's output unchanged. `allocate_page_in_range`
+accepts page-aligned physical placement bounds. Kernel metadata blocks use
+`allocate_kernel_pages` / `release_kernel_pages`; release preflights the complete
+block, including user references, before freeing anything. Callers remain
+responsible for their own explicit object budgets and exact block ownership.
+
+User data references are separate from kernel/page-table allocation. Retaining a
+zero, reserved, freed, or overflowing reference fails. The final user release
+returns the page; a kernel release cannot bypass live user references. Pages are
+zeroed on allocation, not on free. The existing single-core interrupt-gate
+serialization remains required; this change does not qualify SMP allocation.
+
+The existing contiguous device allocation ABI is explicitly DMA32: every block
+lies below 4 GiB, and high RAM cannot silently satisfy a low-address request.
+Device/MMIO mapping checks reject **any** overlap with firmware RAM, including
+partial overlap and ACPI/bad RAM. A RAM-capacity ceiling is not an MMIO lower
+bound. BAR authorization and device reset-before-release remain separate device
+contracts; the allocator does not grant device authority.
+
+## Verification
+
+`tests/foundation_memory_host.py` runs the production allocator against a sparse
+host RAM fixture and walks the production direct-map tables. Cases cover memory
+above 512 MiB/4 GiB, exact holes, unaligned edges, high-bank metadata scaling,
+CPU/profile clipping, exhaustion, zeroing, duplicate releases, reference counts,
+contiguous rollback, DMA32 exhaustion and NX/supervisor/read-only aliases.
+
+The kernel boot self-check independently attempts allocations at or above
+512 MiB and 4 GiB, checks
+read/write through the direct map and a supervisor NX mapping, then releases it
+and compares counters. It reports `high_page=pass` with its minimum and physical address, or
+`high_page=skip minimum=... reason=no_free_RAM_in_range`; a skip is not high-RAM evidence.
+Guest validation must bind the built kernel/image and memory configuration to
+serial output. Run existing VM/COW/thread/device lifecycle tests on the combined
+boot/memory changes; host results alone do not claim guest qualification.

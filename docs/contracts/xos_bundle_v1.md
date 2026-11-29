@@ -1,6 +1,7 @@
 # XOSBND1 启动载荷容器契约（v1）
 
-2026-11-05。状态：**字节布局冻结（DU4 前期）**；尚未生成发行 ISO、未做客体安装验收。
+字节布局自 2026-11-05 冻结。2026-11-29 F03 更新传输容量与流式生成入口，
+保留 v1 字节布局；当前验收见对应工作日志，下面 §6 为历史测量。
 对应设计见 [DU4 计划](../plans/daily_utilities_iso_payload.md)。本契约只约束
 宿主生成器与用户态解析；**固件/loader/内核不解析容器**，继续把 ISO 根 `DASH.ELF`
 当不透明字节经 `sys_boot_payload` 交付。
@@ -21,7 +22,7 @@
 | 0 | 8 | `magic` | ASCII `XOSBND1` + `NUL`（`58 4f 53 42 4e 44 31 00`） |
 | 8 | 4 | `version` | `u32` = **1**；未知版本拒绝 |
 | 12 | 4 | `member_count` | `u32`，**1..16**（首版） |
-| 16 | 8 | `total_bytes` | `u64`，等于容器文件总长；`≤ 33554432`（32 MiB，`iso_payload_max_bytes`） |
+| 16 | 8 | `total_bytes` | `u64`，等于容器文件总长；当前 BIOS ISO 单 extent 传输上界 `0xfffff800`，实际还须容纳于可用 RAM |
 | 24 | 4 | `names_bytes` | `u32`，名称区字节数；`≤ 2048` |
 | 28 | 4 | `reserved0` | 必须为 0 |
 | 32 | 16 | `reserved1` | 16 字节，必须全 0 |
@@ -85,9 +86,9 @@ SHA-256 不符；type1/type5 非 ELF；type∈{2,3,4} 非 xpk（偏移 257 无 `
 
 | 机制 | 关系 |
 |---|---|
-| `sys_boot_payload(off, buf, len)` | 仍按不透明字节分块拷贝；容器总长 ≤ 32 MiB 预算 |
-| `install_boot_dash()`（file_ui） | **必须先识别 magic**：是容器则拒绝写入 `/usr/bin/dash`（安装路径 DU4 后续实现）；非容器 ELF 走旧路径 |
-| `spawn_buffer` 128 KiB | 不用于装整容器；成员落盘后用 `spawn_file`/流式装载（已支持） |
+| `sys_boot_payload(off, buf, len)` | 按不透明字节分块拷贝；总长与物理地址来自经验证的动态 RAM 载荷描述符 |
+| `install_boot_dash()`（file_ui） | 保留旧入口名，分派至 `install_boot_payload()`；容器先验证再逐成员处理，不把整个容器写入或执行为 dash；非容器 ELF 保留旧路径 |
+| 通用 ELF reader | 内存、内置模块和文件源共用逐页装载；不再要求 128 KiB 整体缓冲。容器不作为 ELF 执行 |
 | P2 xypm 安装 | 容器只负责**运送**；安装仍走 P2 门禁/租约/journal |
 
 ## 6. 实测基线（2026-11-05）
@@ -104,6 +105,13 @@ SHA-256 不符；type1/type5 非 ELF；type∈{2,3,4} 非 xpk（偏移 257 无 `
 
 ## 7. 边界
 
+F03 的文件生成器 `build_files` 与 `parse_file` 使用有界分块和定位读取，不把
+整个容器复制到 Python 堆。安装继续经固定缓冲与 Files staging/journal；格式
+范围、内存放置、磁盘空间与维护授权分别验证。旧版本可以继续拒绝大于旧预算的
+容器，因此大容器要求匹配的新 loader/kernel/installer；字节布局不变不等于旧
+实现获得新容量。详见 [boot_streaming.md](boot_streaming.md)。
+
 - 本契约为工程冻结，不是安全证明；摘要不提供 authenticity。
-- 生成器与解析器的往返/畸形测试是前期交付；空盘安装、重启复用、失败恢复、
-  真实 P2 安装矩阵属 DU4 正文，未完成前不声称 ISO 安装可用。
+- DU4 的空盘安装、重启复用、失败恢复与 P2 安装矩阵保留各自冻结证据，见
+  [DU4 交付记录](../plans/daily_utilities_iso_payload.md)。本轮大载荷资格另见
+  [F01–F09 整合验收](../work_log/4fa47c5e_foundation_integration_acceptance.md)，不改绑旧结果。

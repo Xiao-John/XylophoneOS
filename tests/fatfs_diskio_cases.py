@@ -30,6 +30,8 @@ def main():
         "sources": {
             "src/user/services/fatfs_diskio.cpp": hashlib.sha256(diskio.read_bytes()).hexdigest(),
             "tests/fixtures/fatfs_diskio/diskio_cases.cpp": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "src/third_party/fatfs/ffconf.h": hashlib.sha256((ROOT / "src/third_party/fatfs/ffconf.h").read_bytes()).hexdigest(),
+            "src/shared/include/xos/resource_capacity.h": hashlib.sha256((ROOT / "src/shared/include/xos/resource_capacity.h").read_bytes()).hexdigest(),
         },
     }
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")

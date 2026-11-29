@@ -3,6 +3,7 @@
 #ifndef XOS_GLIBC_THREAD_TLS_H
 #define XOS_GLIBC_THREAD_TLS_H 1
 #include "xos_thread_create.h"
+#include "xos/resource_capacity.h"
 struct pthread;
 /* 0 on success, -1 for an unsuitable region, -2 for DTV allocation failure.
    Output is modified only on success.  The caller still owns the reserved
@@ -18,9 +19,9 @@ void __xos_thread_tls_release (struct pthread *);
 #if defined SHARED && defined XOS_ONLINE_CLOSURE
 /* Native thread reaping can unmap the TCB before a joiner sees it.  Retire
    only the independent GNU heap DTV, then free it from a non-leaving thread.
-   Four private slots match the native process thread capacity.  Each worker
+   Private slots cover the largest explicit native thread profile.  Each worker
    reserves one before launch; a full table is an explicit resource error. */
-enum { XOS_WORKER_DTV_RETIRE_SLOTS = 4 };
+enum { XOS_WORKER_DTV_RETIRE_SLOTS = XOS_CONFIGURABLE_THREAD_CAPACITY };
 __attribute__ ((visibility ("hidden")))
 int __xos_thread_tls_reserve (void);
 __attribute__ ((visibility ("hidden")))

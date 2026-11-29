@@ -28,8 +28,15 @@ SECTIONS {
         bss_end = .;
     } :data
     . = ALIGN(4096);
+    /* Bootstrap leaf tables are reserved from actual image size, including
+       their own pages. They are outside the entry-time BSS clear. */
+    kernel_bootstrap_tables = .;
+    .bootstrap_tables (NOLOAD) : {
+        . += ((kernel_bootstrap_tables + 0x1fffff) / 0x200000 + 1) * 4096;
+    } :data
+    . = ALIGN(4096);
     kernel_end = .;
-    ASSERT(kernel_entry == kernel_start, "entry must start raw kernel payload")
-    ASSERT(kernel_end - kernel_start <= 0x1000000, "kernel exceeds bootstrap RAM window")
+    ASSERT(kernel_entry == kernel_start, "entry must start kernel text")
+    ASSERT(kernel_end < 0x40000000, "kernel overlaps compatibility user address range")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

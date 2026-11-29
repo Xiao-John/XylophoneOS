@@ -110,7 +110,7 @@ def main():
             files = report["iso_files"]
             report["checks"].append({
                 "name": "iso-manifest",
-                "passed": (files.get("KERNEL.BIN") == metadata["kernel_sha256"] and
+                "passed": (files.get(system.get("boot_kernel_iso_name", "KERNEL.BIN")) == metadata["kernel_sha256"] and
                            files.get("DASH.ELF") == metadata["dash_sha256"] and
                            "MANIFEST.TXT" in files),
             })

@@ -29,6 +29,23 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def network_stop_result(output):
+    """Accept an absent service or its complete successful stop receipt."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    notices = [line for line in lines if line.startswith(b'net:')]
+    outcomes = [line for line in lines if line.startswith((b'[wait]', b'wait:'))
+                or b'kind=' in line]
+    closed = [line for line in lines if line.startswith(b'[net] close=')]
+    failed = any(re.search(rb'error|failed|timeout|fault|kind=killed', line, re.IGNORECASE)
+                 for line in lines)
+    if not failed and notices == [b'net: no owned service'] and not outcomes and not closed:
+        return 'already_absent'
+    if (not failed and not notices and closed == [b'[net] close=0'] and len(outcomes) == 1
+            and re.fullmatch(rb'\[wait\] pid=[1-9]\d* kind=exited code=0', outcomes[0])):
+        return 'stopped_exit_zero'
+    raise AssertionError('Unexpected network stop result: ' + output.decode(errors='replace'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -84,7 +101,8 @@ def main():
             guest.expect_supervisor(trace=True, timeout=60)
             command(guest, 'demo quiet', b'demo tasks')
             command(guest, 'audio stop', b'audio: service stopped')
-            command(guest, 'net-stop', b'kind=exited code=0', timeout=60)
+            report['network_setup'] = network_stop_result(
+                command(guest, 'net-stop', b'xsh> ', timeout=60))
             baseline = resources(guest)
             report['resources_before'] = baseline
             for iteration in range(args.runs):

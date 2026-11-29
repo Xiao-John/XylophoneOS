@@ -1,5 +1,27 @@
 # XOS 当前状态（全局快照）
 
+## 2026-11-29 · F01–F09 底层扩充验收完成
+
+[PR #469](https://github.com/Xiao-John/XylophoneOS/pull/469) 将固件 RAM bank 管理、动态
+引导载荷与静态 ELF reader、统一 VMA、按需任务/FD 对象表和用户态 Virtio block
+整合到匹配的 kernel、Files 与 SDK。物理地址预算为 64 GiB；默认 64 进程、256
+全局线程、256 FD，线程 profile 保留 legacy 4 和显式 4–32。独立资源预算继续生效。
+
+最终运行源码 `86537d8c9555dd1901fe2ca9056b9a2d1106696a` 通过 15 项引导检查、1G/5G
+内存与显示、实际 18 进程/49 线程及 48 独立文件/FD255、27 次 grant 释放、VM2 的
+9 项和 VM3 的 3 项生命周期检查。ATA、Virtio modern 与 transitional-modern 分别
+通过写/sync、独立冷启动和离线 8193 字节核对。每份结果绑定自身配置、系统和 SDK。
+本轮 18 个证据目录完整性检查通过；全库清单检查仍有与主线相同的 19 条历史格式
+错误，相关 156 文件已逐项证明未变，详细记录见整合验收。
+
+内核仍是 1 MiB ET_EXEC，BIOS 载荷仍驻留 RAM，兼容虚拟地址窗口保留；动态闭包
+bootstrap/controller 仍有独立 128 KiB 预算。硬件、SMP、完整扩容 glibc/pthread 和
+新 Release 资格不由本轮结果推导。旧冻结发行与历史报告保持原范围。
+
+[整合结果、失败与重现入口](work_log/4fa47c5e_foundation_integration_acceptance.md) ·
+[资源容量](contracts/resource_capacity.md) · [VMA](contracts/virtual_memory_areas.md) ·
+[流式引导](contracts/boot_streaming.md) · [块后端](contracts/block_backend.md)
+
 ## 2026-11-28 · xypm 公开 GHCR 下载入口已合入
 
 [#467](https://github.com/Xiao-John/XylophoneOS/pull/467) 已合入主线

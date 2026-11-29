@@ -86,6 +86,9 @@ bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
+i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
+    return platform::device_bootstrap_inspect(instance, rights, out);
+}
 bool device_memory_enable_backend(void*, u64 instance) { return platform::device_memory_enable(instance); }
 bool device_dma_start_backend(void*, u64 instance) { return platform::device_dma_start(instance); }
 bool device_dma_stop_backend(void*, u64 instance) { return platform::device_dma_stop(instance); }
@@ -135,6 +138,9 @@ i64 device_bootstrap_claim(device_output& out) {
     // executable name, environment, or an untrusted self-reported role.
     auto bootstrap_backend = device_backend;
     bootstrap_backend.authorized = device_bootstrap_authorized;
+    // store.grant checks the sealed caller and existing owner before inspect
+    // may pause firmware DMA. Repeated claims cannot reset an active grant.
+    bootstrap_backend.inspect = device_bootstrap_inspect_backend;
     const device_grant_input grant{files_pid, XOS_BLOCK_VIRTIO_INSTANCE,
         device_right_query | device_right_mmio | device_right_dma, 0};
     return device_store.grant(bootstrap_backend, files_pid, grant, out);

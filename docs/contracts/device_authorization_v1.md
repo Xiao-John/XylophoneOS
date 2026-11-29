@@ -203,7 +203,7 @@ Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capabilit
 用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
 只读观察器核对该完成状态，同时禁用并读回 Bus Master Enable，然后才归还页。
 依据 [VirtIO 1.2 §2.4.1 / §2.4.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)：
-设备报告 reset 完成后不得继续访问队列。该观察器只服务回收证明，不在内核驱动协议、
+设备报告 reset 完成后不得继续访问队列。该观察器服务回收证明和 §10 首次 DMA 门禁，不在内核驱动协议、
 填写 ring、收发帧或执行 reset。PCIe Transactions Pending 清零本身**不是** posted-write
 普适排空证明，当前没有采用该判据。其他设备请求 DMA 返回 NO_DEVICE。
 每个受支持设备保留一个有界 observer 映射，最多 16 个，不计作用户 DMA 页泄漏。
@@ -239,6 +239,19 @@ operation 12 `BOOTSTRAP_CLAIM` 是 v1 的追加操作。`object_token/input_addr
 可认领设备，非零构建固定授予 QUERY | MMIO | DMA。普通进程与 supervisor 返回
 DENIED；无配置的真实 Files 返回 NO_DEVICE。单 owner、资源配额、代际、失败回滚、
 退出撤销和 DMA quarantine 均复用原 store，不引入旁路。
+
+该认领使用专用 bootstrap inspect；store 完成主体、现有 owner 和容量检查后才调用。
+普通 GRANT 仍拒绝已有 BME/MSI/MSI-X 活动。bootstrap 仅对上述块设备 ID、固定权利
+且 MSI/MSI-X 已关闭的设备先预留 pending observer，再屏蔽 INTx、清 BME 并读回。
+grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，在任何 feature/status
+初始化之前申请新 DMA。内核第一次启用 DMA 时独立核对 status=0 和 BME/MEM 的成功
+读回，之后才解除 pending。PCI 暂停不等同于 reset，不释放固件的 queue/buffer。
+
+首次硬件写入后的检查/映射失败、未完成 reset 的 CLOSE，以及 disable 读回/unmap
+失败都保留占用或隔离记录；后续任何权利组合的授予都不能覆盖该记录。重复 owner
+在 inspect 前返回 BUSY，不触碰已有 grant 的 PCI command 或状态字。
+该内部交接不增加 wire 字段、operation 或 syscall；固件早期 DMA 的适用边界与
+本轮 QEMU/SeaBIOS 队列的 E820 保留证明见块后端契约及工作记录 `0dc058db`。
 
 C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入

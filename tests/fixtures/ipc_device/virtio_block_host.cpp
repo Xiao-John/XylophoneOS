@@ -29,7 +29,7 @@ struct model {
     u16 maximum_queue = 16, completions = 0;
     u64 time = 1000, physical = 0x400000;
     unsigned claims = 0, allocations = 0, closes = 0, resets = 0, quarantines = 0, requests = 0, flushes = 0;
-    bool claimed = false, closed = false, reject_features = false, refuse_reset = false;
+    bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
     completion next = completion::good;
 
@@ -139,7 +139,7 @@ struct model {
             const auto& request = *static_cast<const device_dma_input*>(input);
             require(bytes == sizeof(request) && request.length == vb::dma_bytes && request.alignment == 4096 &&
                     request.direction == device_dma_direction::bidirectional, "bounded bidirectional DMA request");
-            require(m.resets && m.get(20, 1) == 11, "reset and FEATURES_OK precede DMA setup");
+            require(m.resets && m.get(20, 1) == 0, "observed reset zero precedes DMA activation and negotiation");
             ++m.allocations; m.reset_seen_before_dma = true;
             out->address = reinterpret_cast<u64>(m.memory); out->length = vb::dma_bytes;
             out->offset = m.physical + (m.malformed_dma ? 1 : 0); return 0;
@@ -170,7 +170,7 @@ struct model {
         else if (offset == 12) { require(m.accepted_select <= 1, "feature selector bound"); m.accepted[m.accepted_select] = value; }
         else if (offset == 20 && value == 0) {
             ++m.resets;
-            if (m.refuse_reset && m.requests) return;
+            if (m.refuse_initial_reset || (m.refuse_reset && m.requests)) return;
             m.put(20, 1, 0); m.put(28, 2, 0); m.put(24, 2, m.maximum_queue); m.completions = 0;
             return;
         } else if (offset == 20 && value == 11 && m.reject_features) value = 3;
@@ -182,6 +182,7 @@ struct model {
 
 void success_paths() {
     model m; vb::driver driver; u8 buffer[4096]{};
+    m.put(20, 1, 15); m.put(28, 2, 1); // Firmware's old enabled queue.
     require(driver.open(m.transport()) == 0 && driver.sectors() == 128 && !driver.read_only(), "modern open");
     require(driver.open(m.transport()) == device_busy, "duplicate open rejected");
     require(driver.read(3, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 3 * 512, sizeof(buffer)), "read through real ring");
@@ -201,7 +202,7 @@ void success_paths() {
             "normal close proves reset before DMA release");
 }
 void reject_profiles() {
-    for (unsigned scenario = 0; scenario < 11; ++scenario) {
+    for (unsigned scenario = 0; scenario < 12; ++scenario) {
         model m; vb::driver driver;
         if (scenario == 0) m.high_features = 0;
         if (scenario == 1) m.low_features &= ~(1u << 9);
@@ -214,8 +215,11 @@ void reject_profiles() {
         if (scenario == 8) m.configuration[0x40 / 4 + 2] = 0xfffffff0;
         if (scenario == 9) m.deny_claim = true;
         if (scenario == 10) m.malformed_dma = true;
+        if (scenario == 11) { m.refuse_initial_reset = true; m.put(20, 1, 15); m.put(28, 2, 1); }
         require(driver.open(m.transport()) != 0 && !driver.ready() && !m.requests, "unsupported or malformed profile rejected");
         require(m.closes == (scenario == 9 ? 0u : 1u), "failed initialization revokes its grant");
+        if (scenario == 11) require(!m.allocations && m.quarantines == 1,
+                                    "firmware reset refusal never activates DMA and remains quarantined");
     }
     model legacy; vb::driver driver;
     legacy.configuration[0] = 0x10011af4;
@@ -292,5 +296,5 @@ int main(int argc, char** argv) {
     }
     success_paths(); reject_profiles(); bad_completions();
     fatfs_backend(false, false);
-    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=13 queue_wrap=65536 completion_faults=9 timeout_profiles=2\n", assertions);
+    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=14 queue_wrap=65536 completion_faults=9 timeout_profiles=2\n", assertions);
 }

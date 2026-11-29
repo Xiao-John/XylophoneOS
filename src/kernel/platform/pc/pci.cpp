@@ -56,7 +56,7 @@ void* map_bar_range(const bar& b,u32 offset,u32 length){
 
 namespace xos::platform {
 namespace {
-struct reset_observer { u64 instance; volatile u8* status; };
+struct reset_observer { u64 instance; volatile u8* status; bool bootstrap_pending; };
 reset_observer reset_observers[device_max_grants];
 pci::function device_function(u64 instance) {
     const u32 bdf = static_cast<u32>(instance - 1);
@@ -89,16 +89,19 @@ bool exclusive_irq(pci::function owner, u8 irq) {
     }
     return true;
 }
-bool observe_supported_reset(u64 instance, pci::function function, const device_grants::description& resources) {
+bool observe_supported_reset(u64 instance, pci::function function,
+                             const device_grants::description& resources, reset_observer* reserved) {
     const u32 identity = resources.configuration[0];
     const u16 product = static_cast<u16>(identity >> 16);
     if (static_cast<u16>(identity) != 0x1af4 ||
         (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042)) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
     // device-generation identity and must never authorize a cached pointer.
-    for (const auto& observer : reset_observers) if (observer.instance == instance) return false;
-    reset_observer* available = nullptr;
-    for (auto& observer : reset_observers) if (!observer.instance && !available) available = &observer;
+    reset_observer* available = reserved;
+    if (!reserved) {
+        for (const auto& observer : reset_observers) if (observer.instance == instance) return false;
+        for (auto& observer : reset_observers) if (!observer.instance && !available) available = &observer;
+    }
     if (!available || !(pci::read16(function, 6) & 0x10)) return false;
     u32 offset = resources.configuration[0x34 / 4] & 0xff;
     for (u32 count = 0; offset && count < 48; ++count) {
@@ -115,15 +118,13 @@ bool observe_supported_reset(u64 instance, pci::function function, const device_
                 static_cast<u64>(available - reset_observers) * page_size;
             if (map_pci_device_page(address, physical & ~(page_size - 1)) != memory_result::none) return false;
             auto* status = reinterpret_cast<volatile u8*>(address + (physical & (page_size - 1)));
-            *available = {instance, status}; return true;
+            *available = {instance, status, reserved != nullptr}; return true;
         }
         offset = (header >> 8) & 0xff;
     }
     return false;
 }
-}
-
-i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
+i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bool bootstrap) {
     out = {};
     const auto function = device_function(instance);
     const u32 identity = pci::read32(function, 0);
@@ -136,11 +137,32 @@ i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
     const bool block = device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
         (product == 0x1001 || product == 0x1042);
     if ((device_class != 2 && !block) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
-    if (pci::read16(function, 4) & 4) return device_busy;
+    if (bootstrap && (!block || rights != (device_right_query | device_right_mmio | device_right_dma)))
+        return device_denied;
+    // An unresolved reset or failed unmap also excludes a later MMIO-only
+    // grant. Its old observer cannot be erased by changing requested rights.
+    for (const auto& observer : reset_observers) if (observer.instance == instance) return device_no_device;
+    const u16 command = pci::read16(function, 4);
+    if (!bootstrap && (command & 4)) return device_busy;
     const u16 msi = capability(function, 5), msix = capability(function, 0x11);
     if (msi > 0xe8 || msix > 0xf4) return device_io;
     if ((msi && (pci::read16(function, msi + 2) & 1)) ||
         (msix && (pci::read16(function, msix + 2) & 0x8000))) return device_busy;
+    reset_observer* reserved = nullptr;
+    if (bootstrap) {
+        // Reserve before the first hardware write. Any later inspection or
+        // readback failure keeps this tombstone, even if no MMIO observer
+        // could be mapped; ordinary grants cannot bypass the reset gate.
+        for (auto& observer : reset_observers) if (!observer.instance && !reserved) reserved = &observer;
+        if (!reserved) return device_resources;
+        *reserved = {instance, nullptr, true};
+        // Only the initial Files identity can reach this path, after the
+        // grant store has excluded another owner. Pausing bus mastering is
+        // not reset completion; user space must reset before first DMA.
+        pci::write16(function, 4, static_cast<u16>((command & ~4u) | 0x400));
+        const u16 paused = pci::read16(function, 4);
+        if (paused == 0xffff || (paused & 4) || !(paused & 0x400)) return device_io;
+    }
     bool mmio = false;
     for (u8 index = 0; index < 6; ++index) {
         pci::bar bar{};
@@ -167,8 +189,16 @@ i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
         out.configuration[msi / 4 + 1] = 0;
         if ((pci::read16(function, msi + 2) & 0x80) && msi <= 0xf4) out.configuration[msi / 4 + 2] = 0;
     }
-    if ((rights & device_right_dma) && !observe_supported_reset(instance, function, out)) return device_no_device;
+    if ((rights & device_right_dma) && !observe_supported_reset(instance, function, out, reserved))
+        return device_no_device;
     return 0;
+}
+}
+i64 device_inspect(u64 instance, u64 rights, device_grants::description& out) {
+    return inspect_device(instance, rights, out, false);
+}
+i64 device_bootstrap_inspect(u64 instance, u64 rights, device_grants::description& out) {
+    return inspect_device(instance, rights, out, true);
 }
 bool device_memory_enable(u64 instance) {
     const auto function = device_function(instance);
@@ -179,9 +209,14 @@ bool device_memory_enable(u64 instance) {
 }
 bool device_dma_start(u64 instance) {
     const auto function = device_function(instance);
+    reset_observer* observed = nullptr;
+    for (auto& observer : reset_observers) if (observer.instance == instance) observed = &observer;
+    if (!observed || !observed->status || (observed->bootstrap_pending && *observed->status != 0)) return false;
     pci::write16(function, 4, static_cast<u16>(pci::read16(function, 4) | 6));
     const u16 command = pci::read16(function, 4);
-    return command != 0xffff && (command & 6) == 6;
+    if (command == 0xffff || (command & 6) != 6) return false;
+    observed->bootstrap_pending = false;
+    return true;
 }
 bool device_dma_stop(u64 instance) {
     const auto function = device_function(instance);
@@ -191,13 +226,21 @@ bool device_dma_stop(u64 instance) {
     // The user driver performs reset; this narrow lifecycle observer only
     // reads its completion. BME/PCIe Transactions Pending alone is not proof.
     for (const auto& observer : reset_observers)
-        if (observer.instance == instance) return *observer.status == 0;
+        if (observer.instance == instance) return observer.status && *observer.status == 0;
     return false;
 }
 void device_disable(u64 instance) {
     const auto function = device_function(instance);
+    bool unresolved_bootstrap = false;
+    // Read while memory decoding is still enabled. A failed bootstrap reset
+    // must remain unavailable even when no new DMA object was allocated.
+    for (const auto& observer : reset_observers) if (observer.instance == instance)
+        unresolved_bootstrap = !observer.status || (observer.bootstrap_pending && *observer.status != 0);
     pci::write16(function, 4, static_cast<u16>((pci::read16(function, 4) & ~6u) | 0x400));
+    const u16 disabled = pci::read16(function, 4);
+    if (disabled == 0xffff || (disabled & 6) || !(disabled & 0x400)) return;
     for (auto& observer : reset_observers) if (observer.instance == instance) {
+        if (unresolved_bootstrap) return; // retain the observer as a quarantine record
         const u64 address = reinterpret_cast<u64>(observer.status) & ~(page_size - 1);
         // A failed unmap remains occupied and prevents future admission. No
         // caller can obtain a fresh grant backed by this old observer.

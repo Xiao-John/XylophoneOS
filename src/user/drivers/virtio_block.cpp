@@ -117,6 +117,17 @@ i64 driver::open(const transport& io) {
     result = discover();
     if (result) return fail(result);
     if (!reset()) return fail(device_unknown);
+    // Firmware may have left an enabled queue. The kernel admits the sealed
+    // bootstrap grant with bus mastering disabled, and permits its first DMA
+    // activation only while the independently observed device status is zero.
+    // Keep that proof visible until allocation has completed; negotiate and
+    // publish our queue only afterwards.
+    const device_dma_input input{dma_bytes, 4096, device_dma_direction::bidirectional, 0};
+    result = control(device_operation::dma_alloc, grant_, &input, sizeof(input), &out);
+    if (result) return fail(result);
+    if (!out.address || (out.address & 4095) || (out.offset & 4095) || out.length != dma_bytes ||
+        out.offset > ~u64{0} - dma_bytes) return fail(device_io);
+    dma_ = reinterpret_cast<u8*>(out.address); dma_physical_ = out.offset;
     store(common_, 20, 1, 1);
     store(common_, 20, 1, 3);
     store(common_, 0, 4, 1);
@@ -155,12 +166,6 @@ i64 driver::open(const transport& io) {
     if (notification & 1 || notification > notify_.length || 2 > notify_.length - notification)
         return fail(device_invalid);
     notify_offset_ = static_cast<u32>(notification);
-    const device_dma_input input{dma_bytes, 4096, device_dma_direction::bidirectional, 0};
-    result = control(device_operation::dma_alloc, grant_, &input, sizeof(input), &out);
-    if (result) return fail(result);
-    if (!out.address || (out.address & 4095) || (out.offset & 4095) || out.length != dma_bytes ||
-        out.offset > ~u64{0} - dma_bytes) return fail(device_io);
-    dma_ = reinterpret_cast<u8*>(out.address); dma_physical_ = out.offset;
     for (u32 index = 0; index < dma_bytes; ++index) dma_[index] = 0;
     *reinterpret_cast<u16*>(dma_ + available_offset) = 1; // VIRTQ_AVAIL_F_NO_INTERRUPT
     available_ = used_ = 0;

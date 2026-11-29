@@ -7,6 +7,7 @@ struct description { resource bars[6]; u32 configuration[64]; u8 irq; bool irq_a
 }
 namespace xos::platform {
 i64 device_inspect(u64 instance, u64 rights, device_grants::description& out);
+i64 device_bootstrap_inspect(u64 instance, u64 rights, device_grants::description& out);
 bool device_memory_enable(u64 instance);
 bool device_dma_start(u64 instance);
 bool device_dma_stop(u64 instance);

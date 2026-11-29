@@ -35,8 +35,36 @@ NO_DEVICE。输出缓冲在任何副作用前验证与 pin，沿用 64 字节请
 
 授权复用现有单 owner / generation / quota / revoke 表。重复占用返回 BUSY，
 未能停止的旧生命周期保持 quarantine 并拒绝重新授予。exit、exec、故障和关闭
-使用同一撤销路径。新增内核代码只负责主体认证、只读资源描述、可撤销 MMIO、
+使用同一撤销路径。新增内核代码只负责主体认证、封存设备交接、只读资源描述、可撤销 MMIO、
 固定 DMA 页及停止证据观察；不处理请求类型或 Virtio 队列。
+
+### 固件状态的两阶段交接
+
+普通 GRANT 继续拒绝已启用 BME 或 MSI/MSI-X 的设备。只有上述封存初始 Files 的
+BOOTSTRAP_CLAIM 使用独立检查回调，并且 store 先核对主体、现有 owner 和 grant 容量，
+随后才允许碰硬件。因此重复认领不会暂停、重置或改变已活跃的 grant。
+
+该回调仅接收上述两个块设备 ID、固定 QUERY | MMIO | DMA 权利及原本关闭的
+MSI/MSI-X。第一次 PCI command 写入前先预留 `bootstrap_pending` observer 记录；
+再屏蔽 INTx、清 BME 并读回，随后检查 BAR 和安装只读 reset observer。暂停 BME
+不是 reset 完成，也不释放或重用固件的 queue/buffer。任何后续检查、映射或读回失败
+都保留占用记录，普通 QUERY/MMIO-only 授予也不能绕过该记录。
+
+用户驱动通过 MMIO 写 status=0 并等待实际读回 0；紧接着在 ACKNOWLEDGE、DRIVER、
+feature 或 queue 修改之前申请新 DMA 对象。第一次 DMA 启用必须由内核 observer
+再次读到 status=0，并成功读回 PCI BME/MEM enable 才清除 pending。status=15/11
+等非零值、缺少 observer、启用读回失败都拒绝启动。后续 DMA_ALLOC 沿用原生命周期。
+尚未申请新 DMA 就关闭失败初始化，也不能删除未完成 reset 的 pending 记录。
+disable 只有确认 BME/MEM 已关闭、INTx 已屏蔽且 observer 可安全释放时才移除记录；
+失败读回或 unmap 失败均继续拒绝新 owner。此变化没有新 syscall、operation 或 wire 字段。
+
+这不是任意固件 DMA 的早期退役方案：`memory_init` 早于 Files，且不会回收固件
+保留 RAM。本轮 QEMU/SeaBIOS 实测旧 queue 位于 E820 type 2 的
+`[0x1ffdd000, 0x20000000)`，恰在 type 1 RAM 上界之外；desc/avail/used 分别位于
+`0x1ffdd000/0x1ffde000/0x1ffdf000`，索引均为 0，256 个 descriptor 的
+address/length/flags 均为 0，没有活动 buffer。因此该 profile 的旧 queue 不会被
+分配器提前重用。若其他固件把尚活跃 DMA 的队列或 buffer 留在可分配 RAM 中，
+必须另有分配器启用前的隔离或可靠保留证明，不能用 Files 的晚期接管声称已支持。
 
 ## 支持的设备 profile
 
@@ -51,7 +79,7 @@ NO_DEVICE。输出缓冲在任何副作用前验证与 pin，沿用 64 字节请
 | 传输 | PCI type 0，4 GiB 以下且不与固件 RAM 重叠的完整页隔离 memory BAR；不用 legacy I/O port transport |
 | capabilities | 各一个 common、notify、ISR、device configuration；检查链循环、对齐、长度与 BAR 范围 |
 | 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供必须为 512 |
-| 初始化 | reset→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
+| 初始化 | reset 完成→首次 DMA 申请→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
 | 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
 | 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
 | DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
@@ -98,7 +126,9 @@ python3 tests/ipc_device_host.py
 范围、描述符方向、真实 FLUSH 结构、65536 次索引回绕、used id/length/index/status
 错误、deadline 与 reset 拒绝。ASan/UBSan 检查与 guest 资格分别记录。
 PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现代块 ID、RAM 冲突、
-未绑定 INTx 屏蔽与 reset observer。它们不构成真实硬件或云平台证明。
+未绑定 INTx 屏蔽、reset observer、两阶段接管、非零 status 拒绝首次 DMA、重复 owner
+无副作用，以及暂停/启用/禁用读回失败和 observer 映射失败的隔离。它们不构成
+真实硬件或云平台证明；实测固件队列边界见工作记录 `0dc058db`。
 
 在具有仓库工具链的环境中：
 

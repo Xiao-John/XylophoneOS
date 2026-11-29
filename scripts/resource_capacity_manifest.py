@@ -9,6 +9,9 @@ def resource_capacity_manifest_entry():
     values = {name: int(value) for name, value in re.findall(r'^#\s*define\s+(XOS_\w+)\s+(\d+)\s*$', source, re.M)}
     fd = values['XOS_DESCRIPTOR_CAPACITY']
     return {'version': 1, 'processes': values['XOS_PROCESS_CAPACITY'],
+            'kernel_limits_query': {'syscall': 21, 'mode': 1, 'version': 1, 'bytes': 64,
+                                    'scope': 'system_ceilings_and_caller_owned_usage',
+                                    'authority_or_reservation': False},
             'system_threads': values['XOS_SYSTEM_THREAD_CAPACITY'],
             'thread_profile': {'syscall': 52, 'configure_mode': 1, 'request_bytes': 24,
                               'legacy_limit': 4, 'maximum': values['XOS_CONFIGURABLE_THREAD_CAPACITY'],

@@ -629,3 +629,11 @@ replacement authenticates and preserves the terminal pair and independent
 READY/ACK pair through the existing four-channel sys60 entry. The complete
 ownership, compatibility and qualification boundary is in
 [dynamic_terminal_controller.md](contracts/dynamic_terminal_controller.md).
+
+## 运行内核的容量查询
+
+`sdk::query_resource_limits` 与 glibc `<xos/resource.h>` 的
+`xos_query_resource_limits` 通过 sys21 mode 1 读取运行内核的资源上限及自身
+PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程树和服务预算检查。
+64 字节请求/回包、旧内核识别和失败保持输出规则见
+[容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。

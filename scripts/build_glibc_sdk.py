@@ -38,6 +38,7 @@ def inputs():
     paths.extend(ROOT / 'scripts' / name for name in SDK_SCRIPTS)
     paths.extend(terminal_inputs())
     paths.append(ROOT / 'src/shared/include/xos/resource_capacity.h')
+    paths.append(ROOT / 'src/shared/include/xos/resource_limits.h')
     return {str(p.relative_to(ROOT)): sha(p) for p in sorted(set(paths))}
 
 

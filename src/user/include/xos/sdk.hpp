@@ -194,6 +194,21 @@ inline process_stats stats() {
     (void)syscall(sys_process_stats, reinterpret_cast<u64>(&result));
     return result;
 }
+inline i64 query_resource_limits(resource_limits& output) {
+    resource_limits request{};
+    request.version = XOS_RESOURCE_LIMITS_VERSION;
+    request.size = sizeof(request);
+    const i64 result = syscall(sys_process_stats, reinterpret_cast<u64>(&request), process_stats_limits);
+    if (!result) {
+        // Historical sys21 ignored its unused arguments for supervisors. Its
+        // 16-byte response must never be mistaken for this explicit extension.
+        if (request.version != XOS_RESOURCE_LIMITS_VERSION || request.size != sizeof(request) ||
+            request.reserved || !request.pid || !request.image_generation || !request.processes ||
+            !request.system_threads || !request.process_threads) return process_error_invalid;
+        output = request;
+    }
+    return result;
+}
 inline i64 transfer_pipes(u64 child, process_pipe_transfer& request) {
     return syscall(sys_process_stdio, child, process_pipe_transfer_mode,
                    reinterpret_cast<u64>(&request));

@@ -6147,6 +6147,35 @@ void* process_syscall(interrupt_frame* frame) {
         break;
     }
     case sys_process_stats: {
+        if (second == process_stats_limits) {
+            // Read only the request header; the remaining fields are output.
+            // In particular, a caller cannot select another process by PID.
+            thread_header header{};
+            if (third || !user_range_ok(first, sizeof(header), false)) break;
+            copy_from_user(&header, first, sizeof(header));
+            if (header.version != XOS_RESOURCE_LIMITS_VERSION ||
+                header.size != sizeof(resource_limits) || header.reserved ||
+                !user_range_ok(first, sizeof(resource_limits), true)) break;
+            resource_limits status{};
+            status.version = XOS_RESOURCE_LIMITS_VERSION;
+            status.size = sizeof(status);
+            status.processes = process_capacity;
+            status.system_threads = system_thread_capacity;
+            status.completions = completion_capacity;
+            status.process_threads = current->threads_enabled ? current->thread_limit : 1;
+            status.process_pages = process_max_pages;
+            status.owned_pages = current->user_pages;
+            for (const auto& thread : threads)
+                if (thread.process == current && thread.state != thread_state::free) ++status.owned_threads;
+            if (current->threads_enabled) status.flags |= XOS_RESOURCE_THREADS_ENABLED;
+            if (current->threads_prepared) status.flags |= XOS_RESOURCE_THREADS_FIXED;
+            if (current->closing) status.flags |= XOS_RESOURCE_CLOSING;
+            status.pid = current->pid;
+            status.image_generation = current->image_generation;
+            copy_to_user(first, &status, sizeof(status)); result = 0;
+            break;
+        }
+        if (second != 0) break;
         if (!current->supervisor) { result = process_error_denied; break; }
         if (!user_range_ok(first, sizeof(process_stats), true)) { break; }
         process_stats status{memory_status().free_pages, task_total, 0, 0};

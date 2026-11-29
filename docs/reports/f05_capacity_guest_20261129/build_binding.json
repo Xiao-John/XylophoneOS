@@ -1,0 +1,46 @@
+{
+  "production_local_commit": "e02f0803e778680d545b90d91b17c278571e5357",
+  "production_tree": "e5d7002425282e240fd0cd42ad5bfce3b108287e",
+  "public_commit_mapping": "root integration records the public API commit/tree mapping; this local qualification is not silently rebound",
+  "base_system_build_id": "f1a86ea0e71f918b",
+  "guest_system_build_id": "011fddd20d76ca60",
+  "commands": [
+    [
+      "python3",
+      "scripts/build.py",
+      "--output-dir",
+      "build/f05_system"
+    ],
+    [
+      "python3",
+      "scripts/build_task_capacity_probe.py",
+      "--sdk",
+      "build/f05_system/sdk",
+      "--output",
+      "build/f05_probe"
+    ],
+    [
+      "python3",
+      "scripts/build.py",
+      "--output-dir",
+      "build/f05_probe_system",
+      "--dynamic-terminal-supervisor",
+      "build/f05_probe"
+    ],
+    [
+      "python3",
+      "tests/task_capacity_guest.py",
+      "--system",
+      "build/f05_probe_system",
+      "--output",
+      "build/f05_guest_20261129"
+    ]
+  ],
+  "runtime": "SDK container, common-parent worktree mount with real Git worktree metadata; QEMU TCG, single CPU, 512 MiB; XOS_QMP_TRANSPORT=pipe",
+  "not_run": [
+    "physical_hardware",
+    "SMP",
+    "expanded_glibc_pthread_guest",
+    "long_term_stress"
+  ]
+}

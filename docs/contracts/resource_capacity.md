@@ -53,6 +53,32 @@ supervisor `ps` 与 channel guest 调用方按 `128 * XOS_PROCESS_CAPACITY` 静�
 输出缓冲，不在内核或用户栈上分配整张表。旧客户端仍可用原 ABI，但应处理缓冲
 容量不足的现有错误，不把部分列表当成完整结果。
 
+## sys21 mode 1：运行内核容量查询
+
+`sys_process_stats(&snapshot, 1, 0)` 返回版本 1、64 字节的
+`xos_resource_limits`；共享 C 头为 `xos/resource_limits.h`。调用前设置
+`version=1`、`size=64`、`reserved=0`，其余字段是输出，不接受目标 PID。
+native 使用 `sdk::query_resource_limits`；glibc 使用 `<xos/resource.h>` 的
+`xos_query_resource_limits`。两个包装器均在错误时保留输出，glibc 包装器不改 errno。
+
+查询对普通进程开放，但只返回系统进程、全局线程和完成记录的**声明上限**，以及
+调用者自己的 PID、映像代次、线程准入上限、线程记录数、用户页数和状态标志。
+不返回其他进程、系统剩余额度或任意目标的状态，不授予创建权限、不预留资源。
+进程未启用线程时 `process_threads=1`；启用后的有效上限包含主线程、reserved
+和尚待回收的结果。`flags` 的 1/2/4 分别表示已启用线程、首次 worker 预留后配置
+固定、进程关闭中。进程树累计预算仍从 sys87 mode 5 查询并继续限制准入。
+
+该结果来自运行内核，不把独立 SDK 的编译默认值冒充当前系统值。格式、保留位、
+第三参数或输出地址错误返回 `process_error_invalid`，输出保持原样；使用现有
+COW copyout 预备/发布机制。sys21 mode 0 继续是 supervisor 专用的原 16 字节
+`process_stats`，不改布局和权限。旧内核可能对 supervisor 忽略非零 mode，两个
+包装器还校验完整响应头和非零身份，拒绝把旧 16 字节回包误认作新能力。
+
+PID/TID 的既有单调不复用规则继续有效：槽释放后新对象得到新身份，达到有符号
+64 位返回值边界后拒绝，不能绕回旧身份。新 host 检查直接复用生产查找、分配、
+回收与查询分支；客体探针按查询所得上限填满实际运行进程，验证三次超限拒绝不
+改变进程/完成记录/可用页、回收一个槽后的旧 PID 拒绝，以及全部退出后的精确余额。
+
 ## sys52 mode 1：显式线程预算
 
 调用形式是 `sys_thread_profile(&request, 1, 0)`。24 字节请求为：

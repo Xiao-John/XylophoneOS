@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import tempfile
 
 from xypm_format import canonical, load_json, require, sha_file, verify_package
 from xypm_ghcr_catalog import load_catalog
@@ -52,11 +53,19 @@ def layout(directory, file, release_repository, source=None):
 
 
 def oras(*args, capture=False):
-    return subprocess.run(['oras', *args], check=True, capture_output=capture).stdout
+    return subprocess.run(['oras', *args], check=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def anonymous(*args):
+    with tempfile.NamedTemporaryFile() as configuration:
+        configuration.write(b'{"auths":{}}')
+        configuration.flush()
+        return oras(*args, '--registry-config', configuration.name, capture=True)
 
 
 def anonymous_manifest(ref):
-    return oras('manifest', 'fetch', '--registry-config', '/dev/null', ref, capture=True)
+    return anonymous('manifest', 'fetch', ref)
 
 
 def stage(args):
@@ -79,8 +88,7 @@ def stage(args):
         require(re.fullmatch(r'[0-9][0-9A-Za-z.-]{0,58}', item['upstream_version']), 'unsupported GHCR version')
         ref = f'{item["upstream_version"]}-r{item["revision"]}-glibc-four-ports-v1'
         candidates[port] = (file, checked['sha256'], ref)
-        oras('repo', 'tags', '--registry-config', '/dev/null',
-             f'ghcr.io/{args.owner}/xypm-{port}', capture=True)
+        anonymous('repo', 'tags', f'ghcr.io/{args.owner}/xypm-{port}')
 
     for port, (file, xpk_sha, ref) in candidates.items():
         directory = args.output / (port + '.oci')

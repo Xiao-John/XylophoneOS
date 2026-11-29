@@ -50,6 +50,7 @@ private:
     void seed(const QString &path, bool folder, const QString &text = {});
 };
 
+class DesktopItemDelegate;
 class FileSurface;
 class ContextMenu;
 class QLineEdit;
@@ -108,6 +109,7 @@ private:
     QStringList m_selectionBase;
     QString m_pressedSelection;
     bool m_selecting = false;
+    DesktopItemDelegate *m_desktopDelegate = nullptr;
     QPointer<QLineEdit> m_renameEditor;
 };
 

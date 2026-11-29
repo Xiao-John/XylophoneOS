@@ -5,6 +5,8 @@
 #include "docker.h"
 #include "contextmenu.h"
 #include <QApplication>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QContextMenuEvent>
 #include <QJsonDocument>
 #include <QLineEdit>
@@ -27,6 +29,36 @@ int main(int argc,char **argv){
     QApplication app(argc,argv);app.setStyle("Fusion");
     QFontDatabase::addApplicationFont("build/qt_enabled/qt_source/src/3rdparty/wasm/DejaVuSans.ttf");
     app.setFont(QFont("DejaVu Sans",10));
+    {
+        FileStore store;
+        FileSurface view(&store,nullptr);
+        view.desktop=true;view.directory=store.desktopPath();view.setViewMode(QListView::IconMode);
+        view.resize(480,240);view.show();view.refreshDesktop();
+        for (int side : {32,52,72}) {
+            view.setDesktopIconSize(side);QCoreApplication::processEvents();
+            auto *entry=view.item(0);const auto index=view.model()->index(0,0);
+            const auto cell=view.visualItemRect(entry);
+            const auto render=[&](QStyle::State state) {
+                QImage image(view.viewport()->size(),QImage::Format_ARGB32_Premultiplied);image.fill(Qt::transparent);
+                QPainter paint(&image);QStyleOptionViewItem option;option.rect=cell;option.state=state;
+                view.itemDelegate()->paint(&paint,option,index);return image;
+            };
+            auto idle=render(QStyle::State_HasFocus|QStyle::State_MouseOver);
+            auto selected=render(QStyle::State_Selected);
+            view.beginRename(entry->data(FileIdRole).toString());
+            auto *editor=view.viewport()->findChild<QLineEdit *>();check(editor,"desktop inline editor exists");
+            const QRect caption=editor->geometry();
+            const QPoint padding(caption.left()+2,caption.center().y());
+            check(idle.pixelColor(padding).alpha()==0,"focused or hovered caption padding is transparent");
+            check(selected.pixelColor(padding).alpha()>0,"editor overlaps the selection behind the filename");
+            check(qAbs(cell.center().x()-caption.center().x())<=1 && editor->alignment().testFlag(Qt::AlignHCenter),
+                  "desktop editor shares caption center at each icon size");
+            auto editing=render(QStyle::State_Selected);
+            for(int y=caption.top();y<=caption.bottom();++y)for(int x=caption.left();x<=caption.right();++x)
+                check(editing.pixelColor(x,y).alpha()==0,"original caption is hidden beneath editor");
+            QTest::keyClick(editor,Qt::Key_Return);QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        }
+    }
     {
         QWidget host;host.resize(800,600);host.show();QTest::qWait(20);
         ContextMenu menu(&host);QSignalSpy triggered(&menu,&ContextMenu::actionTriggered);

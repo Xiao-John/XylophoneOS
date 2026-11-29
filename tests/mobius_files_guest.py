@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -24,6 +24,8 @@ def main():
     parser.add_argument('--iso', type=Path, default=ROOT / 'build/xos-install.iso')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/mobius_files_v1/guest')
     parser.add_argument('--context-menu-only', action='store_true')
+    parser.add_argument('--desktop-caption-only', action='store_true',
+                        help='Check the first desktop icon on a newly seeded work disk')
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -136,6 +138,38 @@ def main():
         time.sleep(2)
         baseline=snapshot('01-desktop')
         assert baseline.size==(800,600)
+        if args.desktop_caption_only:
+            # Keep the pointer outside the sampled cell, including when it has focus.
+            cell=(0,24,100,132)
+            move(200,140)
+            idle=snapshot('caption-idle').crop(cell)
+            click(50,55)
+            move(200,140)
+            selected=snapshot('caption-selected').crop(cell)
+            delta=ImageChops.difference(selected,idle)
+            bands=[]
+            for y in range(delta.height):
+                if delta.crop((0,y,delta.width,y+1)).getbbox():
+                    if bands and bands[-1][1]==y: bands[-1][1]+=1
+                    else: bands.append([y,y+1])
+            assert len(bands)==2, ('expected separate icon and caption highlights',bands)
+            top,bottom=bands[1]
+            left,_,right,_=delta.crop((0,top,delta.width,bottom)).getbbox()
+            right_click(50,55)
+            click(125,55+6+55+8+4*31+15)  # Rename in the file menu
+            editing=snapshot('caption-renaming').crop(cell)
+            # White fill and blue border belong to the editor. Text alone
+            # cannot span both edges of the former selection highlight.
+            editor=ImageChops.difference(editing,selected).getbbox()
+            assert editor and max(abs(a-b) for a,b in zip(editor,(left,top,right,bottom)))<=2, (editor,(left,top,right,bottom))
+            qmp('human-monitor-command',{'command-line':'sendkey ret'})
+            click(210,145)
+            cleared=snapshot('caption-cleared').crop(cell)
+            assert not ImageChops.difference(cleared,idle).getbbox(), 'deselect left a highlight behind'
+            (out/'result.json').write_text(json.dumps({'result':'PASS','selection_bands':bands,
+                'caption_bounds':[left,top,right,bottom],'editor_bounds':editor},indent=2))
+            print('PASS: desktop caption geometry and selection in QEMU',flush=True)
+            return
         click(316,570)
         expect('[mobius-file] directory=/Users/Developer')
         snapshot('02-file-home')

@@ -67,7 +67,7 @@ Background::Background(QWidget *parent)
     desktop->setDesktopIconSize(52);
     desktop->setMovement(QListView::Static);desktop->setWrapping(true);
     desktop->setFrameShape(QFrame::NoFrame);
-    desktop->setStyleSheet("QListWidget{background:transparent;color:white;border:0;} QListWidget::item:selected{background:rgba(80,130,220,130);border-radius:6px;}");
+    desktop->setStyleSheet("QListWidget{background:transparent;color:white;border:0;}");
     desktop->activated=[this](const QString &id){m_applicationManager->fileActions()->open(id);};
     desktop->context=[this,desktop](const QString &id,const QStringList &selection,const QPoint &global){
         m_applicationManager->fileActions()->menu(QStringLiteral("desktop"),id,desktop->directory,global,selection,

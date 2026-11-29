@@ -24,6 +24,7 @@
 #include <QMimeData>
 #include <QRubberBand>
 #include <QItemSelectionModel>
+#include <QStyledItemDelegate>
 #ifdef __XOS__
 #include "../../editor/safe_file.hpp"
 extern "C" long long xos_file_drag_begin(QWindow*,const char*,unsigned);
@@ -36,6 +37,47 @@ namespace {
 bool within(const QString &path, const QString &base) { return path == base || path.startsWith(base + '/'); }
 QString parentPath(const QString &path) { return path.left(path.lastIndexOf('/')); }
 }
+
+// Desktop labels and their inline editors occupy the same viewport rectangle.
+class DesktopItemDelegate final : public QStyledItemDelegate {
+public:
+    explicit DesktopItemDelegate(FileSurface *view) : QStyledItemDelegate(view), view(view) {}
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override {
+        return view->gridSize();
+    }
+    QRect iconRect(const QRect &cell) const {
+        const QSize icon = view->iconSize();
+        return QRect(cell.x() + (cell.width() - icon.width()) / 2, cell.y() + 4,
+                     icon.width(), icon.height());
+    }
+    QRect captionRect(const QRect &cell) const {
+        const int top = iconRect(cell).bottom() + 5;
+        return QRect(cell.x() + 2, top, cell.width() - 4, view->fontMetrics().height() + 8);
+    }
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &index) const override {
+        const QRect icon = iconRect(o.rect), caption = captionRect(o.rect);
+        const bool editing = editingIndex == index;
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        p->setFont(view->font());
+        if (o.state & QStyle::State_Selected) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(QColor(80, 130, 220, 130));
+            p->drawRoundedRect(icon.adjusted(-3, -3, 3, 3), 6, 6);
+            if (!editing) p->drawRoundedRect(caption, 6, 6);
+        }
+        qvariant_cast<QIcon>(index.data(Qt::DecorationRole)).paint(p, icon);
+        if (!editing) {
+            p->setPen(Qt::white);
+            p->drawText(caption, Qt::AlignCenter, view->fontMetrics().elidedText(
+                index.data().toString(), Qt::ElideRight, caption.width() - 6));
+        }
+        p->restore();
+    }
+    QPersistentModelIndex editingIndex;
+private:
+    FileSurface *view;
+};
 
 QIcon mobiusFileIcon(const QString &name)
 {
@@ -455,6 +497,10 @@ void FileSurface::refreshDesktop() {
 }
 void FileSurface::setDesktopIconSize(int iconSize) {
     if (!desktop) return;
+    if (!m_desktopDelegate) {
+        m_desktopDelegate = new DesktopItemDelegate(this);
+        setItemDelegate(m_desktopDelegate);
+    }
     iconSize = qBound(24, iconSize, 128);
     setIconSize(QSize(iconSize, iconSize));
     setGridSize(QSize(iconSize + 48, iconSize + 48));
@@ -471,21 +517,32 @@ void FileSurface::beginRename(const QString &id) {
     const QRect itemRect = visualItemRect(entryItem);
     QRect editRect = itemRect;
     if (!desktop) editRect = QRect(itemRect.left() + 5, itemRect.bottom() - 34, itemRect.width() - 10, 32);
-    else editRect = QRect(itemRect.left() + 3, itemRect.bottom() - 34, itemRect.width() - 6, 30);
+    else if (m_desktopDelegate) editRect = m_desktopDelegate->captionRect(itemRect);
     auto *edit = new QLineEdit(viewport());
     m_renameEditor = edit;
     edit->setText(m_store->entry(id).value("name").toString());
     edit->selectAll();
     edit->setStyleSheet("QLineEdit{background:#FFFFFF;color:#303030;border:2px solid #168BFF;border-radius:8px;padding:2px 7px;}");
-    edit->setGeometry(editRect.intersected(viewport()->rect()));
+    if (desktop && m_desktopDelegate) {
+        m_desktopDelegate->editingIndex = indexFromItem(entryItem);
+        edit->setFont(font());
+        edit->setAlignment(Qt::AlignCenter);
+        edit->setStyleSheet("QLineEdit{background:white;color:#303030;border:1px solid #168BFF;border-radius:6px;padding:0;}");
+        viewport()->update(itemRect);
+    }
+    // The viewport already clips its children. Intersecting here would shift
+    // the text center for a partially visible icon.
+    edit->setGeometry(editRect);
     edit->raise(); edit->show(); edit->setFocus(Qt::OtherFocusReason);
     auto finish = [this, edit, id] {
-        if (!edit) return;
+        if (m_renameEditor != edit) return;
+        m_renameEditor = nullptr;
+        if (m_desktopDelegate) m_desktopDelegate->editingIndex = QPersistentModelIndex();
         const QString name = edit->text().trimmed();
         if (!name.isEmpty() && name != m_store->entry(id).value("name").toString() && !m_store->renameEntry(id, name))
             QMessageBox::warning(this, "Rename failed", "The name is invalid or already in use.");
         edit->deleteLater();
-        if (m_renameEditor == edit) m_renameEditor = nullptr;
+        viewport()->update();
     };
     connect(edit, &QLineEdit::editingFinished, this, finish);
     connect(edit, &QLineEdit::returnPressed, edit, &QLineEdit::clearFocus);

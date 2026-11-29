@@ -1,0 +1,36 @@
+[install]
+xsh> maint-run /usr/bin/xypm install /package.xpk --sha256 c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb
+xypm: install thirdparty.lua committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xsh> exec-file /usr/bin/lua /usr/share/lua/samples/hello.lua
+Lua 5.4
+fib(10)=55
+squares=1,4,9,16,25
+fmt=xos/42/3.50
+[wait] pid=12 kind=exited code=0
+[files] sync=ok
+[recover]
+xsh> exec-file /usr/bin/xypm info thirdparty.lua
+id: thirdparty.lua
+version: 5.4.9
+revision: 0
+sha256: c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=10 kind=exited code=0
+xsh> exec-file /usr/bin/lua /usr/share/lua/samples/hello.lua
+Lua 5.4
+fib(10)=55
+squares=1,4,9,16,25
+fmt=xos/42/3.50
+[wait] pid=11 kind=exited code=0
+xsh> maint-run /usr/bin/xypm remove thirdparty.lua
+xypm: remove thirdparty.lua committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+[files] sync=ok
+[removed]
+xsh> exec-file /usr/bin/xypm info thirdparty.lua
+xypm: package not installed
+[wait] pid=10 kind=exited code=1
+[files] sync=ok

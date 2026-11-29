@@ -33,6 +33,7 @@ def file_sha256(path):
 
 
 def main():
+    from xypm_ghcr_catalog import header, load_catalog
     global BUILD
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
@@ -43,6 +44,7 @@ def main():
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
                         help="seal DHCP lease authority and application egress into an isolated installation")
+    parser.add_argument("--xypm-ghcr-catalog", type=Path, help="seal approved GHCR package pins into Xsh")
     parser.add_argument("--net-static-profile", type=Path,
                         help="seal a static resolver and NIC selection into the installed system")
     parser.add_argument("--quiet-demos-on-launch", action="store_true",
@@ -126,6 +128,9 @@ def main():
     if args.net_dns_probe and (BUILD == ROOT / "build" or args.pumpkin_anchored_probe or
                                args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
         parser.error("--net-dns-probe requires an isolated output and the Xsh supervisor")
+    catalog = load_catalog(args.xypm_ghcr_catalog) if args.xypm_ghcr_catalog else None
+    if catalog and not args.net_static_profile:
+        parser.error("--xypm-ghcr-catalog requires --net-static-profile")
     if args.net_static_profile and (BUILD == ROOT / "build" or args.net_dns_probe or
                                     args.pumpkin_anchored_probe or args.terminal_supervisor_probe or
                                     args.ncurses_supervisor_probe):
@@ -290,6 +295,7 @@ def main():
                                       **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
                                       **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
                                       **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
+                                      **({"xypm_ghcr_catalog": catalog} if catalog else {}),
                                       "virtio_gpu": gpu_config,
                                       "network_service": network_configuration(ROOT, args.net_dns_probe, net_static_profile, net_dhcp_profile)}, sort_keys=True).encode())
     build_id = source_digest[:16]
@@ -305,6 +311,8 @@ def main():
         commands.append(command)
         subprocess.run(command, check=True)
 
+    if catalog:
+        (BUILD / "xypm_ghcr_catalog.hpp").write_text(header(catalog))
     user_artifacts = build_users(ROOT, BUILD, nasm, run, build_id, args.terminal_supervisor_probe,
                                  args.ncurses_supervisor_probe,
                                  glibc_files_death_probe=args.glibc_files_death_probe,
@@ -327,7 +335,7 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
-                                 boot_image_probe=args.capacity_probe)
+                                 boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog))
     if terminal_report is not None:
         verify_native_payload(terminal_report, BUILD / "sdk")
         if bind_supervisor(args.dynamic_terminal_supervisor, ROOT)[1] != terminal_metadata["dynamic_terminal_probe"]:

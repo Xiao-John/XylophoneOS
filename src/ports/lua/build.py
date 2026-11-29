@@ -71,14 +71,15 @@ def build(port, lock, out, output):
         raise SystemExit("ports/lua: source archive hash differs from source_lock.json")
     sys.path.insert(0, str(HERE.parents[2] / "scripts"))
     from xos_app import tree_receipt
-    sdk_tree_sha256 = tree_receipt(sdk)[0]
+    sdk_tree_sha256 = None if os.environ.get("XOS_GLIBC_PROFILE") else tree_receipt(sdk)[0]
     profile_name = port["package"]["target_profile"].replace("-", "_") + ".json"
     profile_path = HERE.parents[2] / "config/package" / profile_name
-    if profile_path.is_file():
+    if not os.environ.get("XOS_GLIBC_PROFILE") and profile_path.is_file():
         registered = json.loads(profile_path.read_text()).get("sdk_tree_sha256", [])
         if sdk_tree_sha256 not in registered and os.environ.get("XOS_SDK_UNREGISTERED_OK") != "1":
             raise SystemExit("ports/lua: SDK tree is not registered for the target profile")
-    for name in ("manifest.json", "user.ld", "crt0_posix.o"):
+    profile_path_arg = os.environ.get("XOS_GLIBC_PROFILE")
+    for name in (() if profile_path_arg else ("manifest.json", "user.ld", "crt0_posix.o")):
         if not (sdk / name).is_file():
             raise SystemExit(f"ports/lua: SDK is missing {name}")
 
@@ -110,6 +111,14 @@ def build(port, lock, out, output):
             str(sdk / "lib/libc.a"), str(sdk / "lib/libm.a"), libgcc,
             "-Wl,--end-group"]
 
+    if profile_path_arg:
+        from port_glibc import GlibcPort
+        glibc = GlibcPort(sdk, Path(profile_path_arg), work, cc)
+        cflags += glibc.flags
+        link = glibc.start + glibc.end
+    else:
+        glibc = None
+
     objects = []
     for name in LIB_SOURCES:
         target = work / (Path(name).stem + ".o")
@@ -138,12 +147,15 @@ def build(port, lock, out, output):
     (share / "samples").mkdir()
     shutil.copyfile(HERE / "samples/hello.lua", share / "samples/hello.lua")
 
+    revision = int(os.environ.get("XOS_PACKAGE_REVISION", "0"))
+    if not 0 <= revision <= 0xffffffff:
+        raise ValueError("package revision out of range")
     package = port["package"]["id"]
     license_dir = tree / f"usr/share/licenses/{package}"
     license_dir.mkdir(parents=True)
     shutil.copyfile(source / "doc/readme.html", license_dir / "readme.html")
 
-    if tree_receipt(sdk)[0] != sdk_tree_sha256:
+    if not glibc and tree_receipt(sdk)[0] != sdk_tree_sha256:
         raise SystemExit("ports/lua: SDK changed during build")
 
     provenance = {
@@ -167,13 +179,20 @@ def build(port, lock, out, output):
             "strip": "x86_64-elf-objcopy --strip-all lua",
         },
     }
+    if glibc:
+        glibc.check()
+        provenance["build"].update(runtime_family="glibc",
+                                   target_profile=glibc.profile["id"],
+                                   sdk_manifest_sha256=glibc.profile["sdk_binding"]["sdk_manifest_sha256"],
+                                   sdk_tree_sha256=glibc.binding["sdk_tree_sha256"],
+                                   approach="static cross compile with the bound glibc SDK")
     (share / "source.json").write_text(json.dumps(provenance, indent=2) + "\n")
 
     receipt = {
         "format_version": 1,
         "package_id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
+        "revision": revision,
         "status": "cross_built_guest_not_run",
         "recipe_sha256": sha256(HERE / "build.py"),
         "sdk": provenance["build"],
@@ -202,8 +221,8 @@ def build(port, lock, out, output):
         "format_version": 1,
         "id": package,
         "upstream_version": lock["version"],
-        "revision": 0,
-        "target_profile": port["package"]["target_profile"],
+        "revision": revision,
+        "target_profile": glibc.profile["id"] if glibc else port["package"]["target_profile"],
         "required_features": ["stdio", "heap", "file_io"],
         "runtime_dependencies": [],
         "files": files,

@@ -1,0 +1,28 @@
+xsh> xypm --install jq
+XYP_GHCR_TOKEN_OK
+XYP_GHCR_VERIFIED path=/.xypm-1040000000/package.xpk sha256=996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f
+[wait] pid=9 kind=exited code=0
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xypm: installed jq
+xsh> xypm --install lua
+XYP_GHCR_TOKEN_OK
+XYP_GHCR_VERIFIED path=/.xypm-125390000000/package.xpk sha256=c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb
+[wait] pid=15 kind=exited code=0
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xypm: installed lua
+xsh> xypm --install lz4
+XYP_GHCR_TOKEN_OK
+XYP_GHCR_VERIFIED path=/.xypm-208220000000/package.xpk sha256=9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580
+[wait] pid=20 kind=exited code=0
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xypm: installed lz4
+xsh> xypm --install zstd
+XYP_GHCR_TOKEN_OK
+XYP_GHCR_VERIFIED path=/.xypm-275490000000/package.xpk sha256=769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54
+[wait] pid=25 kind=exited code=0
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xypm: installed zstd

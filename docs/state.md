@@ -1,5 +1,14 @@
 # XOS 当前状态（全局快照）
 
+## 2026-11-29 · xypm 的 GHCR 发版与频道发现
+
+CI 从锁定输入重建并发布 jq、Lua、lz4、zstd 的 `r5` 到各自的 Public GHCR 仓库。
+四包在候选镜像按名安装和断网冷启动通过。频道提升后，提升前构建的同一 ISO 运行
+`xypm --install zstd` 安装 `1.5.7-r5`，并通过冷启动数据库和摘要核对。整合
+`f2e51629` 的 IPC/Net2 更新后重新构建，通过同一版本的独立客体复跑。
+[发版手册](releases/xypm_ghcr_release.md) ·
+[CI 与主线复跑证据](reports/xypm_ghcr_ci_release_20261129/README.md)
+
 ## 2026-11-29 · Daybreak 七项安全修复验收完成
 
 [PR #471](https://github.com/Xiao-John/XylophoneOS/pull/471)、

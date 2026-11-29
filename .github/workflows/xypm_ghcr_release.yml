@@ -1,0 +1,126 @@
+name: XYPm public GHCR release
+on:
+  push:
+    tags: ['xypm-release-r*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xypm-public-ghcr-release
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Prepare checksum-locked sources and toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build
+      - name: Build the matching glibc SDK, packages, and installer
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^xypm-release-r([1-9][0-9]{0,8})$ ]]
+          revision="${BASH_REMATCH[1]}"
+          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+            set -euo pipefail
+            cd /work
+            export XOS_RELEASE_REVISION="$1"
+            export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
+            python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build
+          ' xypm-build "$revision"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: xypm-ghcr-candidate
+          path: ghcr-build/candidate/
+          if-no-files-found: error
+
+  publish:
+    needs: candidate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1
+        with:
+          version: '1.3.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: xypm-ghcr-candidate
+          path: candidate
+      - name: Validate the candidate and prepare the acceptance toolchain
+        run: |
+          set -euo pipefail
+          (cd candidate && sha256sum --strict -c SHA256SUMS)
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build
+      - name: Stage immutable candidates in the independent public repositories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          python3 scripts/release_xypm_ghcr.py stage --bundle candidate --output ghcr-stage \
+            --owner "${GITHUB_REPOSITORY_OWNER,,}" --source-url "https://github.com/$GITHUB_REPOSITORY" \
+            --ca-generation 20261129
+      - name: Prequalify all packages and build the deployed channel image
+        run: |
+          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+            set -euo pipefail
+            cd /work
+            export XOS_LWIP_SOURCE_ARCHIVE=/work/candidate/lwip.tar.xz
+            for config in catalog stable; do
+              python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch \
+                --net-static-profile ghcr-stage/network.json --xypm-ghcr-catalog "ghcr-stage/$config.json"
+            done
+            sha256sum build/ghcr-system-stable/xos-install.iso > deployed-iso.sha256
+            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-catalog/xos-install.iso \
+              --catalog ghcr-stage/catalog.json --profile candidate/profile.json \
+              --xypm candidate/xypm.elf --ca candidate/ca.bin --output candidate-evidence
+          '
+      - name: Promote the tested versions and their profile channel
+        run: |
+          python3 scripts/release_xypm_ghcr.py promote --bundle candidate --output ghcr-stage \
+            --report candidate-evidence/report.json --image build/ghcr-system-catalog/xos-install.iso
+      - name: Install the promoted zstd from the unchanged deployed image
+        run: |
+          sha256sum -c deployed-iso.sha256
+          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+            set -euo pipefail
+            cd /work
+            python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-stable/xos-install.iso \
+              --catalog ghcr-stage/stable.json --expected ghcr-stage/catalog.json \
+              --package zstd --profile candidate/profile.json --xypm candidate/xypm.elf \
+              --ca candidate/ca.bin --output stable-evidence
+          '
+          sha256sum -c deployed-iso.sha256
+      - name: Preserve the release pins and guest results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: xypm-ghcr-release-evidence
+          path: |
+            ghcr-stage/catalog.json
+            ghcr-stage/stable.json
+            ghcr-stage/versions.json
+            candidate-evidence/
+            stable-evidence/
+            deployed-iso.sha256

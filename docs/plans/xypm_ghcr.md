@@ -64,3 +64,5 @@ exec-file /usr/bin/xypm info PACKAGE_ID
 有 `--download-sha256` 时只验证下载并从客体盘导出核对。测试端口构建只针对受控服务。
 
 [真实公开 GHCR 客体验收记录](../reports/xypm_ghcr_guest_20261128/README.md)。
+
+[按包名安装与 CI 发版](../releases/xypm_ghcr_release.md)。

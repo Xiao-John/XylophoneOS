@@ -66,7 +66,7 @@ try:
   if a.backend=='virtio':assert b'[display] backend=virtio-gpu-2d' in bytes(g.output) and b'backend=vbe fallback=1' not in bytes(g.output),'virtio backend not selected'
   send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.2);base=resources(g);service, compositor = start_graphics(g);with_service=resources(g);report['baseline']=base;report['with_service']=with_service
   def start(background=False):
-   b=len(g.output);send_bytes(g,(b'spawn-file' if background else b'exec-file')+b' /bin/aurora.elf\r');g.expect(b'BROWSER_READY',start=b,timeout=90);pump(g,.3);return b
+   b=len(g.output);send_bytes(g,(b'interactium-run --background' if background else b'interactium-run')+b' /bin/aurora.elf\r');g.expect(b'BROWSER_READY',start=b,timeout=90);pump(g,.3);return b
   def finish(b):
    stroke('esc');g.expect(b'kind=exited code=0',start=b,timeout=30);g.expect_supervisor(start=b);assert resources(g)==with_service
   b=start()

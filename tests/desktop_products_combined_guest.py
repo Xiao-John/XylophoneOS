@@ -42,7 +42,7 @@ def run_quick(image, disk, output):
         graphics = start_graphics(guest)
         active = resources(guest)
         begin = len(guest.output)
-        send_bytes(guest, f"exec-file {QUICK_PATH}\r".encode())
+        send_bytes(guest, f"interactium-run {QUICK_PATH}\r".encode())
         guest.expect(b"[qpa-frame]", start=begin, timeout=90)
         scanout = output / "quick.ppm"
         frame = wait_for_scanout(guest, scanout, quick_pixels)

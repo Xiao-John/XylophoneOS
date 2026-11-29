@@ -43,7 +43,7 @@ def run_case(args, child, paths, desktop, browser):
             pump(guest, 1.5)
             baseline = resources(guest)
             start = len(guest.output)
-            send_bytes(guest, b'exec-driver /bin/session.elf\r')
+            send_bytes(guest, b'interactium-session /bin/session.elf\r')
             guest.expect(b'DESKTOP_RESUMED Application closed.', start=start, timeout=45)
             guest.expect_supervisor(start=start, timeout=45)
             serial = bytes(guest.output)[start:]

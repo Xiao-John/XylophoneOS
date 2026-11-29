@@ -36,6 +36,7 @@ class protocol_dispatcher {
     u64 owner_ = 0;
     session_token session_{};
     u64 last_sequence_ = 0;
+    bool launch_activation_ = true;
     pending_frame frame_{};
 
     bool session_matches(const wire_header& header) const;
@@ -48,11 +49,12 @@ class protocol_dispatcher {
 public:
     protocol_dispatcher(service& service, u64 authenticated_owner)
         : service_(&service), owner_(authenticated_owner) {}
-    void bind(service& service, u64 authenticated_owner) {
+    void bind(service& service, u64 authenticated_owner, bool launch_activation = true) {
         service_ = &service;
         owner_ = authenticated_owner;
         session_ = {};
         last_sequence_ = 0;
+        launch_activation_ = launch_activation;
         frame_ = {};
     }
 

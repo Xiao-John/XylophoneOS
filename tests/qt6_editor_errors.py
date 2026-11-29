@@ -23,7 +23,7 @@ try:
   for mode,marker in [('readonly',b'Target is not writable'),('full',b'Cannot stage save')]:
    disk=tmp/(mode+'.img');create_fat32(disk,512);transfer(disk,'mkdir','/bin');transfer(disk,'import','/bin/notes.elf',a.payload);transfer(disk,'import','/LOCK.TXT',original);alter(disk,mode)
    g=Guest(a.image.resolve(),str(out.relative_to(ROOT/'build'))+'/'+mode,work_disk=disk);g.expect(b'xos64> ',timeout=40);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.3);service, compositor = start_graphics(g);base=resources(g)
-   b=len(g.output);send_bytes(g,b'spawn-file /bin/notes.elf /LOCK.TXT\r');g.expect(b'QT_EDITOR_READY',start=b,timeout=90);pid=int(re.search(rb'\[loader\] started pid=(\d+)',bytes(g.output)[b:])[1])
+   b=len(g.output);send_bytes(g,b'interactium-run --background /bin/notes.elf /LOCK.TXT\r');g.expect(b'QT_EDITOR_READY',start=b,timeout=90);pid=int(re.search(rb'\[loader\] started pid=(\d+)',bytes(g.output)[b:])[1])
    def key(k,d):g.qmp('input-send-event',{'events':[{'type':'key','data':{'down':d,'key':{'type':'qcode','data':k}}}]})
    key('a',True);key('a',False);key('ctrl',True);key('s',True);key('s',False);key('ctrl',False);g.expect(marker,start=b,timeout=30);assert b'EDITOR_SAVE_OK' not in bytes(g.output)[b:]
    g.qmp('screendump',{'filename':str(out/(mode+'.ppm'))});from PIL import Image

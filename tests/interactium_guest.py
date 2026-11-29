@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "scripts")]
 from boot_smoke import Guest
 from task_smoke import send_bytes, pump
+from process_smoke import command, resources
 import boot_smoke
 from run_qemu import qemu_command as original_qemu_command
 from make_work_disk import create_fat32
@@ -87,6 +88,7 @@ def main():
         send_bytes(guest, b"demo quiet\r\n")
         guest.expect(b"[sup] demo tasks stopped", start=start, timeout=15)
         guest.expect(b"xsh> ", start=start, timeout=15)
+        command(guest, "audio stop", b"xsh> ")
 
         start = len(guest.output)
         send_bytes(guest, b"interactium-start\r\n")
@@ -96,16 +98,38 @@ def main():
         service_match = re.search(rb"\[interactium-start\] pid=(\d+)", service_output)
         assert service_match is not None, service_output.decode("utf-8", "replace")
         service_pid = int(service_match.group(1))
+        service_resources = resources(guest)
+
+        start = len(guest.output)
+        send_bytes(guest, b"exec ic_client\r\n")
+        guest.expect(b"xsh: program exited with status 21", start=start, timeout=15)
+        guest.expect(b"xsh> ", start=start, timeout=15)
+        assert b"INTERACTIUM_CLIENT_PASS" not in guest.output[start:]
+        assert resources(guest) == service_resources
+
+        for entry in ("spawn ic_client prehello", "interactium-run --background ic_client prehello"):
+            idle_begin = len(guest.output)
+            opened = command(guest, entry, b"INTERACTIUM_PREHELLO_OPENED channels=4", timeout=15)
+            idle = int(re.search(rb"\[loader\] started pid=(\d+)", opened)[1])
+            start = len(guest.output)
+            send_bytes(guest, b"interactium-run ic_client\r\n")
+            guest.expect(b"INTERACTIUM_CLIENT_PASS", start=start, timeout=20)
+            guest.expect(b"xsh> ", start=start, timeout=20)
+            completed = command(guest, f"wait {idle}", b"kind=exited code=0", timeout=15)
+            assert b"INTERACTIUM_PREHELLO_RECLAIMED channels=4" in guest.output[idle_begin:]
+            assert b"kind=exited code=0" in completed
+            assert resources(guest) == service_resources
 
         for _ in range(2):
             start = len(guest.output)
-            send_bytes(guest, b"exec ic_client\r\n")
+            send_bytes(guest, b"interactium-run ic_client\r\n")
             guest.expect(b"INTERACTIUM_CLIENT_PASS", start=start, timeout=20)
             guest.expect(b"xsh> ", start=start, timeout=20)
         start = len(guest.output)
         send_bytes(guest, f"kill {service_pid}\r\n".encode())
         guest.expect(b"kill: accepted", start=start, timeout=15)
         guest.expect(b"xsh> ", start=start, timeout=15)
+        command(guest, f"wait {service_pid}", b"kind=killed")
         start = len(guest.output)
         send_bytes(guest, b"exec ic_client\r\n")
         guest.expect(b"xsh: program exited with status 20", start=start, timeout=15)

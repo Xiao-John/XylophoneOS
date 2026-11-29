@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import boot_smoke
 from dash_glibc_preview_guest import bind_preview
-from graphics_guest import start_graphics, stop_graphics
+from graphics_guest import start_graphics, stop_graphics, ungranted_gui
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from task_smoke import pump, send_bytes
@@ -94,7 +94,7 @@ def main():
               "first_frame_timeout_seconds": args.first_frame_timeout}
     try:
         operations = [("mkdir", "/bin"), ("import", "/bin/quick.elf", args.payload.resolve())]
-        launch = "exec-file /bin/quick.elf"
+        launch = "interactium-run /bin/quick.elf"
         if args.system_manifest:
             system = json.loads(args.system_manifest.read_text())
             artifacts = system["artifacts"]
@@ -138,8 +138,8 @@ def main():
             assert digest(dash_elf) == dash["sha256"]
             operations.extend([("mkdir", "/usr"), ("mkdir", "/usr/bin"),
                                ("import", "/usr/bin/dash", dash_elf)])
-            launch = "dash -c /bin/quick.elf"
-            report.update(launcher="dash", dash_elf_sha256=dash["sha256"],
+            launch = "interactium-run /bin/quick.elf"
+            report.update(launcher="xsh_explicit_with_dash_refusal", dash_elf_sha256=dash["sha256"],
                           dash_manifest_sha256=digest(args.dash_manifest), dash_sdk_manifest_sha256=sdk_sha)
         with tempfile.TemporaryDirectory(prefix="xos_qt_quick_") as temp:
             disk = Path(temp) / "work.img"
@@ -177,6 +177,10 @@ def main():
                     report["baseline"] = resources(guest)
                     display, compositor = start_graphics(guest)
                     report["with_graphics"] = resources(guest)
+                    if args.dash_manifest:
+                        ungranted_gui(guest, "dash -c /bin/quick.elf")
+                        assert resources(guest) == report["with_graphics"]
+                        report["ordinary_dash_admission"] = "denied_without_control"
                     begin = len(guest.output)
                     launched_at = time.monotonic_ns()
                     send_bytes(guest, launch.encode() + b"\r")

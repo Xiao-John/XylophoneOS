@@ -129,7 +129,7 @@ def main():
             active = resources(guest)
             start = len(guest.output)
             mode = 'text-range-live' if args.case in ('edit', 'no-edit') else 'text-range-live-refusal'
-            send_bytes(guest, f'exec-driver /bin/session.elf /synthetic.txt {mode} --text\r'.encode())
+            send_bytes(guest, f'interactium-session /bin/session.elf /synthetic.txt {mode} --text\r'.encode())
             guest.expect(b'QT_EDITOR_READY', start=start, timeout=120)
             guest.expect(b'SSG_TEST_OWNER_DOCUMENT', start=start, timeout=30)
             guest.expect(b'SSG_NOTES_EDIT_INJECTION_READY', start=start, timeout=120)

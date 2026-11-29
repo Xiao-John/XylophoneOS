@@ -44,8 +44,8 @@ def scanout(guest, path, light):
     raise AssertionError(f"Mobius {path.stem} did not reach scanout")
 
 
-MOBIUS_LAUNCHERS = (("preview", "exec-file /usr/bin/mobius.elf"),
-                   ("session", "exec-driver /usr/bin/mobius-session.elf"))
+MOBIUS_LAUNCHERS = (("preview", "interactium-run /usr/bin/mobius.elf"),
+                   ("session", "interactium-session /usr/bin/mobius-session.elf"))
 
 
 def run_mobius(image, disk, output, report, launchers=MOBIUS_LAUNCHERS):
@@ -66,6 +66,18 @@ def run_mobius(image, disk, output, report, launchers=MOBIUS_LAUNCHERS):
             begin = len(guest.output)
             started = time.monotonic()
             send_bytes(guest, entry.encode() + b"\r")
+            if launcher == "dash":
+                # Ordinary Dash has no private desktop-management channel.
+                # Its ordinary exec cannot carry a grant across image changes.
+                guest.expect_supervisor(start=begin, timeout=90)
+                refused = bytes(guest.output)[begin:]
+                assert b"XOS QPA: Interactium connect/hello failed" in refused
+                assert b"DESKTOP_READY" not in refused and b"[qpa-frame]" not in refused
+                assert re.search(rb"\[wait\] pid=\d+ kind=(exited|faulted)\b", refused)
+                assert resources(guest) == report["with_graphics"]
+                report["launches"].append({"launcher": launcher, "admission": "denied_without_control",
+                                           "after_payload": resources(guest)})
+                continue
             # The glibc parent reads the desktop through its bounded, polling file session.
             guest.expect(b"DESKTOP_READY", start=begin, timeout=360 if launcher == "session" else 90)
             ready_seconds = round(time.monotonic() - started, 3)

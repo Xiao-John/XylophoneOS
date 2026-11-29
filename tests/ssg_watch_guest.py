@@ -81,7 +81,7 @@ def main():
                     '--test-watch-browser' if browser_visible else '--test-watch-notes')
             if a.ordinary:
                 mode = '--notes-hidden'
-            cmd = ('exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt ' + mode +
+            cmd = ('interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt ' + mode +
                    ' --browser-text --notes-text --watch --watch-cycles 3 --watch-interval 4 --watch-duration 240 --watch-timeout 60\r')
             if a.case == 'stop':
                 cmd = cmd[:-1] + ' --test-watch-stop-control\r'

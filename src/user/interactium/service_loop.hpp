@@ -30,13 +30,19 @@ public:
         : dispatcher_(service, transport.authenticated_owner()), service_(&service), transport_(&transport) {}
     explicit service_loop(service& service) : dispatcher_(service, 0), service_(&service) {}
 
-    void bind(session_transport& transport) {
-        dispatcher_.bind(*service_, transport.authenticated_owner());
+    void bind(session_transport& transport, bool launch_activation = true) {
+        dispatcher_.bind(*service_, transport.authenticated_owner(), launch_activation);
         transport_ = &transport;
         closed_ = false;
         closing_ = false;
     }
     loop_result step();
+    void close() {
+        dispatcher_.transport_closed();
+        if (transport_ != nullptr) transport_->close();
+        closed_ = true;
+        closing_ = false;
+    }
     bool connected() const { return dispatcher_.connected(); }
 };
 

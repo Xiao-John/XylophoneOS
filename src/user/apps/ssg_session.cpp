@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Restricted session parent. The shell must explicitly delegate child-spawn.
+// Restricted non-GUI session parent. interactium-session grants child-spawn
+// and a private compositor control pair; neither is inherited by providers.
 #include <xos/sdk.hpp>
+#include <xos/interactium_control.hpp>
 #include <cstdio>
 #include <cstring>
 using namespace xos;
 static void close_pipe(u32 token){if(token)sdk::syscall(sys_pipe_close,token);}
 int main(int argc,char **argv){
+    interactium::desktop_controller controller;
+    if(controller.adopt_launcher()!=0){std::printf("SSG_SESSION admission=DENIED\n");return 5;}
     const char *document=argc>1?argv[1]:"/ssg.txt";
     const char *mode=argc>2?argv[2]:"scenario";
     u8 random[16]{};char instance[33]{};const char hex[]="0123456789abcdef";
@@ -26,10 +30,12 @@ int main(int argc,char **argv){
     const auto client=sdk::spawn_file_options(client_args[0],count,client_args,client_options);
     if(client<0){std::printf("SSG_SESSION consumer_spawn=FAIL code=%lld\n",(long long)client);close_pipe(request.read_token);close_pipe(request.write_token);close_pipe(response.read_token);close_pipe(response.write_token);return 2;}
     sdk::spawn_options provider_options{};provider_options.stdio[0]=request.read_token;provider_options.stdio[2]=response.write_token;
+    interactium::desktop_launch admission{controller};admission.install(provider_options);
     const char *provider_args[6]={browser?"/bin/browser.elf":"/bin/notes.elf",document,"--ssg-ipc-provider",instance};
     unsigned provider_count=4;if(text_scope)provider_args[provider_count++]="--ssg-ipc-text";
     if(local_probe)provider_args[provider_count++]="--ssg-probe";
     const auto provider=sdk::spawn_file_options(provider_args[0],provider_count,provider_args,provider_options);
+    admission.finish(provider);
     std::printf("SSG_SESSION parent=%llu provider=%lld consumer=%lld instance=%s text_scope=%s\n",(unsigned long long)sdk::pid(),(long long)provider,(long long)client,instance,text_scope?"explicit":"denied");
     close_pipe(request.read_token);close_pipe(request.write_token);close_pipe(response.read_token);close_pipe(response.write_token);
     process_status client_status{},provider_status{};

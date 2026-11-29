@@ -54,13 +54,13 @@ try:
   base=resources(g);service, compositor = start_graphics(g);with_service=resources(g)
   report['baseline']=base;report['with_service']=with_service
   def start(background=False,app='desktop',args=''):
-   b=len(g.output);send_bytes(g,('spawn-file' if background else 'exec-file').encode()+f' /bin/{app}.elf{args}\r'.encode());g.expect(b'STUDIO_READY' if app=='studio' else b'DESKTOP_READY',start=b,timeout=90);pump(g,.4);return b
+   b=len(g.output);send_bytes(g,('interactium-run --background' if background else 'interactium-run').encode()+f' /bin/{app}.elf{args}\r'.encode());g.expect(b'STUDIO_READY' if app=='studio' else b'DESKTOP_READY',start=b,timeout=90);pump(g,.4);return b
   def finish(b,app='desktop'):
    if app=='desktop':chord('ctrl','q')
    else:stroke('esc')
    g.expect(b'kind=exited code=0',start=b,timeout=30);g.expect_supervisor(start=b);assert resources(g)==with_service
   if a.case=='session':
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf\r');g.expect(b'DESKTOP_READY',start=b,timeout=90);pump(g,.4)
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf\r');g.expect(b'DESKTOP_READY',start=b,timeout=90);pump(g,.4)
    for name,id,ready in [('Notes',1,b'QT_EDITOR_READY'),('Browser',2,b'BROWSER_READY'),('SDK Studio',3,b'STUDIO_READY')]:
     if id==3:click('Apps',b'DESKTOP_PAGE index=1')
     sb=click(name,b'SESSION_APP_STARTED app='+str(id).encode())
@@ -100,7 +100,7 @@ try:
     b=start(True);pid=int(re.search(rb'\[loader\] started pid=(\d+)',bytes(g.output)[b:])[1]);command(g,f'kill {service}',b'kill: accepted');command(g,f'wait {pid}',b'kind=exited code=72');command(g,f'wait {service}',b'kind=killed');reap_compositor(g,compositor);assert resources(g)==base;mark('display_death_fails_closed_serial_survives')
     service, compositor = start_graphics(g);with_service=resources(g);b=start();finish(b);mark('desktop_after_service_restart')
   if a.legacy:
-   sb=len(g.output);send_bytes(g,b'exec-file /bin/legacy.elf\r');g.expect(b'QT_WIDGETS_READY',start=sb,timeout=90);pump(g,.3);shot('legacy-no-aurora');stroke('esc');g.expect(b'kind=exited code=0',start=sb);g.expect_supervisor(start=sb);assert resources(g)==with_service;mark('non_aurora_app_preserved')
+   sb=len(g.output);send_bytes(g,b'interactium-run /bin/legacy.elf\r');g.expect(b'QT_WIDGETS_READY',start=sb,timeout=90);pump(g,.3);shot('legacy-no-aurora');stroke('esc');g.expect(b'kind=exited code=0',start=sb);g.expect_supervisor(start=sb);assert resources(g)==with_service;mark('non_aurora_app_preserved')
   stop_graphics(g, service, compositor);assert resources(g)==base;command(g,'sync',b'[files] sync=ok');mark('service_stop_and_file_sync');report['status']='PASSED'
 except Exception as e:report['error']=str(e);raise
 finally:

@@ -22,6 +22,20 @@ static i64 reply_status(const u8* buffer) {
     return status.result;
 }
 
+static void trusted_click(service& model, i32 x, i32 y, session_token a, window_id aw,
+                          session_token b, window_id bw) {
+    display_event click{};
+    click.kind = 3; click.x = x; click.y = y;
+    (void)model.queue_input(click); // Release a previous simulated button first.
+    click.buttons = 1;
+    assert(model.queue_input(click));
+    click.buttons = 0;
+    (void)model.queue_input(click);
+    input_payload input{};
+    while (model.take_input(a, aw, input)) {}
+    while (model.take_input(b, bw, input)) {}
+}
+
 int main() {
     service service_model;
     const auto session_one = service_model.connect(11);
@@ -354,6 +368,9 @@ int main() {
         assert(event.kind == input_kind::key_press && event.code == 30);
 
         const auto focus_window_hidden = focus_service.create_window(focus_b, second);
+        assert(!focus_service.get_window(focus_window_hidden)->focused);
+        assert(!focus_service.focus_window(focus_b, focus_window_hidden));
+        trusted_click(focus_service, 330, 240, focus_a, focus_window_a, focus_b, focus_window_hidden);
         assert(focus_service.get_window(focus_window_hidden)->focused);
         assert(focus_service.configure_window(focus_b, focus_window_hidden,
                                               {0, 40, 50, 300, 200, 0, 0}));
@@ -364,6 +381,8 @@ int main() {
         assert(event.kind == input_kind::key_press);
 
         const auto focus_window_gone = focus_service.create_window(focus_b, second);
+        assert(!focus_service.get_window(focus_window_gone)->focused);
+        trusted_click(focus_service, 330, 240, focus_a, focus_window_a, focus_b, focus_window_gone);
         assert(focus_service.get_window(focus_window_gone)->focused);
         assert(focus_service.disconnect(focus_b));
         assert(focus_service.get_window(focus_window_a)->focused);
@@ -391,9 +410,13 @@ int main() {
         key.sequence = 1;
         input_payload event{};
 
-        // Focus change through the protocol.
+        // A background protocol request is denied; actual pointer activation
+        // changes focus without moving ownership of a previously pressed key.
+        assert(!release_service.focus_window(release_a, release_window_a));
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         assert(release_service.queue_input(key));
+        trusted_click(release_service, 330, 240, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_b, release_window_b));
         key.kind = 2;
         key.sequence = 2;
@@ -405,6 +428,7 @@ int main() {
         assert(!release_service.take_input(release_b, release_window_b, event));
 
         // Focus change through a click on the other window.
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         key.kind = 1;
         key.sequence = 3;
@@ -413,9 +437,10 @@ int main() {
         click.kind = 3;
         click.sequence = 4;
         click.buttons = 1;
-        click.x = 60;
-        click.y = 60;
+        click.x = 330;
+        click.y = 240;
         assert(release_service.queue_input(click));
+        assert(release_service.get_window(release_window_b)->focused);
         key.kind = 2;
         key.sequence = 5;
         assert(release_service.queue_input(key));
@@ -427,6 +452,7 @@ int main() {
             assert(event.kind == input_kind::pointer);   // never a stray release
 
         // The press window is destroyed while the key is held.
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         key.kind = 1;
         key.sequence = 6;

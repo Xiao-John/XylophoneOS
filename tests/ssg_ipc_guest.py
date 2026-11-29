@@ -62,7 +62,7 @@ try:
   service, compositor = start_graphics(g);active=resources(g)
   report['baseline_resources']=base;report['display_resources']=active
   if not a.only_browser:
-   start=len(g.output);line='exec-driver /bin/session.elf /ssg.txt scenario --text';report['guest_command']=line;send_bytes(g,(line+'\r').encode())
+   start=len(g.output);line='interactium-session /bin/session.elf /ssg.txt scenario --text';report['guest_command']=line;send_bytes(g,(line+'\r').encode())
    marker=g.expect_any((b'SSG_CONSUMER_HOLD_READ',b'SSG_CONSUMER_TRANSPORT',b'SSG_SESSION consumer_wait='),start=start,timeout=120)
    if marker!=b'SSG_CONSUMER_HOLD_READ':raise AssertionError('consumer failed before backpressure: '+marker.decode())
    g.expect(b'SSG_PIPE_BACKPRESSURE',start=start,timeout=20);stroke('left');g.expect(b'EDITOR_KEY',start=start,timeout=20)
@@ -103,7 +103,7 @@ try:
    assert resources(g)==active;mark('both_children_and_pipe_resources_reclaimed')
    # A later provider process must reject the exact reference from the first.
    b=len(g.output)
-   oldref=(f"exec-driver /bin/session.elf /ssg.txt ref-detail {instance} "
+   oldref=(f"interactium-session /bin/session.elf /ssg.txt ref-detail {instance} "
            f"{first['sourceEpoch']} {first['sceneVersion']} document {before_node['id']} --text")
    send_bytes(g,(oldref+'\r').encode())
    g.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=1',start=b,timeout=100);g.expect(b'QT_EDITOR_READY',start=b,timeout=60)
@@ -116,20 +116,20 @@ try:
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('actual_provider_restart_rejects_old_node_reference')
    # With no --text, the same real document is observable only as metadata.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt snapshot document\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt snapshot document\r')
    g.expect(b'SSG_SESSION consumer_wait=',start=b,timeout=100);g.expect(b'QT_EDITOR_READY',start=b,timeout=60)
    part=bytes(g.output)[b:];denied_frames=extract_frames(part);denied=json.loads(denied_frames[('RESP',1)])
    assert denied['status']=='OK' and any(n.get('role')=='document' and n.get('textStatus')=='NOT_AUTHORIZED' and 'text' not in n for n in denied['nodes'])
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    (out/'text-denied-response.json').write_bytes(denied_frames[('RESP',1)]);mark('text_scope_denied_by_default')
    # Exercise the ordinary CLI detail and diff modes within a single connection.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt detail document --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt detail document --text\r')
    g.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=0',start=b,timeout=100);g.expect(b'QT_EDITOR_READY',start=b,timeout=60)
    detail_frames=extract_frames(bytes(g.output)[b:]);detail=json.loads(detail_frames[('RESP',2)])
    assert detail['status']=='OK' and detail['node']['nativeName']=='document'
    (out/'cli-detail-response.json').write_bytes(detail_frames[('RESP',2)])
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt diff document 5 --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt diff document 5 --text\r')
    g.expect(b'SSG_WATCH_NEXT seconds=5',start=b,timeout=100);stroke('b');g.expect(b'EDITOR_CHANGE',start=b,timeout=20)
    g.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=0',start=b,timeout=60)
    diff_frames=extract_frames(bytes(g.output)[b:]);change=json.loads(diff_frames[('RESP',2)])
@@ -140,28 +140,28 @@ try:
    g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('standalone_cli_detail_and_diff')
    # A peer that closes after a partial frame must be rejected, not parsed.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt truncated --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt truncated --text\r')
    g.expect(b'SSG_PROVIDER_END',start=b,timeout=100);g.expect(b'SSG_CONSUMER_FAULT truncated_sent=1 result=EOF',start=b,timeout=60)
    assert b'reason=TRUNCATED' in bytes(g.output)[b:]
    g.expect(b'QT_EDITOR_READY',start=b,timeout=60);stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('truncated_frame_disconnect_and_cleanup')
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt oversize --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt oversize --text\r')
    g.expect(b'reason=LIMIT',start=b,timeout=100);g.expect(b'SSG_CONSUMER_FAULT oversized_header=1 result=EOF',start=b,timeout=60)
    g.expect(b'QT_EDITOR_READY',start=b,timeout=60);stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('oversized_frame_refused_and_cleanup')
    # No response eventually closes the consumer's own routes on a monotonic deadline.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt timeout --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt timeout --text\r')
    g.expect(b'SSG_CONSUMER_FAULT idle_result=TIMEOUT',start=b,timeout=100);g.expect(b'QT_EDITOR_READY',start=b,timeout=60)
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('consumer_timeout_disconnect_and_cleanup')
    # A live peer that sends only a frame prefix must not pin the provider forever.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /ssg.txt partial-timeout --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /ssg.txt partial-timeout --text\r')
    g.expect(b'reason=TIMEOUT',start=b,timeout=100)
    g.expect(b'SSG_CONSUMER_FAULT partial_sent=1 result=EOF',start=b,timeout=60);g.expect(b'QT_EDITOR_READY',start=b,timeout=60)
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('provider_partial_frame_timeout_and_cleanup')
   if a.browser:
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /web/ssg.html browser-scenario --browser --text\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /web/ssg.html browser-scenario --browser --text\r')
    g.expect(b'SSG_CONSUMER_WAIT_BROWSER_SCROLL',start=b,timeout=120);stroke('end')
    phase=g.expect_any((b'SSG_CONSUMER_WAIT_BROWSER_RETRY_SCROLL',b'SSG_CONSUMER_WAIT_BROWSER_RELOAD'),start=b,timeout=60)
    if phase==b'SSG_CONSUMER_WAIT_BROWSER_RETRY_SCROLL':stroke('home');g.expect(b'SSG_CONSUMER_WAIT_BROWSER_RELOAD',start=b,timeout=60)
@@ -193,7 +193,7 @@ try:
    assert re.search(rb'BROWSER_SCROLL value=[1-9]\d*',browser_output) and delta['status']=='OK' and delta['changed']
    assert replacement['status']=='SOURCE_REPLACED' and old_node['status']=='SOURCE_REPLACED' and visible_links['status']=='OK'
    assert resources(g)==active;mark('browser_real_fragment_scroll_reload_and_stale_epoch')
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /web/ssg.html snapshot --browser content\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /web/ssg.html snapshot --browser content\r')
    g.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=1',start=b,timeout=100);g.expect(b'BROWSER_READY',start=b,timeout=60)
    blocked=extract_frames(bytes(g.output)[b:]);blocked_scene=json.loads(blocked[('RESP',1)])
    assert blocked_scene['status']=='DENIED' and 'nodes' not in blocked_scene
@@ -201,7 +201,7 @@ try:
    stroke('esc');g.expect(b'SSG_SESSION provider_wait=',start=b,timeout=60);g.expect_supervisor(start=b,timeout=60);assert resources(g)==active
    mark('browser_text_scope_denied_by_default')
    # The legacy local probe cannot enable text for an unprivileged pipe.
-   b=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /web/ssg.html browser-guard --browser --local-probe\r')
+   b=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /web/ssg.html browser-guard --browser --local-probe\r')
    g.expect(b'SSG_CONSUMER_WAIT_BROWSER_GUARD',start=b,timeout=120)
    key('ctrl',True);stroke('i');key('ctrl',False);g.expect(b'SSG_BROWSER_PROBE DENIED',start=b,timeout=30)
    g.expect(b'SSG_CONSUMER_BROWSER_GUARD_DONE failures=0',start=b,timeout=60)
@@ -212,8 +212,8 @@ try:
    assert resources(g)==active;mark('browser_local_probe_cannot_expand_pipe_text_scope')
   if a.dash:
    b=len(g.output);send_bytes(g,b'exec-driver /bin/dash /ssg-dash.sh\r')
-   g.expect(b'SSG_SESSION consumer_spawn=FAIL code=-1',start=b,timeout=90);g.expect(b'SSG_DASH_STATUS:2',start=b,timeout=30)
-   g.expect_supervisor(start=b,timeout=30);assert resources(g)==active;mark('dash_without_spawn_delegation_denied')
+   g.expect(b'SSG_SESSION admission=DENIED',start=b,timeout=90);g.expect(b'SSG_DASH_STATUS:5',start=b,timeout=30)
+   g.expect_supervisor(start=b,timeout=30);assert resources(g)==active;mark('dash_without_private_desktop_control_denied')
   stop_graphics(g, service, compositor);assert resources(g)==base
   command(g,'sync',b'[files] sync=ok');report['final_resources']=resources(g);mark('display_and_guest_resource_baseline_restored')
   report['status']='PASSED_SCOPED'

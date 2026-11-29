@@ -88,7 +88,7 @@ def main():
                     return original_qmp(name, arguments)
                 guest.qmp = record_qmp
                 try:
-                    send_bytes(guest, b'exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt --test-watch-browser --browser-text --notes-text --watch --watch-cycles 3 --watch-interval 2 --watch-duration 240 --watch-timeout 60\r')
+                    send_bytes(guest, b'interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt --test-watch-browser --browser-text --notes-text --watch --watch-cycles 3 --watch-interval 2 --watch-duration 240 --watch-timeout 60\r')
                     guest.expect(b'P3B_BOTH_STARTED', start=start, timeout=150)
                     for cycle in (1, 2):
                         guest.expect(('P3C_CYCLE_READY cycle=%d ' % cycle).encode(), start=start, timeout=300)

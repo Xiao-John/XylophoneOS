@@ -42,7 +42,7 @@ def boot_image(image, disk, output, tag, initial, active, result):
         graphics = start_graphics(guest)
         result["with_graphics"] = resources(guest)
         start = len(guest.output)
-        send_bytes(guest, f"exec-file {EXECUTABLE}\r".encode())
+        send_bytes(guest, f"interactium-run {EXECUTABLE}\r".encode())
         frame = f"QT_QUICK_FILE_FRAME tag={tag}".encode()
         first = guest.expect_any((frame, b"kind=exited", b"kind=faulted", b"xsh> "),
                                  start=start, timeout=120)

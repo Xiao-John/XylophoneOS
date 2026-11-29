@@ -8,8 +8,11 @@ compositor receives copied pixels, never client virtual addresses.
 
 ## Authority, compatibility and bounds
 
-The service accepts at most four sessions through sys84–86. The kernel supplies
-the endpoint peer PID. A session token belongs to that peer and a window token
+The service accepts at most four explicitly admitted sessions through sys84–86:
+one desktop reservation and three application reservations. The
+[desktop controller](desktop_admission.md) binds a grant to the child's PID and
+image generation before first runnable; an ungranted peer is rejected before
+occupying a slot. The kernel supplies the endpoint peer PID. A session token belongs to that peer and a window token
 belongs to its session; putting another token in a request cannot grant access.
 Create, configure, focus, frame submission, input retrieval, close and destroy
 all check this ownership. Reconnecting creates a new session. Service exit or
@@ -31,7 +34,7 @@ mapping, GPU queue, screen capture, clipboard or cross-application readback is
 provided.
 
 Existing Qt QPA clients use zero flags/reserved fields, copied tiles and the same
-operations. Their valid requests remain valid. Legacy `display_client` and
+operations, after explicit launcher admission. Legacy `display_client` and
 `gfxdemo` keep their exclusive v1 path: a direct second display client remains
 busy while the compositor owns scanout. This profile does not change legacy
 display-v1 ABI or relabel its old single-surface evidence as multiwindow evidence.
@@ -73,8 +76,11 @@ undefined or false-success behaviour; no supported nonzero field is repurposed.
 
 ## Input ownership and failures
 
-A real pointer press focuses and raises its hit-tested window. An application
-may request focus for one of its own visible windows. Keyboard presses and their
+A real pointer press focuses and raises its hit-tested window. Explicit launch
+provides one activation permission; afterward an application may request focus
+only while the focused window already belongs to it. Background create/focus
+cannot raise a new fullscreen window above another application's active window.
+Keyboard presses and their
 repeats remain assigned to the original press owner until release, including a
 focus change. If that window disappears, its release is discarded. A held
 pointer gesture is captured by its initial press window until every button is

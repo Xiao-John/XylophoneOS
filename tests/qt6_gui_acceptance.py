@@ -39,7 +39,7 @@ def main():
   g.qmp('input-send-event',{'events':[{'type':'key','data':{'down':down,'key':{'type':'qcode','data':k}}}]})
  def stroke(k):key(k,True);key(k,False)
  def start(mode,background=False):
-  begin=len(g.output);send_bytes(g,('spawn-file' if background else 'exec-file').encode()+b' /bin/qtgui.elf '+mode.encode()+b'\r')
+  begin=len(g.output);send_bytes(g,('interactium-run --background' if background else 'interactium-run').encode()+b' /bin/qtgui.elf '+mode.encode()+b'\r')
   g.expect(b'QT_GUI_READY',start=begin,timeout=90)
   g.expect(b'[qpa-frame]',start=begin,timeout=30)
   return begin
@@ -137,7 +137,7 @@ def main():
     else:
      for mode in ('auto','repeat','focus','idle','oom','quota','fault','second'):
       begin=len(g.output)
-      result=command(g,'exec-file /bin/qtgui.elf '+mode,b'kind=faulted' if mode=='fault' else b'kind=exited',timeout=90)
+      result=command(g,'interactium-run /bin/qtgui.elf '+mode,b'kind=faulted' if mode=='fault' else b'kind=exited',timeout=90)
       if mode=='fault':assert b'QT_GUI_FAULT_TRIGGER' in result and b'vector=6' in result
       elif mode=='quota':assert b'input thread resource allocation failed' in result
       else:
@@ -161,12 +161,12 @@ def main():
      assert resources(g)==baseline
      mark('service_death_wakes_input_and_client_exits_all_resources_return')
      service,compositor=service_start();with_service=resources(g)
-     result=command(g,'exec-file /bin/qtgui.elf auto',b'kind=exited code=0',timeout=90)
+     result=command(g,'interactium-run /bin/qtgui.elf auto',b'kind=exited code=0',timeout=90)
      assert b'QT_GUI_OK' in result;assert resources(g)==with_service
      service_stop(service,compositor);assert resources(g)==baseline
      mark('service_restart_new_qt_client_recovers_and_serial_rescue_works')
      service, compositor = start_graphics(g, fault_present=True)
-     result=command(g,'exec-file /bin/qtgui.elf auto',b'kind=exited',timeout=90)
+     result=command(g,'interactium-run /bin/qtgui.elf auto',b'kind=exited',timeout=90)
      stage=check_first_present_fault(result)
      command(g,f'wait {service}',b'kind=faulted');reap_compositor(g,compositor);assert resources(g)==baseline
      mark('first_compositor_present_fault_reclaims_clients_and_services',client_failure_stage=stage)

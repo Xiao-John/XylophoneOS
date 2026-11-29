@@ -228,7 +228,7 @@ try:
         service, compositor = start_graphics(g)
         report['display'] = resources(g)
         start = len(g.output)
-        guest_command = 'exec-driver /bin/session.elf /web/ssg.html browser-pages-retry-exhaust --browser --text'
+        guest_command = 'interactium-session /bin/session.elf /web/ssg.html browser-pages-retry-exhaust --browser --text'
         report['guest_command'] = guest_command
         send_bytes(g, (guest_command + '\r').encode())
         for attempt in range(3):

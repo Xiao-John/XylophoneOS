@@ -55,12 +55,13 @@ service::session* service::find(session_token token) {
     return nullptr;
 }
 
-session_token service::connect(u64 owner) {
+session_token service::connect(u64 owner, bool launch_activation) {
     if (owner == 0) return {};
     for (const auto& item : sessions_) if (item.owner == owner) return {};
     for (auto& item : sessions_) {
         if (item.token.value == 0) {
             item.owner = owner;
+            item.launch_activation = launch_activation;
             item.token = {next_session_++};
             if (item.token.value == 0) item.token = {next_session_++};
             return item.token;
@@ -90,8 +91,10 @@ bool service::disconnect(session_token token) {
 }
 
 window_id service::create_window(session_token token, const create_window_payload& request) {
-    const auto* item = find(token);
+    auto* item = find(token);
     if (!item) return {};
+    const auto* focused = manager_.get(manager_.focused());
+    const bool activate = item->launch_activation || (focused && focused->owner == item->owner);
     const auto id = manager_.create(item->owner, request);
     if (!id.valid()) return {};
     // Slots are reused, so a new window starts with clean input bookkeeping.
@@ -105,7 +108,14 @@ window_id service::create_window(session_token token, const create_window_payloa
         slot->id = id;
         for (u32 i = 0; i < surface_pixels; ++i) slot->pixels[i] = 0xff101820;
     }
-    (void)manager_.raise_and_focus(id, item->owner);
+    if (activate) {
+        (void)manager_.raise_and_focus(id, item->owner);
+        item->launch_activation = false;
+    } else {
+        // A background client cannot cover the active window by creating a new
+        // full-screen surface. Raising it requires an actual pointer activation.
+        (void)manager_.lower(id, item->owner);
+    }
     invalidate(*manager_.get(id));
     return id;
 }
@@ -160,8 +170,12 @@ bool service::configure_window(session_token token, window_id id, const configur
 }
 
 bool service::focus_window(session_token token, window_id id) {
-    const auto* item = find(token);
-    if (!item || !manager_.raise_and_focus(id, item->owner)) return false;
+    auto* item = find(token);
+    if (!item) return false;
+    const auto* focused = manager_.get(manager_.focused());
+    if (!item->launch_activation && (!focused || focused->owner != item->owner)) return false;
+    if (!manager_.raise_and_focus(id, item->owner)) return false;
+    item->launch_activation = false;
     invalidate(*manager_.get(id));
     return true;
 }

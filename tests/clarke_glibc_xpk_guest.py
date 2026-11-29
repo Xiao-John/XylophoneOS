@@ -39,7 +39,7 @@ def boot_browser(image, disk, destination, invocation, page, css_loaded=False):
         graphics = start_graphics(guest)
         active = resources(guest)
         begin = len(guest.output)
-        send_bytes(guest, f"exec-file {invocation}\r".encode())
+        send_bytes(guest, f"interactium-run {invocation}\r".encode())
         guest.expect(f"BROWSER_LOADED path={page}".encode(), start=begin, timeout=90)
         if css_loaded:
             guest.expect(b"BROWSER_CSS_LOADED path=/web/theme.css", start=begin, timeout=45)

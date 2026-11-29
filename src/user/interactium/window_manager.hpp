@@ -57,6 +57,7 @@ public:
     bool configure(window_id id, u64 owner, const configure_payload& request);
     bool set_visible(window_id id, u64 owner, bool visible);
     bool raise_and_focus(window_id id, u64 owner);
+    bool lower(window_id id, u64 owner);
     bool accept_frame(window_id id, u64 owner, u64 frame_serial);
     u32 destroy_owner(u64 owner);
     hit_result hit_test(i32 x, i32 y) const;

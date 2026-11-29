@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scope": "host-only image publisher identity and atomic output regression",
+  "base_commit": "12ec8e16",
+  "command": "python3 tests/boot_disk_host.py",
+  "source_files": {
+    "scripts/make_boot_disk.py": "a397f5ea44d2a04d6caf9c2ebc11d02816e824470e6952d3ac70aaa6fc8842ff",
+    "tests/boot_disk_host.py": "a172d87e6897124d86c15d6844f13df6ca8ff6c491a585c6babec740278473a8"
+  },
+  "not_run": [
+    "new target build after host-only publisher fix",
+    "new guest run after host-only publisher fix"
+  ],
+  "prior_guest_scope": "F02 ordinary and EDD guest reports remain bound to their previously recorded loader/kernel source and artifacts; this fix changes neither loader nor kernel."
+}

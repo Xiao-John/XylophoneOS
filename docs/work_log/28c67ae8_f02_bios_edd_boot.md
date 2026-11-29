@@ -46,3 +46,16 @@ is still linked at 1 MiB; UEFI and relocatable kernels remain separate targets.
 No ECS instance or physical machine has been booted in this run. The ordinary
 full build and optical regression on the combined source remain the integration
 gate before merge; old system evidence is not relabeled as that result.
+
+## Additional ordinary-system regression
+
+The public F02 source at `28ffcbca` was independently rebuilt without test
+supervisor/capacity flags. Build `7d35d57b36b1e13c` passed the unchanged
+`tests/iso_file_kernel_smoke.py` kernel-from-file and Files-service checks.
+Exact build output, raw serial/QEMU logs, a labeled system-manifest field extract and source binding
+are frozen separately in `docs/reports/f02_ordinary_20261129/`.
+The test accessed its expected default paths via build-only symlinks into the
+isolated ordinary output directory; no production or test source was changed.
+This regression qualifies the shared loader's optical compatibility after the
+F02 refactor. It does not replace the separately recorded EDD payload and
+rejection-path evidence or add an ECS/UEFI claim.

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "source_commit": "28ffcbca127de25f7d3c09a5e378b970ea16dcbe",
+  "build_command": "python3 scripts/build.py --output-dir build/f02_ordinary/system",
+  "guest_command": "env TMPDIR=/work/build/f02_ordinary XOS_QMP_TRANSPORT=pipe python3 tests/iso_file_kernel_smoke.py --report build/f02_ordinary/iso_file_kernel_report.json",
+  "artifact_access": "Unchanged test uses build/manifest.json and build/xos-install.iso symlinks into build/f02_ordinary/system.",
+  "validation_scope": "New ordinary full-system build and optical kernel-from-file plus Files service; prior EDD-specific tests remain separately frozen.",
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "kernel_relocation"
+  ]
+}

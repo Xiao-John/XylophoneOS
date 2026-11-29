@@ -56,3 +56,5 @@ src/ports/gzip/patches/0001_xos_profile.patch whitespace=-blank-at-eol,-space-be
 docs/reports/gnulib_gzip_20261128/serial.log whitespace=-blank-at-eol,cr-at-eol
 # Preserve actual BIOS disk serial bytes, including CRLF and final prompt space.
 docs/reports/f02_bios_edd_20261129/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+
+/docs/reports/f02_ordinary_20261129/*_serial.log -whitespace

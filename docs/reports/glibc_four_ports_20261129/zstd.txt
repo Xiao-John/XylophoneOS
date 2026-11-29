@@ -1,0 +1,32 @@
+[install]
+xsh> maint-run /usr/bin/xypm install /package.xpk --sha256 769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54
+xypm: install thirdparty.zstd committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xsh> exec-file /usr/bin/zstd -f -T2 /user.txt -o /compressed
+[wait] pid=12 kind=exited code=0
+xsh> exec-file /usr/bin/zstd -df /compressed -o /roundtrip.txt
+[wait] pid=13 kind=exited code=0
+[files] sync=ok
+[recover]
+xsh> exec-file /usr/bin/xypm info thirdparty.zstd
+id: thirdparty.zstd
+version: 1.5.7
+revision: 0
+sha256: 769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=10 kind=exited code=0
+xsh> exec-file /usr/bin/zstd -f -T2 /user.txt -o /compressed
+[wait] pid=11 kind=exited code=0
+xsh> exec-file /usr/bin/zstd -df /compressed -o /roundtrip.txt
+[wait] pid=12 kind=exited code=0
+xsh> maint-run /usr/bin/xypm remove thirdparty.zstd
+xypm: remove thirdparty.zstd committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+[files] sync=ok
+[removed]
+xsh> exec-file /usr/bin/xypm info thirdparty.zstd
+xypm: package not installed
+[wait] pid=10 kind=exited code=1
+[files] sync=ok

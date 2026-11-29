@@ -67,8 +67,9 @@ def build(port, lock, out, output):
         raise SystemExit("ports/zstd: source archive hash differs from source_lock.json")
     sys.path.insert(0, str(HERE.parents[2] / "scripts"))
     from xos_app import tree_receipt
-    sdk_tree_sha256 = tree_receipt(sdk)[0]
-    for name in ("manifest.json", "user.ld", "crt0_posix.o"):
+    sdk_tree_sha256 = None if os.environ.get("XOS_GLIBC_PROFILE") else tree_receipt(sdk)[0]
+    profile_path_arg = os.environ.get("XOS_GLIBC_PROFILE")
+    for name in (() if profile_path_arg else ("manifest.json", "user.ld", "crt0_posix.o")):
         if not (sdk / name).is_file():
             raise SystemExit(f"ports/zstd: SDK is missing {name}")
 
@@ -94,6 +95,20 @@ def build(port, lock, out, output):
               "-fno-stack-protector", f"-idirafter", f"{sdk}/include",
               "-D_POSIX_THREADS=1", "-D_POSIX_READER_WRITER_LOCKS=200809L",
               "-D_UNIX98_THREAD_MUTEX_ATTRIBUTES=1", "-DXOS_THREADED_RUNTIME"]
+    link = [str(source / "lib/libzstd.a"), "-nostdlib", "-static", "-no-pie",
+         "-T", str(sdk / "user.ld"), str(sdk / "crt0_posix.o"),
+         "-Wl,--start-group", str(sdk / "lib/libxos.a"),
+         *([str(sdk / "lib/libxos_loader.a")]
+           if (sdk / "lib/libxos_loader.a").is_file() else []),
+         str(sdk / "lib/libc.a"),
+         str(sdk / "lib/libm.a"), libgcc, "-Wl,--end-group"]
+    if profile_path_arg:
+        from port_glibc import GlibcPort
+        glibc = GlibcPort(sdk, Path(profile_path_arg), work, cc)
+        cflags += glibc.flags
+        link = glibc.start + [str(source / "lib/libzstd.a")] + glibc.end
+    else:
+        glibc = None
     run(["make", "-C", str(source / "lib"), "libzstd.a", "-j", "4",
          f"CC={cc}", f"AR={ar}", f"RANLIB={ranlib}", "ZSTD_MULTITHREAD=1",
          f"CFLAGS={shlex.join(cflags + ['-DZSTD_MULTITHREAD'])}"])
@@ -105,14 +120,7 @@ def build(port, lock, out, output):
     run([cc, *cflags, "-I", str(source / "lib"), "-I", str(source / "programs"),
          "-DZSTD_LEGACY_SUPPORT=0", "-DZSTD_NOTRACE", "-DZSTD_MULTITHREAD",
          *(str(source / "programs" / name) for name in PROGRAM_SOURCES),
-         str(library), "-nostdlib", "-static", "-no-pie",
-         "-T", str(sdk / "user.ld"), str(sdk / "crt0_posix.o"),
-         "-Wl,--start-group", str(sdk / "lib/libxos.a"),
-         *([str(sdk / "lib/libxos_loader.a")]
-           if (sdk / "lib/libxos_loader.a").is_file() else []),
-         str(sdk / "lib/libc.a"),
-         str(sdk / "lib/libm.a"), libgcc, "-Wl,--end-group", "-o", str(binary_source)])
-
+         *link, "-o", str(binary_source)])
     tree = out / "tree"
     if tree.exists():
         shutil.rmtree(tree)
@@ -136,7 +144,7 @@ def build(port, lock, out, output):
     shutil.copyfile(source / "LICENSE", license_dir / "LICENSE")
     shutil.copyfile(source / "COPYING", license_dir / "COPYING")
 
-    if tree_receipt(sdk)[0] != sdk_tree_sha256:
+    if not glibc and tree_receipt(sdk)[0] != sdk_tree_sha256:
         raise SystemExit("ports/zstd: SDK changed during build")
 
     provenance = {
@@ -158,6 +166,13 @@ def build(port, lock, out, output):
             "strip": "x86_64-elf-objcopy --strip-all zstd",
         },
     }
+    if glibc:
+        glibc.check()
+        provenance["build"].update(runtime_family="glibc",
+                                   target_profile=glibc.profile["id"],
+                                   sdk_manifest_sha256=glibc.profile["sdk_binding"]["sdk_manifest_sha256"],
+                                   sdk_tree_sha256=glibc.binding["sdk_tree_sha256"],
+                                   approach="static cross compile with the bound glibc SDK")
     (share / "source.json").write_text(json.dumps(provenance, indent=2) + "\n")
 
     receipt = {
@@ -194,7 +209,7 @@ def build(port, lock, out, output):
         "id": package,
         "upstream_version": lock["version"],
         "revision": 0,
-        "target_profile": port["package"]["target_profile"],
+        "target_profile": glibc.profile["id"] if glibc else port["package"]["target_profile"],
         "required_features": ["stdio", "heap", "file_io", "threads"],
         "runtime_dependencies": [],
         "files": files,

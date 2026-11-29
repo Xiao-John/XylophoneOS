@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "59188f88841cb7e9feca141698e08956dce83843457f16d98975ce8b3fc91f78",
+    "jq.txt": "7fd71d2b62a721519ec2c6f91fa7e896c5582e25a1dfc66c28a11037b01375f2",
+    "lua.txt": "b7ec0979dd1476dda4b86c36f2bd09168ec9d16e11f6b1a7662a24ec96d0ebc7",
+    "lz4.txt": "251ff6a6d915fced27ac8741c63591c62ba3725381797211b81b140f433acdee",
+    "qualification.json": "5861e14e81c5c440bcb6546514b75c284e633a3b15ada1e6088ccd1bb8639281",
+    "zstd.txt": "29f4067499646f4fb0b42795b22dd55f058d90a7ed0a2f7ca262f295d1acfe13"
+  }
+}

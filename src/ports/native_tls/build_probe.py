@@ -15,7 +15,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from build_glibc_program import sha, verify_elf
 from glibc_g1_probe import clean_build_environment, tool_identity
-from xypm_sdk_profile import source_binding
+from xypm_sdk_profile import source_binding, verify_profile
 
 NET_HEADERS = [
     "src/shared/include/xos/net_service_abi.hpp",
@@ -44,7 +44,15 @@ def main():
     parser.add_argument('--xypm-profile-id', help='build the GHCR companion for this package profile')
     parser.add_argument('--xypm-fixture-port', type=int, help='test-only GHCR companion port')
     parser.add_argument('--xypm-installer', action='store_true', help='build the paired glibc installer instead of the fetcher')
+    parser.add_argument('--xypm-profile', type=Path, help='bind the installer to a verified glibc package profile')
     args = parser.parse_args()
+    profile = None
+    if args.xypm_profile:
+        if not args.xypm_installer or args.xypm_profile_id:
+            parser.error('--xypm-profile requires --xypm-installer and supplies the profile ID')
+        profile = json.loads(args.xypm_profile.read_bytes())
+        verify_profile(profile, 'glibc', args.sdk.resolve(strict=True))
+        args.xypm_profile_id = profile['id']
     if args.xypm_installer and not args.xypm_profile_id:
         parser.error('--xypm-installer requires a profile ID')
     if args.xypm_fixture_port is not None and (not args.xypm_profile_id or not 1024 <= args.xypm_fixture_port <= 65535):
@@ -150,10 +158,11 @@ def main():
                    ROOT / 'src/user/arch/x86_64/syscall.cpp']
         program_headers = [programs / name for name in ('xypm_journal.hpp', 'xypm_repository.hpp',
                            'xypm_repository_io.hpp', 'xypm_transaction_impl.hpp')]
+        features = profile['features'] if profile else ['stdio', 'heap', 'file_io', 'directories', 'static_tls']
+        matches = ' || '.join(f'!::strcmp(name, {json.dumps(name)})' for name in features)
         (output / 'xypm_profile.hpp').write_text(
             '#pragma once\n#define XYP_GLIBC_RUNTIME 1\n#define XYP_NATIVE_C_HEADERS 1\n'
-            '#define XYP_PACKAGE_FEATURES(name) (!::strcmp(name, "stdio") || !::strcmp(name, "heap") || '
-            '!::strcmp(name, "file_io") || !::strcmp(name, "directories") || !::strcmp(name, "static_tls"))\n')
+            f'#define XYP_PACKAGE_FEATURES(name) ({matches})\n')
         cflags.extend(('-DXYP_NATIVE_C_HEADERS=1', '-DXYP_RECOVERY_LIBRARY=1', '-DXYP_GHCR_LINKED=1',
                        '-Wno-unused-parameter', '-Wno-misleading-indentation', '-Wno-clobbered'))
     if args.xypm_profile_id:
@@ -220,6 +229,8 @@ def main():
     for identity in (*tools.values(), cmake):
         if sha(Path(identity["path"])) != identity["sha256"]:
             raise ValueError("tool changed during compilation")
+    if profile:
+        verify_profile(profile, 'glibc', sdk)
     receipt = {
         "status": "linked", "profile": args.xypm_profile_id or "native_tls_controlled_guest",
         "network_wire_version": 2, "xypm_installer": args.xypm_installer, "archive_sha256": lock["archive_sha256"],

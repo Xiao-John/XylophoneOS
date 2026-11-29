@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "image_sha256": "1a4a64eb8a07dcb0206b6596104ac5581e6541307f1c2b2814a39232d3f09bdc",
+  "catalog_sha256": "3dd35f0efcf3399d32a95239d86fa3d32bfa70c15fb178fc763bd26d77336ad8",
+  "profile": "xos-x86_64-glibc-four-ports-v1",
+  "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+  "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f",
+  "packages": {
+    "jq": {
+      "repository": "xiao-john/xypm-jq",
+      "manifest_sha256": "f0a781ac8c5048df69ff65c3b5ef32600e2dd471b5849bf352122e04feb6b818",
+      "xpk_sha256": "996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f",
+      "installed": true,
+      "cold_boot_verified": true
+    },
+    "lua": {
+      "repository": "xiao-john/xypm-lua",
+      "manifest_sha256": "e42eeb178ece788cdb51a9b6f6d5ad2bfb9b11e564e8a41094126bc2db313cce",
+      "xpk_sha256": "c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb",
+      "installed": true,
+      "cold_boot_verified": true
+    },
+    "lz4": {
+      "repository": "xiao-john/xypm-lz4",
+      "manifest_sha256": "116cc20b3a139fa172dfab7c4cf74f72ae44db724192f7993238dd011e15a4cb",
+      "xpk_sha256": "9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580",
+      "installed": true,
+      "cold_boot_verified": true
+    },
+    "zstd": {
+      "repository": "xiao-john/xypm-zstd",
+      "manifest_sha256": "45b44e0aab3d57584d7ce5a49a008650cee706d2d9dc9324f633b997ae9dce33",
+      "xpk_sha256": "769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54",
+      "installed": true,
+      "cold_boot_verified": true
+    }
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "system_build_id": "68b67ac39ff24810",
+  "base_commit": "e0ef4a9edd7d9473132524dde072e1c57b68003e",
+  "inputs": {
+    "scripts/build.py": "3ee38688a532ee0b07f5ff9fb82a9ffd5e17f9db236d8b6ee4687b4da26ec93d",
+    "scripts/user_build.py": "972cbb308bc531e9ce15916baad5398e2160ce9478b3a30a881220ac85e34d6a",
+    "scripts/xypm_ghcr_catalog.py": "0213e1e4d279a350e60272d0ab6205696829409cf8424fe0919e676272a17830",
+    "src/user/programs/supervisor.cpp": "85546f76e9a08c8c5fc8a454dd22ed5e0238bd88b19e51d816b5d4ff13dc8b70",
+    "tests/xypm_ghcr_named_guest.py": "b9730c4a741b4f47e53240e43990131a0dda65ff470e3b45a723b2265b6e78f2"
+  },
+  "github_actions": "not_run"
+}

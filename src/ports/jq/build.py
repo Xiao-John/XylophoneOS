@@ -56,8 +56,9 @@ def main():
         raise SystemExit("ports/jq: source archive hash differs from source_lock.json")
     sys.path.insert(0, str(HERE.parents[2] / "scripts"))
     from xos_app import tree_receipt
-    sdk_tree_sha256 = tree_receipt(sdk)[0]
-    for name in ("manifest.json", "user.ld", "crt0_posix.o"):
+    sdk_tree_sha256 = None if os.environ.get("XOS_GLIBC_PROFILE") else tree_receipt(sdk)[0]
+    profile_path_arg = os.environ.get("XOS_GLIBC_PROFILE")
+    for name in (() if profile_path_arg else ("manifest.json", "user.ld", "crt0_posix.o")):
         if not (sdk / name).is_file():
             raise SystemExit(f"ports/jq: SDK is missing {name}")
 
@@ -89,6 +90,16 @@ def main():
               "-fno-stack-protector", f"-idirafter", f"{sdk}/include",
               "-D_POSIX_THREADS=1", "-D_POSIX_READER_WRITER_LOCKS=200809L",
               "-D_UNIX98_THREAD_MUTEX_ATTRIBUTES=1"]
+    start = ["-nostdlib", "-static", "-no-pie", "-T", str(sdk / "user.ld"), str(sdk / "crt0_posix.o")]
+    end = ["-Wl,--start-group", str(sdk / "lib/libxos.a"), str(sdk / "lib/libxos_loader.a"),
+           str(sdk / "lib/libc.a"), str(sdk / "lib/libm.a"), libgcc, "-Wl,--end-group"]
+    if profile_path_arg:
+        from port_glibc import GlibcPort
+        glibc = GlibcPort(sdk, Path(profile_path_arg), work, cc)
+        cflags += glibc.flags
+        start, end = glibc.start, glibc.end
+    else:
+        glibc = None
     prefix = work / "onig-prefix"
     (prefix / "include").mkdir(parents=True)
     (prefix / "lib").mkdir()
@@ -109,10 +120,7 @@ def main():
     configure = ["./configure", "--host=x86_64-elf", "--build=aarch64-apple-darwin",
                  f"--with-oniguruma={prefix}", "--disable-maintainer-mode", "--disable-docs",
                  "--disable-shared", "--enable-static", f"CC={cc}", f"CFLAGS={shlex.join(cflags)}",
-                 f"LDFLAGS=-nostdlib -static -no-pie -T {sdk}/user.ld {sdk}/crt0_posix.o",
-                 "LIBS=-Wl,--start-group "
-                 f"{sdk}/lib/libxos.a {sdk}/lib/libxos_loader.a {sdk}/lib/libc.a "
-                 f"{sdk}/lib/libm.a {libgcc} -Wl,--end-group"]
+                 f"LDFLAGS={shlex.join(start)}", f"LIBS={shlex.join(end)}"]
 
     shutil.copyfile(onig_build / "libonig.a", prefix / "lib/libonig.a")
     for name in ("oniguruma.h", "oniggnu.h", "onigposix.h"):
@@ -133,12 +141,8 @@ def main():
              "-c", str(source / "vendor/decNumber" / name), "-o", str(target)])
         dec_objects.append(str(target))
     binary_source = work / "jq"
-    run([cc, "-nostdlib", "-static", "-no-pie", "-T", str(sdk / "user.ld"),
-         str(sdk / "crt0_posix.o"), *(str(path) for path in objects),
-         *dec_objects, "-L", str(prefix / "lib"), "-lonig",
-         "-Wl,--start-group", str(sdk / "lib/libxos.a"),
-         str(sdk / "lib/libxos_loader.a"), str(sdk / "lib/libc.a"),
-         str(sdk / "lib/libm.a"), libgcc, "-Wl,--end-group", "-o", str(binary_source)])
+    run([cc, *start, *(str(path) for path in objects), *dec_objects,
+         "-L", str(prefix / "lib"), "-lonig", *end, "-o", str(binary_source)])
 
     library_objects = [str(p) for p in objects
                        if p.name not in ("main.o", "jq_test.o")] + dec_objects
@@ -192,6 +196,14 @@ def main():
             "strip": "x86_64-elf-objcopy --strip-all jq",
         },
     }
+    if glibc:
+        glibc.check()
+        provenance["build"].update(threading="glibc pthread runtime",
+                                   runtime_family="glibc",
+                                   target_profile=glibc.profile["id"],
+                                   sdk_manifest_sha256=glibc.profile["sdk_binding"]["sdk_manifest_sha256"],
+                                   sdk_tree_sha256=glibc.binding["sdk_tree_sha256"],
+                                   approach="static cross compile with the bound glibc SDK")
     (share / "source.json").write_text(json.dumps(provenance, indent=2) + "\n")
 
     receipt = {
@@ -228,7 +240,7 @@ def main():
         "id": package,
         "upstream_version": lock["version"],
         "revision": 0,
-        "target_profile": port["package"]["target_profile"],
+        "target_profile": glibc.profile["id"] if glibc else port["package"]["target_profile"],
         "required_features": ["stdio", "heap", "file_io"],
         "runtime_dependencies": [],
         "files": files,

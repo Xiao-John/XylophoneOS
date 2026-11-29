@@ -25,7 +25,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 net_static_profile=None, pumpkin_deployment_realm=None, net_dhcp_profile=None,
                 files_uncertain_probe=False, pumpkin_catalog_fixture=False,
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
-                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False):
+                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False):
     capture = capture_build(build, build_id, 'xos-source-declarations')
     sdk = build / "sdk"
     if sdk.is_symlink():
@@ -246,6 +246,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             # Keep the embedded supervisor compact after the bundle installer
             # additions.
             extra_flags += ("-Os", *private_client_flags, *durable_flags)
+            if xypm_ghcr_catalog:
+                extra_flags += ("-DXOS_XYPM_GHCR_CATALOG=1", "-I", str(build))
             if quiet_demos_on_launch:
                 extra_flags += ("-DXOS_QUIET_DEMOS_ON_LAUNCH=1",)
             if net_dns_probe:

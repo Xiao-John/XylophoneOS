@@ -15,7 +15,7 @@
 | `caller` | [sys90 resources](../contracts/native_observation.md) 的调用者资源用量、身份及观测时间区间。 |
 
 每个字段独立提供 `state()` 和原 SDK 查询返回值 `result()`。只有 `get()`
-返回非空指针时才有值。查询返回错误或成功回包形状不符时，不发布该字段的快照。
+返回非空指针时才有值，指针仅在对应命名快照的生命周期内有效。查询返回错误或成功回包形状不符时，不发布该字段的快照。
 旧内核的 sys21 短回包由已有 wrapper 拒绝，仍尝试其他独立查询。
 sys90 的有限绝对单调期限只应用于该查询。已知的 PID 和映像代次用于约束
 允许核对身份的样本。各条样本顺序取得；组合结果没有全局原子性，也不提供物理余量、
@@ -39,27 +39,34 @@ c++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-omit-f
 "$out/f20_resource_observation_host_sanitized"
 ```
 
-[客体探针](../../tests/fixtures/f20_resource_observation_guest.cpp)以 GCC 16.2.0、
-Binutils 2.47.20260726、NASM 3.02 无 libc 交叉链接，复用生产 CRT、syscall 入口和
-用户链接脚本。检查得到 x86-64 ELF64 ET_EXEC、入口 `0x40000000`；
-SHA-256 为 `056bd2c309d6d6e748e53532b281a55263824d660031bb190a73c11f1ab18016`。
-第一次链接报告工具链的 GNU-stack 提示，显式 `-z noexecstack` 后无该提示，
-二进制与首次链接逐字节相同。客体执行、打包 SDK、两类 shell 和 ECS 未在本组运行。
+## 普通 SDK 导出与客体复验
+
+[客体探针](../../tests/fixtures/f20_resource_observation_guest.cpp)和
+[运行入口](../../tests/f20_resource_observation_guest.py)编译、启动并检查普通 XOS
+镜像，使用安装生成的 SDK 头和归档。首版探针 `a521e7c7` 使用源码树头，
+在普通 SDK 单独编译时发现 `thread_core.hpp` 仅供线程 SDK 使用。最终探针
+改用普通 SDK 已导出的 `thread_abi.hpp` 和现有单调时钟 syscall，再重新构建
+系统并运行。失败的首次 SDK 编译未进入客体。
 
 ```sh
-out=$(mktemp -d)
-for src in tests/fixtures/f20_resource_observation_guest.cpp src/user/arch/x86_64/syscall.cpp; do
-  x86_64-elf-g++ -std=c++20 -Wall -Wextra -Werror -O2 -ffreestanding -fno-exceptions \
-    -fno-rtti -fno-stack-protector -fno-pie -mno-red-zone -I src/shared/include -I src/user/include \
-    -c "$src" -o "$out/$(basename "$src" .cpp).o"
-done
-nasm -f elf64 src/user/arch/x86_64/start.asm -o "$out/start.o"
-x86_64-elf-g++ -nostdlib -static -no-pie -Wl,-z,noexecstack,--build-id=none,-T,src/user/arch/x86_64/user.ld \
-  "$out/start.o" "$out/f20_resource_observation_guest.o" "$out/syscall.o" -o "$out/f20_resource_observation.elf"
-x86_64-elf-readelf -h -l "$out/f20_resource_observation.elf"
+python3 scripts/build.py --output-dir build/f20_exported
+python3 tests/f20_resource_observation_guest.py --system build/f20_exported \
+    --output build/f20_observation_guest
 ```
 
-下一步在匹配系统通过现有文件装载入口运行该 ELF。探针检查 VMA 计数变化、期限
-错误仍保留其他有效观测、取消保留后页与 VMA 恢复；成功标记为
-`F20_OBSERVATION_OK native_resources vma_change deadline recovery`，并返回 0。
-Files、IPC、Net2 和 Mobius 服务级用量及整机压力由后续 F20 模块验收。
+| 输入或结果 | 实测值 |
+|---|---|
+| 工具链 | GCC 16.2.0、Binutils 2.47.20260726、NASM 3.02 |
+| 模拟器 | QEMU emulator version 11.1.2，本机版本，低于锁定的 11.1.3 一个补丁版本 |
+| 系统构建 ID | `c3181980b3cf9fed` |
+| 系统清单 SHA-256 | `1aea3f2f5482a41e42661516fbe42de4493c90a9cc59f7f9ea86937ccd3ecbea` |
+| 普通 SDK 清单 SHA-256 | `1eac45f68abdb782c743b5b0390132faaa007d1131af3ce787a2805b85c3e357` |
+| ISO SHA-256 | `eadae4d7d4662d3466a15b8e20875eacd001b5a90fe83d6f867180cd6a6ad2f7` |
+| 实际探针 ELF SHA-256 | `fe537b980d2ad537a3f2aeecbf5e494afeb3054b839f7be5abd9be010e0095e3` |
+| 两次执行 | `xsh exec-file` 均见完整 PASS 标记且退出 0。每次前后空闲页／任务／完成记录均为 `(129479, 3, 1)`。 |
+
+两次执行均观测了实际 VMA 保留变化，sys90 已过期限时其余查询仍可返回，
+解除保留后页和 VMA 恢复。运行器在执行前后复核系统清单列出的源码和产物以及
+探针、观测头和运行器摘要。普通 SDK 导出的头与源字节一致。本轮目标为内部
+freestanding 夹具，未用 dash 重复执行。ECS、完整线程 SDK 运行、服务端 Files、
+IPC、Net2、Mobius 容量及整机压力仍待后续 F20 验收。

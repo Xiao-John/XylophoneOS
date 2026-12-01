@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/resource_observation.hpp>
-#include <xos/thread_core.hpp>
+#include <xos/thread_abi.hpp>
 
 namespace {
 using namespace xos;
@@ -15,10 +15,10 @@ int report(const char (&line)[size], int status) {
 extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::sdk;
-    const u64 now = thread::clock();
+    const i64 clock = syscall(sys_clock_monotonic);
+    if (clock <= 0) return report("F20_OBSERVATION_FAIL clock\n", 1);
+    const auto now = static_cast<u64>(clock);
     constexpr u64 second_ns = 1000000000;
-    if (!now || now >= ~u64{0} - second_ns)
-        return report("F20_OBSERVATION_FAIL clock\n", 1);
 
     const auto baseline = collect_resource_observation(now + second_ns);
     if (!baseline.limits.get() || !baseline.vma.get() || !baseline.budget.get() || !baseline.caller.get())
@@ -40,7 +40,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         reserved.caller.result() != static_cast<i64>(observe_native::result::deadline))
         return report("F20_OBSERVATION_FAIL reserve_or_deadline_observation\n", 1);
 
-    const auto after = collect_resource_observation(thread::clock() + second_ns);
+    const i64 final_clock = syscall(sys_clock_monotonic);
+    if (final_clock <= 0) return report("F20_OBSERVATION_FAIL final_clock\n", 1);
+    const auto after = collect_resource_observation(static_cast<u64>(final_clock) + second_ns);
     if (!after.limits.get() || !after.vma.get() || !after.budget.get() || !after.caller.get() ||
         after.vma.get()->anonymous_used != initial_count ||
         after.vma.get()->anonymous_reserved_bytes != initial_bytes ||

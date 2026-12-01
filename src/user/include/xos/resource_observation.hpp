@@ -19,9 +19,10 @@ public:
     resource_observation_state state() const { return state_; }
     // Direct SDK query result, including its original error domain.
     i64 result() const { return result_; }
-    const Snapshot* get() const {
+    const Snapshot* get() const & {
         return state_ == resource_observation_state::observed ? &snapshot_ : nullptr;
     }
+    const Snapshot* get() const && = delete;
 
 private:
     i64 result_;

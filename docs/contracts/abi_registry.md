@@ -471,3 +471,44 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 `src/shared/include/xos/resource_limits.h` 的 64 字节版本化系统上限与调用者
 资源快照。无新 syscall 编号、无他人进程查询权限。见
 [资源容量契约](resource_capacity.md)。
+
+## F20 服务端资源观测认领（2026-12-01）
+
+状态均为 **claimed**。本登记只预留操作与布局。三条实现分别交付，旧接口和
+权限保持。Net2 首批复用已有 operation 1，暂不认领新操作。每份快照只说明本
+提供者自己的采样时刻，不能合并为跨服务的原子读或容量预留。
+
+| 接口 | 责任与传输 | 授权及兼容 |
+|---|---|---|
+| Files wire v2 operation **33** `resource_snapshot` | Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
+| sys88 action **27** `resource_snapshot` | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
+| Mobius owner control operation **6** `resource_snapshot` | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
+
+每个 `used/capacity` 对为两个 u32，按实际生产表的计数及额度定义。
+字段按下述顺序排列。版本 1 的保留字段、未使用请求字段均为零。
+
+- **Files 80 字节**。u32 version/size、u64 采样单调纳秒。依次为已识别 Files
+  会话、会话句柄总数、open descriptions、FAT file objects 四组计数。随后
+  u32 关闭待回收的 descriptions 数、u32 有 pin 的 file objects 数、u32 状态
+  flags、u32 保留，再跟 u64 卷总字节及 u64 卷可用字节。flags bit0 表示两项卷
+  值有效，bit1 已挂载，bit2 处于恢复失败。卷数据只能用已有可用观测，缺失时
+  bit0 清零且两值为零，不扫描整卷来答复。请求仅使用 header 和 request ID，
+  其它字段与载荷清零。响应不含路径、客户端 PID 或句柄值。
+- **IPC 96 字节**。既有 16-byte IPC header，u64 采样单调纳秒，依次为 endpoint、
+  notification、wait-set、grant、grant mapping 和 pending-call 六组计数。
+  末尾四个 u32 分别为已排队调用、已递送待回复调用、grant backing pages 和
+  mapping pages（按映射计数）。仅输入 header，其余必须为零。普通查询权限
+  不可满足该新动作。扫描在现有 IPC 串行边界内执行，准备完整 copyout 后才
+  写入。该查询需要内核提供现有用户态查询缺失的全局池占用，且只传聚合数字，
+  无用户态遍历其他进程对象或后台日志副作用。
+- **Mobius 96 字节**。以原 32-byte owner control response 字段开头，成功时 size
+  为 96、result 和 reserved 清零，随后 u64 采样单调纳秒、依次为 admission grants、
+  attached grants、established sessions、windows、drawables、pending inputs 六组
+  计数，末尾 u64 保留。请求中仅 version、size、operation、sequence 非零。
+  新 owner 在建立响应方向 sys81 channel 时显式选择至少 96-byte message capacity，
+  原请求方向仍可保持 56 字节。复用通道既有容量字段，旧服务在较大通道上仍可
+  返回 32-byte 响应。保留原 reply deadline、序号和失败关闭语义；未获授权的
+  launcher 无成功载荷。
+
+各实现须对缺失提供者、权限拒绝和真实零占用作出区分，保留旧 ABI 测试；
+至少验收容量触顶时的观察和释放后的恢复。全机使用量与进程树配额仍独立。

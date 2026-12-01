@@ -505,7 +505,10 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
   为 96、result 和 reserved 清零，随后 u64 采样单调纳秒、依次为 admission grants、
   attached grants、established sessions、windows、drawables、pending inputs 六组
   计数，末尾 u64 保留。请求中仅 version、size、operation、sequence 非零。
-  保留原 reply deadline、序号和失败关闭语义；未获授权的 launcher 无成功载荷。
+  新 owner 在建立响应方向 sys81 channel 时显式选择至少 96-byte message capacity，
+  原请求方向仍可保持 56 字节。复用通道既有容量字段，旧服务在较大通道上仍可
+  返回 32-byte 响应。保留原 reply deadline、序号和失败关闭语义；未获授权的
+  launcher 无成功载荷。
 
 各实现须对缺失提供者、权限拒绝和真实零占用作出区分，保留旧 ABI 测试；
 至少验收容量触顶时的观察和释放后的恢复。全机使用量与进程树配额仍独立。

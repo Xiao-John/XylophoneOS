@@ -1,6 +1,6 @@
 # fa306035 · F20 Net2 服务端资源观测
 
-基线 `78c772ad`。Net2 服务从实际会话和连接表、lwIP 接收丢弃计数
+实现起点 `78c772ad`，目标验收已衔接主线 `ba13f9de`。Net2 服务从实际会话和连接表、lwIP 接收丢弃计数
 生成已有 operation 1 的样本。SDK 在认证会话内验证并解码为 typed 快照，
 Xsh `net-info` 在原行之后追加单次写出的资源记录。使用量含占用的
 controller 槽，会话总容量因此为 5，普通应用仍为 4。无新 syscall、wire

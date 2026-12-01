@@ -396,8 +396,8 @@ void network_control(net2::operation action, u64 peer = 0) {
         print("[net-info] sessions="); decimal(usage.sessions_used);
         print(" connections="); decimal(usage.connections_used);
         print(" udp_dropped="); decimal(usage.receive_drops); print("\n");
-        // Eight u32 values add at most 80 digits to the fixed labels.
-        char line[320];
+        // Labels, newline and eight 10-digit u32 values fit the 256-byte console write.
+        char line[256];
         u32 used = 0;
         const auto append_metric = [&](const char* label, u32 value) {
             while (*label) line[used++] = *label++;
@@ -411,8 +411,8 @@ void network_control(net2::operation action, u64 peer = 0) {
         append_metric(" application_session_capacity=", usage.application_session_capacity);
         append_metric(" connections_used=", usage.connections_used);
         append_metric(" connection_capacity=", usage.connection_capacity);
-        append_metric(" per_session_connection_capacity=", usage.per_session_connection_capacity);
-        append_metric(" payload_capacity_bytes=", usage.payload_capacity_bytes);
+        append_metric(" connections_per_session=", usage.per_session_connection_capacity);
+        append_metric(" payload_bytes=", usage.payload_capacity_bytes);
         append_metric(" receive_drops=", usage.receive_drops);
         line[used++] = '\n';
         (void)sdk::write(1, line, used);

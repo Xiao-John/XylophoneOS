@@ -69,7 +69,85 @@ static void compare(service& model) {
     check(std::memcmp(full, damaged, sizeof(full)) == 0);
 }
 
+static void check_resource_observation() {
+    service model(surfaces);
+    const auto idle = model.observe_resources();
+    check(idle.sessions.used == 0 && idle.sessions.limit == max_sessions);
+    check(idle.windows.used == 0 && idle.windows.limit == window_table_capacity);
+    check(idle.windows_per_session == max_windows_per_session);
+    check(idle.drawable_surfaces.used == 0 && idle.drawable_surfaces.limit == surface_capacity);
+    check(idle.input_queue.used == 0 && idle.input_queue.limit == display_event_capacity);
+    check(idle.pending_input_loss == 0 && idle.input_queue_evictions == 0);
+
+    peer a(model, 100), b(model, 200), c(model, 300), d(model, 400);
+    check(model.observe_resources().sessions.used == max_sessions);
+    check(!model.connect(500).value && !model.connect(100).value && !model.connect(0).value);
+    check(model.observe_resources().session_capacity_denials == 1);
+
+    u64 first = 0;
+    for (u32 i = 0; i < max_windows_per_session; ++i) {
+        const u64 id = a.create(static_cast<i32>(i * 20), 0, 10, 10);
+        if (i == 0) first = id;
+    }
+    auto saturated = model.observe_resources();
+    check(saturated.windows.used == max_windows_per_session);
+    check(saturated.drawable_surfaces.used == surface_capacity);
+    const create_window_payload draw{200, 0, 10, 10, window_role::normal, 0, 0};
+    check(a.call(message_type::create_window, 0, &draw, sizeof(draw)) ==
+          static_cast<i32>(dispatch_result::resources));
+    check(b.call(message_type::create_window, 0, &draw, sizeof(draw)) ==
+          static_cast<i32>(dispatch_result::resources));
+    auto invalid = draw;
+    invalid.width = 0;
+    check(b.call(message_type::create_window, 0, &invalid, sizeof(invalid)) ==
+          static_cast<i32>(dispatch_result::resources));
+    saturated = model.observe_resources();
+    check(saturated.window_capacity_denials == 1 && saturated.surface_capacity_denials == 1);
+    check(saturated.windows.used == max_windows_per_session &&
+          saturated.drawable_surfaces.used == surface_capacity);
+
+    check(b.call(message_type::destroy_window, first) == static_cast<i32>(dispatch_result::denied));
+    check(model.observe_resources().drawable_surfaces.used == surface_capacity);
+    check(a.call(message_type::destroy_window, first) == 0);
+    check(model.observe_resources().drawable_surfaces.used == surface_capacity - 1);
+    const auto replacement = b.create(200, 0, 10, 10);
+    check(model.observe_resources().drawable_surfaces.used == surface_capacity);
+    check(model.get_window({replacement})->focused);
+
+    display_event event{};
+    event.kind = 1;
+    event.code = 30;
+    for (u32 i = 0; i < display_event_capacity + 3; ++i) {
+        event.sequence = i + 1;
+        check(model.queue_input(event));
+    }
+    saturated = model.observe_resources();
+    check(saturated.input_queue.used == display_event_capacity);
+    check(saturated.input_queue_evictions == 3 && saturated.pending_input_loss == 3);
+    check(a.call(message_type::input, replacement) == static_cast<i32>(dispatch_result::denied));
+    check(model.observe_resources().input_queue.used == display_event_capacity);
+    input_payload input{};
+    check(model.take_input(b.dispatcher.session(), {replacement}, input));
+    check(model.observe_resources().input_queue.used == display_event_capacity - 1);
+    check(model.take_input(b.dispatcher.session(), {replacement}, input));
+    check(model.observe_resources().pending_input_loss == 0);
+    check(model.observe_resources().input_queue_evictions == 3);
+
+    b.dispatcher.transport_closed();
+    const auto recovered = model.observe_resources();
+    check(recovered.input_queue.used == 0 && recovered.pending_input_loss == 0);
+    check(recovered.sessions.used == max_sessions - 1 && recovered.windows.used == max_windows_per_session - 1);
+    check(recovered.drawable_surfaces.used == surface_capacity - 1);
+    check(recovered.surface_capacity_denials == 1 && recovered.input_queue_evictions == 3);
+    a.dispatcher.transport_closed();
+    c.dispatcher.transport_closed();
+    d.dispatcher.transport_closed();
+    const auto empty = model.observe_resources();
+    check(empty.sessions.used == 0 && empty.windows.used == 0 && empty.drawable_surfaces.used == 0);
+}
+
 int main() {
+    check_resource_observation();
     service model(surfaces);
     model.invalidate(0, 0, 800, 600);
     compare(model);

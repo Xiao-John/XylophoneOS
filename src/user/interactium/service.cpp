@@ -4,6 +4,10 @@
 namespace xos::interactium {
 
 namespace {
+void count_pressure(u64& counter) {
+    if (counter != ~u64{0}) ++counter;
+}
+
 input_payload make_payload(const display_event& source) {
     input_payload payload{};
     payload.kind = source.kind == 1 ? input_kind::key_press :
@@ -55,6 +59,32 @@ service::session* service::find(session_token token) {
     return nullptr;
 }
 
+resource_observation service::observe_resources() const {
+    resource_observation observation{};
+    observation.sessions.limit = max_sessions;
+    observation.windows.limit = window_table_capacity;
+    observation.windows_per_session = max_windows_per_session;
+    observation.input_queue = {input_count_, display_event_capacity};
+    observation.session_capacity_denials = session_capacity_denials_;
+    observation.window_capacity_denials = window_capacity_denials_;
+    observation.surface_capacity_denials = surface_capacity_denials_;
+    observation.input_queue_evictions = input_queue_evictions_;
+
+    for (const auto& item : sessions_)
+        if (item.token.value != 0) ++observation.sessions.used;
+    for (u32 i = 0; i < window_table_capacity; ++i) {
+        if (!manager_.at(i)->id.valid()) continue;
+        ++observation.windows.used;
+        observation.pending_input_loss += pending_lost_[i];
+    }
+    if (surfaces_) {
+        observation.drawable_surfaces.limit = surface_capacity;
+        for (u32 i = 0; i < surface_capacity; ++i)
+            if (surfaces_[i].id.valid()) ++observation.drawable_surfaces.used;
+    }
+    return observation;
+}
+
 session_token service::connect(u64 owner, bool launch_activation) {
     if (owner == 0) return {};
     for (const auto& item : sessions_) if (item.owner == owner) return {};
@@ -67,6 +97,7 @@ session_token service::connect(u64 owner, bool launch_activation) {
             return item.token;
         }
     }
+    count_pressure(session_capacity_denials_);
     return {};
 }
 
@@ -95,8 +126,12 @@ window_id service::create_window(session_token token, const create_window_payloa
     if (!item) return {};
     const auto* focused = manager_.get(manager_.focused());
     const bool activate = item->launch_activation || (focused && focused->owner == item->owner);
-    const auto id = manager_.create(item->owner, request);
-    if (!id.valid()) return {};
+    bool capacity_exhausted = false;
+    const auto id = manager_.create(item->owner, request, &capacity_exhausted);
+    if (!id.valid()) {
+        if (capacity_exhausted) count_pressure(window_capacity_denials_);
+        return {};
+    }
     // Slots are reused, so a new window starts with clean input bookkeeping.
     reset_window_state(id);
     if (surfaces_) {
@@ -104,7 +139,11 @@ window_id service::create_window(session_token token, const create_window_payloa
         for (u32 i = 0; i < surface_capacity; ++i) {
             if (!surfaces_[i].id.valid()) { slot = &surfaces_[i]; break; }
         }
-        if (!slot) { (void)manager_.destroy(id, item->owner); return {}; }
+        if (!slot) {
+            (void)manager_.destroy(id, item->owner);
+            count_pressure(surface_capacity_denials_);
+            return {};
+        }
         slot->id = id;
         for (u32 i = 0; i < surface_pixels; ++i) slot->pixels[i] = 0xff101820;
     }
@@ -406,7 +445,10 @@ void service::evict_oldest() {
 }
 
 bool service::put_input(window_id target, const input_payload& payload) {
-    if (input_count_ == display_event_capacity) evict_oldest();
+    if (input_count_ == display_event_capacity) {
+        evict_oldest();
+        count_pressure(input_queue_evictions_);
+    }
     const u32 tail = (input_head_ + input_count_) % display_event_capacity;
     inputs_[tail] = {target, payload, true};
     ++input_count_;

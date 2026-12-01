@@ -8,6 +8,14 @@
 namespace xos::net2 {
 inline constexpr char service_pid_variable[] = "XOS_NET_SERVICE_PID";
 
+// A read-only aggregate for this service incarnation on an authenticated
+// session. Capacity counts describe admission ceilings, not reservations.
+struct resource_snapshot {
+    u32 sessions_used, session_capacity, application_session_capacity;
+    u32 connections_used, connection_capacity, per_session_connection_capacity;
+    u32 payload_capacity_bytes, receive_drops;
+};
+
 class session_client {
 public:
     session_client() = default;
@@ -87,6 +95,18 @@ public:
             const u64 next = input.deadline - now < thread_tick_ns ? input.deadline : now + thread_tick_ns;
             if (sdk::syscall(sys_sleep_until, next)) { close_transport(); return io; }
         }
+    }
+    i64 query_resources(u64 deadline, resource_snapshot& snapshot) {
+        message input{}, reply{};
+        input.action = operation::information; input.deadline = deadline;
+        const i64 result = request(input, reply);
+        if (result) return result;
+        information info{};
+        __builtin_memcpy(&info, reply.data, sizeof(info));
+        snapshot = {info.sessions, info.max_sessions + controller_session_capacity,
+                    info.max_sessions, info.connections, info.max_connections,
+                    info.max_per_session, info.max_payload, info.udp_dropped};
+        return 0;
     }
     i64 configuration(u64 deadline, config_snapshot& snapshot) {
         message input{}, reply{};
@@ -199,6 +219,7 @@ public:
         return request(input, reply);
     }
 private:
+    static constexpr u32 controller_session_capacity = session_limit - client_sessions;
     void close_transport() {
         if (channel_.send) (void)sdk::ipc_channel_close(channel_.send);
         if (channel_.receive) (void)sdk::ipc_channel_close(channel_.receive);
@@ -215,8 +236,18 @@ private:
             return !reply.flags;
         }
         switch (input.action) {
-        case operation::information:
-            return !reply.result && reply.length == sizeof(information) && !reply.flags;
+        case operation::information: {
+            if (reply.result || reply.length != sizeof(information) || reply.flags) return false;
+            information info{};
+            __builtin_memcpy(&info, reply.data, sizeof(info));
+            // v2 counts the controller in sessions but excludes its reserved
+            // slot from max_sessions. Keep those wire semantics intact.
+            return !info.reserved && info.max_sessions && info.max_sessions <= ~u32{0} - controller_session_capacity &&
+                info.sessions && info.sessions <= info.max_sessions + controller_session_capacity &&
+                info.max_connections && info.max_per_session && info.max_payload && info.max_payload <= payload_bytes &&
+                info.connections <= info.max_connections &&
+                info.connections <= static_cast<u64>(info.sessions) * info.max_per_session;
+        }
         case operation::open:
         case operation::status:
             return !reply.result && !reply.length &&

@@ -66,6 +66,10 @@ bool service_core::publish_dhcp(u32 address, u32 mask, u32 gateway, u32 resolver
     configure_resolvers(address != 0);
     return true;
 }
+information service_core::resource_information() const {
+    return {session_count(), connection_count(), client_sessions, connection_limit,
+            payload_bytes, connections_per_session, stack_.dropped(stack_.context), 0};
+}
 u32 service_core::session_count() const {
     u32 count = 0; for (const auto& item : sessions_) if (item.peer) ++count; return count;
 }
@@ -234,10 +238,8 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     }
     if (input.action == operation::information) {
         if (input.object) { output.result = invalid; return true; }
-        const information info{session_count(), connection_count(), client_sessions, connection_limit,
-                               payload_bytes, connections_per_session, stack_.dropped(stack_.context), 0};
-        const auto* source = reinterpret_cast<const u8*>(&info);
-        for (u32 i = 0; i < sizeof(info); ++i) output.data[i] = source[i];
+        const auto info = resource_information();
+        __builtin_memcpy(output.data, &info, sizeof(info));
         output.length = sizeof(info); return true;
     }
     if (input.action == operation::stop || input.action == operation::revoke_peer) {

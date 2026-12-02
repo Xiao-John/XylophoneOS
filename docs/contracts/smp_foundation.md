@@ -14,6 +14,19 @@ mechanisms from ISA and platform details), C25 (make failure and stale
 references observable), C29 (keep time domains explicit), and C31 (build a
 reusable foundation instead of presenting a shortcut as completion).
 
+## Why the single-CPU baseline is insufficient
+
+The existing single-CPU path serializes scheduler ownership, page-table
+mutation and completion delivery by construction. That makes it a useful
+compatibility control, but it cannot expose the races F24 is intended to
+remove: a waiter can be woken by a different CPU, a stale translation can
+survive after the mutator returns, and an exiting owner can race with a
+remote completion. Increasing a table limit or adding another service thread
+would not establish those lifetimes. F24 therefore introduces the smallest
+shared ownership and acknowledgement rules needed for the planned 2-CPU and
+4-CPU profiles; it does not claim that the current single-CPU implementation
+is defective within its existing scope.
+
 ## 1. Scope and non-goals
 
 F24 covers the foundations needed for:
@@ -130,6 +143,14 @@ second CPU. The required invariant is:
 If a lock cannot be acquired within the bounded operation deadline, the caller
 receives the existing timeout or resource error. The implementation must not
 silently retry a side effect after the deadline.
+
+State transitions that are observed by another CPU use release publication and
+acquire observation (or an explicitly stronger ordering where the architecture
+requires it). Initialization of a shared object happens-before its generation
+is published. A CPU must not infer ownership from a relaxed read of a state
+flag, and a wake sequence must be read with the same ordering used to publish
+it. The implementation should keep the ordering primitive in the generic
+core; x86-64's stronger default ordering must not become an accidental ABI.
 
 ## 4. Cross-CPU wakeup and wait protocol
 
@@ -255,6 +276,30 @@ migration or wake IPI must not multiply a delegated budget. Observation of a
 partially completed finalization reports the actual state and an explicit
 unknown field where the operation cannot yet be determined.
 
+## 9. Dependencies and layering
+
+F24 consumes the contracts already delivered or explicitly staged by the
+foundation route:
+
+- F21 supplies physical-page ownership, pressure attribution and release; a
+  shootdown cannot return a page to that allocator before its acknowledgements.
+- F22 supplies VMA generations, COW/page-provider lifetimes and file pin
+  semantics; map, fault, protect and unmap operations use the same object
+  generation rather than inventing a second mapping identity.
+- F23 supplies task, FD, pipe, Files, IPC and socket capacity profiles; a
+  cross-CPU wake or migration may move ownership but cannot mint capacity or
+  bypass an existing admission limit.
+- Existing process exit, wait, endpoint, timer and device-authority contracts
+  supply typed errors and deadlines. F24 composes them; it does not replace
+  their service policy or add a driver path.
+
+The generic core owns state transitions, references, lock ordering and
+acknowledgement records. The x86-64 adapter owns APIC/IPI delivery and local
+TLB invalidation. The platform timer adapter owns programming a local timer.
+Both adapters report delivery or acknowledgement failure to the generic core;
+neither adapter decides whether a Files, network or display operation is
+allowed.
+
 ## 9. Observation and diagnostics
 
 F20 observation is extended conceptually, without changing its public ABI in
@@ -272,7 +317,7 @@ must bind the kernel image, SDK, configuration, QEMU/host, input source and
 logical-time profile. A host-only scheduler model cannot be presented as guest
 qualification.
 
-## 10. Acceptance gates
+## 11. Acceptance gates
 
 The implementation is complete only when each gate has its own source and
 artifact binding:
@@ -310,7 +355,7 @@ not-run entries, uses a flat manifest for new evidence, and states all
 unsupported features. No release or “SMP complete” claim is made from a
 contract-only PR.
 
-## 11. Current status and next module
+## 12. Current status and next module
 
 This PR delivers only this contract and its plan/work-log link. The following
 implementation modules remain separate PRs:

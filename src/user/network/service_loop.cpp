@@ -144,7 +144,7 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
     if (result) { stack.shutdown(); return result; }
     result = sdk::ipc_name_publish(net::service_name);
     if (result) { (void)sdk::ipc_name_unpublish(net2::service_name); stack.shutdown(); return result; }
-    sdk::print("[net] ready native_v2=1 user_driver=1 lwip=2.2.1 sessions=4 raw_ethernet=0\n");
+    sdk::print("[net] ready native_v2=1 user_driver=1 lwip=2.2.1 sessions=8 raw_ethernet=0\n");
     u32 round_robin = 0;
     u64 stop_deadline = 0;
     for (;;) {

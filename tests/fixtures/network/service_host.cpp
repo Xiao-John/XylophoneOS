@@ -254,8 +254,8 @@ void admission_and_stop() {
     expect(env.core.attach(0, env.peer.now) == closed, "zero PID rejected");
     const u32 first = env.attach();
     expect(env.core.attach(101, env.peer.now) == resources, "one session per PID");
-    for (u64 pid = 102; pid < 105; ++pid) (void)env.attach(pid);
-    expect(env.core.attach(105, env.peer.now) == resources, "ordinary session ceiling");
+    for (u64 pid = 102; pid < 101 + client_sessions; ++pid) (void)env.attach(pid);
+    expect(env.core.attach(101 + client_sessions, env.peer.now) == resources, "ordinary session ceiling");
     const u32 controller = env.attach(environment::controller);
     expect(controller == client_sessions && env.core.session_count() == session_limit, "reserved controller admission");
     expect(env.request(first, operation::stop).result == denied, "only controller may stop");
@@ -363,7 +363,10 @@ void object_isolation() {
 void connection_quotas() {
     environment env; u32 owners[client_sessions];
     for (u32 i = 0; i < client_sessions; ++i) {
-        owners[i] = env.attach(101 + i); (void)env.open(owners[i]); (void)env.open(owners[i]);
+        owners[i] = env.attach(101 + i);
+        if (i < connection_limit / connections_per_session) {
+            (void)env.open(owners[i]); (void)env.open(owners[i]);
+        }
         auto input = env.input(owners[i], operation::open); input.address = permitted_address;
         input.port = 9; input.transport = protocol::udp;
         expect(env.dispatch(owners[i], input).result == resources, "per-session PCB quota");
@@ -395,18 +398,20 @@ void resource_observation_lifecycle() {
     u32 owners[client_sessions]{};
     for (u32 i = 0; i < client_sessions; ++i) {
         owners[i] = env.attach(101 + i);
-        (void)env.open(owners[i]);
-        (void)env.open(owners[i]);
+        if (i < connection_limit / connections_per_session) {
+            (void)env.open(owners[i]);
+            (void)env.open(owners[i]);
+        }
     }
     expect_usage(session_limit, connection_limit);
-    expect(env.core.attach(105, env.peer.now) == resources, "application admission full at sampled ceiling");
+    expect(env.core.attach(101 + client_sessions, env.peer.now) == resources, "application admission full at sampled ceiling");
     auto input = env.input(controller, operation::open);
     input.address = permitted_address; input.port = 9000; input.transport = protocol::udp;
     expect(env.dispatch(controller, input).result == resources, "connection admission full at sampled ceiling");
     expect_usage(session_limit, connection_limit);
     expect(!env.request(controller, operation::revoke_peer, 101).result, "revoke full application's slot");
     expect_usage(session_limit - 1, connection_limit - connections_per_session);
-    const auto replacement = env.attach(105);
+    const auto replacement = env.attach(101 + client_sessions);
     expect(replacement == owners[0], "replacement uses reclaimed session slot");
     const auto handle = env.open(replacement);
     expect_usage(session_limit, connection_limit - connections_per_session + 1);

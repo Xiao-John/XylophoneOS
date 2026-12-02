@@ -80,7 +80,7 @@ private:
     bool dhcp_wire(const u8*, u32, u64, bool committed);
 #endif
 #ifdef XOS_LWIP_DNS_LIFETIME
-    struct dns_subscription { u64 token; resolver_completion callback; void* owner; } subscriptions_[net2::client_sessions]{};
+    struct dns_subscription { u64 token; resolver_completion callback; void* owner; } subscriptions_[net2::dns_ticket_capacity]{};
     void configure_dns(u32 address, u32 secondary = 0);
     i64 resolve_name(const char* name, u64 token, resolver_completion callback, void* owner);
     void cancel_dns(u64 token);

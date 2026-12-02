@@ -298,7 +298,7 @@ private:
             config_snapshot config{};
             __builtin_memcpy(&config, reply.data, sizeof(config));
             return config.revision == configuration_revision && config.epoch && !config.reserved &&
-                config.capabilities == resolve_in_a && config.tickets <= client_sessions &&
+                config.capabilities == resolve_in_a && config.tickets <= dns_ticket_capacity &&
                 ((config.mode == network_mode::dhcp &&
                   (config.address ? valid_lease_configuration(config.address, config.mask, config.gateway, config.resolver) :
                    (!config.mask && !config.gateway && !config.resolver))) ||

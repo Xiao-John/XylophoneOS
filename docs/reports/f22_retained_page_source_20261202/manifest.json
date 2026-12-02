@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "files": {
+    "dynamic_closure_host_paths_normalized.json": "42b3c185e86e73b2fdba3a14450acf1c2fcb46be5a86043173f6da3933a2c36a",
+    "file_identity.json": "c18d5b00b65ce63b3c9134d0754c1a6bafa9f9a60c8853fe67a3819eae6cfcaf",
+    "file_identity_near_full_serial.log.gz": "342649ab714bbdfcbf9a2643b5ef3390c4c5ab4247a43b50c592f2881a520a70",
+    "file_identity_xsh_serial.log.gz": "ef3e78456fff6c81e166f0ab94ec6558ae76c7a499a147de6b4d6d41d67d3ec2",
+    "native_d1_native_serial.log.gz": "2f053c1d536ae9c991f1b6fbe3427ec7a8fdce006c2f979e9659ca711babb9bc",
+    "native_d1_paths_normalized.json": "145fa957781bbf49958b616bb3dafa670d20856b584bc35d2758f0604070f2e5",
+    "retained_page.json": "2c01051755354688595fb8f829fad20575612d48c425cbe6e538ebfb33b14e39",
+    "retained_page_native_serial.log.gz": "51ffffacc1fd01544f73a5d9bfc63112acc8a5702ca3f1ff8e30b564623e17b5",
+    "service_capacity.json": "8e9ae1595e95f7687499f191dfed72e1c7baae9dafa772721594eb5b0a56426a",
+    "service_capacity_native_serial.log.gz": "13e685fadeb94ab08a56171c3971c5087f3d5d7226dee44bccce00beba30faba",
+    "targeted_host.json": "639fe1c557fe1c711020ea5670762f494274a86f82ce6be71130a32f8d71b4b2",
+    "targeted_host_fatfs_serial.log.gz": "747ab7ecfe7135374017079fc95e3490e3e2fb8c2d954a1c1241943b7a5f0900",
+    "targeted_host_transport_serial.log.gz": "423cd3c9095ebd9de1fc16a8f398c55c10a7edd78f9e790113dee76b6a5d740c",
+    "xypm_source_binding.json": "1e2ec33134388cbe41964015c82acdd33a83584360cbe0a535f59f67f0d7346c"
+  }
+}

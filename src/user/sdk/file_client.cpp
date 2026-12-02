@@ -4,6 +4,7 @@
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include <xos/thread_abi.hpp>
+#include <xos/read_chunks.hpp>
 
 extern "C" void xos_file_session_lock() __attribute__((weak));
 extern "C" void xos_file_session_unlock() __attribute__((weak));
@@ -490,6 +491,72 @@ i64 client::retain_pin(u32 source_handle, u32& handle, u32& size, u32& inode) {
     size = static_cast<u32>(response_.value);
     inode = response_.reserved;
     return 0;
+}
+
+retained_page_source::~retained_page_source() {
+    if (handle_) (void)close();
+}
+
+bool retained_page_source::owns_session() const {
+    if (!owner_pid_ || sdk::pid() != owner_pid_) return false;
+    u32 send = 0, receive = 0;
+    return sdk::ipc_handles(send, receive) == 0 && send == send_handle_ && receive == receive_handle_;
+}
+
+i64 retained_page_source::retain(u32 source_handle) {
+    session_guard guard(client_.deadline_);
+    if (guard.result) return guard.result;
+    if (handle_ || retired_ || !source_handle) {
+        return status_value(status::bad_handle);
+    }
+    const u64 owner = sdk::pid();
+    u32 send = 0, receive = 0;
+    if (!owner || sdk::ipc_handles(send, receive) != 0 || !send || !receive) {
+        return status_value(status::bad_handle);
+    }
+    u32 handle = 0, size = 0, inode = 0;
+    const i64 result = client_.retain_pin(source_handle, handle, size, inode);
+    if (result != 0) {
+        // A failed exchange can hide a newly created lease without a token.
+        if (result == transport_timeout || result == status_value(status::io)) {
+            retired_ = true;
+        }
+        return result;
+    }
+    owner_pid_ = owner;
+    send_handle_ = send;
+    receive_handle_ = receive;
+    handle_ = handle;
+    __atomic_store_n(&size_, size, __ATOMIC_RELAXED);
+    __atomic_store_n(&inode_, inode, __ATOMIC_RELAXED);
+    return 0;
+}
+
+i64 retained_page_source::read_page(u64 offset, void* output) {
+    session_guard guard(client_.deadline_);
+    if (guard.result) return guard.result;
+    if (retired_ || !handle_ || !owns_session()) {
+        return status_value(status::bad_handle);
+    }
+    const u32 file_size = size();
+    if (!output && offset < file_size) return status_value(status::invalid);
+    const i64 valid = loader::read_aligned_page(file_size, offset, scratch_, response_data_size,
+        [&](u64 at, u8* destination, u32 count) {
+            return client_.read_at(handle_, destination, count, at);
+        }, status_value(status::invalid), status_value(status::io));
+    if (valid > 0) __builtin_memcpy(output, scratch_, sizeof(scratch_));
+    return valid;
+}
+
+i64 retained_page_source::close() {
+    session_guard guard(client_.deadline_);
+    if (guard.result) return guard.result;
+    retired_ = true;
+    if (!handle_) return 0;
+    if (!owns_session()) return status_value(status::bad_handle);
+    const i64 result = client_.close(handle_);
+    if (result == 0) handle_ = 0;
+    return result;
 }
 
 i64 client::fstat(u32 handle, u32& size, u32& attributes) {

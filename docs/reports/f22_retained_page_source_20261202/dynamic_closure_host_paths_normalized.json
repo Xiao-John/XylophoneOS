@@ -1,0 +1,798 @@
+{
+  "status": "passed",
+  "scope": "production closure/verifiers; modeled Files OFDs",
+  "guest": "not_run",
+  "sources": {
+    "src/user/loader/dynamic/closure.cpp": "c9015c03c3ae619a7f8c0fdd4aa149a1c0ab20647831a8d8033c82e61e00dbf5",
+    "src/user/loader/dynamic/authority.cpp": "8330714df3184a00a88c6425f8991531673c70236a4adc994de01bc0bc7fa3b1",
+    "src/user/loader/dynamic/generation.cpp": "e35bdb1be080e403e1b362acbc57c66da6ad01398c8201c858964736f71efbee",
+    "src/user/loader/dynamic/identity.cpp": "1da4640550eee5f3766bfc01ff6f3d7cbf6d3e00c9b4c91e8fc1c5a141c365c1",
+    "src/user/loader/dynamic/elf.cpp": "2085c444ede175841482dd8cc014b4b8c2c210d3dbc8e8dd5c5d6c0263aeb21c",
+    "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+    "tests/fixtures/dynamic_closure_host.cpp": "c35a854ca29692cafd5d893e8efe56986ec8b62c6677f96254960bfd2a305247",
+    "tests/fixtures/dynamic_closure_object.cpp": "cc528395ddadfe393eea3c222f9dce6ab30bf0da3146758bf4ccbff76c8fdd37",
+    "src/user/loader/dynamic/startup.hpp": "b5dce3a2cba9e67b6f57bc2af6e2bc289096bad47ebf2be30a1882f723b06a5e",
+    "src/user/loader/dynamic/bootstrap_image.hpp": "6d65bd2ec41e0a304aae7c6c9fd2d32954ffcdbe5a25e7cacef60b4d0846534a",
+    "src/user/loader/read_chunks.hpp": "21bef1664f39c4bb5ca19a8b2470d3303e6f2d8a74f8abc1cdac0d94376e6e10",
+    "scripts/dynamic_preflight.cpp": "b208f7bbb8e478a94f282957536e82f5d8a65358114c04c1ec9edbc0ceb2aecc",
+    "scripts/dynamic_artifacts.py": "a72b2cd043e11879b7472c03c01e98b478fa71d8fbc574bca7afb18e0484cebf",
+    "tests/fixtures/dynamic_closure_bootstrap.ld": "9be5df3c2b0dbf60ecaa3cb07604cf911fc0997da3df21be3dec3d98498521b2",
+    "tests/fixtures/dynamic_closure_versions.map": "b6600e5f1a58c43dd4801435583ac677961bb813e79ee26709fc2b217b36f14f",
+    "tests/dynamic_closure_host.py": "4a7f937a256aee2c6ae9dcfefc79c2eb0d6fefdb38577e122a5051168107b5c8",
+    "src/user/include/xos/vm.hpp": "adb1ececc0379a2dbd17fb665fc4833b1c65853b71e86df65301d308bf77b6d0",
+    "src/user/include/xos/observation.hpp": "8ecfa7e00e32e85a5079f75ec34910e1504ab07289fbfbc2be7e06645652ece3",
+    "src/user/include/xos/distribution_startup.hpp": "b1053206fdddb8a030ddfb1927fc894d733541f750fe33de92a52aa143745910",
+    "src/user/include/xos/net_service_client.hpp": "192c11862a064432027ce4129d22fa06f0b2757f379a34873593b9273fa1e3ab",
+    "src/user/include/xos/file_ui.hpp": "b078a633cb47dd6537ae4bc945a766750e0467b860bfaa677275d5d92758123c",
+    "src/user/include/xos/observation_sources.hpp": "4fc7b534f1ba5ae8a69ac68cbd67ec8b530cd05cd4147fe8a9850243c60c640e",
+    "src/user/include/xos/terminal_control.hpp": "b2f803aa503e91c6c35ab174b0f7e6638c0edcec32375d33dd98b404fa00f78e",
+    "src/user/include/xos/execution.hpp": "1da5993a6ee873e56ae7533aa85221ac5c27d6c86c1ccc69719b3e702c000a08",
+    "src/user/include/xos/dynamic_elf.hpp": "ae7155bf1d8709b3d02646742813b6d9149176bb0558dc3e2893c3a56a19015a",
+    "src/user/include/xos/libc_runtime.hpp": "d2808f67bf4be32d9de8d8003dded9c41ffa5b2169a8a63e1eb2cd93c9401dce",
+    "src/user/include/xos/launch_control.hpp": "6478a92d0d90b98acbf14609fb5b67fcf8cb7f591082ae6d581812a25d2d0144",
+    "src/user/include/xos/audio_client.hpp": "75b4ef444194a38a9f64889b49c849ad399870129c81b2971ae27f8bfbd38746",
+    "src/user/include/xos/sdk.hpp": "30836f1b96ea445a2e29c14b263ca8ef32751b21dfb0114565dcd488b1c87c51",
+    "src/user/include/xos/tls.hpp": "c67cb8d2caea4f4da7ed44db61f26fba3ad20bc0f4f53e79d8ae752797d2e6e7",
+    "src/user/include/xos/interactium_control.hpp": "eaf13aafa4abe0067f557d133c8a03f427f5c760aa5c8e3c4ffd84310b96baaf",
+    "src/user/include/xos/interactium_client.hpp": "f1b10da554098c55a583fbdbdca48691f9170ea9ca07f9ecf426af2688876340",
+    "src/user/include/xos/dynamic_launch.hpp": "242e1cd16e5ac81bd9702ee0f43c97bf1ba764eedc332dacdeb08cdd257e6976",
+    "src/user/include/xos/slot_array.hpp": "66d997be5669874e7bf57451ada04d753a6cdda109188f3b78c4368d538b7330",
+    "src/user/include/xos/thread_core.hpp": "ea1246711d1aecdea3bfe146ddc49af37ba6ff4730bc207663967cbc7e40cc7b",
+    "src/user/include/xos/runtime_lock.hpp": "047cefb19504110544a94f9053950eb543bc827dace493513be31ccb24be9706",
+    "src/user/include/xos/device.hpp": "83d708fa7bef3967223b45d5ea3597d7e51588ee4f54e0b0a6efe7fd54fc7c94",
+    "src/user/include/xos/fault_sha256.hpp": "04e28a644eadaf21cc86dd1063456141caccd845d4a338604cd981212357f45d",
+    "src/user/include/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+    "src/user/include/xos/display_client.hpp": "93f8349de6efdd765e31747847c512e7e76466930bd84f1b61fe3e6dbb15a395",
+    "src/user/include/xos/dynamic.hpp": "269c57f63a62c6d4bd4f36386d17200137af65815fa3f5d989546f335583313c",
+    "src/user/include/xos/net_transport.hpp": "7d42f3eae9223a8a755a797e879c931c153d94b3e3bdedafee31f5063f4b1619",
+    "src/user/include/xos/resource_observation.hpp": "c795f6171bd79cc9ee1ab630da97fd4abfaa3ebfdaefb596c459c4bc5eabfe4b",
+    "src/user/include/xos/terminal_client.hpp": "3ef1d2d4e763a510f32457dd2eccb37cabe1ea7df5f3ba2cc50814cbf6ea56fb",
+    "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+    "src/user/include/xos/spawn.hpp": "077bff9f4efa5a6e87b7eb3f4b7c2f990110f8b0244dbf162e28112e0f3938d1",
+    "src/user/include/xos/file_client.hpp": "85e99f9375c0427407fbcb6e1575d4fe88fe944c1d24ee76452fc135c30203b8",
+    "src/user/include/xos/ipc_v1.hpp": "f3ae960e65a457928bcc6d82bcbe6dcf1c97cf0dbd573b50639f8899cce9216a",
+    "src/user/include/xos/text.hpp": "308cc2daf07b197fb474293418148e3db5b35033eec92727f894c53afd175085",
+    "src/user/include/xos/channel_io.hpp": "a8123186b82dfb974891fb66a3e1f3b568c353bdcb8720b52064ef609a138be9",
+    "src/user/include/xos/unicode_width_data.hpp": "9e57137d6b1f67774805219b2170d3ef4638b180401ed18ac89fa3610cdb5c11",
+    "src/user/include/xos/net_client.hpp": "b4024b191e578f9af9820ed5b09622b4ba137c949026465ebd6134e63a8b7b62",
+    "src/shared/include/xos/display_abi.hpp": "cb68448ca2d8d72622698a1e95441ae665a25e484a8abdcb94f29036378e1622",
+    "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/shared/include/xos/dynamic_startup_abi.h": "a3f1bd01da4ba1f7513fe867a1353397f16d77aa45b260ced4309b763a3b3a31",
+    "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
+    "src/shared/include/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
+    "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+    "src/shared/include/xos/interactium_control_abi.hpp": "b6dbe9a7bf49385122ae8caf0dd575b457709539e9999d87ebb2cf679c193394",
+    "src/shared/include/xos/audio_abi.hpp": "6b9e27332b5163d2eceb9e364581a80f74be098c8b47711f7b577f7e9b4b901d",
+    "src/shared/include/xos/vm_abi.hpp": "0b3d85b9ae6c843a7453ad924b8f46f733c0835f286a9f3c6a3b021170b0a7bc",
+    "src/shared/include/xos/dynamic_abi.hpp": "01db9fe156a0276bd479a5b48b309933a78669a66b0d8d4f5e9949e8f0ada1d8",
+    "src/shared/include/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+    "src/shared/include/xos/ipc_v1_abi.hpp": "88f938d2168eca1cf8d4152066ccb24d739547f666465b1742f9ba56869f76c4",
+    "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "src/shared/include/xos/net_abi.hpp": "14e0baf22c2de09588c8924b07a05a7b6095fc4db0b9d408405efbaa18cd819e",
+    "src/shared/include/xos/file_abi.hpp": "c0cc9f17f53f83d018c856943143e377568d97692e11c2bf86d5f06582b6bf1b",
+    "src/shared/include/xos/observation_service_abi.hpp": "0c832f6eba5fed6871bbc3e652cda743ef5548f1a0aadaa77c1b58e00bb09fed",
+    "src/shared/include/xos/catalog_abi.hpp": "334e1473a39983a0f2d5cc521d5ce5d01dddaf1e26e0e4473dd440dafd3221b4",
+    "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
+    "src/shared/include/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+    "src/shared/include/xos/terminal_abi.hpp": "ed6087dda8d402f1ea36f5fadd36b97d9e3ce759d234479ec1c0ff36593607c7",
+    "src/shared/include/xos/abi_types.hpp": "2a417532cbdafc1d7545064ef78fe692b07ab0ec430f44367d779415fdc48478",
+    "src/shared/include/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+    "src/shared/include/xos/net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476",
+    "src/shared/include/xos/process_abi.hpp": "97753af4202ae0a4686c386cf20f039270206eab21dd2b39cb6544d74f240e18"
+  },
+  "toolchain": {
+    "gcc": "16.2.0",
+    "g++": "16.2.0",
+    "target": "x86_64-elf",
+    "ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "nasm": "NASM version 3.02 compiled on Jun 29 2026",
+    "executables": {
+      "gcc": {
+        "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-gcc",
+        "sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f"
+      },
+      "g++": {
+        "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-g++",
+        "sha256": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9"
+      },
+      "as": {
+        "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-as",
+        "sha256": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c"
+      },
+      "ld": {
+        "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld",
+        "sha256": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab"
+      },
+      "objcopy": {
+        "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-objcopy",
+        "sha256": "9d97b69af734fd8bc78ef88ffe2d623b050233d5c74a0cfed798b203f807484c"
+      },
+      "nm": {
+        "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-nm",
+        "sha256": "a7eebf858a985c75e1ca9ec669cf6b46b4ec5abb616b61e31c245d6ddf08286e"
+      },
+      "ar": {
+        "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-ar",
+        "sha256": "3b91d5228f03db4ac45253a46a5452289593a185c13460da01c408a0fa0844ac"
+      },
+      "cc1": {
+        "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/libexec/gcc/x86_64-elf/16.2.0/cc1",
+        "sha256": "ac8edcabeb79e97837066066d46d6a6a03b7eab40204fcdef3edd128de4fccb0"
+      },
+      "cc1plus": {
+        "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/libexec/gcc/x86_64-elf/16.2.0/cc1plus",
+        "sha256": "13085889a10fdcfd9cd55b3cadb802b8866fe3d1875dcdb2e3abdfb028e0b8a5"
+      },
+      "nasm": {
+        "path": "${TOOLCHAIN}/nasm/3.02/bin/nasm",
+        "sha256": "5d22db7ed80aee4eb0e1cb5ff8a87e40294012f6ddf943601556922d5128b725"
+      }
+    }
+  },
+  "commands": [
+    [
+      "x86_64-elf-g++",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-unwind-tables",
+      "-mno-red-zone",
+      "-nostdinc++",
+      "-DFIXTURE_ROLE=1",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/tests/fixtures/dynamic_closure_object.cpp",
+      "-c",
+      "-fno-pic",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/bootstrap.elf.o"
+    ],
+    [
+      "x86_64-elf-ld",
+      "--hash-style=both",
+      "--build-id=none",
+      "-z",
+      "noexecstack",
+      "-z",
+      "relro",
+      "-z",
+      "now",
+      "-z",
+      "max-page-size=4096",
+      "${STAGING}/build/f22_retained_closure_apple_requal/bootstrap.elf.o",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/bootstrap.elf",
+      "-static",
+      "-T",
+      "${STAGING}/tests/fixtures/dynamic_closure_bootstrap.ld"
+    ],
+    [
+      "x86_64-elf-g++",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-unwind-tables",
+      "-mno-red-zone",
+      "-nostdinc++",
+      "-DFIXTURE_ROLE=2",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/tests/fixtures/dynamic_closure_object.cpp",
+      "-c",
+      "-fPIC",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/interpreter.so.o"
+    ],
+    [
+      "x86_64-elf-ld",
+      "--hash-style=both",
+      "--build-id=none",
+      "-z",
+      "noexecstack",
+      "-z",
+      "relro",
+      "-z",
+      "now",
+      "-z",
+      "max-page-size=4096",
+      "${STAGING}/build/f22_retained_closure_apple_requal/interpreter.so.o",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/interpreter.so",
+      "-shared",
+      "-soname",
+      "ld_xos_x86_64.so.1",
+      "-e",
+      "_start"
+    ],
+    [
+      "x86_64-elf-g++",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-unwind-tables",
+      "-mno-red-zone",
+      "-nostdinc++",
+      "-DFIXTURE_ROLE=4",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/tests/fixtures/dynamic_closure_object.cpp",
+      "-c",
+      "-fPIC",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/library.so.o"
+    ],
+    [
+      "x86_64-elf-ld",
+      "--hash-style=both",
+      "--build-id=none",
+      "-z",
+      "noexecstack",
+      "-z",
+      "relro",
+      "-z",
+      "now",
+      "-z",
+      "max-page-size=4096",
+      "${STAGING}/build/f22_retained_closure_apple_requal/library.so.o",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/library.so",
+      "-shared",
+      "-soname",
+      "libstdc++.so.6",
+      "--version-script",
+      "${STAGING}/tests/fixtures/dynamic_closure_versions.map"
+    ],
+    [
+      "x86_64-elf-g++",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-unwind-tables",
+      "-mno-red-zone",
+      "-nostdinc++",
+      "-DFIXTURE_ROLE=3",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/tests/fixtures/dynamic_closure_object.cpp",
+      "-c",
+      "-fPIC",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/main.elf.o"
+    ],
+    [
+      "x86_64-elf-ld",
+      "--hash-style=both",
+      "--build-id=none",
+      "-z",
+      "noexecstack",
+      "-z",
+      "relro",
+      "-z",
+      "now",
+      "-z",
+      "max-page-size=4096",
+      "${STAGING}/build/f22_retained_closure_apple_requal/main.elf.o",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/main.elf",
+      "-pie",
+      "-e",
+      "_start",
+      "--dynamic-linker",
+      "/usr/lib/xos/glibc_dynamic_v1/ld_xos_x86_64.so.1",
+      "${STAGING}/build/f22_retained_closure_apple_requal/library.so"
+    ],
+    [
+      "${STAGING}/f22_clang_host",
+      "-std=c++20",
+      "-O1",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wconversion",
+      "-Wshadow",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/scripts/dynamic_preflight.cpp",
+      "${STAGING}/src/user/loader/dynamic/generation.cpp",
+      "${STAGING}/src/user/loader/dynamic/identity.cpp",
+      "${STAGING}/src/user/loader/dynamic/elf.cpp",
+      "${STAGING}/src/user/loader/elf.cpp",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/preflight"
+    ],
+    [
+      "${STAGING}/build/f22_retained_closure_apple_requal/preflight",
+      "${STAGING}/build/f22_retained_closure_apple_requal/generation.bin",
+      "${STAGING}/build/f22_retained_closure_apple_requal/bootstrap.elf",
+      "${STAGING}/build/f22_retained_closure_apple_requal/interpreter.so",
+      "${STAGING}/build/f22_retained_closure_apple_requal/main.elf",
+      "${STAGING}/build/f22_retained_closure_apple_requal/library.so"
+    ],
+    [
+      "${STAGING}/f22_clang_host",
+      "-std=c++20",
+      "-O1",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wconversion",
+      "-Wshadow",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/src/user/loader/dynamic/closure.cpp",
+      "${STAGING}/src/user/loader/dynamic/authority.cpp",
+      "${STAGING}/src/user/loader/dynamic/generation.cpp",
+      "${STAGING}/src/user/loader/dynamic/identity.cpp",
+      "${STAGING}/src/user/loader/dynamic/elf.cpp",
+      "${STAGING}/src/user/loader/elf.cpp",
+      "${STAGING}/tests/fixtures/dynamic_closure_host.cpp",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/ordinary"
+    ],
+    [
+      "${STAGING}/f22_clang_host",
+      "-std=c++20",
+      "-O1",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wconversion",
+      "-Wshadow",
+      "-I",
+      "${STAGING}/src/shared/include",
+      "-I",
+      "${STAGING}/src/user/include",
+      "${STAGING}/src/user/loader/dynamic/closure.cpp",
+      "${STAGING}/src/user/loader/dynamic/authority.cpp",
+      "${STAGING}/src/user/loader/dynamic/generation.cpp",
+      "${STAGING}/src/user/loader/dynamic/identity.cpp",
+      "${STAGING}/src/user/loader/dynamic/elf.cpp",
+      "${STAGING}/src/user/loader/elf.cpp",
+      "${STAGING}/tests/fixtures/dynamic_closure_host.cpp",
+      "-o",
+      "${STAGING}/build/f22_retained_closure_apple_requal/sanitized",
+      "-fsanitize=address,undefined",
+      "-fno-omit-frame-pointer"
+    ]
+  ],
+  "results": [
+    {
+      "kind": "ordinary",
+      "case": "policy_validation",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "wrong_sdk",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "configure_close_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "configure_open_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "acquire_pins",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "activation_rollback",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "failed_activation",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "digest_failure",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "sdk_failure",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "release_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "read_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "absolute_deadline",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "restore_and_heap",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "revoke_active",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_needed",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_soname",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_wx",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_relro",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_relocation",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_tls",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_version",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "bootstrap_thread_arena",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "bootstrap_capsule",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_header",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_startup_edge",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_mapping_budget",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_mapping_collision",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_static_tls",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "online_tlsdesc",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "elf_provider_version",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "large_closure",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "large_tail_digest",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "short_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "oversized_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "truncated_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "reader_bounds",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "bootstrap_wx",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "bootstrap_truncated",
+      "returncode": 0
+    },
+    {
+      "kind": "ordinary",
+      "case": "bootstrap_overflow",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "policy_validation",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "wrong_sdk",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "configure_close_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "configure_open_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "acquire_pins",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "activation_rollback",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "failed_activation",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "digest_failure",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "sdk_failure",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "release_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "read_unknown",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "absolute_deadline",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "restore_and_heap",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "revoke_active",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_needed",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_soname",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_wx",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_relro",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_relocation",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_tls",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_version",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "bootstrap_thread_arena",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "bootstrap_capsule",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_header",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_startup_edge",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_mapping_budget",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_mapping_collision",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_static_tls",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "online_tlsdesc",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "elf_provider_version",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "large_closure",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "large_tail_digest",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "short_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "oversized_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "truncated_reads",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "reader_bounds",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "bootstrap_wx",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "bootstrap_truncated",
+      "returncode": 0
+    },
+    {
+      "kind": "sanitized",
+      "case": "bootstrap_overflow",
+      "returncode": 0
+    }
+  ],
+  "fixtures": {
+    "bootstrap.elf": "5aeed1712fc0d9ce197c0587913446f06f33e454a903ab901216a4343abe0180",
+    "interpreter.so": "50e5a48e903fa62edad343d5831691e5839bfd68fd995c12426269730bccfab5",
+    "library.so": "34b818023647e2fd05be4f86a8a43d8bd268445dd4193b4cdaa99030ac8542c7",
+    "main.elf": "a2042662a911130ab65f6af9b9e9d1a1791659f5b147a3769f8f460234914e5f"
+  },
+  "producer": {
+    "large_closure": "passed",
+    "trailing_bytes": "rejected",
+    "truncated_object": "rejected",
+    "transport": "bounded_random_access"
+  },
+  "derivation": {
+    "source_sha256": "c57e923ca8264a65a1f5f2e0f802310cb87a3e89fc2cba137b1a96f9dc064d0a",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

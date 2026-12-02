@@ -16,13 +16,14 @@ int failures;
 void check(bool value, const char* label) {
     if (!value) { fprintf(stderr, "[file identity] FAILED %s errno=%d\n", label, errno); ++failures; }
 }
-void put(const char* path, const char* text) {
+void put_bytes(const char* path, const void* data, size_t bytes) {
     const int fd = open(path, O_CREAT | O_TRUNC | O_RDWR, 0666);
     check(fd >= 0, "create file");
     if (fd < 0) { return; }
-    check(write(fd, text, strlen(text)) == static_cast<ssize_t>(strlen(text)), "write file");
+    check(write(fd, data, bytes) == static_cast<ssize_t>(bytes), "write file");
     check(close(fd) == 0, "close created file");
 }
+void put(const char* path, const char* text) { put_bytes(path, text, strlen(text)); }
 bool current(const char* expected) {
     char path[256];
     return getcwd(path, sizeof(path)) != nullptr && strcmp(path, expected) == 0;
@@ -34,6 +35,13 @@ bool contents(int fd, const char* text) {
            memcmp(bytes, text, length) == 0;
 }
 
+bool all_bytes(const unsigned char* data, size_t bytes, unsigned char wanted) {
+    for (size_t index = 0; index < bytes; ++index) {
+        if (data[index] != wanted) { return false; }
+    }
+    return true;
+}
+
 int retained_pin() {
     using namespace xos;
     namespace file = xos::file;
@@ -41,7 +49,14 @@ int retained_pin() {
     constexpr char moved[] = "/retain_pin_moved";
     constexpr i64 busy = static_cast<i64>(file::status::busy);
     constexpr i64 bad_handle = static_cast<i64>(file::status::bad_handle);
-    put(visible, "old-file");
+    constexpr u32 page_bytes = 4096, last_bytes = 37;
+    static_assert(file::response_data_size < page_bytes);
+    unsigned char original[page_bytes + last_bytes];
+    for (u32 index = 0; index < sizeof(original); ++index) {
+        original[index] = static_cast<unsigned char>(index * 131u + index / 17u + 11u);
+    }
+    memcpy(original, "old-file", 8);
+    put_bytes(visible, original, sizeof(original));
 
     file::client files;
     if (!files.init()) {
@@ -50,7 +65,7 @@ int retained_pin() {
     }
     u32 source = 0, size = 0, version = 0, attributes = 0, old_inode = 0;
     check(files.open(visible, file::read_only, source, size, version) == 0 &&
-          files.fstat(source, size, attributes, old_inode) == 0 && size == 8 && old_inode &&
+          files.fstat(source, size, attributes, old_inode) == 0 && size == sizeof(original) && old_inode &&
           files.seek(source, 3) == 3, "open original inode at a nonzero cursor");
     check(files.rename(visible, moved) == 0, "rename original inode");
     u32 replacement = 0, replacement_inode = 0;
@@ -74,8 +89,11 @@ int retained_pin() {
 
     u32 retained = 0, length = 0, inode = 0;
     check(files.retain_pin(source, retained, length, inode) == 0 && retained != 0 &&
-          retained != source && retained != replacement && inode == old_inode && length == 8 &&
+          retained != source && retained != replacement && inode == old_inode && length == sizeof(original) &&
           files.seek(retained, 0, file::seek_current) == 0, "retain original inode with independent offset");
+    file::retained_page_source pages(files);
+    check(pages.retain(source) == 0 && pages.size() == sizeof(original) && pages.inode() == old_inode,
+          "retain original inode as a page source after replacing the path");
     char bytes[8]{};
     check(files.read(retained, bytes, 2) == 2 && memcmp(bytes, "ol", 2) == 0 &&
           files.seek(source, 0, file::seek_current) == 3,
@@ -87,15 +105,36 @@ int retained_pin() {
           files.truncate(retained, 1) < 0, "pin blocks original writers and truncation");
     check(files.read(retained, bytes, 6) == 6 && memcmp(bytes, "d-file", 6) == 0,
           "original bytes survive closing the source");
+    unsigned char output[page_bytes];
+    memset(output, 0xcc, sizeof(output));
+    check(pages.read_page(0, output) == page_bytes && memcmp(output, original, page_bytes) == 0,
+          "full page assembled from multiple Files replies after closing source");
+    memset(output, 0xcc, sizeof(output));
+    check(pages.read_page(page_bytes, output) == last_bytes &&
+          memcmp(output, original + page_bytes, last_bytes) == 0 &&
+          all_bytes(output + last_bytes, sizeof(output) - last_bytes, 0),
+          "last page reports valid bytes and pads the rest with zero");
+    memset(output, 0xcc, sizeof(output));
+    check(pages.read_page(2 * page_bytes, output) == 0 && all_bytes(output, sizeof(output), 0xcc),
+          "aligned offset past EOF leaves the page untouched");
+    check(pages.read_page(1, output) == static_cast<i64>(file::status::invalid) &&
+          all_bytes(output, sizeof(output), 0xcc), "unaligned offset leaves the page untouched");
     check(files.write(replacement, "!", 1) == 1 && files.read_at(replacement, bytes, 4, 0) == 4 &&
           memcmp(bytes, "new!", 4) == 0 && files.close(replacement) == 0,
           "replacement stays writable with its own bytes");
     check(files.close(retained) == 0 && rejected_without_outputs(retained, bad_handle),
-          "last retained pin closes and cannot be reused");
+          "raw retained handle closes and cannot be reused");
+    check(files.open(moved, file::write_only | file::open_truncate, writer, size, version) == busy,
+          "page source still holds an independent pin");
+    check(pages.close() == 0 && pages.read_page(0, output) < 0 &&
+          all_bytes(output, sizeof(output), 0xcc), "closed page source leaves the destination untouched");
     check(files.open(moved, file::write_only | file::open_truncate, writer, size, version) == 0 &&
           size == 0 && files.fstat(writer, size, attributes, inode) == 0 && inode == old_inode &&
           files.close(writer) == 0, "last pin release lets original inode truncate");
-    if (failures == 0) puts("FILE_IDENTITY_RETAIN_PIN_OK");
+    if (failures == 0) {
+        puts("FILE_IDENTITY_RETAINED_PAGE_SOURCE_OK");
+        puts("FILE_IDENTITY_RETAIN_PIN_OK");
+    }
     return failures == 0 ? 0 : 1;
 }
 

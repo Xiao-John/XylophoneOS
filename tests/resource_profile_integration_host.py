@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Exercise mixed FD/VMA policy staging and production C/C++ consumers."""
+"""Exercise mixed FD/Files/VMA policy staging and production C/C++ consumers."""
 import argparse
 import copy
 import hashlib
@@ -42,7 +42,7 @@ def main():
                'tests/fixtures/foundation_memory/vma_capacity.cpp']
     for folder in ('src/shared/include/xos', 'src/ports/glibc/sysdeps/xos/xos'):
         sources += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / folder).glob('*.h*'))]
-    report = {'status': 'failed', 'scope': 'mixed FD/VMA SDK staging and production consumers',
+    report = {'status': 'failed', 'scope': 'mixed FD/Files/VMA SDK staging and production consumers',
               'guest': 'not_run', 'gnu_build': 'not_run', 'native_build': 'header_staging_only',
               'sources': {name: sha(ROOT / name) for name in sources}, 'results': [], 'commands': []}
 
@@ -72,11 +72,18 @@ def main():
         # The first positional argument remains the F08 descriptor budget.
         positional = capacity_values(512)
         assert positional['XOS_DESCRIPTOR_CAPACITY'] == 512
+        assert positional['XOS_FILE_HANDLE_CAPACITY'] == 512
+        legacy = resource_capacity_manifest_entry(512)
+        assert legacy['file_handles_per_session'] == legacy['file_objects_system'] == 512
+        assert legacy['file_descriptions_system'] == 2048
         assert positional['XOS_VMA_ANONYMOUS_CAPACITY'] == 256 and positional['XOS_VMA_OTHER_CAPACITY'] == 512
         report['results'].append({'name': 'descriptor_positional_compatibility', 'status': 'passed'})
-        options = {'descriptor_capacity': 512, 'vma_anonymous_capacity': 512, 'vma_other_capacity': 1024}
+        options = {'descriptor_capacity': 256, 'files_handle_capacity': 288,
+                   'vma_anonymous_capacity': 512, 'vma_other_capacity': 1024}
         policy = resource_capacity_manifest_entry(**options)
         assert resource_options_from_manifest(policy) == options
+        assert policy['file_handles_per_session'] == 288
+        assert policy['file_descriptions_system'] == 1024 and policy['file_objects_system'] == 256
         assert policy['kernel_limits_query']['mode'] == 1 and policy['extended_thread_profile']['maximum'] == 128
         sysroot = output / 'sysroot'
         installed = write_resource_profile(sysroot / 'usr/include', **options)
@@ -116,7 +123,7 @@ def main():
             '-include', ROOT / 'tests/fixtures/glibc_g3/host_aliases.h',
             '-I', staged, '-I', overlay, overlay / 'getrlimit.c', overlay / 'getdtsz.c',
             ROOT / 'tests/fixtures/file_semantics/descriptor_queries.c', '-o', queries])
-        assert 'descriptors=512 file_objects=512' in run('mixed_libc_queries', [queries])
+        assert 'descriptors=256 file_objects=256 files_handles=288' in run('mixed_libc_queries', [queries])
         for sanitized in (False, True):
             label = 'mixed_vma' + ('_sanitized' if sanitized else '')
             binary = output / label
@@ -129,15 +136,25 @@ def main():
 
         probe = output / 'profile.c'
         probe.write_text('#include <xos/resource_capacity.h>\nint main(void) { return 0; }\n')
-        for macro in ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY',
+        for macro in ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY', 'XOS_FILE_HANDLE_CAPACITY',
                       'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY'):
             text = run('conflict_' + macro.lower(), [cc, '-std=c11', '-fsyntax-only', '-D' + macro + '=32',
                 '-I', native, '-I', ROOT / 'src/shared/include', probe], reject=True)
             assert 'conflicting XOS resource profile' in text
-        for key in ('descriptors', 'file_handles_per_session', 'file_objects_system'):
+        for key in ('descriptors', 'file_objects_system'):
             invalid = copy.deepcopy(policy)
-            invalid[key] = 256
+            invalid[key] = 512
             rejects('manifest_mismatch_' + key, lambda: resource_options_from_manifest(invalid))
+        invalid = copy.deepcopy(policy)
+        del invalid['file_handles_per_session']
+        rejects('missing_files_handle_budget', lambda: resource_options_from_manifest(invalid))
+        for invalid_budget in (31, 513, True, '288', 288.0):
+            rejects('invalid_files_handle_budget_' + repr(invalid_budget),
+                    lambda: capacity_values(files_handle_capacity=invalid_budget))
+        invalid = copy.deepcopy(policy)
+        invalid['file_handles_per_session'] = 256
+        rejects('files_handle_budget_header_mismatch', lambda: stage_resource_profile(
+            {'resource_capacity': invalid}, sysroot, output / 'handle_mismatch_include'))
         for key in ('anonymous_fragments', 'other_fragments'):
             invalid = copy.deepcopy(policy)
             del invalid['virtual_memory'][key]
@@ -154,6 +171,7 @@ def main():
                     ('build_threading_sdk.py', ['--newlib-prefix', 'absent'])]
         for builder, required in builders:
             for option, invalid, message in (('--descriptor-capacity', '33', 'multiple of 32'),
+                                             ('--files-handle-capacity', '513', '32..512'),
                                              ('--vma-anonymous-capacity', '31', '32..4096'),
                                              ('--vma-other-capacity', '4097', '32..4096')):
                 text = run(builder[:-3] + option, [sys.executable, ROOT / 'scripts' / builder,
@@ -163,7 +181,7 @@ def main():
         report['status'] = 'passed'
     finally:
         (output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print('PASS mixed FD512/VMA512/1024: real SDK staging, GNU/PIC profile binding, libc queries, VMA lifecycle and negative controls')
+    print('PASS mixed FD256/Files288/VMA512/1024: real SDK staging, GNU/PIC profile binding, libc queries, VMA lifecycle and negative controls')
 
 
 if __name__ == '__main__':

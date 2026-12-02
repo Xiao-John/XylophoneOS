@@ -1,6 +1,6 @@
 # 可扩展进程、线程与文件描述符容量
 
-本契约覆盖 F05、F06、F08。实现预算在共享 `xos/resource_capacity.h`，
+本契约覆盖 F05、F06、F08 和 F23 Files 会话容量。实现预算在共享 `xos/resource_capacity.h`，
 普通 native SDK、线程 SDK、glibc SDK 的 `resource_capacity` 清单同步记录默认策略。
 容量是准入上限；目录大小和运行时实际拥有的对象数是两回事。
 
@@ -29,10 +29,19 @@ inode/FatFs 锁，不会先撞上隐藏的 256 inode 上限。共享 GNU runtime
 清单取得同一策略，不一致即拒绝。必须成套构建、部署内核、服务与 SDK。
 与 F07 同时选择的 `--vma-anonymous-capacity` 和 `--vma-other-capacity` 必须
 沿相同入口透传。资源 helper 的首个位置参数继续表示 FD，VMA 参数按名字传递。
-共享 GNU runtime 验证完整 FD/VMA 清单与已安装 profile 的字节一致，再分别用于
+共享 GNU runtime 验证完整 FD、Files、VMA 清单与已安装 profile 的字节一致，再分别用于
 GNU 源码和 native PIC 私有头；静态 terminal adapter 也保留安装的完整 profile。
 缺少完整策略或 profile 的旧 SDK 必须重建，不会推测成默认值。生成器本身纳入
 这些构建的输入摘要，任何一项宏与 SDK 冲突时均在编译期拒绝。
+
+三个 SDK 构建入口另支持 `--files-handle-capacity N`（32–512）。省略时 Files
+每会话句柄上限沿用所选 FD 容量，包括默认 256 和原有的 512 档。
+`--descriptor-capacity 256 --files-handle-capacity 288` 选择每 Files 会话 288
+个句柄、每进程 256 个 FD、全局 1024 个 Files 打开描述和 256 个可同时持有的
+inode/FatFs 锁。句柄仍为会话内单调增长的 32 位不透明值，复用槽位会分配新值。
+Files v2 布局、认证及原 `full` 错误保持。原生装载器可用这段余量打开映像 pin，
+其 Files 客户端调用直接占用会话句柄。所有句柄仍共同竞争打开描述和 inode 池。
+`files-resources` 可读取所运行服务的总句柄容量和各池使用量。
 外部单独改编译宏不是对已安装发行包的运行时调参，也不能沿用旧资格。
 Files 的独立 inode 预算、全局 8 个 pipe、每进程 16 个 native pipe 引用，以及
 IPC/设备各自的预算继续存在。扩大 FD 不产生这些资源的额外授权或配额。

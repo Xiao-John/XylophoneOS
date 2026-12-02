@@ -82,6 +82,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=BUILD)
     parser.add_argument("--descriptor-capacity", type=int,
                         help="build matching Files and native SDK with 32..512 FDs (multiple of 32); default 256")
+    parser.add_argument("--files-handle-capacity", type=int,
+                        help="select 32..512 Files handles per session (default matches FD capacity)")
     parser.add_argument("--vma-anonymous-capacity", type=int,
                         help="select 32..4096 anonymous fragments per process (default 256)")
     parser.add_argument("--vma-other-capacity", type=int,
@@ -150,6 +152,7 @@ def main():
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
     resource_options = {'descriptor_capacity': args.descriptor_capacity,
+                        'files_handle_capacity': args.files_handle_capacity,
                         'vma_anonymous_capacity': args.vma_anonymous_capacity,
                         'vma_other_capacity': args.vma_other_capacity}
     try:

@@ -451,6 +451,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | 负责线 | 范围 |
 | --- | --- |
 | F22 文件页填充 | 对独立 Files 内容 pin 做完整的定位整页读取，再接入通用的用户态文件页故障服务。 |
+| F22 故障内核路径 | 认领 sys67/op8–9、sys88/action28、端点创建 flag bit 0。负责共享 ABI、VMA 类型、IPC 交付及取消、故障恢复。 |
+| F22 页提供者 SDK 与客体 | 负责原生包装、由 Files pin 读取的页提供者及普通 guest 实际访问、退出、撤销和回收探针。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

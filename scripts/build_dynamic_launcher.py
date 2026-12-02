@@ -10,16 +10,15 @@ import re
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 from archive_member_map import verify_bundle
-from resource_capacity_manifest import resource_options_from_manifest, write_resource_profile
+from resource_capacity_manifest import match_dynamic_files_policy, resource_profile_bytes
 from sdk_receipt import verify_sdk
 from shell_launch_support import bind_system
 from toolchain import audit, tool
-from xypm_sdk_profile import inspect_sdk
+from xypm_sdk_profile import inspect_sdk, metadata_snapshot
 
 INPUTS = ('scripts/build_dynamic_launcher.py', 'src/user/tools/dynamic_run.cpp',
           'src/user/loader/dynamic/generation.cpp', 'src/user/loader/dynamic/identity.cpp',
@@ -125,10 +124,10 @@ def main():
         resource_policy = native_manifest.get('resource_capacity')
         if metadata.get('resource_capacity') != resource_policy:
             raise ValueError('native SDK resource policy differs from the bound system')
-        resource_options = resource_options_from_manifest(resource_policy)
-        # The native SDK builder generates this header from the selected policy.
-        with TemporaryDirectory(prefix='resource_profile_', dir=out) as scratch:
-            expected_profile = sha(write_resource_profile(scratch, **resource_options))
+        c_metadata, _ = metadata_snapshot(c_sdk / 'manifest.json', c_binding['sdk_manifest_sha256'])
+        resource_options = match_dynamic_files_policy(c_metadata.get('resource_capacity'), resource_policy)
+        # The native SDK builder generates this header from its own selected policy.
+        expected_profile = hashlib.sha256(resource_profile_bytes(**resource_options)).hexdigest()
         for path in headers:
             # user_build deliberately keeps the private scheduler core out of
             # the native SDK; all exported shared/public headers remain bound.

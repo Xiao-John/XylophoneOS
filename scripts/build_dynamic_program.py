@@ -13,6 +13,7 @@ import subprocess
 
 from dynamic_artifacts import INTERPRETER, digest, elf_metadata, generation_record, write_note
 from glibc_g1_probe import clean_build_environment, tool_identity
+from resource_capacity_manifest import match_dynamic_files_policy
 from xypm_sdk_profile import inspect_sdk, relative_file, metadata_snapshot, sdk_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,6 +139,9 @@ def main():
         (native_binding, args.native_sdk_manifest_sha256, args.native_sdk_tree_sha256)):
         if binding['sdk_manifest_sha256'] != expected_manifest or binding['sdk_tree_sha256'] != expected_tree:
             raise ValueError('independent expected SDK manifest/full-tree anchor mismatch')
+    c_metadata, _ = metadata_snapshot(sdk / 'manifest.json', c_binding['sdk_manifest_sha256'])
+    native_metadata, _ = metadata_snapshot(native / 'manifest.json', native_binding['sdk_manifest_sha256'])
+    match_dynamic_files_policy(c_metadata.get('resource_capacity'), native_metadata.get('resource_capacity'))
     metadata = json.loads((runtime / 'manifest.json').read_bytes())
     if (metadata.get('status') != 'public_runtime_built_not_run' or not metadata.get('public_startup')
             or metadata['sdk_binding'] != c_binding):
@@ -161,7 +165,6 @@ def main():
     env, removed = clean_build_environment(os.environ)
     env['LC_ALL'] = 'C'
     tools = {name: tool_identity('x86_64-elf-' + name) for name in ('gcc', 'g++', 'ld', 'objcopy', 'readelf')}
-    c_metadata = json.loads((sdk / 'manifest.json').read_bytes())
     for name, tool in tools.items():
         if tool.get('sha256') != c_metadata['tools']['x86_64-elf-' + name]['sha256']:
             raise ValueError('selected build tool differs from the anchored SDK')
@@ -172,7 +175,8 @@ def main():
     bootstrap_source = ROOT / 'src/user/loader/dynamic/bootstrap.cpp'
     for path in (bootstrap_source, ROOT / 'src/user/loader/dynamic/startup.hpp',
                  ROOT / 'src/user/loader/read_chunks.hpp',
-                 Path(__file__), ROOT / 'scripts/dynamic_artifacts.py', ROOT / 'scripts/dynamic_preflight.cpp'):
+                 Path(__file__), ROOT / 'scripts/resource_capacity_manifest.py',
+                 ROOT / 'scripts/dynamic_artifacts.py', ROOT / 'scripts/dynamic_preflight.cpp'):
         inputs[str(path)] = digest(path)
     report = {'status': 'building', 'public_startup': True, 'guest_qualification': 'not_run',
         'name': args.name, 'generation_id': args.generation_id, 'native_abi': metadata['native_abi'],

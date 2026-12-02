@@ -50,20 +50,20 @@ def run(guest, report):
     report['empty'] = initial
 
     pids = []
-    for _ in range(4):
+    for mode in ('mixed', *('endpoints',) * 4):
         start = len(guest.output)
-        launched = command(guest, 'spawn-file /bin/ipc_resources.elf', b'started pid=')
+        launched = command(guest, f'spawn-file /bin/ipc_resources.elf {mode}', b'started pid=')
         match = re.search(rb'started pid=(\d+)', launched)
         if not match:
             raise AssertionError(f'IPC worker did not start: {launched!r}')
         guest.expect(b'F20_IPC_RESOURCES_HELD', start=start)
         pids.append(int(match[1]))
-    result = command(guest, 'exec-file /bin/ipc_resources.elf', b'kind=', timeout=30)
+    result = command(guest, 'exec-file /bin/ipc_resources.elf endpoints', b'kind=', timeout=30)
     check_result(result, 0, (b'F20_IPC_RESOURCE_FULL',))
 
     full = snapshot(guest)
-    if full['pools'] != [32, 32, 4, 32, 4, 32, 4, 16, 4, 64, 0, 32] or full['details'] != [0, 0, 4, 4]:
-        raise AssertionError(f'full IPC state disagrees with four live workers: {full}')
+    if full['pools'] != [32, 32, 1, 32, 1, 32, 1, 16, 1, 64, 0, 32] or full['details'] != [0, 0, 1, 1]:
+        raise AssertionError(f'full IPC state disagrees with four endpoint workers and one mixed-object worker: {full}')
     report['full'] = full
     for pid in pids:
         command(guest, f'kill {pid}', b'kill: accepted')

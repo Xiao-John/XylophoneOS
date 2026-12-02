@@ -26,8 +26,9 @@ def sources(source):
     records += source[start:source.index("constinit device_grants::store", start)]
     names = (
         "process_record* task_by_pid(u64 pid) {",
+        "vma::map& process_areas(process_record* process) {",
         "bool owns_pager_endpoint(const process_record& owner) {",
-        "bool has_pager_role(const process_record& owner) {",
+        "bool has_pager_mapping(const process_record& owner) {",
         "bool pager_process_live(const process_record* process) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
@@ -51,10 +52,11 @@ def sources(source):
         "u32 ipc_v1_allocate_notification_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {",
         "u32 ipc_v1_free_handle_slot() {",
         "u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {",
+        "bool pager_endpoint_bound_to(const ipc_v1_endpoint_record& endpoint, const process_record& client) {",
         "thread_record* pager_fault_waiter(const ipc_v1_call_record& call, u32 slot) {",
         "void ipc_v1_wake_call(u32 slot, i64 result) {",
         "void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {",
-        "void pager_close_client_endpoint(process_record& owner) {",
+        "void pager_close_client_endpoints(const process_record& owner) {",
         "void ipc_v1_close_notification(u32 slot) {",
         "void ipc_v1_close_wait_set(u32 slot) {",
         "void ipc_v1_wake_released_handle(u64 value, thread_wait_kind kind) {",

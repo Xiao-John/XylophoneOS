@@ -34,6 +34,7 @@ memory_result release_user_page(u64) { std::abort(); }
 namespace xos::arch {
 namespace {
 #include "delegation_records.inc"
+object_table<anonymous_vm::reservations, process_capacity> vm1_probe_regions;
 process_record* current;
 u32 scenarios, notified;
 u64 bad_address;

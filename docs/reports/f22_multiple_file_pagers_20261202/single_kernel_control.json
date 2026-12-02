@@ -1,0 +1,159 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "mode": "old",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_pid": 12,
+      "left_pid": 10,
+      "right_pid": 11,
+      "left_pages": [],
+      "right_pages": [],
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    }
+  ],
+  "inputs": {
+    "build_id": "a4f0ac90feed78f7",
+    "system_manifest_sha256": "87be42478fd76b2f5967a3eb3f3481780527f79fb7c866b8bb5c9a9adb54549b",
+    "sdk_manifest_sha256": "23d0a75c4e5ea263cf4aa0568fc7ae1ee8c2d1bbc4ca6d0c8d3304b05bee1884",
+    "iso_sha256": "62dc54ea2037806b58693d26a596da55fdaba3f2b1af2f2834fa8d03211d9ffd",
+    "fixtures": {
+      "tests/fixtures/vm2/multi_file_pager_client.cpp": "587bca1599fda9bb850eda18f5bf43d127cb07f097b37443f1187bcc736b3d71",
+      "tests/fixtures/vm2/multi_file_pager_service.cpp": "ce3b310f40c7425bfa3e561ee933edec2ab766453529e2fb31d143b69d2d09d0",
+      "tests/fixtures/vm2/multi_file_pager_fixture.hpp": "33731d2777df652b18822d75e9d3fa60a3e5bfd6ceddeb501ec3e75296d67a32",
+      "tests/fixtures/vm2/file_pager_fixture.hpp": "137e32f56557c11e401d06698d852b1795c86640b89140f70b97b5b8a501841c",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/f22_multi_file_pager_guest.py": "20d3d48a6c6592cc27db7c5ef17a291f847a761df802d5b0e7ee1de0b317789f"
+    },
+    "binaries": {
+      "multi_file_pager_client.elf": "f1160ef454cd88cc210a6eaaffc5647aa274623e06bd870b63e66067c7769655",
+      "multi_file_pager_service.elf": "48c1edbdebeabad718f16527a074489490b76a92079a0d84b53364e47fdc3b47"
+    },
+    "files": {
+      "left.bin": "addb676767c5b80a9b66fa9a9368cc983146b142d46a584728566988df392939",
+      "right.bin": "218967fdd1a1271a57f1c87f3754e4dcc9b1e1c1864e0b24097270a4a6a9d922"
+    }
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ]
+}

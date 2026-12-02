@@ -35,3 +35,10 @@ Files 会话资源观测。四次回归均通过。
 夹具通过 GCC 16.2.0 目标 C++ 语法检查，运行器通过 Python 3.12.15 语法检查。验收在
 本机串行 QEMU 客体运行，使用 1 vCPU、512 MiB RAM、16 MiB FAT16 工作盘和零容器。
 [验收清单和串口](../reports/f22_files_page_cache_20261202/manifest.json)
+
+合入 GNU BSS 的主线 `a3886b24` 后，从组合提交 `92d16d34` 的独立源码快照重建。
+系统构建 ID 为 `59e064cac700d20f`，清单的 2561 项输入逐项核对。帮助程序镜像仍为
+`d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013`。
+全部五项页缓存用例和四项回归再次通过，五项结束时均回到 `(129545, 2, 0)`。
+本轮外置原生验证目录采样峰值 317324 KiB。
+[组合主线复跑清单](../reports/f22_files_page_cache_main_20261202/manifest.json)

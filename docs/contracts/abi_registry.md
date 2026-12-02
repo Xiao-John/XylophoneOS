@@ -575,3 +575,12 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 计数。新增会话和 page 仍受现有 IPC handle、grant、映射与 endpoint 全局配额
 约束，失败使用原有 resources 错误。该条为本线认领，不声明实现或资格；与
 IPC handle profile 线独立，能力不足时不依赖它的新 action。
+
+## F23 Files 全局对象容量配置认领（2026-12-02）
+
+本线复用已有资源 profile 宏 `XOS_FILE_OBJECT_CAPACITY`、manifest 的
+`file_objects_system` 和 FatFs `FF_FS_LOCK`，拟允许构建时独立选择该全局额度。
+默认与省略选择时的历史 FD 派生行为保持不变；显式验收档为 FD256、Files
+每会话句柄288、全局对象与 FatFs 锁512。双 SDK 使用同一 Files 服务时须核验
+各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
+operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。

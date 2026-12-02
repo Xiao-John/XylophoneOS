@@ -146,8 +146,8 @@ SDK producer receipts or earlier single-surface evidence.
 The serialized server loop may read [window-service resources](../../src/user/interactium/service.hpp)
 and [admission resources](../../src/user/interactium/admission.hpp). Each accessor
 returns bounded aggregate values without modifying the producer or reserving
-capacity. Sample after revocation processing when interpreting the two sources
-together.
+capacity. The counters reflect the event loop's current state, including
+any cleanup still awaiting its next sweep.
 
 | Observation | Meaning |
 |---|---|
@@ -167,7 +167,7 @@ resync entries. It counts queue pressure rather than unique lost input events.
 Revocation, disconnect, and draining release current occupancy while preserving
 the pressure counts.
 
-These interfaces have no transport representation. A future operator reader
-can use the [authenticated desktop owner channel](desktop_admission.md) once
-a dedicated operation and reply have been registered. The window protocol
-continues to expose each client's own state.
+The [authenticated desktop owner channel](desktop_admission.md#owner-resource-snapshot)
+exposes the current grant, session, window, drawable and input counts through
+its own resource operation. The accumulative pressure counters remain in the
+service. The window protocol continues to expose each client's own state.

@@ -60,8 +60,8 @@ class desktop_controller {
         }
         return reply.result;
     }
-    i64 send_request(control_wire::request& request, u64& until) {
-        if (!live() || sequence_ == ~u64{0}) return process_error_denied;
+    i64 send_request(control_wire::request& request, u64& until, i64 unavailable = process_error_denied) {
+        if (!live() || sequence_ == ~u64{0}) return unavailable;
         if (!control_detail::deadline(until)) return process_error_state;
         request.version = control_wire::version;
         request.size = sizeof(request);
@@ -196,29 +196,34 @@ public:
         return result;
     }
     i64 query_resources(control_wire::resource_response& output) {
+        if (!owner_) return process_error_state;
         if (owner_ != sdk::pid()) return process_error_denied;
         control_wire::request request{};
         request.action = control_wire::operation::resource_snapshot;
         u64 until = 0;
-        const auto sent = send_request(request, until);
+        const auto sent = send_request(request, until, process_error_state);
         if (sent != 0) return sent;
         control_wire::resource_response snapshot{};
         const auto received = sdk::channel_receive_wait(incoming_, &snapshot, sizeof(snapshot), until);
+        if (received < 0) { close(); return received; }
+        if (!live()) { close(); return process_error_denied; }
+        const i64 now = sdk::syscall(sys_clock_monotonic);
+        if (now < 0) { close(); return process_error_state; }
+        if (static_cast<u64>(now) >= until) { close(); return thread_error_timeout; }
         if (received == sizeof(control_wire::response) &&
             matches(snapshot.header, request.sequence, sizeof(control_wire::response)) &&
             snapshot.header.result < 0) return snapshot.header.result;
 
         const auto valid = [](control_wire::resource_count count) { return count.used <= count.capacity; };
         if (received != sizeof(snapshot) || !matches(snapshot.header, request.sequence, sizeof(snapshot)) ||
-            snapshot.header.result || snapshot.reserved || !valid(snapshot.grants) ||
-            !valid(snapshot.attached_grants) || !valid(snapshot.sessions) || !valid(snapshot.windows) ||
-            !valid(snapshot.drawables) || !valid(snapshot.pending_inputs) ||
+            snapshot.header.result || snapshot.reserved || snapshot.sampled_at_ns > static_cast<u64>(now) ||
+            !valid(snapshot.grants) || !valid(snapshot.attached_grants) || !valid(snapshot.sessions) ||
+            !valid(snapshot.windows) || !valid(snapshot.drawables) || !valid(snapshot.pending_inputs) ||
             snapshot.attached_grants.capacity != snapshot.grants.capacity ||
             snapshot.attached_grants.used > snapshot.grants.used) {
             close();
-            return received < 0 ? received : process_error_invalid;
+            return process_error_invalid;
         }
-        if (!live()) { close(); return process_error_denied; }
         output = snapshot;
         return 0;
     }

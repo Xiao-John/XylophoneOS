@@ -27,7 +27,6 @@ def sources(source):
     names = (
         "process_record* task_by_pid(u64 pid) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
-        "void copy_from_user(void* destination, u64 source, u64 length) {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {",
         "u32 ipc_v1_endpoint_handle_index_position(u64 value) {",

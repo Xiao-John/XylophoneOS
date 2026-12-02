@@ -42,6 +42,9 @@ bool budget_available = true;
 void expire_waiters() {}
 void commit_user_output() {}
 bool user_range_ok(u64 address, u64, bool) { return address && address != bad_address; }
+void copy_from_user(void* destination, u64 address, u64 length) {
+    std::memcpy(destination, reinterpret_cast<const void*>(address), length);
+}
 bool budget_admit(const process_record&, process_budget_vector) { return budget_available; }
 void copy_ipc_payload(void* output, const void* input, u32 count) { std::memcpy(output, input, count); }
 void ready_with(thread_record& thread, i64 result) {

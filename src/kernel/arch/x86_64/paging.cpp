@@ -344,6 +344,20 @@ memory_result vm_scan_page_in(u64 space, u64* cursor, u64 end, bool* found) {
     *cursor=address+page_size;
     return memory_result::none;
 }
+bool vm_empty_user_leaf_in(u64 space, u64 address, bool require_tables) {
+    if (!valid_vm_location(space, address)) return false;
+    const u64* entries = table(space);
+    constexpr u32 shifts[] = {39, 30, 21};
+    constexpr u64 required = present | writable | user;
+    for (const u32 shift : shifts) {
+        const u64 entry = entries[index_of(address, shift)];
+        if (entry == 0) return !require_tables;
+        if ((entry & required) != required || (entry & huge)) return false;
+        entries = table(entry);
+    }
+    return entries[index_of(address, 12)] == 0;
+}
+
 memory_result vm_prepare_page_in(u64 space,u64 address,u32* free_pages_on_failure) {
     if (!valid_vm_location(space,address)) return memory_result::invalid;
     memory_result result=memory_result::none;

@@ -5,7 +5,8 @@ void granted_memory_release(void*, u64 physical) {
 }
 bool granted_memory_map(void*, u64 pid, u64 address, u64 physical, bool writable) {
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages >= process_max_pages || !reserve_device_vma(process, address, writable, true))
+    if (!process || process->user_pages + process->budget_reserved_pages >= process_max_pages ||
+        !reserve_device_vma(process, address, writable, true))
         return false;
     if (retain_user_page(physical) != memory_result::none) {
         release_device_vma(process, address); return false;
@@ -101,7 +102,8 @@ bool device_dma_allocate_backend(void*, u32 pages, u64 alignment, u64& physical)
 bool device_map_backend(void* context, u64 pid, u64 address, u64 physical, bool write, bool dma) {
     if (dma) return granted_memory_map(context, pid, address, physical, write);
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages >= process_max_pages || !reserve_device_vma(process, address, write, false)) return false;
+    if (!process || process->user_pages + process->budget_reserved_pages >= process_max_pages ||
+        !reserve_device_vma(process, address, write, false)) return false;
     if (map_device_page_in(process->cr3, address, physical, write) != memory_result::none) {
         vm_prune_empty_page_tables_in(process->cr3, address);
         release_device_vma(process, address); return false;

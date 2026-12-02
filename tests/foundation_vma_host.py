@@ -35,6 +35,7 @@ def main():
     (args.out/'vm2_release_record.inc').write_text(definition(source,'struct vm2_release_transaction {')+';')
     (args.out/'continuation_lifetime.inc').write_text(
         definition(source,'struct vm2_page_transaction {')+';\n'+definition(source,'i64 vm2_pressure(')+
+        definition(source,'vma::area demand_zero_area(')+
         definition(source,'vm_step vm2_page_step(')+
         definition(source,'memory_result vm2_release_scan(')+definition(source,'vm_step vm2_release_step(')+
         definition(source,'void ipc_v1_remove_grant_mapping(')+definition(source,finish))

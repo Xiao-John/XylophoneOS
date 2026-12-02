@@ -107,6 +107,8 @@ memory_result query_page_in(u64 address_space, u64 virtual_address, u64* physica
 enum class vm_page_protection : u8 { none = 0, read = 1, read_write = 3, read_execute = 5 };
 // Optional sample captures free pages at an allocator failure before page-table rollback.
 memory_result vm_prepare_page_in(u64 space, u64 address, u32* free_pages_on_failure = nullptr);
+// Check a zero leaf, optionally requiring the entire ordinary user table path.
+bool vm_empty_user_leaf_in(u64 space, u64 address, bool require_tables);
 memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_protection* protection);
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);

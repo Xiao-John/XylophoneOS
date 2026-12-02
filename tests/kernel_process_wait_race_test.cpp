@@ -9,6 +9,7 @@
 #include <xos/ipc_v1_abi.hpp>
 #include <xos/device_abi.hpp>
 #include <xos/format.hpp>
+#include "core/anonymous_reservations.hpp"
 #include "core/thread_lifecycle.hpp"
 #include "core/object_table.hpp"
 #include "core/stream_lease.hpp"
@@ -39,6 +40,13 @@ memory_result stage_user_write(user_write_page&) { std::abort(); }
 bool user_write_unchanged_in(u64, const user_write_page&) { std::abort(); }
 void publish_user_write_in(u64, user_write_page&) { std::abort(); }
 memory_result release_user_page(u64) { std::abort(); }
+// This waiter fixture models only existing low user mappings.
+bool vm_empty_user_leaf_in(u64, u64, bool) { return false; }
+memory_result allocate_user_page(u64*) { std::abort(); }
+memory_result vm_prepare_page_in(u64, u64, u32*) { std::abort(); }
+memory_result vm_install_page_in(u64, u64, u64, vm_page_protection) { std::abort(); }
+void vm_prune_empty_page_tables_in(u64, u64) { std::abort(); }
+u32 user_page_references(u64) { std::abort(); }
 }
 namespace xos::platform {
 bool debug_write(const char*) { return true; }
@@ -82,6 +90,11 @@ void display_release(u64) {}
 void* schedule(interrupt_frame* frame) { ++schedules; return frame; }
 void finish_task(process_record*, process_outcome, i64, u64 = 0, u64 = 0, u64 = 0);
 void wake_ipc_waiters(u32, i64, thread_wait_kind = thread_wait_kind::none);
+
+[[maybe_unused]] bool demand_zero_access(const process_record&, u64, bool) { return false; }
+[[maybe_unused]] bool demand_zero_writable(void*, u64) { return false; }
+[[maybe_unused]] bool reserve_demand_zero_page(void*) { std::abort(); }
+[[maybe_unused]] void settle_demand_zero_pages(void*, u32, bool) { std::abort(); }
 
 #include "kernel_wait_implementation.inc"
 

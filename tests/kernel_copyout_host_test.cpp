@@ -9,6 +9,7 @@
 #include <xos/device_abi.hpp>
 #include <xos/display_abi.hpp>
 #include <xos/ipc_v1_abi.hpp>
+#include <xos/process_budget_abi.hpp>
 #include <xos/syscall.hpp>
 #include <xos/format.hpp>
 #include <xos/platform.hpp>
@@ -27,12 +28,18 @@
 xos::u64 host_active_cr3;
 // The host fixture constructs its own root page tables, so paging_init's ELF
 // linker boundary is only a link port and is never read by this test.
-extern "C" { xos::u8 kernel_start[1]; }
+extern "C" {
+xos::u8 kernel_start[1];
+#if defined(__APPLE__)
+xos::u8 data_start[1];
+#endif
+}
 namespace {
 using namespace xos;
 constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
 constexpr u64 user_address = 0x40000000;
 constexpr u64 extended_address = 0x220000400000ull;
+constexpr u64 lazy_base = vm_arena_begin + (u64{1} << 21);
 int physical_fd;
 u32 console_reads, wakeups;
 }
@@ -40,6 +47,7 @@ u32 console_reads, wakeups;
 void host_invalidate(xos::u64 address) {
     using namespace xos;
     if ((address < user_address || address >= user_address + 2 * page_size) &&
+        (address < lazy_base || address >= lazy_base + 2 * page_size) &&
         address != extended_address) { return; }
     u64 physical;
     page_permissions permissions{};
@@ -72,6 +80,19 @@ thread_record* current_thread = &caller;
 anonymous_vm::reservations vm_regions;
 vma::map& owner_areas = vm_regions.areas();
 vma::map& process_areas(process_record* process) { assert(process == &owner); return owner_areas; }
+// The two synthetic tasklist rows are separate from the fixture's live owner.
+u32 slot_index(process_record (&)[2], const process_record* process) {
+    assert(process == &owner);
+    return 0;
+}
+struct live_region_table {
+    const anonymous_vm::reservations* get(u32 slot) const { return slot == 0 ? &vm_regions : nullptr; }
+} vm1_probe_regions;
+u32 allowed_pages = process_max_pages;
+bool budget_admit(const process_record& process, process_budget_vector addition) {
+    assert(&process == &owner);
+    return u64{process.user_pages} + process.budget_reserved_pages + addition.pages <= allowed_pages;
+}
 endpoint_record endpoints[1];
 pipe_object pipes[process_max_pipes];
 stream_lease input_lease;
@@ -118,6 +139,8 @@ int main() {
                 MAP_SHARED | MAP_FIXED_NOREPLACE, physical_fd, 0) == reinterpret_cast<void*>(physical_base));
     assert(mmap(reinterpret_cast<void*>(user_address), 2 * page_size, PROT_NONE,
                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(user_address));
+    assert(mmap(reinterpret_cast<void*>(lazy_base), 2 * page_size, PROT_NONE,
+                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(lazy_base));
     assert(mmap(reinterpret_cast<void*>(extended_address), page_size, PROT_NONE,
                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(extended_address));
     boot_info info{};
@@ -264,7 +287,7 @@ int main() {
             auto query = []() -> i64 {
                 const vm_request request{1, sizeof(vm_request), 6, 0, output_address,
                                          sizeof(vm_capacity_info), 0, 0, 0, 0, 0};
-                return query_vm_capacity(request, vm_regions, false);
+                return query_vm_capacity(request, vm_regions, false, owner.demand_zero_resident);
             };
             if (scenario == 8) {
                 memory_self_test_fail_after(1);
@@ -296,6 +319,55 @@ int main() {
         destroy_address_space(child);
         assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
     }
+    owner = {}; caller = {}; vm_regions.clear();
+    owner.pid = 1; owner.cr3 = create_address_space();
+    caller.process = &owner; caller.state = thread_state::running;
+    assert(owner.cr3);
+    host_active_cr3 = owner.cr3;
+    assert(vm_regions.reserve(lazy_base, 2 * page_size, page_size, true) == static_cast<i64>(lazy_base));
+    assert(vm_regions.enable_demand_zero(lazy_base, 2 * page_size, 3) == 0);
+    constexpr u64 lazy_buffer = lazy_base + page_size - 16;
+    const u32 before_lazy = memory_status().allocated_pages;
+    pipes[0] = {};
+    pipes[0].used = true;
+    pipes[0].reader_references = pipes[0].writer_references = 1;
+    assert(invoke(sys_pipe_write, []() { return pipe_write_to(0, lazy_buffer, 32); }) == 32);
+    for (u32 i = 0; i < 32; ++i) assert(pipes[0].data[i] == 0);
+    assert(!owner.user_pages && !owner.demand_zero_resident && pipes[0].length == 32);
+    assert(memory_status().allocated_pages == before_lazy && !vm_empty_user_leaf_in(owner.cr3, lazy_base, true));
+    for (u32 i = 0; i < 32; ++i) pipes[0].data[i] = static_cast<u8>(i + 1);
+
+    const auto read_lazy = []() { return pipe_read_from(0, lazy_buffer, 32); };
+    allowed_pages = 1;
+    assert(invoke(sys_read, read_lazy) == process_error_resources);
+    assert(!owner.user_pages && !owner.budget_reserved_pages && !owner.demand_zero_resident);
+    assert(pipes[0].length == 32 && pipes[0].head == 0 && memory_status().allocated_pages == before_lazy);
+    allowed_pages = process_max_pages;
+    // Let the first page and its three tables stage before failing the second.
+    memory_self_test_fail_after(4);
+    assert(invoke(sys_read, read_lazy) == process_error_resources);
+    memory_self_test_fail_after(-1);
+    assert(!owner.user_pages && !owner.budget_reserved_pages && !owner.demand_zero_resident);
+    assert(pipes[0].length == 32 && pipes[0].head == 0 && memory_status().allocated_pages == before_lazy);
+    assert(!vm_empty_user_leaf_in(owner.cr3, lazy_base, true));
+
+    assert(invoke(sys_read, read_lazy) == 32 && !pipes[0].length);
+    assert(owner.user_pages == 2 && owner.demand_zero_resident == 2 && !owner.budget_reserved_pages);
+    const auto* bytes = reinterpret_cast<const u8*>(lazy_buffer);
+    for (u32 i = 0; i < 32; ++i) assert(bytes[i] == i + 1);
+    constexpr u64 lazy_capacity = lazy_base + 128;
+    assert(invoke(sys_vm, []() {
+        const vm_request request{1, sizeof(vm_request), static_cast<u32>(vm_operation::capacity),
+                                 0, lazy_capacity, sizeof(vm_capacity_info), 0, 0, 0, 0, 0};
+        return query_vm_capacity(request, vm_regions, false, owner.demand_zero_resident);
+    }) == 0);
+    const auto& resident_capacity = *reinterpret_cast<const vm_capacity_info*>(lazy_capacity);
+    assert(resident_capacity.anonymous_used == 1 && resident_capacity.anonymous_reserved_bytes == 2 * page_size &&
+           resident_capacity.anonymous_committed_bytes == 2 * page_size);
+    host_active_cr3 = bootstrap;
+    destroy_address_space(owner.cr3);
+    assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
+
     owner = {}; caller = {}; vm_regions.clear();
     owner.pid = 1; owner.cr3 = create_address_space();
     caller.process = &owner; caller.state = thread_state::running;
@@ -390,11 +462,13 @@ int main() {
     destroy_address_space(owner.cr3);
     destroy_address_space(retained_child);
     assert(user_pages_status().unique_pages == 0 && memory_status().allocated_pages == baseline);
+    assert(munmap(reinterpret_cast<void*>(lazy_base), 2 * page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(extended_address), page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(user_address), 2 * page_size) == 0);
     assert(munmap(reinterpret_cast<void*>(physical_base), physical_bytes) == 0);
     assert(close(physical_fd) == 0);
     std::puts("PASS real pipe/stdio/recv/random/device/tasklist/VM-capacity copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete preflight, hidden commitment, parent-child isolation and cleanup");
+    std::puts("PASS demand-zero pipe copyin/copyout, quota and PMM rollback, queue preservation and resident capacity");
     std::puts("PASS extended worker arena real PTE copyin/copyout, explicit profile gate, unmapped guard, range overflow and exact page reclaim");
     std::puts("PASS production thread teardown prunes empty PT/PD/PDPT, preserves live sibling/image/anon mappings, COW references and guard ledgers");
 }

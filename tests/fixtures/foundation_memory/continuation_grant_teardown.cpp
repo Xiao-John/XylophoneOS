@@ -34,7 +34,7 @@ struct cpu_value { void include(const cpu_value&) {} };
 #include "vm2_release_record.inc"
 struct process_record {
     u64 cr3=0, pid=0, parent=0, cancel_parent=0;
-    u32 user_pages=0, budget_reserved_pages=0, completion_slot=0;
+    u32 user_pages=0, budget_reserved_pages=0, demand_zero_resident=0, completion_slot=0;
     i32 exit_code=0;
     task_state state=task_state::free;
     bool closing=false;
@@ -62,7 +62,12 @@ static thread_record threads[2];
 static completion_record completions[2];
 static endpoint_record endpoints[1];
 static constexpr u64 files_pid=999;
-static anonymous_vm::reservations vm1_probe_regions[2];
+struct region_records {
+    anonymous_vm::reservations entries[2];
+    const anonymous_vm::reservations* get(u32 index) const { return index < 2 ? &entries[index] : nullptr; }
+    anonymous_vm::reservations& operator[](u32 index) { return entries[index]; }
+};
+static region_records vm1_probe_regions;
 #include "grant_vma_records.inc"
 static ipc_v1_grant_record ipc_v1_grants[ipc_v1_max_grants_system];
 static ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system];
@@ -89,7 +94,7 @@ static constexpr bool process_trace_enabled = false;
 [[noreturn]] void halt() { std::fputs("unexpected kernel halt\n", stderr); std::abort(); }
 process_record* task_by_pid(u64 pid) { for (auto& process:tasks) if (process.pid==pid) return &process; return nullptr; }
 u32 task_index(process_record* process) { return static_cast<u32>(process-tasks); }
-template<class T, unsigned long N> u32 slot_index(T (&array)[N], T* pointer) { return static_cast<u32>(pointer-array); }
+template<class T, unsigned long N> u32 slot_index(T (&array)[N], const T* pointer) { return static_cast<u32>(pointer-array); }
 void finish_task(process_record*, process_outcome, i64, u64=0, u64=0, u64=0);
 void ipc_v1_remove_grant_mapping(u32);
 void ipc_v1_revoke_process(u64 pid) {
@@ -104,7 +109,7 @@ void ipc_v1_revoke_process(u64 pid) {
 
 static void cancelled_commit(u32 count, vm_phase cancel_phase, u32 published) {
     for (auto& process:tasks) process={};
-    for (auto& region:vm1_probe_regions) region.clear();
+    for (auto& region:vm1_probe_regions.entries) region.clear();
     revoke_calls=device_revoke_calls=0; reaped=false;
     const auto baseline=memory_status();
     auto& owner=tasks[0]; owner.pid=11; owner.state=task_state::running;

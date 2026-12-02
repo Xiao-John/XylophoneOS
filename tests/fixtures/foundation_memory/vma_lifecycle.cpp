@@ -18,7 +18,11 @@ u64 supported_physical_address_limit() { return 32ull << 20; }
 void* physical_pointer(u64 physical) { assert(physical < supported_physical_address_limit()); return ram + physical; }
 u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - ram); }
 }
-struct process_record { u32 user_pages = 0; u64 cr3 = 1, heap_break = process_heap_begin, pid = 11; vm_continuation continuation; };
+struct process_record {
+    u32 user_pages = 0, budget_reserved_pages = 0;
+    u64 cr3 = 1, heap_break = process_heap_begin, pid = 11;
+    vm_continuation continuation;
+};
 struct thread_record { process_record* process; u64 tid, stack_bottom, stack_top, tls_begin, tls_end; };
 static process_record tasks[2];
 static process_record* current = &tasks[0];
@@ -38,6 +42,9 @@ bool budget_admit(const process_record&, process_budget_vector) { return true; }
 bool pinned_range(process_record* process, u64, u64) { return pinned && process==current; }
 u64 page_align_up(u64 address) { return (address + page_size - 1) & ~(page_size - 1); }
 void copy_bytes(void* destination,const void* source,u64 bytes) { std::memcpy(destination,source,bytes); }
+void copy_from_user(void* destination, u64 source, u64 bytes) {
+    copy_bytes(destination, reinterpret_cast<const void*>(source), bytes);
+}
 template<class T, unsigned long N> u32 slot_index(T (&array)[N],T* pointer) { return static_cast<u32>(pointer-array); }
 namespace xos {
 memory_result map_page_in(u64 space,u64 address,u64 physical,page_permissions permissions) {

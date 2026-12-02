@@ -9,11 +9,13 @@ inline constexpr u64 user_begin = 0x40000000ull, user_end = u64{1} << 47;
 inline constexpr u32 anonymous_limit = XOS_VMA_ANONYMOUS_CAPACITY;
 inline constexpr u32 other_limit = XOS_VMA_OTHER_CAPACITY, area_limit = anonymous_limit + other_limit;
 enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma };
+enum class demand_zero_update : u8 { clear, preserve, enable };
 struct area {
     u64 begin = 0, end = 0, owner = 0;
     kind type = kind::anonymous;
     u8 protection = 0;
     bool committed = false;
+    bool demand_zero = false;
 };
 // A process owns one sorted, nonoverlapping map. Policy chooses owner/type;
 // this class never accepts userspace identity, touches PTEs or allocates pages.
@@ -26,7 +28,8 @@ class map {
     // fragment budget is evaluated. This is not an SMP/reentrant interface.
     inline static area staging_[area_limit + 2]{};
     static bool same(const area& a, const area& b) {
-        return a.type == b.type && a.owner == b.owner && a.protection == b.protection && a.committed == b.committed;
+        return a.type == b.type && a.owner == b.owner && a.protection == b.protection &&
+            a.committed == b.committed && a.demand_zero == b.demand_zero;
     }
     bool capacity(kind type, u32 extra) const {
         const u32 anon = count(kind::anonymous), other = count_ - anon;
@@ -104,7 +107,7 @@ public:
     i64 insert(area value) {
         if (!valid(value.begin, value.end - value.begin) || value.end < value.begin ||
             (value.protection != 0 && value.protection != 1 && value.protection != 3 && value.protection != 5) ||
-            (!value.committed && value.protection) ||
+            (!value.committed && value.protection) || value.demand_zero ||
             (value.type == kind::guard && (value.committed || value.protection))) return -1;
         if (overlaps(value.begin, value.end)) return -7;
         u32 at = 0; while (at < count_ && areas_[at].begin < value.begin) ++at;
@@ -123,10 +126,13 @@ public:
 private:
     // preserve_commit implements PROT_NONE without discarding hidden pages.
     i64 stage_change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
-                     bool committed, bool preserve_commit, u32& output) const {
+                     bool committed, bool preserve_commit, demand_zero_update update, u32& output) const {
         if (!contains(begin, length, type, owner)) return -6;
+        const bool enable = update == demand_zero_update::enable;
+        if (enable && (type != kind::anonymous || committed || preserve_commit ||
+                       (protection != 1 && protection != 3))) return -1;
         if ((protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
-            (!committed && protection) || (type == kind::guard && (committed || protection))) return -1;
+            (!committed && protection && !enable) || (type == kind::guard && (committed || protection))) return -1;
         output = 0;
         auto append = [&](area value) {
             if (value.begin == value.end) return;
@@ -143,7 +149,15 @@ private:
             if (changed.begin < begin) changed.begin = begin;
             if (changed.end > end) changed.end = end;
             changed.protection = protection;
-            if (!preserve_commit) changed.committed = committed;
+            if (enable) {
+                if (original.committed || original.protection || original.demand_zero) return -5;
+                changed.demand_zero = true;
+            } else if (update == demand_zero_update::preserve && original.demand_zero) {
+                if (protection == 5) return -3;
+            } else {
+                changed.demand_zero = false;
+                if (!preserve_commit) changed.committed = committed;
+            }
             append(changed);
             if (original.end > end) { auto suffix = original; suffix.begin = end; append(suffix); }
         }
@@ -155,14 +169,16 @@ private:
 
 public:
     i64 check_change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
-                     bool committed, bool preserve_commit = false) const {
+                     bool committed, bool preserve_commit = false,
+                     demand_zero_update update = demand_zero_update::clear) const {
         u32 output = 0;
-        return stage_change(begin, length, type, owner, protection, committed, preserve_commit, output);
+        return stage_change(begin, length, type, owner, protection, committed, preserve_commit, update, output);
     }
     i64 change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
-               bool committed, bool preserve_commit = false) {
+               bool committed, bool preserve_commit = false,
+               demand_zero_update update = demand_zero_update::clear) {
         u32 output = 0;
-        const i64 result = stage_change(begin, length, type, owner, protection, committed, preserve_commit, output);
+        const i64 result = stage_change(begin, length, type, owner, protection, committed, preserve_commit, update, output);
         if (result) return result;
         for (u32 i = 0; i < output; ++i) areas_[i] = staging_[i];
         count_ = output;

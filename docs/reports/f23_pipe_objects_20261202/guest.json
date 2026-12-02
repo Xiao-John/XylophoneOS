@@ -1,0 +1,160 @@
+{
+  "status": "passed",
+  "scope": "ordinary native pipe objects across eight processes",
+  "inputs": {
+    "sources": {
+      "tests/fixtures/f23_pipe_objects_guest.cpp": "ae605316462ef8df9308235a16459ff515dee3cb089119ad02701605f939bb76",
+      "tests/fixtures/pipe_transfer_probe.cpp": "2f393919f6625f74310edcc7fa521418b6a7e793e2fb910b14ea88fabb6018d8",
+      "tests/fixtures/f23_pipe_wait_reuse_guest.cpp": "234c250495fc48722dc0be8fefe67ca5de28e5abf9a7931dc2d08d036cdc9dd1",
+      "src/user/arch/x86_64/thread_core.cpp": "25e43b0a323994e11c77cd1533f6144a3bc8e788b62499ade4331c1f1f3e0732",
+      "src/user/include/xos/thread_core.hpp": "ea1246711d1aecdea3bfe146ddc49af37ba6ff4730bc207663967cbc7e40cc7b",
+      "tests/fixtures/vm2/file_pager_fixture.hpp": "137e32f56557c11e401d06698d852b1795c86640b89140f70b97b5b8a501841c",
+      "tests/f23_pipe_objects_guest.py": "270836d026925c03f6beef6ed9892eaae525d366dcd73ff862e0432a2fcf4975",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/f20_ipc_resource_guest.py": "4bccc53ca168df3f0129bcb91d60f4f8017e23cf28c26a19610b5f404b8fac61",
+      "tests/f20_files_resource_observation_guest.py": "c603478dff6262a5787f0169a7a3a8e1e00ed31618bea3ca113b988f533ecc08",
+      "tests/shell_launch_support.py": "6a4b7d2555db36025633008fdb50ce66a0c323804985b7a37b36858edc5b7544",
+      "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+      "tests/process_smoke.py": "38e41d54222a2734b32000f30fe1677d10056454362f6d47e3b6259861721ee6",
+      "tests/task_smoke.py": "38ff9083d0afa4f9a77778a1bf8a689bbdba1b4307bb3d25fe9403f580a3d824",
+      "tests/kernel_smoke.py": "b801f55b268e7f0260c95d6576a89960517403b29cdabbc8d43a15c315587e75",
+      "scripts/toolchain.py": "cdb3658dfacb14fdb0da85a553f81f7d5bd508447fc484535abf6f155020d1c1",
+      "scripts/make_work_disk.py": "253258bc57e2c3ca69bfe6499688661e6d040b305157efd06628ab67405bfb71",
+      "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05",
+      "scripts/run_qemu.py": "db095a05fc11ae7ba135bbae43c2f71cbd867d74176da40b973c01c5c9aec2f0",
+      "scripts/seed_preflight.py": "0f009ac2962e22f57920befe7c7907e0b631cd40b2bb73f7339c027892067afa"
+    },
+    "build_id": "9063c0e65e915b8d",
+    "system_manifest": "9692fd7d4055d6052d1193a9c37469cd9a09db2b13667bbbef677da5615e47a3",
+    "sdk_manifest": "88e2a3c2ff034d80071352b1d9a922ad31b33861c6973dbd838ba244312d18b6",
+    "iso": "4ad370ac61c110c5eca671000c1440147207339dcff16b26b015372410d85ed9",
+    "fixture_elf": "b4eb290b09ba04c9ccb56f62c626c5204ac86af9a65abf5b85dd664a6e462333",
+    "transfer_elf": "c166f5b16ce1f5f873fb1d3deb6cb5fcc7e32cf7d178e2ad9bfcbe370f07dcb3",
+    "waiter_elf": "4b969610bbe92f6eaae2b5f2146398894b261732eade7ebf58d4b2f35c5a76d2",
+    "compiler": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+    "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816"
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "baseline": {
+    "guest": [
+      129550,
+      2,
+      0
+    ],
+    "ipc": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "ipc_details": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "files": {
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0
+    }
+  },
+  "waiter_reuse": {
+    "old_token_after_replacement": "passed",
+    "slot_reuse": "inferred from first-free policy without competing creators; not directly observed"
+  },
+  "creator_exit": {
+    "creator": 11,
+    "alias": 12
+  },
+  "transfer_cases": [
+    "invalid",
+    "readonly",
+    "pending",
+    "capacity",
+    "loader",
+    "positive"
+  ],
+  "holders": [
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "admission": {
+    "simultaneous_pipe_objects": 64,
+    "denied_pid": 36,
+    "retry_pid": 37,
+    "tree_budget_pid": 38
+  },
+  "reclaimed": {
+    "guest": [
+      129550,
+      2,
+      0
+    ],
+    "ipc": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "ipc_details": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "files": {
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0
+    }
+  }
+}

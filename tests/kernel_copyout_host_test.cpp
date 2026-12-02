@@ -94,7 +94,11 @@ bool budget_admit(const process_record& process, process_budget_vector addition)
     return u64{process.user_pages} + process.budget_reserved_pages + addition.pages <= allowed_pages;
 }
 endpoint_record endpoints[1];
-pipe_object pipes[process_max_pipes];
+struct pipe_fixture_table {
+    pipe_object slots[process_max_pipes];
+    pipe_object* get(u32 index) { return index < process_max_pipes ? &slots[index] : nullptr; }
+    pipe_object& operator[](u32 index) { return slots[index]; }
+} pipes;
 stream_lease input_lease;
 constexpr u32 display_request_handle = 99;
 bool display_delivered, display_presented;

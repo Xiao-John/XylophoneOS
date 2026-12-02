@@ -81,7 +81,7 @@ bool observe_pages(resident_pages& output) {
     vm_capacity_info capacity{};
     thread_stats threads{};
     if (sdk::vm_capacity(capacity) != 0 ||
-        sdk::syscall(sys_thread_stats, reinterpret_cast<u64*>(&threads)) != 0 ||
+        sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&threads)) != 0 ||
         capacity.anonymous_committed_bytes % vm_page_size) {
         return false;
     }

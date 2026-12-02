@@ -279,6 +279,11 @@ def main():
         eager = prepare(args.eager, args.eager_controller, "eager")
         paged = prepare(args.paged, args.paged_controller, "paged")
         metadata = paged[0]["file_paged_main"]
+        # The section owns 3073 pages. The LOAD boundary policy can leave
+        # at most its first and last pages eager.
+        lazy_pages, residue = divmod(metadata["bytes"], PAGE_SIZE)
+        require(residue == 0 and 3071 <= lazy_pages <= 3073,
+                "approved range does not cover the 12 MiB file-data fixture")
         require(metadata["helper_sha256"] == inputs["helper_sha256"] and
                 metadata["helper_bytes"] == helper.stat().st_size, "wrong bound helper receipt")
         inputs["main_sha256"] = bind(paged[1][paged[2]], metadata["main_sha256"])

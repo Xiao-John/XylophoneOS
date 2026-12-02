@@ -11,12 +11,16 @@
 #include <unistd.h>
 #include <xos/vm.h>
 
-enum { page_bytes = 4096, data_pages = 257 };
+enum {
+  page_bytes = 4096, data_pages = 3073,
+  first_data_page = 1, middle_data_page = data_pages / 2, near_end_data_page = data_pages - 2
+};
 
 __attribute__((section(".xos_cold_file_data"), aligned(page_bytes), used))
 static const unsigned char file_payload[data_pages * page_bytes] = {
-  [0] = 0x15, [page_bytes] = 0x26, [127 * page_bytes] = 0x37,
-  [255 * page_bytes] = 0x48, [data_pages * page_bytes - 1] = 0x59
+  [0] = 0x15, [first_data_page * page_bytes] = 0x26,
+  [middle_data_page * page_bytes] = 0x37, [near_end_data_page * page_bytes] = 0x48,
+  [data_pages * page_bytes - 1] = 0x59
 };
 
 static void
@@ -44,8 +48,8 @@ resident (const char *stage)
 static void
 wait_for_provider_revocation (const char *gate, const volatile unsigned char *data)
 {
-  const uintptr_t cold = (uintptr_t) (data + 127 * page_bytes);
-  require (data[page_bytes] == 0x26, "warm retained byte");
+  const uintptr_t cold = (uintptr_t) (data + middle_data_page * page_bytes);
+  require (data[first_data_page * page_bytes] == 0x26, "warm retained byte");
   const struct xos_vm_capacity_info warm = resident ("warm");
   printf ("F22_D1_DATA_WARM %jd %" PRIxPTR "\n", (intmax_t) getpid (), cold);
   fflush (stdout);
@@ -59,12 +63,12 @@ wait_for_provider_revocation (const char *gate, const volatile unsigned char *da
       require (clock_gettime (CLOCK_MONOTONIC, &current) == 0 &&
                current.tv_sec - started.tv_sec < 20, "revocation deadline");
     }
-  require (data[page_bytes] == 0x26 &&
+  require (data[first_data_page * page_bytes] == 0x26 &&
            resident ("after_revocation").other_committed_bytes == warm.other_committed_bytes,
            "warm page remains readable after provider exit");
   puts ("F22_D1_DATA_WARM_SURVIVED");
   fflush (stdout);
-  (void) data[127 * page_bytes];
+  (void) data[middle_data_page * page_bytes];
   require (0, "cold access completed after provider exit");
 }
 
@@ -79,8 +83,9 @@ main (int argc, char **argv)
   require (paged || !strcmp (argv[1], "eager"), "mode");
   const struct xos_vm_capacity_info before = resident ("initial");
   require (data[0] == 0x15 && data[data_pages * page_bytes - 1] == 0x59, "eager LOAD boundaries");
-  require (data[page_bytes] == 0x26 && data[127 * page_bytes] == 0x37 &&
-           data[255 * page_bytes] == 0x48, "three file data pages");
+  require (data[first_data_page * page_bytes] == 0x26 &&
+           data[middle_data_page * page_bytes] == 0x37 &&
+           data[near_end_data_page * page_bytes] == 0x48, "three file data pages");
   const struct xos_vm_capacity_info touched = resident ("touched");
   require (touched.other_committed_bytes == before.other_committed_bytes
            + (paged ? 3 * page_bytes : 0), "exact lazy resident delta");
@@ -103,7 +108,7 @@ main (int argc, char **argv)
       require (fd >= 0 && read (fd, magic, sizeof (magic)) == sizeof (magic) &&
                !memcmp (magic, "\177ELF", sizeof (magic)) && close (fd) == 0,
                "rejected truncation preserved the ELF bytes");
-      require (data[128 * page_bytes] == 0, "cold page from moved original pin");
+      require (data[(middle_data_page + 1) * page_bytes] == 0, "cold page from moved original pin");
       require (resident ("renamed").other_committed_bytes ==
                touched.other_committed_bytes + page_bytes, "cold same-inode page stayed lazy");
       printf ("F22_D1_DATA_PIN %ju %jd\n", (uintmax_t) original.st_ino, (intmax_t) original.st_size);

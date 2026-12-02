@@ -47,26 +47,33 @@ class desktop_controller {
     u32 launcher_incoming_ = 0, launcher_outgoing_ = 0;
     u64 launcher_pid_ = 0, launcher_generation_ = 0;
 
+    static bool matches(const control_wire::response& reply, u64 sequence, u32 size) {
+        return reply.version == control_wire::version && reply.size == size &&
+            reply.sequence == sequence && !reply.reserved;
+    }
     i64 receive(u64 sequence, u64 until) {
         control_wire::response reply{};
         const i64 result = sdk::channel_receive_wait(incoming_, &reply, sizeof(reply), until);
-        if (result != static_cast<i64>(sizeof(reply)) || reply.version != control_wire::version ||
-            reply.size != sizeof(reply) || reply.sequence != sequence || reply.reserved) {
+        if (result != static_cast<i64>(sizeof(reply)) || !matches(reply, sequence, sizeof(reply))) {
             close();
             return result < 0 ? result : process_error_invalid;
         }
         return reply.result;
     }
-    i64 exchange(control_wire::request request) {
-        if (!live() || sequence_ == ~u64{0}) return process_error_denied;
-        u64 until = 0;
+    i64 send_request(control_wire::request& request, u64& until, i64 unavailable = process_error_denied) {
+        if (!live() || sequence_ == ~u64{0}) return unavailable;
         if (!control_detail::deadline(until)) return process_error_state;
         request.version = control_wire::version;
         request.size = sizeof(request);
         request.sequence = sequence_++;
-        const auto sent = sdk::channel_send_wait(outgoing_, &request, sizeof(request), until);
-        if (sent != 0) { close(); return sent; }
-        return receive(request.sequence, until);
+        const auto result = sdk::channel_send_wait(outgoing_, &request, sizeof(request), until);
+        if (result != 0) close();
+        return result;
+    }
+    i64 exchange(control_wire::request request) {
+        u64 until = 0;
+        const i64 result = send_request(request, until);
+        return result == 0 ? receive(request.sequence, until) : result;
     }
     bool prune() {
         for (auto& item : issued_) {
@@ -86,9 +93,8 @@ class desktop_controller {
         }
         return true;
     }
-    i64 create_pair(u64 sender, u64 receiver, u32& handle) {
-        const channel_create request{channel_version, sizeof(channel_create), sender, receiver,
-                                     sizeof(control_wire::request), 0};
+    i64 create_pair(u64 sender, u64 receiver, u32& handle, u32 capacity = sizeof(control_wire::request)) {
+        const channel_create request{channel_version, sizeof(channel_create), sender, receiver, capacity, 0};
         const auto result = sdk::channel_open_extended(request);
         if (result <= 0) return result < 0 ? result : process_error_state;
         handle = static_cast<u32>(result);
@@ -130,7 +136,8 @@ public:
         self.owner_ = owner.pid; self.self_generation_ = owner.image_generation;
         self.service_ = child; self.service_generation_ = target.image_generation;
         i64 result = self.create_pair(owner.pid, child, self.outgoing_);
-        if (!result) result = self.create_pair(child, owner.pid, self.incoming_);
+        if (!result) result = self.create_pair(child, owner.pid, self.incoming_,
+                                             sizeof(control_wire::resource_response));
         // A building process cannot receive IPC. Only the endpoint identities
         // are prepared here; await_service initializes after the child starts.
         if (result) self.close();
@@ -187,6 +194,38 @@ public:
         const auto result = exchange(request);
         if (result) close();
         return result;
+    }
+    i64 query_resources(control_wire::resource_response& output) {
+        if (!owner_) return process_error_state;
+        if (owner_ != sdk::pid()) return process_error_denied;
+        control_wire::request request{};
+        request.action = control_wire::operation::resource_snapshot;
+        u64 until = 0;
+        const auto sent = send_request(request, until, process_error_state);
+        if (sent != 0) return sent;
+        control_wire::resource_response snapshot{};
+        const auto received = sdk::channel_receive_wait(incoming_, &snapshot, sizeof(snapshot), until);
+        if (received < 0) { close(); return received; }
+        if (!live()) { close(); return process_error_denied; }
+        const i64 now = sdk::syscall(sys_clock_monotonic);
+        if (now < 0) { close(); return process_error_state; }
+        if (static_cast<u64>(now) >= until) { close(); return thread_error_timeout; }
+        if (received == sizeof(control_wire::response) &&
+            matches(snapshot.header, request.sequence, sizeof(control_wire::response)) &&
+            snapshot.header.result < 0) return snapshot.header.result;
+
+        const auto valid = [](control_wire::resource_count count) { return count.used <= count.capacity; };
+        if (received != sizeof(snapshot) || !matches(snapshot.header, request.sequence, sizeof(snapshot)) ||
+            snapshot.header.result || snapshot.reserved || snapshot.sampled_at_ns > static_cast<u64>(now) ||
+            !valid(snapshot.grants) || !valid(snapshot.attached_grants) || !valid(snapshot.sessions) ||
+            !valid(snapshot.windows) || !valid(snapshot.drawables) || !valid(snapshot.pending_inputs) ||
+            snapshot.attached_grants.capacity != snapshot.grants.capacity ||
+            snapshot.attached_grants.used > snapshot.grants.used) {
+            close();
+            return process_error_invalid;
+        }
+        output = snapshot;
+        return 0;
     }
     i64 authorize(u64 child, control_wire::client_role role, u64& generation) {
         generation = 0;

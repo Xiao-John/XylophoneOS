@@ -20,6 +20,8 @@ u64 entropy = 1000;
 u32 next_handle = 100, fail_create = 0, create_calls = 0, building_sends = 0;
 control_server* server = nullptr;
 bool server_started = false;
+bool legacy_resources = false, corrupt_resources = false, replace_service_after_snapshot = false;
+bool delay_resource_reply = false;
 constexpr u64 service_pid = 70;
 process* task(u64 pid) { for (auto& p : processes) if (p.pid == pid && p.alive) return &p; return nullptr; }
 channel* endpoint(u64 handle) { for (auto& c : channels) if (c.handle == handle && c.alive) return &c; return nullptr; }
@@ -28,6 +30,7 @@ void add(u64 pid, u64 parent, bool building = true, u64 generation = 1) {
 }
 void reset() { processes.clear(); channels.clear(); caller = 17; now = 100; next_handle = 100;
     fail_create = create_calls = building_sends = 0; server = nullptr; server_started = false;
+    legacy_resources = corrupt_resources = replace_service_after_snapshot = delay_resource_reply = false;
     add(17, 7, false); add(service_pid, 17); }
 bool controlled(process* p) { return p && (p->pid == caller || p->parent == caller); }
 bool ready(const channel& c) { return c.sender == caller ? c.data.empty() : c.receiver == caller && !c.data.empty(); }
@@ -124,24 +127,49 @@ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
             }
             if (!ep->data.empty()) return ipc_error_full;
             if (c > ep->capacity) return process_error_invalid;
-            const auto* data = reinterpret_cast<const u8*>(b); ep->data.assign(data, data + c); return 0;
+            const auto* data = reinterpret_cast<const u8*>(b);
+            ep->data.assign(data, data + c);
+            if (legacy_resources && ep->receiver == service_pid && c == sizeof(control_wire::request)) {
+                control_wire::request wire{};
+                std::memcpy(&wire, ep->data.data(), sizeof(wire));
+                if (wire.action == control_wire::operation::resource_snapshot) {
+                    wire.action = static_cast<control_wire::operation>(0xFFFFFFFFu);
+                    std::memcpy(ep->data.data(), &wire, sizeof(wire));
+                }
+            }
+            if (corrupt_resources && ep->sender == service_pid && c == sizeof(control_wire::resource_response)) {
+                control_wire::resource_response wire{};
+                std::memcpy(&wire, ep->data.data(), sizeof(wire));
+                wire.windows.used = wire.windows.capacity + 1;
+                std::memcpy(ep->data.data(), &wire, sizeof(wire));
+            }
+            return 0;
         }
         if (ep->data.empty()) return ipc_error_empty;
         if (c < ep->data.size()) return process_error_invalid;
         const auto size = ep->data.size(); std::memcpy(reinterpret_cast<void*>(b), ep->data.data(), size);
-        ep->data.clear(); return size;
+        ep->data.clear();
+        if (ep->sender == service_pid && size == sizeof(control_wire::resource_response)) {
+            if (replace_service_after_snapshot) ++task(service_pid)->generation;
+            if (delay_resource_reply) now += control_wire::control_ns;
+        }
+        return size;
     }
     return process_error_invalid;
 }
 }
 
+static surface_buffer surfaces[surface_capacity];
+
 struct world {
     admission_table permissions;
+    service manager{surfaces};
     desktop_controller owner;
-    control_server server{permissions};
-    world() {
+    control_server server{permissions, manager};
+    explicit world(bool legacy_channel = false) {
         model::reset();
         assert(desktop_controller::prepare_service(70, &owner) == 0);
+        if (legacy_channel) model::channels[1].capacity = sizeof(control_wire::request);
         assert(model::building_sends == 0);
         for (const auto& channel : model::channels) assert(channel.data.empty());
         model::task(70)->building = false;
@@ -202,6 +230,19 @@ int main() {
         model::add(101, 100); model::add(102, 100);
         assert(launcher.authorize(101, control_wire::client_role::desktop, generation) == 0);
         assert(launcher.attach_launcher(102, generation) == process_error_denied);
+        control_wire::resource_response denied{};
+        denied.sampled_at_ns = 77;
+        assert(launcher.query_resources(denied) == process_error_denied && denied.sampled_at_ns == 77);
+
+        // Submit through the real channel to exercise the server-side gate.
+        const control_wire::request query{control_wire::version, sizeof(control_wire::request),
+            control_wire::operation::resource_snapshot, 0, 3, 0, 0, control_wire::client_role::none, 0, 0, 0};
+        assert(sdk::ipc_send(model::channels[2].handle, &query, sizeof(query)) == 0);
+        control_wire::response rejection{};
+        assert(sdk::channel_receive_wait(model::channels[3].handle, &rejection, sizeof(rejection),
+                                         model::now + control_wire::control_ns) == sizeof(rejection));
+        assert(rejection.sequence == 3 && rejection.size == sizeof(rejection) &&
+               rejection.result == process_error_denied);
         const auto ticket = state.permissions.attach(101, 1); assert(ticket);
         launcher.close(); model::caller = 70;
         assert(state.server.poll(model::now) && !state.permissions.valid(ticket));
@@ -236,7 +277,7 @@ int main() {
             control_wire::operation::initialize, 0, 1, 17, 999, control_wire::client_role::none, 0, 0, 0};
         assert(sdk::ipc_send(model::channels[0].handle, &request, sizeof(request)) == 0);
         model::caller = 70;
-        admission_table permissions; control_server server(permissions);
+        admission_table permissions; service manager; control_server server(permissions, manager);
         assert(!server.open()); server.close();
         assert(model::count() == 0);
         mark("forged_bootstrap_generation_fails_closed");
@@ -324,5 +365,87 @@ int main() {
         model::caller = 17; assert(state.owner.live());
         mark("queued_first_initialize_at_deadline_cannot_extend_control_lifetime");
     }
-    std::puts("INTERACTIUM_CONTROL_GROUPS_PASSED=12");
+    {
+        world state;
+        assert(model::channels[0].capacity == sizeof(control_wire::request));
+        assert(model::channels[1].capacity == sizeof(control_wire::resource_response));
+        control_wire::resource_response reply{};
+        assert(state.owner.query_resources(reply) == 0 && reply.sampled_at_ns == model::now);
+        assert(reply.grants.used == 0 && reply.grants.capacity == control_wire::admission_capacity);
+        assert(reply.sessions.used == 0 && reply.sessions.capacity == max_sessions);
+        assert(reply.drawables.used == 0 && reply.drawables.capacity == surface_capacity);
+
+        model::add(41, 17);
+        u64 generation = 0;
+        assert(state.owner.authorize(41, control_wire::client_role::application, generation) == 0);
+        auto ticket = state.permissions.attach(41, generation);
+        assert(ticket);
+        auto session = state.manager.connect(41);
+        for (u32 index = 0; index < surface_capacity; ++index)
+            assert(state.manager.create_window(session, {0, 0, 10, 10, window_role::normal, 0, 0}).valid());
+        assert(!state.manager.create_window(session, {0, 0, 10, 10, window_role::normal, 0, 0}).valid());
+        assert(state.owner.query_resources(reply) == 0);
+        assert(reply.grants.used == 1 && reply.attached_grants.used == 1 && reply.sessions.used == 1 &&
+               reply.windows.used == surface_capacity && reply.drawables.used == surface_capacity);
+        assert(state.manager.disconnect(session));
+        state.permissions.release(ticket);
+        assert(state.owner.revoke(41, generation) == 0);
+        assert(state.owner.query_resources(reply) == 0);
+        assert(reply.grants.used == 0 && reply.attached_grants.used == 0 && reply.sessions.used == 0 &&
+               reply.windows.used == 0 && reply.drawables.used == 0 && reply.pending_inputs.used == 0);
+        mark("owner_reads_actual_drawable_saturation_and_recovery");
+    }
+    {
+        world state;
+        model::legacy_resources = true;
+        control_wire::resource_response reply{};
+        reply.sampled_at_ns = 88;
+        assert(state.owner.query_resources(reply) == process_error_invalid && reply.sampled_at_ns == 88);
+        assert(state.owner.live());
+        model::add(41, 17);
+        u64 generation = 0;
+        assert(state.owner.authorize(41, control_wire::client_role::application, generation) == 0);
+        mark("legacy_32_byte_error_preserves_control_and_previous_output");
+    }
+    {
+        world state;
+        model::corrupt_resources = true;
+        control_wire::resource_response reply{};
+        reply.sampled_at_ns = 99;
+        assert(state.owner.query_resources(reply) == process_error_invalid && reply.sampled_at_ns == 99);
+        assert(!state.owner.live() && model::count() == 0);
+        mark("malformed_extended_reply_fails_closed");
+    }
+    {
+        world state;
+        model::replace_service_after_snapshot = true;
+        control_wire::resource_response reply{};
+        reply.sampled_at_ns = 1000;
+        assert(state.owner.query_resources(reply) == process_error_denied && reply.sampled_at_ns == 1000);
+        assert(!state.owner.live() && model::count() == 0);
+        mark("replaced_service_generation_cannot_publish_old_snapshot");
+    }
+    {
+        model::reset(); desktop_controller absent;
+        control_wire::resource_response reply{};
+        reply.sampled_at_ns = 47;
+        assert(absent.query_resources(reply) == process_error_state && reply.sampled_at_ns == 47);
+        world state(true);
+        assert(model::channels[1].capacity == sizeof(control_wire::request));
+        model::add(41, 17);
+        u64 generation = 0;
+        assert(state.owner.authorize(41, control_wire::client_role::application, generation) == 0);
+        assert(state.owner.revoke(41, generation) == 0 && state.owner.live());
+        mark("missing_provider_and_legacy_56_byte_channel");
+    }
+    {
+        world state;
+        model::delay_resource_reply = true;
+        control_wire::resource_response reply{};
+        reply.sampled_at_ns = 99;
+        assert(state.owner.query_resources(reply) == thread_error_timeout && reply.sampled_at_ns == 99);
+        assert(!state.owner.live() && model::count() == 0);
+        mark("ready_resource_reply_cannot_extend_absolute_deadline");
+    }
+    std::puts("INTERACTIUM_CONTROL_GROUPS_PASSED=18");
 }

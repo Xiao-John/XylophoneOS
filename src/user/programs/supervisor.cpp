@@ -733,6 +733,7 @@ bool builtin_named(const char* name) {
         "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
+        "interactium-resources",
         "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
@@ -1133,7 +1134,7 @@ void execute(u32 argc, char** argv) {
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
               "Display   display-start | interactium-start [existing-display]\n"
-              "GUI       interactium-run [--background] APP | interactium-session APP\n"
+              "GUI       interactium-run [--background] APP | interactium-session APP | interactium-resources\n"
               "          exec gfxdemo [check|fault|hold|stop]\n"
               "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | ipc-info | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
@@ -1220,6 +1221,24 @@ void execute(u32 argc, char** argv) {
             if (child > 0) { (void)syscall(10, static_cast<u64>(child)); result_line(static_cast<u64>(child)); }
             if (display_pid > 0) { (void)syscall(10, static_cast<u64>(display_pid)); result_line(static_cast<u64>(display_pid)); }
         }
+    } else if (equal(argv[0], "interactium-resources") && argc == 1) {
+        interactium::control_wire::resource_response snapshot{};
+        const auto status = desktop_control.query_resources(snapshot);
+        if (status != 0) {
+            print("[mobius-resources] unavailable error="); signed_decimal(status); print("\n");
+            return;
+        }
+        const auto pool = [](const char* label, interactium::control_wire::resource_count count) {
+            print(label); decimal(count.used); print("/"); decimal(count.capacity);
+        };
+        print("[mobius-resources] sampled_at_ns="); decimal(snapshot.sampled_at_ns);
+        pool(" grants=", snapshot.grants);
+        pool(" attached=", snapshot.attached_grants);
+        pool(" sessions=", snapshot.sessions);
+        pool(" windows=", snapshot.windows);
+        pool(" drawables=", snapshot.drawables);
+        pool(" pending_inputs=", snapshot.pending_inputs);
+        print("\n");
     } else if ((equal(argv[0], "interactium-run") || equal(argv[0], "interactium-session")) && argc >= 2) {
         const bool launcher = equal(argv[0], "interactium-session");
         const bool background = !launcher && argc >= 3 && equal(argv[1], "--background");

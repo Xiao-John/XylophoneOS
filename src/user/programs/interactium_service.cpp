@@ -40,7 +40,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos::sdk;
     service manager(surfaces);
     admission_table admission;
-    control_server control(admission);
+    control_server control(admission, manager);
     if (!control.open()) return 14;
     display_client display;
     if (display.open() != 0) return 8;

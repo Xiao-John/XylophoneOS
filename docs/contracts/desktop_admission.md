@@ -22,11 +22,11 @@ ready response. No service-name lookup establishes management authority.
 
 The wire is a separate user-space protocol, defined by
 `xos/interactium_control_abi.hpp`: version 1, a 56-byte request and a 32-byte
-response. Operations are initialize, authorize, revoke, attach_launcher and
-detach_launcher. Unknown operations, fields, duplicate sequence numbers and
-malformed framing fail closed. Requests and responses have a five-second
-absolute monotonic deadline and no automatic replay. It allocates no syscall,
-sys88 action, capability bit or reserved window-protocol field.
+response for initialize, authorize, revoke, attach_launcher and detach_launcher.
+The F20 owner resource operation below has its own success response. Unknown
+operations, fields, duplicate sequence numbers and malformed framing fail
+closed. Requests and responses have a five-second absolute monotonic deadline.
+The controller performs no automatic replay.
 
 The trusted controller validates each GUI target with sys90 as its own building
 child, then records `(PID, image_generation)` before the loader starts that child.
@@ -165,3 +165,35 @@ reclamation and resource return. The existing Mobius multiwindow, Qt and Pumpkin
 guest runners use the explicit entries and retain their pixel, input, logout and
 relogin assertions. Host PASS is not a claim these guest commands have run on the
 new source; only their matching system/report bindings establish that qualification.
+
+
+## Owner resource snapshot
+
+Operation 6 `resource_snapshot` uses the authenticated original owner pair
+described above. The request sets only version, size, operation and sequence.
+The service verifies the peer, controller, current owner image generation and
+request sequence before it samples. A delegated launcher receives a 32-byte
+`process_error_denied` response. A GUI client lacks this control pair.
+
+Success is the registered 96-byte response. It contains one monotonic sample
+timestamp and the used/capacity pairs for all grants, attached grants,
+established sessions, window records, drawable surfaces and queued inputs.
+Both grant counts use the admission-table capacity. Attached grants precede
+hello and remain subject to revocation. The read reports the values currently
+held by the event loop, which can include cleanup awaiting a later loop
+iteration.
+
+The new owner requests a 96-byte capacity for its response channel. All legacy
+operations still return 32 bytes, including on that larger channel. A legacy
+service rejects the new operation with its 32-byte `process_error_invalid`
+response. This response leaves the controller available for legacy operations.
+An absent provider is reported as `process_error_state`, distinct from
+successful zero occupancy and an adopted launcher's `process_error_denied`.
+The owner verifies the reply and live image generation within the original
+deadline before publishing a snapshot. Errors leave the caller's previous
+output intact. A malformed or expired reply closes the control pair.
+
+Xsh exposes the same read as `interactium-resources` while it owns the running
+desktop. The command prints one current sample and the named used/capacity
+pairs, or reports the query's error code. See the
+[ABI registration](abi_registry.md#f20-服务端资源观测认领2026-12-01).

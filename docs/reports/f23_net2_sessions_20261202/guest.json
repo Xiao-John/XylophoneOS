@@ -1,0 +1,235 @@
+{
+  "status": "passed",
+  "runner_sha256": "3bc54e0ac670ceb0c30987dd64bf44dd64e35f3e1be226df58ea9e14b14a43bf",
+  "checks": [
+    "cross_pid_handles_and_controller_operations_denied",
+    "eight_applications_eight_connections_controller_reserved_budget",
+    "kill_reclaims_all_application_connections_and_resources",
+    "eight_readiness_grants_and_mappings_reclaimed_after_kill",
+    "cancel_reclaims_connections_and_resources",
+    "exit_reclaims_connections_and_resources",
+    "exec_reclaims_connections_and_resources",
+    "stall_reclaims_connections_and_resources",
+    "fault_reclaims_connections_and_resources",
+    "pending_data_revoke_new_pid_reuse_and_revoked_pid_reconnect_denial",
+    "idle_60s_connection_and_resource_reclamation",
+    "orderly_reset_restart_and_precise_resource_baseline",
+    "service_kill_closes_peers_retains_dma_and_rejects_three_regrants",
+    "platform_reboot_restores_driver_and_final_precise_resources"
+  ],
+  "revocations": [
+    {
+      "round": 0,
+      "nonce": "e9396ed72d4e364d739c34989c5f5899",
+      "echoes": 1,
+      "empty_reply_observed_before_echo": true,
+      "retained_datagram_bytes": 32,
+      "nonconsuming_reply_lower_bound": 96,
+      "revoke_before_reply_timeout_ns": 110000000,
+      "status": "passed"
+    },
+    {
+      "round": 1,
+      "nonce": "ce815350627f71ae85c9556fb0284b03",
+      "echoes": 1,
+      "empty_reply_observed_before_echo": true,
+      "retained_datagram_bytes": 32,
+      "nonconsuming_reply_lower_bound": 96,
+      "revoke_before_reply_timeout_ns": 110000000,
+      "status": "passed"
+    }
+  ],
+  "not_run": [
+    "in_place_driver_crash_recovery_requires_new_device_contract",
+    "unresponsive_device_reset_injection",
+    "packet_loss_reordering",
+    "DNS_DHCP_TLS",
+    "deterministic_same_poll_round_revoke_accept_schedule"
+  ],
+  "build_id": "dd2e1a89e00e8a1a",
+  "image_sha256": "fcd89299d35c7c898ebf2ec999c992f59e7cf7e8e9ea3c32fbb5bf91ced31995",
+  "system_manifest_sha256": "72ac8727333618688772cd3bf0e303368268b07e6d4676eaf893c87bb54d0191",
+  "fixture_receipt_sha256": "5238a8751c87e7cd9ca0f3bf4fa834fd660cd1499d121071710b0ffb8daa574b",
+  "sdk_tree_sha256": "df12d29c2af01fcf15265f17463298d937bceb54879983891c5d2f10461392c9",
+  "artifacts": {
+    "net_lifecycle_probe.elf": "a09b96d97a49ebb514e5d1eff3a9c816442d12011656d03617d7d1564c3bec3d",
+    "net_exec_receiver.elf": "5abf6cde8e635e4719a40bc20a64f0b664483fa92a5edb3dab9d0b4d2bddc208"
+  },
+  "initial_disk_sha256": "8da2970d24d69204e5344a64c9b9dd5ef5c21454e7e78b848fcb3ff9c7b71cf6",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native_2/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-netdev",
+    "user,id=xosnet",
+    "-device",
+    "virtio-net-pci,disable-legacy=on,romfile=,netdev=xosnet,addr=05.0,mac=52:54:00:12:34:56",
+    "-object",
+    "filter-dump,id=xos_capture,netdev=xosnet,file=${XOS_VOLUME}/build/guest_2/network.pcap"
+  ],
+  "baseline": [
+    129350,
+    3,
+    1
+  ],
+  "before_service": [
+    129534,
+    2,
+    0
+  ],
+  "service_pid": 11,
+  "readiness_ipc_samples": {
+    "before": {
+      "at_ns": 5910000000,
+      "pools": [
+        0,
+        32,
+        0,
+        32,
+        0,
+        32,
+        0,
+        16,
+        0,
+        64,
+        0,
+        32
+      ],
+      "details": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "full": {
+      "at_ns": 8600000000,
+      "pools": [
+        0,
+        32,
+        0,
+        32,
+        0,
+        32,
+        8,
+        16,
+        16,
+        64,
+        0,
+        32
+      ],
+      "details": [
+        0,
+        0,
+        8,
+        16
+      ]
+    },
+    "after": {
+      "at_ns": 9630000000,
+      "pools": [
+        0,
+        32,
+        0,
+        32,
+        0,
+        32,
+        0,
+        16,
+        0,
+        64,
+        0,
+        32
+      ],
+      "details": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "reply_timeout_ns": 520000000,
+  "idle_timeout_ns": 59990000000,
+  "quarantined_dma_pages": 66,
+  "resources_after_quarantine": [
+    129468,
+    2,
+    0
+  ],
+  "reboot_qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native_2/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-netdev",
+    "user,id=xosnet",
+    "-device",
+    "virtio-net-pci,disable-legacy=on,romfile=,netdev=xosnet,addr=05.0,mac=52:54:00:12:34:56",
+    "-object",
+    "filter-dump,id=xos_capture,netdev=xosnet,file=${XOS_VOLUME}/build/guest_2/reboot.pcap"
+  ],
+  "evidence_files": {
+    "reboot.pcap": "e3d05395575d827a45947be3f70434b5ed066645a0c6881eaddebb3c367db85a",
+    "guest_serial.log": "68b49c3784a7e64eaeb9c03d2d1d48ba1fb5ef819653ddd374af0a9b5e654d19",
+    "reboot_qemu.log": "d8c4766e995a68356a6a1066c85e356f47f91968ed9272aca32bea701fabc7c0",
+    "network.pcap": "af31fa8340454dd8abe66a81220c00303450d779b6937337a1a9fcb14f27473a",
+    "guest_qemu.log": "d8c4766e995a68356a6a1066c85e356f47f91968ed9272aca32bea701fabc7c0",
+    "guest_before_reboot.serial.log": "68b49c3784a7e64eaeb9c03d2d1d48ba1fb5ef819653ddd374af0a9b5e654d19",
+    "guest.serial.log": "5fd381f2e8e3373c0f0fc748e7be08e2933e57c3bb3c80e0e807fcc615cb4b30",
+    "reboot_serial.log": "5fd381f2e8e3373c0f0fc748e7be08e2933e57c3bb3c80e0e807fcc615cb4b30"
+  }
+}

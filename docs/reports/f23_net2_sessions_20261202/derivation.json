@@ -1,0 +1,38 @@
+{
+  "guest.json": {
+    "original_sha256": "6d0082e641c281e13a212058773dfb58e8b177ce74cf64c48e0ba4c973230097",
+    "changes": "QEMU executable, temporary work disk and build-volume paths replaced with ${QEMU}, ${XOS_WORK_DISK} and ${XOS_VOLUME}"
+  },
+  "guest_serial.log.gz": {
+    "original_sha256": "68b49c3784a7e64eaeb9c03d2d1d48ba1fb5ef819653ddd374af0a9b5e654d19",
+    "changes": "gzip with mtime 0"
+  },
+  "reboot_serial.log.gz": {
+    "original_sha256": "5fd381f2e8e3373c0f0fc748e7be08e2933e57c3bb3c80e0e807fcc615cb4b30",
+    "changes": "gzip with mtime 0"
+  },
+  "host_lwip_ordinary.json": {
+    "original_sha256": "385bd4527c16ec5e9d74f4480e5db1b8d5e77d07c64bf3e622e32a605c285c79",
+    "changes": "none"
+  },
+  "host_lwip_sanitized.json": {
+    "original_sha256": "6672fe88c6244f067944bf89ef02e8a02f6f5b66e08aceda07edcc738e4f7049",
+    "changes": "none"
+  },
+  "host_tickets.log": {
+    "original_sha256": "e762714a2fdba466ab0ffeccfedcd1b04931b0ea10df448a39b4222470aaa982",
+    "changes": "none"
+  },
+  "host_tickets_sanitized.log": {
+    "original_sha256": "e762714a2fdba466ab0ffeccfedcd1b04931b0ea10df448a39b4222470aaa982",
+    "changes": "none"
+  },
+  "host_legacy_client.log": {
+    "original_sha256": "201ed375250e839002cc0bb3c0e105d450ae946a9aa31ed25cd980fdc67aec1e",
+    "changes": "none"
+  },
+  "host_current_client.log": {
+    "original_sha256": "201ed375250e839002cc0bb3c0e105d450ae946a9aa31ed25cd980fdc67aec1e",
+    "changes": "none"
+  }
+}

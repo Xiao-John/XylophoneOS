@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
 #include <xos/display_client.hpp>
@@ -728,7 +729,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
 }
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
-        "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
+        "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
         "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
@@ -1010,6 +1011,28 @@ void show_stats() {
     print("[resources] free="); decimal(state.free_pages);
     print(" tasks="); decimal(state.tasks); print(" completions="); decimal(state.completions); print("\n");
 }
+void show_ipc_resources() {
+    ipc_v1_resource_snapshot snapshot{};
+    const auto result = ipc_v1::query_resource_snapshot(snapshot);
+    if (result != 0) {
+        print("[ipc-resources] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    const auto pool = [](const char* label, ipc_v1_resource_snapshot::occupancy count) {
+        print(label); decimal(count.used); print("/"); decimal(count.capacity);
+    };
+    print("[ipc-resources] at_ns="); decimal(snapshot.sampled_at_ns);
+    pool(" endpoints=", snapshot.endpoints);
+    pool(" notifications=", snapshot.notifications);
+    pool(" wait_sets=", snapshot.wait_sets);
+    pool(" grants=", snapshot.grants);
+    pool(" mappings=", snapshot.grant_mappings);
+    pool(" calls=", snapshot.pending_calls); print("\n");
+    print("[ipc-resources-detail] queued="); decimal(snapshot.queued_calls);
+    print(" delivered="); decimal(snapshot.delivered_calls);
+    print(" backing_pages="); decimal(snapshot.grant_backing_pages);
+    print(" mapped_pages="); decimal(snapshot.mapped_pages); print("\n");
+}
 void primitive_check() {
     const auto before = stats();
     bool ok = true;
@@ -1112,7 +1135,7 @@ void execute(u32 argc, char** argv) {
               "Display   display-start | interactium-start [existing-display]\n"
               "GUI       interactium-run [--background] APP | interactium-session APP\n"
               "          exec gfxdemo [check|fault|hold|stop]\n"
-              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | images | primtest | elftest | filetest\n"
+              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | ipc-info | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
     } else if (equal(argv[0], "trace")) {
         if (argc == 1) { print(verbose_trace ? "xsh: trace on\n" : "xsh: trace off\n"); }
@@ -1333,6 +1356,8 @@ void execute(u32 argc, char** argv) {
         }
     } else if (equal(argv[0], "stats") && argc == 1) {
         show_stats();
+    } else if (equal(argv[0], "ipc-info") && argc == 1) {
+        show_ipc_resources();
     } else if (equal(argv[0], "primtest") && argc == 1) {
         primitive_check();
     } else if (equal(argv[0], "elftest") && argc == 1) {

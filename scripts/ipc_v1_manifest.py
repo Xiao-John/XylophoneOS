@@ -26,5 +26,9 @@ def ipc_v1_manifest_entry():
             "delegation_consent_v1": "not_run",
         },
         "delegation_policy": "receiver_one_shot_consent",
+        "resource_snapshot": {
+            "action": 27, "version": 1, "bytes": 96,
+            "authority": "bootstrap_supervisor", "guest_qualification": "not_run",
+        },
         "qualification_scope": "previously_qualified records predate the receiver-consent policy; current guest qualification is separate",
     }

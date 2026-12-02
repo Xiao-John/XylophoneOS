@@ -474,13 +474,14 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 
 ## F20 服务端资源观测认领（2026-12-01）
 
-各操作的分配状态见下表。三条实现分别交付。Net2 使用 operation 1。每份快照只说明本
+默认状态为 **claimed**，已分配接口在表中单独标记。三条实现分别交付，旧接口和
+权限保持。Net2 首批复用已有 operation 1，暂不认领新操作。每份快照只说明本
 提供者自己的采样时刻，不能合并为跨服务的原子读或容量预留。
 
 | 接口 | 责任与传输 | 授权及兼容 |
 |---|---|---|
 | Files wire v2 operation **33** `resource_snapshot` | **allocated**。Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
-| sys88 action **27** `resource_snapshot` | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
+| sys88 action **27** `resource_snapshot`（allocated） | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
 | Mobius owner control operation **6** `resource_snapshot` | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
 
 每个 `used/capacity` 对为两个 u32，按实际生产表的计数及额度定义。
@@ -495,7 +496,7 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
   其它字段与载荷清零。响应不含路径、客户端 PID 或句柄值。
 - **IPC 96 字节**。既有 16-byte IPC header，u64 采样单调纳秒，依次为 endpoint、
   notification、wait-set、grant、grant mapping 和 pending-call 六组计数。
-  末尾四个 u32 分别为已排队调用、已递送待回复调用、grant backing pages 和
+  随后为保留 u64，末尾四个 u32 分别为已排队调用、已递送待回复调用、grant backing pages 和
   mapping pages（按映射计数）。仅输入 header，其余必须为零。普通查询权限
   不可满足该新动作。扫描在现有 IPC 串行边界内执行，准备完整 copyout 后才
   写入。该查询需要内核提供现有用户态查询缺失的全局池占用，且只传聚合数字，

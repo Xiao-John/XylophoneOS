@@ -46,7 +46,8 @@ enum class ipc_v1_action : u64 {
     grant_close = 23,
     grant_release = 24,
     delegation_authorize = 25,
-    handle_release = 26
+    handle_release = 26,
+    resource_snapshot = 27
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -132,6 +133,17 @@ struct ipc_v1_header {
     u32 size;
     u64 reserved;
 };
+
+// Only the header is populated on input. The caller must be the bootstrap supervisor.
+struct ipc_v1_resource_snapshot {
+    struct occupancy { u32 used, capacity; };
+    ipc_v1_header header;
+    u64 sampled_at_ns;
+    occupancy endpoints, notifications, wait_sets, grants, grant_mappings, pending_calls;
+    u64 reserved;
+    u32 queued_calls, delivered_calls, grant_backing_pages, mapped_pages;
+};
+static_assert(sizeof(ipc_v1_resource_snapshot) == 96);
 
 struct ipc_v1_delegation_authorize {
     ipc_v1_header header;

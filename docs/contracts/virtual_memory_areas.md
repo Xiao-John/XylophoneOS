@@ -35,6 +35,7 @@ publication still belong to the page-table layer.
 | Worker stack, TLS, guard | Existing thread prepare; owner key is the kernel TID. The entire gap between TLS and stack is a noncommitted guard. Abort/reap removes that TID's records. |
 | Anonymous | Current process's sys67 reservation; no user-supplied physical address, owner key, PID or CR3. |
 | Shared grant | Existing grant handle rights and holder PID; the kernel map ID is the owner key. Neighboring anonymous ranges cannot absorb it. |
+| Read-only pager | An explicitly delegated endpoint binds one private range to a user-space provider. Only successful CPU fault completion commits a readable, non-executable page. Full-range removal uses sys67 operation 9. [Pager contract](file_pager_v1.md) |
 | Device and DMA | Existing authorized device store; exact page records follow its map/unmap callbacks. The kernel address key prevents different handle mappings from being coalesced during teardown. |
 
 The default anonymous budget remains **256 fragments**, at most 8 TiB reserved,
@@ -45,6 +46,10 @@ pages count individually in that budget. Physical page limits, process-tree
 budgets, device DMA limits and pin limits remain independent. Exhaustion fails
 before publishing a new owner or physical mapping; it is not an architectural
 address-space limit.
+
+A pager mapping contributes its full length and one record to the other class
+in the operation 6 snapshot. Only the installed pager pages contribute to
+`other_committed_bytes`.
 
 System, native SDK, threading SDK and glibc SDK builders accept
 `--vma-anonymous-capacity` and `--vma-other-capacity`, independently in 32–4096.

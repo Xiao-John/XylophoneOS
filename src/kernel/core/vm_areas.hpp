@@ -8,7 +8,7 @@ inline constexpr u64 page = 4096;
 inline constexpr u64 user_begin = 0x40000000ull, user_end = u64{1} << 47;
 inline constexpr u32 anonymous_limit = XOS_VMA_ANONYMOUS_CAPACITY;
 inline constexpr u32 other_limit = XOS_VMA_OTHER_CAPACITY, area_limit = anonymous_limit + other_limit;
-enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma };
+enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma, pager };
 enum class demand_zero_update : u8 { clear, preserve, enable };
 struct area {
     u64 begin = 0, end = 0, owner = 0;

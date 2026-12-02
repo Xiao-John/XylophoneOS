@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "guest": "not_run",
+  "sanitize": false,
+  "leak_sanitizer": "not_run",
+  "inputs": {
+    "tests/ipc_v1_delegation_host_test.py": "32559dc5521c0a1dbadcd64f3b6d09e1df69c9a0d2b3a89b306bba1f030044e7",
+    "src/kernel/arch/x86_64/tasks.cpp": "db9ed1188b6cc00e14cb5a389e7319c19f53bc4b1a0444be8d3a365508af2878",
+    "src/shared/include/xos/ipc_v1_abi.hpp": "a9cfd46d507c322026d2fb494e3b0fe224e0735c9745b314ac6bf95393cd996e",
+    "tests/fixtures/ipc_v1/delegation_host.cpp": "ae48d823a7e9816021d7f939074385c5b32d9ed371bc5e6082c892785191e250"
+  },
+  "compile_argv": [
+    "c++",
+    "-std=c++20",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wconversion",
+    "-Wshadow",
+    "-DXOS_COW1_PROBE=0",
+    "-DXOS_VM1_PROBE=0",
+    "-I",
+    "build/f22_file_pager_delegate_final",
+    "-I",
+    "${STAGING}/src/kernel",
+    "-I",
+    "${STAGING}/src/kernel/include",
+    "-I",
+    "${STAGING}/src/shared/include",
+    "${STAGING}/tests/fixtures/ipc_v1/delegation_host.cpp",
+    "-o",
+    "build/f22_file_pager_delegate_final/delegation_host"
+  ],
+  "exit_code": 0,
+  "stdout": "IPC_V1_DELEGATION_SCENARIOS_PASSED=24\n",
+  "stderr": "",
+  "not_covered": [
+    "guest scheduling",
+    "grant mapping and pins",
+    "real exec or fork orchestration"
+  ],
+  "derivation": {
+    "source_sha256": "2e0bceeabafbb93fa910c8d9ac30307816562c7cdd00de52c6938c5d82127b84",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

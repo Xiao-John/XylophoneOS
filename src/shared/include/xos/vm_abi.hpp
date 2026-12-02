@@ -10,7 +10,7 @@ inline constexpr u64 vm_arena_begin = 0x100000000000ull;
 inline constexpr u64 vm_arena_end = 0x200000000000ull;
 enum class vm_operation : u32 {
     info = 0, reserve = 1, commit = 2, protect = 3, decommit = 4, unmap = 5, capacity = 6,
-    demand_zero = 7
+    demand_zero = 7, map_pager = 8, unmap_pager = 9
 };
 enum class vm_protection : u32 { none = 0, read = 1, read_write = 3, read_execute = 5 };
 inline constexpr u32 vm_exact_nonreplace = 1;
@@ -24,6 +24,11 @@ struct vm_request {
     u64 reserved1, reserved2;
 };
 static_assert(sizeof(vm_request) == 64);
+struct vm_pager_request {
+    u32 version, size, operation, flags;
+    u64 address, length, endpoint_handle, backing_cookie, fault_timeout_ns, reserved;
+};
+static_assert(sizeof(vm_pager_request) == 64 && alignof(vm_pager_request) == 8);
 // operation=capacity: address is an eight-byte-aligned output pointer,
 // length is sizeof(vm_capacity_info), all other operation fields are zero.
 // Limits are build admission policy, not physical page credit or guarantees.

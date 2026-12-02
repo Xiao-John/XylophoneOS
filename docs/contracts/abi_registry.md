@@ -176,6 +176,11 @@ F22 分配 sys67 operation 7 `demand_zero`。64 字节 v1 请求以 address、le
 保留零值。成功返回 0，首次 CPU 访问和内核输出按实际驻留计费。
 普通 native QEMU 通过首次访问、跨页输出回滚、等待 pin 与 fork 的定向验收。
 
+F22 分配 sys67 operation 8 `map_pager`、operation 9 `unmap_pager`，
+sys88 action 28 `pager_supply`，以及 IPC v1 `endpoint_create.flags` bit 0
+`page_fault`。请求、资格与权限见[用户态只读页提供者](file_pager_v1.md)。
+保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
+
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
 的 Files mode 4 保持；generic 端点新增 sys85 mode 5 `receive_until` 与 mode 6

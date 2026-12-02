@@ -21,4 +21,19 @@ python3 tests/f22_shared_pager_guest.py --system "$XOS_COW1_SYSTEM" --private-pr
   --system-source "$XOS_SOURCE_SNAPSHOT" --output "$XOS_PROBE_REPORT_DIR"
 ```
 
-原生夹具通过 GCC 16.2.0 目标语法检查，Python 3.12.15 语法检查通过。实际系统、SDK、ISO、夹具、文件和串口证据见对应运行目录的报告与日志。
+## 实测结果
+
+从组合源码 `30c5c2b8` 的独立快照构建两份镜像，各逐项核对 2565 项源码输入。
+普通原生构建 `b916529b0b8bdd7b` 的五个 Xsh 场景通过，物理空闲页、任务及完成项均
+回到 `(129545, 2, 0)`，IPC 和 Files 用量同步回收。独立额度场景在 48/48 页时拒绝
+第二个供页，仍有物理页余量，另一消费者继续执行。
+
+VM1/COW1 诊断构建 `69618ce7c14e5f48` 的共享与复制对照通过。实际唯一用户页增量
+分别为 `0, 1, 1, 1, 1, 1, 0` 与 `0, 1, 2, 3, 2, 1, 0`。A 与 B 各自增加一个
+逻辑驻留页，释放 grant 及 A 映射后 B 继续读取。诊断客体结束回到 `(129543, 2, 0)`。
+两份镜像均由本机 QEMU 串行运行，使用零容器。原生夹具通过 GCC 16.2.0 目标语法检查，
+运行器通过 Python 3.12.15 语法检查。
+
+普通镜像还通过原生单段、多段和 Files 页缓存三组客体回归。IPC grant 生命周期
+在宿主 eager 与 COW 模式各通过七项，ASan/UBSan 复验结果相同。
+[报告、输入绑定和串口](../reports/f22_shared_pager_frames_20261202/manifest.json)

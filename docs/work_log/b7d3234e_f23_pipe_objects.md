@@ -1,0 +1,21 @@
+# b7d3234e · F23 全局 pipe 对象池（进行中）
+
+## 认领与边界
+
+本线独立处理全局 pipe 对象存储、容量及相应 SDK 清单、契约和验收，基于主线
+`3a940c65`。使用现有 sys30–34、sys54 和 pipe token；不分配新的 syscall、mode、
+wire 或应用特定内核 ABI。保持 sys34 v1 请求 144 字节、最多 16 项和每进程
+16 个 native 引用。真实容量受系统对象、进程引用、树预算和物理页共同约束。
+
+认领文件为 `src/kernel/arch/x86_64/tasks.cpp`、
+`src/kernel/arch/x86_64/process_budget_tasks.inc`、
+`src/shared/include/xos/process_abi.hpp`、pipe 范围的容量生成及审计脚本、
+`docs/contracts/independent_pipe_transfer.md`、`docs/contracts/resource_capacity.md`、
+`docs/contracts/abi_registry.md` 的 pipe 上限登记，以及对应 tests/fixtures。
+不修改 `docs/state.md`；主协调者负责汇总正在进行的任务。与 GNU spawn 行为
+文件不重叠；若需要修改共享构建脚本的同一区域则先向主协调者报告并协调。
+
+目标是按需分配有界、地址稳定的对象，并验证跨进程并发、容量边界、失败
+原子性、旧 transfer ABI、最后引用与进程树预算回收。当前尚未实施或验收。
+独立源码树最多 128 MiB，宿主检查产物不超过 256 MiB；不使用容器，系统构建
+和 guest 运行须与主协调者串行安排。未完成检查不标为通过。

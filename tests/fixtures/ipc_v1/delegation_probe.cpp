@@ -249,7 +249,9 @@ void profile_global_grant_pressure(const char* image, const char* nonce) {
         require(!status && handle && length == 4096, "global-grant-fill", status);
         handles[count++] = handle;
     }
-    require(count > 0, "global-grant-needs-credit");
+    // Only call this a full global pool after this process itself owns all
+    // 16 grant objects. A prior resource failure may have another cause.
+    require(count == ipc_v1_max_grants_system, "global-grant-really-full", count);
     const auto child = spawn(image, "profile_pressure_client", nonce); auto control = accept(child);
     receive(control, 71, nonce); require(!ipc_v1::grant_close(handles[--count]), "global-grant-return");
     send(control, 72, nonce); receive(control, 73, nonce); send(control, 74, nonce);

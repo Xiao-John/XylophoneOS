@@ -45,3 +45,45 @@ manifest 是构建声明而非运行时探测。
 默认 `cc` 编译 x86 `int 0x80` 头失败，未得到报告；后改为 x86 交叉 C
 编译器并重新运行全部检查。失败日志另存于本轮外置回执。上述宿主模拟结果
 均不替代真实 guest。
+
+## 实际客体验收与回收
+
+候选源码 `123785a84cc43f8a569e06891ad46ad4b9c712a1`（包含 GNU spawn 最终
+候选）使用交叉 GCC/G++ 16.2.0、Binutils 2.47、NASM 3.02 构建普通 native
+系统；2586 项系统源码逐项与 Git 提交的 blob 哈希比较。系统构建 ID
+`9063c0e65e915b8d`，ISO SHA-256
+`4ad370ac61c110c5eca671000c1440147207339dcff16b26b015372410d85ed9`，
+系统 manifest SHA-256
+`9692fd7d4055d6052d1193a9c37469cd9a09db2b13667bbbef677da5615e47a3`。
+SDK manifest SHA-256
+`88e2a3c2ff034d80071352b1d9a922ad31b33861c6973dbd838ba244312d18b6`。
+本机 QEMU 11.1.2 TCG 使用 1 vCPU、512 MiB RAM 和 512 MiB 稀疏 FAT32 工作盘。
+
+```sh
+python3 scripts/build.py --output-dir "$XOS_SYSTEM"
+python3 tests/f23_pipe_objects_guest.py --system "$XOS_SYSTEM" \
+  --system-source "$XOS_SOURCE" --output "$XOS_GUEST_REPORT"
+```
+
+最终报告 `passed`：八个普通进程各持有 8 条 pipe，共占满 64 条；另一个进程
+的创建被拒且输出不变。释放一个进程后另一个进程可反复创建和关闭。七个
+持有者仍在线时，独立进程树的 1 条额度拒绝第二条；剩余别名保持计费，最后
+引用关闭后额度返回。fork 的创建者退出后，孤儿进程仍持有原对象和原域账目，
+最后关闭后账目归零。原生 transfer 的 invalid、readonly、pending、capacity、
+loader 和 positive 六组均通过。等待线程确实阻塞，双端关闭并创建替代对象后，
+旧 token 的读和等待被拒，替代对象可读写；槽位复用由本场景首空槽策略推断，
+没有直接读取内核槽索引。EOF 与 EPIPE 均由真实 syscall 检查。
+
+最终空闲页、任务、完成项回到 `(129550, 2, 0)`，IPC 与 Files 样本也回到
+基线。[报告、串口、失败轮次和哈希清单](../reports/f23_pipe_objects_20261202/manifest.json)。
+第一轮使用普通 spawn-file 导致 fork 构造权限拒绝；第二轮 quota 已通过但控制台
+输出交错导致 runner 无法提取 PID，整轮记失败。修正后从新源码重新构建并
+完整重跑；失败报告与原始串口保留。准备阶段的 archive path 错误及 zsh 路径
+展开错误均未形成合格构建，也保留记录。
+
+本次结果不代表 GNU pipe 完整组合、在途故障下所有 fork/exec、SMP 或 ECS
+参考档整机压力资格。64 为本构建的硬界，不是单进程承诺；连续内核页碎片可
+先导致分配失败。独占外置 case-sensitive APFS 临时卷上限 512 MiB，峰值约
+248 MiB；逐项校验保全 313 个原始回执文件及完整 SDK 后卸载并回收卷，保留
+回执约 25 MiB。本线源码工作树约 20 MiB，未使用容器。最终 PR 需在 #516 合并
+后对比实际 main 的源码并确认对当前验收输入无影响。

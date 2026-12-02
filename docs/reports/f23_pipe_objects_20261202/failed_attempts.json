@@ -1,0 +1,22 @@
+{
+  "attempts": [
+    {
+      "revision": "e1fa95c68ee11378d4e30108bd8ff5175e5d145e",
+      "system_manifest_sha256": "4e96bb73fe78d7cdcbce54ed8ca6fa5f744b7b6d89e493567b79ffbafcc52d79",
+      "guest_report_sha256": "61372be4ee79e7f30fdc42d4367f1b7a22609523987d9137961a90522e50305f",
+      "status": "failed",
+      "reason": "creator-exit probe started through spawn-file without construction authority; fork rejected. The waiter check had passed."
+    },
+    {
+      "revision": "363dd1fe0849f12c2db8e4ab032fa0f202b144fa",
+      "system_manifest_sha256": "11cf02c0c47d7dbf685a909d8d1c3dcb69ddd94645bbccf3668a0afb0cc4cd41",
+      "guest_report_sha256": "41293c7dfe62d4cbe93d551b022c5a5293c99b3cb7604c81604505dabba68731",
+      "status": "failed",
+      "reason": "quota probe passed but its receipt interleaved with the loader PID line, and the runner could not parse the PID; earlier guest checks had passed."
+    }
+  ],
+  "setup_failures": [
+    "Initial archive specified untracked materials; no build ran.",
+    "A zsh variable modifier broke two source extraction paths; this partial native_2 build was interrupted before producing a qualified system."
+  ]
+}

@@ -34,7 +34,7 @@ def main():
             flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
         objects = []
         for path in ('src/third_party/fatfs/ff.c', 'src/user/services/fatfs_unicode.cpp',
-                     'src/user/loader/elf.cpp'):
+                     'src/user/loader/elf.cpp', 'src/user/sdk/file_client.cpp'):
             source = ROOT / path
             destination = output / f'{source.stem}.o'
             source_flags = ['-x', 'c++', '-w'] if source.suffix == '.c' else []

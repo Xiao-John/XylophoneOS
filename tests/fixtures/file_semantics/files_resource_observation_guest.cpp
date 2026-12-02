@@ -19,6 +19,10 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::file;
     if (!files.init()) { return fail("init"); }
+    resource_snapshot denied{};
+    denied.sampled_at_ns = 42;
+    if (files.query_resources(denied) != static_cast<i64>(status::access_denied) ||
+        denied.sampled_at_ns != 42) return fail("unexpected-bootstrap-authority");
     u32 size = 0, version = 0;
     for (auto& handle : handles) {
         if (files.open("/", read_only | open_directory, handle, size, version) != 0) {
@@ -30,10 +34,16 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         static_cast<i64>(status::full)) {
         return fail("reject");
     }
-    constexpr i64 hold_for_ns = 1500000000;
+    sdk::print("F20_FILES_GUEST_HELD\n");
     const i64 busy = sdk::syscall(sys_clock_monotonic);
-    if (busy <= 0 || sdk::syscall(sys_sleep_until, static_cast<u64>(busy) + hold_for_ns) != 0) {
-        return fail("hold");
+    if (busy <= 0) return fail("clock");
+    while (true) {
+        const i64 gate = files.stat("/f20_release", size, version);
+        if (gate == 0) break;
+        if (gate != static_cast<i64>(status::not_found)) return fail("release-gate");
+        const i64 now = sdk::syscall(sys_clock_monotonic);
+        if (now < busy || now - busy >= 20000000000LL ||
+            sdk::syscall(sys_sleep_until, static_cast<u64>(now) + 20000000) != 0) return fail("hold");
     }
     for (const auto handle : handles) {
         if (files.close(handle) != 0) { return fail("close"); }

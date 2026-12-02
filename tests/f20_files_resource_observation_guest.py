@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Verify actual Files saturation, cause and resource recovery in an isolated guest."""
+"""Verify authenticated Files resource readout under guest saturation and recovery."""
 
 import argparse
 from pathlib import Path
@@ -58,6 +58,22 @@ def wait_for_sample(guest, start=0):
     raise AssertionError('no complete Files sample observed')
 
 
+def operator_sample(guest):
+    response = command(guest, 'files-resources', b'[files-resources-detail]')
+    pools = re.search(
+        rb'\[files-resources\] at_ns=(\d+) sessions=(\d+)/(\d+) handles=(\d+)/(\d+)'
+        rb' descriptions=(\d+)/(\d+) objects=(\d+)/(\d+)' + EOL, response)
+    detail = re.search(
+        rb'\[files-resources-detail\] closing=(\d+) pinned=(\d+) mounted=(\d+)'
+        rb' recovery_failed=(\d+) bytes=(\d+/\d+|unknown)' + EOL, response)
+    if not pools or not detail:
+        raise AssertionError(f'incomplete authenticated Files sample: {response!r}')
+    values = tuple(map(int, pools.groups()))
+    return {'observed_ns': values[0], 'used': values[1::2], 'limits': values[2::2],
+            'closing': int(detail[1]), 'pinned': int(detail[2]), 'mounted': int(detail[3]),
+            'recovery_failed': int(detail[4]), 'volume_bytes': detail[5].decode()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -66,17 +82,20 @@ def main():
     system = args.system.resolve(strict=True)
     out = args.output.resolve()
     manifest = bind_system(system)
-    if not manifest.get('files_uncertain_probe'):
-        raise ValueError('requires isolated --files-uncertain-probe console profile')
+    console_probe = bool(manifest.get('files_uncertain_probe'))
     sdk = system / 'sdk'
     policy = manifest['resource_capacity']
     fixture = ROOT / 'tests/fixtures/file_semantics/files_resource_observation_guest.cpp'
     source_paths = (Path(__file__).resolve(), fixture,
                     ROOT / 'src/user/services/files.cpp',
-                    ROOT / 'src/user/services/files_resource_observation.hpp')
+                    ROOT / 'src/user/services/files_resource_observation.hpp',
+                    ROOT / 'src/user/sdk/file_client.cpp',
+                    ROOT / 'src/shared/include/xos/file_abi.hpp',
+                    ROOT / 'src/user/programs/supervisor.cpp')
     inputs = {str(path.relative_to(ROOT)): sha(path) for path in source_paths}
     out.mkdir(parents=True, exist_ok=False)
     report = {'status': 'failed', 'system_build_id': manifest['build_id'], 'inputs': inputs,
+              'diagnostic_console_enabled': console_probe,
               'system_manifest_sha256': sha(system / 'manifest.json'),
               'sdk_manifest_sha256': sha(sdk / 'manifest.json'),
               'iso_sha256': sha(system / 'xos-install.iso')}
@@ -101,26 +120,51 @@ def main():
                 send_bytes(guest, b'run\r')
                 guest.expect_supervisor(trace=True, timeout=60)
                 command(guest, 'demo quiet', b'demo tasks')
-                before = wait_for_sample(guest, len(guest.output))
+                # Start after Files has finished reclaiming quieted demo sessions.
+                pump(guest, 0.5)
+                before = operator_sample(guest)
+                baseline = wait_for_sample(guest, len(guest.output)) if console_probe else None
                 start = len(guest.output)
-                result = command(guest, 'exec-file /bin/files_observation.elf', b'kind=', timeout=90)
-                check_result(result, 0, (b'F20_FILES_GUEST_OK handles_released rejection_preserved',))
-                after = wait_for_sample(guest, len(guest.output))
-                limit = (policy['file_sessions'], policy['file_handles_per_session'],
-                         policy['file_descriptions_system'], policy['file_objects_system'])
-                busy = next((item for item in samples(guest.output[start:])
-                             if item['used'][2] == limit[1]), None)
-                if (busy is None or any(item['limits'] != limit for item in (before, busy, after))
-                        or busy['used'][1] - before['used'][1] != limit[1]
-                        or busy['used'][3] - before['used'][3] != limit[1]
-                        or busy['used'][4] != before['used'][4]
-                        or after['used'] != before['used'] or after['cleanup_pending'] or after['staging']
-                        or after['peak'][2] != limit[1]
-                        or after['rejections'][0] != before['rejections'][0] + 1
-                        or after['no_space'] != before['no_space'] + 1
-                        or not re.fullmatch(r'[1-9]\d*,\d+', after['volume_bytes'])):
-                    raise AssertionError(f'expected Files saturation and reclamation: {before=}, {busy=}, {after=}')
+                launched = command(guest, 'spawn-file /bin/files_observation.elf', b'started pid=')
+                match = re.search(rb'started pid=(\d+)', launched)
+                if not match:
+                    raise AssertionError(f'Files worker did not launch: {launched!r}')
+                guest.expect(b'F20_FILES_GUEST_HELD', start=start)
+                busy = operator_sample(guest)
+                pressure = wait_for_sample(guest, len(guest.output)) if console_probe else None
+                command(guest, 'mkdir /f20_release', b'[files] directory created')
+                completed = command(guest, 'wait ' + match[1].decode(), b'kind=', timeout=40)
+                # The worker can complete during the mkdir acknowledgement.
+                check_result(bytes(guest.output[start:]) + completed, 0,
+                             (b'F20_FILES_GUEST_OK handles_released rejection_preserved',))
+                pump(guest, 0.5)
+                after = operator_sample(guest)
+                handle_limit = policy['file_handles_per_session']
+                limits = (policy['file_sessions'], policy['file_sessions'] * handle_limit,
+                          policy['file_descriptions_system'], policy['file_objects_system'])
+                if (any(item['limits'] != limits or not item['mounted'] or item['recovery_failed']
+                        for item in (before, busy, after))
+                        or busy['used'][0] != before['used'][0] + 1
+                        or busy['used'][1] != before['used'][1] + handle_limit
+                        or busy['used'][2] != before['used'][2] + handle_limit
+                        or busy['used'][3] != before['used'][3]
+                        or after['used'] != before['used'] or after['closing']
+                        or not before['observed_ns'] <= busy['observed_ns'] <= after['observed_ns']):
+                    raise AssertionError(f'expected authenticated Files saturation and reclamation: {before=}, {busy=}, {after=}')
                 report.update(before=before, saturated=busy, reclaimed=after)
+                if console_probe:
+                    diagnostic_after = wait_for_sample(guest, len(guest.output))
+                    if (pressure['used'][2] != handle_limit
+                            or diagnostic_after['used'] != baseline['used']
+                            or diagnostic_after['cleanup_pending'] or diagnostic_after['staging']
+                            or diagnostic_after['peak'][2] != handle_limit
+                            or diagnostic_after['rejections'][0] != baseline['rejections'][0] + 1
+                            or diagnostic_after['no_space'] != baseline['no_space'] + 1
+                            or not re.fullmatch(r'[1-9]\d*,\d+', diagnostic_after['volume_bytes'])):
+                        raise AssertionError(
+                            f'expected matching Files producer diagnostics: {baseline=}, {pressure=}, {diagnostic_after=}')
+                    report['diagnostics'] = {'before': baseline, 'saturated': pressure,
+                                             'reclaimed': diagnostic_after}
             finally:
                 guest.close()
                 (out / 'guest.serial.log').write_bytes(guest.output)

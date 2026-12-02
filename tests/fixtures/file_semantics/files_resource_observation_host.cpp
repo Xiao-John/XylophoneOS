@@ -4,10 +4,15 @@
 #define main file_semantics_baseline_main
 #include "file_semantics.cpp"
 #undef main
+#include <xos/file_client.hpp>
 
 namespace {
 std::string console;
 bool short_console;
+enum class reply_fault { none, status_error, wrong_length, unknown_flags, inconsistent_counts, tail_byte };
+reply_fault reply_fault_mode;
+u32 exchange_session;
+i64 resource_clock = 1;
 
 void drop_session(client_session& session) {
     close_session(session);
@@ -36,6 +41,7 @@ i32 open_root(u32 session_index) {
 
 namespace xos::sdk {
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
+    if (number == sys_clock_monotonic) return resource_clock;
     if (number == sys_process_guard) {
         *reinterpret_cast<process_guard_info*>(second) = kernel_guard;
     } else if (number == sys_file_session) {
@@ -49,6 +55,39 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     }
     return 0;
 }
+}
+
+// Link the SDK's optional libc session transport on both ELF and Mach-O.
+extern "C" void xos_file_session_lock() {}
+extern "C" void xos_file_session_unlock() {}
+extern "C" xos::i64 xos_file_session_lock_until(xos::u64) { return 0; }
+extern "C" xos::u32 xos_file_request_id() { return 42; }
+
+extern "C" xos::i64 xos_file_session_exchange(const xos::file::request* input,
+                                               xos::file::response* output) {
+    using namespace xos::file;
+    request in = *input;
+    in.magic = request_magic;
+    in.version = abi_version;
+    in.request_id = 42;
+    *output = request_from(exchange_session, in);
+    if (reply_fault_mode == reply_fault::status_error) return code(status::invalid);
+    if (reply_fault_mode == reply_fault::wrong_length) output->length -= 1;
+    if (reply_fault_mode == reply_fault::unknown_flags || reply_fault_mode == reply_fault::inconsistent_counts) {
+        resource_snapshot sample{};
+        std::memcpy(&sample, output->data, sizeof(sample));
+        if (reply_fault_mode == reply_fault::unknown_flags) sample.flags |= 0x80000000;
+        else sample.handles.used = sample.handles.capacity + 1;
+        std::memcpy(output->data, &sample, sizeof(sample));
+    }
+    if (reply_fault_mode == reply_fault::tail_byte) output->data[sizeof(resource_snapshot)] = 1;
+    return output->status_code;
+}
+
+extern "C" xos::i64 xos_file_session_exchange_until(const xos::file::request* input,
+                                                     xos::file::response* output, xos::u64 deadline) {
+    require(deadline != 0, "finite transport received a deadline");
+    return xos_file_session_exchange(input, output);
 }
 
 int main(int argc, char** argv) {
@@ -171,4 +210,67 @@ int main(int argc, char** argv) {
     resources::emit(sample, 1);
     require(console == "FFF", "short writes discard diagnostic tails without retry");
     std::puts("PASS F20 Files bounded diagnostic records and saturation");
+
+    reset_media();
+    resource_bootstrap_channel = {23, 22};
+    parent = client_session{101, 0, 22, 23, 0, false, {}};
+    child = client_session{102, 101, 22, 24, 0, false, {}};
+    const auto query = make_request(op::resource_snapshot);
+    auto denied = request_from(1, query);
+    require(denied.status_code == code(status::access_denied) && !denied.length,
+            "request-side match alone does not grant resource access");
+    child.request_handle = 25;
+    child.response_handle = 23;
+    denied = request_from(1, query);
+    require(denied.status_code == code(status::access_denied) && !denied.length,
+            "response-side match alone does not grant resource access");
+    resource_bootstrap_channel = {};
+    require(request_from(0, query).status_code == code(status::access_denied), "absent bootstrap pair");
+    resource_bootstrap_channel = {23, 22};
+
+    auto malformed = query;
+    malformed.data[sizeof(malformed.data) - 1] = 1;
+    require(request_from(0, malformed).status_code == code(status::invalid), "reject filled request tail");
+    malformed = query;
+    malformed.name[sizeof(malformed.name) - 1] = 1;
+    require(request_from(0, malformed).status_code == code(status::invalid), "reject filled request name");
+    resource_clock = -2;
+    require(request_from(0, query).status_code == code(status::io), "clock unavailable");
+    resource_clock = 1234;
+
+    seed_file("pinned", "x", 1);
+    const response pin_one = open_path(parent, "pinned", read_only | open_pin);
+    const response pin_two = open_path(parent, "pinned", read_only | open_pin);
+    require(pin_one.status_code == 0 && pin_two.status_code == 0, "two pin descriptions of one inode");
+    xos::file::client client{};
+    resource_snapshot wire{};
+    require(client.set_deadline(8888), "accept a finite deadline");
+    require(client.query_resources(wire) == 0 && wire.sampled_at_ns == 1234 &&
+            wire.handles.used == 2 && wire.descriptions.used == 2 && wire.objects.used == 1 &&
+            wire.pinned_objects == 1 && wire.sessions.capacity == max_sessions &&
+            wire.handles.capacity == max_sessions * max_open &&
+            wire.flags == (resource_volume_mounted | resource_volume_valid) &&
+            wire.volume_free_bytes <= wire.volume_total_bytes, "bootstrap SDK observation matches live tables");
+    const u64 saved_timestamp = wire.sampled_at_ns;
+    exchange_session = 1;
+    require(client.query_resources(wire) == code(status::access_denied) && wire.sampled_at_ns == saved_timestamp,
+            "unauthorized SDK call preserves output");
+    exchange_session = 0;
+    ++resource_clock;
+    for (const auto fault : {reply_fault::status_error, reply_fault::wrong_length,
+                              reply_fault::unknown_flags, reply_fault::inconsistent_counts, reply_fault::tail_byte}) {
+        reply_fault_mode = fault;
+        const i64 expected = fault == reply_fault::status_error ? code(status::invalid) : code(status::io);
+        require(client.query_resources(wire) == expected && wire.sampled_at_ns == saved_timestamp,
+                "old service or malformed response preserves output");
+    }
+    reply_fault_mode = reply_fault::none;
+    fs.free_clst = 0xffffffffu;
+    require(client.query_resources(wire) == 0 && wire.flags == resource_volume_mounted &&
+            !wire.volume_total_bytes && !wire.volume_free_bytes, "unknown cached free space omits wire bytes");
+    recovery_failed = true;
+    require(client.query_resources(wire) == 0 &&
+            wire.flags == (resource_volume_mounted | resource_recovery_failed) &&
+            !wire.volume_total_bytes && !wire.volume_free_bytes, "recovery-failed sample marks unavailable bytes");
+    std::puts("PASS F20 Files bootstrap-pair authority and wire validation");
 }

@@ -78,25 +78,43 @@ void show_files_resources() {
         return;
     }
 
-    const auto pool = [](const char* label, file::resource_snapshot::occupancy value) {
-        print(label); decimal(value.used); print("/"); decimal(value.capacity);
+    char line[256];
+    u32 used = 0;
+    const auto append = [&](const char* label) {
+        while (*label && used < sizeof(line)) line[used++] = *label++;
     };
-    print("[files-resources] at_ns="); decimal(sample.sampled_at_ns);
+    const auto value = [&](u64 number) {
+        char digits[20];
+        u32 count = 0;
+        do { digits[count++] = static_cast<char>('0' + number % 10); number /= 10; } while (number);
+        while (count && used < sizeof(line)) line[used++] = digits[--count];
+    };
+    const auto pool = [&](const char* label, file::resource_snapshot::occupancy occupancy) {
+        append(label); value(occupancy.used); append("/"); value(occupancy.capacity);
+    };
+    const auto emit = [&]() {
+        append("\n");
+        if (used < sizeof(line)) (void)sdk::write(1, line, used);
+        used = 0;
+    };
+
+    append("[files-resources] at_ns="); value(sample.sampled_at_ns);
     pool(" sessions=", sample.sessions);
     pool(" handles=", sample.handles);
     pool(" descriptions=", sample.descriptions);
     pool(" objects=", sample.objects);
-    print("\n[files-resources-detail] closing="); decimal(sample.closing_descriptions);
-    print(" pinned="); decimal(sample.pinned_objects);
-    print(" mounted="); decimal((sample.flags & file::resource_volume_mounted) != 0);
-    print(" recovery_failed="); decimal((sample.flags & file::resource_recovery_failed) != 0);
-    print(" bytes=");
+    emit();
+    append("[files-resources-detail] closing="); value(sample.closing_descriptions);
+    append(" pinned="); value(sample.pinned_objects);
+    append(" mounted="); value((sample.flags & file::resource_volume_mounted) != 0);
+    append(" recovery_failed="); value((sample.flags & file::resource_recovery_failed) != 0);
+    append(" bytes=");
     if (sample.flags & file::resource_volume_valid) {
-        decimal(sample.volume_free_bytes); print("/"); decimal(sample.volume_total_bytes);
+        value(sample.volume_free_bytes); append("/"); value(sample.volume_total_bytes);
     } else {
-        print("unknown");
+        append("unknown");
     }
-    print("\n");
+    emit();
 }
 
 bool marker_is_absent() {

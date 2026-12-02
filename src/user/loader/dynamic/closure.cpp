@@ -2,7 +2,7 @@
 #include "startup.hpp"
 #include "authority.hpp"
 #include "bootstrap_image.hpp"
-#include "../read_chunks.hpp"
+#include <xos/read_chunks.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -90,6 +90,12 @@ bool unknown_result(i64 result) {
 }
 void quarantine(closure& value, i64 result, bool uncertain) {
     value.quarantined = true;
+    const auto disarm = [result](pinned_object& pin) {
+        pin.cache_length = 0;
+        if (pin.handle && !pin.native_error) pin.native_error = result;
+    };
+    disarm(value.manifest_pin);
+    for (auto& pin : value.pins) disarm(pin);
     if (!poisoned) {
         last_quarantine = {};
         last_quarantine.quarantine_owner_pid = sdk::pid();
@@ -111,6 +117,7 @@ void record_error(closure& value, i64 result) {
 }
 i64 close_pin(pinned_object& pin, closure& value) {
     if (!pin.handle) return 0;
+    pin.cache_length = 0;
     note_operation(controller_operation::close, pin.handle, value.deadline);
     if (!pin.client || !pin.client->set_deadline(value.deadline)) {
         record_error(value, process_error_invalid);
@@ -126,7 +133,6 @@ i64 close_pin(pinned_object& pin, closure& value) {
         return result;
     }
     pin.handle = 0;
-    pin.cache_length = 0;
     return 0;
 }
 i64 release_inner(closure& value) {
@@ -249,17 +255,18 @@ bool pin_read(void* context, u64 offset, u8* destination, u32 length) {
     if (!pin.client->set_deadline(pin.deadline)) { pin.native_error = process_error_invalid; return false; }
     while (length) {
         if (!pin.cache_length || offset < pin.cache_begin || offset - pin.cache_begin >= pin.cache_length) {
-            pin.cache_begin = static_cast<u32>(offset & ~u64{4095});
-            const u32 available = pin.size - pin.cache_begin;
-            const u32 wanted = available < sizeof(pin.cache) ? available : sizeof(pin.cache);
+            pin.cache_begin = static_cast<u32>(offset - offset % loader::aligned_page_bytes);
             pin.cache_length = 0;
-            pin.native_error = loader::read_chunks(pin.size, pin.cache_begin, pin.cache,
-                wanted, file::response_data_size, [&](u64 at, u8* output, u32 count) {
+            const i64 valid = loader::read_aligned_page(pin.size, pin.cache_begin, pin.cache,
+                file::response_data_size, [&](u64 at, u8* output, u32 count) {
                     note_operation(controller_operation::read, pin.handle, pin.deadline);
                     return pin.client->read_at(pin.handle, output, count, at);
-                }, static_cast<i64>(file::status::io));
-            if (pin.native_error) return false;
-            pin.cache_length = wanted;
+                }, static_cast<i64>(file::status::invalid), static_cast<i64>(file::status::io));
+            if (valid <= 0) {
+                pin.native_error = valid < 0 ? valid : static_cast<i64>(file::status::io);
+                return false;
+            }
+            pin.cache_length = static_cast<u32>(valid);
         }
         const u32 within = static_cast<u32>(offset - pin.cache_begin);
         const u32 available = pin.cache_length - within;

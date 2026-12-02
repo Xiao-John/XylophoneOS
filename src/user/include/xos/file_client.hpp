@@ -81,6 +81,7 @@ public:
     i64 abort_replace();
 
 private:
+    friend class retained_page_source;
     u64 deadline_ = 0;
     i64 decode_metadata(u64& mtime, u32& mode);
     u8 metadata_format_ = 0;
@@ -94,5 +95,41 @@ private:
     u64 owner_pid_;
     request request_;
     response response_;
+};
+
+// A single, process-bound immutable file lease. Keep the client alive until
+// destruction. Profiles without a Files session lock require caller serialization.
+class retained_page_source {
+public:
+    static constexpr u32 page_bytes = 4096;
+
+    explicit retained_page_source(client& source) : client_(source) {}
+    ~retained_page_source();
+    retained_page_source(const retained_page_source&) = delete;
+    retained_page_source& operator=(const retained_page_source&) = delete;
+
+    i64 retain(u32 source_handle);
+    // Offset must be page-aligned. Positive results give the valid byte count
+    // and write a full, zero-padded page. EOF and errors leave output untouched.
+    i64 read_page(u64 offset, void* output);
+    // A lock failure leaves the lease active. Once close starts it disables
+    // reads, even if Files cannot confirm it. Retry or destruction uses the
+    // same session for any pending close.
+    i64 close();
+    u32 size() const { return __atomic_load_n(&size_, __ATOMIC_RELAXED); }
+    u32 inode() const { return __atomic_load_n(&inode_, __ATOMIC_RELAXED); }
+
+private:
+    bool owns_session() const;
+
+    client& client_;
+    u64 owner_pid_ = 0;
+    u32 send_handle_ = 0;
+    u32 receive_handle_ = 0;
+    u32 handle_ = 0;
+    u32 size_ = 0;
+    u32 inode_ = 0;
+    bool retired_ = false;
+    u8 scratch_[page_bytes];
 };
 }

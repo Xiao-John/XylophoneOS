@@ -30,7 +30,7 @@ def main():
     parser.add_argument("--system", type=Path, default=repo_root / "build")
     parser.add_argument("--dash-elf", type=Path, help="explicit freshly built dash for the second shell entrance")
     parser.add_argument("--retain-pin-only", action="store_true",
-                        help="run the native retained-pin case in one ordinary Xsh boot")
+                        help="run retained-pin and page-source checks in one ordinary Xsh boot")
     parser.add_argument("--report", type=Path, default=repo_root / "build/file_identity_guest_report.json")
     args = parser.parse_args()
     if args.retain_pin_only and args.dash_elf is not None:
@@ -96,8 +96,9 @@ def main():
                 command(guest, "audio stop", b"audio: service stopped")
                 before = resources(guest)
                 files_before = operator_sample(guest) if args.retain_pin_only else None
-                output = command(guest, line, b"kind=exited code=", timeout=240)
-                check_result(output, 0, (marker,))
+                output = command(guest, line, b"kind=", timeout=240)
+                markers = (marker,) if label == "near_full" else (marker, b"FILE_IDENTITY_RETAINED_PAGE_SOURCE_OK")
+                check_result(output, 0, markers)
                 if b"[file identity] FAILED" in output:
                     raise AssertionError(output[-6000:])
                 command(guest, "sync", b"[files] sync=ok")
@@ -113,6 +114,8 @@ def main():
                 guest.close()
                 guest = None
                 report["checks"].append(label + "_public_api_and_resource_reclaim")
+                if label != "near_full":
+                    report["checks"].append(label + "_retained_page_source")
             if bind_system(system) != manifest or sha(source) != report["probe_source_sha256"]:
                 raise AssertionError("system or guest source changed during verification")
             report["status"] = "passed"

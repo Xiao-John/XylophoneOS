@@ -90,7 +90,7 @@ def native_glibc_inputs():
         'src/native_syscall.cpp': ROOT / 'src/user/arch/x86_64/syscall.cpp',
     }
     for scope, names in (('shared', ('abi_types', 'file_abi', 'process_abi', 'observation_abi', 'process_budget_abi')),
-                         ('user', ('sdk', 'spawn', 'elf', 'file_client'))):
+                         ('user', ('sdk', 'spawn', 'elf', 'file_client', 'read_chunks'))):
         for name in names:
             relative = f'xos/{name}.hpp'
             files['src/' + relative] = ROOT / 'src' / scope / 'include' / relative

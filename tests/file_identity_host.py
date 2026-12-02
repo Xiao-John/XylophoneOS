@@ -90,7 +90,8 @@ def main():
         run([libc_test, image])
 
     paths = ["src/user/services/files.cpp", "src/user/libc/newlib_syscalls.cpp",
-             "src/user/sdk/file_client.cpp", "src/shared/include/xos/file_abi.hpp",
+             "src/user/sdk/file_client.cpp", "src/user/include/xos/file_client.hpp",
+             "src/user/include/xos/read_chunks.hpp", "src/shared/include/xos/file_abi.hpp",
              "src/third_party/fatfs/ff.c", "src/third_party/fatfs/ff.h", "src/third_party/fatfs/ffconf.h",
              "src/shared/include/xos/resource_capacity.h", "src/shared/include/xos/resource_profile.h",
              "scripts/resource_capacity_manifest.py", "src/user/include/xos/slot_array.hpp",

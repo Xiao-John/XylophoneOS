@@ -18,6 +18,8 @@ inline constexpr u64 ipc_v1_deadline_infinite = ~u64{0};
 inline constexpr u64 ipc_v1_query_flag_direct_switch_count = 1ull << 0;
 inline constexpr u64 ipc_v1_query_flag_grant_release = 1ull << 1;
 inline constexpr u64 ipc_v1_query_flag_delegation_consent = 1ull << 2;
+inline constexpr u32 ipc_v1_endpoint_flag_page_fault = 1u << 0;
+inline constexpr u64 ipc_v1_page_fault_label = 1;
 
 enum class ipc_v1_action : u64 {
     query_features = 0,
@@ -47,7 +49,8 @@ enum class ipc_v1_action : u64 {
     grant_release = 24,
     delegation_authorize = 25,
     handle_release = 26,
-    resource_snapshot = 27
+    resource_snapshot = 27,
+    pager_supply = 28
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -133,6 +136,20 @@ struct ipc_v1_header {
     u32 size;
     u64 reserved;
 };
+
+struct ipc_v1_page_fault_message {
+    u32 version, size;
+    u64 backing_cookie, page_index, deadline_ns;
+};
+static_assert(sizeof(ipc_v1_page_fault_message) == 32 && alignof(ipc_v1_page_fault_message) == 8);
+
+struct ipc_v1_pager_supply {
+    ipc_v1_header header;
+    u64 token, source;
+    u32 disposition, reserved0;
+    u64 reserved1;
+};
+static_assert(sizeof(ipc_v1_pager_supply) == 48 && alignof(ipc_v1_pager_supply) == 8);
 
 // Only the header is populated on input. The caller must be the bootstrap supervisor.
 struct ipc_v1_resource_snapshot {

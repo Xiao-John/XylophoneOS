@@ -23,4 +23,17 @@ inline i64 vm_change(vm_operation operation, u64 address, u64 length,
                              address, length, 0, static_cast<u32>(protection), 0, 0, 0};
     return vm_call(request);
 }
+// A zero address lets the kernel select the range. Success consumes the
+// delegated call handle and returns the mapped address.
+inline i64 vm_map_pager(u64 address, u64 length, u64 endpoint_handle,
+                        u64 backing_cookie, u64 fault_timeout_ns) {
+    const vm_pager_request request{vm_abi_version, sizeof(vm_pager_request),
+        static_cast<u32>(vm_operation::map_pager), 0, address, length,
+        endpoint_handle, backing_cookie, fault_timeout_ns, 0};
+    return syscall(sys_vm, reinterpret_cast<u64>(&request));
+}
+// This operation requires the complete range returned at map time.
+inline i64 vm_unmap_pager(u64 address, u64 length) {
+    return vm_change(vm_operation::unmap_pager, address, length);
+}
 }

@@ -187,6 +187,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                                    "glibc_d1/interpreter_entry.cpp", "dynamic/identity.cpp",
                                    "dynamic/generation.cpp", "dynamic/elf.cpp", "dynamic/closure.cpp",
                                    "dynamic/startup.cpp", "dynamic/authority.cpp", "dynamic/spawn.cpp")]
+    loader_objects.append(compile_source(root / "src/user/sdk/file_page_cache.cpp"))
     loader_objects.append(compile_source(root / "src/user/arch/x86_64/tls.cpp"))
     loader_archive = sdk / "lib/libxos_loader.a"
     run([tool("ar"), "rcsD", str(loader_archive), *loader_objects])
@@ -195,7 +196,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         captured = capture.archive(built_archive)
         copied = copy_archive_provenance(captured, build, built_archive, sdk)
         archive_manifests[copied.relative_to(sdk).as_posix()] = digest(copied.read_bytes())
-    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal", "terminal_app_probe", "audio_service", "audio_tone", "net_service")
+    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal", "terminal_app_probe", "audio_service", "audio_tone", "net_service", "file_page_cache")
     if files_private_client_probe:
         names += ("p2_store_probe",)
     if pumpkin_daemon_probe:
@@ -210,7 +211,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         names += ("p2_sealed",)
     bootstrap_names = ("supervisor", "files")
     libc_programs = ("libc_hello", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "xos_diag", "terminal_app_probe")
-    disk_programs = ("e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "xos_diag", "terminal", "terminal_app_probe")
+    disk_programs = ("e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "xos_diag", "terminal", "terminal_app_probe", "file_page_cache")
     if pumpkin_durable_probe:
         disk_programs += ("p2_auth_probe",)
     metadata = []

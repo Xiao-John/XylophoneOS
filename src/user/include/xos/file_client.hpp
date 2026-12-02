@@ -24,6 +24,7 @@ public:
         deadline_ = absolute_ns;
         return true;
     }
+    u64 deadline() const { return deadline_; }
     i64 ping();
     // Returns the aggregate only on an authenticated bootstrap Files session.
     // Service, transport, and malformed-reply failures leave output unchanged.

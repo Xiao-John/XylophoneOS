@@ -39,6 +39,15 @@ sys67 op7 的匿名按需清零通过普通 guest 定向验收。CPU 首触计�
 端点并继续计入已驻留页。旧单映射内核对照拒绝第二段后仍能读取和释放第一段。
 [多段文件映射验收](work_log/c4dd3a90_f22_multiple_file_pagers.md)
 
+GNU rtld 直接对照中，大型 RW LOAD 首触前驻留由 8196 页降到 4 页，旧内核回退到
+立即驻留。正式 GNU 共享解释器的普通客体通过 C 应用在线装入、卸载回收和兼容回归。
+[GNU BSS 驻留与回退](work_log/f3c809d1_f22_gnu_rtld_bss.md)
+
+原生 SDK 可以从已有 Files 句柄启动独立页提供者，一次建立至多四段只读映射。
+普通客体验证八页缓存的命中与淘汰、路径替换后的文件身份、范围尾页和提供者退出。
+退出后物理页、任务、IPC 与 Files 使用量回到基线。
+[Files 页缓存与客体验收](work_log/e0637469_f22_file_page_cache_guest.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -461,7 +470,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | 负责线 | 范围 |
 | --- | --- |
 | F22 共享只读页 | 共享页提供者分支认领内核页故障及 grant、公共 VM/IPC 头和原生 SDK。独立客体验证共享物理引用、兼容与回收。 |
-| F22 文件映射 | 原生只读多段映射已验。继续 GNU rtld BSS 驻留验证、页缓存及与 F26 衔接的文件代次、COW 和写回。 |
+| F22 文件映射 | GNU rtld 和原生 Files 页缓存已验。继续验证共享只读物理页，再接入私有 COW、实际闭包的文件页装载及 F26 的代次和写回契约。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

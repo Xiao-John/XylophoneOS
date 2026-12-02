@@ -14,9 +14,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from build_glibc_shared_runtime import stage_resource_profile
-from resource_capacity_manifest import (capacity_values, copy_resource_profile,
+from resource_capacity_manifest import (capacity_values, copy_resource_profile, match_dynamic_files_policy,
                                         resource_capacity_manifest_entry,
-                                        resource_options_from_manifest, write_resource_profile)
+                                        resource_options_from_manifest, resource_profile_bytes, write_resource_profile)
 from user_build import build_users
 
 
@@ -98,6 +98,48 @@ def main():
         restored = copy_resource_profile(sysroot / 'usr/include', native)
         assert restored.read_bytes() == installed.read_bytes() == (staged / 'xos/resource_profile.h').read_bytes()
         report['results'].append({'name': 'gnu_and_native_overlay_preserve_all_budgets', 'status': 'passed'})
+
+        # Byte receipts emitted by the last four-macro generator at 18a189db.
+        legacy_hashes = {
+            256: '96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6',
+            512: 'f35b47971e9d45551a35d828ec50ed6034ff16d7d240eb32eef3622abe8cf9fa',
+        }
+        for fd, expected in legacy_hashes.items():
+            legacy_sysroot = output / f'legacy_{fd}'
+            legacy_path = write_resource_profile(legacy_sysroot / 'usr/include', fd)
+            legacy_bytes = resource_profile_bytes(fd, legacy=True)
+            assert hashlib.sha256(legacy_bytes).hexdigest() == expected
+            legacy_path.write_bytes(legacy_bytes)
+            legacy_stage = output / f'legacy_stage_{fd}'
+            metadata = {'resource_capacity': resource_capacity_manifest_entry(fd)}
+            receipt = stage_resource_profile(metadata, legacy_sysroot, legacy_stage)
+            canonical = legacy_stage / 'xos/resource_profile.h'
+            assert receipt['resource_profile_sha256'] == sha(canonical)
+            assert canonical.read_bytes() == resource_profile_bytes(fd)
+            assert copy_resource_profile(legacy_stage, output / f'legacy_pic_{fd}').read_bytes() == canonical.read_bytes()
+            assert legacy_path.read_bytes() == legacy_bytes
+            report['results'].append({'name': f'legacy_four_macro_profile_{fd}', 'status': 'passed'})
+            for macro in ('DESCRIPTOR_CAPACITY', 'FILE_OBJECT_CAPACITY', 'VMA_ANONYMOUS_CAPACITY', 'VMA_OTHER_CAPACITY'):
+                define = f'#define XOS_{macro} '.encode()
+                legacy_path.write_bytes(legacy_bytes.replace(define, define + b'1', 1))
+                rejects(f'legacy_{fd}_changed_{macro}', lambda: stage_resource_profile(
+                    metadata, legacy_sysroot, legacy_stage))
+            legacy_path.write_bytes(legacy_bytes)
+
+        rejects('legacy_header_with_independent_files_budget', lambda: stage_resource_profile(
+            {'resource_capacity': resource_capacity_manifest_entry(256, files_handle_capacity=288)},
+            output / 'legacy_256', output / 'legacy_wrong_files'))
+        default = resource_capacity_manifest_entry()
+        rejects('dynamic_c_256_native_288', lambda: match_dynamic_files_policy(default, policy))
+        rejects('dynamic_c_288_native_256', lambda: match_dynamic_files_policy(policy, default))
+        native_policy = resource_capacity_manifest_entry(512, files_handle_capacity=288)
+        native_options = match_dynamic_files_policy(policy, native_policy)
+        assert native_options == resource_options_from_manifest(native_policy)
+        report['results'].append({'name': 'dynamic_matching_files_allows_independent_fd_and_vma', 'status': 'passed'})
+        bad_native = dict(native_policy, file_descriptions_system=1024)
+        rejects('dynamic_rejects_invalid_native_policy', lambda: match_dynamic_files_policy(policy, bad_native))
+        bad_c = dict(policy, file_objects_system=512)
+        rejects('dynamic_rejects_invalid_c_policy', lambda: match_dynamic_files_policy(bad_c, native_policy))
 
         class stop_before_assembler(Exception):
             pass

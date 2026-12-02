@@ -30,7 +30,11 @@ inode/FatFs 锁，不会先撞上隐藏的 256 inode 上限。共享 GNU runtime
 与 F07 同时选择的 `--vma-anonymous-capacity` 和 `--vma-other-capacity` 必须
 沿相同入口透传。资源 helper 的首个位置参数继续表示 FD，VMA 参数按名字传递。
 共享 GNU runtime 验证完整 FD、Files、VMA 清单与已安装 profile 的字节一致，再分别用于
-GNU 源码和 native PIC 私有头；静态 terminal adapter 也保留安装的完整 profile。
+GNU 源码和 native PIC 私有头；两路使用同一份规范化配置。已有完整绑定的四宏头只有在
+Files 上限等于 FD 且其字节与历史生成格式完全相同时可供共享 GNU 重建。
+静态 terminal adapter 保留安装的完整 profile。动态程序、TLS 探针和原生 launcher
+分别验证 C SDK 和 native SDK 的有效配置，要求两个构建输入使用同一 Files 会话
+容量。各进程的 FD 和 VMA 配置可独立声明。
 缺少完整策略或 profile 的旧 SDK 必须重建，不会推测成默认值。生成器本身纳入
 这些构建的输入摘要，任何一项宏与 SDK 冲突时均在编译期拒绝。
 

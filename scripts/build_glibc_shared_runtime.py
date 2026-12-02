@@ -22,7 +22,7 @@ from xypm_sdk_profile import inspect_sdk, metadata_snapshot, relative_file
 from dynamic_artifacts import write_note
 from build_glibc_terminal_support import input_paths as native_input_paths
 from resource_capacity_manifest import (copy_resource_profile, resource_capacity_manifest_entry,
-                                        resource_options_from_manifest, write_resource_profile)
+                                        resource_options_from_manifest, resource_profile_bytes, write_resource_profile)
 
 
 # This is the existing native _dl_sysdep_start composition. The official
@@ -49,10 +49,12 @@ PUBLIC_NATIVE_SOURCES = NATIVE_SOURCES + (
 def stage_resource_profile(metadata, sysroot, include_root):
     """Bind a GNU rebuild to the complete policy exported by its selected SDK."""
     options = resource_options_from_manifest(metadata.get('resource_capacity'))
+    installed = relative_file(sysroot, 'usr/include/xos/resource_profile.h').read_bytes()
+    if installed != resource_profile_bytes(**options):
+        coupled = options['files_handle_capacity'] == options['descriptor_capacity']
+        if not coupled or installed != resource_profile_bytes(**options, legacy=True):
+            raise ValueError('C SDK resource profile differs from its manifest')
     profile = write_resource_profile(include_root, **options)
-    installed = relative_file(sysroot, 'usr/include/xos/resource_profile.h')
-    if installed.read_bytes() != profile.read_bytes():
-        raise ValueError('C SDK resource profile differs from its manifest')
     return {'resource_capacity': resource_capacity_manifest_entry(**options),
             'resource_profile_sha256': sha(profile)}
 
@@ -257,7 +259,7 @@ def main():
                     if destination.exists() and destination.read_bytes() != path.read_bytes():
                         raise ValueError('conflicting native support header')
                     shutil.copyfile(path, destination)
-        copy_resource_profile(sdk / 'sysroot/usr/include', native / 'include')
+        copy_resource_profile(source / 'sysdeps/xos', native / 'include')
         # Receipts are data, never a source of executable command lines.
         flags = [tools['g++']['path'], '--sysroot=' + str(sdk / 'sysroot'), '-std=gnu++20',
                  '-O2', '-g', '-mno-red-zone', '-fPIC', '-fno-omit-frame-pointer', '-ffreestanding',

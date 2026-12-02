@@ -29,24 +29,36 @@ def capacity_values(descriptor_capacity=None, vma_anonymous_capacity=None, vma_o
     return values
 
 
-def write_resource_profile(include_root, descriptor_capacity=None, vma_anonymous_capacity=None,
-                           vma_other_capacity=None, *, files_handle_capacity=None):
+def resource_profile_bytes(descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
+                           *, files_handle_capacity=None, legacy=False):
     values = capacity_values(descriptor_capacity, vma_anonymous_capacity=vma_anonymous_capacity,
                              vma_other_capacity=vma_other_capacity, files_handle_capacity=files_handle_capacity)
+    names = ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY',
+             'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY')
+    if not legacy:
+        names += ('XOS_FILE_HANDLE_CAPACITY',)
+    elif values['XOS_FILE_HANDLE_CAPACITY'] != values['XOS_DESCRIPTOR_CAPACITY']:
+        raise ValueError('legacy resource profile requires matching FD and Files handle capacity')
     lines = ['/* SPDX-License-Identifier: Apache-2.0 */',
              '#ifndef XOS_RESOURCE_PROFILE_H', '#define XOS_RESOURCE_PROFILE_H 1']
-    for name in ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY',
-                 'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY', 'XOS_FILE_HANDLE_CAPACITY'):
+    for name in names:
         value = values[name]
         lines += [f'#if defined({name}) && {name} != {value}',
                   '#error "conflicting XOS resource profile"', '#endif',
                   f'#ifndef {name}', f'#define {name} {value}', '#endif']
     lines += ['#endif', '']
+    return '\n'.join(lines).encode('ascii')
+
+
+def write_resource_profile(include_root, descriptor_capacity=None, vma_anonymous_capacity=None,
+                           vma_other_capacity=None, *, files_handle_capacity=None):
+    data = resource_profile_bytes(descriptor_capacity, vma_anonymous_capacity, vma_other_capacity,
+                                  files_handle_capacity=files_handle_capacity)
     path = Path(include_root) / 'xos/resource_profile.h'
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise ValueError('resource profile must not be a symlink')
-    path.write_text('\n'.join(lines))
+    path.write_bytes(data)
     return path
 
 
@@ -83,6 +95,15 @@ def resource_options_from_manifest(policy):
         if vm.get(key) != expected['virtual_memory'][key]:
             raise ValueError('C SDK resource policy differs: virtual_memory.' + key)
     return options
+
+
+def match_dynamic_files_policy(c_policy, native_policy):
+    """Validate each SDK's policy and agree on the shared Files service quota."""
+    c_options = resource_options_from_manifest(c_policy)
+    native_options = resource_options_from_manifest(native_policy)
+    if c_options['files_handle_capacity'] != native_options['files_handle_capacity']:
+        raise ValueError('C and native SDK Files handle capacities differ')
+    return native_options
 
 
 def resource_capacity_manifest_entry(descriptor_capacity=None, vma_anonymous_capacity=None,

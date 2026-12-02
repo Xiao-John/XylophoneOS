@@ -102,8 +102,9 @@ caller still gets the existing sys67 resource error.
   intermediate allocations; a later status query can already show free pages.
 - `workspace` identifies the contiguous transaction allocation. Free pages can
   be nonzero when the required number of adjacent pages is unavailable.
-- `transaction_limit` and `regions` identify transaction batch or virtual area
-  descriptor limits. `table_state`, `data_allocator`, and `table_allocator`
+- `transaction_limit` identifies the transaction batch limit. `regions` covers
+  virtual-area descriptor limits and an unmap range owned by another VMA kind.
+  `table_state`, `data_allocator`, and `table_allocator`
   identify other failures at their respective stages. Probe-only injected
   failures with available pages have distinct `injected_data` / `injected_table`
   labels.

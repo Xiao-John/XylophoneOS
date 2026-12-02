@@ -186,6 +186,10 @@ void global_object_capacity() {
     seed_file("TARGET.TXT", "keep", 4);
     auto& first = sessions[0];
     constexpr u32 count = XOS_FILE_OBJECT_CAPACITY;
+    if (count + 1 > file::max_open_descriptions) {
+        std::puts("SKIP global object saturation: description budget is smaller");
+        return;
+    }
     constexpr u32 per_session = XOS_FILE_HANDLE_CAPACITY - 1 < (count + 1) / 2
         ? XOS_FILE_HANDLE_CAPACITY - 1 : (count + 1) / 2;
     constexpr u32 session_count = (count + per_session - 1) / per_session;

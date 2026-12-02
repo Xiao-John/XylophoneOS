@@ -155,8 +155,13 @@ def boot(iso, output, mode, installed, main_path, row, revoke_provider):
                 denied = command(guest, f"dynamic-run --without-create 0 {main_path} {mode} {retired}",
                                  b"xsh> ", timeout=150)
                 row["denied_without_create"] = encode_output(denied)
-                require(b"file page provider startup" in denied and b"F22_D1_DATA_VM" not in denied and
-                        b"kind=exited code=126" in denied, "the no-create control did not reject mapping")
+                launched = re.findall(rb"\[loader\] started pid=(\d+)", denied)
+                started = re.findall(rb"\[process\] event=started pid=(\d+) parent=(\d+)", denied)
+                require(len(launched) == 1 and len(started) == 2 and launched[0] == started[0][0] and
+                        launched[0] == started[1][1], "the denied bootstrap unexpectedly created another process")
+                require(re.search(rb"dynamic-run: spawn error=-1\r?\n", denied) and
+                        b"F22_D1_DATA_CONSOLE" not in denied and b"kind=exited code=126" in denied,
+                        "the no-create control did not reject mapping with the transported denial")
                 row["after_denied"] = settled(guest, baseline)
                 if revoke_provider:
                     row["revocation"] = revoke(guest, main_path, baseline)

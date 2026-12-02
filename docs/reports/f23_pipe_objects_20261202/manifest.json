@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "console_race_serial.log.gz": "0fd87a9ad78a1f34c668b6d2e65ee4c8a950e9c17a2e653d0ea3ff00cbdcef82",
+    "derivation.json": "62a08985932e1c74721b0bfe11a9606f8d8811c1ef9c90bd4cc5547da0f01be1",
+    "entry_failure_serial.log.gz": "fc4164adda31486cf2661da29693d4a1c26dfe42e622d129edc229cd36073d3e",
+    "failed_attempts.json": "739cb390f56428e743b1e17289d5f9e7595cd596d8d69c7cb6d733d00896923b",
+    "final_serial.log.gz": "8d9aa228a8b60c7a1f78ec5764d290b6295e50bc91151be0eb0bc12e6a608c17",
+    "guest.json": "3412356276eae92ebd5c748ad198bf2e89274a5a7300598a01345e1588a7f4b5"
+  }
+}

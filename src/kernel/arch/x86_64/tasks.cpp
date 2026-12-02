@@ -427,7 +427,7 @@ u64 next_endpoint_handle = 1;
 ipc_name_record ipc_names[8];
 ipc_connection_record ipc_connections[16];
 u64 files_pid;
-pipe_object pipes[process_max_pipes];
+object_table<pipe_object, process_max_pipes> pipes;
 u64 next_pipe_token = process_pipe_token_min;
 bool reap_pending[process_capacity];
 u8 block_buffer[4096];
@@ -901,14 +901,14 @@ pipe_reference* pipe_reference_for(process_record* task, u64 token) {
 }
 
 void pipe_retain(u32 pipe_index, bool writable) {
-    if (pipe_index >= process_max_pipes || !pipes[pipe_index].used) { return; }
+    if (pipe_index >= process_max_pipes || pipes.get(pipe_index) == nullptr || !pipes[pipe_index].used) { return; }
     ++pipes[pipe_index].references;
     if (writable) { ++pipes[pipe_index].writer_references; }
     else { ++pipes[pipe_index].reader_references; }
 }
 
 void pipe_release(u32 pipe_index, bool writable) {
-    if (pipe_index >= process_max_pipes || !pipes[pipe_index].used) { return; }
+    if (pipe_index >= process_max_pipes || pipes.get(pipe_index) == nullptr || !pipes[pipe_index].used) { return; }
     pipe_object& pipe = pipes[pipe_index];
     if (pipe.references != 0) { --pipe.references; }
     if (writable) {
@@ -918,7 +918,7 @@ void pipe_release(u32 pipe_index, bool writable) {
     // reference of that direction survives. Wake all and require revalidation.
     wake_pipe_waiters(pipe_index, true, true);
     // This also covers EOF/EPIPE, before a final release can reuse the slot.
-    if (pipe.references == 0) { pipe = pipe_object{}; }
+    if (pipe.references == 0) { pipes.release(pipe_index); }
 }
 
 void stdio_route_release(process_record* owner, stdio_route& route) {
@@ -1547,7 +1547,7 @@ i64 ipc_recv(u64 handle, u64 address, u64 length) {
 }
 
 i64 pipe_read_from(u32 pipe_index, u64 address, u64 length) {
-    if (pipe_index >= process_max_pipes || !pipes[pipe_index].used) {
+    if (pipe_index >= process_max_pipes || pipes.get(pipe_index) == nullptr || !pipes[pipe_index].used) {
         return process_error_invalid;
     }
     if (length == 0) { return 0; }
@@ -1569,7 +1569,7 @@ i64 pipe_read_from(u32 pipe_index, u64 address, u64 length) {
 }
 
 i64 pipe_write_to(u32 pipe_index, u64 address, u64 length, bool atomic = false) {
-    if (pipe_index >= process_max_pipes || !pipes[pipe_index].used) {
+    if (pipe_index >= process_max_pipes || pipes.get(pipe_index) == nullptr || !pipes[pipe_index].used) {
         return process_error_invalid;
     }
     if (length == 0) { return 0; }
@@ -3165,7 +3165,7 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
         const auto& reference = current->pipe_references[index];
         if (!reference.used) { continue; }
         if (child->pipe_reference_count >= process_max_pipe_refs ||
-            reference.pipe_index >= process_max_pipes || !pipes[reference.pipe_index].used) {
+            reference.pipe_index >= process_max_pipes || pipes.get(reference.pipe_index) == nullptr || !pipes[reference.pipe_index].used) {
             return process_error_resources;
         }
         child->pipe_references[index] = reference;
@@ -6606,7 +6606,7 @@ void* process_syscall(interrupt_frame* frame) {
             pipe_index = reference->pipe_index;
             writable = reference->writable;
         }
-        if (pipe_index >= process_max_pipes || !pipes[pipe_index].used) {
+        if (pipe_index >= process_max_pipes || pipes.get(pipe_index) == nullptr || !pipes[pipe_index].used) {
             result = process_error_invalid; break;
         }
         if (query) {
@@ -6663,7 +6663,7 @@ void* process_syscall(interrupt_frame* frame) {
         }
         u32 pipe_index = process_max_pipes;
         for (u32 i = 0; i < process_max_pipes; ++i) {
-            if (!pipes[i].used) { pipe_index = i; break; }
+            if (pipes.get(i) == nullptr) { pipe_index = i; break; }
         }
         pipe_reference* first_reference = nullptr;
         pipe_reference* second_reference = nullptr;
@@ -6672,7 +6672,8 @@ void* process_syscall(interrupt_frame* frame) {
             if (first_reference == nullptr) { first_reference = &reference; }
             else { second_reference = &reference; break; }
         }
-        if (pipe_index == process_max_pipes || first_reference == nullptr || second_reference == nullptr) {
+        if (pipe_index == process_max_pipes || first_reference == nullptr || second_reference == nullptr ||
+            !pipes.ensure(pipe_index)) {
             result = process_error_resources; break;
         }
         const u32 read_token = static_cast<u32>(next_pipe_token++);
@@ -6744,7 +6745,7 @@ void* process_syscall(interrupt_frame* frame) {
                     result = process_error_state; break;
                 }
                 if (sources[index]->pipe_index >= process_max_pipes ||
-                    !pipes[sources[index]->pipe_index].used) { result = process_error_state; break; }
+                    pipes.get(sources[index]->pipe_index) == nullptr || !pipes[sources[index]->pipe_index].used) { result = process_error_state; break; }
             }
             if (result != 0) break;
             if (child->pipe_reference_count > process_max_pipe_refs - request.count) {

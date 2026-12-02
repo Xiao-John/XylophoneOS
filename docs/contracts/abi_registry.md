@@ -359,7 +359,7 @@ READY/ACK 对须分别验证；没有变更 sys56 cancel 或增加 terminal wire
 真实 terminal I/O 与动态 exec/fork 组合证据，再更新资格状态。
 
 pipe transfer 不复制对象或扩充 authority；token 仍由 PID membership 限权，同一对象
-的别名保留。16 个 native pipe references（含 stdio）与 8 个全局 pipe objects 上限保持，
+的别名保留。16 个 native pipe references（含 stdio）保持；F23 将全局 pipe objects 上限扩大为 64，
 不承诺 32 个独立对象。预检、COW 输出准备和批量 retain/copyout 之间不得出现部分成功；
 失败不改输出或引用数。原对象的 owner/budget_mask 不变，新增引用不凭空返还树预算，
 最后引用关闭才按原规则归还对象 credit。loader 后续失败通过 abort 回收整批。

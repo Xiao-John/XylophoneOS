@@ -459,7 +459,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                                   "bytes": 32, "ownership": "held_pipe_or_stdio_route"},
             "independent_pipe_transfer": {"version": 1, "syscall": 34, "mode": "0x8000000000000000",
                 "request_bytes": 144, "batch_max": 16, "native_references_max": 16,
-                "global_pipe_objects_max": 8, "sdk_option_default": False, "guest_qualification": "not_run"},
+                "global_pipe_objects_max": 64, "sdk_option_default": False, "guest_qualification": "not_run"},
             "stream_lease": {"syscall": 80, "status": "claim_unsupported"},
             "channel": {"syscall": 81, "status": "implemented_unqualified",
                         "create_action": 0, "create_owner_limit": 4,

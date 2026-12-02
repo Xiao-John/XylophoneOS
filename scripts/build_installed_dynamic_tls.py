@@ -25,7 +25,7 @@ repository_root = Path(__file__).resolve().parents[1]
 runtime_path = '/usr/lib/xos/glibc_dynamic_v1'
 
 
-from build_dynamic_program import inspect_native_sdk
+from build_dynamic_program import bootstrap_fd_capacity_flags, inspect_native_sdk
 
 
 def main():
@@ -142,9 +142,10 @@ def main():
             'sha256': digest(sysroot / 'usr/lib/libgcc.a'), 'link_map_sha256': digest(output / 'main.map'),
             'purpose': 'authenticated C SDK compiler arithmetic helpers; no second libc'}
         bootstrap = payload / 'bootstrap'
+        fd_capacity_flags = bootstrap_fd_capacity_flags(sysroot, c_metadata)
         run('compile-bootstrap', [cxx, *flags, '-nostdinc++', '-std=gnu++20', '-ffreestanding', '-fno-pie',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-I', output / 'native_headers',
-            '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
+            *fd_capacity_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
         linker = (sysroot / 'user.ld').read_text()
         if linker.count('    tls PT_TLS FLAGS(4);') != 1 or linker.count('    .xos.exec :') != 1:
             raise ValueError('native bootstrap linker script anchor changed')

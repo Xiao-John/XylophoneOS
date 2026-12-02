@@ -170,6 +170,8 @@ def run_guest(system, output, binaries, modes, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", type=Path, required=True)
+    parser.add_argument("--system-source", type=Path, default=ROOT,
+                        help="source snapshot recorded by the selected system manifest")
     parser.add_argument("--output", type=Path, required=True)
     cases = parser.add_mutually_exclusive_group()
     cases.add_argument("--case", action="append", choices=MODES, help="run only the selected case; repeatable")
@@ -181,7 +183,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     report = {"status": "failed", "cases": []}
     try:
-        manifest = bind_system(system)
+        manifest = bind_system(system, args.system_source.resolve())
         require(not manifest.get("vm1_probe"), "multi-pager gate requires the ordinary kernel")
         source_hashes = {path.relative_to(ROOT).as_posix(): sha(path) for path in SOURCES}
         report["inputs"] = {
@@ -195,7 +197,7 @@ def main():
         report["inputs"]["binaries"] = {binary.name: sha(binary) for binary in binaries}
         modes = ("old",) if args.expect_single_mapping else (args.case or MODES)
         run_guest(system, output, binaries, modes, report)
-        require(bind_system(system) == manifest and all(sha(ROOT / name) == digest
+        require(bind_system(system, args.system_source.resolve()) == manifest and all(sha(ROOT / name) == digest
                 for name, digest in source_hashes.items()), "input identity changed during the run")
         report["status"] = "passed"
     except (Exception, KeyboardInterrupt) as error:

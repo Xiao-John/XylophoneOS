@@ -62,6 +62,61 @@ i64 persistent_marker_status(const char* path) {
     return files.stat_info(path, size, attributes);
 }
 
+void show_files_resources() {
+    file::client files;
+    const i64 now = syscall(sys_clock_monotonic);
+    file::resource_snapshot sample{};
+    i64 result = static_cast<i64>(file::status::io);
+    constexpr i64 deadline_ns = 2000000000;
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - deadline_ns &&
+        files.set_deadline(static_cast<u64>(now + deadline_ns)) && files.init())
+        result = files.query_resources(sample);
+    if (result != 0) {
+        print("[files-resources] unavailable error=");
+        signed_decimal(result);
+        print("\n");
+        return;
+    }
+
+    char line[256];
+    u32 used = 0;
+    const auto append = [&](const char* label) {
+        while (*label && used < sizeof(line)) line[used++] = *label++;
+    };
+    const auto value = [&](u64 number) {
+        char digits[20];
+        u32 count = 0;
+        do { digits[count++] = static_cast<char>('0' + number % 10); number /= 10; } while (number);
+        while (count && used < sizeof(line)) line[used++] = digits[--count];
+    };
+    const auto pool = [&](const char* label, file::resource_snapshot::occupancy occupancy) {
+        append(label); value(occupancy.used); append("/"); value(occupancy.capacity);
+    };
+    const auto emit = [&]() {
+        append("\n");
+        if (used < sizeof(line)) (void)sdk::write(1, line, used);
+        used = 0;
+    };
+
+    append("[files-resources] at_ns="); value(sample.sampled_at_ns);
+    pool(" sessions=", sample.sessions);
+    pool(" handles=", sample.handles);
+    pool(" descriptions=", sample.descriptions);
+    pool(" objects=", sample.objects);
+    emit();
+    append("[files-resources-detail] closing="); value(sample.closing_descriptions);
+    append(" pinned="); value(sample.pinned_objects);
+    append(" mounted="); value((sample.flags & file::resource_volume_mounted) != 0);
+    append(" recovery_failed="); value((sample.flags & file::resource_recovery_failed) != 0);
+    append(" bytes=");
+    if (sample.flags & file::resource_volume_valid) {
+        value(sample.volume_free_bytes); append("/"); value(sample.volume_total_bytes);
+    } else {
+        append("unknown");
+    }
+    emit();
+}
+
 bool marker_is_absent() {
     return persistent_marker_status("/var/lib/xypm/transaction") == static_cast<i64>(file::status::not_found) &&
            persistent_marker_status("/var/lib/xypm/txdata") == static_cast<i64>(file::status::not_found) &&
@@ -674,7 +729,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
@@ -1017,6 +1072,7 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
+        !equal(argv[0], "files-resources") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
@@ -1046,6 +1102,7 @@ void execute(u32 argc, char** argv) {
               "          exec-file | exec-driver (exd) | spawn-file | exec | spawn | wait\n"
               "          spawn-command <command> [args] starts an ordinary command in background\n"
               "          tty-run <terminal-compatible program> [args]\n"
+              "Observe   files-resources\n"
               "Maintain  maint-run <program> [args] | maint-recover <program> [args] | maint-recover-boot | maint-status\n"
               "Shell     dash -i starts dash; exit inside dash returns here\n"
               "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
@@ -1196,6 +1253,8 @@ void execute(u32 argc, char** argv) {
         ui::edit(argv[1]);
     } else if (equal(argv[0], "filetest") && argc == 1) {
         ui::filetest();
+    } else if (equal(argv[0], "files-resources") && argc == 1) {
+        show_files_resources();
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }

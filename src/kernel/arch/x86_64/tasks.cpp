@@ -109,6 +109,7 @@ struct process_record {
     u64 pid;
     u64 image_generation;
     ipc_v1_delegation_permission ipc_v1_permission;
+    u32 ipc_v1_handle_capacity = ipc_v1_max_handles_per_process;
     u64 ticks;
     cpu_totals cpu;
     cpu_totals child_cpu;
@@ -3400,6 +3401,11 @@ u32 ipc_v1_handle_count(u64 pid) {
     return count;
 }
 
+u32 ipc_v1_handle_limit(u64 pid) {
+    const auto* holder = task_by_pid(pid);
+    return holder ? holder->ipc_v1_handle_capacity : 0;
+}
+
 u32 ipc_v1_object_right_mask(u32 kind) {
     switch (static_cast<ipc_v1_object_kind>(kind)) {
     case ipc_v1_object_kind::endpoint: return ipc_v1_right_all;
@@ -3463,7 +3469,7 @@ ipc_v1_grant_handle_record* ipc_v1_grant_handle_for(u64 value, u64 holder) {
 u32 ipc_v1_allocate_grant_handle(u32 object_slot, u64 holder, u32 rights, u64 delegated_value = 0) {
     if ((!delegated_value && !ipc_v1_next_handle) ||
         (delegated_value && ipc_v1_grant_handle_for(delegated_value, holder)) ||
-        ipc_v1_handle_count(holder) >= ipc_v1_max_handles_per_process) {
+        ipc_v1_handle_count(holder) >= ipc_v1_handle_limit(holder)) {
         return ipc_v1_max_grants_system * ipc_v1_max_handles_per_process;
     }
     for (u32 i = 0; i < ipc_v1_max_grants_system * ipc_v1_max_handles_per_process; ++i) {
@@ -3578,7 +3584,7 @@ i64 ipc_v1_release_grant(u64 value, u64 holder) {
 }
 
 u32 ipc_v1_allocate_wait_set_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {
-    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_max_handles_per_process) {
+    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_handle_limit(holder)) {
         return ipc_v1_max_wait_sets_system * ipc_v1_max_handles_per_process;
     }
     for (u32 i = 0; i < ipc_v1_max_wait_sets_system * ipc_v1_max_handles_per_process; ++i) {
@@ -3687,7 +3693,7 @@ void ipc_v1_notify_wait_sets() {
 }
 
 u32 ipc_v1_allocate_notification_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {
-    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_max_handles_per_process) {
+    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_handle_limit(holder)) {
         return ipc_v1_max_notifications_system * ipc_v1_max_handles_per_process;
     }
     for (u32 i = 0; i < ipc_v1_max_notifications_system * ipc_v1_max_handles_per_process; ++i) {
@@ -3769,7 +3775,7 @@ bool ipc_v1_has_ordinary_call_room() {
 }
 
 u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {
-    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_max_handles_per_process) {
+    if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_handle_limit(holder)) {
         return ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process;
     }
     const u32 slot = ipc_v1_free_handle_slot();
@@ -4527,7 +4533,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 (flags & ipc_v1_query_flag_grant_release ? ipc_v1_feature_grant_release_mask : ipc_v1_feature_legacy_mask);
             query.supported_features = ipc_v1_feature_supported_mask & query.known_features;
             query.max_message_bytes = ipc_v1_max_message_bytes;
-            query.max_handles_per_process = ipc_v1_max_handles_per_process;
+            query.max_handles_per_process = current ? current->ipc_v1_handle_capacity : ipc_v1_max_handles_per_process;
             query.max_endpoints_system = ipc_v1_max_endpoints_system;
             query.max_pending_calls = ipc_v1_max_pending_calls;
             query.max_queue_per_endpoint = ipc_v1_max_queue_per_endpoint;
@@ -4535,6 +4541,26 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             query.direct_switch_count = (flags & ipc_v1_query_flag_direct_switch_count) != 0
                 ? ipc_v1_direct_switch_count : 0;
             copy_to_user(address, &query, sizeof(query)); result = 0;
+        }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::handle_profile)) {
+        ipc_v1_handle_profile request{};
+        if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
+            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+        }
+        copy_from_user(&request, address, sizeof(request));
+        if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
+        else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.reserved32 || request.reserved ||
+                 (request.limit != ipc_v1_max_handles_per_process &&
+                  request.limit != ipc_v1_extended_handles_per_process)) {
+            result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else if (!current || current->closing) { result = static_cast<i64>(ipc_v1_error::state); }
+        else if (request.limit < current->ipc_v1_handle_capacity) {
+            result = static_cast<i64>(ipc_v1_error::invalid_argument);
+        } else {
+            current->ipc_v1_handle_capacity = request.limit;
+            result = 0;
         }
         frame->rax = static_cast<u64>(result); return frame;
     }
@@ -4625,7 +4651,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             result = static_cast<i64>(ipc_v1_error::state);
         } else if (!budget_admit(*current, {0, (request.length + page_size - 1) / page_size, 0, 1, 0, 0})) {
             result = static_cast<i64>(ipc_v1_error::resources);
-        } else if (!ipc_v1_next_handle || ipc_v1_handle_count(current->pid) >= ipc_v1_max_handles_per_process) {
+        } else if (!ipc_v1_next_handle || ipc_v1_handle_count(current->pid) >= current->ipc_v1_handle_capacity) {
             result = static_cast<i64>(ipc_v1_error::resources);
         } else {
             u32 grant_slot = ipc_v1_max_grants_system;
@@ -4889,7 +4915,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         } else if (current == nullptr || current->closing) { result = static_cast<i64>(ipc_v1_error::state); }
         else if (page_fault && !can_create_pager_endpoint(*current)) { result = static_cast<i64>(ipc_v1_error::denied); }
         else if (!budget_admit(*current, {0, 0, 0, 1, 0, 0})) { result = static_cast<i64>(ipc_v1_error::resources); }
-        else if (ipc_v1_handle_count(current->pid) >= ipc_v1_max_handles_per_process || !ipc_v1_next_handle) {
+        else if (ipc_v1_handle_count(current->pid) >= current->ipc_v1_handle_capacity || !ipc_v1_next_handle) {
             result = static_cast<i64>(ipc_v1_error::resources);
         } else {
             u32 endpoint_slot = ipc_v1_max_endpoints_system;
@@ -6192,6 +6218,7 @@ void* process_syscall(interrupt_frame* frame) {
         current->recv_handle = current->session_response_handle = response->handle;
         current->cr3 = stage->cr3;
         ++current->image_generation;
+        current->ipc_v1_handle_capacity = ipc_v1_max_handles_per_process;
         current->io_window_first = current->io_window_length = 0;
         (void)set_user_io_permissions(0, 0, false);
         current->user_pages = stage->user_pages;

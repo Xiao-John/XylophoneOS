@@ -39,6 +39,7 @@ def sources(source):
         "void ipc_v1_clear_endpoint_handle(u32 slot) {",
         "ipc_v1_handle_record* ipc_v1_handle_for(u64 value, u64 holder) {",
         "u32 ipc_v1_handle_count(u64 pid) {",
+        "u32 ipc_v1_handle_limit(u64 pid) {",
         "u32 ipc_v1_object_right_mask(u32 kind) {",
         "bool ipc_v1_delegation_allowed(u64 target_pid, ipc_v1_object_kind kind,",
         "void ipc_v1_consume_delegation(u64 target_pid, u64 received_handle) {",
@@ -53,6 +54,7 @@ def sources(source):
         "u32 ipc_v1_free_handle_slot() {",
         "u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {",
         "bool pager_endpoint_bound_to(const ipc_v1_endpoint_record& endpoint, const process_record& client) {",
+        "bool pager_client_has_binding(u64 pid, u64 generation) {",
         "thread_record* pager_fault_waiter(const ipc_v1_call_record& call, u32 slot) {",
         "void ipc_v1_wake_call(u32 slot, i64 result) {",
         "void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {",
@@ -70,7 +72,7 @@ def sources(source):
     branch = "if (action == static_cast<u64>(ipc_v1_action::query_features)) {"
     implementation += source[start:source.index(branch, start)]
     actions = (
-        "query_features", "delegation_authorize", "handle_release", "endpoint_create",
+        "query_features", "handle_profile", "delegation_authorize", "handle_release", "endpoint_create",
         "endpoint_delegate", "endpoint_close", "grant_delegate", "notification_create",
         "notification_delegate", "notification_close", "wait_set_close",
     )

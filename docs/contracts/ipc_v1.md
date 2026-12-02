@@ -90,7 +90,7 @@ capacity 时，`buffer_too_small` 返回 server，token 仍归 server 持有以�
 | feature 位 | `endpoint_call_v1=0x1`, `deadline_v1=0x2`, `notification_v1=0x4`, `wait_set_v1=0x8`, `bulk_grant_v1=0x10`, `grant_release_v1=0x20`, `delegation_consent_v1=0x40`；legacy known mask `0x1f`，扩展按 query flags 选择 |
 | message label / badge / handle / reply token | 独立 `u64`；label/badge 是数据，handle/token 是 opaque 值 |
 | payload | 0–256 字节；label 不计入 payload 上限；空 payload 合法，不携带 cap/fd/pointer |
-| quota | 系统 32 个 open endpoint、16 个 grant、64 个 grant mapping；每进程 8 个有效 IPC handle、65536 个用户页；系统 32 个 queued/delivered call；每 endpoint 最多 8 个 queued call；每 receiver 8 个未消费 reply token；单 grant 最多 64 页 |
+| quota | 系统 32 个 open endpoint、16 个 grant、64 个 grant mapping；每进程默认 8 个有效 IPC handle、显式 profile 可选 16、65536 个用户页；系统 32 个 queued/delivered call；每 endpoint 最多 8 个 queued call；每 receiver 8 个未消费 reply token；单 grant 最多 64 页 |
 | handle/token | 新分配的 handle 值在一次启动期间单调递增、不回绕、不复用；grant delegate 为目标安装与源句柄相同的值（目标已持有该值时返回 `resources`），同值记录按持有进程区分，handle 操作须同时匹配值与持有进程；编号耗尽返回 `resources` |
 | deadline | 单调绝对纳秒；0=只尝试当前可配对路径，不排队（无配对则 `would_block`）；`UINT64_MAX`=无限；就绪先于超时判定 |
 | FIFO | endpoint 内按成功入队次序交付；不承诺跨 endpoint 顺序、优先级或跨 endpoint 公平性 |
@@ -318,6 +318,23 @@ notification merge/blocking、wait-set readiness/capacity，资源基线 `[12982
 acceptance 记录以该 PR 为准。实际 endpoint fairness 只要求 endpoint 内 FIFO，不宣称跨 endpoint
 公平。fork 不继承、成功 exec 撤销 IPC v1 handles；failed exec 保持不变。安全性质与性能
 指标矩阵见[实施路线](../plans/ipc_sel4.md)。
+
+## F23 每映像 handle profile
+
+sys88 action 30 `handle_profile` 使用对齐 8 字节、长度 32 字节的输入结构：
+IPC v1 header（16 字节）、u32 limit、u32 reserved32、u64 reserved。arg3 与
+保留字段必须为零；limit 仅允许 8 或 16。普通调用只能调整当前进程映像，
+默认 8，选择 16 后不能降低，重复选择幂等。profile 是进程内所有线程共享的
+准入上限；单 CPU syscall gate 下各次选择与分配串行。它不预留系统资源、
+不改变全局池或树预算，也不授予新权利。endpoint、notification、wait set 与
+grant 的持有引用共同计入，跨进程委派按目标映像的有效上限检查。
+
+`query_features.max_handles_per_process` 报告调用进程当前真实限额。旧映像
+没有 opt-in 时仍报告 8；选 16 的进程须使用匹配新 SDK，其旧版 SDK 查询包装器
+会因精确校验 8 返回 state。旧内核对 action 30 返回 unsupported，可继续使用 8。
+参数、版本、地址和关闭状态错误遵循 IPC v1 既有错误域；失败不改变 profile。
+新建进程和 fork 子进程默认 8；成功 exec 在撤销旧 IPC 引用后恢复 8，失败 exec
+保留原值。普通资源快照的全局池布局和上限不变。
 
 ## F20 资源观测
 

@@ -30,7 +30,8 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
     if (output.known_features != expected ||
         (output.supported_features & ~output.known_features) != 0 ||
         output.max_message_bytes != ipc_v1_max_message_bytes ||
-        output.max_handles_per_process != ipc_v1_max_handles_per_process ||
+        (output.max_handles_per_process != ipc_v1_max_handles_per_process &&
+         output.max_handles_per_process != ipc_v1_extended_handles_per_process) ||
         output.max_endpoints_system != ipc_v1_max_endpoints_system ||
         output.max_pending_calls != ipc_v1_max_pending_calls ||
         output.max_queue_per_endpoint != ipc_v1_max_queue_per_endpoint ||
@@ -40,6 +41,14 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
         return static_cast<i64>(ipc_v1_error::state);
     }
     return 0;
+}
+
+// Explicitly increase only this process image's shared IPC handle quota.
+// Older kernels return unsupported; callers may continue at the default limit.
+inline i64 configure_handle_profile(u32 limit) {
+    ipc_v1_handle_profile request{};
+    request.limit = limit;
+    return invoke(ipc_v1_action::handle_profile, request);
 }
 
 // Failure preserves the caller's output, including on an older kernel.

@@ -161,7 +161,12 @@ __xos_rtld_attach_images (struct xos_rtld_images *images)
   if (images->plan->online_mask != 0)
     return ENOTSUP;
   #endif
-  images->retained_plan = *images->plan;
+  /* Image attachment runs before libc initialization. A struct assignment
+     can lower to an external memcpy, so copy the retained plan explicitly. */
+  volatile unsigned char *retained = (volatile unsigned char *) &images->retained_plan;
+  const unsigned char *plan = (const unsigned char *) images->plan;
+  for (xos_u32 i = 0; i < sizeof (images->retained_plan); ++i)
+    retained[i] = plan[i];
   images->plan = &images->retained_plan;
   images->owner_pid = pid;
   images->online_owner = images->online_deadline = images->online_depth = 0;
@@ -497,9 +502,8 @@ __xos_rtld_map_fd (int fd, const Elf64_Ehdr *expected, xos_u64 expected_phdr,
      elf/dl-load.c's convention of adjusting the relative PHDR after mapping. */
   if (relative_phdr == 0 || (expected_phdr != 0 && relative_phdr != expected_phdr))
     return ENOEXEC;
-  /* GNU rtld retains eager LOAD backing until its own qualification. */
   const struct xos_image_mapping image = { pin->bias, header.e_entry, pin->file_bytes,
-    pin->reservation_budget, pin->commit_budget, loads, count, false };
+    pin->reservation_budget, pin->commit_budget, loads, count, true };
   struct xos_image_allocation allocation = { 0, 0 };
   struct pin_reader reader = { pin, 0 };
   const struct xos_image_map_result mapped = xos_image_map (&image, read_exact, &reader, &allocation);

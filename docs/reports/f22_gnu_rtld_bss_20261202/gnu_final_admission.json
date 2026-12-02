@@ -1,0 +1,52 @@
+{
+  "status": "bound",
+  "full_native_source_commit": "8ec0d26ac6c95cf796fe1b3b5b995866078753eb",
+  "replay_fixture_commit": "01e565f32343355396b7a6d345683148fdec5846",
+  "previous_fixture_sha256": "509122e7b363a3588c553b54a2d944ebd30b4f8e0ea68fbb42dfa22251953203",
+  "replay_fixture_sha256": "c5c30484860ad2c7fc6321c9fa708f845e2b39dea5c032c1c1ca4aff87cd519f",
+  "bound_vm_header_sha256": "0f34a50a9d537eb4d167ed3159749cf7a7aacedfc6d05c281aaf47033f516b24",
+  "full_online_guest_sha256": "33a3ebbf6e5bfaca88e123e7192d549730be7296e459970978465e5d82ed0bbc",
+  "replay_online_guest_sha256": "70c5a50a98e0bed19157a1dd5f26fb4f91c7c78ad5109db487a61e82e80dfc04",
+  "payload_and_controller_receipts": {
+    "p1fixed/manifest.json": {
+      "full_sha256": "afbd4da6a667420b83e9ced5798be2de59a5ee65974b1f935280ae53717fa41c",
+      "replay_sha256": "826fec20b1def04d67ae3f9508d7ad5b7f231313eb7e6475b80c3db7bef084a9"
+    },
+    "p1fixed/payload/generation.bin": {
+      "full_sha256": "98fa5828d1e05c1ac4a72a37f7e579ec26e7d0198363db4531da1536900173c1",
+      "replay_sha256": "98fa5828d1e05c1ac4a72a37f7e579ec26e7d0198363db4531da1536900173c1"
+    },
+    "p1fixed/payload/main.pie": {
+      "full_sha256": "98db0db4e524ebf81d5faf9e66dce7b123824d44bf3fc15366d357d19aaa40d2",
+      "replay_sha256": "98db0db4e524ebf81d5faf9e66dce7b123824d44bf3fc15366d357d19aaa40d2"
+    },
+    "launcher_p1fixed/receipt.json": {
+      "full_sha256": "83f41aa2cad2b09d817e1e7eff73522b5cc6130873802ac992181d0f5f67f1da",
+      "replay_sha256": "83f41aa2cad2b09d817e1e7eff73522b5cc6130873802ac992181d0f5f67f1da"
+    },
+    "launcher_p1fixed/dynamic-run.elf": {
+      "full_sha256": "4ea29e7a5213e5fbf2e1745e32ed50588c2d4136260ae2df1c93d0b8cfcd8811",
+      "replay_sha256": "4ea29e7a5213e5fbf2e1745e32ed50588c2d4136260ae2df1c93d0b8cfcd8811"
+    },
+    "p1online/manifest.json": {
+      "full_sha256": "63232a3a9a7e3d20bb121af48bc9dc69f1cb229f0a9b65ddf4d26e30084c0e20",
+      "replay_sha256": "fbd92113a00e12c96caef33c5b67c8e0d1dbc64a0ed8cfec306c41929a551f23"
+    },
+    "p1online/payload/generation.bin": {
+      "full_sha256": "6d4a150244968f0b1f2e3bb36f0cf2d6a83769e9b5e9fef7c3e2615081711482",
+      "replay_sha256": "6d4a150244968f0b1f2e3bb36f0cf2d6a83769e9b5e9fef7c3e2615081711482"
+    },
+    "p1online/payload/main.pie": {
+      "full_sha256": "b085b5d82b8c59e80646b616e263d39ecce7e851647a27e22da942a7962e683f",
+      "replay_sha256": "b085b5d82b8c59e80646b616e263d39ecce7e851647a27e22da942a7962e683f"
+    },
+    "launcher_p1online/receipt.json": {
+      "full_sha256": "aa02562bacaf16901a8b2da71b7c408b8aa145eeb8d9474d465b3935818cef62",
+      "replay_sha256": "aa02562bacaf16901a8b2da71b7c408b8aa145eeb8d9474d465b3935818cef62"
+    },
+    "launcher_p1online/dynamic-run.elf": {
+      "full_sha256": "beae978b6e992fe7438372c1d6a0e4eef8c63a7da831fa61eb461f9d538a60b8",
+      "replay_sha256": "beae978b6e992fe7438372c1d6a0e4eef8c63a7da831fa61eb461f9d538a60b8"
+    }
+  }
+}

@@ -190,6 +190,13 @@ R+NX 页，按消费者计逻辑驻留与预算。只授予只读别名的可写
 op8 默认复制，op10 可用 action 28 复制或终止，两者使用 op9 完整解除。
 旧内核对 op10、action 29 返回现有 `invalid` 和 `unsupported`，既有查询掩码不变。
 
+F22 文件页私有 COW 认领 sys67 operation **11** `map_pager_private`，状态为
+`claimed`。沿用 op8 的 64 字节请求、授权和整段 op9 解除。映射逻辑可写且 NX，
+只有用户 CPU 读、写冷页可触发供页。现有 action 28 可复制或结束，action 29 可用
+不可变 grant；共享 backing 的硬件叶项先只读，首次写入走现有私有 COW。
+准备用户输出和共享引用按现有额度与回滚契约计费。旧内核返回 VM `invalid`，
+op8、op10 的只读权限、IPC 查询与 Files 布局保持。
+
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
 的 Files mode 4 保持；generic 端点新增 sys85 mode 5 `receive_until` 与 mode 6

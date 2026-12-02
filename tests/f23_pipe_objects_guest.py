@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from boot_smoke import Guest
-from f22_file_pager_guest import assert_reclaimed, create_gate, receipt_from, require, sample, spawn, wait_for
+from f22_file_pager_guest import assert_reclaimed, create_gate, receipt_from, require, sample, wait_for
 from make_work_disk import create_fat32
 from process_smoke import command
 from shell_launch_support import bind_system, boot_guest, sha, write_report
@@ -65,6 +65,17 @@ def build_probe(system, output):
     return elf, transfer, waiter, sha(compiler)
 
 
+def run_sync(guest, arguments, marker, value):
+    start = len(guest.output)
+    output = command(guest, 'exec-driver ' + PROBE + ' ' + ' '.join(arguments),
+                     b'kind=exited code=', timeout=60)
+    pid, observed = receipt_from(guest, marker, start)
+    waited = re.findall(rb'\[wait\] pid=(\d+) kind=exited code=0', output)
+    require(observed == value and len(waited) == 1 and int(waited[0]) == pid,
+            'synchronous probe receipt or exit mismatch')
+    return pid
+
+
 def run(guest, report):
     boot_guest(guest)
     command(guest, 'audio stop', b'xsh> ')
@@ -79,9 +90,9 @@ def run(guest, report):
     start = len(guest.output)
     output = command(guest, 'exec-driver ' + PROBE + ' owner -', b'kind=exited code=', timeout=60)
     owner_pid, alias_pid = receipt_from(guest, 'F23_PIPE_OWNER_CHILD', start)
-    started = re.findall(rb'\[loader\] started pid=(\d+)', output)
-    require(len(started) == 1 and int(started[0]) == owner_pid and alias_pid != owner_pid and
-            re.search(rb'kind=exited code=0', output), 'fork owner identity or exit mismatch')
+    waited = re.findall(rb'\[wait\] pid=(\d+) kind=exited code=0', output)
+    require(len(waited) == 1 and int(waited[0]) == owner_pid and alias_pid != owner_pid,
+            'fork owner identity or exit mismatch')
     start = len(guest.output)
     create_gate(guest, '/powner')
     require(receipt_from(guest, 'F23_PIPE_OWNER_DONE', start) == (alias_pid, 0), 'orphan alias lost original budget')
@@ -97,24 +108,17 @@ def run(guest, report):
     holders = []
     for index in range(8):
         start = len(guest.output)
-        pid = spawn(guest, PROBE, ('hold', '/pzero' if index == 0 else '/pall'))
-        require(receipt_from(guest, 'F23_PIPE_READY', start) == (pid, 8), 'holder failed to fill its quota')
+        command(guest, 'spawn-file ' + PROBE + ' hold ' + ('/pzero' if index == 0 else '/pall'),
+                b'xsh> ', timeout=30)
+        pid, count = receipt_from(guest, 'F23_PIPE_READY', start)
+        require(pid and count == 8, 'holder failed to fill its quota')
         holders.append(pid)
     require(len(set(holders)) == 8, 'holders must be distinct processes')
-    start = len(guest.output)
-    denied = spawn(guest, PROBE, ('probe', 'deny'))
-    require(receipt_from(guest, 'F23_PIPE_PROBE', start) == (denied, 0), 'full pool was not rejected')
-    wait_for(guest, denied, 'exited')
+    denied = run_sync(guest, ('probe', 'deny'), 'F23_PIPE_PROBE', 0)
     create_gate(guest, '/pzero')
     wait_for(guest, holders[0], 'exited')
-    start = len(guest.output)
-    admitted = spawn(guest, PROBE, ('probe', 'allow'))
-    require(receipt_from(guest, 'F23_PIPE_PROBE', start) == (admitted, 1), 'released capacity was unavailable')
-    wait_for(guest, admitted, 'exited')
-    start = len(guest.output)
-    quota = spawn(guest, PROBE, ('quota', '-'))
-    require(receipt_from(guest, 'F23_PIPE_BUDGET', start) == (quota, 1), 'independent tree budget did not recover')
-    wait_for(guest, quota, 'exited')
+    admitted = run_sync(guest, ('probe', 'allow'), 'F23_PIPE_PROBE', 1)
+    quota = run_sync(guest, ('quota', '-'), 'F23_PIPE_BUDGET', 1)
     create_gate(guest, '/pall')
     for pid in holders[1:]:
         wait_for(guest, pid, 'exited')

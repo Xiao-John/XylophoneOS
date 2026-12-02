@@ -33,4 +33,7 @@ wire 或应用特定内核 ABI。保持 sys34 v1 请求 144 字节、最多 16 �
 模拟 OOM、未变输出与 token、别名保活和两页回收；不能代替真实内核或客体。
 `python3 tests/resource_capacity_audit_test.py` 通过 8 项；单个内核 tasks 翻译
 单元和 guest fixture 使用既有 SDK 交叉编译通过，尚未绑定最终系统或客体运行。
-真实多进程满载、EOF/EPIPE、树预算及 guest 回收测试已编写，未运行。
+真实多进程满载、EOF/EPIPE、树预算、跨进程 transfer、阻塞 waiter 唤醒和
+槽重用及 guest 回收测试已编写并完成交叉编译，未运行。对象页不计用户页树
+预算；两页须连续，物理碎片也可能导致创建失败。旧内核仍为 8 槽，SDK
+manifest 是构建声明而非运行时探测。

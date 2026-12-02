@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify global pipe saturation and reclamation using ordinary guest processes."""
 import argparse
+import re
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -16,7 +17,10 @@ from work_disk import transfer
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = '/bin/f23_pipe.elf'
-SOURCES = ('tests/fixtures/f23_pipe_objects_guest.cpp', 'tests/fixtures/vm2/file_pager_fixture.hpp',
+TRANSFER = '/bin/pipe_transfer.elf'
+WAITER = '/bin/pipe_wait_reuse.elf'
+SOURCES = ('tests/fixtures/f23_pipe_objects_guest.cpp', 'tests/fixtures/pipe_transfer_probe.cpp', 'tests/fixtures/f23_pipe_wait_reuse_guest.cpp',
+           'src/user/arch/x86_64/thread_core.cpp', 'src/user/include/xos/thread_core.hpp', 'tests/fixtures/vm2/file_pager_fixture.hpp',
            'tests/f23_pipe_objects_guest.py', 'tests/f22_file_pager_guest.py',
            'tests/f20_ipc_resource_guest.py', 'tests/f20_files_resource_observation_guest.py',
            'tests/shell_launch_support.py', 'tests/boot_smoke.py', 'tests/process_smoke.py',
@@ -34,7 +38,30 @@ def build_probe(system, output):
                         '-T', sdk / 'user.ld', sdk / 'crt0.o', obj, sdk / 'lib/libxos.a', '-o', elf],
                        check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
     obj.unlink()
-    return elf, sha(compiler)
+    transfer = output / 'pipe_transfer.elf'
+    with (output / 'transfer_compile.log').open('w') as log:
+        subprocess.run([compiler, *COMMON_FLAGS, *X86_FLAGS, '-I', sdk / 'include', '-c',
+                        ROOT / 'tests/fixtures/pipe_transfer_probe.cpp', '-o', obj],
+                       check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+        subprocess.run([compiler, *X86_FLAGS, '-nostdlib', '-static', '-no-pie',
+                        '-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096',
+                        '-T', sdk / 'user.ld', sdk / 'crt0.o', obj, '-Wl,--start-group',
+                        sdk / 'lib/libxos.a', sdk / 'lib/libxos_loader.a', '-Wl,--end-group', '-o', transfer],
+                       check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+    obj.unlink()
+    waiter = output / 'pipe_wait_reuse.elf'
+    thread_obj = output / 'thread_core.o'
+    with (output / 'waiter_compile.log').open('w') as log:
+        for source, target in (('tests/fixtures/f23_pipe_wait_reuse_guest.cpp', obj),
+                               ('src/user/arch/x86_64/thread_core.cpp', thread_obj)):
+            subprocess.run([compiler, *COMMON_FLAGS, *X86_FLAGS, '-I', sdk / 'include',
+                            '-I', ROOT / 'src/user/include', '-c', ROOT / source, '-o', target], check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+        subprocess.run([compiler, *X86_FLAGS, '-nostdlib', '-static', '-no-pie',
+                        '-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096',
+                        '-T', sdk / 'user.ld', sdk / 'crt0.o', obj, thread_obj, sdk / 'lib/libxos.a', '-o', waiter],
+                       check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+    obj.unlink(); thread_obj.unlink()
+    return elf, transfer, waiter, sha(compiler)
 
 
 def run(guest, report):
@@ -42,6 +69,18 @@ def run(guest, report):
     command(guest, 'audio stop', b'xsh> ')
     baseline = sample(guest)
     report['baseline'] = baseline
+    output = command(guest, 'exec-driver ' + WAITER, b'kind=exited code=', timeout=60)
+    require(b'F23_PIPE_WAIT_REUSE_PASS' in output and b'F23_PIPE_WAIT_FAIL' not in output and
+            re.search(rb'kind=exited code=0', output), 'blocked waiter reuse regression failed')
+    assert_reclaimed(guest, baseline)
+    report['waiter_reuse'] = 'passed'
+    report['transfer_cases'] = []
+    for mode in ('invalid', 'readonly', 'pending', 'capacity', 'loader', 'positive'):
+        output = command(guest, 'exec-driver ' + TRANSFER + ' ' + mode, b'kind=exited code=', timeout=60)
+        require(('PIPE_TRANSFER_PASS ' + mode).encode() in output and b'PIPE_TRANSFER_FAIL' not in output and
+                re.search(rb'kind=exited code=0', output), 'native transfer regression failed: ' + mode)
+        assert_reclaimed(guest, baseline)
+        report['transfer_cases'].append(mode)
     holders = []
     for index in range(8):
         start = len(guest.output)
@@ -85,16 +124,19 @@ def main():
               'inputs': {'sources': {name: sha(ROOT / name) for name in SOURCES}}}
     try:
         manifest = bind_system(system, args.system_source.resolve())
-        elf, compiler = build_probe(system, output)
+        elf, transfer_elf, waiter_elf, compiler = build_probe(system, output)
         report['inputs'].update(build_id=manifest['build_id'], system_manifest=sha(system / 'manifest.json'),
                                 sdk_manifest=sha(system / 'sdk/manifest.json'),
                                 iso=manifest['artifacts']['xos-install.iso']['sha256'],
-                                fixture_elf=sha(elf), compiler=compiler)
+                                fixture_elf=sha(elf), transfer_elf=sha(transfer_elf),
+                                waiter_elf=sha(waiter_elf), compiler=compiler)
         with TemporaryDirectory(prefix='f23_pipe_', dir=output) as tmp:
             disk = Path(tmp) / 'work.img'
             create_fat32(disk, 512)
             transfer(disk, 'mkdir', '/bin')
             transfer(disk, 'import', PROBE, elf)
+            transfer(disk, 'import', TRANSFER, transfer_elf)
+            transfer(disk, 'import', WAITER, waiter_elf)
             guest = Guest(system / 'xos-install.iso', 'f23_pipe_objects', work_disk=disk, iso=True,
                           qmp_enabled=False, log_dir=output)
             try:
@@ -108,7 +150,9 @@ def main():
                 (output / 'guest.serial.log').write_bytes(guest.output)
         require(bind_system(system, args.system_source.resolve()) == manifest and
                 all(sha(ROOT / name) == value for name, value in report['inputs']['sources'].items()) and
-                sha(elf) == report['inputs']['fixture_elf'], 'bound inputs changed')
+                sha(elf) == report['inputs']['fixture_elf'] and
+                sha(transfer_elf) == report['inputs']['transfer_elf'] and
+                sha(waiter_elf) == report['inputs']['waiter_elf'], 'bound inputs changed')
         report['status'] = 'passed'
     except (Exception, KeyboardInterrupt) as error:
         report['error'] = str(error)

@@ -128,7 +128,7 @@ def boot(iso, output, mode, installed, main_path, row, revoke_provider):
     row["installed"] = {path: sha(source) for path, source in installed.items()}
     with TemporaryDirectory(prefix="d1_file_data_", dir=directory) as scratch:
         disk = Path(scratch) / "work.img"
-        create_fat32(disk, 128)
+        create_fat32(disk, 512)
         parents = sorted({str(parent) for path in installed for parent in Path(path).parents
                           if str(parent) != "/"}, key=lambda path: (path.count("/"), path))
         for parent in parents:

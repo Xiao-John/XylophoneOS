@@ -2323,8 +2323,11 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             }
             const bool exists=lookup==memory_result::none;
             if (!tx.allocation_pass) {
-                if (tx.operation==2 && exists && old!=requested) {
-                    result=anonymous_vm::invalid; return vm_step::failed;
+                if (tx.operation==2) {
+                    const auto area = exists ? vma::area{} : demand_zero_area(owner, address);
+                    if ((exists && old!=requested) || (area.demand_zero && area.protection!=tx.protection)) {
+                        result=anonymous_vm::invalid; return vm_step::failed;
+                    }
                 }
                 if (exists && tx.operation==3 && (static_cast<u32>(old) & ~tx.protection) &&
                     pinned_range(&owner,address,address+page_size)) {
@@ -3022,8 +3025,13 @@ void* thread_syscall(interrupt_frame* frame) {
         current_thread->state = thread_state::blocked; frame->rax = 0; return schedule(frame);
     }
     case sys_wake_word: {
-        if (first % 4 != 0 || !user_range_ok(first, 4, true)) { result = thread_error_address; break; }
+        if (first % 4 != 0) { result = thread_error_address; break; }
+        const bool untouched = demand_zero_access(*current, first, true) &&
+            vm_empty_user_leaf_in(current->cr3, first & ~(page_size - 1), false);
+        if (!untouched && !user_range_ok(first, 4, true)) { result = thread_error_address; break; }
         if (second > 0xffffffffull) { break; }
+        // Every word waiter pins a resident page before sleeping.
+        if (untouched) { result = 0; break; }
         u32 count = 0;
         while (count < second) {
             thread_record* oldest = nullptr;
@@ -6910,7 +6918,9 @@ void* dispatch_syscall(interrupt_frame* frame) {
         }
         if (request.operation == static_cast<u32>(vm_operation::demand_zero)) {
             if (request.version != vm_abi_version || request.size != sizeof(request) || request.flags ||
-                request.alignment || request.reserved0 || request.reserved1 || request.reserved2) {
+                request.alignment || request.reserved0 || request.reserved1 || request.reserved2 ||
+                !vma::map::valid(request.address, request.length) || request.address < anonymous_vm::arena_begin ||
+                request.address >= anonymous_vm::arena_end || request.length > anonymous_vm::arena_end - request.address) {
                 result = vm_error_invalid; break;
             }
             if (request.protection == 5 || (request.protection & 6) == 6) { result = vm_error_denied; break; }

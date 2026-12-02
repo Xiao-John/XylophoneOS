@@ -104,6 +104,25 @@ void read_payload(pipe_handles pipe) {
 
 void basic() {
     const auto initial = sample();
+
+    reserve(base, 2);
+    activate(base, 2, vm_protection::read);
+    expect(vm(vm_operation::commit, base, 2, vm_protection::read_write), vm_error_invalid, "commit_cannot_upgrade_absent_lazy_pages");
+    same_pages(initial, "rejected_commit_keeps_both_pages_absent");
+    need(word(base) == 0, "commit_parity_first_page_starts_zero");
+    const auto one_resident = sample();
+    expect(one_resident.process_user_pages, initial.process_user_pages + 1, "commit_parity_one_resident");
+    expect(vm(vm_operation::commit, base, 2, vm_protection::read_write), vm_error_invalid, "commit_cannot_upgrade_mixed_lazy_pages");
+    same_pages(one_resident, "rejected_commit_keeps_one_page_resident");
+    expect(vm(vm_operation::commit, base, 2, vm_protection::read), 0, "commit_keeps_lazy_read_only_permission");
+    expect(sample().process_user_pages, initial.process_user_pages + 2, "commit_counts_both_resident_pages");
+    vm_capacity_info mapped{};
+    expect(sdk::vm_capacity(mapped), 0, "commit_capacity");
+    need(mapped.anonymous_committed_bytes == 2 * page &&
+         word(base) == 0 && word(base + page) == 0, "commit_preserves_zero_contents_and_bytes");
+    expect(vm(vm_operation::unmap, base, 2), 0, "commit_parity_unmap");
+    same_pages(initial, "commit_parity_reclaims_data_and_tables");
+
     const auto pipe = open_pipe();
     reserve(base, 9);
     expect(vm(vm_operation::demand_zero, base + 9 * page, 1, vm_protection::read), vm_error_unmapped, "activate_without_reservation");
@@ -236,6 +255,8 @@ void pinned_wait_word() {
     reserve(base, 1);
     activate(base, 1);
     auto* target = reinterpret_cast<u32*>(base);
+    expect(thread::wake(target), 0, "untouched_word_has_no_waiter");
+    same_pages(initial, "wake_does_not_materialize");
     expect(thread::wait(target, 1, static_cast<u64>(now() + 1'000'000'000)),
            thread_value_changed, "compare_untouched_zero");
     same_pages(initial, "changed_value_does_not_materialize");

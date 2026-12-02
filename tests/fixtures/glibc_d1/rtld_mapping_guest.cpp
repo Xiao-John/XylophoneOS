@@ -46,6 +46,34 @@ xos_u32 last_sequence;
     sdk::exit(37);
 }
 
+u32 inherited_input(const startup_info& startup) {
+    if (startup.version == 2) {
+        const auto* ext = reinterpret_cast<const startup_extension*>(process_startup_begin + startup_extension_offset);
+        if (ext->magic != startup_extension_magic || !(ext->flags & (1u << 8)) || !ext->file_handles[0]) {
+            fail("legacy inherited stdin");
+        }
+        return ext->file_handles[0];
+    }
+    const auto* exec = reinterpret_cast<const startup_exec_extension*>(process_startup_begin + startup_exec_offset);
+    if (exec->magic != startup_exec_magic || exec->reserved || exec->count > 32 ||
+        (exec->descriptors & 7) || exec->descriptors < process_startup_begin ||
+        exec->descriptors > process_stack_top - u64{exec->count} * sizeof(startup_descriptor)) {
+        fail("startup descriptor layout");
+    }
+    const auto* descriptors = reinterpret_cast<const startup_descriptor*>(exec->descriptors);
+    u32 handle = 0;
+    for (u32 index = 0; index < exec->count; ++index) {
+        const auto& item = descriptors[index];
+        if (item.fd != 0) continue;
+        if (handle || item.kind != static_cast<u32>(startup_fd_kind::file) || !item.handle || item.reserved) {
+            fail("redirected stdin descriptor");
+        }
+        handle = item.handle;
+    }
+    if (!handle) fail("missing stdin descriptor");
+    return handle;
+}
+
 long send(file::op operation, u32 handle, u64 offset = 0, u32 length = 0, u32 flags = 0) {
     state.request.operation = static_cast<xos_file_u16>(operation);
     state.request.handle = handle;
@@ -266,11 +294,14 @@ void exercise_mapping(const dependency& dep, const xos_rtld_pin& pin, bool large
 }
 
 extern "C" [[noreturn]] void __wrap___xos_glibc_start(const startup_info* startup, void* stack_top) {
-    if (reinterpret_cast<u64>(startup) != process_startup_begin || startup->version != 2) { fail("startup"); }
-    const auto* ext = reinterpret_cast<const startup_extension*>(process_startup_begin + startup_extension_offset);
+    if (reinterpret_cast<u64>(startup) != process_startup_begin || startup->magic != startup_magic ||
+        startup->size != sizeof(*startup) || startup->reserved != startup_extension_offset ||
+        (startup->version != 2 && startup->version != 3)) {
+        fail("startup");
+    }
     xos_file_session early{};
     state.files = &early;
-    if (ext->file_handles[0] == 0 || send(file::op::read, ext->file_handles[0], 0, 4) != 0
+    if (send(file::op::read, inherited_input(*startup), 0, 4) != 0
         || state.response.length != 4 || state.response.data[0] != 'A' || state.response.data[1] != 'B'
         || state.response.data[2] != 'C' || state.response.data[3] != 'D') { fail("inherited object early read"); }
     xos_rtld_mapped unused{};

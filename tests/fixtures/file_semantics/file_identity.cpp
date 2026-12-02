@@ -181,6 +181,52 @@ void retain_pin_full() {
 }
 }
 
+void global_object_capacity() {
+    fresh();
+    seed_file("TARGET.TXT", "keep", 4);
+    auto& first = sessions[0];
+    constexpr u32 count = XOS_FILE_OBJECT_CAPACITY;
+    if (count + 1 > file::max_open_descriptions) {
+        std::puts("SKIP global object saturation: description budget is smaller");
+        return;
+    }
+    constexpr u32 per_session = XOS_FILE_HANDLE_CAPACITY - 1 < (count + 1) / 2
+        ? XOS_FILE_HANDLE_CAPACITY - 1 : (count + 1) / 2;
+    constexpr u32 session_count = (count + per_session - 1) / per_session;
+    static_assert(session_count >= 2 && session_count <= file::max_sessions);
+    for (u32 i = 1; i < session_count; ++i) { sessions[i].pid = 20 + i; }
+    auto& second = sessions[1];
+    for (u32 i = 0; i < count; ++i) {
+        char name[16]{};
+        std::snprintf(name, sizeof(name), "F%03u.TXT", i);
+        auto& session = sessions[i / per_session];
+        ok(open_path(session, name, read_write | open_create), "open distinct global object");
+    }
+    auto used = []() {
+        u32 value = 0;
+        for (const auto& object : file_objects) { if (object.used) { ++value; } }
+        return value;
+    };
+    require(used() == count, "all global object slots used");
+    require(open_path(second, "TARGET.TXT", write_only | open_truncate).status_code ==
+            static_cast<i32>(status::full), "capacity rejection before truncation");
+    const auto alias = open_path(second, "F000.TXT", read_only);
+    ok(alias, "other PID opens already-held inode at capacity");
+    require(used() == count, "shared inode uses one object");
+    close_session(first);
+    require(used() == count - per_session + 1, "PID exit retains shared inode only");
+    require(read_file("TARGET.TXT") == "keep", "rejected truncate preserved data");
+    const auto recovered = open_path(first, "TARGET.TXT", read_only);
+    ok(recovered, "freed slot can be reused");
+    ok(close_handle(first, recovered.handle), "close recovered slot");
+    ok(close_handle(second, alias.handle), "close final shared inode reference");
+    require(used() == count - per_session, "last shared alias releases one object");
+    for (u32 i = 1; i < session_count; ++i) { close_session(sessions[i]); }
+    require(used() == 0, "all global objects and FatFs locks recovered");
+    no_objects();
+    new_check("global_objects_multi_pid_shared_inode_truncate_and_recovery");
+}
+
 int main(int argc, char** argv) {
     if (file_semantics_baseline_main(argc, argv) != 0) { return 1; }
     checks = 0;
@@ -540,6 +586,7 @@ int main(int argc, char** argv) {
             std::strcmp(hidden_name, "XOS00000.TMP") == 0, "anonymous names wrap around collisions");
     new_check("anonymous_name_wrap_and_collision");
 
+    global_object_capacity();
     std::printf("FILE_IDENTITY_CASES_PASSED=%d\n", checks);
     return 0;
 }

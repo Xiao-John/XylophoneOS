@@ -300,7 +300,7 @@ Both adapters report delivery or acknowledgement failure to the generic core;
 neither adapter decides whether a Files, network or display operation is
 allowed.
 
-## 9. Observation and diagnostics
+## 10. Observation and diagnostics
 
 F20 observation is extended conceptually, without changing its public ABI in
 this contract. An SMP-aware report should expose, for each sample:
@@ -368,4 +368,5 @@ implementation modules remain separate PRs:
 
 Until those PRs merge and pass their named gates, F24 remains **planned /
 not implemented**, D6 remains open, and the single-CPU profile remains the
-compatibility baseline.
+compatibility baseline. Host-model, 2-vCPU guest, 4-vCPU guest and SMP build
+qualification are **NOT_RUN** in this contract-only module.

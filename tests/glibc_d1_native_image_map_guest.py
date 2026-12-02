@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from boot_smoke import Guest
 from build_glibc_program import verify_elf
-from glibc_d1_layout_guest import BIASES, fixture_layout
+from glibc_d1_layout_guest import BIASES, PAGE, fixture_layout
 from glibc_g1_probe import clean_build_environment
 from make_work_disk import create_fat32
 from process_smoke import command, resources
@@ -24,6 +24,8 @@ from work_disk import transfer
 
 
 FIXTURES = ROOT / "tests/fixtures/glibc_d1"
+TEST_SOURCES = (Path(__file__).resolve(), ROOT / "tests/glibc_d1_layout_guest.py",
+                FIXTURES / "layout_dso.c", FIXTURES / "native_image_map_guest.cpp")
 
 
 def make_plan(dso, path, layout):
@@ -69,12 +71,18 @@ def build_assets(system, output, report):
                         "-isystem", compiler_headers, "-std=gnu11", "-O2", "-ffreestanding",
                         "-fPIC", "-mcmodel=small", "-mno-red-zone", "-fno-stack-protector",
                         "-fno-asynchronous-unwind-tables", "-fno-unwind-tables", "-fvisibility=hidden",
-                        "-c", FIXTURES / "layout_dso.c", "-o", pic])
+                        "-DXOS_D1_LARGE_BSS", "-c", FIXTURES / "layout_dso.c", "-o", pic])
     run("link_pic", [tools["ld"], "-shared", "-e", "d1_entry", "-z", "relro", "-z", "now",
                      "-z", "noexecstack", "-z", "max-page-size=8192", "-z", "separate-code",
                      "--build-id=none", "--no-undefined", "--hash-style=gnu", "-o", dso, pic])
     run("inspect_pic", [tools["readelf"], "-hW", "-lW", "-rW", "-dW", dso])
-    layout = fixture_layout(dso.read_bytes())
+    layout = fixture_layout(dso.read_bytes(), maximum_image_bytes=32 << 20)
+    # The final RW LOAD spans the 4096-page boundary and holds its BSS on
+    # both sides. The extra pages consume guest RAM without growing the DSO file.
+    final_load = layout["loads"][-1]
+    assert final_load[4] < 4096 * PAGE < layout["image_span"]
+    assert final_load[3] - final_load[2] >= 4097 * PAGE
+    assert sum(load[5] for load in layout["loads"]) > 4096 * PAGE
     make_plan(dso, header, layout)
     run("compile_bootstrap", [tools["g++"], tool_prefix, *COMMON_FLAGS, *X86_FLAGS,
                               "-I", sdk / "include", "-I", ROOT / "src/user/loader", "-I", output,
@@ -91,7 +99,7 @@ def build_assets(system, output, report):
     return dso, bootstrap
 
 
-def exercise(image, output, dso, bootstrap, report):
+def exercise(image, output, dso, bootstrap, anonymous_limit, report):
     with tempfile.TemporaryDirectory(prefix="d1_native_map_") as folder:
         disk = Path(folder) / "work.img"
         create_fat32(disk, 512)
@@ -115,7 +123,11 @@ def exercise(image, output, dso, bootstrap, report):
             result = command(guest, "exec-file /bin/d1_native_map", b"kind=", timeout=90)
             report["output"] = result.decode(errors="replace")
             expected = tuple(f"D1_NATIVE_MAP {bias} 17551 19597".encode() for bias in BIASES)
-            check_result(result, 0, (*expected, b"D1_NATIVE_MAP_OK pin=verified offset=preserved bss=zero rollback=complete"))
+            pages = report["layout"]["image_span"] // PAGE
+            large = f"D1_NATIVE_LARGE_UNMAP_OK pages={pages} full_fragments={anonymous_limit}".encode()
+            check_result(result, 0, (*expected, large,
+                                     b"D1_NATIVE_MAP_OK pin=verified offset=preserved bss=zero rollback=complete"))
+            report["large_unmap"] = {"pages": pages, "full_fragments": anonymous_limit}
             report["resources_after"] = resources(guest)
             assert report["resources_before"] == report["resources_after"]
         finally:
@@ -131,17 +143,22 @@ def main():
     manifest = bind_system(system)
     assert audit() == manifest["tools"]
     output.mkdir(parents=True, exist_ok=False)
-    report = {"status": "failed", "scope": "native pinned LOAD mapping for a verified fixture",
+    test_sources = {str(path.relative_to(ROOT)): sha(path) for path in TEST_SOURCES}
+    report = {"status": "failed", "scope": "native pinned LOAD mapping and full-fragment large image release",
+              "test_sources": test_sources,
               "build_id": manifest["build_id"], "system_manifest_sha256": sha(system / "manifest.json"),
               "system_iso_sha256": manifest["artifacts"]["xos-install.iso"]["sha256"]}
     try:
         dso, bootstrap = build_assets(system, output, report)
-        exercise(system / "xos-install.iso", output, dso, bootstrap, report)
+        anonymous_limit = manifest["resource_capacity"]["virtual_memory"]["anonymous_fragments"]
+        exercise(system / "xos-install.iso", output, dso, bootstrap, anonymous_limit, report)
         assert bind_system(system) == manifest
         for info in report["tools"].values():
             assert sha(info["path"]) == info["sha256"]
         for name, digest in report["inputs"]["artifacts"].items():
             assert sha(output / name) == digest
+        for name, digest in test_sources.items():
+            assert sha(ROOT / name) == digest, name
         report["status"] = "passed_subset"
     finally:
         write_report(output / "report.json", report)

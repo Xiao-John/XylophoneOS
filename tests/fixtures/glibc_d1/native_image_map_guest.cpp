@@ -83,6 +83,56 @@ bool execute(u64 bias) {
     sdk::decimal(first); sdk::print(" "); sdk::decimal(second); sdk::print("\n");
     return true;
 }
+
+bool release_with_full_fragments(image_allocation& image) {
+    constexpr u64 batch = 4096 * vm_page_size;
+    constexpr u64 filler = 0x140000000000ull;
+    const u64 address = image.start;
+    const u64 length = image.bytes;
+
+    // Both entry checks are complete. Make the initial LOADs and holes RW
+    // like the remaining large RW tail, forming one committed interval.
+    if (length <= batch ||
+        sdk::vm_change(vm_operation::protect, address, batch, vm_protection::read_write) != 0) {
+        return false;
+    }
+    vm_capacity_info initial{};
+    if (sdk::vm_capacity(initial) != 0 || initial.anonymous_used >= initial.anonymous_limit) {
+        return false;
+    }
+    const u32 slots = initial.anonymous_limit - initial.anonymous_used;
+    for (u32 index = 0; index < slots; ++index) {
+        const u64 at = filler + 2 * u64{index} * vm_page_size;
+        if (sdk::vm_reserve(at, vm_page_size, vm_page_size, true) != static_cast<i64>(at)) {
+            return false;
+        }
+    }
+    vm_capacity_info full{}, rejected{}, released{};
+    if (sdk::vm_capacity(full) != 0 || full.anonymous_used != full.anonymous_limit ||
+        sdk::vm_change(vm_operation::decommit, address, batch) != vm_error_resources ||
+        sdk::vm_capacity(rejected) != 0 || rejected.anonymous_used != full.anonymous_used ||
+        rejected.anonymous_reserved_bytes != full.anonymous_reserved_bytes ||
+        rejected.anonymous_committed_bytes != full.anonymous_committed_bytes) {
+        return false;
+    }
+
+    // Older kernels fall back to the decommit just shown to fail. The normal
+    // loader release succeeds by unmapping the entire interval in one call.
+    if (release_image(image) != 0 || image.start != 0 || image.bytes != 0 ||
+        sdk::vm_capacity(released) != 0 || released.anonymous_used + 1 != full.anonymous_used ||
+        released.anonymous_reserved_bytes + length != full.anonymous_reserved_bytes ||
+        released.anonymous_committed_bytes + length != full.anonymous_committed_bytes ||
+        !restate(address) ||
+        sdk::vm_change(vm_operation::unmap, filler, 2 * u64{slots} * vm_page_size) != 0) {
+        return false;
+    }
+    sdk::print("D1_NATIVE_LARGE_UNMAP_OK pages=");
+    sdk::decimal(length / vm_page_size);
+    sdk::print(" full_fragments=");
+    sdk::decimal(full.anonymous_used);
+    sdk::print("\n");
+    return true;
+}
 }
 
 extern "C" int xos_user_main(const startup_info*) {
@@ -119,10 +169,11 @@ extern "C" int xos_user_main(const startup_info*) {
     if (files.seek(handle, 0, file::seek_current) != 73 || files.close(handle) != 0) {
         return fail("reader cursor and close");
     }
-    for (u32 index = 0; index < 2; ++index) {
-        if (!execute(biases[index]) || release_image(images[index]) != 0 ||
-            images[index].bytes != 0 || !restate(biases[index])) { return fail("execute and release"); }
-    }
+    if (!execute(biases[0]) || !execute(biases[1])) { return fail("execute"); }
+    if (!release_with_full_fragments(images[0])) { return fail("large full-table release"); }
+    const auto* second_image_data = reinterpret_cast<volatile const u64*>(biases[1] + relocated_data);
+    if (*second_image_data != 0x4c8d || release_image(images[1]) != 0 ||
+        images[1].bytes != 0 || !restate(biases[1])) { return fail("second image release"); }
     sdk::print("D1_NATIVE_MAP_OK pin=verified offset=preserved bss=zero rollback=complete\n");
     return 0;
 }

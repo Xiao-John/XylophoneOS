@@ -167,6 +167,9 @@ sys67 operation 6 为显式 VMA capacity 查询；64-byte v1 request 保持，ad
 返回实际分类限额、片段用量及逻辑保留/提交字节；旧 op0 仍返回0，旧内核拒绝 op6。
 native `vm_capacity` / glibc `<xos/vm.h>` 使用同一布局与原生错误域。完整权限、COW
 输出原子性与字段表见 [VMA 契约](virtual_memory_areas.md#explicit-capacity-query-sys67-operation-6)。
+F22 扩大 operation 5 `unmap` 的一次释放范围，沿用现有请求、错误和授权。
+`maximum_page_batch` 仍为 commit、protect 与 decommit 的范围页数上限。
+unmap 按单进程页上限处理映射叶项，仍执行 grant、pin、所有权及片段预检。
 
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)

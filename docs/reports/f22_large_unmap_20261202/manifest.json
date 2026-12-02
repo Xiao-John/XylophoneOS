@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "native_d1_guest_serial.log.gz": "caa097f5f521540e99416047ec2b4c3320f53668f86a031afb60811a49de4cb1",
+    "native_d1_paths_normalized.json": "8e1d26c2b14bcaccfef6a50601291e2df2ca7b9314c3c1fe3b5ff844ffd4e591",
+    "old_limit_guest_serial.log.gz": "75b3cf33619dad5b2b48b8af309525b064344b0f93c8edfc416ef4ba0935410f",
+    "old_limit_paths_normalized.json": "6ca631763b5a94ef7fc5ea141887ef8c0efc033733c218e4751db82f95c49438",
+    "private_vm2_guest_serial.log.gz": "275c8314ebd5817e77bdef45006f7aee60d83a9542dffab398726e3b1ae30db4",
+    "private_vm2_paths_normalized.json": "e2740cab52c771ed1c4f37975dfb6256d4506c420d33c5aa75bd09d9804acc4d"
+  }
+}

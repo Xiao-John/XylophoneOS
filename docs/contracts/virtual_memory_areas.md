@@ -99,7 +99,7 @@ arguments remain zero. No old reserved bit/field acquires a hidden meaning.
 | 24 | u64 page_size | 4096 |
 | 32 | u64 arena_begin, arena_end | Anonymous compatibility window |
 | 48 | u64 maximum_reservation, maximum_reserved | 4 TiB per reservation, 8 TiB total anonymous virtual ownership |
-| 64 | u64 maximum_alignment, maximum_page_batch | 1 TiB alignment, 4096 pages per bounded page operation |
+| 64 | u64 maximum_alignment, maximum_page_batch | 1 TiB alignment, 4096 pages per commit, protect or decommit |
 | 80 | u64 anonymous_reserved_bytes, anonymous_committed_bytes | Actual anonymous bounds/backing state from the map |
 | 96 | u64 other_reserved_bytes, other_committed_bytes | Corresponding sums across other mapping classes |
 | 112 | u64 map_storage_bytes, reserved | Size of the production map object; reserved is zero |
@@ -144,11 +144,13 @@ retains reservation ownership.
 Decommit and unmap keep their progress cursor in the already allocated process
 record and can release pages at zero free physical pages. Preparation validates
 the range, pins and fragment capacity, and counts the leaf mappings. Unmap
-skips empty page-table branches and retains its 4096-mapped-page limit, including
-hidden backing. Publication rescans the validated range in bounded batches and
-updates only the affected live anonymous intervals after removing the leaves.
-Each process has its own cursor, so concurrent releases can take turns through
-the existing continuation scheduler.
+skips empty page-table branches and supports up to the existing 65,536-page
+process limit in one operation, including hidden backing. Publication rescans
+the validated range in bounded batches and updates only the affected live
+anonymous intervals after removing the leaves. Each process has its own cursor,
+so concurrent releases can take turns through the existing continuation
+scheduler. The native loader and glibc rtld retain their batched decommit
+fallback for kernels with the earlier 4096-mapped-page unmap limit.
 
 Commit and protect preflight the affected anonymous interval using the existing
 transient VMA scratch space. Their continuation retains staged physical data

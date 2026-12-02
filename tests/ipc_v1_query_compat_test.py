@@ -79,7 +79,6 @@ def write_headers(directory):
 def kernel_source(source):
     signatures = (
         "void copy_bytes(void* destination, const void* source, u64 length) {",
-        "void copy_from_user(void* destination, u64 source, u64 length) {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {",
     )
@@ -101,6 +100,9 @@ void expire_waiters() {}
 void commit_user_output() {}
 bool user_range_ok(u64 address,u64 length,bool) {
     return address!=0 && length==sizeof(ipc_v1_feature_query);
+}
+void copy_from_user(void* destination, u64 address, u64 length) {
+    __builtin_memcpy(destination, reinterpret_cast<const void*>(address), length);
 }
 """ + helpers + query + r"""
     return nullptr;

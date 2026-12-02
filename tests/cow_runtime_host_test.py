@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run the real allocator, page tables and copyout transaction without ring 0.
 
-Only CR3 reads and TLB instructions are replaced. The real allocator owns a
-fixed host mapping for its physical identity window; all COW/fork/protection/
+CR3 reads, TLB instructions and the RAM direct-map boundary are replaced.
+The real allocator owns a fixed host mapping; all COW/fork/protection/
 reference-count algorithms are compiled unchanged from the kernel sources.
 This does not qualify interrupt entry, hardware TLBs, or a guest boot.
 """
@@ -31,6 +31,10 @@ def main():
         ("void flush_tlb() {", "void flush_tlb() {}"),
         ("void invalidate(u64 virtual_address) {",
          "void invalidate(u64 virtual_address) { (void)virtual_address; ++host_invalidations; }"),
+        ("void* physical_pointer(u64 physical) {",
+         "void* physical_pointer(u64 physical) { return reinterpret_cast<void*>(physical); }"),
+        ("u64 physical_address(const void* pointer) {",
+         "u64 physical_address(const void* pointer) { return reinterpret_cast<u64>(pointer); }"),
     )
     for signature, replacement in replacements:
         source = replace_definition(source, signature, replacement)

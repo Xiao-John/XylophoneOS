@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Exercise real kernel copyout consumers against real COW page tables.
+"""Exercise real kernel copies with COW and demand-zero user pages.
 
 CR3/TLB operations map a private host memfd into the selected user VA; the
 direct-map conversion uses that fixture's identity-mapped physical window. The real
@@ -28,6 +28,11 @@ def main():
         "char state_label(const process_record& task) {",
         "u32 tasklist_line(char (&buffer)[128], const process_record& task) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
+        "vma::area demand_zero_area(const process_record& owner, u64 address) {",
+        "bool demand_zero_access(const process_record& owner, u64 address, bool write) {",
+        "bool demand_zero_writable(void* context, u64 address) {",
+        "bool reserve_demand_zero_page(void* context) {",
+        "void settle_demand_zero_pages(void* context, u32 count, bool publish) {",
         "void copy_from_user(void* destination, u64 source, u64 length) {",
         "void commit_user_output() {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
@@ -41,6 +46,7 @@ def main():
         "endpoint_record* endpoint_for(u64 handle) {",
         "i64 ipc_recv(u64 handle, u64 address, u64 length) {",
         "i64 pipe_read_from(u32 pipe_index, u64 address, u64 length) {",
+        "i64 pipe_write_to(u32 pipe_index, u64 address, u64 length, bool atomic = false) {",
         "i64 stdio_read(process_record* task, u32 fd, u64 address, u64 length,\n"
         "               bool console_empty_is_error) {",
         "void* syscall_entry(interrupt_frame* frame) {",

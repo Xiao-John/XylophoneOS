@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/file_client.hpp>
-#include <xos/thread_abi.hpp>
+#include <xos/thread_core.hpp>
 #include <xos/vm.hpp>
 
 namespace {
@@ -219,6 +219,58 @@ i64 now() {
     return result;
 }
 
+extern "C" [[noreturn]] void demand_wait_worker(u32* target) {
+    const i64 result = thread::wait(target, 0);
+    const i64 begun = sdk::syscall(sys_thread_begin_exit);
+    (void)sdk::syscall(sys_thread_exit, static_cast<u64>(begun < 0 ? begun : result));
+    for (;;) __asm__ volatile("ud2");
+}
+
+extern "C" void demand_wait_enter();
+__asm__(".text\n.globl demand_wait_enter\ndemand_wait_enter:\n"
+        "cld\nxor %ebp,%ebp\nand $-16,%rsp\ncall demand_wait_worker\nud2\n");
+
+void pinned_wait_word() {
+    expect(thread::enable(), 0, "wait_thread_profile");
+    const auto initial = sample();
+    reserve(base, 1);
+    activate(base, 1);
+    auto* target = reinterpret_cast<u32*>(base);
+    expect(thread::wait(target, 1, static_cast<u64>(now() + 1'000'000'000)),
+           thread_value_changed, "compare_untouched_zero");
+    same_pages(initial, "changed_value_does_not_materialize");
+
+    thread_prepare_request prepare{{thread_abi_version, sizeof(prepare), 0}, thread_stack_min, 16, 0};
+    thread_reservation worker{};
+    expect(sdk::syscall(sys_thread_prepare, reinterpret_cast<u64>(&prepare), reinterpret_cast<u64>(&worker)),
+           0, "wait_worker_prepare");
+    const auto before_wait = sample();
+    thread_start_request start{{thread_abi_version, sizeof(start), 0}, worker.tid,
+        reinterpret_cast<u64>(&demand_wait_enter), base, worker.stack_top, worker.tls_begin};
+    expect(sdk::syscall(sys_thread_start, reinterpret_cast<u64>(&start)), 0, "wait_worker_start");
+
+    // A ready worker does not prove pinning. Wait for the kernel's blocked
+    // thread count before testing the page from the same process.
+    const i64 deadline = now() + 2'000'000'000;
+    auto blocked = sample();
+    while (!blocked.waiting && now() < deadline) {
+        sdk::yield();
+        blocked = sample();
+    }
+    expect(blocked.waiting, 1, "worker_blocked_in_wait_word");
+    expect(blocked.process_user_pages, before_wait.process_user_pages + 1, "wait_materializes_before_blocking");
+    expect(vm(vm_operation::decommit, base, 1), vm_error_busy, "wait_pin_blocks_decommit");
+    expect(vm(vm_operation::protect, base, 1, vm_protection::read), vm_error_busy, "wait_pin_blocks_write_revoke");
+    expect(thread::wake(target), 1, "wake_exact_waiter");
+    u64 result = ~u64{0};
+    expect(thread::join(worker.tid, result), 0, "wait_worker_join");
+    need(result == 0, "wait_worker_returned_wake");
+    expect(vm(vm_operation::decommit, base, 1), 0, "wake_releases_page_pin");
+    expect(vm(vm_operation::unmap, base, 1), 0, "unmap_wait_word");
+    same_pages(initial, "wait_word_reclaims_data_and_worker_pages");
+    sdk::print("F22_DEMAND_WAIT_WORD_OK\n");
+}
+
 void fork_isolation() {
     reserve(base, 2);
     activate(base, 2);
@@ -286,6 +338,7 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     const char* mode = argv[1];
     if (sdk::equal(mode, "basic")) basic();
     else if (sdk::equal(mode, "budget")) tree_budget();
+    else if (sdk::equal(mode, "wait_word")) pinned_wait_word();
     else if (sdk::equal(mode, "fork")) fork_isolation();
     else if (sdk::equal(mode, "fault_read_only")) write_readonly();
     else if (sdk::equal(mode, "fault_nx")) execute_nx();

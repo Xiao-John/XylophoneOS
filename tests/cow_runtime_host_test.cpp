@@ -8,6 +8,12 @@
 #include <cstdio>
 
 xos::u64 host_active_cr3, host_invalidations;
+extern "C" {
+xos::u8 kernel_start[1];
+#if defined(__APPLE__)
+xos::u8 data_start[1];
+#endif
+}
 namespace xos::arch { [[noreturn]] void halt() { std::abort(); } }
 namespace {
 using namespace xos;

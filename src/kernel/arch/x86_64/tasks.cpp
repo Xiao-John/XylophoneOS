@@ -2369,6 +2369,7 @@ vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
     auto& owner = *static_cast<process_record*>(opaque);
     auto& tx = owner.vm_release;
     const bool unmap = tx.operation == static_cast<u32>(vm_operation::unmap);
+    const u32 page_limit = unmap ? process_max_pages : anonymous_vm::max_page_batch;
     auto& regions = vm1_probe_regions[slot_index(tasks, &owner)];
 
     if (phase == vm_phase::preparing) {
@@ -2384,7 +2385,7 @@ vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
                 result = vm_error_busy;
                 return vm_step::failed;
             }
-            if (tx.remaining_pages == anonymous_vm::max_page_batch) {
+            if (tx.remaining_pages == page_limit) {
                 result = vm2_pressure(owner, tx.operation, "transaction_limit", memory_status().free_pages);
                 return vm_step::failed;
             }

@@ -110,6 +110,8 @@ def run(guest, report, port, nonce):
             'Net2 session/connection limit mismatch')
     require_delta(idle, network_sample, 'ipc', 'grants', 8)
     require_delta(idle, network_sample, 'ipc', 'mappings', 16)
+    report['checks'].append({'stage': 'network_admission', 'processes': 8, 'udp_connections': 8,
+                             'readiness_grants': 8, 'mappings': 16})
 
     start = len(guest.output); files = spawn(guest, PROGRAM, ['files_hold'])
     require(receipt_from(guest, 'COMBINED_FILES_READY', start) == (files, 288), 'Files capacity mismatch')
@@ -117,6 +119,8 @@ def run(guest, report, port, nonce):
     require_delta(network_sample, with_files, 'files', 'handles', 288)
     require_delta(network_sample, with_files, 'files', 'descriptions', 288)
     require(with_files['files']['pinned'] == network_sample['files']['pinned'] + 1, 'Files pin mismatch')
+    report['checks'].append({'stage': 'files_admission', 'session_handles': 288,
+                             'normal_handles': 287, 'pins': 1, 'extra_open': 'full', 'outputs_preserved': True})
 
     start = len(guest.output); ipc = spawn(guest, PROGRAM, ['ipc_hold'])
     require(receipt_from(guest, 'COMBINED_IPC_READY', start) == (ipc, 8), 'IPC worker missing')
@@ -134,12 +138,16 @@ def run(guest, report, port, nonce):
         require(receipt_from(guest, 'COMBINED_PIPE_READY', start) == (pid, 8), 'pipe holder missing')
         pipes.append(pid)
     require(len(set(pipes)) == 8, 'pipe holders must be distinct')
+    report['checks'].append({'stage': 'pipe_admission', 'holders': 8, 'pipes_per_holder': 8,
+                             'total_held': 64, 'basis': 'successful allocations reported by each holder'})
     loaded = capture(guest, report, 'all_resources_held')
     require(used(loaded, 'ipc', 'grants') == 16 and used(loaded, 'net2', 'connections') == 8,
             'independent workloads did not stay held')
     run_sync(guest, 'pipe_full', 'COMBINED_PIPE_PROBE', 0)
     run_sync(guest, 'grant_full', 'COMBINED_GRANT_PROBE', 0)
     run_sync(guest, 'files_peer', 'COMBINED_FILES_PEER', 1)
+    report['checks'].append({'stage': 'full_pool_rejections', 'pipe': 'resources', 'grant': 'resources',
+                             'independent_files_read': 'passed', 'outputs_preserved': True})
 
     start = len(guest.output); create_gate(guest, '/p_test')
     wait_markers(guest, 'COMBINED_PIPE_PROGRESS', start, pipes)
@@ -147,6 +155,8 @@ def run(guest, report, port, nonce):
     require(receipt_from(guest, 'COMBINED_IPC_PROGRESS', start) == (ipc, 1), 'IPC signal did not progress')
     start = len(guest.output); create_gate(guest, '/n_test')
     wait_markers(guest, 'COMBINED_NET_PROGRESS', start, [pid for pid, _ in network])
+    report['checks'].append({'stage': 'independent_progress', 'pipe_roundtrips': 8,
+                             'ipc_notification_bits': 1, 'udp_echoes': 8})
     capture(guest, report, 'independent_progress_under_pressure')
 
     start = len(guest.output); create_gate(guest, '/i_one')
@@ -158,6 +168,8 @@ def run(guest, report, port, nonce):
     run_sync(guest, 'pipe_free', 'COMBINED_PIPE_PROBE', 1)
     start = len(guest.output); create_gate(guest, '/f_one')
     require(receipt_from(guest, 'COMBINED_FILES_REUSED', start) == (files, 288), 'Files slot reuse failed')
+    report['checks'].append({'stage': 'credits_reused', 'grant': 'passed', 'pipe': 'passed',
+                             'files': 'passed', 'old_files_token': 'rejected'})
     capture(guest, report, 'credits_reused')
 
     create_gate(guest, '/i_end'); wait_for(guest, ipc, 'exited')
@@ -196,7 +208,7 @@ def main():
     args = parser.parse_args()
     system, output = args.system.resolve(strict=True), args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'failed', 'samples': [], 'scope': '1 vCPU native, simultaneous bounded workloads',
+    report = {'status': 'failed', 'samples': [], 'checks': [], 'scope': '1 vCPU native, simultaneous bounded workloads',
               'ecs_reference': {'vcpu': 4, 'memory_gib': 8, 'disk_gib': 40, 'qualification': 'not_run'},
               'not_run': ['SMP', 'running WeChat', 'ECS mixed workload', 'Net2 crash recovery', 'long duration'],
               'sample_basis': 'sequential samples; no continuous global peak'}

@@ -7,8 +7,12 @@
 物理地址。VM2 双轮客体用现有 supervisor trace 区分进程树配额和真实物理
 耗尽。额度拒绝时仍有 63920 个全局空闲页。64 MiB 物理组在分配点观测到零，
 回滚恢复到 512 页，独立进程在压力期间继续取样，收缩堆后原工作者重试成功。
-原有匿名释放在零页时需要连续事务工作区，已实测复现。
-[内存压力验收](work_log/7c35df8a_f21_vm_pressure.md)
+原有匿名释放在零页时需要连续事务工作区，已实测复现。[内存压力验收](work_log/7c35df8a_f21_vm_pressure.md)
+
+匿名 `decommit` 与 `unmap` 使用进程内游标。两个 64 页场景均从零空闲页恢复到
+64 页，独立进程在零页时仍能取样，提交零填充和相邻页保留均通过。物理分配点以
+零页作硬压力边界，连续工作区失败单列。客体整机 ECS 峰值仍待采样。
+[零页回收验收](work_log/94fb687d_f21_vm_release.md)
 
 ## F20 · 资源容量与只读观测
 
@@ -30,8 +34,8 @@ IPC 工作者退出后通知、等待集、grant、映射和占用页面精确�
 
 本机 QEMU 使用 1 vCPU、512 MiB RAM 和 512 MiB 工作盘。4 vCPU、8 GiB、
 40 GiB 是用户的 ECS 参考档，实际 ECS 联合验收与 Ubuntu 22.04 上的
-gnome-wechat 资源采样仍待运行。后续按 [底座路线](plans/foundation_expansion.md)
-推进 F21 的物理内存与压力管理，以及 F23 的对象容量。
+gnome-wechat 资源采样仍待运行。后续依 [底座路线](plans/foundation_expansion.md)
+推进 F22 的 VMA 与文件按需映射，再处理 F23 的对象容量。
 [重现和两次运行证据](work_log/39d20ab8_f20_combined_resources.md)
 
 ## F01–F09 · 独立 PR 补齐与组合验收
@@ -417,7 +421,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F21 VM2 内存压力 | 零空闲页下的匿名 `decommit` 和 `unmap`，保留保护、取消与回收顺序。沿用 sys67/sys87。 |
+| F22 虚拟内存与文件映射 | 盘点现有 VMA、COW、文件身份、pin 与截断生命周期，再交付可独立验收的切片。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

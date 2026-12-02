@@ -108,6 +108,14 @@ caller still gets the existing sys67 resource error.
   failures with available pages have distinct `injected_data` / `injected_table`
   labels.
 
+The current hard physical-pressure boundary is zero allocatable pages at the
+allocation site. Anonymous `decommit` and `unmap` use a cursor in the existing
+process record, with no temporary physical workspace. Explicit heap shrink and
+process teardown also return pages under pressure. Recovery uses those existing
+owners and does not select a victim or set aside a pool of general-purpose pages.
+Contiguous allocation pressure is diagnosed separately. A soft watermark for
+cache eviction needs an actual reclaimable cache and a measured working set.
+
 ## Verification
 
 `tests/firmware_memory_map_guest.py` executes the shared production real-mode

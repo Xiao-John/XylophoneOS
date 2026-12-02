@@ -253,17 +253,31 @@ bool pin_read(void* context, u64 offset, u8* destination, u32 length) {
     pin.native_error = deadline_now(pin.deadline, now);
     if (pin.native_error) return false;
     if (!pin.client->set_deadline(pin.deadline)) { pin.native_error = process_error_invalid; return false; }
+    const auto read_from_files = [&](u64 at, u8* output, u32 count) {
+        note_operation(controller_operation::read, pin.handle, pin.deadline);
+        return pin.client->read_at(pin.handle, output, count, at);
+    };
+    constexpr i64 read_error = static_cast<i64>(file::status::io);
+    if (length == file::response_data_size) {
+        // Authenticate full wire payloads without repeatedly reading an
+        // entire aligned page. Reuse the scratch and publish only on success.
+        static_assert(file::response_data_size <= loader::aligned_page_bytes);
+        pin.cache_length = 0;
+        pin.native_error = loader::read_chunks(pin.size, offset, pin.cache, length,
+            file::response_data_size, read_from_files, read_error);
+        if (!pin.native_error) pin.native_error = deadline_now(pin.deadline, now);
+        if (pin.native_error) return false;
+        __builtin_memcpy(destination, pin.cache, length);
+        return true;
+    }
     while (length) {
         if (!pin.cache_length || offset < pin.cache_begin || offset - pin.cache_begin >= pin.cache_length) {
             pin.cache_begin = static_cast<u32>(offset - offset % loader::aligned_page_bytes);
             pin.cache_length = 0;
             const i64 valid = loader::read_aligned_page(pin.size, pin.cache_begin, pin.cache,
-                file::response_data_size, [&](u64 at, u8* output, u32 count) {
-                    note_operation(controller_operation::read, pin.handle, pin.deadline);
-                    return pin.client->read_at(pin.handle, output, count, at);
-                }, static_cast<i64>(file::status::invalid), static_cast<i64>(file::status::io));
+                file::response_data_size, read_from_files, static_cast<i64>(file::status::invalid), read_error);
             if (valid <= 0) {
-                pin.native_error = valid < 0 ? valid : static_cast<i64>(file::status::io);
+                pin.native_error = valid < 0 ? valid : read_error;
                 return false;
             }
             pin.cache_length = static_cast<u32>(valid);

@@ -44,6 +44,8 @@ struct snapshot {
     u32 description_limit;
     u32 object_limit;
     u32 cleanup_pending;
+    u32 closing_descriptions;
+    u32 pinned_objects;
     u32 staging_active;
     u32 identity_entries;
     u32 identities_issued;

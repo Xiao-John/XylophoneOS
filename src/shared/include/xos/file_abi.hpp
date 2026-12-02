@@ -39,6 +39,7 @@ enum class op : u16 {
     read_at = 30, // handle + absolute offset; never changes the open-description position.
     write_at = 31, // explicit offset, including O_APPEND; preserves the shared position.
     remove_directory = 32, // remove an empty directory without accepting a regular file.
+    resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -97,6 +98,21 @@ struct [[gnu::packed]] response {
     char name[max_name];
     u8 data[response_data_size];
 };
+
+inline constexpr u32 resource_snapshot_version = 1;
+inline constexpr u32 resource_volume_valid = 1u << 0;
+inline constexpr u32 resource_volume_mounted = 1u << 1;
+inline constexpr u32 resource_recovery_failed = 1u << 2;
+
+struct resource_snapshot {
+    struct occupancy { u32 used, capacity; };
+    u32 version, size;
+    u64 sampled_at_ns;
+    occupancy sessions, handles, descriptions, objects;
+    u32 closing_descriptions, pinned_objects, flags, reserved;
+    u64 volume_total_bytes, volume_free_bytes;
+};
+static_assert(sizeof(resource_snapshot) == 80);
 
 // list records are [u16 name_bytes, u8 attributes, u32 size, name_bytes].
 // attributes bit 0 marks directories. The response value is the next raw entry

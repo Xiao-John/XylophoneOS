@@ -9,9 +9,7 @@
 #include "diskio.h"
 #include "block_backend.hpp"
 #include "files_resource_observation.hpp"
-#if XOS_FILES_UNCERTAIN_PROBE
 #include <xos/thread_abi.hpp>
-#endif
 #if XOS_FILES_UNCERTAIN_PROBE
 #include "files_uncertain_probe.hpp"
 #endif
@@ -86,6 +84,7 @@ struct client_session {
 FATFS fs;
 bool mounted;
 bool recovery_failed;
+ipc_channel resource_bootstrap_channel;
 u64 maintenance_writer;
 client_session sessions[max_sessions];
 u32 generations[max_sessions];
@@ -135,7 +134,7 @@ status resource_full(resources::exhaustion reason) {
     return status::full;
 }
 
-[[maybe_unused]] resources::snapshot observe_file_resources(resources::usage& sampled_peak) {
+resources::snapshot observe_file_resources(resources::usage& sampled_peak) {
     resources::snapshot sample{};
     sample.session_limit = max_sessions;
     sample.handles_per_session = max_open;
@@ -151,9 +150,15 @@ status resource_full(resources::exhaustion reason) {
         sample.used.handles += handles;
         if (handles > sample.used.busiest_session) { sample.used.busiest_session = handles; }
     }
+    bool pinned[max_file_objects]{};
     for (const auto& entry : descriptions) {
-        if (entry.used) { ++sample.used.descriptions; }
+        if (!entry.used) continue;
+        ++sample.used.descriptions;
+        if (entry.references == 0) ++sample.closing_descriptions;
+        if ((entry.flags & open_pin) && entry.object != 0) pinned[entry.object - 1] = true;
     }
+    for (const bool has_pin : pinned)
+        if (has_pin) ++sample.pinned_objects;
     for (const auto& entry : file_objects) {
         if (!entry.used) { continue; }
         ++sample.used.objects;
@@ -1445,6 +1450,54 @@ status replace_namespace(const char* source, const char* target, const FILINFO& 
     return status::ok;
 }
 
+void resource_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const u8 byte : in.data) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) {
+        reply(out, in, status::io);
+        return;
+    }
+    resources::usage unused_peak{};
+    const auto resources = observe_file_resources(unused_peak);
+    resource_snapshot snapshot{
+        resource_snapshot_version, sizeof(resource_snapshot), static_cast<u64>(clock),
+        {resources.used.sessions, resources.session_limit},
+        {resources.used.handles, resources.session_limit * resources.handles_per_session},
+        {resources.used.descriptions, resources.description_limit},
+        {resources.used.objects, resources.object_limit},
+        resources.closing_descriptions, resources.pinned_objects, 0, 0, 0, 0,
+    };
+    if (mounted) snapshot.flags |= resource_volume_mounted;
+    if (recovery_failed) snapshot.flags |= resource_recovery_failed;
+    if (resources.volume.free_known) {
+        snapshot.flags |= resource_volume_valid;
+        snapshot.volume_total_bytes = resources.volume.total_bytes;
+        snapshot.volume_free_bytes = resources.volume.free_bytes;
+    }
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1470,6 +1523,10 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
     }
 #endif
+    if (operation == op::resource_snapshot) {
+        resource_snapshot_reply(in, out, session);
+        return;
+    }
     if (operation == op::ping) {
         reply(out, in, mounted && !recovery_failed ? status::ok : status::io);
         return;
@@ -2328,6 +2385,8 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         recovery_failed = true;
     }
 #endif
+    if (sdk::ipc_handles(resource_bootstrap_channel.send, resource_bootstrap_channel.receive) != 0)
+        resource_bootstrap_channel = {};
     const u64 own_pid = sdk::pid();
 #if XOS_FILES_UNCERTAIN_PROBE
     resources::usage resource_peak{};

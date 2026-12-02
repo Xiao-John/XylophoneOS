@@ -25,6 +25,9 @@ public:
         return true;
     }
     i64 ping();
+    // Returns the aggregate only on an authenticated bootstrap Files session.
+    // Service, transport, and malformed-reply failures leave output unchanged.
+    i64 query_resources(resource_snapshot& output);
     i64 list(entry* entries, u32 capacity, u32& count);
     i64 list(const char* path, entry* entries, u32 capacity, u32& count, u32& cursor);
     i64 list(u32 directory_handle, entry* entries, u32 capacity, u32& count, u32& cursor);

@@ -197,7 +197,7 @@ claimed必须位于对应reserved段，不能与现有接口或其他认领重�
 
 | 命名空间 | 当前分配/版本 | 下一项登记责任 |
 |---|---|---|
-| files op | wire v2、op1–32；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；下一操作从33协调登记 |
+| files op | wire v2、op1–33；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)；下一操作从34协调登记 |
 | display action / operation | v1控制action0–9、request operation1–6 | 显示负责人；Qt通过用户态display_client接入，不另造同名内核接口 |
 | startup/exec | startup1/2/3、.xos.exec/v3身份标记；试行 startup2 flag bit16 与 reserved 承载 terminal send handle，仅限只读 `.xos.tty` v1 opt-in | loader/SDK负责人，升级须说明旧二进制准入/拒绝与迁移；glibc 终端接收 v2/v3 的受限客体资格见 [e6b8c410](../work_log/e6b8c410_glibc_terminal.md)，出站继承单独推进 |
 | glibc terminal | 既有 startup kind5 正式命名为 terminal；CRT capability bit1；libc 本地 TCGETS/TCSETS/TCSETSW/TCSETSF=0x5401–0x5404，FIONCLEX/FIOCLEX=0x5450/0x5451 | [glibc_terminal_v1](glibc_terminal_v1.md)；复用 native terminal v2，glibc termios 逐字段转换，实际资格按独立工作日志 |
@@ -480,7 +480,7 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 
 | 接口 | 责任与传输 | 授权及兼容 |
 |---|---|---|
-| Files wire v2 operation **33** `resource_snapshot` | Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
+| Files wire v2 operation **33** `resource_snapshot` | **allocated**。Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
 | sys88 action **27** `resource_snapshot`（allocated） | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
 | Mobius owner control operation **6** `resource_snapshot` | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
 

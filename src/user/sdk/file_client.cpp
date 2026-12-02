@@ -184,6 +184,42 @@ i64 client::ping() {
     return call(op::ping);
 }
 
+i64 client::query_resources(resource_snapshot& output) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = request{};
+    const i64 result = call(op::resource_snapshot);
+    if (result != 0) return result;
+    if (response_.length != sizeof(resource_snapshot) || response_.handle || response_.flags ||
+        response_.reserved || response_.value || response_.name_length) return status_value(status::io);
+    for (const char byte : response_.name)
+        if (byte != 0) return status_value(status::io);
+    for (u32 i = sizeof(resource_snapshot); i < sizeof(response_.data); ++i)
+        if (response_.data[i] != 0) return status_value(status::io);
+
+    resource_snapshot sample{};
+    __builtin_memcpy(&sample, response_.data, sizeof(sample));
+    const auto valid = [](resource_snapshot::occupancy pool) {
+        return pool.capacity != 0 && pool.used <= pool.capacity;
+    };
+    constexpr u32 known_flags = resource_volume_valid | resource_volume_mounted | resource_recovery_failed;
+    if (sample.version != resource_snapshot_version || sample.size != sizeof(sample) ||
+        sample.reserved || (sample.flags & ~known_flags) ||
+        !valid(sample.sessions) || !valid(sample.handles) || !valid(sample.descriptions) ||
+        !valid(sample.objects) || sample.closing_descriptions > sample.descriptions.used ||
+        sample.pinned_objects > sample.objects.used) return status_value(status::io);
+
+    if (sample.flags & resource_volume_valid) {
+        if (!(sample.flags & resource_volume_mounted) || (sample.flags & resource_recovery_failed) ||
+            sample.volume_total_bytes == 0 || sample.volume_free_bytes > sample.volume_total_bytes)
+            return status_value(status::io);
+    } else if (sample.volume_total_bytes || sample.volume_free_bytes) {
+        return status_value(status::io);
+    }
+    output = sample;
+    return 0;
+}
+
 i64 client::list(const char* path, entry* entries, u32 capacity, u32& count, u32& cursor) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;

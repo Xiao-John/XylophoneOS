@@ -377,6 +377,46 @@ void connection_quotas() {
     (void)env.open(controller); (void)env.open(controller);
     env.core.shutdown(); expect(env.core.connection_count() == 0 && env.core.session_count() == 0, "shutdown releases service resources");
 }
+void resource_observation_lifecycle() {
+    environment env;
+    const auto controller = env.attach(environment::controller);
+    const auto expect_usage = [&](u32 sessions, u32 connections) {
+        const auto reply = env.request(controller, operation::information);
+        expect(!reply.result && !reply.flags && !reply.object && reply.length == sizeof(information),
+               "valid resource information envelope");
+        information sample{};
+        std::memcpy(&sample, reply.data, sizeof(sample));
+        expect(sample.sessions == sessions && sample.connections == connections, "sample reflects live occupancy");
+        expect(sample.max_sessions == client_sessions && sample.max_connections == connection_limit &&
+               sample.max_payload == payload_bytes && sample.max_per_session == connections_per_session &&
+               !sample.udp_dropped && !sample.reserved, "bound wire ceilings and no synthetic drops");
+    };
+    expect_usage(1, 0);
+    u32 owners[client_sessions]{};
+    for (u32 i = 0; i < client_sessions; ++i) {
+        owners[i] = env.attach(101 + i);
+        (void)env.open(owners[i]);
+        (void)env.open(owners[i]);
+    }
+    expect_usage(session_limit, connection_limit);
+    expect(env.core.attach(105, env.peer.now) == resources, "application admission full at sampled ceiling");
+    auto input = env.input(controller, operation::open);
+    input.address = permitted_address; input.port = 9000; input.transport = protocol::udp;
+    expect(env.dispatch(controller, input).result == resources, "connection admission full at sampled ceiling");
+    expect_usage(session_limit, connection_limit);
+    expect(!env.request(controller, operation::revoke_peer, 101).result, "revoke full application's slot");
+    expect_usage(session_limit - 1, connection_limit - connections_per_session);
+    const auto replacement = env.attach(105);
+    expect(replacement == owners[0], "replacement uses reclaimed session slot");
+    const auto handle = env.open(replacement);
+    expect_usage(session_limit, connection_limit - connections_per_session + 1);
+    expect(!env.request(replacement, operation::cancel, handle).result, "cancel releases counted handle");
+    for (u32 i = 0; i < client_sessions; ++i) env.core.detach(owners[i]);
+    expect_usage(1, 0);
+    env.core.shutdown();
+    const auto retired = env.core.resource_information();
+    expect(!retired.sessions && !retired.connections, "service shutdown releases all admission slots and handles");
+}
 void revoke_policy() {
     environment env; const u32 owner = env.attach(), controller = env.attach(environment::controller);
     (void)env.open(owner); (void)env.open(owner);
@@ -844,7 +884,8 @@ const test_case cases[] = {
     {"admission_and_stop", admission_and_stop}, {"framing_and_replay", framing_and_replay},
     {"address_policy", address_policy}, {"object_isolation", object_isolation},
     {"trusted_egress_policy", trusted_egress_policy}, {"invalid_egress_fails_closed", invalid_egress_fails_closed},
-    {"connection_quotas", connection_quotas}, {"revoke_policy", revoke_policy},
+    {"connection_quotas", connection_quotas}, {"resource_observation_lifecycle", resource_observation_lifecycle},
+    {"revoke_policy", revoke_policy},
     {"deadlines_and_idle", deadlines_and_idle}, {"tcp_echo_and_eof", tcp_echo_and_eof},
     {"socket_capabilities_and_isolation", socket_capabilities_and_isolation},
     {"readiness_page_and_read_shutdown", readiness_page_and_read_shutdown},

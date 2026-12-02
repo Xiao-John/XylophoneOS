@@ -71,6 +71,13 @@ def main():
         match = re.search(rb'\[net-info\] sessions=(\d+) connections=(\d+) udp_dropped=(\d+)', output)
         if not match or tuple(map(int, match.groups()[:2])) != (expected_sessions, expected_connections):
             raise AssertionError('service budget mismatch: ' + repr(output))
+        sample = re.search(rb'\[net-resources\] sessions_used=(\d+) session_capacity=(\d+)'
+                           rb' application_session_capacity=(\d+) connections_used=(\d+) connection_capacity=(\d+)'
+                           rb' connections_per_session=(\d+) payload_bytes=(\d+) receive_drops=(\d+)\r?\n',
+                           output)
+        if not sample or tuple(map(int, sample.groups())) != (
+                expected_sessions, 5, 4, expected_connections, 8, 2, 1024, int(match[3])):
+            raise AssertionError('typed service usage mismatch: ' + repr(output))
 
     def start_service():
         start = len(guest.output)

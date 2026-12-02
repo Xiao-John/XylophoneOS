@@ -140,3 +140,34 @@ The matching P1-G ordinary and threading SDK qualification is recorded in the
 [2026-11-28 report](../reports/p1_g_multiwindow_20261128/README.md). Its source,
 runtime and image bindings delimit that result; it does not upgrade unrelated
 SDK producer receipts or earlier single-surface evidence.
+
+## Producer-local F20 resource observation
+
+The serialized server loop may read [window-service resources](../../src/user/interactium/service.hpp)
+and [admission resources](../../src/user/interactium/admission.hpp). Each accessor
+returns bounded aggregate values without modifying the producer or reserving
+capacity. Sample after revocation processing when interpreting the two sources
+together.
+
+| Observation | Meaning |
+|---|---|
+| Desktop and application grants | Occupied role-specific rows and their limits. Attached grants include a bound peer awaiting hello or draining disconnect while its grant remains valid. |
+| Sessions | Window-protocol sessions that completed hello, with the session table limit. |
+| Windows | Active window records, the record-table limit and the per-session quota. Hidden windows still count. |
+| Drawable surfaces | Occupied pixel-buffer pairs and their pool limit. A service instance without a drawable pool has zero drawable capacity. |
+| Input | Ring entries including queued resyncs, the ring limit, and accumulated input loss still awaiting a resync. Loss already represented in a queued resync falls outside the pending value. |
+
+Pressure counters saturate and have the lifetime of their producer instance.
+Grant counters record desktop or application quota rejection. The session
+counter records an otherwise valid owner reaching a full session table. Window
+and drawable counters distinguish the two admission checks. Invalid input,
+duplicate owners and unauthorized requests fall outside these counters.
+The input counter records entries evicted by a full ring, including evicted
+resync entries. It counts queue pressure rather than unique lost input events.
+Revocation, disconnect, and draining release current occupancy while preserving
+the pressure counts.
+
+These interfaces have no transport representation. A future operator reader
+can use the [authenticated desktop owner channel](desktop_admission.md) once
+a dedicated operation and reply have been registered. The window protocol
+continues to expose each client's own state.

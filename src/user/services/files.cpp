@@ -8,6 +8,8 @@
 #include "ff.h"
 #include "diskio.h"
 #include "block_backend.hpp"
+#include "files_resource_observation.hpp"
+#include <xos/thread_abi.hpp>
 #if XOS_FILES_UNCERTAIN_PROBE
 #include "files_uncertain_probe.hpp"
 #endif
@@ -21,6 +23,7 @@
 namespace {
 using namespace xos;
 using namespace xos::file;
+namespace resources = xos::user::files_resources;
 
 constexpr char temp_name[] = "XOSTMP.TMP";
 constexpr char backup_name[] = "XOSBAK.TMP";
@@ -81,6 +84,7 @@ struct client_session {
 FATFS fs;
 bool mounted;
 bool recovery_failed;
+ipc_channel resource_bootstrap_channel;
 u64 maintenance_writer;
 client_session sessions[max_sessions];
 u32 generations[max_sessions];
@@ -118,6 +122,77 @@ file_identity_key file_identities[max_file_identities];
 u32 file_identity_count;
 u32 next_file_inode = 2;
 
+u64 resource_rejections[static_cast<u32>(resources::exhaustion::count)];
+u64 resource_no_space_responses;
+
+void count_resource_event(u64& counter) {
+    if (counter != ~u64{0}) { ++counter; }
+}
+
+status resource_full(resources::exhaustion reason) {
+    count_resource_event(resource_rejections[static_cast<u32>(reason)]);
+    return status::full;
+}
+
+resources::snapshot observe_file_resources(resources::usage& sampled_peak) {
+    resources::snapshot sample{};
+    sample.session_limit = max_sessions;
+    sample.handles_per_session = max_open;
+    sample.description_limit = max_open_descriptions;
+    sample.object_limit = max_file_objects;
+    for (const auto& session : sessions) {
+        if (session.pid == 0) { continue; }
+        ++sample.used.sessions;
+        u32 handles = 0;
+        for (const auto& entry : session.opens) {
+            if (entry.used) { ++handles; }
+        }
+        sample.used.handles += handles;
+        if (handles > sample.used.busiest_session) { sample.used.busiest_session = handles; }
+    }
+    bool pinned[max_file_objects]{};
+    for (const auto& entry : descriptions) {
+        if (!entry.used) continue;
+        ++sample.used.descriptions;
+        if (entry.references == 0) ++sample.closing_descriptions;
+        if ((entry.flags & open_pin) && entry.object != 0) pinned[entry.object - 1] = true;
+    }
+    for (const bool has_pin : pinned)
+        if (has_pin) ++sample.pinned_objects;
+    for (const auto& entry : file_objects) {
+        if (!entry.used) { continue; }
+        ++sample.used.objects;
+        if (entry.references == 0) { ++sample.cleanup_pending; }
+    }
+    const auto& used = sample.used;
+    if (used.sessions > sampled_peak.sessions) { sampled_peak.sessions = used.sessions; }
+    if (used.handles > sampled_peak.handles) { sampled_peak.handles = used.handles; }
+    if (used.busiest_session > sampled_peak.busiest_session) { sampled_peak.busiest_session = used.busiest_session; }
+    if (used.descriptions > sampled_peak.descriptions) { sampled_peak.descriptions = used.descriptions; }
+    if (used.objects > sampled_peak.objects) { sampled_peak.objects = used.objects; }
+    sample.sampled_peak = sampled_peak;
+    sample.staging_active = staging_active;
+    sample.identity_entries = file_identity_count;
+    sample.identities_issued = next_file_inode - 2;
+    sample.identity_limit = max_file_identities;
+    if (mounted && !recovery_failed && fs.fs_type != 0 && fs.n_fatent > 2 && fs.csize != 0) {
+        const u32 clusters = fs.n_fatent - 2;
+        const u64 cluster_bytes = static_cast<u64>(fs.csize) * user::block_backend::sector_bytes;
+        sample.volume.mounted = true;
+        sample.volume.total_bytes = clusters * cluster_bytes;
+        if (fs.free_clst <= clusters) {
+            sample.volume.free_known = true;
+            sample.volume.free_bytes = fs.free_clst * cluster_bytes;
+        }
+    }
+    for (u32 index = 0; index < static_cast<u32>(resources::exhaustion::count); ++index) {
+        sample.rejections[index] = resource_rejections[index];
+    }
+    sample.responses_no_space = resource_no_space_responses;
+    return sample;
+}
+
+
 bool same_identity_key(const file_identity_key& left, const file_identity_key& right) {
     return left.sector == right.sector && left.offset == right.offset;
 }
@@ -145,7 +220,10 @@ bool identity_for_key(file_identity_key key, u16& inode) {
             return true;
         }
     }
-    if (!can_allocate_identity()) { return false; }
+    if (!can_allocate_identity()) {
+        (void)resource_full(resources::exhaustion::identities);
+        return false;
+    }
     inode = static_cast<u16>(next_file_inode++);
     key.inode = inode;
     file_identities[file_identity_count++] = key;
@@ -359,7 +437,7 @@ status from_fr(FRESULT result) {
     case FR_NO_FILE:
     case FR_NO_PATH:
     case FR_INVALID_NAME: return status::not_found;
-    case FR_TOO_MANY_OPEN_FILES: return status::full;
+    case FR_TOO_MANY_OPEN_FILES: return resource_full(resources::exhaustion::fat_locks);
     case FR_LOCKED: return status::busy;
     case FR_EXIST: return status::exists;
     case FR_WRITE_PROTECTED: return status::read_only_volume;
@@ -651,7 +729,7 @@ status acquire_directory(u32 parent, const char* path, u32& index) {
         index = i + 1;
         return status::ok;
     }
-    return status::full;
+    return resource_full(resources::exhaustion::objects);
 }
 
 bool equals_path(const char* path, const char* name);
@@ -782,7 +860,7 @@ status open_null_object(u32& index) {
     }
     u32 slot = 0;
     while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
-    if (slot == max_file_objects) { return status::full; }
+    if (slot == max_file_objects) { return resource_full(resources::exhaustion::objects); }
     file_object& object = file_objects[slot];
     object = file_object{};
     object.used = true;
@@ -821,9 +899,11 @@ status open_file_object(path_reference& path, u32 flags, u32& index) {
         u32 slot = 0;
         while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
         u16 known_inode = 0;
-        if (slot == max_file_objects ||
-            (found == FR_OK ? !identity_for_info(info, known_inode) : !can_allocate_identity())) {
-            return status::full;
+        if (slot == max_file_objects) { return resource_full(resources::exhaustion::objects); }
+        if (found == FR_OK) {
+            if (!identity_for_info(info, known_inode)) { return status::full; }
+        } else if (!can_allocate_identity()) {
+            return resource_full(resources::exhaustion::identities);
         }
         file_object& object = file_objects[slot];
         object = file_object{};
@@ -885,7 +965,7 @@ status anonymous_name(char* path) {
         if (result == FR_NO_FILE) { return status::ok; }
         if (result != FR_OK) { return from_fr(result); }
     }
-    return status::full;
+    return resource_full(resources::exhaustion::anonymous_names);
 }
 
 status directory_empty(const char* path) {
@@ -1095,6 +1175,7 @@ void recover_orphans() {
 }
 
 void reply(response& out, const request& in, status code) {
+    if (code == status::no_space) { count_resource_event(resource_no_space_responses); }
     out = response{};
     out.magic = response_magic;
     out.version = abi_version;
@@ -1207,7 +1288,10 @@ void list_directory(const request& in, response& out, client_session& session) {
 }
 
 bool next_handle(u32 session_index, u32& value) {
-    if (generations[session_index] == 0xffffffffu) { return false; }
+    if (generations[session_index] == 0xffffffffu) {
+        (void)resource_full(resources::exhaustion::handle_generation);
+        return false;
+    }
     value = ++generations[session_index];
     return value != 0;
 }
@@ -1258,7 +1342,9 @@ status clone_session(client_session& source, u64 child_pid) {
         ++additions[item.description - 1];
     }
     for (u32 index = 0; index < max_open_descriptions; ++index) {
-        if (additions[index] > 0xffffffffu - descriptions[index].references) { return status::full; }
+        if (additions[index] > 0xffffffffu - descriptions[index].references) {
+            return resource_full(resources::exhaustion::description_references);
+        }
     }
     retain_object(source.cwd);
     (void)release_object(target->cwd);
@@ -1364,6 +1450,54 @@ status replace_namespace(const char* source, const char* target, const FILINFO& 
     return status::ok;
 }
 
+void resource_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const u8 byte : in.data) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) {
+        reply(out, in, status::io);
+        return;
+    }
+    resources::usage unused_peak{};
+    const auto resources = observe_file_resources(unused_peak);
+    resource_snapshot snapshot{
+        resource_snapshot_version, sizeof(resource_snapshot), static_cast<u64>(clock),
+        {resources.used.sessions, resources.session_limit},
+        {resources.used.handles, resources.session_limit * resources.handles_per_session},
+        {resources.used.descriptions, resources.description_limit},
+        {resources.used.objects, resources.object_limit},
+        resources.closing_descriptions, resources.pinned_objects, 0, 0, 0, 0,
+    };
+    if (mounted) snapshot.flags |= resource_volume_mounted;
+    if (recovery_failed) snapshot.flags |= resource_recovery_failed;
+    if (resources.volume.free_known) {
+        snapshot.flags |= resource_volume_valid;
+        snapshot.volume_total_bytes = resources.volume.total_bytes;
+        snapshot.volume_free_bytes = resources.volume.free_bytes;
+    }
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1389,6 +1523,10 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
     }
 #endif
+    if (operation == op::resource_snapshot) {
+        resource_snapshot_reply(in, out, session);
+        return;
+    }
     if (operation == op::ping) {
         reply(out, in, mounted && !recovery_failed ? status::ok : status::io);
         return;
@@ -1615,8 +1753,13 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if (!descriptions[i].used) { description_slot = i; break; }
         }
         u32 handle = 0;
-        if (slot == max_open || description_slot == max_open_descriptions ||
-            !next_handle(session_index, handle)) { reply(out, in, status::full); break; }
+        if (slot == max_open) {
+            reply(out, in, resource_full(resources::exhaustion::handles)); break;
+        }
+        if (description_slot == max_open_descriptions) {
+            reply(out, in, resource_full(resources::exhaustion::descriptions)); break;
+        }
+        if (!next_handle(session_index, handle)) { reply(out, in, status::full); break; }
         u32 object = 0;
         if (!directory && is_null_device(resolved.path)) {
             // /dev/null always exists; O_CREAT|O_EXCL must report that.
@@ -1895,9 +2038,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if (!target->opens[i].used) { slot = i; break; }
         }
         u32 target_handle = 0;
-        if (slot == max_open || !next_handle(target_index, target_handle) ||
-            description->references == 0xffffffffu) {
-            reply(out, in, status::full); break;
+        if (slot == max_open) {
+            reply(out, in, resource_full(resources::exhaustion::handles)); break;
+        }
+        if (!next_handle(target_index, target_handle)) { reply(out, in, status::full); break; }
+        if (description->references == 0xffffffffu) {
+            reply(out, in, resource_full(resources::exhaustion::description_references)); break;
         }
         target->opens[slot] = open_record{true, target_handle, source->description};
         ++description->references;
@@ -2239,7 +2385,14 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         recovery_failed = true;
     }
 #endif
+    if (sdk::ipc_handles(resource_bootstrap_channel.send, resource_bootstrap_channel.receive) != 0)
+        resource_bootstrap_channel = {};
     const u64 own_pid = sdk::pid();
+#if XOS_FILES_UNCERTAIN_PROBE
+    resources::usage resource_peak{};
+    u64 last_resource_sample = 0;
+    constexpr u64 resource_interval_ns = 1000000000;
+#endif
     for (;;) {
         retry_description_cleanup();
         for (u32 index = 0; index < max_sessions; ++index) {
@@ -2291,6 +2444,18 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         }
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
         private_broker.poll(mounted && !recovery_failed);
+#endif
+#if XOS_FILES_UNCERTAIN_PROBE
+        // The disposable probe already owns console fd 1. Sample only after
+        // the service has published replies and completed its sweep.
+        const i64 clock = sdk::syscall(sys_clock_monotonic);
+        if (clock > 0) {
+            const auto now = static_cast<u64>(clock);
+            if (last_resource_sample == 0 || now - last_resource_sample >= resource_interval_ns) {
+                last_resource_sample = now;
+                resources::emit(observe_file_resources(resource_peak), now);
+            }
+        }
 #endif
         sdk::yield();
     }

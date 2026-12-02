@@ -44,6 +44,7 @@ public:
     void enable_readiness_pages() { readiness_pages_ = true; }
     i64 capture_readiness(u32 session, net2::readiness_page&, u64 now);
     bool stopping() const { return stopping_; }
+    net2::information resource_information() const;
     u32 session_count() const;
     u32 connection_count() const;
     void enable_dhcp();

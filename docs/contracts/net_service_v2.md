@@ -198,3 +198,27 @@ UI 不提供可执行路径、PID 或回收命令，实际 PID 由 Xsh 自己创
 和容量，无法确认时拒绝启动该可回收隔离模式。rollback 不隐式恢复 renderer
 原始网络权限。实现验收须覆盖超过 16 次导航、普通客户端越权拒绝、实际 wait、
 start 拒绝/abort 成功、abort 未确认、服务死亡和无关网络所有者继续可用。
+
+## F20 资源观测
+
+已认证会话通过既有 operation 1 取得一次服务端聚合样本。32 字节的 v2
+`information` wire 格式不变。`sessions` 是全部已接纳会话，含占用的
+controller 槽。`max_sessions` 是普通应用会话上限，另有一个专用
+controller 槽。查询会话本身计入当时用量。现有配置满载时合法结果为
+`sessions=5, max_sessions=4`。连接计的是仍占用服务槽的应用 handle。
+lwIP 后续继续处理的 FIN/TIME_WAIT 等后台 PCB 不占该 handle 槽，实际
+分配仍可能因协议栈或设备的预算失败。
+
+`net2::session_client::query_resources` 和 `net2::client::query_resources`
+使用已连接的会话，沿用认证 peer、绝对期限和请求序号，输出
+`net2::resource_snapshot`。字段分列已用会话、会话总上限、普通会话上限、
+已用连接、连接总上限、每会话连接上限、最大负载字节与累计接收丢弃量。
+SDK 拒绝保留字非零、无效上限和超界用量。失败不写入调用方快照。
+线字段 `udp_dropped` 保留原名与计数语义，含 UDP 队列满、超长 UDP
+报文及协议分类前的接收缓冲分配失败，按该服务实例累积并饱和于 u32 上限。
+该样本只含聚合数，不报告其他应用的 PID、句柄、地址、连接数据或配额归属。
+
+Xsh `net-info` 沿用对所属服务的可信 PID 验证和原 `[net-info]` 行，
+另以单次串口写输出 `[net-resources]` 记录。样本只在服务答复时有效，
+没有预留后续容量。调用者不应据此推断 TCP PCB 池、DNS ticket、DMA、
+排队字节或运行峰值；这些指标没有经本入口采集。

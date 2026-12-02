@@ -4919,8 +4919,67 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
 
 #include "device_tasks.inc"
 
+i64 observe_ipc_v1_resources(u64 address, u64 flags) {
+    if (!current || !current->supervisor) return static_cast<i64>(ipc_v1_error::denied);
+    if (flags) return static_cast<i64>(ipc_v1_error::invalid_argument);
+    if (address % alignof(ipc_v1_resource_snapshot) ||
+        !user_range_ok(address, sizeof(ipc_v1_resource_snapshot), false))
+        return static_cast<i64>(ipc_v1_error::address);
+
+    ipc_v1_resource_snapshot sample{};
+    copy_from_user(&sample, address, sizeof(sample));
+    if (sample.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(sample.header, sizeof(sample)))
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    const auto* bytes = reinterpret_cast<const u8*>(&sample);
+    for (usize i = sizeof(sample.header); i < sizeof(sample); ++i)
+        if (bytes[i] != 0) return static_cast<i64>(ipc_v1_error::invalid_argument);
+    if (!user_range_ok(address, sizeof(sample), true))
+        return static_cast<i64>(ipc_v1_error::address);
+
+    // The syscall gate serializes the producer tables. A sample does not run
+    // expiry, deliver queued calls or wake their waiters.
+    sample.sampled_at_ns = clock::monotonic_ns();
+    sample.endpoints.capacity = ipc_v1_max_endpoints_system;
+    sample.notifications.capacity = ipc_v1_max_notifications_system;
+    sample.wait_sets.capacity = ipc_v1_max_wait_sets_system;
+    sample.grants.capacity = ipc_v1_max_grants_system;
+    sample.grant_mappings.capacity = ipc_v1_max_grant_mappings_system;
+    sample.pending_calls.capacity = ipc_v1_max_pending_calls;
+    for (const auto& endpoint : ipc_v1_endpoints)
+        if (endpoint.used) ++sample.endpoints.used;
+    for (const auto& notification : ipc_v1_notifications)
+        if (notification.used) ++sample.notifications.used;
+    for (const auto& set : ipc_v1_wait_sets)
+        if (set.used) ++sample.wait_sets.used;
+    for (const auto& grant : ipc_v1_grants) {
+        if (!grant.used) continue;
+        ++sample.grants.used;
+        sample.grant_backing_pages += grant.page_count;
+    }
+    for (const auto& mapping : ipc_v1_grant_mappings) {
+        if (!mapping.used) continue;
+        ++sample.grant_mappings.used;
+        sample.mapped_pages += mapping.page_count;
+    }
+    for (const auto& call : ipc_v1_calls) {
+        if (call.state == ipc_v1_call_state::free) continue;
+        ++sample.pending_calls.used;
+        if (call.state == ipc_v1_call_state::queued) ++sample.queued_calls;
+        if (call.state == ipc_v1_call_state::delivered) ++sample.delivered_calls;
+    }
+    copy_to_user(address, &sample, sizeof(sample));
+    return 0;
+}
+
 void* process_syscall(interrupt_frame* frame) {
-    if (frame->rax == sys_ipc_v1) { return ipc_v1_syscall(frame); }
+    if (frame->rax == sys_ipc_v1) {
+        if (frame->rdi == static_cast<u64>(ipc_v1_action::resource_snapshot)) {
+            frame->rax = static_cast<u64>(observe_ipc_v1_resources(frame->rsi, frame->rdx));
+            return frame;
+        }
+        return ipc_v1_syscall(frame);
+    }
     i64 result = process_error_invalid;
     const u64 first = frame->rdi, second = frame->rsi, third = frame->rdx;
     switch (frame->rax) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
 #include <xos/display_client.hpp>
@@ -60,6 +61,61 @@ i64 persistent_marker_status(const char* path) {
     if (!files.init()) { return static_cast<i64>(file::status::io); }
     u32 size = 0, attributes = 0;
     return files.stat_info(path, size, attributes);
+}
+
+void show_files_resources() {
+    file::client files;
+    const i64 now = syscall(sys_clock_monotonic);
+    file::resource_snapshot sample{};
+    i64 result = static_cast<i64>(file::status::io);
+    constexpr i64 deadline_ns = 2000000000;
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - deadline_ns &&
+        files.set_deadline(static_cast<u64>(now + deadline_ns)) && files.init())
+        result = files.query_resources(sample);
+    if (result != 0) {
+        print("[files-resources] unavailable error=");
+        signed_decimal(result);
+        print("\n");
+        return;
+    }
+
+    char line[256];
+    u32 used = 0;
+    const auto append = [&](const char* label) {
+        while (*label && used < sizeof(line)) line[used++] = *label++;
+    };
+    const auto value = [&](u64 number) {
+        char digits[20];
+        u32 count = 0;
+        do { digits[count++] = static_cast<char>('0' + number % 10); number /= 10; } while (number);
+        while (count && used < sizeof(line)) line[used++] = digits[--count];
+    };
+    const auto pool = [&](const char* label, file::resource_snapshot::occupancy occupancy) {
+        append(label); value(occupancy.used); append("/"); value(occupancy.capacity);
+    };
+    const auto emit = [&]() {
+        append("\n");
+        if (used < sizeof(line)) (void)sdk::write(1, line, used);
+        used = 0;
+    };
+
+    append("[files-resources] at_ns="); value(sample.sampled_at_ns);
+    pool(" sessions=", sample.sessions);
+    pool(" handles=", sample.handles);
+    pool(" descriptions=", sample.descriptions);
+    pool(" objects=", sample.objects);
+    emit();
+    append("[files-resources-detail] closing="); value(sample.closing_descriptions);
+    append(" pinned="); value(sample.pinned_objects);
+    append(" mounted="); value((sample.flags & file::resource_volume_mounted) != 0);
+    append(" recovery_failed="); value((sample.flags & file::resource_recovery_failed) != 0);
+    append(" bytes=");
+    if (sample.flags & file::resource_volume_valid) {
+        value(sample.volume_free_bytes); append("/"); value(sample.volume_total_bytes);
+    } else {
+        append("unknown");
+    }
+    emit();
 }
 
 bool marker_is_absent() {
@@ -380,20 +436,42 @@ void network_control(net2::operation action, u64 peer = 0) {
     if (now < 0) { print("net: clock unavailable\n"); return; }
     net2::session_client client;
     i64 result = client.connect(network_service_pid);
-    net2::message request{}, reply{};
+    net2::resource_snapshot usage{};
     if (!result) {
-        request.action = action; request.object = peer;
-        request.deadline = static_cast<u64>(now) + 2'000'000'000ull;
-        result = client.request(request, reply);
+        const auto deadline = static_cast<u64>(now) + 2'000'000'000ull;
+        if (action == net2::operation::information) result = client.query_resources(deadline, usage);
+        else {
+            net2::message request{}, reply{};
+            request.action = action; request.object = peer; request.deadline = deadline;
+            result = client.request(request, reply);
+        }
     }
     client.close();
     if (result) { print("net: control error="); signed_decimal(result); print("\n"); return; }
     if (action == net2::operation::information) {
-        net2::information info{};
-        __builtin_memcpy(&info, reply.data, sizeof(info));
-        print("[net-info] sessions="); decimal(info.sessions);
-        print(" connections="); decimal(info.connections);
-        print(" udp_dropped="); decimal(info.udp_dropped); print("\n");
+        print("[net-info] sessions="); decimal(usage.sessions_used);
+        print(" connections="); decimal(usage.connections_used);
+        print(" udp_dropped="); decimal(usage.receive_drops); print("\n");
+        // Labels, newline and eight 10-digit u32 values fit the 256-byte console write.
+        char line[256];
+        u32 used = 0;
+        const auto append_metric = [&](const char* label, u32 value) {
+            while (*label) line[used++] = *label++;
+            char digits[10];
+            u32 count = 0;
+            do { digits[count++] = static_cast<char>('0' + value % 10); value /= 10; } while (value);
+            while (count) line[used++] = digits[--count];
+        };
+        append_metric("[net-resources] sessions_used=", usage.sessions_used);
+        append_metric(" session_capacity=", usage.session_capacity);
+        append_metric(" application_session_capacity=", usage.application_session_capacity);
+        append_metric(" connections_used=", usage.connections_used);
+        append_metric(" connection_capacity=", usage.connection_capacity);
+        append_metric(" connections_per_session=", usage.per_session_connection_capacity);
+        append_metric(" payload_bytes=", usage.payload_capacity_bytes);
+        append_metric(" receive_drops=", usage.receive_drops);
+        line[used++] = '\n';
+        (void)sdk::write(1, line, used);
     } else { print("[net-revoke] pid="); decimal(peer); print(" result=0\n"); }
 }
 #if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
@@ -651,8 +729,8 @@ const char* launch_stage_name(execution::launch_stage stage) {
 }
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
-        "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
+        "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
@@ -934,6 +1012,28 @@ void show_stats() {
     print("[resources] free="); decimal(state.free_pages);
     print(" tasks="); decimal(state.tasks); print(" completions="); decimal(state.completions); print("\n");
 }
+void show_ipc_resources() {
+    ipc_v1_resource_snapshot snapshot{};
+    const auto result = ipc_v1::query_resource_snapshot(snapshot);
+    if (result != 0) {
+        print("[ipc-resources] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    const auto pool = [](const char* label, ipc_v1_resource_snapshot::occupancy count) {
+        print(label); decimal(count.used); print("/"); decimal(count.capacity);
+    };
+    print("[ipc-resources] at_ns="); decimal(snapshot.sampled_at_ns);
+    pool(" endpoints=", snapshot.endpoints);
+    pool(" notifications=", snapshot.notifications);
+    pool(" wait_sets=", snapshot.wait_sets);
+    pool(" grants=", snapshot.grants);
+    pool(" mappings=", snapshot.grant_mappings);
+    pool(" calls=", snapshot.pending_calls); print("\n");
+    print("[ipc-resources-detail] queued="); decimal(snapshot.queued_calls);
+    print(" delivered="); decimal(snapshot.delivered_calls);
+    print(" backing_pages="); decimal(snapshot.grant_backing_pages);
+    print(" mapped_pages="); decimal(snapshot.mapped_pages); print("\n");
+}
 void primitive_check() {
     const auto before = stats();
     bool ok = true;
@@ -996,6 +1096,7 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
+        !equal(argv[0], "files-resources") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
@@ -1025,6 +1126,7 @@ void execute(u32 argc, char** argv) {
               "          exec-file | exec-driver (exd) | spawn-file | exec | spawn | wait\n"
               "          spawn-command <command> [args] starts an ordinary command in background\n"
               "          tty-run <terminal-compatible program> [args]\n"
+              "Observe   files-resources\n"
               "Maintain  maint-run <program> [args] | maint-recover <program> [args] | maint-recover-boot | maint-status\n"
               "Shell     dash -i starts dash; exit inside dash returns here\n"
               "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
@@ -1034,7 +1136,7 @@ void execute(u32 argc, char** argv) {
               "Display   display-start | interactium-start [existing-display]\n"
               "GUI       interactium-run [--background] APP | interactium-session APP | interactium-resources\n"
               "          exec gfxdemo [check|fault|hold|stop]\n"
-              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | images | primtest | elftest | filetest\n"
+              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | ipc-info | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
     } else if (equal(argv[0], "trace")) {
         if (argc == 1) { print(verbose_trace ? "xsh: trace on\n" : "xsh: trace off\n"); }
@@ -1193,6 +1295,8 @@ void execute(u32 argc, char** argv) {
         ui::edit(argv[1]);
     } else if (equal(argv[0], "filetest") && argc == 1) {
         ui::filetest();
+    } else if (equal(argv[0], "files-resources") && argc == 1) {
+        show_files_resources();
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }
@@ -1271,6 +1375,8 @@ void execute(u32 argc, char** argv) {
         }
     } else if (equal(argv[0], "stats") && argc == 1) {
         show_stats();
+    } else if (equal(argv[0], "ipc-info") && argc == 1) {
+        show_ipc_resources();
     } else if (equal(argv[0], "primtest") && argc == 1) {
         primitive_check();
     } else if (equal(argv[0], "elftest") && argc == 1) {

@@ -318,3 +318,15 @@ notification merge/blocking、wait-set readiness/capacity，资源基线 `[12982
 acceptance 记录以该 PR 为准。实际 endpoint fairness 只要求 endpoint 内 FIFO，不宣称跨 endpoint
 公平。fork 不继承、成功 exec 撤销 IPC v1 handles；failed exec 保持不变。安全性质与性能
 指标矩阵见[实施路线](../plans/ipc_sel4.md)。
+
+## F20 资源观测
+
+`ipc_v1::query_resource_snapshot` 使用 sys88 action 27，96 字节 v1 in/out，
+arg3 为零。内核只向认证的 bootstrap supervisor 提供该聚合池读数，普通进程在
+地址检查前收到 `denied`。旧内核返回 `unsupported`。失败时 SDK 保留调用者
+缓冲。Xsh 的 `ipc-info` 输出池占用、准入额度及采样单调时间。
+
+占用按生产表已分配的记录计算。grant backing pages 按 backing 页计数，
+mapped pages 按映射别名计数；待调用数包含所有尚未回收的 call record，另列
+排队和已递送待回复的子计数。现有单 CPU syscall 串行边界内采样，采样不推进
+超时、投递调用或唤醒等待者。全局池、单进程句柄和进程树预算分别生效。

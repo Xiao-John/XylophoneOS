@@ -42,6 +42,30 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
     return 0;
 }
 
+// Failure preserves the caller's output, including on an older kernel.
+inline i64 query_resource_snapshot(ipc_v1_resource_snapshot& output) {
+    ipc_v1_resource_snapshot sample{};
+    const auto result = invoke(ipc_v1_action::resource_snapshot, sample);
+    if (result != 0) return result;
+    const auto valid = [](ipc_v1_resource_snapshot::occupancy pool, u32 expected) {
+        return pool.capacity == expected && pool.used <= pool.capacity;
+    };
+    if (sample.header.version != ipc_v1_version || sample.header.size != sizeof(sample) ||
+        sample.header.reserved || sample.reserved ||
+        !valid(sample.endpoints, ipc_v1_max_endpoints_system) ||
+        !valid(sample.notifications, ipc_v1_max_notifications_system) ||
+        !valid(sample.wait_sets, ipc_v1_max_wait_sets_system) ||
+        !valid(sample.grants, ipc_v1_max_grants_system) ||
+        !valid(sample.grant_mappings, ipc_v1_max_grant_mappings_system) ||
+        !valid(sample.pending_calls, ipc_v1_max_pending_calls) ||
+        u64{sample.queued_calls} + sample.delivered_calls > sample.pending_calls.used ||
+        sample.grant_backing_pages > sample.grants.used * ipc_v1_max_grant_pages ||
+        sample.mapped_pages > sample.grant_mappings.used * ipc_v1_max_grant_pages)
+        return static_cast<i64>(ipc_v1_error::state);
+    output = sample;
+    return 0;
+}
+
 // At most one outstanding permission per process. A busy result preserves the
 // other thread's permission; cancellation is conditional on this returned id.
 inline i64 delegation_authorize(u64 source_pid, ipc_v1_object_kind kind, u32 rights,

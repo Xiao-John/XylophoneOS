@@ -74,7 +74,8 @@ def run(guest, report):
     require(b'F23_PIPE_WAIT_REUSE_PASS' in output and b'F23_PIPE_WAIT_FAIL' not in output and
             re.search(rb'kind=exited code=0', output), 'blocked waiter reuse regression failed')
     assert_reclaimed(guest, baseline)
-    report['waiter_reuse'] = 'passed'
+    report['waiter_reuse'] = {'old_token_after_replacement': 'passed',
+                              'slot_reuse': 'inferred from first-free policy without competing creators; not directly observed'}
     start = len(guest.output)
     owner = spawn(guest, PROBE, ('owner', '-'))
     owner_pid, alias_pid = receipt_from(guest, 'F23_PIPE_OWNER_CHILD', start)

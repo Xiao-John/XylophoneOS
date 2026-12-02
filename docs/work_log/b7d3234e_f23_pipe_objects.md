@@ -37,3 +37,9 @@ wire 或应用特定内核 ABI。保持 sys34 v1 请求 144 字节、最多 16 �
 槽重用及 guest 回收测试已编写并完成交叉编译，未运行。对象页不计用户页树
 预算；两页须连续，物理碎片也可能导致创建失败。旧内核仍为 8 槽，SDK
 manifest 是构建声明而非运行时探测。
+
+附加回归：`CC=x86_64-elf-gcc python3 tests/task_capacity_host.py --output
+<XOS_HOST_OUTPUT>` 的任务、线程和完成记录等 12 项通过。初次用 macOS ARM
+默认 `cc` 编译 x86 `int 0x80` 头失败，未得到报告；后改为 x86 交叉 C
+编译器并重新运行全部检查。失败日志另存于本轮外置回执。上述宿主模拟结果
+均不替代真实 guest。

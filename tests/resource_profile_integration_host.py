@@ -78,12 +78,12 @@ def main():
         assert legacy['file_descriptions_system'] == 2048
         assert positional['XOS_VMA_ANONYMOUS_CAPACITY'] == 256 and positional['XOS_VMA_OTHER_CAPACITY'] == 512
         report['results'].append({'name': 'descriptor_positional_compatibility', 'status': 'passed'})
-        options = {'descriptor_capacity': 256, 'files_handle_capacity': 288,
+        options = {'descriptor_capacity': 256, 'files_handle_capacity': 288, 'files_object_capacity': 512,
                    'vma_anonymous_capacity': 512, 'vma_other_capacity': 1024}
         policy = resource_capacity_manifest_entry(**options)
         assert resource_options_from_manifest(policy) == options
         assert policy['file_handles_per_session'] == 288
-        assert policy['file_descriptions_system'] == 1024 and policy['file_objects_system'] == 256
+        assert policy['file_descriptions_system'] == 1024 and policy['file_objects_system'] == 512
         assert policy['kernel_limits_query']['mode'] == 1 and policy['extended_thread_profile']['maximum'] == 128
         sysroot = output / 'sysroot'
         installed = write_resource_profile(sysroot / 'usr/include', **options)
@@ -138,8 +138,9 @@ def main():
         report['results'].append({'name': 'dynamic_matching_files_allows_independent_fd_and_vma', 'status': 'passed'})
         bad_native = dict(native_policy, file_descriptions_system=1024)
         rejects('dynamic_rejects_invalid_native_policy', lambda: match_dynamic_files_policy(policy, bad_native))
-        bad_c = dict(policy, file_objects_system=512)
-        rejects('dynamic_rejects_invalid_c_policy', lambda: match_dynamic_files_policy(bad_c, native_policy))
+        other_objects = resource_capacity_manifest_entry(256, files_handle_capacity=288, files_object_capacity=256)
+        rejects('dynamic_c_256_objects_native_512', lambda: match_dynamic_files_policy(other_objects, native_policy))
+        rejects('dynamic_c_512_objects_native_256', lambda: match_dynamic_files_policy(native_policy, other_objects))
 
         class stop_before_assembler(Exception):
             pass
@@ -165,7 +166,7 @@ def main():
             '-include', ROOT / 'tests/fixtures/glibc_g3/host_aliases.h',
             '-I', staged, '-I', overlay, overlay / 'getrlimit.c', overlay / 'getdtsz.c',
             ROOT / 'tests/fixtures/file_semantics/descriptor_queries.c', '-o', queries])
-        assert 'descriptors=256 file_objects=256 files_handles=288' in run('mixed_libc_queries', [queries])
+        assert 'descriptors=256 file_objects=512 files_handles=288' in run('mixed_libc_queries', [queries])
         for sanitized in (False, True):
             label = 'mixed_vma' + ('_sanitized' if sanitized else '')
             binary = output / label
@@ -183,10 +184,17 @@ def main():
             text = run('conflict_' + macro.lower(), [cc, '-std=c11', '-fsyntax-only', '-D' + macro + '=32',
                 '-I', native, '-I', ROOT / 'src/shared/include', probe], reject=True)
             assert 'conflicting XOS resource profile' in text
-        for key in ('descriptors', 'file_objects_system'):
+        for key in ('descriptors',):
             invalid = copy.deepcopy(policy)
             invalid[key] = 512
             rejects('manifest_mismatch_' + key, lambda: resource_options_from_manifest(invalid))
+        invalid = copy.deepcopy(policy)
+        invalid['file_objects_system'] = 256
+        rejects('files_object_budget_header_mismatch', lambda: stage_resource_profile(
+            {'resource_capacity': invalid}, sysroot, output / 'object_mismatch_include'))
+        for invalid_budget in (31, 513, True, '512', 512.0):
+            rejects('invalid_files_object_budget_' + repr(invalid_budget),
+                    lambda: capacity_values(files_object_capacity=invalid_budget))
         invalid = copy.deepcopy(policy)
         del invalid['file_handles_per_session']
         rejects('missing_files_handle_budget', lambda: resource_options_from_manifest(invalid))
@@ -214,6 +222,7 @@ def main():
         for builder, required in builders:
             for option, invalid, message in (('--descriptor-capacity', '33', 'multiple of 32'),
                                              ('--files-handle-capacity', '513', '32..512'),
+                                             ('--files-object-capacity', '513', '32..512'),
                                              ('--vma-anonymous-capacity', '31', '32..4096'),
                                              ('--vma-other-capacity', '4097', '32..4096')):
                 text = run(builder[:-3] + option, [sys.executable, ROOT / 'scripts' / builder,

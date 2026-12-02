@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "build_id": "59f1f41b89e24dc4",
+  "image_sha256": "c4cfc67236eab0603db0a3338bc2cad03861e4486b47affa2f7c5fdcc3f429df",
+  "probe_sha256": "06e7c42f6d0e6f8cf5e0d00f4b6942a52a3eff3a703f470d9c28067c1142f3e1",
+  "checks": [
+    "guest_sparse_4t_fragment_split_and_reuse_0",
+    "user_fault_readwriteexec",
+    "user_fault_readwrite",
+    "user_fault_rxwrite",
+    "user_fault_noneread",
+    "user_fault_nonewrite",
+    "user_fault_noneexec",
+    "kill_during_staging_reclaims",
+    "kill_during_publishing_reclaims"
+  ],
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${QMP}"
+  ],
+  "baseline": [
+    129450,
+    4,
+    1
+  ],
+  "derivation": {
+    "source_sha256": "a57c8ebc7ad7a5296e107354ee116dfaf2bd275af25207ee9288cc79e8e885e3",
+    "change": "replaced four host-dependent QEMU command paths with placeholders"
+  }
+}

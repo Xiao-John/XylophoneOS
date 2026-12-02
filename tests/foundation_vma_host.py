@@ -32,9 +32,11 @@ def main():
         'memory_result vm_install_page_in(', 'memory_result vm_protect_page_in(', 'memory_result vm_remove_page_in(')
     (args.out/'continuation_paging.inc').write_text('\n'.join(definition(paging,name) for name in paging_functions))
     finish='void finish_task(process_record* task, process_outcome outcome, i64 code,\n                  u64 vector, u64 address, u64 instruction) {'
+    (args.out/'vm2_release_record.inc').write_text(definition(source,'struct vm2_release_transaction {')+';')
     (args.out/'continuation_lifetime.inc').write_text(
         definition(source,'struct vm2_page_transaction {')+';\n'+definition(source,'i64 vm2_pressure(')+
         definition(source,'vm_step vm2_page_step(')+
+        definition(source,'memory_result vm2_release_scan(')+definition(source,'vm_step vm2_release_step(')+
         definition(source,'void ipc_v1_remove_grant_mapping(')+definition(source,finish))
     common=[os.environ.get('CXX','c++'),'-std=c++20','-O1','-g','-Wall','-Wextra','-Wconversion','-Wshadow','-Werror',
         '-iquote',str(ROOT),'-I',str(ROOT/'src/kernel/include'),'-I',str(ROOT/'src/shared/include'),'-I',str(args.out.resolve())]

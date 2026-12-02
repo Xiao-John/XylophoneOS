@@ -120,13 +120,14 @@ public:
         }
         return 0;
     }
+private:
     // preserve_commit implements PROT_NONE without discarding hidden pages.
-    i64 change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
-               bool committed, bool preserve_commit = false) {
+    i64 stage_change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
+                     bool committed, bool preserve_commit, u32& output) const {
         if (!contains(begin, length, type, owner)) return -6;
         if ((protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
             (!committed && protection) || (type == kind::guard && (committed || protection))) return -1;
-        u32 output = 0;
+        output = 0;
         auto append = [&](area value) {
             if (value.begin == value.end) return;
             if (output && staging_[output - 1].end == value.begin && same(staging_[output - 1], value))
@@ -149,6 +150,19 @@ public:
         u32 anonymous = 0;
         for (u32 i = 0; i < output; ++i) if (staging_[i].type == kind::anonymous) ++anonymous;
         if (output > area_limit || anonymous > anonymous_limit || output - anonymous > other_limit) return -4;
+        return 0;
+    }
+
+public:
+    i64 check_change(u64 begin, u64 length, kind type, u64 owner, u8 protection, bool committed) const {
+        u32 output = 0;
+        return stage_change(begin, length, type, owner, protection, committed, false, output);
+    }
+    i64 change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
+               bool committed, bool preserve_commit = false) {
+        u32 output = 0;
+        const i64 result = stage_change(begin, length, type, owner, protection, committed, preserve_commit, output);
+        if (result) return result;
         for (u32 i = 0; i < output; ++i) areas_[i] = staging_[i];
         count_ = output;
         return 0;

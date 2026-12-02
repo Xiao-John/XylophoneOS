@@ -172,7 +172,10 @@ def run_guest(iso, output, files, line, limit, legacy, shared, report):
             report["program_output"] = captured.decode(errors="replace")
             markers = [b"GNU_SPAWN_FD_PACKING error=E2BIG"]
             if legacy:
-                markers.insert(0, b"GNU_SPAWN_FD_LEGACY rows=32 limit_rejection=ENOTSUP")
+                markers[:0] = [
+                    b"GNU_SPAWN_FD_LEGACY rows=32 limit_rejection=ENOTSUP",
+                    b"GNU_SPAWN_FD_LEGACY_SPARSE fd_rejection=ENOTSUP object_rejection=ENOTSUP",
+                ]
             for rows, mixed in ((32, 1), (33, 1), (limit, 0)):
                 markers.append(f"GNU_SPAWN_FD_PASS rows={rows} high={limit - 1} mixed={mixed}".encode())
             markers.append(b"GNU_SPAWN_FD_OK")

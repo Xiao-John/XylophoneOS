@@ -147,8 +147,14 @@ bool receiver_accepts_fds(elf::read_exact_fn read, void* context, u64 size,
     bool missing = false;
     xos_startup_fd_capacity capacity{};
     if (!image_opt_in(read, context, size, plan, ".xos.fd", 8, XOS_STARTUP_FD_CAPACITY_MAGIC,
-                      XOS_STARTUP_FD_CAPACITY_VERSION, &missing, &capacity))
-        return missing && options.descriptor_count <= XOS_STARTUP_FD_LEGACY_ROWS;
+                      XOS_STARTUP_FD_CAPACITY_VERSION, &missing, &capacity)) {
+        if (!missing) return false;
+        // A legacy CRT can have 32-entry descriptor and open object tables
+        // even when the sender has a larger FD profile and only a few rows.
+        capacity.rows = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.fd_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.object_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+    }
     const auto valid_limit = [](u32 value) { return value >= 32 && value <= 512 && value % 32 == 0; };
     if (capacity.reserved || !valid_limit(capacity.rows) || !valid_limit(capacity.fd_slots) ||
         !valid_limit(capacity.object_slots) || options.descriptor_count > capacity.rows) return false;

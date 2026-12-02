@@ -5,7 +5,7 @@
 /* Optional ELF .xos.fd receiver metadata. Startup v3 wire stays the same. */
 #define XOS_STARTUP_FD_CAPACITY_MAGIC 0x3150434446534f58ULL
 #define XOS_STARTUP_FD_CAPACITY_VERSION 1U
-#define XOS_STARTUP_FD_LEGACY_ROWS 32U
+#define XOS_STARTUP_FD_LEGACY_LIMIT 32U
 
 typedef struct xos_startup_fd_capacity {
     __UINT64_TYPE__ magic;

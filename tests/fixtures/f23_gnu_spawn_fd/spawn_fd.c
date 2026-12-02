@@ -162,12 +162,24 @@ static void run_case(char *path, int rows, int high, int mixed, bool legacy)
     CHECK(descriptor_count(high + 1) == 3);
 }
 
+static void check_spawn_refused(char *target, char *args[], int expected_error)
+{
+    char *env[] = {NULL};
+    pid_t pid = untouched_pid;
+    int result = posix_spawn(&pid, target, NULL, NULL, args, env);
+    if (result != expected_error)
+        fprintf(stderr, "GNU_SPAWN_FD refusal expected=%d error=%d\n", expected_error, result);
+    CHECK(result == expected_error);
+    CHECK(pid == untouched_pid);
+    int status = 0x12345678;
+    CHECK(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD && status == 0x12345678);
+}
+
 static void refuse(char *target, int oversized_args, int limit)
 {
     /* These strings fit alone. The 33 descriptor rows push startup past 16 KiB. */
     char wide_arg[244];
     char *args[65] = {target, "unexpected", NULL};
-    char *env[] = {NULL};
     if (oversized_args) {
         memset(wide_arg, 'a', sizeof wide_arg - 1);
         wide_arg[sizeof wide_arg - 1] = '\0';
@@ -176,17 +188,32 @@ static void refuse(char *target, int oversized_args, int limit)
     }
     CHECK(open(source_path, O_RDONLY) == source_fd);
     aliases(33, 32, 0);
-    pid_t pid = untouched_pid;
-    int result = posix_spawn(&pid, target, NULL, NULL, args, env);
-    if (result != (oversized_args ? E2BIG : ENOTSUP))
-        fprintf(stderr, "GNU_SPAWN_FD refusal packing=%d error=%d\n", oversized_args, result);
-    CHECK(result == (oversized_args ? E2BIG : ENOTSUP));
-    CHECK(pid == untouched_pid);
-    int status = 0x12345678;
-    CHECK(waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD && status == 0x12345678);
+    check_spawn_refused(target, args, oversized_args ? E2BIG : ENOTSUP);
     CHECK(descriptor_count(limit) == 33 && read_byte(source_fd) == 'A');
     CHECK(read_byte(32) == 'B');
     close_aliases(32);
+}
+
+static void refuse_legacy_sparse_indices(char *target, int limit)
+{
+    char *args[] = {target, "unexpected", NULL};
+    CHECK(open(source_path, O_RDONLY) == source_fd);
+    CHECK(dup2(source_fd, 32) == 32);
+    check_spawn_refused(target, args, ENOTSUP);
+    CHECK(descriptor_count(limit) == 5 && read_byte(32) == 'A' && read_byte(source_fd) == 'B');
+    close_aliases(32);
+
+    /* Independent opens occupy distinct object slots. Retain the last object
+       at FD 3 and free the intermediate slots, leaving only low FDs. */
+    for (int fd = source_fd; fd <= 32; ++fd)
+        CHECK(open(source_path, O_RDONLY) == fd);
+    CHECK(dup2(32, source_fd) == source_fd);
+    for (int fd = source_fd + 1; fd <= 32; ++fd)
+        CHECK(close(fd) == 0);
+    CHECK(descriptor_count(limit) == 4);
+    check_spawn_refused(target, args, ENOTSUP);
+    CHECK(descriptor_count(limit) == 4 && read_byte(source_fd) == 'A');
+    CHECK(close(source_fd) == 0);
 }
 
 int main(int argc, char **argv)
@@ -206,6 +233,8 @@ int main(int argc, char **argv)
         run_case(argv[3], 32, 31, 0, true);
         refuse(argv[3], 0, limit);
         puts("GNU_SPAWN_FD_LEGACY rows=32 limit_rejection=ENOTSUP");
+        refuse_legacy_sparse_indices(argv[3], limit);
+        puts("GNU_SPAWN_FD_LEGACY_SPARSE fd_rejection=ENOTSUP object_rejection=ENOTSUP");
     }
     refuse(argv[0], 1, limit);
     puts("GNU_SPAWN_FD_PACKING error=E2BIG");

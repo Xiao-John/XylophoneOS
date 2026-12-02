@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <xos/channel_io.hpp>
 #include <xos/file_page_cache.hpp>
 #include <xos/ipc_v1.hpp>
 #include <xos/thread_abi.hpp>
@@ -52,15 +53,16 @@ inline bool valid_region(u64 offset, u64 bytes) {
 }
 
 inline i64 send_message(u32 channel, const message& data, u64 deadline) {
-    const i64 result = sdk::ipc_wait_until(channel, ipc_wait_mode::send, deadline);
-    return result == 0 ? sdk::ipc_send(channel, &data, sizeof(data)) : result;
+    const i64 current = check_deadline(deadline);
+    return current ? current : sdk::channel_send_wait(channel, &data, sizeof(data), deadline);
 }
 
 inline i64 receive_message(u32 channel, message& data, u64 deadline) {
-    const i64 result = sdk::ipc_wait_until(channel, ipc_wait_mode::receive, deadline);
-    if (result) return result;
-    return sdk::ipc_recv(channel, &data, sizeof(data)) == sizeof(data) &&
-        data.version == protocol_version ? 0 : process_error_state;
+    const i64 current = check_deadline(deadline);
+    if (current) return current;
+    const i64 length = sdk::channel_receive_wait(channel, &data, sizeof(data), deadline);
+    if (length < 0) return length;
+    return length == sizeof(data) && data.version == protocol_version ? 0 : process_error_state;
 }
 
 inline void close_channel(u32 handle) {

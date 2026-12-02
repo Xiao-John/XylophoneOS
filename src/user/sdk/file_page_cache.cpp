@@ -17,7 +17,6 @@ struct preparation {
         close_channel(send);
         close_channel(receive);
     }
-
 };
 
 i64 prepare_child(u64 child, void* context) {

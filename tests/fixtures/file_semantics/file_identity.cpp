@@ -186,7 +186,8 @@ void global_object_capacity() {
     seed_file("TARGET.TXT", "keep", 4);
     auto& first = sessions[0];
     constexpr u32 count = XOS_FILE_OBJECT_CAPACITY;
-    constexpr u32 per_session = XOS_FILE_HANDLE_CAPACITY - 1;
+    constexpr u32 per_session = XOS_FILE_HANDLE_CAPACITY - 1 < (count + 1) / 2
+        ? XOS_FILE_HANDLE_CAPACITY - 1 : (count + 1) / 2;
     constexpr u32 session_count = (count + per_session - 1) / per_session;
     static_assert(session_count >= 2 && session_count <= file::max_sessions);
     for (u32 i = 1; i < session_count; ++i) { sessions[i].pid = 20 + i; }

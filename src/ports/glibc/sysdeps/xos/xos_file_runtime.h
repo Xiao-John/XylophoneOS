@@ -48,6 +48,8 @@ struct xos_exec_descriptors {
   xos_u64 terminal_sequence;
   int terminal_locked;
 };
+long __xos_file_spawn_descriptors_begin (struct xos_exec_descriptors *, xos_u64)
+  __attribute__ ((visibility ("hidden")));
 long __xos_file_exec_begin (struct xos_exec_descriptors *, xos_u64)
   __attribute__ ((visibility ("hidden")));
 void __xos_file_exec_end (struct xos_exec_descriptors *, xos_u64)

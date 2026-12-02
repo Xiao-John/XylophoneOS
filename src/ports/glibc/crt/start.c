@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <elf.h>
+#include <xos/resource_capacity.h>
 
 struct xos_startup_info
 {
@@ -146,7 +147,7 @@ __xos_glibc_start (const struct xos_startup_info *startup, void *stack_top)
         {
           const struct xos_startup_exec *execution = (const void *) (begin + 152);
           if (execution->magic != 0x335845534f585546UL || execution->reserved != 0
-              || execution->count > 32 || (execution->descriptors & 7) != 0
+              || execution->count > XOS_DESCRIPTOR_CAPACITY || (execution->descriptors & 7) != 0
               || !within (execution->descriptors, execution->count * 24UL, begin, end))
             fail ();
           if (!file_descriptors)

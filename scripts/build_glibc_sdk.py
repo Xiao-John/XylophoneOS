@@ -196,6 +196,8 @@ def main():
         # files in glibc.  Install each phase serially after the parallel build.
         run('install-headers', ['make', '-j1', 'install-headers',
                                 'DESTDIR=' + str(sysroot)], build)
+        shutil.copyfile(ROOT / 'src/shared/include/xos/startup_fd_capacity.h',
+                        sysroot / 'usr/include/xos/startup_fd_capacity.h')
         run('install-lib', ['make', '-j1', 'install-lib',
                             'DESTDIR=' + str(sysroot)], build)
         libdir = sysroot / 'usr/lib'

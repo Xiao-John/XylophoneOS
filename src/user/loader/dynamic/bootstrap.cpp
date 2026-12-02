@@ -5,6 +5,10 @@
 #include <xos/sdk.hpp>
 #include <xos/file_abi.hpp>
 
+#ifdef XOS_D1_SPAWN_FD_CAPACITY
+#include <xos/startup_fd_capacity.h>
+#endif
+
 #ifdef XOS_D1_FILE_PAGED_MAIN
 #include <errno.h>
 #include <xos/file_page_cache.hpp>
@@ -22,6 +26,15 @@ extern "C" __attribute__((section(".xos.exec"), used)) const struct {
 extern "C" __attribute__((section(".xos.tty"), used)) const struct {
     u64 magic; u32 version, size;
 } xos_dynamic_terminal_opt_in = {terminal_image_abi_magic, 1, 16};
+
+#ifdef XOS_D1_SPAWN_FD_CAPACITY
+extern "C" __attribute__((section(".xos.fd"), used, aligned(8)))
+const xos_startup_fd_capacity xos_dynamic_fd_capacity = {
+    XOS_STARTUP_FD_CAPACITY_MAGIC, XOS_STARTUP_FD_CAPACITY_VERSION,
+    sizeof(xos_startup_fd_capacity), XOS_D1_SPAWN_FD_CAPACITY, XOS_D1_SPAWN_FD_CAPACITY,
+    XOS_D1_SPAWN_FD_CAPACITY, 0
+};
+#endif
 
 extern "C" [[noreturn]] void xos_enter_gnu_interpreter(void**, u64);
 asm(".text\n.globl xos_enter_gnu_interpreter\nxos_enter_gnu_interpreter:\n"

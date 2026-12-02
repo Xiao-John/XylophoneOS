@@ -13,6 +13,7 @@ import subprocess
 
 from dynamic_artifacts import INTERPRETER, digest, elf_metadata, generation_record, write_note
 from glibc_g1_probe import clean_build_environment, tool_identity
+from resource_capacity_manifest import resource_options_from_manifest
 from xypm_sdk_profile import inspect_sdk, relative_file, metadata_snapshot, sdk_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,6 +173,7 @@ def main():
     bootstrap_source = ROOT / 'src/user/loader/dynamic/bootstrap.cpp'
     for path in (bootstrap_source, ROOT / 'src/user/loader/dynamic/startup.hpp',
                  ROOT / 'src/user/loader/read_chunks.hpp',
+                 ROOT / 'scripts/resource_capacity_manifest.py',
                  Path(__file__), ROOT / 'scripts/dynamic_artifacts.py', ROOT / 'scripts/dynamic_preflight.cpp'):
         inputs[str(path)] = digest(path)
     report = {'status': 'building', 'public_startup': True, 'guest_qualification': 'not_run',
@@ -324,9 +326,14 @@ def main():
             inputs[str(policy_header)] = digest(policy_header)
             report['file_paged_main'] = file_page_info
             file_page_flags = ['-DXOS_D1_FILE_PAGED_MAIN=1', '-I', output]
+        fd_capacity_flags = []
+        if (sysroot / 'usr/include/xos/startup_fd_capacity.h').is_file():
+            # The anchored GNU runtime restores FDs using this C SDK profile.
+            profile = resource_options_from_manifest(c_metadata.get('resource_capacity'))
+            fd_capacity_flags = [f'-DXOS_D1_SPAWN_FD_CAPACITY={profile["descriptor_capacity"]}']
         run('compile-bootstrap', [cxx, *flags, '-nostdinc++', '-std=gnu++20', '-ffreestanding', '-fno-pie',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-I', native / 'include',
-            *file_page_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
+            *file_page_flags, *fd_capacity_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
         linker = (sysroot / 'user.ld').read_text()
         if linker.count('    tls PT_TLS FLAGS(4);') != 1 or linker.count('    .xos.exec :') != 1:
             raise ValueError('native bootstrap linker script anchor changed')

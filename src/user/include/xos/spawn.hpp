@@ -81,6 +81,9 @@ struct spawn_options {
     // other sys81 controls. Selects existing create_extended (six total),
     // grants no new authority and does not populate terminal startup fields.
     bool extended_control_channels = false;
+    // GNU outbound spawn preflights the target's optional .xos.fd receiver
+    // limits. An older v3 target may receive the legacy row count.
+    bool check_receiver_fd_capacity = false;
 };
 i64 spawn_file_options(const char* path, u32 argc, const char* const* argv,
                        const spawn_options& options);

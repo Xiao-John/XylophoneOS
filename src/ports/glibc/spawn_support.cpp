@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <xos/execution.hpp>
@@ -39,6 +40,24 @@ int launch_error(i64 result, const execution::launch_diagnostic& diagnostic) {
     return EIO;
 }
 
+struct captured_descriptors {
+    xos_exec_descriptors snapshot;
+    startup_descriptor rows[xos_file_descriptor_limit];
+};
+
+// A worker may enter posix_spawn on a minimum-size stack. Own the bounded
+// profile-sized buffers for this call and release the freeze on every exit.
+struct spawn_snapshot {
+    const u64 deadline;
+    captured_descriptors* const data = static_cast<captured_descriptors*>(malloc(sizeof(captured_descriptors)));
+    bool held = false;
+
+    ~spawn_snapshot() {
+        if (held) __xos_file_exec_end(&data->snapshot, deadline);
+        free(data);
+    }
+};
+
 u32 vector_length(char* const* values, u32 maximum) {
     u32 count = 0;
     if (values != nullptr) {
@@ -68,11 +87,16 @@ extern "C" int __xos_spawn_path(pid_t* output, const char* path, char* const arg
     const i64 now = sdk::syscall(sys_clock_monotonic);
     if (now < 0 || now > 0x7fffffffffffffffLL - 30000000000LL) return EIO;
     const u64 deadline = static_cast<u64>(now) + 30000000000ULL;
-    xos_exec_descriptors snapshot{};
-    const long locked = __xos_file_exec_begin(&snapshot, deadline);
-    if (locked < 0) { return static_cast<int>(-locked); }
+    spawn_snapshot capture{deadline};
+    if (!capture.data) return ENOMEM;
+    auto& snapshot = capture.data->snapshot;
+    const long locked = __xos_file_spawn_descriptors_begin(&snapshot, deadline);
+    if (locked != 0) return static_cast<int>(-locked);
+    capture.held = true;
+    if (snapshot.count > xos_file_descriptor_limit) return E2BIG;
 
     sdk::spawn_options options{};
+    options.check_receiver_fd_capacity = true;
     // The caller's inherited FD snapshot is the explicit authority to grant
     // those pipe descriptions to this child. The matching SDK records sys34
     // batch transfer; older route-only SDK callers keep their default false.
@@ -81,28 +105,23 @@ extern "C" int __xos_spawn_path(pid_t* output, const char* path, char* const arg
     options.environment_count = env_count;
     options.prepare_child = prepare_child;
     options.prepare_context = &inherit_create;
-    startup_descriptor descriptors[32]{};
-    options.descriptors = descriptors;
+    options.descriptors = capture.data->rows;
     for (auto& route : options.stdio) route = -2;
-    int unsupported = snapshot.terminal_locked ? ENOTSUP : 0;
-    for (u32 i = 0; i < snapshot.count && !unsupported; ++i) {
+    if (snapshot.terminal_locked) return ENOTSUP;
+    for (u32 i = 0; i < snapshot.count; ++i) {
         const auto& source = snapshot.items[i];
-        if (source.fd == 0xffffffffu) continue;
         if (source.fd < 3 && source.kind != xos_file_kind_file) {
             if (source.flags & O_NONBLOCK || ((source.fd == 0) !=
                 (source.kind == xos_file_kind_pipe_read || (source.kind == xos_file_kind_kernel && source.handle == 0)))) {
-                unsupported = ENOTSUP;
-                break;
+                return ENOTSUP;
             }
             options.stdio[source.fd] = source.handle;
         }
-        descriptors[options.descriptor_count++] = {source.fd, source.object, source.kind,
+        capture.data->rows[options.descriptor_count++] = {source.fd, source.object, source.kind,
             source.handle, source.flags, source.reserved};
     }
-    if (unsupported) { __xos_file_exec_end(&snapshot, deadline); return unsupported; }
     execution::launch_diagnostic diagnostic{};
     const i64 child = execution::spawn_file_diagnosed(path, argc, argv, options, diagnostic);
-    __xos_file_exec_end(&snapshot, deadline);
     if (child < 0) { return launch_error(child, diagnostic); }
     if (output != nullptr) { *output = static_cast<pid_t>(child); }
     return 0;

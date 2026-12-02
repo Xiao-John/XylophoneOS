@@ -22,6 +22,7 @@ SECTIONS {
     . = ALIGN(4096);
     .rodata : { *(.rodata .rodata.*) } :rodata
     .xos.exec : { KEEP(*(.xos.exec)) } :rodata
+    .xos.fd : { KEEP(*(.xos.fd)) } :rodata
     .rela.iplt : {
         __rela_iplt_start = .;
         *(.rela.iplt)

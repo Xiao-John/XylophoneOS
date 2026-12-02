@@ -34,6 +34,14 @@ def inspect_native_sdk(path):
             'target': metadata['target'], 'abi': metadata['abi']}
 
 
+def bootstrap_fd_capacity_flags(sysroot, c_metadata):
+    # The anchored GNU runtime restores FDs using this C SDK profile.
+    if not (sysroot / 'usr/include/xos/startup_fd_capacity.h').is_file():
+        return []
+    descriptor_capacity = c_metadata['resource_capacity']['descriptors']
+    return [f'-DXOS_D1_SPAWN_FD_CAPACITY={descriptor_capacity}']
+
+
 def file_page_policy(main, helper, output):
     """Bind one intentional, immutable ELF data section to the approved bootstrap."""
     data = main.read_bytes()
@@ -328,9 +336,10 @@ def main():
             inputs[str(policy_header)] = digest(policy_header)
             report['file_paged_main'] = file_page_info
             file_page_flags = ['-DXOS_D1_FILE_PAGED_MAIN=1', '-I', output]
+        fd_capacity_flags = bootstrap_fd_capacity_flags(sysroot, c_metadata)
         run('compile-bootstrap', [cxx, *flags, '-nostdinc++', '-std=gnu++20', '-ffreestanding', '-fno-pie',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-I', native / 'include',
-            *file_page_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
+            *file_page_flags, *fd_capacity_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
         linker = (sysroot / 'user.ld').read_text()
         if linker.count('    tls PT_TLS FLAGS(4);') != 1 or linker.count('    .xos.exec :') != 1:
             raise ValueError('native bootstrap linker script anchor changed')

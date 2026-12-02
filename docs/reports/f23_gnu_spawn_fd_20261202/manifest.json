@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "combined_shared_256.json": "f8e748d3a20d5ec05718d3a15863ec8a85722c46781f71ae2d5be022a670c30c",
+    "combined_shared_256_serial.log.gz": "e832c72082233f535432e0fade935d09f16c06db1c895201b55afe9b0a7b1190",
+    "combined_shared_512.json": "058fa62c27d72b200e85fbc0a8e0af18081f1f5b546c2b827727e7d204670fe8",
+    "combined_shared_512_serial.log.gz": "371c9b06938609b5eecd756b3c2ea897f23e36bdd0feb1c3bb8ec0c983340024",
+    "combined_static_256.json": "9c59f4e486987bc201b69ed711a46d61d400fee5f1f3487e81c8f5a6478307ce",
+    "combined_static_256_serial.log.gz": "58d0b63f0c1ec1b7acf224d21da4cc02c3a3317b6afbee1956edfa9b7890212c",
+    "static_256.json": "660b3b60b1019438cdf951e141f92394fef3431875341dcfcc94604b76b1c4e7",
+    "static_256_serial.log.gz": "c4c8aa6b297bbd13ba1792942e1632b407ac74ad667ab34ccb50dbfaf865cf14",
+    "static_512.json": "7576d2b553720f027b3010e598433b80c2db8751bdcd16a8d50491d2d9ea060b",
+    "static_512_serial.log.gz": "d2a23d66c9c9079bf0be001ad21ea4ac1404ae881ece1bc35d9a76a27d80dd32"
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "status": "passed",
+  "mode": "static",
+  "legacy_target": "${XOS_VOLUME}/legacy_target.elf",
+  "system_build_id": "da87f46e63b4f306",
+  "sdk_binding": {
+    "libc_version": "2.44",
+    "runtime_model": "threaded",
+    "compiler": {
+      "target": "x86_64-elf",
+      "version": "16.2.0",
+      "gcc_sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f"
+    },
+    "source_authentication": {
+      "status": "upstream_signature_verified",
+      "report_sha256": "1fcce91d71384097ba4850ffab5ceed2790b27b64817a6d6386706838b2190d1",
+      "source_lock_sha256": "431f05d9d1d9b3665ebff8c08b629258aa3d34985477c6474d2f9eaf44e53e59",
+      "archive_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+      "key_sha256": "49d763416cc91cd7316bbb295284628e0406d5d96ec59e3132fcfca3bbc12f53",
+      "signature_sha256": "44aabe605a02a56959bab51b92d985945db66dbd0117debe3d741252b2133ec6",
+      "primary_fingerprint": "35B17DF5752577CA0C541CEB94BFDF4484AD142F",
+      "signing_fingerprint": "FD19E6D31B192EE4DC63EAD3DC2B16215ED5412A",
+      "verification_files": {
+        "source_verification/report.json": "1fcce91d71384097ba4850ffab5ceed2790b27b64817a6d6386706838b2190d1",
+        "source_verification/gpgv.status": "1fd62813e9bdeadb8364dd2573f2901f003c13cc9a4c1f029bd5fc714991b36a",
+        "source_verification/gpgv.log": "f31734dcc0bdfec86f9d9aa0b49845c990a9d1f2cd8822713557e3d2e80ee6a2",
+        "source_verification/release_key.gpg": "1521f254b6c7494421a05b4af4db8f89c303487c8fe721237d4932c2faf083af"
+      }
+    },
+    "cxx_runtime": null,
+    "archive_members": {
+      "usr/lib/libc.a": 1689,
+      "usr/lib/libm.a": 831,
+      "usr/lib/libgcc.a": 147,
+      "usr/lib/libxos_terminal.a": 18
+    },
+    "link_artifacts": {
+      "usr/lib/libc.a": "a70a21030aa6ef5e08bb9ec87dbd7a26904b8a2d837399b3761f58ecbe37fcbc",
+      "usr/lib/libm.a": "23b65f2aab50d128d36f1275d1e5abad93704f57855e52dd706c4ec8c63f413c",
+      "usr/lib/libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+      "usr/lib/libxos_terminal.a": "9d08cd7848d9d42b207731d7396c34f962951218ed399c2db4fa1970ff26ddfd",
+      "usr/lib/xos_start.o": "7c3fa3a13508fd05ce2e800e7fa520310984772a8ea9734eeb39784efef7181f",
+      "usr/lib/crti.o": "fbd6bf567ea4894c7c157cd332f3c1a40efdf0f75a3d2259d407d1f27c06e97a",
+      "usr/lib/crtbegin.o": "b13c4d2e37c5fb9276dae5da98fc9354b33a24d093ac962060a045ce4d6f1ead",
+      "usr/lib/xos_start_c.o": "6fcd5c6dda0cc36838362cdd00b4be0aa4a74aa4b026ee61395d578c5c04bbb9",
+      "usr/lib/crtend.o": "abab18582b725e367ab0e3a1aea24042d9acb0b72442e513938f614439ff9e56",
+      "usr/lib/crtn.o": "319a3d71a405d651a603b6e6653ff4c338fbc3917ab2764c0cf62cef95c0abeb",
+      "usr/lib/xos_stdio_receiver.o": "05faa98b003333190b7b3e0c3e581fee7515561492478860f60807fa18ab8f08",
+      "user.ld": "beb6d40e13b233d53ba6696e3e469f4c6ada0db2d8df011495fe9bfa012da017"
+    },
+    "format_version": 1,
+    "runtime_family": "glibc",
+    "sdk_manifest_sha256": "1ad298dd3506cc148e0ee1d8663abbbaf2a171079f4db0ffdd0c4d120141817a",
+    "sdk_tree_sha256": "a6b7c4fa9c64a376cd714f103951b0d72c5a5a670e59585778a53fb4ca9d923a"
+  },
+  "descriptor_capacity": 256,
+  "command": "/bin/gnu_spawn_fd parent 256 /bin/gnu_spawn_fd_legacy",
+  "installed": {
+    "/bin/gnu_spawn_fd": "fd9a786490352c7abad47b001caf97267f256abd5ad65928bf5c49992321dc45",
+    "/bin/gnu_spawn_fd_legacy": "e039e08d008dec760cef99c6cebf0431a4d2f53f27834e13c5eadd1e4e35abcd",
+    "/data/f23_spawn_fd": "f0393febe8baaa55e32f7be2a7cc180bf34e52137d99e056c817a9c07b8f239a"
+  },
+  "qemu": {
+    "sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+    "version": "QEMU emulator version 11.1.2"
+  },
+  "baseline": {
+    "guest": [
+      129543,
+      2,
+      0
+    ],
+    "ipc": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "ipc_details": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "files": {
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0
+    }
+  },
+  "program_output": "/bin/gnu_spawn_fd parent 256 /bin/gnu_spawn_fd_legacy\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x0000000000430000\r\n[loader] started pid=10 file=/bin/gnu_spawn_fd\n[process] event=wait_blocked parent=7 child=10\r\n[process] event=started pid=11 parent=10\r\n[process] pid=11 address_space=0x00000000006f5000\r\n[process] event=wait_blocked parent=10 child=11\r\n[task] event=reclaimed pid=11 pages=259\r\nGNU_SPAWN_FD_LEGACY rows=32 limit_rejection=ENOTSUP\nGNU_SPAWN_FD_LEGACY_SPARSE fd_rejection=ENOTSUP object_rejection=ENOTSUP\nGNU_SPAWN_FD_PACKING error=E2BIG\n[process] event=started pid=12 parent=10\r\n[process] pid=12 address_space=0x00000000006f4000\r\n[task] event=reclaimed pid=12 pages=261\r\nGNU_SPAWN_FD_PASS rows=32 high=255 mixed=1\n[process] event=started pid=13 parent=10\r\n[process] pid=13 address_space=0x00000000006f4000\r\n[task] event=reclaimed pid=13 pages=261\r\nGNU_SPAWN_FD_PASS rows=33 high=255 mixed=1\n[process] event=started pid=14 parent=10\r\n[process] pid=14 address_space=0x00000000006f4000\r\n[process] event=wait_blocked parent=10 child=14\r\n[task] event=reclaimed pid=14 pages=261\r\nGNU_SPAWN_FD_PASS rows=256 high=255 mixed=0\nGNU_SPAWN_FD_OK\n[task] event=reclaimed pid=10 pages=260\r\n[wait] pid=10 kind=exited code=0\nxsh> ",
+  "reclaimed": {
+    "guest": [
+      129543,
+      2,
+      0
+    ],
+    "ipc": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "ipc_details": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "files": {
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0
+    }
+  },
+  "inputs": {
+    "${XOS_VOLUME}/tests/fixtures/f23_gnu_spawn_fd/spawn_fd.c": "af2b679c085d553d56f832baa500f457249dd35b915117caec0bb546e76e0aac",
+    "${XOS_VOLUME}/tests/f23_gnu_spawn_fd_guest.py": "15835d030f80a1b7a8493908690740b943c580ce8d2a3a59e064ab66d585a48e",
+    "${XOS_VOLUME}/build/native_256/manifest.json": "d2577ff3c593d4f0c57972f7dcdf4479f0afa22c12bc81458a6721bb635c13cd",
+    "${XOS_VOLUME}/build/native_256/xos-install.iso": "7363ad480b6b6aa9606c4f0ff05ec39e41e86c1f510f1a25f7ef73e295db5770",
+    "${XOS_VOLUME}/build/gnu_sdk_256/manifest.json": "1ad298dd3506cc148e0ee1d8663abbbaf2a171079f4db0ffdd0c4d120141817a",
+    "${XOS_VOLUME}/build/guest_legacy_256/spawn_fd.elf.build/manifest.json": "9b8a7b6abe3beedd38c98ff87766eb98b6b40e8df4d1b8071f49c5ec7658fb96",
+    "${XOS_VOLUME}/build/guest_legacy_256/profile.json": "1682e8824ef94a81fbff3450f6203b82573a367503ea8995218b004727b40ea1",
+    "${XOS_VOLUME}/build/guest_legacy_256/spawn_fd.elf": "fd9a786490352c7abad47b001caf97267f256abd5ad65928bf5c49992321dc45",
+    "${XOS_VOLUME}/legacy_target.elf": "e039e08d008dec760cef99c6cebf0431a4d2f53f27834e13c5eadd1e4e35abcd",
+    "${XOS_VOLUME}/build/guest_legacy_256/file_seed": "f0393febe8baaa55e32f7be2a7cc180bf34e52137d99e056c817a9c07b8f239a"
+  },
+  "derivation": {
+    "source_report_sha256": "ce9e956a9c1265429fd47e30d5e2349bf386068e48ccc4d66e07704a01fab343",
+    "source_serial_sha256": "aee05171fa76835acbdd6de287a3ec45c15468111a67a3a3e50ccd964f761da5",
+    "change": "local paths and guest command executable normalized; serial gzip compressed without content changes"
+  }
+}

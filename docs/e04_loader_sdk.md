@@ -487,6 +487,23 @@ magic `0x3349424143455858`、version3、size16。当前匹配的CRT/linker/libxo
 兼容旧GCC/G++/CPython；绝不以spawn+wait冒充exec。新SDK不可与旧CRT/库混搭。
 execv3每参数/环境串最多4095字节；普通spawn仍255。argc/env各64、总startup16KiB。
 
+### F23 GNU `posix_spawn` FD 容量
+
+匹配的静态 GNU CRT 与经过批准的 shared GNU bootstrap 在只读 ELF `.xos.fd`
+声明各自的启动 FD 行数、FD 槽和 open description 槽上限。GNU `posix_spawn`
+读取同一启动映像上的声明。声明无效或实际所需容量超限时，在创建子进程前返回
+`ENOTSUP`。
+常规动态程序和已安装 TLS 程序的构建器都从绑定的 GNU C SDK 取得该容量。
+只带 `.xos.exec` 的旧 v3 目标可接收至多 32 行，FD 与对象索引均须在 0..31。
+旧目标的实际槽数无法从该声明确定，稀疏高位 FD 或对象也会在创建前返回
+`ENOTSUP`。普通 v1/v2 标准流兼容入口保持原有条件。较大表仍受 16 KiB
+startup 总额约束，参数、环境与 FD 表合计装不下时返回 `E2BIG`。
+
+父进程只提交可继承 FD，别名共享同一个 Files 打开实例或 pipe 对象，FD 号与
+状态标志随行恢复。写入、共享偏移与 EOF 继续由原对象负责。发送端保留用到的
+父进程对象直到转交完成，在错误路径释放引用与启动锁。共享 GNU 路径验证同一
+批准闭包，在其 bootstrap 完成 FD 恢复并发送 READY 后报告成功。
+
 file wire v2追加op21 anonymous、op22 anonymous_seal。服务用保留8.3名字
 XOS00000.TMP…XOS99999.TMP排他创建，不能覆盖碰撞文件，普通路径操作不能访问，
 listing隐藏；seal不可逆地撤销共享实例写权限且保留偏移。Here-doc填充/seek0/seal

@@ -2183,6 +2183,19 @@ struct vm2_page_transaction {
     anonymous_vm::reservations regions;
 };
 object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
+
+i64 vm2_pressure(const process_record& owner, u32 operation, const char* cause, u32 free_pages, u64 domain = 0) {
+    if (process_trace_enabled) {
+        format::text("[vm2-pressure] pid="); format::decimal(owner.pid);
+        format::text(" operation="); format::decimal(operation);
+        format::text(" cause="); format::text(cause);
+        format::text(" free_pages="); format::decimal(free_pages);
+        format::text(" domain="); format::decimal(domain);
+        format::text("\r\n");
+    }
+    return anonymous_vm::resources;
+}
+
 void release_process_metadata(process_record* task) {
     const u32 index = slot_index(tasks, task);
     fork_copies.release(index);
@@ -2217,7 +2230,10 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
                 result=anonymous_vm::invalid; return vm_step::failed;
             }
             if (found) {
-                if (tx.staged_count==anonymous_vm::max_page_batch) { result=anonymous_vm::resources; return vm_step::failed; }
+                if (tx.staged_count==anonymous_vm::max_page_batch) {
+                    result=vm2_pressure(owner,tx.operation,"transaction_limit",memory_status().free_pages);
+                    return vm_step::failed;
+                }
                 tx.committed[tx.staged_count++]=address;
             }
         }
@@ -2247,18 +2263,37 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             } else {
                 tx.staged[index]=0;
                 if (!exists && (tx.operation==2 || (tx.operation==3 && tx.protection!=0))) {
-                    if (owner.user_pages>=process_max_pages || tx.staged_count>=process_max_pages-owner.user_pages ||
-                        !budget_admit(owner, {0, 1, 0, 0, 0, 0}) ||
-                        (tx.fail_page>=0 && static_cast<i64>(tx.staged_count)==tx.fail_page) ||
-                        allocate_user_page(&physical)!=memory_result::none) {
-                        result=anonymous_vm::resources; return vm_step::failed;
+                    u64 domain=0;
+                    const char* cause=nullptr;
+                    if (owner.user_pages>=process_max_pages || tx.staged_count>=process_max_pages-owner.user_pages) {
+                        cause="process_limit";
+                    } else if (!budget_admit(owner,{0,1,0,0,0,0},&domain)) {
+                        cause="tree_budget";
+                    } else if (tx.fail_page>=0 && static_cast<i64>(tx.staged_count)==tx.fail_page) {
+                        cause="injected_data";
+                    } else if (allocate_user_page(&physical)!=memory_result::none) {
+                        cause=memory_status().free_pages ? "data_allocator" : "physical_data";
                     }
-                    if (tx.fail_table>=0) memory_self_test_fail_after(tx.fail_table);
-                    const auto table_result=vm_prepare_page_in(owner.cr3,address);
-                    if (tx.fail_table>=0) { memory_self_test_fail_after(-1); tx.fail_table=-1; }
+                    if (cause) {
+                        result=vm2_pressure(owner,tx.operation,cause,memory_status().free_pages,domain);
+                        return vm_step::failed;
+                    }
+                    const bool table_injection=tx.fail_table>=0;
+                    if (table_injection) memory_self_test_fail_after(tx.fail_table);
+                    u32 table_free_pages=0;
+                    const auto table_result=vm_prepare_page_in(owner.cr3,address,&table_free_pages);
+                    const bool table_injected=table_injection && memory_self_test_remaining()==0;
+                    if (table_injection) { memory_self_test_fail_after(-1); tx.fail_table=-1; }
                     if (table_result!=memory_result::none) {
+                        if (table_result==memory_result::out_of_memory) {
+                            cause=table_free_pages ? (table_injected ? "injected_table" : "table_allocator") : "physical_table";
+                        } else {
+                            cause="table_state";
+                            table_free_pages=memory_status().free_pages;
+                        }
+                        result=vm2_pressure(owner,tx.operation,cause,table_free_pages);
                         (void)release_user_page(physical); vm_prune_empty_page_tables_in(owner.cr3,address);
-                        result=anonymous_vm::resources; return vm_step::failed;
+                        return vm_step::failed;
                     }
                     tx.staged[index]=physical; ++tx.staged_count; ++owner.budget_reserved_pages;
                     if (tx.trace && !tx.staging_reported && tx.staged_count==64) {
@@ -2273,7 +2308,11 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             tx.cursor=0;
             if (!tx.allocation_pass) {
                 result = tx.regions.stage_pages(tx.address, tx.end - tx.address, tx.operation, tx.protection);
-                if (result) return vm_step::failed;
+                if (result) {
+                    if (result==anonymous_vm::resources)
+                        vm2_pressure(owner,tx.operation,"regions",memory_status().free_pages);
+                    return vm_step::failed;
+                }
                 tx.allocation_pass=true; return vm_step::again;
             }
             return vm_step::prepared;
@@ -6829,8 +6868,12 @@ void* dispatch_syscall(interrupt_frame* frame) {
             auto& regions=vm1_probe_regions[slot];
             if (request.operation!=5 && !regions.contains(request.address,request.length)) { result=-6; break; }
             if (request.operation==5 && pinned_range(current,request.address,request.address+request.length)) { result=-5; break; }
-            if (request.operation!=5 && request.length/page_size>anonymous_vm::max_page_batch) { result=anonymous_vm::resources; break; }
-            if (!vm2_page_transactions.ensure(slot)) { result = anonymous_vm::resources; break; }
+            if (request.operation!=5 && request.length/page_size>anonymous_vm::max_page_batch) {
+                result=vm2_pressure(*current,request.operation,"transaction_limit",memory_status().free_pages); break;
+            }
+            if (!vm2_page_transactions.ensure(slot)) {
+                result=vm2_pressure(*current,request.operation,"workspace",memory_status().free_pages); break;
+            }
             auto& tx=vm2_page_transactions[slot];
             tx.owner=current; tx.address=request.address; tx.end=request.address+request.length; tx.scan=tx.address;
             tx.operation=request.operation; tx.protection=request.protection;
@@ -6842,7 +6885,11 @@ void* dispatch_syscall(interrupt_frame* frame) {
             tx.regions=regions;
             if (request.operation==5) {
                 result=tx.regions.unmap(request.address,request.length);
-                if (result) break;
+                if (result) {
+                    if (result==anonymous_vm::resources)
+                        vm2_pressure(*current,request.operation,"regions",memory_status().free_pages);
+                    break;
+                }
             }
             if (!begin_vm_continuation(*current,*current_thread,&tx,vm2_page_step)) { result=anonymous_vm::closing; break; }
             frame->rax=0; return schedule(frame);

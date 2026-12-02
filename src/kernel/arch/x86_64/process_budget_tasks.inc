@@ -67,12 +67,14 @@ process_budget_vector budget_usage(u64 bit) {
         if (grant.used && (grant.budget_mask & bit)) result.pages += grant.page_count;
     return result;
 }
-bool budget_admit(const process_record& owner, process_budget_vector addition) {
+bool budget_admit(const process_record& owner, process_budget_vector addition, u64* rejected_domain = nullptr) {
     for (u32 i = 0; i < 32; ++i) {
         if (!(owner.budget_mask & (u64{1} << i))) continue;
         if (!process_budgets[i].id ||
-            !budget_within(budget_add(budget_usage(u64{1} << i), addition), process_budgets[i].limits))
+            !budget_within(budget_add(budget_usage(u64{1} << i), addition), process_budgets[i].limits)) {
+            if (rejected_domain) *rejected_domain = process_budgets[i].id;
             return false;
+        }
     }
     return true;
 }

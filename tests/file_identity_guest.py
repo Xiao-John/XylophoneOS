@@ -16,8 +16,8 @@ from dash_b2_smoke import build_probe
 from f20_files_resource_observation_guest import operator_sample
 from make_work_disk import make_image
 from process_smoke import command, resources
-from shell_launch_support import bind_system, check_result
-from task_smoke import send_bytes, pump
+from shell_launch_support import bind_system, boot_guest, check_result
+from task_smoke import pump
 from work_disk import transfer
 
 
@@ -91,11 +91,9 @@ def main():
                     shutil.copyfile(prepared, disk)
                 guest = Guest(system / "xos-install.iso", "file_identity_" + label, work_disk=disk, iso=True,
                               log_dir=args.report.parent)
-                guest.expect(b"xos64> ", timeout=30)
-                start = len(guest.output)
-                send_bytes(guest, b"run\r")
-                guest.expect_supervisor(trace=True, start=start, timeout=30)
-                pump(guest, 1.5)
+                boot_guest(guest)
+                # A near-full disk may postpone audio startup until the probe frees space.
+                command(guest, "audio stop", b"audio: service stopped")
                 before = resources(guest)
                 files_before = operator_sample(guest) if args.retain_pin_only else None
                 output = command(guest, line, b"kind=exited code=", timeout=240)

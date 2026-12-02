@@ -32,6 +32,9 @@ class client {
 public:
     i64 connect(u64 expected_service_pid) { return session_.connect(expected_service_pid); }
     void close() { session_.close(); }
+    i64 query_resources(u64 deadline, resource_snapshot& snapshot) {
+        return session_.query_resources(deadline, snapshot);
+    }
     // Read authority on this authenticated session without competing for a
     // second per-process session or changing any connection's lifetime.
     i64 lease_status(u64 deadline, lease_snapshot& snapshot) {

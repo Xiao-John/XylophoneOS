@@ -300,19 +300,57 @@ void malformed_envelope_cases() {
 }
 
 void strict_reply_shapes() {
-    // Validate the actual information record shape, not an invented payload.
-    auto information_reply = step(operation::information);
-    information_reply.payload.resize(sizeof(information));
-    scenario({information_reply});
+    // A fully occupied service reports one more live session than its v2
+    // ordinary-session ceiling. The typed query must preserve this case.
+    const information full{session_limit, connection_limit, client_sessions, connection_limit,
+                           payload_bytes, connections_per_session, 17, 0};
+    const auto information_step = [](const information& sample) {
+        auto response = step(operation::information);
+        response.payload.resize(sizeof(sample));
+        std::memcpy(response.payload.data(), &sample, sizeof(sample));
+        return response;
+    };
+    scenario({information_step(full), step(operation::information, unsupported)});
     {
-        session_client value;
-        assert(value.connect(42) == 0);
-        message request{}, reply{};
-        request.action = operation::information;
-        request.deadline = deadline();
-        assert(value.request(request, reply) == 0 && reply.length == sizeof(information) && reply.flags == 0);
+        client value;
+        connected_client(value);
+        resource_snapshot sample{};
+        assert(!value.query_resources(deadline(), sample));
+        assert(sample.sessions_used == session_limit && sample.session_capacity == session_limit &&
+               sample.application_session_capacity == client_sessions && sample.connections_used == connection_limit &&
+               sample.connection_capacity == connection_limit &&
+               sample.per_session_connection_capacity == connections_per_session &&
+               sample.payload_capacity_bytes == payload_bytes && sample.receive_drops == 17);
+        assert(value.query_resources(deadline(), sample) == unsupported && sample.receive_drops == 17);
+        assert(requests[0].sequence == 1 && requests[1].sequence == 2);
     }
     disconnected();
+
+    for (unsigned field = 0; field < 10; ++field) {
+        auto malformed = full;
+        if (field == 0) malformed.reserved = 1;
+        if (field == 1) malformed.sessions = 0;
+        if (field == 2) malformed.sessions = session_limit + 1;
+        if (field == 3) malformed.max_sessions = 0;
+        if (field == 4) malformed.max_sessions = ~u32{0};
+        if (field == 5) malformed.max_connections = malformed.connections - 1;
+        if (field == 6) malformed.max_per_session = 0;
+        if (field == 7) malformed.max_payload = 0;
+        if (field == 8) malformed.max_payload = payload_bytes + 1;
+        if (field == 9) malformed.sessions = 1; // In-range sessions, impossible owner count.
+        scenario({information_step(malformed)});
+        {
+            client value;
+            connected_client(value);
+            resource_snapshot sample{1, 2, 3, 4, 5, 6, 7, 8};
+            assert(value.query_resources(deadline(), sample) == io);
+            assert(sample.sessions_used == 1 && sample.session_capacity == 2 &&
+                   sample.application_session_capacity == 3 && sample.connections_used == 4 &&
+                   sample.connection_capacity == 5 && sample.per_session_connection_capacity == 6 &&
+                   sample.payload_capacity_bytes == 7 && sample.receive_drops == 8);
+            disconnected();
+        }
+    }
 
     // These are semantically valid envelope shapes but invalid operation
     // replies; production must close the session instead of ignoring fields.
@@ -322,7 +360,7 @@ void strict_reply_shapes() {
             auto response = step(action);
             if (action == operation::open || action == operation::status) response.flags = connected;
             if (action == operation::send) response.result = 1;
-            if (action == operation::information) response.payload.resize(sizeof(information));
+            if (action == operation::information) response = information_step(full);
             if (malformed == 0) response.payload.push_back(0x61);
             else response.flags |= 0x80000000u;
             scenario({response});

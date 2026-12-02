@@ -380,20 +380,42 @@ void network_control(net2::operation action, u64 peer = 0) {
     if (now < 0) { print("net: clock unavailable\n"); return; }
     net2::session_client client;
     i64 result = client.connect(network_service_pid);
-    net2::message request{}, reply{};
+    net2::resource_snapshot usage{};
     if (!result) {
-        request.action = action; request.object = peer;
-        request.deadline = static_cast<u64>(now) + 2'000'000'000ull;
-        result = client.request(request, reply);
+        const auto deadline = static_cast<u64>(now) + 2'000'000'000ull;
+        if (action == net2::operation::information) result = client.query_resources(deadline, usage);
+        else {
+            net2::message request{}, reply{};
+            request.action = action; request.object = peer; request.deadline = deadline;
+            result = client.request(request, reply);
+        }
     }
     client.close();
     if (result) { print("net: control error="); signed_decimal(result); print("\n"); return; }
     if (action == net2::operation::information) {
-        net2::information info{};
-        __builtin_memcpy(&info, reply.data, sizeof(info));
-        print("[net-info] sessions="); decimal(info.sessions);
-        print(" connections="); decimal(info.connections);
-        print(" udp_dropped="); decimal(info.udp_dropped); print("\n");
+        print("[net-info] sessions="); decimal(usage.sessions_used);
+        print(" connections="); decimal(usage.connections_used);
+        print(" udp_dropped="); decimal(usage.receive_drops); print("\n");
+        // Labels, newline and eight 10-digit u32 values fit the 256-byte console write.
+        char line[256];
+        u32 used = 0;
+        const auto append_metric = [&](const char* label, u32 value) {
+            while (*label) line[used++] = *label++;
+            char digits[10];
+            u32 count = 0;
+            do { digits[count++] = static_cast<char>('0' + value % 10); value /= 10; } while (value);
+            while (count) line[used++] = digits[--count];
+        };
+        append_metric("[net-resources] sessions_used=", usage.sessions_used);
+        append_metric(" session_capacity=", usage.session_capacity);
+        append_metric(" application_session_capacity=", usage.application_session_capacity);
+        append_metric(" connections_used=", usage.connections_used);
+        append_metric(" connection_capacity=", usage.connection_capacity);
+        append_metric(" connections_per_session=", usage.per_session_connection_capacity);
+        append_metric(" payload_bytes=", usage.payload_capacity_bytes);
+        append_metric(" receive_drops=", usage.receive_drops);
+        line[used++] = '\n';
+        (void)sdk::write(1, line, used);
     } else { print("[net-revoke] pid="); decimal(peer); print(" result=0\n"); }
 }
 #if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)

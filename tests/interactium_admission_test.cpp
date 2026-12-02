@@ -64,11 +64,14 @@ int main() {
         service model; admission_table permissions; client_gate gate(model); transport attacker(99);
         assert(!gate.bind(attacker, permissions, 99, 1, 10));
         assert(!gate.active() && model.rebuild() == 0);
+        assert(permissions.observe_resources().attached_grants == 0);
         assert(permissions.authorize(1, 41, 7, client_role::application, 1) == 0);
         assert(!gate.bind(attacker, permissions, 41, 7, 10));
         transport valid(41);
         assert(!gate.bind(valid, permissions, 41, 8, 10));
         assert(gate.bind(valid, permissions, 41, 7, 10));
+        assert(permissions.observe_resources().attached_grants == 1);
+        assert(model.observe_resources().sessions.used == 0);
         mark("explicit_pid_image_authority_and_spoofed_peer_denied");
     }
     {
@@ -83,9 +86,12 @@ int main() {
         assert(one.step(100 + control_wire::handshake_ns - 1) == loop_result::again);
         assert(one.step(100 + control_wire::handshake_ns) == loop_result::session_closed);
         assert(a.ended && !one.active());
+        assert(permissions.observe_resources().attached_grants == 0);
         assert(two.bind(b, permissions, 41, 1, 100 + control_wire::handshake_ns));
         hello(two, b, 101 + control_wire::handshake_ns);
         assert(two.step(100 + 20 * control_wire::handshake_ns) == loop_result::again && two.connected());
+        assert(permissions.observe_resources().attached_grants == 1);
+        assert(model.observe_resources().sessions.used == 1);
         mark("four_idle_channels_one_slot_exact_deadline_and_valid_hello");
     }
     {
@@ -95,6 +101,17 @@ int main() {
         assert(permissions.authorize(1, 50, 1, client_role::desktop, 1) == 0);
         assert(permissions.authorize(1, 51, 1, client_role::desktop, 1) == process_error_resources);
         assert(permissions.authorize(2, 41, 1, client_role::application, 1) == process_error_busy);
+        const auto saturated = permissions.observe_resources();
+        assert(saturated.desktop_limit == 1 && saturated.desktop_grants == saturated.desktop_limit);
+        assert(saturated.application_limit == 3 && saturated.application_grants == saturated.application_limit);
+        assert(saturated.attached_grants == 0);
+        assert(saturated.desktop_capacity_denials == 1 && saturated.application_capacity_denials == 1);
+        assert(permissions.revoke(2, 41, 1) == process_error_denied);
+        assert(permissions.observe_resources().application_grants == 3);
+        assert(permissions.revoke(1, 41, 1) == 0);
+        assert(permissions.observe_resources().application_grants == 2);
+        assert(permissions.authorize(1, 44, 1, client_role::application, 1) == 0);
+        assert(permissions.observe_resources().application_grants == 3);
         mark("desktop_reservation_and_bounded_per_instance_grants");
     }
     {
@@ -106,11 +123,16 @@ int main() {
         assert(model.get_window(window)->focused);
         display_event key{}; key.kind = 1; key.code = 30;
         assert(model.queue_input(key));
+        assert(model.observe_resources().input_queue.used == 1);
         assert(permissions.revoke(2, 41, 3) == process_error_denied);
         assert(permissions.revoke(1, 41, 2) == process_error_denied);
         assert(permissions.revoke(1, 41, 3) == 0);
         assert(gate.step(13) == loop_result::session_closed && peer.ended);
         assert(model.get_window(window) == nullptr && model.rebuild() == 0);
+        const auto recovered = model.observe_resources();
+        assert(recovered.sessions.used == 0 && recovered.windows.used == 0 && recovered.input_queue.used == 0);
+        assert(permissions.observe_resources().desktop_grants == 0);
+        assert(permissions.observe_resources().attached_grants == 0);
         assert(!model.queue_input(key));
         assert(permissions.authorize(1, 41, 4, client_role::desktop, 1) == 0);
         transport replacement(41); client_gate fresh(model);

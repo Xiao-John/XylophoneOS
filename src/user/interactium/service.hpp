@@ -21,6 +21,19 @@ struct surface_buffer {
 
 struct session_token { u64 value = 0; };
 
+// Producer-local observation. Read only from the service's serialized event
+// loop; this is not a client reply or a reservation of any resource.
+struct resource_observation {
+    struct occupancy { u32 used = 0, limit = 0; };
+    occupancy sessions{}, windows{}, drawable_surfaces{}, input_queue{};
+    u32 windows_per_session = 0;
+    u64 pending_input_loss = 0;
+    u64 session_capacity_denials = 0;
+    u64 window_capacity_denials = 0;
+    u64 surface_capacity_denials = 0;
+    u64 input_queue_evictions = 0;
+};
+
 // Policy shared by the deployed endpoint loop. It authenticates every operation
 // against an owner-bound session before forwarding it to the window model.
 class service {
@@ -34,6 +47,10 @@ class service {
     queued_input inputs_[display_event_capacity]{};
     u32 input_head_ = 0;
     u32 input_count_ = 0;
+    u64 session_capacity_denials_ = 0;
+    u64 window_capacity_denials_ = 0;
+    u64 surface_capacity_denials_ = 0;
+    u64 input_queue_evictions_ = 0;
     u32 mouse_buttons_ = 0;
     bool damaged_ = false;
     dirty_rect damage_{};
@@ -71,6 +88,8 @@ class service {
 
 public:
     explicit service(surface_buffer* surfaces = nullptr) : compositor_(manager_), surfaces_(surfaces) {}
+
+    resource_observation observe_resources() const;
 
     session_token connect(u64 owner, bool launch_activation = true);
     bool disconnect(session_token token);

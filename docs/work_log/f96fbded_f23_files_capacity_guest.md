@@ -25,3 +25,9 @@ python3 tests/f23_files_capacity_guest.py --system "$XOS_FILES288_SYSTEM" \
 子进程。默认档在第 257 次打开拒绝，loader 返回 full。全部场景的资源回到基线。
 外置验证目录采样峰值为 391468 KiB。验收使用本机 QEMU 和零容器。
 [报告与串口](../reports/f23_files_capacity_20261202/manifest.json)
+
+合入 IPC 准入主线并修复 SDK 配置兼容后，以 `92d38eea` 重建。默认和扩展系统
+的三项客体再次通过，构建 ID 分别为 `74996b8ad1280b57` 和 `e7cab4e463cffee3`。
+扩展镜像还通过 IPC 满池、pager 冷读与私有冷写的组合回归。两份清单各绑定 2578 项
+源码。旧四宏 GNU 资源头及跨 SDK Files 容量校验通过定向宿主回归。
+[组合复验报告和串口](../reports/f23_files_combined_20261202/manifest.json)

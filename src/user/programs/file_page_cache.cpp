@@ -344,19 +344,26 @@ private:
     }
 
     void reply_stats(const resident_cache& cache) const {
+        // Accept the transport's maximum so a malformed request is consumed
+        // and answered instead of keeping the wait source perpetually ready.
+        u8 payload[ipc_v1_max_message_bytes];
         ipc_v1_receive receive{};
         receive.handle = observations_.endpoint;
         receive.deadline_ns = ipc_v1_deadline_poll;
+        receive.buffer = reinterpret_cast<u64>(payload);
+        receive.capacity = sizeof(payload);
         if (ipc_v1::receive(receive)) return;
-        if (receive.badge_out != stats_badge || receive.label_out != stats_label) return;
         const auto& usage = cache.usage;
         const stats_reply snapshot{protocol_version, usage.resident_pages,
             usage.hits, usage.misses, usage.fills, usage.evictions};
         ipc_v1_reply response{};
         response.reply_token = receive.reply_token_out;
-        response.label = stats_label;
-        response.buffer = reinterpret_cast<u64>(&snapshot);
-        response.length = sizeof(snapshot);
+        if (receive.badge_out == stats_badge && receive.label_out == stats_label &&
+            receive.message_length_out == 0) {
+            response.label = stats_label;
+            response.buffer = reinterpret_cast<u64>(&snapshot);
+            response.length = sizeof(snapshot);
+        }
         (void)ipc_v1::reply(response);
     }
 

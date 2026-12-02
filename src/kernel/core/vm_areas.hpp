@@ -16,7 +16,9 @@ struct area {
     u8 protection = 0;
     bool committed = false;
     bool demand_zero = false;
+    u32 pager_resident = 0;
 };
+static_assert(sizeof(area) == 32 && __builtin_offsetof(area, pager_resident) == 28);
 // A process owns one sorted, nonoverlapping map. Policy chooses owner/type;
 // this class never accepts userspace identity, touches PTEs or allocates pages.
 // The caller serializes mutations and preflights changes before publishing PTEs.
@@ -28,7 +30,7 @@ class map {
     // fragment budget is evaluated. This is not an SMP/reentrant interface.
     inline static area staging_[area_limit + 2]{};
     static bool same(const area& a, const area& b) {
-        return a.type == b.type && a.owner == b.owner && a.protection == b.protection &&
+        return a.type != kind::pager && a.type == b.type && a.owner == b.owner && a.protection == b.protection &&
             a.committed == b.committed && a.demand_zero == b.demand_zero;
     }
     bool capacity(kind type, u32 extra) const {
@@ -64,6 +66,26 @@ public:
         for (u32 i = 0; i < count_; ++i) {
             if (areas_[i].begin >= end) break;
             if (areas_[i].end > begin) return true;
+        }
+        return false;
+    }
+    bool overlaps_kind(u64 begin, u64 end, kind type) const {
+        for (u32 i = 0; i < count_; ++i) {
+            const auto& area = areas_[i];
+            if (area.begin >= end) break;
+            if (area.type == type && area.end > begin) return true;
+        }
+        return false;
+    }
+    bool set_pager_resident(u64 address, u64 owner, u32 count) {
+        for (u32 i = 0; i < count_; ++i) {
+            auto& area = areas_[i];
+            if (area.begin > address) break;
+            if (area.end <= address) continue;
+            if (area.type != kind::pager || area.owner != owner || count > (area.end - area.begin) / page)
+                return false;
+            area.pager_resident = count;
+            return true;
         }
         return false;
     }
@@ -107,7 +129,8 @@ public:
     i64 insert(area value) {
         if (!valid(value.begin, value.end - value.begin) || value.end < value.begin ||
             (value.protection != 0 && value.protection != 1 && value.protection != 3 && value.protection != 5) ||
-            (!value.committed && value.protection) || value.demand_zero ||
+            (!value.committed && value.protection) || value.demand_zero || value.pager_resident ||
+            (value.type == kind::pager && (!value.owner || value.committed)) ||
             (value.type == kind::guard && (value.committed || value.protection))) return -1;
         if (overlaps(value.begin, value.end)) return -7;
         u32 at = 0; while (at < count_ && areas_[at].begin < value.begin) ++at;
@@ -127,6 +150,7 @@ private:
     // preserve_commit implements PROT_NONE without discarding hidden pages.
     i64 stage_change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
                      bool committed, bool preserve_commit, demand_zero_update update, u32& output) const {
+        if (type == kind::pager) return -3;
         if (!contains(begin, length, type, owner)) return -6;
         const bool enable = update == demand_zero_update::enable;
         if (enable && (type != kind::anonymous || committed || preserve_commit ||
@@ -191,6 +215,7 @@ public:
             if (a.begin >= begin + length) break;
             if (a.end <= begin) continue;
             if (a.type != type || a.owner != owner) return false;
+            if (type == kind::pager && (a.begin != begin || a.end != begin + length)) return false;
             if (a.begin < begin && a.end > begin + length && !capacity(type, 1)) return false;
         }
         return true;

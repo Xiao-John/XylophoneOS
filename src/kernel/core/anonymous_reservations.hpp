@@ -53,7 +53,8 @@ public:
                 if(a.committed)result.anonymous_committed_bytes+=length;
             } else {
                 ++result.other_used; result.other_reserved_bytes+=length;
-                if(a.committed)result.other_committed_bytes+=length;
+                if (a.type == vma::kind::pager) result.other_committed_bytes += u64{a.pager_resident} * page;
+                else if(a.committed)result.other_committed_bytes+=length;
             }
         }
         return result;

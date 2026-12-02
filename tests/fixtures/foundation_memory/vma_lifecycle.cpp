@@ -136,25 +136,36 @@ static void anonymous_and_lifecycle() {
     auto& first=vm1_probe_regions[0];auto& second=vm1_probe_regions[1];
     const auto begin=anonymous_vm::arena_begin;
     assert(first.reserve(begin,8*page_size,page_size,true)==static_cast<i64>(begin));
+    assert(!first.check_pages(begin+page_size,2*page_size,2,3));
+    assert(!first.areas().find(begin+page_size).committed && first.count()==1);
     assert(!first.stage_pages(begin+page_size,2*page_size,2,3));
     assert(first.areas().find(begin+page_size).committed && first.areas().find(begin+page_size).protection==3);
+    assert(!first.check_pages(begin,4*page_size,3,0));
+    assert(first.areas().find(begin+page_size).protection==3);
     assert(!first.stage_pages(begin,4*page_size,3,0));
     assert(!first.areas().find(begin).committed && first.areas().find(begin+page_size).committed);
+    assert(first.areas().find(begin+page_size).protection==0);
     assert(!first.stage_pages(begin+page_size,2*page_size,4,0));assert(first.count()==1);
-    // Shared grants have their own authenticated mapping id, even when
-    // adjacent to a full anonymous interval table.
+    // Anonymous operations cannot cross into a shared grant's owner record.
     assert(!first.areas().insert({begin+8*page_size,begin+9*page_size,99,vma::kind::shared,3,true}));
     assert(first.reserve(begin+9*page_size,page_size,page_size,true)>=0);
+    assert(first.check_pages(begin+7*page_size,3*page_size,3,0)==vm_error_unmapped);
+    assert(first.areas().find(begin+8*page_size).owner==99 &&
+           first.areas().find(begin+8*page_size).protection==3);
     assert(first.unmap(begin,10*page_size)==anonymous_vm::resources);
     assert(!first.areas().erase(begin+8*page_size,page_size,vma::kind::shared,99));
-    // A forced device revoke during an anonymous continuation must remain
-    // absent after the staged anonymous map is published.
+    // The live commit must preserve the device changes made after the preflight.
     const u64 device=0x210000000000ull;
-    assert(!first.areas().insert({device,device+page_size,device,vma::kind::device,3,true}));
-    second=first;assert(!second.stage_pages(begin,page_size,2,3));
-    assert(!first.areas().erase(device,page_size,vma::kind::device,device));
-    assert(!first.publish_anonymous(second));
+    assert(reserve_device_vma(current,device,true,false));
+    assert(!first.check_pages(begin,page_size,2,3));
+    release_device_vma(current,device);
+    assert(reserve_device_vma(current,device+page_size,false,false));
+    assert(!first.areas().find(begin).committed);
+    assert(!first.stage_pages(begin,page_size,2,3));
     assert(!first.areas().find(device).end && first.areas().find(begin).committed);
+    const auto replacement=first.areas().find(device+page_size);
+    assert(replacement.owner==device+page_size && replacement.protection==1 && replacement.committed);
+    release_device_vma(current,device+page_size);
     // Fork retains ownership and a subsequent child mutation is isolated.
     second=first;assert(second.bytes()==first.bytes());
     assert(!second.unmap(begin,page_size));assert(first.contains(begin,page_size));
@@ -165,8 +176,11 @@ static void anonymous_and_lifecycle() {
     for(u32 i=1;i<anonymous_vm::max_fragments;++i)
         assert(first.reserve(begin+(4+u64{i}*3)*page_size,page_size,page_size,true)>=0);
     assert(first.count()==anonymous_vm::max_fragments);
+    assert(first.check_pages(begin+page_size,page_size,2,3)==anonymous_vm::resources);
     assert(first.stage_pages(begin+page_size,page_size,2,3)==anonymous_vm::resources);
     assert(!first.areas().find(begin+page_size).committed);
+    assert(!first.check_pages(begin,3*page_size,2,3));
+    assert(!first.areas().find(begin).committed && first.count()==anonymous_vm::max_fragments);
     assert(!first.stage_pages(begin,3*page_size,2,3));
     assert(!first.stage_pages(begin,3*page_size,4,0));
     assert(first.count()==anonymous_vm::max_fragments);
@@ -213,5 +227,5 @@ int main() {
     ram=static_cast<unsigned char*>(mmap(nullptr,supported_physical_address_limit(),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0));
     assert(ram!=MAP_FAILED);setup();heap_rollback();thread_and_device_ownership();anonymous_and_lifecycle();holder_release();
     munmap(ram,supported_physical_address_limit());
-    std::puts("PASS production VMA lifecycle: heap rollback, full-table shrink, thread guards, device ownership, fork/exec, anonymous budgets");
+    std::puts("PASS production VMA lifecycle: heap rollback, full-table shrink, thread guards, device ownership, fork/exec, anonymous preflight");
 }

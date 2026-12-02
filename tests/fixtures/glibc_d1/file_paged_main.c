@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include <xos/vm.h>
 
@@ -40,13 +41,43 @@ resident (const char *stage)
   return info;
 }
 
+static void
+wait_for_provider_revocation (const char *gate, const volatile unsigned char *data)
+{
+  const uintptr_t cold = (uintptr_t) (data + 127 * page_bytes);
+  require (data[page_bytes] == 0x26, "warm retained byte");
+  const struct xos_vm_capacity_info warm = resident ("warm");
+  printf ("F22_D1_DATA_WARM %jd %" PRIxPTR "\n", (intmax_t) getpid (), cold);
+  fflush (stdout);
+  struct stat state;
+  struct timespec started, current;
+  require (clock_gettime (CLOCK_MONOTONIC, &started) == 0, "revocation deadline start");
+  while (stat (gate, &state))
+    {
+      const struct timespec pause = {0, 20000000};
+      require (errno == ENOENT && nanosleep (&pause, NULL) == 0, "waiting for revocation");
+      require (clock_gettime (CLOCK_MONOTONIC, &current) == 0 &&
+               current.tv_sec - started.tv_sec < 20, "revocation deadline");
+    }
+  require (data[page_bytes] == 0x26 &&
+           resident ("after_revocation").other_committed_bytes == warm.other_committed_bytes,
+           "warm page remains readable after provider exit");
+  puts ("F22_D1_DATA_WARM_SURVIVED");
+  fflush (stdout);
+  (void) data[127 * page_bytes];
+  require (0, "cold access completed after provider exit");
+}
+
 int
 main (int argc, char **argv)
 {
-  require (argc == 3 && (!strcmp (argv[1], "paged") || !strcmp (argv[1], "eager")), "arguments");
-  const int paged = !strcmp (argv[1], "paged");
-  const struct xos_vm_capacity_info before = resident ("initial");
+  require (argc == 3, "arguments");
   const volatile unsigned char *data = file_payload;
+  if (!strcmp (argv[1], "revoke"))
+    wait_for_provider_revocation (argv[2], data);
+  const int paged = !strcmp (argv[1], "paged");
+  require (paged || !strcmp (argv[1], "eager"), "mode");
+  const struct xos_vm_capacity_info before = resident ("initial");
   require (data[0] == 0x15 && data[data_pages * page_bytes - 1] == 0x59, "eager LOAD boundaries");
   require (data[page_bytes] == 0x26 && data[127 * page_bytes] == 0x37 &&
            data[255 * page_bytes] == 0x48, "three file data pages");

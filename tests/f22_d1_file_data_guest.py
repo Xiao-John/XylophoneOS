@@ -69,7 +69,59 @@ def settled(guest, baseline):
     raise AssertionError(f"resource reclamation mismatch: {actual!r} versus {baseline!r}")
 
 
-def boot(iso, output, mode, installed, main_path, row):
+def live_processes(guest):
+    output = command(guest, "ps", b"xsh> ")
+    return {int(pid): name for pid, name in re.findall(rb"pid=(\d+) name=([^ \r\n]+) state=", output)}
+
+
+def revoke(guest, main_path, baseline):
+    gate = "/apps/d1_revoke_gate"
+    before = live_processes(guest)
+    start = len(guest.output)
+    launched = command(guest, f"spawn-command dynamic-run 0 {main_path} revoke {gate}",
+                       b"xsh> ", timeout=30)
+    controllers = re.findall(rb"\[loader\] started pid=(\d+)", launched)
+    require(len(controllers) == 1, "missing background controller PID")
+    controller = int(controllers[0])
+    guest.expect(b"F22_D1_DATA_WARM ", start=start, timeout=150)
+    # Wait for the complete line before reading the PID and exact cold address.
+    for _ in range(10):
+        warm = re.findall(rb"F22_D1_DATA_WARM (\d+) ([0-9a-f]+)\r?\n", bytes(guest.output)[start:])
+        if warm:
+            break
+        pump(guest, 0.1)
+    require(len(warm) == 1, "missing exact warm main PID and cold address")
+    client, cold = int(warm[0][0]), int(warm[0][1], 16)
+    live = live_processes(guest)
+    start_rows = re.findall(rb"\[process\] event=started pid=(\d+) parent=(\d+)\r?\n",
+                           bytes(guest.output)[start:])
+    provider = [int(pid) for pid, parent in start_rows if int(parent) == client and
+                live.get(int(pid)) == b"/usr/bin/fi"]
+    require((str(client).encode(), str(controller).encode()) in start_rows and len(provider) == 1 and
+            set(live) - set(before) == {controller, client, provider[0]},
+            "no uniquely traced direct helper of the just-started approved main")
+    provider = provider[0]
+    live_usage = sample(guest)
+    require(live_usage["files"]["pinned"] == baseline["files"]["pinned"] + 1,
+            "revocation subject did not own exactly one independent content pin")
+    command(guest, f"kill {provider}", b"kill: accepted")
+    require(provider not in live_processes(guest), "revocation provider is still alive")
+    command(guest, f"mkdir {gate}", b"[files] directory created")
+    guest.expect(b"F22_D1_DATA_WARM_SURVIVED", start=start, timeout=30)
+    waited = command(guest, f"wait {controller}", b"xsh> ", timeout=30)
+    output = bytes(guest.output)[start:]
+    decoded = encode_output(output)
+    faults = re.findall(fr"\[task\] event=fault pid={client} vector=14 rip=[^ ]+ "
+                        fr"cr2=((?:0x)?[0-9a-fA-F]+) result=killed", decoded)
+    require(len(faults) == 1 and int(faults[0], 16) == cold and
+            re.search(fr"DYNAMIC_RUN_EXIT slot=0 generation=\d+ pid={client} outcome=2 code=0", decoded) and
+            f"[wait] pid={controller} kind=exited code=126".encode() in waited and
+            b"F22_D1_DATA_FAIL" not in output, "original cold address did not fault after provider revocation")
+    return {"controller": controller, "main": client, "provider": provider, "cold_fault_address": cold,
+            "output": encode_output(output), "after": settled(guest, baseline)}
+
+
+def boot(iso, output, mode, installed, main_path, row, revoke_provider):
     directory = output / mode
     directory.mkdir()
     retired = f"{Path(main_path).parent}/retired_main"
@@ -105,6 +157,8 @@ def boot(iso, output, mode, installed, main_path, row):
                 require(b"file page provider startup" in denied and b"F22_D1_DATA_VM" not in denied and
                         b"kind=exited code=126" in denied, "the no-create control did not reject mapping")
                 row["after_denied"] = settled(guest, baseline)
+                if revoke_provider:
+                    row["revocation"] = revoke(guest, main_path, baseline)
             serial = command(guest, f"dynamic-run 0 {main_path} {mode} {retired}", b"xsh> ", timeout=150)
             row["program"] = encode_output(serial)
             require(b"F22_D1_DATA_FAIL" not in serial and b"F22_D1_DATA_PASS" in serial and
@@ -135,6 +189,8 @@ def main():
     for name in ("system", "system-source", "runtime-build", "launcher-source", "eager",
                  "eager-controller", "paged", "paged-controller", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--revoke-provider", action="store_true",
+                        help="also stop the traced approved main's own provider and compare warm/cold access")
     args = parser.parse_args()
     out = args.output.resolve()
     if out.is_relative_to(args.system.resolve()) or args.system.resolve().is_relative_to(out):
@@ -143,6 +199,8 @@ def main():
     report = {"status": "failed", "checks": {}, "inputs": {},
               "scope": "ordinary Xsh, approved GNU startup-only single-thread main",
               "not_run": ["concurrent GNU dlopen", "physical ECS"]}
+    if not args.revoke_provider:
+        report["not_run"].append("live provider revocation in the approved closure")
     inputs = report["inputs"]
     all_inputs = {}
 
@@ -228,7 +286,7 @@ def main():
         inputs["authorized_file_slice"] = metadata
         for mode, (_, files, main_path) in (("eager", eager), ("paged", paged)):
             row = report["checks"][mode] = {"status": "failed"}
-            boot(iso, out, mode, files, main_path, row)
+            boot(iso, out, mode, files, main_path, row, args.revoke_provider)
             row["status"] = "passed"
         eager_vm = report["checks"]["eager"]["vm"]["initial"]
         paged_vm = report["checks"]["paged"]["vm"]["initial"]

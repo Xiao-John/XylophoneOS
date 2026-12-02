@@ -17,7 +17,7 @@ struct area {
 };
 // A process owns one sorted, nonoverlapping map. Policy chooses owner/type;
 // this class never accepts userspace identity, touches PTEs or allocates pages.
-// Caller serializes mutations and stages a copy for multi-page publication.
+// The caller serializes mutations and preflights changes before publishing PTEs.
 class map {
     area areas_[area_limit]{};
     u32 count_ = 0;

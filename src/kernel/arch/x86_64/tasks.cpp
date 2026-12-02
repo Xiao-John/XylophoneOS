@@ -4295,9 +4295,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     // Recoverable capacity error before any state changes.
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else if (current->continuation.active()) {
-                    // The pending VM continuation would restore a reservation
-                    // snapshot that still contains this range (same stale
-                    // interval as the close path); reject until it finishes.
+                    // The grant leaf may share page tables with unpublished
+                    // anonymous pages. Let the VM continuation finish first.
                     result = static_cast<i64>(ipc_v1_error::state);
                 } else { ipc_v1_remove_grant_mapping(found); result = 0; }
             }

@@ -192,11 +192,12 @@ op8 默认复制，op10 可用 action 28 复制或终止，两者使用 op9 完�
 [共享页契约](file_pager_shared_v1.md) · [客体验收](../work_log/0b144d90_f22_shared_pager_guest.md)
 
 F22 文件页私有 COW 认领 sys67 operation **11** `map_pager_private`，状态为
-`claimed`。沿用 op8 的 64 字节请求、授权和整段 op9 解除。映射逻辑可写且 NX，
+`allocated`。沿用 op8 的 64 字节请求、授权和整段 op9 解除。映射逻辑可写且 NX，
 只有用户 CPU 读、写冷页可触发供页。现有 action 28 可复制或结束，action 29 可用
 不可变 grant；共享 backing 的硬件叶项先只读，首次写入走现有私有 COW。
 准备用户输出和共享引用按现有额度与回滚契约计费。旧内核返回 VM `invalid`，
 op8、op10 的只读权限、IPC 查询与 Files 布局保持。
+[客体验收](../work_log/3cc93051_f22_private_pager_guest.md)
 
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)

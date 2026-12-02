@@ -185,14 +185,16 @@ void global_object_capacity() {
     fresh();
     seed_file("TARGET.TXT", "keep", 4);
     auto& first = sessions[0];
-    auto& second = sessions[1];
-    second.pid = 20;
     constexpr u32 count = XOS_FILE_OBJECT_CAPACITY;
-    require(count <= 2 * (XOS_FILE_HANDLE_CAPACITY - 1), "fixture requires two adequate session budgets");
+    constexpr u32 per_session = XOS_FILE_HANDLE_CAPACITY - 1;
+    constexpr u32 session_count = (count + per_session - 1) / per_session;
+    static_assert(session_count >= 2 && session_count <= file::max_sessions);
+    for (u32 i = 1; i < session_count; ++i) { sessions[i].pid = 20 + i; }
+    auto& second = sessions[1];
     for (u32 i = 0; i < count; ++i) {
         char name[16]{};
         std::snprintf(name, sizeof(name), "F%03u.TXT", i);
-        auto& session = i < count / 2 ? first : second;
+        auto& session = sessions[i / per_session];
         ok(open_path(session, name, read_write | open_create), "open distinct global object");
     }
     auto used = []() {
@@ -207,14 +209,14 @@ void global_object_capacity() {
     ok(alias, "other PID opens already-held inode at capacity");
     require(used() == count, "shared inode uses one object");
     close_session(first);
-    require(used() == count - count / 2 + 1, "PID exit retains shared inode only");
+    require(used() == count - per_session + 1, "PID exit retains shared inode only");
     require(read_file("TARGET.TXT") == "keep", "rejected truncate preserved data");
     const auto recovered = open_path(first, "TARGET.TXT", read_only);
     ok(recovered, "freed slot can be reused");
     ok(close_handle(first, recovered.handle), "close recovered slot");
     ok(close_handle(second, alias.handle), "close final shared inode reference");
-    require(used() == count - count / 2, "last shared alias releases one object");
-    close_session(second);
+    require(used() == count - per_session, "last shared alias releases one object");
+    for (u32 i = 1; i < session_count; ++i) { close_session(sessions[i]); }
     require(used() == 0, "all global objects and FatFs locks recovered");
     no_objects();
     new_check("global_objects_multi_pid_shared_inode_truncate_and_recovery");

@@ -1,0 +1,55 @@
+{
+  "status": "passed",
+  "build_id": "19118d490c29c4ba",
+  "image_sha256": "6876bf8143885b2451250a0c4bdd2c80963d40c3609e5ad6b15b48464305ec59",
+  "elf_sha256": "bd32e4779d0b2ed398b69fe26a04ea67cf3017883b7dd26147f3be5b146f31e6",
+  "checks": [
+    "three_generation_private_fork_0",
+    "three_generation_private_fork_1",
+    "cancel_preparing_reclaims_resources",
+    "cancel_publishing_reclaims_resources"
+  ],
+  "qemu_command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${STAGING}/source_4710bf3af54c/build/f22_private_unique/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${SCRATCH}/xos_cow1_1sxqhahj/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${SCRATCH}/xos_w1yyzwt7/qmp.sock"
+  ],
+  "baseline": [
+    129462,
+    3,
+    1
+  ],
+  "derivation": {
+    "source_sha256": "27ed5093bd295fcfe3bf1bfa0a2cd40d9cc3493f9f4da7c4b80f3ec2aaa92d27",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

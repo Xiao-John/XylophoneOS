@@ -544,6 +544,16 @@ memory_result cow1_publish_page(u64 source, u64 destination, u64 address) {
     }
     return memory_result::none;
 }
+memory_result cow1_install_shared_page(u64 space, u64 address, u64 physical) {
+    if (!cow1_valid_space(space, address) || user_page_references(physical) < 2)
+        return memory_result::invalid;
+    u64* leaf = cow1_leaf(space, address);
+    if (!leaf) return memory_result::not_mapped;
+    if (*leaf) return memory_result::already_mapped;
+    *leaf = (vm_entry(physical, vm_page_protection::read_write) & ~writable) | cow_private;
+    if (read_cr3() == space) invalidate(address);
+    return memory_result::none;
+}
 memory_result cow1_resolve_page(u64 space, u64 address) {
     user_write_page page{};
     const auto inspected=inspect_user_write_in(space,address,page);

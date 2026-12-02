@@ -14,6 +14,10 @@
 #ifndef XOS_DESCRIPTOR_CAPACITY
 # define XOS_DESCRIPTOR_CAPACITY 256
 #endif
+/* Files protocol handles also serve native clients that do not use libc FDs. */
+#ifndef XOS_FILE_HANDLE_CAPACITY
+# define XOS_FILE_HANDLE_CAPACITY XOS_DESCRIPTOR_CAPACITY
+#endif
 #ifndef XOS_VMA_ANONYMOUS_CAPACITY
 # define XOS_VMA_ANONYMOUS_CAPACITY 256
 #endif
@@ -36,6 +40,9 @@
 #endif
 #if XOS_DESCRIPTOR_CAPACITY < 32 || XOS_DESCRIPTOR_CAPACITY > 512 || XOS_DESCRIPTOR_CAPACITY % 32
 # error "descriptor capacity must be a multiple of 32 in 32..512"
+#endif
+#if XOS_FILE_HANDLE_CAPACITY < 32 || XOS_FILE_HANDLE_CAPACITY > 512
+# error "Files handle capacity must be in 32..512"
 #endif
 #if XOS_FILE_OBJECT_CAPACITY < 32 || XOS_FILE_OBJECT_CAPACITY > 512
 # error "file object capacity must be in 32..512"

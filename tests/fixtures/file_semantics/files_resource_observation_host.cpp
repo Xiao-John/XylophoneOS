@@ -31,11 +31,11 @@ response request_from(u32 session_index, const request& in) {
     return out;
 }
 
-i32 open_root(u32 session_index) {
+response open_root(u32 session_index) {
     request in = make_request(op::open);
     set_name(in, "/");
     in.flags = read_only | open_directory;
-    return request_from(session_index, in).status_code;
+    return request_from(session_index, in);
 }
 }
 
@@ -146,31 +146,61 @@ int main(int argc, char** argv) {
             sample.used.objects == 0 && sample.sampled_peak.objects == 1, "last alias releases pools");
     std::puts("PASS F20 Files handle alias and session reclamation");
 
-    // Root directory handles exercise real service admission without consuming
-    // a dynamic inode or requiring a large work image.
-    for (u32 index = 0; index < max_open_descriptions / max_open; ++index) {
-        sessions[index].pid = 1000 + index;
-        for (u32 slot = 0; slot < max_open; ++slot) {
-            require(open_root(index) == 0, "fill real open descriptions");
-        }
+    // Root directory handles exercise both admission budgets with no dynamic inode.
+    constexpr u32 total_handle_capacity = max_sessions * max_open;
+    constexpr u32 fill_count = max_open_descriptions < total_handle_capacity
+        ? max_open_descriptions : total_handle_capacity;
+    constexpr u32 first_session_count = max_open < fill_count ? max_open : fill_count;
+    sessions[0].pid = 1000;
+    const response initial = open_root(0);
+    require(initial.status_code == 0 && initial.handle != 0, "open first root handle");
+    for (u32 slot = 1; slot < first_session_count; ++slot) {
+        require(open_root(0).status_code == 0, "fill first session");
     }
-    require(open_root(0) == code(status::full), "full client handle table");
-    constexpr u32 spare_session = max_open_descriptions / max_open;
-    sessions[spare_session].pid = 2000;
-    require(open_root(spare_session) == code(status::full), "full global descriptions with spare handles");
+    if constexpr (first_session_count == max_open) {
+        const u32 generation = generations[0];
+        const response refused = open_root(0);
+        require(refused.status_code == code(status::full) && refused.handle == 0 &&
+                generations[0] == generation, "session rejection does not issue a handle");
+        sample = observe_file_resources(peak);
+        require(sample.used.handles == max_open && sample.used.descriptions == max_open &&
+                rejected(sample, resources::exhaustion::handles) == 1,
+                "session rejection leaves global accounting unchanged");
+
+        require(close_handle(sessions[0], initial.handle).status_code == 0, "free session slot");
+        const response replacement = open_root(0);
+        require(replacement.status_code == 0 && replacement.handle != initial.handle &&
+                close_handle(sessions[0], initial.handle).status_code == code(status::bad_handle),
+                "reopen uses a fresh handle");
+    }
+
+    for (u32 open = first_session_count; open < fill_count; ++open) {
+        const u32 index = open / max_open;
+        sessions[index].pid = 1000 + index;
+        require(open_root(index).status_code == 0, "fill real open descriptions");
+    }
+    constexpr bool has_spare_handles = max_open_descriptions < total_handle_capacity;
+    if constexpr (has_spare_handles) {
+        constexpr u32 spare_session = max_open_descriptions / max_open;
+        sessions[spare_session].pid = 1000 + spare_session;
+        const u32 generation = generations[spare_session];
+        const response refused = open_root(spare_session);
+        require(refused.status_code == code(status::full) && refused.handle == 0 &&
+                generations[spare_session] == generation, "global description rejection with spare handles");
+    }
     sample = observe_file_resources(peak);
-    require(rejected(sample, resources::exhaustion::handles) == 1 &&
-            rejected(sample, resources::exhaustion::descriptions) == 1 &&
-            sample.used.handles == max_open_descriptions &&
-            sample.used.descriptions == max_open_descriptions && sample.used.objects == 0,
-            "identify first limit without charging a failed open");
-    for (u32 index = 0; index <= spare_session; ++index) {
-        drop_session(sessions[index]);
+    require(rejected(sample, resources::exhaustion::handles) == (first_session_count == max_open ? 1u : 0u) &&
+            rejected(sample, resources::exhaustion::descriptions) == (has_spare_handles ? 1u : 0u) &&
+            sample.used.handles == fill_count && sample.used.descriptions == fill_count &&
+            sample.used.objects == 0, "identify independent limits without charging rejected opens");
+    for (auto& session : sessions) {
+        if (session.pid) drop_session(session);
     }
     sample = observe_file_resources(peak);
     require(sample.used.handles == 0 && sample.used.descriptions == 0 &&
-            sample.sampled_peak.handles == max_open_descriptions, "full pools recover to baseline");
-    std::puts("PASS F20 Files handle and description exhaustion");
+            sample.sampled_peak.handles == fill_count, "full pools recover to baseline");
+    std::printf("PASS Files handle and description exhaustion handles=%u descriptions=%u objects=%u\n",
+                max_open, max_open_descriptions, max_file_objects);
 
     parent.pid = 100;
     const response created = call(parent, make_request(op::anonymous));

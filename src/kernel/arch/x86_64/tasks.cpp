@@ -4248,11 +4248,12 @@ vm_step unmap_pager_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
 
     pager_close_client_endpoint(owner);
     auto& mapping = owner.pager;
-    auto& cursor = owner.vm_release.cursor;
+    auto& scan_address = owner.vm_release.cursor;
     while (budget-- && mapping.resident) {
-        const u64 address = cursor;
+        const u64 address = scan_address;
         bool found = false;
-        if (cursor == mapping.end || vm_scan_page_in(owner.cr3, &cursor, mapping.end, &found) != memory_result::none)
+        if (scan_address == mapping.end ||
+            vm_scan_page_in(owner.cr3, &scan_address, mapping.end, &found) != memory_result::none)
             halt();
         if (!found) continue;
         u64 physical = 0;

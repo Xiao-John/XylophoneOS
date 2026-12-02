@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "source": "30c5c2b8c45b1bb021eb6fa62d57542872d6fa07",
+  "runs": [
+    {
+      "sanitizers": false,
+      "log": "f22_shared_grant_host.log",
+      "sha256": "2e0611f6f8789f2c845ad09346db8e5d7d55de32c49657f0698dc91553c4abde",
+      "passed_eager": 7,
+      "passed_cow": 7
+    },
+    {
+      "sanitizers": true,
+      "log": "f22_shared_grant_host_sanitized.log",
+      "sha256": "2e0611f6f8789f2c845ad09346db8e5d7d55de32c49657f0698dc91553c4abde",
+      "passed_eager": 7,
+      "passed_cow": 7
+    }
+  ]
+}

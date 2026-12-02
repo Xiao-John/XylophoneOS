@@ -182,13 +182,14 @@ sys88 action 28 `pager_supply`，以及 IPC v1 `endpoint_create.flags` bit 0
 保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
 
 F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action
-**29** `pager_supply_grant`，状态为 `claimed`。op10 使用 op8 的 64 字节请求和
+**29** `pager_supply_grant`，状态为 `allocated`。op10 使用 op8 的 64 字节请求和
 字段约束。action 29 使用对齐的 48 字节请求，IPC v1 头后依次为 u64 故障 token、
 u64 grant handle、u32 grant 内页号、u32 reserved0、u64 reserved1，arg3 和保留域
 为零。当前提供者可用自己创建的不可变、可读 grant 完成已交付的 op10 缺页；发布
 R+NX 页，按消费者计逻辑驻留与预算。只授予只读别名的可写 grant 保持不可用。
 op8 默认复制，op10 可用 action 28 复制或终止，两者使用 op9 完整解除。
 旧内核对 op10、action 29 返回现有 `invalid` 和 `unsupported`，既有查询掩码不变。
+[共享页契约](file_pager_shared_v1.md) · [客体验收](../work_log/0b144d90_f22_shared_pager_guest.md)
 
 F22 文件页私有 COW 认领 sys67 operation **11** `map_pager_private`，状态为
 `claimed`。沿用 op8 的 64 字节请求、授权和整段 op9 解除。映射逻辑可写且 NX，

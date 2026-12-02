@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 from boot_smoke import Guest
 from build_dynamic_program import inspect_native_sdk
+from dynamic_artifacts import INTERPRETER, elf_metadata
 from f22_file_pager_guest import require, sample, wait_for
 from make_work_disk import create_fat32
 from process_smoke import command
@@ -27,6 +28,7 @@ from xypm_sdk_profile import inspect_sdk
 from build_dynamic_launcher import sha
 
 ARTIFACT = "user_file_page_cache.image.elf"
+BOOTSTRAP = Path(INTERPRETER).with_name("bootstrap").as_posix()
 HELPER = "/usr/bin/file_page_cache"
 TRUNCATE = "/usr/bin/f22_d1_truncate"
 FIXTURES = "tests/fixtures/glibc_d1"
@@ -35,13 +37,23 @@ SOURCES = (
     f"{FIXTURES}/file_paged_truncate.cpp", "tests/f22_file_pager_guest.py",
     "tests/boot_smoke.py", "tests/process_smoke.py", "tests/task_smoke.py",
     "tests/shell_launch_support.py", "scripts/build_dynamic_program.py",
-    "scripts/build_dynamic_launcher.py", "scripts/make_work_disk.py", "scripts/work_disk.py",
+    "scripts/build_dynamic_launcher.py", "scripts/dynamic_artifacts.py", "scripts/make_work_disk.py",
+    "scripts/work_disk.py",
 )
 PAGE_SIZE = 4096
 
 
 def encode_output(output):
     return output.decode(errors="replace")
+
+
+def bootstrap_load_bytes(path):
+    pages = set()
+    for kind, _, _, address, _, _, size, _ in elf_metadata(path)["programs"]:
+        if kind == 1 and size:
+            pages.update(range(address // PAGE_SIZE, (address + size + PAGE_SIZE - 1) // PAGE_SIZE))
+    require(pages, "approved bootstrap has no loadable pages")
+    return len(pages) * PAGE_SIZE
 
 
 def build_truncator(system, output):
@@ -299,17 +311,22 @@ def main():
         inputs["main_sha256"] = bind(paged[1][paged[2]], metadata["main_sha256"])
         bind(eager[1][eager[2]], inputs["main_sha256"])
         inputs["authorized_file_slice"] = metadata
+        bootstrap_bytes = {mode: bootstrap_load_bytes(files[BOOTSTRAP])
+                           for mode, (_, files, _) in (("eager", eager), ("paged", paged))}
+        inputs["bootstrap_load_bytes"] = bootstrap_bytes
         for mode, (_, files, main_path) in (("eager", eager), ("paged", paged)):
             row = report["checks"][mode] = {"status": "failed"}
             boot(iso, out, mode, files, main_path, row, args.revoke_provider)
             row["status"] = "passed"
         eager_vm = report["checks"]["eager"]["vm"]["initial"]
         paged_vm = report["checks"]["paged"]["vm"]["initial"]
+        bootstrap_extra = bootstrap_bytes["paged"] - bootstrap_bytes["eager"]
         require(eager_vm[0] - paged_vm[0] == metadata["bytes"] and
-                paged_vm[1] - eager_vm[1] == metadata["bytes"] and
-                paged_vm[2] == eager_vm[2] and paged_vm[3] - eager_vm[3] == 1,
+                paged_vm[1] - eager_vm[1] == metadata["bytes"] + bootstrap_extra and
+                paged_vm[2] - eager_vm[2] == bootstrap_extra and paged_vm[3] - eager_vm[3] == 1,
                 "paired binaries do not show the complete cold range absent from residency")
-        report["initial_resident_savings_bytes"] = metadata["bytes"]
+        report["initial_deferred_file_bytes"] = metadata["bytes"]
+        report["initial_resident_savings_bytes"] = metadata["bytes"] - bootstrap_extra
         require(all(sha(path) == expected for path, expected in all_inputs.items()) and
                 bind_system(args.system, args.system_source) == system and
                 inspect_native_sdk(args.system / "sdk") == native_sdk and

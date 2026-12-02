@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "runs": [
+    {
+      "name": "service_512_v2",
+      "status": "passed",
+      "scope": "production file service/FatFs; simulated kernel IPC transport",
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 288,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "result_lines": [
+        "[identity] global_objects_multi_pid_shared_inode_truncate_and_recovery ok",
+        "FILE_IDENTITY_CASES_PASSED=27"
+      ],
+      "source_report_sha256": "e71a822c78e8b4f688504bd72dfa5d163f6620ad0ff386e1f07a96e9baa1402c",
+      "sources": {
+        "src/user/services/files.cpp": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+        "src/user/libc/newlib_syscalls.cpp": "901255f9d97753bae47676e2c97975cb6ebfd7a606a93ccdeee9ee57a0f1dd35",
+        "src/user/sdk/file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+        "src/user/include/xos/file_client.hpp": "7c22d88e377f2d2f312c0194d31b0ab41f815333957450ce4aec8862528def50",
+        "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+        "src/shared/include/xos/file_abi.hpp": "19f942eb9c85849e1530dde73080ee0127cccdb3436709082571ac03fe070d3d",
+        "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
+        "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe",
+        "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+        "src/shared/include/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
+        "src/user/include/xos/slot_array.hpp": "66d997be5669874e7bf57451ada04d753a6cdda109188f3b78c4368d538b7330",
+        "tests/fixtures/file_semantics/capacity_cases.hpp": "a09f14ff573aa60a219144808969ed024ef65fa7b2226d7df6eb797f7842e64c",
+        "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+        "src/user/include/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+        "tests/fixtures/file_semantics/file_identity.cpp": "0d6aae1e617c26583c6e16f592847d325995e424ec4bac9bad3831d1e33ca6f6",
+        "tests/fixtures/file_semantics/file_identity_guest.cpp": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+        "tests/fixtures/file_semantics/file_semantics.cpp": "9d821b81d8bab8d89437805513b0d8171fe3e02a4135d7f8ef9c3db1c67fdea3",
+        "tests/fixtures/file_semantics/files_capacity_launch.cpp": "b09b2f0b7b61de595ffbe811d5b6b80eff76d63afdc4adbc1e743de725f0e39f",
+        "tests/fixtures/file_semantics/files_capacity_worker.cpp": "38beb454e091dc671760399c0c51f8fec9dcf893fccf27b73360c03299def0f8",
+        "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+        "tests/fixtures/file_semantics/files_resource_observation_host.cpp": "d78621a156110bdc716bd0e234edcc95f0235eac6dafcce21bdd22dc65e1ef9a",
+        "tests/fixtures/file_semantics/libc_identity.cpp": "23d978a86f4c9d5cec962016c2aaddd92cff05035e77b359e68efde2b04ad6a6",
+        "tests/fixtures/file_semantics/libc_service.cpp": "fab1ca88f67b8ff4137182de4cc6f219ca4463d9a5f9fa228254f6d013cd0b1c",
+        "tests/fixtures/file_semantics/prepare_near_full.cpp": "12515ff06b2252f7544bda376c2546f8a981eebed4639ffb8c5f6ec13af5c789"
+      }
+    },
+    {
+      "name": "service_default_v2",
+      "status": "passed",
+      "scope": "production file service/FatFs; simulated kernel IPC transport",
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 256,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "result_lines": [
+        "[identity] global_objects_multi_pid_shared_inode_truncate_and_recovery ok",
+        "FILE_IDENTITY_CASES_PASSED=27"
+      ],
+      "source_report_sha256": "03e5d92b91ea2db30541217231a8702c4322f621f50637f9508d9f1c311bb85c",
+      "sources": {
+        "src/user/services/files.cpp": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+        "src/user/libc/newlib_syscalls.cpp": "901255f9d97753bae47676e2c97975cb6ebfd7a606a93ccdeee9ee57a0f1dd35",
+        "src/user/sdk/file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+        "src/user/include/xos/file_client.hpp": "7c22d88e377f2d2f312c0194d31b0ab41f815333957450ce4aec8862528def50",
+        "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+        "src/shared/include/xos/file_abi.hpp": "19f942eb9c85849e1530dde73080ee0127cccdb3436709082571ac03fe070d3d",
+        "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
+        "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe",
+        "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+        "src/shared/include/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
+        "src/user/include/xos/slot_array.hpp": "66d997be5669874e7bf57451ada04d753a6cdda109188f3b78c4368d538b7330",
+        "tests/fixtures/file_semantics/capacity_cases.hpp": "a09f14ff573aa60a219144808969ed024ef65fa7b2226d7df6eb797f7842e64c",
+        "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+        "src/user/include/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+        "tests/fixtures/file_semantics/file_identity.cpp": "0d6aae1e617c26583c6e16f592847d325995e424ec4bac9bad3831d1e33ca6f6",
+        "tests/fixtures/file_semantics/file_identity_guest.cpp": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+        "tests/fixtures/file_semantics/file_semantics.cpp": "9d821b81d8bab8d89437805513b0d8171fe3e02a4135d7f8ef9c3db1c67fdea3",
+        "tests/fixtures/file_semantics/files_capacity_launch.cpp": "b09b2f0b7b61de595ffbe811d5b6b80eff76d63afdc4adbc1e743de725f0e39f",
+        "tests/fixtures/file_semantics/files_capacity_worker.cpp": "38beb454e091dc671760399c0c51f8fec9dcf893fccf27b73360c03299def0f8",
+        "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+        "tests/fixtures/file_semantics/files_resource_observation_host.cpp": "d78621a156110bdc716bd0e234edcc95f0235eac6dafcce21bdd22dc65e1ef9a",
+        "tests/fixtures/file_semantics/libc_identity.cpp": "23d978a86f4c9d5cec962016c2aaddd92cff05035e77b359e68efde2b04ad6a6",
+        "tests/fixtures/file_semantics/libc_service.cpp": "fab1ca88f67b8ff4137182de4cc6f219ca4463d9a5f9fa228254f6d013cd0b1c",
+        "tests/fixtures/file_semantics/prepare_near_full.cpp": "12515ff06b2252f7544bda376c2546f8a981eebed4639ffb8c5f6ec13af5c789"
+      }
+    },
+    {
+      "name": "service_fd32_v2",
+      "status": "passed",
+      "scope": "production file service/FatFs; simulated kernel IPC transport",
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 32,
+        "open_descriptions_per_process": 32,
+        "file_handles_per_session": 32,
+        "file_sessions": 64,
+        "file_descriptions_system": 128,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "result_lines": [
+        "SKIP global object saturation: description budget is smaller",
+        "FILE_IDENTITY_CASES_PASSED=26"
+      ],
+      "source_report_sha256": "0adec3c6cc9392e3fbd1d3f1044afe8050173a4b9b0e107b0c3d23518a7ce457",
+      "sources": {
+        "src/user/services/files.cpp": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+        "src/user/libc/newlib_syscalls.cpp": "901255f9d97753bae47676e2c97975cb6ebfd7a606a93ccdeee9ee57a0f1dd35",
+        "src/user/sdk/file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+        "src/user/include/xos/file_client.hpp": "7c22d88e377f2d2f312c0194d31b0ab41f815333957450ce4aec8862528def50",
+        "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+        "src/shared/include/xos/file_abi.hpp": "19f942eb9c85849e1530dde73080ee0127cccdb3436709082571ac03fe070d3d",
+        "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
+        "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe",
+        "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+        "src/shared/include/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
+        "src/user/include/xos/slot_array.hpp": "66d997be5669874e7bf57451ada04d753a6cdda109188f3b78c4368d538b7330",
+        "tests/fixtures/file_semantics/capacity_cases.hpp": "a09f14ff573aa60a219144808969ed024ef65fa7b2226d7df6eb797f7842e64c",
+        "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+        "src/user/include/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+        "tests/fixtures/file_semantics/file_identity.cpp": "0d6aae1e617c26583c6e16f592847d325995e424ec4bac9bad3831d1e33ca6f6",
+        "tests/fixtures/file_semantics/file_identity_guest.cpp": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+        "tests/fixtures/file_semantics/file_semantics.cpp": "9d821b81d8bab8d89437805513b0d8171fe3e02a4135d7f8ef9c3db1c67fdea3",
+        "tests/fixtures/file_semantics/files_capacity_launch.cpp": "b09b2f0b7b61de595ffbe811d5b6b80eff76d63afdc4adbc1e743de725f0e39f",
+        "tests/fixtures/file_semantics/files_capacity_worker.cpp": "38beb454e091dc671760399c0c51f8fec9dcf893fccf27b73360c03299def0f8",
+        "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+        "tests/fixtures/file_semantics/files_resource_observation_host.cpp": "d78621a156110bdc716bd0e234edcc95f0235eac6dafcce21bdd22dc65e1ef9a",
+        "tests/fixtures/file_semantics/libc_identity.cpp": "23d978a86f4c9d5cec962016c2aaddd92cff05035e77b359e68efde2b04ad6a6",
+        "tests/fixtures/file_semantics/libc_service.cpp": "fab1ca88f67b8ff4137182de4cc6f219ca4463d9a5f9fa228254f6d013cd0b1c",
+        "tests/fixtures/file_semantics/prepare_near_full.cpp": "12515ff06b2252f7544bda376c2546f8a981eebed4639ffb8c5f6ec13af5c789"
+      }
+    },
+    {
+      "name": "service_fd32_obj512_v2",
+      "status": "passed",
+      "scope": "production file service/FatFs; simulated kernel IPC transport",
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 32,
+        "open_descriptions_per_process": 32,
+        "file_handles_per_session": 32,
+        "file_sessions": 64,
+        "file_descriptions_system": 128,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "result_lines": [
+        "SKIP global object saturation: description budget is smaller",
+        "FILE_IDENTITY_CASES_PASSED=26"
+      ],
+      "source_report_sha256": "84d2c603b777fe81129ff36fea826ef7cb2d574b09b4a68d8771d25c780e0685",
+      "sources": {
+        "src/user/services/files.cpp": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+        "src/user/libc/newlib_syscalls.cpp": "901255f9d97753bae47676e2c97975cb6ebfd7a606a93ccdeee9ee57a0f1dd35",
+        "src/user/sdk/file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+        "src/user/include/xos/file_client.hpp": "7c22d88e377f2d2f312c0194d31b0ab41f815333957450ce4aec8862528def50",
+        "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+        "src/shared/include/xos/file_abi.hpp": "19f942eb9c85849e1530dde73080ee0127cccdb3436709082571ac03fe070d3d",
+        "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
+        "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe",
+        "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+        "src/shared/include/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
+        "src/user/include/xos/slot_array.hpp": "66d997be5669874e7bf57451ada04d753a6cdda109188f3b78c4368d538b7330",
+        "tests/fixtures/file_semantics/capacity_cases.hpp": "a09f14ff573aa60a219144808969ed024ef65fa7b2226d7df6eb797f7842e64c",
+        "src/user/loader/elf.cpp": "77e14482843952f333957ccf4bdef52e349ced9660df04d9e3e7da84e6b3b61e",
+        "src/user/include/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+        "tests/fixtures/file_semantics/file_identity.cpp": "0d6aae1e617c26583c6e16f592847d325995e424ec4bac9bad3831d1e33ca6f6",
+        "tests/fixtures/file_semantics/file_identity_guest.cpp": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+        "tests/fixtures/file_semantics/file_semantics.cpp": "9d821b81d8bab8d89437805513b0d8171fe3e02a4135d7f8ef9c3db1c67fdea3",
+        "tests/fixtures/file_semantics/files_capacity_launch.cpp": "b09b2f0b7b61de595ffbe811d5b6b80eff76d63afdc4adbc1e743de725f0e39f",
+        "tests/fixtures/file_semantics/files_capacity_worker.cpp": "38beb454e091dc671760399c0c51f8fec9dcf893fccf27b73360c03299def0f8",
+        "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+        "tests/fixtures/file_semantics/files_resource_observation_host.cpp": "d78621a156110bdc716bd0e234edcc95f0235eac6dafcce21bdd22dc65e1ef9a",
+        "tests/fixtures/file_semantics/libc_identity.cpp": "23d978a86f4c9d5cec962016c2aaddd92cff05035e77b359e68efde2b04ad6a6",
+        "tests/fixtures/file_semantics/libc_service.cpp": "fab1ca88f67b8ff4137182de4cc6f219ca4463d9a5f9fa228254f6d013cd0b1c",
+        "tests/fixtures/file_semantics/prepare_near_full.cpp": "12515ff06b2252f7544bda376c2546f8a981eebed4639ffb8c5f6ec13af5c789"
+      }
+    },
+    {
+      "name": "sdk_profile_staging",
+      "status": "passed",
+      "scope": "mixed FD/Files/VMA SDK staging and production consumers",
+      "results": [
+        {
+          "name": "descriptor_positional_compatibility",
+          "status": "passed"
+        },
+        {
+          "name": "gnu_and_native_overlay_preserve_all_budgets",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_four_macro_profile_256",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_256_changed_DESCRIPTOR_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_256_changed_FILE_OBJECT_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_256_changed_VMA_ANONYMOUS_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_256_changed_VMA_OTHER_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_four_macro_profile_512",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_512_changed_DESCRIPTOR_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_512_changed_FILE_OBJECT_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_512_changed_VMA_ANONYMOUS_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_512_changed_VMA_OTHER_CAPACITY",
+          "status": "passed"
+        },
+        {
+          "name": "legacy_header_with_independent_files_budget",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_c_256_native_288",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_c_288_native_256",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_matching_files_allows_independent_fd_and_vma",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_rejects_invalid_native_policy",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_c_256_objects_native_512",
+          "status": "passed"
+        },
+        {
+          "name": "dynamic_c_512_objects_native_256",
+          "status": "passed"
+        },
+        {
+          "name": "ordinary_native_builder_real_header_staging",
+          "status": "passed"
+        },
+        {
+          "name": "mixed_libc_compile",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "mixed_libc_queries",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "mixed_vma_compile",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "mixed_vma",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "mixed_vma_sanitized_compile",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "mixed_vma_sanitized",
+          "status": "passed",
+          "returncode": 0
+        },
+        {
+          "name": "conflict_xos_descriptor_capacity",
+          "status": "passed",
+          "returncode": 1
+        },
+        {
+          "name": "conflict_xos_file_object_capacity",
+          "status": "passed",
+          "returncode": 1
+        },
+        {
+          "name": "conflict_xos_file_handle_capacity",
+          "status": "passed",
+          "returncode": 1
+        },
+        {
+          "name": "conflict_xos_vma_anonymous_capacity",
+          "status": "passed",
+          "returncode": 1
+        },
+        {
+          "name": "conflict_xos_vma_other_capacity",
+          "status": "passed",
+          "returncode": 1
+        },
+        {
+          "name": "manifest_mismatch_descriptors",
+          "status": "passed"
+        },
+        {
+          "name": "files_object_budget_header_mismatch",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_object_budget_31",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_object_budget_513",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_object_budget_True",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_object_budget_'512'",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_object_budget_512.0",
+          "status": "passed"
+        },
+        {
+          "name": "missing_files_handle_budget",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_handle_budget_31",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_handle_budget_513",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_handle_budget_True",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_handle_budget_'288'",
+          "status": "passed"
+        },
+        {
+          "name": "invalid_files_handle_budget_288.0",
+          "status": "passed"
+        },
+        {
+          "name": "files_handle_budget_header_mismatch",
+          "status": "passed"
+        },
+        {
+          "name": "missing_manifest_anonymous_fragments",
+          "status": "passed"
+        },
+        {
+          "name": "missing_manifest_other_fragments",
+          "status": "passed"
+        },
+        {
+          "name": "missing_sdk_profile",
+          "status": "passed"
+        },
+        {
+          "name": "sdk_header_manifest_mismatch",
+          "status": "passed"
+        },
+        {
+          "name": "build--descriptor-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build--files-handle-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build--files-object-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build--vma-anonymous-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build--vma-other-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_glibc_sdk--descriptor-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_glibc_sdk--files-handle-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_glibc_sdk--files-object-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_glibc_sdk--vma-anonymous-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_glibc_sdk--vma-other-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_threading_sdk--descriptor-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_threading_sdk--files-handle-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_threading_sdk--files-object-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_threading_sdk--vma-anonymous-capacity",
+          "status": "passed",
+          "returncode": 2
+        },
+        {
+          "name": "build_threading_sdk--vma-other-capacity",
+          "status": "passed",
+          "returncode": 2
+        }
+      ],
+      "source_report_sha256": "63131216daf3aa98090986a7d253cb4cd98f4a18b24725e8573e4ac13c253348",
+      "sources": {
+        "tests/resource_profile_integration_host.py": "ba9d130445602f17979e3271d55315be9b5c056f2d39f9e0bc7d64773f2d7717",
+        "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
+        "scripts/build.py": "c336cb45ddf41b8ca6f5780856fbdd299cc959920904a0ceec236a44b8d7f0d5",
+        "scripts/user_build.py": "93bc100ba3d07f74414018e3bd0db0d7e7da4f525c96ac0cb713a4ad39f1cdbb",
+        "scripts/build_threading_sdk.py": "5194f5be6bfe6403e25c49bf05a246cd56c2b9e0a71418db153da2a494b54f15",
+        "scripts/build_glibc_sdk.py": "8580caa89d30e4784f3511000dc7c56922a89ee8776c16c5c7a4490fedc8ac51",
+        "scripts/build_glibc_shared_runtime.py": "ab9515c1588c53982268f592220fd3cc14406d2cf812e69cd5708b7382cf52b8",
+        "scripts/build_glibc_terminal_support.py": "b1417ee4cd29869c76f8ed1d00e6c6d9162a705d1d3b1c7e94a198fe42a318b0",
+        "src/kernel/core/vm_areas.hpp": "b0e0165854fba25e745e99ba7a50c8eee6e94e54ff042e1f2852f6b135ef2915",
+        "src/kernel/core/anonymous_reservations.hpp": "659e1d9f54df5de7e4875630a8dd835ebcc0fc6e43650e3176b874daa1105c19",
+        "src/ports/glibc/sysdeps/xos/getrlimit.c": "38da2e39ffd8254b04b91f0457c9212260448b608d89dad3011325df06dc18cf",
+        "src/ports/glibc/sysdeps/xos/getdtsz.c": "5d74e3bf9c28d01c4cdd29cf9784ff8ffdc63c1f5b5ba1f0fac2caf3b8f3723b",
+        "src/ports/glibc/sysdeps/xos/xos_file_limits.h": "df1ef5c68c7c927df165e50d295df83c1e2c65d9470d15cc9e535b7902fa2fba",
+        "tests/fixtures/file_semantics/descriptor_queries.c": "8314c441dc7fb243c12eb51539b66cb405aa443056d605b574e0ddfa7ba37f3f",
+        "tests/fixtures/glibc_g3/host_aliases.h": "8557805772d9d1019d617f0f226fcc1de374c54ee47caeb772482a25ce2dbbbc",
+        "tests/fixtures/foundation_memory/vma_capacity.cpp": "0a45b7e65807e608f9619377b66e4358a0a1bba306b79d56fdf641f7c2810b8e",
+        "src/shared/include/xos/abi_types.hpp": "2a417532cbdafc1d7545064ef78fe692b07ab0ec430f44367d779415fdc48478",
+        "src/shared/include/xos/audio_abi.hpp": "6b9e27332b5163d2eceb9e364581a80f74be098c8b47711f7b577f7e9b4b901d",
+        "src/shared/include/xos/catalog_abi.hpp": "334e1473a39983a0f2d5cc521d5ce5d01dddaf1e26e0e4473dd440dafd3221b4",
+        "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+        "src/shared/include/xos/display_abi.hpp": "cb68448ca2d8d72622698a1e95441ae665a25e484a8abdcb94f29036378e1622",
+        "src/shared/include/xos/dynamic_abi.hpp": "01db9fe156a0276bd479a5b48b309933a78669a66b0d8d4f5e9949e8f0ada1d8",
+        "src/shared/include/xos/dynamic_startup_abi.h": "a3f1bd01da4ba1f7513fe867a1353397f16d77aa45b260ced4309b763a3b3a31",
+        "src/shared/include/xos/file_abi.hpp": "19f942eb9c85849e1530dde73080ee0127cccdb3436709082571ac03fe070d3d",
+        "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
+        "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
+        "src/shared/include/xos/interactium_control_abi.hpp": "b6dbe9a7bf49385122ae8caf0dd575b457709539e9999d87ebb2cf679c193394",
+        "src/shared/include/xos/ipc_v1_abi.hpp": "71f41bbf336a27ba24093bca6a271a5b20960a6b5d21047120adef46eb6b5e7c",
+        "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
+        "src/shared/include/xos/net_abi.hpp": "14e0baf22c2de09588c8924b07a05a7b6095fc4db0b9d408405efbaa18cd819e",
+        "src/shared/include/xos/net_service_abi.hpp": "a35e4b113d81399f4b3a58749c144aaa8e244773572de2b3f01972fa7c695d91",
+        "src/shared/include/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+        "src/shared/include/xos/observation_service_abi.hpp": "0c832f6eba5fed6871bbc3e652cda743ef5548f1a0aadaa77c1b58e00bb09fed",
+        "src/shared/include/xos/process_abi.hpp": "43d6b15b79b22a6c9295f73638ef23ee061c3fac9c3d33382e77396f6fd4e894",
+        "src/shared/include/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+        "src/shared/include/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/shared/include/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "src/shared/include/xos/startup_fd_capacity.h": "0ede97a5bff04e5dbc70fd7182a454e70f6eaa1da47d446b205269092cb8ab24",
+        "src/shared/include/xos/terminal_abi.hpp": "ed6087dda8d402f1ea36f5fadd36b97d9e3ce759d234479ec1c0ff36593607c7",
+        "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+        "src/shared/include/xos/vm_abi.hpp": "9c0d56d66f8c4c004cfbf3f6ea007b503dae4a53f2022beca724b0faa1558024",
+        "src/ports/glibc/sysdeps/xos/xos/resource.h": "d86e01e39ccd932cebb48fad892b68a80c59ef4248d6a8d510c4c612c8f52732",
+        "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "8dee464eef7c9d8dfe1d0d37814cf685baac9400da15a4c48d88503ab2aa5a6d",
+        "src/ports/glibc/sysdeps/xos/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+        "src/ports/glibc/sysdeps/xos/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "src/ports/glibc/sysdeps/xos/xos/sleep.h": "4749c44fa159c436892becee78f9731e30c3bf3ac86f23b8d0fa9bce81019377",
+        "src/ports/glibc/sysdeps/xos/xos/thread.h": "5b0b35f9c03940386008d49d78d048dcc73f883b8d57c045e8bac3f3d5cf2479",
+        "src/ports/glibc/sysdeps/xos/xos/vm.h": "0f34a50a9d537eb4d167ed3159749cf7a7aacedfc6d05c281aaf47033f516b24"
+      }
+    }
+  ]
+}

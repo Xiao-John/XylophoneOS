@@ -67,7 +67,7 @@ void read_two_pages(file::client& files, const char* moved, u32 baseline) {
 
 extern "C" int xos_user_main(const xos::startup_info* startup) {
     using namespace pager_fixture;
-    expect(startup->argc, 6, "client_arguments");
+    expect(startup->argc, 7, "client_arguments");
     const auto argv = reinterpret_cast<const char* const*>(startup->argv);
     const u64 endpoint = accept_pager(parse(argv[2]), parse(argv[3]));
     ipc_v1_call ordinary{};
@@ -90,6 +90,29 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     file::client files;
     need(files.init(), "client_files");
     gate(files, argv[4]);
+    if (sdk::equal(argv[1], "cold_unmap")) {
+        expect(sdk::vm_unmap_pager(address, mapping_bytes), 0, "unmap_without_touch");
+        expect(owned_pages(), baseline, "cold_unmap_keeps_zero_residency");
+        expect(sdk::vm_reserve(address, mapping_bytes, page_bytes, true),
+               static_cast<i64>(address), "cold_unmap_releases_address");
+        expect(sdk::vm_change(vm_operation::unmap, address, mapping_bytes), 0, "release_test_reservation");
+        receipt("F22_PAGER_COLD_UNMAP", sdk::pid(), 0);
+        gate(files, argv[6]);
+        expect(owned_pages(), baseline, "cold_unmap_remains_reclaimed");
+        receipt("F22_PAGER_CLIENT_DONE", sdk::pid(), 0);
+        return 0;
+    }
+    if (sdk::equal(argv[1], "warm_death")) {
+        page_matches(0);
+        expect(owned_pages(), baseline + 1, "warm_page_added");
+        receipt("F22_PAGER_WARM", sdk::pid(), 1);
+        gate(files, argv[6]);
+        page_matches(0);
+        expect(owned_pages(), baseline + 1, "warm_page_survives_pager_death");
+        receipt("F22_PAGER_WARM_SURVIVED", sdk::pid(), 1);
+        (void)*reinterpret_cast<const volatile u8*>(address + 2 * page_bytes);
+        fail("cold_page_survived_pager_death");
+    }
     if (sdk::equal(argv[1], "basic")) {
         read_two_pages(files, argv[5], baseline);
         expect(sdk::vm_unmap_pager(address, mapping_bytes), 0, "unmap_entire_pager");

@@ -161,7 +161,12 @@ __xos_rtld_attach_images (struct xos_rtld_images *images)
   if (images->plan->online_mask != 0)
     return ENOTSUP;
   #endif
-  images->retained_plan = *images->plan;
+  /* Image attachment runs before libc initialization. A struct assignment
+     can lower to an external memcpy, so copy the retained plan explicitly. */
+  volatile unsigned char *retained = (volatile unsigned char *) &images->retained_plan;
+  const unsigned char *plan = (const unsigned char *) images->plan;
+  for (xos_u32 i = 0; i < sizeof (images->retained_plan); ++i)
+    retained[i] = plan[i];
   images->plan = &images->retained_plan;
   images->owner_pid = pid;
   images->online_owner = images->online_deadline = images->online_depth = 0;

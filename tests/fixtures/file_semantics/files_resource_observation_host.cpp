@@ -239,6 +239,7 @@ int main(int argc, char** argv) {
     resource_clock = 1234;
 
     seed_file("pinned", "x", 1);
+    require(available_bytes() != 0, "populate the FatFs free-count cache");
     const response pin_one = open_path(parent, "pinned", read_only | open_pin);
     const response pin_two = open_path(parent, "pinned", read_only | open_pin);
     require(pin_one.status_code == 0 && pin_two.status_code == 0, "two pin descriptions of one inode");

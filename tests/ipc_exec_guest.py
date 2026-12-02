@@ -35,12 +35,13 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--repeat', type=int, default=3, choices=range(1, 17))
     parser.add_argument('--serial-only', action='store_true')
-    parser.add_argument('--suite', choices=('lifecycle', 'deadline', 'delegation'), default='lifecycle')
+    parser.add_argument('--suite', choices=('lifecycle', 'deadline', 'delegation', 'handle_profile'), default='lifecycle')
     args = parser.parse_args()
     system, fixture, out = args.system.resolve(), args.fixture.resolve(), args.output.absolute()
     out.relative_to(ROOT / 'build')
     out.mkdir(parents=True, exist_ok=False)
-    inputs = {'lifecycle': INPUTS, 'deadline': DEADLINE_INPUTS, 'delegation': DELEGATION_INPUTS}[args.suite]
+    inputs = {'lifecycle': INPUTS, 'deadline': DEADLINE_INPUTS, 'delegation': DELEGATION_INPUTS,
+              'handle_profile': DELEGATION_INPUTS}[args.suite]
     report = {'status': 'not_run', 'suite': args.suite, 'runner_sha256': sha(Path(__file__)), 'checks': [],
               'not_run': ['sys81_explicit_channel_inheritance_stress', 'terminal_display_interactium_regression']}
     if args.suite == 'delegation':
@@ -83,7 +84,8 @@ def main():
             create_fat32(disk, 512)
             transfer(disk, 'mkdir', '/bin')
             binary_name = {'lifecycle': 'ipc_exec_probe.elf', 'deadline': 'ipc_deadline_probe.elf',
-                           'delegation': 'ipc_delegation_probe.elf'}[args.suite]
+                           'delegation': 'ipc_delegation_probe.elf',
+                           'handle_profile': 'ipc_delegation_probe.elf'}[args.suite]
             transfer(disk, 'import', '/bin/ipcexec.elf', fixture / binary_name)
             report['initial_disk_sha256'] = sha(disk)
             guest = Guest(system / 'xos-install.iso', str(out.relative_to(ROOT / 'build')) + '/guest',
@@ -122,6 +124,9 @@ def main():
                         ('exec', 'failed_exec_preserved receiver_exec_revoked source_exec_revoked'),
                         ('exit', 'sender_exit receipt_retained holder_release'),
                         ('recover', 'fork_not_inherited worker_exit_receipt_recovered'))}
+                if args.suite == 'handle_profile':
+                    cases = {'profile': [b'IPC_HANDLE_PROFILE_EXEC_PASS',
+                                         b'IPC_HANDLE_PROFILE_PASS mixed_quota fork_default thread_shared exec_reset global_grants']}
                 for mode, expected in cases.items():
                     output = command(guest, 'exec-driver /bin/ipcexec.elf ' + mode + ' ' + nonce,
                                      b'kind=exited code=', timeout=90)

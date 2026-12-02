@@ -347,6 +347,78 @@ void self_transfer_and_wrong_kind() {
     assert(delegate(ipc_v1_object_kind::notification, note, output) == denied && !output);
     assert(!finish(id, output) && !output && !ipc_v1_handle_count(tasks[1].pid)); ++scenarios;
 }
+void extended_target_quota() {
+    for (const auto kind : kinds) {
+      for (u32 sender_extended = 0; sender_extended < 2; ++sender_extended) {
+        reset(); const auto source = make_source(kind);
+        if (sender_extended) {
+            ipc_v1_handle_profile source_profile{}; source_profile.limit = ipc_v1_extended_handles_per_process;
+            assert(!invoke(ipc_v1_action::handle_profile, source_profile));
+        }
+        current = &tasks[1];
+        for (u32 i = 0; i < ipc_v1_max_handles_per_process; ++i) create_endpoint(13);
+        u64 authorization = 0, received = 0, receipt = 0;
+        assert(!authorize(kind, source, authorization));
+        current = &tasks[0];
+        assert(delegate(kind, source, received) == resources && !received);
+        assert(tasks[1].ipc_v1_permission.id == authorization && !tasks[1].ipc_v1_permission.received_handle);
+        current = &tasks[1];
+        ipc_v1_handle_profile profile{}; profile.limit = ipc_v1_extended_handles_per_process;
+        assert(!invoke(ipc_v1_action::handle_profile, profile));
+        current = &tasks[0]; assert(!delegate(kind, source, received) && received);
+        assert(!finish(authorization, receipt) && receipt == received);
+        current = &tasks[1];
+        for (u32 i = 9; i < ipc_v1_extended_handles_per_process; ++i) create_endpoint(13);
+        assert(ipc_v1_handle_count(current->pid) == ipc_v1_extended_handles_per_process);
+        ipc_v1_endpoint_create extra{}; extra.rights = 13;
+        assert(invoke(ipc_v1_action::endpoint_create, extra) == resources && !extra.handle_out);
+        assert(ipc_v1_handle_count(current->pid) == ipc_v1_extended_handles_per_process);
+        ipc_v1_revoke_process(current->pid); ipc_v1_revoke_process(tasks[0].pid);
+        assert(!ipc_v1_handle_count(tasks[1].pid) && !ipc_v1_handle_count(tasks[0].pid));
+        ++scenarios;
+      }
+    }
+}
+void global_handle_tables() {
+    reset();
+    for (u32 i = 0; i < 17; ++i) {
+        assert(tasks.ensure(i));
+        tasks[i].pid = i + 11; tasks[i].state = task_state::ready;
+        tasks[i].ipc_v1_handle_capacity = ipc_v1_extended_handles_per_process;
+    }
+    ipc_v1_endpoints[0].used = true;
+    for (u32 i = 0; i < 16; ++i) {
+        for (u32 j = 0; j < 16; ++j)
+            assert(ipc_v1_allocate_handle(0, tasks[i].pid, 1, 0) < ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process);
+    }
+    const auto next = ipc_v1_next_handle;
+    assert(ipc_v1_allocate_handle(0, tasks[16].pid, 1, 0) == ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process);
+    assert(ipc_v1_next_handle == next && !ipc_v1_handle_count(tasks[16].pid));
+    const auto old = ipc_v1_handles[0].value, old_holder = ipc_v1_handles[0].holder_pid;
+    ipc_v1_clear_endpoint_handle(0);
+    assert(!ipc_v1_handle_for(old, old_holder));
+    const auto replacement = ipc_v1_allocate_handle(0, tasks[16].pid, 1, 0);
+    assert(replacement == 0 && ipc_v1_handle_for(ipc_v1_handles[replacement].value, tasks[16].pid));
+    ++scenarios;
+
+    reset();
+    for (u32 i = 0; i < 9; ++i) {
+        assert(tasks.ensure(i)); tasks[i].pid = i + 11; tasks[i].state = task_state::ready;
+        tasks[i].ipc_v1_handle_capacity = ipc_v1_extended_handles_per_process;
+    }
+    for (u32 slot = 0; slot < ipc_v1_max_grants_system; ++slot) ipc_v1_grants[slot].used = true;
+    for (u32 i = 0; i < 8; ++i) {
+        for (u32 slot = 0; slot < ipc_v1_max_grants_system; ++slot)
+            assert(ipc_v1_allocate_grant_handle(slot, tasks[i].pid, 1, slot + 1) <
+                   ipc_v1_max_grants_system * ipc_v1_max_handles_per_process);
+    }
+    assert(ipc_v1_allocate_grant_handle(0, tasks[8].pid, 1, 1) ==
+           ipc_v1_max_grants_system * ipc_v1_max_handles_per_process);
+    assert(!ipc_v1_handle_count(tasks[8].pid));
+    ipc_v1_grant_handles[0] = {};
+    assert(ipc_v1_allocate_grant_handle(0, tasks[8].pid, 1, 1) == 0);
+    ++scenarios;
+}
 }
 }
 
@@ -355,7 +427,7 @@ int main() {
     no_unsolicited_charge(); permission_and_receipt(); failure_preserves_permission();
     local_release_keeps_peers(); invalidation_and_waiters(); malformed_and_rollback();
     receipt_recovery_and_copyout(); revoke_does_not_retarget_receipt(); duplicate_grant_is_atomic();
-    last_receiver_closes_pending_calls(); self_transfer_and_wrong_kind();
+    last_receiver_closes_pending_calls(); self_transfer_and_wrong_kind(); extended_target_quota(); global_handle_tables();
     for (xos::u32 i = 0; i < tasks.capacity; ++i) tasks.release(i);
     for (xos::u32 i = 0; i < threads.capacity; ++i) threads.release(i);
     std::printf("IPC_V1_DELEGATION_SCENARIOS_PASSED=%u\n", scenarios);

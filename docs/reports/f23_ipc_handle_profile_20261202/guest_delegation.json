@@ -1,0 +1,122 @@
+{
+  "status": "passed",
+  "suite": "delegation",
+  "runner_sha256": "c5f19186d58898f8a1ff891f4371095756f2276c8e64b41f595677733caf4213",
+  "checks": [
+    {
+      "round": 0,
+      "mode": "security",
+      "nonce": "81d91119704f0b0bd208532fed425bb2",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exec",
+      "nonce": "81d91119704f0b0bd208532fed425bb2",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS failed_exec_preserved receiver_exec_revoked source_exec_revoked"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exit",
+      "nonce": "81d91119704f0b0bd208532fed425bb2",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS sender_exit receipt_retained holder_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "recover",
+      "nonce": "81d91119704f0b0bd208532fed425bb2",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS fork_not_inherited worker_exit_receipt_recovered"
+      ]
+    }
+  ],
+  "not_run": [
+    "sys81_explicit_channel_inheritance_stress",
+    "terminal_display_interactium_regression",
+    "WebKit revision2 rebuilt guest",
+    "Net2 combined guest",
+    "real copyout allocation failure injection",
+    "pthread cancellation"
+  ],
+  "scope": "native sys88 consent, four object kinds, local release, exec/fork and worker receipt recovery",
+  "build_id": "12543004ab04afdc",
+  "image_sha256": "952f08437f090a1b22c8aabf4930a0f8f2889ef7f211045f57870fd4e4d1965f",
+  "system_manifest_sha256": "67a9da54db007e32735f2e80be7b0d262c7e58d328d942f2d7f0c972d90b1798",
+  "fixture_receipt_sha256": "e11de54da61310358d6cb395a92662c5f8a8f837162fd188282945827cb6af5b",
+  "sdk_tree_sha256": "d15a198377608c8e78d29bb36d2e5606a2a300f28087573815eea58eb776300a",
+  "artifacts": {
+    "ipc_delegation_probe.elf": "68e94217840f073409a05124a3782435f6b309b7817b64fd984c64c50c295c9f"
+  },
+  "initial_disk_sha256": "8dec48b7925565d323b1cb58cf33c183fe3bd24e8d8d6eddc44b23ff8b96c4d6",
+  "qemu_command": [
+    "${XOS_QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_SCRATCH}/xos_ipc_exec_pg2ifo91/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "baseline": [
+    129550,
+    2,
+    0
+  ],
+  "derivation": {
+    "source_report_sha256": "9b5b0157a06edeb43592de44a4caa5c5e83d53b775a667106b13647f2d92fbb5",
+    "changes": "normalized local paths; removed raw evidence file index; serial and qemu logs are losslessly compressed"
+  }
+}

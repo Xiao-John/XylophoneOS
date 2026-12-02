@@ -250,6 +250,7 @@ def main():
     parser.add_argument("--system", type=Path, required=True)
     parser.add_argument("--system-source", type=Path, default=ROOT)
     parser.add_argument("--handles", type=int, choices=(256, 288), required=True, help="expected native Files session capacity")
+    parser.add_argument("--objects", type=int, choices=(256, 512), default=256, help="expected global Files object capacity")
     parser.add_argument("--case", action="append", choices=MODES)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -260,7 +261,7 @@ def main():
             "output overlaps the built system")
     output.mkdir(parents=True, exist_ok=False)
     report = {"status": "failed", "scope": "ordinary native Files and Xsh with native newlib launch",
-              "cases": [], "expected_fd_capacity": 256, "expected_files_handles": args.handles}
+              "cases": [], "expected_fd_capacity": 256, "expected_files_handles": args.handles, "expected_files_objects": args.objects}
     try:
         manifest = bind_system(system, args.system_source.resolve())
         require(not manifest.get("files_uncertain_probe") and not manifest.get("vm1_probe"), "use a production-profile ISO")
@@ -268,7 +269,7 @@ def main():
         policy = manifest["resource_capacity"]
         require(policy == json.loads(sdk.read_text())["resource_capacity"] and policy["descriptors"] == 256 and
                 policy["file_handles_per_session"] == args.handles and policy["file_descriptions_system"] == 1024 and
-                policy["file_objects_system"] == 256, "system and SDK must match the requested independent limits")
+                policy["file_objects_system"] == args.objects, "system and SDK must match the requested independent limits")
         hashes = {name: sha(ROOT / name) for name in SOURCE_NAMES}
         compiler = tool("g++")
         compiler_sha = sha(compiler)
@@ -290,7 +291,7 @@ def main():
         raise
     finally:
         write_report(output / "report.json", report)
-    print(f"PASS F23 native FD256 / Files{args.handles} session capacity")
+    print(f"PASS F23 native FD256 / Files{args.handles} / objects{args.objects} session capacity")
 
 
 if __name__ == "__main__":

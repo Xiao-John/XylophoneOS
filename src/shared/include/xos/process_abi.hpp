@@ -159,7 +159,10 @@ inline constexpr u32 process_max_arg_bytes = 256;
 inline constexpr u32 process_max_exec_arg_bytes = 4096;
 inline constexpr u64 exec_image_abi_magic = 0x3349424143455858ull;
 inline constexpr u32 process_max_spawn_depth = 3;
-inline constexpr u32 process_max_pipe_refs = 16, process_max_pipes = 8;
+// The sys34 v1 request and per-process references remain fixed at 16.
+// This is the system-wide object bound, not a per-process promise.
+inline constexpr u32 process_max_pipe_refs = 16, process_max_pipes = 64;
+static_assert(process_max_pipes <= 256); // Kernel-private pipe slot is u8.
 // sys34 arg2 explicitly selects atomic private pipe-reference transfer to an
 // owned ordinary building child. Legacy stdio routing arg2=0..2 is unchanged.
 inline constexpr u64 process_pipe_transfer_mode = u64{1} << 63;

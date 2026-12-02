@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Verify global pipe saturation and reclamation using ordinary guest processes."""
+import argparse
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from boot_smoke import Guest
+from f22_file_pager_guest import assert_reclaimed, create_gate, receipt_from, require, sample, spawn, wait_for
+from make_work_disk import create_fat32
+from process_smoke import command
+from shell_launch_support import bind_system, boot_guest, sha, write_report
+from toolchain import COMMON_FLAGS, X86_FLAGS, tool
+from work_disk import transfer
+
+ROOT = Path(__file__).resolve().parents[1]
+PROBE = '/bin/f23_pipe.elf'
+SOURCES = ('tests/fixtures/f23_pipe_objects_guest.cpp', 'tests/fixtures/vm2/file_pager_fixture.hpp',
+           'tests/f23_pipe_objects_guest.py', 'tests/f22_file_pager_guest.py',
+           'tests/f20_ipc_resource_guest.py', 'tests/f20_files_resource_observation_guest.py',
+           'tests/shell_launch_support.py', 'tests/boot_smoke.py', 'tests/process_smoke.py',
+           'tests/task_smoke.py', 'scripts/toolchain.py', 'scripts/make_work_disk.py', 'scripts/work_disk.py')
+
+
+def build_probe(system, output):
+    sdk, compiler = system / 'sdk', tool('g++')
+    obj, elf = output / 'fixture.o', output / 'fixture.elf'
+    with (output / 'compile.log').open('w') as log:
+        subprocess.run([compiler, *COMMON_FLAGS, *X86_FLAGS, '-I', sdk / 'include', '-c',
+                        ROOT / SOURCES[0], '-o', obj], check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+        subprocess.run([compiler, *X86_FLAGS, '-nostdlib', '-static', '-no-pie',
+                        '-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096',
+                        '-T', sdk / 'user.ld', sdk / 'crt0.o', obj, sdk / 'lib/libxos.a', '-o', elf],
+                       check=True, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+    obj.unlink()
+    return elf, sha(compiler)
+
+
+def run(guest, report):
+    boot_guest(guest)
+    command(guest, 'audio stop', b'xsh> ')
+    baseline = sample(guest)
+    report['baseline'] = baseline
+    holders = []
+    for index in range(8):
+        start = len(guest.output)
+        pid = spawn(guest, PROBE, ('hold', '/pzero' if index == 0 else '/pall'))
+        require(receipt_from(guest, 'F23_PIPE_READY', start) == (pid, 8), 'holder failed to fill its quota')
+        holders.append(pid)
+    require(len(set(holders)) == 8, 'holders must be distinct processes')
+    start = len(guest.output)
+    denied = spawn(guest, PROBE, ('probe', 'deny'))
+    require(receipt_from(guest, 'F23_PIPE_PROBE', start) == (denied, 0), 'full pool was not rejected')
+    wait_for(guest, denied, 'exited')
+    create_gate(guest, '/pzero')
+    wait_for(guest, holders[0], 'exited')
+    start = len(guest.output)
+    admitted = spawn(guest, PROBE, ('probe', 'allow'))
+    require(receipt_from(guest, 'F23_PIPE_PROBE', start) == (admitted, 1), 'released capacity was unavailable')
+    wait_for(guest, admitted, 'exited')
+    start = len(guest.output)
+    quota = spawn(guest, PROBE, ('quota', '-'))
+    require(receipt_from(guest, 'F23_PIPE_BUDGET', start) == (quota, 1), 'independent tree budget did not recover')
+    wait_for(guest, quota, 'exited')
+    create_gate(guest, '/pall')
+    for pid in holders[1:]:
+        wait_for(guest, pid, 'exited')
+    require(b'F22_PAGER_FAIL' not in guest.output, 'guest fixture reported a failure')
+    report['holders'] = holders
+    report['admission'] = {'simultaneous_pipe_objects': 64, 'denied_pid': denied, 'retry_pid': admitted, 'tree_budget_pid': quota}
+    report['reclaimed'] = assert_reclaimed(guest, baseline)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--system', type=Path, required=True)
+    parser.add_argument('--system-source', type=Path, default=ROOT)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    system, output = args.system.resolve(strict=True), args.output.resolve()
+    require(not output.is_relative_to(system) and not system.is_relative_to(output), 'overlapping output')
+    output.mkdir(parents=True, exist_ok=False)
+    report = {'status': 'failed', 'scope': 'ordinary native pipe objects across eight processes',
+              'inputs': {'sources': {name: sha(ROOT / name) for name in SOURCES}}}
+    try:
+        manifest = bind_system(system, args.system_source.resolve())
+        elf, compiler = build_probe(system, output)
+        report['inputs'].update(build_id=manifest['build_id'], system_manifest=sha(system / 'manifest.json'),
+                                sdk_manifest=sha(system / 'sdk/manifest.json'),
+                                iso=manifest['artifacts']['xos-install.iso']['sha256'],
+                                fixture_elf=sha(elf), compiler=compiler)
+        with TemporaryDirectory(prefix='f23_pipe_', dir=output) as tmp:
+            disk = Path(tmp) / 'work.img'
+            create_fat32(disk, 512)
+            transfer(disk, 'mkdir', '/bin')
+            transfer(disk, 'import', PROBE, elf)
+            guest = Guest(system / 'xos-install.iso', 'f23_pipe_objects', work_disk=disk, iso=True,
+                          qmp_enabled=False, log_dir=output)
+            try:
+                qemu = guest.command[0]
+                report['inputs']['qemu_sha256'] = sha(qemu)
+                report['qemu_version'] = subprocess.check_output([qemu, '--version'], text=True, timeout=10).splitlines()[0]
+                run(guest, report)
+                require(sha(qemu) == report['inputs']['qemu_sha256'], 'QEMU changed')
+            finally:
+                guest.close()
+                (output / 'guest.serial.log').write_bytes(guest.output)
+        require(bind_system(system, args.system_source.resolve()) == manifest and
+                all(sha(ROOT / name) == value for name, value in report['inputs']['sources'].items()) and
+                sha(elf) == report['inputs']['fixture_elf'], 'bound inputs changed')
+        report['status'] = 'passed'
+    except (Exception, KeyboardInterrupt) as error:
+        report['error'] = str(error)
+        raise
+    finally:
+        write_report(output / 'report.json', report)
+    print('PASS F23 global pipe capacity, independent progress and reclamation')
+
+
+if __name__ == '__main__':
+    main()

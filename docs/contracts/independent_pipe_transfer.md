@@ -39,8 +39,8 @@ the completed request. The current kernel syscall critical section is not
 preemptible; no fallible allocation remains after the first reference mutation.
 
 The child can hold at most **16 native pipe references**, counting both fixed
-stdio routes and private tokens. The system still contains at most **8 pipe
-objects**. A batch changes neither the object's `owner_pid` nor its `budget_mask`;
+stdio routes and private tokens. The system contains at most **64 pipe
+objects**, allocated on demand. A batch changes neither the object's `owner_pid` nor its `budget_mask`;
 retaining an existing object does not consume a second object credit or return
 the original credit early. The original budget domain remains charged after the
 creator closes its references or exits, until the last holder releases the
@@ -67,8 +67,8 @@ The matching glibc `posix_spawn` bridge enables the option for its validated
 inherited descriptor snapshot. `FD_CLOEXEC` entries are excluded, shared status
 flags are preserved within each alias group, and the existing **32-FD snapshot**
 bound includes ordinary Files descriptors, kernel stdio and aliases. It does not
-promise 32 independent pipe objects. The actual bound of 8 objects / 16 endpoints
-can coexist with 13 extra aliases and the three console descriptors, totaling 32
+promise 32 independent pipe objects. The per-process limit permits 8 pipes with
+both endpoints held; these 8 objects / 16 endpoints can coexist with 13 extra aliases and the three console descriptors, totaling 32
 FDs.
 
 Same-PID exec retains its existing pipe handles and uses its existing CLOEXEC
@@ -88,6 +88,7 @@ one writable and one read-only page, pending fork/exec rejection, the combined
 failure after mapping. A real child checks its native direction and rejects a
 known ungranted token. GNU probes cover routed compatibility, independent pipe
 aliases, shared flags, CLOEXEC, EOF before child exit, EPIPE, failed/successful
-same-PID exec, and the complete 32-FD / 8-object boundary through both shells.
+same-PID exec, and the 32-FD / 8-object boundary through both shells on the
+then-current system. These historical tests do not qualify a newer build.
 Results are bound separately to the exact system, packaged SDK and programs;
 producer manifests are not rewritten as guest observations.

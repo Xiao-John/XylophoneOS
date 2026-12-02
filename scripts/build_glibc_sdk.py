@@ -118,7 +118,7 @@ def main():
                                 'guest_qualification': 'not_run'},
               'independent_pipe_transfer': {'version': 1, 'syscall': 34, 'mode': '0x8000000000000000',
                   'request_bytes': 144, 'batch_max': 16, 'native_references_max': 16,
-                  'global_pipe_objects_max': 8, 'posix_spawn_inherited_descriptors': True,
+                  'global_pipe_objects_max': 64, 'posix_spawn_inherited_descriptors': True,
                   'same_pid_exec': 'preserved_existing_handles', 'guest_qualification': 'not_run'},
               'network_readiness': net_readiness_manifest_entry(),
               'resource_capacity': resource_policy,

@@ -32,6 +32,14 @@ inline i64 vm_map_pager(u64 address, u64 length, u64 endpoint_handle,
         endpoint_handle, backing_cookie, fault_timeout_ns, 0};
     return syscall(sys_vm, reinterpret_cast<u64>(&request));
 }
+// The recipient permits the provider to retain immutable grant backing.
+inline i64 vm_map_pager_shared(u64 address, u64 length, u64 endpoint_handle,
+                              u64 backing_cookie, u64 fault_timeout_ns) {
+    const vm_pager_request request{vm_abi_version, sizeof(vm_pager_request),
+        static_cast<u32>(vm_operation::map_pager_shared), 0, address, length,
+        endpoint_handle, backing_cookie, fault_timeout_ns, 0};
+    return syscall(sys_vm, reinterpret_cast<u64>(&request));
+}
 // This operation requires the complete range returned at map time.
 inline i64 vm_unmap_pager(u64 address, u64 length) {
     return vm_change(vm_operation::unmap_pager, address, length);

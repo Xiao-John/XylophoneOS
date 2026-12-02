@@ -243,6 +243,7 @@ struct ipc_v1_endpoint_record {
     bool closed;
     u64 owner_pid, budget_mask;
     bool page_fault = false;
+    bool pager_shared = false;
     u64 pager_generation = 0;
     u64 binding = 0;
     u64 client_pid = 0;
@@ -275,8 +276,8 @@ struct ipc_v1_wait_set_handle_record {
     bool used; u32 object_slot; u32 rights; u64 value; u64 holder_pid; u64 badge;
 };
 struct ipc_v1_grant_record {
-    bool used; u32 page_count; u64 length; u64 pages[ipc_v1_max_grant_pages];
-    u64 owner_pid, budget_mask;
+    bool used, immutable; u32 page_count; u64 length; u64 pages[ipc_v1_max_grant_pages];
+    u64 owner_pid, owner_generation, budget_mask;
 };
 struct ipc_v1_grant_handle_record {
     bool used; u32 object_slot; u32 rights; u64 value; u64 holder_pid;
@@ -3833,7 +3834,7 @@ void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {
     if (endpoint_slot >= ipc_v1_max_endpoints_system || !ipc_v1_endpoints[endpoint_slot].used) { return; }
     auto& endpoint = ipc_v1_endpoints[endpoint_slot];
     endpoint.closed = true;
-    // Losing the endpoint leaves the VMA and its private resident pages intact.
+    // Losing the endpoint leaves the VMA and its resident page references intact.
     endpoint.binding = 0;
     endpoint.client_pid = 0;
     endpoint.client_generation = 0;
@@ -4248,6 +4249,7 @@ i64 map_pager(const vm_pager_request& request) {
     endpoint.pager_cookie = request.backing_cookie;
     endpoint.pager_timeout_ns = request.fault_timeout_ns;
     endpoint.pager_badge = handle->badge;
+    endpoint.pager_shared = request.operation == static_cast<u32>(vm_operation::map_pager_shared);
     ipc_v1_clear_endpoint_handle(static_cast<u32>(handle - ipc_v1_handles));
     return static_cast<i64>(begin);
 }
@@ -4345,17 +4347,28 @@ bool pager_source_page(u64 address, u64& physical) {
         permissions.user && user_page_references(physical);
 }
 
-i64 pager_supply_page(const ipc_v1_pager_supply& request) {
-    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
-    if (!ipc_v1_header_valid(request.header, sizeof(request)) || !request.token || request.reserved0 ||
-        request.reserved1 || request.disposition > 1 ||
-        (request.disposition ? request.source != 0 : !request.source || request.source % page_size))
+i64 pager_grant_source(u64 value, u32 page_index, u64& physical) {
+    const auto* handle = ipc_v1_grant_handle_for(value, current->pid);
+    if (!handle || handle->object_slot >= ipc_v1_max_grants_system)
+        return static_cast<i64>(ipc_v1_error::invalid_handle);
+    const auto& grant = ipc_v1_grants[handle->object_slot];
+    if (!grant.used) return static_cast<i64>(ipc_v1_error::invalid_handle);
+    if (!grant.immutable || grant.owner_pid != current->pid ||
+        grant.owner_generation != current->image_generation ||
+        !(handle->rights & static_cast<u32>(ipc_v1_grant_right::read_mapping)))
+        return static_cast<i64>(ipc_v1_error::denied);
+    if (page_index >= grant.page_count)
         return static_cast<i64>(ipc_v1_error::invalid_argument);
+    physical = grant.pages[page_index];
+    return 0;
+}
 
+enum class pager_reply_kind { copy, fail, grant };
+i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant_page = 0) {
     u32 slot = 0;
     while (slot < ipc_v1_max_pending_calls) {
         const auto& call = ipc_v1_calls[slot];
-        if (call.state == ipc_v1_call_state::delivered && call.reply_token == request.token) break;
+        if (call.state == ipc_v1_call_state::delivered && call.reply_token == token) break;
         ++slot;
     }
     constexpr i64 stale = static_cast<i64>(ipc_v1_error::stale_token);
@@ -4379,23 +4392,34 @@ i64 pager_supply_page(const ipc_v1_pager_supply& request) {
         call = {};
         return stale;
     }
-    if (request.disposition) {
+    if (kind == pager_reply_kind::fail) {
         ipc_v1_wake_call(slot, static_cast<i64>(ipc_v1_error::state));
         call = {};
         return 0;
     }
 
-    u64 source = 0;
-    if (!pager_source_page(request.source, source)) return static_cast<i64>(ipc_v1_error::address);
+    const bool shared = kind == pager_reply_kind::grant;
+    u64 backing = 0;
+    if (shared) {
+        if (!endpoint.pager_shared) return denied;
+        const i64 resolved = pager_grant_source(source, grant_page, backing);
+        if (resolved != 0) return resolved;
+    } else if (!pager_source_page(source, backing)) {
+        return static_cast<i64>(ipc_v1_error::address);
+    }
     auto& areas = process_areas(&owner);
     const auto area = areas.find(page);
     if (area.pager_resident >= (area.end - area.begin) / page_size) halt();
     constexpr i64 resources = static_cast<i64>(ipc_v1_error::resources);
     if (owner.user_pages + owner.budget_reserved_pages >= process_max_pages ||
         !budget_admit(owner, {0, 1, 0, 0, 0, 0})) return resources;
-    u64 physical = 0;
-    if (allocate_user_page(&physical) != memory_result::none) return resources;
-    copy_bytes(physical_pointer(physical), physical_pointer(source), page_size);
+    u64 physical = backing;
+    if (shared) {
+        if (retain_user_page(physical) != memory_result::none) return resources;
+    } else {
+        if (allocate_user_page(&physical) != memory_result::none) return resources;
+        copy_bytes(physical_pointer(physical), physical_pointer(backing), page_size);
+    }
     auto status = vm_prepare_page_in(owner.cr3, page);
     const bool expired = thread_deadline_reached(clock::monotonic_ns(), call.deadline_ns);
     if (status == memory_result::none && !expired)
@@ -4413,6 +4437,25 @@ i64 pager_supply_page(const ipc_v1_pager_supply& request) {
     ipc_v1_wake_call(slot, 0);
     call = {};
     return 0;
+}
+
+i64 pager_supply_page(const ipc_v1_pager_supply& request) {
+    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(request.header, sizeof(request)) || !request.token || request.reserved0 ||
+        request.reserved1 || request.disposition > 1 ||
+        (request.disposition ? request.source != 0 : !request.source || request.source % page_size))
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    const auto kind = request.disposition ? pager_reply_kind::fail : pager_reply_kind::copy;
+    return pager_complete_fault(request.token, kind, request.source);
+}
+
+i64 pager_supply_grant_page(const ipc_v1_pager_supply_grant& request) {
+    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(request.header, sizeof(request)) || !request.token ||
+        !request.grant_handle || request.reserved0 || request.reserved1)
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    return pager_complete_fault(request.token, pager_reply_kind::grant,
+                                request.grant_handle, request.page_index);
 }
 
 void* ipc_v1_syscall(interrupt_frame* frame) {
@@ -4559,7 +4602,11 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 const u32 page_count = static_cast<u32>((request.length + page_size - 1) / page_size);
                 ipc_v1_grant_record grant{};
                 grant.used = true; grant.page_count = page_count; grant.length = request.length;
-                grant.owner_pid = current->pid; grant.budget_mask = current->budget_mask;
+                // A delegated handle can only reduce the creation rights.
+                grant.immutable = !(request.rights & static_cast<u32>(ipc_v1_grant_right::write_mapping));
+                grant.owner_pid = current->pid;
+                grant.owner_generation = current->image_generation;
+                grant.budget_mask = current->budget_mask;
                 bool allocated = true;
                 u64 offset = 0;
                 for (u32 i = 0; i < page_count; ++i) {
@@ -5384,6 +5431,16 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         } else {
             copy_from_user(&request, address, sizeof(request));
             frame->rax = static_cast<u64>(pager_supply_page(request));
+        }
+        return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::pager_supply_grant)) {
+        ipc_v1_pager_supply_grant request{};
+        if ((address & 7u) || !user_range_ok(address, sizeof(request), false)) {
+            frame->rax = static_cast<u64>(ipc_v1_error::address);
+        } else {
+            copy_from_user(&request, address, sizeof(request));
+            frame->rax = static_cast<u64>(pager_supply_grant_page(request));
         }
         return frame;
     }
@@ -7297,7 +7354,8 @@ void* dispatch_syscall(interrupt_frame* frame) {
                                        current->closing || current->continuation.active(), current->demand_zero_resident);
             break;
         }
-        if (request.operation == static_cast<u32>(vm_operation::map_pager)) {
+        if (request.operation == static_cast<u32>(vm_operation::map_pager) ||
+            request.operation == static_cast<u32>(vm_operation::map_pager_shared)) {
             vm_pager_request pager_request{};
             static_assert(sizeof(pager_request) == sizeof(request));
             copy_bytes(&pager_request, &request, sizeof(pager_request));

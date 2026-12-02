@@ -10,7 +10,7 @@ inline constexpr u64 vm_arena_begin = 0x100000000000ull;
 inline constexpr u64 vm_arena_end = 0x200000000000ull;
 enum class vm_operation : u32 {
     info = 0, reserve = 1, commit = 2, protect = 3, decommit = 4, unmap = 5, capacity = 6,
-    demand_zero = 7, map_pager = 8, unmap_pager = 9
+    demand_zero = 7, map_pager = 8, unmap_pager = 9, map_pager_shared = 10
 };
 enum class vm_protection : u32 { none = 0, read = 1, read_write = 3, read_execute = 5 };
 inline constexpr u32 vm_exact_nonreplace = 1;

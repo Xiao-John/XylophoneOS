@@ -46,8 +46,11 @@ def compile_probe(system, output):
     sdk = system / "sdk"
     compiler = tool("g++")
     obj, elf = output / "probe.o", output / "probe.elf"
+    # The mechanism-only thread helpers are bound source headers for this
+    # probe; the ordinary SDK supplies its ABI, startup and runtime.
     commands = (
-        [compiler, *COMMON_FLAGS, *X86_FLAGS, "-I", str(sdk / "include"), "-c", str(SOURCE), "-o", str(obj)],
+        [compiler, *COMMON_FLAGS, *X86_FLAGS, "-I", str(sdk / "include"),
+         "-idirafter", str(ROOT / "src/user/include"), "-c", str(SOURCE), "-o", str(obj)],
         [compiler, *X86_FLAGS, "-nostdlib", "-static", "-no-pie",
          "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
          "-T", str(sdk / "user.ld"), str(sdk / "crt0.o"), str(obj), str(sdk / "lib/libxos.a"), "-o", str(elf)],

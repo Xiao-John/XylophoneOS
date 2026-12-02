@@ -150,11 +150,13 @@ updates only the affected live anonymous intervals after removing the leaves.
 Each process has its own cursor, so concurrent releases can take turns through
 the existing continuation scheduler.
 
-A continuation publishes **only its anonymous records**, merging them with live
-nonanonymous owners. Another process may forcibly revoke a device while this
-process yields; the eventual anonymous publication must not restore those
-revoked device records from an old whole-map snapshot. IPC grant close/release
-retains its existing affected-holder continuation preflight.
+Commit and protect preflight the affected anonymous interval using the existing
+transient VMA scratch space. Their continuation retains staged physical data
+pages and range information. Once all PTE work finishes, it applies the same
+VMA change to the live interval. Only the owner can change its anonymous range,
+and it stays frozen until completion. Changes to unrelated VMA owners, such as
+forced device revocation, remain in effect throughout publication. IPC grant
+close/release retains its affected-holder continuation preflight.
 
 Forced process exit also preserves that ordering: the process is marked closing
 and its active continuation is cancelled before IPC grant mappings are revoked.

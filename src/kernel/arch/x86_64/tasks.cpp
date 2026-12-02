@@ -2186,7 +2186,6 @@ struct vm2_page_transaction {
     bool allocation_pass, rollback_started, trace, staging_reported, publish_reported;
     i64 fail_page, fail_table;
     u64 staged[anonymous_vm::max_page_batch];
-    anonymous_vm::reservations regions;
 };
 object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
 
@@ -2295,7 +2294,8 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
         if (tx.cursor==tx.pages) {
             tx.cursor=0;
             if (!tx.allocation_pass) {
-                result = tx.regions.stage_pages(tx.address, tx.end - tx.address, tx.operation, tx.protection);
+                const auto& regions=vm1_probe_regions[slot_index(tasks, &owner)];
+                result = regions.check_pages(tx.address, tx.end - tx.address, tx.operation, tx.protection);
                 if (result) {
                     if (result==anonymous_vm::resources)
                         vm2_pressure(owner,tx.operation,"regions",memory_status().free_pages);
@@ -2342,7 +2342,10 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             } else if (lookup!=memory_result::not_mapped) halt();
         }
         if (tx.cursor==tx.pages) {
-            if (vm1_probe_regions[slot_index(tasks, &owner)].publish_anonymous(tx.regions)) halt();
+            // Only this process can change its anonymous ranges. Reapply the
+            // preflighted change while preserving live nonanonymous revocations.
+            auto& regions=vm1_probe_regions[slot_index(tasks, &owner)];
+            if (regions.stage_pages(tx.address, tx.end - tx.address, tx.operation, tx.protection)) halt();
             result=0; return vm_step::finished;
         }
         return vm_step::again;
@@ -2389,7 +2392,7 @@ vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
         }
         if (tx.cursor < tx.end) return vm_step::again;
         if (!unmap) {
-            result = regions.check_decommit(tx.begin, tx.end - tx.begin);
+            result = regions.check_pages(tx.begin, tx.end - tx.begin, tx.operation, 0);
             if (result) {
                 if (result == anonymous_vm::resources)
                     vm2_pressure(owner, tx.operation, "regions", memory_status().free_pages);
@@ -4292,9 +4295,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     // Recoverable capacity error before any state changes.
                     result = static_cast<i64>(ipc_v1_error::resources);
                 } else if (current->continuation.active()) {
-                    // The pending VM continuation would restore a reservation
-                    // snapshot that still contains this range (same stale
-                    // interval as the close path); reject until it finishes.
+                    // The grant leaf may share page tables with unpublished
+                    // anonymous pages. Let the VM continuation finish first.
                     result = static_cast<i64>(ipc_v1_error::state);
                 } else { ipc_v1_remove_grant_mapping(found); result = 0; }
             }
@@ -6967,7 +6969,6 @@ void* dispatch_syscall(interrupt_frame* frame) {
             tx.fail_page=vm2_failures[slot].page; tx.fail_table=vm2_failures[slot].table;
             tx.trace=vm2_failures[slot].trace; tx.staging_reported=false; tx.publish_reported=false;
             vm2_failures[slot]=vm2_failure_injection{};
-            tx.regions=regions;
             if (!begin_vm_continuation(*current,*current_thread,&tx,vm2_page_step)) { result=anonymous_vm::closing; break; }
             frame->rax=0; return schedule(frame);
         }

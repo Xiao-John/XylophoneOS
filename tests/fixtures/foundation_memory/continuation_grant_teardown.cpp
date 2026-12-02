@@ -121,14 +121,18 @@ static void cancelled_commit(u32 count, vm_phase cancel_phase, u32 published) {
     ipc_v1_grant_mappings[0]={true,0,1,1,99,owner.pid,shared};
     auto& regions=vm1_probe_regions[0];
     assert(!regions.areas().insert({shared,anonymous,99,vma::kind::shared,1,true}));
+    constexpr u64 device = 0x210000000000ull;
+    assert(!regions.areas().insert({device,device+page_size,device,vma::kind::device,3,true}));
     assert(regions.reserve(anonymous,u64{count}*page_size,page_size,true)==static_cast<i64>(anonymous));
     static vm2_page_transaction tx;
     tx={}; tx.owner=&owner; tx.address=anonymous; tx.end=anonymous+u64{count}*page_size;
     tx.operation=2; tx.protection=3; tx.pages=count;
-    tx.fail_page=tx.fail_table=-1; tx.regions=regions;
+    tx.fail_page=tx.fail_table=-1;
     assert(owner.continuation.begin(1,1,&tx,vm2_page_step));
     i64 result=0;
     assert(vm2_page_step(&tx,vm_phase::preparing,count,result)==vm_step::again);
+    assert(!regions.areas().find(anonymous).committed);
+    assert(!regions.areas().erase(device,page_size,vma::kind::device,device));
     if (cancel_phase==vm_phase::preparing) {
         assert(count>1);
         assert(vm2_page_step(&tx,vm_phase::preparing,count-1,result)==vm_step::again);
@@ -160,6 +164,8 @@ static void cancelled_commit(u32 count, vm_phase cancel_phase, u32 published) {
     assert(!ipc_v1_grant_mappings[0].used && user_page_references(backing)==1);
     assert(!regions.areas().find(shared).end);
     const u32 committed=cancel_phase==vm_phase::publishing ? count : 0;
+    assert(!regions.areas().find(device).end);
+    assert(regions.areas().find(anonymous).committed == (committed != 0));
     assert(owner.user_pages==committed);
     for (u32 index=0; index<committed; ++index) {
         u64 physical=0;

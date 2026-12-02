@@ -60,7 +60,7 @@ def main():
         report['compiler'] = {'name': compiler_path.name, 'sha256': sha(compiler_path),
                               'version': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0]}
         common = [compiler, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Wconversion', '-Wshadow', '-Werror',
-                  '-I', str(ROOT), '-I', str(ROOT / 'src/kernel/include')]
+                  '-iquote', str(ROOT), '-I', str(ROOT / 'src/kernel/include')]
         fixture = ROOT / 'tests/fixtures/foundation_memory/vma_capacity.cpp'
         for name, anonymous, other in (('small', 32, 32), ('default', 256, 512),
                                         ('extended', 512, 1024), ('maximum', 4096, 4096)):

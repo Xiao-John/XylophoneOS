@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "expanded_capacity_expanded_serial.log.gz": "97ed07f435d4ac43f481faeac7d026ccfa5bb26e38b2a0158712e291b0f8cedc",
+    "expanded_capacity_paths_normalized.json": "70f9db752da9ad2c3aa7f18692c95519fb4ca3308995400173f701f30dbafb3c",
+    "expanded_pages_paths_normalized.json": "fa09790edae9dc8ce6769b6f4c992d149a34e411a23f669c2690579776f68f36",
+    "expanded_pages_private_serial.log.gz": "e230164fea38474fc20a4b8a025de840730efc51376fc94a0824634c4eba3563",
+    "stock_capacity_paths_normalized.json": "c64f93580d3754b598d9e982df94f0df944db2842ef8bfe19044362651c02c9b",
+    "stock_capacity_stock_serial.log.gz": "0d4260a07cb1092cd133432ee5d5dda6ff35fb8f4e694057db9f6133d08d0b34",
+    "stock_pressure.json": "8faf09d7e089acc7a305265978339f2f8c1871a924dff70c5fac30ada6c3bcfd",
+    "stock_pressure_budget_serial.log.gz": "f42f96c76ab145cec986113e98ec5e118b9fa59cd98d05499e152a42ca4ea978",
+    "stock_pressure_physical_serial.log.gz": "473bf8aa40d763760861d22399f51fd7d28920005a60f67b17b03fb2bccbc8a6",
+    "stock_pressure_zero_pages_serial.log.gz": "bf9c9d7617785050c8c63c5baa52ea7ee887959d32aedad69922344611ac43e5"
+  }
+}

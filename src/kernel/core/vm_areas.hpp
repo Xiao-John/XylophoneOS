@@ -17,7 +17,7 @@ struct area {
 };
 // A process owns one sorted, nonoverlapping map. Policy chooses owner/type;
 // this class never accepts userspace identity, touches PTEs or allocates pages.
-// Caller serializes mutations and stages a copy for multi-page publication.
+// The caller serializes mutations and preflights changes before publishing PTEs.
 class map {
     area areas_[area_limit]{};
     u32 count_ = 0;
@@ -154,9 +154,10 @@ private:
     }
 
 public:
-    i64 check_change(u64 begin, u64 length, kind type, u64 owner, u8 protection, bool committed) const {
+    i64 check_change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
+                     bool committed, bool preserve_commit = false) const {
         u32 output = 0;
-        return stage_change(begin, length, type, owner, protection, committed, false, output);
+        return stage_change(begin, length, type, owner, protection, committed, preserve_commit, output);
     }
     i64 change(u64 begin, u64 length, kind type, u64 owner, u8 protection,
                bool committed, bool preserve_commit = false) {
@@ -195,33 +196,6 @@ public:
             }
         }
         return 0;
-    }
-    // Publish only the transaction's owner class. Forced device revocation
-    // can occur while an anonymous continuation yields; its live deletion
-    // must survive publication of the unrelated anonymous address intervals.
-    i64 replace_kind_from(const map& staged, kind type) {
-        u32 live = 0, source = 0, output = 0;
-        while (true) {
-            while (live < count_ && areas_[live].type == type) ++live;
-            while (source < staged.count_ && staged.areas_[source].type != type) ++source;
-            if (live == count_ && source == staged.count_) break;
-            area next{};
-            if (source == staged.count_ || (live < count_ && areas_[live].begin < staged.areas_[source].begin))
-                next = areas_[live++];
-            else next = staged.areas_[source++];
-            if (output && staging_[output - 1].end > next.begin) return -7;
-            if (output && staging_[output - 1].end == next.begin && same(staging_[output - 1], next))
-                staging_[output - 1].end = next.end;
-            else {
-                if (output == area_limit) return -4;
-                staging_[output++] = next;
-            }
-        }
-        u32 anonymous = 0;
-        for (u32 i = 0; i < output; ++i) if (staging_[i].type == kind::anonymous) ++anonymous;
-        if (anonymous > anonymous_limit || output - anonymous > other_limit) return -4;
-        for (u32 i = 0; i < output; ++i) areas_[i] = staging_[i];
-        count_ = output; return 0;
     }
     void erase_owner(kind type, u64 owner) {
         for (u32 i = 0; i < count_;) if (areas_[i].type == type && areas_[i].owner == owner) remove(i); else ++i;

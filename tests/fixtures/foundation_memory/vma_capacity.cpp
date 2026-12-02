@@ -15,7 +15,7 @@ static_assert(offsetof(xos_vm_capacity_info, reserved) == offsetof(xos::vm_capac
 using namespace xos;
 namespace {
 constexpr u64 base = anonymous_vm::arena_begin, page = vma::page;
-anonymous_vm::reservations state, staged;
+anonymous_vm::reservations state;
 vma::map before;
 bool equal(const vma::area& a, const vma::area& b) {
     return a.begin == b.begin && a.end == b.end && a.owner == b.owner && a.type == b.type &&
@@ -25,7 +25,7 @@ void unchanged() {
     assert(state.areas().size() == before.size());
     for (u32 i = 0; i < before.size(); ++i) assert(equal(state.areas().at(i), before.at(i)));
 }
-void budgets_and_publication() {
+void budgets_and_preflight() {
     state.clear();
     for (u32 i = 0; i < vma::anonymous_limit; ++i)
         assert(state.reserve(base + i * 4 * page, 3 * page, page, true) > 0);
@@ -36,9 +36,20 @@ void budgets_and_publication() {
     before = state.areas();
     assert(state.reserve(base + vma::anonymous_limit * 4 * page, page, page, true) == -4); unchanged();
     assert(state.unmap(base + page, page) == -4); unchanged();
+    assert(state.check_pages(base + page, page, 2, 3) == -4); unchanged();
     assert(state.stage_pages(base + page, page, 2, 3) == -4); unchanged();
     const u64 other = vma::user_begin + vma::other_limit * 2 * page;
     assert(state.areas().insert({other, other + page, 99999, vma::kind::stack}) == -4); unchanged();
+    // Changing a whole interval at capacity fits without needing an extra slot.
+    assert(!state.check_pages(base, 3 * page, 2, 3)); unchanged();
+    assert(!state.stage_pages(base, 3 * page, 2, 3));
+    before = state.areas();
+    assert(state.check_pages(base + page, page, 3, 0) == -4); unchanged();
+    assert(!state.check_pages(base, 3 * page, 3, 0)); unchanged();
+    assert(!state.stage_pages(base, 3 * page, 3, 0));
+    assert(state.count() == vma::anonymous_limit);
+    assert(state.capacity_info().anonymous_committed_bytes == 3 * page);
+    assert(!state.stage_pages(base, 3 * page, 4, 0));
     // Joining two equal neighbours consumes no extra slot even at full capacity.
     assert(state.reserve(base + 3 * page, page, page, true) > 0);
     assert(state.count() == vma::anonymous_limit - 1);
@@ -54,22 +65,23 @@ void budgets_and_publication() {
     assert(!state.stage_pages(base + page, 3 * page, 4, 0));
     assert(state.count() == 1 && state.capacity_info().anonymous_committed_bytes == 0);
     assert(!state.areas().insert({base + 8 * page, base + 9 * page, 42, vma::kind::shared, 1, true}));
-    staged = state;
-    assert(!staged.stage_pages(base, 5 * page, 2, 1));
+    before = state.areas();
+    assert(!state.check_pages(base, 5 * page, 2, 1)); unchanged();
+    // Another owner may retire or add a disjoint mapping after the preflight.
     state.areas().erase_owner(vma::kind::shared, 42);
     assert(!state.areas().insert({base + 10 * page, base + 11 * page, 43, vma::kind::device, 3, true}));
-    assert(!state.publish_anonymous(staged));
+    assert(!state.capacity_info().anonymous_committed_bytes);
+    assert(!state.stage_pages(base, 5 * page, 2, 1));
     assert(!state.areas().find(base + 8 * page).end);
-    assert(state.areas().find(base + 10 * page).owner == 43);
+    assert(equal(state.areas().find(base + 10 * page),
+                 {base + 10 * page, base + 11 * page, 43, vma::kind::device, 3, true}));
     info = state.capacity_info();
     assert(info.anonymous_committed_bytes == 5 * page && info.other_used == 1);
     assert(info.other_reserved_bytes == page && info.other_committed_bytes == page);
-    // A newly conflicting live owner makes the entire staged publication fail.
-    staged = state;
-    assert(staged.reserve(base + 12 * page, page, page, true) > 0);
-    assert(!state.areas().insert({base + 12 * page, base + 13 * page, 44, vma::kind::device, 1, true}));
+    assert(state.reserve(base + 9 * page, page, page, true) > 0);
     before = state.areas();
-    assert(state.publish_anonymous(staged) == -7); unchanged();
+    assert(state.check_pages(base + 9 * page, 2 * page, 2, 3) == vm_error_unmapped); unchanged();
+    assert(state.stage_pages(base + 9 * page, 2 * page, 2, 3) == vm_error_unmapped); unchanged();
     assert(info.anonymous_limit == vma::anonymous_limit && info.other_limit == vma::other_limit);
     assert(info.map_storage_bytes == sizeof(vma::map) && info.maximum_page_batch == anonymous_vm::max_page_batch);
 }
@@ -152,9 +164,14 @@ void differential() {
         if (!expected && (fragments(proposed, false) > vma::anonymous_limit ||
                           fragments(proposed, true) > vma::other_limit)) expected = -4;
         before = state.areas();
+        const u32 protection = operation == 2 ? 3 : 0;
+        if (operation >= 2) {
+            assert(state.check_pages(address, length * page, operation, protection) == expected);
+            unchanged();
+        }
         const i64 actual = operation == 0 ? state.reserve(address, length * page, page, true) :
                            operation == 1 ? state.unmap(address, length * page) :
-                           state.stage_pages(address, length * page, operation, operation == 2 ? 3 : 0);
+                           state.stage_pages(address, length * page, operation, protection);
         assert(actual == (operation == 0 && !expected ? static_cast<i64>(address) : expected));
         if (expected) unchanged(); else values = proposed;
         compare(values);
@@ -183,8 +200,8 @@ void bounds() {
 }
 }
 int main() {
-    budgets_and_publication(); differential(); bounds();
-    std::printf("PASS VMA capacity anon=%u other=%u: exact budgets, split/merge rollback, owner publication, "
+    budgets_and_preflight(); differential(); bounds();
+    std::printf("PASS VMA capacity anon=%u other=%u: exact budgets, read-only preflight, live owner preservation, "
                 "hidden commitment, bounds and 24000 interval/gap differential operations\n",
                 vma::anonymous_limit, vma::other_limit);
 }

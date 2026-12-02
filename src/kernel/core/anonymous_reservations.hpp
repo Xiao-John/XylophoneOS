@@ -68,7 +68,6 @@ public:
     }
     bool can_unmap(u64 begin,u64 length) const { return interval(begin,length) && areas_.can_erase(begin,length,vma::kind::anonymous); }
     void clear() { areas_.clear(); }
-    i64 publish_anonymous(const reservations& staged) { return areas_.replace_kind_from(staged.areas_, vma::kind::anonymous); }
     void swap(reservations& other) { areas_.swap(other.areas_); }
     i64 reserve(u64 hint,u64 length,u64 alignment,bool exact) {
         if(!valid_reserve(hint,length,alignment,exact))return invalid;
@@ -82,8 +81,10 @@ public:
     i64 unmap(u64 begin,u64 length) {
         return interval(begin,length)?areas_.erase(begin,length,vma::kind::anonymous):invalid;
     }
-    i64 check_decommit(u64 begin, u64 length) const {
-        return interval(begin,length) ? areas_.check_change(begin,length,vma::kind::anonymous,0,0,false) : invalid;
+    i64 check_pages(u64 begin, u64 length, u32 operation, u32 protection) const {
+        if (!interval(begin, length) || operation < 2 || operation > 4) return invalid;
+        return areas_.check_change(begin, length, vma::kind::anonymous, 0, static_cast<u8>(protection),
+            operation != 4, operation == 3 && protection == 0);
     }
     i64 stage_pages(u64 begin,u64 length,u32 operation,u32 protection) {
         if(!interval(begin,length))return invalid;

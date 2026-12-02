@@ -482,7 +482,7 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 |---|---|---|
 | Files wire v2 operation **33** `resource_snapshot` | Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
 | sys88 action **27** `resource_snapshot` | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
-| Mobius owner control operation **6** `resource_snapshot` | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
+| Mobius owner control operation **6** `resource_snapshot` （allocated） | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
 
 每个 `used/capacity` 对为两个 u32，按实际生产表的计数及额度定义。
 字段按下述顺序排列。版本 1 的保留字段、未使用请求字段均为零。

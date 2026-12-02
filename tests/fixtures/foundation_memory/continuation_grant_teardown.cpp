@@ -18,7 +18,7 @@ static u64 active_cr3;
 namespace xos {
 u64 supported_physical_address_limit() { return 32ull << 20; }
 void* physical_pointer(u64 physical) { assert(physical < supported_physical_address_limit()); return ram + physical; }
-u64 physical_address(const void* pointer) { return static_cast<const unsigned char*>(pointer) - ram; }
+u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - ram); }
 constexpr u64 present=1, writable=2, user=4, huge=128, logical_writable=1ull<<9,
     vm_hidden=1ull<<10, cow_private=1ull<<11, no_execute=1ull<<63, address_mask=0x000ffffffffff000ull;
 constexpr u64 vm_begin=0x100000000000ull, vm_end=0x200000000000ull;

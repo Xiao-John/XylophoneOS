@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "file_identity.json": "871f1a347cb486b54366146d65cf1b0fca4b3ec5c0c5c081ba85730b1541c3e3",
+    "file_identity_near_full_serial.log.gz": "33e221110259f187d57c1b02134a7e63c2d46cf34945dd442f93ac2e1d98bbea",
+    "file_identity_xsh_serial.log.gz": "013bbd343088780c486d62a260ce6f3f2a7097df515e60bc3abdee8a7be834ee",
+    "retained_pin.json": "39f09a20a96769ae82ce6b4a2ea12e898511dd023ab978ea8330a584bc35eba6",
+    "retained_pin_native_serial.log.gz": "8093bacd902bc500e18fae0243b33e1d89a7d72bbdad82ec867ceb2283c51436",
+    "service_capacity.json": "522596d7492300d355cd643db13a9bc3ce249d398eb869cdcc89459d6e4aaba7",
+    "service_capacity_native_serial.log.gz": "5a64442ccf8925ecac68377cb2fef408223cccccce32d2f9fcb8b7811754ff60"
+  }
+}

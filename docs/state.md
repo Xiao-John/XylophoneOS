@@ -12,6 +12,10 @@
 新路径通过同址重用和第二份已映射数据的验证，退出后资源回到基线。
 [大映像与旧规则对照](work_log/fb71d934_f22_large_image_unmap.md)
 
+Files op34 从当前会话的已有可读句柄取得独立内容 pin。普通客体验证改名和路径替换
+后仍读取原 inode、偏移独立及最后释放恢复截断；Files 容量与近满 FAT16 回归通过。
+[内容 pin 回执](work_log/7d219e50_f22_files_retained_pin.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -433,7 +437,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F22 文件映射 | Files op34 从当前会话的现有句柄取得独立内容 pin。服务线只改 `files.cpp`，主协调改 wire 与原生 SDK，验证线改现有 Files 身份夹具。 |
+| F22 按需填页 | 推进匿名按需清零，覆盖 CPU 首次访问、内核用户缓冲区、进程额度和回收。文件填页在已取得的内容 pin 上接续。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

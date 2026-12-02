@@ -24,7 +24,8 @@ SOURCES = ('tests/fixtures/f23_pipe_objects_guest.cpp', 'tests/fixtures/pipe_tra
            'tests/f23_pipe_objects_guest.py', 'tests/f22_file_pager_guest.py',
            'tests/f20_ipc_resource_guest.py', 'tests/f20_files_resource_observation_guest.py',
            'tests/shell_launch_support.py', 'tests/boot_smoke.py', 'tests/process_smoke.py',
-           'tests/task_smoke.py', 'scripts/toolchain.py', 'scripts/make_work_disk.py', 'scripts/work_disk.py')
+           'tests/task_smoke.py', 'tests/kernel_smoke.py', 'scripts/toolchain.py',
+           'scripts/make_work_disk.py', 'scripts/work_disk.py', 'scripts/run_qemu.py', 'scripts/seed_preflight.py')
 
 
 def build_probe(system, output):

@@ -11,7 +11,9 @@ from xos_app import tree_receipt
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADERS = ('src/shared/include/xos/interactium_abi.hpp',
-           'src/user/include/xos/interactium_client.hpp', 'src/user/include/xos/sdk.hpp',
+           'src/shared/include/xos/interactium_control_abi.hpp',
+           'src/user/include/xos/interactium_client.hpp', 'src/user/include/xos/interactium_control.hpp',
+           'src/user/include/xos/channel_io.hpp', 'src/user/include/xos/sdk.hpp',
            'src/shared/include/xos/process_abi.hpp', 'src/shared/include/xos/thread_abi.hpp')
 INPUTS = ('tests/fixtures/mobius_multiwindow.cpp', 'scripts/build_mobius_multiwindow_probe.py', *HEADERS)
 

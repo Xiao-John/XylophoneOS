@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/interactium_client.hpp>
+#include <xos/interactium_control.hpp>
 #ifdef XOS_THREADED_RUNTIME
 #include <errno.h>
 #include <pthread.h>
@@ -138,6 +139,37 @@ int application_main(int argc, const char* const* argv) {
             return failure("malformed_revoke", result);
         marker("MOBIUS_MALFORMED_PASS"); sdk::print("\n"); return 0;
     }
+    if (sdk::equal(role, "resource-launcher")) {
+        desktop_controller launcher;
+        const i64 adopted = launcher.adopt_launcher();
+        if (adopted || launcher.service_pid() != number(argv[2])) return failure("launcher_adopt", adopted);
+        u32 incoming = 0, outgoing = 0;
+        for (u32 index = 0; index < 128; ++index) {
+            channel_info channel{};
+            const i64 status = sdk::channel_get(index, channel);
+            if (status == thread_error_not_found) break;
+            if (status) return failure("launcher_channels", status);
+            if (channel.peer_pid != launcher.service_pid()) continue;
+            if (channel.rights == channel_receive && !incoming) incoming = channel.handle;
+            else if (channel.rights == channel_send && !outgoing) outgoing = channel.handle;
+            else return failure("launcher_duplicate_channel", 0);
+        }
+        if (!incoming || !outgoing) return failure("launcher_pair", 0);
+        const control_wire::request request{control_wire::version, sizeof(control_wire::request),
+            control_wire::operation::resource_snapshot, 0, 2, 0, 0, control_wire::client_role::none, 0, 0, 0};
+        const u64 end = deadline();
+        const i64 sent = sdk::channel_send_wait(outgoing, &request, sizeof(request), end);
+        if (sent) return failure("launcher_query_send", sent);
+        control_wire::resource_response reply{};
+        const i64 received = sdk::channel_receive_wait(incoming, &reply, sizeof(reply), end);
+        if (received != sizeof(control_wire::response) || reply.header.version != control_wire::version ||
+            reply.header.size != sizeof(control_wire::response) || reply.header.sequence != 2 ||
+            reply.header.reserved || reply.header.result != process_error_denied)
+            return failure("launcher_query_denied", received);
+        marker("MOBIUS_RESOURCE_DENIED"); sdk::print("\n");
+        return 0;
+    }
+
     client connection;
     const u64 began = now();
     const i64 opened = connection.open(number(argv[2]), deadline());
@@ -151,6 +183,19 @@ int application_main(int argc, const char* const* argv) {
         marker("MOBIUS_WRONG_PEER_PASS"); sdk::print("\n"); return 0;
     }
     if (opened) return failure("open", opened);
+    if (sdk::equal(role, "saturate")) {
+        const create_window_payload request{0, 0, 10, 10, window_role::normal, 0, 0};
+        u64 object = 0;
+        for (u32 index = 0; index < max_windows_per_session; ++index) {
+            const i64 result = connection.create(request, object, deadline());
+            if (result) return failure("saturate_drawable", result);
+        }
+        const i64 exhausted = connection.create(request, object, deadline());
+        if (exhausted != -5 || object != 0) return failure("drawable_capacity", exhausted);
+        marker("MOBIUS_SATURATED"); sdk::print("\n");
+        (void)sdk::syscall(sys_sleep_until, now() + 60000000000ull);
+        return failure("saturation_watchdog", 0);
+    }
     if (sdk::equal(role, "negative")) return argc == 4 ? negative(connection, number(argv[3])) : 2;
     const bool left = sdk::equal(role, "left");
     if (!left && !sdk::equal(role, "right")) return 2;

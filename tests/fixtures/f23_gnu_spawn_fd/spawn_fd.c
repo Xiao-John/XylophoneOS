@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +18,7 @@
     } \
 } while (0)
 
-enum { source_fd = 3, child_input = 8, child_output = 9, cloexec_alias = 7 };
+enum { source_fd = 3, child_input = 8, child_output = 9, cloexec_alias = 7, max_profile_fds = 512 };
 static const char source_path[] = "/data/f23_spawn_fd";
 static const pid_t untouched_pid = (pid_t)-1234;
 
@@ -56,10 +57,12 @@ static int descriptor_count(int limit)
     return count;
 }
 
-static void child(int expected_rows, int high, int mixed)
+static void child(int expected_rows, int high, int mixed, bool legacy)
 {
-    long limit = sysconf(_SC_OPEN_MAX);
-    CHECK(limit > high && limit <= 512);
+    /* Older libc may lack _SC_OPEN_MAX. Scan every supported FD slot so
+       the legacy case also finds unexpected descriptors above FD 31. */
+    long limit = legacy ? max_profile_fds : sysconf(_SC_OPEN_MAX);
+    CHECK(limit > high && limit <= max_profile_fds);
     CHECK(descriptor_count((int)limit) == expected_rows);
     CHECK(fcntl(high, F_GETFD) == 0);
     CHECK(fcntl(source_fd, F_GETFL) == O_RDONLY);
@@ -108,12 +111,13 @@ static void close_aliases(int high)
             CHECK(errno == EBADF);
 }
 
-static void run_case(char *path, int rows, int high, int mixed)
+static void run_case(char *path, int rows, int high, int mixed, bool legacy)
 {
     char row_arg[16], high_arg[16];
     CHECK(snprintf(row_arg, sizeof row_arg, "%d", rows) > 0);
     CHECK(snprintf(high_arg, sizeof high_arg, "%d", high) > 0);
-    char *args[] = {path, "child", row_arg, high_arg, mixed ? "1" : "0", NULL};
+    char *args[] = {path, legacy ? "legacy-child" : "child",
+                    row_arg, high_arg, mixed ? "1" : "0", NULL};
     char *env[] = {NULL};
     int input[2], output[2];
 
@@ -187,8 +191,10 @@ static void refuse(char *target, int oversized_args, int limit)
 
 int main(int argc, char **argv)
 {
-    if (argc == 5 && strcmp(argv[1], "child") == 0) {
-        child(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
+    if (argc == 5) {
+        bool legacy = strcmp(argv[1], "legacy-child") == 0;
+        CHECK(legacy || strcmp(argv[1], "child") == 0);
+        child(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), legacy);
         return 0;
     }
     CHECK((argc == 3 || argc == 4) && strcmp(argv[1], "parent") == 0 && argv[0][0] == '/');
@@ -197,17 +203,17 @@ int main(int argc, char **argv)
     CHECK(sysconf(_SC_OPEN_MAX) == limit && descriptor_count(limit) == 3);
 
     if (argc == 4) {
-        run_case(argv[3], 32, 31, 0);
+        run_case(argv[3], 32, 31, 0, true);
         refuse(argv[3], 0, limit);
         puts("GNU_SPAWN_FD_LEGACY rows=32 limit_rejection=ENOTSUP");
     }
     refuse(argv[0], 1, limit);
     puts("GNU_SPAWN_FD_PACKING error=E2BIG");
-    run_case(argv[0], 32, limit - 1, 1);
+    run_case(argv[0], 32, limit - 1, 1, false);
     printf("GNU_SPAWN_FD_PASS rows=32 high=%d mixed=1\n", limit - 1);
-    run_case(argv[0], 33, limit - 1, 1);
+    run_case(argv[0], 33, limit - 1, 1, false);
     printf("GNU_SPAWN_FD_PASS rows=33 high=%d mixed=1\n", limit - 1);
-    run_case(argv[0], limit, limit - 1, 0);
+    run_case(argv[0], limit, limit - 1, 0, false);
     printf("GNU_SPAWN_FD_PASS rows=%d high=%d mixed=0\n", limit, limit - 1);
     puts("GNU_SPAWN_FD_OK");
     return 0;

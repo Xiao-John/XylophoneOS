@@ -81,6 +81,8 @@ u32 schedules;
 // Device and display teardown are outside this process-wait test. The Files
 // reply wake path below uses the extracted production IPC wake implementation.
 void ipc_v1_revoke_process(u64) {}
+// File faults enter through the CPU exception path, outside this fixture.
+[[maybe_unused]] void ipc_v1_wake_call(u32, i64) { std::abort(); }
 void device_revoke_process(u64) {}
 void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}

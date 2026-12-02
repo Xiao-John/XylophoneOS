@@ -107,6 +107,7 @@ bool user_range_ok(u64 address, u64 length, bool write) {
 }
 bool budget_admit(process_record&, std::initializer_list<u64>) { return budget_allowed; }
 bool pinned_range(process_record*, u64, u64) { return false; }
+bool has_pager_role(const process_record&) { return false; } // Fault delivery is outside this capacity fixture.
 void ready_with(thread_record&, i64) { std::abort(); }
 void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}

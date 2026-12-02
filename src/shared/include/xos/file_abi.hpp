@@ -40,6 +40,7 @@ enum class op : u16 {
     write_at = 31, // explicit offset, including O_APPEND; preserves the shared position.
     remove_directory = 32, // remove an empty directory without accepting a regular file.
     resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
+    retain_pin = 34, // owned readable handle to an independent content pin.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -91,7 +92,7 @@ struct [[gnu::packed]] response {
     u32 request_id;
     u32 handle;
     u32 flags;
-    u32 reserved; // stat/fstat: stable per-service identity in low 16 bits.
+    u32 reserved; // stable per-service file identity in replies that report it.
     u64 value;
     u32 length;
     u32 name_length;

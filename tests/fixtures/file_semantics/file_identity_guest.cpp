@@ -33,6 +33,72 @@ bool contents(int fd, const char* text) {
     return lseek(fd, 0, SEEK_SET) == 0 && read(fd, bytes, length) == static_cast<ssize_t>(length) &&
            memcmp(bytes, text, length) == 0;
 }
+
+int retained_pin() {
+    using namespace xos;
+    namespace file = xos::file;
+    constexpr char visible[] = "/retain_pin";
+    constexpr char moved[] = "/retain_pin_moved";
+    constexpr i64 busy = static_cast<i64>(file::status::busy);
+    constexpr i64 bad_handle = static_cast<i64>(file::status::bad_handle);
+    put(visible, "old-file");
+
+    file::client files;
+    if (!files.init()) {
+        check(false, "initialize retained-pin Files client");
+        return 1;
+    }
+    u32 source = 0, size = 0, version = 0, attributes = 0, old_inode = 0;
+    check(files.open(visible, file::read_only, source, size, version) == 0 &&
+          files.fstat(source, size, attributes, old_inode) == 0 && size == 8 && old_inode &&
+          files.seek(source, 3) == 3, "open original inode at a nonzero cursor");
+    check(files.rename(visible, moved) == 0, "rename original inode");
+    u32 replacement = 0, replacement_inode = 0;
+    check(files.open(visible, file::read_write | file::open_create | file::open_exclusive,
+                     replacement, size, version) == 0 &&
+          files.fstat(replacement, size, attributes, replacement_inode) == 0 &&
+          replacement_inode != 0 && replacement_inode != old_inode &&
+          files.write(replacement, "new", 3) == 3, "replace the original name with an independent inode");
+
+    const auto rejected_without_outputs = [&](u32 from, i64 expected) {
+        u32 handle = 91, length = 92, inode = 93;
+        return files.retain_pin(from, handle, length, inode) == expected &&
+            handle == 91 && length == 92 && inode == 93;
+    };
+    u32 writer = 0;
+    check(files.open(moved, file::write_only, writer, size, version) == 0 &&
+          rejected_without_outputs(writer, static_cast<i64>(file::status::access_denied)) &&
+          rejected_without_outputs(source, busy) &&
+          files.seek(source, 0, file::seek_current) == 3 &&
+          files.close(writer) == 0, "failed acquire preserves outputs and source");
+
+    u32 retained = 0, length = 0, inode = 0;
+    check(files.retain_pin(source, retained, length, inode) == 0 && retained != 0 &&
+          retained != source && retained != replacement && inode == old_inode && length == 8 &&
+          files.seek(retained, 0, file::seek_current) == 0, "retain original inode with independent offset");
+    char bytes[8]{};
+    check(files.read(retained, bytes, 2) == 2 && memcmp(bytes, "ol", 2) == 0 &&
+          files.seek(source, 0, file::seek_current) == 3,
+          "independent retained and source cursors");
+    check(files.close(source) == 0 && rejected_without_outputs(source, bad_handle),
+          "stale source cannot acquire another pin");
+    check(files.open(moved, file::write_only, writer, size, version) == busy &&
+          files.open(moved, file::write_only | file::open_truncate, writer, size, version) == busy &&
+          files.truncate(retained, 1) < 0, "pin blocks original writers and truncation");
+    check(files.read(retained, bytes, 6) == 6 && memcmp(bytes, "d-file", 6) == 0,
+          "original bytes survive closing the source");
+    check(files.write(replacement, "!", 1) == 1 && files.read_at(replacement, bytes, 4, 0) == 4 &&
+          memcmp(bytes, "new!", 4) == 0 && files.close(replacement) == 0,
+          "replacement stays writable with its own bytes");
+    check(files.close(retained) == 0 && rejected_without_outputs(retained, bad_handle),
+          "last retained pin closes and cannot be reused");
+    check(files.open(moved, file::write_only | file::open_truncate, writer, size, version) == 0 &&
+          size == 0 && files.fstat(writer, size, attributes, inode) == 0 && inode == old_inode &&
+          files.close(writer) == 0, "last pin release lets original inode truncate");
+    if (failures == 0) puts("FILE_IDENTITY_RETAIN_PIN_OK");
+    return failures == 0 ? 0 : 1;
+}
+
 int near_full() {
     const int fd = open("/nearfull.bin", O_RDWR);
     check(fd >= 0, "near-full existing file");
@@ -80,6 +146,7 @@ int near_full() {
     return failures == 0 ? 0 : 1;
 }
 int normal(const char* executable) {
+    if (retained_pin() != 0) return 1;
     check(mkdir("/identity", 0777) == 0 && mkdir("/identity/parent", 0777) == 0, "identity directories");
     put("/identity/data", "abcdef");
     const int first = open("/identity/data", O_RDWR);
@@ -177,6 +244,7 @@ int normal(const char* executable) {
 
 int main(int argc, char** argv) {
     if (argc == 3 && strcmp(argv[1], "cwd_child") == 0) { return current(argv[2]) ? 0 : 33; }
+    if (argc == 2 && strcmp(argv[1], "retain_pin") == 0) { return retained_pin(); }
     if (argc == 2 && strcmp(argv[1], "near_full") == 0) { return near_full(); }
     if (argc == 2 && strcmp(argv[1], "run") == 0) { return normal(argv[0]); }
     return 2;

@@ -80,6 +80,105 @@ void new_check(const char* label) {
     ++checks;
     std::printf("[identity] %s ok\n", label);
 }
+
+response retain_pin(client_session& session, u32 handle) {
+    request in = make_request(op::retain_pin);
+    in.handle = handle;
+    return call(session, in);
+}
+
+void pin_failure(const response& result, status expected, const char* why) {
+    require(result.status_code == static_cast<i32>(expected) && result.handle == 0 &&
+            result.reserved == 0 && result.value == 0 && result.length == 0, why);
+}
+
+void retained_pin_identity() {
+    fresh();
+    seed_file("pin_name", "old-file", 8);
+    const u32 source = opened("pin_name", read_only);
+    const u32 inode = fstat_handle(owner, source).reserved;
+    require(inode != 0 && seek_handle(owner, source, 3, seek_set).value == 3, "original inode and cursor");
+    ok(rename_path(owner, "pin_name", "pin_moved"), "move source inode");
+    const u32 replacement = opened("pin_name", read_write | open_create | open_exclusive);
+    require(fstat_handle(owner, replacement).reserved != inode &&
+            write_handle(owner, replacement, "new", 3).value == 3, "write replacement inode");
+
+    const u32 old_writer = opened("pin_moved", write_only);
+    pin_failure(retain_pin(owner, old_writer), status::access_denied, "retain refuses a write-only source");
+    pin_failure(retain_pin(owner, source), status::busy, "retain refuses an existing writer of its inode");
+    require(seek_handle(owner, source, 0, seek_current).value == 3, "busy retain preserves source cursor");
+    ok(close_handle(owner, old_writer), "close old writer");
+
+    auto& foreign = sessions[1];
+    foreign.pid = 20;
+    pin_failure(retain_pin(foreign, source), status::bad_handle, "retain accepts a handle owned by the session");
+    const u32 directory = opened("/", read_only | open_directory);
+    const u32 null_device = opened("/dev/null", read_only);
+    pin_failure(retain_pin(owner, directory), status::is_directory, "directory is not pinnable");
+    pin_failure(retain_pin(owner, null_device), status::not_supported, "device is not pinnable");
+    ok(close_handle(owner, directory), "close directory source");
+    ok(close_handle(owner, null_device), "close device source");
+
+    request malformed = make_request(op::retain_pin);
+    malformed.handle = source;
+    malformed.offset = 1;
+    pin_failure(call(owner, malformed), status::invalid, "retain accepts only the source handle");
+    const auto pinned = retain_pin(owner, source);
+    ok(pinned, "retain the moved inode");
+    require(pinned.handle != 0 && pinned.handle != source && pinned.handle != replacement &&
+            pinned.reserved == inode && pinned.value == 8 && pinned.length == 0 &&
+            seek_handle(owner, pinned.handle, 0, seek_current).value == 0,
+            "new read-only lease is bound to original identity with an independent cursor");
+    const auto prefix = read_handle(owner, pinned.handle, 2);
+    require(prefix.status_code == 0 && prefix.length == 2 && std::memcmp(prefix.data, "ol", 2) == 0 &&
+            seek_handle(owner, source, 0, seek_current).value == 3,
+            "reading retained lease leaves source cursor unchanged");
+    ok(close_handle(owner, source), "close source before accessing pin");
+    pin_failure(retain_pin(owner, source), status::bad_handle, "closed source grants no pin");
+
+    require(open_path(owner, "pin_moved", write_only).status_code == static_cast<i32>(status::busy) &&
+            open_path(owner, "pin_moved", write_only | open_truncate).status_code == static_cast<i32>(status::busy),
+            "retained pin blocks writer and truncate-open on original inode");
+    require(truncate_handle(owner, pinned.handle, 1).status_code != 0 && handle_text(pinned.handle) == "old-file",
+            "retained handle is read-only and original bytes survive");
+    require(write_handle(owner, replacement, "!", 1).value == 1 && handle_text(replacement) == "new!",
+            "replacement inode remains writable while original is pinned");
+    ok(close_handle(owner, replacement), "close replacement");
+    ok(close_handle(owner, pinned.handle), "release last pin");
+    pin_failure(retain_pin(owner, pinned.handle), status::bad_handle, "closed retained handle grants no pin");
+
+    const u32 reopened = opened("pin_moved", write_only | open_truncate);
+    require(fstat_handle(owner, reopened).reserved == inode && fstat_handle(owner, reopened).value == 0,
+            "original becomes truncatable after last pin closes");
+    ok(close_handle(owner, reopened), "close old inode after truncation");
+    no_objects();
+    new_check("retain_pin_follows_owned_inode_and_preserves_independent_position");
+}
+
+void retain_pin_full() {
+    fresh();
+    seed_file("pin_full", "data", 4);
+    const u32 source = opened("pin_full", read_only);
+    std::vector<u32> fillers;
+    fillers.reserve(max_open - 1);
+    for (u32 index = 1; index < max_open; ++index) {
+        fillers.push_back(opened("pin_full", read_only));
+    }
+    pin_failure(retain_pin(owner, source), status::full, "retain fails with a full session");
+    ok(close_handle(owner, fillers.back()), "free one session slot");
+    fillers.pop_back();
+    // A failed retain cannot hold an invisible lease on the inode.
+    const u32 writer = opened("pin_full", write_only | open_truncate);
+    ok(close_handle(owner, writer), "release writer");
+    require(handle_text(source).empty(), "source remains usable after failed retain");
+    const auto pinned = retain_pin(owner, source);
+    ok(pinned, "retain succeeds when one slot becomes free");
+    ok(close_handle(owner, pinned.handle), "close retained lease");
+    for (const u32 handle : fillers) ok(close_handle(owner, handle), "close session filler");
+    ok(close_handle(owner, source), "close full-session source");
+    no_objects();
+    new_check("retain_pin_full_session_failure_has_no_content_lease");
+}
 }
 
 int main(int argc, char** argv) {
@@ -255,6 +354,9 @@ int main(int argc, char** argv) {
     close_session(owner);
     no_objects();
     new_check("loader_pin_preserves_content_lease");
+
+    retained_pin_identity();
+    retain_pin_full();
 
     fresh();
     ok(mkdir_path(owner, "forkdir"), "fork cwd directory");

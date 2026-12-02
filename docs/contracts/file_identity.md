@@ -148,6 +148,27 @@ pin 保证的是已打开 inode 的内容在校验/装载期间不被写入；re
 可以改变名字，pin 仍读原 inode。最终装载自己的 pin 才是保证，预检不代替它。
 冲突沿原 load/open 错误通道返回，不能偷偷复制不一致内容后报告成功。
 
+### 从已有句柄保留内容
+
+Files wire v2 `retain_pin`（op 34）从调用会话持有的可读普通 FAT 文件句柄取得
+独立内容 pin。请求 body 填原 `handle`，`flags`、`reserved`、`offset`、`length`
+及 `name_length` 为零。成功回新 `handle`、`value` 文件字节数和 `reserved` 服务期
+inode（2 到 65533），`flags` 和两个长度为零。已发布的 4096 字节 envelope 沿用。
+原生 SDK 入口为 `file::client::retain_pin`，失败时保留调用方的输出参数。
+
+每次成功使用一个会话句柄、一个打开描述和一个对象引用。新描述从零偏移开始。
+源描述及新描述引用同一 inode 和 `FIL`，保留原偏移，并沿用 rename、unlink、原子替换
+后的对象身份。关闭源描述后，新 pin 仍可定位读取原文件。内容校验应在取得的 pin 上执行。
+服务期 inode 用于验证活引用，跨服务重启的文件身份由应用卷契约定义。
+
+任何同对象的可写打开都会使 pin 返回 `busy`，包括仍可写的匿名文件。可读来源包括
+已封存的匿名 FAT 文件。不可读描述返回 `access_denied`，目录返回 `is_directory`，
+虚拟 `/dev/null` 返回 `not_supported`，失效或不归会话的句柄返回 `bad_handle`。
+槽位不足返回 `full`。最后一个 pin 释放后，写入和截断回到常规准入。
+显式关闭和会话回收释放引用；同 PID exec 保留 Files 会话，消费者负责结束旧映射的引用。
+旧服务对新操作返回 `invalid`，调用方可继续使用源句柄。遇到失效或畸形成功回复时，
+原生和 glibc Files 会话沿既有规则失败，保留不重放尚未确认的请求语义。
+
 ## 有界资源与未实现范围
 
 op 2 增加可选 `list_identity = 1 << 12`。它要求非零、属于当前会话的目录

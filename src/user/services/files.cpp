@@ -871,6 +871,17 @@ status open_null_object(u32& index) {
     return status::ok;
 }
 
+bool open_conflicts_with_pin(u32 object, u32 flags) {
+    for (const auto& description : descriptions) {
+        if (!description.used || description.object != object) { continue; }
+        if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
+            ((flags & write_only) != 0 && (description.flags & open_pin) != 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 status open_file_object(path_reference& path, u32 flags, u32& index) {
     const u32 access = flags & open_access_mask;
     const u32 options = flags & open_option_mask;
@@ -882,13 +893,7 @@ status open_file_object(path_reference& path, u32 flags, u32& index) {
     if (found == FR_NO_FILE && (options & open_create) == 0) { return status::not_found; }
     index = found == FR_OK ? find_object(identity_key(info)) : 0;
     if (index != 0) {
-        for (const auto& description : descriptions) {
-            if (!description.used || description.object != index) { continue; }
-            if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
-                ((access & write_only) != 0 && (description.flags & open_pin) != 0)) {
-                return status::busy;
-            }
-        }
+        if (open_conflicts_with_pin(index, flags)) { return status::busy; }
         file_object& object = file_objects[index - 1];
         if ((access & write_only) != 0 &&
             ((object.file.flag & FA_WRITE) == 0 || (info.fattrib & AM_RDO) != 0)) {
@@ -1294,6 +1299,29 @@ bool next_handle(u32 session_index, u32& value) {
     }
     value = ++generations[session_index];
     return value != 0;
+}
+
+struct open_slots {
+    u32 session_slot;
+    u32 description_slot;
+    u32 handle;
+};
+
+status select_open_slots(const client_session& session, u32 session_index, open_slots& slots) {
+    u32 session_slot = 0;
+    while (session_slot < max_open && session.opens[session_slot].used) { ++session_slot; }
+    if (session_slot == max_open) { return resource_full(resources::exhaustion::handles); }
+    u32 description_slot = 0;
+    while (description_slot < max_open_descriptions && descriptions[description_slot].used) {
+        ++description_slot;
+    }
+    if (description_slot == max_open_descriptions) {
+        return resource_full(resources::exhaustion::descriptions);
+    }
+    u32 handle = 0;
+    if (!next_handle(session_index, handle)) { return status::full; }
+    slots = {session_slot, description_slot, handle};
+    return status::ok;
 }
 
 open_record* find_open(client_session& session, u32 handle) {
@@ -1747,30 +1775,20 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             ((flags & open_pin) != 0 && (access != read_only || options != 0))) {
             reply(out, in, status::invalid); break;
         }
-        u32 slot = max_open, description_slot = max_open_descriptions;
-        for (u32 i = 0; i < max_open; ++i) { if (!session.opens[i].used) { slot = i; break; } }
-        for (u32 i = 0; i < max_open_descriptions; ++i) {
-            if (!descriptions[i].used) { description_slot = i; break; }
-        }
-        u32 handle = 0;
-        if (slot == max_open) {
-            reply(out, in, resource_full(resources::exhaustion::handles)); break;
-        }
-        if (description_slot == max_open_descriptions) {
-            reply(out, in, resource_full(resources::exhaustion::descriptions)); break;
-        }
-        if (!next_handle(session_index, handle)) { reply(out, in, status::full); break; }
+        open_slots slots{};
+        const status selected = select_open_slots(session, session_index, slots);
+        if (selected != status::ok) { reply(out, in, selected); break; }
         u32 object = 0;
         if (!directory && is_null_device(resolved.path)) {
             // /dev/null always exists; O_CREAT|O_EXCL must report that.
             if ((options & open_exclusive) != 0) { reply(out, in, status::exists); break; }
             const status opened_null = open_null_object(object);
             if (opened_null != status::ok) { reply(out, in, opened_null); break; }
-            open_description& null_description = descriptions[description_slot];
+            open_description& null_description = descriptions[slots.description_slot];
             null_description = open_description{true, 1, object, flags, 0};
-            session.opens[slot] = open_record{true, handle, description_slot + 1};
+            session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
             reply(out, in, status::ok);
-            out.handle = handle;
+            out.handle = slots.handle;
             out.reserved = object_for(null_description).inode;
             out.value = 0;
             break;
@@ -1778,7 +1796,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         const status opened = directory ? directory_from_path(resolved, object)
             : open_file_object(resolved, flags, object);
         if (opened != status::ok) { reply(out, in, opened); break; }
-        open_description& description = descriptions[description_slot];
+        open_description& description = descriptions[slots.description_slot];
         description = open_description{true, 1, object, flags, 0};
         file_object& target = object_for(description);
         if (anonymous) {
@@ -1789,9 +1807,9 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!directory && (options & open_append) != 0 && (options & open_truncate) == 0) {
             description.position = static_cast<u32>(f_size(&target.file));
         }
-        session.opens[slot] = open_record{true, handle, description_slot + 1};
+        session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
         reply(out, in, status::ok);
-        out.handle = handle;
+        out.handle = slots.handle;
         out.value = directory ? 0 : f_size(&target.file);
         out.flags = directory ? stat_is_directory : 0;
         out.reserved = target.inode;
@@ -1808,6 +1826,36 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             description->references == 0) { reply(out, in, status::bad_handle); break; }
         description->flags = read_only;
         reply(out, in, status::ok);
+        break;
+    }
+    case op::retain_pin: {
+        if (in.flags != 0 || in.reserved != 0 || in.offset != 0 || in.length != 0 || in.name_length != 0) {
+            reply(out, in, status::invalid); break;
+        }
+        const open_description* source = description_for(find_open(session, in.handle));
+        if (source == nullptr || source->references == 0) { reply(out, in, status::bad_handle); break; }
+        const file_object& object = object_for(*source);
+        if (object.directory) { reply(out, in, status::is_directory); break; }
+        if (object.null_device) { reply(out, in, status::not_supported); break; }
+        if ((source->flags & read_only) == 0) { reply(out, in, status::access_denied); break; }
+        constexpr u32 pin_flags = read_only | open_pin;
+        if (open_conflicts_with_pin(source->object, pin_flags)) { reply(out, in, status::busy); break; }
+        const u64 size = f_size(&object.file);
+        if (object.closed || object.inode < 2 || object.inode >= dev_directory_inode || size > fat32_max_file_bytes) {
+            reply(out, in, status::io); break;
+        }
+        open_slots slots{};
+        const status selected = select_open_slots(session, session_index, slots);
+        if (selected != status::ok) { reply(out, in, selected); break; }
+
+        // Keep the source object and its FIL even if its public name has moved or gone away.
+        retain_object(source->object);
+        descriptions[slots.description_slot] = open_description{true, 1, source->object, pin_flags, 0};
+        session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
+        reply(out, in, status::ok);
+        out.handle = slots.handle;
+        out.value = size;
+        out.reserved = object.inode;
         break;
     }
     case op::fstat: {

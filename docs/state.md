@@ -1,5 +1,15 @@
 # XOS 当前状态（全局快照）
 
+## F21 · 物理内存与压力
+
+[#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
+1 GiB 和 5 GiB 引导并通过显示和回收验收，5 GiB 客体实际分配到 4 GiB
+物理地址。VM2 双轮客体用现有 supervisor trace 区分进程树配额和真实物理
+耗尽。额度拒绝时仍有 63920 个全局空闲页。64 MiB 物理组在分配点观测到零，
+回滚恢复到 512 页，独立进程在压力期间继续取样，收缩堆后原工作者重试成功。
+原有匿名释放在零页时需要连续事务工作区，已实测复现。
+[内存压力验收](work_log/7c35df8a_f21_vm_pressure.md)
+
 ## F20 · 资源容量与只读观测
 
 [ECS 宿主预检 #487](https://github.com/Xiao-John/XylophoneOS/pull/487)、
@@ -407,6 +417,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| F21 VM2 内存压力 | 零空闲页下的匿名 `decommit` 和 `unmap`，保留保护、取消与回收顺序。沿用 sys67/sys87。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

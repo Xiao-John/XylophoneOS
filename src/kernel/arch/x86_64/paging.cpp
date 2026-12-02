@@ -44,7 +44,8 @@ u64 index_of(u64 address, u32 shift) {
     return (address >> shift) & 0x1ff;
 }
 
-u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* result) {
+u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* result,
+                  u32* free_pages_on_failure = nullptr) {
     if ((parent[index] & present) != 0) {
         if ((parent[index] & huge) != 0) {
             *result = memory_result::invalid;
@@ -54,7 +55,10 @@ u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* resu
     }
     u64 physical = 0;
     *result = allocate_page(&physical);
-    if (*result != memory_result::none) { return nullptr; }
+    if (*result != memory_result::none) {
+        if (free_pages_on_failure) *free_pages_on_failure = memory_status().free_pages;
+        return nullptr;
+    }
     parent[index] = physical | present | writable | (user_mapping ? user : 0);
     return table(physical);
 }
@@ -340,21 +344,21 @@ memory_result vm_scan_page_in(u64 space, u64* cursor, u64 end, bool* found) {
     *cursor=address+page_size;
     return memory_result::none;
 }
-memory_result vm_prepare_page_in(u64 space,u64 address) {
+memory_result vm_prepare_page_in(u64 space,u64 address,u32* free_pages_on_failure) {
     if (!valid_vm_location(space,address)) return memory_result::invalid;
     memory_result result=memory_result::none;
     u64* root=table(space);
     const u64 prior4=root[index_of(address,39)];
     if ((prior4 & present) && (prior4 & (user | writable)) != (user | writable)) return memory_result::invalid;
-    u64* pdpt=ensure_table(root,index_of(address,39),true,&result);
+    u64* pdpt=ensure_table(root,index_of(address,39),true,&result,free_pages_on_failure);
     if (!pdpt) return result;
     const u64 prior3=pdpt[index_of(address,30)];
     if ((prior3 & present) && (prior3 & (user | writable)) != (user | writable)) return memory_result::invalid;
-    u64* pd=ensure_table(pdpt,index_of(address,30),true,&result);
+    u64* pd=ensure_table(pdpt,index_of(address,30),true,&result,free_pages_on_failure);
     if (!pd) { vm_prune_empty_page_tables_in(space,address); return result; }
     const u64 prior2=pd[index_of(address,21)];
     if ((prior2 & present) && (prior2 & (user | writable)) != (user | writable)) return memory_result::invalid;
-    u64* pt=ensure_table(pd,index_of(address,21),true,&result);
+    u64* pt=ensure_table(pd,index_of(address,21),true,&result,free_pages_on_failure);
     if (!pt) { vm_prune_empty_page_tables_in(space,address); return result; }
     return vm_leaf(space,address) ? memory_result::none : memory_result::invalid;
 }

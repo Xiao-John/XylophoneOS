@@ -18,7 +18,7 @@ static u64 active_cr3;
 namespace xos {
 u64 supported_physical_address_limit() { return 32ull << 20; }
 void* physical_pointer(u64 physical) { assert(physical < supported_physical_address_limit()); return ram + physical; }
-u64 physical_address(const void* pointer) { return static_cast<const unsigned char*>(pointer) - ram; }
+u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - ram); }
 constexpr u64 present=1, writable=2, user=4, huge=128, logical_writable=1ull<<9,
     vm_hidden=1ull<<10, cow_private=1ull<<11, no_execute=1ull<<63, address_mask=0x000ffffffffff000ull;
 constexpr u64 vm_begin=0x100000000000ull, vm_end=0x200000000000ull;
@@ -27,7 +27,7 @@ void invalidate(u64) {}
 u64* table(u64 entry) { return static_cast<u64*>(physical_pointer(entry & address_mask)); }
 u64 index_of(u64 address, u32 shift) { return (address >> shift) & 0x1ff; }
 #include "continuation_paging.inc"
-namespace format { void text(const char*) {} }
+namespace format { void text(const char*) {} void decimal(u64) {} }
 }
 enum class task_state : u32 { free, building, fresh, ready, running, waiting, dead };
 struct cpu_value { void include(const cpu_value&) {} };
@@ -79,7 +79,8 @@ void release_channels(u64) {}
 void display_release(u64) {}
 void mark_reap(process_record*) { reaped=true; }
 bool pinned_range(process_record*, u64, u64) { return false; }
-bool budget_admit(const process_record&, process_budget_vector) { return true; }
+bool budget_admit(const process_record&, process_budget_vector, u64*) { return true; }
+static constexpr bool process_trace_enabled = false;
 [[noreturn]] void halt() { std::fputs("unexpected kernel halt\n", stderr); std::abort(); }
 process_record* task_by_pid(u64 pid) { for (auto& process:tasks) if (process.pid==pid) return &process; return nullptr; }
 u32 task_index(process_record* process) { return static_cast<u32>(process-tasks); }
@@ -175,9 +176,19 @@ int main() {
     boot_info info{}; info.reserved_low_end=0x100000; info.kernel_start=0x100000;
     info.kernel_end=0x180000; info.region_count=1;
     const memory_region region{0,32ull<<20,memory_kind::usable,1}; memory_init(info,&region);
+    u64 space=0;
+    assert(allocate_page(&space)==memory_result::none);
+    const auto free_before=memory_status().free_pages;
+    u32 free_at_failure=0;
+    memory_self_test_fail_after(2);
+    assert(vm_prepare_page_in(space,vm_begin,&free_at_failure)==memory_result::out_of_memory);
+    memory_self_test_fail_after(-1);
+    assert(free_at_failure==free_before-2 && memory_status().free_pages==free_before);
+    assert(release_page(space)==memory_result::none);
     cancelled_commit(1,vm_phase::publishing,0);
     cancelled_commit(65,vm_phase::publishing,32);
     cancelled_commit(65,vm_phase::preparing,0);
     assert(munmap(ram,32ull<<20)==0);
     std::puts("PASS: real page tables survive grant teardown during prepare/publish cancellation; all pages recovered");
+    std::puts("PASS: page-table failure reports free pages before pruning temporary tables");
 }

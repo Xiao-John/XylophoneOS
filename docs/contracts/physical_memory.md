@@ -87,6 +87,27 @@ partial overlap and ACPI/bad RAM. A RAM-capacity ceiling is not an MMIO lower
 bound. BAR authorization and device reset-before-release remain separate device
 contracts; the allocator does not grant device authority.
 
+## VM2 pressure diagnostics
+
+When supervisor process tracing is enabled, VM2 page transactions emit at
+most one `[vm2-pressure]` record per resource rejection. The record carries the
+process ID, sys67 operation, cause, free physical pages at the failure, and the
+rejecting sys87 domain ID (zero for other causes). This is a diagnostic; the
+caller still gets the existing sys67 resource error.
+
+- `process_limit` and `tree_budget` identify admission ceilings. The domain ID
+  comes from the same check, including staged charges.
+- `physical_data` and `physical_table` mean the physical free-page count was
+  zero at the relevant allocation. Page-table failures sample before pruning
+  intermediate allocations; a later status query can already show free pages.
+- `workspace` identifies the contiguous transaction allocation. Free pages can
+  be nonzero when the required number of adjacent pages is unavailable.
+- `transaction_limit` and `regions` identify transaction batch or virtual area
+  descriptor limits. `table_state`, `data_allocator`, and `table_allocator`
+  identify other failures at their respective stages. Probe-only injected
+  failures with available pages have distinct `injected_data` / `injected_table`
+  labels.
+
 ## Verification
 
 `tests/firmware_memory_map_guest.py` executes the shared production real-mode

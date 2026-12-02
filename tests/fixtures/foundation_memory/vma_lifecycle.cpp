@@ -16,7 +16,7 @@ namespace { unsigned char* ram; }
 namespace xos {
 u64 supported_physical_address_limit() { return 32ull << 20; }
 void* physical_pointer(u64 physical) { assert(physical < supported_physical_address_limit()); return ram + physical; }
-u64 physical_address(const void* pointer) { return static_cast<const unsigned char*>(pointer) - ram; }
+u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - ram); }
 }
 struct process_record { u32 user_pages = 0; u64 cr3 = 1, heap_break = process_heap_begin, pid = 11; vm_continuation continuation; };
 struct thread_record { process_record* process; u64 tid, stack_bottom, stack_top, tls_begin, tls_end; };

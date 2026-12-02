@@ -52,7 +52,7 @@ def main():
             probe = folder / "file_identity.elf"
             source = repo_root / "tests/fixtures/file_semantics/file_identity_guest.cpp"
             report["probe_source_sha256"] = sha(source)
-            build_probe(source, probe, system / "sdk")
+            build_probe(source, probe, system / "sdk", extra_flags=("-fno-exceptions", "-fno-rtti"))
             report["probe_sha256"] = sha(probe)
             base = folder / "base.img"
             base.write_bytes(make_image())

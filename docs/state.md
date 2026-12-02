@@ -29,6 +29,11 @@ sys67 op7 的匿名按需清零通过普通 guest 定向验收。CPU 首触计�
 取到原 inode 的整页和末页，Files 容量、近满 FAT16 和 D1 原生装载复验通过。
 [整页读取与回收](work_log/fa9212e4_f22_retained_page_source.md)
 
+原生只读文件页由独立进程按 CPU 缺页提供。普通客体八个场景验证逐页驻留、
+路径替换、错误源页、冷解除映射、权限、超时和退出。提供者退出后已驻留页仍可
+读取，冷页结束为原缺页。各场景结束后物理页、任务、IPC 与 Files 资源回到基线。
+[文件缺页与回收](work_log/8e3ca6b9_f22_native_file_pager.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -450,9 +455,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F22 文件页填充 | 对独立 Files 内容 pin 做完整的定位整页读取，再接入通用的用户态文件页故障服务。 |
-| F22 故障内核路径 | 认领 sys67/op8–9、sys88/action28、端点创建 flag bit 0。负责共享 ABI、VMA 类型、IPC 交付及取消、故障恢复。 |
-| F22 页提供者 SDK 与客体 | 负责原生包装、由 Files pin 读取的页提供者及普通 guest 实际访问、退出、撤销和回收探针。 |
+| F22 文件映射 | 原生只读页供给已验。继续 GNU rtld BSS 驻留验证、多映射、页缓存及与 F26 衔接的文件代次、COW 和写回。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

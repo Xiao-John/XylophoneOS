@@ -68,3 +68,6 @@ decommit、unmap 不能修改该区间。完整解除、客户端退出或换映
 `invalid_argument`，对 action 28 返回 `unsupported`。普通 IPC 端点、既有
 sys67 操作及特性查询保持原行为。可写文件映射、全局页缓存、COW 和写回另行在
 F22、F26 的文件代次与持久化契约下交付。
+
+首轮原生客体已覆盖真实 CPU 读取与补零、权限拒绝、无效源页、超时、进程退出、
+冷解除映射和驻留页存续。[验证工作记录](../work_log/8e3ca6b9_f22_native_file_pager.md)

@@ -24,6 +24,11 @@ sys67 op7 的匿名按需清零通过普通 guest 定向验收。CPU 首触计�
 装载器回退为 4101 页立即驻留。两次均复验 4104 页整段回收和同址重用。
 [D1 BSS 驻留与回退](work_log/9e08a4d2_f22_native_d1_bss.md)
 
+原生 SDK 可从独立 Files pin 定位读取完整 4 KiB 页，末页补零，出错或 EOF 保留
+调用方缓冲区。动态装载缓存使用同一个有界分段读取过程。普通 Xsh 在路径替换后仍
+取到原 inode 的整页和末页，Files 容量、近满 FAT16 和 D1 原生装载复验通过。
+[整页读取与回收](work_log/fa9212e4_f22_retained_page_source.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。

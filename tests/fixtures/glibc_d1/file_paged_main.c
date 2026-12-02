@@ -76,13 +76,16 @@ int
 main (int argc, char **argv)
 {
   require (argc == 3, "arguments");
+  require (setvbuf (stdout, NULL, _IONBF, 0) == 0, "unbuffered console");
+  require (printf ("F22_D1_DATA_CONSOLE %" PRIu64 " %" PRIu64 " %" PRIu64 " %u\n",
+                   UINT64_C (0), UINT64_C (0), UINT64_C (0), 0U) > 0,
+           "warm console formatting");
   const volatile unsigned char *data = file_payload;
   if (!strcmp (argv[1], "revoke"))
     wait_for_provider_revocation (argv[2], data);
   const int paged = !strcmp (argv[1], "paged");
   require (paged || !strcmp (argv[1], "eager"), "mode");
   const struct xos_vm_capacity_info before = resident ("initial");
-  require (data[0] == 0x15 && data[data_pages * page_bytes - 1] == 0x59, "eager LOAD boundaries");
   require (data[first_data_page * page_bytes] == 0x26 &&
            data[middle_data_page * page_bytes] == 0x37 &&
            data[near_end_data_page * page_bytes] == 0x48, "three file data pages");
@@ -113,6 +116,7 @@ main (int argc, char **argv)
                touched.other_committed_bytes + page_bytes, "cold same-inode page stayed lazy");
       printf ("F22_D1_DATA_PIN %ju %jd\n", (uintmax_t) original.st_ino, (intmax_t) original.st_size);
     }
+  require (data[0] == 0x15 && data[data_pages * page_bytes - 1] == 0x59, "file data boundaries");
   puts ("F22_D1_DATA_PASS");
   return 0;
 }

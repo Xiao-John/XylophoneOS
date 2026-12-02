@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
@@ -159,7 +160,11 @@ def boot(iso, output, mode, installed, main_path, row, revoke_provider):
                 row["after_denied"] = settled(guest, baseline)
                 if revoke_provider:
                     row["revocation"] = revoke(guest, main_path, baseline)
-            serial = command(guest, f"dynamic-run 0 {main_path} {mode} {retired}", b"xsh> ", timeout=150)
+            started = monotonic()
+            try:
+                serial = command(guest, f"dynamic-run 0 {main_path} {mode} {retired}", b"xsh> ", timeout=150)
+            finally:
+                row["launch_and_exit_seconds"] = round(monotonic() - started, 3)
             row["program"] = encode_output(serial)
             require(b"F22_D1_DATA_FAIL" not in serial and b"F22_D1_DATA_PASS" in serial and
                     re.search(rb"DYNAMIC_RUN_EXIT slot=0 generation=\d+ pid=\d+ outcome=1 code=0", serial),

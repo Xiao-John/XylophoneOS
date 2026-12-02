@@ -15,6 +15,7 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from boot_smoke import Guest
+from f20_ipc_resource_guest import snapshot as ipc_snapshot
 from build_net_lifecycle_probe import INPUTS
 from make_work_disk import create_fat32
 from process_smoke import command, resources
@@ -169,6 +170,7 @@ def main():
                 command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
             restored(baseline); info(1, 0)
             report['checks'].append('kill_reclaims_all_application_connections_and_resources')
+            before_pages = ipc_snapshot(guest)
             pages = []
             grants = set()
             for _ in range(8):
@@ -177,10 +179,24 @@ def main():
                     raise AssertionError('readiness binding is missing or aliases another session')
                 grants.add(grant); pages.append(pid)
             info(9, 0)
+            full_pages = ipc_snapshot(guest)
+            if (full_pages['pools'][6] - before_pages['pools'][6] != 8 or
+                    full_pages['pools'][8] - before_pages['pools'][8] != 16 or
+                    full_pages['details'][2] - before_pages['details'][2] != 8 or
+                    full_pages['details'][3] - before_pages['details'][3] != 16):
+                raise AssertionError(f'eight readiness pages were not reflected in IPC pools: {before_pages!r} -> {full_pages!r}')
             run('info', b'NET_LIFECYCLE_FAIL', code=91)
             for pid in pages:
                 command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
             restored(baseline); info(1, 0)
+            for _ in range(30):
+                after_pages = ipc_snapshot(guest)
+                if after_pages['pools'] == before_pages['pools'] and after_pages['details'] == before_pages['details']:
+                    break
+                pump(guest, 0.1)
+            else:
+                raise AssertionError(f'IPC pools did not return after closing readiness pages: {before_pages!r} -> {after_pages!r}')
+            report['readiness_ipc_samples'] = {'before': before_pages, 'full': full_pages, 'after': after_pages}
             report['checks'].append('eight_readiness_grants_and_mappings_reclaimed_after_kill')
 
             for mode, marker in [('cancel', b'NET_CANCEL_PASS'), ('exit', b'NET_EXIT_READY'),

@@ -106,10 +106,12 @@ def mobius_sample(guest, live):
 
 
 def collect(guest, report, stage, *, live):
-    sample = {'stage': stage,
-              'files': files_sample(guest), 'ipc': ipc_sample(guest),
-              'net2': net_sample(guest, live), 'mobius': mobius_sample(guest, live)}
+    sample = {'stage': stage}
     report['samples'].append(sample)
+    sample['files'] = files_sample(guest)
+    sample['ipc'] = ipc_sample(guest)
+    sample['net2'] = net_sample(guest, live)
+    sample['mobius'] = mobius_sample(guest, live)
     return sample
 
 
@@ -191,12 +193,34 @@ def run(guest, report, policy):
     ipc_worker = spawn(guest, 'spawn-file /bin/ipc_resources.elf mixed', b'F20_IPC_RESOURCES_HELD')
     files_worker = spawn(guest, 'spawn-file /bin/files_observation.elf', b'F20_FILES_GUEST_HELD')
     loaded = collect(guest, report, 'files_saturated_with_ipc_objects_and_live_services', live=True)
+
     handle_limit = policy['file_handles_per_session']
+    expected_capacities = {
+        'sessions': policy['file_sessions'],
+        'handles': policy['file_sessions'] * handle_limit,
+        'descriptions': policy['file_descriptions_system'],
+        'objects': policy['file_objects_system'],
+    }
+    for point in (active, loaded):
+        if {name: count['capacity'] for name, count in point['files']['pools'].items()} != expected_capacities:
+            raise AssertionError('Files producer limits differ from the bound resource profile')
+        if not point['files']['mounted'] or point['files']['recovery_failed']:
+            raise AssertionError('Files producer reported an unhealthy mount')
     after_files = {name: count['used'] for name, count in active['files']['pools'].items()}
     after_files['sessions'] += 2
     after_files['handles'] += handle_limit
     after_files['descriptions'] += handle_limit
     expect_usage(loaded, 'files', **after_files)
+    # The worker reached its per-session handle limit and verified the
+    # next open returned full. The aggregate description pool still has room.
+    if after_files['descriptions'] >= expected_capacities['descriptions']:
+        raise AssertionError('the global Files description pool exhausted unexpectedly')
+    report['files_pressure'] = {
+        'exhausted_scope': 'worker_session_handles',
+        'limit': handle_limit,
+        'global_open_description_headroom_during_test':
+            expected_capacities['descriptions'] - after_files['descriptions'],
+    }
     after_ipc = {name: count['used'] for name, count in active['ipc']['pools'].items()}
     for name in ('notifications', 'wait_sets', 'grants', 'mappings'):
         after_ipc[name] += 1
@@ -288,7 +312,7 @@ def main():
     manifest = bind_system(system)
     if 'net_lwip_inputs.json' not in manifest['artifacts']:
         raise ValueError('combined test requires the locked Net2 lwIP image')
-    inputs = {name: sha(ROOT / name) for name in (*FIXTURE_INPUTS, str(Path(__file__).relative_to(ROOT)))}
+    inputs = {name: sha(ROOT / name) for name in (*FIXTURE_INPUTS, str(Path(__file__).resolve().relative_to(ROOT)))}
     report = {'status': 'failed', 'build_id': manifest['build_id'], 'inputs': inputs, 'samples': [],
               'system_manifest_sha256': sha(system / 'manifest.json'),
               'sdk_manifest_sha256': sha(system / 'sdk/manifest.json'),

@@ -2,6 +2,7 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/elf.hpp>
 #include <xos/resource_capacity.h>
+#include <xos/startup_fd_capacity.h>
 #include <xos/tls.hpp>
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
@@ -77,13 +78,15 @@ private:
     u64 length_ = 0;
 };
 
-// Only a CRT declaring the read-only .xos.exec opt-in can restore v3 FDs.
-// Ordinary spawn stays compatible with existing static v1/v2 applications.
+// Startup opt-ins are file-backed ELF sections. Read them from the same
+// source used to inspect and map the executable.
 bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
                   const elf::load_plan& plan, const char* expected, u32 name_size,
-                  u64 magic, u32 version, bool* absent = nullptr) {
+                  u64 magic, u32 version, bool* absent = nullptr,
+                  xos_startup_fd_capacity* capacity = nullptr) {
     if (absent != nullptr) *absent = false;
-    u8 header[64], section[64], strings[64], name[16], record[16];
+    u8 header[64], section[64], strings[64], name[16], record[sizeof(xos_startup_fd_capacity)];
+    const u32 record_size = capacity ? sizeof(*capacity) : 16u;
     auto value = [](const u8* bytes, u32 count) {
         u64 result = 0;
         for (u32 i = 0; i < count; ++i) result |= u64{bytes[i]} << (i * 8);
@@ -98,8 +101,10 @@ bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
     }
     if (value(header+58,2)!=64 || !count || count>4096 || names>=count ||
         !range(offset,count*64) || !read(context,offset+names*64,strings,64)) return false;
+    if (capacity && value(strings+4,4) != 3) return false;
     const u64 string_offset=value(strings+24,8), string_size=value(strings+32,8);
     if (!range(string_offset,string_size)) return false;
+    bool found_capacity = false;
     for (u64 i=0;i<count;++i) {
         if (!read(context,offset+i*64,section,64)) return false;
         const u64 label=value(section,4);
@@ -109,21 +114,55 @@ bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
         bool matches=true;
         for (u32 j=0;j<name_size;++j) matches=matches && name[j]==static_cast<u8>(expected[j]);
         if (!matches) continue;
+        if (found_capacity) return false;
         const u64 flags=value(section+8,8), address=value(section+16,8);
         const u64 file=value(section+24,8), bytes=value(section+32,8);
-        if (value(section+4,4)!=1 || !(flags&2) || (flags&1) || bytes!=16 ||
-            !range(file,bytes) || !read(context,file,record,16) || value(record,8)!=magic ||
-            value(record+8,4)!=version || value(record+12,4)!=16) return false;
+        if (value(section+4,4)!=1 || !(flags&2) || (flags&1) || bytes!=record_size ||
+            (capacity && (flags&4)) || !range(file,bytes) || !read(context,file,record,record_size) ||
+            value(record,8)!=magic || value(record+8,4)!=version || value(record+12,4)!=record_size) return false;
+        bool file_backed = false;
         for (u32 j=0;j<plan.count;++j) {
             const auto& segment=plan.segments[j];
-            if (!(segment.permissions&map_write) && file>=segment.offset &&
-                file-segment.offset<=segment.file_bytes && bytes<=segment.file_bytes-(file-segment.offset) &&
-                address==segment.address+(file-segment.offset)) return true;
+            if (!(segment.permissions&map_write) && (!capacity || segment.permissions == map_read) &&
+                file>=segment.offset && file-segment.offset<=segment.file_bytes &&
+                bytes<=segment.file_bytes-(file-segment.offset) && address==segment.address+(file-segment.offset)) {
+                file_backed = true;
+                break;
+            }
         }
-        return false;
+        if (!file_backed) return false;
+        if (!capacity) return true;
+        *capacity = {value(record,8), version, record_size,
+                     static_cast<u32>(value(record+16,4)), static_cast<u32>(value(record+20,4)),
+                     static_cast<u32>(value(record+24,4)), static_cast<u32>(value(record+28,4))};
+        found_capacity = true;
     }
-    if (absent != nullptr) *absent = true;
-    return false;
+    if (absent != nullptr) *absent = !found_capacity;
+    return found_capacity;
+}
+
+bool receiver_accepts_fds(elf::read_exact_fn read, void* context, u64 size,
+                         const elf::load_plan& plan, const spawn_options& options) {
+    if (!options.descriptors || options.descriptor_count > XOS_DESCRIPTOR_CAPACITY) return false;
+    bool missing = false;
+    xos_startup_fd_capacity capacity{};
+    if (!image_opt_in(read, context, size, plan, ".xos.fd", 8, XOS_STARTUP_FD_CAPACITY_MAGIC,
+                      XOS_STARTUP_FD_CAPACITY_VERSION, &missing, &capacity)) {
+        if (!missing) return false;
+        // A legacy CRT can have 32-entry descriptor and open object tables
+        // even when the sender has a larger FD profile and only a few rows.
+        capacity.rows = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.fd_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.object_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+    }
+    const auto valid_limit = [](u32 value) { return value >= 32 && value <= 512 && value % 32 == 0; };
+    if (capacity.reserved || !valid_limit(capacity.rows) || !valid_limit(capacity.fd_slots) ||
+        !valid_limit(capacity.object_slots) || options.descriptor_count > capacity.rows) return false;
+    for (u32 index = 0; index < options.descriptor_count; ++index) {
+        const auto& row = options.descriptors[index];
+        if (row.fd >= capacity.fd_slots || row.object >= capacity.object_slots) return false;
+    }
+    return true;
 }
 
 // A v3 snapshot can describe just the kernel routes that v2 already carries.
@@ -280,6 +319,11 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
             if (diagnostic != nullptr) *diagnostic = {execution::launch_stage::inspect, thread_error_unsupported, elf::error::none};
             return fail_before_create(thread_error_unsupported);
         }
+    }
+    if (descriptor_startup && !replacing && options->check_receiver_fd_capacity &&
+        !receiver_accepts_fds(read_exact, read_context, size, plan, *options)) {
+        if (diagnostic != nullptr) *diagnostic = {execution::launch_stage::inspect, thread_error_unsupported, elf::error::none};
+        return fail_before_create(thread_error_unsupported);
     }
     if ((terminal_startup || terminal_exec) && !image_opt_in(read_exact, read_context, size, plan,
                                           ".xos.tty", 9, terminal_image_abi_magic, 1)) {

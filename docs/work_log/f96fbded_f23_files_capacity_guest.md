@@ -18,3 +18,10 @@ python3 tests/f23_files_capacity_guest.py --system "$XOS_FILES288_SYSTEM" \
 ```
 
 目标 GNU GCC 16.2.0 语法和 Python 3.12.15 解析已通过。实际系统、SDK、镜像、程序和工作盘输入由生成的报告与串口日志绑定。
+
+源码 `eea1751c` 的默认和扩展系统均通过上述三项普通 QEMU 客体验收。构建 ID 分别
+为 `2ffeea5942843a4d` 和 `4926e29aac7d33a9`，每份清单核对 2576 项源码。扩展档在
+第 289 次打开返回 full，独立会话仍能读文件。FD 全满时原生 loader 成功启动并回收
+子进程。默认档在第 257 次打开拒绝，loader 返回 full。全部场景的资源回到基线。
+外置验证目录采样峰值为 391468 KiB。验收使用本机 QEMU 和零容器。
+[报告与串口](../reports/f23_files_capacity_20261202/manifest.json)

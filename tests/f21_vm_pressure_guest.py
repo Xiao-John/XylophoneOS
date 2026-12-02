@@ -92,7 +92,7 @@ def rejection(output, pid):
     return {"operation": int(operation), "cause": cause.decode(), "free": int(free), "domain": int(domain)}
 
 
-def pressure_case(guest, mode, receipt):
+def pressure_case(guest, mode, receipt, peer=None):
     output, pid = probe(guest, mode)
     before = parse_sample(output, f"{mode}_before", pid)
     rollback = parse_sample(output, f"{mode}_rollback", pid)
@@ -110,6 +110,9 @@ def pressure_case(guest, mode, receipt):
                 and pressure["domain"] == before["domain"] == recovered["domain"] == 0
                 and 0 == pressure["free"] < before["free"] <= 512,
                 "physical exhaustion did not reach the allocator at zero pages")
+        observed = parse_sample(output, "peer_pressure", peer)
+        require(0 < observed["free"] <= 512, "peer did not observe live physical pressure")
+        receipt.update(peer_pid=peer, peer_observation=observed)
     receipt.update(pid=pid, before=before, rejection=pressure, rollback=rollback, recovered=recovered)
 
 
@@ -124,10 +127,6 @@ def start_peer(guest, mode):
 
 
 def stop_peer(guest, pid):
-    marker = f"F21_VM peer_alive pid={pid} ".encode()
-    start = len(guest.output)
-    guest.expect(marker, start=start, timeout=10)
-    guest.expect(b"\n", start=guest.output.index(marker, start), timeout=10)
     command(guest, f"kill {pid}", b"kill: accepted")
     command(guest, f"wait {pid}", f"[wait] pid={pid} kind=killed".encode())
 
@@ -178,10 +177,9 @@ def run_profile(system, disk, output, memory, modes, profile):
             elif mode == "physical":
                 peer = start_peer(guest, "peer")
                 peer_baseline = resources(guest)
-                pressure_case(guest, mode, receipt)
+                pressure_case(guest, mode, receipt, peer)
                 require(resources(guest) == peer_baseline, "pressure worker did not restore resources while peer was live")
                 stop_peer(guest, peer)
-                receipt["peer_pid"] = peer
             else:
                 zero_page_case(guest, mode, receipt)
             after = resources(guest)
@@ -220,6 +218,7 @@ def main():
             "runner_sha256": sha(Path(__file__).resolve()),
         }
         elf = compile_probe(system, output)
+        report["binding"]["probe_sha256"] = sha(elf)
         with tempfile.TemporaryDirectory(prefix="xos_vm_pressure_") as temporary:
             disk = Path(temporary) / "work.img"
             create_fat32(disk, 512)

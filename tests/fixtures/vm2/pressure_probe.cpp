@@ -190,6 +190,8 @@ void physical_case() {
     const auto before = sample();
     expect(before.free_pages > free_target / 2 && before.free_pages <= free_target, true, "physical_pressure");
     report("physical_before", before);
+    // Keep the pressure in place while the independent process takes a sample.
+    sleep_ms(80);
 
     expect(commit(base + page, commit_pages), vm_error_resources, "physical_denied");
     const auto after = sample();
@@ -245,11 +247,12 @@ void release_case(vm_operation operation) {
 [[noreturn]] void witness(bool last_page) {
     const u64 spare = heap_break() + 2 * page;
     if (last_page) set_heap(spare - page);
+    sleep_ms(80);
     report("peer_ready", sample());
-    bool zero_reported = false;
+    bool pressure_reported = false;
     for (u32 poll = 0; poll < 6000; ++poll) {
         const auto stats = sample();
-        if (last_page && !zero_reported && stats.free_pages <= 1) {
+        if (last_page && !pressure_reported && stats.free_pages <= 1) {
             if (stats.free_pages == 1) {
                 const i64 result = sdk::syscall(sys_heap_break, spare);
                 if (result != process_error_resources) expect(result, spare, "peer_last_page");
@@ -257,10 +260,13 @@ void release_case(vm_operation operation) {
             const auto after = sample();
             if (!after.free_pages) {
                 report("peer_zero", after);
-                zero_reported = true;
+                pressure_reported = true;
             }
         }
-        if (poll % 12 == 0) report("peer_alive", stats);
+        if (!last_page && !pressure_reported && stats.free_pages && stats.free_pages <= 512) {
+            report("peer_pressure", stats);
+            pressure_reported = true;
+        }
         sleep_ms(20);
     }
     fail("peer_deadline", 0);

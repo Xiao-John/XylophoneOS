@@ -637,7 +637,7 @@
           "returncode": 2
         }
       ],
-      "source_report_sha256": "63131216daf3aa98090986a7d253cb4cd98f4a18b24725e8573e4ac13c253348",
+      "source_report_sha256": "f167fb0319466dacee194174a7a66fe3d2a6e4dd5dcbcbd56ee581f696aa9a2c",
       "sources": {
         "tests/resource_profile_integration_host.py": "ba9d130445602f17979e3271d55315be9b5c056f2d39f9e0bc7d64773f2d7717",
         "scripts/resource_capacity_manifest.py": "038bbb903a3ff4916a434fda5faa36572b4c15df45c3ec94a579c63c6f6e17a6",
@@ -666,7 +666,7 @@
         "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
         "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
         "src/shared/include/xos/interactium_control_abi.hpp": "b6dbe9a7bf49385122ae8caf0dd575b457709539e9999d87ebb2cf679c193394",
-        "src/shared/include/xos/ipc_v1_abi.hpp": "71f41bbf336a27ba24093bca6a271a5b20960a6b5d21047120adef46eb6b5e7c",
+        "src/shared/include/xos/ipc_v1_abi.hpp": "68ac2db4cb52135478374a874199e3b42be017c6ee45dbf454bdc54ba45ce32e",
         "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
         "src/shared/include/xos/net_abi.hpp": "14e0baf22c2de09588c8924b07a05a7b6095fc4db0b9d408405efbaa18cd819e",
         "src/shared/include/xos/net_service_abi.hpp": "a35e4b113d81399f4b3a58749c144aaa8e244773572de2b3f01972fa7c695d91",
@@ -688,7 +688,8 @@
         "src/ports/glibc/sysdeps/xos/xos/sleep.h": "4749c44fa159c436892becee78f9731e30c3bf3ac86f23b8d0fa9bce81019377",
         "src/ports/glibc/sysdeps/xos/xos/thread.h": "5b0b35f9c03940386008d49d78d048dcc73f883b8d57c045e8bac3f3d5cf2479",
         "src/ports/glibc/sysdeps/xos/xos/vm.h": "0f34a50a9d537eb4d167ed3159749cf7a7aacedfc6d05c281aaf47033f516b24"
-      }
+      },
+      "source_candidate": "a22e65c9305c3d359774a61a8d69e905afd39ac8"
     }
   ]
 }

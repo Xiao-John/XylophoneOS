@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "build_id": "19118d490c29c4ba",
+  "image_sha256": "6876bf8143885b2451250a0c4bdd2c80963d40c3609e5ad6b15b48464305ec59",
+  "checks": [
+    "isolated_page_table_self_check"
+  ],
+  "qemu_command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${STAGING}/source_4710bf3af54c/build/f22_private_unique/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-qmp",
+    "pipe:${SCRATCH}/xos_frzymsl9/qmp.sock"
+  ],
+  "derivation": {
+    "source_sha256": "2430c1e7c60857dec5b5321a26d1e027570290f8c6e90e1263e97d2e80ad3f81",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

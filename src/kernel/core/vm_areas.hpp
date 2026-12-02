@@ -10,6 +10,7 @@ inline constexpr u32 anonymous_limit = XOS_VMA_ANONYMOUS_CAPACITY;
 inline constexpr u32 other_limit = XOS_VMA_OTHER_CAPACITY, area_limit = anonymous_limit + other_limit;
 enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma, pager };
 enum class demand_zero_update : u8 { clear, preserve, enable };
+inline constexpr u8 pager_private_protection = 3;
 struct area {
     u64 begin = 0, end = 0, owner = 0;
     kind type = kind::anonymous;
@@ -127,10 +128,14 @@ public:
         return begin == end;
     }
     i64 insert(area value) {
+        const bool pager = value.type == kind::pager;
+        const bool valid_initial_state = pager
+            ? value.owner && !value.committed &&
+              (value.protection == 0 || value.protection == pager_private_protection)
+            : value.committed || !value.protection;
         if (!valid(value.begin, value.end - value.begin) || value.end < value.begin ||
             (value.protection != 0 && value.protection != 1 && value.protection != 3 && value.protection != 5) ||
-            (!value.committed && value.protection) || value.demand_zero || value.pager_resident ||
-            (value.type == kind::pager && (!value.owner || value.committed)) ||
+            !valid_initial_state || value.demand_zero || value.pager_resident ||
             (value.type == kind::guard && (value.committed || value.protection))) return -1;
         if (overlaps(value.begin, value.end)) return -7;
         u32 at = 0; while (at < count_ && areas_[at].begin < value.begin) ++at;

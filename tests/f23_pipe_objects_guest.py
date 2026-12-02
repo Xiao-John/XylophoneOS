@@ -74,6 +74,16 @@ def run(guest, report):
             re.search(rb'kind=exited code=0', output), 'blocked waiter reuse regression failed')
     assert_reclaimed(guest, baseline)
     report['waiter_reuse'] = 'passed'
+    start = len(guest.output)
+    owner = spawn(guest, PROBE, ('owner', '-'))
+    owner_pid, alias_pid = receipt_from(guest, 'F23_PIPE_OWNER_CHILD', start)
+    require(owner_pid == owner and alias_pid != owner, 'fork owner identity mismatch')
+    wait_for(guest, owner, 'exited')
+    start = len(guest.output)
+    create_gate(guest, '/powner')
+    require(receipt_from(guest, 'F23_PIPE_OWNER_DONE', start) == (alias_pid, 0), 'orphan alias lost original budget')
+    assert_reclaimed(guest, baseline)
+    report['creator_exit'] = {'creator': owner, 'alias': alias_pid}
     report['transfer_cases'] = []
     for mode in ('invalid', 'readonly', 'pending', 'capacity', 'loader', 'positive'):
         output = command(guest, 'exec-driver ' + TRANSFER + ' ' + mode, b'kind=exited code=', timeout=60)

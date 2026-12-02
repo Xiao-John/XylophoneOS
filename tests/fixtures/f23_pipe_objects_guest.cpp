@@ -63,6 +63,41 @@ void probe(bool allowed) {
     }
     receipt("F23_PIPE_PROBE", sdk::pid(), allowed ? 1 : 0);
 }
+void owner_exit() {
+    process_budget_snapshot before{};
+    expect(sdk::query_process_budget(sdk::pid(), before), 0, "owner_budget_before");
+    process_budget_vector limit{2, before.attributed.pages * 2 + 512, 2, 4, 2, 1};
+    expect(sdk::set_process_budget(sdk::pid(), limit), 0, "owner_budget_set");
+    pipe_handles held{};
+    expect(sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&held)), 0, "owner_create");
+    const i64 child = sdk::syscall(sys_process_fork_prepare);
+    need(child >= 0, "owner_fork_prepare");
+    if (child > 0) {
+        file::client files{}; need(files.init(), "owner_files_init");
+        i64 status = static_cast<i64>(file::status::would_block);
+        const u64 deadline = now() + long_timeout;
+        while (status == static_cast<i64>(file::status::would_block) && now() < deadline) {
+            status = files.clone_session(static_cast<u64>(child));
+            if (status == static_cast<i64>(file::status::would_block)) sdk::yield();
+        }
+        expect(status, 0, "owner_clone_files");
+        expect(sdk::syscall(sys_process_fork_commit, static_cast<u64>(child)), 0, "owner_fork_commit");
+        receipt("F23_PIPE_OWNER_CHILD", sdk::pid(), static_cast<u64>(child));
+        return; // Process teardown closes only the creator's references.
+    }
+    file::client files{}; need(files.init(), "alias_files_init");
+    gate_long(files, "/powner");
+    process_budget_snapshot after{};
+    expect(sdk::query_process_budget(sdk::pid(), after), 0, "alias_budget_after_owner_exit");
+    need(after.usage.processes == 1 && after.usage.pipes == 1, "orphan_keeps_original_budget");
+    rejected();
+    close(held.read_token);
+    rejected();
+    close(held.write_token);
+    expect(sdk::query_process_budget(sdk::pid(), after), 0, "alias_budget_after_last_close");
+    need(after.usage.pipes == 0, "orphan_last_alias_credit_returned");
+    receipt("F23_PIPE_OWNER_DONE", sdk::pid(), 0);
+}
 void quota() {
     process_budget_snapshot before{};
     expect(sdk::query_process_budget(sdk::pid(), before), 0, "budget_before");
@@ -89,6 +124,7 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     if (sdk::equal(args[1], "hold")) work(args[2]);
     else if (sdk::equal(args[1], "probe")) probe(sdk::equal(args[2], "allow"));
     else if (sdk::equal(args[1], "quota")) quota();
+    else if (sdk::equal(args[1], "owner")) owner_exit();
     else fail("mode");
     return 0;
 }

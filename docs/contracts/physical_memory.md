@@ -27,9 +27,16 @@ holes below it; it is not a byte-capacity statistic.
 
 Two allocation bitmaps and user reference counts use dense bank-relative indexes.
 A sparse bank above 4 GiB does not allocate descriptors for the hole below it.
-Metadata costs two bits plus four bytes per managed page, rounded to pages. One
-contiguous usable extent owns it for the kernel lifetime. Insufficient metadata
-space publishes no free pages. There are at most 64 normalized firmware regions;
+Metadata costs two bits plus four bytes per managed page, rounded to pages.
+Boot first looks for one suitable extent, preserving the existing placement when
+it fits. Otherwise a bounded plan combines page-aligned gaps across RAM banks,
+using gaps above the DMA32 boundary first. Kernel and payload pages are excluded
+from the plan. The extent directory is bounded by normalized regions plus the
+three boundaries introduced by the two boot reservations and DMA32 split. A
+complete plan precedes zeroing or marking any extent reserved. Insufficient
+total space publishes no free pages. Logical metadata offsets remain dense
+across extents. The selected pages stay reserved for the kernel lifetime.
+There are at most 64 normalized firmware regions;
 there is no implicit reclaim of firmware, payload, or kernel pages.
 
 ## Virtual access and isolation
@@ -91,7 +98,8 @@ substitute a C++ model for the assembly that the three BIOS loaders call.
 `tests/foundation_memory_host.py` runs the production allocator against a sparse
 host RAM fixture and walks the production direct-map tables. Cases cover memory
 above 512 MiB/4 GiB, exact holes, unaligned edges, high-bank metadata scaling,
-CPU/profile clipping, exhaustion, zeroing, duplicate releases, reference counts,
+CPU/profile clipping, single-page fragmented metadata and atomic shortage,
+exhaustion, zeroing, duplicate releases, reference counts,
 contiguous rollback, DMA32 exhaustion and NX/supervisor/read-only aliases.
 
 The kernel boot self-check independently attempts allocations at or above

@@ -71,7 +71,7 @@ void owner_exit() {
     pipe_handles held{};
     expect(sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&held)), 0, "owner_create");
     const i64 child = sdk::syscall(sys_process_fork_prepare);
-    need(child >= 0, "owner_fork_prepare");
+    if (child < 0) fail("owner_fork_prepare", child);
     if (child > 0) {
         file::client files{}; need(files.init(), "owner_files_init");
         i64 status = static_cast<i64>(file::status::would_block);

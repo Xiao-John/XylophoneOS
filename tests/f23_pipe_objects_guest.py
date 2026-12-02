@@ -77,15 +77,16 @@ def run(guest, report):
     report['waiter_reuse'] = {'old_token_after_replacement': 'passed',
                               'slot_reuse': 'inferred from first-free policy without competing creators; not directly observed'}
     start = len(guest.output)
-    owner = spawn(guest, PROBE, ('owner', '-'))
+    output = command(guest, 'exec-driver ' + PROBE + ' owner -', b'kind=exited code=', timeout=60)
     owner_pid, alias_pid = receipt_from(guest, 'F23_PIPE_OWNER_CHILD', start)
-    require(owner_pid == owner and alias_pid != owner, 'fork owner identity mismatch')
-    wait_for(guest, owner, 'exited')
+    started = re.findall(rb'\[loader\] started pid=(\d+)', output)
+    require(len(started) == 1 and int(started[0]) == owner_pid and alias_pid != owner_pid and
+            re.search(rb'kind=exited code=0', output), 'fork owner identity or exit mismatch')
     start = len(guest.output)
     create_gate(guest, '/powner')
     require(receipt_from(guest, 'F23_PIPE_OWNER_DONE', start) == (alias_pid, 0), 'orphan alias lost original budget')
     assert_reclaimed(guest, baseline)
-    report['creator_exit'] = {'creator': owner, 'alias': alias_pid}
+    report['creator_exit'] = {'creator': owner_pid, 'alias': alias_pid}
     report['transfer_cases'] = []
     for mode in ('invalid', 'readonly', 'pending', 'capacity', 'loader', 'positive'):
         output = command(guest, 'exec-driver ' + TRANSFER + ' ' + mode, b'kind=exited code=', timeout=60)

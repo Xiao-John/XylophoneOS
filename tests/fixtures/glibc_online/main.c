@@ -8,8 +8,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#include "../../../src/ports/glibc/sysdeps/xos/xos/vm.h"
+#include "sparse_bss.h"
 
 typedef int (*value_fn) (void);
 typedef int (*step_fn) (int);
@@ -74,6 +77,49 @@ static void absent (const char *name)
   void *handle = dlopen (name, RTLD_NOW | RTLD_NOLOAD);
   const char *error = dlerror ();
   require (handle == NULL && error == NULL, "mapping actually unloaded without loader error");
+}
+static struct xos_vm_capacity_info
+mapping_capacity (void)
+{
+  struct xos_vm_capacity_info capacity;
+  require (xos_vm_capacity (&capacity) == 0 && capacity.page_size == sparse_bss_page_bytes,
+           "VM capacity query");
+  return capacity;
+}
+static void
+sparse_bss (void)
+{
+  typedef volatile unsigned char *(*pages_fn) (void);
+  const char *name = "libonline_sparse_bss.so";
+  const unsigned int last = sparse_bss_bytes - sparse_bss_page_bytes;
+  const struct xos_vm_capacity_info before = mapping_capacity ();
+  void *handle = open_library (name);
+  volatile unsigned char *pages = ((pages_fn) symbol (handle, "online_sparse_bss")) ();
+  const uintptr_t address = (uintptr_t) pages;
+  const struct xos_vm_capacity_info mapped = mapping_capacity ();
+  require (address != 0 && address % sparse_bss_page_bytes == 0, "aligned DSO BSS");
+  require (mapped.anonymous_reserved_bytes >= before.anonymous_reserved_bytes + sparse_bss_bytes
+           && mapped.anonymous_committed_bytes >= before.anonymous_committed_bytes
+           && mapped.anonymous_committed_bytes - before.anonymous_committed_bytes < sparse_bss_bytes,
+           "dlopen deferred BSS backing");
+  require (pages[0] == 0 && pages[last] == 0, "first and last BSS pages zero");
+  pages[0] = 0x23;
+  pages[last] = 0x57;
+  const struct xos_vm_capacity_info touched = mapping_capacity ();
+  require (touched.anonymous_committed_bytes == mapped.anonymous_committed_bytes
+           + 2 * sparse_bss_page_bytes && pages[0] == 0x23 && pages[last] == 0x57,
+           "two BSS pages materialized");
+  require (dlclose (handle) == 0, "dlclose sparse BSS");
+  absent (name);
+  void *range = mmap ((void *) address, sparse_bss_page_bytes, PROT_NONE,
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  require (range == (void *) address && munmap (range, sparse_bss_page_bytes) == 0,
+           "closed address available");
+  handle = open_library (name);
+  pages = ((pages_fn) symbol (handle, "online_sparse_bss")) ();
+  require ((uintptr_t) pages == address && pages[0] == 0 && pages[last] == 0,
+           "reopened address starts with zeroed BSS");
+  require (dlclose (handle) == 0, "dlclose reopened sparse BSS");
 }
 static void dependencies (void)
 {
@@ -277,6 +323,7 @@ int main (int argc, char **argv)
                && dlerror () != NULL, "startup-only namespace denial");
     }
   else if (!strcmp (name, "dependencies")) dependencies ();
+  else if (!strcmp (name, "sparse_bss")) sparse_bss ();
   else if (!strcmp (name, "namespaces")) namespaces ();
   else if (!strcmp (name, "tls")) tls_lifetimes (2);
   else if (!strcmp (name, "lazy_tls")) { lazy_tls = 1; tls_lifetimes (2); }

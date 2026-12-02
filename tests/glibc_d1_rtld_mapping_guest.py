@@ -45,15 +45,28 @@ def describe(path, label, bias, header):
         ranges.append((vaddr & -PAGE, (vaddr + mem_bytes + PAGE - 1) & -PAGE))
     assert {p[1] for p in loads} == {4, 5, 6}
     assert all(end <= start for (_, end), (start, _) in zip(ranges, ranges[1:]))
-    hole = next(end for (_, end), (start, _) in zip(ranges, ranges[1:]) if end < start)
+    assert ranges[0][1] < ranges[1][0], 'rollback probe needs a hole between initial LOADs'
+    hole = ranges[0][1]
     pages = sum((end - start) // PAGE for start, end in ranges)
-    assert (pages > 4096) == (label == 'large')
+    (_, _, _, rw_address, _, rw_file, rw_memory, _) = next(p for p in loads if p[1] == 6)
+    bss_begin = (rw_address + rw_file + PAGE - 1) & -PAGE
+    bss_end = (rw_address + rw_memory) & -PAGE
+    bss_pages = (bss_end - bss_begin) // PAGE
+    assert 0 < bss_pages < pages
+    assert (bss_pages > 4096) == (label == 'large')
+    relro = [p for p in table if p[0] == 0x6474e552]
+    assert len(relro) == 1
+    relro_begin = relro[0][3] & -PAGE
+    relro_end = (relro[0][3] + relro[0][6]) & -PAGE
+    assert (rw_address & -PAGE) <= relro_begin < relro_end <= bss_begin
     digest = ','.join(hex(byte) for byte in bytes.fromhex(sha(path)))
     for field, value in {'bias': bias, 'bytes': len(data), 'span': ranges[-1][1],
-                         'hole': hole, 'pages': pages}.items():
+                         'hole': hole, 'pages': pages, 'bss_begin': bss_begin, 'bss_end': bss_end,
+                         'relro_begin': relro_begin, 'relro_end': relro_end}.items():
         header.write(f'static constexpr u64 {label}_{field} = {value};\n')
     header.write(f'static constexpr u8 {label}_digest[] = {{{digest}}};\n')
-    return {'sha256': sha(path), 'pages': pages, 'bias': bias, 'entry': bias + entry}
+    return {'sha256': sha(path), 'pages': pages, 'whole_bss_pages': bss_pages,
+            'relro_pages': (relro_end - relro_begin) // PAGE, 'bias': bias, 'entry': bias + entry}
 
 
 def build(args, directory, report, rtld):
@@ -92,7 +105,8 @@ def build(args, directory, report, rtld):
                                      FIXTURES / 'rtld_dependency.c', '-o', obj])
             run('link_' + label, [tools['ld']['path'], '-shared', '-e', 'd1_dependency', '-soname',
                                   'lib' + label + '.so', '-z', 'noexecstack', '-z', 'max-page-size=8192',
-                                  '-z', 'separate-code', '--build-id=none', '--no-undefined', '-o', image, obj])
+                                  '-z', 'separate-code', '-z', 'relro', '-z', 'now',
+                                  '--build-id=none', '--no-undefined', '-o', image, obj])
             inspection = run('inspect_' + label, [tools['readelf']['path'], '-hW', '-lW', '-dW', '-rW', image])
             assert 'There are no relocations in this file.' in inspection
             report['dependencies'][label] = describe(image, label, bias, header)
@@ -122,7 +136,8 @@ def exercise(args, directory, elf, report):
     input_file = directory / 'input'
     input_file.write_bytes(b'ABCDEFGH\n')
     script = directory / 'probe.sh'
-    script.write_text('/usr/bin/d1_rtld_map < /tests/input\nrc=$?\n'
+    mode = ' expect_eager' if args.expect_eager_bss else ''
+    script.write_text(f'/usr/bin/d1_rtld_map{mode} < /tests/input\nrc=$?\n'
                       'printf "D1_RTLD_MAP_RC=%s\\n" "$rc"\nexit "$rc"\n')
     expired = directory / 'expired.sh'
     expired.write_text('/usr/bin/d1_rtld_map expired < /tests/input\n')
@@ -153,9 +168,20 @@ def exercise(args, directory, elf, report):
             assert resources(guest) == report['resources_before']
             output = command(guest, 'dash /tests/probe.sh', b'kind=exited code=', timeout=150)
             report['output'] = output.decode(errors='replace')
+            report['bss_residency'] = {}
             for label, dependency in report['dependencies'].items():
-                marker = f'D1_RTLD_{label.upper()} pages={dependency["pages"]} holes=reserved r_rx_rw=checked'
-                assert marker.encode() in output, output
+                line = (rf'^D1_RTLD_{label.upper()} pages=(\d+) mapped=(\d+) first_touch=(\d+) '
+                        rf'fully_touched=(\d+) holes=reserved relro=read_only pin_cursor=73\r?$').encode()
+                rows = re.findall(line, output, re.MULTILINE)
+                assert len(rows) == 1, output
+                pages, mapped, first_touch, fully_touched = map(int, rows[0])
+                expected = pages if args.expect_eager_bss else pages - dependency['whole_bss_pages']
+                assert (pages, mapped, first_touch, fully_touched) == (
+                    dependency['pages'], expected, expected + (0 if args.expect_eager_bss else 1), pages), output
+                report['bss_residency'][label] = {'logical_load_pages': pages, 'mapped_pages': mapped,
+                                                 'first_touch_pages': first_touch,
+                                                 'fully_touched_pages': fully_touched}
+            assert b'D1_RTLD_LARGE_UNMAP rollback=complete release=single remap=zeroed' in output, output
             match = re.search(rb'D1_RTLD_DEPENDENCY_MAPPED early=(\d+) late=(\d+) inherited=EFGH', output)
             assert match and int(match[2]) == int(match[1]) + 2, output
             assert b'D1_RTLD_MAP_RC=0' in output, output
@@ -173,13 +199,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('system', 'sdk-build', 'profile', 'dash', 'dash-receipt', 'rtld-proof', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument('--system-source', type=lambda value: Path(value).resolve(), default=ROOT,
+                        help='source tree recorded by the selected native system manifest')
+    parser.add_argument('--expect-eager-bss', action='store_true',
+                        help='verify fallback on a prior kernel with whole-range unmap and without operation 7')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     report = {'status': 'failed', 'scope': 'direct XOS rtld mapper and release calls in a native static startup harness',
               'dl_load_os_qualification': 'compiled_mapping_and_unmapping_references_checked',
-              'shared_interpreter_executed': False}
+              'shared_interpreter_executed': False,
+              'expected_bss_mode': 'eager' if args.expect_eager_bss else 'demand_zero'}
     try:
-        system = bind_system(args.system)
+        sources = (Path(__file__).resolve(), ROOT / 'tests/glibc_d1_layout_guest.py',
+                   FIXTURES / 'rtld_mapping_guest.cpp', FIXTURES / 'rtld_mapping_late.c',
+                   FIXTURES / 'rtld_dependency.c')
+        report['fixture_sources'] = {str(path.relative_to(ROOT)): sha(path) for path in sources}
+        system = bind_system(args.system, args.system_source)
         profile = load_json(args.profile)
         assert 'stdio_transfer' in profile['features']
         sdk = verify_profile(profile, 'glibc', args.sdk_build)
@@ -201,7 +236,8 @@ def main():
                       dash_receipt_sha256=sha(args.dash_receipt))
         elf = build(args, args.output, report, args.rtld_proof / 'shared/elf')
         exercise(args, args.output, elf, report)
-        assert bind_system(args.system) == system
+        assert bind_system(args.system, args.system_source) == system
+        assert report['fixture_sources'] == {str(path.relative_to(ROOT)): sha(path) for path in sources}
         assert verify_profile(load_json(args.profile), 'glibc', args.sdk_build) == sdk
         assert all(sha(args.rtld_proof / path) == digest for path, digest in rtld['artifacts'].items())
         assert sha(elf) == report['guest_elf_sha256']

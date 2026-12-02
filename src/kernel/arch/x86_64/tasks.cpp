@@ -141,6 +141,7 @@ struct process_record {
     pipe_reference pipe_references[process_max_pipe_refs];
     u32 pipe_reference_count;
     u32 user_pages;
+    u32 demand_zero_resident;
     u64 budget_mask, budget_domain_id;
     u32 budget_reserved_pages;
     u32 completion_slot;
@@ -672,8 +673,45 @@ u32 tasklist_line(char (&buffer)[128], const process_record& task) {
     return used;
 }
 
+vma::area demand_zero_area(const process_record& owner, u64 address) {
+    if (address < anonymous_vm::arena_begin || address >= anonymous_vm::arena_end) return {};
+    const auto* regions = vm1_probe_regions.get(slot_index(tasks, &owner));
+    return regions ? regions->areas().find(address) : vma::area{};
+}
+
+bool demand_zero_access(const process_record& owner, u64 address, bool write) {
+    const auto area = demand_zero_area(owner, address);
+    return area.demand_zero && (area.protection == 3 || (!write && area.protection == 1));
+}
+
+bool demand_zero_writable(void* context, u64 address) {
+    return demand_zero_access(*static_cast<process_record*>(context), address, true);
+}
+
+bool reserve_demand_zero_page(void* context);
+void settle_demand_zero_pages(void* context, u32 count, bool publish);
+
+// The full source range has been checked before this transfer. An untouched
+// readable anonymous page contributes zero bytes without committing a PTE.
 void copy_from_user(void* destination, u64 source, u64 length) {
-    copy_bytes(destination, reinterpret_cast<const void*>(source), length);
+    if (!current || source < anonymous_vm::arena_begin || source >= anonymous_vm::arena_end) {
+        copy_bytes(destination, reinterpret_cast<const void*>(source), length);
+        return;
+    }
+    auto* output = static_cast<u8*>(destination);
+    while (length) {
+        const u64 page = source & ~(page_size - 1);
+        const u64 available = page_size - (source - page);
+        const u64 amount = length < available ? length : available;
+        if (demand_zero_access(*current, page, false) && vm_empty_user_leaf_in(current->cr3, page, false)) {
+            for (u64 offset = 0; offset < amount; ++offset) output[offset] = 0;
+        } else {
+            copy_bytes(output, reinterpret_cast<const void*>(source), amount);
+        }
+        output += amount;
+        source += amount;
+        length -= amount;
+    }
 }
 
 void commit_user_output() {
@@ -702,21 +740,22 @@ bool user_range_ok(u64 address, u64 length, bool write) {
     const u64 first = address & ~(page_size - 1);
     const u64 last = (address + length - 1) & ~(page_size - 1);
     if (write) {
-        return current_thread->output.prepare(current->cr3, first, last) == memory_result::none;
+        const user_copyout_lazy lazy{current, demand_zero_writable, reserve_demand_zero_page, settle_demand_zero_pages};
+        return current_thread->output.prepare(current->cr3, first, last, &lazy) == memory_result::none;
     }
     for (u64 page = first; page <= last; page += page_size) {
         u64 physical = 0;
         page_permissions permissions{};
-        if (query_page(page, &physical, &permissions) != memory_result::none) {
-            return false;
-        }
-        if (!permissions.user) { return false; }
+        const auto result = query_page(page, &physical, &permissions);
+        if (result == memory_result::none && permissions.user) continue;
+        if (result != memory_result::not_mapped || !demand_zero_access(*current, page, false) ||
+            !vm_empty_user_leaf_in(current->cr3, page, false)) return false;
     }
     return true;
 }
 
 i64 query_vm_capacity(const anonymous_vm::request& request, const anonymous_vm::reservations& regions,
-                      bool process_closing) {
+                      bool process_closing, u32 demand_zero_resident = 0) {
     if (request.version != vm_abi_version || request.size != sizeof(request) ||
         request.operation != static_cast<u32>(vm_operation::capacity) || request.flags ||
         request.length != sizeof(vm_capacity_info) || request.alignment || request.protection ||
@@ -726,13 +765,51 @@ i64 query_vm_capacity(const anonymous_vm::request& request, const anonymous_vm::
         return vm_error_address;
     // All destination pages, including COW replacements, are prepared before
     // the first byte is published. Logical commitment is independent of COW.
-    const auto output = regions.capacity_info();
+    const auto output = regions.capacity_info(demand_zero_resident);
     copy_to_user(request.address, &output, sizeof(output));
     return 0;
 }
 
 
 #include "process_budget_tasks.inc"
+
+bool reserve_demand_zero_page(void* context) {
+    auto& owner = *static_cast<process_record*>(context);
+    if (owner.user_pages + owner.budget_reserved_pages >= process_max_pages ||
+        !budget_admit(owner, {0, 1, 0, 0, 0, 0})) return false;
+    ++owner.budget_reserved_pages;
+    return true;
+}
+
+void settle_demand_zero_pages(void* context, u32 count, bool publish) {
+    auto& owner = *static_cast<process_record*>(context);
+    if (count > owner.budget_reserved_pages) halt();
+    owner.budget_reserved_pages -= count;
+    if (publish) {
+        owner.user_pages += count;
+        owner.demand_zero_resident += count;
+    }
+}
+
+memory_result materialize_demand_zero_page(process_record& owner, u64 page, bool write) {
+    const auto area = demand_zero_area(owner, page);
+    if (!area.demand_zero || (area.protection != 3 && (write || area.protection != 1)) ||
+        !vm_empty_user_leaf_in(owner.cr3, page, false)) return memory_result::invalid;
+    if (!reserve_demand_zero_page(&owner)) return memory_result::out_of_memory;
+    u64 physical = 0;
+    auto result = allocate_user_page(&physical);
+    if (result == memory_result::none) result = vm_prepare_page_in(owner.cr3, page);
+    if (result == memory_result::none) {
+        result = vm_install_page_in(owner.cr3, page, physical, static_cast<vm_page_protection>(area.protection));
+    }
+    const bool installed = result == memory_result::none;
+    if (!installed && physical != 0) {
+        if (release_user_page(physical) != memory_result::none) halt();
+        vm_prune_empty_page_tables_in(owner.cr3, page);
+    }
+    settle_demand_zero_pages(&owner, 1, installed);
+    return result;
+}
 
 bool rdrand_supported() {
     u32 eax = 1, ebx = 0, ecx = 0, edx = 0;
@@ -990,9 +1067,11 @@ process_record* prepare_task(const char* name) {
 }
 
 bool add_user_page(process_record* task, u64 address, const u8* bytes, u32 size,
-                   u32 offset, page_permissions permissions, vma::kind type = vma::kind::image, u64 owner = 0) {
+                   u32 offset, page_permissions permissions, vma::kind type = vma::kind::image,
+                   u64 owner = 0, bool user_source = false) {
     if (type == vma::kind::image) type = image_page_kind(address);
-    if (task->user_pages == process_max_pages || offset > page_size || size > page_size - offset ||
+    if (task->user_pages + task->budget_reserved_pages >= process_max_pages ||
+        offset > page_size || size > page_size - offset ||
         !budget_admit(*task, {0, 1, 0, 0, 0, 0})) {
         return false;
     }
@@ -1003,7 +1082,11 @@ bool add_user_page(process_record* task, u64 address, const u8* bytes, u32 size,
     if (allocate_user_page(&physical) != memory_result::none) {
         restore_area_page(task, address, previous); return false;
     }
-    if (size != 0) { copy_bytes(static_cast<u8*>(physical_pointer(physical)) + offset, bytes, size); }
+    if (size != 0) {
+        auto* destination = static_cast<u8*>(physical_pointer(physical)) + offset;
+        if (user_source) copy_from_user(destination, reinterpret_cast<u64>(bytes), size);
+        else copy_bytes(destination, bytes, size);
+    }
     if (!map_user(task->cr3, address, physical, permissions)) {
         (void)release_user_page(physical);
         vm_prune_empty_page_tables_in(task->cr3, address);
@@ -2096,8 +2179,8 @@ i64 set_heap_break(u64 requested) {
     const u64 new_end = page_align_up(requested);
     if (new_end > old_end) {
         const u64 add_pages = (new_end - old_end) / page_size;
-        if (current->user_pages > process_max_pages ||
-            add_pages > process_max_pages - current->user_pages ||
+        const u32 charged_pages = current->user_pages + current->budget_reserved_pages;
+        if (charged_pages > process_max_pages || add_pages > process_max_pages - charged_pages ||
             !budget_admit(*current, {0, add_pages, 0, 0, 0, 0})) {
             return process_error_resources;
         }
@@ -2249,7 +2332,8 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
                 }
             } else {
                 tx.staged[index]=0;
-                if (!exists && tx.protection!=0) {
+                if (!exists && tx.protection!=0 &&
+                    (tx.operation!=3 || !demand_zero_area(owner,address).demand_zero)) {
                     u64 domain=0;
                     const char* cause=nullptr;
                     if (owner.user_pages>=process_max_pages || tx.staged_count>=process_max_pages-owner.user_pages) {
@@ -2339,6 +2423,10 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
             } else if (lookup==memory_result::none) {
                 if (tx.operation==3 && old!=requested &&
                     vm_protect_page_in(owner.cr3,address,requested)!=memory_result::none) halt();
+                if (tx.operation==2 && demand_zero_area(owner,address).demand_zero) {
+                    if (!owner.demand_zero_resident) halt();
+                    --owner.demand_zero_resident;
+                }
             } else if (lookup!=memory_result::not_mapped) halt();
         }
         if (tx.cursor==tx.pages) {
@@ -2425,6 +2513,10 @@ vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
         u64 physical = 0;
         if (vm_remove_page_in(owner.cr3, address, &physical) != memory_result::none ||
             release_user_page(physical) != memory_result::none || !owner.user_pages) halt();
+        if (regions.areas().find(address).demand_zero) {
+            if (!owner.demand_zero_resident) halt();
+            --owner.demand_zero_resident;
+        }
         --owner.user_pages;
         --tx.remaining_pages;
     }
@@ -2975,6 +3067,7 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
     for(const auto& endpoint:endpoints) if(!endpoint.used) ++free_endpoints;
     if(!completion || free_endpoints<2 || next_endpoint_handle>0xfffffffeull) return process_error_resources;
     vm1_probe_regions[slot_index(tasks, child)]=vm1_probe_regions[slot_index(tasks, current)];
+    child->demand_zero_resident = current->demand_zero_resident;
     process_areas(child).rekey(vma::kind::stack, current_thread->tid, main_thread(child).tid);
     process_areas(child).rekey(vma::kind::tls, current_thread->tid, main_thread(child).tid);
     process_areas(child).rekey(vma::kind::guard, current_thread->tid, main_thread(child).tid);
@@ -4185,6 +4278,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         const u64 rounded = handle && handle->object_slot < ipc_v1_max_grants_system &&
             ipc_v1_grants[handle->object_slot].used ?
             ((ipc_v1_grants[handle->object_slot].length + page_size - 1) & ~(page_size - 1)) : 0;
+        const u32 charged_pages = current ? current->user_pages + current->budget_reserved_pages : 0;
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
         else if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.reserved32 ||
                  request.map_id_out || request.length_out || request.reserved[0] || request.reserved[1] ||
@@ -4200,8 +4294,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                   !(handle->rights & static_cast<u32>(ipc_v1_grant_right::write_mapping)))) {
             result = static_cast<i64>(ipc_v1_error::denied);
         } else if (current->closing || current->continuation.active()) { result = static_cast<i64>(ipc_v1_error::state); }
-        else if (!ipc_v1_next_map_id || current->user_pages > process_max_pages ||
-                 rounded / page_size > process_max_pages - current->user_pages ||
+        else if (!ipc_v1_next_map_id || charged_pages > process_max_pages ||
+                 rounded / page_size > process_max_pages - charged_pages ||
                  !budget_admit(*current, {0, rounded / page_size, 0, 0, 0, 0})) {
             result = static_cast<i64>(ipc_v1_error::resources);
         } else {
@@ -4816,7 +4910,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     call.order = ipc_v1_next_wait_order++; call.label = request.label;
                     call.badge = handle->badge;
                     call.payload_length = request.send_length; call.reply_capacity = request.reply_capacity;
-                    if (request.send_length != 0) copy_ipc_payload(call.payload, reinterpret_cast<const void*>(request.send_buffer), request.send_length);
+                    if (request.send_length != 0) copy_from_user(call.payload, request.send_buffer, request.send_length);
                     current_thread->ipc_v1_request_address = address;
                     current_thread->ipc_v1_reply_address = request.reply_buffer;
                     current_thread->ipc_v1_call_slot = slot;
@@ -4922,7 +5016,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if (!user_range_ok(request.buffer, request.length, false)) { result = static_cast<i64>(ipc_v1_error::address); }
         else {
             u8 payload[ipc_v1_max_message_bytes]{};
-            if (request.length) copy_ipc_payload(payload, reinterpret_cast<const void*>(request.buffer), request.length);
+            if (request.length) copy_from_user(payload, request.buffer, request.length);
             result = ipc_v1_reply_token(request.reply_token, request.label, payload, request.length);
         }
         frame->rax = static_cast<u64>(result); return frame;
@@ -4946,7 +5040,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             result = static_cast<i64>(ipc_v1_error::address);
         } else {
             u8 reply_payload[ipc_v1_max_message_bytes]{};
-            if (request.reply_length) copy_ipc_payload(reply_payload, reinterpret_cast<const void*>(request.reply_buffer), request.reply_length);
+            if (request.reply_length) copy_from_user(reply_payload, request.reply_buffer, request.reply_length);
             // Reply and receive are separate commits: an unsuccessful receive
             // must still report that the reply token has already been consumed.
             commit_user_output();
@@ -5587,6 +5681,7 @@ void* process_syscall(interrupt_frame* frame) {
         display_release(current->pid);
         const u64 old_space = current->cr3;
         const u32 old_pages = current->user_pages;
+        const u32 old_demand_zero_resident = current->demand_zero_resident;
         const u32 old_depth = current->spawn_depth;
         const auto& staged_thread = main_thread(stage);
         // The new client starts a fresh request-ID sequence. Re-key the same
@@ -5613,6 +5708,7 @@ void* process_syscall(interrupt_frame* frame) {
         current->io_window_first = current->io_window_length = 0;
         (void)set_user_io_permissions(0, 0, false);
         current->user_pages = stage->user_pages;
+        current->demand_zero_resident = stage->demand_zero_resident;
         current->entry = entry.entry;
         current->initial_stack = entry.stack;
         current->startup = entry.startup;
@@ -5645,6 +5741,7 @@ void* process_syscall(interrupt_frame* frame) {
         // slots, stdio/pipe references, fork depth, and its active kernel stack.
         stage->cr3 = old_space;
         stage->user_pages = old_pages;
+        stage->demand_zero_resident = old_demand_zero_resident;
         vm1_probe_regions[slot_index(tasks, stage)].swap(vm1_probe_regions[slot_index(tasks, current)]);
         load_address_space(current->cr3);
         set_thread_pointer(current_thread->thread_pointer);
@@ -6277,7 +6374,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (task->user_pages == process_max_pages) { result = process_error_resources; break; }
         const page_permissions permissions{(page.permissions & 2) != 0, (page.permissions & 1) != 0, true};
         result = add_user_page(task, page.address, reinterpret_cast<const u8*>(page.source), page.length,
-                               0, permissions) ? 0 : process_error_resources;
+                               0, permissions, vma::kind::image, 0, true) ? 0 : process_error_resources;
         break;
     }
     case sys_process_start: {
@@ -6808,7 +6905,19 @@ void* dispatch_syscall(interrupt_frame* frame) {
         copy_from_user(&request, frame->rdi, sizeof(request));
         if (request.operation == static_cast<u32>(vm_operation::capacity)) {
             result = query_vm_capacity(request, vm1_probe_regions[slot_index(tasks, current)],
-                                       current->closing || current->continuation.active());
+                                       current->closing || current->continuation.active(), current->demand_zero_resident);
+            break;
+        }
+        if (request.operation == static_cast<u32>(vm_operation::demand_zero)) {
+            if (request.version != vm_abi_version || request.size != sizeof(request) || request.flags ||
+                request.alignment || request.reserved0 || request.reserved1 || request.reserved2) {
+                result = vm_error_invalid; break;
+            }
+            if (request.protection == 5 || (request.protection & 6) == 6) { result = vm_error_denied; break; }
+            if (request.protection != 1 && request.protection != 3) { result = vm_error_invalid; break; }
+            if (current->closing || current->continuation.active()) { result = vm_error_closing; break; }
+            result = vm1_probe_regions[slot_index(tasks, current)].enable_demand_zero(
+                request.address, request.length, request.protection);
             break;
         }
 #if XOS_VM1_PROBE
@@ -7043,6 +7152,12 @@ void* syscall_entry(interrupt_frame* frame) {
 
 void* user_fault(interrupt_frame* frame) {
     const u64 fault_address = frame->vector == 14 ? read_cr2() : 0;
+    if (current && !current->closing && frame->vector == 14 && (frame->error == 4 || frame->error == 6)) {
+        const auto result = materialize_demand_zero_page(*current, fault_address & ~(page_size - 1),
+                                                          frame->error == 6);
+        if (result == memory_result::none) return frame;
+        if (result == memory_result::out_of_memory) format::text("[vm] fault=demand_zero_resources\r\n");
+    }
     if (current && frame->vector==14 &&
         (frame->error & 0x1f)==0x07) {
 #if XOS_COW1_PROBE

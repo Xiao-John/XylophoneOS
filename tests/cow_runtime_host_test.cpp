@@ -48,6 +48,36 @@ void snapshot(u64 parent, u64 child, u32 count) {
         assert(arch::cow1_publish_batch(parent, child, &cursor, 8) == memory_result::none);
 }
 
+struct lazy_credits {
+    u64 begin, end;
+    u32 limit = 2;
+    u32 pending = 0;
+    u32 resident = 0;
+    u32 attempts = 0;
+    bool writable = true;
+};
+
+user_copyout_lazy lazy_policy(lazy_credits& credits) {
+    return {&credits,
+        [](void* context, u64 address) {
+            const auto& state = *static_cast<lazy_credits*>(context);
+            return state.writable && address >= state.begin && address < state.end;
+        },
+        [](void* context) {
+            auto& state = *static_cast<lazy_credits*>(context);
+            ++state.attempts;
+            if (state.pending + state.resident >= state.limit) return false;
+            ++state.pending;
+            return true;
+        },
+        [](void* context, u32 count, bool publish) {
+            auto& state = *static_cast<lazy_credits*>(context);
+            assert(count == state.pending);
+            state.pending -= count;
+            if (publish) state.resident += count;
+        }};
+}
+
 void verify_empty(u32 baseline) {
     assert(user_pages_status().unique_pages == 0 && user_pages_status().references == 0);
     assert(memory_status().allocated_pages == baseline);
@@ -126,6 +156,94 @@ int main() {
         verify_empty(baseline);
     }
     std::puts("PASS cross-range permission rollback and unchanged-mapping commit check");
+
+    // Mixed output crosses into a new page table. A rejected or reset write
+    // must return its COW replacement, zero pages, page table and held credits.
+    {
+        const u64 parent = make_space(), child = make_space();
+        constexpr u64 lazy_first = data_address + (u64{1} << 21);
+        constexpr u64 lazy_last = lazy_first + page_size;
+        constexpr u64 cow_address = lazy_first - page_size;
+        constexpr u64 hidden_address = cow_address - page_size;
+        const u64 original = add_page(parent, cow_address);
+        snapshot(parent, child, 1);
+        const u64 hidden = add_page(parent, hidden_address);
+        assert(vm_protect_page_in(parent, hidden_address, vm_page_protection::none) == memory_result::none);
+        lazy_credits credits{hidden_address, lazy_last + page_size};
+        const auto policy = lazy_policy(credits);
+        user_copyout output;
+        const u32 before = memory_status().allocated_pages;
+
+        // An authorized VMA cannot turn a hidden leaf into an absent page.
+        assert(output.prepare(parent, hidden_address, hidden_address, &policy) == memory_result::not_mapped);
+        assert(output.count == 0 && credits.attempts == 0 && user_page_references(hidden) == 1);
+        output.reset();
+        memory_self_test_fail_after(4);
+        assert(output.prepare(parent, cow_address, lazy_last + page_size, &policy) == memory_result::not_mapped);
+        assert(memory_self_test_remaining() == 4 && credits.attempts == 0 && output.count == 0);
+
+        // Reserve the complete set before doing even the preceding COW allocation.
+        output.reset();
+        credits.limit = 1;
+        assert(output.prepare(parent, cow_address, lazy_last, &policy) == memory_result::out_of_memory);
+        assert(memory_self_test_remaining() == 4 && credits.attempts == 2 && credits.pending == 0);
+        assert(output.count == 0 && memory_status().allocated_pages == before);
+        output.reset();
+        credits.limit = 2;
+
+        // Allow the COW copy, first demand-zero page and new intermediate table.
+        // Failure allocating the second demand-zero page must prune that table.
+        memory_self_test_fail_after(3);
+        assert(output.prepare(parent, cow_address, lazy_last, &policy) == memory_result::out_of_memory);
+        memory_self_test_fail_after(-1);
+        assert(output.count == 0 && credits.pending == 0 && credits.resident == 0);
+        assert(vm_empty_user_leaf_in(parent, lazy_first, false));
+        assert(!vm_empty_user_leaf_in(parent, lazy_first, true));
+        assert(memory_status().allocated_pages == before && user_page_references(original) == 2);
+        assert(mapped_page(parent, cow_address, false) == original);
+
+        output.reset();
+        assert(output.prepare(parent, cow_address, cow_address) == memory_result::none);
+        {
+            const auto temporary = lazy_policy(credits);
+            assert(output.prepare(parent, lazy_first, lazy_first, &temporary) == memory_result::none);
+        }
+        assert(credits.pending == 1 && credits.resident == 0 && output.count == 2);
+        assert(output.prepare(parent, lazy_first, lazy_last, &policy) == memory_result::none);
+        assert(credits.pending == 2 && output.count == 3);
+        assert(vm_empty_user_leaf_in(parent, lazy_first, true) && vm_empty_user_leaf_in(parent, lazy_last, true));
+        assert(mapped_page(parent, cow_address, false) == original);
+        credits.writable = false;
+        assert(output.commit() == memory_result::invalid);
+        assert(credits.pending == 0 && credits.resident == 0 && memory_status().allocated_pages == before);
+        assert(!vm_empty_user_leaf_in(parent, lazy_first, true));
+
+        credits.writable = true;
+        output.reset();
+        assert(output.prepare(parent, cow_address, lazy_last, &policy) == memory_result::none);
+        output.reset();
+        assert(credits.pending == 0 && credits.resident == 0 && memory_status().allocated_pages == before);
+        assert(output.prepare(parent, cow_address, lazy_last, &policy) == memory_result::none);
+        assert(output.commit() == memory_result::none && credits.pending == 0 && credits.resident == 2);
+        output.reset();
+        assert(credits.resident == 2 && output.count == 0);
+        const u64 replacement = mapped_page(parent, cow_address, true);
+        assert(replacement != original && *reinterpret_cast<const u64*>(replacement) == 0x12345678);
+        assert(mapped_page(child, cow_address, false) == original && user_page_references(original) == 1);
+        constexpr u64 lazy_addresses[] = {lazy_first, lazy_last};
+        for (u64 address : lazy_addresses) {
+            u64 physical = 0;
+            page_permissions permissions{};
+            assert(query_page_in(parent, address, &physical, &permissions) == memory_result::none);
+            assert(permissions.user && permissions.writable && !permissions.executable);
+            const auto* bytes = static_cast<const u8*>(physical_pointer(physical));
+            for (u32 index = 0; index < page_size; ++index) assert(bytes[index] == 0);
+        }
+        arch::destroy_address_space(child);
+        arch::destroy_address_space(parent);
+        verify_empty(baseline);
+    }
+    std::puts("PASS mixed COW and demand-zero copyout validation, credits, rollback and publication");
 
     // Logical permissions survive NONE/READ transitions and COW fork rollback.
     {

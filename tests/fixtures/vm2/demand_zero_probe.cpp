@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: Apache-2.0
+#include <xos/file_client.hpp>
+#include <xos/thread_abi.hpp>
+#include <xos/vm.hpp>
+
+namespace {
+using namespace xos;
+namespace sdk = xos::sdk;
+
+constexpr u64 base = vm_arena_begin;
+constexpr u64 page = vm_page_size;
+constexpr u64 sentinel = 0x7263505a2b196ed7ull;
+constexpr u8 payload[]{19, 22, 37, 42, 58, 82, 95, 117, 129, 141, 150, 173, 199};
+
+struct exec_marker { u64 magic; u32 version, size; };
+[[gnu::section(".xos.exec"), gnu::used]]
+const exec_marker exec_metadata{exec_image_abi_magic, 3, sizeof(exec_marker)};
+
+[[noreturn]] void fail(const char* check, i64 value) {
+    sdk::print("F22_DEMAND_FAIL ");
+    sdk::print(check);
+    sdk::print(" result=");
+    sdk::signed_decimal(value);
+    sdk::print("\n");
+    sdk::exit(1);
+}
+
+void expect(i64 observed, i64 expected, const char* check) {
+    if (observed != expected) fail(check, observed);
+}
+
+void need(bool good, const char* check) {
+    if (!good) fail(check, 0);
+}
+
+thread_stats sample() {
+    thread_stats stats{};
+    expect(sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&stats)), 0, "thread_stats");
+    need(stats.header.version == thread_abi_version && stats.header.size == sizeof(stats), "thread_stats_layout");
+    return stats;
+}
+
+void same_pages(const thread_stats& before, const char* check) {
+    const auto after = sample();
+    need(before.process_user_pages == after.process_user_pages && before.free_pages == after.free_pages, check);
+}
+
+process_budget_snapshot budget() {
+    process_budget_snapshot info{};
+    expect(sdk::query_process_budget(sdk::pid(), info), 0, "budget_query");
+    need(info.pid == sdk::pid(), "budget_pid");
+    return info;
+}
+
+volatile u8* bytes(u64 address) { return reinterpret_cast<volatile u8*>(address); }
+volatile u64& word(u64 address) { return *reinterpret_cast<volatile u64*>(address); }
+
+void reserve(u64 address, u64 count) {
+    expect(sdk::vm_reserve(address, count * page, page, true), static_cast<i64>(address), "reserve");
+}
+
+i64 vm(vm_operation operation, u64 address, u64 count, vm_protection access = vm_protection::none) {
+    return sdk::vm_change(operation, address, count * page, access);
+}
+
+void activate(u64 address, u64 count, vm_protection access = vm_protection::read_write) {
+    expect(vm(vm_operation::demand_zero, address, count, access), 0, "demand_zero");
+}
+
+pipe_handles open_pipe() {
+    pipe_handles pipe{};
+    expect(sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&pipe)), 0, "pipe_create");
+    return pipe;
+}
+
+void close_pipe(pipe_handles pipe) {
+    expect(sdk::syscall(sys_pipe_close, pipe.read_token), 0, "pipe_close_read");
+    expect(sdk::syscall(sys_pipe_close, pipe.write_token), 0, "pipe_close_write");
+}
+
+i64 pipe_read(pipe_handles pipe, u64 address, u64 size) {
+    return sdk::syscall(sys_pipe_read, pipe.read_token, address, size);
+}
+
+i64 pipe_write(pipe_handles pipe, u64 address, u64 size) {
+    return sdk::syscall(sys_pipe_write, pipe.write_token, address, size);
+}
+
+void write_payload(pipe_handles pipe) {
+    expect(pipe_write(pipe, reinterpret_cast<u64>(payload), sizeof(payload)), sizeof(payload), "pipe_write_payload");
+}
+
+void check_payload(const volatile u8* output) {
+    for (u32 i = 0; i < sizeof(payload); ++i) {
+        if (output[i] != payload[i]) fail("pipe_payload", i);
+    }
+}
+
+void read_payload(pipe_handles pipe) {
+    u8 output[sizeof(payload)]{};
+    expect(pipe_read(pipe, reinterpret_cast<u64>(output), sizeof(output)), sizeof(output), "pipe_read_payload");
+    check_payload(output);
+}
+
+void basic() {
+    const auto initial = sample();
+    const auto pipe = open_pipe();
+    reserve(base, 9);
+    expect(vm(vm_operation::demand_zero, base + 9 * page, 1, vm_protection::read), vm_error_unmapped, "activate_without_reservation");
+    expect(vm(vm_operation::demand_zero, base, 1), vm_error_invalid, "activate_without_rights");
+    expect(vm(vm_operation::demand_zero, base, 1, vm_protection::read_execute), vm_error_denied, "activate_executable");
+    activate(base, 1, vm_protection::read);
+    activate(base + page, 6);
+    activate(base + 8 * page, 1);
+    expect(vm(vm_operation::demand_zero, base, 1, vm_protection::read), vm_error_busy, "activate_already_lazy");
+    same_pages(initial, "activation_has_no_resident_pages");
+
+    need(word(base) == 0, "read_only_first_access_zero");
+    need(word(base + page) == 0, "read_write_first_access_zero");
+    word(base + page) = sentinel;
+    expect(sample().process_user_pages, initial.process_user_pages + 2, "cpu_charges_two_pages");
+    sdk::print("F22_DEMAND_CPU_OK\n");
+
+    constexpr u64 source = base + 3 * page - 5;
+    u8 output[sizeof(payload)]{};
+    const auto before_copyin = sample();
+    expect(pipe_write(pipe, source, sizeof(output)), sizeof(output), "lazy_copyin_to_pipe");
+    expect(pipe_read(pipe, reinterpret_cast<u64>(output), sizeof(output)), sizeof(output), "read_zero_pipe");
+    for (const u8 value : output) expect(value, 0, "copyin_synthesizes_zero");
+    same_pages(before_copyin, "lazy_copyin_allocates_no_pages");
+
+    // Page 2 materializes on its first write. Page 3 stays absent.
+    for (u32 i = 0; i < 5; ++i) bytes(source)[i] = payload[i];
+    const auto mixed_copyin = sample();
+    expect(mixed_copyin.process_user_pages, before_copyin.process_user_pages + 1, "first_write_charges_one_page");
+    expect(pipe_write(pipe, source, sizeof(output)), sizeof(output), "mixed_copyin_to_pipe");
+    expect(pipe_read(pipe, reinterpret_cast<u64>(output), sizeof(output)), sizeof(output), "read_mixed_pipe");
+    for (u32 i = 0; i < sizeof(output); ++i) expect(output[i], i < 5 ? payload[i] : 0, "mixed_copyin_value");
+    same_pages(mixed_copyin, "mixed_copyin_remains_nonresident");
+    sdk::print("F22_DEMAND_COPYIN_OK\n");
+
+    constexpr u64 destination = base + 5 * page - 5;
+    write_payload(pipe);
+    const auto before_copyout = sample();
+    expect(pipe_read(pipe, destination, sizeof(payload)), sizeof(payload), "lazy_copyout_from_pipe");
+    expect(sample().process_user_pages, before_copyout.process_user_pages + 2, "copyout_charges_both_pages");
+    check_payload(bytes(destination));
+    expect(*bytes(destination - 1), 0, "copyout_zero_before_range");
+    expect(*bytes(destination + sizeof(payload)), 0, "copyout_zero_after_range");
+    sdk::print("F22_DEMAND_COPYOUT_OK\n");
+
+    constexpr u64 partial = base + 7 * page - 4;
+    for (u32 i = 0; i < 4; ++i) bytes(partial)[i] = 0x65;
+    expect(pipe_write(pipe, partial, sizeof(payload)), process_error_invalid, "copyin_rejects_reserved_tail");
+    expect(pipe_read(pipe, reinterpret_cast<u64>(output), sizeof(output)), process_error_would_block, "invalid_copyin_leaves_pipe_empty");
+    write_payload(pipe);
+    const auto before_invalid = sample();
+    expect(pipe_read(pipe, partial, sizeof(payload)), process_error_invalid, "copyout_rejects_reserved_tail");
+    same_pages(before_invalid, "copyout_bad_tail_keeps_counters");
+    for (u32 i = 0; i < 4; ++i) expect(bytes(partial)[i], 0x65, "copyout_bad_tail_keeps_prefix");
+    read_payload(pipe);
+    sdk::print("F22_DEMAND_BAD_TAIL_OK\n");
+
+    const u64 hidden = base + page;
+    expect(vm(vm_operation::protect, hidden, 3, vm_protection::read_execute), vm_error_denied, "protect_lazy_executable");
+    expect(vm(vm_operation::protect, hidden, 3), 0, "protect_none");
+    same_pages(before_invalid, "protect_none_keeps_resident_pages");
+    expect(pipe_write(pipe, source, sizeof(payload)), process_error_invalid, "copyin_rejects_hidden_lazy_range");
+    expect(vm(vm_operation::protect, hidden, 3, vm_protection::read_write), 0, "restore_protection");
+    need(word(hidden) == sentinel, "protect_none_preserves_content");
+    same_pages(before_invalid, "restore_preserves_residents_and_holes");
+    expect(vm(vm_operation::decommit, hidden, 1), 0, "decommit");
+    expect(sample().process_user_pages, before_invalid.process_user_pages - 1, "decommit_returns_page");
+    activate(hidden, 1);
+    need(word(hidden) == 0, "reactivation_starts_zero");
+    expect(vm(vm_operation::unmap, base, 9), 0, "unmap_with_absent_and_resident_pages");
+    reserve(base, 9);
+    expect(vm(vm_operation::unmap, base, 9), 0, "unmap_allows_exact_address_reuse");
+    close_pipe(pipe);
+    same_pages(initial, "all_pages_and_tables_reclaimed");
+    sdk::print("F22_DEMAND_LIFECYCLE_OK\n");
+}
+
+void tree_budget() {
+    reserve(base, 2);
+    activate(base, 2);
+    const auto pipe = open_pipe();
+    const auto unbudgeted = budget();
+    const auto owned = unbudgeted.attributed;
+    need(unbudgeted.domain_id == 0, "budget_starts_unconstrained");
+    const u64 limit = owned.pages + 1;
+    expect(sdk::set_process_budget(sdk::pid(), {1, limit, 1, owned.ipc_objects, owned.names, owned.pipes}), 0, "budget_set");
+    const auto before = sample();
+    const auto capped = budget();
+    need(capped.domain_id && capped.usage.pages == owned.pages && before.free_pages > 32, "budget_pressure_with_free_memory");
+
+    constexpr u64 destination = base + page - 5;
+    write_payload(pipe);
+    expect(pipe_read(pipe, destination, sizeof(payload)), process_error_resources, "budget_rejects_two_page_copyout");
+    same_pages(before, "budget_rollback_returns_pages_and_tables");
+    need(budget().usage.pages == capped.usage.pages, "budget_rollback_returns_credit");
+    read_payload(pipe);
+
+    // Leave one page unmaterialized after the successful one-page retry.
+    write_payload(pipe);
+    expect(pipe_read(pipe, base + 127, sizeof(payload)), sizeof(payload), "one_page_copyout_reuses_credit");
+    check_payload(bytes(base + 127));
+    expect(*bytes(base + 126), 0, "one_page_retry_zero_prefix");
+    need(budget().usage.pages == limit, "retry_charges_one_credit");
+    expect(vm(vm_operation::unmap, base, 2), 0, "unmap_budgeted_range");
+    need(budget().usage.pages == owned.pages, "unmap_returns_budget_credit");
+    close_pipe(pipe);
+    sdk::print("F22_DEMAND_BUDGET_ROLLBACK_OK\n");
+}
+
+i64 now() {
+    const auto result = sdk::syscall(sys_clock_monotonic);
+    if (result <= 0) fail("clock", result);
+    return result;
+}
+
+void fork_isolation() {
+    reserve(base, 2);
+    activate(base, 2);
+    word(base) = sentinel;
+    const auto before = sample();
+    const i64 child = sdk::syscall(sys_process_fork_prepare);
+    if (!child) {
+        expect(sample().process_user_pages, before.process_user_pages, "fork_does_not_materialize_lazy_page");
+        need(word(base) == sentinel && word(base + page) == 0, "child_inherits_resident_and_lazy_pages");
+        word(base) = 0x321;
+        word(base + page) = 0xabcdef;
+        expect(sample().process_user_pages, before.process_user_pages + 1, "child_lazy_fault_charges_own_page");
+        sdk::exit(0);
+    }
+    if (child < 0) fail("fork_prepare", child);
+    file::client files;
+    need(files.init(), "fork_files_init");
+    i64 cloned = static_cast<i64>(file::status::would_block);
+    const i64 end = now() + 2'000'000'000;
+    while (cloned == static_cast<i64>(file::status::would_block) && now() < end) {
+        cloned = files.clone_session(static_cast<u64>(child));
+        if (cloned == static_cast<i64>(file::status::would_block)) sdk::yield();
+    }
+    expect(cloned, 0, "fork_clone_files");
+    expect(sdk::syscall(sys_process_fork_commit, static_cast<u64>(child)), 0, "fork_commit");
+    process_status completion{};
+    expect(sdk::wait(static_cast<u64>(child), completion), 0, "fork_wait");
+    need(completion.outcome == process_outcome::exited && completion.code == 0, "fork_child_success");
+    expect(sample().process_user_pages, before.process_user_pages, "child_fault_leaves_parent_nonresident");
+    need(word(base) == sentinel && word(base + page) == 0, "fork_private_writes_stay_isolated");
+    expect(vm(vm_operation::unmap, base, 2), 0, "fork_unmap");
+    sdk::print("F22_DEMAND_FORK_OK\n");
+}
+
+[[noreturn]] void write_readonly() {
+    reserve(base, 1);
+    activate(base, 1, vm_protection::read);
+    sdk::print("F22_DEMAND_FAULT_READ_ONLY\n");
+    *bytes(base) = 1;
+    fail("write_read_only_did_not_fault", 0);
+}
+
+[[noreturn]] void execute_nx() {
+    reserve(base, 1);
+    activate(base, 1);
+    *bytes(base) = 0xc3; // A return instruction detects accidental execute permission.
+    sdk::print("F22_DEMAND_FAULT_NX\n");
+    reinterpret_cast<void (*)()>(base)();
+    fail("execute_nx_did_not_fault", 0);
+}
+
+[[noreturn]] void read_decommitted() {
+    reserve(base, 1);
+    activate(base, 1);
+    word(base) = sentinel;
+    expect(vm(vm_operation::decommit, base, 1), 0, "fault_case_decommit");
+    sdk::print("F22_DEMAND_FAULT_DECOMMIT\n");
+    fail("read_decommit_did_not_fault", *bytes(base));
+}
+}
+
+extern "C" int xos_user_main(const xos::startup_info* startup) {
+    expect(startup->argc, 2, "arguments");
+    const auto argv = reinterpret_cast<const char* const*>(startup->argv);
+    const char* mode = argv[1];
+    if (sdk::equal(mode, "basic")) basic();
+    else if (sdk::equal(mode, "budget")) tree_budget();
+    else if (sdk::equal(mode, "fork")) fork_isolation();
+    else if (sdk::equal(mode, "fault_read_only")) write_readonly();
+    else if (sdk::equal(mode, "fault_nx")) execute_nx();
+    else if (sdk::equal(mode, "fault_decommit")) read_decommitted();
+    else fail("mode", 0);
+    return 0;
+}

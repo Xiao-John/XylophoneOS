@@ -76,6 +76,7 @@ def main():
                                 "-I" + str(repo_root / "src/shared/include"),
                                 str(repo_root / "tests/fixtures/file_semantics/prepare_near_full.cpp"),
                                 str(repo_root / "src/third_party/fatfs/ff.c"),
+                                str(repo_root / "src/user/loader/elf.cpp"),
                                 str(repo_root / "src/user/services/fatfs_unicode.cpp"), "-o", str(preparer)], check=True)
                 near_full = folder / "near_full.img"
                 subprocess.run([preparer, base, near_full], check=True)

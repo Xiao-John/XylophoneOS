@@ -1,0 +1,269 @@
+{
+  "status": "passed",
+  "profiles": [
+    {
+      "name": "budget",
+      "memory_mib": 256,
+      "status": "passed",
+      "checks": [
+        {
+          "mode": "budget",
+          "status": "passed",
+          "pid": 10,
+          "before": {
+            "free": 63944,
+            "owned": 40,
+            "domain": 1
+          },
+          "rejection": {
+            "operation": 2,
+            "cause": "tree_budget",
+            "free": 63933,
+            "domain": 1
+          },
+          "rollback": {
+            "free": 63944,
+            "owned": 40,
+            "domain": 1
+          },
+          "recovered": {
+            "free": 63942,
+            "owned": 42,
+            "domain": 1
+          },
+          "resources_after": [
+            64005,
+            3,
+            1
+          ]
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "256M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        64005,
+        3,
+        1
+      ]
+    },
+    {
+      "name": "physical",
+      "memory_mib": 64,
+      "status": "passed",
+      "checks": [
+        {
+          "mode": "physical",
+          "status": "passed",
+          "peer_pid": 10,
+          "peer_observation": {
+            "free": 512,
+            "owned": 39,
+            "domain": 0
+          },
+          "pid": 11,
+          "before": {
+            "free": 512,
+            "owned": 14286,
+            "domain": 0
+          },
+          "rejection": {
+            "operation": 2,
+            "cause": "physical_data",
+            "free": 0,
+            "domain": 0
+          },
+          "rollback": {
+            "free": 512,
+            "owned": 14286,
+            "domain": 0
+          },
+          "recovered": {
+            "free": 10684,
+            "owned": 4135,
+            "domain": 0
+          },
+          "resources_after": [
+            14904,
+            3,
+            1
+          ]
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "64M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        14904,
+        3,
+        1
+      ]
+    },
+    {
+      "name": "decommit",
+      "memory_mib": 64,
+      "status": "passed",
+      "checks": [
+        {
+          "mode": "decommit",
+          "status": "passed",
+          "pid": 11,
+          "peer_pid": 10,
+          "before": {
+            "free": 0,
+            "owned": 14795,
+            "domain": 0
+          },
+          "peer_observation": {
+            "free": 0,
+            "owned": 40,
+            "domain": 0
+          },
+          "recovered": {
+            "free": 64,
+            "owned": 14731,
+            "domain": 0
+          },
+          "resources_after": [
+            14904,
+            3,
+            1
+          ]
+        },
+        {
+          "mode": "unmap",
+          "status": "passed",
+          "pid": 13,
+          "peer_pid": 12,
+          "before": {
+            "free": 0,
+            "owned": 14795,
+            "domain": 0
+          },
+          "peer_observation": {
+            "free": 0,
+            "owned": 40,
+            "domain": 0
+          },
+          "recovered": {
+            "free": 64,
+            "owned": 14731,
+            "domain": 0
+          },
+          "resources_after": [
+            14904,
+            3,
+            1
+          ]
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "64M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        14904,
+        3,
+        1
+      ]
+    }
+  ],
+  "zero_page_release_requested": true,
+  "binding": {
+    "build_id": "3b4268f9a3efa146",
+    "system_manifest_sha256": "95fbbb49593f505ea2c34ed21292366562d48177c1131fca6ebc8e6ee8e9a6bb",
+    "iso_sha256": "26fedcfcb708926d64d5868dfd83f8136422446d34f4f3e63c7cc766ff270812",
+    "probe_source_sha256": "3e268dc9a4de5f7e2396fbedc98cf77e0fd4f9d7fe1514a45aa18e778d36bbc0",
+    "runner_sha256": "b7c74538cf5012a4b2583df9bf5ad5b88051223e42a4840711313b19e0244b5a",
+    "probe_sha256": "d1300bdcb755b4fbe7b47549e5fc02926115a9ab85f68a415d2556ed5033cb7a"
+  }
+}

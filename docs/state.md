@@ -1,5 +1,12 @@
 # XOS 当前状态（全局快照）
 
+## F22 · VMA 与文件映射
+
+匿名 commit/protect 的续体仅保留物理页和范围，预检与发布共用实时 VMA 区间。
+默认配置连续工作区从 15 页降到 9 页，扩展配置同为 9 页。四档宿主容量夹具、
+默认与扩展客体、额度与物理压力、零页回收及私有探针的定向检查已通过。
+[事务与客体证据](work_log/870c7ee9_f22_vma_transaction_metadata.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -421,7 +428,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F22 VMA | 总协调负责匿名 commit/protect 的 VMA 预检与事务占用（`tasks.cpp`、`anonymous_reservations.hpp`、`vm_areas.hpp` 及 VMA 夹具）。 |
+| F22 大映像回收 | 验证整段 unmap 在匿名片段已满时释放大映像，并复用正常 SDK loader 入口。 |
 | F22 文件映射 | 独立审计核对 Files 持有引用、按位置读、截断和替换生命周期；并行只读核对故障、COW 和 SDK 入口。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |

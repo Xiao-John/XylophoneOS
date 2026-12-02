@@ -16,4 +16,22 @@ python3 tests/f22_file_page_cache_guest.py --system "$XOS_SYSTEM" \
   --system-source "$XOS_SOURCE_SNAPSHOT" --output "$XOS_REPORT_DIR"
 ```
 
-夹具通过 GCC 16.2.0 目标 C++ 语法检查，运行器通过 Python 3.12.15 语法检查。实际构建绑定及 QEMU 结果以运行器生成的 `report.json` 和对应串口日志为准。
+## 普通客体结果
+
+源码 `a5d764de` 的原生构建 ID 为 `d260f63ec16284e4`。构建后逐项核对系统清单与
+已提交源码。系统清单 SHA-256 为 `2df3676751667cc291f86b935ec09b01609a505d19dc62f3b5153b3d3029a118`，
+SDK 清单为 `1aa5cff0e73b6dbf01966b8abf85ec8bb976439c8851762b95e6fe26fd6c8501`，
+ISO 为 `b9bbe89dab1625b7743e0a3e6e88ff5ecb1270407cd7287dd43c8086586f40ae`。
+
+五个场景均通过。相同范围共享一次填充，短切片与不同 inode 得到独立数据。解除另一
+租约时提供者缓存从四页降到三页。同一源的第九个不同页触发一次淘汰，重新访问被淘汰
+页后二次淘汰，驻留一直至多八页。提供者退出后已驻留页仍能读取，冷页产生 vector 14。
+每项的空闲物理页、任务与完成项均回到 `(129545, 2, 0)`，IPC 池和 Files 资源也回到
+各自初始值。
+
+同一 ISO 复跑了单段、独立多段原生 pager，Files 内容 pin 与整页读取，以及 F20
+Files 会话资源观测。四次回归均通过。
+
+夹具通过 GCC 16.2.0 目标 C++ 语法检查，运行器通过 Python 3.12.15 语法检查。验收在
+本机串行 QEMU 客体运行，使用 1 vCPU、512 MiB RAM、16 MiB FAT16 工作盘和零容器。
+[验收清单和串口](../reports/f22_files_page_cache_20261202/manifest.json)

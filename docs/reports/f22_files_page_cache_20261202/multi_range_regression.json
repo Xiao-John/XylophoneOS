@@ -1,0 +1,640 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "mode": "exact",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_pid": 12,
+      "left_pid": 10,
+      "right_pid": 11,
+      "both_mapped": {
+        "guest": [
+          129351,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            2,
+            2,
+            2
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 2,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "only_right_provider": {
+        "guest": [
+          129412,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "left_pages": [
+        0
+      ],
+      "right_pages": [
+        0,
+        2
+      ],
+      "after": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "warm_loss",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_pid": 15,
+      "left_pid": 13,
+      "right_pid": 14,
+      "both_mapped": {
+        "guest": [
+          129351,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            2,
+            2,
+            2
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 2,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "only_right_provider": {
+        "guest": [
+          129412,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "left_pages": [
+        0
+      ],
+      "right_pages": [
+        0,
+        2
+      ],
+      "after": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "cold_loss",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_pid": 18,
+      "left_pid": 16,
+      "right_pid": 17,
+      "both_mapped": {
+        "guest": [
+          129351,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            2,
+            2,
+            2
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 2,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "only_right_provider": {
+        "guest": [
+          129412,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "left_pages": [],
+      "right_pages": [
+        0,
+        2
+      ],
+      "after": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    }
+  ],
+  "inputs": {
+    "build_id": "d260f63ec16284e4",
+    "system_manifest_sha256": "2df3676751667cc291f86b935ec09b01609a505d19dc62f3b5153b3d3029a118",
+    "sdk_manifest_sha256": "1aa5cff0e73b6dbf01966b8abf85ec8bb976439c8851762b95e6fe26fd6c8501",
+    "iso_sha256": "b9bbe89dab1625b7743e0a3e6e88ff5ecb1270407cd7287dd43c8086586f40ae",
+    "fixtures": {
+      "tests/fixtures/vm2/multi_file_pager_client.cpp": "587bca1599fda9bb850eda18f5bf43d127cb07f097b37443f1187bcc736b3d71",
+      "tests/fixtures/vm2/multi_file_pager_service.cpp": "ce3b310f40c7425bfa3e561ee933edec2ab766453529e2fb31d143b69d2d09d0",
+      "tests/fixtures/vm2/multi_file_pager_fixture.hpp": "33731d2777df652b18822d75e9d3fa60a3e5bfd6ceddeb501ec3e75296d67a32",
+      "tests/fixtures/vm2/file_pager_fixture.hpp": "137e32f56557c11e401d06698d852b1795c86640b89140f70b97b5b8a501841c",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/f22_multi_file_pager_guest.py": "20d3d48a6c6592cc27db7c5ef17a291f847a761df802d5b0e7ee1de0b317789f"
+    },
+    "binaries": {
+      "multi_file_pager_client.elf": "e3bf434122c66276bbffa92432b7e44a09746f3a0cc24c84385f2e17bcd1d127",
+      "multi_file_pager_service.elf": "388651a7014ee0ea036b79f5edac87ff14cddd8f68699d9b36a73892f83c246d"
+    },
+    "files": {
+      "left.bin": "addb676767c5b80a9b66fa9a9368cc983146b142d46a584728566988df392939",
+      "right.bin": "218967fdd1a1271a57f1c87f3754e4dcc9b1e1c1864e0b24097270a4a6a9d922"
+    }
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ]
+}

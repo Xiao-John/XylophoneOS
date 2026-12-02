@@ -37,7 +37,7 @@ def main():
         definition(source,'vm_step vm2_page_step(')+
         definition(source,'void ipc_v1_remove_grant_mapping(')+definition(source,finish))
     common=[os.environ.get('CXX','c++'),'-std=c++20','-O1','-g','-Wall','-Wextra','-Wconversion','-Wshadow','-Werror',
-        '-I',str(ROOT),'-I',str(ROOT/'src/kernel/include'),'-I',str(ROOT/'src/shared/include'),'-I',str(args.out.resolve())]
+        '-iquote',str(ROOT),'-I',str(ROOT/'src/kernel/include'),'-I',str(ROOT/'src/shared/include'),'-I',str(args.out.resolve())]
     if args.sanitize: common+=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']
     for name,files in (
         ('lifecycle',['tests/fixtures/foundation_memory/vma_lifecycle.cpp','src/kernel/core/memory.cpp']),

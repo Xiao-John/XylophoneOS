@@ -20,6 +20,7 @@ CASES = [
     "block_valid", "block_bad_value", "block_bad_payload", "block_zero_success", "block_large_success",
     "anonymous_valid", "anonymous_bad_handle", "anonymous_bad_inode", "anonymous_bad_flags",
     "anonymous_bad_size", "anonymous_bad_payload",
+    "retain_pin_valid", "retain_pin_duplicate_handle", "retain_pin_bad_inode", "retain_pin_legacy",
     "directory_legacy", "directory_identity",
     "directory_bad_cursor", "directory_bad_identity", "directory_bad_utf8",
     "directory_bad_count", "directory_truncated", "directory_default_limit", "directory_empty_progress",

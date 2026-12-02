@@ -28,6 +28,7 @@ static_assert(offsetof(xos_file_response, data) == offsetof(xos::file::response,
 static_assert(offsetof(xos_file_response, value) == offsetof(xos::file::response, value));
 static_assert(static_cast<unsigned int>(xos_file_stat_check_exec) == xos::file::stat_check_exec);
 static_assert(static_cast<unsigned int>(xos_file_stat_exec_checked) == xos::file::stat_exec_checked);
+static_assert(static_cast<unsigned int>(file_retain_pin) == static_cast<unsigned int>(xos::file::op::retain_pin));
 static_assert(sizeof(xos_file_startup) == sizeof(xos::startup_info));
 static_assert(sizeof(xos_file_startup_extension) == sizeof(xos::startup_extension));
 static_assert(sizeof(xos_file_startup_exec) == sizeof(xos::startup_exec_extension));
@@ -162,7 +163,24 @@ static void process_request(const xos_file_request& input) {
         auto& file = files[input.handle];
         if (!file.active) pending.status_code = -6;
         else if (operation == xos::file::op::close) { ++closes; file.active = false; }
-        else if (operation == xos::file::op::write) {
+        else if (operation == xos::file::op::retain_pin) {
+            assert(input.flags == 0 && input.offset == 0 && input.length == 0 && input.name_length == 0);
+            if (failure_armed && !std::strcmp(failure, "retain_pin_legacy")) {
+                pending.status_code = static_cast<int>(xos::file::status::invalid);
+            } else {
+                unsigned int handle = 1;
+                while (handle <= 16 && files[handle].active) ++handle;
+                assert(handle <= 16);
+                files[handle] = {true, 0, xos::file::read_only | xos::file::open_pin};
+                pending.handle = handle;
+                pending.value = content_size;
+                pending.reserved = 7;
+                if (failure_armed && !std::strcmp(failure, "retain_pin_duplicate_handle"))
+                    pending.handle = input.handle;
+                if (failure_armed && !std::strcmp(failure, "retain_pin_bad_inode"))
+                    pending.reserved = 65535;
+            }
+        } else if (operation == xos::file::op::write) {
             assert(input.length <= xos::file::request_data_size);
             if (file.flags & xos::file::open_append) file.position = content_size;
             assert(file.position + input.length <= sizeof(content));
@@ -653,6 +671,39 @@ static void anonymous_exchange(const char* scenario) {
     }
 }
 
+static void retain_pin_exchange(const char* scenario) {
+    const bool success = !std::strcmp(scenario, "retain_pin_valid");
+    const bool legacy = !std::strcmp(scenario, "retain_pin_legacy");
+    const auto expected = success ? xos::file::status::ok :
+        legacy ? xos::file::status::invalid : xos::file::status::io;
+    std::memcpy(content, "pin", 3);
+    content_size = 3;
+    xos::file::client native;
+    xos::u32 source = 0, source_size = 0, version = 0;
+    assert(native.init() && native.open("/fixture", xos::file::read_only, source, source_size, version) == 0);
+    assert(source != 0 && source_size == 3);
+    xos::u32 pin = 17, size = 19, inode = 23;
+    failure = scenario;
+    failure_armed = !success;
+    assert(native.retain_pin(source, pin, size, inode) == static_cast<xos::i64>(expected));
+    failure_armed = false;
+    assert(sends == 2);
+    if (success) {
+        assert(pin != 0 && pin != source && size == 3 && inode == 7);
+        assert(native.close(source) == 0);
+        char bytes[3]{};
+        assert(native.read(pin, bytes, sizeof(bytes)) == 3 && !std::memcmp(bytes, "pin", 3));
+        assert(native.close(pin) == 0 && closes == 2);
+    } else {
+        assert(pin == 17 && size == 19 && inode == 23);
+        if (legacy) {
+            assert(native.close(source) == 0 && sends == 3);
+        } else {
+            assert(__xos_file_open("/fixture", O_RDONLY) == -EIO && sends == 2);
+        }
+    }
+}
+
 static void error_case(const char* scenario) {
     failure = scenario;
     if (!std::strcmp(scenario, "no_session")) {
@@ -761,6 +812,7 @@ int main(int argc, char** argv) {
     else if (!std::strncmp(argv[1], "native_deadline_", 16)) native_deadline(argv[1]);
     else if (!std::strncmp(argv[1], "block_", 6)) block_bench(argv[1]);
     else if (!std::strncmp(argv[1], "anonymous_", 10)) anonymous_exchange(argv[1]);
+    else if (!std::strncmp(argv[1], "retain_pin_", 11)) retain_pin_exchange(argv[1]);
     else if (!std::strncmp(argv[1], "directory_", 10)) directory_exchange(argv[1]);
     else if (!std::strcmp(argv[1], "wait_ready")) reply_ready(argv[1], 1, 0);
     else if (!std::strcmp(argv[1], "wait_spurious")) reply_ready(argv[1], 2, 0);

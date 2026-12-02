@@ -185,6 +185,22 @@ F23 沿用 sys67 已登记 pager map 和 sys88 action4。每个具有在线绑�
 调用池上限、查询布局、普通端点队列上限和错误号沿用原分配。
 保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
 
+## F23 IPC handle profile 认领
+
+F23 IPC handle 线认领 sys88 action **30** `handle_profile`，状态 **claimed**；
+此登记不表示内核、SDK、服务或客体验收已完成。该操作使用独立 32 字节请求，
+依次为 IPC v1 header（16 字节）、u32 limit、u32 reserved0、u64 reserved1；
+所有保留字段和 arg3 必须为零。只选择当前进程映像的 IPC v1 handle 准入上限；
+默认 8，可显式单调提升到 16，重复选择当前额度幂等，不支持降额。查询是只读的，
+`query_features.max_handles_per_process` 始终报告当前映像的实际限额。未选择的旧
+应用保持 8；已显式选择扩容的进程若调用旧版 SDK 查询包装器，旧包装器会因其
+固定等值校验拒绝 16，故扩容进程及其组件必须使用支持该 profile 的 SDK。旧内核
+返回 unsupported，调用者可保留默认 8；未知参数、地址、版本与保留字段沿用 IPC
+现有错误和无部分修改规则。各类型 handle 共享限额，delegate 使用目标映像限额；
+成功 exec 与新建子进程恢复默认，失败 exec 不改变限额。全局资源池、已有操作和
+资源快照布局及值不变；额度不预留全局资源。实现分支与 pipe 线分别修改 IPC
+和 pipe 段；跨线整合、生命周期和真实客体证据随实现 PR 交付。
+
 F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action
 **29** `pager_supply_grant`，状态为 `allocated`。op10 使用 op8 的 64 字节请求和
 字段约束。action 29 使用对齐的 48 字节请求，IPC v1 头后依次为 u64 故障 token、

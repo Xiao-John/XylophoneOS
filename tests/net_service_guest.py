@@ -76,7 +76,7 @@ def main():
                            rb' connections_per_session=(\d+) payload_bytes=(\d+) receive_drops=(\d+)\r?\n',
                            output)
         if not sample or tuple(map(int, sample.groups())) != (
-                expected_sessions, 5, 4, expected_connections, 8, 2, 1024, int(match[3])):
+                expected_sessions, 9, 8, expected_connections, 8, 2, 1024, int(match[3])):
             raise AssertionError('typed service usage mismatch: ' + repr(output))
 
     def start_service():
@@ -160,13 +160,28 @@ def main():
             holders = [victim]
             for _ in range(3):
                 holders.append(spawn('hold', b'NET_HOLD_READY')[0])
-            info(5, 8)
+            for _ in range(4):
+                holders.append(spawn('hold_session', b'NET_SESSION_READY')[0])
+            info(9, 8)
             run('info', b'NET_LIFECYCLE_FAIL', code=91)
-            info(5, 8); report['checks'].append('four_applications_eight_connections_controller_reserved_budget')
+            info(9, 8); report['checks'].append('eight_applications_eight_connections_controller_reserved_budget')
             for pid in holders:
                 command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
             restored(baseline); info(1, 0)
             report['checks'].append('kill_reclaims_all_application_connections_and_resources')
+            pages = []
+            grants = set()
+            for _ in range(8):
+                pid, grant, mapping, _ = spawn('page_hold', b'NET_PAGE_READY')
+                if not grant or not mapping or grant in grants:
+                    raise AssertionError('readiness binding is missing or aliases another session')
+                grants.add(grant); pages.append(pid)
+            info(9, 0)
+            run('info', b'NET_LIFECYCLE_FAIL', code=91)
+            for pid in pages:
+                command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
+            restored(baseline); info(1, 0)
+            report['checks'].append('eight_readiness_grants_and_mappings_reclaimed_after_kill')
 
             for mode, marker in [('cancel', b'NET_CANCEL_PASS'), ('exit', b'NET_EXIT_READY'),
                                  ('exec', b'NET_EXEC_PASS'), ('stall', b'NET_STALL_PASS')]:

@@ -243,7 +243,7 @@ struct ipc_v1_endpoint_record {
     bool closed;
     u64 owner_pid, budget_mask;
     bool page_fault = false;
-    bool pager_shared = false;
+    bool pager_accepts_grant = false;
     u64 pager_generation = 0;
     u64 binding = 0;
     u64 client_pid = 0;
@@ -4240,7 +4240,9 @@ i64 map_pager(const vm_pager_request& request) {
         : areas.find_gap(vm_arena_begin, vm_arena_end, request.length, page_size);
     if (!begin) return vm_error_resources;
     const u64 end = begin + request.length;
-    const auto reserved = areas.insert({begin, end, next_pager_binding, vma::kind::pager, 0, false});
+    const bool private_mapping = request.operation == static_cast<u32>(vm_operation::map_pager_private);
+    const u8 protection = private_mapping ? vma::pager_private_protection : 0;
+    const auto reserved = areas.insert({begin, end, next_pager_binding, vma::kind::pager, protection, false});
     if (reserved) return reserved;
 
     endpoint.binding = next_pager_binding++;
@@ -4249,7 +4251,8 @@ i64 map_pager(const vm_pager_request& request) {
     endpoint.pager_cookie = request.backing_cookie;
     endpoint.pager_timeout_ns = request.fault_timeout_ns;
     endpoint.pager_badge = handle->badge;
-    endpoint.pager_shared = request.operation == static_cast<u32>(vm_operation::map_pager_shared);
+    endpoint.pager_accepts_grant = private_mapping ||
+        request.operation == static_cast<u32>(vm_operation::map_pager_shared);
     ipc_v1_clear_endpoint_handle(static_cast<u32>(handle - ipc_v1_handles));
     return static_cast<i64>(begin);
 }
@@ -4293,10 +4296,11 @@ vm_step unmap_pager_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
     return vm_step::finished;
 }
 
-bool queue_pager_fault(u64 fault_address) {
+bool queue_pager_fault(u64 fault_address, bool write) {
     const u64 page = fault_address & ~(page_size - 1);
     const auto area = process_areas(current).find(page);
-    if (area.type != vma::kind::pager || !vm_empty_user_leaf_in(current->cr3, page, false)) return false;
+    if (area.type != vma::kind::pager || (write && area.protection != vma::pager_private_protection) ||
+        !vm_empty_user_leaf_in(current->cr3, page, false)) return false;
     const u32 endpoint_slot = pager_endpoint_slot(*current, area.owner);
     if (endpoint_slot >= ipc_v1_max_endpoints_system) return false;
     const auto& endpoint = ipc_v1_endpoints[endpoint_slot];
@@ -4401,7 +4405,7 @@ i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant
     const bool shared = kind == pager_reply_kind::grant;
     u64 backing = 0;
     if (shared) {
-        if (!endpoint.pager_shared) return denied;
+        if (!endpoint.pager_accepts_grant) return denied;
         const i64 resolved = pager_grant_source(source, grant_page, backing);
         if (resolved != 0) return resolved;
     } else if (!pager_source_page(source, backing)) {
@@ -4422,8 +4426,15 @@ i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant
     }
     auto status = vm_prepare_page_in(owner.cr3, page);
     const bool expired = thread_deadline_reached(clock::monotonic_ns(), call.deadline_ns);
-    if (status == memory_result::none && !expired)
-        status = vm_install_page_in(owner.cr3, page, physical, vm_page_protection::read);
+    if (status == memory_result::none && !expired) {
+        const bool private_mapping = area.protection == vma::pager_private_protection;
+        if (shared && private_mapping) {
+            status = arch::cow1_install_shared_page(owner.cr3, page, physical);
+        } else {
+            status = vm_install_page_in(owner.cr3, page, physical, private_mapping
+                ? vm_page_protection::read_write : vm_page_protection::read);
+        }
+    }
     if (status != memory_result::none || expired) {
         if (release_user_page(physical) != memory_result::none) halt();
         vm_prune_empty_page_tables_in(owner.cr3, page);
@@ -7355,7 +7366,8 @@ void* dispatch_syscall(interrupt_frame* frame) {
             break;
         }
         if (request.operation == static_cast<u32>(vm_operation::map_pager) ||
-            request.operation == static_cast<u32>(vm_operation::map_pager_shared)) {
+            request.operation == static_cast<u32>(vm_operation::map_pager_shared) ||
+            request.operation == static_cast<u32>(vm_operation::map_pager_private)) {
             vm_pager_request pager_request{};
             static_assert(sizeof(pager_request) == sizeof(request));
             copy_bytes(&pager_request, &request, sizeof(pager_request));
@@ -7631,11 +7643,11 @@ void* syscall_entry(interrupt_frame* frame) {
 void* user_fault(interrupt_frame* frame) {
     const u64 fault_address = frame->vector == 14 ? read_cr2() : 0;
     if (current && !current->closing && frame->vector == 14 && (frame->error == 4 || frame->error == 6)) {
-        const auto result = materialize_demand_zero_page(*current, fault_address & ~(page_size - 1),
-                                                          frame->error == 6);
+        const bool write = frame->error == 6;
+        const auto result = materialize_demand_zero_page(*current, fault_address & ~(page_size - 1), write);
         if (result == memory_result::none) return frame;
         if (result == memory_result::out_of_memory) format::text("[vm] fault=demand_zero_resources\r\n");
-        else if (frame->error == 4 && queue_pager_fault(fault_address)) return schedule(frame);
+        else if (queue_pager_fault(fault_address, write)) return schedule(frame);
     }
     if (current && frame->vector==14 &&
         (frame->error & 0x1f)==0x07) {

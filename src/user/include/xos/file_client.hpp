@@ -44,6 +44,8 @@ public:
     i64 anonymous(u32& handle);
     i64 seal_anonymous(u32 handle);
     i64 open(const char* path, u32 flags, u32& handle, u32& size, u32& version);
+    // Retain immutable contents of the owned file with an independent offset.
+    i64 retain_pin(u32 source_handle, u32& handle, u32& size, u32& inode);
     i64 fstat(u32 handle, u32& size, u32& attributes);
     i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity);
     i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity, u64& mtime);

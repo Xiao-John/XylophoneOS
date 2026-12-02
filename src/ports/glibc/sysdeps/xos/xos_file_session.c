@@ -105,6 +105,10 @@ valid_response_shape (unsigned int operation, const struct xos_file_request *req
   if (operation == 19)
     return response->handle != 0 && response->flags == 0 && response->reserved == 0
       && response->length == 0 && response->value == 0;
+  if (operation == file_retain_pin)
+    return response->handle != 0 && response->handle != request->handle
+      && response->flags == 0 && response->length == 0 && response->value <= 0xfffffffeULL
+      && response->reserved >= 2 && response->reserved <= 65533;
   /* anonymous creates a fresh empty regular file and returns the same handle
      and identity fields as open; it must not poison the shared session. */
   if (operation == file_open || operation == file_anonymous)

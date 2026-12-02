@@ -120,6 +120,13 @@ i64 client::call(op operation) {
                 fallback_poisoned = true;
                 return status_value(status::io);
             }
+            if (operation == op::retain_pin && response_.status_code == 0 &&
+                (!response_.handle || response_.handle == request_.handle || response_.flags ||
+                 response_.reserved < 2 || response_.reserved > 65533 ||
+                 response_.value > fat32_max_file_bytes || response_.length || response_.name_length)) {
+                fallback_poisoned = true;
+                return status_value(status::io);
+            }
             return response_.status_code;
         }
         if (deadline) {
@@ -469,6 +476,19 @@ i64 client::open(const char* path, u32 flags, u32& handle, u32& size, u32& versi
     handle = response_.handle;
     size = static_cast<u32>(response_.value);
     version = response_.flags;
+    return 0;
+}
+
+i64 client::retain_pin(u32 source_handle, u32& handle, u32& size, u32& inode) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = request{};
+    request_.handle = source_handle;
+    const i64 result = call(op::retain_pin);
+    if (result != 0) return result;
+    handle = response_.handle;
+    size = static_cast<u32>(response_.value);
+    inode = response_.reserved;
     return 0;
 }
 

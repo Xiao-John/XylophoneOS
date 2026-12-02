@@ -315,6 +315,14 @@ inline i64 pager_supply(u64 token, u64 source) {
     return invoke(ipc_v1_action::pager_supply, request);
 }
 
+inline i64 pager_supply_grant(u64 token, u64 grant_handle, u32 page_index) {
+    ipc_v1_pager_supply_grant request{};
+    request.token = token;
+    request.grant_handle = grant_handle;
+    request.page_index = page_index;
+    return invoke(ipc_v1_action::pager_supply_grant, request);
+}
+
 inline i64 pager_fail(u64 token) {
     ipc_v1_pager_supply request{};
     request.token = token;

@@ -50,7 +50,8 @@ enum class ipc_v1_action : u64 {
     delegation_authorize = 25,
     handle_release = 26,
     resource_snapshot = 27,
-    pager_supply = 28
+    pager_supply = 28,
+    pager_supply_grant = 29
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -150,6 +151,14 @@ struct ipc_v1_pager_supply {
     u64 reserved1;
 };
 static_assert(sizeof(ipc_v1_pager_supply) == 48 && alignof(ipc_v1_pager_supply) == 8);
+
+struct ipc_v1_pager_supply_grant {
+    ipc_v1_header header;
+    u64 token, grant_handle;
+    u32 page_index, reserved0;
+    u64 reserved1;
+};
+static_assert(sizeof(ipc_v1_pager_supply_grant) == 48 && alignof(ipc_v1_pager_supply_grant) == 8);
 
 // Only the header is populated on input. The caller must be the bootstrap supervisor.
 struct ipc_v1_resource_snapshot {

@@ -60,8 +60,19 @@ open/status成功无负载，状态为connecting、connected或connected|EOF；s
 
 默认确定性 profile 为静态10.0.2.15/24、网关10.0.2.2，只允许向10.0.2.2非零端口
 发起TCP/UDP；不允许应用绑定监听、广播、多播或修改配置。地址授权在分配PCB前执行。
-四个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
+八个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
 全局八个连接。handle在一次服务生命周期单调分配且不复用；服务重启使全部旧IPC失效。
+会话不预留连接：8 个会话共同竞争 8 个连接，单会话仍最多 2 个。DNS 真实
+未退休 ticket 总额为 4，包含已完成或超时但未消费的结果；满额拒绝新建，不截断
+configuration 中的真实计数，保留旧 C++ 客户端的 `tickets <= 4` 校验。
+
+每条会话使用两个现有内核 generic endpoint，最多 9 条会话会占用 18 个全局
+endpoint；服务 accept 排队上限、客户端创建通道预算和其它服务继续共同竞争。
+每个 readiness page 使用服务端一个 IPC-v1 handle 与一个全局 grant；八个页面
+恰好占满旧默认服务进程的 8 个 IPC-v1 handle，并占用 16 个 grant 映射（每端
+各一个），还受全局 16 grant、64 映射和物理页预算约束。无论目录是否有空槽，
+资源竞争或提前耗尽都按现有错误返回，不承诺八页总能同时建立。controller 不分配
+应用 readiness page。v1 128 字节布局和每会话两个 record 保持不变。
 最多16个撤销PID；表满返回resources且不部分撤销。
 
 服务内部每次接纳分配不回绕的会话代际号，将IPC端点、待回复及其期限绑定到该次接纳。
@@ -205,7 +216,7 @@ start 拒绝/abort 成功、abort 未确认、服务死亡和无关网络所有�
 `information` wire 格式不变。`sessions` 是全部已接纳会话，含占用的
 controller 槽。`max_sessions` 是普通应用会话上限，另有一个专用
 controller 槽。查询会话本身计入当时用量。现有配置满载时合法结果为
-`sessions=5, max_sessions=4`。连接计的是仍占用服务槽的应用 handle。
+`sessions=9, max_sessions=8`。旧系统的历史资格仍是 5/4。连接计的是仍占用服务槽的应用 handle。
 lwIP 后续继续处理的 FIN/TIME_WAIT 等后台 PCB 不占该 handle 槽，实际
 分配仍可能因协议栈或设备的预算失败。
 

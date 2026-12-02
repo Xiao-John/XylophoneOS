@@ -1,0 +1,16 @@
+{
+  "candidate_revision": "d869c3233dd90d93acd192e79460115e5e7c9de9",
+  "prior_guest_revision": "c2a8c8f0af62ff690e23f3231abbf9a90b2ccc2d",
+  "prior_guest_report_sha256": "576d7e3dd06393c08444c61983e08984595738d1aa9d5a14bf6564fa763a3970",
+  "prior_guest_status": "passed but no direct IPC grant/mapping sample",
+  "host_first_attempt": "failed before scenarios: sparse worktree omitted the required virtio_net.hpp; the header was restored and all cases rerun",
+  "locked_lwip_sha256": "83729c274c499d3348e9fbbe043a3113f3fa8953e7efddc7c21c7fcbb1f2b7b1",
+  "legacy_client_headers": {
+    "source_revision": "8fb1afc174583ffe75d9b915a3707af57fd1f58f",
+    "sha256": {
+      "net_service_client.hpp": "192c11862a064432027ce4129d22fa06f0b2757f379a34873593b9273fa1e3ab",
+      "net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476"
+    },
+    "scope": "historical client and wire headers compiled with unchanged supporting headers and simulated responses; not a packaged SDK or guest test"
+  }
+}

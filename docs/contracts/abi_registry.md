@@ -564,3 +564,14 @@ sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
 
 各实现须对缺失提供者、权限拒绝和真实零占用作出区分，保留旧 ABI 测试；
 至少验收容量触顶时的观察和释放后的恢复。全机使用量与进程树配额仍独立。
+
+## F23 Net2 普通会话容量认领（2026-12-02）
+
+本线沿用 Net2 v2 operation、wire 和认证通道，计划把普通会话目录扩至 8，保留
+1 个 controller 槽、每会话 2 个连接及全局 8 个连接。v1 readiness page 仍是
+128 字节、两个 record，不新增 operation、syscall、能力位或内核 ABI。旧 C++
+客户端要求 configuration 中的未退休 DNS ticket 计数不超过 4；服务端必须
+将真实未退休 ticket（含已完成或超时但尚未消费者）准入限制为 4，不能截断
+计数。新增会话和 page 仍受现有 IPC handle、grant、映射与 endpoint 全局配额
+约束，失败使用原有 resources 错误。该条为本线认领，不声明实现或资格；与
+IPC handle profile 线独立，能力不足时不依赖它的新 action。

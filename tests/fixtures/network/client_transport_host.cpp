@@ -386,6 +386,37 @@ void strict_reply_shapes() {
     }
     ++groups;
 }
+void expanded_service_compatibility() {
+    // This scenario is also compiled with the unmodified historical v2 SDK.
+    information info{9, 8, 8, 8, payload_bytes, 2, 0, 0};
+    config_snapshot config{configuration_revision, network_mode::static_direct, 7, resolve_in_a,
+                           static_address, static_mask, permitted_address, permitted_address, 4, 0};
+    auto information_reply = step(operation::information);
+    information_reply.payload.resize(sizeof(info));
+    std::memcpy(information_reply.payload.data(), &info, sizeof(info));
+    auto configuration_reply = step(operation::configuration);
+    configuration_reply.payload.resize(sizeof(config));
+    std::memcpy(configuration_reply.payload.data(), &config, sizeof(config));
+    scenario({information_reply, configuration_reply});
+    {
+        session_client value;
+        assert(value.connect(42) == 0);
+        resource_snapshot sample{}; config_snapshot observed{};
+        assert(!value.query_resources(deadline(), sample) && sample.sessions_used == 9 &&
+               sample.application_session_capacity == 8 && sample.connections_used == 8);
+        assert(!value.configuration(deadline(), observed) && observed.tickets == 4);
+    }
+    disconnected();
+    config.tickets = 5;
+    std::memcpy(configuration_reply.payload.data(), &config, sizeof(config));
+    scenario({configuration_reply});
+    {
+        session_client value; assert(value.connect(42) == 0); config_snapshot observed{};
+        assert(value.configuration(deadline(), observed) == io && !observed.tickets);
+    }
+    disconnected(); ++groups;
+}
+
 void dhcp_resolver_cases() {
     auto configuration = step(operation::configuration);
     config_snapshot config{configuration_revision, network_mode::dhcp, 7, resolve_in_a,
@@ -509,6 +540,7 @@ int main() {
     malformed_envelope_cases();
     strict_reply_shapes();
     dhcp_resolver_cases();
+    expanded_service_compatibility();
     std::printf("PASS N3 native client: groups=%u UDP-zero,required-retry,connecting,short-write,would-block,close-preserves-siblings,timeout-no-replay,EOF,malformed,cleanup strict-replies=1\n",
                 groups);
 }

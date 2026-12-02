@@ -2,6 +2,7 @@
 // Native guest fixture: use the public wire protocol, authenticated IPC and
 // existing process lifecycle APIs. No libc implementation is linked.
 #include <xos/net_transport.hpp>
+#include <xos/ipc_v1.hpp>
 
 namespace {
 using namespace xos;
@@ -139,6 +140,28 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     require(startup && startup->magic == startup_magic && startup->argc >= 3, "startup");
     const auto* argv = reinterpret_cast<const char* const*>(startup->argv);
     const u64 service = decimal(argv[2]);
+    if (sdk::equal(argv[1], "page_hold")) {
+        session_client page_client;
+        require(!page_client.connect(service), "page-connect");
+        capability_snapshot features{};
+        require(!page_client.capabilities(now() + 2'000'000'000ull, features, true) &&
+                (features.flags & capability_readiness_page), "page-capability");
+        readiness_binding binding{};
+        require(!page_client.readiness_bind(now() + 2'000'000'000ull, binding) && binding.grant,
+                "page-bind");
+        u64 mapping = 0, length = 0;
+        require(!ipc_v1::grant_map(binding.grant, 0x100000d00000ull,
+                ipc_v1_grant_access::read, mapping, length) && length == readiness_page_bytes,
+                "page-map");
+        marker("NET_PAGE_READY", binding.grant, mapping);
+        for (u32 tick = 0; tick < 120; ++tick) {
+            sleep_ns(1'000'000'000);
+            information info{}; message request{}, reply{};
+            request.action = operation::information; request.deadline = now() + 2'000'000'000ull;
+            require(!page_client.request(request, reply) && reply.length == sizeof(info), "page-session-alive");
+        }
+        fail("page-hold-not-terminated", 0);
+    }
     raw_client client; const i64 connected_result = client.connect(service);
     require(!connected_result, "connect", connected_result);
     (void)client.info();
@@ -149,6 +172,11 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
         require(startup->argc == 5, "isolation-arguments");
         denied_controls(client, decimal(argv[3]), decimal(argv[4]));
         marker("NET_ISOLATION_PASS"); return 0;
+    }
+    if (sdk::equal(argv[1], "hold_session")) {
+        marker("NET_SESSION_READY");
+        for (u32 tick = 0; tick < 120; ++tick) { sleep_ns(1'000'000'000); (void)client.info(); }
+        fail("session-hold-not-terminated", 0);
     }
     const u16 port = startup->argc > 3 ? static_cast<u16>(decimal(argv[3])) : 9;
     const u64 handle = client.open_udp(port);

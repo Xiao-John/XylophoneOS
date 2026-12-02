@@ -187,7 +187,12 @@ bool service_core::resolve(u32 slot, const message& input, u64 now, message& out
         if (mode_ == network_mode::disabled || !resolver_address_) { output.result = closed; return true; }
         char name[dns_name_limit + 1]{};
         if (input.object || !normalize_name(input.data, input.length, name)) { output.result = invalid; return true; }
-        if (item.id || !next_ticket_) { output.result = resources; return true; }
+        // Count every outstanding ticket, including completed or expired
+        // results that have not been consumed or cancelled. Older clients
+        // validate the configuration count against their four-session limit.
+        u32 count = 0;
+        for (const auto& current : tickets_) if (current.id) ++count;
+        if (item.id || !next_ticket_ || count >= dns_ticket_capacity) { output.result = resources; return true; }
         item = {next_ticket_++, generation(slot), config_epoch_, input.deadline, 0, would_block, 0};
         output.result = resolver_.start(resolver_.context, name, item.id, complete_ticket, this);
         if (output.result) item = {};

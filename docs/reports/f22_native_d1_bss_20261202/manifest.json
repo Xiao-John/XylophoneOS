@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "demand_zero_guest_serial.log.gz": "c140c7927a78e743d447cbdab9ccef2070bb6049a9e004ad6626acc46376569e",
+    "demand_zero_paths_normalized.json": "6aa2b321d1fa56db1ae1df5c5a4115ed1f297a341788141c579a3e3182d42423",
+    "legacy_eager_guest_serial.log.gz": "c9a92f3cf3b15060f0613dac7f656114972197bfa24075f310763cc7a999480c",
+    "legacy_eager_paths_normalized.json": "707953fc92cd2a2d6fc7e8e1fde7cb401f549751455cf599590e315f81bfc5a0"
+  }
+}

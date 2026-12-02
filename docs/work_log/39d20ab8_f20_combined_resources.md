@@ -55,3 +55,36 @@ Mobius 客户关闭后 drawable 数回零，owner 尚有一个旧授权记录。
 的全局空闲页、任务和完成项均为 (129540, 2, 0)。表内的峰值是七次逐服务采样
 中的最大观测值，各提供者各自采样；Net2 基础信息响应没有采样时刻。
 实际 ECS 上的联合验收仍待执行。
+
+## 已合并模块的主线复跑
+
+四个生产模块分别通过 [Net2 #492](https://github.com/Xiao-John/XylophoneOS/pull/492)、
+[IPC #493](https://github.com/Xiao-John/XylophoneOS/pull/493)、
+[Files #494](https://github.com/Xiao-John/XylophoneOS/pull/494) 和
+[Mobius #495](https://github.com/Xiao-John/XylophoneOS/pull/495) 合入。
+本次执行源 `a60b69ae5c3ce84535f05f932f77f0ca3e349cbe` 基于公开主线
+`3bc70106620cea04db10c9f844faebf8bf213b8d`，带联合探针和工作记录。
+与组合候选核对了 `Makefile VERSION LICENSE NOTICE licenses src scripts tests config`
+路径下 2868 个 Git 文件条目，路径、模式、对象摘要全部相同。两套系统清单的
+2540 项 sources 也逐项一致。锁定的 lwIP 源压缩包 SHA-256 为
+`83729c274c499d3348e9fbbe043a3113f3fa8953e7efddc7c21c7fcbb1f2b7b1`。
+
+在全新的外置目录按相同命令使用相同工具链重建，构建 ID 和 ISO 摘要与前次
+相同。本次系统清单 SHA-256 为
+`fd681e6bea5981e8f60ff44378304e06606bc95d6ee78746952437d67c61a54d`，
+普通 SDK 清单为 `a8e6b64fae98e57766de99b81ce47d0d95ec02deb1f2ca1710d1f5c9c6ee3c7b`，
+主线复跑报告为 `10f6272b0c3ce350b44d475413819c46c4c847e030b866dd116c903ae99a32a8`。
+两次构建的清单和两份直接链接的探针 ELF 各自绑定。七阶段均通过，使用量与
+上述样本峰值一致。Net2 和 Mobius 在不可用阶段没有有效容量样本。带独立客户时，
+回收两个压力工作者后的空闲页、任务、完成项恢复至 (121117, 7, 5)。
+关闭两个服务后恢复至 (129540, 2, 0)。复跑的 QEMU、工作盘配置和实占与
+第一次相同。外置目录实际占用采样峰值 117844 KiB，使用一台 QEMU，无容器。
+
+另对同次构建的系统与普通 SDK 运行
+`python3 scripts/resource_capacity_audit.py --system build/f20_combined/manifest.json --native-sdk build/f20_combined/sdk/manifest.json`，
+声明容量和身份绑定返回 `consistent`。线程 SDK 和 glibc SDK 未加入本次审计。
+混合负载观察到的首个 Files 拒绝是单会话句柄限额。ECS、gnome-wechat 进程资源
+实测、连续全局峰值及额外服务池耗尽属于后续验收。
+
+两次 [原始 JSON 报告及可逆 gzip 串口](../reports/f20_combined_resources_20261202/manifest.json)
+均由一个平铺索引核对。串口只增加无文件名和时间戳的 gzip 封装，解压后与原记录逐字节一致。

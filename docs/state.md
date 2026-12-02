@@ -1,5 +1,29 @@
 # XOS 当前状态（全局快照）
 
+## F20 · 资源容量与只读观测
+
+[ECS 宿主预检 #487](https://github.com/Xiao-John/XylophoneOS/pull/487)、
+[构建容量审计 #488](https://github.com/Xiao-John/XylophoneOS/pull/488) 和
+[原生 SDK 观测 #489](https://github.com/Xiao-John/XylophoneOS/pull/489) 已合入。
+Files、IPC、Net2 与 Mobius 的 Xsh 查询随
+[#492](https://github.com/Xiao-John/XylophoneOS/pull/492)、
+[#493](https://github.com/Xiao-John/XylophoneOS/pull/493)、
+[#494](https://github.com/Xiao-John/XylophoneOS/pull/494) 和
+[#495](https://github.com/Xiao-John/XylophoneOS/pull/495) 合入。
+
+在已合并四个模块的主线基线 `3bc70106` 上重新构建并通过同次启动的七阶段验收。
+单个 Files 会话的第 257 次 open 按配额返回 full，此时全局描述表仍余 768 项。
+IPC 工作者退出后通知、等待集、grant、映射和占用页面精确回收，独立 Net2 客户
+仍持有 2 个连接，Mobius 客户仍持有 8 个窗口及 drawable。关闭服务后回到
+起始的空闲页、任务和完成项计数，并明确报告可选服务不可用。普通系统和 SDK
+的声明容量审计一致。峰值取七个阶段中各服务有效样本的最大值。
+
+本机 QEMU 使用 1 vCPU、512 MiB RAM 和 512 MiB 工作盘。4 vCPU、8 GiB、
+40 GiB 是用户的 ECS 参考档，实际 ECS 联合验收与 Ubuntu 22.04 上的
+gnome-wechat 资源采样仍待运行。后续按 [底座路线](plans/foundation_expansion.md)
+推进 F21 的物理内存与压力管理，以及 F23 的对象容量。
+[重现和两次运行证据](work_log/39d20ab8_f20_combined_resources.md)
+
 ## F01–F09 · 独立 PR 补齐与组合验收
 
 本轮分别通过 [F01 #477](https://github.com/Xiao-John/XylophoneOS/pull/477)、

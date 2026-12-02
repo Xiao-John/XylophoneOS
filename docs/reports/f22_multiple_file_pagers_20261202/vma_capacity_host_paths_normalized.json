@@ -1,0 +1,506 @@
+{
+  "status": "passed",
+  "guest": "not_run",
+  "results": [
+    {
+      "name": "small_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "small",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "small_sanitized_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "small_sanitized",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "default_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "default",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "default_sanitized_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "default_sanitized",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "extended_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "extended",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "extended_sanitized_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "extended_sanitized",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "maximum_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "maximum",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "maximum_sanitized_compile",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "maximum_sanitized",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "profile_validation_and_matching_manifest",
+      "status": "passed"
+    },
+    {
+      "name": "conflicting_profile_rejected",
+      "status": "passed",
+      "returncode": 1
+    },
+    {
+      "name": "glibc_c_query_header",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "fat_host_tool_profile_dependency",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "work_disk_profile_snapshot_cache",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "xypm_profile_snapshot_cache",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "copyout_real_cow",
+      "status": "passed",
+      "returncode": 0
+    },
+    {
+      "name": "lifecycle_sanitized",
+      "status": "passed",
+      "returncode": 0
+    }
+  ],
+  "commands": [
+    {
+      "name": "small_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small"
+      ]
+    },
+    {
+      "name": "small",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small"
+      ]
+    },
+    {
+      "name": "small_sanitized_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small_sanitized"
+      ]
+    },
+    {
+      "name": "small_sanitized",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/small_sanitized"
+      ]
+    },
+    {
+      "name": "default_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default"
+      ]
+    },
+    {
+      "name": "default",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default"
+      ]
+    },
+    {
+      "name": "default_sanitized_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default_sanitized"
+      ]
+    },
+    {
+      "name": "default_sanitized",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/default_sanitized"
+      ]
+    },
+    {
+      "name": "extended_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended"
+      ]
+    },
+    {
+      "name": "extended",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended"
+      ]
+    },
+    {
+      "name": "extended_sanitized_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended_sanitized"
+      ]
+    },
+    {
+      "name": "extended_sanitized",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended_sanitized"
+      ]
+    },
+    {
+      "name": "maximum_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum"
+      ]
+    },
+    {
+      "name": "maximum",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum"
+      ]
+    },
+    {
+      "name": "maximum_sanitized_compile",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wconversion",
+        "-Wshadow",
+        "-Werror",
+        "-iquote",
+        ".",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/kernel/include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "${XOS_SOURCE_ROOT}/tests/fixtures/foundation_memory/vma_capacity.cpp",
+        "-o",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum_sanitized"
+      ]
+    },
+    {
+      "name": "maximum_sanitized",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/maximum_sanitized"
+      ]
+    },
+    {
+      "name": "conflicting_profile_rejected",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/cow_clangxx",
+        "-std=c++20",
+        "-fsyntax-only",
+        "-DXOS_VMA_ANONYMOUS_CAPACITY=256",
+        "-I",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/extended_include",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/shared/include",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/profile_probe.cpp"
+      ]
+    },
+    {
+      "name": "glibc_c_query_header",
+      "argv": [
+        "${XOS_SOURCE_ROOT}/host_x86/clangcc",
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsyntax-only",
+        "-I",
+        "${XOS_SOURCE_ROOT}/src/ports/glibc/sysdeps/xos",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/vm_abi.c"
+      ]
+    },
+    {
+      "name": "fat_host_tool_profile_dependency",
+      "argv": [
+        "python3.12",
+        "-c",
+        "import sys;sys.path.insert(0,\"scripts\");from work_disk import host_tool;print(host_tool())"
+      ]
+    },
+    {
+      "name": "work_disk_profile_snapshot_cache",
+      "argv": [
+        "python3.12",
+        "${XOS_SOURCE_ROOT}/tests/work_disk_cache.py"
+      ]
+    },
+    {
+      "name": "xypm_profile_snapshot_cache",
+      "argv": [
+        "python3.12",
+        "${XOS_SOURCE_ROOT}/tests/xypm_host_cache.py"
+      ]
+    },
+    {
+      "name": "copyout_real_cow",
+      "argv": [
+        "python3.12",
+        "${XOS_SOURCE_ROOT}/tests/kernel_copyout_host_test.py"
+      ]
+    },
+    {
+      "name": "lifecycle_sanitized",
+      "argv": [
+        "python3.12",
+        "${XOS_SOURCE_ROOT}/tests/foundation_vma_host.py",
+        "--out",
+        "${XOS_SOURCE_ROOT}/build/f22_multi_pager_vma_capacity_x86/lifecycle",
+        "--sanitize"
+      ]
+    }
+  ],
+  "sources": {
+    "src/kernel/core/vm_areas.hpp": "47a26660597fbe433682da6db0369d84e629793d2b8c0b186c28674316aef6b7",
+    "src/kernel/core/anonymous_reservations.hpp": "659e1d9f54df5de7e4875630a8dd835ebcc0fc6e43650e3176b874daa1105c19",
+    "src/kernel/core/user_copyout.hpp": "187f7f6c5403c642553aa85d57224b50787cf5cc1c50aeb898646433e8971731",
+    "src/kernel/core/memory.cpp": "a7ad1152cc67dfb1a1d1f361398d4879872b61fd0bddea79324b4ebb6f82059f",
+    "src/kernel/arch/x86_64/tasks.cpp": "ada13bf6a9d7a6c19c80648fe07370e3ce486f03bdc387309c4af2a7795240b7",
+    "src/kernel/arch/x86_64/paging.cpp": "34edc2b0654e598b127a98225f6d28f2b80e829b9ac09563074ab918c46ec9e8",
+    "src/shared/include/xos/vm_abi.hpp": "273c4d4fe36b2c91d72590e60b3cb7b36ff07d86d6ce8ab35f6632ad9cbb6de9",
+    "src/user/include/xos/vm.hpp": "8a7378aeee3880f6b26d135d77651af2d386464a288be125cbb6158e2134617a",
+    "src/ports/glibc/sysdeps/xos/xos/vm.h": "0f34a50a9d537eb4d167ed3159749cf7a7aacedfc6d05c281aaf47033f516b24",
+    "src/ports/glibc/sysdeps/xos/Makefile": "01c6e6caa96f9bf0b8219d9a2ab0ba513b61ca10309b5f2e8b0ea425bf9f2f3a",
+    "scripts/resource_capacity_manifest.py": "8cae4af410dbddac7a691ce7381ed22c1666144dccf12db568e7699c2fd3208c",
+    "scripts/build.py": "72104773bc58f9670b26bbce74482a3b08068e6f5a6eba4b77b7be399c6db556",
+    "scripts/user_build.py": "a11576b4ebc54640c90008b3a85cce147f0309c3926dac774d218c4d32c0851b",
+    "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05",
+    "scripts/xypm_image.py": "edced262865ab332a56dda5e92d64ecb2884e212f7eb273e8ae4d6adfdca5794",
+    "scripts/package_release.py": "8c7b1f9d4282bcb011c9589f4c3853cc813aacc0714e8d83b5167c84461c752e",
+    "scripts/release_smoke.py": "331f715df537e348445341dbd8e9888163d884dd886a71d22f1f2aabe6805113",
+    "tests/work_disk_cache.py": "4d2dedd0399cd5f016612c8bd5f77e32176d017485afb9daa8146b805de00d35",
+    "tests/xypm_host_cache.py": "65359173f3f2657e32909c01e839e93c4df271e7879462ab9f7538d819dc4cea",
+    "scripts/work_disk_host.cpp": "936d17065ab4b8f1b1fe4ed8fa4b3fcc6c60cc8eb4bb661a4dbb0e195de3de44",
+    "scripts/xypm_disk_host.cpp": "102f34c9a44a2d53dafd854c5b17a7a724fe5972358cdb61e4dd3070f05f3309",
+    "src/user/services/fatfs_unicode.cpp": "9989bd8e66f2c84a6d10e48f7e7a6790e9fcc1f31f9d15a5d57c14da067d2dc9",
+    "src/third_party/fatfs/ff.c": "1cc3c92f46bc51643f1a8e4b5f9cbb23d2997291e94a490133e954335f079c71",
+    "scripts/build_glibc_sdk.py": "2fffe76808177f9e6821ff385a70e26e4f6beda48b62478787fe5da025e6c3c6",
+    "scripts/build_threading_sdk.py": "6ba3a22fd56b856a14e9a935268c2d10ff187b8ec0f593baa97d28cb5f04fb08",
+    "tests/fixtures/foundation_memory/vma_capacity.cpp": "0a45b7e65807e608f9619377b66e4358a0a1bba306b79d56fdf641f7c2810b8e",
+    "tests/foundation_vma_capacity_host.py": "68d39c622ac13429cd1208904024406062bf3207dbe211eacf481fe071066278",
+    "tests/kernel_copyout_host_test.py": "292f6951340364b83c0865d7c4ecc6bfef91f06c8884e4c201edf600e0f8efde",
+    "tests/kernel_copyout_host_test.cpp": "0ceed8eae23d7a7fc942055bbd8cd5e14122ca46cfa8eded946cd588cb35c53b",
+    "tests/foundation_vma_host.py": "1cbd685f3573c66d678ab356bf44f714f25b5b4128e8262497235f94523f8e94",
+    "tests/fixtures/foundation_memory/vma_lifecycle.cpp": "d4f6c3e63193c009f946a6ca6fd8c559c940beb49e728168371f2e60223db839",
+    "tests/fixtures/foundation_memory/continuation_grant_teardown.cpp": "d1265a99a74a288f9fe29929360f38aab47837f8bbb5b214aa29b47f2899b529",
+    "tests/fixtures/vm1/reservations_test.cpp": "6f90f59b4da1ae1f613f9ddfc60b581bbfb52b44c93e24046a1b6094829dd6a9",
+    "src/shared/include/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "622e5db7cd18a9ef47b8bdabeb04f7e7370a53cf6cba4e49b6fb6ed59563cce3",
+    "src/ports/glibc/sysdeps/xos/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+    "src/third_party/fatfs/diskio.h": "1c2b29f53e061c55d43b2e412c3a61320b2621bac7561a05e275514baa44785a",
+    "src/third_party/fatfs/ff.h": "b5ea24517af464ffa17f66d23a0ae11cf9838a7e720e25bd955278dd20935afe",
+    "src/third_party/fatfs/ff_string.h": "fbbf55fcf3ecd3f484cfcac0a1174983141db128698c87c6d12ccbb22edffe97",
+    "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b"
+  },
+  "compiler": {
+    "name": "cow_clangxx",
+    "sha256": "687dc9368eada6cd2318551b5a0de25dcce58890dcf491e51d4437ee7e5076b9",
+    "version": "Apple clang version 21.0.0 (clang-2100.4.1.1)"
+  },
+  "derivation": {
+    "source_sha256": "8383ccfff54817a58d7bf4ed44acd889fc5c4d0d53d8ce4a601ff05ecf1d71c7",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

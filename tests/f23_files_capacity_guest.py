@@ -180,7 +180,7 @@ def build_probes(system, directory, compiler):
         archives = [str(sdk / "lib/libxos.a")]
         if libc:
             archives += [str(sdk / "lib/libxos_loader.a"), str(sdk / "lib/libc.a"), str(sdk / "lib/libm.a"), "-lgcc"]
-        invocation = [compiler, *COMMON_FLAGS, *X86_FLAGS, "-I", str(sdk / "include"), str(source),
+        invocation = [compiler, *COMMON_FLAGS, *X86_FLAGS, "-isystem", str(sdk / "include"), str(source),
                       "-nostdlib", "-static", "-no-pie",
                       "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
                       "-T", str(sdk / "user.ld"), str(crt), "-Wl,--start-group", *archives, "-Wl,--end-group", "-o", str(elf)]

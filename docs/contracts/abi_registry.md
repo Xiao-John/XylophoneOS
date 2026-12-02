@@ -179,6 +179,10 @@ F22 分配 sys67 operation 7 `demand_zero`。64 字节 v1 请求以 address、le
 F22 分配 sys67 operation 8 `map_pager`、operation 9 `unmap_pager`，
 sys88 action 28 `pager_supply`，以及 IPC v1 `endpoint_create.flags` bit 0
 `page_fault`。请求、资格与权限见[用户态只读页提供者](file_pager_v1.md)。
+
+F23 沿用 sys67 已登记 pager map 和 sys88 action4。每个具有在线绑定的单线程映像
+预留一个现有待处理调用槽，先在首次映射时准入，最后一个在线绑定关闭时归还。
+调用池上限、查询布局、普通端点队列上限和错误号沿用原分配。
 保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
 
 F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action

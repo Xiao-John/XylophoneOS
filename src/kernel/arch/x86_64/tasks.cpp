@@ -381,6 +381,8 @@ struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
 inline constexpr u32 ipc_v1_endpoint_handle_index_capacity = 512;
 ipc_v1_endpoint_handle_index_entry ipc_v1_endpoint_handle_index[ipc_v1_endpoint_handle_index_capacity];
 ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
+// A live pager client has only one CPU thread and can block on one fault.
+u32 ipc_v1_pager_clients;
 u64 ipc_v1_next_authorization = 1;
 ipc_v1_notification_record ipc_v1_notifications[ipc_v1_max_notifications_system];
 ipc_v1_notification_handle_record ipc_v1_notification_handles[
@@ -3758,6 +3760,14 @@ u32 ipc_v1_free_call_slot() {
     return ipc_v1_max_pending_calls;
 }
 
+bool ipc_v1_has_ordinary_call_room() {
+    u32 claimed = ipc_v1_pager_clients;
+    for (const auto& call : ipc_v1_calls) {
+        if (call.state != ipc_v1_call_state::free && !call.pager_binding) ++claimed;
+    }
+    return claimed < ipc_v1_max_pending_calls;
+}
+
 u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {
     if (!ipc_v1_next_handle || ipc_v1_handle_count(holder) >= ipc_v1_max_handles_per_process) {
         return ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process;
@@ -3778,6 +3788,14 @@ u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge)
 bool pager_endpoint_bound_to(const ipc_v1_endpoint_record& endpoint, const process_record& client) {
     return endpoint.used && !endpoint.closed && endpoint.page_fault && endpoint.binding &&
         endpoint.client_pid == client.pid && endpoint.client_generation == client.image_generation;
+}
+
+bool pager_client_has_binding(u64 pid, u64 generation) {
+    for (const auto& endpoint : ipc_v1_endpoints) {
+        if (endpoint.used && !endpoint.closed && endpoint.page_fault && endpoint.binding &&
+            endpoint.client_pid == pid && endpoint.client_generation == generation) return true;
+    }
+    return false;
 }
 
 u32 pager_endpoint_slot(const process_record& client, u64 binding) {
@@ -3833,11 +3851,20 @@ void ipc_v1_wake_call(u32 slot, i64 result) {
 void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {
     if (endpoint_slot >= ipc_v1_max_endpoints_system || !ipc_v1_endpoints[endpoint_slot].used) { return; }
     auto& endpoint = ipc_v1_endpoints[endpoint_slot];
+    const bool bound_pager = endpoint.page_fault && endpoint.binding;
+    const u64 client_pid = endpoint.client_pid;
+    const u64 client_generation = endpoint.client_generation;
     endpoint.closed = true;
     // Losing the endpoint leaves the VMA and its resident page references intact.
     endpoint.binding = 0;
     endpoint.client_pid = 0;
     endpoint.client_generation = 0;
+    // Publish removal before waking a fault waiter, whose teardown may also
+    // close a different pager endpoint bound to this image.
+    if (bound_pager && !pager_client_has_binding(client_pid, client_generation)) {
+        if (!ipc_v1_pager_clients) halt();
+        --ipc_v1_pager_clients;
+    }
     for (auto& wait_set : ipc_v1_wait_sets) {
         if (!wait_set.used) { continue; }
         for (auto& source : wait_set.sources) {
@@ -4234,6 +4261,8 @@ i64 map_pager(const vm_pager_request& request) {
         provider->image_generation != endpoint.pager_generation) return vm_error_denied;
     if (endpoint.binding) return vm_error_busy;
     if (!next_pager_binding) return vm_error_resources;
+    const bool new_pager_client = !pager_client_has_binding(current->pid, current->image_generation);
+    if (new_pager_client && !ipc_v1_has_ordinary_call_room()) return vm_error_resources;
 
     auto& areas = process_areas(current);
     const u64 begin = request.address ? request.address
@@ -4253,6 +4282,7 @@ i64 map_pager(const vm_pager_request& request) {
     endpoint.pager_badge = handle->badge;
     endpoint.pager_accepts_grant = private_mapping ||
         request.operation == static_cast<u32>(vm_operation::map_pager_shared);
+    if (new_pager_client) ++ipc_v1_pager_clients;
     ipc_v1_clear_endpoint_handle(static_cast<u32>(handle - ipc_v1_handles));
     return static_cast<i64>(begin);
 }
@@ -5329,7 +5359,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 result = static_cast<i64>(ipc_v1_error::queue_full);
             } else {
                 const u32 slot = ipc_v1_free_call_slot();
-                if (slot == ipc_v1_max_pending_calls || !ipc_v1_next_wait_order) { result = static_cast<i64>(ipc_v1_error::resources); }
+                if (slot == ipc_v1_max_pending_calls || !ipc_v1_next_wait_order ||
+                    (ipc_v1_pager_clients && !ipc_v1_has_ordinary_call_room())) {
+                    result = static_cast<i64>(ipc_v1_error::resources);
+                }
                 else if (!ipc_v1_pin(*current_thread, 0, address, sizeof(request)) ||
                          !ipc_v1_pin(*current_thread, 1, request.reply_buffer, request.reply_capacity)) {
                     ipc_v1_unpin(*current_thread); result = static_cast<i64>(ipc_v1_error::resources);

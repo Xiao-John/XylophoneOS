@@ -11,7 +11,7 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
-#include "../../../src/ports/glibc/sysdeps/xos/xos/vm.h"
+#include <xos/vm.h>
 #include "sparse_bss.h"
 
 typedef int (*value_fn) (void);

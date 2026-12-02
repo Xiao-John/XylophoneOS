@@ -160,7 +160,8 @@ static void run_case(char *path, int rows, int high, int mixed)
 
 static void refuse(char *target, int oversized_args, int limit)
 {
-    char wide_arg[255];
+    /* These strings fit alone. The 33 descriptor rows push startup past 16 KiB. */
+    char wide_arg[244];
     char *args[65] = {target, "unexpected", NULL};
     char *env[] = {NULL};
     if (oversized_args) {

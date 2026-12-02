@@ -579,6 +579,12 @@ fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详�
 [dynamic_admission_v1](contracts/dynamic_admission_v1.md)。本组件不修改公开
 spawn/exec 的静态 ELF 限制，也不把元数据检查成功当作 runtime-ready。
 
+原生 D1 `map_verified_image` 在经校验的 RW LOAD 中对完整 BSS 页使用 sys67 op7。
+带文件内容的页、段起止的非整页部分和其他权限段立即提交。按整个 LOAD 做准入，
+访问权限、RELRO 与失败后整段释放沿用映射契约。较旧的内核拒绝 op7 时走原有
+提交路径。GNU rtld 的按需加载另行验收。
+[新旧内核驻留与释放对照](work_log/9e08a4d2_f22_native_d1_bss.md)
+
 ## P1-C 持久 catalog 与动态 capsule v3
 
 公共 native SDK 增加 catalog_abi.hpp 与 dynamic::install_anchored。受信控制器

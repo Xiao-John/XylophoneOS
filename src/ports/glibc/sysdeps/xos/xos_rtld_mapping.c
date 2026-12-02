@@ -497,8 +497,9 @@ __xos_rtld_map_fd (int fd, const Elf64_Ehdr *expected, xos_u64 expected_phdr,
      elf/dl-load.c's convention of adjusting the relative PHDR after mapping. */
   if (relative_phdr == 0 || (expected_phdr != 0 && relative_phdr != expected_phdr))
     return ENOEXEC;
+  /* GNU rtld retains eager LOAD backing until its own qualification. */
   const struct xos_image_mapping image = { pin->bias, header.e_entry, pin->file_bytes,
-    pin->reservation_budget, pin->commit_budget, loads, count };
+    pin->reservation_budget, pin->commit_budget, loads, count, false };
   struct xos_image_allocation allocation = { 0, 0 };
   struct pin_reader reader = { pin, 0 };
   const struct xos_image_map_result mapped = xos_image_map (&image, read_exact, &reader, &allocation);

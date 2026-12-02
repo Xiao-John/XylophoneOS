@@ -13,6 +13,8 @@ static_assert(static_cast<u32>(vm_operation::protect) == XOS_VM_PROTECT);
 static_assert(static_cast<u32>(vm_operation::decommit) == XOS_VM_DECOMMIT);
 static_assert(vm_error_resources == XOS_VM_RESOURCES);
 static_assert(static_cast<u32>(vm_operation::unmap) == XOS_VM_UNMAP);
+static_assert(static_cast<u32>(vm_operation::demand_zero) == XOS_VM_DEMAND_ZERO);
+static_assert(vm_error_invalid == XOS_VM_INVALID);
 static_assert(vm_exact_nonreplace == XOS_VM_EXACT);
 static_assert(map_read == 4 && map_write == 2 && map_execute == 1);
 
@@ -28,7 +30,7 @@ image_map_result map_verified_image(const mapped_image& layout, u64 file_size,
         loads[i] = {p.offset, p.address, p.file_bytes, p.memory_bytes, p.permissions};
     }
     const xos_image_mapping mapping{layout.bias, layout.entry, file_size, budget.reservation_bytes,
-                                    budget.committed_bytes, loads, layout.load_count};
+                                    budget.committed_bytes, loads, layout.load_count, true};
     xos_image_allocation range{allocation.start, allocation.bytes};
     const auto result = xos_image_map(&mapping, read, context, &range);
     if (result.error == xos_image_map_ok) { allocation = {range.start, range.bytes}; }

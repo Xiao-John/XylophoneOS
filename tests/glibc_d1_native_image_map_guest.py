@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Map one ordinary GCC PIC ELF from an authenticated native file pin."""
+"""Map GCC PIC LOADs from an authenticated pin and verify BSS residency."""
 import argparse
 import os
 from pathlib import Path
@@ -83,6 +83,12 @@ def build_assets(system, output, report):
     assert final_load[4] < 4096 * PAGE < layout["image_span"]
     assert final_load[3] - final_load[2] >= 4097 * PAGE
     assert sum(load[5] for load in layout["loads"]) > 4096 * PAGE
+    _, address, file_bytes, memory_bytes, _, _, permissions = final_load
+    assert permissions == 6
+    layout["whole_bss_begin"] = (address + file_bytes + PAGE - 1) // PAGE * PAGE
+    layout["whole_bss_end"] = (address + memory_bytes) // PAGE * PAGE
+    layout["load_pages"] = sum(load[5] // PAGE for load in layout["loads"])
+    assert layout["whole_bss_end"] - layout["whole_bss_begin"] >= 4096 * PAGE
     make_plan(dso, header, layout)
     run("compile_bootstrap", [tools["g++"], tool_prefix, *COMMON_FLAGS, *X86_FLAGS,
                               "-I", sdk / "include", "-I", ROOT / "src/user/loader", "-I", output,
@@ -99,7 +105,25 @@ def build_assets(system, output, report):
     return dso, bootstrap
 
 
-def exercise(image, output, dso, bootstrap, anonymous_limit, report):
+def check_bss(output, layout, expect_eager):
+    rows = re.findall(
+        rb"^D1_NATIVE_BSS mode=(demand_zero|eager) mapped_first=(\d+) mapped_second=(\d+) "
+        rb"touched_first=(\d+) touched_second=(\d+)\r?$", output, re.M)
+    assert len(rows) == 1, f"missing or repeated BSS resident-page receipt: {output[-3000:]!r}"
+    mode, *counts = rows[0]
+    count_keys = ("mapped_first", "mapped_second", "touched_first", "touched_second")
+    actual = tuple(map(int, counts))
+    bss_pages = (layout["whole_bss_end"] - layout["whole_bss_begin"]) // PAGE
+    per_image = layout["load_pages"] if expect_eager else layout["load_pages"] - bss_pages
+    touch_gain = 0 if expect_eager else 1
+    assert mode == (b"eager" if expect_eager else b"demand_zero")
+    assert actual == (per_image, 2 * per_image, 2 * per_image + touch_gain, 2 * per_image + 2 * touch_gain), (
+        "BSS residency does not match ELF LOAD layout", actual, per_image, touch_gain)
+    return {"mode": mode.decode(), "whole_pages_per_image": bss_pages,
+            "load_pages_per_image": layout["load_pages"], **dict(zip(count_keys, actual, strict=True))}
+
+
+def exercise(image, output, dso, bootstrap, anonymous_limit, expect_eager, report):
     with tempfile.TemporaryDirectory(prefix="d1_native_map_") as folder:
         disk = Path(folder) / "work.img"
         create_fat32(disk, 512)
@@ -120,13 +144,17 @@ def exercise(image, output, dso, bootstrap, anonymous_limit, report):
             assert b"format=target" in denied and b"[loader] started" not in denied
             assert resources(guest) == report["resources_before"]
             report["static_entry_rejected_et_dyn"] = True
-            result = command(guest, "exec-file /bin/d1_native_map", b"kind=", timeout=90)
+            line = "exec-file /bin/d1_native_map"
+            if expect_eager:
+                line += " expect_eager"
+            result = command(guest, line, b"kind=", timeout=90)
             report["output"] = result.decode(errors="replace")
             expected = tuple(f"D1_NATIVE_MAP {bias} 17551 19597".encode() for bias in BIASES)
             pages = report["layout"]["image_span"] // PAGE
             large = f"D1_NATIVE_LARGE_UNMAP_OK pages={pages} full_fragments={anonymous_limit}".encode()
             check_result(result, 0, (*expected, large,
                                      b"D1_NATIVE_MAP_OK pin=verified offset=preserved bss=zero rollback=complete"))
+            report["bss_residency"] = check_bss(result, report["layout"], expect_eager)
             report["large_unmap"] = {"pages": pages, "full_fragments": anonymous_limit}
             report["resources_after"] = resources(guest)
             assert report["resources_before"] == report["resources_after"]
@@ -138,20 +166,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--expect-eager-bss", action="store_true",
+                        help="verify the eager BSS baseline instead of demand-zero residency")
     args = parser.parse_args()
     system, output = args.system.resolve(strict=True), args.output.resolve()
     manifest = bind_system(system)
     assert audit() == manifest["tools"]
     output.mkdir(parents=True, exist_ok=False)
     test_sources = {str(path.relative_to(ROOT)): sha(path) for path in TEST_SOURCES}
-    report = {"status": "failed", "scope": "native pinned LOAD mapping and full-fragment large image release",
+    report = {"status": "failed", "scope": "native pinned LOAD mapping, BSS residency and full-fragment large image release",
               "test_sources": test_sources,
               "build_id": manifest["build_id"], "system_manifest_sha256": sha(system / "manifest.json"),
               "system_iso_sha256": manifest["artifacts"]["xos-install.iso"]["sha256"]}
     try:
         dso, bootstrap = build_assets(system, output, report)
         anonymous_limit = manifest["resource_capacity"]["virtual_memory"]["anonymous_fragments"]
-        exercise(system / "xos-install.iso", output, dso, bootstrap, anonymous_limit, report)
+        exercise(system / "xos-install.iso", output, dso, bootstrap, anonymous_limit, args.expect_eager_bss, report)
         assert bind_system(system) == manifest
         for info in report["tools"].values():
             assert sha(info["path"]) == info["sha256"]

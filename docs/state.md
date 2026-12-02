@@ -20,6 +20,10 @@ sys67 op7 的匿名按需清零通过普通 guest 定向验收。CPU 首触计�
 读入零而不分配物理页，跨页输出事前预留额度。失败保留管道数据。等待 pin、权限、
 一级 fork 和 F21 压力回归通过。[按需清零证据](work_log/e235adc7_f22_demand_zero.md)
 
+原生 D1 每份 4101 页 LOAD 在首次访问前只驻留 5 页，延迟 4096 页。旧内核同一
+装载器回退为 4101 页立即驻留。两次均复验 4104 页整段回收和同址重用。
+[D1 BSS 驻留与回退](work_log/9e08a4d2_f22_native_d1_bss.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -441,7 +445,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F22 按需填页 | 原生 D1 在经校验的 RW LOAD 中延迟完整 BSS 页，复验旧内核回退与大映像回收；文件页填充依赖活的 Files 内容 pin。 |
+| F22 文件页填充 | 对独立 Files 内容 pin 做完整的定位整页读取，再接入通用的用户态文件页故障服务。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

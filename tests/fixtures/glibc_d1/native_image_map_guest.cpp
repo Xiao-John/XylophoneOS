@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/fault_sha256.hpp>
+#include <xos/thread_abi.hpp>
 #include <xos/vm.hpp>
 #include "glibc_d1/image_mapping.hpp"
 #include "image_reader.hpp"
@@ -61,13 +62,47 @@ bool restate(u64 address) {
     return sdk::vm_change(vm_operation::unmap, address, image_span) == 0;
 }
 
-bool execute(u64 bias) {
+bool zeroed_bss(u64 bias) {
     for (const auto& load : loads) {
-        const auto* bytes = reinterpret_cast<const u8*>(bias + load.address);
+        const auto* bytes = reinterpret_cast<const volatile u8*>(bias + load.address);
         for (u64 offset = load.file_bytes; offset < load.memory_bytes; ++offset) {
             if (bytes[offset] != 0) { return false; }
         }
     }
+    return true;
+}
+
+struct resident_pages {
+    u64 anonymous;
+    u64 process;
+};
+
+bool observe_pages(resident_pages& output) {
+    vm_capacity_info capacity{};
+    thread_stats threads{};
+    if (sdk::vm_capacity(capacity) != 0 ||
+        sdk::syscall(sys_thread_stats, reinterpret_cast<u64>(&threads)) != 0 ||
+        capacity.anonymous_committed_bytes % vm_page_size) {
+        return false;
+    }
+    output = {capacity.anonymous_committed_bytes / vm_page_size, threads.process_user_pages};
+    return true;
+}
+
+bool gained(resident_pages before, resident_pages after, u64 pages) {
+    return after.anonymous == before.anonymous + pages && after.process == before.process + pages;
+}
+
+bool touch_bss(u64 address, u64 marker, resident_pages before, u64 gain, resident_pages& after) {
+    auto* value = reinterpret_cast<volatile u64*>(address);
+    if (*value != 0) { return false; }
+    *value = marker;
+    if (*value != marker || !observe_pages(after) || !gained(before, after, gain)) { return false; }
+    *value = 0;
+    return true;
+}
+
+bool execute(u64 bias) {
     // The linked fixture has exactly one verified relative data relocation.
     auto* cell = reinterpret_cast<u64*>(bias + relocation_site);
     *cell = bias + relocated_data;
@@ -90,11 +125,18 @@ bool release_with_full_fragments(image_allocation& image) {
     const u64 address = image.start;
     const u64 length = image.bytes;
 
-    // Both entry checks are complete. Make the initial LOADs and holes RW
-    // like the remaining large RW tail, forming one committed interval.
+    // Both entry checks are complete. Give the initial LOADs and holes the
+    // tail's RW protection, then normalize every leaf into one eager interval.
     if (length <= batch ||
         sdk::vm_change(vm_operation::protect, address, batch, vm_protection::read_write) != 0) {
         return false;
+    }
+    for (u64 at = 0; at < length; at += batch) {
+        const u64 remaining = length - at;
+        const u64 bytes = remaining < batch ? remaining : batch;
+        if (sdk::vm_change(vm_operation::commit, address + at, bytes, vm_protection::read_write) != 0) {
+            return false;
+        }
     }
     vm_capacity_info initial{};
     if (sdk::vm_capacity(initial) != 0 || initial.anonymous_used >= initial.anonymous_limit) {
@@ -135,7 +177,15 @@ bool release_with_full_fragments(image_allocation& image) {
 }
 }
 
-extern "C" int xos_user_main(const startup_info*) {
+extern "C" int xos_user_main(const startup_info* startup) {
+    const auto argv = reinterpret_cast<const char* const*>(startup->argv);
+    const bool expect_eager = startup->argc == 2 && sdk::equal(argv[1], "expect_eager");
+    if (startup->argc != 1 && !expect_eager) { return fail("arguments"); }
+    constexpr u64 bss_pages = (whole_bss_end - whole_bss_begin) / vm_page_size;
+    constexpr u64 second_bss_page = whole_bss_begin + (bss_pages / 2) * vm_page_size;
+    static_assert(bss_pages >= 2 && second_bss_page < whole_bss_end && load_pages > bss_pages);
+    const u64 expected_per_image = expect_eager ? load_pages : load_pages - bss_pages;
+
     file::client files;
     u32 handle = 0, size = 0, version = 0;
     if (!files.init() || files.open("/bin/layout.so", file::read_only | file::open_pin,
@@ -156,11 +206,17 @@ extern "C" int xos_user_main(const startup_info*) {
         short_input.reads != 2 || unused.bytes != 0 || !restate(biases[0])) {
         return fail("short-read cleanup", short_result);
     }
+    resident_pages baseline{}, mapped[2]{};
+    if (!observe_pages(baseline)) { return fail("initial resident pages"); }
     image_allocation images[2]{};
     for (u32 index = 0; index < 2; ++index) {
         const auto result = map_verified_image(layout(biases[index]), size, loader::file_read,
                                                &source, budget, images[index]);
         if (result.error != image_map_error::none) { return fail("map", result); }
+        if (!observe_pages(mapped[index]) ||
+            !gained(baseline, mapped[index], expected_per_image * (index + 1))) {
+            return fail("resident pages before touching BSS");
+        }
     }
     const auto collision = map_verified_image(layout(biases[0]), size, loader::file_read, &source,
                                               budget, unused);
@@ -169,6 +225,21 @@ extern "C" int xos_user_main(const startup_info*) {
     if (files.seek(handle, 0, file::seek_current) != 73 || files.close(handle) != 0) {
         return fail("reader cursor and close");
     }
+    resident_pages closed{}, first_touch{}, second_touch{};
+    const u64 touch_gain = expect_eager ? 0 : 1;
+    if (!observe_pages(closed) || !gained(mapped[1], closed, 0) ||
+        !touch_bss(biases[0] + whole_bss_begin, 0x4f51, closed, touch_gain, first_touch) ||
+        !touch_bss(biases[0] + second_bss_page, 0x8b37, first_touch, touch_gain, second_touch)) {
+        return fail("closed-pin BSS first touches");
+    }
+    sdk::print(expect_eager ? "D1_NATIVE_BSS mode=eager" : "D1_NATIVE_BSS mode=demand_zero");
+    sdk::print(" mapped_first="); sdk::decimal(mapped[0].anonymous - baseline.anonymous);
+    sdk::print(" mapped_second="); sdk::decimal(mapped[1].anonymous - baseline.anonymous);
+    sdk::print(" touched_first="); sdk::decimal(first_touch.anonymous - baseline.anonymous);
+    sdk::print(" touched_second="); sdk::decimal(second_touch.anonymous - baseline.anonymous);
+    sdk::print("\n");
+
+    if (!zeroed_bss(biases[0])) { return fail("complete zeroed BSS"); }
     if (!execute(biases[0]) || !execute(biases[1])) { return fail("execute"); }
     if (!release_with_full_fragments(images[0])) { return fail("large full-table release"); }
     const auto* second_image_data = reinterpret_cast<volatile const u64*>(biases[1] + relocated_data);

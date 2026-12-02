@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "8ef786a2003bdbd43be0eadf0ba38ae3e1578b6f461bb0798225b0df60e7ece0",
+    "guest_delegation.json": "e1973e958900c0449d1e1fd28c7fd77cd78a2e014a2faee51cfcdbc6606f7cd9",
+    "guest_delegation_guest_qemu.log.gz": "d2ca297cd431fef4ebdee2d6c34960b6252e70cf593cc0c8b244f0642847ed8f",
+    "guest_delegation_guest_serial.log.gz": "81317c6f6b15fcb7cdd7fdeb70b640cc61da4b0d477d3714774606956ba10e08",
+    "guest_profile.json": "aef4d24ad6140c5251ffa33bbb82293c7a8914898f365be9d22c31f99722e535",
+    "guest_profile_guest_qemu.log.gz": "001761cf79841e105adfe873cf35f62bcb1cec718d79b1ecb355b5933fb78c82",
+    "guest_profile_guest_serial.log.gz": "d49562576eca36c8e3ce170978b729ec5b9e55abf5a4985353982077c494befe"
+  }
+}

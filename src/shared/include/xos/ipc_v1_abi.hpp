@@ -9,6 +9,7 @@ inline constexpr u64 sys_ipc_v1 = 88;
 inline constexpr u32 ipc_v1_version = 1;
 inline constexpr u32 ipc_v1_max_message_bytes = 256;
 inline constexpr u32 ipc_v1_max_handles_per_process = 8;
+inline constexpr u32 ipc_v1_extended_handles_per_process = 16;
 inline constexpr u32 ipc_v1_max_endpoints_system = 32;
 inline constexpr u32 ipc_v1_max_pending_calls = 32;
 inline constexpr u32 ipc_v1_max_queue_per_endpoint = 8;
@@ -51,7 +52,8 @@ enum class ipc_v1_action : u64 {
     handle_release = 26,
     resource_snapshot = 27,
     pager_supply = 28,
-    pager_supply_grant = 29
+    pager_supply_grant = 29,
+    handle_profile = 30
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -248,6 +250,13 @@ struct ipc_v1_feature_query {
     u64 reserved;
 };
 
+// Input-only, per-image monotonic selection. The default is eight handles.
+struct ipc_v1_handle_profile {
+    ipc_v1_header header;
+    u32 limit, reserved32;
+    u64 reserved;
+};
+
 struct ipc_v1_endpoint_create {
     ipc_v1_header header;
     u32 rights;
@@ -340,6 +349,7 @@ static_assert(__builtin_offsetof(ipc_v1_handle_release, object_kind) == 24);
 static_assert(sizeof(ipc_v1_grant_create) == 72 && sizeof(ipc_v1_grant_map) == 72);
 static_assert(sizeof(ipc_v1_grant_unmap) == 48);
 static_assert(sizeof(ipc_v1_feature_query) == 72);
+static_assert(sizeof(ipc_v1_handle_profile) == 32);
 static_assert(sizeof(ipc_v1_endpoint_create) == 48);
 static_assert(sizeof(ipc_v1_endpoint_delegate) == 72);
 static_assert(sizeof(ipc_v1_endpoint_close) == 40);

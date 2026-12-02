@@ -187,10 +187,10 @@ F23 沿用 sys67 已登记 pager map 和 sys88 action4。每个具有在线绑�
 
 ## F23 IPC handle profile 认领
 
-F23 IPC handle 线认领 sys88 action **30** `handle_profile`，状态 **claimed**；
-此登记不表示内核、SDK、服务或客体验收已完成。该操作使用独立 32 字节请求，
+F23 IPC handle 线分配 sys88 action **30** `handle_profile`，状态 **allocated**；
+客体验收状态见专项工作记录。该操作使用独立 32 字节请求，
 依次为 IPC v1 header（16 字节）、u32 limit、u32 reserved0、u64 reserved1；
-所有保留字段和 arg3 必须为零。只选择当前进程映像的 IPC v1 handle 准入上限；
+请求地址须 8 字节对齐，所有保留字段和 arg3 必须为零。只选择当前进程映像的 IPC v1 handle 准入上限；
 默认 8，可显式单调提升到 16，重复选择当前额度幂等，不支持降额。查询是只读的，
 `query_features.max_handles_per_process` 始终报告当前映像的实际限额。未选择的旧
 应用保持 8；已显式选择扩容的进程若调用旧版 SDK 查询包装器，旧包装器会因其

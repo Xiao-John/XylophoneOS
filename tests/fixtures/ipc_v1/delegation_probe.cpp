@@ -211,6 +211,78 @@ i64 fork_child() {
     require(!cloned, "fork-files-clone", cloned);
     require(!sdk::syscall(sys_process_fork_commit, static_cast<u64>(child)), "fork-commit"); return child;
 }
+void require_profile(u32 capacity) {
+    ipc_v1_feature_query query{};
+    require(!ipc_v1::query_features(query) && query.max_handles_per_process == capacity, "handle-profile-query");
+}
+u64 profile_worker(void*) { require_profile(16); return 41; }
+int profile_exec_before(const char* image, u64 parent, const char* nonce) {
+    require_profile(8);
+    require(!ipc_v1::configure_handle_profile(16), "exec-profile-enable");
+    failed_exec(image, 0); require_profile(16);
+    replace(image, "profile_exec_after", parent, nonce, 0);
+}
+int profile_exec_after() {
+    require_profile(8);
+    sdk::print("IPC_HANDLE_PROFILE_EXEC_PASS\n");
+    return 0;
+}
+int profile_pressure_client(u64 parent, const char* nonce) {
+    auto control = connect(parent);
+    u64 handle = 0, length = 0;
+    require(ipc_v1::grant_create(0, 4096, 15, handle, length) ==
+            static_cast<i64>(ipc_v1_error::resources) && !handle && !length, "global-grant-full");
+    send(control, 71, nonce); receive(control, 72, nonce);
+    require(!ipc_v1::grant_create(0, 4096, 15, handle, length) && handle && length == 4096,
+            "global-grant-recovered");
+    require(!ipc_v1::grant_close(handle), "global-grant-child-clean");
+    send(control, 73, nonce); receive(control, 74, nonce); close(control); return 0;
+}
+void profile_global_grant_pressure(const char* image, const char* nonce) {
+    u64 handles[16]{}, count = 0;
+    while (count < 16) {
+        u64 handle = 0, length = 0;
+        const auto status = ipc_v1::grant_create(0, 4096, 15, handle, length);
+        if (status == static_cast<i64>(ipc_v1_error::resources)) {
+            require(!handle && !length, "global-grant-failure-atomic"); break;
+        }
+        require(!status && handle && length == 4096, "global-grant-fill", status);
+        handles[count++] = handle;
+    }
+    // Only call this a full global pool after this process itself owns all
+    // 16 grant objects. A prior resource failure may have another cause.
+    require(count == ipc_v1_max_grants_system, "global-grant-really-full", count);
+    const auto child = spawn(image, "profile_pressure_client", nonce); auto control = accept(child);
+    receive(control, 71, nonce); require(!ipc_v1::grant_close(handles[--count]), "global-grant-return");
+    send(control, 72, nonce); receive(control, 73, nonce); send(control, 74, nonce);
+    waited(child); close(control);
+    while (count) require(!ipc_v1::grant_close(handles[--count]), "global-grant-clean");
+}
+void handle_profile_cases(const char* image, const char* nonce) {
+    require_profile(8);
+    u64 handles[16]{};
+    for (u32 i = 0; i < 8; ++i) handles[i] = create(kinds[i % 4]);
+    u64 extra = 1;
+    require(ipc_v1::endpoint_create(1, extra) == static_cast<i64>(ipc_v1_error::resources) && !extra,
+            "profile-default-full");
+    require(!ipc_v1::configure_handle_profile(16), "profile-enable"); require_profile(16);
+    for (u32 i = 8; i < 16; ++i) handles[i] = create(kinds[i % 4]);
+    require(ipc_v1::endpoint_create(1, extra) == static_cast<i64>(ipc_v1_error::resources) && !extra,
+            "profile-extended-full");
+    require(ipc_v1::configure_handle_profile(8) == static_cast<i64>(ipc_v1_error::invalid_argument),
+            "profile-no-shrink");
+    for (u32 i = 0; i < 16; ++i) require(!revoke(kinds[i % 4], handles[i]), "profile-clean");
+    const auto child = fork_child(); require(child >= 0, "profile-fork", child);
+    if (!child) { require_profile(8); sdk::exit(0); }
+    waited(static_cast<u64>(child)); require_profile(16);
+    u64 worker = 0, result = 0;
+    require(!thread::create(worker, profile_worker, nullptr) && !thread::join(worker, result) && result == 41,
+            "profile-thread-sharing");
+    const auto exec_child = spawn(image, "profile_exec_before", nonce); waited(exec_child);
+    profile_global_grant_pressure(image, nonce);
+    require_profile(16);
+    sdk::print("IPC_HANDLE_PROFILE_PASS mixed_quota fork_default thread_shared exec_reset global_grants\n");
+}
 struct worker_input { u64 source_pid, source_handle; };
 u64 forgotten_permission(void* opaque) {
     const auto& input = *static_cast<worker_input*>(opaque);
@@ -256,9 +328,12 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
         if (sdk::equal(args[1], "receiver_before")) return receiver_before(args[0], parent, nonce);
         if (sdk::equal(args[1], "issuer_before")) return issuer_before(args[0], parent, nonce);
         if (sdk::equal(args[1], "issuer")) return issuer(parent, nonce);
+        if (sdk::equal(args[1], "profile_exec_before")) return profile_exec_before(args[0], parent, nonce);
+        if (sdk::equal(args[1], "profile_pressure_client")) return profile_pressure_client(parent, nonce);
         require(startup->argc == 5, "after-arguments");
         if (sdk::equal(args[1], "receiver_after")) return receiver_after(parent, nonce, number(args[4]));
         if (sdk::equal(args[1], "issuer_after")) return issuer_after(parent, nonce, number(args[4]));
+        if (sdk::equal(args[1], "profile_exec_after")) return profile_exec_after();
         fail("child-mode");
     }
     require(startup->argc == 3 && sdk::length(args[2]) == 32, "arguments");
@@ -267,6 +342,7 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     else if (sdk::equal(args[1], "exec")) exec_cases(args[0], args[2]);
     else if (sdk::equal(args[1], "exit")) owner_exit(args[0], args[2]);
     else if (sdk::equal(args[1], "recover")) recovery(args[0], args[2]);
+    else if (sdk::equal(args[1], "profile")) handle_profile_cases(args[0], args[2]);
     else fail("mode");
     require(!sdk::ipc_name_unpublish(parent_name), "unpublish"); return 0;
 }

@@ -8,9 +8,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 
-from dynamic_artifacts import INTERPRETER, digest, generation_record, write_note
+from dynamic_artifacts import INTERPRETER, digest, elf_metadata, generation_record, write_note
 from glibc_g1_probe import clean_build_environment, tool_identity
 from xypm_sdk_profile import inspect_sdk, relative_file, metadata_snapshot, sdk_snapshot
 
@@ -32,6 +33,70 @@ def inspect_native_sdk(path):
             'target': metadata['target'], 'abi': metadata['abi']}
 
 
+def file_page_policy(main, helper, output):
+    """Bind one intentional, immutable ELF data section to the approved bootstrap."""
+    data = main.read_bytes()
+    metadata = elf_metadata(main)
+    section_table = struct.unpack_from('<Q', data, 40)[0]
+    entry_size, count, names_index = struct.unpack_from('<HHH', data, 58)
+    if (entry_size != 64 or not 0 < names_index < count or not section_table
+            or section_table + entry_size * count > len(data)):
+        raise ValueError('file-paged main has invalid ELF section headers')
+    sections = [struct.unpack_from('<IIQQQQIIQQ', data, section_table + i * entry_size)
+                for i in range(count)]
+    names = sections[names_index]
+    if names[1] != 3 or names[4] + names[5] > len(data):
+        raise ValueError('file-paged main has an invalid ELF section name table')
+    strings = data[names[4]:names[4] + names[5]]
+    named = [item for item in sections
+             if item[0] < len(strings) and strings[item[0]:].split(b'\0', 1)[0] == b'.xos_cold_file_data']
+    if len(named) != 1 or named[0][1] != 1 or named[0][2] != 2:
+        raise ValueError('file-paged main needs one allocated read-only .xos_cold_file_data section')
+    section = named[0]
+    begin, end = (section[3] + 4095) & -4096, (section[3] + section[5]) & -4096
+    if section[4] + section[5] > len(data) or end <= begin:
+        raise ValueError('file-paged main data contains no complete file page')
+    owners = [item for item in metadata['programs']
+              if item[0] == 1 and item[1] == 4 and item[3] <= section[3]
+              and section[3] - item[3] == section[4] - item[2]
+              and section[3] + section[5] <= item[3] + item[5] <= item[3] + item[6]]
+    if len(owners) != 1:
+        raise ValueError('file-paged main data must belong to exactly one pure read-only LOAD')
+    load = owners[0]
+    begin = max(begin, (load[3] & -4096) + 4096)
+    end = min(end, (load[3] + load[5] - 1) & -4096)
+    if end <= begin:
+        raise ValueError('file-paged main data has no LOAD interior after keeping both boundaries eager')
+    if any(item != section and item[2] & 2 and item[5] and item[3] < end and begin < item[3] + item[5]
+           for item in sections):
+        raise ValueError('another allocated ELF section overlaps the selected file pages')
+    if any(item[0] != 1 and item[6] and item[3] < end and begin < item[3] + item[6]
+           for item in metadata['programs']):
+        raise ValueError('ELF program metadata overlaps the selected file pages')
+    file_offset = load[2] + begin - load[3]
+    if file_offset % 4096:
+        raise ValueError('selected file page offset is unaligned')
+    helper_bytes = helper.stat().st_size
+    if not 64 <= helper_bytes <= 16 * 1024 * 1024:
+        raise ValueError('file-page provider size is outside the native image bound')
+    helper_sha = digest(helper)
+    main_sha = digest(main)
+    if main_sha != metadata['sha256'] or hashlib.sha256(data).hexdigest() != main_sha:
+        raise ValueError('main ELF changed while selecting its file pages')
+
+    def bytes_literal(value):
+        return ','.join(str(b) for b in bytes.fromhex(value))
+
+    (output / 'file_paged_main_policy.hpp').write_text(
+        f'constexpr xos::glibc_d1::file_slice d1_paged_main_slice'
+        f'{{{begin}ULL,{file_offset}ULL,{end - begin}ULL}};\n'
+        f'constexpr xos::u8 d1_paged_main_digest[32] = {{{bytes_literal(main_sha)}}};\n'
+        f'constexpr xos::execution::image_receipt d1_paged_main_helper'
+        f'{{{{{bytes_literal(helper_sha)}}},{helper_bytes}u}};\n')
+    return {'address': begin, 'offset': file_offset, 'bytes': end - begin,
+            'main_sha256': main_sha, 'helper_sha256': helper_sha, 'helper_bytes': helper_bytes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('sdk-build', 'native-sdk', 'runtime-build', 'source', 'output'):
@@ -46,6 +111,8 @@ def main():
     parser.add_argument('--library-source', type=Path)
     parser.add_argument('--online-library-spec', type=Path,
                         help='ordered approved online C libraries; requires the explicit online runtime')
+    parser.add_argument('--file-page-helper', type=Path,
+                        help='opt into a single-thread D1 main file slice using this verified native helper image')
     parser.add_argument('--cxx', action='store_true')
     args = parser.parse_args()
     if not re.fullmatch(r'[a-z][a-z0-9_]{0,31}', args.name):
@@ -56,6 +123,8 @@ def main():
         parser.error('the initial online-library builder accepts C libraries')
     if args.unwinder_build and args.gcc_shared_build:
         parser.error('select either the full GCC composition or the unwinder-only composition')
+    if args.file_page_helper and (args.cxx or args.online_library_spec or args.unwinder_build):
+        parser.error('file-paged main requires a single-thread C startup composition')
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         parser.error('output must be a new directory')
@@ -246,9 +315,18 @@ def main():
             gnu / 'csu/Scrt1.o', gnu / 'csu/crti.o', *crt_begin, output / 'main_identity.o',
             output / 'main.o', *app_libraries, payload / 'libc.so.0.1', *crt_end, gnu / 'csu/crtn.o'])
         bootstrap = payload / 'bootstrap'
+        file_page_flags = []
+        if args.file_page_helper:
+            helper = args.file_page_helper.resolve(strict=True)
+            file_page_info = file_page_policy(main_image, helper, output)
+            inputs[str(helper)] = file_page_info['helper_sha256']
+            policy_header = output / 'file_paged_main_policy.hpp'
+            inputs[str(policy_header)] = digest(policy_header)
+            report['file_paged_main'] = file_page_info
+            file_page_flags = ['-DXOS_D1_FILE_PAGED_MAIN=1', '-I', output]
         run('compile-bootstrap', [cxx, *flags, '-nostdinc++', '-std=gnu++20', '-ffreestanding', '-fno-pie',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-I', native / 'include',
-            '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
+            *file_page_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
         linker = (sysroot / 'user.ld').read_text()
         if linker.count('    tls PT_TLS FLAGS(4);') != 1 or linker.count('    .xos.exec :') != 1:
             raise ValueError('native bootstrap linker script anchor changed')

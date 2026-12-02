@@ -141,6 +141,15 @@ The VMA update publishes only when page work finishes. PROT_NONE preserves the
 committed bit and backing reference of hidden pages; decommit clears both and
 retains reservation ownership.
 
+Decommit and unmap keep their progress cursor in the already allocated process
+record and can release pages at zero free physical pages. Preparation validates
+the range, pins and fragment capacity, and counts the leaf mappings. Unmap
+skips empty page-table branches and retains its 4096-mapped-page limit, including
+hidden backing. Publication rescans the validated range in bounded batches and
+updates only the affected live anonymous intervals after removing the leaves.
+Each process has its own cursor, so concurrent releases can take turns through
+the existing continuation scheduler.
+
 A continuation publishes **only its anonymous records**, merging them with live
 nonanonymous owners. Another process may forcibly revoke a device while this
 process yields; the eventual anonymous publication must not restore those

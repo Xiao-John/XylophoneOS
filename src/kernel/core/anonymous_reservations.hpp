@@ -82,6 +82,9 @@ public:
     i64 unmap(u64 begin,u64 length) {
         return interval(begin,length)?areas_.erase(begin,length,vma::kind::anonymous):invalid;
     }
+    i64 check_decommit(u64 begin, u64 length) const {
+        return interval(begin,length) ? areas_.check_change(begin,length,vma::kind::anonymous,0,0,false) : invalid;
+    }
     i64 stage_pages(u64 begin,u64 length,u32 operation,u32 protection) {
         if(!interval(begin,length))return invalid;
         if(operation==5)return unmap(begin,length);

@@ -89,6 +89,12 @@ struct ipc_v1_delegation_permission {
     u64 received_handle;
 };
 
+struct vm2_release_transaction {
+    u64 begin, end, cursor;
+    u32 operation, remaining_pages;
+    bool trace;
+};
+
 struct process_record {
 #if XOS_COW1_PROBE
     bool cow1_probe_enabled;
@@ -161,6 +167,7 @@ struct process_record {
     // temporary kernel stack, but no completion, file session, or pipe routes.
     bool replacement_pending;
     vm_continuation continuation;
+    vm2_release_transaction vm_release;
     process_outcome deferred_outcome;
     i64 deferred_code;
     u64 deferred_vector, deferred_address, deferred_instruction;
@@ -2174,12 +2181,11 @@ bool pinned_range(process_record* process, u64 begin, u64 end) {
 // is frozen by vm_continuation while these records are live.
 struct vm2_page_transaction {
     process_record* owner;
-    u64 address, end, scan;
+    u64 address, end;
     u32 operation, protection, pages, cursor, prepared, staged_count;
     bool allocation_pass, rollback_started, trace, staging_reported, publish_reported;
     i64 fail_page, fail_table;
     u64 staged[anonymous_vm::max_page_batch];
-    u64 committed[anonymous_vm::max_page_batch];
     anonymous_vm::reservations regions;
 };
 object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
@@ -2223,23 +2229,6 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
     auto& tx=*static_cast<vm2_page_transaction*>(opaque);
     auto& owner=*tx.owner;
     const auto requested=static_cast<vm_page_protection>(tx.protection);
-    if (phase==vm_phase::preparing && tx.operation==5) {
-        while (budget-- && tx.scan<tx.end) {
-            const u64 address=tx.scan; bool found=false;
-            if (vm_scan_page_in(owner.cr3,&tx.scan,tx.end,&found)!=memory_result::none) {
-                result=anonymous_vm::invalid; return vm_step::failed;
-            }
-            if (found) {
-                if (tx.staged_count==anonymous_vm::max_page_batch) {
-                    result=vm2_pressure(owner,tx.operation,"transaction_limit",memory_status().free_pages);
-                    return vm_step::failed;
-                }
-                tx.committed[tx.staged_count++]=address;
-            }
-        }
-        if (tx.scan==tx.end) { tx.cursor=0; return vm_step::prepared; }
-        return vm_step::again;
-    }
     if (phase==vm_phase::preparing) {
         // Check all existing pages and pins before allocating, preserving error precedence.
         while (budget-- && tx.cursor<tx.pages) {
@@ -2255,14 +2244,13 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
                 if (tx.operation==2 && exists && old!=requested) {
                     result=anonymous_vm::invalid; return vm_step::failed;
                 }
-                if (exists && (tx.operation==4 || (tx.operation==3 &&
-                    (static_cast<u32>(old) & ~tx.protection))) &&
+                if (exists && tx.operation==3 && (static_cast<u32>(old) & ~tx.protection) &&
                     pinned_range(&owner,address,address+page_size)) {
                     result=-5; return vm_step::failed;
                 }
             } else {
                 tx.staged[index]=0;
-                if (!exists && (tx.operation==2 || (tx.operation==3 && tx.protection!=0))) {
+                if (!exists && tx.protection!=0) {
                     u64 domain=0;
                     const char* cause=nullptr;
                     if (owner.user_pages>=process_max_pages || tx.staged_count>=process_max_pages-owner.user_pages) {
@@ -2338,34 +2326,115 @@ vm_step vm2_page_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
         if (tx.trace && !tx.publish_reported) {
             format::text("[vm2-pages] publishing\r\n"); tx.publish_reported=true;
         }
-        const u32 count=tx.operation==5 ? tx.staged_count : tx.pages;
-        while (budget-- && tx.cursor<count) {
+        while (budget-- && tx.cursor<tx.pages) {
             const u32 index=tx.cursor++;
-            const u64 address=tx.operation==5 ? tx.committed[index] : tx.address+u64{index}*page_size;
+            const u64 address=tx.address+u64{index}*page_size;
             u64 physical=0; vm_page_protection old{};
             const auto lookup=vm_lookup_page_in(owner.cr3,address,&physical,&old);
-            if (tx.operation!=5 && tx.staged[index]) {
+            if (tx.staged[index]) {
                 if (lookup!=memory_result::not_mapped || vm_install_page_in(owner.cr3,address,tx.staged[index],requested)!=memory_result::none) halt();
                 tx.staged[index]=0; ++owner.user_pages;
                 if (!owner.budget_reserved_pages) halt();
                 --owner.budget_reserved_pages;
             } else if (lookup==memory_result::none) {
-                if (tx.operation==4 || tx.operation==5) {
-                    if (vm_remove_page_in(owner.cr3,address,&physical)!=memory_result::none ||
-                        release_user_page(physical)!=memory_result::none || !owner.user_pages) halt();
-                    --owner.user_pages;
-                } else if (tx.operation==3 && old!=requested) {
-                    if (vm_protect_page_in(owner.cr3,address,requested)!=memory_result::none) halt();
-                }
-            } else if (lookup!=memory_result::not_mapped || tx.operation==5) halt();
+                if (tx.operation==3 && old!=requested &&
+                    vm_protect_page_in(owner.cr3,address,requested)!=memory_result::none) halt();
+            } else if (lookup!=memory_result::not_mapped) halt();
         }
-        if (tx.cursor==count) {
+        if (tx.cursor==tx.pages) {
             if (vm1_probe_regions[slot_index(tasks, &owner)].publish_anonymous(tx.regions)) halt();
             result=0; return vm_step::finished;
         }
         return vm_step::again;
     }
     halt();
+}
+
+memory_result vm2_release_scan(u64 space, vm2_release_transaction& tx, bool& found) {
+    if (tx.operation == static_cast<u32>(vm_operation::unmap))
+        return vm_scan_page_in(space, &tx.cursor, tx.end, &found);
+
+    u64 physical = 0;
+    vm_page_protection protection{};
+    const auto lookup = vm_lookup_page_in(space, tx.cursor, &physical, &protection);
+    tx.cursor += page_size;
+    found = lookup == memory_result::none;
+    return lookup == memory_result::not_mapped ? memory_result::none : lookup;
+}
+
+vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
+    auto& owner = *static_cast<process_record*>(opaque);
+    auto& tx = owner.vm_release;
+    const bool unmap = tx.operation == static_cast<u32>(vm_operation::unmap);
+    auto& regions = vm1_probe_regions[slot_index(tasks, &owner)];
+
+    if (phase == vm_phase::preparing) {
+        while (budget-- && tx.cursor < tx.end) {
+            const u64 address = tx.cursor;
+            bool found = false;
+            if (vm2_release_scan(owner.cr3, tx, found) != memory_result::none) {
+                result = anonymous_vm::invalid;
+                return vm_step::failed;
+            }
+            if (!found) continue;
+            if (!unmap && pinned_range(&owner, address, address + page_size)) {
+                result = vm_error_busy;
+                return vm_step::failed;
+            }
+            if (tx.remaining_pages == anonymous_vm::max_page_batch) {
+                result = vm2_pressure(owner, tx.operation, "transaction_limit", memory_status().free_pages);
+                return vm_step::failed;
+            }
+            ++tx.remaining_pages;
+        }
+        if (tx.cursor < tx.end) return vm_step::again;
+        if (!unmap) {
+            result = regions.check_decommit(tx.begin, tx.end - tx.begin);
+            if (result) {
+                if (result == anonymous_vm::resources)
+                    vm2_pressure(owner, tx.operation, "regions", memory_status().free_pages);
+                return vm_step::failed;
+            }
+        }
+        tx.cursor = tx.begin;
+        return vm_step::prepared;
+    }
+
+    if (phase == vm_phase::rolling_back) {
+        // Preparation only walks existing leaves and checks VMA capacity.
+        result = 0;
+        return vm_step::finished;
+    }
+
+    if (phase != vm_phase::publishing) halt();
+    if (tx.trace) {
+        format::text("[vm2-pages] publishing\r\n");
+        tx.trace = false;
+    }
+    // The owner cannot run another syscall while the continuation is active.
+    // Removing a leaf may prune an empty table, so rescan by virtual address.
+    while (budget-- && tx.remaining_pages && tx.cursor < tx.end) {
+        const u64 address = tx.cursor;
+        bool found = false;
+        if (vm2_release_scan(owner.cr3, tx, found) != memory_result::none) halt();
+        if (!found) continue;
+        u64 physical = 0;
+        if (vm_remove_page_in(owner.cr3, address, &physical) != memory_result::none ||
+            release_user_page(physical) != memory_result::none || !owner.user_pages) halt();
+        --owner.user_pages;
+        --tx.remaining_pages;
+    }
+    if (tx.remaining_pages) {
+        if (tx.cursor == tx.end) halt();
+        return vm_step::again;
+    }
+
+    // Revocation and thread reaping may have removed unrelated VMAs between
+    // steps. Apply the preflighted change to the live anonymous intervals.
+    const u64 length = tx.end - tx.begin;
+    if (regions.stage_pages(tx.begin, length, tx.operation, 0)) halt();
+    result = 0;
+    return vm_step::finished;
 }
 
 void release_thread_range(thread_record& thread, u64 begin, u64 end) {
@@ -6871,26 +6940,34 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (request.operation!=5 && request.length/page_size>anonymous_vm::max_page_batch) {
                 result=vm2_pressure(*current,request.operation,"transaction_limit",memory_status().free_pages); break;
             }
+            if (request.operation >= static_cast<u32>(vm_operation::decommit)) {
+                current->vm_release = {request.address, request.address + request.length, request.address,
+                                       request.operation, 0, vm2_failures[slot].trace};
+                vm2_failures[slot] = vm2_failure_injection{};
+                if (request.operation == static_cast<u32>(vm_operation::unmap) &&
+                    !regions.can_unmap(request.address, request.length)) {
+                    result = vm2_pressure(*current, request.operation, "regions", memory_status().free_pages);
+                    break;
+                }
+                if (!begin_vm_continuation(*current, *current_thread, current, vm2_release_step)) {
+                    result = anonymous_vm::closing;
+                    break;
+                }
+                frame->rax = 0;
+                return schedule(frame);
+            }
             if (!vm2_page_transactions.ensure(slot)) {
                 result=vm2_pressure(*current,request.operation,"workspace",memory_status().free_pages); break;
             }
             auto& tx=vm2_page_transactions[slot];
-            tx.owner=current; tx.address=request.address; tx.end=request.address+request.length; tx.scan=tx.address;
+            tx.owner=current; tx.address=request.address; tx.end=request.address+request.length;
             tx.operation=request.operation; tx.protection=request.protection;
-            tx.pages=request.operation==5 ? 0 : static_cast<u32>(request.length/page_size);
+            tx.pages=static_cast<u32>(request.length/page_size);
             tx.cursor=0; tx.prepared=0; tx.staged_count=0; tx.allocation_pass=false; tx.rollback_started=false;
             tx.fail_page=vm2_failures[slot].page; tx.fail_table=vm2_failures[slot].table;
             tx.trace=vm2_failures[slot].trace; tx.staging_reported=false; tx.publish_reported=false;
             vm2_failures[slot]=vm2_failure_injection{};
             tx.regions=regions;
-            if (request.operation==5) {
-                result=tx.regions.unmap(request.address,request.length);
-                if (result) {
-                    if (result==anonymous_vm::resources)
-                        vm2_pressure(*current,request.operation,"regions",memory_status().free_pages);
-                    break;
-                }
-            }
             if (!begin_vm_continuation(*current,*current_thread,&tx,vm2_page_step)) { result=anonymous_vm::closing; break; }
             frame->rax=0; return schedule(frame);
         }

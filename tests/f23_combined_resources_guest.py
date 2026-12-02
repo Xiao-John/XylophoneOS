@@ -118,6 +118,7 @@ def run(guest, report, port, nonce):
     with_files = capture(guest, report, 'files_held')
     require_delta(network_sample, with_files, 'files', 'handles', 288)
     require_delta(network_sample, with_files, 'files', 'descriptions', 288)
+    require(with_files['files']['pools']['objects']['capacity'] == 512, 'Files object profile mismatch')
     require(with_files['files']['pinned'] == network_sample['files']['pinned'] + 1, 'Files pin mismatch')
     report['checks'].append({'stage': 'files_admission', 'session_handles': 288,
                              'normal_handles': 287, 'pins': 1, 'extra_open': 'full', 'outputs_preserved': True})
@@ -217,6 +218,7 @@ def main():
         manifest = bind_system(system, args.system_source.resolve())
         require('net_lwip_inputs.json' in manifest['artifacts'], 'system lacks locked lwIP')
         require(manifest['resource_capacity']['file_handles_per_session'] == 288, 'system needs Files 288 profile')
+        require(manifest['resource_capacity']['file_objects_system'] == 512, 'system needs Files 512 object profile')
         inputs = {name: sha(ROOT / name) for name in SOURCES}
         elf, compiler_hash = build_fixture(system, output)
         report['inputs'] = {'sources': inputs, 'build_id': manifest['build_id'],

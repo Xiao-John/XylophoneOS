@@ -9,7 +9,7 @@ namespace { unsigned char* window; u64 test_limit = max_managed_phys; }
 namespace xos {
 u64 supported_physical_address_limit() { return test_limit; }
 void* physical_pointer(u64 address) { assert(address < test_limit); return window + address; }
-u64 physical_address(const void* pointer) { return static_cast<const unsigned char*>(pointer) - window; }
+u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - window); }
 }
 static boot_info info() {
     boot_info b{}; b.reserved_low_end=0x100000; b.kernel_start=0x100000; b.kernel_end=0x180000;
@@ -73,6 +73,60 @@ int main() {
     assert(memory_status().free_pages==before.free_pages);
     assert(allocate_kernel_pages(2,&block)==memory_result::none && block>=1ull<<32);
     assert(release_kernel_pages(block,2)==memory_result::none);
+    // The kernel and payload consume the two large banks. Four isolated
+    // pages remain, with no two-page run for the dense 4928-byte metadata.
+    constexpr u64 high_ram = dma32_physical_limit;
+    constexpr u64 payload_bytes = 4ull << 20;
+    constexpr u64 low_gap = 2ull << 20;
+    constexpr u64 high_gap = high_ram + payload_bytes + page_size;
+    constexpr u64 canary = 0x4d45544144415441ull;
+    auto write_page = [](u64 address, u64 value) {
+        *static_cast<u64*>(physical_pointer(address)) = value;
+    };
+    auto read_page = [](u64 address) {
+        return *static_cast<u64*>(physical_pointer(address));
+    };
+    b = info();
+    boot_payload_descriptor payload{};
+    payload.address = high_ram;
+    payload.size = payload_bytes;
+    b.reserved = reinterpret_cast<u64>(&payload);
+    write_page(b.kernel_start, canary);
+    write_page(high_ram, canary);
+    write_page(low_gap, canary);
+    std::vector<memory_region> fragments{
+        ram(high_gap + 4 * page_size, page_size), ram(low_gap, page_size),
+        ram(high_ram, payload_bytes), ram(high_gap, page_size),
+        ram(b.kernel_start, b.kernel_end - b.kernel_start),
+        ram(high_gap + 2 * page_size, page_size),
+    };
+    // Plan failure must not write an extent before discovering the shortfall.
+    auto insufficient = fragments;
+    insufficient.erase(insufficient.begin());
+    insufficient.erase(insufficient.begin() + 2);
+    insufficient.pop_back();
+    init(b, insufficient);
+    assert(memory_status().total_pages == 0 && memory_status().metadata_bytes == 0);
+    assert(allocate_page(&physical) == memory_result::out_of_memory);
+    assert(read_page(low_gap) == canary && read_page(b.kernel_start) == canary && read_page(high_ram) == canary);
+    init(b, fragments);
+    before = memory_status();
+    assert(before.total_pages == 1156 && before.metadata_bytes == 2 * page_size);
+    assert(before.reserved_pages == 1154 && before.free_pages == 2 && !before.allocated_pages);
+    assert(read_page(b.kernel_start) == canary && read_page(high_ram) == canary);
+    assert(release_page(high_gap) == memory_result::invalid);
+    assert(release_page(high_gap + 2 * page_size) == memory_result::invalid);
+    assert(allocate_contiguous_user_pages(1, page_size, &block) == memory_result::none && block == low_gap);
+    assert(read_page(block) == 0 && user_page_references(block) == 1);
+    assert(allocate_user_page(&physical) == memory_result::none && physical == high_gap + 4 * page_size);
+    assert(read_page(physical) == 0 && user_page_references(physical) == 1);
+    assert(allocate_page(&physical) == memory_result::out_of_memory && physical == high_gap + 4 * page_size);
+    assert(retain_user_page(physical) == memory_result::none && user_page_references(physical) == 2);
+    assert(release_user_page(physical) == memory_result::none && release_user_page(physical) == memory_result::none);
+    assert(release_user_page(block) == memory_result::none);
+    assert(memory_status().reserved_pages == before.reserved_pages &&
+           memory_status().free_pages == before.free_pages && !user_pages_status().references);
+
     // CPU/profile clipping, overflowing/overlapping firmware input and metadata
     // exhaustion fail closed without publishing allocatable pages.
     test_limit=1ull<<32; init(info(),{ram(0,4ull<<20),ram(1ull<<32,4ull<<20)});
@@ -83,5 +137,5 @@ int main() {
     b=info();b.kernel_end=0x101000;init(b,{ram(0x100000,page_size)});
     assert(!memory_status().free_pages);
     munmap(window,max_managed_phys);
-    std::puts("PASS physical RAM: sparse high banks, holes, metadata, references, DMA32, rollback, limits");
+    std::puts("PASS physical RAM: sparse high banks, holes, fragmented metadata, references, DMA32, rollback, limits");
 }

@@ -10,7 +10,7 @@ namespace {
 struct bank { u64 begin; u32 pages, index; };
 struct physical_range { u64 begin, end; };
 struct metadata_extent { u64 physical, bytes; };
-constexpr u32 metadata_extent_capacity = max_memory_regions + 2;
+constexpr u32 metadata_extent_capacity = max_memory_regions + 3;
 constexpr u64 used_bitmap = 0;
 metadata_extent metadata_extents[metadata_extent_capacity];
 u32 metadata_extent_count;
@@ -91,13 +91,14 @@ bool take_metadata_range(u64 begin, u64 end, u64& remaining, bool allow_split) {
     return true;
 }
 
-bool plan_metadata(const physical_range (&boot_ranges)[2], bool allow_split) {
-    metadata_extent_count = 0;
-    u64 remaining = metadata_bytes;
+bool plan_metadata(const physical_range (&boot_ranges)[2], physical_range search,
+                   bool allow_split, u64& remaining) {
     for (u32 i = 0; i < bank_count && remaining; ++i) {
         const auto& b = banks[i];
-        u64 cursor = b.begin;
-        const u64 end = b.begin + u64{b.pages} * page_size;
+        u64 cursor = b.begin > search.begin ? b.begin : search.begin;
+        const u64 bank_end = b.begin + u64{b.pages} * page_size;
+        const u64 end = bank_end < search.end ? bank_end : search.end;
+        if (cursor >= end) continue;
         for (const auto& range : boot_ranges) {
             if (range.begin >= range.end || range.end <= cursor) continue;
             if (range.begin >= end) break;
@@ -107,7 +108,7 @@ bool plan_metadata(const physical_range (&boot_ranges)[2], bool allow_split) {
         }
         if (!take_metadata_range(cursor, end, remaining, allow_split)) return false;
     }
-    return remaining == 0;
+    return true;
 }
 bool allocation_budget(u32 count) {
     return self_test_allocations < 0 || u64(self_test_allocations) >= count;
@@ -213,14 +214,22 @@ void memory_init(const boot_info& info, const memory_region* regions) {
     const physical_range boot_ranges[2] = {
         payload_first ? payload : kernel, payload_first ? kernel : payload,
     };
-    // Preserve the previous one-extent choice where it fits. Two contiguous
-    // boot reservations can add at most two gaps to the original RAM banks.
-    if (!plan_metadata(boot_ranges, false) && !plan_metadata(boot_ranges, true)) {
-        bank_count = 0;
-        managed_pages = 0;
+    // Preserve the previous one-extent choice where it fits. The split plan
+    // prefers RAM above DMA32. Two boot reservations and the DMA32 boundary
+    // can split the original banks into at most three additional extents.
+    u64 remaining = metadata_bytes;
+    if (!plan_metadata(boot_ranges, {0, limit}, false, remaining) || remaining) {
+        const u64 low_limit = limit < dma32_physical_limit ? limit : dma32_physical_limit;
         metadata_extent_count = 0;
-        metadata_bytes = 0;
-        return;
+        remaining = metadata_bytes;
+        if (!plan_metadata(boot_ranges, {low_limit, limit}, true, remaining) ||
+            !plan_metadata(boot_ranges, {0, low_limit}, true, remaining) || remaining) {
+            bank_count = 0;
+            managed_pages = 0;
+            metadata_extent_count = 0;
+            metadata_bytes = 0;
+            return;
+        }
     }
     for (u32 i = 0; i < metadata_extent_count; ++i) {
         const auto& extent = metadata_extents[i];

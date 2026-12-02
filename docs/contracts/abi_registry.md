@@ -171,6 +171,10 @@ F22 扩大 operation 5 `unmap` 的一次释放范围，沿用现有请求、错�
 `maximum_page_batch` 仍为 commit、protect 与 decommit 的范围页数上限。
 unmap 按单进程页上限处理映射叶项，仍执行 grant、pin、所有权及片段预检。
 
+F22 预留 sys67 operation 7 `demand_zero`。64 字节 v1 请求以 address、length
+指定当前进程自身未提交的匿名保留区，protection 为 R 或 RW。其他字段沿用
+保留零值。成功返回 0，首次 CPU 访问和内核输出按实际驻留计费。实现和资格待验。
+
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
 的 Files mode 4 保持；generic 端点新增 sys85 mode 5 `receive_until` 与 mode 6

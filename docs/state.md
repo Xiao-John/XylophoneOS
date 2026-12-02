@@ -437,7 +437,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F22 按需填页 | 推进匿名按需清零，覆盖 CPU 首次访问、内核用户缓冲区、进程额度和回收。文件填页在已取得的内容 pin 上接续。 |
+| F22 按需填页 | sys67 op7 匿名按需清零。主协调负责 VMA、故障、CPU 与调用边界（`tasks.cpp`、`vm_areas.hpp`、`anonymous_reservations.hpp`）；输出线负责 `user_copyout.hpp` 与宿主夹具；验证线负责新的 VM2 客体探针和驱动。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |

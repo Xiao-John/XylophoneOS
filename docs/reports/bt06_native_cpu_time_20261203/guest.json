@@ -1,0 +1,56 @@
+{
+  "status": "passed",
+  "scope": "ordinary native guest, single vCPU, TCG",
+  "inputs": {
+    "sources": {
+      "tests/fixtures/cpu_time_probe.cpp": "a581d3b488a0012691f637a84414656501583a17b3b41e8e0c34b3f882141c72",
+      "tests/cpu_time_guest.py": "442d150fdb72546b96e792c54b5c24c5ed26da633b20a0641999aeb667ac843d"
+    },
+    "build_id": "75bacd35940805e9",
+    "sdk_manifest_sha256": "c3864be46c91c7272670e3bdcb763817b910b0df8f7a28eadf2dee07f47089bb",
+    "system_manifest_sha256": "177503d902770e15e8735e802a9c31f75c474932afd1314d81148eb0d18974a3",
+    "compiler_sha256": "9e7bfa60f3bb71cb815130641221cda183be6738c9aeff1558730bb994b2babf",
+    "iso_sha256": "9ba03f614f1c6e3d93bd734c358c53d84b78f4c8fb11e382994c6b7423705b8e",
+    "probe_sha256": "e5c2c51350fd3e37ab9ca0cebd7ffd95380cb34229fa998391b614a3eddc727a",
+    "qemu_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+  },
+  "checks": [
+    {
+      "name": "cpu_time_1",
+      "shell": "xsh",
+      "command": "exec-driver /bin/cpu_time.elf",
+      "status": "passed",
+      "output": "exec-driver /bin/cpu_time.elf\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x000000000042a000\r\n[loader] started pid=10 file=/bin/cpu_time.elf\n[process] event=wait_blocked parent=7 child=10\r\n[cpu-time] busy_user_ns=45314723 busy_system_ns=229916 resolution_ns=1\n[cpu-time] sleep_elapsed_ns=100000000 sleep_cpu_ns=3086831\n[process] event=fork_prepared pid=11 parent=10 depth=1 pages=100\r\n[process] event=fork_committed pid=11 parent=10\r\n[task] event=reclaimed pid=11 pages=13\r\n[cpu-time] waited_child_user_ns=44142461 waited_child_system_ns=441539\n[cpu-time] process_thread_sleep_wait_times_clock=PASS\n[task] event=reclaimed pid=10 pages=107\r\n[wait] pid=10 kind=exited code=0\nxsh> ",
+      "exit_code": 0,
+      "resources_before": [
+        129548,
+        2,
+        0
+      ],
+      "resources_after": [
+        129548,
+        2,
+        0
+      ]
+    },
+    {
+      "name": "cpu_time_2",
+      "shell": "xsh",
+      "command": "exec-driver /bin/cpu_time.elf",
+      "status": "passed",
+      "output": "exec-driver /bin/cpu_time.elf\n[process] event=started pid=12 parent=7\r\n[process] pid=12 address_space=0x000000000042a000\r\n[loader] started pid=12 file=/bin/cpu_time.elf\n[process] event=wait_blocked parent=7 child=12\r\n[cpu-time] busy_user_ns=42938500 busy_system_ns=103682 resolution_ns=1\n[cpu-time] sleep_elapsed_ns=100000000 sleep_cpu_ns=2612049\n[process] event=fork_prepared pid=13 parent=12 depth=1 pages=100\r\n[process] event=fork_committed pid=13 parent=12\r\n[task] event=reclaimed pid=13 pages=13\r\n[cpu-time] waited_child_user_ns=42979629 waited_child_system_ns=119760\n[cpu-time] process_thread_sleep_wait_times_clock=PASS\n[task] event=reclaimed pid=12 pages=107\r\n[wait] pid=12 kind=exited code=0\nxsh> ",
+      "exit_code": 0,
+      "resources_before": [
+        129548,
+        2,
+        0
+      ],
+      "resources_after": [
+        129548,
+        2,
+        0
+      ]
+    }
+  ],
+  "qemu_version": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+}

@@ -84,7 +84,7 @@ F10–F18 消费者路线以及各模块的交付判据。
 | BT-03 | DOC/UX | **打包流程已补 `/bin`（2026-11-12）**；已发布旧镜像仍不含该目录。 | `scripts/package_release.py`、`scripts/release_smoke.py`；退出条件=在下次实际发行镜像运行新 release smoke。 |
 | BT-04 | UX | **公开用法已解释（2026-11-12）**：静态 CPython profile 的 `exec_prefix` 启动提示不等同于模块导入成功或失败；提示本身尚未消除。 | [Python 用法](usage/userland/python.md#启动时的-exec_prefix-提示) 说明安装路径、如何检查实际结果，以及真实导入错误的区别；重新配置和重建解释器仍可后续处理。 |
 | BT-05 | DOC/可发现性 | **下一次打包默认加入 xos-diag（2026-11-12）**：冻结 ELF 并验证 system manifest 后安装 `/usr/bin/xos-diag`；旧已发布镜像未变。 | freeze/package/smoke 与使用文档已同步；退出条件=完整构建并跑下一次发行验收，不能将源码改动冒充已发布。 |
-| BT-06 | 语义实现/客体未验 | **已实现真实 CPU 记账（2026-11-12）**：sys89 返回进程 user/system、当前线程和已等待子进程 CPU 时间；`_times`/`times`/`clock` 与 pthread CPU clock 接入。 | 真实记账/时间桥宿主回归通过；单 CPU TSC 校准及目标运行尚未验收，不能将旧发布二进制视为已更新。见 [6bd8c261](work_log/6bd8c261_vm_cow_runtime_cpu_accounting.md)。 |
+| BT-06 | 语义/单 vCPU 客体验收 | sys89 进程、当前线程和已等待子进程 CPU 时间，以及原生 `times()`、`clock()` 已在普通 BIOS/ATA 客体通过。 | 锁定 SDK 重建后，QEMU TCG 单 vCPU 连续两轮通过。pthread CPU clock 已有宿主桥接回归；实机精度和多核计时待验。见 [单 vCPU 客体验收](work_log/bt06_native_cpu_time_guest.md)。 |
 | BT-07 | 发行 | `v0.0.2-1103` 已发布的 SDK 资产早于 P0/P1 XYPm 修复；磁盘上的源码/新构建 SDK 与下载资产不一致。 | PR #85 / XYPm 调查；退出条件=重新打包 SDK、更新校验清单，或发后续 patch release。 |
 | BT-08 | UX/诊断 | `-ftime-report` 的 guest clock 曾输出约 516 年、百分比超过 100%；本次已修 `_times`，但既有发布编译器二进制不会因源码修复自动更新。 | `build/cpp_link_investigation/session.log`；退出条件=重建并发布编译器/SDK 后复测。 |
 

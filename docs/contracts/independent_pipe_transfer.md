@@ -93,5 +93,10 @@ known ungranted token. GNU probes cover routed compatibility, independent pipe
 aliases, shared flags, CLOEXEC, EOF before child exit, EPIPE, failed/successful
 same-PID exec, and the 32-FD / 8-object boundary through both shells on the
 then-current system. These historical tests do not qualify a newer build.
+The F23 guest runner includes a `stdio_replacement` case that observes all 16
+references in a building child. It checks that a seventeenth reference and a
+wrong-direction replacement fail while the original writer stays live. It then
+replaces stdout at capacity and checks EOF, object credits and the guest resource
+baseline after cleanup.
 Results are bound separately to the exact system, packaged SDK and programs;
 producer manifests are not rewritten as guest observations.

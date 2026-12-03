@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <xos/thread_abi.hpp>
 #include <xos/observation_abi.hpp>
@@ -11,8 +12,25 @@
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/object_table.hpp"
 #include "arch/x86_64/frame.hpp"
 
+namespace xos {
+void* physical_pointer(u64 physical) { return reinterpret_cast<void*>(physical); }
+u64 physical_address(const void* pointer) { return reinterpret_cast<u64>(pointer); }
+memory_result allocate_kernel_pages(u32 pages, u64* physical) {
+    const auto bytes = pages * page_size;
+    auto* data = std::aligned_alloc(page_size, bytes);
+    if (!data) return memory_result::out_of_memory;
+    std::memset(data, 0, bytes);
+    *physical = physical_address(data);
+    return memory_result::none;
+}
+memory_result release_kernel_pages(u64 physical, u32) {
+    std::free(physical_pointer(physical));
+    return memory_result::none;
+}
+}
 namespace xos::clock {
 u64 now = 100, step = 0;
 u64 monotonic_ns() { const auto value = now; now += step; return value; }
@@ -20,11 +38,11 @@ u64 monotonic_ns() { const auto value = now; now += step; return value; }
 namespace xos::arch {
 namespace {
 #include "observation_records.inc"
-process_record tasks[8];
-thread_record threads[thread_max_total];
+object_table<process_record, process_capacity> tasks;
+object_table<thread_record, system_thread_capacity> threads;
 endpoint_record endpoints[max_endpoints];
 ipc_name_record ipc_names[8];
-process_record* current = &tasks[0];
+process_record* current;
 u64 input_address, output_address;
 bool writable = true, deadline_during_copy = false;
 
@@ -46,9 +64,15 @@ using namespace observe_native;
 request query_for(query kind, u64 target = 0) {
     return {version, sizeof(request), kind, 0, target, 0, 0, 500};
 }
+void clear_tables() {
+    threads.collect([](const thread_record&) { return true; });
+    tasks.collect([](const process_record&) { return true; });
+}
 void reset() {
-    for (auto& task : tasks) task = {};
-    for (auto& thread : threads) thread = {};
+    clear_tables();
+    for (u32 i = 0; i < 4; ++i) assert(tasks.ensure(i));
+    for (u32 i = 0; i < 3; ++i) assert(threads.ensure(i));
+    current = tasks.get(0);
     for (auto& endpoint : endpoints) endpoint = {};
     for (auto& name : ipc_names) name = {};
     clock::now = 100; clock::step = 0;
@@ -128,6 +152,26 @@ void check_resources() {
     assert(observe_snapshot(req, out) == result::ok && out.pages == 9 && out.threads == 0);
     std::puts("PASS scoped resource accounting; pair counted once, unrelated owner excluded");
 }
+void check_sparse_tables() {
+    reset();
+    const auto child = tasks[1];
+    tasks.release(1);
+    const u32 child_slot = process_capacity - 1;
+    const u32 worker_slot = system_thread_capacity - 1;
+    assert(tasks.ensure(child_slot) && threads.ensure(worker_slot));
+    tasks[child_slot] = child;
+    threads[worker_slot].process = tasks.get(child_slot);
+    threads[worker_slot].state = thread_state::blocked;
+    snapshot out{};
+    const auto req = query_for(query::resources, child.pid);
+    assert(observe_snapshot(req, out) == result::ok);
+    assert(out.pid == child.pid && out.pages == child.user_pages && out.process_state == state::waiting);
+    assert(out.threads == 1 && out.blocked_threads == 1);
+    threads.release(worker_slot);
+    tasks.release(child_slot);
+    assert(observe_snapshot(req, out) == result::denied && zero(out));
+    std::puts("PASS sparse process/thread tables: upper slots observed, reaped child denied");
+}
 void check_service() {
     reset(); snapshot out{};
     auto req = query_for(query::service, 40);
@@ -191,6 +235,7 @@ void check_dispatch() {
 
 int main() {
     using namespace xos::arch;
-    check_scope(); check_identity(); check_resources(); check_service();
+    check_scope(); check_identity(); check_resources(); check_sparse_tables(); check_service();
     check_deadline_and_format(); check_dispatch();
+    clear_tables();
 }

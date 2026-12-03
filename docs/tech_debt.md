@@ -97,6 +97,6 @@ F10–F18 消费者路线以及各模块的交付判据。
 | FS-03 | 验证 | 近满 FAT16 介质生成器与 guest fixture 已实现，真实宿主介质验证保留一簇；客体满盘扩大/回滚未运行。回滚失败仍进入 recovery gate。 | `tests/fixtures/file_semantics/prepare_near_full.cpp` 与 `tests/file_identity_guest.py`；固定客体端到端通过后才能关闭验证欠账。 |
 | FS-04 | 语义实现/客体未验 | **已实现打开文件 rename/unlink 与延迟删除**：服务保留对象引用，原路径与已打开实例分离，最后引用关闭才回收 backing。 | 真实 FatFs identity/recovery 回归通过；不宣称任意 FAT 断电原子性。见 [file_identity](contracts/file_identity.md)。 |
 | FS-05 | 性能/客体未测 | 相对路径已交服务端按 cwd identity 解析，增加 wire v2 resolve_path，不再逐中间分量发 libc stat RPC。 | 源码与真实宿主链已覆盖；实际深路径延迟/缓存收益未测，不凭猜测新增缓存。 |
-| FS-07 | 性能 | `ftruncate`/写越界必须真实写零才能避免泄露旧簇；扩大到大文件时成本与新增长度线性，FAT 没有可安全使用的稀疏表示。 | `src/user/services/files.cpp` `zero_fill`；退出条件=确认大文件场景实际需要后，评估按簇清零或专用格式化路径。 |
+| FS-07 | 性能 | `ftruncate`/写越界仍真实写零。清零缓冲按块后端批量上限增至 4 KiB；512 KiB 加 17 字节的宿主扩展中，FatFs 写调用从 1025 次降到 129 次。 | [FS-07 工作记录](work_log/bfa507e1_fs07_batched_zero_fill.md)；已覆盖真实 FatFs 的写零及满盘回滚，实际客体耗时与后续按簇路径的必要性待评估。 |
 | FS-06 | 授权边界 | 句柄转移现在要求内核认证的 `parent_pid` 等于调用者；父进程仍可向自己的子进程注入并耗尽其 `max_open`，这是创建者权限内的行为，未引入显式接受令牌。 | `src/kernel/arch/x86_64/tasks.cpp` `sys_file_session`、`src/user/services/files.cpp` `op::transfer`；退出条件=需要更强隔离时引入目标接受/能力令牌。 |
 | FS-08 | 语义实现/客体未验 | **cwd 已绑定目录 identity**：rename 后相对路径跟随，删除重建不会切到新目录；被删 cwd 保留 detached 身份。spawn/fork/exec 继承与 nullable startup 编码已修。 | 实际 libc/loader 与文件服务回归通过；客体 inherited-cwd、dash 多层继承待运行。见 [file_identity](contracts/file_identity.md)。 |

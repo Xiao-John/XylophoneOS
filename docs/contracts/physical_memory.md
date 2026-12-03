@@ -74,6 +74,12 @@ accepts page-aligned physical placement bounds. Kernel metadata blocks use
 block, including user references, before freeing anything. Callers remain
 responsible for their own explicit object budgets and exact block ownership.
 
+Single-page search intersects the physical bounds with the managed RAM banks,
+then scans the resulting dense bitmap range by word. It keeps the existing
+allocation hint and wrap order within the requested interval. A range wholly
+inside a firmware hole is empty without a bitmap scan. The end bound remains
+exclusive even when a bitmap word also covers free pages outside the interval.
+
 User data references are separate from kernel/page-table allocation. Retaining a
 zero, reserved, freed, or overflowing reference fails. The final user release
 returns the page; a kernel release cannot bypass live user references. Pages are

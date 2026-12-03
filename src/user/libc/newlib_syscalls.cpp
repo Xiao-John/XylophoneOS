@@ -2155,18 +2155,23 @@ extern "C" char* realpath(const char* path, char* resolved) {
     bool trailing_slash = false;
     const int resolved_status = prepare_path(path, normalized, trailing_slash);
     if (resolved_status != 0) { errno = resolved_status; return nullptr; }
+    char absolute[max_path];
+    const xos::i64 canonical_status = file_client.resolve_path(normalized, absolute, sizeof(absolute));
+    if (canonical_status != 0) { errno = error_from_file(canonical_status); return nullptr; }
     u32 size = 0, attributes = 0;
-    const xos::i64 status = file_client.stat_info(normalized, size, attributes);
+    // resolve_path permits a missing final component. Check the exact absolute
+    // name to return, independently of any intervening change to the cwd.
+    const xos::i64 status = file_client.stat_info(absolute, size, attributes);
     if (status != 0) { errno = error_from_file(status); return nullptr; }
     const bool directory = (attributes & xos::file::stat_is_directory) != 0;
     if (trailing_slash && !directory) { errno = ENOTDIR; return nullptr; }
-    const size_t length = strlen(normalized);
+    const size_t length = strlen(absolute);
     char* output = resolved;
     if (output == nullptr) {
         output = static_cast<char*>(malloc(length + 1));
         if (output == nullptr) { errno = ENOMEM; return nullptr; }
     }
-    memcpy(output, normalized, length + 1);
+    memcpy(output, absolute, length + 1);
     return output;
 }
 

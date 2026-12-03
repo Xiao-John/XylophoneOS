@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <spawn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -207,6 +208,18 @@ int normal(const char* executable) {
     check(mkdir("/identity/parent", 0777) == 0 && current("/identity/moved"), "old cwd name reused without hijack");
     put("relative", "right");
     check(stat("/identity/moved/relative", &a) == 0 && stat("/identity/parent/relative", &b) < 0, "relative file stays in cwd object");
+    char canonical[256];
+    const bool caller_path = realpath(".././moved//relative", canonical) == canonical &&
+                             strcmp(canonical, "/identity/moved/relative") == 0;
+    char* allocated_path = realpath(".", nullptr);
+    const bool allocated_cwd = allocated_path != nullptr && strcmp(allocated_path, "/identity/moved") == 0;
+    free(allocated_path);
+    const bool trailing_file = realpath("relative/", canonical) == nullptr && errno == ENOTDIR;
+    const bool missing_entry = realpath("missing/../relative", canonical) == nullptr && errno == ENOENT &&
+                               realpath("missing", canonical) == nullptr && errno == ENOENT;
+    const bool canonical_ok = caller_path && allocated_cwd && trailing_file && missing_entry;
+    check(canonical_ok, "realpath follows renamed cwd and validates path components");
+    if (canonical_ok) { puts("FILE_IDENTITY_REALPATH_OK"); }
     DIR* stream = opendir(".");
     check(stream != nullptr, "open directory object");
     check(rename("/identity/moved", "/identity/final") == 0 && mkdir("/identity/moved", 0777) == 0,

@@ -5,10 +5,14 @@
 #include <sys/mman.h>
 #include <vector>
 using namespace xos;
-namespace { unsigned char* window; u64 test_limit = max_managed_phys; }
+namespace { unsigned char* window; u64 test_limit = max_managed_phys; u64 physical_accesses; }
 namespace xos {
 u64 supported_physical_address_limit() { return test_limit; }
-void* physical_pointer(u64 address) { assert(address < test_limit); return window + address; }
+void* physical_pointer(u64 address) {
+    assert(address < test_limit);
+    ++physical_accesses;
+    return window + address;
+}
 u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - window); }
 }
 static boot_info info() {
@@ -19,9 +23,52 @@ static void init(boot_info b, const std::vector<memory_region>& regions) {
     b.region_count=static_cast<u32>(regions.size()); memory_init(b,regions.data());
 }
 static memory_region ram(u64 begin,u64 bytes) { return {begin,bytes,memory_kind::usable,1}; }
+
+static void check_ranged_search() {
+    constexpr u64 high = dma32_physical_limit;
+    constexpr u32 occupied = 128;
+    constexpr u64 low_end = (4ull << 20) + 3 * page_size;
+    init(info(), {ram(0, low_end), ram(high, (occupied + 2) * page_size)});
+    const auto before = memory_status();
+    u64 page = 0;
+    assert(allocate_page_in_range(high + 5 * page_size, high + 70 * page_size, &page) == memory_result::none);
+    assert(page == high + 5 * page_size);
+    // The next hint is beyond this range. Wrap without choosing a page outside it.
+    assert(allocate_page_in_range(high + 3 * page_size, high + 5 * page_size, &page) == memory_result::none);
+    assert(page == high + 3 * page_size);
+    assert(release_page(page) == memory_result::none);
+    assert(release_page(high + 5 * page_size) == memory_result::none);
+
+    for (u32 i = 0; i < occupied; ++i) {
+        assert(allocate_page_in_range(high, high + occupied * page_size, &page) == memory_result::none);
+        assert(page >= high && page < high + occupied * page_size);
+    }
+    // Move the hint beyond the occupied range. Free pages on either side
+    // cannot satisfy the request, including in the same bitmap word.
+    assert(allocate_page_in_range(high + occupied * page_size, high + (occupied + 2) * page_size, &page)
+           == memory_result::none);
+    assert(page == high + occupied * page_size);
+    const u64 sentinel = page;
+    physical_accesses = 0;
+    assert(allocate_page_in_range(high, high + occupied * page_size, &page) == memory_result::out_of_memory);
+    const u64 full_range_reads = physical_accesses;
+    assert(page == sentinel && memory_status().allocated_pages == occupied + 1);
+    physical_accesses = 0;
+    assert(allocate_page_in_range(low_end, high, &page) == memory_result::out_of_memory);
+    const u64 hole_reads = physical_accesses;
+    assert(page == sentinel && memory_status().allocated_pages == occupied + 1);
+    std::fprintf(stderr, "Range search bitmap reads: occupied span=%llu, firmware hole=%llu\n",
+                 static_cast<unsigned long long>(full_range_reads), static_cast<unsigned long long>(hole_reads));
+    assert(full_range_reads <= 3 && hole_reads == 0);
+    for (u32 i = 0; i <= occupied; ++i)
+        assert(release_page(high + i * page_size) == memory_result::none);
+    assert(memory_status().free_pages == before.free_pages);
+}
+
 int main() {
     window=static_cast<unsigned char*>(mmap(nullptr,max_managed_phys,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0)); assert(window!=MAP_FAILED);
+    check_ranged_search();
     auto b=info();
     // A high bank consumes metadata for its pages, not the 4 GiB hole below it.
     init(b,{ram(0,4ull<<20), {4ull<<20,(1ull<<32)-(4ull<<20),memory_kind::reserved,1},

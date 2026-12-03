@@ -56,9 +56,18 @@ inline resource_observation collect_resource_observation(u64 observation_deadlin
 
     process_budget_snapshot budget{};
     const auto budget_result = query_process_budget(self_pid, budget);
+    const auto empty_budget = [](const process_budget_vector& counts) {
+        return !counts.processes && !counts.pages && !counts.threads &&
+            !counts.ipc_objects && !counts.names && !counts.pipes;
+    };
+    // An unbudgeted process still has attribution, but no aggregate domain.
+    const bool budget_domain_valid = budget.domain_id != 0
+        ? budget.owner_pid != 0 && budget.flags == process_budget_active
+        : budget.owner_pid == 0 && budget.flags == 0 &&
+            empty_budget(budget.limits) && empty_budget(budget.usage);
     const bool budget_valid = budget.version == process_budget_version &&
         budget.size == sizeof(budget) && budget.pid != 0 && budget.pid == self_pid &&
-        budget.image_generation != 0 &&
+        budget.image_generation != 0 && budget_domain_valid &&
         (limits_result != 0 || budget.image_generation == limits.image_generation);
 
     const observe_native::request request{

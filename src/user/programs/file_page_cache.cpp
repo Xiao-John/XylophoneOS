@@ -68,14 +68,23 @@ public:
         if (!base_) return;
         u32 slot = 0;
         for (; slot < max_pages && entries_[slot].sequence; ++slot) {}
-        if (slot == max_pages) {
-            slot = oldest();
-            ++usage.evictions;
-        } else {
+        if (slot != max_pages) {
             const i64 committed = sdk::vm_change(vm_operation::commit, address(slot), vm_page_size,
                 vm_protection::read_write);
-            if (committed) return;
-            ++usage.resident_pages;
+            if (committed == vm_error_resources) {
+                // Grow only when possible. A resident slot can still hold the
+                // new fill when the current VM budget is below max_pages.
+                slot = max_pages;
+            } else if (committed) {
+                return;
+            } else {
+                ++usage.resident_pages;
+            }
+        }
+        if (slot == max_pages) {
+            slot = oldest();
+            if (slot == max_pages) return;
+            ++usage.evictions;
         }
         __builtin_memcpy(reinterpret_cast<void*>(address(slot)), scratch, vm_page_size);
         entries_[slot] = {offset, ++sequence_, lease, bytes};

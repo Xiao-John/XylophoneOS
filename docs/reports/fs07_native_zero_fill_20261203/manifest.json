@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "candidate_1.json": "331fd4a33de15a9c6ac30eb34442acba0685c10f975e9256c89a9eea85fe5591",
+    "candidate_1_serial.log.gz": "b128ceedd7c62bd10225b62b93edb151ad70c870c2642c00606f02c6e649c9ef",
+    "candidate_2.json": "4463c2b3a2dc0949bbc64cf610da144d3a237e3a1a6d172041bf6e89e4e90851",
+    "candidate_2_serial.log.gz": "f7a4dc8a099dc09ad07bcc6e0c0a081c1bdffefa8d2e4e42b05b40416eec4377",
+    "control.patch": "378f829ca0cc54e963230d143d310b6a9e1b6bf5c2dd9cc9a20dedaca5fdc8a1",
+    "control_1.json": "84c4da191c4a1aeb670a65421fce68bb29c72070394125aaa1693ff63d13ed68",
+    "control_1_serial.log.gz": "11fd5e6f5470c8447dc9a8d862d3e32ce7e3d448eab5178fd31d19dfad00a7cc",
+    "control_2.json": "d3521886158a946c4e866e77813d60453e1d4e692e69d89cb2058fbb6836f900",
+    "control_2_serial.log.gz": "dba49bc28fa58bd172b575150025c1795b60aa0a5fa4de31729285f6f4268e88",
+    "summary.json": "982044100658eaa11158c5408e8c191773f50d01fda4413ced8290462d01114f"
+  }
+}

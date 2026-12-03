@@ -66,9 +66,25 @@ def main():
                 if args.dash_elf is not None:
                     transfer(base, "import", "/bin/dash", args.dash_elf)
                     report["dash_sha256"] = sha(args.dash_elf)
-                    script = folder / "identity.sh"
-                    script.write_text("exec /bin/file_identity.elf run\n")
-                    transfer(base, "import", "/identity.sh", script)
+                    transfer(base, "mkdir", "/dash_cwd")
+                    scripts = {
+                        "identity.sh": (
+                            "cd /dash_cwd || exit 41\n"
+                            "/bin/file_identity.elf cwd_move /dash_cwd /dash_moved || exit $?\n"
+                            "/bin/dash /identity_nested.sh || exit $?\n"
+                            "echo FILE_IDENTITY_DASH_CWD_OK\n"
+                            "exec /bin/file_identity.elf run\n"
+                        ),
+                        "identity_nested.sh": (
+                            "/bin/file_identity.elf cwd_child /dash_moved || exit $?\n"
+                            "exec /bin/dash /identity_exec.sh\n"
+                        ),
+                        "identity_exec.sh": "exec /bin/file_identity.elf cwd_child /dash_moved\n",
+                    }
+                    for name, text in scripts.items():
+                        script = folder / name
+                        script.write_text(text)
+                        transfer(base, "import", "/" + name, script)
                 preparer = folder / "prepare_near_full"
                 subprocess.run([shutil.which("c++") or "c++", "-std=c++17", "-O1", "-w",
                                 "-I" + str(repo_root / "src/third_party/fatfs"),
@@ -98,6 +114,8 @@ def main():
                 files_before = operator_sample(guest) if args.retain_pin_only else None
                 output = command(guest, line, b"kind=", timeout=240)
                 markers = (marker,) if label == "near_full" else (marker, b"FILE_IDENTITY_RETAINED_PAGE_SOURCE_OK")
+                if label == "dash":
+                    markers += (b"FILE_IDENTITY_DASH_CWD_OK",)
                 check_result(output, 0, markers)
                 if b"[file identity] FAILED" in output:
                     raise AssertionError(output[-6000:])
@@ -116,6 +134,8 @@ def main():
                 report["checks"].append(label + "_public_api_and_resource_reclaim")
                 if label != "near_full":
                     report["checks"].append(label + "_retained_page_source")
+                if label == "dash":
+                    report["checks"].append("dash_nested_cwd_after_rename_and_recreate")
             if bind_system(system) != manifest or sha(source) != report["probe_source_sha256"]:
                 raise AssertionError("system or guest source changed during verification")
             report["status"] = "passed"

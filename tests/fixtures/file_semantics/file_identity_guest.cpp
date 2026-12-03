@@ -283,6 +283,9 @@ int normal(const char* executable) {
 
 int main(int argc, char** argv) {
     if (argc == 3 && strcmp(argv[1], "cwd_child") == 0) { return current(argv[2]) ? 0 : 33; }
+    if (argc == 4 && strcmp(argv[1], "cwd_move") == 0) {
+        return rename(argv[2], argv[3]) == 0 && mkdir(argv[2], 0777) == 0 && current(argv[3]) ? 0 : 34;
+    }
     if (argc == 2 && strcmp(argv[1], "retain_pin") == 0) { return retained_pin(); }
     if (argc == 2 && strcmp(argv[1], "near_full") == 0) { return near_full(); }
     if (argc == 2 && strcmp(argv[1], "run") == 0) { return normal(argv[0]); }

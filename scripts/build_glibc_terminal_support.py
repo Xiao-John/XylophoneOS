@@ -78,7 +78,10 @@ def main():
                                 'log_sha256': sha(log)})
         save()
         if result.returncode:
-            raise RuntimeError(name + ' failed; see ' + str(log))
+            with log.open('rb') as stream:
+                stream.seek(max(0, log.stat().st_size - 4096))
+                diagnostic = stream.read().decode(errors='replace')
+            raise RuntimeError(name + ' failed; see ' + str(log) + '\n' + diagnostic)
 
     try:
         # Only native xos/ interfaces enter this private include root. Generic

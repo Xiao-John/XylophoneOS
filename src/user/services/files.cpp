@@ -487,7 +487,7 @@ status seek_description(open_description& description, u32 position) {
 // moves past EOF, but the newly allocated clusters are not cleared, so every
 // extension must go through real zero bytes instead of a bare seek.
 status zero_fill(open_description& description, u32 count) {
-    static const u8 zeros[512] = {};
+    static constexpr u8 zeros[user::block_backend::sector_bytes * user::block_backend::max_transfer_sectors] = {};
     while (count != 0) {
         const UINT chunk = count > sizeof(zeros) ? static_cast<UINT>(sizeof(zeros))
                                                  : static_cast<UINT>(count);

@@ -15,9 +15,11 @@
 // before the macro redirect so their own calls reach real FatFs.
 int write_fault_after = -1;   // >= 0: short-write this many bytes then error.
 int write_short_by = -1;      // >= 0: report success but write fewer bytes.
-int write_fail_nth = -1;      // >= 0: the Nth armed f_write reports a
-                              // zero-byte FR_OK short write (disk full).
+int write_fail_nth = -1;      // >= 0: fail a specific call in a test sequence.
 int write_calls = 0;
+bool reject_test_payload = false; // Fail the one-byte payload, after any zero fill.
+unsigned observed_write_calls = 0;
+UINT largest_disk_write = 0;
 int read_fault_after = -1;    // >= 0: read this many bytes then error.
 
 int rename_fault_nth = -1;
@@ -52,9 +54,12 @@ FRESULT injected_read(FIL* file, void* buffer, UINT length, UINT* got) {
 }
 
 FRESULT injected_write(FIL* file, const void* buffer, UINT length, UINT* written) {
-    if (write_fail_nth >= 0 && ++write_calls == write_fail_nth) {
+    ++observed_write_calls;
+    if ((write_fail_nth >= 0 && ++write_calls == write_fail_nth) ||
+        (reject_test_payload && length == 1 && *static_cast<const char*>(buffer) == 'Z')) {
         // Model a full medium: FatFs reports FR_OK with zero bytes written.
         write_fail_nth = -1;
+        reject_test_payload = false;
         *written = 0;
         return FR_OK;
     }
@@ -346,6 +351,36 @@ int main(int argc, char** argv) {
     require(close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok), "grow close");
     ++checks;
 
+    constexpr u32 large_growth = (512u << 10) + 17;
+    seed_file("largegrow.bin", "ABCD", 4);
+    opened = open_path(client, "largegrow.bin", xos::file::read_write);
+    require(opened.status_code == static_cast<i32>(status::ok), "large grow open");
+    require(seek_handle(client, opened.handle, 2, xos::file::seek_set).value == 2, "large grow seek");
+    observed_write_calls = 0;
+    largest_disk_write = 0;
+    require(truncate_handle(client, opened.handle, large_growth + 4).status_code == static_cast<i32>(status::ok),
+            "large grow truncate");
+    std::printf("FILE_ZERO_FILL_WRITES=%u MAX_DISK_SECTORS=%u\n", observed_write_calls, largest_disk_write);
+    require(observed_write_calls <= 129 && largest_disk_write > 1 && largest_disk_write <= 8, "batched zero fill");
+    require(fstat_handle(client, opened.handle).value == large_growth + 4, "large grow exact size");
+    require(seek_handle(client, opened.handle, 0, xos::file::seek_current).value == 2,
+            "large grow preserves logical offset");
+    require(close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok), "large grow close");
+    FIL extended{};
+    require(f_open(&extended, "largegrow.bin", FA_READ) == FR_OK, "large grow inspect");
+    char data[4096];
+    UINT got = 0;
+    require(f_read(&extended, data, 4, &got) == FR_OK && got == 4 && !std::memcmp(data, "ABCD", 4),
+            "large grow preserves existing bytes");
+    for (u32 remaining = large_growth; remaining;) {
+        const UINT chunk = remaining < sizeof(data) ? remaining : sizeof(data);
+        require(f_read(&extended, data, chunk, &got) == FR_OK && got == chunk, "inspect full zero range");
+        for (UINT i = 0; i < chunk; ++i) require(data[i] == 0, "large grow zero byte");
+        remaining -= got;
+    }
+    require(f_close(&extended) == FR_OK, "large grow inspect close");
+    ++checks;
+
     // 5. lseek past EOF must not change the file length; a later write fills
     //    the gap with zeros.
     seed_file("hole.txt", "xy", 2);
@@ -533,16 +568,15 @@ int main(int argc, char** argv) {
     opened = open_path(client, "fullhole.txt", xos::file::read_write);
     require(opened.status_code == static_cast<i32>(status::ok), "fullhole open");
     require(seek_handle(client, opened.handle, 1024, xos::file::seek_set).value == 1024, "fullhole seek");
-    write_calls = 0;
-    write_fail_nth = 3;  // grow_with_zeros writes 512+508 zero bytes first.
+    reject_test_payload = true;
     require(write_handle(client, opened.handle, "Z", 1).status_code ==
             static_cast<i32>(status::no_space), "fullhole zero-byte write");
+    require(!reject_test_payload, "fullhole fault reached payload after zero fill");
     require(fstat_handle(client, opened.handle).value == 4, "fullhole rollback size");
     require(seek_handle(client, opened.handle, 0, xos::file::seek_current).value == 1024,
             "data failure preserves logical offset");
     require(close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
             "fullhole close");
-    write_fail_nth = -1;
     require(read_file("fullhole.txt") == "0123", "fullhole rollback content");
     ++checks;
 
@@ -695,6 +729,7 @@ extern "C" DRESULT disk_read(BYTE p, BYTE* buffer, LBA_t sector, UINT count) {
 extern "C" DRESULT disk_write(BYTE p, const BYTE* buffer, LBA_t sector, UINT count) {
     if (p || sector >= media.size() / 512 || count > media.size() / 512 - sector) { return RES_PARERR; }
     if (disk_write_fault) { ++disk_write_faults_seen; return RES_ERROR; }
+    if (largest_disk_write < count) largest_disk_write = count;
     std::memcpy(media.data() + sector * 512, buffer, static_cast<size_t>(count) * 512);
     return RES_OK;
 }

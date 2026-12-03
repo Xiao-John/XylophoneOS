@@ -14,6 +14,7 @@ void fresh() {
     owner.parent_pid = 5;
     for (auto& entry : kernel_sessions) { entry = file_session_info{}; }
     write_fault_after = write_short_by = write_fail_nth = read_fault_after = -1;
+    reject_test_payload = false;
     rename_fault_nth = rename_fault_nth2 = -1;
     unlink_fault = disk_write_fault = false;
 }

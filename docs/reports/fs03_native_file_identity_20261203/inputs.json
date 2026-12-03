@@ -1,0 +1,30 @@
+{
+  "source_commit": "24eafd6a460ec6b45c09a7d74d0226ab03382f9a",
+  "sources": {
+    "tests/file_identity_guest.py": "2edd112f64f816db7944cc529004c6b3784e54ec30ef6155fda3161b4dba4318",
+    "tests/fixtures/file_semantics/file_identity_guest.cpp": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+    "tests/fixtures/file_semantics/prepare_near_full.cpp": "12515ff06b2252f7544bda376c2546f8a981eebed4639ffb8c5f6ec13af5c789",
+    "tests/shell_launch_support.py": "6f143c257ac8c7532ec588cb8299a368549f258e6f874e9b1df08796f9915abf"
+  },
+  "system_manifest_sha256": "a7308ba88388b396c5551008a3effc0213dc70f5beb4910e3b1b3ad8fd3c64df",
+  "sdk_preview_archive_sha256": "60df6913fe2a56517e645c93673ebd9590ba3dd90acc56030c80c3738955cac9",
+  "toolchain": {
+    "target": "x86_64-elf",
+    "gcc": "16.2.0",
+    "binutils_release": "2.47",
+    "binutils": "2.47.20260726",
+    "nasm": "3.02",
+    "qemu": "11.1.3",
+    "cpp_standard": "c++20"
+  },
+  "qemu_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf",
+  "qmp_transport": "pipe",
+  "storage_backend": {
+    "backend": "ata_primary_master",
+    "pci_instance": 0,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "legacy_files_block_access"
+  },
+  "near_full_fat16_free_clusters": 1
+}

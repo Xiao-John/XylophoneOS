@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "dash_serial.log.gz": "1bd7ff42cecb20bfbe8874a1b3e0b48f2853e15b0435161deb2f413968cd8bce",
+    "guest.json": "ba3ca2226e610521a6f4c1bac1c8e8651dcc4857ec4d19129b3fdfc2af506665",
+    "inputs.json": "40fc73957dcdf9344cad7a9153ba1324cb6ec23766dda8e21823a0d713af627e",
+    "near_full_serial.log.gz": "663993640b83696a633b01e13766fd84473544072ca63b25dd4123cf53721ca5",
+    "xsh_serial.log.gz": "e6669c8d1b001f23cfb64da219c8ea51c2409b41c40a319b347a5975d2c18815"
+  }
+}

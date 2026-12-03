@@ -224,11 +224,16 @@ hard link、symlink、持久 UID/GID/mode/mtime 元数据或 POSIX 文件锁；`
 ```sh
 python3 scripts/build.py --output-dir build/identity_system
 python3 tests/file_identity_guest.py --system build/identity_system
-python3 tests/file_identity_guest.py --system build/identity_system --dash-elf build/dash/dash.elf
+python3 scripts/build_dash.py --sdk build/identity_system/sdk --receipt build/identity_dash.json
+dash_elf=$(python3 -c 'import json; print(json.load(open("build/identity_dash.json"))["elf"])')
+python3 tests/file_identity_guest.py --system build/identity_system --dash-elf "$dash_elf"
 ```
 
-最后一个路径必须指向使用这组 SDK 重建的明确 dash 产物，runner 不自动挑最新文件。
+`--dash-elf` 必须指向使用这组 SDK 重建的明确 dash 产物，runner 不自动挑最新文件。
 runner 校验系统 manifest 与源码/ISO 字节，离线复制私有盘后再启动 Guest。近满镜像
 通过真实 FatFs 写满到仅剩一簇，输出采用排他创建，不覆盖既有镜像。客体覆盖身份、
 cwd、目录流、fork、spawn/exec、近满/满盘及退出后的进程资源回收；可选 dash
-运行同一探针。当前环境实际构建被缺少 NASM 阻断，所以这些客体检查仍为 `not_run`。
+运行同一探针，并增加活动 cwd 改名和旧路径重建后的多层 shell 继承检查。
+普通 BIOS/ATA 配置的 Xsh、近满 FAT16 与 native dash 已通过 QEMU 验收。见
+[FS-03 记录](../work_log/fs03_native_file_identity_guest.md)和
+[FS-08 记录](../work_log/fs08_nested_dash_cwd_guest.md)。

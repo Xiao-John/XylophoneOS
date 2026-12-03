@@ -99,7 +99,7 @@ def run(guest, report):
     assert_reclaimed(guest, baseline)
     report['creator_exit'] = {'creator': owner_pid, 'alias': alias_pid}
     report['transfer_cases'] = []
-    for mode in ('invalid', 'readonly', 'pending', 'capacity', 'loader', 'positive'):
+    for mode in ('invalid', 'readonly', 'pending', 'capacity', 'stdio_replacement', 'loader', 'positive'):
         output = command(guest, 'exec-driver ' + TRANSFER + ' ' + mode, b'kind=exited code=', timeout=60)
         require(('PIPE_TRANSFER_PASS ' + mode).encode() in output and b'PIPE_TRANSFER_FAIL' not in output and
                 re.search(rb'kind=exited code=0', output), 'native transfer regression failed: ' + mode)

@@ -116,6 +116,70 @@ void capacity() {
     abort(child); zero_pipe_credit();
     const auto recycled = pipe(); close(recycled.read_token); close(recycled.write_token); zero_pipe_credit();
 }
+void expect_pipe_references(u64 child, u32 count) {
+    const auto now = sdk::syscall(sys_clock_monotonic);
+    need(now >= 0, "stdio-observe-clock", now);
+    const observe_native::request query{observe_native::version, sizeof(query),
+        observe_native::query::resources, 0, child, child, 0, static_cast<u64>(now) + 2'000'000'000};
+    observe_native::snapshot snapshot{};
+    const auto result = sdk::observe(query, snapshot);
+    need(result == observe_native::result::ok, "stdio-observe-child", static_cast<i64>(result));
+    need(snapshot.pipe_references == count && snapshot.pipe_reference_limit == 16,
+         "stdio-child-pipe-references", snapshot.pipe_references);
+}
+void expect_pipe_read(u32 token, i64 expected, const char* name) {
+    char byte{};
+    const auto result = sdk::syscall(sys_pipe_read, token, reinterpret_cast<u64>(&byte), 1);
+    need(result == expected, name, result);
+}
+void stdio_replacement() {
+    const auto child = create();
+    pipe_handles held[7]{};
+    process_pipe_transfer request{1, sizeof(request), 14, 0, {}};
+    for (u32 i = 0; i < 7; ++i) {
+        held[i] = pipe();
+        request.entries[2 * i].source = held[i].read_token;
+        request.entries[2 * i + 1].source = held[i].write_token;
+    }
+    need(!sdk::transfer_pipes(child, request), "stdio-fill-fourteen-private-references");
+    for (const auto& handles : held) {
+        close(handles.read_token);
+        close(handles.write_token);
+    }
+
+    const auto original = pipe();
+    const auto replacement = pipe();
+    need(!sdk::syscall(sys_process_stdio, child, 1, original.write_token), "stdio-route-original");
+    need(!sdk::syscall(sys_process_stdio, child, 2, replacement.write_token), "stdio-route-stderr");
+    expect_pipe_references(child, 16);
+    need(budget().usage.pipes == 9, "stdio-nine-object-credits");
+    close(original.write_token);
+
+    const auto over_capacity = sdk::syscall(sys_process_stdio, child, 0, replacement.read_token);
+    need(over_capacity == process_error_resources, "stdio-deny-seventeenth-reference", over_capacity);
+    const auto wrong_direction = sdk::syscall(sys_process_stdio, child, 1, replacement.read_token);
+    need(wrong_direction == process_error_denied, "stdio-deny-wrong-direction", wrong_direction);
+    expect_pipe_references(child, 16);
+    expect_pipe_read(original.read_token, process_error_would_block, "stdio-denials-preserve-original-writer");
+
+    const auto rebound = sdk::syscall(sys_process_stdio, child, 1, replacement.write_token);
+    need(!rebound, "stdio-replace-at-capacity", rebound);
+    expect_pipe_references(child, 16);
+    expect_pipe_read(original.read_token, 0, "stdio-replacement-releases-original-writer");
+    close(original.read_token);
+    need(budget().usage.pipes == 8, "stdio-original-object-reclaimed");
+
+    close(replacement.write_token);
+    need(!sdk::syscall(sys_process_stdio, child, 2, process_stdio_close), "stdio-close-stderr");
+    expect_pipe_read(replacement.read_token, process_error_would_block, "stdio-rebound-writer-still-live");
+    need(!sdk::syscall(sys_process_stdio, child, 1, process_stdio_close), "stdio-close-rebound-writer");
+    expect_pipe_read(replacement.read_token, 0, "stdio-replacement-final-writer-released");
+    expect_pipe_references(child, 14);
+    close(replacement.read_token);
+    need(budget().usage.pipes == 7, "stdio-replacement-object-reclaimed");
+    abort(child);
+    zero_pipe_credit();
+}
 u32 callback_count;
 i64 reject_after_mapping(u64, void*) { ++callback_count; return process_error_resources; }
 void loader() {
@@ -203,14 +267,16 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     const auto argv = reinterpret_cast<const char* const*>(startup->argv);
     if (startup->argc == 3 && sdk::equal(argv[1], "child")) { positive_child(startup, number(argv[2])); return 0; }
     need(startup->argc == 2, "arguments");
+    const bool replace_stdio = sdk::equal(argv[1], "stdio_replacement");
     const auto initial = budget();
-    process_budget_vector limits{3, initial.attributed.pages * 4 + 512, 3, 0, 0, 8};
+    process_budget_vector limits{3, initial.attributed.pages * 4 + 512, 3, 0, 0, replace_stdio ? 9u : 8u};
     need(!sdk::set_process_budget(sdk::pid(), limits), "set-cumulative-budget");
     const auto before = budget();
     if (sdk::equal(argv[1], "invalid")) invalid();
     else if (sdk::equal(argv[1], "readonly")) readonly_output();
     else if (sdk::equal(argv[1], "pending")) pending();
     else if (sdk::equal(argv[1], "capacity")) capacity();
+    else if (replace_stdio) stdio_replacement();
     else if (sdk::equal(argv[1], "loader")) loader();
     else if (sdk::equal(argv[1], "positive")) positive();
     else fail("unknown-mode");

@@ -2,6 +2,7 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
 #include <xos/abi_types.hpp>
+#include <xos/pipe_capacity.h>
 #include <xos/resource_limits.h>
 
 namespace xos {
@@ -161,7 +162,8 @@ inline constexpr u64 exec_image_abi_magic = 0x3349424143455858ull;
 inline constexpr u32 process_max_spawn_depth = 3;
 // The sys34 v1 request and per-process references remain fixed at 16.
 // This is the system-wide object bound, not a per-process promise.
-inline constexpr u32 process_max_pipe_refs = 16, process_max_pipes = 64;
+inline constexpr u32 process_max_pipe_refs = XOS_NATIVE_PIPE_REFERENCE_CAPACITY;
+inline constexpr u32 process_max_pipes = XOS_SYSTEM_PIPE_CAPACITY;
 static_assert(process_max_pipes <= 256); // Kernel-private pipe slot is u8.
 // sys34 arg2 explicitly selects atomic private pipe-reference transfer to an
 // owned ordinary building child. Legacy stdio routing arg2=0..2 is unchanged.

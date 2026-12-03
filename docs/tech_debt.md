@@ -92,11 +92,11 @@ F10–F18 消费者路线以及各模块的交付判据。
 
 | 编号 | 分类 | 债项 | 证据 / 退出条件 |
 |---|---|---|---|
-| FS-01 | 语义实现/客体未验 | **已实现共享 file identity**：每对象唯一 FatFs FIL，独立 open 各有 offset，dup/fork 共享 open description，允许多读写打开；显式 loader pin 保持可执行字节稳定。 | 真实 files/FatFs 与 libc→SDK→service 宿主链通过；固定目标/客体未运行。见 [file_identity](contracts/file_identity.md)。 |
-| FS-02 | 语义实现/客体未验 | **已实现空目录替换与跨父目录移动**，含短名/长名别名及祖先检查。 | 真实 FAT 宿主回归通过；目标客体未运行。见 [b8e04c2a](work_log/b8e04c2a_posix_file_identity.md)。 |
-| FS-03 | 验证 | 近满 FAT16 介质生成器与 guest fixture 已实现，真实宿主介质验证保留一簇；客体满盘扩大/回滚未运行。回滚失败仍进入 recovery gate。 | `tests/fixtures/file_semantics/prepare_near_full.cpp` 与 `tests/file_identity_guest.py`；固定客体端到端通过后才能关闭验证欠账。 |
-| FS-04 | 语义实现/客体未验 | **已实现打开文件 rename/unlink 与延迟删除**：服务保留对象引用，原路径与已打开实例分离，最后引用关闭才回收 backing。 | 真实 FatFs identity/recovery 回归通过；不宣称任意 FAT 断电原子性。见 [file_identity](contracts/file_identity.md)。 |
+| FS-01 | 语义/客体验收 | **共享 file identity**：每对象唯一 FatFs FIL，独立 open 各有 offset，dup/fork 共享 open description，允许多读写打开；显式 loader pin 保持可执行字节稳定。 | 真实 Files/FatFs 宿主链和 Xsh 客体通过，包括共享 inode、fork 偏移和保留页源。见 [file_identity](contracts/file_identity.md)、[native 客体验收](work_log/fs03_native_file_identity_guest.md)。 |
+| FS-02 | 语义/客体验收 | **空目录替换与跨父目录移动**，含短名/长名别名及祖先检查。 | 真实 FAT 宿主回归覆盖跨父目录和别名；Xsh 客体验证空目录替换及活动 cwd 脱离。见 [b8e04c2a](work_log/b8e04c2a_posix_file_identity.md)、[native 客体验收](work_log/fs03_native_file_identity_guest.md)。 |
+| FS-03 | 验证已完成 | 一簇可用的 FAT16 客体复现扩展和定位写满盘失败，长度、偏移和原字节均保留。另覆盖部分写、零进度 ENOSPC、失败 rename 保留两端，以及释放簇后原子保存恢复。 | `tests/file_identity_guest.py` 使用普通 BIOS/ATA 客体通过。回滚失败仍进入 recovery gate。见 [native 客体验收](work_log/fs03_native_file_identity_guest.md)。 |
+| FS-04 | 语义/客体验收 | **打开文件 rename/unlink 与延迟删除**：服务保留对象引用，原路径与已打开实例分离，最后引用关闭才回收 backing。 | 真实 FatFs 宿主回归和 Xsh 客体通过，客体覆盖改名、解除链接与同名重建。任意 FAT 断电原子性未验证。见 [file_identity](contracts/file_identity.md)、[native 客体验收](work_log/fs03_native_file_identity_guest.md)。 |
 | FS-05 | 性能/客体未测 | 相对路径已交服务端按 cwd identity 解析，增加 wire v2 resolve_path，不再逐中间分量发 libc stat RPC。 | 源码与真实宿主链已覆盖；实际深路径延迟/缓存收益未测，不凭猜测新增缓存。 |
 | FS-07 | 性能 | `ftruncate`/写越界仍真实写零。清零缓冲按块后端批量上限增至 4 KiB；512 KiB 加 17 字节的宿主扩展中，FatFs 写调用从 1025 次降到 129 次。 | [FS-07 工作记录](work_log/bfa507e1_fs07_batched_zero_fill.md)；已覆盖真实 FatFs 的写零及满盘回滚，实际客体耗时与后续按簇路径的必要性待评估。 |
 | FS-06 | 授权边界 | 句柄转移现在要求内核认证的 `parent_pid` 等于调用者；父进程仍可向自己的子进程注入并耗尽其 `max_open`，这是创建者权限内的行为，未引入显式接受令牌。 | `src/kernel/arch/x86_64/tasks.cpp` `sys_file_session`、`src/user/services/files.cpp` `op::transfer`；退出条件=需要更强隔离时引入目标接受/能力令牌。 |
-| FS-08 | 语义实现/客体未验 | **cwd 已绑定目录 identity**：rename 后相对路径跟随，删除重建不会切到新目录；被删 cwd 保留 detached 身份。spawn/fork/exec 继承与 nullable startup 编码已修。 | 实际 libc/loader 与文件服务回归通过；客体 inherited-cwd、dash 多层继承待运行。见 [file_identity](contracts/file_identity.md)。 |
+| FS-08 | 语义/客体验收 | **cwd 绑定目录 identity**：改名后相对路径跟随，删除重建不会切到新目录；被删 cwd 保留 detached 身份。spawn/fork/exec 继承与 nullable startup 编码已修。 | 真实 libc/loader 与 Files 宿主回归通过；Xsh 客体通过 fork、spawn、同 PID exec 和活动 cwd 改名。dash 多层继承待运行。见 [file_identity](contracts/file_identity.md)、[native 客体验收](work_log/fs03_native_file_identity_guest.md)。 |

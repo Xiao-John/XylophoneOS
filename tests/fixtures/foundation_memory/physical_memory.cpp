@@ -65,10 +65,50 @@ static void check_ranged_search() {
     assert(memory_status().free_pages == before.free_pages);
 }
 
+static void check_contiguous_search() {
+    constexpr u64 low_end = 8ull << 20;
+    constexpr u64 high = dma32_physical_limit;
+    auto b = info();
+    // The kernel and two metadata pages consume the complete DMA32 bank.
+    b.kernel_end = low_end - 2 * page_size;
+    init(b, {ram(0, low_end), ram(high, 128 * page_size)});
+    assert(memory_status().free_pages == 128);
+    u64 block = 99;
+    physical_accesses = 0;
+    assert(allocate_contiguous_user_pages(4, page_size, &block) == memory_result::out_of_memory);
+    const u64 dma32_reads = physical_accesses;
+    assert(block == 99 && memory_status().free_pages == 128 && !user_pages_status().references);
+    std::fprintf(stderr, "Contiguous search bitmap reads: exhausted DMA32 bank=%llu\n",
+                 static_cast<unsigned long long>(dma32_reads));
+    assert(dma32_reads <= 30);
+
+    // Reserve less kernel RAM. The first free pages are unaligned, followed
+    // by two possible aligned blocks. The allocator chooses the first one.
+    b.kernel_end = low_end - 12 * page_size;
+    init(b, {ram(0, low_end), ram(high, 128 * page_size)});
+    const auto before = memory_status();
+    assert(allocate_contiguous_user_pages(4, 4 * page_size, &block) == memory_result::none);
+    assert(block == low_end - 8 * page_size);
+    for (u32 i = 0; i < 4; ++i) {
+        assert(user_page_references(block + i * page_size) == 1);
+        assert(release_user_page(block + i * page_size) == memory_result::none);
+    }
+    const u64 obstruction = low_end - 6 * page_size;
+    assert(allocate_page_in_range(obstruction, obstruction + page_size, &block) == memory_result::none);
+    assert(block == obstruction);
+    assert(allocate_contiguous_user_pages(4, 4 * page_size, &block) == memory_result::none);
+    assert(block == low_end - 4 * page_size);
+    for (u32 i = 0; i < 4; ++i)
+        assert(release_user_page(block + i * page_size) == memory_result::none);
+    assert(release_page(obstruction) == memory_result::none);
+    assert(memory_status().free_pages == before.free_pages && !user_pages_status().references);
+}
+
 int main() {
     window=static_cast<unsigned char*>(mmap(nullptr,max_managed_phys,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0)); assert(window!=MAP_FAILED);
     check_ranged_search();
+    check_contiguous_search();
     auto b=info();
     // A high bank consumes metadata for its pages, not the 4 GiB hole below it.
     init(b,{ram(0,4ull<<20), {4ull<<20,(1ull<<32)-(4ull<<20),memory_kind::reserved,1},

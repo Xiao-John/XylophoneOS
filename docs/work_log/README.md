@@ -4,6 +4,8 @@
 
 # work_log 编号索引
 
+F25 接口契约：[4f25a9e1 — 统一就绪、取消和背压设计](4f25a9e1_f25_readiness_contract.md)。
+
 F09 存储后端记录：[f03281e5 — Files block backend and user-space modern Virtio storage](f03281e5_foundation_block_storage.md)。
 
 新增记录：[2c4b8ec3 — 网络纵切复核与 lwIP](2c4b8ec3_lwip.md)、

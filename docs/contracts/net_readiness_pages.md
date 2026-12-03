@@ -115,18 +115,18 @@ be attached to a later socket. An operation whose outcome is uncertain is never
 replayed automatically. A negative timeout return is not a fresh immediate
 snapshot claim.
 
-The FD table holds the original open description for the whole poll. Each scan
-checks that the caller's descriptor still denotes that description, both before
+Once poll acquires a descriptor's open description, it holds that reference
+until return. Each scan checks that the descriptor still denotes it, both before
 and after queries, including successful late replies. Concurrent
 close or reuse produces `POLLNVAL`, without redirecting an old query to the new
 FD. Close may retire the descriptor while a poll keeps the underlying object
 alive; physical cleanup happens when the final lease is released. Different
 Files descriptors do not acquire the Net2 transport lock.
-The identity check itself may encounter the Files table lock while another
-thread changes a descriptor. A finite poll retries that unknown identity under
-the original deadline; it never attaches an already received event until the
-identity is confirmed. Immediate polls report `EAGAIN` when this contention is
-the only observation.
+Lease acquisition and identity checks may encounter the Files table lock.
+The nonblocking scan still checks the other descriptors. A finite poll
+retries unresolved entries under the original deadline and only attaches
+events to a confirmed identity. Immediate polls report `EAGAIN` when
+contention prevents an all-negative result and no ready event is observed.
 
 Each iteration first scans all supported descriptors without waiting. A known
 ready Files or pipe descriptor, or a positive socket page, is reported promptly

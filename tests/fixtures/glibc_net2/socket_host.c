@@ -18,6 +18,7 @@ static unsigned int route_for_fd[32], leases, calls[21], closes;
 static int old_server, malformed, move_fd_on_sleep, no_reply, legacy_kernel;
 static int page_mode, freeze_page, nonblocking, pending_connect, closed_read, closed_write;
 static int release_error, move_fd_on_reply, current_busy, busy_after_reply;
+static unsigned int acquire_busy;
 static unsigned int release_attempts, name_connections;
 static xos_u64 consent_id, consent_receipt, next_consent_id = 1;
 static int consent_busy, drop_bind_reply, wrong_binding;
@@ -62,7 +63,10 @@ long __xos_file_lease_acquire (int fd, int access, struct xos_file_lease *lease)
 long __xos_file_lease_release (struct xos_file_lease *lease)
 { assert (leases && lease->object >= 0); --leases; lease->object = -1; return 0; }
 long __xos_file_poll_lease_acquire (int fd, struct xos_file_lease *lease)
-{ return __xos_file_lease_acquire (fd, -1, lease); }
+{
+  if (fd == 3 && acquire_busy) { --acquire_busy; return -EAGAIN; }
+  return __xos_file_lease_acquire (fd, -1, lease);
+}
 long __xos_file_poll_lease_current (int fd, const struct xos_file_lease *lease)
 {
   if (current_busy) { --current_busy; return -EAGAIN; }
@@ -185,6 +189,7 @@ static void reset_fixture (void)
   old_server = malformed = move_fd_on_sleep = no_reply = legacy_kernel = 0;
   page_mode = freeze_page = nonblocking = pending_connect = closed_read = closed_write = 0;
   release_error = move_fd_on_reply = current_busy = busy_after_reply = 0;
+  acquire_busy = 0;
   release_attempts = name_connections = 0;
   consent_id = consent_receipt = 0; consent_busy = drop_bind_reply = wrong_binding = 0;
   finish_failures = finish_attempts = authorize_attempts = 0; consent_buffer = 0; server_bound = 0;
@@ -221,6 +226,26 @@ int main (void)
   assert (__xos_net2_poll (&item, 1, 0) == -EOPNOTSUPP && !leases);
   item.fd = 99;
   assert (__xos_net2_poll (&item, 1, 0) == 1 && item.revents == POLLNVAL);
+
+  reset_fixture ();
+  struct pollfd busy_first[] = { { .fd = 3, .events = POLLIN }, { .fd = 10, .events = POLLIN } };
+  began = now;
+  acquire_busy = 100;
+  assert (__xos_net2_poll (busy_first, 2, 0) == 1 && !busy_first[0].revents
+          && busy_first[1].revents == POLLIN && now == began && !leases);
+  assert (__xos_net2_poll (busy_first, 2, 20) == 1 && !busy_first[0].revents
+          && busy_first[1].revents == POLLIN && now == began && !leases);
+  busy_first[1].fd = 99;
+  assert (__xos_net2_poll (busy_first, 2, 20) == 1 && !busy_first[0].revents
+          && busy_first[1].revents == POLLNVAL && now == began && !leases);
+  assert (__xos_net2_poll (busy_first, 1, 0) == -EAGAIN && !busy_first[0].revents
+          && now == began && !leases);
+  assert (__xos_net2_poll (busy_first, 1, 20) == 0 && !busy_first[0].revents
+          && now == began + 20000000 && !leases);
+  acquire_busy = 1;
+  began = now;
+  assert (__xos_net2_poll (busy_first, 1, 20) == 1 && busy_first[0].revents == POLLHUP
+          && now == began + 1000000 && !leases);
 
   reset_fixture (); legacy_kernel = 1;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);

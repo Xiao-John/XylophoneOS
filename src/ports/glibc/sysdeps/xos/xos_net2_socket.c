@@ -868,8 +868,8 @@ poll_pipe (const struct xos_file_lease *lease, short events, short *revents)
 long
 __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
 {
-  /* The FD table has 32 entries. Holding descriptions for the whole wait
-     prevents concurrent close/reuse from redirecting an in-flight poll. */
+  /* Keep each acquired description until return so concurrent close/reuse
+     cannot redirect an in-flight query. */
   if (count > xos_net2_local_sockets) return -EINVAL;
   if (!descriptors && count) return -EFAULT;
   struct xos_file_lease leases[xos_net2_local_sockets];
@@ -880,34 +880,9 @@ __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
   if (began < 0) return -EIO;
   const xos_u64 until = timeout_ms < 0 ? 0 : (xos_u64) began + (xos_u64) (unsigned int) timeout_ms * (xos_u64) 1000000;
   for (nfds_t i = 0; i < count; ++i)
-    {
-      descriptors[i].revents = 0;
-      if (descriptors[i].fd < 0) continue;
-      if (descriptors[i].events & ~(POLLIN | POLLOUT | POLLERR | POLLHUP | POLLNVAL))
-        { result = -EOPNOTSUPP; goto done; }
-      long acquired;
-      for (;;)
-        {
-          acquired = __xos_file_poll_lease_acquire (descriptors[i].fd, &leases[i]);
-          if (acquired != -EAGAIN) break;
-          if (timeout_ms == 0) { result = -EAGAIN; goto done; }
-          long paused = pause_until (until ? until : deadline_now ());
-          if (paused)
-            {
-              result = paused == -ETIMEDOUT ? 0 : paused;
-              if (!result)
-                for (nfds_t ready = 0; ready < count; ++ready)
-                  if (descriptors[ready].revents) ++result;
-              goto done;
-            }
-        }
-      if (acquired == -EBADF) { descriptors[i].revents = POLLNVAL; continue; }
-      if (acquired) { result = acquired; goto done; }
-      if (leases[i].kind != xos_file_kind_socket && leases[i].kind != xos_file_kind_file &&
-          leases[i].kind != xos_file_kind_pipe_read && leases[i].kind != xos_file_kind_pipe_write &&
-          leases[i].kind != xos_file_kind_kernel)
-        { result = -EOPNOTSUPP; goto done; }
-    }
+    if (descriptors[i].fd >= 0 &&
+        (descriptors[i].events & ~(POLLIN | POLLOUT | POLLERR | POLLHUP | POLLNVAL)))
+      return -EOPNOTSUPP;
   for (;;)
     {
       long ready_count = 0, unavailable = 0;
@@ -919,10 +894,24 @@ __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
           if (!query_deadline) { result = -EIO; goto done; }
           for (nfds_t i = 0; i < count; ++i)
             {
+              if (descriptors[i].fd < 0) continue;
               if (leases[i].object < 0)
                 {
-                  if (!pass && descriptors[i].revents) ++ready_count;
-                  continue;
+                  if (pass) continue;
+                  const long acquired = __xos_file_poll_lease_acquire (descriptors[i].fd, &leases[i]);
+                  if (acquired == -EBADF) { descriptors[i].revents = POLLNVAL; ++ready_count; continue; }
+                  /* A busy FD must not delay scanning the other entries.
+                     The next nonblocking scan retries unbound entries. */
+                  if (acquired == -EAGAIN)
+                    {
+                      if (!unavailable) unavailable = acquired;
+                      continue;
+                    }
+                  if (acquired) { result = acquired; goto done; }
+                  if (leases[i].kind != xos_file_kind_socket && leases[i].kind != xos_file_kind_file &&
+                      leases[i].kind != xos_file_kind_pipe_read && leases[i].kind != xos_file_kind_pipe_write &&
+                      leases[i].kind != xos_file_kind_kernel)
+                    { result = -EOPNOTSUPP; goto done; }
                 }
               if (pass && leases[i].kind != xos_file_kind_socket) continue;
               descriptors[i].revents = 0;

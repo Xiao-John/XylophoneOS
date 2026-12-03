@@ -54,11 +54,17 @@ class map {
         --count_;
     }
     void merge() {
-        for (u32 i = 0; i + 1 < count_;) {
-            if (areas_[i].end == areas_[i + 1].begin && same(areas_[i], areas_[i + 1])) {
-                areas_[i].end = areas_[i + 1].end; remove(i + 1);
-            } else ++i;
+        u32 kept = 0;
+        for (u32 i = 0; i < count_; ++i) {
+            const auto& value = areas_[i];
+            if (kept && areas_[kept - 1].end == value.begin && same(areas_[kept - 1], value)) {
+                areas_[kept - 1].end = value.end;
+            } else {
+                if (kept != i) areas_[kept] = value;
+                ++kept;
+            }
         }
+        count_ = kept;
     }
 public:
     static bool valid(u64 begin, u64 length) {
@@ -218,13 +224,13 @@ public:
     }
     bool can_erase(u64 begin, u64 length, kind type, u64 owner = 0) const {
         if (!valid(begin, length)) return false;
-        for (u32 i = 0; i < count_; ++i) {
+        const u64 end = begin + length;
+        for (u32 i = first_ending_after(begin); i < count_; ++i) {
             const auto& a = areas_[i];
-            if (a.begin >= begin + length) break;
-            if (a.end <= begin) continue;
+            if (a.begin >= end) break;
             if (a.type != type || a.owner != owner) return false;
-            if (type == kind::pager && (a.begin != begin || a.end != begin + length)) return false;
-            if (a.begin < begin && a.end > begin + length && !capacity(type, 1)) return false;
+            if (type == kind::pager && (a.begin != begin || a.end != end)) return false;
+            if (a.begin < begin && a.end > end && !capacity(type, 1)) return false;
         }
         return true;
     }
@@ -232,22 +238,39 @@ public:
         if (!valid(begin, length)) return -1;
         if (!can_erase(begin, length, type, owner)) return -4;
         const u64 end = begin + length;
-        for (u32 i = 0; i < count_;) {
-            auto& a = areas_[i];
-            if (a.begin >= end) break;
-            if (a.end <= begin) { ++i; continue; }
-            if (a.begin >= begin && a.end <= end) remove(i);
-            else if (a.begin >= begin) { a.begin = end; ++i; }
-            else if (a.end <= end) { a.end = begin; ++i; }
-            else { const auto old = a; a.end = begin;
-                for (u32 j = count_; j > i + 1; --j) areas_[j] = areas_[j - 1];
-                areas_[i + 1] = old; areas_[i + 1].begin = end; ++count_; i += 2;
-            }
+        const u32 first = first_ending_after(begin);
+        u32 after = first;
+        while (after < count_ && areas_[after].begin < end) ++after;
+        if (first == after) return 0;
+
+        auto prefix = areas_[first];
+        auto suffix = areas_[after - 1];
+        const bool keep_prefix = prefix.begin < begin;
+        const bool keep_suffix = suffix.end > end;
+        const u32 destination = first + u32{keep_prefix} + u32{keep_suffix};
+        if (destination > after) {
+            // Only a split inside one interval can grow the table. The
+            // preflight already checked that the extra slot is available.
+            for (u32 i = count_; i > after; --i) areas_[i] = areas_[i - 1];
+        } else if (destination < after) {
+            for (u32 i = after, target = destination; i < count_; ++i, ++target)
+                areas_[target] = areas_[i];
         }
+        u32 next = first;
+        if (keep_prefix) { prefix.end = begin; areas_[next++] = prefix; }
+        if (keep_suffix) { suffix.begin = end; areas_[next] = suffix; }
+        count_ = count_ - after + destination;
         return 0;
     }
     void erase_owner(kind type, u64 owner) {
-        for (u32 i = 0; i < count_;) if (areas_[i].type == type && areas_[i].owner == owner) remove(i); else ++i;
+        u32 kept = 0;
+        for (u32 i = 0; i < count_; ++i) {
+            const auto& value = areas_[i];
+            if (value.type == type && value.owner == owner) continue;
+            if (kept != i) areas_[kept] = value;
+            ++kept;
+        }
+        count_ = kept;
     }
     void rekey(kind type, u64 from, u64 to) {
         for (u32 i = 0; i < count_; ++i) if (areas_[i].type == type && areas_[i].owner == from) areas_[i].owner = to;

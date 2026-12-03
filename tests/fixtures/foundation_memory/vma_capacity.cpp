@@ -19,7 +19,8 @@ anonymous_vm::reservations state;
 vma::map before;
 bool equal(const vma::area& a, const vma::area& b) {
     return a.begin == b.begin && a.end == b.end && a.owner == b.owner && a.type == b.type &&
-           a.protection == b.protection && a.committed == b.committed;
+           a.protection == b.protection && a.committed == b.committed &&
+           a.demand_zero == b.demand_zero && a.pager_resident == b.pager_resident;
 }
 void unchanged() {
     assert(state.areas().size() == before.size());
@@ -208,9 +209,40 @@ void bounds() {
     const vm_request old_info{1, sizeof(vm_request), 0, 0, 0, 0, 0, 0, 0, 0, 0};
     assert(!state.apply(old_info, false));
 }
+
+void bulk_compaction() {
+    state.clear();
+    auto& map = state.areas();
+    const vma::area left{base, base + 3 * page, 0, vma::kind::anonymous, 3, true};
+    const vma::area center{base + 4 * page, base + 6 * page, 0, vma::kind::anonymous};
+    const vma::area right{base + 6 * page, base + 10 * page, 0, vma::kind::anonymous, 1, true};
+    const vma::area pager{base + 12 * page, base + 13 * page, 89, vma::kind::pager};
+    for (const auto& area : {left, center, right, pager}) assert(!map.insert(area));
+    assert(map.set_pager_resident(pager.begin, pager.owner, 1));
+    const auto pager_before = map.find(pager.begin);
+    before = map;
+    assert(map.erase(base + page, 12 * page, vma::kind::anonymous) == -4);
+    unchanged();
+    assert(!map.erase(base + page, 6 * page, vma::kind::anonymous));
+    assert(map.size() == 3 && map.at(0).end == base + page && map.at(1).begin == base + 7 * page);
+    assert(map.at(1).protection == right.protection && equal(map.at(2), pager_before));
+    assert(!map.erase(base + 8 * page, page, vma::kind::anonymous));
+    assert(map.size() == 4 && map.at(1).end == base + 8 * page && map.at(2).begin == base + 9 * page);
+    assert(equal(map.at(3), pager_before));
+    map.erase_owner(vma::kind::anonymous, 0);
+    assert(map.size() == 1 && equal(map.at(0), pager_before));
+
+    for (u32 i = 0; i < 4; ++i) {
+        const u64 address = base + i * page;
+        assert(!map.insert({address, address + page, 7 + i % 2, vma::kind::stack, 3, true}));
+    }
+    map.rekey(vma::kind::stack, 7, 8);
+    assert(map.size() == 2 && map.at(0).owner == 8 && map.at(0).begin == base &&
+           map.at(0).end == base + 4 * page && equal(map.at(1), pager_before));
+}
 }
 int main() {
-    budgets_and_preflight(); differential(); bounds();
+    budgets_and_preflight(); differential(); bounds(); bulk_compaction();
     std::printf("PASS VMA capacity anon=%u other=%u: exact budgets, read-only preflight, live owner preservation, "
                 "hidden commitment, bounds and 24000 interval/gap differential operations\n",
                 vma::anonymous_limit, vma::other_limit);

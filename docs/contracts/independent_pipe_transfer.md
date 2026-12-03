@@ -4,8 +4,11 @@ This profile extends ordinary child construction with an explicit, atomic grant
 of existing private pipe references. It does not allocate a new pipe object or
 add a syscall. The registered extension uses `sys_process_stdio` (34), with
 arg1 naming an owned building child, arg2 equal to `1ULL << 63`, and arg3 pointing
-to a writable v1 `process_pipe_transfer` request. Fixed stdio modes 0–2 keep their
-existing behavior.
+to a writable v1 `process_pipe_transfer` request. Fixed stdio modes 0–2 use the
+same child reference limit. Rebinding a pipe-backed route replaces its
+reference without increasing the child's count. Rebinding a closed or console
+route to a pipe needs a free reference slot. Failed validation preserves the
+existing route.
 
 ## Request and authority
 

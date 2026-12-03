@@ -22,11 +22,14 @@ def main():
     args = parser.parse_args()
     source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
     records = '\n'.join(definition(source, 'struct ' + name + ' {').rstrip() + ';'
-                        for name in ('pipe_reference', 'pipe_object'))
+                        for name in ('stdio_route', 'pipe_reference', 'pipe_object'))
+    records += '\n' + definition(source, 'enum class task_state :').rstrip() + ';'
     implementations = '\n'.join(definition(source, signature) for signature in (
         'pipe_reference* pipe_reference_for(process_record* task, u64 token) {',
         'void pipe_retain(u32 pipe_index, bool writable) {',
         'void pipe_release(u32 pipe_index, bool writable) {',
+        'void stdio_route_release(process_record* owner, stdio_route& route) {',
+        'bool stdio_route_copy(process_record* owner, stdio_route& destination, const stdio_route& source) {',
     ))
     dispatch = definition(source, 'case sys_pipe_create: {')
     with tempfile.TemporaryDirectory(prefix='xos_pipe_objects_') as tmp:
@@ -34,6 +37,7 @@ def main():
         (temp / 'pipe_records.inc').write_text(records)
         (temp / 'pipe_implementation.inc').write_text(implementations)
         (temp / 'pipe_create.inc').write_text(dispatch)
+        (temp / 'pipe_stdio.inc').write_text(definition(source, 'case sys_process_stdio: {'))
         command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                    '-I', str(temp), '-I', str(ROOT / 'src/kernel'),
                    '-I', str(ROOT / 'src/kernel/include'), '-I', str(ROOT / 'src/shared/include'),

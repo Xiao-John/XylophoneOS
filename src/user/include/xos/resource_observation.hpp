@@ -52,7 +52,9 @@ inline resource_observation collect_resource_observation(u64 observation_deadlin
     const auto vma_result = vm_capacity(vma);
     const bool vma_valid = vma.version == vm_abi_version && vma.size == sizeof(vma) &&
         vma.reserved == 0 && vma.anonymous_limit != 0 && vma.other_limit != 0 &&
-        vma.anonymous_used <= vma.anonymous_limit && vma.other_used <= vma.other_limit;
+        vma.anonymous_used <= vma.anonymous_limit && vma.other_used <= vma.other_limit &&
+        vma.anonymous_committed_bytes <= vma.anonymous_reserved_bytes &&
+        vma.other_committed_bytes <= vma.other_reserved_bytes;
 
     process_budget_snapshot budget{};
     const auto budget_result = query_process_budget(self_pid, budget);

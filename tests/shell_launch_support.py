@@ -14,12 +14,18 @@ from process_smoke import command, resources
 from task_smoke import send_bytes, pump
 
 
-def sha(path):
+def _file_identity(path):
     digest = hashlib.sha256()
+    size = 0
     with Path(path).open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
-    return digest.hexdigest()
+            size += len(block)
+    return digest.hexdigest(), size
+
+
+def sha(path):
+    return _file_identity(path)[0]
 
 
 def relative_file(root, name):
@@ -34,9 +40,14 @@ def relative_file(root, name):
     return source
 
 
-def check_hash(path, expected, label):
-    if not isinstance(expected, str) or sha(path) != expected:
+def check_hash(path, expected, label, *, expected_size=None):
+    if not isinstance(expected, str):
         raise ValueError(label + " hash differs: " + str(path))
+    actual, size = _file_identity(path)
+    if actual != expected:
+        raise ValueError(label + " hash differs: " + str(path))
+    if expected_size is not None and size != expected_size:
+        raise ValueError(label + " byte count differs: " + str(path))
 
 
 def bind_system(system, workspace=repo_root):
@@ -52,7 +63,10 @@ def bind_system(system, workspace=repo_root):
     if not required <= manifest["artifacts"].keys():
         raise ValueError("system manifest lacks the complete application SDK")
     for name, entry in manifest["artifacts"].items():
-        check_hash(relative_file(system, name), entry["sha256"], "system artifact")
+        size = entry.get("bytes")
+        if "bytes" in entry and (type(size) is not int or size < 0):
+            raise ValueError("invalid system artifact byte count: " + name)
+        check_hash(relative_file(system, name), entry["sha256"], "system artifact", expected_size=size)
     sdk = system / "sdk"
     sdk_files = {"sdk/" + str(path.relative_to(sdk)) for path in sdk.rglob("*") if path.is_file()}
     if sdk_files != {name for name in manifest["artifacts"] if name.startswith("sdk/")}:

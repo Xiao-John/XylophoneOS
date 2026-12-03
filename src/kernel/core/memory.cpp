@@ -66,6 +66,28 @@ u64 page_address(u32 index) {
     }
     return 0;
 }
+// For aligned bounds, a physical half-open range maps to a dense half-open
+// range. Bounds in the same firmware hole map to the same index.
+u32 first_page_at_or_above(u64 address) {
+    if (address <= first_allocatable) return 0;
+    if (address >= managed_high) return managed_pages;
+    for (u32 i = 0; i < bank_count; ++i) {
+        const auto& b = banks[i];
+        if (address <= b.begin) return b.index;
+        if (address - b.begin < u64{b.pages} * page_size)
+            return b.index + static_cast<u32>((address - b.begin) / page_size);
+    }
+    return managed_pages;
+}
+u32 find_free_page(u32 begin, u32 end) {
+    for (u32 index = begin; index < end; index = (index | 63u) + 1) {
+        const u64 available = ~bitmap_word(used_bitmap, index) & (~u64{0} << (index % 64));
+        if (!available) continue;
+        const u32 page = (index & ~63u) + static_cast<u32>(__builtin_ctzll(available));
+        return page < end ? page : invalid_index;
+    }
+    return invalid_index;
+}
 void reserve(u64 begin, u64 end) {
     for (u32 i = 0; i < bank_count; ++i) {
         const auto& b = banks[i];
@@ -259,15 +281,21 @@ memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical) {
     if (!physical || minimum % page_size || limit % page_size || minimum >= limit ||
         limit > supported_physical_address_limit()) return memory_result::invalid;
     if (!free_page_count || !allocation_budget(1)) return memory_result::out_of_memory;
-    for (u32 offset = 0; offset < managed_pages; ++offset) {
-        const u32 page = (next_alloc_hint + offset) % managed_pages;
-        if (bit_test(used_bitmap, page)) continue;
-        const u64 address = page_address(page);
-        if (address < minimum || address >= limit) continue;
-        claim(page, 1, false); next_alloc_hint = (page + 1) % managed_pages;
-        zero_pages(address, 1); *physical = address; return memory_result::none;
-    }
-    return memory_result::out_of_memory;
+    const u32 begin = first_page_at_or_above(minimum);
+    const u32 end = first_page_at_or_above(limit);
+    // Preserve the rotation from the current hint, restricted to this range.
+    u32 start = next_alloc_hint;
+    if (start < begin) start = begin;
+    if (start > end) start = end;
+    u32 page = find_free_page(start, end);
+    if (page == invalid_index) page = find_free_page(begin, start);
+    if (page == invalid_index) return memory_result::out_of_memory;
+    const u64 address = page_address(page);
+    claim(page, 1, false);
+    next_alloc_hint = (page + 1) % managed_pages;
+    zero_pages(address, 1);
+    *physical = address;
+    return memory_result::none;
 }
 memory_result release_page(u64 physical) {
     const u32 index = page_index(physical);

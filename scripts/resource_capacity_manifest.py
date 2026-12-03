@@ -136,6 +136,8 @@ def resource_capacity_manifest_entry(descriptor_capacity=None, vma_anonymous_cap
             'file_handles_per_session': values['XOS_FILE_HANDLE_CAPACITY'],
             'file_sessions': values['XOS_PROCESS_CAPACITY'],
             'file_descriptions_system': fd * 4, 'file_objects_system': values['XOS_FILE_OBJECT_CAPACITY'],
+            'pipes': {'native_references_max': values['XOS_NATIVE_PIPE_REFERENCE_CAPACITY'],
+                      'global_pipe_objects_max': values['XOS_SYSTEM_PIPE_CAPACITY']},
             'virtual_memory': {'syscall': 67, 'capacity_operation': 6, 'query_bytes': 128,
                                'anonymous_fragments': values['XOS_VMA_ANONYMOUS_CAPACITY'],
                                'other_fragments': values['XOS_VMA_OTHER_CAPACITY'],

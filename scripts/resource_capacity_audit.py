@@ -176,7 +176,19 @@ def audit(inputs):
                            for name, policy in pipe_policies.items()})
         for field in ("native_references_max", "global_pipe_objects_max")
     }
+    system_pipe_capacity = {}
+    for field, row in pipe_limits.items():
+        policy_field = f"pipes.{field}"
+        sources = {"system": policy_count(policies["system"], policy_field), **row["sources"]}
+        for name in pipe_policies:
+            if lookup(policies[name], "pipes") is not MISSING:
+                sources[f"{name}_policy"] = policy_count(policies[name], policy_field)
+        system_pipe_capacity[field] = comparison(sources)
     statuses = {row["status"] for row in (*limits.values(), *checks.values(), *pipe_limits.values())}
+    # Historical system manifests have no pipe declaration. Keep auditing
+    # their SDKs, and report the missing system values without guessing them.
+    if lookup(policies["system"], "pipes") is not MISSING:
+        statuses.update(row["status"] for row in system_pipe_capacity.values())
     if "mismatch" in statuses:
         status = "mismatch"
     elif "incomplete" in statuses:
@@ -195,6 +207,7 @@ def audit(inputs):
         "omitted_optional_inputs": [name for name in sdk_roles if name not in inputs],
         "capacity": limits,
         "sdk_pipe_declarations": pipe_limits,
+        "system_pipe_capacity": system_pipe_capacity,
         "bindings": checks,
     }
 

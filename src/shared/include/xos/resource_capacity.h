@@ -27,6 +27,9 @@
 #define XOS_CONFIGURABLE_THREAD_CAPACITY 32
 /* Explicit sys52 mode 2 selects a separate high-address worker arena. */
 #define XOS_EXTENDED_THREAD_CAPACITY 128
+/* The native reference limit also sizes the sys34 v1 transfer record. */
+#define XOS_NATIVE_PIPE_REFERENCE_CAPACITY 16
+#define XOS_SYSTEM_PIPE_CAPACITY 64
 /* Files owns at most this many distinct inodes globally; aliases do not
    consume another FatFs lock. This is independent of per-process FDs. */
 #ifndef XOS_FILE_OBJECT_CAPACITY

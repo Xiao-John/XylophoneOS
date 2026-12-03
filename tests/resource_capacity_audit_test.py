@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the F20 host audit with policies and profile bytes from the real builders."""
 
+from copy import deepcopy
 import gzip
 import hashlib
 import json
@@ -37,14 +38,18 @@ class resource_capacity_audit_test(unittest.TestCase):
         self.threading_path = self.directory / "threading.json"
         self.glibc_path = self.directory / "glibc.json"
 
-    def fixtures(self, system_fd=512, sdk_fd=None):
+    def fixtures(self, system_fd=512, sdk_fd=None, legacy=False):
         if sdk_fd is None:
             sdk_fd = system_fd
         build_id = "8619656f7f2d1091"
-        pipe = {"native_references_max": 16, "global_pipe_objects_max": 8}
         options = {"vma_anonymous_capacity": 512, "vma_other_capacity": 1024}
         system_policy = resource_capacity_manifest_entry(system_fd, **options)
         sdk_policy = resource_capacity_manifest_entry(sdk_fd, **options)
+        pipe = dict(system_policy["pipes"])
+        if legacy:
+            system_policy.pop("pipes", None)
+            sdk_policy.pop("pipes", None)
+            pipe["global_pipe_objects_max"] = 8
         paths = (write_resource_profile(self.directory / name, fd, **options)
                  for name, fd in (("system", system_fd), ("sdk", sdk_fd)))
         system_digest, sdk_digest = (hashlib.sha256(path.read_bytes()).hexdigest() for path in paths)
@@ -58,21 +63,21 @@ class resource_capacity_audit_test(unittest.TestCase):
         }
         self.native = {
             "build_id": build_id,
-            "resource_capacity": system_policy,
-            "process_extensions": {"fd_count": system_fd, "independent_pipe_transfer": pipe},
+            "resource_capacity": deepcopy(system_policy),
+            "process_extensions": {"fd_count": system_fd, "independent_pipe_transfer": dict(pipe)},
         }
         self.threading = {
             "profile": "xos-threading-v1-experimental",
             "resource_capacity": sdk_policy,
             "artifacts": {"include/xos/resource_profile.h": sdk_digest},
-            "process_extensions": {"fd_count": sdk_fd, "independent_pipe_transfer": pipe},
+            "process_extensions": {"fd_count": sdk_fd, "independent_pipe_transfer": dict(pipe)},
         }
         self.glibc = {
             "profile": "xos_glibc_static_research_v1",
             "status": "static_sdk_built",
             "resource_capacity": sdk_policy,
             "artifacts": {"usr/include/xos/resource_profile.h": sdk_digest},
-            "independent_pipe_transfer": pipe,
+            "independent_pipe_transfer": dict(pipe),
         }
 
     def save(self):
@@ -97,9 +102,46 @@ class resource_capacity_audit_test(unittest.TestCase):
         self.assertEqual(report["status"], "consistent")
         self.assertEqual(report["runtime_usage"], "not_observed")
         self.assertEqual(report["capacity"]["descriptors"]["sources"]["glibc_sdk"]["value"], 512)
-        self.assertEqual(report["sdk_pipe_declarations"]["global_pipe_objects_max"]["sources"]["native_sdk"]["value"], 8)
+        self.assertEqual(report["sdk_pipe_declarations"]["global_pipe_objects_max"]["sources"]["native_sdk"]["value"], 64)
         self.assertNotIn("system", report["sdk_pipe_declarations"]["global_pipe_objects_max"]["sources"])
+        self.assertEqual(report["system_pipe_capacity"]["global_pipe_objects_max"]["sources"]["system"],
+                         {"status": "declared", "value": 64})
+        self.assertEqual(report["system_pipe_capacity"]["native_references_max"]["status"], "consistent")
         self.assertTrue(all(check["status"] == "consistent" for check in report["bindings"].values()))
+
+    def test_system_pipe_limit_can_disagree_with_matching_sdks(self):
+        self.fixtures()
+        for sdk in (self.native["process_extensions"], self.threading["process_extensions"], self.glibc):
+            sdk["independent_pipe_transfer"]["global_pipe_objects_max"] = 8
+        self.save()
+        report = self.run_audit("--threading-sdk", self.threading_path, "--glibc-sdk", self.glibc_path, expected=1)
+        self.assertEqual(report["sdk_pipe_declarations"]["global_pipe_objects_max"]["status"], "consistent")
+        self.assertEqual(report["system_pipe_capacity"]["global_pipe_objects_max"]["status"], "mismatch")
+
+    def test_legacy_system_pipe_limit_is_not_inferred_from_sdk(self):
+        self.fixtures(legacy=True)
+        self.save()
+        report = self.run_audit()
+        self.assertEqual(report["sdk_pipe_declarations"]["global_pipe_objects_max"]["sources"]["native_sdk"]["value"], 8)
+        row = report["system_pipe_capacity"]["global_pipe_objects_max"]
+        self.assertEqual(row["status"], "incomplete")
+        self.assertEqual(row["sources"]["system"], {"status": "not_declared"})
+
+    def test_partial_system_pipe_policy_is_incomplete(self):
+        self.fixtures()
+        del self.system["resource_capacity"]["pipes"]["native_references_max"]
+        self.save()
+        report = self.run_audit(expected=2)
+        self.assertEqual(report["system_pipe_capacity"]["native_references_max"]["status"], "incomplete")
+
+    def test_disagreeing_sdk_pipe_policy_is_detected(self):
+        self.fixtures()
+        self.native["resource_capacity"]["pipes"]["global_pipe_objects_max"] = 8
+        self.save()
+        report = self.run_audit(expected=1)
+        row = report["system_pipe_capacity"]["global_pipe_objects_max"]
+        self.assertEqual(row["status"], "mismatch")
+        self.assertEqual(row["sources"]["native_sdk_policy"], {"status": "declared", "value": 8})
 
     def test_native_plus_system_and_optional_inputs_omitted(self):
         self.fixtures(system_fd=256)

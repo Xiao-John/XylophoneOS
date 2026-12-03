@@ -412,6 +412,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     import hashlib
     def sha256(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
+    resource_policy = resource_capacity_manifest_entry(**resource_options)
     (sdk / "manifest.json").write_text(json.dumps({
         "build_id": build_id, "abi": 1, "target": "x86_64-elf",
         "archive_provenance": {"version": 1, "manifests": archive_manifests,
@@ -446,21 +447,21 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                           "cwd_operations": [26, 27, 28], "directory_flag": 1024, "pin_flag": 2048,
                           "list_identity_flag": 4096, "list_identity_record_bytes": 13,
                           "positioned_operations": [30, 31], "positioned_preserves_offset": True},
-        "resource_capacity": resource_capacity_manifest_entry(**resource_options),
+        "resource_capacity": resource_policy,
         "process_extensions": {"syscalls": [*range(54, 62), *range(80, 87)], "file_operations": list(range(20, 32)),
             "wait": {"syscall": 20, "nonblocking_flag": 1, "any_flag": 2,
                      "any_target": 0, "completion_bytes": 48, "guest_qualification": "not_run"},
             "thread_pointer": {"syscall": 35, "current_thread_mode": 1, "guest_qualification": "not_run"},
             "startup_versions": [1, 2, 3], "exec_image_abi": 3, "exec_marker": ".xos.exec",
             "fork_supported": True, "exec_supported": True, "single_main_thread_only": True,
-            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_capacity_manifest_entry(**resource_options)["descriptors"], "spawn_argument_bytes": 255,
+            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_policy["descriptors"], "spawn_argument_bytes": 255,
             "exec_argument_bytes": 4095, "startup_bytes": 16384, "pipe_atomic_bytes": 4096,
             "pipe_wait_write_minimum": True, "pipe_wait_deadline": "implemented_unqualified",
             "pipe_status_query": {"syscall": 54, "mode": 1 << 63, "version": 1,
                                   "bytes": 32, "ownership": "held_pipe_or_stdio_route"},
             "independent_pipe_transfer": {"version": 1, "syscall": 34, "mode": "0x8000000000000000",
-                "request_bytes": 144, "batch_max": 16, "native_references_max": 16,
-                "global_pipe_objects_max": 64, "sdk_option_default": False, "guest_qualification": "not_run"},
+                "request_bytes": 144, "batch_max": 16, **resource_policy["pipes"],
+                "sdk_option_default": False, "guest_qualification": "not_run"},
             "stream_lease": {"syscall": 80, "status": "claim_unsupported"},
             "channel": {"syscall": 81, "status": "implemented_unqualified",
                         "create_action": 0, "create_owner_limit": 4,

@@ -12,12 +12,27 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from boot_smoke import Guest
+from foundation_memory_guest import command_recipe
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from shell_launch_support import bind_system, check_result, sha, write_report
 from task_smoke import send_bytes, pump
 from toolchain import COMMON_FLAGS, X86_FLAGS, tool
 from work_disk import transfer
+
+
+def compiler_recipe(arguments, system, output):
+    roots = ((output, '${OUTPUT}'), (system, '${SYSTEM}'), (ROOT, '${SOURCE}'))
+    roots = sorted(roots, key=lambda entry: len(entry[0].parts), reverse=True)
+    recipe = ['${TARGET_CXX}']
+    for argument in arguments[1:]:
+        path = Path(argument)
+        for root, placeholder in roots:
+            if path.is_relative_to(root):
+                argument = f'{placeholder}/{path.relative_to(root).as_posix()}'
+                break
+        recipe.append(argument)
+    return recipe
 
 
 def main():
@@ -47,7 +62,7 @@ def main():
         build = [tool('g++'), *COMMON_FLAGS, *X86_FLAGS, '-I', str(sdk / 'include'), str(ROOT / paths[0]),
                  '-nostdlib', '-static', '-no-pie', '-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack',
                  '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), str(sdk / 'lib/libxos.a'), '-o', str(binary)]
-        report['commands'].append(build)
+        report['commands'].append(compiler_recipe(build, system, output))
         with (output / 'compile.log').open('w') as log:
             subprocess.run(build, stdout=log, stderr=subprocess.STDOUT, check=True)
         report['probe_sha256'] = sha(binary)
@@ -58,7 +73,7 @@ def main():
             transfer(disk, 'import', '/bin/vma_capacity.elf', binary)
             guest = Guest(system / 'xos-install.iso', 'f07_vma', work_disk=disk, iso=True,
                           qmp_enabled=False, log_dir=output)
-            report['qemu_command'] = guest.command
+            report['qemu_command'] = command_recipe(guest.command, system, disk, guest)
             guest.expect(b'xos64> ', timeout=60)
             send_bytes(guest, b'run\r')
             guest.expect_supervisor(trace=True, timeout=60)

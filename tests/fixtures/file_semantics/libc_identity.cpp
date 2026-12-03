@@ -30,6 +30,7 @@ extern "C" int audit_rmdir(const char*);
 extern "C" int audit_chdir(const char*);
 extern "C" int audit_fchdir(int);
 extern "C" char* audit_getcwd(char*, size_t);
+extern "C" char* audit_realpath(const char*, char*);
 extern "C" DIR* audit_opendir(const char*);
 extern "C" struct dirent* audit_readdir(DIR*);
 extern "C" int audit_closedir(DIR*);
@@ -205,6 +206,20 @@ int main(int argc, char** argv) {
             saved_errno == ENOENT, "libc relative request uses server cwd");
     checked("cwd_rename_and_relative_open");
 
+    char canonical[256];
+    require(audit_realpath(".././child//relative", canonical) == canonical &&
+            strcmp(canonical, "/moved/child/relative") == 0, "realpath uses renamed cwd and canonical components");
+    char* allocated_path = audit_realpath(".", nullptr);
+    require(allocated_path != nullptr && strcmp(allocated_path, "/moved/child") == 0, "allocated realpath");
+    free(allocated_path);
+    require(audit_realpath("/", canonical) == canonical && strcmp(canonical, "/") == 0, "realpath root");
+    require(audit_realpath("relative/", canonical) == nullptr && saved_errno == ENOTDIR,
+            "realpath rejects trailing slash on a file");
+    require(audit_realpath("missing/../relative", canonical) == nullptr && saved_errno == ENOENT &&
+            audit_realpath("missing", canonical) == nullptr && saved_errno == ENOENT,
+            "realpath requires intermediate and final entries");
+    checked("realpath_canonical_name_and_existing_entry");
+
     DIR* directory = audit_opendir(".");
     require(directory != nullptr, "libc opendir");
     const int directory_fd = audit_dirfd(directory);
@@ -225,6 +240,7 @@ int main(int argc, char** argv) {
     require(audit_rmdir("/empty") == 0 && audit_mkdir("/empty", 0777) == 0, "rmdir cwd and replace name");
     char cwd_buffer[256];
     require(audit_getcwd(cwd_buffer, sizeof(cwd_buffer)) == nullptr && saved_errno == ENOENT, "deleted cwd getcwd fails");
+    require(audit_realpath(".", cwd_buffer) == nullptr && saved_errno == ENOENT, "realpath rejects a detached cwd");
     require(audit_open("new", O_CREAT | O_WRONLY, 0666) < 0 && saved_errno == ENOENT, "deleted cwd create cannot be hijacked");
     require(audit_fchdir(root_fd) == 0 && audit_close(root_fd) == 0, "fchdir escapes deleted cwd");
     expect_cwd("/");

@@ -114,6 +114,8 @@ def main():
                 files_before = operator_sample(guest) if args.retain_pin_only else None
                 output = command(guest, line, b"kind=", timeout=240)
                 markers = (marker,) if label == "near_full" else (marker, b"FILE_IDENTITY_RETAINED_PAGE_SOURCE_OK")
+                if label in ("xsh", "dash"):
+                    markers += (b"FILE_IDENTITY_REALPATH_OK",)
                 if label == "dash":
                     markers += (b"FILE_IDENTITY_DASH_CWD_OK",)
                 check_result(output, 0, markers)
@@ -134,6 +136,8 @@ def main():
                 report["checks"].append(label + "_public_api_and_resource_reclaim")
                 if label != "near_full":
                     report["checks"].append(label + "_retained_page_source")
+                if label in ("xsh", "dash"):
+                    report["checks"].append(label + "_native_realpath")
                 if label == "dash":
                     report["checks"].append("dash_nested_cwd_after_rename_and_recreate")
             if bind_system(system) != manifest or sha(source) != report["probe_source_sha256"]:

@@ -79,6 +79,9 @@ then scans the resulting dense bitmap range by word. It keeps the existing
 allocation hint and wrap order within the requested interval. A range wholly
 inside a firmware hole is empty without a bitmap scan. The end bound remains
 exclusive even when a bitmap word also covers free pages outside the interval.
+Contiguous searches use the same bitmap words to check a candidate and skip
+occupied runs. A block must still fit entirely in one bank, start at the
+requested alignment, and stay below the allocation limit.
 
 User data references are separate from kernel/page-table allocation. Retaining a
 zero, reserved, freed, or overflowing reference fails. The final user release

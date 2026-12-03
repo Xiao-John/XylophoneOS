@@ -79,11 +79,12 @@ u32 first_page_at_or_above(u64 address) {
     }
     return managed_pages;
 }
-u32 find_free_page(u32 begin, u32 end) {
+u32 find_page_by_usage(u32 begin, u32 end, bool used) {
     for (u32 index = begin; index < end; index = (index | 63u) + 1) {
-        const u64 available = ~bitmap_word(used_bitmap, index) & (~u64{0} << (index % 64));
-        if (!available) continue;
-        const u32 page = (index & ~63u) + static_cast<u32>(__builtin_ctzll(available));
+        const u64 word = bitmap_word(used_bitmap, index);
+        const u64 matches = (used ? word : ~word) & (~u64{0} << (index % 64));
+        if (!matches) continue;
+        const u32 page = (index & ~63u) + static_cast<u32>(__builtin_ctzll(matches));
         return page < end ? page : invalid_index;
     }
     return invalid_index;
@@ -152,20 +153,24 @@ memory_result contiguous(u32 count, u64 alignment, u64 limit, bool user_pages, u
     const u64 bytes = u64{count} * page_size;
     for (u32 i = 0; i < bank_count; ++i) {
         const auto& b = banks[i];
+        if (b.begin >= limit) break;
         u64 end = b.begin + u64{b.pages} * page_size;
         if (end > limit) end = limit;
         u64 address = (b.begin + alignment - 1) & ~(alignment - 1);
         while (address < end && bytes <= end - address) {
             const u32 index = b.index + static_cast<u32>((address - b.begin) / page_size);
-            u32 available = 0;
-            while (available < count && !bit_test(used_bitmap, index + available)) ++available;
-            if (available == count) {
+            const u32 occupied = find_page_by_usage(index, index + count, true);
+            if (occupied == invalid_index) {
                 claim(index, count, user_pages); zero_pages(address, count);
                 *physical = address; return memory_result::none;
             }
-            // Skip the first occupied page, rather than repeatedly scanning
-            // every prefix of a large partially available run.
-            address = (address + u64{available + 1} * page_size + alignment - 1) & ~(alignment - 1);
+            // Starts through the occupied page cannot fit. Skip the full run
+            // of occupied pages and stop looking where a block cannot fit.
+            const u32 past_last_start = b.index + static_cast<u32>((end - b.begin) / page_size) - count + 1;
+            const u32 next = find_page_by_usage(occupied + 1, past_last_start, false);
+            if (next == invalid_index) break;
+            const u64 next_address = b.begin + u64{next - b.index} * page_size;
+            address = (next_address + alignment - 1) & ~(alignment - 1);
         }
     }
     return memory_result::out_of_memory;
@@ -287,8 +292,8 @@ memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical) {
     u32 start = next_alloc_hint;
     if (start < begin) start = begin;
     if (start > end) start = end;
-    u32 page = find_free_page(start, end);
-    if (page == invalid_index) page = find_free_page(begin, start);
+    u32 page = find_page_by_usage(start, end, false);
+    if (page == invalid_index) page = find_page_by_usage(begin, start, false);
     if (page == invalid_index) return memory_result::out_of_memory;
     const u64 address = page_address(page);
     claim(page, 1, false);

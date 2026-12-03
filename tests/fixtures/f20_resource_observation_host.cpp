@@ -10,6 +10,7 @@ enum class scenario { ordinary, partial_failure, malformed_success };
 scenario input;
 u32 step;
 process_budget_snapshot budget_reply;
+vm_capacity_info vma_reply;
 constexpr u64 self = 41;
 constexpr u64 generation = 3;
 constexpr u64 deadline = 200;
@@ -46,6 +47,7 @@ i64 xos::sdk::syscall(u64 number, u64 first, u64 second, u64 third) {
         assert(request.length == sizeof(vm_capacity_info) && !request.flags && !request.protection &&
                !request.alignment && !request.reserved0 && !request.reserved1 && !request.reserved2);
         auto& output = *reinterpret_cast<vm_capacity_info*>(request.address);
+        output = vma_reply;
         output.version = vm_abi_version;
         output.size = sizeof(output);
         output.anonymous_limit = 512;
@@ -161,4 +163,32 @@ int main() {
     expect_budget_status(invalid);
     budget_reply.flags = process_budget_active;
     expect_budget_status(resource_observation_state::observed);
+
+    const auto expect_vma_status = [](resource_observation_state expected) {
+        step = 0;
+        const auto observation = collect_resource_observation(deadline);
+        assert(step == 4 && observation.vma.result() == 0 &&
+               observation.vma.state() == expected);
+        assert(observation.limits.get() && observation.budget.get() && observation.caller.get());
+        if (expected == resource_observation_state::observed) {
+            const auto* sample = observation.vma.get();
+            assert(sample && sample->anonymous_committed_bytes == vma_reply.anonymous_committed_bytes &&
+                   sample->other_committed_bytes == vma_reply.other_committed_bytes);
+        } else {
+            assert(!observation.vma.get());
+        }
+    };
+    vma_reply.anonymous_used = 1;
+    vma_reply.anonymous_reserved_bytes = 2 * vm_page_size;
+    vma_reply.other_reserved_bytes = 4 * vm_page_size;
+    vma_reply.anonymous_committed_bytes = vm_page_size;
+    vma_reply.other_committed_bytes = vma_reply.other_reserved_bytes;
+    expect_vma_status(resource_observation_state::observed);
+    vma_reply.anonymous_committed_bytes = vma_reply.anonymous_reserved_bytes + vm_page_size;
+    expect_vma_status(invalid);
+    vma_reply.anonymous_committed_bytes = vma_reply.anonymous_reserved_bytes;
+    vma_reply.other_committed_bytes = vma_reply.other_reserved_bytes + vm_page_size;
+    expect_vma_status(invalid);
+    vma_reply.other_committed_bytes = 0;
+    expect_vma_status(resource_observation_state::observed);
 }

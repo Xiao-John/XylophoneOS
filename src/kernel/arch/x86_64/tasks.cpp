@@ -6814,40 +6814,46 @@ void* process_syscall(interrupt_frame* frame) {
         if (child->state != task_state::building || child->replacement_pending) {
             result = process_error_state; break;
         }
+        auto& destination = child->stdio[second];
         stdio_route replacement{};
         const bool target_writable = second != 0;
         if (third == process_stdio_close) {
-            if (second == 0 && child->stdio[0].valid && child->stdio[0].console &&
+            if (second == 0 && destination.valid && destination.console &&
                 input_lease.contains(child->pid)) { (void)input_lease.remove(child->pid); }
             child->stdio_mask &= ~(1u << second);
-            stdio_route_release(child, child->stdio[second]);
+            stdio_route_release(child, destination);
             result = 0;
             break;
         }
+        const bool can_route_pipe = child->pipe_reference_count < process_max_pipe_refs ||
+                                    (destination.valid && !destination.console);
         if (third <= 2) {
             const u32 source_fd = static_cast<u32>(third);
+            const auto& source = current->stdio[source_fd];
             if ((current->stdio_mask & (1u << source_fd)) == 0 ||
-                !current->stdio[source_fd].valid ||
-                current->stdio[source_fd].writable != target_writable ||
-                !stdio_route_copy(child, replacement, current->stdio[source_fd])) {
+                !source.valid || source.writable != target_writable ||
+                (!source.console && !can_route_pipe)) {
                 result = process_error_denied; break;
             }
+            replacement = source;
         } else {
             pipe_reference* reference = pipe_reference_for(current, third);
             if (reference == nullptr || reference->writable != target_writable) {
                 result = process_error_denied; break;
             }
-            replacement = {true, false, reference->writable, reference->pipe_index};
-            if (child->pipe_reference_count >= process_max_pipe_refs) {
+            if (!can_route_pipe) {
                 result = process_error_resources; break;
             }
-            pipe_retain(reference->pipe_index, reference->writable);
-            ++child->pipe_reference_count;
+            replacement = {true, false, reference->writable, reference->pipe_index};
         }
-        if (second == 0 && child->stdio[0].valid && child->stdio[0].console && !replacement.console &&
+        // Retain first so rebinding the same pipe keeps it live. Charge only
+        // after retiring the old route, so replacement needs no extra slot.
+        if (!replacement.console) pipe_retain(replacement.pipe_index, replacement.writable);
+        if (second == 0 && destination.valid && destination.console && !replacement.console &&
             input_lease.contains(child->pid)) { (void)input_lease.remove(child->pid); }
-        stdio_route_release(child, child->stdio[second]);
-        child->stdio[second] = replacement;
+        stdio_route_release(child, destination);
+        destination = replacement;
+        if (!replacement.console) ++child->pipe_reference_count;
         child->stdio_mask |= 1u << second;
         result = 0;
         break;

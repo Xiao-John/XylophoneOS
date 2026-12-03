@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "scope": "guest syscall return latency on FAT32",
+  "clock": "CLOCK_MONOTONIC",
+  "zero_bytes_per_sample": 4194321,
+  "inputs": {
+    "sources": {
+      "tests/fixtures/file_semantics/zero_fill_guest.c": "823359419efe9ec003899f6c08ca4255275032447735a30f42582f20614cd4cd",
+      "tests/fs07_zero_fill_guest.py": "a18bb7be6ff1d609ecb1f801ead3536478c07e88513af2fd350da0562137a206"
+    },
+    "build_id": "8b42be672f7c5e27",
+    "system_manifest_sha256": "8561beff15baa2eaa182c07d21e974a800a3d93bb5e95cf694cc0293d00209d9",
+    "sdk_manifest_sha256": "de331b630f046369e2d10a97920efeab161ff932f35f43574e3f79ee1428f40a",
+    "probe_sha256": "0cdc554d413a0d5ae2bb3ddc774079fde602ddcfe4bdb5ebfa3204f7dbea6199",
+    "iso_sha256": "7894fed35dd439714a0f1a1fd8a24b91fef347a5242e12e2a02714504d578f30",
+    "qemu_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+  },
+  "storage_backend": {
+    "backend": "ata_primary_master",
+    "pci_instance": 0,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "legacy_files_block_access"
+  },
+  "qemu_version": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)",
+  "samples_ns": {
+    "ftruncate": [
+      520000000,
+      420000000,
+      490000000,
+      470000000,
+      410000000,
+      430000000,
+      540000000
+    ],
+    "hole_write": [
+      420000000,
+      490000000,
+      430000000,
+      440000000,
+      490000000,
+      550000000,
+      530000000
+    ]
+  },
+  "median_ns": {
+    "ftruncate": 470000000,
+    "hole_write": 490000000
+  },
+  "resources_before": [
+    129548,
+    2,
+    0
+  ],
+  "resources_after": [
+    129548,
+    2,
+    0
+  ]
+}

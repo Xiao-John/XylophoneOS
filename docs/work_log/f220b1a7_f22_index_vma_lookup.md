@@ -11,3 +11,5 @@ VMA 容量、存储和 ABI 沿用既有[契约](../contracts/virtual_memory_area
 
 VMA 宿主生命周期与容量套件通过，包括四档容量的 192000 项普通和
 ASan/UBSan 差分操作，以及 pager 上边界、空洞和错误所有者检查。
+
+后续在含这两项改动的普通系统上通过 [VMA 容量及文件分页器客体回归](f22_native_vma_regression_guest.md)。

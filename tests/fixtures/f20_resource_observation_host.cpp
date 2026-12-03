@@ -9,6 +9,7 @@ namespace {
 enum class scenario { ordinary, partial_failure, malformed_success };
 scenario input;
 u32 step;
+process_budget_snapshot budget_reply;
 constexpr u64 self = 41;
 constexpr u64 generation = 3;
 constexpr u64 deadline = 200;
@@ -58,14 +59,16 @@ i64 xos::sdk::syscall(u64 number, u64 first, u64 second, u64 third) {
         auto& output = *reinterpret_cast<process_budget_snapshot*>(third);
         assert(output.version == process_budget_version && output.size == sizeof(output) &&
                output.domain_id == 0);
+        if (input == scenario::ordinary) {
+            output.domain_id = budget_reply.domain_id;
+            output.owner_pid = budget_reply.owner_pid;
+            output.flags = budget_reply.flags;
+            output.limits = budget_reply.limits;
+            output.usage = budget_reply.usage;
+        }
         output.pid = self;
         output.image_generation = input == scenario::malformed_success ? generation + 1 : generation;
         output.attributed.threads = 1;
-        if (input == scenario::ordinary) {
-            output.domain_id = 12;
-            output.flags = process_budget_active;
-            output.usage.threads = 3;
-        }
         return 0;
     }
     case sys_observe: {
@@ -93,6 +96,11 @@ i64 xos::sdk::syscall(u64 number, u64 first, u64 second, u64 third) {
 }
 
 int main() {
+    budget_reply.domain_id = 12;
+    budget_reply.owner_pid = self;
+    budget_reply.flags = process_budget_active;
+    budget_reply.limits.threads = 3;
+    budget_reply.usage.threads = 3;
     const auto ordinary = collect_resource_observation(deadline);
     assert(step == 4 && ordinary.limits.get()->processes == 64 && ordinary.vma.get()->other_used == 10 &&
            ordinary.budget.get()->usage.threads == 3 && ordinary.caller.get()->threads == 1);
@@ -116,4 +124,41 @@ int main() {
     assert(!malformed.budget.get() && malformed.budget.state() == resource_observation_state::malformed_response);
     assert(!malformed.caller.get() && malformed.caller.state() == resource_observation_state::malformed_response &&
            malformed.caller.result() == 0);
+
+    input = scenario::ordinary;
+    const auto expect_budget_status = [](resource_observation_state expected) {
+        step = 0;
+        const auto observation = collect_resource_observation(deadline);
+        assert(step == 4 && observation.budget.result() == 0 &&
+               observation.budget.state() == expected);
+        assert(observation.limits.get() && observation.vma.get() && observation.caller.get());
+        if (expected == resource_observation_state::observed) {
+            assert(observation.budget.get() && observation.budget.get()->attributed.threads == 1);
+        } else {
+            assert(!observation.budget.get());
+        }
+    };
+    const auto invalid = resource_observation_state::malformed_response;
+    budget_reply = {};
+    expect_budget_status(resource_observation_state::observed);
+    budget_reply.owner_pid = self;
+    expect_budget_status(invalid);
+    budget_reply = {};
+    budget_reply.flags = process_budget_active;
+    expect_budget_status(invalid);
+    budget_reply = {};
+    budget_reply.limits.names = 1;
+    expect_budget_status(invalid);
+    budget_reply = {};
+    budget_reply.usage.pipes = 1;
+    expect_budget_status(invalid);
+    budget_reply = {};
+    budget_reply.domain_id = 12;
+    budget_reply.flags = process_budget_active;
+    expect_budget_status(invalid);
+    budget_reply.owner_pid = self;
+    budget_reply.flags = 0;
+    expect_budget_status(invalid);
+    budget_reply.flags = process_budget_active;
+    expect_budget_status(resource_observation_state::observed);
 }

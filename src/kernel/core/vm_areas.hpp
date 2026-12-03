@@ -30,6 +30,16 @@ class map {
     // large kernel-stack temporaries and lets a full map merge before its
     // fragment budget is evaluated. This is not an SMP/reentrant interface.
     inline static area staging_[area_limit + 2]{};
+    u32 first_ending_after(u64 address) const {
+        // Nonoverlapping intervals sorted by begin also have sorted ends.
+        u32 first = 0, last = count_;
+        while (first < last) {
+            const u32 middle = first + (last - first) / 2;
+            if (areas_[middle].end <= address) first = middle + 1;
+            else last = middle;
+        }
+        return first;
+    }
     static bool same(const area& a, const area& b) {
         return a.type != kind::pager && a.type == b.type && a.owner == b.owner && a.protection == b.protection &&
             a.committed == b.committed && a.demand_zero == b.demand_zero;
@@ -60,35 +70,29 @@ public:
     u32 count(kind type) const { u32 n = 0; for (u32 i = 0; i < count_; ++i) if (areas_[i].type == type) ++n; return n; }
     u64 bytes(kind type) const { u64 n = 0; for (u32 i = 0; i < count_; ++i) if (areas_[i].type == type) n += areas_[i].end - areas_[i].begin; return n; }
     area find(u64 address) const {
-        for (u32 i = 0; i < count_; ++i) if (areas_[i].begin <= address && address < areas_[i].end) return areas_[i];
-        return {};
+        const u32 index = first_ending_after(address);
+        return index < count_ && areas_[index].begin <= address ? areas_[index] : area{};
     }
     bool overlaps(u64 begin, u64 end) const {
-        for (u32 i = 0; i < count_; ++i) {
-            if (areas_[i].begin >= end) break;
-            if (areas_[i].end > begin) return true;
-        }
-        return false;
+        const u32 index = first_ending_after(begin);
+        return index < count_ && areas_[index].begin < end;
     }
     bool overlaps_kind(u64 begin, u64 end, kind type) const {
-        for (u32 i = 0; i < count_; ++i) {
+        for (u32 i = first_ending_after(begin); i < count_; ++i) {
             const auto& area = areas_[i];
             if (area.begin >= end) break;
-            if (area.type == type && area.end > begin) return true;
+            if (area.type == type) return true;
         }
         return false;
     }
     bool set_pager_resident(u64 address, u64 owner, u32 count) {
-        for (u32 i = 0; i < count_; ++i) {
-            auto& area = areas_[i];
-            if (area.begin > address) break;
-            if (area.end <= address) continue;
-            if (area.type != kind::pager || area.owner != owner || count > (area.end - area.begin) / page)
-                return false;
-            area.pager_resident = count;
-            return true;
-        }
-        return false;
+        const u32 index = first_ending_after(address);
+        if (index == count_) return false;
+        auto& area = areas_[index];
+        if (area.begin > address || area.type != kind::pager || area.owner != owner ||
+            count > (area.end - area.begin) / page) return false;
+        area.pager_resident = count;
+        return true;
     }
     // Policy supplies an authorized window. Every owner blocks placement;
     // a hint is advisory, followed by deterministic first fit in that window.
@@ -106,7 +110,7 @@ public:
             preferred && !overlaps(preferred, preferred + length)) return preferred;
         u64 candidate = align(begin);
         if (!candidate) return 0;
-        for (u32 i = 0; i < count_; ++i) {
+        for (u32 i = first_ending_after(candidate); i < count_; ++i) {
             const auto& occupied = areas_[i];
             if (occupied.end <= candidate) continue;
             if (occupied.begin >= end) break;
@@ -119,9 +123,8 @@ public:
     bool contains(u64 begin, u64 length, kind type, u64 owner = 0) const {
         if (!valid(begin, length)) return false;
         const u64 end = begin + length;
-        for (u32 i = 0; i < count_ && begin < end; ++i) {
+        for (u32 i = first_ending_after(begin); i < count_ && begin < end; ++i) {
             const auto& a = areas_[i];
-            if (a.end <= begin) continue;
             if (a.begin > begin || a.type != type || a.owner != owner) return false;
             begin = a.end < end ? a.end : end;
         }
@@ -137,8 +140,8 @@ public:
             (value.protection != 0 && value.protection != 1 && value.protection != 3 && value.protection != 5) ||
             !valid_initial_state || value.demand_zero || value.pager_resident ||
             (value.type == kind::guard && (value.committed || value.protection))) return -1;
-        if (overlaps(value.begin, value.end)) return -7;
-        u32 at = 0; while (at < count_ && areas_[at].begin < value.begin) ++at;
+        const u32 at = first_ending_after(value.begin);
+        if (at < count_ && areas_[at].begin < value.end) return -7;
         const bool left = at && areas_[at - 1].end == value.begin && same(areas_[at - 1], value);
         const bool right = at < count_ && areas_[at].begin == value.end && same(areas_[at], value);
         if (!left && !right && !capacity(value.type, 1)) return -4;

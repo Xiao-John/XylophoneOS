@@ -195,6 +195,16 @@ void bounds() {
     assert(!map.insert({base + 7 * page, base + 12 * page, 2, vma::kind::device, 3, true}));
     assert(map.find_gap(base, base + 10 * page, 5 * page, page) == base + 2 * page);
     assert(!map.find_gap(base, base + 10 * page, 6 * page, page));
+    const u64 pager = vma::user_end - 2 * page;
+    assert(!map.insert({pager, vma::user_end, 89, vma::kind::pager}));
+    assert(!map.find(pager - 1).end && !map.find(vma::user_end).end);
+    assert(!map.overlaps_kind(pager - page, pager, vma::kind::pager));
+    assert(map.overlaps_kind(pager + page, vma::user_end, vma::kind::pager));
+    assert(!map.set_pager_resident(pager - 1, 89, 1));
+    assert(!map.set_pager_resident(pager + page, 90, 1));
+    assert(!map.set_pager_resident(pager + page, 89, 3));
+    assert(map.set_pager_resident(pager + page, 89, 2));
+    assert(map.find(pager).pager_resident == 2);
     const vm_request old_info{1, sizeof(vm_request), 0, 0, 0, 0, 0, 0, 0, 0, 0};
     assert(!state.apply(old_info, false));
 }

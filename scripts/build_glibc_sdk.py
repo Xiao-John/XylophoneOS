@@ -143,10 +143,6 @@ def main():
                                 'exit_code': result.returncode, 'log_sha256': sha(log)})
         save()
         if result.returncode != 0:
-            if name == 'terminal-support':
-                with log.open('rb') as stream:
-                    stream.seek(max(0, log.stat().st_size - 8192))
-                    print(stream.read().decode(errors='replace'), flush=True)
             raise RuntimeError(name + ' failed; see ' + str(log))
 
     def check_inputs():

@@ -16,4 +16,9 @@ SDK 清单复查仍为 `consistent`，系统 pipe 字段显示 `not_declared`。
 FD32/256/512 容量、混合 profile 与 F23 pipe 宿主夹具均通过。F23 另通过
 ASan/UBSan，环境的 ptrace 限制阻止了 LeakSanitizer。
 
-容量审计只核验构建声明。完整 SDK 和客体重新构建仍待验证。
+首轮 CI 在 GNU SDK 的 terminal-support 构建失败。相同错误在
+`tests/glibc_terminal_host.py` 重现：native 和 glibc 各有一个
+`resource_capacity.h`，两个头共用 include guard。新版把 pipe 常量移入独立
+的共享头，原有两种容量头可继续各自使用。修复后 terminal 宿主回归通过。
+
+容量审计只核验构建声明。完整 SDK 和客体的运行结果另记于 CI。

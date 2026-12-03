@@ -6,7 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def capacity_values(descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
                     *, files_handle_capacity=None, files_object_capacity=None):
-    source = (ROOT / 'src/shared/include/xos/resource_capacity.h').read_text()
+    headers = ROOT / 'src/shared/include/xos'
+    source = '\n'.join((headers / name).read_text() for name in ('resource_capacity.h', 'pipe_capacity.h'))
     values = {name: int(value) for name, value in re.findall(r'^#\s*define\s+(XOS_\w+)\s+(\d+)\s*$', source, re.M)}
     if descriptor_capacity is not None:
         if type(descriptor_capacity) is not int or not 32 <= descriptor_capacity <= 512 or descriptor_capacity % 32:

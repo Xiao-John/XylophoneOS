@@ -2,7 +2,7 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
 #include <xos/abi_types.hpp>
-#include <xos/resource_capacity.h>
+#include <xos/pipe_capacity.h>
 #include <xos/resource_limits.h>
 
 namespace xos {

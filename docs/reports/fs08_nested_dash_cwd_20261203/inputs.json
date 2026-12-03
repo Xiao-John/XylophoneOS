@@ -1,0 +1,28 @@
+{
+  "source_commit": "cc08f98935fa93fdddf28640bef34faa82ff9bbd",
+  "system_manifest_sha256": "86944634af34d3c6a97f35797af1a41ec467d7c3a519a9f12c833ea0828c4453",
+  "sources": {
+    "tests/file_identity_guest.py": "03055f9486e5e8e051b65827fffd4c59110cb45acebdfe9b050336cb0757f27d",
+    "tests/fixtures/file_semantics/file_identity_guest.cpp": "0b9783e73aee02ae66e705620663fd32361993d985b4c600290b189ca9ab66bd",
+    "scripts/build_dash.py": "8adff76f3673454fafee76d399de09f74145fce046589feb3d0b8bccfc8fcb35",
+    "src/ports/dash/source_lock.json": "d2988258efeff75f11239cbf57b4dc572c108a8639edf8481fdaedcdccc01c26"
+  },
+  "sdk_preview_archive_sha256": "60df6913fe2a56517e645c93673ebd9590ba3dd90acc56030c80c3738955cac9",
+  "toolchain": {
+    "target": "x86_64-elf",
+    "gcc": "16.2.0",
+    "binutils_release": "2.47",
+    "binutils": "2.47.20260726",
+    "nasm": "3.02",
+    "qemu": "11.1.3",
+    "cpp_standard": "c++20"
+  },
+  "qmp_transport": "pipe",
+  "dash": {
+    "profile": "dash_c3",
+    "version": "0.5.13.5",
+    "source_sha256": "40090101a2a491f13e901d3d48e90414f26634628b9bfff35ff540363c227a7d",
+    "original_build_receipt_sha256": "1fa68aafd4a212f31ff3dbd32d9d48365ae3391f650e33ae85064a87f2c0b4b5",
+    "load_segments_unchanged": true
+  }
+}

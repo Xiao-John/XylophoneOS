@@ -1,0 +1,12 @@
+{
+  "source_commit": "b76ba3f87b022c93b2de1e88be4da539f9fbe396",
+  "sdk_preview_archive_sha256": "60df6913fe2a56517e645c93673ebd9590ba3dd90acc56030c80c3738955cac9",
+  "guest_boots": 2,
+  "batches_per_depth": 14,
+  "calls_per_batch": 512,
+  "calls_per_depth": 7168,
+  "pooled_median_ns_per_call": {
+    "1": 1152343.75,
+    "12": 15410156.25
+  }
+}

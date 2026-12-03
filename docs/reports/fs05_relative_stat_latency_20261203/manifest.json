@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "guest_1.json": "cb5e61d69689a765c0d39a2bc9778cbeeaf843b20363306d3fcd15286a75183c",
+    "guest_1_serial.log.gz": "7a1e9a45c6c277af7b08976bd2c787302d980f39d08539d0b095b606e2fbee1c",
+    "guest_2.json": "220319c745cf4f35bf597142001007ae8344a76768768c145f60eef706da1348",
+    "guest_2_serial.log.gz": "607c7721123e1f9a438cd3f4c074d9b4758cdb53b6355b7871431118c9bf1ba3",
+    "summary.json": "4d4ad203c10036fe9a6fe4697e31ccadb4578395831501601521c303b11ff7b1"
+  }
+}

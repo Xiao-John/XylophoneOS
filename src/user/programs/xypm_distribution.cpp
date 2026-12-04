@@ -7,12 +7,6 @@ namespace {
 using namespace xypm_native;
 xos::dynamic::elf_image images[xos::dynamic::generation_max_objects];
 
-void unhex(const char* text, xos::u8 output[32]) {
-    for (unsigned i = 0; i < 32; ++i) {
-        auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
-        output[i] = static_cast<xos::u8>((nibble(text[i * 2]) << 4) | nibble(text[i * 2 + 1]));
-    }
-}
 void named_path(const char* directory, const char* name, char (&output)[256]) {
     require(xypm_repository::absolute_path(directory, 186), "invalid authenticated repository path");
     const int count = std::snprintf(output, sizeof(output), "%s%s%s", directory,
@@ -85,7 +79,8 @@ void verify(const char* repository, const char* lock,
     const size_t generation_length = read_small(path, generation_bytes, sizeof(generation_bytes), canonical_path);
     generation_root root{};
     root.id = output.authenticated.generation_id;
-    unhex(output.authenticated.generation_sha256, root.sha256);
+    require(parse_hex_digest(output.authenticated.generation_sha256, root.sha256),
+            "invalid authenticated generation digest");
     view manifest{generation_bytes, generation_length};
     require(read_generation(memory_read, &manifest, generation_length, root, sdk_identity,
                             output.generation) == error::none, "approved generation manifest rejected");

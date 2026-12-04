@@ -75,6 +75,17 @@ inline bool hash_text(const char* value) {
     for(unsigned i=0;i<64;++i)if(!((value[i]>='0'&&value[i]<='9')||(value[i]>='a'&&value[i]<='f')))return false;
     return true;
 }
+inline bool parse_hex_digest(const char* text, uint8_t output[32]) {
+    if (!text || !output || !hash_text(text)) return false;
+    for (unsigned i = 0; i < 32; ++i) {
+        const auto nibble = [](char value) -> uint8_t {
+            return value <= '9' ? static_cast<uint8_t>(value - '0')
+                                : static_cast<uint8_t>(value - 'a' + 10);
+        };
+        output[i] = static_cast<uint8_t>((nibble(text[i * 2]) << 4) | nibble(text[i * 2 + 1]));
+    }
+    return true;
+}
 
 enum class kind : uint8_t { object, array, string, number, boolean, null_value };
 struct value { kind type; value* next; value* child; char* key; char* text; size_t length; int64_t number; uint64_t payload_offset; bool boolean; bool seen; };

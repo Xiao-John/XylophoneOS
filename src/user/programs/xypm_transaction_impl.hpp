@@ -32,7 +32,7 @@ int compare_dirs(const void* a,const void* b){return xypm_native::compare_fold(s
 int compare_packages(const void* a,const void* b){return ::strcmp(static_cast<const package_view*>(a)->id,static_cast<const package_view*>(b)->id);}
 void copy_path(char* out,size_t size,const char* source){size_t n=::strlen(source);must(n<size,"transaction path is too long");::memcpy(out,source,n+1);}
 void absolute_path(char* out,const char* relative){size_t n=::strlen(relative);must(n+2<=256,"destination path exceeds file-service limit");out[0]='/';::memcpy(out+1,relative,n+1);}
-void digest_from_hex(const char* text,u8* out){for(unsigned i=0;i<32;++i){auto digit=[](char c){return c<='9'?c-'0':c-'a'+10;};out[i]=static_cast<u8>((digit(text[i*2])<<4)|digit(text[i*2+1]));}}
+void digest_from_hex(const char* text,u8* out){must(xypm_native::parse_hex_digest(text,out),"invalid package digest");}
 void numbered(char* out,const char* parent,size_t index){size_t n=::strlen(parent);::memcpy(out,parent,n);out[n++]='/';for(int i=7;i>=0;--i){out[n+i]=char('0'+index%10);index/=10;}out[n+8]=0;}
 struct writer {
     char* data;size_t capacity,used;

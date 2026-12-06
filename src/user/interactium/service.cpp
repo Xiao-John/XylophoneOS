@@ -136,9 +136,28 @@ window_id service::create_window(session_token token, const create_window_payloa
     reset_window_state(id);
     if (surfaces_) {
         surface_buffer* slot = nullptr;
+        u32 free_surfaces = 0, owners_with_surfaces = 0;
+        bool owner_has_surface = false;
         for (u32 i = 0; i < surface_capacity; ++i) {
-            if (!surfaces_[i].id.valid()) { slot = &surfaces_[i]; break; }
+            if (!surfaces_[i].id.valid()) {
+                ++free_surfaces;
+                if (!slot) slot = &surfaces_[i];
+            }
         }
+        for (const auto& peer : sessions_) {
+            if (!peer.token.value) continue;
+            for (u32 i = 0; i < surface_capacity; ++i) {
+                const auto* drawable = manager_.get(surfaces_[i].id);
+                if (!drawable || drawable->owner != peer.owner) continue;
+                ++owners_with_surfaces;
+                owner_has_surface |= peer.owner == item->owner;
+                break;
+            }
+        }
+        // Keep a first drawable for every admitted/potential session. Only
+        // the remaining slots are borrowable; never evict an accepted window.
+        const u32 reserved = (max_sessions - owners_with_surfaces) * reserved_surfaces_per_session;
+        if (owner_has_surface && free_surfaces <= reserved) slot = nullptr;
         if (!slot) {
             (void)manager_.destroy(id, item->owner);
             count_pressure(surface_capacity_denials_);

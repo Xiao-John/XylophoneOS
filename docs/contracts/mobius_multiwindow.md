@@ -28,8 +28,13 @@ bit0 explicitly requests F29 shared uploads. Unknown bits are rejected;
 the only pixel format is premultiplied ARGB8888. Titles are not transmitted in
 the current fixed create payload, so `title_length` must be zero. Each session
 has at most eight window records. The deployed drawable pool is **eight surfaces
-globally**, not eight surfaces for each client. Exhaustion returns a resource
-failure without evicting existing surfaces. The service has two 800×600 buffers
+globally**. The allocator reserves one first drawable for each of the four
+session slots, including slots not connected yet. Extra windows may use only
+the unreserved remainder: one isolated session can own five drawables, and each
+other session can still open its first. Freed extra slots can be borrowed by
+another session; accepted windows are never evicted to rebalance. Exhaustion
+returns a resource failure. Window-record and drawable-pool limits remain
+separate. The service has two 800×600 buffers
 per drawable surface and one 800×600 scanout buffer: 32,640,000 pixel-storage
 bytes in total. Smaller windows use that bounded pool. Legacy copied tiles use
 no shared mapping. The optional F29 upload mapping is connection-scoped and
@@ -56,7 +61,11 @@ The front/staging copies for begin and commit cover only the current window's
 width and height, using the fixed surface stride. A small window does not copy
 the unused portion of an 800×600 surface on every frame. Resize still erases
 discarded pixels before they can become visible again; this does not change the
-allocated surface pool or introduce a shared mapping.
+allocated surface pool. The service loop processes at most one request from
+each active session, one display input and one composition pass per iteration.
+Shared upload snapshots are bounded to 64 KiB per request. Reclamation retries
+perform one attempt per occupied upload slot per iteration, so a pinned retiring
+grant does not spin or stop another admitted session from making progress.
 
 `commit_frame` makes staging visible only after the full request validates.
 `cancel_frame` discards staging without changing the front. A commit reply means

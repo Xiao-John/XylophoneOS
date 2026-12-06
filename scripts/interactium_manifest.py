@@ -17,6 +17,8 @@ def interactium_manifest_entry():
                           'hello_deadline_ns': 2000000000, 'activation': 'once_per_explicit_launch',
                           'ordinary_exec': 'no_implicit_gui_authority'},
             'sessions_max': 4, 'windows_per_session_max': 8, 'drawable_surfaces_global_max': 8,
+            'drawable_reservation_per_session': 1, 'drawable_single_session_max': 5,
+            'drawable_borrowing': 'unreserved_slots_only_no_eviction',
             'surface_width_max': 800, 'surface_height_max': 600,
             'pixel_format': 'ARGB8888_premultiplied', 'transport': 'bounded_copied_tiles',
             'shared_upload': {'capability': 1, 'operations': [15, 16, 17],

@@ -866,6 +866,22 @@ poll_pipe (const struct xos_file_lease *lease, short events, short *revents)
 }
 
 long
+__xos_net2_poll_description (const struct xos_file_lease *lease, short events,
+                            short *revents, xos_u64 entered)
+{
+  if (!lease || !revents) return -EFAULT;
+  *revents = 0;
+  if (lease->object < 0) return -EBADF;
+  if (events & ~(POLLIN | POLLOUT | POLLERR | POLLHUP | POLLNVAL)) return -EOPNOTSUPP;
+  if (lease->kind == xos_file_kind_file) { *revents = events & (POLLIN | POLLOUT); return 0; }
+  if (lease->kind == xos_file_kind_pipe_read || lease->kind == xos_file_kind_pipe_write ||
+      lease->kind == xos_file_kind_kernel) return poll_pipe (lease, events, revents);
+  if (lease->kind != xos_file_kind_socket) return -EOPNOTSUPP;
+  if (lease->handle >= xos_net2_local_sockets) return -EBADF;
+  return poll_route (lease->handle, events, revents, entered, 1);
+}
+
+long
 __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
 {
   /* Keep each acquired description until return so concurrent close/reuse
@@ -886,12 +902,19 @@ __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
   for (;;)
     {
       long ready_count = 0, unavailable = 0;
+      const long scan_clock = file_trap (monotonic, 0, 0, 0);
+      if (scan_clock < 0) { result = -EIO; goto done; }
+      const xos_u64 scan_began = (xos_u64) scan_clock;
+      xos_u64 scan_deadline = scan_began > LONG_MAX - tick ? LONG_MAX : scan_began + tick;
+      if (until && scan_deadline > until) scan_deadline = until;
       /* Scan every descriptor without waiting first. A stalled first socket
          must not hide a later ready file, pipe, socket or invalid descriptor. */
       for (unsigned int pass = 0; pass < 2; ++pass)
         {
-          const xos_u64 query_deadline = until ? until : deadline_now ();
-          if (!query_deadline) { result = -EIO; goto done; }
+          /* All blocking queries share this scan's bounded slice. A stalled
+             socket must not conceal a pipe event or FD close that arrives
+             after the initial scan, including in an infinite poll. Pending
+             read-only queries retain their original transport identity. */
           for (nfds_t i = 0; i < count; ++i)
             {
               if (descriptors[i].fd < 0) continue;
@@ -936,7 +959,7 @@ __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
                   const int immediate = !pass || ready_count != 0;
                   result = poll_route (leases[i].handle, descriptors[i].events,
                                        &descriptors[i].revents,
-                                       immediate ? (xos_u64) began : query_deadline, immediate);
+                                       immediate ? (xos_u64) began : scan_deadline, immediate);
                 }
               /* A successful late reply is just as capable of racing FD
                  reuse as a timeout. Never attach either to a new description. */
@@ -969,10 +992,8 @@ __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
       const long current = file_trap (monotonic, 0, 0, 0);
       if (current < 0) { result = -EIO; break; }
       const xos_u64 now = (xos_u64) current;
-      if (until && now >= until) continue;
-      xos_u64 next = now > LONG_MAX - tick ? LONG_MAX : now + tick;
-      if (until && next > until) next = until;
-      if (file_trap (sleep_until, next, 0, 0) != 0) { result = -EIO; break; }
+      if (now >= scan_deadline) continue;
+      if (file_trap (sleep_until, scan_deadline, 0, 0) != 0) { result = -EIO; break; }
     }
 done:
   for (nfds_t i = 0; i < count; ++i)

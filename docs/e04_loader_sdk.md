@@ -711,3 +711,34 @@ Xshell 的 `app-files help` 显示可直接操作的命令。用
 `scripts/make_application_work_disk.py` 显式创建新盘后，以输出的 start/blocks
 构建封存应用区。详细授权、格式、容量与恢复边界见
 [应用卷 Files 服务](contracts/application_files_service.md)。
+
+## F25 原生混合等待 SDK
+
+`<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、
+应用 notification、单次单调绝对 timer 和显式 wait-ID 取消组合为同一次等待；不新增 syscall 或 wire
+布局。实现随普通／线程 `libxos.a` 及 glibc native support 的 `libxos_terminal.a`
+构建。业务 IPC 消息仍由正常 receive/reply 处理；notification 的已消费 bits
+缓存在每注册有界槽，取消／超时／输出不足不丢失，交付或显式 discard 后才能移除。
+最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
+新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
+宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。
+
+`add_device_irq` 以原 sys112 非消费 query 组合设备 IRQ，交付后由调用方清除设备
+原因并显式 `acknowledge_device_irq`；这两个方法返回原 device 错误。
+glibc native support 另提供 `<xos/mixed_wait_fd.hpp>` 的 `add_descriptor`，绑定真实
+open-description lease，返回负 libc errno。所有等待失败由 `result.domain` 和
+`registration` 区分原错误域／来源；FD 争用或过期负快照不冒充 empty。
+有 FD／device 时用至多 1ms 的绝对 probe 间隔并保留原 deadline；详见
+[adapter 契约](contracts/mixed_wait_adapters.md)。无新增 wire ABI；普通 native
+archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。
+
+`add_irq_event` 另观察已有 sys83 COM1 token，事件保留实际 IRQ sequence；返回
+原 process/thread 错误域。它不 ACK 或关闭借用 token；真实 terminal 接收线程
+已经使用此路径与显式 shutdown cancellation，FIFO／ACK 仍由 UART driver 完成。
+
+`add_descriptor` 现支持已授权终端 `POLLIN`：复用 terminal-v2 operation15，
+try-send/try-receive 不阻塞，pending sequence 留在 client，取消／超时／输出不足
+不丢弃或重放。每轮 query epoch 防止旧负回复成为本轮 empty；普通 I/O 与
+fork/exec 序号交接先同步旧回复。新增 `terminal::probe_readable` 和
+`terminal::settle_readiness` 只改变本地 C++ SDK 表面，client/context 须随 archive
+重建；未改变终端 wire、syscall、权限或原 libc select/poll 支持范围。

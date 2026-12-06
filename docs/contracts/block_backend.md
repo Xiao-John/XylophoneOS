@@ -171,7 +171,7 @@ op33 的 80 字节布局、所有既有操作、syscall 与设备授权协议保
 | last_result, last_close_result | 两个 i64；最后 read/write/flush 返回及最后 grant close 路径结果，使用 device v1 的 0..-11 错误域 |
 
 flags bit0 为计数已观测，bit1 为已有准入几何，bit2 为驱动 ready，bit3 为驱动
-永久失败闩锁，bit4 为只读，bit5 为计数饱和，bit6/7 分别说明两个结果字段有效，
+失败闩锁，bit4 为只读，bit5 为计数饱和，bit6/7 分别说明两个结果字段有效，
 bit8 为最后一次 reset 路径确认了 status=0。未设置结果有效位时对应字段为零，
 含义是未观测而非成功。计数使用饱和加法，发生溢出尝试后 bit5 保持；计数作用域
 为当前驱动对象/Files 生命周期，不持久化。`completed` 包括合法 IOERR/UNSUPP
@@ -194,6 +194,26 @@ SDK 检查版本/长度、保留字段、计数关系、索引、几何和结果
 只发布完整 8 扇区读，先验证整个覆盖范围。成功仍返回请求字节数，不返回磁盘
 内容、不写盘，也不添加隐式 flush。固定 512 与私有槽公开区域边界保持。
 定向验证见[工作记录](../work_log/b71d0f27_storage_observation.md)。
+
+## F27 显式停止与重新认领
+
+`block_backend::quiesce()` 关闭当前驱动队列并调用 grant close，同时封住普通
+`query_geometry/read/write/sync` 的自动初始化路径。它不补发 flush、不重放请求，
+不能把未知完成解释为未写盘。Files 必须先停止接收普通 I/O，退役打开的文件、
+目录句柄、缓存与旧挂载，再明确调用 `reopen(geometry&)`；没有先 quiesce 的
+reopen 返回 `block_error_denied`。失败时输出几何清零，后端继续关闭。
+
+只有旧生命周期的 reset 读回与 grant close 均确认成功，Virtio 驱动才允许
+明确的 reopen 重新 bootstrap_claim。停止证据失败是不可由该 API 清除的闩锁：
+重复 close/reopen 继续失败，既不 MMIO 访问旧映射，也不分配新 DMA。内核仍独立
+拒绝 quarantined owner；创建新驱动对象也不能绕过此检查。成功认领后重新协商
+全部特性、几何与队列，旧请求与完成记录不复用。历史计数和最后 I/O 结果保留，
+恢复调用不会将旧 `UNKNOWN` 改写为成功。Files 必须重新检查卷布局和持久状态，
+不能把新几何直接用于旧文件系统缓存。
+
+ATA 的现有系统调用没有 reset/reclaim 机制，quiesce 与 reopen 均明确返回
+`block_error_denied`，不伪造恢复成功。定向驱动验证见
+[显式恢复记录](../work_log/c62e0f27_explicit_storage_reopen.md)。
 
 ## 可执行验证路径
 
@@ -235,3 +255,12 @@ Files 的设备。报告绑定 system source/artifact、fixture、镜像与 payl
 
 该 runner 只操作新建的临时普通镜像。正常 sync 后冷启动持久性不等同于掉电原子性。
 实际结果以对应运行报告与工作记录为准；本契约不把未执行的 guest 项写成通过。
+
+### Files 管理恢复入口
+
+Files op44 在认证 bootstrap 双端点和明确失效标志通过后，拒绝健康挂载卷；对故障卷
+先撤下挂载并注销旧 FatFs，不调用旧 FIL 的 close/sync，撤销全会话句柄／cwd、对象、
+描述、替换缓存和维护写入者，再 quiesce、fresh reopen、挂载并跑真实日志／孤儿恢复。
+计数器高水位保持，旧句柄不能因复用而复活。失效后的失败保持离线，不能把旧写入
+自动重放或宣告回滚。4Kn 不进入固定512 FatFs；ATA 和 private-slot 独立租约 profile
+暂不支持该管理入口，副作用前拒绝。SDK 与监督 files-recover 调用同一生产入口。

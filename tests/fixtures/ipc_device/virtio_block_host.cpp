@@ -124,6 +124,7 @@ struct model {
             ++m.claims;
             require(!token && !input && !bytes && out, "claim has no caller-selected authority");
             if (m.deny_claim) return device_denied;
+            if (m.quarantines) return device_unknown;
             if (m.claimed) return device_busy;
             m.claimed = true; m.closed = false;
             out->token = 1; out->rights = device_right_query | device_right_mmio | device_right_dma;
@@ -352,6 +353,60 @@ void geometry_lifetime() {
             "generation change with identical stable geometry remains usable");
 }
 model backend_model;
+void recovery_paths() {
+    u8 data[4096]{};
+    model m; vb::driver driver;
+    require(driver.open(m.transport()) == 0, "recovery starts with a live queue");
+    require(driver.reopen(m.transport()) == device_busy && m.claims == 1,
+            "reopen cannot replace a live owner");
+    m.next = completion::stalled;
+    std::memset(data, 0x73, sizeof(data));
+    require(driver.write(0, data, 8, m.time + 200000000) == device_unknown &&
+            !m.quarantines && driver.close() == 0,
+            "unknown completion can retire only after confirmed reset and grant close");
+    const auto requests = m.requests;
+    require(driver.open(m.transport()) == device_closed && m.claims == 1,
+            "ordinary open still cannot silently recover");
+    m.next = completion::good; m.put(12288 + 20, 4, 4096);
+    require(driver.reopen(m.transport()) == 0 && m.claims == 2 && m.allocations == 2 &&
+            m.requests == requests && driver.logical_block_bytes() == 4096,
+            "explicit recovery admits fresh geometry without replaying the unknown write");
+    require(driver.observe().last_result == device_unknown && driver.observe().failures == 1 &&
+            driver.read(0, data, 8) == 0 && driver.close() == 0,
+            "recovery retains unknown history and new queue performs real I/O");
+
+    model stalled; vb::driver blocked;
+    require(blocked.open(stalled.transport()) == 0, "quarantine recovery setup");
+    stalled.next = completion::stalled; stalled.refuse_reset = true;
+    require(blocked.write(0, data, 1, stalled.time + 200000000) == device_unknown && stalled.quarantines == 1,
+            "failed stop retains quarantined DMA");
+    stalled.refuse_reset = false;
+    require(blocked.close() == device_unknown && blocked.reopen(stalled.transport()) == device_unknown &&
+            stalled.claims == 1 && stalled.allocations == 1,
+            "later recovery cannot erase unproven stop or allocate replacement DMA");
+    vb::driver replacement;
+    require(replacement.open(stalled.transport()) == device_unknown && stalled.allocations == 1,
+            "new driver instance remains subject to kernel quarantine admission");
+
+    namespace backend = xos::user::block_backend;
+    backend::geometry geometry{99, 4096};
+    require(backend::reopen(geometry) == block_error_denied && !geometry.sectors &&
+            !geometry.logical_block_bytes && !backend_model.claims,
+            "backend requires service quiescence before explicit reopen");
+    require(backend::query_geometry(geometry) == 0 && backend::quiesce() == 0,
+            "backend retires an admitted disk");
+    require(backend::query_geometry(geometry) == block_error_no_device && !geometry.sectors &&
+            backend::read(0, data, 1) == block_error_no_device && backend_model.claims == 1,
+            "ordinary requests remain closed between quiesce and reopen");
+    backend_model.deny_claim = true;
+    require(backend::reopen(geometry) == block_error_denied && !geometry.sectors &&
+            backend::query_geometry(geometry) == block_error_no_device,
+            "failed fresh claim leaves backend closed");
+    backend_model.deny_claim = false; backend_model.put(12288 + 20, 4, 4096);
+    require(backend::reopen(geometry) == 0 && geometry.logical_block_bytes == 4096 &&
+            backend::read(8, data, 8) == 0 && backend::quiesce() == 0,
+            "explicit retry claims new geometry and performs aligned I/O");
+}
 void observation_paths() {
     model m; vb::driver driver; u8 data[4096]{};
     m.observer = &driver;
@@ -484,6 +539,11 @@ transport native_transport() { return backend_model.transport(); }
 }
 int main(int argc, char** argv) {
     if (argc == 2) {
+        if (!std::strcmp(argv[1], "recover")) {
+            recovery_paths();
+            std::printf("VIRTIO_BLOCK_RECOVERY_PASS assertions=%u fresh_claim no_replay quarantine_closed\n", assertions);
+            return 0;
+        }
         if (!std::strcmp(argv[1], "4k")) {
             raw_4k_backend();
             std::printf("VIRTIO_BLOCK_4K_BACKEND_PASS assertions=%u\n", assertions);

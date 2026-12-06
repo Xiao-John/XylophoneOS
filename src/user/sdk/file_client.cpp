@@ -229,6 +229,20 @@ i64 client::query_resources(resource_snapshot& output) {
     return 0;
 }
 
+i64 client::recover_storage() {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = {};
+    request_.flags = storage_recovery_invalidate_handles;
+    const i64 result = call(op::storage_recover);
+    if (result) return result;
+    if (response_.handle || response_.flags || response_.reserved || response_.value ||
+        response_.length || response_.name_length) return static_cast<i64>(status::io);
+    for (const char byte : response_.name) if (byte) return static_cast<i64>(status::io);
+    for (const u8 byte : response_.data) if (byte) return static_cast<i64>(status::io);
+    return 0;
+}
+
 i64 client::query_storage(storage_snapshot& output) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;

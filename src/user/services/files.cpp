@@ -1567,6 +1567,57 @@ void storage_snapshot_reply(const request& in, response& out, const client_sessi
     __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
 }
 
+void storage_recover_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied); return;
+    }
+    if (in.handle || in.flags != storage_recovery_invalidate_handles || in.reserved ||
+        in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+#if !XOS_BLOCK_VIRTIO_INSTANCE || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+    // ATA has no reset proof. A private-slot broker must revoke its independent
+    // leases before participating in this administrative operation.
+    reply(out, in, status::not_supported);
+#else
+    if (mounted && !recovery_failed &&
+        !(user::block_backend::observe().flags & block_observation::failed)) {
+        reply(out, in, status::busy); return;
+    }
+    mounted = false;
+    recovery_failed = true;
+    // Never f_close/f_sync old FIL caches after an uncertain write. Unregister
+    // the old FatFs mount and invalidate all owners before admitting new I/O.
+    (void)f_mount(nullptr, "", 0);
+    fs = {};
+    for (auto& owner : sessions) {
+        owner.cwd = 0; owner.cwd_initialized = false;
+        for (auto& opened : owner.opens) opened = {};
+    }
+    for (auto& description : descriptions) description = {};
+    for (auto& object : file_objects) object = {};
+    root_object.references = 0;
+    file_identity_count = 0; // Preserve next_file_inode and per-session generations.
+    staging_file = {}; staging_active = staging_open = false;
+    staging_owner = 0; staging_parent = staging_written = staging_total = 0;
+    staging_path[0] = staging_leaf[0] = 0;
+    maintenance_writer = 0;
+    const i64 stopped = user::block_backend::quiesce();
+    if (stopped) { reply(out, in, status::io); return; }
+    user::block_backend::geometry fresh{};
+    if (user::block_backend::reopen(fresh)) { reply(out, in, status::io); return; }
+    if (fresh.logical_block_bytes != 512) { reply(out, in, status::not_supported); return; }
+    if (f_mount(&fs, "", 1) != FR_OK) { reply(out, in, status::io); return; }
+    mounted = true;
+    recovery_failed = false;
+    recover();
+    if (!recovery_failed) recover_orphans();
+    reply(out, in, recovery_failed ? status::io : status::ok);
+#endif
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1598,6 +1649,10 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
     }
     if (operation == op::storage_snapshot) {
         storage_snapshot_reply(in, out, session);
+        return;
+    }
+    if (operation == op::storage_recover) {
+        storage_recover_reply(in, out, session);
         return;
     }
     if (operation == op::ping) {

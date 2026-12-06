@@ -216,7 +216,7 @@ i64 driver::fail(i64 result) {
 }
 i64 driver::close() {
     ready_ = false;
-    if (!grant_) return 0;
+    if (!grant_) return reopen_blocked_ ? device_unknown : 0;
     // The kernel independently observes reset status zero before returning DMA
     // pages. If reset stalls, close quarantines them. Never dma_release a live ring.
     const bool stopped = reset();
@@ -224,10 +224,20 @@ i64 driver::close() {
     grant_ = 0; dma_ = nullptr; dma_physical_ = 0;
     common_ = {}; notify_ = {}; isr_ = {}; configuration_ = {};
     sectors_ = 0; logical_block_bytes_ = 0; active_ = false;
-    if (!stopped || result) failed_ = true;
+    if (!stopped || result) failed_ = reopen_blocked_ = true;
     observation_.flags |= block_observation::close_result_known;
     observation_.last_close_result = result ? result : stopped ? 0 : device_unknown;
     return observation_.last_close_result;
+}
+i64 driver::reopen(const transport& io) {
+    if (grant_ || ready_ || active_) return device_busy;
+    if (reopen_blocked_) return device_unknown;
+    // The old request result and counters survive. Recovery never republishes
+    // its descriptor or treats an unknown write as absent from the medium.
+    failed_ = false; read_only_ = false; block_size_feature_ = false;
+    notify_multiplier_ = notify_offset_ = 0;
+    available_ = used_ = 0;
+    return open(io);
 }
 i64 driver::read(u64 sector, void* data, u32 count, u64 deadline) {
     return record_result(request(0, sector, data, count, deadline));

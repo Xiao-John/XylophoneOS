@@ -42,6 +42,7 @@ enum class op : u16 {
     resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
     retain_pin = 34, // owned readable handle to an independent content pin.
     storage_snapshot = 35, // read-only block provider state on the bootstrap pair.
+    storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -117,6 +118,7 @@ struct resource_snapshot {
 static_assert(sizeof(resource_snapshot) == 80);
 
 inline constexpr u32 storage_snapshot_version = 1;
+inline constexpr u32 storage_recovery_invalidate_handles = 1;
 inline constexpr u32 storage_backend_ata = 1, storage_backend_virtio = 2;
 inline constexpr u32 storage_counters_known = 1u << 0, storage_geometry_known = 1u << 1,
     storage_ready = 1u << 2, storage_failed = 1u << 3, storage_read_only = 1u << 4,

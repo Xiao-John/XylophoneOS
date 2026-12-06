@@ -874,7 +874,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "sync", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
@@ -1459,6 +1459,15 @@ void execute(u32 argc, char** argv) {
     } else if (equal(argv[0], "files-resources") && argc == 1) {
         show_files_resources();
         show_storage_resources();
+    } else if (equal(argv[0], "files-recover") && argc == 1) {
+        file::client files;
+        const i64 now = syscall(sys_clock_monotonic);
+        i64 result = static_cast<i64>(file::status::io);
+        if (now >= 0 && now <= 0x7fffffffffffffffLL - 5000000000LL &&
+            files.set_deadline(static_cast<u64>(now + 5000000000LL)) && files.init())
+            result = files.recover_storage();
+        print("[files-recover] result="); signed_decimal(result);
+        print("; prior handles must be reopened\n");
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }

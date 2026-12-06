@@ -11,6 +11,8 @@ namespace {
 block_observation::snapshot backend_sample{};
 user::block_backend::geometry backend_geometry{128, 4096};
 unsigned observations, geometry_queries, raw_reads, raw_writes, raw_flushes;
+unsigned quiesces, reopens;
+i64 quiesce_result, reopen_result;
 u32 last_read_count;
 i64 read_result;
 u32 caller_session;
@@ -33,6 +35,8 @@ i64 read(u64 sector, void* output, u32 count) {
 i64 write(u64, const void*, u32) { ++raw_writes; return block_error_io; }
 i64 sync() { ++raw_flushes; return 0; }
 bool read_only() { return false; }
+i64 quiesce() { ++quiesces; return quiesce_result; }
+i64 reopen(geometry& out) { ++reopens; out = backend_geometry; return reopen_result; }
 }
 namespace xos::sdk {
 i64 syscall(u64 number, u64, u64, u64) {
@@ -66,7 +70,15 @@ extern "C" xos::i64 xos_file_session_exchange_until(const xos::file::request* in
     return xos_file_session_exchange(input, output);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    require(argc == 2, "recovery fixture image argument");
+    FILE* image = std::fopen(argv[1], "rb");
+    require(image != nullptr, "recovery image opened");
+    std::fseek(image, 0, SEEK_END);
+    original.resize(static_cast<size_t>(std::ftell(image)));
+    std::rewind(image);
+    require(std::fread(original.data(), 1, original.size(), image) == original.size(), "read recovery image");
+    std::fclose(image);
     mounted = false; recovery_failed = true;
     resource_bootstrap_channel = {23, 22};
     sessions[0] = client_session{101, 0, 22, 23, 0, false, {}};
@@ -142,4 +154,41 @@ int main() {
     require(response.status_code == static_cast<i32>(status::io) && raw_reads == before + 1 &&
             !raw_writes && !raw_flushes, "read failure never causes retry, write, or flush");
     std::puts("F27_STORAGE_BENCH_PASS logical_4k rounded_tail bounds legacy_512");
+
+    reset_media();
+    sessions[0] = client_session{101, 0, 22, 23, 0, false, {}};
+    sessions[1] = client_session{102, 101, 22, 24, 0, false, {}};
+    request recovery = make_request(op::storage_recover);
+    recovery.flags = storage_recovery_invalidate_handles;
+    require(call(sessions[1], recovery).status_code == static_cast<i32>(status::access_denied) && !quiesces,
+            "recovery requires both authenticated bootstrap endpoints");
+    request bad = recovery; bad.flags = 0;
+    require(call(sessions[0], bad).status_code == static_cast<i32>(status::invalid) && !quiesces,
+            "invalidation must be explicit");
+    require(client.recover_storage() == static_cast<i64>(status::busy) && !quiesces,
+            "healthy mounted volume cannot be discarded by reset");
+    seed_file("recover.txt", "kept", 4);
+    const auto opened = open_path(sessions[0], "recover.txt", file::read_write);
+    require(opened.status_code == 0, "open recovery fixture");
+    const u32 generation_before = generations[0], inode_before = next_file_inode;
+    backend_sample.flags = block_observation::failed;
+    recovery_failed = true;
+    require(client.recover_storage() == 0 && quiesces == 1 && reopens == 1 && mounted && !recovery_failed,
+            "real FatFs remount and recovery complete after fresh admission");
+    require(!find_open(sessions[0], opened.handle) && generations[0] == generation_before &&
+            next_file_inode >= inode_before && read_file("recover.txt") == "kept",
+            "old handles invalidated without replay and identity counters never rewind");
+    const auto fresh = open_path(sessions[0], "recover.txt", file::read_only);
+    require(fresh.status_code == 0 && fresh.handle > opened.handle, "new handle cannot revive old ID");
+    recovery_failed = true; quiesce_result = block_error_io;
+    require(client.recover_storage() == static_cast<i64>(status::io) && quiesces == 2 && reopens == 1 &&
+            !mounted && recovery_failed && !find_open(sessions[0], fresh.handle),
+            "unproved reset invalidates handles and never attempts reclaim");
+    quiesce_result = 0; reopen_result = block_error_no_device;
+    require(client.recover_storage() == static_cast<i64>(status::io) && !mounted && recovery_failed,
+            "new grant denial never restores old mount");
+    reopen_result = 0; backend_geometry.logical_block_bytes = 4096;
+    require(client.recover_storage() == static_cast<i64>(status::not_supported) && !mounted,
+            "4Kn never enters the fixed512 FAT adapter");
+    std::puts("F27_STORAGE_RECOVERY_PASS bootstrap invalidation fresh_mount no_replay quarantine");
 }

@@ -691,6 +691,18 @@ PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
 
+## F27 存储恢复 SDK
+
+F27 Files op44 `storage_recover` 和 SDK `file::client::recover_storage()` 为明确管理入口，
+只有同时匹配 bootstrap 两个端点的内核认证会话可用。必须携带
+`storage_recovery_invalidate_handles`，否则在副作用前拒绝。只恢复故障或未挂载的
+现代块后端；健康已挂载卷返回 busy。旧句柄、目录引用、缓存、替换暂存与维护写入者
+在 reset 前撤销，句柄／inode 高水位保持；不 flush 或重放旧不确定写入。
+reset/close 确认、fresh claim、重新挂载及日志／孤儿恢复全部成功才返回 ok。
+任何中途失败保持离线；ATA、独立 private-slot broker profile 显式 not_supported。
+旧服务对 op44 返回 invalid，不尝试回退到 sync 或普通 open。`files-recover` 是真实
+原生监督消费者；它不替代包维护恢复策略，也不清除其 persistent recovery gate。
+
 ## F25 原生混合等待 SDK
 
 `<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、

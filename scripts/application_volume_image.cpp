@@ -21,6 +21,10 @@ using xos::u64;
 static_assert(sizeof(off_t) >= 8, "application images require 64-bit file offsets");
 
 namespace {
+// Offline transfers remain bounded even when a sparse file has a u64 length.
+// Metadata commits keep their separate 128KiB snapshot bound.
+constexpr u64 max_file_transfer_bytes = u64(av::max_data_blocks) * av::block_bytes;
+static_assert(max_file_transfer_bytes <= std::numeric_limits<xos::u32>::max());
 struct owned_file {
     int fd = -1;
     ~owned_file() { if (fd >= 0) (void) close(fd); }
@@ -144,20 +148,20 @@ void print_result(av::status result, const av::checkpoint* current) {
     std::printf("}\n");
 }
 
-bool read_snapshot(const char* path, std::vector<u8>& snapshot) {
+bool read_regular(const char* path, std::vector<u8>& bytes, u64 limit) {
     owned_file file;
     file.fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (file.fd < 0) return false;
     struct stat info{};
     if (fstat(file.fd, &info) < 0) return false;
     if (!S_ISREG(info.st_mode) || info.st_size < 0 ||
-        static_cast<u64>(info.st_size) > av::max_snapshot_bytes) { errno = EINVAL; return false; }
+        static_cast<u64>(info.st_size) > limit) { errno = EINVAL; return false; }
     if (!lock_file(file.fd, LOCK_SH)) return false;
     if (fstat(file.fd, &info) < 0) return false;
-    if (info.st_size < 0 || static_cast<u64>(info.st_size) > av::max_snapshot_bytes)
+    if (info.st_size < 0 || static_cast<u64>(info.st_size) > limit)
         { errno = EINVAL; return false; }
-    snapshot.resize(static_cast<size_t>(info.st_size));
-    if (!read_exact(file.fd, snapshot.data(), snapshot.size(), 0)) return false;
+    bytes.resize(static_cast<size_t>(info.st_size));
+    if (!read_exact(file.fd, bytes.data(), bytes.size(), 0)) return false;
     u8 extra;
     ssize_t count;
     do { count = pread(file.fd, &extra, 1, info.st_size); } while (count < 0 && errno == EINTR);
@@ -255,8 +259,8 @@ int files_command(int argc, char** argv, av::volume& volume) {
     if (initializing && !parse_mode(argv[3], mode)) return usage();
     if ((creating || changing_mode) && !parse_mode(argv[4], mode)) return usage();
     if ((writing || reading || truncating) && !parse_number(argv[4], offset)) return usage();
-    if (reading && (!parse_number(argv[5], size) || size > av::max_snapshot_bytes)) return usage();
-    if (writing && !read_snapshot(argv[5], data)) return system_error("read file input");
+    if (reading && (!parse_number(argv[5], size) || size > max_file_transfer_bytes)) return usage();
+    if (writing && !read_regular(argv[5], data, max_file_transfer_bytes)) return system_error("read file input");
     if (renaming && argc == 6 && std::strcmp(argv[5], "--replace")) return usage();
     av::status result = initializing ? volume.recover() : files->recover();
     if (result != av::status::ok) { print_result(result, volume.current()); return 1; }
@@ -283,7 +287,8 @@ int files_command(int argc, char** argv, av::volume& volume) {
         result = files->stat(argv[3], actor, info);
         if (result == av::status::ok) {
             if (stating) { print_file(info); std::printf("\n"); return 0; }
-            if (writing) result = files->write(info.object_id, actor, offset, data.data(), data.size(), transaction);
+            if (writing) result = files->write(info.object_id, actor, offset, data.data(),
+                                               static_cast<xos::u32>(data.size()), transaction);
             if (truncating) result = files->truncate(info.object_id, actor, offset, transaction);
             if (changing_mode) result = files->chmod(info.object_id, actor, mode, transaction);
             if (reading) {
@@ -322,7 +327,7 @@ int main(int argc, char** argv) {
     if (committing) {
         if (!parse_number(argv[3], expected) || !parse_number(argv[4], transaction) ||
             !parse_number(argv[5], next_object) || !expected || !transaction || !next_object) return usage();
-        if (!read_snapshot(argv[6], snapshot)) return system_error("read snapshot");
+        if (!read_regular(argv[6], snapshot, av::max_snapshot_bytes)) return system_error("read snapshot");
     }
     owned_file image;
     const int flags = O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK |

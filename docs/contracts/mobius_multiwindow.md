@@ -1,10 +1,11 @@
 # Mobius copied multiwindow profile
 
 This profile uses the deployed Interactium user-space service and its existing
-wire version 1. It allocates no syscall, display action, wire operation, or
-reserved field. The final scanout remains one exclusive display-v1 client.
+wire version 1. The F29 shared-upload extension below adds explicitly negotiated
+user-space operations; no syscall, display action or reserved field is repurposed.
+The final scanout remains one exclusive display-v1 client.
 Applications have separate authenticated IPC sessions and private RAM; the
-compositor receives copied pixels, never client virtual addresses.
+compositor consumes privately snapshotted pixels, never client virtual addresses.
 
 ## Authority, compatibility and bounds
 
@@ -22,16 +23,18 @@ the service PID supplied by its controller, and checks reply sequence, session,
 object, type, sizes and reserved fields.
 
 The wire header remains 48 bytes, little-endian, with messages at most 4096 bytes.
-Header flags and reserved fields are zero. Client capability requests are zero;
+Header flags and reserved fields are zero. Legacy capability requests are zero;
+bit0 explicitly requests F29 shared uploads. Unknown bits are rejected;
 the only pixel format is premultiplied ARGB8888. Titles are not transmitted in
 the current fixed create payload, so `title_length` must be zero. Each session
 has at most eight window records. The deployed drawable pool is **eight surfaces
 globally**, not eight surfaces for each client. Exhaustion returns a resource
 failure without evicting existing surfaces. The service has two 800×600 buffers
 per drawable surface and one 800×600 scanout buffer: 32,640,000 pixel-storage
-bytes in total. Smaller windows use that bounded pool. No shared writable
-mapping, GPU queue, screen capture, clipboard or cross-application readback is
-provided.
+bytes in total. Smaller windows use that bounded pool. Legacy copied tiles use
+no shared mapping. The optional F29 upload mapping is connection-scoped and
+never the accepted front buffer. No GPU queue, screen capture, clipboard or
+cross-application readback is provided.
 
 Existing Qt QPA clients use zero flags/reserved fields, copied tiles and the same
 operations, after explicit launcher admission. Legacy `display_client` and
@@ -188,3 +191,57 @@ The [authenticated desktop owner channel](desktop_admission.md#owner-resource-sn
 exposes the current grant, session, window, drawable and input counts through
 its own resource operation. The accumulative pressure counters remain in the
 service. The window protocol continues to expose each client's own state.
+
+## Shared upload buffer (F29)
+
+Hello bit0 opts into operations 15–17; a service without the required sys88
+bulk-grant, local-release and delegation-consent features returns capability 0.
+Existing zero-capability clients continue using copied tiles. An older service
+may reject the opt-in hello; the SDK does not replay the connection or silently
+change a requested profile. The ordinary and threading SDK manifests describe
+the optional extension independently of matching guest qualification.
+
+After hello, the client authorizes one grant from the already authenticated
+service PID with exactly read/write mapping rights (3), then sends empty op15
+with object 0. The service creates one zeroed 64 KiB grant for that session,
+maps it read-only in its own address space, and delegates only rights 3 to the
+peer. Success returns the 16-byte binding; errors return the existing ack/status.
+The client finishes its own consent receipt, checks the exact returned handle,
+and maps it at a caller-selected free VM arena address. Neither wire direction
+contains a virtual/physical address. A second live binding is busy.
+
+Op16 carries the 56-byte shared-tile payload. Its ordinary tile fields retain
+all frame serial, geometry, stride, source offset, length and premultiplied-alpha
+checks. The buffer token must match this session's binding; offset plus length
+must fit 64 KiB without overflow. Each request snapshots at most 64 KiB once into
+a service-private buffer, then validates and copies only that private snapshot
+to staging. A concurrent client writer may race its own pixel contents, but
+cannot alter already validated pixels, accepted fronts, another session's
+buffer or an address used by the compositor. Accepted writes determine damage;
+commit/cancel remain unchanged. This is shared upload, not zero-copy scanout.
+
+The mapping is an explicitly **revocable connection-scoped upload object**.
+The SDK serializes writes and exchanges, checks peer/deadline before writing,
+and stops using the mapping after transport failure. Normal op17 teardown first
+releases the client's holder locally, then sends the binding with bytes/reserved
+zero. The service closes the managed grant, revoking any retained mappings and
+reclaiming backing pages. Disconnect, controller revocation and service shutdown
+also retire it. A stale token cannot select a later grant. Raw memory access after
+connection revocation may fault; this API does not promise transparent recovery
+or a durable shared allocation. A service fault/exit follows the existing kernel
+holder cleanup; surviving client holders are released by SDK close or process
+exit, and cannot access a replacement service's buffers.
+
+If a grant is pinned, global close may return busy. The service retains that one
+retiring object and its slot, stops reading it and retries once per event-loop
+pass. Its owner cannot reconnect to allocate another upload while that object is
+pending. Other reusable client slots continue making progress. Once the pin is
+released, the old token can finish teardown and the slot becomes reusable.
+Per-session maximum is one grant/16 backing pages; the service holds at most four
+grant references and four read mappings, with one shared 64 KiB private snapshot.
+Clients have no manage/delegate right and cannot revoke the service's mapping.
+
+The SDK retains an unfinished consent ID or holder when local cleanup fails;
+`recover_shared_buffer()` can retry before reopening. Destruction attempts
+cleanup once, with process exit as the final kernel fallback. No cleanup path
+queries or cancels another thread's process-wide consent.

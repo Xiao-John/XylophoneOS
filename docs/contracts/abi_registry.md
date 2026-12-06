@@ -297,6 +297,19 @@ wire operation or syscall is repurposed. Independent ordinary/threading SDK
 [guest qualifications](../reports/p1_g_multiwindow_20261128/README.md) preserve
 previous single-surface reports as separate evidence.
 
+F29 explicitly negotiates hello capability bit0 `shared_tiles` within wire v1.
+New user-space operations 15 `acquire_shared_buffer`, 16 `write_shared_tile`, and
+17 `release_shared_buffer` are allocated to Mobius shared uploads. The binding is
+16 bytes (`grant_handle:u64`, `bytes:u32`, `reserved:u32`); the shared tile is
+56 bytes (unchanged 40-byte tile, `buffer_token:u64`, `buffer_offset:u32`,
+`reserved:u32`). Release uses the binding with bytes/reserved zero. No existing
+reserved field or message is repurposed. Zero-capability clients retain copied
+tiles. The client receives only rights 3 of one 64 KiB service-managed sys88
+grant, after explicit delegation consent; lifetime and validation are defined
+in the [shared upload contract](mobius_multiwindow.md#shared-upload-buffer-f29).
+Kernel numbers and syscall layouts are unchanged; matching guest qualification
+must accompany the new source/SDK/image, not the historical P1-G report.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

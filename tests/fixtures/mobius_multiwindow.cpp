@@ -61,11 +61,12 @@ i64 paint(client& connection, u64 object, u64 serial, u32 width, u32 height,
                               pixel_format::argb8888_premultiplied, u64(width) * height * 4};
     i64 result = connection.begin(object, frame, end);
     if (result) return result;
-    u32 pixels[1000]{};
+    static u32 pixels[shared_buffer_bytes / 4]{};
     for (auto& pixel : pixels) pixel = color;
+    const u32 capacity = connection.tile_capacity() / 4;
     for (u32 y = area.y; y < area.y + area.height;) {
-        const u32 rows = 1000 / area.width < area.y + area.height - y ?
-                             1000 / area.width : area.y + area.height - y;
+        const u32 rows = capacity / area.width < area.y + area.height - y ?
+                             capacity / area.width : area.y + area.height - y;
         const tile_payload tile{serial, area.x, y, area.width, rows,
                                  (y * width + area.x) * 4, area.width * rows * 4, 0};
         result = connection.tile(object, tile, pixels, tile.source_length, end);
@@ -172,7 +173,9 @@ int application_main(int argc, const char* const* argv) {
 
     client connection;
     const u64 began = now();
-    const i64 opened = connection.open(number(argv[2]), deadline());
+    const bool shared = sdk::equal(role, "shared-lifecycle") ||
+        (argc >= 4 && sdk::equal(argv[argc - 1], "shared"));
+    const i64 opened = connection.open(number(argv[2]), deadline(), shared ? capability_shared_tiles : 0);
     if (sdk::equal(role, "timeout")) {
         if (opened != thread_error_timeout || now() - began > 5500000000ull)
             return failure("original_deadline", opened);
@@ -183,6 +186,34 @@ int application_main(int argc, const char* const* argv) {
         marker("MOBIUS_WRONG_PEER_PASS"); sdk::print("\n"); return 0;
     }
     if (opened) return failure("open", opened);
+    if (sdk::equal(role, "shared-lifecycle")) {
+        const u64 address = vm_arena_begin + 0x1400000;
+        for (u32 i = 0; i < 24; ++i) {
+            i64 result = connection.acquire_shared_buffer(address, deadline());
+            if (result) return failure("shared_acquire", result);
+            if (ipc_v1::grant_close(connection.shared_buffer_handle()) != static_cast<i64>(ipc_v1_error::denied))
+                return failure("shared_manage_denied", 0);
+            result = connection.release_shared_buffer(deadline());
+            if (result) return failure("shared_release", result);
+        }
+        i64 result = connection.acquire_shared_buffer(address, deadline());
+        if (result) return failure("retained_acquire", result);
+        const u64 old = connection.shared_buffer_handle();
+        const shared_buffer_payload revoke{old, 0, 0};
+        result = connection.status(message_type::release_shared_buffer, 0, &revoke, sizeof(revoke), deadline());
+        if (result) return failure("retained_revoke", result);
+        u64 map = 0, length = 0;
+        if (ipc_v1::grant_map(old, address, ipc_v1_grant_access::read_write, map, length) !=
+            static_cast<i64>(ipc_v1_error::invalid_handle)) return failure("retained_handle_live", 0);
+        if (connection.recover_shared_buffer()) return failure("retained_local_cleanup", 0);
+        marker("MOBIUS_SHARED_LIFECYCLE_PASS"); sdk::print(" cycles=24 retained_revoke=1\n");
+        return 0;
+    }
+    if (shared) {
+        const i64 result = connection.acquire_shared_buffer(vm_arena_begin + 0x1400000, deadline());
+        if (result) return failure("shared_acquire", result);
+        marker("MOBIUS_SHARED_READY"); sdk::print(" bytes=65536\n");
+    }
     if (sdk::equal(role, "saturate")) {
         const create_window_payload request{0, 0, 10, 10, window_role::normal, 0, 0};
         u64 object = 0;
@@ -196,7 +227,7 @@ int application_main(int argc, const char* const* argv) {
         (void)sdk::syscall(sys_sleep_until, now() + 60000000000ull);
         return failure("saturation_watchdog", 0);
     }
-    if (sdk::equal(role, "negative")) return argc == 4 ? negative(connection, number(argv[3])) : 2;
+    if (sdk::equal(role, "negative")) return argc >= 4 ? negative(connection, number(argv[3])) : 2;
     const bool left = sdk::equal(role, "left");
     if (!left && !sdk::equal(role, "right")) return 2;
     i32 x = left ? 60 : 240, y = left ? 80 : 180;

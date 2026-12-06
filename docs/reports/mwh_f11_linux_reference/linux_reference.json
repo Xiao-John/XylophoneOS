@@ -1,0 +1,26 @@
+{
+  "kernel": "5.15.0-204-generic",
+  "machine": "x86_64",
+  "results": [
+    {
+      "name": "unknown_call.elf",
+      "sha256": "0f6a83d1dfc971010eb697cc5bbdd45605aaa77f2f87abe884d3615a3d4ba38b",
+      "exit_code": 0,
+      "stdout": "MWH_ENOSYS_OK\n",
+      "stderr": ""
+    },
+    {
+      "name": "write_exit.elf",
+      "sha256": "f490c3724aab22f61d03df6fd11ee9e839512306f1b36f2eb5b65fe2652ed67d",
+      "exit_code": 0,
+      "stdout": "MWH_WRITE_RETURN_OK\n",
+      "stderr": ""
+    }
+  ],
+  "version": 1,
+  "status": "linux_reference_passed",
+  "xos_execution": "not_run",
+  "source_commit": "8952190a",
+  "platform": "Ubuntu 22.04.5 LTS; 4 vCPU; 8192 MiB configured",
+  "provenance": "Derived from Cloud Assistant command output; cloud identifiers omitted; program output preserved."
+}

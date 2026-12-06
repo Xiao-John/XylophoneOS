@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "status": "built_and_elf_checked",
+  "linux_execution": "not_run",
+  "xos_execution": "not_run",
+  "tools": {
+    "as": {
+      "sha256": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c",
+      "version": "GNU assembler (GNU Binutils) 2.47.20260726"
+    },
+    "ld": {
+      "sha256": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+      "version": "GNU ld (GNU Binutils) 2.47.20260726"
+    }
+  },
+  "fixtures": [
+    {
+      "name": "write_exit",
+      "source_sha256": "93ea7f0319a721e775becdf0cedef52d61f2fc5840de4e4b89a7e57c2381480b",
+      "elf_sha256": "f490c3724aab22f61d03df6fd11ee9e839512306f1b36f2eb5b65fe2652ed67d",
+      "bytes": 984,
+      "expected_stdout": "MWH_WRITE_RETURN_OK\n",
+      "expected_exit": 0
+    },
+    {
+      "name": "unknown_call",
+      "source_sha256": "cfac94c8bd5aa4e7f09878fe95fd1ff5edae9fa2d5b5de044109c4fdbe69dae4",
+      "elf_sha256": "0f6a83d1dfc971010eb697cc5bbdd45605aaa77f2f87abe884d3615a3d4ba38b",
+      "bytes": 992,
+      "expected_stdout": "MWH_ENOSYS_OK\n",
+      "expected_exit": 0
+    }
+  ]
+}

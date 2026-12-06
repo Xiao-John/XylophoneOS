@@ -1,4 +1,4 @@
-# Files 块后端与现代 Virtio 块设备
+# Files 块后端、现代 Virtio 与 NVMe
 
 ## 实现范围
 
@@ -23,6 +23,9 @@ syscall、Files wire 或 SDK ABI。4096 profile 的起始扇区和计数必须�
 后端由系统构建封存，并写入 source digest 与 `manifest.json.storage_backend`。
 默认 `--virtio-block-instance 0` 使用原有 ATA primary-master 系统调用。
 非零值选择用户态现代 Virtio 驱动，设备实例编码为 `1 + PCI BDF`。
+`--nvme-block-instance` 则选择同样编码的 NVMe 控制器 namespace 1；两种用户态
+后端选项互斥。选择进入构建摘要、kernel bootstrap grant 和 manifest，初始化
+失败不会转向其他控制器或命名空间。
 初始化或 I/O 失败不会回退至另一块盘，也不会格式化介质。
 
 Virtio 驱动代码位于 `src/user/drivers/virtio_block.*`，原生适配器为
@@ -214,6 +217,45 @@ reopen 返回 `block_error_denied`。失败时输出几何清零，后端继续�
 ATA 的现有系统调用没有 reset/reclaim 机制，quiesce 与 reopen 均明确返回
 `block_error_denied`，不伪造恢复成功。定向驱动验证见
 [显式恢复记录](../work_log/c62e0f27_explicit_storage_reopen.md)。
+
+## F27 NVMe PCIe 生产后端
+
+`src/user/drivers/nvme_block.*` 在受信 Files 用户态实现 NVM 命令集；原生
+transport 沿用现有设备授权 syscall。内核只接受 class/subclass/prog-if
+`01/08/02` 的 type-0 PCI function，映射资源并独立观察 `CC.EN=0` 与
+`CSTS.RDY=0` 的停止证据。仅清 BME、仅清 EN 或读取不存在设备的全 1 值均不足
+以重新启用/释放 DMA。内核没有 NVMe admin 命令、队列或块 I/O 实现。
+
+此 profile 固定 namespace 1、4KiB memory page、各 8 项的 admin 和 I/O
+SQ/CQ、一次一个请求。PCI BAR0 及门铃步长经过范围检查。24KiB 连续 DMA 对象
+分别容纳四个队列页、Identify 页和数据页。驱动 reset 后申请 DMA，配置 admin
+队列并 enable，执行 Identify Controller、Identify Namespace、Number of Queues、
+Create I/O CQ/SQ。只接受无 metadata、无 protection information 的 512/4096
+逻辑块；不启用 IRQ、SGL、PRP 链表、controller memory buffer 或多 namespace。
+
+对外地址与计数仍为 512 字节扇区，只有生成 NVMe 命令时才换算为 namespace
+逻辑 LBA 与零基 NLB。每次最多传输一页，使用一个页对齐 PRP；所有读写须覆盖
+完整逻辑块。容量乘法和请求范围均检查溢出，64 位 LBA 不截断为 32 位。每次
+I/O 前后实际 Identify namespace 并对比容量、逻辑尺寸和只读属性；变化关闭旧
+生命周期，提交后的变化报告 UNKNOWN，读缓冲不复制。此简单轮询 profile 的
+Identify 成本是有意保留的正确性边界，不宣称高吞吐或在线 resize。
+
+完成项先检查 phase tag，再核对 CID、SQID 和唯一在途请求对应的 SQ head，
+之后才推进 CQ doorbell。设备错误与未知完成分开；未知、超时、控制器故障或
+畸形完成沿 reset/close/quarantine 路径退出。FLUSH opcode 0 真正提交至 I/O
+queue 并等待成功 CQ，不以缓存存在标记代替持久化。显式 quiesce/reopen 与
+Virtio 相同，不能清除未证明停止的闩锁。
+
+观测 provider 为 `backend_nvme=3`。队列索引为 I/O SQ tail/CQ head（0..7），
+计数只包括实际 I/O 命令；Identify 和队列管理不计入业务提交数。flush_completed
+在成功 CQ 到达时增加，后续几何检查仍可能使调用返回 UNKNOWN。查询本身仅
+复制本地状态，不发送 Identify。仍不以驱动快照宣称内核 DMA 已回收。
+
+协议依据：[NVM Express Base 2.0e](https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-2.0e-2024.07.29-Ratified.pdf)
+的控制器属性、初始化、队列、Identify、Create Queue、Flush 与 reset；
+[NVM Command Set 1.0d](https://nvmexpress.org/wp-content/uploads/NVM-Express-NVM-Command-Set-Specification-1.0d-2023.12.28-Ratified.pdf)
+的 namespace 格式、Read/Write 与逻辑块定义。© 2008–2024 NVM Express, Inc.
+当前实际验证见 [NVMe 工作记录](../work_log/d91a0f27_nvme_backend.md)。
 
 ## 可执行验证路径
 

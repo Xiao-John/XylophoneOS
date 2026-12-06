@@ -13,7 +13,7 @@ struct geometry {
     u64 sectors;
     u32 logical_block_bytes;
 };
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
 block_observation::snapshot observe();
 i64 query_geometry(geometry& out);
 i64 info(u64& sectors);

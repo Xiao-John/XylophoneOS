@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "block_backend.hpp"
+#if XOS_BLOCK_NVME_INSTANCE
+#include "../drivers/nvme_block.hpp"
+#else
 #include "../drivers/virtio_block.hpp"
+#endif
 
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE && XOS_BLOCK_NVME_INSTANCE
+#error "Select exactly one sealed userspace block backend"
+#endif
 namespace xos::user::block_backend {
 namespace {
-virtio_block::driver storage;
+#if XOS_BLOCK_NVME_INSTANCE
+namespace selected = nvme_block;
+#else
+namespace selected = virtio_block;
+#endif
+selected::driver storage;
 bool attempted = false;
 bool quiesced = false;
 i64 error(i64 result) {
@@ -24,7 +36,7 @@ i64 query_geometry(geometry& out) {
     out = {};
     if (!attempted) {
         attempted = true;
-        const i64 result = storage.open(virtio_block::native_transport());
+        const i64 result = storage.open(selected::native_transport());
         if (result) return error(result);
     }
     const i64 result = storage.check();
@@ -50,7 +62,7 @@ i64 quiesce() {
 i64 reopen(geometry& out) {
     out = {};
     if (!quiesced) return block_error_denied;
-    const i64 result = storage.reopen(virtio_block::native_transport());
+    const i64 result = storage.reopen(selected::native_transport());
     if (result) return error(result);
     quiesced = false;
     out = {storage.sectors(), storage.logical_block_bytes()};

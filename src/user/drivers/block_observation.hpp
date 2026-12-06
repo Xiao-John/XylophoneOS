@@ -7,7 +7,7 @@ inline constexpr u32 counters_known = 1u << 0, geometry_known = 1u << 1,
     ready = 1u << 2, failed = 1u << 3, read_only = 1u << 4,
     counters_saturated = 1u << 5, result_known = 1u << 6,
     close_result_known = 1u << 7, last_reset_confirmed = 1u << 8;
-inline constexpr u32 backend_ata = 1, backend_virtio = 2;
+inline constexpr u32 backend_ata = 1, backend_virtio = 2, backend_nvme = 3;
 
 // Provider-local observations, copied without touching a device. Geometry is
 // the last admitted geometry, not a fresh hardware check. Reset confirmation

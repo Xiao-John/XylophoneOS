@@ -1556,7 +1556,8 @@ void storage_snapshot_reply(const request& in, response& out, const client_sessi
     flag(block_observation::last_reset_confirmed, storage_last_reset_confirmed);
     const storage_snapshot snapshot{
         storage_snapshot_version, sizeof(storage_snapshot), static_cast<u64>(clock),
-        source.backend == block_observation::backend_virtio ? storage_backend_virtio : storage_backend_ata, flags,
+        source.backend == block_observation::backend_virtio ? storage_backend_virtio :
+        source.backend == block_observation::backend_nvme ? storage_backend_nvme : storage_backend_ata, flags,
         source.sectors, source.logical_block_bytes, source.queue_capacity, source.in_flight,
         source.available_index, source.used_index, 0, source.submitted, source.completed, source.failures,
         source.flush_submitted, source.flush_completed, source.reset_attempts, source.reset_completed,
@@ -1577,7 +1578,7 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
         in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
     for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
     for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
-#if !XOS_BLOCK_VIRTIO_INSTANCE || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+#if !(XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
     // ATA has no reset proof. A private-slot broker must revoke its independent
     // leases before participating in this administrative operation.
     reply(out, in, status::not_supported);

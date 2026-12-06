@@ -105,6 +105,10 @@ def main():
                         help="seal a static resolver and NIC selection into the installed system")
     parser.add_argument("--quiet-demos-on-launch", action="store_true",
                         help="stop boot demos before Xsh launches an external ELF unless demo keep was selected")
+    parser.add_argument("--application-volume-start", type=int, default=0,
+                        help="sealed application region start in 4096-byte blocks; 0 selects the whole device")
+    parser.add_argument("--application-volume-blocks", type=int, default=0,
+                        help="enable an existing application volume of this many 4096-byte blocks (minimum 66)")
     parser.add_argument("--capacity-probe", action="store_true",
                         help="link a verified kernel section and a >128 KiB boot module for capacity gates")
     parser.add_argument("--capacity-probe-mib", type=int, default=5,
@@ -184,6 +188,14 @@ def main():
         "sector_bytes": 512, "max_transfer_sectors": 8,
         "authority": "initial_files_sealed_device" if storage_instance else "legacy_files_block_access",
     }
+    if (args.application_volume_start < 0 or args.application_volume_blocks < 0 or
+            args.application_volume_start + args.application_volume_blocks > (2**64 - 1) // 8 or
+            (args.application_volume_blocks and args.application_volume_blocks < 66) or
+            (args.application_volume_start and not args.application_volume_blocks)):
+        parser.error("invalid application-volume extent")
+    storage_configuration["application_volume"] = {
+        "start_block": args.application_volume_start, "blocks": args.application_volume_blocks,
+        "block_bytes": 4096, "authority": "authenticated_files_delegation", "uid": 1, "gid": 1}
     if args.nvme_block_instance:
         storage_configuration["namespace_id"] = 1
     storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
@@ -430,6 +442,8 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
+                                 application_volume_start=args.application_volume_start,
+                                 application_volume_blocks=args.application_volume_blocks,
                                  nvme_block_instance=args.nvme_block_instance,
                                  boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog),
                                  **resource_options)

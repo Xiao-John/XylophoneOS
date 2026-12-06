@@ -691,6 +691,26 @@ PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
 
+## F26 原生应用卷 client
+
+`<xos/application_file.hpp>` 的 `application_file::client` 通过 Files op36
+访问独立应用卷，支持 64 位定位、持久文件身份与内容代次、打开引用、原子替换、
+权限及显式恢复。request/response 内层 version1，布局各3760字节，单次数据3600字节。
+
+客户端复用现有 Files 会话锁和绝对期限；一个调用只发送一次修改，不自动重试未知结果。
+bootstrap 向内核验证的直接子进程显式 grant，普通会话默认无权访问。
+权限或挂载变化撤销旧句柄；持久 UUID 与对象 ID 可以重新核对。
+`identity()` 返回最近一次已校验响应的卷 UUID 和挂载代次。失败响应不授予身份或句柄。
+
+未启用应用区的旧服务返回 not_supported，SDK 返回 transport_error 并通过
+transport_result() 保留外层原因。此接口不改变既有 FAT POSIX 描述符或 syscall。
+原生 client 使用较大内嵌帧，宜静态或堆上分配；本组不引入 newlib 私有类型。
+
+Xshell 的 `app-files help` 显示可直接操作的命令。用
+`scripts/make_application_work_disk.py` 显式创建新盘后，以输出的 start/blocks
+构建封存应用区。详细授权、格式、容量与恢复边界见
+[应用卷 Files 服务](contracts/application_files_service.md)。
+
 ## F27 存储恢复 SDK
 
 F27 Files op44 `storage_recover` 和 SDK `file::client::recover_storage()` 为明确管理入口，

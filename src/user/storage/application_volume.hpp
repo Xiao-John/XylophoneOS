@@ -41,12 +41,13 @@ struct checkpoint {
 // file service, permission check, allocator, or public wire/SDK interface.
 class volume {
 public:
-    explicit volume(block_io io) : io_(io) {}
+    constexpr explicit volume(block_io io) : io_(io) {}
     volume(const volume&) = delete;
     volume& operator=(const volume&) = delete;
 
     status format(const u8 (&uuid)[16]); // Only two completely blank headers.
     status recover();                 // Flush, scan, validate referenced bytes.
+    status synchronize();             // A real barrier; failure requires recovery.
     status commit(u64 expected_sequence, u64 transaction_id, u64 next_object_id,
                   const u8* snapshot, u64 length);
     status read_snapshot(u8* output, u64 capacity, u64& length);

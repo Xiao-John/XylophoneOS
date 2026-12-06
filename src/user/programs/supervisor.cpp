@@ -22,6 +22,7 @@
 #include <xos/net_service_client.hpp>
 #include <xos/resource_capacity.h>
 #include "fault_bundle.hpp"
+#include "application_file_shell.hpp"
 #if XOS_XYPM_GHCR_CATALOG
 #include "xypm_ghcr_catalog.hpp"
 #endif
@@ -875,7 +876,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "sync", "app-files", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
@@ -1244,7 +1245,7 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
-        !equal(argv[0], "files-resources") &&
+        !equal(argv[0], "files-resources") && !equal(argv[0], "app-files") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
@@ -1469,6 +1470,8 @@ void execute(u32 argc, char** argv) {
             result = files.recover_storage();
         print("[files-recover] result="); signed_decimal(result);
         print("; prior handles must be reopened\n");
+    } else if (equal(argv[0], "app-files") && argc >= 1) {
+        user::application_shell::run(argc - 1, argv + 1);
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }

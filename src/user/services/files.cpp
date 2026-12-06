@@ -8,6 +8,9 @@
 #include "ff.h"
 #include "diskio.h"
 #include "block_backend.hpp"
+#if XOS_APPLICATION_VOLUME_BLOCKS
+#include "application_files_service.hpp"
+#endif
 #include "files_resource_observation.hpp"
 #include <xos/thread_abi.hpp>
 #if XOS_FILES_UNCERTAIN_PROBE
@@ -1048,6 +1051,9 @@ bool cleanup_pending() {
 }
 
 void close_session(client_session& session) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_disconnect(session.pid);
+#endif
     (void)release_object(session.cwd);
     session.cwd = 0;
     for (auto& item : session.opens) {
@@ -1583,10 +1589,18 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
     // leases before participating in this administrative operation.
     reply(out, in, status::not_supported);
 #else
-    if (mounted && !recovery_failed &&
+    const bool healthy_consumer = (mounted && !recovery_failed)
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        || user::application_files::native_ready()
+#endif
+        ;
+    if (healthy_consumer &&
         !(user::block_backend::observe().flags & block_observation::failed)) {
         reply(out, in, status::busy); return;
     }
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_suspend();
+#endif
     mounted = false;
     recovery_failed = true;
     // Never f_close/f_sync old FIL caches after an uncertain write. Unregister
@@ -1644,6 +1658,17 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
     }
 #endif
+    if (operation == op::application_volume) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        const bool bootstrap = session.pid && resource_bootstrap_channel.send && resource_bootstrap_channel.receive &&
+            session.request_handle == resource_bootstrap_channel.receive &&
+            session.response_handle == resource_bootstrap_channel.send;
+        user::application_files::native_request({session.pid, session.parent_pid, session_index, bootstrap}, in, out);
+#else
+        reply(out, in, status::not_supported);
+#endif
+        return;
+    }
     if (operation == op::resource_snapshot) {
         resource_snapshot_reply(in, out, session);
         return;
@@ -2548,6 +2573,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
 #endif
     if (sdk::ipc_handles(resource_bootstrap_channel.send, resource_bootstrap_channel.receive) != 0)
         resource_bootstrap_channel = {};
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_start();
+#endif
     const u64 own_pid = sdk::pid();
 #if XOS_FILES_UNCERTAIN_PROBE
     resources::usage resource_peak{};

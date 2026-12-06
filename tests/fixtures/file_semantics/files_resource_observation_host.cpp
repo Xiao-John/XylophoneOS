@@ -193,12 +193,73 @@ int main(int argc, char** argv) {
             rejected(sample, resources::exhaustion::descriptions) == (has_spare_handles ? 1u : 0u) &&
             sample.used.handles == fill_count && sample.used.descriptions == fill_count &&
             sample.used.objects == 0, "identify independent limits without charging rejected opens");
+    constexpr u32 alias_session = (fill_count + max_open - 1) / max_open;
+    if constexpr (alias_session < max_sessions) {
+        // Keep the description pool full, replacing one root open with a
+        // readable file. A free peer session isolates the global quota from
+        // both the per-session limit and the inode/FatFs lock pool.
+        require(close_handle(parent, parent.opens[0].handle).status_code == 0, "free one description");
+        const response source = open_path(parent, "f20.txt", read_only);
+        require(source.status_code == 0, "reuse freed description for real file");
+        auto& peer = sessions[alias_session];
+        peer.pid = 2000; peer.parent_pid = parent.pid;
+        request transfer = make_request(op::transfer);
+        transfer.handle = source.handle; transfer.offset = peer.pid;
+        const response alias = request_from(0, transfer);
+        require(alias.status_code == 0 && alias.handle != 0, "full description pool admits owned alias");
+        sample = observe_file_resources(peak);
+        require(sample.used.descriptions == fill_count && sample.used.handles == fill_count + 1 &&
+                sample.used.objects == 1, "alias shares description while consuming only a handle");
+
+        const u32 generation = generations[alias_session];
+        request truncate = make_request(op::open);
+        set_name(truncate, "f20.txt"); truncate.flags = write_only | open_truncate;
+        const response refused_truncate = request_from(alias_session, truncate);
+        request pin = make_request(op::retain_pin); pin.handle = alias.handle;
+        const response refused_pin = request_from(alias_session, pin);
+        require(refused_truncate.status_code == code(status::full) && refused_truncate.handle == 0 &&
+                refused_pin.status_code == code(status::full) && refused_pin.handle == 0 &&
+                generations[alias_session] == generation, "global refusal does not publish truncate or pin handles");
+        const response preserved = read_handle(parent, source.handle, 3);
+        require(preserved.status_code == 0 && preserved.length == 3 &&
+                std::memcmp(preserved.data, "abc", 3) == 0, "description exhaustion precedes O_TRUNC");
+        sample = observe_file_resources(peak);
+        require(sample.used.descriptions == fill_count && sample.used.handles == fill_count + 1 &&
+                sample.pinned_objects == 0 && sample.used.objects == 1 &&
+                rejected(sample, resources::exhaustion::descriptions) == 3,
+                "failed open and pin leave references and occupancy unchanged");
+
+        require(close_handle(parent, parent.opens[1].handle).status_code == 0, "free a peer's description slot");
+        truncate.flags = write_only;
+        const response writer = request_from(alias_session, truncate);
+        require(writer.status_code == 0 && writer.handle != alias.handle,
+                "peer reuses released slot and failed pin has no invisible write exclusion");
+        require(close_handle(peer, writer.handle).status_code == 0, "close peer writer");
+        const u32 descriptions_before_exit = observe_file_resources(peak).used.descriptions;
+        u32 parent_handles = 0;
+        for (const auto& entry : parent.opens) if (entry.used) ++parent_handles;
+        drop_session(parent);
+        require(observe_file_resources(peak).used.descriptions == descriptions_before_exit - parent_handles + 1,
+                "owner exit retains the aliased description");
+        require(seek_handle(peer, alias.handle, 0, seek_set).status_code == 0, "seek surviving alias");
+        const response survived = read_handle(peer, alias.handle, 3);
+        require(survived.status_code == 0 && survived.length == 3 &&
+                std::memcmp(survived.data, "abc", 3) == 0, "alias still reaches original inode after owner exit");
+        const u32 descriptions_before_close = observe_file_resources(peak).used.descriptions;
+        require(close_handle(peer, alias.handle).status_code == 0, "close last alias");
+        sample = observe_file_resources(peak);
+        require(sample.used.descriptions + 1 == descriptions_before_close && sample.used.objects == 0 &&
+                close_handle(peer, alias.handle).status_code == code(status::bad_handle),
+                "last alias releases description and inode without authorizing stale handle");
+        std::puts("PASS Files global description pressure: atomic truncate/pin refusal, alias and peer recovery");
+    }
     for (auto& session : sessions) {
         if (session.pid) drop_session(session);
     }
     sample = observe_file_resources(peak);
     require(sample.used.handles == 0 && sample.used.descriptions == 0 &&
-            sample.sampled_peak.handles == fill_count, "full pools recover to baseline");
+            sample.sampled_peak.handles == fill_count + (alias_session < max_sessions ? 1u : 0u),
+            "full pools recover to baseline");
     std::printf("PASS Files handle and description exhaustion handles=%u descriptions=%u objects=%u\n",
                 max_open, max_open_descriptions, max_file_objects);
 

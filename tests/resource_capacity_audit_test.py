@@ -38,20 +38,23 @@ class resource_capacity_audit_test(unittest.TestCase):
         self.threading_path = self.directory / "threading.json"
         self.glibc_path = self.directory / "glibc.json"
 
-    def fixtures(self, system_fd=512, sdk_fd=None, legacy=False):
+    def fixtures(self, system_fd=512, sdk_fd=None, legacy=False, *, system_descriptions=None, sdk_descriptions=None):
         if sdk_fd is None:
             sdk_fd = system_fd
+        if sdk_descriptions is None:
+            sdk_descriptions = system_descriptions
         build_id = "8619656f7f2d1091"
         options = {"vma_anonymous_capacity": 512, "vma_other_capacity": 1024}
-        system_policy = resource_capacity_manifest_entry(system_fd, **options)
-        sdk_policy = resource_capacity_manifest_entry(sdk_fd, **options)
+        system_policy = resource_capacity_manifest_entry(system_fd, files_description_capacity=system_descriptions, **options)
+        sdk_policy = resource_capacity_manifest_entry(sdk_fd, files_description_capacity=sdk_descriptions, **options)
         pipe = dict(system_policy["pipes"])
         if legacy:
             system_policy.pop("pipes", None)
             sdk_policy.pop("pipes", None)
             pipe["global_pipe_objects_max"] = 8
-        paths = (write_resource_profile(self.directory / name, fd, **options)
-                 for name, fd in (("system", system_fd), ("sdk", sdk_fd)))
+        paths = (write_resource_profile(self.directory / name, fd, files_description_capacity=descriptions, **options)
+                 for name, fd, descriptions in (("system", system_fd, system_descriptions),
+                                                ("sdk", sdk_fd, sdk_descriptions)))
         system_digest, sdk_digest = (hashlib.sha256(path.read_bytes()).hexdigest() for path in paths)
         self.system = {
             "build_id": build_id,
@@ -117,6 +120,26 @@ class resource_capacity_audit_test(unittest.TestCase):
         report = self.run_audit("--threading-sdk", self.threading_path, "--glibc-sdk", self.glibc_path, expected=1)
         self.assertEqual(report["sdk_pipe_declarations"]["global_pipe_objects_max"]["status"], "consistent")
         self.assertEqual(report["system_pipe_capacity"]["global_pipe_objects_max"]["status"], "mismatch")
+
+    def test_independent_files_descriptions_bind_all_sdks(self):
+        self.fixtures(system_fd=256, system_descriptions=1280)
+        self.save()
+        report = self.run_audit("--threading-sdk", self.threading_path, "--glibc-sdk", self.glibc_path)
+        self.assertEqual(report["status"], "consistent")
+        self.assertEqual(report["runtime_usage"], "not_observed")
+        row = report["capacity"]["file_descriptions_system"]
+        self.assertEqual(row["status"], "consistent")
+        self.assertTrue(all(source == {"status": "declared", "value": 1280} for source in row["sources"].values()))
+        self.assertEqual(report["capacity"]["descriptors"]["sources"]["system"]["value"], 256)
+
+    def test_files_description_mismatch_with_equal_fd_policy(self):
+        self.fixtures(system_fd=256, system_descriptions=1280, sdk_descriptions=1024)
+        self.save()
+        report = self.run_audit("--threading-sdk", self.threading_path, "--glibc-sdk", self.glibc_path, expected=1)
+        self.assertEqual(report["capacity"]["descriptors"]["status"], "consistent")
+        self.assertEqual(report["capacity"]["file_descriptions_system"]["status"], "mismatch")
+        self.assertEqual(report["bindings"]["threading_sdk_profile_sha256"]["status"], "mismatch")
+        self.assertEqual(report["bindings"]["glibc_sdk_profile_sha256"]["status"], "mismatch")
 
     def test_legacy_system_pipe_limit_is_not_inferred_from_sdk(self):
         self.fixtures(legacy=True)

@@ -29,10 +29,12 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
                 application_volume_start=0, application_volume_blocks=0,
                 descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
-                *, files_handle_capacity=None, files_object_capacity=None, nvme_block_instance=0):
+                *, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None,
+                nvme_block_instance=0):
     resource_options = {'descriptor_capacity': descriptor_capacity,
                         'files_handle_capacity': files_handle_capacity,
                         'files_object_capacity': files_object_capacity,
+                        'files_description_capacity': files_description_capacity,
                         'vma_anonymous_capacity': vma_anonymous_capacity,
                         'vma_other_capacity': vma_other_capacity}
     capture = capture_build(build, build_id, 'xos-source-declarations')

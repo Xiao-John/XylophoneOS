@@ -17,7 +17,7 @@ inline constexpr u32 fat32_max_file_bytes = 0xfffffffeu;
 inline constexpr u32 max_block_bench_bytes = 8 * 1024 * 1024;
 inline constexpr u32 max_open = XOS_FILE_HANDLE_CAPACITY;
 inline constexpr u32 max_sessions = XOS_PROCESS_CAPACITY;
-inline constexpr u32 max_open_descriptions = XOS_DESCRIPTOR_CAPACITY * 4;
+inline constexpr u32 max_open_descriptions = XOS_FILE_DESCRIPTION_CAPACITY;
 inline constexpr u32 request_data_size = message_size - 40 - max_name;
 inline constexpr u32 response_data_size = message_size - 42 - max_name;
 

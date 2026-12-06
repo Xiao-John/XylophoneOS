@@ -50,10 +50,15 @@ def stage_resource_profile(metadata, sysroot, include_root):
     """Bind a GNU rebuild to the complete policy exported by its selected SDK."""
     options = resource_options_from_manifest(metadata.get('resource_capacity'))
     installed = relative_file(sysroot, 'usr/include/xos/resource_profile.h').read_bytes()
-    if installed != resource_profile_bytes(**options):
-        coupled = options['files_handle_capacity'] == options['descriptor_capacity']
-        if not coupled or installed != resource_profile_bytes(**options, legacy=True):
-            raise ValueError('C SDK resource profile differs from its manifest')
+    accepted = [resource_profile_bytes(**options)]
+    # Old five-/four-macro receipts bind the historical derived description
+    # limit only. They cannot authorize a new independent service quota.
+    if options['files_description_capacity'] == options['descriptor_capacity'] * 4:
+        accepted.append(resource_profile_bytes(**options, legacy_descriptions=True))
+        if options['files_handle_capacity'] == options['descriptor_capacity']:
+            accepted.append(resource_profile_bytes(**options, legacy=True))
+    if installed not in accepted:
+        raise ValueError('C SDK resource profile differs from its manifest')
     profile = write_resource_profile(include_root, **options)
     return {'resource_capacity': resource_capacity_manifest_entry(**options),
             'resource_profile_sha256': sha(profile)}

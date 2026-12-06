@@ -6,10 +6,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 from host_tools import gc_sections_flags
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from make_work_disk import make_image
 
 
 def main():
@@ -40,7 +43,9 @@ def main():
     environment = os.environ.copy()
     if args.sanitize:
         environment["ASAN_OPTIONS"] = environment.get("ASAN_OPTIONS", "") + ":detect_leaks=0"
-    run = subprocess.run([str(binary)], capture_output=True, text=True, env=environment)
+    disk = output / 'recovery_fixture.img'
+    disk.write_bytes(make_image())
+    run = subprocess.run([str(binary), str(disk)], capture_output=True, text=True, env=environment)
     sources += [fixture, "tests/fixtures/file_semantics/file_semantics.cpp", "src/user/services/files.cpp",
                 "src/user/services/block_backend.hpp", "src/user/drivers/block_observation.hpp",
                 "src/shared/include/xos/file_abi.hpp", "src/user/include/xos/file_client.hpp",

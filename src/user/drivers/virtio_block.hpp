@@ -35,6 +35,9 @@ public:
     // Verify the same live device geometry without publishing a request.
     i64 check();
     i64 close();
+    // Explicit recovery only after close: a failed reset/grant close remains
+    // latched. A fresh claim still passes the kernel's owner/quarantine gate.
+    i64 reopen(const transport& io);
     u64 sectors() const { return sectors_; }
     u32 logical_block_bytes() const { return logical_block_bytes_; }
     bool read_only() const { return read_only_; }
@@ -51,6 +54,7 @@ private:
     u32 logical_block_bytes_ = 0;
     u16 available_ = 0, used_ = 0;
     bool ready_ = false, active_ = false, read_only_ = false, failed_ = false;
+    bool reopen_blocked_ = false;
     bool block_size_feature_ = false;
     block_observation::snapshot observation_{};
     i64 control(device_operation op, u64 token, const void* input = nullptr,

@@ -31,6 +31,9 @@ public:
     i64 query_resources(resource_snapshot& output);
     // Same bootstrap authority; sampling does not operate or reopen a device.
     i64 query_storage(storage_snapshot& output);
+    // Explicit administrative recovery. Every prior handle becomes invalid,
+    // including when reset, reopen or filesystem recovery subsequently fails.
+    i64 recover_storage();
     i64 list(entry* entries, u32 capacity, u32& count);
     i64 list(const char* path, entry* entries, u32 capacity, u32& count, u32& cursor);
     i64 list(u32 directory_handle, entry* entries, u32 capacity, u32& count, u32& cursor);

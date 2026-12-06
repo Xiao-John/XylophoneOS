@@ -21,6 +21,10 @@ i64 read(u64 sector, void* data, u32 count);
 i64 write(u64 sector, const void* data, u32 count);
 i64 sync();
 bool read_only();
+// Files must retire handles, buffers and mounts before calling these. Neither
+// call flushes/replays uncertain writes; reopen requires a prior quiesce.
+i64 quiesce();
+i64 reopen(geometry& out);
 #else
 inline block_observation::snapshot observe() {
     block_observation::snapshot result{};
@@ -43,5 +47,8 @@ inline i64 write(u64 sector, const void* data, u32 count) {
 }
 inline i64 sync() { return sdk::syscall(sys_block_sync); }
 inline bool read_only() { return false; }
+// Legacy ATA has no explicit reset/reclaim mechanism in its syscall ABI.
+inline i64 quiesce() { return block_error_denied; }
+inline i64 reopen(geometry& out) { out = {}; return block_error_denied; }
 #endif
 }

@@ -131,6 +131,14 @@ memory_result release_user_pages_batch(u64 space, u64* cursor, u32* released_pag
 
 namespace xos::arch {
 u64 create_address_space();
+// Actual CR3 flush and lifetime publication are one serialized transition.
+// A retiring/quarantined root cannot be entered again.
+bool activate_address_space(u64 address_space);
+// Nonblocking retirement: false retains all pages and the owning CR3. Retries
+// keep the first absolute monotonic deadline and can reconcile late ACKs.
+bool address_space_reclaim_ready(u64 address_space, u64 now, u64 deadline);
+// Requires prior successful retirement for runnable roots. Never-run roots
+// retire immediately; an unsafe direct teardown is a kernel invariant failure.
 u64 destroy_address_space(u64 address_space);
 void paging_init(const boot_info& info, const memory_region* regions);
 }

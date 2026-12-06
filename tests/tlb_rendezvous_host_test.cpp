@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/mman.h>
+#include <xos/memory.hpp>
+#include "core/tlb_rendezvous.hpp"
+
+xos::u64 host_active_cr3, host_invalidations;
+extern "C" {
+xos::u8 kernel_start[1];
+#if defined(__APPLE__)
+xos::u8 data_start[1];
+#endif
+}
+namespace xos::arch { [[noreturn]] void halt() { std::abort(); } }
+namespace xos {
+// Test-only adapters into the real paging registry, emitted beside paging.cpp.
+tlb::result host_cpu_add(u32, u64);
+tlb::result host_cpu_switch(u32, u64, u64, bool);
+tlb::result host_retire(u64, u64, u64, tlb::snapshot&);
+tlb::result host_ack(tlb::ticket, u32, u64);
+tlb::result host_offline(u32, u64);
+}
+
+int main() {
+    using namespace xos;
+    using tlb::result;
+    constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
+    void* mapping = mmap(reinterpret_cast<void*>(physical_base), physical_bytes,
+        PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    assert(mapping == reinterpret_cast<void*>(physical_base));
+    boot_info info{};
+    info.reserved_low_end = physical_base;
+    info.region_count = 1;
+    memory_region region{physical_base, physical_bytes, memory_kind::usable, 0};
+    memory_init(info, &region);
+    u64 pdpt = 0, pd = 0;
+    assert(allocate_page(&host_active_cr3) == memory_result::none);
+    assert(allocate_page(&pdpt) == memory_result::none);
+    assert(allocate_page(&pd) == memory_result::none);
+    reinterpret_cast<u64*>(host_active_cr3)[0] = pdpt | 3;
+    reinterpret_cast<u64*>(pdpt)[0] = pd | 3;
+    const u64 bootstrap = host_active_cr3;
+    const u32 baseline = memory_status().allocated_pages;
+
+    const u64 root = arch::create_address_space();
+    assert(root);
+    u64 page = 0;
+    assert(allocate_user_page(&page) == memory_result::none);
+    assert(map_page_in(root, 0x40000000, page, {true, false, true}) == memory_result::none);
+    *reinterpret_cast<u64*>(page) = 0x1234;
+    assert(arch::activate_address_space(root));
+    assert(host_active_cr3 == root && host_invalidations == 1);
+    assert(!arch::address_space_reclaim_ready(root, 10, 20));
+    assert(arch::activate_address_space(bootstrap) && host_invalidations == 2);
+    assert(arch::address_space_reclaim_ready(root, 10, 20));
+    assert(!arch::activate_address_space(root) && host_active_cr3 == bootstrap);
+    assert(arch::destroy_address_space(root) == 5);
+    assert(memory_status().allocated_pages == baseline && !user_pages_status().references);
+    std::puts("PASS production CR3 switch, retiring-root admission and reclaim-after-flush");
+
+    const u64 remote = arch::create_address_space();
+    assert(remote);
+    assert(allocate_user_page(&page) == memory_result::none);
+    assert(map_page_in(remote, 0x40000000, page, {true, false, true}) == memory_result::none);
+    *reinterpret_cast<u64*>(page) = 0x5678;
+    assert(host_cpu_add(1, 23) == result::complete);
+    assert(host_cpu_switch(1, 23, remote, true) == result::complete);
+    tlb::snapshot first{};
+    assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
+    assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.
+    const auto held = memory_status().allocated_pages;
+    tlb::snapshot expired{};
+    assert(host_retire(remote, 110, 1000, expired) == result::timed_out);
+    assert(expired.deadline == 110 && expired.state == tlb::phase::quarantined);
+    assert(!arch::address_space_reclaim_ready(remote, 111, 1000));
+    assert(memory_status().allocated_pages == held && user_page_references(page) == 1);
+    assert(*reinterpret_cast<u64*>(page) == 0x5678);
+    assert(!arch::activate_address_space(remote));
+    auto stale = first.request;
+    ++stale.generation;
+    assert(host_ack(stale, 1, 23) == result::invalid);
+    assert(host_cpu_switch(1, 23, 0, false) == result::pending);
+    assert(!arch::address_space_reclaim_ready(remote, 112, 1000));
+    assert(host_cpu_switch(1, 23, 0, true) == result::complete);
+    assert(arch::address_space_reclaim_ready(remote, 113, 1000));
+    assert(arch::destroy_address_space(remote) == 5);
+    assert(memory_status().allocated_pages == baseline && !user_pages_status().references);
+    std::puts("PASS pending/timeout preserves real page tables and backing; failed flush cannot ACK; late flush reconciles");
+
+    const u64 reused = arch::create_address_space();
+    assert(reused == remote); // allocator deliberately reuses the physical root.
+    assert(host_cpu_switch(1, 23, reused, true) == result::complete);
+    tlb::snapshot newer{};
+    assert(host_retire(reused, 120, 130, newer) == result::pending);
+    assert(newer.request.identity != first.request.identity);
+    assert(host_ack(first.request, 1, 23) == result::invalid);
+    assert(host_offline(1, 22) == result::invalid);
+    assert(!arch::address_space_reclaim_ready(reused, 130, 1000));
+    assert(host_offline(1, 23) == result::complete);
+    assert(host_cpu_add(1, 24) == result::invalid);
+    assert(host_ack(newer.request, 1, 23) == result::invalid);
+    assert(arch::address_space_reclaim_ready(reused, 131, 1000));
+    assert(arch::destroy_address_space(reused) == 3);
+    assert(memory_status().allocated_pages == baseline);
+    std::puts("PASS root reuse rejects old identity/ACK; only matching platform offline proof retires target");
+
+    tlb::registry<1> bounded;
+    assert(bounded.create(4096) == result::complete);
+    assert(bounded.create(8192) == result::exhausted);
+    tlb::snapshot item{};
+    assert(bounded.begin(4096, 20, 19, item) == result::timed_out);
+    assert(bounded.begin(4096, 20, 20, item) == result::complete);
+    assert(bounded.claim(item.request) == result::complete);
+    assert(bounded.claim(item.request) == result::invalid);
+    assert(bounded.finish(item.request) == result::complete);
+    assert(bounded.finish(item.request) == result::invalid);
+    assert(bounded.create(4096) == result::complete);
+    assert(bounded.acknowledge(item.request, 0, 1) == result::invalid);
+    std::puts("PASS bounded admission, expired start, exactly-once reclaim and stale retired generation");
+}

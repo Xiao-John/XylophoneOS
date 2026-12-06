@@ -6,7 +6,7 @@
 namespace xos::display {
 namespace { display_mode screen{}; volatile u8* framebuffer; bool gpu_selected; }
 static void init_vbe(const boot_info& info) {
-    if (info.version != boot_display_version || info.size != boot_info_display_size) { return; }
+    if (!boot_has_display(info)) { return; }
     const auto& d=*reinterpret_cast<const boot_display*>(&info+1);
     if (d.status!=1 || d.version!=1 || d.size!=sizeof(boot_display) || d.reserved!=0 ||
         d.format!=display_xrgb8888 || d.width<1 || d.width>800 || d.height<1 || d.height>600 ||

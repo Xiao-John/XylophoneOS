@@ -6,6 +6,7 @@ extern "C" {
 #include "lwip/dhcp.h"
 #include "lwip/etharp.h"
 #include "lwip/ethip6.h"
+#include "lwip/nd6.h"
 #include "lwip/timeouts.h"
 #include "lwip/priv/tcp_priv.h"
 #include "netif/ethernet.h"
@@ -112,10 +113,15 @@ i64 lwip_stack::initialize(const frame_io& callbacks, const u8* mac) {
         link_active_ = link != 0;
         if (!link_active_) netif_set_link_down(&interface_);
     }
+    static_ready_ = link_active_;
+    static_link_.state = link_active_ ? link_state::ready : link_state::down;
+    static_link_.changed_at = static_cast<u64>(monotonic_time());
+    if (!link_active_) retire_static();
     return failure_;
 }
 void lwip_stack::shutdown() {
     if (active_) {
+        if (static_acd_added_) { acd_stop(&static_acd_); acd_remove(&interface_, &static_acd_); static_acd_added_ = false; }
 #ifdef XOS_LWIP_DHCP_AUTHORITY
         gate_open_ = false;
         (void)lease_.invalidate(dhcp::reason::stopped);
@@ -139,6 +145,10 @@ err_t lwip_stack::link_output(netif* interface, pbuf* packet) {
     u8 frame[1514];
     const u16_t copied = pbuf_copy_partial(packet, frame, packet->tot_len, 0);
     if (copied != packet->tot_len) return ERR_BUF;
+    // During static reacquisition only ARP and IPv6 control traffic may leave.
+    if (!self.static_ready_ && copied >= 14 &&
+        ((frame[12] == 0x08 && frame[13] == 0x00) ||
+         (frame[12] == 0x86 && frame[13] == 0xdd && (copied < 54 || frame[20] != 58)))) return ERR_RTE;
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     const auto clock = self.monotonic_time();
     if (clock < 0 || !self.dhcp_wire(frame, copied, static_cast<u64>(clock), false)) return ERR_RTE;
@@ -191,6 +201,7 @@ i64 lwip_stack::poll() {
     if (advance_dhcp()) return failure_;
 #endif
     sys_check_timeouts();
+    if (advance_static()) return failure_;
     for (u32 slot = 0; slot < connection_limit; ++slot) (void)pending_close(slot);
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     if (advance_dhcp()) return failure_;
@@ -220,15 +231,81 @@ i64 lwip_stack::refresh_link() {
     if (discard_input()) return failure_;
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     if (dhcp_enabled_) {
-        if (!up) netif_set_link_down(&interface_);
-        else { link_active_ = true; netif_set_link_up(&interface_); }
+        if (!up) {
+            netif_set_link_down(&interface_); nd6_cleanup_netif(&interface_);
+            for (u32 i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
+        } else {
+            link_active_ = true; netif_set_link_up(&interface_);
+            netif_create_ip6_linklocal_address(&interface_, 1);
+            netif_ip6_addr_set_state(&interface_, 1, IP6_ADDR_TENTATIVE);
+        }
         return change_link(up);
     }
 #endif
-    // A static service has no qualified reacquisition/ACD policy. Its clients
-    // receive service death rather than reuse of pre-loss sockets or caches.
-    failure_ = closed;
+    if (!up) {
+        netif_set_link_down(&interface_); retire_static();
+        if (!publish_static_state(link_state::down)) failure_ = io;
+        return failure_;
+    }
+    retire_static(); link_active_ = true; netif_set_link_up(&interface_);
+    netif_create_ip6_linklocal_address(&interface_, 1);
+    netif_ip6_addr_set_state(&interface_, 1, IP6_ADDR_TENTATIVE);
+    if (!static_acd_added_) {
+        if (acd_add(&interface_, &static_acd_, on_static_acd) != ERR_OK) { failure_ = io; return failure_; }
+        static_acd_added_ = true;
+    }
+    ip4_addr_t address; IP4_ADDR(&address, 10, 0, 2, 15);
+    if (!publish_static_state(link_state::probing) || acd_start(&interface_, &static_acd_, address) != ERR_OK) failure_ = io;
     return failure_;
+}
+bool lwip_stack::set_static_link_publisher(static_link_publisher callback, void* context) {
+    static_publish_ = callback; static_publisher_ = context;
+    return callback && (static_ready_ || callback(context, false));
+}
+bool lwip_stack::publish_static_state(link_state state) {
+    if (static_link_.epoch == ~u64{0}) return false;
+    const auto clock = monotonic_time(); if (clock < 0) return false;
+    static_link_.state = state; static_link_.changed_at = static_cast<u64>(clock); ++static_link_.epoch;
+    static_ready_ = state == link_state::ready;
+    return !static_publish_ || static_publish_(static_publisher_, static_ready_);
+}
+void lwip_stack::retire_static() {
+    static_ready_ = static_address_checked_ = static_conflict_ = false;
+    if (static_acd_added_) acd_stop(&static_acd_);
+    etharp_cleanup_netif(&interface_); nd6_cleanup_netif(&interface_);
+    for (u32 i = 0; i < connection_limit; ++i) (void)close(i, true);
+    netif_set_addr(&interface_, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
+    for (u32 i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
+}
+void lwip_stack::on_static_acd(netif* interface, acd_callback_enum_t state) {
+    auto& self = *static_cast<lwip_stack*>(interface->state);
+    if (state == ACD_IP_OK) self.static_address_checked_ = true;
+    else { self.static_ready_ = false; self.static_conflict_ = true; }
+}
+i64 lwip_stack::advance_static() {
+#ifdef XOS_LWIP_DHCP_AUTHORITY
+    if (dhcp_enabled_) return 0;
+#endif
+    if (static_link_.state != link_state::probing && static_link_.state != link_state::ready) return 0;
+    if (static_conflict_ || (static_link_.state == link_state::probing &&
+        ip6_addr_isduplicated(netif_ip6_addr_state(&interface_, 1)))) {
+        if (static_link_.conflicts != ~u32{0}) ++static_link_.conflicts;
+        retire_static();
+        if (!publish_static_state(link_state::conflict)) failure_ = io;
+    } else if (static_link_.state == link_state::probing && static_address_checked_ &&
+               ip6_addr_isvalid(netif_ip6_addr_state(&interface_, 1))) {
+        ip4_addr_t address, mask, gateway;
+        IP4_ADDR(&address, 10, 0, 2, 15); IP4_ADDR(&mask, 255, 255, 255, 0); IP4_ADDR(&gateway, 10, 0, 2, 2);
+        netif_set_addr(&interface_, &address, &mask, &gateway);
+        if (!publish_static_state(link_state::ready)) failure_ = io;
+    }
+    return failure_;
+}
+i64 lwip_stack::link_status(link_snapshot& output) {
+#ifdef XOS_LWIP_DHCP_AUTHORITY
+    if (dhcp_enabled_) return unsupported; // DHCP uses its existing lease_status.
+#endif
+    output = static_link_; return 0;
 }
 void lwip_stack::expire_connects(u64 now) {
     for (u32 i = 0; i < connection_limit; ++i) {
@@ -323,6 +400,7 @@ i64 lwip_stack::open_address(u32 slot, protocol transport, const ip_addr_t& remo
     if (!gate_open_) return closed;
 #endif
     if (slot >= connection_limit || failure_) return io;
+    if (!static_ready_) return would_block;
     for (u32 i = 0; i < connection_limit; ++i) (void)pending_close(i);
     auto& item = connections_[slot];
     if (item.tcp || item.udp || retiring_[slot]) return resources;
@@ -532,6 +610,7 @@ stack_api lwip_stack::api() {
         , [](void* self, u32 slot, protocol transport, const endpoint& peer, u64 deadline) {
             return static_cast<lwip_stack*>(self)->open_endpoint(slot, transport, peer, deadline); }
         , [](void* self, u32 slot) { return static_cast<lwip_stack*>(self)->pending_close(slot); }
+        , [](void* self, link_snapshot& output) { return static_cast<lwip_stack*>(self)->link_status(output); }
     };
 }
 

@@ -63,7 +63,8 @@ struct packet_peer {
     u32 random_state = 0x9712ab41, tcp_syn_count = 0, tcp_fin_count = 0, tcp_rst_count = 0;
     u16 udp_local_port = 0, udp_remote_port = 0;
     bool answer_arp = true, answer_syn = true, answer_data = true, echo_tcp = true, echo_udp = true;
-    bool answer_fin = true, udp_ipv6 = false;
+    bool answer_fin = true, udp_ipv6 = false, link_up = true, conflict_on_probe = false;
+    u32 acd_probes = 0;
     bool transmit_blocked = false, transmit_failed = false, clock_failed = false, random_failed = false;
     bytes ethernet(u16 type, usize body_length) {
         bytes frame(14 + body_length);
@@ -132,6 +133,16 @@ struct packet_peer {
         expect(length >= 14, "outbound Ethernet header"); const u16 type = read_u16(frame + 12);
         if (type == 0x0806) {
             expect(length >= 42, "outbound ARP length");
+            if (read_u16(frame + 20) == 1 && !read_u32(frame + 28) && read_u32(frame + 38) == local_address) {
+                ++acd_probes;
+                if (conflict_on_probe) {
+                    auto conflict = ethernet(0x0806, 28); auto* arp = conflict.data() + 14;
+                    write_u16(arp, 1); write_u16(arp + 2, 0x0800); arp[4] = 6; arp[5] = 4; write_u16(arp + 6, 2);
+                    std::copy(remote_mac.begin(), remote_mac.end(), arp + 8); write_u32(arp + 14, local_address);
+                    std::copy(local_mac.begin(), local_mac.end(), arp + 18); write_u32(arp + 24, local_address);
+                    input.push_back(std::move(conflict));
+                }
+            }
             if (answer_arp && read_u16(frame + 20) == 1 && read_u32(frame + 38) == permitted_address) arp_reply();
             return;
         }
@@ -221,7 +232,8 @@ struct packet_peer {
                 auto& self = *static_cast<packet_peer*>(context);
                 if (self.random_failed) return io;
                 self.random_state ^= self.random_state << 13; self.random_state ^= self.random_state >> 17;
-                self.random_state ^= self.random_state << 5; value = self.random_state; return 0; }};
+                self.random_state ^= self.random_state << 5; value = self.random_state; return 0; },
+            [](void* context) -> i64 { return static_cast<packet_peer*>(context)->link_up ? 1 : 0; }};
     }
     tcp_peer& tcp_connection() {
         expect(connections.size() == 1, "one TCP peer"); return connections.begin()->second;
@@ -236,7 +248,11 @@ struct environment {
     static constexpr u64 controller = 77;
     explicit environment(const egress_policy& policy = default_egress_policy) {
         expect(stack.initialize(peer.callbacks(), local_mac.data()) == 0, "initialize production lwIP");
-        core.initialize(controller, stack.api(), {}, 0, policy); peer.output.clear();
+        core.initialize(controller, stack.api(), {}, 0, policy);
+        expect(stack.set_static_link_publisher([](void* context, bool online) {
+            return static_cast<service_core*>(context)->publish_static_link(online);
+        }, &core), "install static epoch publisher");
+        peer.output.clear();
     }
     ~environment() { core.shutdown(); stack.shutdown(); }
     u32 attach(u64 pid = 101) {
@@ -971,6 +987,50 @@ void dual_stack_endpoints() {
     expect(env.request(slot, operation::cancel, tcp.object).result == 0 && env.request(slot, operation::close, udp.object).result == 0,
            "dual-stack handles use existing cleanup");
 }
+void static_link_recovery() {
+    environment env; const auto controller = env.attach(environment::controller), owner = env.attach();
+    const u64 old_udp = env.open(owner); env.peer.answer_arp = false;
+    expect(env.send(owner, old_udp, bytes{9, 9}).result == 2, "old datagram waits behind ARP");
+    const u64 old_tcp = env.open(owner, protocol::tcp); (void)old_tcp; env.poll();
+    expect(env.peer.udp_payloads.empty() && !env.peer.tcp_syn_count, "old UDP and SYN remain unresolved");
+    const u64 generation = env.core.generation(owner);
+    env.peer.link_up = false; env.poll();
+    expect(!env.core.alive(owner) && !env.core.connection_count() && env.core.alive(controller), "link loss retires applications but keeps controller");
+    link_snapshot state{}; expect(!env.stack.link_status(state) && state.state == link_state::down, "down state is observable");
+    const auto down_epoch = state.epoch; const auto frames = env.peer.output.size();
+    env.peer.now += 10'000'000'000ull; env.poll();
+    expect(env.peer.output.size() == frames, "down link emits no old work or retries");
+    env.peer.answer_arp = env.peer.link_up = true; env.poll();
+    expect(!env.stack.link_status(state) && state.state == link_state::probing && state.epoch > down_epoch, "up starts fresh conflict detection");
+    const auto probing = env.attach(); auto open = env.input(probing, operation::open);
+    open.address = permitted_address; open.port = 9000; open.transport = protocol::udp;
+    expect(env.dispatch(probing, open).result == would_block, "applications remain gated during ACD/DAD");
+    for (u32 i = 0; i < 150 && state.state == link_state::probing; ++i) {
+        env.peer.now += 100'000'000ull; env.poll(); expect(!env.stack.link_status(state), "query recovery state");
+    }
+    expect(state.state == link_state::ready && env.peer.acd_probes == 3 && !env.core.alive(probing), "fresh ACD/DAD publishes a new application epoch");
+    env.peer.arp_reply(); env.poll();
+    expect(env.peer.udp_payloads.empty() && !env.peer.tcp_syn_count, "late ARP cannot revive old UDP or SYN");
+    const auto reopened = env.attach(); expect(env.core.generation(reopened) > generation, "explicitly reopened session has a new generation");
+    const auto handle = env.open(reopened); expect(handle > old_udp, "recovery does not reuse connection handles");
+    expect(env.send(reopened, handle, pattern(41)).result == 41, "fresh recovery datagram sends"); env.poll();
+    expect(env.receive(reopened, handle).length == 41, "fresh recovery datagram receives");
+    const auto reply = env.request(controller, operation::link_status);
+    expect(!reply.result && reply.length == sizeof(link_snapshot), "wire query preserves read-only link snapshot");
+}
+void static_link_conflict() {
+    environment env; env.peer.link_up = false; env.poll();
+    env.peer.link_up = env.peer.conflict_on_probe = true; env.poll();
+    link_snapshot state{};
+    for (u32 i = 0; i < 150; ++i) {
+        env.peer.now += 100'000'000ull; env.poll(); env.stack.link_status(state);
+        if (state.state == link_state::conflict) break;
+    }
+    expect(state.state == link_state::conflict && state.conflicts == 1, "real conflicting ARP prevents static recovery");
+    const auto slot = env.attach(); auto open = env.input(slot, operation::open);
+    open.address = permitted_address; open.port = 9000; open.transport = protocol::udp;
+    expect(env.dispatch(slot, open).result == would_block && !env.core.connection_count(), "conflicted address cannot admit transport");
+}
 void transport_faults() {
     environment env; env.peer.input.push_back(bytes(1515));
     expect(env.stack.poll() == io, "oversized device result fails closed");
@@ -1033,7 +1093,7 @@ const test_case cases[] = {
     {"tcp_timer_retransmission", tcp_timer_retransmission},
     {"udp_binary_and_empty", udp_binary_and_empty}, {"udp_pressure_and_source_filter", udp_pressure_and_source_filter},
     {"link_backpressure_and_budget", link_backpressure_and_budget}, {"transport_faults", transport_faults},
-    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
+    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation}, {"static_link_recovery", static_link_recovery}, {"static_link_conflict", static_link_conflict}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
     {"runtime_entropy_stops_transmit", runtime_entropy_stops_transmit}};
 }
 int main(int argc, char** argv) {

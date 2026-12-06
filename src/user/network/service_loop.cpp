@@ -2,6 +2,7 @@
 #include "service_loop.hpp"
 #include "service_core.hpp"
 #include "lwip_stack.hpp"
+#include "readiness_pages.hpp"
 #include <xos/net_abi.hpp>
 #include <xos/ipc_v1.hpp>
 #include <xos/vm_abi.hpp>
@@ -23,8 +24,11 @@ struct ipc_session {
     bool pending, delivered;
     u32 reply_bytes;
     u64 readiness_grant, readiness_map;
+    u32 readiness_token;
+    ipc_peer_budget_snapshot identity;
     net2::readiness_page* readiness;
 } sessions[net2::session_limit];
+readiness_page_pool page_pool;
 service_core core;
 lwip_stack stack;
 net2::message incoming;
@@ -38,10 +42,7 @@ void close_channel(ipc_channel& channel) {
 }
 void clear_session(u32 slot) {
     auto& session = sessions[slot];
-    if (session.readiness) {
-        __atomic_store_n(&session.readiness->sequence, ~u64{0}, __ATOMIC_RELEASE);
-    }
-    if (session.readiness_grant) (void)ipc_v1::grant_release(session.readiness_grant);
+    page_pool.retire(session.readiness_token);
     close_channel(sessions[slot].channel);
     sessions[slot] = {};
 }
@@ -73,20 +74,11 @@ void publish_readiness(u64 now) {
 }
 i64 bind_readiness(u32 slot, net2::message& reply, u64 now) {
     auto& session = sessions[slot];
-    if (!session.readiness_grant) {
-        // No manage right: closing this service's reference cannot remove the
-        // client's read-only mapping during a concurrent snapshot load.
-        u64 grant = 0, length = 0, map = 0, delegated = 0;
-        i64 result = ipc_v1::grant_create(0, net2::readiness_page_bytes, 1 | 2 | 8, grant, length);
+    if (!session.readiness_token) {
+        const i64 result = page_pool.acquire(session.identity, session.readiness_token);
         if (result) return net2::resources;
-        const u64 address = vm_arena_begin + 0x900000 + slot * net2::readiness_page_bytes;
-        result = ipc_v1::grant_map(grant, address, ipc_v1_grant_access::read_write, map, length);
-        if (!result) result = ipc_v1::grant_delegate(grant, core.peer(slot), 1, delegated);
-        if (result || length != net2::readiness_page_bytes || delegated != grant) {
-            (void)ipc_v1::grant_release(grant); return net2::resources;
-        }
-        session.readiness_grant = grant; session.readiness_map = map;
-        session.readiness = reinterpret_cast<net2::readiness_page*>(address);
+        const auto* owner = page_pool.get(session.readiness_token);
+        session.readiness_grant = owner->grant; session.readiness_map = owner->map; session.readiness = owner->page;
     }
     publish_readiness(now);
     if (!session.readiness_grant || !core.alive(slot)) return net2::closed;
@@ -134,13 +126,43 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
         }, nullptr);
     if (result) { stack.shutdown(); return result; }
 #endif
+#ifndef XOS_NET_DHCP_PROFILE
+    if (!stack.set_static_link_publisher([](void*, bool online) {
+        for (u32 slot = 0; slot < net2::client_sessions; ++slot) clear_session(slot);
+        return core.publish_static_link(online);
+    }, nullptr)) { stack.shutdown(); return net2::io; }
+#endif
+    page_pool.initialize({nullptr,
+        [](void*, u32 slot, readiness_page_owner& owner) -> i64 {
+            // No manage right: a client can safely finish reading an invalid
+            // old snapshot while its retained grant remains charged.
+            u64 length = 0, delegated = 0;
+            i64 result = ipc_v1::grant_create(0, net2::readiness_page_bytes, 1 | 2 | 8, owner.grant, length);
+            if (result || length != net2::readiness_page_bytes) return net2::resources;
+            const u64 address = vm_arena_begin + 0x900000 + slot * net2::readiness_page_bytes;
+            result = ipc_v1::grant_map(owner.grant, address, ipc_v1_grant_access::read_write, owner.map, length);
+            if (result) return net2::resources;
+            owner.page = reinterpret_cast<net2::readiness_page*>(address);
+            if (length != net2::readiness_page_bytes) return net2::resources;
+            result = ipc_v1::grant_delegate(owner.grant, owner.identity.peer_pid, 1, delegated);
+            return result || delegated != owner.grant ? net2::resources : 0;
+        },
+        [](void*, u64 grant, u32& holders, u32& mappings) -> i64 {
+            ipc_v1_grant_reference_snapshot snapshot{};
+            const auto result = ipc_v1::query_grant_references(grant, snapshot);
+            if (!result) { holders = snapshot.holders; mappings = snapshot.mappings; }
+            return result;
+        },
+        [](void*, u64 grant) { return ipc_v1::grant_release(grant); }});
     // Twelve optional readiness pages need more than the legacy eight handles.
     (void)ipc_v1::configure_handle_profile(ipc_v1_extended_handles_per_process);
     ipc_v1_feature_query features{};
+    ipc_v1_grant_reference_snapshot reference_probe{};
     const u64 page_features = static_cast<u64>(ipc_v1_feature::bulk_grant) |
         static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
     if (!ipc_v1::query_features(features, false, true, true) &&
-        (features.supported_features & page_features) == page_features)
+        (features.supported_features & page_features) == page_features &&
+        ipc_v1::query_grant_references(0, reference_probe) == static_cast<i64>(ipc_v1_error::invalid_handle))
         core.enable_readiness_pages();
     result = sdk::ipc_name_publish(net2::service_name);
     if (result) { stack.shutdown(); return result; }
@@ -156,6 +178,7 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
         if (clock < 0) { result = net2::io; break; }
         u64 now = static_cast<u64>(clock);
         core.expire(now);
+        page_pool.reap();
         publish_readiness(now);
         bool replies_pending = false;
         for (u32 count = 0; count < net2::session_limit; ++count) {
@@ -255,6 +278,7 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
                     // detach the generation which attach just created.
                     clear_session(index);
                     sessions[index].channel = channel;
+                    sessions[index].identity = send_peer;
                     sessions[index].generation = core.generation(index);
                 }
             }
@@ -268,6 +292,7 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
     (void)sdk::ipc_name_unpublish(net::service_name);
     core.shutdown();
     for (u32 i = 0; i < net2::session_limit; ++i) clear_session(i);
+    page_pool.reap();
     stack.shutdown(); return result;
 }
 }

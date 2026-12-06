@@ -612,6 +612,15 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
 
+## F28 Net2 static link status（2026-12-06）
+
+Net2 operation **22** `link_status` 已分配，复用 v2 认证会话、sequence 与绝对
+deadline。请求无 payload/object/flags/address/port/transport；成功 payload 为
+32 字节：u32 revision=1/state，u64 epoch/changed_at，u32 conflicts/reserved=0。
+state 为 down=0/probing=1/ready=2/conflict=3。该查询无副作用，不授予连接或
+设备权限；旧服务与 DHCP profile 返回现有 unsupported。capabilities 原有
+flags=0/1/2 和 revision1/2/3 均保持。详见[契约](network_link_recovery.md)。
+
 ## F11 通用执行域 v1（2026-12-06）
 
 sys128 `sys_execution_domain` 已分配；布局 #556 先行合入，实现随后交付。

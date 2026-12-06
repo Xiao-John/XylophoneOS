@@ -21,6 +21,7 @@ struct stack_api {
     i64 (*shutdown_read)(void*, u32) = nullptr;
     i64 (*open_endpoint)(void*, u32, net2::protocol, const net2::endpoint&, u64) = nullptr;
     bool (*pending_close)(void*, u32) = nullptr;
+    i64 (*link_status)(void*, net2::link_snapshot&) = nullptr;
 };
 using resolver_completion = void (*)(void*, u64, i64, u32, u64, u64);
 struct resolver_api {
@@ -51,6 +52,7 @@ public:
     u32 session_count() const;
     u32 connection_count() const;
     void enable_dhcp();
+    bool publish_static_link(bool online);
     bool publish_dhcp(u32 address, u32 mask, u32 gateway, u32 resolver, u32 secondary_resolver = 0);
 private:
     struct session {
@@ -72,7 +74,7 @@ private:
     u32 address_ = net2::static_address, mask_ = net2::static_mask, gateway_ = net2::permitted_address;
     net2::network_mode mode_ = net2::network_mode::disabled;
     u64 config_epoch_ = 1, next_ticket_ = 1;
-    bool stopping_ = false, readiness_pages_ = false;
+    bool stopping_ = false, readiness_pages_ = false, link_online_ = true;
     i64 find_connection(u32 owner, u64 handle) const;
     void release(u32 slot);
     void reap_retired();

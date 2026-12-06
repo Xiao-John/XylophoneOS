@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "files": {
+    "final_journal.txt": "5a73ce48698f0e8b103cc20df2b924bc148d3ec3a9d18c60fbd7ac57c87f2974",
+    "final_sample.json": "52e102974e2835adb295e428ebbc3094e324c6d0eaa2fbd4aa7389d4be07f33b",
+    "final_state.txt": "d0eed9f94f0ae6ca761d4ce1af7a467cc77eb23271cf221256335664bfd51d83",
+    "first_attempt.txt": "3adb001021ff79173c5dd9323f0a561be814365f460a7c9043d40b710bdfbb13",
+    "mapped_files.json": "6e83a05c977f642cec541ae206db58855a796dea31f2d2781a0a2e4d345ce09a",
+    "packages.txt": "5366b11c69250180b309e50c498cb32ab4217004f2333738930b11462be60a71",
+    "provenance.json": "9d6d7356a28d31f5ba4fd9c39f19eda97829c3e15ef8c03cd225c048484016b9",
+    "second_attempt.txt": "a8d2b7ee0b5123cb7a3584555e3b62d50ec5e90fba5fb575da385eaa8ff34de4"
+  }
+}

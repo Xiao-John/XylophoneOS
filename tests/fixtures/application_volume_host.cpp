@@ -239,8 +239,38 @@ void wide_offsets() {
     expect(overflow.recover(), av::status::corrupt, "checksummed overflowing extent rejected before callback access");
     std::puts("APPLICATION_VOLUME_WIDE_OFFSETS_PASS");
 }
+void reuse_and_wrap_failures() {
+    const auto old = payload(2 * av::block_bytes, 41);
+    const auto next = payload(2 * av::block_bytes, 73);
+    for (unsigned cut = 0; cut <= 5; ++cut) {
+        device d; d.blocks = 6;
+        av::volume volume(d.io());
+        expect(volume.format(uuid), av::status::ok, "small reusable volume");
+        expect(volume.commit(1, 1, 2, old.data(), old.size()), av::status::ok, "first half");
+        expect(volume.commit(2, 2, 3, old.data(), old.size()), av::status::ok, "second half");
+        if (cut >= 1 && cut <= 3) {
+            d.fail_write = d.writes + cut;
+            d.failed_write_bytes = 67;
+            d.persist_failure = true;
+        } else if (cut >= 4) d.fail_flush = d.flushes + cut - 3;
+        const auto result = volume.commit(3, 3, 4, next.data(), next.size());
+        expect(result, cut == 0 ? av::status::ok : cut == 3 || cut == 5
+            ? av::status::outcome_unknown : av::status::not_committed, "wrap failure classified");
+        d.cold_reset(); av::volume reopened(d.io());
+        expect(reopened.recover(), av::status::ok, "wrap never overwrites current root");
+        verify_snapshot(reopened, cut == 0 ? next : old);
+        for (u64 iteration = 0; iteration < 30; ++iteration) {
+            const auto root = *reopened.current();
+            expect(reopened.commit(root.sequence, root.transaction_id + 1, root.next_object_id,
+                                   next.data(), next.size()), av::status::ok, "repeated reuse");
+            expect(reopened.recover(), av::status::ok, "both roots valid after reuse");
+        }
+        require(d.working.size() <= 6, "reclamation stays in volume");
+    }
+    std::puts("APPLICATION_VOLUME_REUSE_PASS cuts=5 rounds=180");
+}
 }
 int main() {
-    identity_and_admission(); persistence_failures(); corruption_and_io(); wide_offsets();
+    identity_and_admission(); persistence_failures(); corruption_and_io(); wide_offsets(); reuse_and_wrap_failures();
     std::printf("APPLICATION_VOLUME_HOST_PASS checks=%u\n", checks);
 }

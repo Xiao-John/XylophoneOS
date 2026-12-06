@@ -15,7 +15,8 @@ struct file_info {
 // Trusted service-internal policy interface. The service, not a client request,
 // supplies the authenticated principal. IDs locate objects; they grant no rights.
 // Single writer, bounded flat namespace. Keep this large object off small stacks.
-// Open-description leases, subdirectories and shared mappings are separate work.
+// The owning service serializes this object and holds one retain per live open
+// description. Recovery invalidates every retain; it reclaims durable orphans.
 class file_store {
 public:
     explicit file_store(volume& backing) : backing_(backing) {}
@@ -25,6 +26,10 @@ public:
     status initialize(principal owner, u32 mode, u64 transaction_id);
     status list(principal who, file_info* output, u32 capacity, u32& count) const;
     status stat(const char* name, principal who, file_info& out) const;
+    status stat_id(u64 object_id, file_info& out) const;
+    status retain(u64 object_id, principal who, u32 rights);
+    status release(u64 object_id, u64 transaction_id);
+    bool retained() const;
     status create(const char* name, principal who, u32 mode, u64 transaction_id, u64& object_id);
     status read(u64 object_id, principal who, u64 offset, u8* output, u32 requested, u32& actual) const;
     status write(u64 object_id, principal who, u64 offset, const u8* data, u32 length, u64 transaction_id);
@@ -47,6 +52,8 @@ private:
     static i32 find_id(const catalog& state, u64 id);
     static i32 find_page(const catalog& state, u64 id, u64 page);
     static void erase_file(catalog& state, u32 slot);
+    void detach_file(catalog& state, u32 slot);
+    u32 reference_count(u64 object_id) const;
     bool directory_access(principal who, u32 rights) const;
     bool live() const;
     status check_file(u64 id, principal who, u32 rights, u32& slot) const;
@@ -58,6 +65,8 @@ private:
     bool ready_ = false;
     u64 sequence_ = 0;
     catalog current_{}, pending_{};
+    struct reference { u64 object_id = 0; u32 count = 0; };
+    reference references_[max_files]{};
     u8 encoded_[max_snapshot_bytes]{};
 };
 }

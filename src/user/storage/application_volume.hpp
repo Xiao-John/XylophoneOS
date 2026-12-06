@@ -37,7 +37,7 @@ struct checkpoint {
     u8 snapshot_digest[32]{};
 };
 
-// Versioned, append-only metadata-root storage for F26. This is not a namespace,
+// Versioned, copy-on-write metadata-root storage for F26. This is not a namespace,
 // file service, permission check, allocator, or public wire/SDK interface.
 class volume {
 public:

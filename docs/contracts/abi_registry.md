@@ -668,3 +668,10 @@ information/write/status/drain/cancel/close/stop，错误 -301..-308 见
 由服务产生；4 个普通客户端各有 2048-frame ring，另保留 controller slot。
 48 kHz stereo S16LE 固定格式；取消只撤回尚未提交的数据，设备消费独立记账，
 不自动重放未知完成状态的写入。旧 `xos-audio` wire 与 PC Speaker 能力不变。
+
+## F12 执行域受控内存扩展认领
+
+sys128 query flags=1（features bit1）及operations 7 page_map、8 page_protect、
+9 page_remove、10 thread_pointer由MWH F12认领，状态claimed。
+原query flags=0、操作0..6和全部wire尺寸保持；仅暂停目标的指定broker和有效token可用。
+详见[受控页契约](mwh_runtime_memory.md)。该登记不授予尚未实现的能力。

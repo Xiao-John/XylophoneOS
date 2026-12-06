@@ -1,0 +1,38 @@
+# 执行域受控页与线程指针扩展 v1
+
+F12需要让未修改动态解释器在SYSCALL暂停期间建立/保护/释放目标页，并安装自己的TLS。
+已有sys17只接受building子任务，普通VM接口只操作调用者；代理不能用现有机制完成。
+扩展sys128通用操作，Linux mmap/brk/arch_prctl解释仍由用户态负责。
+本认领只定义接口；实现资格由后续固定源码客体记录。
+
+## 兼容和发现
+
+保持96字节request、64字节information、128字节event及operation 0..6。
+query flags=0返回原profile/features=1；query flags=1显式请求扩展发现，支持时features=3，
+其余信息与原字段含义保持。旧内核拒绝flags=1，调用方据失败拒绝启用扩展。
+不改变原SDK的available结果，不复用reserved字段。无新syscall号。
+
+新增operations 7 page_map、8 page_protect、9 page_remove、10 thread_pointer。
+仅指定broker、当前binding/image generation、已delivered且仍暂停的同一token有效。
+controller不能使用这些操作。其余未用字段和RSI/RDX必须零；错误沿用sys128。
+退出、撤销、超时立即使操作失效。每次处理至多一页，不在内核解释文件或Linux标志。
+
+| 操作 | 有效字段（除公共头/action） | 语义 |
+|---|---|---|
+| 7 | binding/token/address/buffer/length/value | address页对齐；length=0..4096，buffer为broker的初始字节（length=0时buffer=0）；其余清零。value为通用protection 1=R、3=RW、5=RX；新页独占、零填未初始化区；已有映射返回state，不替换。成功0。 |
+| 8 | binding/token/address/value | 一页保护，value=0/1/3/5；禁止W+X；支持已存在的PROT_NONE页；成功0。 |
+| 9 | binding/token/address | 解除一页并归还该进程的物理页和页表/元数据；缺页返回address；成功0。 |
+| 10 | binding/token/address | 设置目标主线程的FS线程指针；地址16字节对齐且目标至少16字节驻留可写，成功0；保存值由调度恢复，broker自身FS不变。 |
+
+页操作限定[0x40000000,0x5fe00000)中owner=0的image页；不触及原生heap/TLS/
+stack/startup、设备、共享grant或pager。线程指针可位于当前低用户窗口的驻留可写页。
+该范围允许ET_DYN选择基址，输入ELF字节不修改。扩大地址范围或映射对象类型需独立契约。
+新页计入目标现有进程/祖先页预算和process_max_pages；初始复制最多4KiB计入该页建立，
+不消耗已有copy操作的64KiB/token额度，普通copy额度保持。失败不发布半页或扣除页计数。
+保护/解除先校验归属、pin、元数据容量及TLB更新资格；SMP复用已有地址空间更新协议，
+回收不得早于远程失效确认。broker只在用户态迭代批量事务，并承担Linux层区间/回滚语义。
+
+验收：旧query不变、扩展发现、外域/旧token拒绝、重复map、零填、页额度失败、W^X、
+protect-none/read-write/read-execute、remove后复用、目标TLS和broker TLS隔离、退出回收，
+单核与四核组合；再以未修改Linux ld-linux/libc和两个独立动态程序验证消费者。
+回滚需停止使用扩展的实例，再替换匹配内核/SDK；旧静态profile可继续独立验证。

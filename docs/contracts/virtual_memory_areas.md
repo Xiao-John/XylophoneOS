@@ -146,6 +146,18 @@ The VMA update publishes only when page work finishes. PROT_NONE preserves the
 committed bit and backing reference of hidden pages; decommit clears both and
 retains reservation ownership.
 
+On the current SMP process-group scheduler, all multi-page continuations hold
+an address-space identity/generation lease from before preparation until final
+publication or rollback. Admission reserves the owner's local flush generation
+and rejects remote residency before changing pages or VMA state. Foreign CPU
+entry, mutation and retirement remain blocked across bounded scheduler yields.
+The owner reloads its actual CR3 without remote mailbox admission, so a later
+ACK timeout cannot split an already admitted VMA transaction. The lease uses
+existing resource errors and no public ABI. Heap and thread construction and
+reaping use the same owner-local admission; failed admission preserves all
+owning records and charges. Fork also retains a lease for its building child.
+See the [F24 VM publication record](../work_log/5b348a7e_f24_vm_local_publication.md).
+
 Decommit and unmap keep their progress cursor in the already allocated process
 record and can release pages at zero free physical pages. Preparation validates
 the range, pins and fragment capacity, and counts the leaf mappings. Unmap

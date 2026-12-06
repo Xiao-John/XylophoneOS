@@ -6,8 +6,10 @@ Status: **real xAPIC AP startup and per-CPU execution implemented; narrow
 The first runtime uses up to four CPUs, process-group placement and a serialized
 kernel entry gate. Different processes execute concurrently in user mode; a
 process's threads execute on one CPU at a time. It adds no syscall or public
-SDK ABI. Full mixed-load qualification and typed failure propagation through
-all revoke/copyout call chains remain open; the narrow probes do not close F24.
+SDK ABI. Grant failure recovery and owner-local VM/copyout publication are now
+connected to the real paging lifecycle. Full mixed-load qualification and
+bounded kernel-entry failure isolation remain open; the narrow probes do not
+close F24. Device teardown is tracked separately by F27.
 
 The contract follows C20 (justify new mechanisms), C24 (separate generic
 mechanisms from ISA and platform details), C25 (make failure and stale
@@ -461,12 +463,33 @@ page charges for bounded reconciliation. Process destruction cannot discard a
 root while its grant cleanup remains pending. See the
 [grant reclamation receipt](../work_log/913cad38_f24_grant_reclamation_failure.md).
 
+Copyout and bounded VM continuations reserve an identity-bound local mutation
+lease before allocation, queued I/O consumption or publication. Admission
+requires that every resident CPU is the owner CPU and reserves one non-wrapping
+mapping generation. Foreign CR3 entry, fresh mapping, permission change and
+retirement are rejected for the lease's lifetime. The owner may yield between
+continuation batches; its process group cannot migrate, and other processes
+remain schedulable. Nested operations on that CPU share the reserved generation
+with a bounded depth. A purely local invalidation reloads CR3 directly and does
+not consume mailbox capacity or wait for another CPU.
+
+Consequently resource/counter exhaustion or unexpected foreign residency is
+reported before copyout side effects or VM preparation, using existing errors.
+Commit and rollback do not discover a new remote ACK failure halfway through
+an already admitted operation. Fork holds leases for both parent and building
+child; synchronous heap/thread page work and COW write faults use the same
+admission. Worker reaping runs on the process's owner CPU and retains ownership,
+stacks and charges when admission fails. No process record is discarded with
+an outstanding lease. Only a matching independent offline proof may cancel
+an unavailable CPU's lease; timeout alone cannot do so. This protocol relies
+on the current process-group placement and must be revisited before concurrent
+execution of one address space on several CPUs is enabled.
+
 The production page-table/allocator host probe covers unmap/protect timeout,
 unchanged PTE/backing/accounting, retry after ACK, retirement, stale identity,
-matching offlining proof and mailbox supersession. Existing copyout and some
-VM continuation callers still contain invariant-halt assumptions for newly
-fallible operations. Those are the next independent module; this runtime does
-**not** claim all error paths isolate a nonresponding CPU or service.
+matching offlining proof and mailbox supersession. The local-lease checks also
+cover blocked foreign entry/mutation, nested completion and stale generations.
+See the [VM publication receipt](../work_log/5b348a7e_f24_vm_local_publication.md).
 
 ### Evidence boundary
 
@@ -479,3 +502,11 @@ recovery passed in each profile. This is the bounded flow in
 migration stress, IRQ overflow, remote nonresponse injection, network/display
 mixed load and tail-latency qualification were not run in this module.
 See the [runtime receipt](../work_log/563b7a20_f24_multicore_runtime.md).
+
+A subsequent current-image four-CPU guest ran the existing thread core probe
+and the ordinary SDK COW parent-exit probe once. Thread prepare/rollback,
+join/detach/wait, mprotect, two generations of fork, child write after parent
+exit and munmap all completed with exact free-page/task/completion recovery.
+`tests/smp_vm_recovery_guest.py` binds these probes to the source manifest and
+system/SDK artifacts. This adds that focused VM lifetime evidence, not the
+remaining mixed-load or nonresponding-CPU qualification.

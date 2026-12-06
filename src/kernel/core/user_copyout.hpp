@@ -25,6 +25,7 @@ struct user_copyout {
 private:
     user_copyout_lazy lazy{};
     u32 lazy_credits = 0;
+    local_vm_update publication{};
 
     void finish(bool publish) {
         if (lazy_credits) lazy.settle(lazy.context, lazy_credits, publish);
@@ -32,6 +33,7 @@ private:
         lazy = {};
         count = 0;
         space = 0;
+        if (!end_local_vm_update(publication)) arch::halt();
     }
 
 public:
@@ -84,6 +86,10 @@ public:
         }
         // The complete logical range and all new credits must fit before
         // allocating data pages or preparing page tables for this range.
+        if (count && !publication.root) {
+            const auto admitted = begin_local_vm_update(owner, publication);
+            if (admitted != memory_result::none) return reject(admitted);
+        }
         for (u32 i = previous; i < count; ++i) {
             if (pages[i].mapping) continue;
             if (!lazy.reserve(lazy.context)) return reject(memory_result::out_of_memory);

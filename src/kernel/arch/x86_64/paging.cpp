@@ -78,12 +78,17 @@ void invalidate(u64 virtual_address) {
     __asm__ volatile("invlpg (%0)" : : "r"(virtual_address) : "memory");
 }
 
+bool mutation_allowed(u64 space) {
+    if (!bootstrap_address_space || space == bootstrap_address_space) return arch::online_cpu_count() == 1;
+    return tlb_spaces.may_mutate(space, arch::current_cpu_id()) == tlb::result::complete;
+}
+
 bool replace_mapping(u64 space, u64 address, u64& entry, u64 replacement) {
     const u64 previous = entry;
     if (previous == replacement) return true;
     tlb::snapshot change{};
     const bool bootstrap = !bootstrap_address_space || space == bootstrap_address_space;
-    if (!bootstrap && tlb_spaces.invalidate(space, change) != tlb::result::complete) return false;
+    if (!bootstrap && tlb_spaces.invalidate(space, change, arch::current_cpu_id()) != tlb::result::complete) return false;
     __atomic_store_n(&entry, replacement, __ATOMIC_RELEASE);
     // The bootstrap kernel mappings are immutable after AP admission. Fresh
     // user roots are tracked even before first execution (an empty target set).
@@ -99,6 +104,23 @@ bool replace_mapping(u64 space, u64 address, u64& entry, u64 replacement) {
     if (read_cr3() == space) invalidate(address);
     return false;
 }
+}
+
+memory_result begin_local_vm_update(u64 space, local_vm_update& update) {
+    if (update.root) return memory_result::invalid;
+    tlb::ticket request{};
+    const u32 cpu = arch::current_cpu_id();
+    if (tlb_spaces.begin_local(space, cpu, request) != tlb::result::complete)
+        return memory_result::out_of_memory;
+    update = {request.root, request.identity, request.generation, cpu};
+    return memory_result::none;
+}
+bool end_local_vm_update(local_vm_update& update) {
+    if (!update.root) return true;
+    if (tlb_spaces.end_local({update.root, update.identity, update.generation}, update.cpu) != tlb::result::complete)
+        return false;
+    update = {};
+    return true;
 }
 
 
@@ -130,6 +152,7 @@ memory_result map_page_in(u64 address_space, u64 virtual_address, u64 physical,
                               virtual_address >= (1ull << 47) || user_page_references(physical) == 0))) {
         return memory_result::invalid;
     }
+    if (!mutation_allowed(address_space)) return memory_result::out_of_memory;
     u64* pml4 = table(address_space);
     memory_result result = memory_result::none;
     u64* pdpt = ensure_table(pml4, index_of(virtual_address, 39), permissions.user, &result);
@@ -170,6 +193,7 @@ memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool writ
         address < 0x210000000000ull || address >= 0x210010000000ull || physical % page_size ||
         physical < 0x100000ull || physical >= dma32_physical_limit ||
         physical_range_overlaps_ram(physical, page_size)) return memory_result::invalid;
+    if (!mutation_allowed(space)) return memory_result::out_of_memory;
     memory_result result{};
     auto* pdpt = ensure_table(table(space), index_of(address, 39), true, &result);
     if (!pdpt) return result;
@@ -420,6 +444,7 @@ bool vm_empty_user_leaf_in(u64 space, u64 address, bool require_tables) {
 
 memory_result vm_prepare_page_in(u64 space,u64 address,u32* free_pages_on_failure) {
     if (!valid_vm_location(space,address)) return memory_result::invalid;
+    if (!mutation_allowed(space)) return memory_result::out_of_memory;
     memory_result result=memory_result::none;
     u64* root=table(space);
     const u64 prior4=root[index_of(address,39)];
@@ -451,6 +476,7 @@ memory_result vm_lookup_page_in(u64 space,u64 address,u64* physical,vm_page_prot
 }
 memory_result vm_install_page_in(u64 space,u64 address,u64 physical,vm_page_protection protection) {
     if (!valid_vm_location(space,address) || !valid_protection(protection) || !user_page_references(physical)) return memory_result::invalid;
+    if (!mutation_allowed(space)) return memory_result::out_of_memory;
     u64* leaf=vm_leaf(space,address);
     if (!leaf) return memory_result::not_mapped;
     if (*leaf) return memory_result::already_mapped;
@@ -534,6 +560,7 @@ u64* cow1_leaf(u64 space, u64 address) {
 memory_result cow1_stage_page(u64 source, u64 destination, u64 address, i64* fail_retain) {
     if (!cow1_valid_space(source,address) || !cow1_valid_space(destination,address) || source==destination)
         return memory_result::invalid;
+    if (!mutation_allowed(destination)) return memory_result::out_of_memory;
     const u64* leaf=cow1_leaf(source,address);
     if (!leaf || !(*leaf & (present | vm_hidden))) return memory_result::not_mapped;
     const u64 entry=*leaf, physical=entry & address_mask;
@@ -603,6 +630,7 @@ memory_result cow1_publish_page(u64 source, u64 destination, u64 address) {
 memory_result cow1_install_shared_page(u64 space, u64 address, u64 physical) {
     if (!cow1_valid_space(space, address) || user_page_references(physical) < 2)
         return memory_result::invalid;
+    if (!mutation_allowed(space)) return memory_result::out_of_memory;
     u64* leaf = cow1_leaf(space, address);
     if (!leaf) return memory_result::not_mapped;
     if (*leaf) return memory_result::already_mapped;
@@ -615,13 +643,21 @@ memory_result cow1_resolve_page(u64 space, u64 address) {
     const auto inspected=inspect_user_write_in(space,address,page);
     if (inspected!=memory_result::none) return inspected;
     if (page.address==0) return memory_result::invalid;
+    local_vm_update publication{};
+    const auto admitted = begin_local_vm_update(space, publication);
+    if (admitted != memory_result::none) return admitted;
     const auto staged=stage_user_write(page);
-    if (staged!=memory_result::none) return staged;
+    if (staged!=memory_result::none) {
+        if (!end_local_vm_update(publication)) halt();
+        return staged;
+    }
     if (!user_write_unchanged_in(space,page)) {
         if (page.replacement) (void)release_user_page(page.replacement);
+        if (!end_local_vm_update(publication)) halt();
         return memory_result::invalid;
     }
     publish_user_write_in(space,page);
+    if (!end_local_vm_update(publication)) halt();
     return memory_result::none;
 }
 namespace {

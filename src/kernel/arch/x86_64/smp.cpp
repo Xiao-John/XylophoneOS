@@ -244,13 +244,19 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns) {
     if (!targets) return true;
     const u32 mask = online_cpu_mask();
     if (targets & ~u64{mask}) return false;
+    const u32 local = current_cpu_id();
+    if (targets == (u64{1} << local)) {
+        // A locally owned batch reserved its generation before side effects.
+        // Local invalidation needs neither mailbox capacity nor a remote ACK.
+        __asm__ volatile("mov %%cr3, %%rax; mov %%rax, %%cr3" ::: "rax", "memory");
+        return true;
+    }
     u64 sequences[cpu_capacity]{};
     for (u32 i = 0; i < cpu_capacity; ++i) {
         if (!(targets & (u64{1} << i))) continue;
         sequences[i] = shootdowns.publish(i, request);
         if (!sequences[i]) return false;
     }
-    const u32 local = current_cpu_id();
     for (u32 i = 0; i < cpu_capacity; ++i) {
         if (!sequences[i]) continue;
         if (i == local) poll_tlb_shootdown();

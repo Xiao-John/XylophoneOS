@@ -17,6 +17,7 @@
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
 #include "arch/x86_64/frame.hpp"
 
 namespace xos {
@@ -73,6 +74,8 @@ ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
 process_record* current;
 thread_record* current_thread;
 cpu_accounting cpu_usage;
+constexpr u32 scheduler_wake_capacity = 32;
+scheduler::core_state<thread_record, process_record, scheduler_wake_capacity> boot_core{0};
 bool reap_pending[8];
 constexpr bool process_trace_enabled = false;
 stream_lease input_lease;
@@ -340,6 +343,40 @@ void deadline_tests() {
 int main() {
     using namespace xos;
     using namespace xos::arch;
+    reset();
+    interrupt_frame wake_frame{};
+    threads[0].kernel_rsp = reinterpret_cast<u64>(&wake_frame);
+    arm_thread_wait(threads[0]);
+    const scheduler::wake_record ticket{0, 0, threads[0].tid,
+        threads[0].scheduler_wait.generation, 42};
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    auto duplicate = ticket;
+    duplicate.result = -1;
+    assert(boot_core.wakes.push(duplicate) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::ready && wake_frame.rax == 42);
+    arm_thread_wait(threads[0]);
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 42);
+    ready_with(threads[0], 77);
+    assert(threads[0].state == thread_state::ready && wake_frame.rax == 77);
+    // An old queue record cannot follow a reused slot, a closed waiter or a
+    // later wait by the same thread. Neither case may touch its saved output.
+    threads[0] = {};
+    threads[0].tid = ticket.tid + 100;
+    threads[0].kernel_rsp = reinterpret_cast<u64>(&wake_frame);
+    arm_thread_wait(threads[0]);
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 77);
+    auto closed = ticket;
+    closed.tid = threads[0].tid;
+    threads[0].state = thread_state::dead;
+    assert(boot_core.wakes.push(closed) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::dead && wake_frame.rax == 77);
+    std::puts("PASS scheduler wake delivery: first result, stale wait, slot reuse and closed waiter rejection");
 #if XOS_IPC_DEADLINES
     deadline_tests();
 #endif
@@ -362,7 +399,7 @@ int main() {
     interrupt_frame file_wait_frames[3]{};
     for (u32 index = 0; index < 3; ++index) {
         threads[index].kernel_rsp = reinterpret_cast<u64>(&file_wait_frames[index]);
-        threads[index].state = thread_state::blocked;
+        arm_thread_wait(threads[index]);
         threads[index].wait_kind = index == 1 ? thread_wait_kind::ipc_send : thread_wait_kind::ipc_receive;
         threads[index].wait_target = index == 2 ? 43 : 42;
     }

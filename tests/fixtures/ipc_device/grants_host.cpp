@@ -35,7 +35,7 @@ bool map_page(void*, u64 pid, u64 address, u64 physical, bool write, bool dma) {
     if (map_budget == 0) return false;
     if (map_budget > 0) --map_budget;
     const u64 host = host_address(pid, address);
-    const bool ram = physical < max_managed_phys;
+    const bool ram = physical >= ram_begin && physical < ram_begin + ram_bytes;
     assert(ram == dma);
     if (ram) assert(retain_user_page(physical) == memory_result::none);
     void* result = mmap(reinterpret_cast<void*>(host), 4096, PROT_READ | (write ? PROT_WRITE : 0),
@@ -51,13 +51,15 @@ bool map_tracked(void* context, u64 pid, u64 address, u64 physical, bool write, 
     mapped_physical.emplace(host_address(pid, address), physical);
     return true;
 }
-void unmap(void*, u64 pid, u64 address, bool dma) {
+bool unmap(void*, u64 pid, u64 address, bool dma) {
     operations.emplace_back("unmap");
     const u64 host = host_address(pid, address);
+    if (!mappings.contains(host)) return true;
     assert(mappings.at(host) == dma);
     assert(munmap(reinterpret_cast<void*>(host), 4096) == 0);
     if (dma) assert(release_user_page(mapped_physical.at(host)) == memory_result::none);
     mapped_physical.erase(host); mappings.erase(host);
+    return true;
 }
 bool pinned(void*, u64 pid, u64 begin, u64 end) { return pinned_pid == pid && pin.overlaps(begin, end); }
 void cancel(void*, u64 pid, u64 begin, u64 end) {
@@ -157,6 +159,10 @@ void device_cases(u32 free) {
     assert(store.query(2, grant.token, 0, out) == device_stale);
     assert(store.dma_release(hardware, 2, dma.token) == device_stale); ++scenarios;
 }
+}
+namespace xos {
+u64 supported_physical_address_limit() { return ram_begin + ram_bytes; }
+void* physical_pointer(u64 physical) { return reinterpret_cast<void*>(physical); }
 }
 int main() {
     ram_fd = memfd_create("xos-grants-ram", 0); mmio_fd = memfd_create("xos-grants-mmio", 0);

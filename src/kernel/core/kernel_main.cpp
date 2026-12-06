@@ -7,6 +7,7 @@
 #include <xos/task.hpp>
 #include <xos/block.hpp>
 #include <xos/display.hpp>
+#include <xos/dma_isolation.hpp>
 #include "build_info.hpp"
 
 namespace xos {
@@ -26,8 +27,7 @@ volatile xos::u64 data_probe = 0x584f535f44415441;
 
 extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
                                          const xos::memory_region* regions) {
-    if (info != nullptr && info->version == xos::boot_display_version &&
-        info->size == xos::boot_info_display_size) {
+    if (info != nullptr && xos::boot_has_display(*info)) {
         const auto* display = reinterpret_cast<const xos::boot_display*>(info + 1);
         xos::platform::debug_graphics(display->status == 1);
     }
@@ -71,6 +71,10 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
     xos::format::text(" vectors=32 double_fault_ist=1\r\n");
 
     xos::arch::paging_init(*info, regions);
+    if (!xos::platform::dma_isolation_init(*info, regions)) {
+        xos::format::text("[boot] result=failed reason=dma_isolation\r\n");
+        xos::arch::halt();
+    }
     if (info->reserved != 0) {
         const auto& payload = *reinterpret_cast<const xos::boot_payload_descriptor*>(info->reserved);
         xos::boot_payload = static_cast<const xos::u8*>(xos::physical_pointer(payload.address));

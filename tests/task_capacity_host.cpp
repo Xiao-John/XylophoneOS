@@ -21,6 +21,8 @@
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
+#include "core/local_vm_update.hpp"
 #include "arch/x86_64/frame.hpp"
 namespace xos {
 static std::map<u64, u32> allocations;
@@ -67,6 +69,11 @@ memory_result unmap_page_in(u64 cr3, u64 address, u64* p) {
     *p = i->second.physical; mappings.erase(i); return memory_result::none;
 }
 void vm_prune_empty_page_tables_in(u64, u64) {}
+// Simulated page ownership stays local in this capacity fixture.
+memory_result begin_local_vm_update(u64 root, local_vm_update& update) {
+    assert(root && !update.root); update = {root, root, 1, 0}; return memory_result::none;
+}
+bool end_local_vm_update(local_vm_update& update) { update = {}; return true; }
 }
 namespace xos::platform { bool debug_write(const char*) { return true; } }
 namespace xos::clock { u64 monotonic_ns() { return 0; } }
@@ -74,6 +81,8 @@ namespace xos::arch {
 bool host_reclaim_ready = true;
 bool address_space_reclaim_ready(u64, u64, u64) { return host_reclaim_ready; }
 [[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return 0; }
+bool request_reschedule(u32) { std::abort(); }
 u64 create_address_space() { return xos::create_address_space(); }
 u64 destroy_address_space(u64 space) { return xos::destroy_address_space(space); }
 namespace {
@@ -87,6 +96,11 @@ object_table<vm2_page_transaction, process_capacity> vm2_page_transactions;
 endpoint_record endpoints[max_endpoints];
 process_record* current;
 thread_record* current_thread;
+process_record*& active_process() { return current; }
+bool process_on_cpu(const process_record* process, bool remote_only = false) {
+    return !remote_only && current == process;
+}
+bool thread_on_cpu(const thread_record* thread) { return current_thread == thread; }
 u64 next_pid = 1, next_tid = 1;
 u32 task_total;
 u8 fpu_template[512];
@@ -117,7 +131,8 @@ void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}
 void quarantine_com1(process_record*) {}
 void release_channels(u64) {}
-void ipc_v1_revoke_process(u64) {}
+bool ipc_v1_revoke_process(u64) { return true; }
+void ipc_v1_retry_grant_cleanup() {} // No grant mappings in this capacity fixture.
 void device_revoke_process(u64) {}
 void revoke_generic_ipc_process(u64) {}
 void revoke_ipc_channel(u32, i64) {}

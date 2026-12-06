@@ -48,6 +48,8 @@ memory_result vm_prepare_page_in(u64, u64, u32*) { std::abort(); }
 memory_result vm_install_page_in(u64, u64, u64, vm_page_protection) { std::abort(); }
 void vm_prune_empty_page_tables_in(u64, u64) { std::abort(); }
 u32 user_page_references(u64) { std::abort(); }
+memory_result begin_local_vm_update(u64, local_vm_update&) { std::abort(); }
+bool end_local_vm_update(local_vm_update& update) { assert(!update.root); return true; }
 }
 namespace xos::platform {
 bool debug_write(const char*) { return true; }
@@ -61,6 +63,8 @@ u64 monotonic_ns() { return host_now; }
 namespace xos::arch {
 [[noreturn]] void halt() { std::abort(); }
 u64 execution_counter() { return 0; }
+u32 current_cpu_id() { return 0; }
+bool request_reschedule(u32) { std::abort(); }
 namespace {
 #include "kernel_wait_records.inc"
 process_record tasks[8];
@@ -74,8 +78,19 @@ ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
 process_record* current;
 thread_record* current_thread;
 cpu_accounting cpu_usage;
+process_record*& active_process() { return current; }
+thread_record*& active_thread() { return current_thread; }
+cpu_accounting& local_accounting() { return cpu_usage; }
+bool process_on_cpu(const process_record* process, bool remote_only = false) {
+    return !remote_only && current == process;
+}
 constexpr u32 scheduler_wake_capacity = 32;
-scheduler::core_state<thread_record, process_record, scheduler_wake_capacity> boot_core{0};
+constexpr u32 cpu_capacity = 4;
+using scheduler_core = scheduler::core_state<thread_record, process_record, scheduler_wake_capacity>;
+scheduler_core scheduler_cores[cpu_capacity]{scheduler_core{0}, scheduler_core{1}, scheduler_core{2}, scheduler_core{3}};
+scheduler_core& boot_core = scheduler_cores[0];
+scheduler_core& local_core() { return boot_core; }
+u64 wake_backpressure;
 bool reap_pending[8];
 constexpr bool process_trace_enabled = false;
 stream_lease input_lease;
@@ -83,7 +98,7 @@ u32 schedules;
 
 // Device and display teardown are outside this process-wait test. The Files
 // reply wake path below uses the extracted production IPC wake implementation.
-void ipc_v1_revoke_process(u64) {}
+bool ipc_v1_revoke_process(u64) { return true; }
 // File faults enter through the CPU exception path, outside this fixture.
 [[maybe_unused]] void ipc_v1_wake_call(u32, i64) { std::abort(); }
 void device_revoke_process(u64) {}

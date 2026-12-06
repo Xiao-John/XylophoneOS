@@ -55,7 +55,7 @@ def main():
         'bool valid_header(const thread_header& header, u32 size)',
         'template<class T> i64 read_thread_request(u64 address, T& request)',
         'thread_record* thread_by_id(u64 tid)',
-        'void release_thread_range(thread_record& thread, u64 begin, u64 end)',
+        'bool release_thread_range(thread_record& thread, u64 begin, u64 end)',
         'void reap_threads() {',
     )
     implementation = ''.join(definition(source, signature) for signature in signatures)

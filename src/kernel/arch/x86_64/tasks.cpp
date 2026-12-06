@@ -637,7 +637,10 @@ void fpu_init() {
 }
 
 void load_address_space(u64 cr3) {
-    __asm__ volatile("mov %0, %%cr3" : : "r"(cr3) : "memory");
+    if (!activate_address_space(cr3)) {
+        format::text("[vm] address space admission failed\r\n");
+        halt();
+    }
 }
 
 u64 read_cr2() {
@@ -1727,6 +1730,17 @@ void mark_reap(process_record* task) {
 void destroy_task(process_record* task) {
     if (task == nullptr || task->state == task_state::free || task == current || task->continuation.active() ||
         fork_child_staged(task)) { return; }
+    if (task->cr3 != 0) {
+        const u64 now = clock::monotonic_ns();
+        const u64 deadline = now > ~u64{0} - clock::resolution_ns
+            ? ~u64{0} : now + clock::resolution_ns;
+        if (!address_space_reclaim_ready(task->cr3, now, deadline)) {
+            // Keep the process, threads, page charges and owning root intact.
+            // The next reap retries the same retirement; it cannot extend it.
+            mark_reap(task);
+            return;
+        }
+    }
     domain_release(task);
     release_pc_speaker(task);
     revoke_pc_speaker_controller(task);

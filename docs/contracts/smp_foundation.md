@@ -1,7 +1,8 @@
 # F24 x86-64 SMP foundation contract
 
-Status: **BSP core-local state and wake inbox implemented; host checks passed,
-guest qualification not run** (2026-12-06).
+Status: **BSP core-local state, wake inbox and address-space retirement
+rendezvous implemented; host checks passed, guest qualification not run**
+(2026-12-06).
 
 This contract defines the reusable concurrency
 boundary that the scheduler, virtual-memory, IPC, interrupt and resource
@@ -389,8 +390,43 @@ with the existing strict host checks. These results are **not** Gate A in full
 or a linked/booted kernel qualification. See
 [implementation receipt](../work_log/af29c5e4_f24_core_local_scheduler_and_wake_inbox.md).
 
+### Address-space retirement module
+
+`core/tlb_rendezvous.hpp` now supplies a bounded address-space registry. Each
+created user root receives a non-reused identity; retirement records that
+identity, its generation, the target CPU set and one absolute monotonic
+deadline. Registry metadata uses an acquire/release try-lock. It does not
+serialize unrelated page-table mutation or enable remote CPU execution.
+
+The real x86-64 CR3 switch is performed before changing CPU residency. The
+current profile has no PCID and no global user mappings, so this switch also
+invalidates the departing user context. A retiring or quarantined root cannot
+be selected again. A successful switch away acknowledges that CPU's retirement
+target; merely receiving an IPI, presenting the right generation, or failing a
+flush does not. An independent platform offlining proof must match the CPU's
+incarnation; re-online/hotplug is unsupported.
+
+`destroy_task` starts retirement before any teardown. Pending/expired
+rendezvous keeps the process, threads, CR3, page charges and page tables intact
+and schedules a later reap. Retries preserve the first deadline. Expiry moves
+the registry entry to quarantine; a later verified flush/offlining can allow a
+subsequent cleanup attempt. `destroy_address_space` claims reclamation only
+after every target is acknowledged, then releases data/page-table pages and
+retires the registry entry. Constructor rollback and boot self-check roots
+never ran and retire immediately. Unsafe direct destruction is an invariant
+failure, not a successful-looking zero-page reclamation.
+
+This module protects **whole-address-space destruction**. Ordinary per-page
+unmap/protect, COW publication and table pruning still have their original
+single-CPU invalidation paths. They are not SMP-safe by this change and must
+join a range/permission-reduction rendezvous before AP admission. The platform
+adapter currently registers only the BSP; remote ACK, timeout and offline cases
+were tested through the production registry and real host-backed page tables,
+not hardware IPIs. See the
+[retirement receipt](../work_log/795599d0_f24_address_space_retirement_rendezvous.md).
+
 Remaining modules are AP/current-CPU selection, IPI and migration integration;
-address-space generation/TLB rendezvous; exit/revoke and finalization; timer/
-interrupt integration; and 2-vCPU then 4-vCPU qualification. F24 and D6 remain
+range invalidation/permission-reduction rendezvous; cross-CPU exit/revoke and
+finalization; timer/interrupt integration; and 2-vCPU then 4-vCPU qualification. F24 and D6 remain
 open. All 1/2/4-vCPU guest runs for this change are **NOT_RUN**. No public ABI,
 syscall, SDK layout or CPU-count capability was added.

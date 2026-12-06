@@ -4,11 +4,30 @@
 namespace xos {
 boot_error validate_boot_info(const boot_info& info, const memory_region* regions) {
     if (info.magic != boot_magic || !((info.version == boot_version && info.size == sizeof(boot_info)) ||
-          (info.version == boot_display_version && info.size == boot_info_display_size)) || info.region_stride != sizeof(memory_region) ||
+          boot_has_display(info)) || info.region_stride != sizeof(memory_region) ||
         info.flags != 1 ||
         (info.firmware != firmware_kind::bios && info.firmware != firmware_kind::uefi) ||
         info.kernel_start < info.reserved_low_end || info.kernel_end <= info.kernel_start) {
         return boot_error::invalid_header;
+    }
+    if (const auto* cpus = boot_cpus(info)) {
+        if (cpus->version != 1 || cpus->size != sizeof(*cpus) || cpus->status > 2 ||
+            cpus->reserved[0] || cpus->reserved[1] || cpus->count > boot_cpu_capacity ||
+            (cpus->status != 1 && (cpus->count || cpus->interrupt_controller_address)) ||
+            (cpus->status == 1 && (!cpus->count || !cpus->interrupt_controller_address ||
+                cpus->interrupt_controller_address >= (1ull << 32) ||
+                cpus->interrupt_controller_address % 4096))) return boot_error::invalid_header;
+        for (u32 i = 0; i < boot_cpu_capacity; ++i) {
+            if (i >= cpus->count && cpus->hardware_ids[i]) return boot_error::invalid_header;
+            if (i < cpus->count && cpus->hardware_ids[i] > 255) return boot_error::invalid_header;
+            for (u32 j = 0; j < i && i < cpus->count; ++j)
+                if (cpus->hardware_ids[i] == cpus->hardware_ids[j]) return boot_error::invalid_header;
+        }
+        const auto& dma = *boot_dma(info);
+        if (dma.status > 2 || (dma.status != 1 && (dma.register_base || dma.host_address_bits)) ||
+            (dma.status == 1 && (!dma.register_base || dma.register_base >= (1ull << 32) ||
+                dma.register_base % 4096 || dma.host_address_bits < 32 || dma.host_address_bits > 64)))
+            return boot_error::invalid_header;
     }
     if (regions == nullptr || info.region_count == 0 || info.region_count > max_memory_regions) {
         return boot_error::invalid_map;

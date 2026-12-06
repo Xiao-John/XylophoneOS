@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/application_budget.hpp>
 #include <xos/ipc_v1.hpp>
 #include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
+#include <xos/pcm_client.hpp>
 #include <xos/display_client.hpp>
 #include <xos/elf.hpp>
 #include <xos/execution.hpp>
@@ -51,6 +53,7 @@ xos::interactium::desktop_controller desktop_control;
 u64 audio_service_pid, audio_retry_after_ns;
 bool audio_autostart = true;
 u64 network_service_pid;
+u64 pcm_service_pid;
 #ifdef XOS_NET_STATIC_INSTANCE
 bool network_service_configured;
 #endif
@@ -117,6 +120,54 @@ void show_files_resources() {
         append("unknown");
     }
     emit();
+}
+
+void show_storage_resources() {
+    file::client files;
+    file::storage_snapshot sample{};
+    const i64 now = syscall(sys_clock_monotonic);
+    i64 result = static_cast<i64>(file::status::io);
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - 2000000000LL &&
+        files.set_deadline(static_cast<u64>(now + 2000000000LL)) && files.init())
+        result = files.query_storage(sample);
+    if (result) {
+        print("[storage] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    print("[storage] backend=");
+    print(sample.backend == file::storage_backend_virtio ? "virtio" :
+          sample.backend == file::storage_backend_nvme ? "nvme" : "ata");
+    if (!(sample.flags & file::storage_counters_known)) {
+        print(" counters=unobserved geometry=unobserved\n");
+        return;
+    }
+    const auto value = [&](const char* label, u64 number) { print(label); decimal(number); };
+    value(" at_ns=", sample.sampled_at_ns);
+    value(" ready=", (sample.flags & file::storage_ready) != 0);
+    value(" failed=", (sample.flags & file::storage_failed) != 0);
+    value(" readonly=", (sample.flags & file::storage_read_only) != 0);
+    value(" saturated=", (sample.flags & file::storage_counters_saturated) != 0);
+    if (sample.flags & file::storage_geometry_known) {
+        value(" last_sectors_512=", sample.sectors);
+        value(" logical_bytes=", sample.logical_block_bytes);
+    } else print(" geometry=unobserved");
+    print("\n[storage-queue]");
+    value(" descriptors=", sample.queue_capacity); value(" in_flight=", sample.in_flight);
+    value(" avail=", sample.available_index); value(" used=", sample.used_index);
+    value(" submitted=", sample.submitted); value(" completed=", sample.completed);
+    value(" failures=", sample.failures);
+    print("\n[storage-flush]"); value(" submitted=", sample.flush_submitted);
+    value(" succeeded=", sample.flush_completed);
+    print("\n[storage-reset]"); value(" attempts=", sample.reset_attempts);
+    value(" confirmed=", sample.reset_completed);
+    value(" last_confirmed=", (sample.flags & file::storage_last_reset_confirmed) != 0);
+    print(" last_io=");
+    if (sample.flags & file::storage_result_known) signed_decimal(sample.last_result);
+    else print("unknown");
+    print(" last_close=");
+    if (sample.flags & file::storage_close_result_known) signed_decimal(sample.last_close_result);
+    else print("unknown");
+    print(" kernel_dma_reclamation=unobserved\n");
 }
 
 bool marker_is_absent() {
@@ -361,6 +412,100 @@ i64 publish_tone_worker(u32 tone, char digest_text[audio::worker_digest_hex_leng
     // target when missing, and commits atomically (the plain write() call
     // rejects anything larger than one request as invalid).
     return files.replace(audio::worker_image_path, worker_image, static_cast<u32>(info.size));
+}
+
+struct pcm_launch { u64 instance, grant; u32 channel; };
+i64 prepare_pcm_driver(u64 child, void* context) {
+    auto& launch = *static_cast<pcm_launch*>(context);
+    device_output grant{};
+    const i64 granted = device::grant(child, launch.instance,
+        device_right_query | device_right_mmio | device_right_dma, grant);
+    if (granted) return granted;
+    launch.grant = grant.token;
+    const channel_create channel{channel_version, sizeof(channel_create), sdk::pid(), child, sizeof(pcm::bootstrap), 0};
+    const i64 opened = sdk::channel_open(channel);
+    if (opened < 0) return opened;
+    launch.channel = static_cast<u32>(opened);
+    return 0;
+}
+void start_pcm(u64 instance) {
+    if (!instance || instance > 65536) { print("pcm: instance must be 1 + PCI BDF\n"); return; }
+    if (pcm_service_pid) {
+        process_status status{};
+        const i64 waited = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
+        if (waited == process_error_would_block) { print("pcm: owned service already running\n"); return; }
+        if (waited) { print("pcm: owner status error="); signed_decimal(waited); print("\n"); return; }
+        pcm_service_pid = 0;
+    }
+    const u32 image = image_named("pcm_service");
+    if (!image) { print("pcm: service image missing\n"); return; }
+    pcm_launch launch{instance, 0, 0};
+    spawn_options options{}; options.stdio[0] = -2;
+    options.prepare_child = prepare_pcm_driver; options.prepare_context = &launch;
+    const char* arguments[]{"pcm_service"};
+    const i64 child = sdk::spawn_image_options(image, 1, arguments, options);
+    if (child < 0) {
+        if (launch.channel) (void)sdk::channel_close(launch.channel);
+        if (launch.grant) (void)device::revoke(launch.grant);
+        print("pcm: start error="); signed_decimal(child); print("\n"); return;
+    }
+    const pcm::bootstrap message{pcm::version, sizeof(pcm::bootstrap), launch.grant};
+    const i64 sent = sdk::ipc_send(launch.channel, &message, sizeof(message));
+    if (sent) {
+        (void)syscall(10, static_cast<u64>(child));
+        (void)sdk::channel_close(launch.channel);
+        (void)device::revoke(launch.grant);
+        print("pcm: bootstrap error="); signed_decimal(sent); print("\n"); return;
+    }
+    pcm_service_pid = static_cast<u64>(child);
+    char line[48] = "[pcm-start] pid=";
+    const usize prefix = sizeof("[pcm-start] pid=") - 1;
+    u64 value = pcm_service_pid; usize digits = 1;
+    for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
+    line[prefix + digits] = '\n';
+    for (usize i = prefix + digits; i > prefix; value /= 10)
+        line[--i] = static_cast<char>('0' + value % 10);
+    print(line);
+}
+void control_pcm(bool stop) {
+    if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
+    const i64 clock = syscall(sys_clock_monotonic);
+    if (clock < 0) { print("pcm: clock unavailable\n"); return; }
+    const u64 deadline = static_cast<u64>(clock) + 3000000000ull;
+    pcm::session_client client;
+    pcm::snapshot state{};
+    i64 result = client.connect(pcm_service_pid);
+    if (!result) result = stop ? client.stop(deadline) : client.status(state, deadline);
+    client.disconnect();
+    if (result) { print("pcm: control error="); signed_decimal(result); print("\n"); return; }
+    if (stop) {
+        // Wait only to the original controller deadline. A lost response or
+        // hung device never becomes a successful stop or an automatic replay.
+        process_status status{};
+        do {
+            result = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
+            if (result != process_error_would_block) break;
+            const i64 current = syscall(sys_clock_monotonic);
+            if (current < 0 || static_cast<u64>(current) >= deadline) { result = pcm::timeout; break; }
+            (void)syscall(sys_sleep_until, static_cast<u64>(current) + 1000000ull);
+        } while (true);
+        if (!result) { pcm_service_pid = 0; print("[pcm-stop] exited\n"); }
+        else { print("pcm: stop wait error="); signed_decimal(result); print("\n"); }
+    } else {
+        print("[pcm-info] sessions="); decimal(state.sessions);
+        print(" capacity="); decimal(state.session_capacity);
+        print(" rate="); decimal(state.rate); print("\n");
+    }
+}
+void play_pcm(const char* milliseconds) {
+    if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
+    char peer[21]{}; u64 value = pcm_service_pid; usize digits = 1;
+    for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
+    for (usize i = digits; i; value /= 10) peer[--i] = static_cast<char>('0' + value % 10);
+    const char* arguments[]{"pcm_probe", peer, milliseconds};
+    const i64 child = spawn(image_named("pcm_probe"), 3, arguments);
+    if (child < 0) { print("pcm: probe start error="); signed_decimal(child); print("\n"); }
+    else result_line(static_cast<u64>(child));
 }
 
 struct network_launch { u64 instance, grant; u32 channel; };
@@ -731,10 +876,11 @@ const char* launch_stage_name(execution::launch_stage stage) {
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "app-files", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "sync", "app-files", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
+        "pcm-start", "pcm-stop", "pcm-info", "pcm-play",
         "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
@@ -813,6 +959,8 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         options.prepare_child = launch_prepare_child;
         options.prepare_context = &prepare_ctx;
     }
+    application_budget::launch root_budget;
+    root_budget.install(options);
     interactium::desktop_launch desktop_admission{desktop_control};
     desktop_admission.launcher = desktop_mode == 2;
     if (desktop_mode) desktop_admission.install(options);
@@ -1132,6 +1280,7 @@ void execute(u32 argc, char** argv) {
               "Shell     dash -i starts dash; exit inside dash returns here\n"
               "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
               "          audio start|restart manages the user-mode audio service\n"
+              "PCM       pcm-start <instance> | pcm-stop | pcm-info | pcm-play [ms]\n"
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
               "Display   display-start | interactium-start [existing-display]\n"
@@ -1169,6 +1318,14 @@ void execute(u32 argc, char** argv) {
         print(syscall(10, number(argv[1])) == 0 ? "kill: accepted\n" : "kill: invalid pid\n");
     } else if (equal(argv[0], "images") && argc == 1) {
         image_list();
+    } else if (equal(argv[0], "pcm-start") && argc == 2) {
+        start_pcm(number(argv[1]));
+    } else if (equal(argv[0], "pcm-stop") && argc == 1) {
+        control_pcm(true);
+    } else if (equal(argv[0], "pcm-info") && argc == 1) {
+        control_pcm(false);
+    } else if (equal(argv[0], "pcm-play") && (argc == 1 || argc == 2)) {
+        play_pcm(argc == 2 ? argv[1] : "400");
     } else if ((equal(argv[0], "net-start") || equal(argv[0], "net-probe")) &&
                (argc == 2 || (argc == 3 && equal(argv[0], "net-start") && equal(argv[2], "raw")))) {
         start_network(number(argv[1]), equal(argv[0], "net-probe") ? "probe" : argc == 3 ? "serve_raw" : "serve");
@@ -1254,6 +1411,8 @@ void execute(u32 argc, char** argv) {
                         background, false, false, false, launcher ? 2 : 1);
         } else {
             spawn_options options{};
+            application_budget::launch root_budget;
+            root_budget.install(options);
             interactium::desktop_launch admission{desktop_control};
             admission.install(options);
             const i64 child = spawn_image_options(image, argc - first, argv + first, options);
@@ -1271,7 +1430,10 @@ void execute(u32 argc, char** argv) {
         }
         const u32 image = image_named(argv[1]);
         if (image == 0) { print("exec: unknown image\n"); return; }
-        const i64 child = spawn(image, argc - 1, argv + 1);
+        spawn_options options{};
+        application_budget::launch root_budget;
+        root_budget.install(options);
+        const i64 child = spawn_image_options(image, argc - 1, argv + 1, options);
         if (child < 0) { print("exec: error="); signed_decimal(child); print("\n"); return; }
         if (verbose_trace || equal(argv[0], "spawn")) {
             print("[loader] started pid="); decimal(static_cast<u64>(child));
@@ -1298,6 +1460,16 @@ void execute(u32 argc, char** argv) {
         ui::filetest();
     } else if (equal(argv[0], "files-resources") && argc == 1) {
         show_files_resources();
+        show_storage_resources();
+    } else if (equal(argv[0], "files-recover") && argc == 1) {
+        file::client files;
+        const i64 now = syscall(sys_clock_monotonic);
+        i64 result = static_cast<i64>(file::status::io);
+        if (now >= 0 && now <= 0x7fffffffffffffffLL - 5000000000LL &&
+            files.set_deadline(static_cast<u64>(now + 5000000000LL)) && files.init())
+            result = files.recover_storage();
+        print("[files-recover] result="); signed_decimal(result);
+        print("; prior handles must be reopened\n");
     } else if (equal(argv[0], "app-files") && argc >= 1) {
         user::application_shell::run(argc - 1, argv + 1);
     } else if (equal(argv[0], "sync") && argc == 1) {

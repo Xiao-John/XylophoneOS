@@ -175,7 +175,10 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
 均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
 network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
-现代 Virtio 块设备；其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
+现代 Virtio 块设备、class/subclass/prog-if 为 `01/08/02` 的 NVMe 控制器，
+以及 class/subclass 精确为 `04/01`、vendor/product 精确为
+`1af4:1059` 的 modern Virtio sound function。其他声卡、其他 multimedia subclass、
+其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
 PIO、全局 PCI 扫描、任意 config 写接口均未开放。
 
 QUERY 索引 0..5 是完整页隔离的 memory BAR，6 是独占 legacy IRQ；不存在的资源返回
@@ -199,7 +202,8 @@ refcount 用同一 allocator，失败回滚，不把任意既存用户页“声�
 时方向和页配额不约束恶意设备的总线访问，仍要求受信设备与驱动组合。
 
 当前可安全回收 DMA 的设备限于 VirtIO-net `1af4:1041` / `1af4:1000`，以及
-Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capability。
+Virtio block `1af4:1042` / `1af4:1001`、class/subclass `04/01` 的 Virtio sound
+`1af4:1059`，均必须具有 modern common capability。
 用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
 只读观察器核对该完成状态，同时禁用并读回 Bus Master Enable，然后才归还页。
 依据 [VirtIO 1.2 §2.4.1 / §2.4.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)：
@@ -208,11 +212,23 @@ Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capabilit
 普适排空证明，当前没有采用该判据。其他设备请求 DMA 返回 NO_DEVICE。
 每个受支持设备保留一个有界 observer 映射，最多 16 个，不计作用户 DMA 页泄漏。
 
+NVMe profile 另以 BAR0 的 CC.EN 与 CSTS.RDY 为窄停止观察字段：两个位均为 0
+且不是全 1 的不存在设备读值才接受 reset 完成。用户态驱动执行 controller
+reset，内核不写 NVMe 配置、不识别命令或队列；首次 DMA 激活与关闭回收沿用
+同一独立核对。仅清 CC.EN 而 RDY 仍为 1 不足以释放页。详细 profile 和规范来源
+见 [NVMe 块后端](block_backend.md#f27-nvme-pcie-生产后端)。
+
 DMA_RELEASE 先遮罩 IRQ、撤销该对象的 CPU 映射，再核对停止证据。成功时归还该对象页，
 设备保持 bus mastering 暂停；以后 DMA_ALLOC 才重新启用。无法确认时级联终止 grant，
 保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、exec、fault 都遵守
 相同页保留规则。未按设备协议 reset 的 kill/fault **可能 quarantine**，不承诺无条件回收。
 撤销不会把仍能 DMA 的页归还给下一进程，quarantined instance 不允许新 owner 重用。
+
+显式 `--dma-remapping-required` 构建另外在分配器启动前启用 Intel VT-d
+default-deny，并把受支持根总线 NVMe 的 DMA 对象映射进独立 requester domain。
+该 profile 的回收还必须确认 CPU/TLB 撤销、IOMMU context/IOTLB 失效和读写
+drain；任一条件失败保留页与窗口。默认构建不因此取得硬件隔离资格。受限硬件
+范围、Virtio 的明确拒绝及真实执行入口见 [DMA 隔离契约](dma_isolation.md)。
 
 IRQ 只接受平台实际独占、未被其他 PCI function 使用的 3/5/7/9/10/11 路由；保留
 timer、PS/2、COM1、RTC、ATA 路由。一次到达屏蔽路由并发布单调序号；屏蔽期间同一
@@ -235,13 +251,14 @@ operation 12 `BOOTSTRAP_CLAIM` 是 v1 的追加操作。`object_token/input_addr
 
 内核只允许当前进程等于其启动时建立的初始 `files_pid`，同时具有 Files 角色标记、
 非 supervisor、非 closing、无 pending replacement。调用者无法指定设备、PID、
-权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 由系统构建封存；0 的默认 ATA 构建没有
+权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 或互斥的 `XOS_BLOCK_NVME_INSTANCE`
+由系统构建封存；两者均为 0 的默认 ATA 构建没有
 可认领设备，非零构建固定授予 QUERY | MMIO | DMA。普通进程与 supervisor 返回
 DENIED；无配置的真实 Files 返回 NO_DEVICE。单 owner、资源配额、代际、失败回滚、
 退出撤销和 DMA quarantine 均复用原 store，不引入旁路。
 
 该认领使用专用 bootstrap inspect；store 完成主体、现有 owner 和容量检查后才调用。
-普通 GRANT 仍拒绝已有 BME/MSI/MSI-X 活动。bootstrap 仅对上述块设备 ID、固定权利
+普通 GRANT 仍拒绝已有 BME/MSI/MSI-X 活动。bootstrap 仅对上述块设备 profile、固定权利
 且 MSI/MSI-X 已关闭的设备先预留 pending observer，再屏蔽 INTx、清 BME 并读回。
 grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，在任何 feature/status
 初始化之前申请新 DMA。内核第一次启用 DMA 时独立核对 status=0 和 BME/MEM 的成功
@@ -256,3 +273,21 @@ grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，�
 C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
 内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。
+
+## 11. F29 modern Virtio sound 授予
+
+F29 的受信用户态 PCM 驱动需要同一 QUERY/MMIO/DMA 生命周期，但此前平台只接纳
+网络与块设备。现增加 `1af4:1059`、PCI class/subclass `04/01` 的精确组合，type-0
+header、完整页 BAR、BME/MSI/MSI-X 未启用及 modern common capability 检查不变。
+其他音频设备、PIO、任意 PCI config 写接口不因此开放。没有新增 syscall、操作、
+权利位或结构；旧内核对这个音频 profile 返回 DENIED，调用者须如实报告不可用。
+
+普通 GRANT 仍由真实 bootstrap supervisor 授予其 owned building child；音频服务
+不能自行认领设备，§10 的 BOOTSTRAP_CLAIM 仍仅限封存 Files 块设备。队列发现、
+特性协商、PCM 控制/传输、欠载和停止策略在用户态。内核只复用现代 Virtio reset
+观察器，设备 status=0 且 BME 清除读回成功才构成原有 DMA 回收条件；失败继续
+quarantine，不把清 CPU 映射或停止客户端当作设备已经停止。
+
+生产 PCI 后端的定向宿主回归、目标编译和 QEMU 设备身份观测见
+[F29 sound grant](../work_log/3fd3f98d_f29_virtio_sound_device_grant_admission.md)。
+这项平台准入不单独取得 PCM 播放或客体资源回收资格。

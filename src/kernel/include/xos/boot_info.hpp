@@ -52,6 +52,41 @@ struct boot_display {
 };
 static_assert(sizeof(boot_display) == 48);
 inline constexpr u32 boot_info_display_size = sizeof(boot_info) + sizeof(boot_display);
+// Version 3 retains the v1 header and v2 display record at their old offsets.
+// Firmware tables are consumed by the loader. Only bounded, normalized facts
+// cross the boundary; an unsupported table is distinct from an absent table.
+inline constexpr u32 boot_platform_version = 3;
+inline constexpr u32 boot_cpu_capacity = 4;
+struct boot_cpu_topology {
+    u32 version, size, status, count; // status: 0 absent, 1 xAPIC, 2 unsupported
+    u64 interrupt_controller_address;
+    u32 hardware_ids[boot_cpu_capacity];
+    u32 reserved[2];
+};
+struct boot_dma_remapping {
+    u64 register_base;
+    u32 status; // 0 absent, 1 segment-0 unit covers all root endpoints, 2 unsupported
+    u32 host_address_bits;
+};
+static_assert(sizeof(boot_cpu_topology) == 48);
+static_assert(sizeof(boot_dma_remapping) == 16);
+inline constexpr u32 boot_info_platform_size = boot_info_display_size +
+    sizeof(boot_cpu_topology) + sizeof(boot_dma_remapping);
+static_assert(boot_info_platform_size == 176);
+inline bool boot_has_display(const boot_info& info) {
+    return (info.version == boot_display_version && info.size == boot_info_display_size) ||
+           (info.version == boot_platform_version && info.size == boot_info_platform_size);
+}
+inline const boot_cpu_topology* boot_cpus(const boot_info& info) {
+    return info.version == boot_platform_version && info.size == boot_info_platform_size
+        ? reinterpret_cast<const boot_cpu_topology*>(reinterpret_cast<const u8*>(&info) +
+                                                      boot_info_display_size) : nullptr;
+}
+inline const boot_dma_remapping* boot_dma(const boot_info& info) {
+    return info.version == boot_platform_version && info.size == boot_info_platform_size
+        ? reinterpret_cast<const boot_dma_remapping*>(reinterpret_cast<const u8*>(&info) +
+            boot_info_display_size + sizeof(boot_cpu_topology)) : nullptr;
+}
 enum class boot_error { none, invalid_header, invalid_map, kernel_not_usable };
 boot_error validate_boot_info(const boot_info& info, const memory_region* regions);
 }

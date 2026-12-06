@@ -63,6 +63,26 @@ ENOTSUP；非法 action/queue 返回 EINVAL；未知模式返回 ENOTSUP，原�
 `pselect`、`poll`、跨描述符多路等待和信号掩码仍在本次范围外。
 [终端读就绪验收](../work_log/0f07e824_glibc_terminal_select.md)
 
+## F25 原生混合等待中的终端 FD
+
+`<xos/mixed_wait_fd.hpp>` 的 `add_descriptor(context, fd, POLLIN, id)` 可以将
+真实终端 open-description lease 与现有 IPC、notification、timer、pipe/device
+来源放入同一次等待。它复用 terminal-v2 operation15 的零期限只读查询，以
+try-send/try-receive 推进，不调用阻塞 channel wait；`POLLOUT` 显式拒绝。
+会话锁竞争或回复未到是 `EAGAIN` unknown，其他已就绪来源继续交付。
+
+已接受查询的 sequence 由原生 client 持有，取消、超时、输出不足和 context
+销毁均不丢弃或重放。每轮等待记录独立本地 query epoch，迟到的旧负回复必须
+被新查询替代才能作为 empty 证据；FD 别名可分别观察同一个新回复。普通 I/O
+在发送下一请求前清理旧只读回复；fork/exec 准备沿用原绝对期限，回复尚未同步
+时不派生或导出下一序号。格式/transport 失效仍关闭会话且不自动重连。
+
+这是新增原生 SDK 表面，既有 select/poll 支持范围不因此扩张。terminal-v2
+布局、operation 编号和权限不变；新增 `terminal::probe_readable`、
+`terminal::settle_readiness` 与 client 本地 pending 状态要求调用方和 archive
+成套重建。完整生命周期、错误和当前证据见
+[mixed_wait_adapters](mixed_wait_adapters.md)。
+
 ## libc 本地 ioctl 编号
 
 这些编号属于此 glibc profile，参数按其公开 C 结构解释，不构成 Linux syscall ABI。

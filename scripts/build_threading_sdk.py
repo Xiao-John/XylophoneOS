@@ -18,6 +18,7 @@ from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
 from observation_manifest import observation_manifest_entry
 from interactium_manifest import interactium_manifest_entry
 from device_manifest import device_manifest_entry
+from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance
 from archive_member_map import verify_bundle
 
@@ -205,6 +206,7 @@ def main():
                         if p.name not in ('pthread_single.cpp', 'posix_clock.cpp')),
                ROOT / 'src/user/sdk/file_client.cpp', ROOT / 'src/user/sdk/text.cpp',
                ROOT / 'src/user/sdk/terminal_client.cpp', ROOT / 'src/user/sdk/launch_control.cpp',
+               ROOT / 'src/user/sdk/mixed_wait.cpp',
                *sorted((ROOT / 'src/user/observation').glob('*.cpp')),
                ROOT / 'src/user/arch/x86_64/syscall.cpp', ROOT / 'src/user/arch/x86_64/tls.cpp',
                ROOT / 'src/shared/runtime/memory.cpp',
@@ -389,12 +391,16 @@ def main():
                'ipc_endpoint': ipc_endpoint_manifest_entry(),
                'observation': observation_manifest_entry(),
                'device_authorization': device_manifest_entry(),
+               'pcm_output': pcm_manifest_entry(),
                'network_service': {'wire_version': 2, 'server_selection': 'verified_service_pid',
                                    'guest_qualification': 'not_run'},
                'file_identity': {'version': 1, 'wire_version': 2, 'status': 'implemented_unverified',
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
+               'file_storage_observation': {'wire_version': 2, 'operation': 35, 'version': 1,
+                                            'snapshot_bytes': 128, 'read_only': True,
+                                            'authority': 'bootstrap_files_pair', 'guest_qualification': 'not_run'},
                'resource_capacity': resource_policy,
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},

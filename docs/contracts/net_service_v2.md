@@ -60,18 +60,18 @@ open/status成功无负载，状态为connecting、connected或connected|EOF；s
 
 默认确定性 profile 为静态10.0.2.15/24、网关10.0.2.2，只允许向10.0.2.2非零端口
 发起TCP/UDP；不允许应用绑定监听、广播、多播或修改配置。地址授权在分配PCB前执行。
-八个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
-全局八个连接。handle在一次服务生命周期单调分配且不复用；服务重启使全部旧IPC失效。
-会话不预留连接：8 个会话共同竞争 8 个连接，单会话仍最多 2 个。DNS 真实
+十二个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
+全局二十四个连接。handle在一次服务生命周期单调分配且不复用；服务重启使全部旧IPC失效。
+会话不预留连接：12 个会话共同竞争 24 个连接，单会话仍最多 2 个。DNS 真实
 未退休 ticket 总额为 4，包含已完成或超时但未消费的结果；满额拒绝新建，不截断
 configuration 中的真实计数，保留旧 C++ 客户端的 `tickets <= 4` 校验。
 
-每条会话使用两个现有内核 generic endpoint，最多 9 条会话会占用 18 个全局
+每条会话使用两个现有内核 generic endpoint，最多 13 条会话会占用 26 个全局
 endpoint；服务 accept 排队上限、客户端创建通道预算和其它服务继续共同竞争。
-每个 readiness page 使用服务端一个 IPC-v1 handle 与一个全局 grant；八个页面
-恰好占满旧默认服务进程的 8 个 IPC-v1 handle，并占用 16 个 grant 映射（每端
-各一个），还受全局 16 grant、64 映射和物理页预算约束。无论目录是否有空槽，
-资源竞争或提前耗尽都按现有错误返回，不承诺八页总能同时建立。controller 不分配
+每个 readiness page 使用服务端一个 IPC-v1 handle 与一个全局 grant；服务显式
+选择已有 16-handle profile，12 个页面需要 24 个 grant 映射（每端各一个），
+仍受全局 16 grant、64 映射和物理页预算约束。旧内核或资源竞争导致提前耗尽时
+按现有错误返回，不承诺所有页面总能同时建立。controller 不分配
 应用 readiness page。v1 128 字节布局和每会话两个 record 保持不变。
 最多16个撤销PID；表满返回resources且不部分撤销。
 
@@ -167,7 +167,11 @@ i64 error`。reserved=0，generation 非零；同一 handle 的可观察快照�
 
 `readable_bytes` 为接收环当前字节数，最大 8192。`writable_bytes` 为当下实际
 发送缓冲容量；共享内存压力及另一操作仍可令后续 send 返回 would_block。
-调用者必须检查实际读写结果并在等待后重查。UDP 在本扩展返回 unsupported。
+调用者必须检查实际读写结果并在等待后重查。F28 扩展到 UDP：readable_bytes 为
+队头 datagram 长度，空报文也设置 ready_read；ready_write 是最多 1024 字节的
+发送提示，实际共享池压力仍可令 send 返回 would_block。UDP shutdown_read 丢弃
+已排队与后续输入，shutdown_write 拒绝后续发送，两方向独立且不产生 TCP FIN。
+旧服务仍可明确返回 unsupported。
 权限、代际、撤销、旧 handle、期限和资源上界均沿用原协议。
 
 `shutdown_write`（17）请求只有 handle；成功无负载、无 flags，使用
@@ -216,9 +220,9 @@ start 拒绝/abort 成功、abort 未确认、服务死亡和无关网络所有�
 `information` wire 格式不变。`sessions` 是全部已接纳会话，含占用的
 controller 槽。`max_sessions` 是普通应用会话上限，另有一个专用
 controller 槽。查询会话本身计入当时用量。现有配置满载时合法结果为
-`sessions=9, max_sessions=8`。旧系统的历史资格仍是 5/4。连接计的是仍占用服务槽的应用 handle。
-lwIP 后续继续处理的 FIN/TIME_WAIT 等后台 PCB 不占该 handle 槽，实际
-分配仍可能因协议栈或设备的预算失败。
+`sessions=13, max_sessions=12`。旧系统的历史资格是 9/8 和 5/4。连接计的是
+仍公开有效的应用 handle。F28 使 lwIP 后续 FIN/TIME_WAIT PCB 在真实退休前
+继续占原连接和进程树额度，因此实际分配仍可能因这些后台连接而失败。
 
 `net2::session_client::query_resources` 和 `net2::client::query_resources`
 使用已连接的会话，沿用认证 peer、绝对期限和请求序号，输出
@@ -233,3 +237,72 @@ Xsh `net-info` 沿用对所属服务的可信 PID 验证和原 `[net-info]` 行�
 另以单次串口写输出 `[net-resources]` 记录。样本只在服务答复时有效，
 没有预留后续容量。调用者不应据此推断 TCP PCB 池、DNS ticket、DMA、
 排队字节或运行峰值；这些指标没有经本入口采集。
+
+## F28 glibc connected UDP
+
+`socket(AF_INET, SOCK_DGRAM, 0/IPPROTO_UDP)`、`connect`、`send/recv`、`read/write`、
+`poll`、`shutdown` 和共享 FD 描述符接入同一认证 Net2 会话。每次发送是一条完整
+报文（包括零长度）；超过 1024 字节在发送前返回 EMSGSIZE，不分片为多次 RPC。
+接收先消费完整有界报文，再按调用者缓冲长度复制，短缓冲会丢弃同条报文的余部，
+不会把其变成下一次接收。零长度 datagram 不是 EOF。O_NONBLOCK 无数据返回
+EAGAIN；别名继续引用同一 socket 描述符。
+
+本入口是既有 Net2 主动连接接口的 UDP 映射，不新增 bind/listen、广播或多播授权。
+后续地址扩展保留该报文语义。[工作记录](../work_log/9bcb555c_f28_connected_udp_runtime.md)。
+
+## F28 双栈 endpoint 扩展
+
+`capabilities` 的显式 `flags=2` 返回 revision 3，bit4 表示 `open_endpoint`。
+原 flags=0/1 继续返回 revision 1/2，旧客户端不接受未知能力的规则保持。
+客户端只在成功协商后使用操作 21；旧服务对 flags=2 返回 invalid/unsupported 时，
+新客户端明确报告 unsupported，IPv4 原操作 2 仍可使用。
+
+操作 21 的报头 address/port/object/flags 必须为 0，transport 为 TCP/UDP；
+负载恰好 24 字节：`u32 revision=1; u16 family, port; u8 address[16]`。
+family=4/6；地址字节为网络顺序，port 为主机序非零整数；IPv4 后 12 字节必须为零。
+成功和失败形状与 OPEN 相同；handle、deadline、额度、取消、代际与退出回收共用原路径。
+`net2::client::open(protocol, endpoint, deadline, handle)` 与 glibc
+`socket(AF_INET6, SOCK_STREAM/SOCK_DGRAM, ...)`/`connect(sockaddr_in6)` 接入此扩展。
+不支持 scope_id/flowinfo，明确拒绝，不能静默忽略地址作用域。
+
+确定性双栈 profile 同时使用 IPv4 10.0.2.15/24 与 IPv6 `fd00:2::15/64`，
+默认目标为 `fd00:2::2`。IPv6 使用真实 lwIP ND、DAD、TCP/UDP 校验和与分片重组；
+DAD 完成前 OPEN 返回 would_block。64 位目标显式启用 IPV6_FRAG_COPYHEADER，
+避免上游 32 位 fragment helper 假设触发断言。原 raw 诊断构建仍是原 IPv4 profile。
+可信安装 egress 条目可使用规范 IPv6 CIDR；目的授权仍在 PCB 分配前执行。
+仅 global unicast/ULA 可授权，拒绝 mapped/scoped/loopback/multicast 与 DHCPv6 控制端口。
+DNS 当前仍为 A 记录，SLAAC/DHCPv6 与通用路由配置不在此固定 profile 能力内。
+
+定向真实栈覆盖 ND、DAD 后准入、IPv6 TCP 握手/回显、完整/空 UDP、IPv4 并行会话、
+地址拒绝与关闭；glibc bridge 覆盖能力兼容、family 不匹配和 endpoint 线布局。
+这些宿主结果不替代阶段后续匹配 SDK/镜像的真实客体组合记录。
+
+## F28 认证进程树与真实传输额度
+
+生产 service_loop 在接纳前对双向 endpoint 分别调用 sys84/query_peer_budget=4，
+核对完整 PID、映像代次和祖先 domain 列表相等；任何失败关闭两个端点，不采用
+客户端自报 PID/域。需要该认证查询的新内核，旧内核不静默变成按 PID 记账。
+每个继承域共享 **4 会话、8 连接、2 DNS ticket**，嵌套新域同时计入所有祖先；
+没有域的调用方共同使用一个保守组。可信 launcher 为普通应用根设置预算后，
+fork/spawn/exec 自然继承；未安装该 launcher 策略的任意无域启动树不取得完整
+树隔离资格，因为它仍可在 fork 后分别自建首个域。
+
+DNS 已完成/超时但未消费的 ticket 继续占域和全局额度。成功 orderly close 立即
+使公开 handle 失效，但真实 FIN/TIME_WAIT PCB 在退休前继续占原会话/树连接额度；
+后续 OPEN 因此可能返回 resources。information 继续统计公开 handle，不伪装成
+物理 PCB 计数。服务在 input/timer 后和新 PCB 分配前核对上游存活链表，不解引用
+已释放的退休指针；exit/detach 同时中止尚未退休的 PCB，返还全部额度。
+
+原生池扩为 TCP PCB 32（24 个公共连接外留 8）、UDP 24 + 最多 5 个 DNS/DHCP
+私有 PCB、128 TCP segments、192 KiB heap 和 96 packet buffers；每会话接收环、
+UDP 队列、128 字节 readiness page 与 VirtIO 64 descriptor 队列保持有界。
+原生 profile 显式启用 ARP_QUEUEING；全局 24 项与每邻居最多 24 项共同限制
+未解析报文，避免默认单包缓存使并发会话在同一邻居解析前互相替换已接纳 UDP。
+真实栈验证 24 连接容量、同树耗尽时另一树继续收发/OPEN、FIN churn 拒绝和退出回收。
+
+F28 的静态链路状态通过可选只读 operation 22 `link_status` 暴露。link down
+立即退休应用代际；link up 经真实 IPv4 ACD 与 IPv6 DAD 后恢复新代际，客户端
+显式重连与重开。旧 readonly readiness page 保留 owner 与所有原祖先额度，
+直到真实外部 holder/mapping 消失并成功 local-release。普通树不能靠会话重连
+或反复 link 切换耗尽全局 grant。布局、旧端 unsupported 与回收边界见
+[链路恢复契约](network_link_recovery.md#static-ipv4ipv6-recovery-f28)。

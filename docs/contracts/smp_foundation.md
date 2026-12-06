@@ -1,13 +1,13 @@
 # F24 x86-64 SMP foundation contract
 
-Status: **contract-only / implementation not started** (2026-12-03).
+Status: **real xAPIC AP startup and per-CPU execution implemented; narrow
+1/2/4-vCPU startup/process-lifetime probes passed** (2026-12-06).
 
-This contract is the first F24 module. It defines the reusable concurrency
-boundary that the scheduler, virtual-memory, IPC, interrupt and resource
-lifetime implementations must share. It does not enable SMP, add a syscall,
-change an existing ABI, or qualify a multi-CPU guest. The current mainline
-remains a single-CPU x86-64 profile; all implementation and guest results for
-that profile keep their existing scope.
+The first runtime uses up to four CPUs, process-group placement and a serialized
+kernel entry gate. Different processes execute concurrently in user mode; a
+process's threads execute on one CPU at a time. It adds no syscall or public
+SDK ABI. Full mixed-load qualification and typed failure propagation through
+all revoke/copyout call chains remain open; the narrow probes do not close F24.
 
 The contract follows C20 (justify new mechanisms), C24 (separate generic
 mechanisms from ISA and platform details), C25 (make failure and stale
@@ -355,18 +355,127 @@ not-run entries, uses a flat manifest for new evidence, and states all
 unsupported features. No release or “SMP complete” claim is made from a
 contract-only PR.
 
-## 12. Current status and next module
+## 12. Current implementation
 
-This PR delivers only this contract and its plan/work-log link. The following
-implementation modules remain separate PRs:
+### Platform and per-CPU execution
 
-1. core-local scheduler state and cross-CPU wake queue;
-2. address-space generation and TLB shootdown rendezvous;
-3. exit/revoke and resource-finalization integration;
-4. timer/interrupt completion and bounded backpressure; and
-5. 2-vCPU then 4-vCPU qualification fixtures and evidence.
+The BIOS ISO-file/disk loader supplies boot_info v3 normalized CPU topology.
+Raw ACPI reads, checksums and MADT validation remain in the loader. Hardware
+IDs are unique and bounded at four; unsupported x2APIC/overcapacity is rejected
+rather than truncated. v1/v2 input retains the single-CPU path. The DMA-remapping
+record is separate and consumed by F27. See the
+[boot receipt](../work_log/f8770223_f24_bios_platform_topology.md).
 
-Until those PRs merge and pass their named gates, F24 remains **planned /
-not implemented**, D6 remains open, and the single-CPU profile remains the
-compatibility baseline. Host-model, 2-vCPU guest, 4-vCPU guest and SMP build
-qualification are **NOT_RUN** in this contract-only module.
+`arch/x86_64/smp.cpp` consumes that topology and starts APs with xAPIC INIT/SIPI.
+The low-memory trampoline has immutable per-AP startup records and a distinct
+permanent stack for every CPU. Each CPU has its own GDT, TSS/IO bitmap, exception
+stacks, current process/thread, ready-table cursor and CPU accounting. CPU
+identity comes from the hardware APIC ID, not a user-controlled GS value.
+Late/failed startup is rejected before user execution; a runtime timeout is
+never treated as an offlining proof. Hotplug and x2APIC remain unsupported.
+
+The BSP PIT is still the sole writer of global monotonic time. APs calibrate
+and program their own local APIC quantum timer; receiving that interrupt does
+not advance the global clock. Reschedule and TLB IPIs use distinct vectors.
+The kernel drops its entry gate before `sti; hlt` waits and reacquires it on
+resumption. Scheduler idle execution moves to the permanent CPU stack before
+releasing the previous process/thread references, so remote reclamation cannot
+free an idle CPU's active stack.
+
+### Shared ownership and lock order
+
+The first runtime serializes kernel mutations with one acquire/release entry
+gate. The existing allocator, object tables, endpoint predicates, VMA records,
+continuations and resource accounting are owned by that gate. This establishes
+one explicit shared-state ownership rule while allowing concurrent user
+processes; it is not a claim of parallel kernel execution or fine-grained
+service locks.
+
+| acquisition order | ownership rule |
+|---|---|
+| kernel entry gate | outermost runtime owner of shared kernel mutation |
+| scheduler inbox / address-space registry | bounded try-lock, always released before callbacks or waits |
+| TLB mailbox publication | single initiator under the gate; sequence/fields published atomically |
+| TLB mailbox consumption | target CPU only; takes no gate or registry lock |
+
+There is no blocking IPC, device wait or timer sleep while retaining the gate.
+TLB rendezvous has a finite execution-counter deadline and targets can flush
+while spinning to acquire the gate, preventing gate/shootdown inversion. The
+entry gate itself still assumes a progressing kernel CPU; recovery from a CPU
+that dies while owning it is not implemented and is not covered by the narrow
+qualification. This remains a limitation against the full bounded-admission
+contract in section 3.3.
+
+`core/scheduler_core.hpp` provides core-local state and non-wrapping scheduler
+sequence. The ready set remains the existing bounded object-table scan. All
+threads in one process share an owner CPU. An idle CPU may move a whole inactive
+process group under the gate; running groups and active VM continuations cannot
+be stolen. This preserves the existing single-executor continuation and COW
+publication assumptions without exposing a new affinity ABI.
+
+Each blocking entry advances its wait generation. `ready_with` retains the
+first terminal result in a per-thread pending slot, then attempts publication
+to the destination's 32-record inbox and sends a reschedule IPI. Full/contended
+inbox publication retains the pending result and increments backpressure;
+the owner also scans pending slots, so the final wake is not dropped. TID,
+slot, owner and wait generation are checked before touching a saved frame.
+A migrated group carries its pending slots, while old-owner inbox records are
+rejected. Remote close marks the process closing and sends a reschedule IPI;
+its executing CPU finalizes exit before a later reap can free the address space
+or stacks. See the
+[scheduler foundation receipt](../work_log/af29c5e4_f24_core_local_scheduler_and_wake_inbox.md).
+
+### Address spaces and page reclamation
+
+`core/tlb_rendezvous.hpp` supplies a bounded identity/generation registry.
+Every allocated user root receives a non-reused identity. CR3 switches flush
+the departing context before registry residency changes; there are no PCIDs or
+global user mappings. Retiring/quarantined roots cannot be selected again.
+Whole-address-space destruction retains all references and charges until every
+resident CPU has switched away or a matching independent offlining proof has
+been recorded. See the
+[retirement receipt](../work_log/795599d0_f24_address_space_retirement_rendezvous.md).
+
+Per-page unmap, VM permission changes, COW publication and empty table removal
+now publish a new address-space generation before replacing the PTE, then send
+full-context invalidation tickets to resident CPUs. Full-context flushes are
+the first implementation of range invalidation; they are conservative but
+correct for the current no-PCID profile. `core/tlb_mailbox.hpp` binds request
+root, identity and generation to a non-wrapping sequence. A failed flush or late
+ACK for an overwritten request cannot authorize the new request. Consumption
+is independent of the kernel gate and performs an actual local CR3 reload.
+
+No removed data/page-table page is released before ACK. On invalidation timeout,
+the paging operation restores the previous PTE, leaves its output parameter
+unchanged and reports the existing resource failure. All old backing and table
+pages remain retained. Empty-table pruning may defer reclamation while keeping
+the empty table linked. Startup kernel mappings become immutable before AP
+admission; failed bootstrap-map removal with multiple CPUs is rejected.
+
+Grant unmap, global close, holder release and exec grant cleanup now detach
+their complete selected mapping set while retaining all page/table references.
+Any failed ACK restores the original mapping set before returning resources;
+successful ACK of the whole set precedes all reference/charge release. Failed
+unpublished-map rollback retains its VMA, internal map ID and actual installed
+page charges for bounded reconciliation. Process destruction cannot discard a
+root while its grant cleanup remains pending. See the
+[grant reclamation receipt](../work_log/913cad38_f24_grant_reclamation_failure.md).
+
+The production page-table/allocator host probe covers unmap/protect timeout,
+unchanged PTE/backing/accounting, retry after ACK, retirement, stale identity,
+matching offlining proof and mailbox supersession. Existing copyout and some
+VM continuation callers still contain invariant-halt assumptions for newly
+fallible operations. Those are the next independent module; this runtime does
+**not** claim all error paths isolate a nonresponding CPU or service.
+
+### Evidence boundary
+
+The fixed SDK built and linked the complete kernel and user system. Real QEMU
+11.1.3 TCG guests with 1, 2 and 4 CPUs reached Xshell. The 2/4-CPU logs show every
+AP ready and entering user execution. Normal child exit, blocking sleep,
+read-only user fault, supervisor continuation and exact resource-baseline
+recovery passed in each profile. This is the bounded flow in
+`tests/smp_runtime_guest.py`, not the full Gate B/C mixed-load suite. Explicit
+migration stress, IRQ overflow, remote nonresponse injection, network/display
+mixed load and tail-latency qualification were not run in this module.
+See the [runtime receipt](../work_log/563b7a20_f24_multicore_runtime.md).

@@ -1,5 +1,16 @@
 # XOS 当前状态（全局快照）
 
+## MWH · Linux 应用兼容起步
+
+初版设计已通过 #549 合入，参考档为4 vCPU / 8 GiB / 40 GiB。F10已冻结官方
+微信4.1.13.29的包、主ELF、解释器及libc；独立Ubuntu/Xvfb未登录采样获得X11
+窗口和进程树，完整GNOME、登录后闭包及XOS执行仍待验。F11的sys128仅为已认领
+执行域，布局和内核实现待交付；静态Linux探针的Linux对照另见 #554。
+[初版设计](plans/mwh_initial_design.md) ·
+[输入清单](work_log/7b410c2e_mwh_f10_inputs.md) ·
+[未登录启动](work_log/4c182b7a_mwh_f10_startup.md) ·
+[执行域契约](contracts/mwh_execution_domain.md)
+
 ## F22 · VMA 与文件映射
 
 匿名 commit/protect 的续体仅保留物理页和范围，预检与发布共用实时 VMA 区间。

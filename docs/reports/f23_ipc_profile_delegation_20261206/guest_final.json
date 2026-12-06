@@ -1,0 +1,717 @@
+{
+  "status": "passed",
+  "suite": "delegation",
+  "runner_sha256": "f31e307dd06fe7f591921371a11b0142945479b66059d877940c1719ebfff8ba",
+  "ipc_snapshot_helper_sha256": "4bccc53ca168df3f0129bcb91d60f4f8017e23cf28c26a19610b5f404b8fac61",
+  "checks": [
+    {
+      "round": 0,
+      "mode": "security",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 1730000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exec",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 2390000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS failed_exec_preserved receiver_exec_revoked source_exec_revoked"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exit",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 2870000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS sender_exit receipt_retained holder_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "recover",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 3580000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS fork_not_inherited worker_exit_receipt_recovered"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity8_8",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 4200000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=8"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity8_16",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 4830000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=16"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity16_8",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 5450000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=8"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity16_16",
+      "nonce": "6d016ceb88ab3f5c02819794d433801b",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 6090000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=16"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "security",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 6670000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "exec",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 7330000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS failed_exec_preserved receiver_exec_revoked source_exec_revoked"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "exit",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 7810000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS sender_exit receipt_retained holder_release"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "recover",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 8510000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS fork_not_inherited worker_exit_receipt_recovered"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity8_8",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 9140000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=8"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity8_16",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 9770000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=16"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity16_8",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 10400000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=8"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity16_16",
+      "nonce": "3ca61bfc6f3479be24eca2cf1cc04717",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "ipc_resources": {
+        "at_ns": 11040000000,
+        "pools": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "details": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=16"
+      ]
+    }
+  ],
+  "not_run": [
+    "sys81_explicit_channel_inheritance_stress",
+    "terminal_display_interactium_regression",
+    "WebKit revision2 rebuilt guest",
+    "Net2 combined guest",
+    "real copyout allocation failure injection",
+    "pthread cancellation",
+    "direct private handle-table count; IPC snapshots expose object pools and mappings"
+  ],
+  "scope": "native sys88 sender 8/16 by recipient 8/16 by four object kinds; quota failure retains consent, retry, receipt and local release; default lifecycle regression",
+  "build_id": "779f357fc3edc4e6",
+  "image_sha256": "57bdd39e1624fbb01006eb44a5d9f6f8e80ff94b707593524cc5f4dc3e030293",
+  "system_manifest_sha256": "9debecd0cf06f03ba3130a8a53a180b5c1b703cdf3a0d3d8f92e0a57584f4074",
+  "fixture_receipt_sha256": "eb565f34e11e9f29fce65eadb6fec7d65684de033ddf45f5f62ea95615e45545",
+  "sdk_tree_sha256": "60f8feda8b48cc459c5205483a68a0e4ba5ad40d4f65503555114155325b4a2b",
+  "artifacts": {
+    "ipc_delegation_probe.elf": "ed89fef86a37a3c8093b24a1660c45886eba599a16fbbf5b1e2e47d0a612c81d"
+  },
+  "initial_disk_sha256": "a510d9c13d3caf4cad56300ae8321328c11865e72ce33517d1eb90170d20c837",
+  "qemu_command": [
+    "${HOST_TOOLS}/bin/qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native_final/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_VOLUME}/tmp/xos_ipc_exec_hvlou1bo/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "baseline": [
+    129548,
+    2,
+    0
+  ],
+  "ipc_baseline": {
+    "at_ns": 1130000000,
+    "pools": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "details": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "evidence_files": [
+    {
+      "path": "guest_qemu.log",
+      "sha256": "eef0c7aafc68bc438afeef6a8d0d79bb92d368ff73763a2e561f91e3ad8488aa"
+    },
+    {
+      "path": "guest_serial.log",
+      "sha256": "90096bab702fe0565a6c2237b6c2e1129f03b5dd23b6d56c7ed9712f078e4150"
+    }
+  ],
+  "derivation": {
+    "source_sha256": "d29f4b286a307e40b74a0cc4d9246a58fda8c9e612145fb77ac57ccfede5659e",
+    "change": "local paths normalized"
+  }
+}

@@ -29,6 +29,20 @@ def main():
     commit.add_argument('transaction_id')
     commit.add_argument('next_object_id')
     commit.add_argument('snapshot_file', help='regular file, at most 128 KiB')
+    file_arguments = {
+        'files-init': ['mode'], 'file-create': ['name', 'mode'], 'file-list': [],
+        'file-stat': ['name'], 'file-put': ['name', 'offset', 'input'],
+        'file-get': ['name', 'offset', 'length', 'output_file'],
+        'file-truncate': ['name', 'size'], 'file-chmod': ['name', 'mode'],
+        'file-rename': ['before', 'after'], 'file-unlink': ['name'],
+    }
+    for name, fields in file_arguments.items():
+        command = commands.add_parser(name, help='operate on persistent application-volume file objects')
+        command.add_argument('image')
+        for field in fields:
+            command.add_argument(field)
+        if name == 'file-rename':
+            command.add_argument('--replace', action='store_true')
     args = parser.parse_args()
     arguments = [args.command, args.image]
     if args.command == 'format':
@@ -36,6 +50,10 @@ def main():
     elif args.command == 'commit':
         arguments += [args.expected_sequence, args.transaction_id,
                       args.next_object_id, args.snapshot_file]
+    elif args.command in file_arguments:
+        arguments += [getattr(args, field) for field in file_arguments[args.command]]
+        if args.command == 'file-rename' and args.replace:
+            arguments += ['--replace']
     try:
         if args.output:
             args.output.mkdir(parents=True, exist_ok=True)
@@ -54,6 +72,7 @@ def main():
                 '-idirafter', str(ROOT / 'src/user/include'),
                 str(ROOT / 'scripts/application_volume_image.cpp'),
                 str(ROOT / 'src/user/storage/application_volume.cpp'),
+                str(ROOT / 'src/user/storage/application_files.cpp'),
                 '-o', str(binary),
             ], check=True)
             return subprocess.run([str(binary), *arguments], check=False).returncode

@@ -250,6 +250,9 @@ const char* status_name(status result) {
     case status::not_committed: return "not_committed";
     case status::outcome_unknown: return "outcome_unknown";
     case status::recovery_required: return "recovery_required";
+    case status::not_found: return "not_found";
+    case status::exists: return "exists";
+    case status::denied: return "denied";
     }
     return "invalid";
 }

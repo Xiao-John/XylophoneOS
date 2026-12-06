@@ -9,7 +9,8 @@ inline constexpr u64 max_snapshot_bytes = 128 * 1024;
 
 enum class status {
     ok, invalid, unformatted, corrupt, io_error, conflict, no_space,
-    exhausted, not_committed, outcome_unknown, recovery_required
+    exhausted, not_committed, outcome_unknown, recovery_required,
+    not_found, exists, denied
 };
 
 // The caller owns an exclusive volume region and serializes all operations.

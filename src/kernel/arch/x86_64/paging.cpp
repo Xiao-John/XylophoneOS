@@ -175,6 +175,30 @@ memory_result map_page(u64 virtual_address, u64 physical, page_permissions permi
     return map_page_in(read_cr3(), virtual_address, physical, permissions);
 }
 
+memory_result unmap_pci_device_page(u64 virtual_address) {
+    if (virtual_address < 0x32000000ull || virtual_address >= 0x33000000ull ||
+        virtual_address % page_size) return memory_result::invalid;
+    const u64 space = read_cr3();
+    const memory_result result = unmap_page_in(space, virtual_address, nullptr);
+    if (result != memory_result::none) return result;
+    // Every process shares this kernel PD. Reclaim only an empty PCI leaf
+    // table, leaving boot mappings and other active observers untouched.
+    u64* pdpt = table(table(space)[0]);
+    u64* pd = table(pdpt[0]);
+    u64& entry = pd[index_of(virtual_address, 21)];
+    if ((entry & present) == 0 || (entry & (huge | user))) return memory_result::none;
+    u64* pt = table(entry);
+    for (u32 index = 0; index < 512; ++index)
+        if (pt[index] != 0) return memory_result::none;
+    const u64 physical = entry & address_mask;
+    entry = 0;
+    // Single-core, no PCID: invalidate active paging-structure caches before
+    // reuse; switching any other address space also reloads CR3.
+    flush_tlb();
+    if (release_page(physical) != memory_result::none) arch::halt();
+    return memory_result::none;
+}
+
 memory_result unmap_page(u64 virtual_address) {
     return unmap_page_in(read_cr3(), virtual_address, nullptr);
 }

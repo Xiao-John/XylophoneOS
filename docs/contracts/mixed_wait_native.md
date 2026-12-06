@@ -149,6 +149,12 @@ python3 scripts/build_glibc_program.py --sdk "$XOS_GLIBC_SYSROOT" \
 `XOS_NATIVE_INCLUDE` is the matching native support build's `include` directory
 containing only exported `xos/` headers. The profile must bind the rebuilt
 `libxos_terminal.a`. This command is a reproduction path, not a guest pass.
+With `--terminal`, run the same consumer through the authenticated tty launcher.
+It also registers terminal FD0 during cancellation, then prints
+`F25_TERMINAL_WAIT_READY`; a guest harness supplies `T`, and the consumer waits
+for the descriptor event before reading that byte normally. A timer bounds this
+input stage. This optional path has been target-compiled; guest execution remains
+separate from the host production-code checks.
 
 The production implementation is exercised by `tests/f25_mixed_wait_host.py`
 against a modeled native syscall boundary, including check/arm publication,

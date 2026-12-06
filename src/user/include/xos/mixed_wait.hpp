@@ -72,7 +72,9 @@ private:
         int descriptor = -1, object = -1;
         u32 descriptor_kind = 0, handle = 0, flags = 0;
         short requested = 0;
+        u64 probe_floor = 0, probe_seen = 0;
         i64 probe_error = 0;
+        void (*begin)(source&) = nullptr; // Bounded local snapshot at start; no blocking I/O.
         i64 (*probe)(source&, u64, event&) = nullptr; // 0 empty, 1 event, 2 unknown, negative error.
         void (*release)(source&) = nullptr;
     };
@@ -86,6 +88,7 @@ private:
     static i64 probe_device(source&, u64, event&);
     static i64 probe_irq_event(source&, u64, event&);
     static i64 probe_descriptor(source&, u64, event&);
+    static void begin_descriptor(source&);
     static void release_descriptor(source&);
     result finish(outcome state, i64 error = 0, u32 count = 0, u32 required = 0,
                   error_domain domain = error_domain::ipc_v1, u64 registration = 0);

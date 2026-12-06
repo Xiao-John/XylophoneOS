@@ -2,6 +2,7 @@
 // Native consumer: link with matching glibc native support; guest execution is separate.
 #include <pthread.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <xos/mixed_wait.hpp>
 #include <xos/mixed_wait_fd.hpp>
@@ -51,7 +52,9 @@ void* cancel_wait(void* opaque) {
 }
 #define REQUIRE(condition) do { if (!(condition)) { printf("FAIL F25 mixed wait line=%d\n", __LINE__); return 1; } } while (0)
 
-int main() {
+int main(int argc, char** argv) {
+    const bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
+    REQUIRE(argc == 1 || terminal);
     mw::context wait;
     REQUIRE(wait.open() == 0);
     u64 endpoint = 0, endpoint_id = 0, timer_id = 0, id = 0;
@@ -116,12 +119,30 @@ int main() {
     char byte = 0;
     REQUIRE(read(descriptors[0], &byte, 1) == 1 && byte == 'q');
     REQUIRE(pthread_join(worker, nullptr) == 0 && pipe_writer.result == 0);
+    u64 terminal_id = 0;
+    if (terminal) {
+        REQUIRE(isatty(0) == 1);
+        REQUIRE(mw::add_descriptor(wait, 0, POLLIN, terminal_id) == 0);
+    }
     REQUIRE(wait.start(mw::infinite, id) == 0);
     cancellation_context cancellation{&wait, id};
     REQUIRE(pthread_create(&worker, nullptr, cancel_wait, &cancellation) == 0);
     answer = wait.wait(id, events, mw::max_sources);
     REQUIRE(answer.state == mw::outcome::cancelled && answer.count == 0);
     REQUIRE(pthread_join(worker, nullptr) == 0 && cancellation.result == 0);
+    if (terminal) {
+        // Run through the authenticated tty launcher. The guest harness sends
+        // 'T' after this marker; ordinary input stays untouched until read().
+        puts("F25_TERMINAL_WAIT_READY"); REQUIRE(fflush(stdout) == 0);
+        REQUIRE(wait.remove(timer_id) == 0 && wait.add_timer(clock_now() + 3000000000, timer_id) == 0);
+        REQUIRE(wait.start(clock_now() + 4000000000, id) == 0);
+        answer = wait.wait(id, events, mw::max_sources);
+        REQUIRE(answer.state == mw::outcome::ready && answer.count == 1 &&
+                events[0].registration == terminal_id && events[0].kind == mw::event_kind::descriptor_ready &&
+                events[0].value == POLLIN);
+        REQUIRE(read(0, &byte, 1) == 1 && byte == 'T');
+        puts("PASS F25 native terminal FD: readiness preserved UART input for normal read");
+    }
     REQUIRE(wait.close() == 0 && ipc_v1::endpoint_close(endpoint) == 0 &&
             close(descriptors[0]) == 0 && close(descriptors[1]) == 0);
     puts("PASS F25 native mixed wait: IPC receive, timer, retained notification, leased pipe, blocked cancellation");

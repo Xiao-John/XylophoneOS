@@ -3,7 +3,7 @@
 This extends [native mixed wait](mixed_wait_native.md) using existing kernel
 and libc interfaces. It adds no syscall, wire operation, event bit, IPC field
 or error number. Rebuild the native C++ header and matching archives together:
-`context` and `result` storage have grown. Native device support is in the
+`context`, `result` and terminal `client` storage have grown. Native device support is in the
 existing `mixed_wait.cpp`; `src/ports/glibc/mixed_wait_fd.cpp` is built only into
 glibc native support, with its declaration in `<xos/mixed_wait_fd.hpp>`.
 
@@ -78,10 +78,12 @@ the descriptor's then-current identity.
 
 The adapter accepts `POLLIN`, `POLLOUT`, and unconditional error/hangup/invalid
 conditions. It supports the existing Files descriptions, pipe endpoints and
-pipe stdio routes, and Net2 socket readiness pages. Admission performs a
-non-consuming support/identity probe; unsupported terminal/console routes and
-socket profiles without a readiness page fail explicitly. It does not create a
-new socket query or replay a service request to manufacture an answer.
+pipe stdio routes, Net2 socket readiness pages, and authenticated terminal
+descriptions for `POLLIN`. Admission performs a non-consuming support/identity
+probe for direct sources; terminal admission retains the lease without sending
+a request. Terminal `POLLOUT`, unsupported console routes and socket profiles
+without a readiness page fail explicitly. It does not create a new socket query
+or replay a service request to manufacture an answer.
 
 Each observation checks the numeric FD's relation to the retained description
 both before and after the source query. Close/reuse yields `POLLNVAL` for the
@@ -106,13 +108,58 @@ counted lease keeps its object slot and native reference alive. This can defer
 peer EOF, and is not immediate remote close. Removal/cleanup queues each retained
 reference exactly once, including FD replacement and contended teardown.
 
+## Terminal readiness and pending reply ownership
+
+The terminal adapter uses the existing terminal-v2 `wait_readable` operation 15
+with service deadline zero. `terminal::probe_readable(client, readiness)` tries
+raw send/receive once, without a channel wait. A full send has not accepted a
+request and does not advance its wire sequence. After acceptance, the client
+retains `readiness_sequence` until exactly that response arrives; an empty
+receive returns would-block. A complete response is checked for size, version,
+sequence, reserved field, zero payload and the existing readiness/error domain.
+The service probes its actual UART input queue without reading it or ACKing IRQ.
+
+The glibc bridge publishes a local monotonic query epoch before attempting a
+send. Every descriptor captures the current epoch at `start()` and records which
+newer reply it has observed. A reply to an older wait may synchronize the response
+channel, but cannot prove readiness or emptiness for the new wait. Epochs do not
+depend on different clock ticks. Aliases can each observe the same fresh reply
+once; a later scan starts/progresses a new query. Ordinary I/O invalidates the
+cached observation. The epoch fails closed on exhaustion and is never a wire
+field or a substitute for the authenticated session sequence.
+
+There is at most one pending terminal query per serialized session. One probe
+can drain an old reply and try one fresh query: at most one send and two receive
+attempts, with no blocking channel wait. A busy session, a full send or a delayed
+reply is unknown (`-EAGAIN`), so it neither delays another ready source nor creates
+a false negative. These attempts share the mixed wait's original deadline and
+bounded probe interval. Terminal input is consumed only by the ordinary read API.
+
+Cancellation, expiry, `output_full`, descriptor removal and context close leave
+an accepted query owned by the terminal client. They do not close its channels
+or replay its request. `terminal::settle_readiness(client, absolute_deadline)`
+drains that exact read-only reply before an ordinary exchange uses the next
+sequence. Its timeout preserves the pending query. The glibc read/write/mode
+bridge, fork preparation and exec descriptor capture use this barrier; finite
+fork/exec barriers retain the same original deadline before deriving/exporting
+the pair. A failed prepare exports no unsynchronized next sequence. Final
+terminal-owner close explicitly tears down the session and its pending reply.
+
+Malformed replies and transport loss close the invalid session and return real
+errors (`-EIO`/`-EPIPE` at the descriptor boundary); later calls do not reconnect
+or replay. A complete service error remains its original mapped error. Existing
+FD lease checks before and after the probe still govern numeric FD reuse, and
+an invalid registration remains `POLLNVAL` even if a live alias is duplicated
+back onto that number. This adds a native mixed-wait surface; it does not change
+the existing libc `select`/`poll` support matrix or grant a terminal session.
+
 ## Blocking, errors and bounded output
 
 These interfaces do not add device/FD sources to the kernel IPC wait set. With
 either adapter present, each native wait is capped at the earliest of the
 original absolute caller deadline, an armed timer, or the next one-millisecond
 probe boundary. IPC notifications and explicit cancellation can wake it earlier.
-No service RPC or blocking FD-table lock executes in a probe.
+No blocking service exchange or blocking FD-table lock executes in a probe.
 
 An IRQ published between probe and native arm remains pending until explicit
 ACK, so it is observed on the next probe. Pipe and socket sources use their
@@ -148,9 +195,17 @@ The Net2 host fixture exercises the new private helper's positive and stale/fres
 negative page paths without an RPC. The native pthread consumer includes an
 actual pipe and application notification in addition to IPC/timer/cancellation.
 
-Remaining functional scope is explicit: terminal readiness, POSIX timer/signal
-cancellation, arbitrary DMA/completion queues,
-socket profiles without a readiness page, and cross-process contexts are not
-adapters here. There is no fully event-driven kernel FD/device wait-set ABI.
+`tests/f25_terminal_fd_host.py` links the same production layers plus the actual
+terminal native client. It covers cancelled/delayed replies and fresh query
+epochs, whole-output refusal, FD aliases/reuse, real terminal-lock contention,
+ordinary read/write ordering, finite fork/exec handoff barriers, transport and
+sequence failures, and request-queue backpressure. The existing native consumer's
+`--terminal` mode runs under the authenticated tty launcher and reads an injected
+UART byte only after the mixed-wait descriptor event.
+
+Remaining adapter scope is explicit: terminal output readiness, arbitrary
+DMA/completion queues, socket profiles without a readiness page, and
+cross-process contexts are not adapters here. There is no fully event-driven
+kernel FD/device wait-set ABI.
 Full matching SDK/guest and SMP qualification remain unrun; deterministic host
 trap injection is not hardware, scheduler, or weak-memory proof.

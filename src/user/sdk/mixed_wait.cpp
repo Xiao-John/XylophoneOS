@@ -285,6 +285,7 @@ i64 context::start(u64 deadline, u64& id) {
     if (drained && drained != error(ipc_v1_error::would_block)) { unlock(); return drained; }
     const i64 failure = now(entered_);
     if (failure) { unlock(); return failure; }
+    for (auto& item : sources_) if (item.registration && item.begin) item.begin(item);
     id = wait_id_ = next_wait_++;
     deadline_ = deadline; terminal_ = outcome::pending; terminal_error_ = 0; collected_ = false;
     terminal_domain_ = error_domain::ipc_v1; terminal_registration_ = 0;

@@ -691,3 +691,10 @@ archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。
 `add_irq_event` 另观察已有 sys83 COM1 token，事件保留实际 IRQ sequence；返回
 原 process/thread 错误域。它不 ACK 或关闭借用 token；真实 terminal 接收线程
 已经使用此路径与显式 shutdown cancellation，FIFO／ACK 仍由 UART driver 完成。
+
+`add_descriptor` 现支持已授权终端 `POLLIN`：复用 terminal-v2 operation15，
+try-send/try-receive 不阻塞，pending sequence 留在 client，取消／超时／输出不足
+不丢弃或重放。每轮 query epoch 防止旧负回复成为本轮 empty；普通 I/O 与
+fork/exec 序号交接先同步旧回复。新增 `terminal::probe_readable` 和
+`terminal::settle_readiness` 只改变本地 C++ SDK 表面，client/context 须随 archive
+重建；未改变终端 wire、syscall、权限或原 libc select/poll 支持范围。

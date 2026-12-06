@@ -3,6 +3,7 @@
 #include <xos/pci.hpp>
 #include <xos/memory.hpp>
 #include <xos/device_backend.hpp>
+#include <xos/dma_isolation.hpp>
 #include <xos/platform.hpp>
 #include "arch/x86_64/io.hpp"
 namespace xos::pci {
@@ -158,6 +159,11 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     const bool block = class_code == 0x010802 || (device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
         (product == 0x1001 || product == 0x1042));
     const bool sound = (class_code >> 8) == 0x0401 && identity == 0x10591af4;
+    // The first isolated profile admits native NVMe on the root bus. Virtio
+    // transports that can bypass a platform IOMMU are not admitted as DMA
+    // owners until their ACCESS_PLATFORM contract is implemented end to end.
+    if ((rights & device_right_dma) && dma_isolation_required() &&
+        (class_code != 0x010802 || function.bus)) return device_denied;
     if ((device_class != 2 && !block && !sound) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
     if (bootstrap && (!block || rights != (device_right_query | device_right_mmio | device_right_dma)))
         return device_denied;

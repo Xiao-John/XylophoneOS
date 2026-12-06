@@ -94,6 +94,8 @@ def main():
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
     parser.add_argument("--nvme-block-instance", type=int, default=0,
                         help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
+    parser.add_argument("--dma-remapping-required", action="store_true",
+                        help="require pre-allocator Intel VT-d isolation for root-bus NVMe; fail closed if unsupported")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -172,6 +174,8 @@ def main():
         parser.error("NVMe block instance must be 0 (disabled) or 1 + a 16-bit PCI BDF")
     if args.virtio_block_instance and args.nvme_block_instance:
         parser.error("select only one sealed Files storage backend")
+    if args.dma_remapping_required and not 1 <= args.nvme_block_instance <= 256:
+        parser.error("required VT-d profile needs a sealed root-bus NVMe PCI instance (1..256)")
     storage_instance = args.nvme_block_instance or args.virtio_block_instance
     storage_configuration = {
         "backend": "nvme_pcie_nvm" if args.nvme_block_instance else
@@ -182,6 +186,7 @@ def main():
     }
     if args.nvme_block_instance:
         storage_configuration["namespace_id"] = 1
+    storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -393,7 +398,8 @@ def main():
     (BUILD / "build_info.hpp").write_text(
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
         f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
-        f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n')
+        f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n'
+        f'#define XOS_DMA_IOMMU_REQUIRED {int(args.dma_remapping_required)}\n')
     commands = []
 
     def run(command):

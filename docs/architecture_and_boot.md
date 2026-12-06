@@ -69,8 +69,11 @@ RSDP 及 RSDT/XSDT 的长度、checksum；SDT 限 64 KiB，root 限 256 项，
 
 160 处 `boot_dma_remapping` 为 16 字节：u64 `register_base`、u32 `status`、
 u32 `host_address_bits`。status 1 只表示校验过的 DMAR 具有唯一 segment 0
-INCLUDE_PCI_ALL DRHD、无 device scope/RMRR/其它结构，MMIO 非零、4 KiB
-对齐且低于 4 GiB，地址位宽 32..64。status 0 为无表，2 为存在但不支持
+DRHD，且 INCLUDE_PCI_ALL 或完整列出每个现存根总线 PCI function 的单跳
+endpoint scope。后者由 loader 的只读 PCI 配置枚举核对，不忽略遗漏与重复。
+允许至多一个 IOAPIC scope，但本 profile 不启用中断重映射；RMRR、其它 unit、
+bridge/subhierarchy scope 均拒绝。内核启用翻译前还要拒绝桥或非根总线 function。
+MMIO 非零、4 KiB 对齐且低于 4 GiB，地址位宽 32..64。status 0 为无表，2 为存在但不支持
 或无效；非 1 状态其它字段全零。该描述本身不启用 IOMMU、不授予 DMA。
 
 内核接受 v1/v2/v3 的精确长度，并对 v3 的数量、重复 ID、保留字段、地址与

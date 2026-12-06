@@ -169,8 +169,60 @@ void invalid_catalog() {
     assert(test.files->recover() == av::status::corrupt);
     std::puts("APPLICATION_FILES_MALFORMED_ROOT_PASS");
 }
+void open_object_lifetime() {
+    fixture test;
+    const u64 old = test.create("name");
+    const u8 bytes[]{7, 8, 9};
+    assert(test.files->write(old, owner, 0, bytes, sizeof(bytes), next_transaction(test.volume)) == av::status::ok);
+    assert(test.files->retain(old, stranger, 4) == av::status::denied);
+    assert(test.files->retain(old, owner, 6) == av::status::ok);
+    assert(test.files->retain(old, owner, 4) == av::status::ok);
+    const u64 replacement = test.create("replacement");
+    assert(test.files->rename("replacement", "name", owner, true, next_transaction(test.volume)) == av::status::ok);
+    av::file_info info{};
+    assert(test.files->stat("name", owner, info) == av::status::ok && info.object_id == replacement);
+    assert(test.files->stat_id(old, info) == av::status::ok && !info.name[0]);
+    av::file_info listing[av::max_files]; u32 count = 0;
+    assert(test.files->list(owner, listing, av::max_files, count) == av::status::ok && count == 1);
+    u8 out[3]{}; u32 actual = 0;
+    assert(test.files->read(old, owner, 0, out, sizeof(out), actual) == av::status::ok && actual == 3);
+    assert(std::memcmp(out, bytes, 3) == 0);
+    assert(test.files->release(old, next_transaction(test.volume)) == av::status::ok);
+    assert(test.files->retained());
+    assert(test.files->write(old, owner, 1, bytes, 1, next_transaction(test.volume)) == av::status::ok);
+    assert(test.files->release(old, next_transaction(test.volume)) == av::status::ok);
+    assert(!test.files->retained() && test.files->stat_id(old, info) == av::status::not_found);
+    assert(test.files->release(old, next_transaction(test.volume)) == av::status::invalid);
+    assert(test.files->retain(replacement, owner, 6) == av::status::ok);
+    assert(test.files->unlink("name", owner, next_transaction(test.volume)) == av::status::ok);
+    assert(test.files->list(owner, nullptr, 0, count) == av::status::ok && count == 0);
+    test.device.crash();
+    assert(test.files->recover() == av::status::ok && !test.files->retained());
+    assert(test.files->stat_id(replacement, info) == av::status::not_found);
+    assert(test.create("name") > replacement);
+    std::puts("APPLICATION_FILES_OPEN_LIFETIME_PASS");
+}
+
+void orphan_close_failure() {
+    for (u32 boundary = 1; boundary <= 2; ++boundary) {
+        fixture test;
+        const u64 id = test.create("held");
+        assert(test.files->retain(id, owner, 4) == av::status::ok);
+        assert(test.files->unlink("held", owner, next_transaction(test.volume)) == av::status::ok);
+        test.device.fail_flush = test.device.flushes + boundary;
+        assert(test.files->release(id, next_transaction(test.volume)) ==
+            (boundary == 1 ? av::status::not_committed : av::status::outcome_unknown));
+        assert(test.files->retained());
+        test.device.crash();
+        assert(test.files->recover() == av::status::ok);
+        av::file_info info{};
+        assert(test.files->stat_id(id, info) == av::status::not_found && !test.files->retained());
+    }
+    std::puts("APPLICATION_FILES_ORPHAN_RECOVERY_PASS cuts=2");
+}
 }
 int main() {
     files_and_permissions(); bounded_admission(); atomic_publication(); invalid_catalog();
+    open_object_lifetime(); orphan_close_failure();
     std::puts("APPLICATION_FILES_HOST_PASS");
 }

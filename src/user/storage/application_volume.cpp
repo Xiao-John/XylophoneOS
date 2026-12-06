@@ -150,8 +150,13 @@ status volume::recover() {
         if (__builtin_memcmp(selected.volume_uuid, previous.volume_uuid, 16) ||
             selected.sequence - previous.sequence != 1 ||
             selected.transaction_id <= previous.transaction_id ||
-            selected.next_object_id < previous.next_object_id ||
-            selected.snapshot_block != previous.next_free_block) return status::corrupt;
+            selected.next_object_id < previous.next_object_id) return status::corrupt;
+        const u64 blocks = blocks_for(selected.snapshot_bytes);
+        const bool appended = selected.snapshot_block == previous.next_free_block;
+        const bool wrapped = selected.snapshot_block == 2 &&
+            blocks > io_.blocks - previous.next_free_block &&
+            selected.next_free_block <= previous.snapshot_block;
+        if (!appended && !wrapped) return status::corrupt;
     }
     // A valid committed header with corrupt/unreadable data is never silently
     // rolled back to an older root: that could discard an acknowledged commit.
@@ -205,12 +210,18 @@ status volume::commit(u64 expected_sequence, u64 transaction_id, u64 next_object
         next_object_id < current_.next_object_id) return status::conflict;
     if (current_.sequence == maximum) return status::exhausted;
     const u64 blocks = blocks_for(length);
-    if (blocks > io_.blocks - current_.next_free_block) return status::no_space;
+    u64 start = current_.next_free_block;
+    if (blocks > io_.blocks - start) {
+        // Reuse only data older than the current durable root. Its extent and
+        // header remain untouched until the replacement is fully flushed.
+        if (blocks > current_.snapshot_block - 2) return status::no_space;
+        start = 2;
+    }
     checkpoint next = current_;
     ++next.sequence;
-    next.snapshot_block = current_.next_free_block;
+    next.snapshot_block = start;
     next.snapshot_bytes = length;
-    next.next_free_block += blocks;
+    next.next_free_block = start + blocks;
     next.next_object_id = next_object_id;
     next.transaction_id = transaction_id;
     __builtin_memcpy(next.request_digest, request, sizeof(request));

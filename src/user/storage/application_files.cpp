@@ -54,7 +54,8 @@ bool file_store::live() const {
     return ready_ && backing_.current() && backing_.current()->sequence == sequence_;
 }
 i32 file_store::find_name(const catalog& state, const char* name) {
-    for (u32 i = 0; i < state.file_count; ++i) if (same_name(state.files[i].name, name)) return i;
+    for (u32 i = 0; i < state.file_count; ++i)
+        if (state.files[i].name[0] && same_name(state.files[i].name, name)) return i;
     return -1;
 }
 i32 file_store::find_id(const catalog& state, u64 id) {
@@ -79,7 +80,7 @@ u64 file_store::encode() {
     const u64 length = header_bytes + pending_.file_count * record_bytes + pending_.page_count * page_record_bytes;
     __builtin_memset(encoded_, 0, static_cast<usize>(length));
     __builtin_memcpy(encoded_, "XOSFILE1", 8);
-    write_le(encoded_ + 8, 1, 4);
+    write_le(encoded_ + 8, 2, 4);
     write_le(encoded_ + 12, pending_.file_count, 4);
     write_le(encoded_ + 16, pending_.page_count, 4);
     write_le(encoded_ + 20, pending_.owner.uid, 4);
@@ -110,7 +111,9 @@ u64 file_store::encode() {
 
 bool file_store::decode(u64 length, u64 next_object_id) {
     if (length < header_bytes || __builtin_memcmp(encoded_, "XOSFILE1", 8) ||
-        read_le(encoded_ + 8, 4) != 1 || !zero(encoded_ + 32, 32)) return false;
+        !zero(encoded_ + 32, 32)) return false;
+    const u64 version = read_le(encoded_ + 8, 4);
+    if (version != 1 && version != 2) return false;
     pending_ = {};
     pending_.file_count = static_cast<u32>(read_le(encoded_ + 12, 4));
     pending_.page_count = static_cast<u32>(read_le(encoded_ + 16, 4));
@@ -133,9 +136,11 @@ bool file_store::decode(u64 length, u64 next_object_id) {
         if (!file.object_id || file.object_id >= next_object_id || !file.content_generation ||
             (file.mode & ~0777u) || count > max_name_bytes || !zero(bytes + 40 + count, record_bytes - 40 - count)) return false;
         __builtin_memcpy(file.name, bytes + 40, static_cast<usize>(count));
-        if (!valid_name(file.name) || name_length(file.name) != count) return false;
+        if ((!count && version == 1) || (count && !valid_name(file.name)) ||
+            name_length(file.name) != count) return false;
         for (u32 previous = 0; previous < i; ++previous)
-            if (file.object_id == pending_.files[previous].object_id || same_name(file.name, pending_.files[previous].name)) return false;
+            if (file.object_id == pending_.files[previous].object_id ||
+                (count && same_name(file.name, pending_.files[previous].name))) return false;
     }
     for (u32 i = 0; i < pending_.page_count; ++i, offset += page_record_bytes) {
         auto& page = pending_.pages[i];
@@ -156,6 +161,7 @@ bool file_store::decode(u64 length, u64 next_object_id) {
 
 status file_store::recover() {
     ready_ = false;
+    for (auto& entry : references_) entry = {};
     status result = backing_.recover();
     if (result != status::ok) return result;
     u64 length = 0;
@@ -166,6 +172,18 @@ status file_store::recover() {
     current_ = pending_;
     sequence_ = backing_.current()->sequence;
     ready_ = true;
+    bool orphans = false;
+    for (u32 i = 0; i < pending_.file_count;) {
+        if (pending_.files[i].name[0]) { ++i; continue; }
+        erase_file(pending_, i);
+        orphans = true;
+    }
+    if (orphans) {
+        const auto root = *backing_.current();
+        if (root.transaction_id == maximum) { ready_ = false; return status::exhausted; }
+        result = publish(root.transaction_id + 1, root.next_object_id);
+        if (result != status::ok) { ready_ = false; return result; }
+    }
     return status::ok;
 }
 status file_store::publish(u64 transaction_id, u64 next_object_id) {
@@ -192,9 +210,11 @@ status file_store::list(principal who, file_info* output, u32 capacity, u32& cou
     count = 0;
     if (!live()) return status::recovery_required;
     if (!directory_access(who, 4)) return status::denied;
-    if (capacity < current_.file_count || (!output && current_.file_count)) return status::no_space;
-    for (u32 i = 0; i < current_.file_count; ++i) output[i] = current_.files[i];
-    count = current_.file_count;
+    u32 named = 0;
+    for (u32 i = 0; i < current_.file_count; ++i) if (current_.files[i].name[0]) ++named;
+    if (capacity < named || (!output && named)) return status::no_space;
+    for (u32 i = 0; i < current_.file_count; ++i)
+        if (current_.files[i].name[0]) output[count++] = current_.files[i];
     return status::ok;
 }
 status file_store::stat(const char* name, principal who, file_info& out) const {
@@ -205,6 +225,55 @@ status file_store::stat(const char* name, principal who, file_info& out) const {
     if (slot < 0) return status::not_found;
     out = current_.files[slot];
     return status::ok;
+}
+status file_store::stat_id(u64 id, file_info& out) const {
+    if (!live()) return status::recovery_required;
+    const i32 slot = find_id(current_, id);
+    if (slot < 0) return status::not_found;
+    out = current_.files[slot];
+    return status::ok;
+}
+u32 file_store::reference_count(u64 id) const {
+    for (const auto& entry : references_) if (entry.object_id == id) return entry.count;
+    return 0;
+}
+bool file_store::retained() const {
+    for (const auto& entry : references_) if (entry.count) return true;
+    return false;
+}
+status file_store::retain(u64 id, principal who, u32 rights) {
+    if (rights & ~6u) return status::invalid;
+    u32 slot = 0;
+    const status checked = check_file(id, who, rights, slot);
+    if (checked != status::ok) return checked;
+    for (auto& entry : references_) if (entry.object_id == id) {
+        if (entry.count == ~u32{0}) return status::exhausted;
+        ++entry.count;
+        return status::ok;
+    }
+    for (auto& entry : references_) if (!entry.count) {
+        entry = {id, 1};
+        return status::ok;
+    }
+    return status::no_space;
+}
+status file_store::release(u64 id, u64 transaction_id) {
+    if (!live()) return status::recovery_required;
+    for (auto& entry : references_) if (entry.object_id == id && entry.count) {
+        if (entry.count == 1) {
+            const i32 slot = find_id(current_, id);
+            if (slot < 0) return status::corrupt;
+            if (!current_.files[slot].name[0]) {
+                pending_ = current_;
+                erase_file(pending_, static_cast<u32>(slot));
+                const status result = publish(transaction_id, backing_.current()->next_object_id);
+                if (result != status::ok) return result;
+            }
+            entry = {};
+        } else --entry.count;
+        return status::ok;
+    }
+    return status::invalid;
 }
 status file_store::create(const char* name, principal who, u32 mode, u64 transaction_id, u64& object_id) {
     object_id = 0;
@@ -322,6 +391,10 @@ void file_store::erase_file(catalog& state, u32 slot) {
         state.pages[state.page_count] = {};
     }
 }
+void file_store::detach_file(catalog& state, u32 slot) {
+    if (reference_count(state.files[slot].object_id)) set_name(state.files[slot], "");
+    else erase_file(state, slot);
+}
 status file_store::rename(const char* before, const char* after, principal who, bool replace, u64 transaction_id) {
     if (!live()) return status::recovery_required;
     if (!valid_name(before) || !valid_name(after)) return status::invalid;
@@ -332,7 +405,7 @@ status file_store::rename(const char* before, const char* after, principal who, 
     if (target >= 0 && !replace) return status::exists;
     const u64 id = current_.files[source].object_id;
     pending_ = current_;
-    if (target >= 0) erase_file(pending_, static_cast<u32>(target));
+    if (target >= 0) detach_file(pending_, static_cast<u32>(target));
     set_name(pending_.files[find_id(pending_, id)], after);
     return publish(transaction_id, backing_.current()->next_object_id);
 }
@@ -343,7 +416,7 @@ status file_store::unlink(const char* name, principal who, u64 transaction_id) {
     const i32 slot = find_name(current_, name);
     if (slot < 0) return status::not_found;
     pending_ = current_;
-    erase_file(pending_, static_cast<u32>(slot));
+    detach_file(pending_, static_cast<u32>(slot));
     return publish(transaction_id, backing_.current()->next_object_id);
 }
 }

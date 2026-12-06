@@ -24,6 +24,13 @@ void* send_request(void* opaque) {
     return nullptr;
 }
 struct cancellation_context { mw::context* wait; u64 id; i64 result = -1; };
+struct notification_context { u64 signal; i64 result = -1; };
+void* signal_notification(void* opaque) {
+    auto& input = *static_cast<notification_context*>(opaque);
+    input.result = sdk::syscall(sys_sleep_until, clock_now() + 1000000);
+    if (!input.result) input.result = ipc_v1::notification_signal(input.signal);
+    return nullptr;
+}
 void* cancel_wait(void* opaque) {
     auto& input = *static_cast<cancellation_context*>(opaque);
     input.result = sdk::syscall(sys_sleep_until, clock_now() + 1000000);
@@ -62,6 +69,30 @@ int main() {
     answer = wait.wait(id, events, mw::max_sources);
     REQUIRE(answer.state == mw::outcome::ready && answer.count == 1 &&
             events[0].registration == timer_id && events[0].kind == mw::event_kind::timer);
+    u64 note = 0, signal = 0, note_id = 0;
+    REQUIRE(ipc_v1::notification_create(ipc_v1_notification_right_all, note) == 0);
+    REQUIRE(ipc_v1::notification_delegate(note, sdk::pid(), 5,
+            static_cast<u32>(ipc_v1_notification_right::signal), signal) == 0);
+    REQUIRE(wait.add_notification(note, note_id) == 0);
+    notification_context notification{signal};
+    REQUIRE(wait.start(clock_now() + 1000000000, id) == 0);
+    REQUIRE(pthread_create(&worker, nullptr, signal_notification, &notification) == 0);
+    answer = wait.wait(id, events, mw::max_sources);
+    REQUIRE(answer.state == mw::outcome::ready && answer.count == 1 &&
+            events[0].registration == note_id && events[0].kind == mw::event_kind::notification && events[0].value == 5);
+    REQUIRE(pthread_join(worker, nullptr) == 0 && notification.result == 0);
+    REQUIRE(wait.remove(timer_id) == 0 && wait.add_timer(0, timer_id) == 0);
+    REQUIRE(ipc_v1::notification_signal(signal) == 0 && wait.start(mw::immediate, id) == 0);
+    answer = wait.wait(id, events, 1);
+    REQUIRE(answer.state == mw::outcome::output_full && answer.required == 2 && !answer.count);
+    REQUIRE(wait.start(mw::immediate, id) == 0);
+    answer = wait.wait(id, events, mw::max_sources);
+    REQUIRE(answer.state == mw::outcome::ready && answer.count == 2);
+    bool badge_delivered = false;
+    for (u32 index = 0; index < answer.count; ++index)
+        badge_delivered = badge_delivered || (events[index].registration == note_id &&
+            events[index].kind == mw::event_kind::notification && events[index].value == 5);
+    REQUIRE(badge_delivered && wait.remove(note_id) == 0 && ipc_v1::notification_close(note) == 0);
     REQUIRE(wait.start(mw::infinite, id) == 0);
     cancellation_context cancellation{&wait, id};
     REQUIRE(pthread_create(&worker, nullptr, cancel_wait, &cancellation) == 0);
@@ -69,6 +100,6 @@ int main() {
     REQUIRE(answer.state == mw::outcome::cancelled && answer.count == 0);
     REQUIRE(pthread_join(worker, nullptr) == 0 && cancellation.result == 0);
     REQUIRE(wait.close() == 0 && ipc_v1::endpoint_close(endpoint) == 0);
-    puts("PASS F25 native mixed wait: IPC receive preserved, absolute timer, blocked cancellation");
+    puts("PASS F25 native mixed wait: IPC receive, timer, retained notification, blocked cancellation");
     return 0;
 }

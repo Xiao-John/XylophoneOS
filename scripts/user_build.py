@@ -12,6 +12,7 @@ from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
 from observation_manifest import observation_manifest_entry
 from interactium_manifest import interactium_manifest_entry
 from device_manifest import device_manifest_entry
+from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance, digest
 from lwip_service_build import build as build_lwip_service
 
@@ -137,10 +138,10 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     private_storage_flags += provisioning_flags
     if application_volume_blocks and (files_private_storage_probe or files_slot_broker):
         raise ValueError("application volume cannot overlap the private-slot profile")
-    private_storage_flags += (f"-DXOS_APPLICATION_VOLUME_START={application_volume_start}ull",
-                              f"-DXOS_APPLICATION_VOLUME_BLOCKS={application_volume_blocks}ull")
     if virtio_block_instance and nvme_block_instance:
         raise ValueError("select only one sealed Files storage backend")
+    private_storage_flags += (f"-DXOS_APPLICATION_VOLUME_START={application_volume_start}ull",
+                              f"-DXOS_APPLICATION_VOLUME_BLOCKS={application_volume_blocks}ull")
     private_storage_flags += (f"-DXOS_BLOCK_VIRTIO_INSTANCE={virtio_block_instance}u",
                               f"-DXOS_BLOCK_NVME_INSTANCE={nvme_block_instance}u")
     fatfs_objects = [compile_fatfs(root / "src/third_party/fatfs/ff.c"),
@@ -215,7 +216,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         captured = capture.archive(built_archive)
         copied = copy_archive_provenance(captured, build, built_archive, sdk)
         archive_manifests[copied.relative_to(sdk).as_posix()] = digest(copied.read_bytes())
-    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal", "terminal_app_probe", "audio_service", "audio_tone", "net_service", "file_page_cache")
+    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal", "terminal_app_probe", "audio_service", "audio_tone", "pcm_service", "pcm_probe", "net_service", "file_page_cache")
     if files_private_client_probe:
         names += ("p2_store_probe",)
     if pumpkin_daemon_probe:
@@ -292,6 +293,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 extra_flags += ("-DXOS_FILES_PRIVATE_LAUNCH_LEASE=1",)
         if name in ("pumpkin_durable", "p2_auth_probe", "p2_anchor_proxy", "pumpkin_holder", "p2_sealed"):
             extra_flags += ("-Os", *durable_flags)
+        if name in ("pcm_service", "pcm_probe"):
+            extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")
         if name == "net_service":
             extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")
             if net_configuration["enabled"]:
@@ -324,7 +327,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                                      ("anchored_files_store.cpp", "snapshot_publication.cpp", "generation_guest.cpp"))
         run([tool("g++"), *X86_FLAGS, "-nostdlib", "-static", "-no-pie",
              "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
-             *(["-Wl,--gc-sections"] if name in ("libc_hello", "net_service") or durable_link or proxy_secrets else []),
+             *(["-Wl,--gc-sections"] if name in ("libc_hello", "net_service", "pcm_service", "pcm_probe") or durable_link or proxy_secrets else []),
              "-T", str(sdk / "user.ld"), str(sdk / ("crt0_posix.o" if name in ("runtime_probe", "cpp_runtime_probe", "tls_exit_probe") else "crt0_libc.o" if name in libc_programs else "crt0.o")), main,
              *([str(loader_archive)] if name in ("supervisor", "xos_diag", "files") else []), *fault_objects,
              *([str(core_archive), str(loader_archive)] if name in ("threading_core_probe", "gfxdemo", "terminal") else []),
@@ -332,6 +335,9 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                if name in ("terminal", "p2_anchor_proxy") else []),
              *([compile_source(root / "src/user/drivers/virtio_net.cpp")] if name == "net_service" else []),
              *(net_objects if name == "net_service" else []),
+             *([compile_source(root / "src/user" / source) for source in
+                ("drivers/virtio_sound.cpp", "drivers/virtio_sound_native.cpp", "audio/pcm_core.cpp")]
+               if name == "pcm_service" else []),
                      *([compile_source(root / "src/user/drivers/pc_speaker.cpp")] if name == "audio_tone" else []),
              *([file_ui_object, terminal_control_object, shell_terminal_object] if name == "supervisor" else []),
              *([str(loader_archive)] if name == "supervisor" else []),
@@ -440,6 +446,11 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         "display_extensions": {"version": 1, "syscalls": [65, 66], "pixel_format": "XRGB8888", "surface_count": 1},
         "interactium": interactium_manifest_entry(),
         "vm_extensions": {"version": 1, "syscall": 67, "status": "implemented_unqualified"},
+        "execution_domain": {"version": 1, "syscall": 128, "profile": 1,
+                             "request_bytes": 96, "information_bytes": 64, "event_bytes": 128,
+                             "bindings_system": 16, "bindings_per_broker": 8,
+                             "copy_limit": 4096, "request_copy_limit": 65536,
+                             "timeout_limit_ns": 30000000000, "guest_qualification": "not_run"},
         "process_budget": {"version": 1, "syscall": 87, "set_mode": 4, "query_mode": 5,
                            "config_bytes": 64, "snapshot_bytes": 192,
                            "dimensions": ["processes", "pages", "threads", "ipc_objects", "names", "pipes"],
@@ -456,6 +467,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         "ipc_endpoint": ipc_endpoint_manifest_entry(),
         "observation": observation_manifest_entry(),
         "device_authorization": device_manifest_entry(),
+        "pcm_output": pcm_manifest_entry(),
         "network_service": net_configuration,
         "diagnostic_extensions": {"fault_bundle_format": 1, "loader_receipt": "sha256-held-instance",
                                   "diagnostic_shell_command": "diag"},

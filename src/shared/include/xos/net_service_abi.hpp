@@ -5,9 +5,11 @@
 namespace xos::net2 {
 inline constexpr char service_name[] = "net2";
 inline constexpr u32 version = 2, header_bytes = 64, payload_bytes = 1024;
-inline constexpr u32 client_sessions = 8, session_limit = 9, connection_limit = 8;
+inline constexpr u32 client_sessions = 12, session_limit = 13, connection_limit = 24;
 // Old v2 clients reject configuration snapshots with more than four tickets.
 inline constexpr u32 dns_ticket_capacity = 4;
+// Each inherited process-budget domain shares these service-owned ceilings.
+inline constexpr u32 sessions_per_domain = 4, connections_per_domain = 8, dns_tickets_per_domain = 2;
 inline constexpr u32 connections_per_session = 2, tcp_receive_bytes = 8192, udp_queue_limit = 4;
 inline constexpr u64 max_request_ns = 30'000'000'000ull, idle_ns = 60'000'000'000ull;
 inline constexpr u64 reply_timeout_ns = 500'000'000ull;
@@ -23,7 +25,7 @@ enum class operation : u32 {
     information = 1, open = 2, status = 3, send = 4, receive = 5,
     close = 6, cancel = 7, revoke_peer = 8, stop = 9,
     configuration = 10, configure = 11, resolve_start = 12, resolve_result = 13, resolve_cancel = 14,
-    capabilities = 15, readiness = 16, shutdown_write = 17, lease_status = 18, readiness_bind = 19, shutdown_read = 20
+    capabilities = 15, readiness = 16, shutdown_write = 17, lease_status = 18, readiness_bind = 19, shutdown_read = 20, open_endpoint = 21, link_status = 22
 };
 inline constexpr i64 invalid = -201, denied = -202, resources = -203, would_block = -204;
 inline constexpr i64 timeout = -205, closed = -206, io = -207, unsupported = -208;
@@ -56,6 +58,18 @@ inline constexpr u32 socket_extension_revision = 1;
 inline constexpr u32 capability_readiness = 1, capability_shutdown_write = 2;
 inline constexpr u32 socket_extension_revision_2 = 2, capabilities_extended = 1;
 inline constexpr u32 capability_readiness_page = 4, capability_shutdown_read = 8;
+inline constexpr u32 socket_extension_revision_3 = 3, capabilities_addresses = 2, capability_open_endpoint = 16;
+inline constexpr u32 link_revision = 1;
+enum class link_state : u32 { down = 0, probing = 1, ready = 2, conflict = 3 };
+struct link_snapshot { u32 revision; link_state state; u64 epoch, changed_at; u32 conflicts, reserved; };
+static_assert(sizeof(link_snapshot) == 32);
+inline constexpr u32 endpoint_revision = 1;
+enum class address_family : u16 { ipv4 = 4, ipv6 = 6 };
+// Address bytes are network order; port is a host-order integer like v2 open.
+struct endpoint { u32 revision; address_family family; u16 port; u8 address[16]; };
+static_assert(sizeof(endpoint) == 24 && __builtin_offsetof(endpoint, address) == 8);
+inline constexpr u8 static_ipv6[16] = {0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x15};
+inline constexpr u8 permitted_ipv6[16] = {0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
 inline constexpr u32 readiness_page_revision = 1, readiness_page_bytes = 4096;
 inline constexpr u32 ready_read = 1, ready_write = 2, ready_eof = 4, ready_error = 8;
 inline constexpr u32 ready_write_closed = 16, ready_connecting = 32;

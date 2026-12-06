@@ -14,6 +14,7 @@
 #include <xos/format.hpp>
 #include <xos/syscall.hpp>
 #include "core/thread_lifecycle.hpp"
+#include "core/execution_domain.hpp"
 #include "core/object_table.hpp"
 #include "core/anonymous_reservations.hpp"
 #include "core/stream_lease.hpp"
@@ -134,6 +135,12 @@ bool budget_admit(process_record&, std::initializer_list<u64>) { return budget_a
 bool pinned_range(process_record*, u64, u64) { return false; }
 bool has_pager_role(const process_record&) { return false; } // Fault delivery is outside this capacity fixture.
 void ready_with(thread_record&, i64) { std::abort(); }
+// No execution bindings are created by this capacity/retirement fixture.
+void domain_release(process_record* task) {
+    assert(task && (!task->cr3 || host_reclaim_ready));
+    assert(!domains.target(task->pid) && !domains.actor(task->pid));
+}
+[[maybe_unused]] void domain_expire() { std::abort(); }
 void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}
 void quarantine_com1(process_record*) {}

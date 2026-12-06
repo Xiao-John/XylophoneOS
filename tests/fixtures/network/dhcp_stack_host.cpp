@@ -115,7 +115,7 @@ struct peer {
 };
 struct environment {
     peer wire;lwip_stack stack;service_core core;u32 publications=0;
-    udp_pcb* blockers[12]{};
+    udp_pcb* blockers[MEMP_NUM_UDP_PCB]{};
     environment(bool initially_blocked=false, bool udp_pressure=false, bool initially_down=false) {
         wire.blocked=initially_blocked;
         wire.link_up=!initially_down;

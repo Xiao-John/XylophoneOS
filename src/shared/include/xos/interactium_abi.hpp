@@ -10,6 +10,8 @@ namespace xos::interactium {
 inline constexpr u32 protocol_version = 1;
 inline constexpr u32 max_windows_per_session = 8;
 inline constexpr u32 max_dirty_rects = 16;
+inline constexpr u32 capability_shared_tiles = 1u << 0;
+inline constexpr u32 shared_buffer_bytes = 65536;
 
 enum class message_type : u32 {
     hello = 1,
@@ -26,6 +28,9 @@ enum class message_type : u32 {
     close_request = 12,
     disconnect = 13,
     ack = 14,
+    acquire_shared_buffer = 15,
+    write_shared_tile = 16,
+    release_shared_buffer = 17,
 };
 
 enum class window_role : u32 { normal = 0, overlay = 1 };
@@ -109,6 +114,17 @@ struct tile_payload {
     u32 reserved;
 };
 
+// Explicitly negotiated upload storage. The service creates and owns this
+// revocable grant; the authenticated client receives only read/write mapping.
+// It is valid only for this connected session and is never a client pointer.
+struct shared_buffer_payload { u64 grant_handle; u32 bytes; u32 reserved; };
+struct shared_tile_payload {
+    tile_payload tile;
+    u64 buffer_token;
+    u32 buffer_offset;
+    u32 reserved;
+};
+
 struct commit_payload {
     u64 frame_serial;
     u32 dirty_rect_count;
@@ -137,6 +153,7 @@ static_assert(sizeof(wire_header) == 48);
 static_assert(sizeof(hello_payload) == 16 && sizeof(hello_reply_payload) == 32);
 static_assert(sizeof(create_window_payload) == 28 && sizeof(configure_payload) == 32);
 static_assert(sizeof(frame_payload) == 32 && sizeof(tile_payload) == 40);
+static_assert(sizeof(shared_buffer_payload) == 16 && sizeof(shared_tile_payload) == 56);
 static_assert(sizeof(commit_payload) == 16 && sizeof(dirty_rect) == 16);
 static_assert(sizeof(input_payload) == 48 && sizeof(close_payload) == 8);
 static_assert(sizeof(status_payload) == 8);

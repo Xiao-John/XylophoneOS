@@ -18,6 +18,9 @@ namespace service = xos::user::application_files;
 constexpr u64 app_first = XOS_APPLICATION_VOLUME_START, app_blocks = XOS_APPLICATION_VOLUME_BLOCKS;
 std::vector<u8> volatile_bytes(app_blocks * 4096), durable_bytes(app_blocks * 4096);
 unsigned reads, writes, flushes, calls, assertions;
+unsigned information_queries, quiesces, reopens;
+i64 quiesce_result, reopen_result;
+bool backend_available = true, backend_failed;
 u32 caller;
 unsigned lock_depth;
 bool fail_flush;
@@ -46,6 +49,50 @@ af::result raw_call(af::request inner) {
     file::client transport; af::response output{};
     if (transport.application_exchange(inner, output)) return af::result::transport_error;
     return static_cast<af::result>(output.result_code);
+}
+std::array<unsigned, 6> io_counts() {
+    return {reads, writes, flushes, information_queries, quiesces, reopens};
+}
+}
+
+namespace xos::user::block_backend {
+block_observation::snapshot observe() {
+    block_observation::snapshot out{};
+    out.backend = block_observation::backend_virtio;
+    out.flags = backend_failed ? block_observation::failed : block_observation::ready;
+    return out;
+}
+i64 info(u64& sectors) {
+    ++information_queries;
+    return backend_available ? sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors)) : block_error_no_device;
+}
+i64 query_geometry(geometry& out) {
+    out = {};
+    u64 sectors = 0;
+    const i64 result = info(sectors);
+    if (!result) out = {sectors, sector_bytes};
+    return result;
+}
+i64 read(u64 sector, void* data, u32 count) {
+    return backend_available ? sdk::syscall(sys_block_read, sector, reinterpret_cast<u64>(data), count) : block_error_no_device;
+}
+i64 write(u64 sector, const void* data, u32 count) {
+    return backend_available ? sdk::syscall(sys_block_write, sector, reinterpret_cast<u64>(data), count) : block_error_no_device;
+}
+i64 sync() { return backend_available ? sdk::syscall(sys_block_sync) : block_error_no_device; }
+bool read_only() { return false; }
+i64 quiesce() {
+    ++quiesces;
+    check(!application_files::native_ready(), "application owner invalidated before device reset");
+    backend_available = false;
+    return quiesce_result;
+}
+i64 reopen(geometry& out) {
+    ++reopens;
+    out = {(app_first + app_blocks) * 8, 512};
+    backend_available = !reopen_result;
+    if (backend_available) backend_failed = false;
+    return reopen_result;
 }
 }
 
@@ -101,7 +148,16 @@ extern "C" xos::i64 xos_file_session_exchange_until(const xos::file::request* in
     return xos_file_session_exchange(input, output);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    check(argc == 2, "recovery fixture image argument");
+    FILE* image = std::fopen(argv[1], "rb");
+    check(image != nullptr, "recovery image opened");
+    std::fseek(image, 0, SEEK_END);
+    original.resize(static_cast<size_t>(std::ftell(image)));
+    std::rewind(image);
+    check(std::fread(original.data(), 1, original.size(), image) == original.size(), "read recovery image");
+    std::fclose(image);
+    media = original;
     auto backing = std::make_unique<av::volume>(av::block_io{nullptr, app_blocks, raw_read, raw_write, raw_flush});
     const u8 uuid[16]{1, 2, 3, 4};
     check(backing->format(uuid) == av::status::ok, "format fixture through production core");
@@ -229,6 +285,53 @@ int main() {
     volatile_bytes = durable_bytes;
     check(client->mount() == af::result::ok && client->stat("renamed", info) == af::result::ok &&
           info.object_id == replacement, "explicit recovery restores durable namespace");
+
+    check(client->open("renamed", af::access_read, opened, info) == af::result::ok &&
+          client->grant(102, af::authority_read) == af::result::ok, "retain application owner before block recovery");
+    const u32 prior_handle = opened;
+    const auto prior_identity = client->identity();
+    file::client administrator;
+    check(administrator.set_deadline(1000), "storage recovery retains original deadline");
+    const auto before_recovery = io_counts();
+    caller = 1;
+    check(administrator.recover_storage() == static_cast<i64>(file::status::access_denied) &&
+          io_counts() == before_recovery, "unauthorized reset does not invalidate or operate the application owner");
+    caller = 0;
+    file::request invalid_recovery = make_request(file::op::storage_recover);
+    check(call(sessions[0], invalid_recovery).status_code == static_cast<i32>(file::status::invalid) &&
+          io_counts() == before_recovery, "reset without explicit invalidation has no effects");
+    check(administrator.recover_storage() == static_cast<i64>(file::status::busy) &&
+          io_counts() == before_recovery && service::native_ready() &&
+          client->fstat(prior_handle, info) == af::result::ok,
+          "healthy application consumer prevents reset even while FAT is unmounted");
+
+    backend_failed = true;
+    quiesce_result = block_error_io;
+    check(administrator.recover_storage() == static_cast<i64>(file::status::io) &&
+          quiesces == 1 && !reopens && !service::native_ready() &&
+          client->state(sequence) == af::result::recovery_required,
+          "unproved reset invalidates the application owner and leaves it offline");
+    quiesce_result = 0;
+    reopen_result = block_error_no_device;
+    check(administrator.recover_storage() == static_cast<i64>(file::status::io) &&
+          quiesces == 2 && reopens == 1 && !service::native_ready() &&
+          client->state(sequence) == af::result::recovery_required,
+          "failed fresh admission never restores old application state");
+    reopen_result = 0;
+    check(administrator.recover_storage() == 0 && quiesces == 3 && reopens == 2 && mounted && !recovery_failed,
+          "fresh block admission and actual FatFs recovery succeed");
+    if (!service::native_ready())
+        check(client->mount() == af::result::ok, "explicit application remount after block recovery");
+    check(client->state(sequence) == af::result::ok &&
+          client->identity().mount_generation > prior_identity.mount_generation &&
+          !std::memcmp(client->identity().uuid, prior_identity.uuid, sizeof(prior_identity.uuid)) &&
+          client->fstat(prior_handle, info) == af::result::bad_handle,
+          "new recovery epoch preserves UUID and refuses every old application handle");
+    caller = 1;
+    check(client->state(sequence) == af::result::denied, "block recovery also retires old authority grants");
+    caller = 0;
+    check(client->open("renamed", af::access_read, opened, info) == af::result::ok && opened > prior_handle &&
+          client->close(opened) == af::result::ok, "fresh application open cannot reuse retired token");
     check(reads && writes && flushes && !lock_depth, "all native boundaries exercised and locks released");
-    std::printf("F26_APPLICATION_SERVICE_PASS checks=%u authority native_region sparse64 retained_replace recovery sdk\n", assertions);
+    std::printf("F26_APPLICATION_SERVICE_PASS checks=%u authority native_region sparse64 retained_replace recovery sdk storage_reset\n", assertions);
 }

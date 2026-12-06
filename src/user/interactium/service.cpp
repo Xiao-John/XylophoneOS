@@ -136,9 +136,28 @@ window_id service::create_window(session_token token, const create_window_payloa
     reset_window_state(id);
     if (surfaces_) {
         surface_buffer* slot = nullptr;
+        u32 free_surfaces = 0, owners_with_surfaces = 0;
+        bool owner_has_surface = false;
         for (u32 i = 0; i < surface_capacity; ++i) {
-            if (!surfaces_[i].id.valid()) { slot = &surfaces_[i]; break; }
+            if (!surfaces_[i].id.valid()) {
+                ++free_surfaces;
+                if (!slot) slot = &surfaces_[i];
+            }
         }
+        for (const auto& peer : sessions_) {
+            if (!peer.token.value) continue;
+            for (u32 i = 0; i < surface_capacity; ++i) {
+                const auto* drawable = manager_.get(surfaces_[i].id);
+                if (!drawable || drawable->owner != peer.owner) continue;
+                ++owners_with_surfaces;
+                owner_has_surface |= peer.owner == item->owner;
+                break;
+            }
+        }
+        // Keep a first drawable for every admitted/potential session. Only
+        // the remaining slots are borrowable; never evict an accepted window.
+        const u32 reserved = (max_sessions - owners_with_surfaces) * reserved_surfaces_per_session;
+        if (owner_has_surface && free_surfaces <= reserved) slot = nullptr;
         if (!slot) {
             (void)manager_.destroy(id, item->owner);
             count_pressure(surface_capacity_denials_);
@@ -223,10 +242,14 @@ bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
                            const dirty_rect* damage, u32 damage_count) {
     const auto* item = find(token);
     if (!item || !manager_.accept_frame(id, item->owner, frame_serial)) return false;
+    const auto* window = manager_.get(id);
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
         if (surfaces_[i].id == id)
-            for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pixels[p] = surfaces_[i].pending_pixels[p];
-    const auto* window = manager_.get(id);
+            for (u32 y = 0; y < window->height; ++y)
+                for (u32 x = 0; x < window->width; ++x) {
+                    const u32 p = y * surface_stride + x;
+                    surfaces_[i].pixels[p] = surfaces_[i].pending_pixels[p];
+                }
     if (window && window->visible) {
         if (damage_count == 0) invalidate(*window);
         else for (u32 i = 0; i < damage_count; ++i)
@@ -242,7 +265,11 @@ bool service::begin_frame(session_token token, window_id id) {
     if (!item || !window || window->owner != item->owner || !surfaces_) return false;
     for (u32 i = 0; i < surface_capacity; ++i) {
         if (surfaces_[i].id != id) continue;
-        for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pending_pixels[p] = surfaces_[i].pixels[p];
+        for (u32 y = 0; y < window->height; ++y)
+            for (u32 x = 0; x < window->width; ++x) {
+                const u32 p = y * surface_stride + x;
+                surfaces_[i].pending_pixels[p] = surfaces_[i].pixels[p];
+            }
         return true;
     }
     return false;
@@ -430,32 +457,63 @@ void service::record_loss(window_id target, u32 count) {
     pending_lost_[slot] = current > 0xffffffffu - count ? 0xffffffffu : current + count;
 }
 
-void service::evict_oldest() {
-    if (input_count_ == 0) return;
-    const queued_input evicted = inputs_[input_head_];
-    inputs_[input_head_] = {};
-    input_head_ = (input_head_ + 1) % display_event_capacity;
+service::queued_input service::remove_input(u32 offset) {
+    const queued_input removed = inputs_[(input_head_ + offset) % display_event_capacity];
+    for (u32 move = offset; move + 1 < input_count_; ++move) {
+        const u32 destination = (input_head_ + move) % display_event_capacity;
+        const u32 next = (input_head_ + move + 1) % display_event_capacity;
+        inputs_[destination] = inputs_[next];
+    }
+    inputs_[(input_head_ + input_count_ - 1) % display_event_capacity] = {};
     --input_count_;
-    if (!evicted.ready) return;
+    return removed;
+}
+
+bool service::evict_input(u64 owner) {
+    // A busy client replaces its own oldest event once it has its fair share.
+    // A newcomer below that share reclaims an entry from the largest borrower.
+    // Thus unused space is useful without allowing one app's burst to erase
+    // another app's reserved key/release events. The shared ring stays bounded.
+    u32 owner_count = 0, largest_count = 0;
+    u64 largest_owner = owner;
+    for (const auto& item : sessions_) {
+        if (item.token.value == 0) continue;
+        u32 count = 0;
+        for (u32 offset = 0; offset < input_count_; ++offset)
+            if (inputs_[(input_head_ + offset) % display_event_capacity].owner == item.owner) ++count;
+        if (item.owner == owner) owner_count = count;
+        if (count > largest_count) { largest_count = count; largest_owner = item.owner; }
+    }
+    const u64 victim_owner = owner_count >= input_session_reservation ? owner : largest_owner;
+    u32 offset = 0;
+    while (offset < input_count_ &&
+           inputs_[(input_head_ + offset) % display_event_capacity].owner != victim_owner) ++offset;
+    if (offset == input_count_) return false;
+    const queued_input evicted = remove_input(offset);
     // A dropped resync only means the report has to be regenerated; counting
     // it as a lost event would inflate the number the client eventually sees.
     const u32 carried = evicted.payload.lost;
     const u32 count = evicted.payload.kind == input_kind::resync ? carried : carried + 1;
     if (count != 0) record_loss(evicted.target, count);
+    return true;
 }
 
 bool service::put_input(window_id target, const input_payload& payload) {
+    const auto* window = manager_.get(target);
+    if (!window) return false;
     if (input_count_ == display_event_capacity) {
-        evict_oldest();
+        if (!evict_input(window->owner)) return false;
         count_pressure(input_queue_evictions_);
     }
     const u32 tail = (input_head_ + input_count_) % display_event_capacity;
-    inputs_[tail] = {target, payload, true};
+    inputs_[tail] = {target, payload, window->owner, true};
     ++input_count_;
     return true;
 }
 
 void service::purge_input(window_id target) {
+    const u32 slot = window_slot(target);
+    if (slot < window_table_capacity) pending_lost_[slot] = 0;
     if (!target.valid() || input_count_ == 0) return;
     u32 count = 0;
     for (u32 offset = 0; offset < input_count_; ++offset) {
@@ -534,15 +592,7 @@ bool service::take_input(session_token token, window_id target, input_payload& e
     for (u32 offset = 0; offset < input_count_; ++offset) {
         const u32 index = (input_head_ + offset) % display_event_capacity;
         if (!inputs_[index].ready || inputs_[index].target != target) continue;
-        event = inputs_[index].payload;
-        for (u32 move = offset; move + 1 < input_count_; ++move) {
-            const u32 destination = (input_head_ + move) % display_event_capacity;
-            const u32 next = (input_head_ + move + 1) % display_event_capacity;
-            inputs_[destination] = inputs_[next];
-        }
-        const u32 tail = (input_head_ + input_count_ - 1) % display_event_capacity;
-        inputs_[tail] = {};
-        --input_count_;
+        event = remove_input(offset).payload;
         return true;
     }
     return false;

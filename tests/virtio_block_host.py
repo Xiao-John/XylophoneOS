@@ -39,12 +39,13 @@ def main():
         # ASan/UBSan and cannot operate inside ptrace-based executor sandboxes.
         environment["ASAN_OPTIONS"] = environment.get("ASAN_OPTIONS", "") + ":detect_leaks=0"
     results = []
-    for arguments in ([], ["readonly"], ["missing"]):
+    for arguments in ([], ["readonly"], ["missing"], ["4k"], ["recover"]):
         run = subprocess.run([str(binary), *arguments], capture_output=True, text=True, env=environment)
         if run.returncode:
             raise SystemExit(run.stdout + run.stderr or f"fixture exited {run.returncode}")
         results.append(run)
     sources += ["src/user/drivers/virtio_block.hpp", "src/shared/include/xos/device_abi.hpp",
+                "src/user/drivers/block_observation.hpp",
                 "src/user/services/block_backend.hpp", "tests/virtio_block_host.py",
                 "src/third_party/fatfs/ffconf.h", "src/shared/include/xos/resource_capacity.h"]
     report = {"status": "passed", "sanitizers": args.sanitize, "guest": "not_run_by_this_runner",

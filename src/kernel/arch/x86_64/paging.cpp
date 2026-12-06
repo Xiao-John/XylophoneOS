@@ -3,6 +3,8 @@
 #include <xos/memory.hpp>
 #include "build_info.hpp"
 #include "../../core/cow_snapshot.hpp"
+#include "../../core/tlb_rendezvous.hpp"
+#include <xos/resource_capacity.h>
 #include "cow1_probe.hpp"
 #include <xos/platform.hpp>
 #include "direct_map.hpp"
@@ -21,6 +23,14 @@ constexpr u64 no_execute = 1ull << 63;
 constexpr u64 address_mask = 0x000ffffffffff000ull;
 arch::direct_map_tables ram_tables;
 bool ram_map_ready;
+// Every allocated user root has a non-reused identity, including building
+// images. Bootstrap is independently retained and never reclaimed here.
+constinit tlb::registry<XOS_PROCESS_CAPACITY> tlb_spaces;
+u64 bootstrap_address_space;
+
+void write_cr3(u64 space) {
+    __asm__ volatile("mov %0, %%cr3" : : "r"(space) : "memory");
+}
 
 u64 read_cr3() {
     u64 value;
@@ -173,6 +183,30 @@ memory_result map_pci_device_page(u64 virtual_address, u64 physical) {
 
 memory_result map_page(u64 virtual_address, u64 physical, page_permissions permissions) {
     return map_page_in(read_cr3(), virtual_address, physical, permissions);
+}
+
+memory_result unmap_pci_device_page(u64 virtual_address) {
+    if (virtual_address < 0x32000000ull || virtual_address >= 0x33000000ull ||
+        virtual_address % page_size) return memory_result::invalid;
+    const u64 space = read_cr3();
+    const memory_result result = unmap_page_in(space, virtual_address, nullptr);
+    if (result != memory_result::none) return result;
+    // Every process shares this kernel PD. Reclaim only an empty PCI leaf
+    // table, leaving boot mappings and other active observers untouched.
+    u64* pdpt = table(table(space)[0]);
+    u64* pd = table(pdpt[0]);
+    u64& entry = pd[index_of(virtual_address, 21)];
+    if ((entry & present) == 0 || (entry & (huge | user))) return memory_result::none;
+    u64* pt = table(entry);
+    for (u32 index = 0; index < 512; ++index)
+        if (pt[index] != 0) return memory_result::none;
+    const u64 physical = entry & address_mask;
+    entry = 0;
+    // Single-core, no PCID: invalidate active paging-structure caches before
+    // reuse; switching any other address space also reloads CR3.
+    flush_tlb();
+    if (release_page(physical) != memory_result::none) arch::halt();
+    return memory_result::none;
 }
 
 memory_result unmap_page(u64 virtual_address) {
@@ -748,6 +782,20 @@ memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
 
 extern "C" xos::u8 kernel_start[], data_start[];
 namespace xos::arch {
+bool activate_address_space(u64 address_space) {
+    if (!address_space || address_space % page_size || address_space >= max_managed_phys) return false;
+    // PCID is not enabled in this profile. A CR3 write flushes the old user
+    // context before the registry records departure and permits reclamation.
+    return tlb_spaces.switch_space(0, 1, address_space == bootstrap_address_space ? 0 : address_space,
+        [address_space]() { write_cr3(address_space); return true; }) == tlb::result::complete;
+}
+
+bool address_space_reclaim_ready(u64 address_space, u64 now, u64 deadline) {
+    if (!address_space || address_space == read_cr3()) return false;
+    tlb::snapshot pending{};
+    return tlb_spaces.begin(address_space, now, deadline, pending) == tlb::result::complete;
+}
+
 u64 create_address_space() {
     u64 pml4_physical = 0;
     u64 pdpt_physical = 0;
@@ -762,6 +810,7 @@ u64 create_address_space() {
         (void)release_page(pml4_physical);
         return 0;
     }
+    if (!bootstrap_address_space) bootstrap_address_space = read_cr3();
     u64* current_pml4 = table(read_cr3());
     const u64 pml4_entry = current_pml4[0];
     if ((pml4_entry & present) == 0 || (pml4_entry & huge) != 0) {
@@ -784,11 +833,25 @@ u64 create_address_space() {
     new_pml4[0] = pdpt_physical | present | writable | user;
     new_pdpt[0] = (kernel_pd_entry & address_mask) | present | writable;
     new_pdpt[1] = user_pd_physical | present | writable | user;
+    if (tlb_spaces.create(pml4_physical) != tlb::result::complete) {
+        (void)release_page(user_pd_physical);
+        (void)release_page(pdpt_physical);
+        (void)release_page(pml4_physical);
+        return 0;
+    }
     return pml4_physical;
 }
 
 u64 destroy_address_space(u64 address_space) {
     if (address_space == 0 || (address_space % page_size) != 0 || address_space >= max_managed_phys) { return 0; }
+    // Callers collecting a live process first use address_space_reclaim_ready
+    // and keep its owning process/CR3 on failure. Constructor/self-check roots
+    // have never run. Refuse an unexpected unsafe direct teardown rather than
+    // returning a success-shaped page count and losing the caller's reference.
+    tlb::snapshot retirement{};
+    if (address_space == read_cr3() ||
+        tlb_spaces.begin(address_space, 0, ~u64{0}, retirement) != tlb::result::complete ||
+        tlb_spaces.claim(retirement.request) != tlb::result::complete) halt();
     u64 freed = 0;
     u64* pml4 = table(address_space);
     for (u32 l4 = 0; l4 < 256; ++l4) {
@@ -818,6 +881,7 @@ u64 destroy_address_space(u64 address_space) {
         if (release_page(e4 & address_mask) == memory_result::none) ++freed;
     }
     if (release_page(address_space) == memory_result::none) ++freed;
+    if (tlb_spaces.finish(retirement.request) != tlb::result::complete) halt();
     return freed;
 }
 

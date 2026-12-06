@@ -4,10 +4,23 @@
 
 namespace xos {
 enum class thread_state : u32 { free, reserved, fresh, ready, running, blocked, dead };
-enum class thread_wait_kind : u32 { none, process, join, word, sleep, exit_barrier, pipe_read, pipe_write, display, channel_read, channel_write, channel_many, irq_event, ipc_receive, ipc_send, ipc_accept, ipc_v1_call, ipc_v1_receive, ipc_v1_notification, ipc_v1_wait_set, device_irq, file_fault };
+enum class thread_wait_kind : u32 { none, process, join, word, sleep, exit_barrier, pipe_read, pipe_write, display, channel_read, channel_write, channel_many, irq_event, ipc_receive, ipc_send, ipc_accept, ipc_v1_call, ipc_v1_receive, ipc_v1_notification, ipc_v1_wait_set, device_irq, file_fault, execution_domain };
+
+// Owner-local wait identity. Object lookup/lifetime and arm/finish/close must
+// be serialized by the scheduler; a remote queue does not supply that lock.
+struct thread_wait_state {
+    u64 generation = 0;
+    u32 owner_cpu = 0;
+    bool arm() {
+        if (generation == ~u64{0}) return false;
+        ++generation;
+        return true;
+    }
+};
 
 // No ISA state or kernel pointers in the shared lifecycle contract.
 struct thread_lifetime {
+    thread_wait_state scheduler_wait;
     u64 tid;
     thread_state state;
     thread_wait_kind wait_kind;

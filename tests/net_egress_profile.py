@@ -39,7 +39,10 @@ def main():
     change('prefix_out_of_range', ['egress', 0, 'cidr'], '192.0.2.0/33')
     change('missing_prefix', ['egress', 0, 'cidr'], '192.0.2.1')
     change('noncanonical_prefix', ['egress', 0, 'cidr'], '192.0.2.0/255.255.255.0')
-    change('ipv6', ['egress', 0, 'cidr'], '2001:db8::/32')
+    change('ipv6', ['egress', 0, 'cidr'], '2001:db8::/32', True)
+    change('ipv6_host_bits', ['egress', 0, 'cidr'], 'fd00:2::2/64')
+    change('ipv6_noncanonical', ['egress', 0, 'cidr'], 'FD00:2::/64')
+    change('ipv6_scope', ['egress', 0, 'cidr'], 'fe80::%eth0/64')
     change('cidr_type', ['egress', 0, 'cidr'], 24)
     change('protocol', ['egress', 0, 'protocol'], 'icmp')
     change('protocol_type', ['egress', 0, 'protocol'], True)
@@ -73,11 +76,14 @@ def main():
                 if value['source_sha256'] != hashlib.sha256(text.encode()).hexdigest():
                     raise AssertionError('profile source identity differs')
             results.append(name)
-        write_egress_header(base['egress'], directory)
+        write_egress_header(base['egress'] + [{'cidr': 'fd00:2::2/128', 'protocol': 'udp', 'ports': [9000, 9000]}], directory)
         source = directory / 'check.cpp'
         source.write_text('#include "egress_policy.hpp"\n#include "xos_net_egress_profile.hpp"\n'
                           'using namespace xos::user::network;\n'
-                          'static_assert(installed_egress_policy.count == 1);\n'
+                          'static_assert(installed_egress_policy.count == 1 && installed_egress_policy.ipv6_count == 1);\n'
+                          'constexpr xos::net2::endpoint peer{1, xos::net2::address_family::ipv6, 9000, {0xfd,0,0,2,0,0,0,0,0,0,0,0,0,0,0,2}};\n'
+                          'static_assert(egress_permitted(installed_egress_policy, peer, xos::net2::protocol::udp));\n'
+                          'static_assert(!egress_permitted(installed_egress_policy, peer, xos::net2::protocol::tcp));\n'
                           'static_assert(egress_permitted(installed_egress_policy, 0xc0000207, xos::net2::protocol::udp, 41001));\n'
                           'static_assert(!egress_permitted(installed_egress_policy, 0xc0000207, xos::net2::protocol::tcp, 41001));\n'
                           'static_assert(!egress_permitted(installed_egress_policy, 0xc0000207, xos::net2::protocol::udp, 41002));\n')

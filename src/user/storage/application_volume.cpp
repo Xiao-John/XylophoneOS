@@ -32,15 +32,19 @@ u64 blocks_for(u64 length) { return length / block_bytes + (length % block_bytes
 u32 slot_for(u64 sequence) { return static_cast<u32>((sequence - 1) & 1); }
 
 void request_hash(const checkpoint& previous, u64 expected, u64 transaction,
-                  u64 next_object, const u8* data, u64 length, u8 (&output)[32]) {
-    u8 fields[32]{};
+                  u64 next_object, const u8* data, u64 length, u64 data_block,
+                  u64 data_blocks, u8 (&output)[32]) {
+    u8 fields[48]{};
     write_le(fields, expected, 8);
     write_le(fields + 8, transaction, 8);
     write_le(fields + 16, next_object, 8);
     write_le(fields + 24, length, 8);
+    write_le(fields + 32, data_block, 8);
+    write_le(fields + 40, data_blocks, 8);
     sha256 hash;
+    if (data_blocks) hash.update("XOSDAT02", 8);
     hash.update(previous.volume_uuid, sizeof(previous.volume_uuid));
-    hash.update(fields, sizeof(fields));
+    hash.update(fields, data_blocks ? sizeof(fields) : 32);
     hash.update(data, static_cast<usize>(length));
     hash.finish(output);
 }
@@ -53,7 +57,7 @@ bool volume::usable() const {
 void volume::encode(const checkpoint& entry) {
     __builtin_memset(buffer_, 0, sizeof(buffer_));
     __builtin_memcpy(buffer_, "XOSAPP01", 8);
-    write_le(buffer_ + 8, 1, 4);
+    write_le(buffer_ + 8, entry.data_blocks ? 2 : 1, 4);
     write_le(buffer_ + 12, block_bytes, 4);
     __builtin_memcpy(buffer_ + 16, entry.volume_uuid, 16);
     write_le(buffer_ + 32, entry.sequence, 8);
@@ -65,15 +69,18 @@ void volume::encode(const checkpoint& entry) {
     write_le(buffer_ + 80, entry.transaction_id, 8);
     __builtin_memcpy(buffer_ + 88, entry.request_digest, 32);
     __builtin_memcpy(buffer_ + 120, entry.snapshot_digest, 32);
+    write_le(buffer_ + 152, entry.data_block, 8);
+    write_le(buffer_ + 160, entry.data_blocks, 8);
     u8 checksum[32];
     digest(buffer_, checksum_offset, checksum);
     __builtin_memcpy(buffer_ + checksum_offset, checksum, sizeof(checksum));
 }
 
 bool volume::decode(u32 slot, checkpoint& entry) const {
-    if (__builtin_memcmp(buffer_, "XOSAPP01", 8) || read_le(buffer_ + 8, 4) != 1 ||
+    const u64 version = read_le(buffer_ + 8, 4);
+    if (__builtin_memcmp(buffer_, "XOSAPP01", 8) || (version != 1 && version != 2) ||
         read_le(buffer_ + 12, 4) != block_bytes || all_zero(buffer_ + 16, 16) ||
-        !all_zero(buffer_ + 152, checksum_offset - 152)) return false;
+        !all_zero(buffer_ + (version == 1 ? 152 : 168), checksum_offset - (version == 1 ? 152 : 168))) return false;
     u8 checksum[32];
     digest(buffer_, checksum_offset, checksum);
     if (__builtin_memcmp(checksum, buffer_ + checksum_offset, sizeof(checksum))) return false;
@@ -87,14 +94,20 @@ bool volume::decode(u32 slot, checkpoint& entry) const {
     entry.transaction_id = read_le(buffer_ + 80, 8);
     __builtin_memcpy(entry.request_digest, buffer_ + 88, 32);
     __builtin_memcpy(entry.snapshot_digest, buffer_ + 120, 32);
+    entry.data_block = version == 2 ? read_le(buffer_ + 152, 8) : 0;
+    entry.data_blocks = version == 2 ? read_le(buffer_ + 160, 8) : 0;
+    if (version == 2 && (entry.data_block != data_region_begin || !entry.data_blocks ||
+        entry.data_blocks > max_data_blocks || entry.data_block >= io_.blocks ||
+        entry.data_blocks > io_.blocks - entry.data_block)) return false;
+    const u64 metadata_end = entry.data_blocks ? entry.data_block : io_.blocks;
     if (!entry.sequence || slot_for(entry.sequence) != slot ||
         entry.volume_blocks != io_.blocks || !entry.next_object_id ||
         entry.snapshot_bytes > max_snapshot_bytes || entry.snapshot_block < 2 ||
-        entry.snapshot_block > io_.blocks ||
-        blocks_for(entry.snapshot_bytes) > io_.blocks - entry.snapshot_block ||
+        entry.snapshot_block > metadata_end ||
+        blocks_for(entry.snapshot_bytes) > metadata_end - entry.snapshot_block ||
         entry.next_free_block != entry.snapshot_block + blocks_for(entry.snapshot_bytes)) return false;
     if (entry.sequence == 1) {
-        return entry.transaction_id == 0 && entry.next_object_id == 1 &&
+        return version == 1 && entry.transaction_id == 0 && entry.next_object_id == 1 &&
                entry.snapshot_block == 2 && entry.snapshot_bytes == 0 &&
                all_zero(entry.request_digest, 32);
     }
@@ -151,10 +164,17 @@ status volume::recover() {
             selected.sequence - previous.sequence != 1 ||
             selected.transaction_id <= previous.transaction_id ||
             selected.next_object_id < previous.next_object_id) return status::corrupt;
+        const bool same_geometry = selected.data_block == previous.data_block &&
+            selected.data_blocks == previous.data_blocks;
+        const bool first_data_root = !previous.data_blocks && previous.sequence == 1 &&
+            !previous.snapshot_bytes && selected.data_blocks;
+        if (!same_geometry && !first_data_root) return status::corrupt;
+        const u64 metadata_end = selected.data_blocks ? selected.data_block : io_.blocks;
         const u64 blocks = blocks_for(selected.snapshot_bytes);
         const bool appended = selected.snapshot_block == previous.next_free_block;
         const bool wrapped = selected.snapshot_block == 2 &&
-            blocks > io_.blocks - previous.next_free_block &&
+            previous.next_free_block <= metadata_end &&
+            blocks > metadata_end - previous.next_free_block &&
             selected.next_free_block <= previous.snapshot_block;
         if (!appended && !wrapped) return status::corrupt;
     }
@@ -197,11 +217,34 @@ status volume::format(const u8 (&uuid)[16]) {
 
 status volume::commit(u64 expected_sequence, u64 transaction_id, u64 next_object_id,
                       const u8* snapshot, u64 length) {
+    return commit_root(expected_sequence, transaction_id, next_object_id, snapshot, length,
+                       current_.data_block, current_.data_blocks);
+}
+
+u32 volume::data_capacity() const {
+    if (current_.data_blocks) return static_cast<u32>(current_.data_blocks);
+    if (io_.blocks <= data_region_begin) return 0;
+    const u64 count = io_.blocks - data_region_begin;
+    return static_cast<u32>(count < max_data_blocks ? count : max_data_blocks);
+}
+
+status volume::commit_data_root(u64 expected, u64 transaction, u64 next_object,
+                                const u8* snapshot, u64 length) {
+    if (!ready_) return status::recovery_required;
+    if (!current_.data_blocks && (current_.sequence != 1 || current_.snapshot_bytes)) return status::conflict;
+    const u32 blocks = data_capacity();
+    if (!blocks) return status::no_space;
+    return commit_root(expected, transaction, next_object, snapshot, length, data_region_begin, blocks);
+}
+
+status volume::commit_root(u64 expected_sequence, u64 transaction_id, u64 next_object_id,
+                           const u8* snapshot, u64 length, u64 data_block, u64 data_blocks) {
     if (!ready_) return status::recovery_required;
     if ((!snapshot && length) || length > max_snapshot_bytes || !transaction_id ||
         !next_object_id) return status::invalid;
     u8 request[32];
-    request_hash(current_, expected_sequence, transaction_id, next_object_id, snapshot, length, request);
+    request_hash(current_, expected_sequence, transaction_id, next_object_id, snapshot, length,
+                 data_block, data_blocks, request);
     if (transaction_id == current_.transaction_id) {
         return __builtin_memcmp(request, current_.request_digest, sizeof(request))
             ? status::conflict : status::ok;
@@ -210,14 +253,17 @@ status volume::commit(u64 expected_sequence, u64 transaction_id, u64 next_object
         next_object_id < current_.next_object_id) return status::conflict;
     if (current_.sequence == maximum) return status::exhausted;
     const u64 blocks = blocks_for(length);
+    const u64 metadata_end = data_blocks ? data_block : io_.blocks;
     u64 start = current_.next_free_block;
-    if (blocks > io_.blocks - start) {
+    if (start > metadata_end) return status::conflict;
+    if (blocks > metadata_end - start) {
         // Reuse only data older than the current durable root. Its extent and
         // header remain untouched until the replacement is fully flushed.
         if (blocks > current_.snapshot_block - 2) return status::no_space;
         start = 2;
     }
     checkpoint next = current_;
+    next.data_block = data_block; next.data_blocks = data_blocks;
     ++next.sequence;
     next.snapshot_block = start;
     next.snapshot_bytes = length;
@@ -236,6 +282,22 @@ status volume::commit(u64 expected_sequence, u64 transaction_id, u64 next_object
     }
     if (!io_.flush(io_.context)) return status::not_committed;
     return publish(next);
+}
+
+status volume::read_data(u64 block, u8* output) {
+    if (!ready_) return status::recovery_required;
+    if (!output || !current_.data_blocks || block < current_.data_block ||
+        block - current_.data_block >= current_.data_blocks) return status::corrupt;
+    if (io_.read(io_.context, block, output)) return status::ok;
+    ready_ = false; return status::io_error;
+}
+
+status volume::write_data(u64 block, const u8* input) {
+    if (!ready_) return status::recovery_required;
+    if (!input || !current_.data_blocks || block < current_.data_block ||
+        block - current_.data_block >= current_.data_blocks) return status::invalid;
+    if (io_.write(io_.context, block, input)) return status::ok;
+    ready_ = false; return status::not_committed;
 }
 
 status volume::synchronize() {

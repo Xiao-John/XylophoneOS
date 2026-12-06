@@ -107,10 +107,12 @@ void files_and_permissions() {
 void bounded_admission() {
     fixture test;
     const u64 id = test.create("budget");
-    std::vector<u8> data(av::max_file_pages * av::block_bytes, 0x5a);
+    std::vector<u8> data(128 * 1024, 0x5a); // Actual data now exceeds the old 96 KiB inline limit.
     assert(test.files->write(id, owner, 0, data.data(), data.size(), next_transaction(test.volume)) == av::status::ok);
     u32 before = test.device.writes;
-    assert(test.files->write(id, owner, data.size(), data.data(), 1, next_transaction(test.volume)) == av::status::no_space);
+    std::vector<u8> oversized(4096 * av::block_bytes, 0x6b);
+    assert(test.files->write(id, owner, data.size(), oversized.data(), oversized.size(),
+                             next_transaction(test.volume)) == av::status::no_space);
     assert(test.files->write(id, owner, ~u64{0}, data.data(), 1, next_transaction(test.volume)) == av::status::invalid);
     assert(before == test.device.writes);
     assert(test.files->truncate(id, owner, 0, next_transaction(test.volume)) == av::status::ok);
@@ -162,7 +164,7 @@ void invalid_catalog() {
     std::vector<u8> snapshot(av::max_snapshot_bytes); u64 length = 0;
     assert(test.volume.read_snapshot(snapshot.data(), snapshot.size(), length) == av::status::ok);
     // Duplicate a persistent object identity inside a correctly sealed root.
-    std::memcpy(snapshot.data() + 64 + 112, snapshot.data() + 64, 8);
+    std::memcpy(snapshot.data() + 64 + 152, snapshot.data() + 64, 8);
     const auto root = *test.volume.current();
     assert(test.volume.commit(root.sequence, root.transaction_id + 1, root.next_object_id,
                              snapshot.data(), length) == av::status::ok);

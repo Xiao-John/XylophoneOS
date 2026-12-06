@@ -51,6 +51,11 @@ private:
 
 // Native instance selected by the sealed application-region build profile.
 void native_start();
+// Pure local readiness; never opens, queries, flushes or resets the device.
+bool native_ready();
+// Revoke every old application owner before recovering the sealed region.
+// Failure leaves the consumer offline; it never formats or replays a request.
+storage::status native_recover();
 void native_suspend();
 void native_disconnect(u64 pid);
 void native_request(actor source, const file::request& request, file::response& response);

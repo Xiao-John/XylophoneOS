@@ -75,3 +75,51 @@ map 和 format 代码。只替换物理分配、页表、时钟、授权边界�
 生成头从默认 F22 构建复制后独立使用；该编译不继承 F22 的客体或构建资格。
 临时头和对象已清理。本轮未运行 guest、完整系统构建或全套回归；未发布原始
 日志或二进制产物。后续组合时只需接好 F22 host 边界并按真实组合差异验证。
+
+## SMP 与 F22／F23 组合
+
+本轮受测本地提交为 `8bdbbbfc8b3a34433cd844b8e27199ca16e87524`，
+tree 为 `1839336bd5e0c1754c7469099b651fb0adce3ebf`。该冻结输入已包含
+main `a958068e2de71dd65a38a62811b5cae7ebbf50b5`、F22 生产提交
+`d0bd974337770f73c18ac117cefea3c5117bc441` 和 F23 生产提交
+`219cfb1e708529e9659a52a1a183a8efa6f5d003`。这些是实际受测的本地整合
+标识；后续发布重建两父关系时，应另行记录公开提交并核对输入，不能把新父关系
+当作再次运行的证据。
+
+SMP 主线已用 CPU-local `active_process()` 取代全局当前进程指针。本模块
+只把 helper 的两处 provider 身份读取接到该 accessor；夹具补充同签名的
+当前进程边界。process/thread 记录继续抽取生产定义，`local_vm_update`
+使用真实 `memory.hpp` 类型，不另造旧版记录。F20 拒绝、失败域、回滚和期限
+优先级均保留，F22 成功后完成同页等待者的尾部原样合入。两个 host seam 都保留。
+
+冻结后只执行一次 `python3 tests/f20_pager_pressure_host.py`，宿主 GCC 14.2.0
+普通配置通过，输出：
+
+```text
+PASS production pager pressure causes, identities, allocation-site samples, reply semantics and rollback
+```
+
+随后只执行一次完整 `tasks.cpp` 的锁定单对象编译，GCC 16.2.0、目标
+`x86_64-elf`，使用当前 `scripts/toolchain.py` 的 `COMMON_FLAGS` 和
+`X86_FLAGS`。三份生成头从 F22 冻结默认构建（build ID
+`215b78c5c3af7a7c`）复制到独占临时目录；资源头由最终 F23 版本的
+`write_resource_profile(generated / "resource_include")` 按默认配置生成。
+include 顺序与 `scripts/build.py` 一致，另外为源码和临时生成目录设置
+`-ffile-prefix-map`。编译通过，临时头和对象随后清理。
+
+| 本轮编译输入／结果 | SHA-256 |
+|---|---|
+| `build_info.hpp` | `cba3fd53b1d696e94152996a72dbad836e4106d6c1e637a5a02a60b8a7fc0457` |
+| `user_blobs.hpp` | `a406acf1c5041d026de6917d6412fd9a10925bc920db3ca33430598ca1a4a6d8` |
+| `user_images.hpp` | `769d456cc3afe0352d40c2c1dbd476841f00e33dc25132bd149b90fac19cc1ed` |
+| `resource_include/xos/resource_profile.h` | `e45b619b356c6e3ee7289b05a5bc7680273132fc2e79e302690e35d3a22e9170` |
+| `tasks.cpp` | `331d4b44687cd55a82ce7e01f1df193d1a7b85fcca9017be8246f3148d2888e3` |
+| `tasks.o`，5,330,032 字节 | `48b0d7fb1f4c530e0c0111f4b4272173093c8d995ebc5f0bc26d051b5d66ab73` |
+
+受测 `src`／`scripts`／`tests`／`config` 子树分别为
+`bd851155ff3c3f52efb766d4e2222d7608c4acb0`、
+`5bbf9ef3c16c060b53a310e21fa6c7cdaa90b167`、
+`660f1974befd8d6b10a9602d9f838a345d8dcc02`、
+`cd5442739c9f18282c2f3aae6eb20ac0fcdbd697`，用于后续主线合并的输入一致性
+核对。本轮未重跑 sanitizer、guest、完整系统构建或其它模块矩阵；未把 F22
+构建／guest 的资格转移为本模块的 guest 结果，也未发布原始日志或二进制。

@@ -73,17 +73,18 @@ def main():
         positional = capacity_values(512)
         assert positional['XOS_DESCRIPTOR_CAPACITY'] == 512
         assert positional['XOS_FILE_HANDLE_CAPACITY'] == 512
+        assert positional['XOS_FILE_DESCRIPTION_CAPACITY'] == 2048
         legacy = resource_capacity_manifest_entry(512)
         assert legacy['file_handles_per_session'] == legacy['file_objects_system'] == 512
         assert legacy['file_descriptions_system'] == 2048
         assert positional['XOS_VMA_ANONYMOUS_CAPACITY'] == 256 and positional['XOS_VMA_OTHER_CAPACITY'] == 512
         report['results'].append({'name': 'descriptor_positional_compatibility', 'status': 'passed'})
         options = {'descriptor_capacity': 256, 'files_handle_capacity': 288, 'files_object_capacity': 512,
-                   'vma_anonymous_capacity': 512, 'vma_other_capacity': 1024}
+                   'files_description_capacity': 1280, 'vma_anonymous_capacity': 512, 'vma_other_capacity': 1024}
         policy = resource_capacity_manifest_entry(**options)
         assert resource_options_from_manifest(policy) == options
         assert policy['file_handles_per_session'] == 288
-        assert policy['file_descriptions_system'] == 1024 and policy['file_objects_system'] == 512
+        assert policy['file_descriptions_system'] == 1280 and policy['file_objects_system'] == 512
         assert policy['kernel_limits_query']['mode'] == 1 and policy['extended_thread_profile']['maximum'] == 128
         sysroot = output / 'sysroot'
         installed = write_resource_profile(sysroot / 'usr/include', **options)
@@ -129,16 +130,42 @@ def main():
         rejects('legacy_header_with_independent_files_budget', lambda: stage_resource_profile(
             {'resource_capacity': resource_capacity_manifest_entry(256, files_handle_capacity=288)},
             output / 'legacy_256', output / 'legacy_wrong_files'))
+        # Exact five-macro receipt from de7ce45b: independent handles and
+        # objects, with the old FD-derived description ceiling.
+        previous_options = dict(options, files_description_capacity=1024)
+        previous_bytes = resource_profile_bytes(**previous_options, legacy_descriptions=True)
+        assert hashlib.sha256(previous_bytes).hexdigest() == '4d46ac1c55e029a73c594db4f1ca83c577cac0c2a672f0914a2bd0b714934c31'
+        previous_sysroot = output / 'previous_sysroot'
+        previous_path = write_resource_profile(previous_sysroot / 'usr/include', **previous_options)
+        previous_path.write_bytes(previous_bytes)
+        previous_policy = resource_capacity_manifest_entry(**previous_options)
+        previous_receipt = stage_resource_profile({'resource_capacity': previous_policy}, previous_sysroot,
+                                                  output / 'previous_staging')
+        assert previous_receipt['resource_capacity'] == previous_policy
+        rejects('old_header_cannot_declare_independent_descriptions', lambda: stage_resource_profile(
+            {'resource_capacity': policy}, previous_sysroot, output / 'previous_wrong_descriptions'))
+        rejects('legacy_four_macros_cannot_encode_independent_descriptions',
+                lambda: resource_profile_bytes(256, files_description_capacity=1280, legacy=True))
+        rejects('legacy_five_macros_cannot_encode_independent_descriptions',
+                lambda: resource_profile_bytes(**options, legacy_descriptions=True))
+        report['results'].append({'name': 'legacy_five_macro_profile_preserves_derived_descriptions', 'status': 'passed'})
         default = resource_capacity_manifest_entry()
+        assert default['file_descriptions_system'] == 1024
         rejects('dynamic_c_256_native_288', lambda: match_dynamic_files_policy(default, policy))
         rejects('dynamic_c_288_native_256', lambda: match_dynamic_files_policy(policy, default))
-        native_policy = resource_capacity_manifest_entry(512, files_handle_capacity=288)
+        native_policy = resource_capacity_manifest_entry(512, files_handle_capacity=288, files_description_capacity=1280)
         native_options = match_dynamic_files_policy(policy, native_policy)
         assert native_options == resource_options_from_manifest(native_policy)
         report['results'].append({'name': 'dynamic_matching_files_allows_independent_fd_and_vma', 'status': 'passed'})
-        bad_native = dict(native_policy, file_descriptions_system=1024)
+        bad_native = dict(native_policy, file_descriptions_system=2049)
         rejects('dynamic_rejects_invalid_native_policy', lambda: match_dynamic_files_policy(policy, bad_native))
-        other_objects = resource_capacity_manifest_entry(256, files_handle_capacity=288, files_object_capacity=256)
+        other_descriptions = dict(native_policy, file_descriptions_system=1024)
+        rejects('dynamic_rejects_different_service_descriptions',
+                lambda: match_dynamic_files_policy(policy, other_descriptions))
+        rejects('dynamic_rejects_different_native_descriptions',
+                lambda: match_dynamic_files_policy(other_descriptions, policy))
+        other_objects = resource_capacity_manifest_entry(256, files_handle_capacity=288, files_object_capacity=256,
+                                                        files_description_capacity=1280)
         rejects('dynamic_c_256_objects_native_512', lambda: match_dynamic_files_policy(other_objects, native_policy))
         rejects('dynamic_c_512_objects_native_256', lambda: match_dynamic_files_policy(native_policy, other_objects))
 
@@ -166,7 +193,7 @@ def main():
             '-include', ROOT / 'tests/fixtures/glibc_g3/host_aliases.h',
             '-I', staged, '-I', overlay, overlay / 'getrlimit.c', overlay / 'getdtsz.c',
             ROOT / 'tests/fixtures/file_semantics/descriptor_queries.c', '-o', queries])
-        assert 'descriptors=256 file_objects=512 files_handles=288' in run('mixed_libc_queries', [queries])
+        assert 'descriptors=256 file_objects=512 files_handles=288 files_descriptions=1280' in run('mixed_libc_queries', [queries])
         for sanitized in (False, True):
             label = 'mixed_vma' + ('_sanitized' if sanitized else '')
             binary = output / label
@@ -180,7 +207,7 @@ def main():
         probe = output / 'profile.c'
         probe.write_text('#include <xos/resource_capacity.h>\nint main(void) { return 0; }\n')
         for macro in ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY', 'XOS_FILE_HANDLE_CAPACITY',
-                      'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY'):
+                      'XOS_FILE_DESCRIPTION_CAPACITY', 'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY'):
             text = run('conflict_' + macro.lower(), [cc, '-std=c11', '-fsyntax-only', '-D' + macro + '=32',
                 '-I', native, '-I', ROOT / 'src/shared/include', probe], reject=True)
             assert 'conflicting XOS resource profile' in text
@@ -195,6 +222,18 @@ def main():
         for invalid_budget in (31, 513, True, '512', 512.0):
             rejects('invalid_files_object_budget_' + repr(invalid_budget),
                     lambda: capacity_values(files_object_capacity=invalid_budget))
+        invalid = copy.deepcopy(policy)
+        invalid['file_descriptions_system'] = 1024
+        rejects('files_description_budget_header_mismatch', lambda: stage_resource_profile(
+            {'resource_capacity': invalid}, sysroot, output / 'description_mismatch_include'))
+        invalid = copy.deepcopy(policy)
+        del invalid['file_descriptions_system']
+        rejects('missing_files_description_budget', lambda: resource_options_from_manifest(invalid))
+        for invalid_budget in (31, 2049, True, '1280', 1280.0):
+            rejects('invalid_files_description_budget_' + repr(invalid_budget),
+                    lambda: capacity_values(files_description_capacity=invalid_budget))
+        for bound in (32, 2048):
+            assert capacity_values(files_description_capacity=bound)['XOS_FILE_DESCRIPTION_CAPACITY'] == bound
         invalid = copy.deepcopy(policy)
         del invalid['file_handles_per_session']
         rejects('missing_files_handle_budget', lambda: resource_options_from_manifest(invalid))
@@ -223,6 +262,7 @@ def main():
             for option, invalid, message in (('--descriptor-capacity', '33', 'multiple of 32'),
                                              ('--files-handle-capacity', '513', '32..512'),
                                              ('--files-object-capacity', '513', '32..512'),
+                                             ('--files-description-capacity', '2049', '32..2048'),
                                              ('--vma-anonymous-capacity', '31', '32..4096'),
                                              ('--vma-other-capacity', '4097', '32..4096')):
                 text = run(builder[:-3] + option, [sys.executable, ROOT / 'scripts' / builder,
@@ -232,7 +272,7 @@ def main():
         report['status'] = 'passed'
     finally:
         (output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print('PASS mixed FD256/Files288/VMA512/1024: real SDK staging, GNU/PIC profile binding, libc queries, VMA lifecycle and negative controls')
+    print('PASS mixed FD256/Files288/descriptions1280/VMA512/1024: real SDK staging, GNU/PIC profile binding, libc queries, VMA lifecycle and negative controls')
 
 
 if __name__ == '__main__':

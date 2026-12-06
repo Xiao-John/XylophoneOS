@@ -14,12 +14,17 @@ struct backend {
     bool (*allocate)(void*, u32 pages, u64 alignment, u64& physical);
     void (*release)(void*, u64 physical);
     bool (*map)(void*, u64 pid, u64 address, u64 physical, bool write, bool dma);
-    void (*unmap)(void*, u64 pid, u64 address, bool dma);
+    bool (*unmap)(void*, u64 pid, u64 address, bool dma);
     bool (*pinned)(void*, u64 pid, u64 begin, u64 end);
     void (*cancel_pins)(void*, u64 pid, u64 begin, u64 end);
     void (*irq_mask)(void*, u8 irq);
     bool (*irq_unmask)(void*, u64 instance, u8 irq);
     void (*wake)(void*, u64 event, i64 result, const device_output&);
+    // Optional remapping provider. UNKNOWN means an unpublished allocation
+    // may have become DMA-visible: retain it and retire the whole grant.
+    i64 (*dma_allow)(void*, u64 instance, u64 physical, u64 bytes, device_dma_direction) = nullptr;
+    bool (*dma_forbid)(void*, u64 instance, u64 physical, u64 bytes) = nullptr;
+    bool (*dma_revoke)(void*, u64 instance) = nullptr;
 };
 
 class store {
@@ -85,6 +90,7 @@ public:
         if (!io.memory_enable(io.context, grant->instance)) return device_io;
         result = install(io, *target, *grant, window, resource.physical + input.offset,
                          input.length, input.permissions == 3, false);
+        if (result == device_unknown) return terminate(io, *grant, true);
         if (result) return result;
         out.token = target->token; out.generation = grant->generation;
         out.address = mapping_address(*target); out.length = input.length; out.rights = input.permissions;
@@ -98,7 +104,8 @@ public:
         if (result) return result;
         const u64 base = mapping_address(*mapping);
         if (io.pinned(io.context, pid, base, base + mapping->length)) return device_busy;
-        remove_mapping(io, *mapping, false); *mapping = {};
+        if (!remove_mapping(io, *mapping, false)) return terminate(io, grants_[mapping->grant], true);
+        *mapping = {};
         return 0;
     }
 
@@ -126,9 +133,19 @@ public:
         if (!io.allocate(io.context, pages, input.alignment, physical)) return device_resources;
         // from_device is CPU read-only; drivers receive the DMA address only here.
         result = install(io, *target, *grant, window, physical, u64{pages} * 4096, direction != 2, true);
+        if (result == device_unknown) return terminate(io, *grant, true);
         if (result) {
             for (u32 page = 0; page < pages; ++page) io.release(io.context, physical + u64{page} * 4096);
             return result;
+        }
+        if (io.dma_allow) {
+            result = io.dma_allow(io.context, grant->instance, physical, u64{pages} * 4096, input.direction);
+            if (result == device_unknown) return terminate(io, *grant, true);
+            if (result) {
+                if (!remove_mapping(io, *target, false)) return terminate(io, *grant, true);
+                release_pages(io, *target); *target = {};
+                return result;
+            }
         }
         grant->dma_active = true;
         if (!io.dma_start(io.context, grant->instance)) {
@@ -155,8 +172,10 @@ public:
         const u64 base = mapping_address(*mapping);
         if (io.pinned(io.context, pid, base, base + mapping->length)) return device_busy;
         if (grant.event) io.irq_mask(io.context, grant.resources.irq);
-        remove_mapping(io, *mapping, false);
+        if (!remove_mapping(io, *mapping, false)) return terminate(io, grant, true);
         if (grant.dma_active && !io.dma_stop(io.context, grant.instance)) return terminate(io, grant, true);
+        if (io.dma_forbid && !io.dma_forbid(io.context, grant.instance, mapping->physical, mapping->length))
+            return terminate(io, grant, true);
         grant.dma_active = false; grant.paused = true;
         release_pages(io, *mapping); *mapping = {};
         return 0;
@@ -234,6 +253,19 @@ public:
         for (const auto& item : mappings_) if (item.used && item.mapped && item.owner == pid) return true;
         return false;
     }
+    bool retains_process(u64 pid) const {
+        for (const auto& grant : grants_)
+            if (grant.used && (grant.owner == pid || grant.issuer == pid)) return true;
+        for (const auto& item : mappings_)
+            if (item.used && item.owner == pid) return true;
+        return false;
+    }
+    u32 unmapped_dma_pages(u64 pid) const {
+        u32 pages = 0;
+        for (const auto& item : mappings_) if (item.used && item.dma && item.owner == pid)
+            pages += static_cast<u32>(item.length / 4096) - item.mapped_pages;
+        return pages;
+    }
 
 private:
     struct grant_record {
@@ -244,7 +276,7 @@ private:
     struct mapping_record {
         bool used, mapped, dma;
         u64 token, owner, physical, length;
-        u32 grant, window;
+        u32 grant, window, mapped_pages;
     };
     grant_record grants_[device_max_grants]{};
     mapping_record mappings_[8 * device_mapping_slots]{};
@@ -296,20 +328,38 @@ private:
         for (; mapped < length; mapped += 4096)
             if (!io.map(io.context, grant.owner, base + mapped, physical + mapped, write, dma)) break;
         if (mapped != length) {
-            while (mapped) { mapped -= 4096; io.unmap(io.context, grant.owner, base + mapped, dma); }
+            bool unmapped = true;
+            u32 remaining = static_cast<u32>(mapped / 4096);
+            while (mapped) {
+                mapped -= 4096;
+                if (!io.unmap(io.context, grant.owner, base + mapped, dma)) unmapped = false;
+                else --remaining;
+            }
+            if (!unmapped) {
+                target = {true, true, dma, 0, grant.owner, physical, length,
+                          static_cast<u32>(&grant - grants_), window, remaining};
+                return device_unknown;
+            }
             return device_resources;
         }
         target = {true, true, dma, next_token_++, grant.owner, physical, length,
-                  static_cast<u32>(&grant - grants_), window};
+                  static_cast<u32>(&grant - grants_), window, static_cast<u32>(length / 4096)};
         return 0;
     }
-    static void remove_mapping(backend& io, mapping_record& item, bool cancel) {
-        if (!item.mapped) return;
+    static bool remove_mapping(backend& io, mapping_record& item, bool cancel) {
+        if (!item.mapped) return true;
         const u64 base = mapping_address(item);
         if (cancel) io.cancel_pins(io.context, item.owner, base, base + item.length);
+        bool unmapped = true;
+        u32 remaining = 0;
         for (u64 offset = 0; offset < item.length; offset += 4096)
-            io.unmap(io.context, item.owner, base + offset, item.dma);
-        item.mapped = false; item.token = 0;
+            if (!io.unmap(io.context, item.owner, base + offset, item.dma)) { unmapped = false; ++remaining; }
+        // The backend treats an already absent leaf as success. Recompute the
+        // exact CPU charge after every attempt; do not credit retained DMA
+        // backing merely because some or all CPU aliases have disappeared.
+        item.mapped_pages = remaining;
+        item.mapped = !unmapped; item.token = 0;
+        return unmapped;
     }
     static void release_pages(backend& io, const mapping_record& item) {
         if (item.dma) for (u64 offset = 0; offset < item.length; offset += 4096)
@@ -321,10 +371,16 @@ private:
         grant.token = grant.event = 0;
         if (event) { io.irq_mask(io.context, grant.resources.irq); io.wake(io.context, event, device_closed, {}); }
         const u32 slot = static_cast<u32>(&grant - grants_);
-        for (auto& item : mappings_) if (item.used && item.grant == slot) remove_mapping(io, item, true);
-        const bool stopped = !unknown && (!grant.dma_active || io.dma_stop(io.context, grant.instance));
+        bool unmapped = true;
+        for (auto& item : mappings_) if (item.used && item.grant == slot)
+            if (!remove_mapping(io, item, true)) unmapped = false;
+        bool stopped = !unknown && unmapped && (!grant.dma_active || io.dma_stop(io.context, grant.instance));
+        // Revocation removes the entire requester context and drains cached
+        // translations before either DMA data or page-table pages can be freed.
+        if (io.dma_revoke && !io.dma_revoke(io.context, grant.instance)) stopped = false;
         io.disable(io.context, grant.instance);
         for (auto& item : mappings_) if (item.used && item.grant == slot) {
+            if (item.mapped) continue; // failed CPU/TLB retirement keeps its window and charges
             if (!stopped && item.dma) continue;
             release_pages(io, item); item = {};
         }

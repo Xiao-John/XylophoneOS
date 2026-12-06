@@ -114,6 +114,7 @@ constexpr u32 system_thread_capacity = XOS_SYSTEM_THREAD_CAPACITY;
 #include "pager_records.inc"
 process_record recipient{}, provider{};
 process_record* current = &provider;
+process_record*& active_process() { return current; }
 thread_record fault_thread{};
 ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls]{};
 ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system]{};

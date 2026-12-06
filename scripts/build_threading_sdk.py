@@ -54,12 +54,15 @@ def main():
                         help='select 32..512 Files handles per session (default matches FD capacity)')
     parser.add_argument('--files-object-capacity', type=int,
                         help='select 32..512 global Files objects and FatFs locks')
+    parser.add_argument('--files-description-capacity', type=int,
+                        help='select 32..2048 global Files open descriptions (default is FD capacity times four)')
     parser.add_argument('--vma-anonymous-capacity', type=int)
     parser.add_argument('--vma-other-capacity', type=int)
     args = parser.parse_args()
     resource_options = {'descriptor_capacity': args.descriptor_capacity,
                         'files_handle_capacity': args.files_handle_capacity,
                         'files_object_capacity': args.files_object_capacity,
+                        'files_description_capacity': args.files_description_capacity,
                         'vma_anonymous_capacity': args.vma_anonymous_capacity,
                         'vma_other_capacity': args.vma_other_capacity}
     try:
@@ -206,6 +209,7 @@ def main():
                         if p.name not in ('pthread_single.cpp', 'posix_clock.cpp')),
                ROOT / 'src/user/sdk/file_client.cpp', ROOT / 'src/user/sdk/text.cpp',
                ROOT / 'src/user/sdk/terminal_client.cpp', ROOT / 'src/user/sdk/launch_control.cpp',
+               ROOT / 'src/user/sdk/mixed_wait.cpp',
                *sorted((ROOT / 'src/user/observation').glob('*.cpp')),
                ROOT / 'src/user/arch/x86_64/syscall.cpp', ROOT / 'src/user/arch/x86_64/tls.cpp',
                ROOT / 'src/shared/runtime/memory.cpp',
@@ -397,6 +401,9 @@ def main():
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
+               'file_storage_observation': {'wire_version': 2, 'operation': 35, 'version': 1,
+                                            'snapshot_bytes': 128, 'read_only': True,
+                                            'authority': 'bootstrap_files_pair', 'guest_qualification': 'not_run'},
                'resource_capacity': resource_policy,
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},

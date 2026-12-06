@@ -21,6 +21,8 @@
 #include "core/user_copyout.hpp"
 #include "core/anonymous_reservations.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
+#include "core/tlb_rendezvous.hpp"
 #include "core/device_grants.hpp"
 #include "arch/x86_64/cow1_probe.hpp"
 #include "arch/x86_64/frame.hpp"
@@ -63,10 +65,13 @@ bool debug_serial_attached() { return true; }
 int debug_read() { ++console_reads; return 'x'; }
 }
 namespace xos::clock {
-u64 monotonic_ns() { std::abort(); }
+u64 monotonic_ns() { return 0; }
 }
 namespace xos::arch {
 [[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return 0; }
+u32 online_cpu_count() { return 1; }
+bool synchronize_tlb(tlb::ticket, u64, u64) { return true; }
 namespace {
 #include "kernel_copyout_records.inc"
 process_record owner;
@@ -77,6 +82,8 @@ process_record tasks[2];
 thread_record threads[1];
 process_record* current = &owner;
 thread_record* current_thread = &caller;
+process_record*& active_process() { return current; }
+thread_record*& active_thread() { return current_thread; }
 anonymous_vm::reservations vm_regions;
 vma::map& owner_areas = vm_regions.areas();
 vma::map& process_areas(process_record* process) { assert(process == &owner); return owner_areas; }

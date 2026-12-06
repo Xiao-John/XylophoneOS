@@ -28,9 +28,13 @@ public:
     mapping(const mapping&) = delete;
     mapping& operator=(const mapping&) = delete;
 
-    // The caller must be a single-threaded process with child construction
-    // authority. Authenticate the installed helper with a caller-supplied
-    // image receipt. Existing startup and fault deadlines are monotonic.
+    // With the legacy SDK, construct from the main thread before starting
+    // workers, with child construction authority. Authenticate the installed
+    // helper with a caller-supplied image receipt. Startup/fault deadlines are
+    // monotonic. This object and its Files/loader clients supply no locking:
+    // serialize start/sample/unmap/close and all uses of the supplied client.
+    // Workers may access established mappings; stop their accesses before
+    // unmap/close. The helper remains single-threaded.
     i64 start(file::client& files, const execution::image_receipt& helper,
               const range* ranges, u32 count, u64 deadline_ns);
     u64 address(u32 index) const { return index < max_ranges ? ranges_[index].address : 0; }

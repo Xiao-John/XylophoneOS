@@ -22,6 +22,7 @@
 #include <xos/net_service_client.hpp>
 #include <xos/resource_capacity.h>
 #include "fault_bundle.hpp"
+#include "application_file_shell.hpp"
 #if XOS_XYPM_GHCR_CATALOG
 #include "xypm_ghcr_catalog.hpp"
 #endif
@@ -119,6 +120,54 @@ void show_files_resources() {
         append("unknown");
     }
     emit();
+}
+
+void show_storage_resources() {
+    file::client files;
+    file::storage_snapshot sample{};
+    const i64 now = syscall(sys_clock_monotonic);
+    i64 result = static_cast<i64>(file::status::io);
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - 2000000000LL &&
+        files.set_deadline(static_cast<u64>(now + 2000000000LL)) && files.init())
+        result = files.query_storage(sample);
+    if (result) {
+        print("[storage] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    print("[storage] backend=");
+    print(sample.backend == file::storage_backend_virtio ? "virtio" :
+          sample.backend == file::storage_backend_nvme ? "nvme" : "ata");
+    if (!(sample.flags & file::storage_counters_known)) {
+        print(" counters=unobserved geometry=unobserved\n");
+        return;
+    }
+    const auto value = [&](const char* label, u64 number) { print(label); decimal(number); };
+    value(" at_ns=", sample.sampled_at_ns);
+    value(" ready=", (sample.flags & file::storage_ready) != 0);
+    value(" failed=", (sample.flags & file::storage_failed) != 0);
+    value(" readonly=", (sample.flags & file::storage_read_only) != 0);
+    value(" saturated=", (sample.flags & file::storage_counters_saturated) != 0);
+    if (sample.flags & file::storage_geometry_known) {
+        value(" last_sectors_512=", sample.sectors);
+        value(" logical_bytes=", sample.logical_block_bytes);
+    } else print(" geometry=unobserved");
+    print("\n[storage-queue]");
+    value(" descriptors=", sample.queue_capacity); value(" in_flight=", sample.in_flight);
+    value(" avail=", sample.available_index); value(" used=", sample.used_index);
+    value(" submitted=", sample.submitted); value(" completed=", sample.completed);
+    value(" failures=", sample.failures);
+    print("\n[storage-flush]"); value(" submitted=", sample.flush_submitted);
+    value(" succeeded=", sample.flush_completed);
+    print("\n[storage-reset]"); value(" attempts=", sample.reset_attempts);
+    value(" confirmed=", sample.reset_completed);
+    value(" last_confirmed=", (sample.flags & file::storage_last_reset_confirmed) != 0);
+    print(" last_io=");
+    if (sample.flags & file::storage_result_known) signed_decimal(sample.last_result);
+    else print("unknown");
+    print(" last_close=");
+    if (sample.flags & file::storage_close_result_known) signed_decimal(sample.last_close_result);
+    else print("unknown");
+    print(" kernel_dma_reclamation=unobserved\n");
 }
 
 bool marker_is_absent() {
@@ -827,7 +876,7 @@ const char* launch_stage_name(execution::launch_stage stage) {
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
         "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "files-resources", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "sync", "app-files", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
@@ -1196,7 +1245,8 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
-        !equal(argv[0], "files-resources") &&
+        !equal(argv[0], "files-resources") && !equal(argv[0], "files-recover") &&
+        !equal(argv[0], "app-files") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
@@ -1411,6 +1461,18 @@ void execute(u32 argc, char** argv) {
         ui::filetest();
     } else if (equal(argv[0], "files-resources") && argc == 1) {
         show_files_resources();
+        show_storage_resources();
+    } else if (equal(argv[0], "files-recover") && argc == 1) {
+        file::client files;
+        const i64 now = syscall(sys_clock_monotonic);
+        i64 result = static_cast<i64>(file::status::io);
+        if (now >= 0 && now <= 0x7fffffffffffffffLL - 5000000000LL &&
+            files.set_deadline(static_cast<u64>(now + 5000000000LL)) && files.init())
+            result = files.recover_storage();
+        print("[files-recover] result="); signed_decimal(result);
+        print("; prior handles must be reopened\n");
+    } else if (equal(argv[0], "app-files") && argc >= 1) {
+        user::application_shell::run(argc - 1, argv + 1);
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }

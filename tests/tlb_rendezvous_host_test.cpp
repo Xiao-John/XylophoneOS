@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/mman.h>
+#include <xos/memory.hpp>
+#include "core/tlb_rendezvous.hpp"
+#include "core/tlb_mailbox.hpp"
+
+xos::u64 host_active_cr3, host_invalidations;
+xos::u64 host_shootdown_targets;
+bool host_shootdown_success = true;
+extern "C" {
+xos::u8 kernel_start[1];
+#if defined(__APPLE__)
+xos::u8 data_start[1];
+#endif
+}
+namespace xos::arch {
+[[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return 0; }
+u32 online_cpu_count() { return 2; }
+bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
+    assert(request.root && request.identity && request.generation && timeout);
+    host_shootdown_targets = targets;
+    return host_shootdown_success;
+}
+}
+namespace xos {
+// Test-only adapters into the real paging registry, emitted beside paging.cpp.
+tlb::result host_cpu_add(u32, u64);
+tlb::result host_cpu_switch(u32, u64, u64, bool);
+tlb::result host_retire(u64, u64, u64, tlb::snapshot&);
+tlb::result host_ack(tlb::ticket, u32, u64);
+tlb::result host_offline(u32, u64);
+}
+
+int main() {
+    using namespace xos;
+    using tlb::result;
+    constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
+    void* mapping = mmap(reinterpret_cast<void*>(physical_base), physical_bytes,
+        PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    assert(mapping == reinterpret_cast<void*>(physical_base));
+    boot_info info{};
+    info.reserved_low_end = physical_base;
+    info.region_count = 1;
+    memory_region region{physical_base, physical_bytes, memory_kind::usable, 0};
+    memory_init(info, &region);
+    u64 pdpt = 0, pd = 0;
+    assert(allocate_page(&host_active_cr3) == memory_result::none);
+    assert(allocate_page(&pdpt) == memory_result::none);
+    assert(allocate_page(&pd) == memory_result::none);
+    reinterpret_cast<u64*>(host_active_cr3)[0] = pdpt | 3;
+    reinterpret_cast<u64*>(pdpt)[0] = pd | 3;
+    const u64 bootstrap = host_active_cr3;
+    const u32 baseline = memory_status().allocated_pages;
+
+    const u64 root = arch::create_address_space();
+    assert(root);
+    u64 page = 0;
+    assert(allocate_user_page(&page) == memory_result::none);
+    assert(map_page_in(root, 0x40000000, page, {true, false, true}) == memory_result::none);
+    *reinterpret_cast<u64*>(page) = 0x1234;
+    assert(arch::activate_address_space(root));
+    assert(host_active_cr3 == root && host_invalidations == 1);
+    assert(!arch::address_space_reclaim_ready(root, 10, 20));
+    assert(arch::activate_address_space(bootstrap) && host_invalidations == 2);
+    assert(arch::address_space_reclaim_ready(root, 10, 20));
+    assert(!arch::activate_address_space(root) && host_active_cr3 == bootstrap);
+    assert(arch::destroy_address_space(root) == 5);
+    assert(memory_status().allocated_pages == baseline && !user_pages_status().references);
+    std::puts("PASS production CR3 switch, retiring-root admission and reclaim-after-flush");
+
+    const u64 remote = arch::create_address_space();
+    assert(remote);
+    assert(allocate_user_page(&page) == memory_result::none);
+    assert(map_page_in(remote, 0x40000000, page, {true, false, true}) == memory_result::none);
+    *reinterpret_cast<u64*>(page) = 0x5678;
+    assert(host_cpu_add(1, 23) == result::complete);
+    assert(host_cpu_switch(1, 23, remote, true) == result::complete);
+    const auto mapped_pages = memory_status().allocated_pages;
+    u64 removed = 0xdeadbeef, observed = 0;
+    page_permissions permissions{};
+    host_shootdown_success = false;
+    assert(unmap_page_in(remote, 0x40000000, &removed) == memory_result::out_of_memory);
+    assert(host_shootdown_targets == 2 && removed == 0xdeadbeef);
+    assert(query_page_in(remote, 0x40000000, &observed, &permissions) == memory_result::none);
+    assert(observed == page && permissions.writable && user_page_references(page) == 1);
+    assert(memory_status().allocated_pages == mapped_pages);
+    host_shootdown_success = true;
+
+    constexpr u64 vm_address = 0x100000000000ull;
+    u64 vm_page = 0;
+    assert(allocate_user_page(&vm_page) == memory_result::none);
+    assert(vm_prepare_page_in(remote, vm_address) == memory_result::none);
+    assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    const auto vm_pages = memory_status().allocated_pages;
+    vm_page_protection protection{};
+    assert(vm_detach_page_in(remote, vm_address, &observed) == memory_result::none && observed == vm_page);
+    assert(memory_status().allocated_pages == vm_pages && user_page_references(vm_page) == 1);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::not_mapped);
+    assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    assert(memory_status().allocated_pages == vm_pages); // restore requires no allocation
+    host_shootdown_success = false;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::out_of_memory);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::none);
+    assert(observed == vm_page && protection == vm_page_protection::read_write);
+    assert(vm_remove_page_in(remote, vm_address, &removed) == memory_result::out_of_memory);
+    assert(removed == 0xdeadbeef && memory_status().allocated_pages == vm_pages);
+    host_shootdown_success = true;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::none);
+    assert(vm_remove_page_in(remote, vm_address, &removed) == memory_result::none && removed == vm_page);
+    assert(release_user_page(removed) == memory_result::none);
+    assert(memory_status().allocated_pages == mapped_pages);
+    std::puts("PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims");
+    tlb::snapshot first{};
+    assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
+    assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.
+    const auto held = memory_status().allocated_pages;
+    tlb::snapshot expired{};
+    assert(host_retire(remote, 110, 1000, expired) == result::timed_out);
+    assert(expired.deadline == 110 && expired.state == tlb::phase::quarantined);
+    assert(!arch::address_space_reclaim_ready(remote, 111, 1000));
+    assert(memory_status().allocated_pages == held && user_page_references(page) == 1);
+    assert(*reinterpret_cast<u64*>(page) == 0x5678);
+    assert(!arch::activate_address_space(remote));
+    auto stale = first.request;
+    ++stale.generation;
+    assert(host_ack(stale, 1, 23) == result::invalid);
+    assert(host_cpu_switch(1, 23, 0, false) == result::pending);
+    assert(!arch::address_space_reclaim_ready(remote, 112, 1000));
+    assert(host_cpu_switch(1, 23, 0, true) == result::complete);
+    assert(arch::address_space_reclaim_ready(remote, 113, 1000));
+    assert(arch::destroy_address_space(remote) == 5);
+    assert(memory_status().allocated_pages == baseline && !user_pages_status().references);
+    std::puts("PASS pending/timeout preserves real page tables and backing; failed flush cannot ACK; late flush reconciles");
+
+    const u64 reused = arch::create_address_space();
+    assert(reused == remote); // allocator deliberately reuses the physical root.
+    assert(host_cpu_switch(1, 23, reused, true) == result::complete);
+    tlb::snapshot newer{};
+    assert(host_retire(reused, 120, 130, newer) == result::pending);
+    assert(newer.request.identity != first.request.identity);
+    assert(host_ack(first.request, 1, 23) == result::invalid);
+    assert(host_offline(1, 22) == result::invalid);
+    assert(!arch::address_space_reclaim_ready(reused, 130, 1000));
+    assert(host_offline(1, 23) == result::complete);
+    assert(host_cpu_add(1, 24) == result::invalid);
+    assert(host_ack(newer.request, 1, 23) == result::invalid);
+    assert(arch::address_space_reclaim_ready(reused, 131, 1000));
+    assert(arch::destroy_address_space(reused) == 3);
+    assert(memory_status().allocated_pages == baseline);
+    std::puts("PASS root reuse rejects old identity/ACK; only matching platform offline proof retires target");
+
+    tlb::registry<1> bounded;
+    assert(bounded.create(4096) == result::complete);
+    assert(bounded.create(8192) == result::exhausted);
+    tlb::snapshot item{};
+    assert(bounded.begin(4096, 20, 19, item) == result::timed_out);
+    assert(bounded.begin(4096, 20, 20, item) == result::complete);
+    assert(bounded.claim(item.request) == result::complete);
+    assert(bounded.claim(item.request) == result::invalid);
+    assert(bounded.finish(item.request) == result::complete);
+    assert(bounded.finish(item.request) == result::invalid);
+    assert(bounded.create(4096) == result::complete);
+    assert(bounded.acknowledge(item.request, 0, 1) == result::invalid);
+    std::puts("PASS bounded admission, expired start, exactly-once reclaim and stale retired generation");
+
+    tlb::mailboxes<2> inbox;
+    const tlb::ticket old_request{4096, 1, 3}, new_request{4096, 2, 1};
+    assert(!inbox.publish(2, old_request) && !inbox.publish(0, {}));
+    const u64 old_sequence = inbox.publish(1, old_request);
+    assert(old_sequence && !inbox.complete(1, old_sequence));
+    assert(!inbox.consume(1, [](tlb::ticket) { return false; }));
+    assert(!inbox.complete(1, old_sequence));
+    u64 new_sequence = 0;
+    assert(!inbox.consume(1, [&](tlb::ticket request) {
+        assert(request.root == old_request.root && request.identity == 1 && request.generation == 3);
+        new_sequence = inbox.publish(1, new_request); // timeout/reuse while old flush is in flight
+        return true;
+    }));
+    assert(new_sequence && new_sequence != old_sequence);
+    assert(!inbox.complete(1, old_sequence) && !inbox.complete(1, new_sequence));
+    assert(inbox.consume(1, [&](tlb::ticket request) {
+        assert(request.root == new_request.root && request.identity == 2 && request.generation == 1);
+        return true;
+    }));
+    assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
+    assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
+    std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
+
+    tlb::registry<1> leases;
+    assert(leases.add_cpu(1, 9) == result::complete);
+    assert(leases.create(4096) == result::complete);
+    tlb::ticket outer{}, nested{}, later{};
+    assert(leases.begin_local(4096, 0, outer) == result::complete);
+    assert(leases.begin_local(4096, 0, nested) == result::complete && nested.generation == outer.generation);
+    assert(leases.switch_space(1, 9, 4096, []() { std::abort(); return true; }) == result::pending);
+    assert(leases.may_mutate(4096, 1) == result::pending);
+    assert(leases.invalidate(4096, item, 1) == result::pending);
+    assert(leases.invalidate(4096, item, 0) == result::complete && item.request.generation == outer.generation);
+    assert(leases.begin(4096, 1, 2, item) == result::pending && item.state == tlb::phase::live);
+    assert(leases.end_local(outer, 0) == result::complete);
+    assert(leases.begin_local(4096, 1, later) == result::pending);
+    assert(leases.end_local(nested, 0) == result::complete);
+    assert(leases.begin_local(4096, 0, later) == result::complete && later.generation > outer.generation);
+    assert(leases.end_local(outer, 0) == result::invalid);
+    assert(leases.offline(0, 1) == result::complete);
+    assert(leases.begin(4096, 3, 4, item) == result::complete);
+    assert(leases.end_local(later, 0) == result::complete); // independent offline proof cancelled it
+    assert(leases.claim(item.request) == result::complete && leases.finish(item.request) == result::complete);
+    assert(leases.create(4096) == result::complete);
+    assert(leases.end_local(later, 0) == result::invalid);
+    std::puts("PASS nested local lease, blocked foreign entry/mutation/reclaim, stale generation and proof-bound offline cancellation");
+}

@@ -282,7 +282,10 @@ commit/protect/decommit/unmap 对重叠区间返回 IPC busy。每个映射有�
 同一进程持有对应 grant handle 才能 unmap。manage close 先整体检查所有进程的阻塞 pin，
 若任何映射被 pin 则无副作用地返回 busy；否则同步撤销所有映射、handle 与 backing
 references。exit/fault/成功 exec 撤销该 holder 的 map 与 handle；最后一个 handle 撤销时
-销毁对象。单核 syscall gate 串行化 map/revoke 和页表变更，活动映射引用使 backing 页
+销毁对象。内核 entry gate 串行化 map/revoke 和页表变更；SMP 撤销先取得整组叶项的
+TLB ACK，再释放映射引用。任一 ACK 失败则在保留的页表中恢复整组映射并返回 resources，
+handle、VMA、backing 引用和配额保持。未发布 map 的回滚失败则保留内部 cleanup 记录，
+由有界重试或 holder teardown 回收；完整失败边界见 [grant release](ipc_grant_release.md)。活动映射引用使 backing 页
 在映射销毁前保持存活。owner 已在 PR #112 完成真实 guest 验证（委派、跨进程共享、映射/关闭
 竞态、资源回收与失败路径，runs=3 资源守恒）；该记录不覆盖本轮组合版本。本轮采用
 其公开 ABI，启用可调用的 `bulk_grant_v1`，并把本轮 guest 标为 not_run。没有另设
@@ -350,10 +353,11 @@ mapped pages 按映射别名计数；待调用数包含所有尚未回收的 cal
 
 ### F23 文件缺页槽准入
 
-待处理调用池仍有 32 个记录。每个拥有在线 pager 绑定的单线程客户端映像预留
-一个槽，按客户端 PID 与映像代次计，相同映像的多个在线区间共用。首个绑定需要
-可准入额度，最后一个在线端点关闭时归还。只有实际排队或已交付的调用列入占用，
-预留期间的空闲槽仍计入 32 个物理记录的总容量。
+待处理调用池仍有 32 个记录。拥有在线 pager 绑定的客户端按每个尚未死亡的线程
+预留一个槽，包含未 start 的 reservation；同一 PID 与映像代次的多个在线区间共用。
+首次映射与后续 thread prepare 原子检查额度，实际消费者线程最多 8 个，保证专用
+端点仍满足 8 个 queued call 上限。线程 reap 和最后一个在线端点关闭分别归还对应
+预留。只有实际排队或已交付的调用列入占用，预留期间的空闲槽仍计入 32 个物理记录的总容量。
 
 无在线 pager 时，普通调用可使用全部 32 个记录。有在线 pager 时，普通调用
 已占记录与 pager 预留数的总和达到上限后，新的普通调用返回已有的 `resources`。

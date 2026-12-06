@@ -148,10 +148,18 @@ def pipe_qmp_command(prefix, execute, arguments=None, *, timeout=8):
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
-                 work_disk_backend="ata", work_disk_read_only=False,
-                 disk_boot=False, boot_disk_backend="ata", pcm_capture=None):
-    if work_disk_backend not in ("ata", "virtio", "virtio-transitional"):
+                 work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
+                 disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
+    if work_disk_backend not in ("ata", "virtio", "virtio-transitional", "nvme"):
         raise ValueError("unknown work-disk backend")
+    if (isinstance(work_disk_logical_bytes, bool) or not isinstance(work_disk_logical_bytes, int) or
+            work_disk_logical_bytes not in (512, 4096) or
+            (work_disk_logical_bytes != 512 and (work_disk_backend != "nvme" or work_disk is None))):
+        raise ValueError("4096-byte logical blocks require an explicit NVMe work disk")
+    if isinstance(cpus, bool) or cpus not in (1, 2, 4):
+        raise ValueError("CPU count must be 1, 2, or 4")
+    if not isinstance(dma_remapping, bool) or (dma_remapping and work_disk_backend != "nvme"):
+        raise ValueError("the isolated NVMe profile requires the NVMe work backend")
     if not isinstance(work_disk_read_only, bool):
         raise ValueError("work_disk_read_only must be a boolean")
     if not isinstance(disk_boot, bool) or (disk_boot and iso):
@@ -178,8 +186,8 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
     if not qemu:
         raise SystemExit("QEMU not found; install it or set QEMU=/path/to/qemu-system-x86_64")
     command = [
-        qemu, "-machine", MACHINE, "-accel", "tcg", "-cpu", cpu,
-        "-m", "512M", "-smp", "1", "-nic", "none", "-vga", "std",
+        qemu, "-machine", "pc-q35-10.0" if work_disk_backend == "nvme" else MACHINE, "-accel", "tcg", "-cpu", cpu,
+        "-m", "512M", "-smp", str(cpus), "-nic", "none", "-vga", "std",
         "-rtc", "base=utc,clock=host",
     ]
     if disk_boot:
@@ -195,7 +203,19 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
             command += ["-device", f"virtio-blk-pci,drive=xosboot,disable-legacy={legacy},disable-modern=off,addr=06.0,bootindex=1"]
         command += ["-boot", "order=c,strict=on", "-no-reboot"]
     elif iso:
-        command += ["-cdrom", str(image), "-boot", "order=d,strict=on", "-no-reboot"]
+        if work_disk_backend == "nvme":
+            # The existing BIOS ISO loader uses secondary-master ATAPI PIO.
+            # Q35's built-in SATA controller is AHCI, so expose that actual
+            # legacy boot interface separately from the NVMe work device.
+            optical_path = str(image).replace(",", ",,")
+            # Preserve the sound profile's sealed PCI slot when both are used.
+            optical_slot = "08.0" if pcm_capture is not None else "07.0"
+            command += ["-device", f"piix3-ide,id=xosbootide,addr={optical_slot}",
+                        "-drive", f"file={optical_path},format=raw,if=none,id=xosbootcd,media=cdrom,readonly=on",
+                        "-device", "ide-cd,drive=xosbootcd,bus=xosbootide.1,unit=0,bootindex=1"]
+        else:
+            command += ["-cdrom", str(image)]
+        command += ["-boot", "order=d,strict=on", "-no-reboot"]
     else:
         command += ["-drive", f"file={image},format=raw,if=floppy,index=0,readonly=on",
                     "-boot", "order=a,strict=on", "-no-reboot"]
@@ -208,10 +228,16 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         read_only = ",readonly=on" if work_disk_read_only else ""
         if work_disk_backend == "ata":
             command += ["-drive", f"file={disk_path},format=raw,if=ide,index=0,media=disk,cache=writeback{read_only}"]
+        elif work_disk_backend == "nvme":
+            command += ["-drive", f"file={disk_path},format=raw,if=none,id=xoswork,cache=writeback{read_only}",
+                        "-device", "nvme,id=xosnvme,serial=xos-storage,addr=06.0",
+                        "-device", f"nvme-ns,bus=xosnvme,drive=xoswork,nsid=1,logical_block_size={work_disk_logical_bytes},physical_block_size={work_disk_logical_bytes}"]
         else:
             legacy = "on" if work_disk_backend == "virtio" else "off"
             command += ["-drive", f"file={disk_path},format=raw,if=none,id=xoswork,cache=writeback{read_only}",
                         "-device", f"virtio-blk-pci,drive=xoswork,disable-legacy={legacy},disable-modern=off,addr=06.0"]
+    if dma_remapping:
+        command += ["-device", "intel-iommu,intremap=off,caching-mode=on,device-iotlb=off,aw-bits=39"]
     if pcm_capture is not None:
         # Explicit finite WAV capture; never select a host speaker backend.
         capture_path = str(pcm_capture).replace(",", ",,")
@@ -249,10 +275,14 @@ def main():
     parser.add_argument("--network", action="store_true", help="enable the explicit modern VirtIO-net user-driver profile (instance 41)")
     parser.add_argument("--real-mode", action="store_true", help="run the original 16-bit exercise")
     parser.add_argument("--debug-port", type=int, help="pause at reset and listen on loopback for LLDB/GDB")
-    parser.add_argument("--work-disk", type=Path, help="existing FAT16/FAT32 work disk image")
-    parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata",
-                        help="Virtio uses modern PCI transport at instance 49; requires a matching system build")
+    parser.add_argument("--work-disk", type=Path, help="existing work disk image matching the sealed storage profile")
+    parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional", "nvme"), default="ata",
+                        help="Virtio/NVMe use PCI instance 49; requires a matching system build")
+    parser.add_argument("--dma-remapping", action="store_true", help="enable Q35 Intel VT-d for the matching NVMe kernel profile")
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--work-disk-read-only", action="store_true")
+    parser.add_argument("--work-disk-logical-bytes", type=int, choices=(512, 4096), default=512,
+                        help="NVMe namespace geometry; 4096-byte media requires an application-only volume")
     parser.add_argument("--disk-boot", action="store_true", help="boot an explicit BIOS/EDD system disk without an optical drive")
     parser.add_argument("--boot-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata")
     parser.add_argument("--image", type=Path,
@@ -281,9 +311,11 @@ def main():
                                     work_disk=None if args.real_mode else work_disk,
                                     work_disk_backend=args.work_disk_backend,
                                     work_disk_read_only=args.work_disk_read_only,
+                                    work_disk_logical_bytes=args.work_disk_logical_bytes,
                                     network=args.network,
                                     iso=iso_boot, disk_boot=args.disk_boot,
-                                    boot_disk_backend=args.boot_disk_backend), check=True)
+                                    boot_disk_backend=args.boot_disk_backend,
+                                    cpus=args.cpus, dma_remapping=args.dma_remapping), check=True)
     except KeyboardInterrupt:
         pass
 

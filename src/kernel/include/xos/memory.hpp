@@ -78,6 +78,12 @@ memory_result query_logical_write_in(u64 address_space, u64 virtual_address, boo
 // The mapping token is architecture-private. Inspect/stage do not publish;
 // all tokens must still match before the first publication in a write set.
 struct user_write_page { u64 address, mapping, replacement; };
+// Internal identity-bound ownership for a batch prepared before side effects.
+// Admission fails if another CPU may execute the root. A live lease prevents
+// foreign CPU entry/mutation until the owner has published or rolled back.
+struct local_vm_update { u64 root = 0, identity = 0, generation = 0; u32 cpu = 0; };
+memory_result begin_local_vm_update(u64 space, local_vm_update& update);
+bool end_local_vm_update(local_vm_update& update);
 memory_result inspect_user_write_in(u64 space, u64 address, user_write_page& page);
 memory_result stage_user_write(user_write_page& page);
 bool user_write_unchanged_in(u64 space, const user_write_page& page);
@@ -116,6 +122,9 @@ memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_p
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
+// Revoke and ACK a leaf while retaining its empty page tables. The caller
+// keeps the data reference until a larger transaction commits or restores it.
+memory_result vm_detach_page_in(u64 space, u64 address, u64* physical);
 // Prunes empty user tables across all VMA arenas; never the shared kernel map.
 void vm_prune_empty_page_tables_in(u64 space, u64 address);
 // Advance over one sparse page-table entry; found is a committed page.
@@ -134,6 +143,14 @@ memory_result release_user_pages_batch(u64 space, u64* cursor, u32* released_pag
 
 namespace xos::arch {
 u64 create_address_space();
+// Actual CR3 flush and lifetime publication are one serialized transition.
+// A retiring/quarantined root cannot be entered again.
+bool activate_address_space(u64 address_space);
+// Nonblocking retirement: false retains all pages and the owning CR3. Retries
+// keep the first absolute monotonic deadline and can reconcile late ACKs.
+bool address_space_reclaim_ready(u64 address_space, u64 now, u64 deadline);
+// Requires prior successful retirement for runnable roots. Never-run roots
+// retire immediately; an unsafe direct teardown is a kernel invariant failure.
 u64 destroy_address_space(u64 address_space);
 void paging_init(const boot_info& info, const memory_region* regions);
 }

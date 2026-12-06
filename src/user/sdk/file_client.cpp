@@ -5,6 +5,7 @@
 #include <xos/text.hpp>
 #include <xos/thread_abi.hpp>
 #include <xos/read_chunks.hpp>
+#include <xos/device_abi.hpp>
 
 extern "C" void xos_file_session_lock() __attribute__((weak));
 extern "C" void xos_file_session_unlock() __attribute__((weak));
@@ -192,6 +193,78 @@ i64 client::ping() {
     return call(op::ping);
 }
 
+i64 client::application_exchange(const application_file::request& input, application_file::response& output) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    if (input.version != application_file::version || input.size != sizeof(input))
+        return status_value(status::invalid);
+    request_ = {};
+    request_.length = sizeof(input);
+    __builtin_memcpy(request_.data, &input, sizeof(input));
+    const i64 result = call(op::application_volume);
+    if (result) return result;
+    if (response_.length != sizeof(output) || response_.handle || response_.flags || response_.reserved ||
+        response_.value || response_.name_length) return status_value(status::io);
+    for (const char byte : response_.name) if (byte) return status_value(status::io);
+    for (u32 i = sizeof(output); i < sizeof(response_.data); ++i)
+        if (response_.data[i]) return status_value(status::io);
+    application_file::response sample{};
+    __builtin_memcpy(&sample, response_.data, sizeof(sample));
+    if (sample.version != application_file::version || sample.size != sizeof(sample) || sample.reserved ||
+        sample.result_code > static_cast<u32>(application_file::result::unsupported) ||
+        sample.length > application_file::data_bytes) return status_value(status::io);
+    const auto zero = [](const void* data, u32 length) {
+        const auto* bytes = static_cast<const u8*>(data);
+        for (u32 i = 0; i < length; ++i) if (bytes[i]) return false;
+        return true;
+    };
+    if (sample.result_code != static_cast<u32>(application_file::result::ok)) {
+        if (sample.handle || sample.position || sample.length ||
+            !zero(&sample.identity, sizeof(sample.identity)) || !zero(&sample.info, sizeof(sample.info)) ||
+            !zero(sample.data, sizeof(sample.data))) return status_value(status::io);
+    } else {
+        using action = application_file::action;
+        const auto operation = static_cast<action>(input.operation);
+        const auto valid_info = [&](const application_file::file_info& info, bool unlinked) {
+            if (!info.object_id || !info.content_generation || info.mode > 0777 ||
+                (info.flags & ~application_file::info_unlinked) ||
+                (!unlinked && info.flags)) return false;
+            u32 length = 0;
+            while (length < application_file::name_bytes && info.name[length]) ++length;
+            return length < application_file::name_bytes &&
+                ((length == 0) == ((info.flags & application_file::info_unlinked) != 0)) &&
+                zero(info.name + length, application_file::name_bytes - length);
+        };
+        if (!sample.identity.mount_generation || zero(sample.identity.uuid, sizeof(sample.identity.uuid)))
+            return status_value(status::io);
+        const bool metadata = operation == action::create || operation == action::stat ||
+            operation == action::fstat || operation == action::open;
+        if (metadata ? !valid_info(sample.info, operation == action::fstat) : !zero(&sample.info, sizeof(sample.info)))
+            return status_value(status::io);
+        if (operation == action::open ? !sample.handle : sample.handle != 0) return status_value(status::io);
+        if (operation == action::read) {
+            if (sample.length > input.length || input.offset > ~u64{0} - sample.length ||
+                sample.position != input.offset + sample.length) return status_value(status::io);
+        } else if (operation == action::write) {
+            if (sample.length != input.length || sample.position < sample.length) return status_value(status::io);
+        } else if (operation == action::list) {
+            if (sample.length % sizeof(application_file::file_info)) return status_value(status::io);
+            for (u32 i = 0; i < sample.length; i += sizeof(application_file::file_info)) {
+                application_file::file_info item{};
+                __builtin_memcpy(&item, sample.data + i, sizeof(item));
+                if (!valid_info(item, false)) return status_value(status::io);
+            }
+        } else if (sample.length) return status_value(status::io);
+        if (operation == action::state ? !sample.position :
+            operation != action::read && operation != action::write && sample.position != 0)
+            return status_value(status::io);
+        const u32 used = operation == action::read || operation == action::list ? sample.length : 0;
+        if (!zero(sample.data + used, sizeof(sample.data) - used)) return status_value(status::io);
+    }
+    output = sample;
+    return 0;
+}
+
 i64 client::query_resources(resource_snapshot& output) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;
@@ -224,6 +297,70 @@ i64 client::query_resources(resource_snapshot& output) {
     } else if (sample.volume_total_bytes || sample.volume_free_bytes) {
         return status_value(status::io);
     }
+    output = sample;
+    return 0;
+}
+
+i64 client::recover_storage() {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = {};
+    request_.flags = storage_recovery_invalidate_handles;
+    const i64 result = call(op::storage_recover);
+    if (result) return result;
+    if (response_.handle || response_.flags || response_.reserved || response_.value ||
+        response_.length || response_.name_length) return static_cast<i64>(status::io);
+    for (const char byte : response_.name) if (byte) return static_cast<i64>(status::io);
+    for (const u8 byte : response_.data) if (byte) return static_cast<i64>(status::io);
+    return 0;
+}
+
+i64 client::query_storage(storage_snapshot& output) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = request{};
+    const i64 result = call(op::storage_snapshot);
+    if (result != 0) return result;
+    if (response_.length != sizeof(storage_snapshot) || response_.handle || response_.flags ||
+        response_.reserved || response_.value || response_.name_length) return status_value(status::io);
+    for (const char byte : response_.name)
+        if (byte) return status_value(status::io);
+    for (u32 index = sizeof(storage_snapshot); index < sizeof(response_.data); ++index)
+        if (response_.data[index]) return status_value(status::io);
+    storage_snapshot sample{};
+    __builtin_memcpy(&sample, response_.data, sizeof(sample));
+    constexpr u32 known_flags = storage_counters_known | storage_geometry_known | storage_ready |
+        storage_failed | storage_read_only | storage_counters_saturated | storage_result_known |
+        storage_close_result_known | storage_last_reset_confirmed;
+    if (sample.version != storage_snapshot_version || sample.size != sizeof(sample) || sample.reserved ||
+        (sample.flags & ~known_flags)) return status_value(status::io);
+    if (sample.backend == storage_backend_ata) {
+        // ATA has no provider counters yet. Zero payload means unobserved,
+        // never a fabricated idle/healthy ATA device.
+        const auto* bytes = reinterpret_cast<const u8*>(&sample);
+        for (u32 index = __builtin_offsetof(storage_snapshot, flags); index < sizeof(sample); ++index)
+            if (bytes[index]) return status_value(status::io);
+    } else if (sample.backend == storage_backend_virtio || sample.backend == storage_backend_nvme) {
+        if (!(sample.flags & storage_counters_known) || sample.queue_capacity != 8 || sample.in_flight > 1 ||
+            sample.available_index > 65535 || sample.used_index > 65535 ||
+            sample.completed > sample.submitted || sample.failures > sample.submitted ||
+            sample.flush_submitted > sample.submitted || sample.flush_completed > sample.flush_submitted ||
+            sample.reset_completed > sample.reset_attempts ||
+            ((sample.flags & storage_ready) &&
+             (!(sample.flags & storage_geometry_known) || (sample.flags & storage_failed))) ||
+            (sample.in_flight && !(sample.flags & storage_ready))) return status_value(status::io);
+        if (sample.flags & storage_geometry_known) {
+            if (!sample.sectors || (sample.logical_block_bytes != 512 && sample.logical_block_bytes != 4096) ||
+                sample.sectors % (sample.logical_block_bytes / 512)) return status_value(status::io);
+        } else if (sample.sectors || sample.logical_block_bytes) return status_value(status::io);
+        if ((sample.flags & storage_last_reset_confirmed) && !sample.reset_completed) return status_value(status::io);
+        const auto valid_result = [](i64 value, bool known) {
+            return known ? value <= device_ok && value >= device_unknown : value == 0;
+        };
+        if (!valid_result(sample.last_result, (sample.flags & storage_result_known) != 0) ||
+            !valid_result(sample.last_close_result, (sample.flags & storage_close_result_known) != 0))
+            return status_value(status::io);
+    } else return status_value(status::io);
     output = sample;
     return 0;
 }

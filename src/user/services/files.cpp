@@ -8,6 +8,9 @@
 #include "ff.h"
 #include "diskio.h"
 #include "block_backend.hpp"
+#if XOS_APPLICATION_VOLUME_BLOCKS
+#include "application_files_service.hpp"
+#endif
 #include "files_resource_observation.hpp"
 #include <xos/thread_abi.hpp>
 #if XOS_FILES_UNCERTAIN_PROBE
@@ -1048,6 +1051,9 @@ bool cleanup_pending() {
 }
 
 void close_session(client_session& session) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_disconnect(session.pid);
+#endif
     (void)release_object(session.cwd);
     session.cwd = 0;
     for (auto& item : session.opens) {
@@ -1526,6 +1532,131 @@ void resource_snapshot_reply(const request& in, response& out, const client_sess
     __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
 }
 
+void storage_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) { reply(out, in, status::io); return; }
+    const auto source = user::block_backend::observe();
+    // These are mapped explicitly; the internal driver type is not a wire ABI.
+    u32 flags = 0;
+    const auto flag = [&](u32 internal, u32 wire) { if (source.flags & internal) flags |= wire; };
+    flag(block_observation::counters_known, storage_counters_known);
+    flag(block_observation::geometry_known, storage_geometry_known);
+    flag(block_observation::ready, storage_ready);
+    flag(block_observation::failed, storage_failed);
+    flag(block_observation::read_only, storage_read_only);
+    flag(block_observation::counters_saturated, storage_counters_saturated);
+    flag(block_observation::result_known, storage_result_known);
+    flag(block_observation::close_result_known, storage_close_result_known);
+    flag(block_observation::last_reset_confirmed, storage_last_reset_confirmed);
+    const storage_snapshot snapshot{
+        storage_snapshot_version, sizeof(storage_snapshot), static_cast<u64>(clock),
+        source.backend == block_observation::backend_virtio ? storage_backend_virtio :
+        source.backend == block_observation::backend_nvme ? storage_backend_nvme : storage_backend_ata, flags,
+        source.sectors, source.logical_block_bytes, source.queue_capacity, source.in_flight,
+        source.available_index, source.used_index, 0, source.submitted, source.completed, source.failures,
+        source.flush_submitted, source.flush_completed, source.reset_attempts, source.reset_completed,
+        source.last_result, source.last_close_result,
+    };
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
+void storage_recover_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied); return;
+    }
+    if (in.handle || in.flags != storage_recovery_invalidate_handles || in.reserved ||
+        in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+#if !(XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+    // ATA has no reset proof. A private-slot broker must revoke its independent
+    // leases before participating in this administrative operation.
+    reply(out, in, status::not_supported);
+#else
+    const bool healthy_consumer = (mounted && !recovery_failed)
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        || user::application_files::native_ready()
+#endif
+        ;
+    if (healthy_consumer &&
+        !(user::block_backend::observe().flags & block_observation::failed)) {
+        reply(out, in, status::busy); return;
+    }
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_suspend();
+#endif
+    mounted = false;
+    recovery_failed = true;
+    // Never f_close/f_sync old FIL caches after an uncertain write. Unregister
+    // the old FatFs mount and invalidate all owners before admitting new I/O.
+    (void)f_mount(nullptr, "", 0);
+    fs = {};
+    for (auto& owner : sessions) {
+        owner.cwd = 0; owner.cwd_initialized = false;
+        for (auto& opened : owner.opens) opened = {};
+    }
+    for (auto& description : descriptions) description = {};
+    for (auto& object : file_objects) object = {};
+    root_object.references = 0;
+    file_identity_count = 0; // Preserve next_file_inode and per-session generations.
+    staging_file = {}; staging_active = staging_open = false;
+    staging_owner = 0; staging_parent = staging_written = staging_total = 0;
+    staging_path[0] = staging_leaf[0] = 0;
+    maintenance_writer = 0;
+    const i64 stopped = user::block_backend::quiesce();
+    if (stopped) { reply(out, in, status::io); return; }
+    user::block_backend::geometry fresh{};
+    if (user::block_backend::reopen(fresh)) { reply(out, in, status::io); return; }
+    const auto failed_recovery = [&](status result) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        user::application_files::native_suspend();
+#endif
+        mounted = false;
+        recovery_failed = true;
+        (void)f_mount(nullptr, "", 0);
+        fs = {};
+        // Close the fresh admission without flushing uncertain consumer state.
+        // An unproved close remains quarantined by the backend; no auto-reopen.
+        (void)user::block_backend::quiesce();
+        reply(out, in, result);
+    };
+#if !XOS_APPLICATION_VOLUME_BLOCKS || XOS_APPLICATION_VOLUME_START
+    // A FAT prefix is an explicit 512-byte consumer. Whole-device application
+    // volumes skip FatFs and retain the native backend's supported geometry.
+    if (fresh.logical_block_bytes != 512) { failed_recovery(status::not_supported); return; }
+    if (f_mount(&fs, "", 1) != FR_OK) { failed_recovery(status::io); return; }
+    mounted = true;
+    recovery_failed = false;
+    recover();
+    if (!recovery_failed) recover_orphans();
+    if (recovery_failed) { failed_recovery(status::io); return; }
+#endif
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    if (user::application_files::native_recover() != user::application_files::storage::status::ok) {
+        failed_recovery(status::io); return;
+    }
+#endif
+    recovery_failed = false;
+    reply(out, in, status::ok);
+#endif
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1551,8 +1682,27 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
     }
 #endif
+    if (operation == op::application_volume) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        const bool bootstrap = session.pid && resource_bootstrap_channel.send && resource_bootstrap_channel.receive &&
+            session.request_handle == resource_bootstrap_channel.receive &&
+            session.response_handle == resource_bootstrap_channel.send;
+        user::application_files::native_request({session.pid, session.parent_pid, session_index, bootstrap}, in, out);
+#else
+        reply(out, in, status::not_supported);
+#endif
+        return;
+    }
     if (operation == op::resource_snapshot) {
         resource_snapshot_reply(in, out, session);
+        return;
+    }
+    if (operation == op::storage_snapshot) {
+        storage_snapshot_reply(in, out, session);
+        return;
+    }
+    if (operation == op::storage_recover) {
+        storage_recover_reply(in, out, session);
         return;
     }
     if (operation == op::ping) {
@@ -1564,6 +1714,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid);
             return;
         }
+        user::block_backend::geometry geometry{};
         u64 sectors_available = 0;
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
         LBA_t public_sectors = 0;
@@ -1572,13 +1723,24 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             return;
         }
         sectors_available = public_sectors;
+        geometry = {sectors_available, 512}; // Private slots are admitted only on fixed-512 FatFs.
 #else
-        if (user::block_backend::info(sectors_available) != 0) {
+        if (user::block_backend::query_geometry(geometry) != 0) {
             reply(out, in, status::io);
             return;
         }
+        sectors_available = geometry.sectors;
 #endif
-        u32 remaining = (in.length + 511u) / 512u;
+        if (geometry.logical_block_bytes != 512 && geometry.logical_block_bytes != 4096) {
+            reply(out, in, status::not_supported);
+            return;
+        }
+        // Read the complete logical block containing the last requested byte.
+        // Nothing is written or returned from the disk; the result remains the
+        // caller's requested byte count, including a non-aligned final byte.
+        const u32 alignment = geometry.logical_block_bytes / 512;
+        u32 remaining = ((in.length + geometry.logical_block_bytes - 1) /
+                         geometry.logical_block_bytes) * alignment;
         if (static_cast<u64>(remaining) > sectors_available) {
             reply(out, in, status::no_space);
             return;
@@ -2435,6 +2597,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
 #endif
     if (sdk::ipc_handles(resource_bootstrap_channel.send, resource_bootstrap_channel.receive) != 0)
         resource_bootstrap_channel = {};
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_start();
+#endif
     const u64 own_pid = sdk::pid();
 #if XOS_FILES_UNCERTAIN_PROBE
     resources::usage resource_peak{};

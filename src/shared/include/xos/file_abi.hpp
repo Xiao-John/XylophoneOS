@@ -17,7 +17,7 @@ inline constexpr u32 fat32_max_file_bytes = 0xfffffffeu;
 inline constexpr u32 max_block_bench_bytes = 8 * 1024 * 1024;
 inline constexpr u32 max_open = XOS_FILE_HANDLE_CAPACITY;
 inline constexpr u32 max_sessions = XOS_PROCESS_CAPACITY;
-inline constexpr u32 max_open_descriptions = XOS_DESCRIPTOR_CAPACITY * 4;
+inline constexpr u32 max_open_descriptions = XOS_FILE_DESCRIPTION_CAPACITY;
 inline constexpr u32 request_data_size = message_size - 40 - max_name;
 inline constexpr u32 response_data_size = message_size - 42 - max_name;
 
@@ -41,6 +41,9 @@ enum class op : u16 {
     remove_directory = 32, // remove an empty directory without accepting a regular file.
     resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
     retain_pin = 34, // owned readable handle to an independent content pin.
+    storage_snapshot = 35, // read-only block provider state on the bootstrap pair.
+    application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
+    storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -114,6 +117,25 @@ struct resource_snapshot {
     u64 volume_total_bytes, volume_free_bytes;
 };
 static_assert(sizeof(resource_snapshot) == 80);
+
+inline constexpr u32 storage_snapshot_version = 1;
+inline constexpr u32 storage_recovery_invalidate_handles = 1;
+inline constexpr u32 storage_backend_ata = 1, storage_backend_virtio = 2, storage_backend_nvme = 3;
+inline constexpr u32 storage_counters_known = 1u << 0, storage_geometry_known = 1u << 1,
+    storage_ready = 1u << 2, storage_failed = 1u << 3, storage_read_only = 1u << 4,
+    storage_counters_saturated = 1u << 5, storage_result_known = 1u << 6,
+    storage_close_result_known = 1u << 7, storage_last_reset_confirmed = 1u << 8;
+struct storage_snapshot {
+    u32 version, size;
+    u64 sampled_at_ns;
+    u32 backend, flags;
+    u64 sectors; // 512-byte units; last admitted geometry, not a fresh probe.
+    u32 logical_block_bytes, queue_capacity, in_flight, available_index, used_index, reserved;
+    u64 submitted, completed, failures, flush_submitted, flush_completed;
+    u64 reset_attempts, reset_completed;
+    i64 last_result, last_close_result; // device_authorization_v1 result domain.
+};
+static_assert(sizeof(storage_snapshot) == 128);
 
 // list records are [u16 name_bytes, u8 attributes, u32 size, name_bytes].
 // attributes bit 0 marks directories. The response value is the next raw entry

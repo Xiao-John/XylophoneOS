@@ -179,6 +179,14 @@ G3 文件扩展追加 op30 `read_at`、31 `write_at`：SDK 的同名方法以 ha
 旧请求保留 7 字节记录头。glibc 目录流及 pread/pwrite 使用这两个扩展，详情和
 客体复跑入口见 [G3 文件契约](contracts/glibc_files_v1.md#定位读写与目录流)。
 
+F27 Files op35 `storage_snapshot` 增加原生 `file::client::query_storage`，返回独立
+v1/128-byte 块后端快照；op33/80-byte Files 资源快照保持。权限只来自 bootstrap
+Files 双端点，普通客户端返回 access_denied，旧服务返回 invalid，SDK 失败时
+保留原输出。该查询不触发块 I/O 或设备重启，未挂载/故障后仍可读取历史统计，
+ATA 明示未观测。`files-resources` 显示它，原生和 threading SDK 的 manifest
+登记 `file_storage_observation`；格式与限定范围见
+[块设备观测](contracts/block_backend.md#f27-生产块设备观测)。
+
 files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
 cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。
 装载器显式 readonly pin 与已有可写打开互斥，冲突返回 open 阶段的 busy；普通只读
@@ -481,6 +489,11 @@ sys61 exec_prepare(0,name_ptr,name_len)允许普通无构造权任务准备自�
 `XOS_PROCESS_CAPACITY` 进程对象预算（默认 64），但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
 普通start/grant/delegate/stdio不能把它变成可运行子任务。
 
+持有或签发设备 grant 的进程须先成功 CLOSE/REVOKE；sys61 与 sys60 的共同准入
+检查以既有 `process_error_busy` 拒绝仍保留的设备身份，包括 CPU 映射已撤销但
+DMA/IOTLB quarantine 未完成的对象。失败发生在构造或换绑 CR3、清队列和撤销
+其它句柄之前，保留原图和预算。此次修复不增加 syscall、结构字段或错误码。
+
 sys60 exec_commit(stage,&entry,depth_mode)在同一不可抢占提交前完整验证stage所有权、
 RX入口/栈/startup、源文件会话和新endpoint token配额。mode0保留构造深度，n>0
 请求n-1且必须严格小于源深度。成功保留原PID/TID、父/完成记录、子任务、stdio/raw
@@ -603,6 +616,14 @@ fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详�
 [匿名 VM 契约](contracts/anonymous_vm.md)，恢复和验收状态见
 [VM3 工作记录](work_log/58b24599_vm3_lifecycle_sdk.md)。
 
+原生 `sdk::vm_map_pager`、`vm_map_pager_shared` 和 `vm_map_pager_private` 的消费者
+可使用有界线程；已有映射后启用线程、已有线程后建立映射都按实际线程和 pending-call
+容量准入。在线消费者最多 8 个线程，提供者保持单线程。SDK 薄封装及 wire 不变；旧
+内核的 denied/unsupported 直接返回，调用方须协调 mapping 对象的建立、观测与解除。
+这项原生机制不增加 libc `mmap` 范围，也不赋予普通单线程 libc 线程安全资格。
+[消费者生命周期](contracts/file_pager_v1.md) ·
+[F22 多线程验证](work_log/1dde9c17_f22_threaded_pager_consumers.md)
+
 ## 原生动态元数据准入组件（2026-11-27）
 
 `<xos/dynamic_abi.hpp>` 与 `<xos/dynamic.hpp>` 登记并解码只读 native identity note、
@@ -682,6 +703,76 @@ ownership, compatibility and qualification boundary is in
 PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程树和服务预算检查。
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
+
+## F26 原生应用卷 client
+
+`<xos/application_file.hpp>` 的 `application_file::client` 通过 Files op36
+访问独立应用卷，支持 64 位定位、持久文件身份与内容代次、打开引用、原子替换、
+权限及显式恢复。request/response 内层 version1，布局各3760字节，单次数据3600字节。
+
+客户端复用现有 Files 会话锁和绝对期限；一个调用只发送一次修改，不自动重试未知结果。
+bootstrap 向内核验证的直接子进程显式 grant，普通会话默认无权访问。
+权限或挂载变化撤销旧句柄；持久 UUID 与对象 ID 可以重新核对。
+`identity()` 返回最近一次已校验响应的卷 UUID 和挂载代次。失败响应不授予身份或句柄。
+
+未启用应用区的旧服务返回 not_supported，SDK 返回 transport_error 并通过
+transport_result() 保留外层原因。此接口不改变既有 FAT POSIX 描述符或 syscall。
+原生 client 使用较大内嵌帧，宜静态或堆上分配；本组不引入 newlib 私有类型。
+
+Xshell 的 `app-files help` 显示可直接操作的命令。用
+`scripts/make_application_work_disk.py` 显式创建新盘后，以输出的 start/blocks
+构建封存应用区。详细授权、格式、容量与恢复边界见
+[应用卷 Files 服务](contracts/application_files_service.md)。
+
+## F27 存储恢复 SDK
+
+F27 Files op44 `storage_recover` 和 SDK `file::client::recover_storage()` 为明确管理入口，
+只有同时匹配 bootstrap 两个端点的内核认证会话可用。必须携带
+`storage_recovery_invalidate_handles`，否则在副作用前拒绝。只恢复故障或未挂载的
+现代块后端；驱动未失败且 FAT 或应用卷任一健康时返回 busy。旧应用卷会话授权、
+打开描述，以及 FAT 句柄、目录引用、缓存、替换暂存与维护写入者
+在 reset 前撤销，句柄／inode 高水位保持；不 flush 或重放旧不确定写入。
+reset/close 确认、fresh claim 及所有配置消费者的重新挂载／恢复全部成功才返回 ok。
+start=0 的整盘应用卷跳过 FAT，可使用 4096 字节 NVMe；FAT 前缀仍要求 512 字节。
+任何中途失败保持离线；ATA、独立 private-slot broker profile 显式 not_supported。
+旧服务对 op44 返回 invalid，不尝试回退到 sync 或普通 open。`files-recover` 是真实
+原生监督消费者；它不替代包维护恢复策略，也不清除其 persistent recovery gate。
+
+F27 追加 storage_snapshot 的 backend=3 表示用户态 NVMe。128 字节版本和计数语义保持，
+新 SDK 按与 Virtio 相同的已知字段与计数约束校验；旧 SDK 对未知 kind 返回 io 并保持
+调用者输出，普通文件 wire 不变。op44 也接纳明确选择的 NVMe 后端，依旧要求完整
+停止证据、新 grant 与挂载恢复。
+
+## F25 原生混合等待 SDK
+
+`<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、
+应用 notification、单次单调绝对 timer 和显式 wait-ID 取消组合为同一次等待；不新增 syscall 或 wire
+布局。实现随普通／线程 `libxos.a` 及 glibc native support 的 `libxos_terminal.a`
+构建。业务 IPC 消息仍由正常 receive/reply 处理；notification 的已消费 bits
+缓存在每注册有界槽，取消／超时／输出不足不丢失，交付或显式 discard 后才能移除。
+最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
+新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
+宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。
+
+`add_device_irq` 以原 sys112 非消费 query 组合设备 IRQ，交付后由调用方清除设备
+原因并显式 `acknowledge_device_irq`；这两个方法返回原 device 错误。
+glibc native support 另提供 `<xos/mixed_wait_fd.hpp>` 的 `add_descriptor`，绑定真实
+open-description lease，返回负 libc errno。所有等待失败由 `result.domain` 和
+`registration` 区分原错误域／来源；FD 争用或过期负快照不冒充 empty。
+有 FD／device 时用至多 1ms 的绝对 probe 间隔并保留原 deadline；详见
+[adapter 契约](contracts/mixed_wait_adapters.md)。无新增 wire ABI；普通 native
+archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。
+
+`add_irq_event` 另观察已有 sys83 COM1 token，事件保留实际 IRQ sequence；返回
+原 process/thread 错误域。它不 ACK 或关闭借用 token；真实 terminal 接收线程
+已经使用此路径与显式 shutdown cancellation，FIFO／ACK 仍由 UART driver 完成。
+
+`add_descriptor` 现支持已授权终端 `POLLIN`：复用 terminal-v2 operation15，
+try-send/try-receive 不阻塞，pending sequence 留在 client，取消／超时／输出不足
+不丢弃或重放。每轮 query epoch 防止旧负回复成为本轮 empty；普通 I/O 与
+fork/exec 序号交接先同步旧回复。新增 `terminal::probe_readable` 和
+`terminal::settle_readiness` 只改变本地 C++ SDK 表面，client/context 须随 archive
+重建；未改变终端 wire、syscall、权限或原 libc select/poll 支持范围。
 
 ## F11 execution_domain v1
 

@@ -108,12 +108,18 @@ IRQ 到达：内核按路由屏蔽并记录待处理事件、唤醒 WAIT；ACK �
 
 ## 5. 撤销与终止序（冻结）
 
-REVOKE/CLOSE/exec/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
+REVOKE/CLOSE/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
 token 失效；③ 屏蔽并解绑 IRQ；④ 撤销 CPU 映射并同步 TLB；⑤ **撤销映射不等于 DMA
 停止**——授权者/受控驱动须在相关权利撤去前完成设备协议停止，或经独立审查的总线
 机制禁用 bus mastering 并确认终止；⑥ 仅在有可验证停止与事务排空证据时解除 pin、
 归还页。设备无响应/超时/无法证实停机：设备标记不可用，DMA 页与必要对象
 **quarantine**（禁止重分配与新 owner 复用），在途操作结果 UNKNOWN。
+
+exec_prepare/exec_commit 在任何副作用之前检查设备所有权：仍持有或签发 grant 的
+进程返回既有 `process_error_busy`，须先成功 CLOSE/REVOKE。这也包括 CPU 映射
+已经消失但 DMA/IOTLB 尚未证明退休的 quarantine；不能把旧 root 移给 staging PID
+后留下绑定原 PID 的对象。退出回收遇到保留对象时继续保留 owner/issuer 的进程记录、
+CR3 和预算 domain mask，等待独立退休证明；没有证明时允许永久保留，不假报已回收。
 
 ## 6. ABI 登记
 
@@ -175,7 +181,8 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
 均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
 network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
-现代 Virtio 块设备，以及 class/subclass 精确为 `04/01`、vendor/product 精确为
+现代 Virtio 块设备、class/subclass/prog-if 为 `01/08/02` 的 NVMe 控制器，
+以及 class/subclass 精确为 `04/01`、vendor/product 精确为
 `1af4:1059` 的 modern Virtio sound function。其他声卡、其他 multimedia subclass、
 其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
 PIO、全局 PCI 扫描、任意 config 写接口均未开放。
@@ -211,11 +218,28 @@ Virtio block `1af4:1042` / `1af4:1001`、class/subclass `04/01` 的 Virtio sound
 普适排空证明，当前没有采用该判据。其他设备请求 DMA 返回 NO_DEVICE。
 每个受支持设备保留一个有界 observer 映射，最多 16 个，不计作用户 DMA 页泄漏。
 
+NVMe profile 另以 BAR0 的 CC.EN 与 CSTS.RDY 为窄停止观察字段：两个位均为 0
+且不是全 1 的不存在设备读值才接受 reset 完成。用户态驱动执行 controller
+reset，内核不写 NVMe 配置、不识别命令或队列；首次 DMA 激活与关闭回收沿用
+同一独立核对。仅清 CC.EN 而 RDY 仍为 1 不足以释放页。详细 profile 和规范来源
+见 [NVMe 块后端](block_backend.md#f27-nvme-pcie-生产后端)。
+
 DMA_RELEASE 先遮罩 IRQ、撤销该对象的 CPU 映射，再核对停止证据。成功时归还该对象页，
 设备保持 bus mastering 暂停；以后 DMA_ALLOC 才重新启用。无法确认时级联终止 grant，
-保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、exec、fault 都遵守
+保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、fault 都遵守
 相同页保留规则。未按设备协议 reset 的 kill/fault **可能 quarantine**，不承诺无条件回收。
 撤销不会把仍能 DMA 的页归还给下一进程，quarantined instance 不允许新 owner 重用。
+
+每个 DMA 对象记录仍存在的 CPU 页数。CPU 撤销成功移除的映射页不再计入
+`user_pages`，但尚未释放的 DMA backing 继续计入同一进程树预算；部分撤销与
+未发布分配回滚也保持这一转移。正常映射不重复收费，全部停止/失效证明成功后才
+归还最后 charge。只检查 `mapped(pid)` 无法证明生命周期已经结束。
+
+显式 `--dma-remapping-required` 构建另外在分配器启动前启用 Intel VT-d
+default-deny，并把受支持根总线 NVMe 的 DMA 对象映射进独立 requester domain。
+该 profile 的回收还必须确认 CPU/TLB 撤销、IOMMU context/IOTLB 失效和读写
+drain；任一条件失败保留页与窗口。默认构建不因此取得硬件隔离资格。受限硬件
+范围、Virtio 的明确拒绝及真实执行入口见 [DMA 隔离契约](dma_isolation.md)。
 
 IRQ 只接受平台实际独占、未被其他 PCI function 使用的 3/5/7/9/10/11 路由；保留
 timer、PS/2、COM1、RTC、ATA 路由。一次到达屏蔽路由并发布单调序号；屏蔽期间同一
@@ -238,13 +262,14 @@ operation 12 `BOOTSTRAP_CLAIM` 是 v1 的追加操作。`object_token/input_addr
 
 内核只允许当前进程等于其启动时建立的初始 `files_pid`，同时具有 Files 角色标记、
 非 supervisor、非 closing、无 pending replacement。调用者无法指定设备、PID、
-权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 由系统构建封存；0 的默认 ATA 构建没有
+权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 或互斥的 `XOS_BLOCK_NVME_INSTANCE`
+由系统构建封存；两者均为 0 的默认 ATA 构建没有
 可认领设备，非零构建固定授予 QUERY | MMIO | DMA。普通进程与 supervisor 返回
 DENIED；无配置的真实 Files 返回 NO_DEVICE。单 owner、资源配额、代际、失败回滚、
 退出撤销和 DMA quarantine 均复用原 store，不引入旁路。
 
 该认领使用专用 bootstrap inspect；store 完成主体、现有 owner 和容量检查后才调用。
-普通 GRANT 仍拒绝已有 BME/MSI/MSI-X 活动。bootstrap 仅对上述块设备 ID、固定权利
+普通 GRANT 仍拒绝已有 BME/MSI/MSI-X 活动。bootstrap 仅对上述块设备 profile、固定权利
 且 MSI/MSI-X 已关闭的设备先预留 pending observer，再屏蔽 INTx、清 BME 并读回。
 grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，在任何 feature/status
 初始化之前申请新 DMA。内核第一次启用 DMA 时独立核对 status=0 和 BME/MEM 的成功

@@ -18,6 +18,11 @@
 #ifndef XOS_FILE_HANDLE_CAPACITY
 # define XOS_FILE_HANDLE_CAPACITY XOS_DESCRIPTOR_CAPACITY
 #endif
+/* Independent opens and content pins consume a service-wide description.
+   Preserve the historical FD-derived default without coupling explicit quotas. */
+#ifndef XOS_FILE_DESCRIPTION_CAPACITY
+# define XOS_FILE_DESCRIPTION_CAPACITY (XOS_DESCRIPTOR_CAPACITY * 4)
+#endif
 #ifndef XOS_VMA_ANONYMOUS_CAPACITY
 # define XOS_VMA_ANONYMOUS_CAPACITY 256
 #endif
@@ -43,6 +48,9 @@
 #endif
 #if XOS_FILE_HANDLE_CAPACITY < 32 || XOS_FILE_HANDLE_CAPACITY > 512
 # error "Files handle capacity must be in 32..512"
+#endif
+#if XOS_FILE_DESCRIPTION_CAPACITY < 32 || XOS_FILE_DESCRIPTION_CAPACITY > 2048
+# error "Files description capacity must be in 32..2048"
 #endif
 #if XOS_FILE_OBJECT_CAPACITY < 32 || XOS_FILE_OBJECT_CAPACITY > 512
 # error "file object capacity must be in 32..512"

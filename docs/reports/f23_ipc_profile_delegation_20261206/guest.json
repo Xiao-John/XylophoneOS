@@ -1,0 +1,325 @@
+{
+  "status": "passed",
+  "suite": "delegation",
+  "runner_sha256": "911a4443be258289899ad8d4ef669a488b1cf34af2e86de82486cf0d292f3932",
+  "checks": [
+    {
+      "round": 0,
+      "mode": "security",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exec",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS failed_exec_preserved receiver_exec_revoked source_exec_revoked"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "exit",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS sender_exit receipt_retained holder_release"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "recover",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS fork_not_inherited worker_exit_receipt_recovered"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity8_8",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=8"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity8_16",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=16"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity16_8",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=8"
+      ]
+    },
+    {
+      "round": 0,
+      "mode": "capacity16_16",
+      "nonce": "931ff5f75584fd397a86e0b3a9250198",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=16"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "security",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS four_kinds unsolicited_denied full_quota receipt_local_release"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "exec",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS failed_exec_preserved receiver_exec_revoked source_exec_revoked"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "exit",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS sender_exit receipt_retained holder_release"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "recover",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_DELEGATION_PASS fork_not_inherited worker_exit_receipt_recovered"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity8_8",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=8"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity8_16",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=8 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=8 receiver=16"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity16_8",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=8",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=8"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "capacity16_16",
+      "nonce": "8663b2bbaad8d6f6842c45b8b09b9a01",
+      "resources": [
+        129548,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_PROFILE_DELEGATE_PASS kind=1 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=2 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=3 sender=16 receiver=16",
+        "IPC_PROFILE_DELEGATE_PASS kind=4 sender=16 receiver=16"
+      ]
+    }
+  ],
+  "not_run": [
+    "sys81_explicit_channel_inheritance_stress",
+    "terminal_display_interactium_regression",
+    "WebKit revision2 rebuilt guest",
+    "Net2 combined guest",
+    "real copyout allocation failure injection",
+    "pthread cancellation",
+    "direct IPC object and handle pool snapshots; recovery checks cover free pages/tasks/completions"
+  ],
+  "scope": "native sys88 sender 8/16 by recipient 8/16 by four object kinds; quota failure retains consent, retry, receipt and local release; default lifecycle regression",
+  "build_id": "aa51f758b36f81a1",
+  "image_sha256": "a7e70181ceb78c6af0fd87f1727540648239d3cc926cbd28fd52d308c10132fc",
+  "system_manifest_sha256": "d2dd36a9ee3ae6bef18056d82fe7a0e7c8a7f5474914b959b944fe379520efe6",
+  "fixture_receipt_sha256": "c9499e0b1e67e98bdff047178013fe954030d21de5f0246c3e0bfa1f314a692e",
+  "sdk_tree_sha256": "518c033e73c1b18854726bc6ed75f28a6fea4dd240b1c35836996103215d8991",
+  "artifacts": {
+    "ipc_delegation_probe.elf": "ed89fef86a37a3c8093b24a1660c45886eba599a16fbbf5b1e2e47d0a612c81d"
+  },
+  "initial_disk_sha256": "a510d9c13d3caf4cad56300ae8321328c11865e72ce33517d1eb90170d20c837",
+  "qemu_command": [
+    "${HOST_TOOLS}/bin/qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_VOLUME}/tmp/xos_ipc_exec_wu283q9o/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "baseline": [
+    129548,
+    2,
+    0
+  ],
+  "evidence_files": [
+    {
+      "path": "guest_qemu.log",
+      "sha256": "4c3fb1bfc1c11e4099b863a108bbefba3892d10e1084dca382f8dc0c1f3fede8"
+    },
+    {
+      "path": "guest_serial.log",
+      "sha256": "5864f3a893850fc677b85dcdf7dba8b3ff070690e2118414e9f2eb310204aec7"
+    }
+  ],
+  "derivation": {
+    "source_sha256": "113e11f3410c0a3ddeb0354bb56d12099b1ed0328681f96d0751e0e2349fa423",
+    "change": "local paths normalized"
+  }
+}

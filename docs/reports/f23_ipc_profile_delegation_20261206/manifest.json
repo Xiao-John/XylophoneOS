@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "guest_final.json": "2c89b0780f08827e25954e3cd67bcd670d7e302fa21c6a437ed6d97ce331e1f3",
+    "guest_serial.log.gz": "08906df7bcde30206cb20e81d508b28956ab74532049fc4470e554663db6551a",
+    "guest_final_serial.log.gz": "dad89824665f4cff760988e3f632731e7b167a31679cb4c7cbcac2f3a585b6ec",
+    "guest.json": "6e18633e9e7e6b4e7a41517131ea4b0103a64a09061530b1e559f71b68f98833"
+  }
+}

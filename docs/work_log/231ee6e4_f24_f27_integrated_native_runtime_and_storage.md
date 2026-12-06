@@ -106,9 +106,12 @@ APPLICATION_NVME_4K_GUEST_PASS
   隔离保留。exec 需要先成功关闭或撤销设备授权，时间过去本身不是退休证明。
 - F27 的 required VT-d profile 仍限已实现的单 DRHD、segment 0、已验证根总线
   endpoint 范围；不声称通用 PCI 桥拓扑、物理硬件或热插拔资格。4Kn FAT 未实现。
-- #603 的 3MiB 冷挂载在 90 秒内未进入 Xshell，日志没有额外 fault/panic，失败
-  报告已保留，未确认根因。3MiB 数据的 core／离线多轮写回验证已通过，但不能
-  冒充 3MiB 冷挂载客体通过。最终客体使用超过旧 96KiB 上限的 256KiB 场景。
+- #603 的旧轮 3MiB 冷挂载在 90 秒内未进入 Xshell，日志没有额外 fault/panic，
+  原失败报告保留，该轮根因仍未确认。本记录的四核客体使用超过旧 96KiB 上限的
+  256KiB 场景。后续 [8a302ca9](8a302ca9_f26_3mib_native_cold_mount.md) 保持相同
+  生产代码，只把 runner 输入和观察窗显式参数化：唯一单核 3MiB 客体在 600 秒窗内
+  通过五项检查，Files 到 Xshell 实测 90.900812 秒，完整 3MiB 离线读回一致。
+  该新增资格不改写旧轮超时事实，也不声称多核 3MiB 已验证。
   只读核查确认恢复会遍历全部被根引用的数据／索引页，每次成功的 4KiB NVMe 读
   执行 Identify Namespace、NVM Read、Identify Namespace；仅 768 个 payload
   页就对应 2,304 条命令，这是静态工作量而非该失败轮的实际完成计数。CQ 未就绪

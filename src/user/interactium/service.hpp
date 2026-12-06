@@ -9,6 +9,10 @@ namespace xos::interactium {
 // Pixel storage is a separate first-version rendering budget from the window
 // quota: only this many windows hold drawable surfaces at once.
 inline constexpr u32 surface_capacity = max_windows_per_session;
+inline constexpr u32 reserved_surfaces_per_session = 1;
+inline constexpr u32 single_session_surface_limit =
+    surface_capacity - (max_sessions - 1) * reserved_surfaces_per_session;
+static_assert(surface_capacity >= max_sessions * reserved_surfaces_per_session);
 inline constexpr u32 surface_stride = 800;
 inline constexpr u32 surface_pixels = surface_stride * 600;
 inline constexpr u32 pressed_key_capacity = 16;

@@ -217,13 +217,17 @@ int application_main(int argc, const char* const* argv) {
     if (sdk::equal(role, "saturate")) {
         const create_window_payload request{0, 0, 10, 10, window_role::normal, 0, 0};
         u64 object = 0;
+        u32 created = 0;
         for (u32 index = 0; index < max_windows_per_session; ++index) {
             const i64 result = connection.create(request, object, deadline());
+            if (result == -5 && !object) break;
             if (result) return failure("saturate_drawable", result);
+            ++created;
         }
+        if (!created || created >= max_windows_per_session) return failure("drawable_reservation", created);
         const i64 exhausted = connection.create(request, object, deadline());
         if (exhausted != -5 || object != 0) return failure("drawable_capacity", exhausted);
-        marker("MOBIUS_SATURATED"); sdk::print("\n");
+        marker("MOBIUS_SATURATED"); sdk::print(" windows="); decimal(created); sdk::print("\n");
         (void)sdk::syscall(sys_sleep_until, now() + 60000000000ull);
         return failure("saturation_watchdog", 0);
     }

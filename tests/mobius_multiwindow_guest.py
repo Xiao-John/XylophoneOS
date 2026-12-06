@@ -177,14 +177,14 @@ def main():
             occupied = command(guest, f'interactium-run --background /bin/mobwin.elf saturate {service}',
                                b'MOBIUS_SATURATED role=saturate', timeout=30)
             worker = int(re.search(rb'\[loader\] started pid=(\d+)', occupied)[1])
-            full = observe_resources({'grants': 1, 'attached': 1, 'sessions': 1, 'windows': 8, 'drawables': 8})
-            assert full['drawables']['used'] == full['drawables']['capacity']
+            full = observe_resources({'grants': 1, 'attached': 1, 'sessions': 1, 'windows': 5, 'drawables': 5})
+            assert full['drawables']['capacity'] - full['drawables']['used'] == 3
             command(guest, f'kill {worker}', b'kill: accepted')
             command(guest, f'wait {worker}', b'kind=killed')
             recovered = observe_resources({'attached': 0, 'sessions': 0, 'windows': 0, 'drawables': 0})
             assert empty['sampled_at_ns'] <= full['sampled_at_ns'] <= recovered['sampled_at_ns']
             reclaim(baseline)
-            mark('authenticated_owner_reads_drawable_saturation_and_recovery',
+            mark('authenticated_owner_reads_drawable_reservation_and_recovery',
                  empty=empty, full=full, recovered=recovered)
             mark('delegated_launcher_denied_aggregate_resources')
 

@@ -311,7 +311,10 @@ P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte
 headers and at most 4096 copied bytes over sys84–86. Authenticated peer PID,
 session and owned window tokens delimit create/configure/focus/frame/input/close.
 Four sessions, eight window records per session and eight drawable surfaces
-**globally** are bounded. Multiple application surfaces are composed into the
+**globally** are bounded. F29 reserves one first drawable per session slot;
+extras borrow only the unreserved remainder, so an isolated client can use five
+of the eight slots without preventing another session's first window. This
+admission rule changes no wire layout or physical pool capacity. Multiple application surfaces are composed into the
 existing exclusive display-v1 scanout; `display_extensions.surface_count=1`
 continues to describe that final scanout, not the application count.
 

@@ -29,3 +29,6 @@ read 2745、gettid 2732、close 2572、pread64 2551、recvmsg 1759、poll 1279�
 [来源与限制](../reports/mwh_f10_trace/provenance.json)随平铺清单提交。
 云助手分块导出后核对完整压缩文件SHA-256，再解压重放；原采集字段保留。
 首次失败和解析器修正都单列，不以工具退出码0宣称应用成功。退出后整组服务清理。
+
+公开路径检查为PUBLIC_READY；人工复核的/tmp路径均为ECS的X11、D-Bus与Xauthority客体路径。
+逐项核对本报告平铺清单通过；全历史manifest检查仍报告既有目录格式失败，与本模块无关。

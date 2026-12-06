@@ -24,10 +24,11 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
+| 128 | 128 | reserved | F11 通用执行域，操作布局待细化；见下方认领。 |
+| 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、
-成功桩或能力声明，也不保证未来一个需求一定需要新syscall。128以上未分配，不暗示ABI只允许16位。
+成功桩或能力声明，也不保证未来一个需求一定需要新syscall。129以上未分配，不暗示ABI只允许16位。
 
 ## syscall逐项登记
 
@@ -584,3 +585,15 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 每会话句柄288、全局对象与 FatFs 锁512。双 SDK 使用同一 Files 服务时须核验
 各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
+
+## F11 通用执行域认领（2026-12-06）
+
+| 号码 | 名称 | 负责线 | 状态 | 实现 |
+|---:|---|---|---|---|
+| 128 | `sys_execution_domain` | MWH F11 | claimed | 布局与实现待交付 |
+
+syscall **128** `sys_execution_domain` 由MWH F11线认领，状态 **claimed**。
+范围是building子进程执行域绑定、独立代理确认、捕获/受限copy/单次恢复和撤销；
+内核不解释Linux syscall语义。具体结构、操作数值和错误码须经后续布局细化PR
+合入后实施，当前不生成共享常量或能力。详见[执行域契约](mwh_execution_domain.md)。
+128从上方未分配区间中单独认领，129–65535继续未分配；不创建私有试用号。

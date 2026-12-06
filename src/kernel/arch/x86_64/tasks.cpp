@@ -5,6 +5,7 @@
 #include <xos/thread_abi.hpp>
 #include <xos/observation_abi.hpp>
 #include <xos/process_budget_abi.hpp>
+#include <xos/ipc_peer_budget_abi.hpp>
 #include "../../core/thread_lifecycle.hpp"
 #include "../../core/execution_domain.hpp"
 #include "../../core/object_table.hpp"
@@ -190,6 +191,7 @@ struct endpoint_record {
     u32 derived_from;
     u64 receiver_pid;
     u64 sender_pid;
+    u64 receiver_generation, sender_generation;
     u64 owner_pid;
     u32 capacity;
     bool session_response;
@@ -1432,6 +1434,9 @@ bool create_generic_channel(u64 sender_pid, u64 receiver_pid, u64 owner_pid,
         next_endpoint_handle > 0xfffffffeull) return false;
     const auto* budget_owner = task_by_pid(owner_pid);
     if (!budget_owner || !budget_admit(*budget_owner, {0, 0, 0, 1, 0, 0})) return false;
+    const auto* sender = task_by_pid(sender_pid);
+    const auto* receiver = task_by_pid(receiver_pid);
+    if (!sender || !receiver || !sender->image_generation || !receiver->image_generation) return false;
     u32 free_count = 0, owned_count = 0;
     for (const auto& endpoint : endpoints) {
         if (!endpoint.used) ++free_count;
@@ -1452,11 +1457,63 @@ bool create_generic_channel(u64 sender_pid, u64 receiver_pid, u64 owner_pid,
     auto* response_endpoint = endpoint_for(response);
     request_endpoint->generic = true;
     request_endpoint->channel_id = request;
+    request_endpoint->sender_generation = sender->image_generation;
+    request_endpoint->receiver_generation = receiver->image_generation;
     response_endpoint->generic = true;
     response_endpoint->channel_id = request;
+    response_endpoint->sender_generation = receiver->image_generation;
+    response_endpoint->receiver_generation = sender->image_generation;
     sender_channel = {request, response};
     receiver_channel = {response, request};
     return true;
+}
+
+i64 query_ipc_peer_budget(u64 handle, u64 address) {
+    if (!user_range_ok(address, sizeof(ipc_peer_budget_snapshot), false)) return process_error_invalid;
+    ipc_peer_budget_snapshot request{};
+    copy_from_user(&request, address, sizeof(request));
+    if (request.version != ipc_peer_budget_version || request.size != sizeof(request) ||
+        request.peer_pid || request.image_generation || request.domain_count || request.reserved)
+        return process_error_invalid;
+    for (const auto id : request.domain_ids) if (id) return process_error_invalid;
+
+    const auto* endpoint = endpoint_for(handle);
+    if (!endpoint || !endpoint->generic) return process_error_denied;
+    u64 peer_pid = 0, peer_generation = 0, caller_generation = 0;
+    if (endpoint->sender_pid == current->pid) {
+        peer_pid = endpoint->receiver_pid; peer_generation = endpoint->receiver_generation;
+        caller_generation = endpoint->sender_generation;
+    } else if (endpoint->receiver_pid == current->pid) {
+        peer_pid = endpoint->sender_pid; peer_generation = endpoint->sender_generation;
+        caller_generation = endpoint->receiver_generation;
+    } else return process_error_denied;
+    const auto* peer = task_by_pid(peer_pid);
+    if (caller_generation != current->image_generation || !peer || !peer_generation ||
+        peer_generation != peer->image_generation || peer->state == task_state::building ||
+        peer->state == task_state::dead || peer->closing || peer->replacement_pending)
+        return process_error_denied;
+
+    ipc_peer_budget_snapshot output{};
+    output.version = ipc_peer_budget_version; output.size = sizeof(output);
+    output.peer_pid = peer->pid; output.image_generation = peer->image_generation;
+    static_assert(sizeof(process_budgets) / sizeof(process_budgets[0]) == ipc_peer_budget_max_domains);
+    if (peer->budget_mask >> ipc_peer_budget_max_domains) return process_error_state;
+    for (u32 i = 0; i < ipc_peer_budget_max_domains; ++i) {
+        if (!(peer->budget_mask & (u64{1} << i))) continue;
+        const u64 id = process_budgets[i].id;
+        if (!id) return process_error_state;
+        // Table slots may be reused; stable IDs, not slot order or the newest
+        // child domain, define the service's complete ancestor charge set.
+        u32 slot = output.domain_count;
+        while (slot && output.domain_ids[slot - 1] > id) {
+            output.domain_ids[slot] = output.domain_ids[slot - 1]; --slot;
+        }
+        if (slot && output.domain_ids[slot - 1] == id) return process_error_state;
+        output.domain_ids[slot] = id; ++output.domain_count;
+    }
+    if (!user_range_ok(address, sizeof(output), true)) return process_error_invalid;
+    copy_to_user(address, &output, sizeof(output));
+    return 0;
 }
 
 void wake_ipc_acceptors(u64 service_pid, i64 result) {
@@ -3755,6 +3812,33 @@ bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {
     return header.version == ipc_v1_version && header.size == expected && header.reserved == 0;
 }
 
+i64 ipc_v1_query_grant_references(u64 address) {
+    ipc_v1_grant_reference_snapshot request{};
+    if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false))
+        return static_cast<i64>(ipc_v1_error::address);
+    copy_from_user(&request, address, sizeof(request));
+    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.holders || request.mappings || request.reserved)
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    if (!current || current->closing) return static_cast<i64>(ipc_v1_error::state);
+    const auto* handle = ipc_v1_grant_handle_for(request.handle, current->pid);
+    if (!handle || handle->object_slot >= ipc_v1_max_grants_system || !ipc_v1_grants[handle->object_slot].used)
+        return static_cast<i64>(ipc_v1_error::invalid_handle);
+
+    ipc_v1_grant_reference_snapshot output{};
+    output.header = request.header; output.handle = request.handle;
+    for (const auto& holder : ipc_v1_grant_handles)
+        if (holder.used && holder.object_slot == handle->object_slot) ++output.holders;
+    for (const auto& mapping : ipc_v1_grant_mappings)
+        if (mapping.used && mapping.grant_slot == handle->object_slot) ++output.mappings;
+    // The existing syscall gate serializes this complete snapshot with grant
+    // delegation, local release, global close and process cleanup. No pin or
+    // foreign VM state is changed or required just to observe these counts.
+    if (!user_range_ok(address, sizeof(output), true)) return static_cast<i64>(ipc_v1_error::address);
+    copy_to_user(address, &output, sizeof(output));
+    return 0;
+}
+
 bool ipc_v1_ranges_overlap(u64 first, u64 first_length, u64 second, u64 second_length) {
     return first_length != 0 && second_length != 0 && first < second + second_length &&
            second < first + first_length;
@@ -4570,6 +4654,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             current->ipc_v1_handle_capacity = request.limit;
             result = 0;
         }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::grant_reference_snapshot)) {
+        result = ipc_v1_query_grant_references(address);
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::delegation_authorize)) {
@@ -7029,6 +7117,10 @@ void* process_syscall(interrupt_frame* frame) {
     }
     case sys_ipc_endpoint: {
         const auto action = static_cast<ipc_endpoint_action>(first);
+        if (action == ipc_endpoint_action::query_peer_budget) {
+            result = query_ipc_peer_budget(second, third);
+            break;
+        }
         if (action == ipc_endpoint_action::create) {
             process_record* peer = task_by_pid(second == 0 ? current->parent : second);
             if (peer == nullptr || peer == current || peer->state == task_state::building ||

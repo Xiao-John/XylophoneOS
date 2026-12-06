@@ -159,6 +159,14 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 85 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
+F28 为 sys84 分配 action **4** `query_peer_budget`，状态 **allocated**；沿用既有
+generic endpoint 的真实双方权限。共享 `ipc_peer_budget_abi.hpp` 定义 version 1、
+288-byte snapshot：version/size、peer PID/image_generation、count/reserved、32 个
+升序累计预算域 ID。输入除 version/size 全零；失败不写输出，旧内核返回 invalid。
+包括全部祖先域，零域不虚构根身份；该机制不设置服务额度或授予新权限。原 action
+0–3 保留。完整语义见[端点预算身份契约](ipc_endpoint_lifecycle.md#对端累计预算身份)，
+host 与 native probe 编译证据见 [a9cad531](../work_log/a9cad531_f28_ipc_peer_budget_identity.md)。
+
 sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式选择
 4–32；mode 2 复用该请求显式选择 4–128 与 `0x220000000000` 高地址 arena。
 首次成功预留后 limit 与 arena 同时固定，详见[容量契约](resource_capacity.md)。
@@ -202,6 +210,23 @@ F23 IPC handle 线分配 sys88 action **30** `handle_profile`，状态 **allocat
 成功 exec 与新建子进程恢复默认，失败 exec 不改变限额。全局资源池、已有操作和
 资源快照布局及值不变；额度不预留全局资源。实现分支与 pipe 线分别修改 IPC
 和 pipe 段；跨线整合、生命周期和真实客体证据随实现 PR 交付。
+
+## F28 grant 引用只读观察认领
+
+sys88 action **31** `grant_reference_snapshot` 状态 **allocated**，由 F28 通用
+IPC 机制线负责。已有 action27 仅为 supervisor 查询全局池，不能表达普通 holder
+所需的单对象退役状态；action24 仅释放自身，action23 会撤销其他 reader 映射。
+因此新增只读观察，不扩展回收、授权或异步撤销机制。
+
+请求/响应固定40字节、8字节对齐：IPC v1 header16、u64 handle、u32 holders、
+u32 mappings、u64 reserved。version1、size40、arg3及所有保留字段为零；输入
+两个 count 为零。仅凭调用者当前持有的真实 grant handle 查询，不需要 manage。
+输出含自身的全对象 handle 引用数和 mapping 记录数，不返回身份、地址或页内容。
+重复 handle 分别计数，不按 PID 去重。未知版本、非法形状/地址/handle 与 closing
+调用者沿用现有错误，失败不写输出，不改归属或额度。旧内核返回 unsupported；
+现有 feature mask/query flag 不变。SDK `query_grant_references` 同步提供。
+布局、快照并发边界与退役条件见[grant 契约](ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+该模块定向 host 生命周期已验证，当前组合 guest 资格另记，不继承历史报告。
 
 F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action
 **29** `pager_supply_grant`，状态为 `allocated`。op10 使用 op8 的 64 字节请求和
@@ -286,7 +311,10 @@ P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte
 headers and at most 4096 copied bytes over sys84–86. Authenticated peer PID,
 session and owned window tokens delimit create/configure/focus/frame/input/close.
 Four sessions, eight window records per session and eight drawable surfaces
-**globally** are bounded. Multiple application surfaces are composed into the
+**globally** are bounded. F29 reserves one first drawable per session slot;
+extras borrow only the unreserved remainder, so an isolated client can use five
+of the eight slots without preventing another session's first window. This
+admission rule changes no wire layout or physical pool capacity. Multiple application surfaces are composed into the
 existing exclusive display-v1 scanout; `display_extensions.surface_count=1`
 continues to describe that final scanout, not the application count.
 
@@ -297,6 +325,19 @@ of returning a false success; it does not terminate the app. No reserved field,
 wire operation or syscall is repurposed. Independent ordinary/threading SDK
 [guest qualifications](../reports/p1_g_multiwindow_20261128/README.md) preserve
 previous single-surface reports as separate evidence.
+
+F29 explicitly negotiates hello capability bit0 `shared_tiles` within wire v1.
+New user-space operations 15 `acquire_shared_buffer`, 16 `write_shared_tile`, and
+17 `release_shared_buffer` are allocated to Mobius shared uploads. The binding is
+16 bytes (`grant_handle:u64`, `bytes:u32`, `reserved:u32`); the shared tile is
+56 bytes (unchanged 40-byte tile, `buffer_token:u64`, `buffer_offset:u32`,
+`reserved:u32`). Release uses the binding with bytes/reserved zero. No existing
+reserved field or message is repurposed. Zero-capability clients retain copied
+tiles. The client receives only rights 3 of one 64 KiB service-managed sys88
+grant, after explicit delegation consent; lifetime and validation are defined
+in the [shared upload contract](mobius_multiwindow.md#shared-upload-buffer-f29).
+Kernel numbers and syscall layouts are unchanged; matching guest qualification
+must accompany the new source/SDK/image, not the historical P1-G report.
 
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
@@ -596,3 +637,13 @@ receive/copy/complete/revoke。绑定直接拥有的单线程building子目标�
 [执行域契约](mwh_execution_domain.md)与[运行记录](../work_log/c827e49a_mwh_f11_runtime.md)
 区分实际静态探针资格、旧内核拒绝及后续完整Linux运行环境。
 129–65535继续未分配。
+
+## F29 PCM output service v1（2026-12-06）
+
+用户态服务 `xos-pcm` 使用已有 endpoint IPC 与设备授权，不新增 syscall。
+冻结 64-byte header、3840-byte payload、72-byte snapshot；operation 1–7 为
+information/write/status/drain/cancel/close/stop，错误 -301..-308 见
+[PCM 契约](pcm_service_v1.md)。服务端与客户端双向核验 endpoint peer，连接代际
+由服务产生；4 个普通客户端各有 2048-frame ring，另保留 controller slot。
+48 kHz stereo S16LE 固定格式；取消只撤回尚未提交的数据，设备消费独立记账，
+不自动重放未知完成状态的写入。旧 `xos-audio` wire 与 PC Speaker 能力不变。

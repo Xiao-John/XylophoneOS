@@ -320,6 +320,13 @@ release 暂时失败后原状态可重试；在清理成功或显式转移引用
 非 grant holder 可用 `handle_release` 独立归还引用，grant 继续用 action24。
 固定布局、并发和迁移见[接收同意契约](contracts/ipc_delegation_consent.md)。
 
+F28 新增 sys88 action31 的 `ipc_v1::query_grant_references(handle, output)`，
+只读查询当前自有 grant 的全对象 handle 引用数与 mapping 记录数（均含自身）。
+独立40字节 v1 布局，无新权限或 feature/query 位；readonly holder 可查，失败
+保留 output，旧内核返回 unsupported。生产者可保留原引用与树 charge，等待外部
+引用退役后再 local-release；不会为查询撤销正在读页的其他客户端。
+准确字段、计数和重试条件见[grant 契约](contracts/ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+
 sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
 `process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计
 user/system、当前线程 user/system、独立的 monotonic elapsed 及计数转换分辨率，
@@ -418,6 +425,14 @@ sys85 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写�
 中的身份字段。直连 channel 句柄可通过应用握手传递；sys86 的 name-connect/accept
 会自动把反向句柄交给注册服务。channel 句柄泄露给其他 PID 不会授予读写权。
 channel 创建者可 revoke；任一参与方可 close 整个 channel。
+
+sys84 action 4 `query_peer_budget(endpoint, &snapshot)` 通过已持有的 generic endpoint
+认证对端 PID、image_generation 及全部继承预算域。SDK
+`ipc_endpoint_peer_budget` 返回独立 version 1、288 字节 `ipc_peer_budget_snapshot`；
+32 个域 ID 槽按稳定 ID 升序，count=0 表示未设累计预算，不能推定新根额度。
+输入仅 version/size 非零；错误保留输出。旧内核返回 invalid，服务不可退化为
+相信消息 PID 或只计最近域。权限、生命周期和兼容边界见
+[端点契约](contracts/ipc_endpoint_lifecycle.md#对端累计预算身份)。
 
 sys86 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
 register/unregister/connect/accept；待 accept 队列最多保留 16 个连接。

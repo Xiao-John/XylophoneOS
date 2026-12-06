@@ -123,6 +123,7 @@ SDK context combining authenticated endpoint readiness, one-shot monotonic
 timers and explicit per-wait cancellation. It uses the existing native wait set
 and a private cancellation notification, preserves non-consuming IPC readiness,
 and defines bounded delivery and one terminal result per wait. Production-code
-host tests and a native consumer are included. Descriptor/device adapters,
-application-notification consumption, combined guest and SMP qualification
-remain separate F25 work.
+host tests and a native consumer are included. The notification adapter additionally
+retains consumed badge bits across cancelled/expired waits, short outputs and
+source close, with explicit delivery/discard ownership. Descriptor/device adapters,
+combined guest and SMP qualification remain separate F25 work.

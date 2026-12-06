@@ -264,6 +264,68 @@ int main() {
         need(!wait.close(), "deadline cleanup");
     }
     {
+        reset(); mw::context wait; need(!wait.open(), "notification cancellation open");
+        const u64 note = create(ipc_v1_object_kind::notification, ipc_v1_notification_right_all);
+        u64 source_id = 0, id = 0;
+        need(!wait.add_notification(note, source_id) && !wait.start(mw::infinite, id), "arm consuming notification adapter");
+        on_block = [&] {
+            object_for(note).bits = 5;
+            need(!wait.cancel(id), "cancel races notification publication");
+        };
+        auto answer = wait.wait(id, events, mw::max_sources);
+        need(answer.state == mw::outcome::cancelled && !answer.count && !object_for(note).bits,
+             "cancel terminal retains consumed native wake outside kernel");
+        need(wait.remove(source_id) == err(ipc_v1_error::busy) && wait.close() == err(ipc_v1_error::busy),
+             "source lifecycle cannot silently discard retained bits");
+        object_for(note).bits = 2;
+        need(!wait.start(mw::immediate, id), "collect retained notification");
+        answer = wait.wait(id, events, mw::max_sources);
+        need(answer.state == mw::outcome::ready && answer.count == 1 && events[0].registration == source_id &&
+             events[0].kind == mw::event_kind::notification && events[0].value == 7,
+             "blocked returned bits survive cancel and coalesce with new bits");
+        need(!wait.start(mw::immediate, id), "notification delivery is consuming");
+        need(wait.wait(id, events, mw::max_sources).state == mw::outcome::not_ready, "delivered bits are not replayed");
+        need(!wait.remove(source_id) && !wait.close() && !close(note), "borrowed notification cleanup");
+    }
+    {
+        reset(); mw::context wait; need(!wait.open(), "notification capacity open");
+        const u64 note = create(ipc_v1_object_kind::notification, ipc_v1_notification_right_all);
+        u64 source_id = 0, timer_id = 0, id = 0;
+        need(!wait.add_notification(note, source_id) && !wait.add_timer(clock, timer_id), "notification plus due timer");
+        object_for(note).bits = 0x80;
+        need(!wait.start(mw::immediate, id), "notification output backpressure start");
+        auto answer = wait.wait(id, events, 1);
+        need(answer.state == mw::outcome::output_full && answer.required == 2 && !answer.count && !object_for(note).bits,
+             "short output preserves consumed notification in bounded adapter slot");
+        need(!close(note), "notification owner can close after publication");
+        need(!wait.start(mw::immediate, id), "deliver cached bits before close event");
+        answer = wait.wait(id, events, mw::max_sources);
+        need(answer.state == mw::outcome::ready && answer.count == 2 &&
+             events[0].kind == mw::event_kind::notification && events[0].value == 0x80 &&
+             events[1].kind == mw::event_kind::timer, "closed source cannot erase already consumed badge bits");
+        need(!wait.start(mw::immediate, id), "closed follows last notification");
+        answer = wait.wait(id, events, mw::max_sources);
+        need(answer.count == 1 && events[0].registration == source_id && events[0].kind == mw::event_kind::closed,
+             "source closure remains observable after buffered delivery");
+        need(!wait.close(), "closed source cleanup");
+    }
+    {
+        reset(); mw::context wait; need(!wait.open(), "notification deadline open");
+        const u64 note = create(ipc_v1_object_kind::notification, ipc_v1_notification_right_all);
+        u64 source_id = 0, id = 0;
+        need(!wait.add_notification(note, source_id) && !wait.start(clock + 5, id), "notification deadline start");
+        on_block = [&] { clock += 5; object_for(note).bits = 0x40; };
+        auto answer = wait.wait(id, events, mw::max_sources);
+        need(answer.state == mw::outcome::timed_out && !answer.count && !object_for(note).bits,
+             "original deadline defeats native wake without dropping consumed bits");
+        need(!wait.start(mw::immediate, id), "deadline retained bits retry");
+        answer = wait.wait(id, events, 0);
+        need(answer.state == mw::outcome::output_full && answer.required == 1, "zero output leaves retained bits");
+        need(!wait.discard_notification(source_id) && !wait.remove(source_id), "explicit discard authorizes removal");
+        need(wait.discard_notification(source_id) == err(ipc_v1_error::stale_token), "discard checks registration generation");
+        need(!wait.close() && !close(note), "discard does not close caller handle");
+    }
+    {
         reset(); mw::context wait; need(!wait.open(), "admission open");
         const u64 denied = endpoint(false, 1); u64 token = 0, id = 0;
         need(wait.add_endpoint(denied, token) == err(ipc_v1_error::denied) && !token, "receive authority required");
@@ -271,6 +333,16 @@ int main() {
         object_for(business_note).bits = 7;
         need(wait.add_endpoint(business_note, token) == err(ipc_v1_error::invalid_handle) &&
              object_for(business_note).bits == 7, "unsupported business notification is not consumed or called ready");
+        need(!wait.add_notification(business_note, token) && object_for(business_note).bits == 7,
+             "notification admission never consumes bits");
+        u64 duplicate = 0;
+        need(wait.add_notification(business_note, duplicate) == err(ipc_v1_error::invalid_argument) && !duplicate,
+             "one registration for a borrowed notification handle");
+        need(!wait.remove(token) && object_for(business_note).bits == 7, "remove leaves unconsumed kernel bits intact");
+        const u64 denied_note = create(ipc_v1_object_kind::notification, 1);
+        need(wait.add_notification(denied_note, token) == err(ipc_v1_error::denied) && !token,
+             "notification wait authority is required");
+        need(!close(denied_note), "denied notification cleanup");
         need(!close(business_note), "business notification cleanup");
         for (u32 index = 0; index < mw::max_sources; ++index)
             need(!wait.add_timer(clock + 10 + index, token), "bounded timer registration");
@@ -283,5 +355,5 @@ int main() {
         need(!wait.close() && !close(denied), "admission cleanup");
     }
     reset();
-    std::printf("PASS F25 native mixed wait: %u assertions; IPC/timer/cancel, identity, deadlines, output backpressure and cleanup\n", checks);
+    std::printf("PASS F25 native mixed wait: %u assertions; IPC/timer/notification/cancel, identity, deadlines, retained delivery and cleanup\n", checks);
 }

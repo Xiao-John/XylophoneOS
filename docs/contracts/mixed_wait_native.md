@@ -1,4 +1,4 @@
-# F25 native mixed wait: IPC endpoints, timers and cancellation
+# F25 native mixed wait: IPC, notifications, timers and cancellation
 
 ## Delivered API and compatibility
 
@@ -9,9 +9,9 @@ new header. There are no new syscalls, IPC operations, wire fields or changes to
 existing `poll`, notification, timer, IRQ or POSIX cancellation interfaces.
 
 This is a callable native SDK subset of [F25](unified_readiness_f25.md): owned
-IPC endpoint readiness, one-shot absolute monotonic timers, and explicit
-same-process cancellation of one wait. Application notification consumption,
-descriptors and device completions are not adapters in this version. Passing a
+IPC endpoint readiness, consuming application notifications, one-shot absolute
+monotonic timers, and explicit same-process cancellation of one wait.
+Descriptors and device completions are not adapters in this version. Passing a
 notification as an endpoint is rejected by the kernel, rather than consumed or
 reported ready. `open()` checks the existing IPC endpoint/deadline/notification/
 wait-set feature bits and returns `ipc_v1_error::unsupported` if unavailable.
@@ -24,6 +24,14 @@ It is not inherited as a usable context across fork or exec; a child creates its
 own context. A source registration is authorized by the existing kernel handle:
 endpoint registration requires receive rights. No numeric FD, pointer, source
 slot or caller-supplied badge creates authority.
+
+Application notifications require existing wait rights and keep their caller-owned
+handle. An attached notification has one logical consuming registration: callers
+must not also directly wait on it, attach an alias in another registration, or
+have another waiter consume the same underlying object. The existing ABI has no
+notification-object identity query with which to reject distinct aliases; the
+same handle cannot be registered twice. This is a consumption ownership rule,
+not authority created by a caller-supplied identity.
 
 Registration IDs and wait IDs are separate, monotonic 64-bit generations within
 the context, retained across close/open. Removed slots do not reuse an ID;
@@ -45,10 +53,12 @@ for explicit `close()` retry if cleanup itself fails.
 
 | Call | Behavior |
 |---|---|
-| `open()` / `close()` | Acquire/release private objects. Close rejects an uncollected active wait. Caller-owned endpoints are never closed. |
+| `open()` / `close()` | Acquire/release private objects. Close rejects an uncollected active wait or undelivered buffered notification bits. Caller-owned sources are never closed. |
 | `add_endpoint(handle, id)` | Register authenticated, non-consuming queued-call readiness; duplicate registration of the same handle is refused. |
+| `add_notification(handle, id)` | Register an authenticated consuming notification. A delivered notification event carries its coalesced badge bitset in `value`. |
 | `add_timer(absolute_ns, id)` | Register one timer, disarmed only after successful event delivery. Zero is already due; infinity is not a timer value. |
-| `remove(id)` | Remove exactly that generation. Unknown/stale IDs are rejected. |
+| `remove(id)` | Remove exactly that generation. Unknown/stale IDs and removal with undelivered buffered notification bits are rejected. Unconsumed kernel bits remain on the caller-owned notification. |
+| `discard_notification(id)` | Explicitly abandon buffered bits for that generation, allowing removal/close. Does not query, drain or close the kernel notification. |
 | `start(absolute_deadline, id)` | Allocate one wait identity. Zero means immediate and `UINT64_MAX` infinite; finite values use the signed nonnegative clock range. |
 | `wait(id, events, capacity)` | One collecting thread per wait. Returns a typed terminal result and a bounded event batch. |
 | `cancel(id)` | Another thread in the owning process may commit cancellation and wake the native wait. Stale/completed IDs do not cancel another wait. |
@@ -69,7 +79,7 @@ serialization point commits `timed_out`; a late cancellation reports timeout.
 
 Results are `ready`, `cancelled`, `timed_out`, `not_ready` (immediate empty),
 `output_full`, or `failed`, with the original wait ID. Native/setup errors use
-the existing `ipc_v1_error` domain. A readiness batch contains endpoint-ready,
+the existing `ipc_v1_error` domain. A batch contains endpoint-ready, notification,
 closed, and/or timer events with their registration IDs. Closed sources remain
 observable until removed. Delivered one-shot timers remain registered but disarmed.
 
@@ -83,15 +93,28 @@ the check/arm gap. Wakes are hints; the collector rechecks predicates, identitie
 and the original absolute deadline. There is no sleep/polling quantum and no
 relative timeout restart. Readiness does not reserve or receive a queued call.
 
-The only consuming wait-set source is the context's private cancellation note.
-Cancellation never receives an endpoint message, disarms a timer or acknowledges
-a device. A cancelled wait can therefore leave business readiness for the next
-wait. Stale private wake bits are drained before a new wait starts. Do not attach
-business notifications to this private wait set or mutate its private handles.
+Endpoint observation is non-consuming. A native notification wait consumes its
+badge bits, so the context retains **every successful native return**, including
+the blocking return, before collecting cancellation, expiry or output failure.
+One fixed 64-bit pending slot per notification OR-coalesces those bits under the
+notification's existing semantics; this is not a counted event queue. Cancellation
+does not discard that slot, receive an endpoint message, disarm a timer or
+acknowledge a device. Stale private cancellation bits alone are drained before a
+new wait starts. Do not mutate the context's private handles or wait set.
+
+Notification delivery clears the pending slot only when the entire selected
+batch fits and `ready` wins terminal arbitration. A caller receiving cancellation,
+timeout or `output_full` can start another wait and collect the retained bits.
+If a notification closes after its bits were consumed, buffered bits are delivered
+first, and its persistent `closed` event follows on the next wait. A close before
+kernel consumption retains only the kernel's existing closed semantics; the SDK
+does not invent data the kernel did not return. `remove` and `close` return `busy`
+while buffered bits remain, requiring successful delivery or explicit
+`discard_notification` first. Process destruction remains final teardown.
 
 Output capacity is bounded at seven. If the selected events do not fit, the
-result is `output_full` with `required` and zero delivered events; endpoint state
-and due timers remain unchanged. A caller can start a new wait with a larger
+result is `output_full` with `required` and zero delivered events; endpoint state,
+due timers and buffered notification bits remain available. A caller can start a new wait with a larger
 buffer. All sources and their quotas remain owned until explicit removal/close
 or process teardown. As with ordinary C++ APIs, the caller supplies valid memory;
 this user-space API does not probe arbitrary pointers as a kernel syscall would.
@@ -99,8 +122,9 @@ this user-space API does not probe arbitrary pointers as a kernel syscall would.
 ## Consumer and verification
 
 `tests/fixtures/f25_mixed_wait_probe.cpp` is an actual native pthread consumer:
-it waits for an IPC call, then receives/replies normally; waits for a timer; and
-has a second thread cancel an infinite wait. It requires a matching threaded
+it waits for an IPC call, then receives/replies normally; waits for a timer and
+a real thread's application notification; recovers notification bits after a
+short output batch; and has a second thread cancel an infinite wait. It requires a matching threaded
 SDK. For a rebuilt glibc C++ profile, the existing builder can link it:
 
 ```sh
@@ -116,8 +140,14 @@ containing only exported `xos/` headers. The profile must bind the rebuilt
 
 The production implementation is exercised by `tests/f25_mixed_wait_host.py`
 against a modeled native syscall boundary, including check/arm publication,
-IPC/timer batches, cancellation vs readiness/expiry, stale identities, output
-backpressure, denied source rights, unsupported notifications, initialization
+IPC/timer/notification batches, cancellation vs readiness/expiry, stale identities,
+notification retention across native blocking returns, output backpressure and
+source close, explicit discard, denied source rights, initialization
 rollback and cleanup. Native implementation and consumer compile checks also
 passed. Guest execution, full SDK rebuild and SMP qualification remain unrun;
 the deterministic host fixture is not a kernel or weak-memory proof.
+
+The native C++ context layout grows to hold notification retention state. Rebuild
+callers with the matching header and SDK archive; this additive source API is
+not a promise of binary layout compatibility for previously compiled contexts.
+Kernel syscall numbers, wire layouts, error values and old SDK calls are unchanged.

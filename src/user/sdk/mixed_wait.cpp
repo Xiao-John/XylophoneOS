@@ -77,6 +77,8 @@ i64 context::close() {
     lock();
     if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
     if (active() || waiting_) { unlock(); return error(ipc_v1_error::busy); }
+    for (const auto& item : sources_) if (item.pending_bits)
+        { unlock(); return error(ipc_v1_error::busy); }
     opened_ = false;
     const i64 failure = cleanup();
     unlock();
@@ -88,20 +90,21 @@ i64 context::add(source_kind kind, u64 value, u64& registration) {
     lock();
     if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
     if (!opened_ || active()) { unlock(); return error(ipc_v1_error::busy); }
-    if ((kind == source_kind::endpoint && !value) || (kind == source_kind::timer && value > last_time))
+    if ((kind != source_kind::timer && !value) || (kind == source_kind::timer && value > last_time))
         { unlock(); return error(ipc_v1_error::invalid_argument); }
     source* available = nullptr;
     for (auto& item : sources_) {
         if (!item.registration && !available) available = &item;
-        if (kind == source_kind::endpoint && item.registration && item.kind == kind && item.value == value)
+        if (kind != source_kind::timer && item.registration && item.kind == kind && item.value == value)
             { unlock(); return error(ipc_v1_error::invalid_argument); }
     }
     if (!available || !next_registration_) { unlock(); return error(ipc_v1_error::resources); }
     u32 kernel_id = 0;
-    if (kind == source_kind::endpoint) {
+    if (kind != source_kind::timer) {
         ipc_v1_wait_set_add request{};
         request.wait_set_handle = wait_set_; request.source_handle = value;
-        request.source_kind = static_cast<u32>(ipc_v1_wait_source::endpoint);
+        request.source_kind = static_cast<u32>(kind == source_kind::endpoint
+            ? ipc_v1_wait_source::endpoint : ipc_v1_wait_source::notification);
         const i64 failure = ipc_v1::wait_set_add(request);
         if (failure) { unlock(); return failure; }
         kernel_id = request.source_id_out;
@@ -112,6 +115,7 @@ i64 context::add(source_kind kind, u64 value, u64& registration) {
     return 0;
 }
 i64 context::add_endpoint(u64 handle, u64& registration) { return add(source_kind::endpoint, handle, registration); }
+i64 context::add_notification(u64 handle, u64& registration) { return add(source_kind::notification, handle, registration); }
 i64 context::add_timer(u64 absolute_ns, u64& registration) { return add(source_kind::timer, absolute_ns, registration); }
 
 i64 context::remove(u64 registration) {
@@ -119,7 +123,8 @@ i64 context::remove(u64 registration) {
     if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
     if (!opened_ || active()) { unlock(); return error(ipc_v1_error::busy); }
     for (auto& item : sources_) if (item.registration && item.registration == registration) {
-        if (item.kind == source_kind::endpoint) {
+        if (item.pending_bits) { unlock(); return error(ipc_v1_error::busy); }
+        if (item.kind != source_kind::timer) {
             ipc_v1_wait_set_remove request{};
             request.wait_set_handle = wait_set_; request.source_id = item.kernel_id;
             const i64 failure = ipc_v1::wait_set_remove(request);
@@ -129,6 +134,47 @@ i64 context::remove(u64 registration) {
         unlock(); return 0;
     }
     unlock(); return error(ipc_v1_error::stale_token);
+}
+
+i64 context::discard_notification(u64 registration) {
+    lock();
+    if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
+    if (!opened_ || active()) { unlock(); return error(ipc_v1_error::busy); }
+    for (auto& item : sources_) if (item.registration && item.registration == registration) {
+        if (item.kind != source_kind::notification) { unlock(); return error(ipc_v1_error::invalid_argument); }
+        item.pending_bits = 0;
+        unlock(); return 0;
+    }
+    unlock(); return error(ipc_v1_error::stale_token);
+}
+
+// A native notification wait consumes bits. Retain every returned bit before
+// observing cancellation, expiry or output capacity, including blocking wakes.
+// Coalescing is the notification's existing OR semantics, never an event count.
+i64 context::retain(const ipc_v1_wait_event* events, u32 count) {
+    if (count > ipc_v1_max_wait_set_sources) return error(ipc_v1_error::state);
+    i64 failure = 0;
+    for (u32 index = 0; index < count; ++index) {
+        const auto& value = events[index];
+        if (value.source_id == cancel_source_) {
+            if (value.kind == static_cast<u32>(ipc_v1_wait_event_kind::closed))
+                failure = error(ipc_v1_error::closed);
+            else if (value.kind != static_cast<u32>(ipc_v1_wait_event_kind::notification))
+                failure = error(ipc_v1_error::state);
+            continue;
+        }
+        source* found = nullptr;
+        for (auto& item : sources_) if (item.registration && item.kernel_id == value.source_id) found = &item;
+        if (!found) { failure = error(ipc_v1_error::state); continue; }
+        if (value.kind == static_cast<u32>(ipc_v1_wait_event_kind::closed)) found->closed = true;
+        else if (found->kind == source_kind::notification &&
+                 value.kind == static_cast<u32>(ipc_v1_wait_event_kind::notification) && value.value)
+            found->pending_bits |= value.value;
+        else if (found->kind != source_kind::endpoint ||
+                 value.kind != static_cast<u32>(ipc_v1_wait_event_kind::endpoint_ready))
+            failure = error(ipc_v1_error::state);
+    }
+    return failure;
 }
 
 i64 context::start(u64 deadline, u64& id) {
@@ -160,7 +206,8 @@ i64 context::cancel(u64 id) {
         unlock(); return failure;
     }
     // A waiter awakened by signal cannot arbitrate until this lock is released.
-    // Only the private notification is consumed; endpoint messages stay queued.
+    // Endpoint messages stay queued. Any business notification bits consumed
+    // by a concurrent native wake are retained before the collector returns.
     terminal_ = expired(deadline_, sampled) ? outcome::timed_out : outcome::cancelled;
     const i64 answer = terminal_ == outcome::cancelled ? 0 : error(ipc_v1_error::timeout);
     unlock(); return answer;
@@ -198,15 +245,8 @@ result context::wait(u64 id, event* output, u32 capacity) {
         if (failure && failure != error(ipc_v1_error::would_block)) {
             const auto answer = finish(outcome::failed, failure); unlock(); return answer;
         }
-        if (request.count_out > ipc_v1_max_wait_set_sources) {
-            const auto answer = finish(outcome::failed, error(ipc_v1_error::state)); unlock(); return answer;
-        }
-        for (u32 index = 0; index < request.count_out; ++index) {
-            if (native[index].source_id == cancel_source_ &&
-                native[index].kind == static_cast<u32>(ipc_v1_wait_event_kind::closed)) {
-                const auto answer = finish(outcome::failed, error(ipc_v1_error::closed)); unlock(); return answer;
-            }
-        }
+        failure = retain(native, request.count_out);
+        if (failure) { const auto answer = finish(outcome::failed, failure); unlock(); return answer; }
         event selected[max_sources]{};
         u32 count = 0;
         u64 next_deadline = deadline_;
@@ -215,7 +255,11 @@ result context::wait(u64 id, event* output, u32 capacity) {
                 if (!item.armed) continue;
                 if (item.value <= sampled) selected[count++] = {item.registration, event_kind::timer, item.value};
                 else if (next_deadline != immediate && item.value < next_deadline) next_deadline = item.value;
-            } else for (u32 index = 0; index < request.count_out; ++index) {
+            } else if (item.pending_bits) {
+                selected[count++] = {item.registration, event_kind::notification, item.pending_bits};
+            } else if (item.closed) {
+                selected[count++] = {item.registration, event_kind::closed, 0};
+            } else if (item.kind == source_kind::endpoint) for (u32 index = 0; index < request.count_out; ++index) {
                 if (native[index].source_id != item.kernel_id) continue;
                 if (native[index].kind != static_cast<u32>(ipc_v1_wait_event_kind::endpoint_ready) &&
                     native[index].kind != static_cast<u32>(ipc_v1_wait_event_kind::closed)) {
@@ -240,8 +284,10 @@ result context::wait(u64 id, event* output, u32 capacity) {
         if (count) {
             for (u32 index = 0; index < count; ++index) {
                 output[index] = selected[index];
-                if (selected[index].kind == event_kind::timer)
-                    for (auto& item : sources_) if (item.registration == selected[index].registration) item.armed = false;
+                for (auto& item : sources_) if (item.registration == selected[index].registration) {
+                    if (selected[index].kind == event_kind::timer) item.armed = false;
+                    if (selected[index].kind == event_kind::notification) item.pending_bits = 0;
+                }
             }
             const auto answer = finish(outcome::ready, 0, count, count); unlock(); return answer;
         }
@@ -249,13 +295,15 @@ result context::wait(u64 id, event* output, u32 capacity) {
             const auto answer = finish(outcome::not_ready); unlock(); return answer;
         }
         // The kernel rechecks readiness atomically when arming. Endpoint events
-        // are hints, never receive/ACK; the only consuming source is our own note.
+        // are hints, never receive/ACK. Consumed notifications are buffered
+        // immediately on return, before collecting any terminal outcome.
         request = {};
         request.handle = wait_set_; request.deadline_ns = next_deadline;
         request.events = reinterpret_cast<u64>(native); request.capacity = ipc_v1_max_wait_set_sources;
         unlock();
         failure = ipc_v1::wait_set_wait(request);
         lock();
+        if (!failure) failure = retain(native, request.count_out);
         if (failure && failure != error(ipc_v1_error::timeout) && failure != error(ipc_v1_error::would_block) &&
             terminal_ == outcome::pending) {
             const auto answer = finish(outcome::failed, failure); unlock(); return answer;

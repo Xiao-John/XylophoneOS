@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "status": "input_inventory_only",
+  "package": {
+    "name": "wechat",
+    "version": "4.1.13.29",
+    "provenance": "operator_supplied"
+  },
+  "files": [
+    {
+      "path": "var/tmp/mwh_f10/wechat.deb",
+      "resolved_path": "var/tmp/mwh_f10/wechat.deb",
+      "bytes": 231889724,
+      "sha256": "d5b21c6e21186a58b2c2fd41712a4ef90f9452735931a6b8500e85c5b0913b0b",
+      "format": "non_elf"
+    },
+    {
+      "path": "opt/wechat/wechat",
+      "resolved_path": "opt/wechat/wechat",
+      "bytes": 181179560,
+      "sha256": "a1ca2063839833af48b15f1f9042399c71425fa37a369a4b50d7010b70fe2018",
+      "format": "elf64_x86_64",
+      "type": 3,
+      "entry": 72273920,
+      "interpreter": "/lib64/ld-linux-x86-64.so.2",
+      "dependency_closure": "not_collected"
+    },
+    {
+      "path": "lib64/ld-linux-x86-64.so.2",
+      "resolved_path": "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+      "bytes": 240936,
+      "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "format": "elf64_x86_64",
+      "type": 3,
+      "entry": 131760,
+      "interpreter": null,
+      "dependency_closure": "not_collected"
+    },
+    {
+      "path": "lib/x86_64-linux-gnu/libc.so.6",
+      "resolved_path": "usr/lib/x86_64-linux-gnu/libc.so.6",
+      "bytes": 2220400,
+      "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+      "format": "elf64_x86_64",
+      "type": 3,
+      "entry": 171856,
+      "interpreter": "/lib64/ld-linux-x86-64.so.2",
+      "dependency_closure": "not_collected"
+    }
+  ],
+  "runtime_observation": "not_run",
+  "dependency_closure": "not_collected"
+}

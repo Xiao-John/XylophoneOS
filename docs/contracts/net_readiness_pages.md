@@ -84,8 +84,11 @@ Revision 2 adds read-closed bit 64 to page readiness events. The original operat
 The sole writer makes the sequence odd before mutation and even after publishing
 all fields. Clients make a bounded copy, accepting it only if the sequence was
 nonzero, even and unchanged. They bind both session generation and connection
-handle. Retirement publishes an invalid odd sequence before dropping the service
-mapping. A torn page, an in-progress writer or a missing record is unknown.
+handle. Retirement publishes an invalid odd sequence. F28 retains the service
+owner, mapping and all original tree charges until authenticated reference
+counts prove only the service's own handle/mapping remain and actual local
+release succeeds. A torn page, an in-progress writer or a missing record is
+unknown.
 
 ## `poll(0)` and finite deadlines
 
@@ -194,4 +197,7 @@ to request revision 1 against the new service.
 
 F28 容量扩为 12 个普通 session（每个仍 2 records），线布局保持 128 字节。
 服务通过现有 IPC-v1 handle_profile 选择 16 个 handle；全局 grant/mapping 额度仍
-共同约束实际页面数。每棵认证预算树最多 4 个网络 session，不能独占全部服务页。
+共同约束实际页面数。每棵认证预算树最多 4 个网络 session；另对所有 active 和
+retired readonly 页合计限 4，按每个原祖先域计费。反复重连或 link down/up
+不能绕过旧 holder/mapping 的占额；其他树可继续申请剩余页面。仅在 sys88
+action31 明确可用时启用可选页，旧内核保留原 RPC 等待路径。

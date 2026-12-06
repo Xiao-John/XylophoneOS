@@ -188,9 +188,6 @@ def main():
         "sector_bytes": 512, "max_transfer_sectors": 8,
         "authority": "initial_files_sealed_device" if storage_instance else "legacy_files_block_access",
     }
-    if args.nvme_block_instance:
-        storage_configuration["namespace_id"] = 1
-    storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
     if (args.application_volume_start < 0 or args.application_volume_blocks < 0 or
             args.application_volume_start + args.application_volume_blocks > (2**64 - 1) // 8 or
             (args.application_volume_blocks and args.application_volume_blocks < 66) or
@@ -199,6 +196,9 @@ def main():
     storage_configuration["application_volume"] = {
         "start_block": args.application_volume_start, "blocks": args.application_volume_blocks,
         "block_bytes": 4096, "authority": "authenticated_files_delegation", "uid": 1, "gid": 1}
+    if args.nvme_block_instance:
+        storage_configuration["namespace_id"] = 1
+    storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -206,6 +206,8 @@ def main():
     if not 1 <= args.gpu_dma_page_limit <= 4096 or not 0 <= args.gpu_poll_limit <= 100000000:
         parser.error("invalid VirtIO-GPU diagnostic budget")
     gpu_config = {"dma_page_limit": args.gpu_dma_page_limit, "poll_limit": args.gpu_poll_limit}
+    if args.output_dir.is_symlink():
+        parser.error("output directory must not be a symlink")
     BUILD = args.output_dir.resolve()
     if args.dynamic_terminal_supervisor and (BUILD == ROOT / "build" or
             any(value for name, value in vars(args).items() if name.endswith('_probe')) or
@@ -232,8 +234,17 @@ def main():
         net_static_profile = load_static_profile(args.net_static_profile) if args.net_static_profile else None
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    if BUILD != ROOT / "build" and ROOT / "build" not in BUILD.parents:
-        raise SystemExit("output directory must be build/ or one of its subdirectories")
+    internal_build = BUILD == ROOT / "build" or ROOT / "build" in BUILD.parents
+    if not internal_build:
+        if BUILD == ROOT or ROOT in BUILD.parents or BUILD in ROOT.parents:
+            parser.error("external output must not contain or overwrite the source tree")
+        marker = BUILD / ".xos-build-directory"
+        expected_marker = str(ROOT.resolve()) + "\n"
+        if BUILD.exists() and any(BUILD.iterdir()) and (
+                not marker.is_file() or marker.read_text() != expected_marker):
+            parser.error("external output must be empty or a marked build of this source tree")
+        if args.clean and not marker.is_file():
+            parser.error("refusing to clean an unmarked external output directory")
     if args.vm1_probe and BUILD == ROOT / "build":
         parser.error("VM1 probe requires an isolated build subdirectory")
     if args.files_uncertain_probe and BUILD == ROOT / "build":
@@ -301,6 +312,8 @@ def main():
     if not nasm:
         raise SystemExit("NASM not found; install it or set NASM=/path/to/nasm")
     BUILD.mkdir(parents=True, exist_ok=True)
+    if not internal_build:
+        (BUILD / ".xos-build-directory").write_text(expected_marker)
     resource_include = BUILD / "resource_include"
     write_resource_profile(resource_include, **resource_options)
     catalog_metadata = {}

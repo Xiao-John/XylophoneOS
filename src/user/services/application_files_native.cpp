@@ -46,6 +46,7 @@ bool zero(const void* data, u32 size) {
     return true;
 }
 }
+bool native_ready() { return region_ready && files.mounted(); }
 void native_start() {
     region_ready = open_region();
     if (region_ready) (void)files.mount();

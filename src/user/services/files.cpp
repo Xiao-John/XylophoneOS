@@ -1589,10 +1589,18 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
     // leases before participating in this administrative operation.
     reply(out, in, status::not_supported);
 #else
-    if (mounted && !recovery_failed &&
+    const bool healthy_consumer = (mounted && !recovery_failed)
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        || user::application_files::native_ready()
+#endif
+        ;
+    if (healthy_consumer &&
         !(user::block_backend::observe().flags & block_observation::failed)) {
         reply(out, in, status::busy); return;
     }
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_suspend();
+#endif
     mounted = false;
     recovery_failed = true;
     // Never f_close/f_sync old FIL caches after an uncertain write. Unregister

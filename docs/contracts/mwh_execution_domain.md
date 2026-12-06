@@ -1,7 +1,7 @@
-# F11 · 通用执行域与陷入代理 v0.1
+# F11 · 通用执行域与陷入代理 v1
 
-状态：claimed / contract_only。用于未修改Linux x86-64程序的通用机制设计；
-内核不解释Linux syscall号码、文件格式或业务协议。实现、共享头和客体均待交付。
+状态：implemented / 单线程静态探针切片。用于Linux x86-64程序的通用执行域；
+内核不解释Linux syscall号码、文件格式或业务协议。资格见运行记录。
 关联：[MWH设计](../plans/mwh_initial_design.md)、C01/C20/C22/C23/C25。
 
 ## 必要性和范围
@@ -28,7 +28,7 @@ building子进程绑定到活着的直接子代理；不允许自身代理、代
 
 binding → broker_confirmed → running → trapped → delivered → running/exited。
 任何非终态都可撤销到revoked；随后清理到dead。每个目标线程至多一个待处理请求，
-每代理最多8绑定、系统最多16绑定（首版规划值，内存成本须在实现时测量）。
+每代理最多8绑定、系统最多16绑定（固定有界表）。
 绑定阶段预留一个捕获槽及一个完成槽，资源不足拒绝绑定；已运行线程陷入不再申请
 无界内存。代理等待队列不能挤占该线程完成/终止所需额度。令牌单调且不回绕。
 
@@ -57,17 +57,15 @@ copy仅在目标保持trapped/delivered且token有效时可用，允许broker读
 内核先验证range/overflow、权限、跨页映射及generation，再准备全部copyout资源。
 失败不产生部分写入；不能用kernel address或非目标地址绕过权限。源目标别名、
 页fault、只读、COW、unmap及撤销需定向测试。broker输出自身地址也按用户访问校验。
-不在长期等待中固定应用页；复制缓冲计入代理预算。业务I/O部分成功由代理返回字节数。
+不在长期等待中固定应用页；全局4096字节复制缓冲与固定16槽表限制机制内存。业务I/O部分成功由代理返回字节数。
 
 ## ABI 认领与后续布局门
 
-认领sys128 `sys_execution_domain`，仅claimed，不生成常量或可调用能力。
-计划操作：query、bind、confirm、receive、copy、complete、revoke。
+sys128 `sys_execution_domain` 的布局经 #556 合入，现已实现并导出SDK。
+操作：query、bind、confirm、receive、copy、complete、revoke。
 所有请求统一u32 version/size、u64 reserved头，精确尺寸、8字节对齐、保留位零。
 请求和回复使用固定宽度字段；上下文快照必须单列x86_64 profile标签。
-下一ABI细化PR须给出每个结构的字节偏移、尺寸、操作编号、错误数值、copy方向与
-deadline形状、权限矩阵及旧内核行为；该细化合入后才编写dispatch/SDK。
-本认领保留sys128用途，未给未定字段赋予运行含义。
+布局、错误、权限和旧内核行为如下；变更需另行版本化。
 
 错误至少区分unsupported/shape/address/denied/stale/state/resources/timeout。
 旧内核未知sys128的实际结果须由旧内核客体确定，SDK据实际query结果拒绝启用，
@@ -83,11 +81,11 @@ deadline形状、权限矩阵及旧内核行为；该细化合入后才编写dis
 5. 组合：普通XOS程序与受控程序同镜像运行，固定源码/SDK/工具/ELF/镜像哈希。
 
 输出打印、ELF结构检查、宿主Linux执行和XOS ring3往返分别记结果。
-第一切片完成前保留not_run；MSR设置日志不构成执行证据。
+构建manifest不自动赋予客体资格；固定产物的客体回执独立记录。
 
 ## v1 布局细化（F11 第一片）
 
-`execution_domain_abi.hpp` 是固定宽度布局来源。本PR只冻结布局；sys128仍claimed。
+`execution_domain_abi.hpp` 是固定宽度布局来源。sys128已分配，SDK须先query。
 调用约定为原生INT80：RAX=128、RDI=96字节request、RSI=输出地址、RDX=0。
 request必须8字节对齐，version=1、size=96、reserved=0。所有未用字段必须零；
 形状错误不改变绑定、队列或调用方输出。结构为little-endian的x86-64 profile 1。
@@ -104,7 +102,7 @@ request必须8字节对齐，version=1、size=96、reserved=0。所有未用字�
 | action | 主体与输入 | 输出及语义 |
 |---:|---|---|
 | 0 query | 普通原生调用者，全部参数零 | 64字节information，完整输出后返回0 |
-| 1 bind | controller；target_pid、broker_pid、timeout_ns | 返回正binding ID；RSI=0；timeout为每次陷入1..30秒的相对上限 |
+| 1 bind | controller；target_pid、broker_pid、timeout_ns | 返回正binding ID；RSI=0；timeout为每次陷入1..30000000000纳秒的相对上限 |
 | 2 confirm | 指定broker；binding | RSI=0；一次确认后允许controller start |
 | 3 receive | 指定broker；binding | 128字节event；非阻塞，未陷入返回again；同一事件仅能receive一次 |
 | 4 copy | 指定broker；binding、token、address、buffer、length；flags=0读目标/1写目标 | RSI=0；成功返回length；length=1..4096，单token成功复制累计≤65536 |
@@ -135,3 +133,19 @@ monotonic_ns生成绝对deadline；到期目标以killed/-9终止并释放绑定
 complete退出先失效token再走正常完成/回收链；普通控制者/代理退出、目标fault和
 abort也清理绑定。绑定和请求序号全局单调，达到INT64_MAX拒绝新对象，不回绕。
 闭包对资源配额及生命周期的资格仍以实现PR的真实客体为准。
+
+## 当前实现边界
+
+x86-64固定最多4 CPU：每CPU初始化STAR/LSTAR/FMASK，LSTAR选择该CPU专用的
+SYSCALL入口，以固定RIP相对偏移保存用户RSP并读取当前可信内核栈，构造现有IRET帧。
+调度切换同步更新该CPU的TSS与SYSCALL内核栈槽；入口屏蔽可屏蔽中断，FS/GS不参与
+可信栈寻址，NMI/DF使用每CPU IST。绑定后禁止给目标追加创建权或PIO。
+陷入建立新的调度wait generation；代理complete通过目标owner CPU的有界唤醒队列
+发布返回值与ready状态，队列满时保留该generation的一次性终态，不直接唤醒远程线程。
+单线程目标的文本和栈须位于0x40000000..0x80000000内已有原生用户映射。
+探针仅按链接脚本改址，SYSCALL指令和Linux调用约定不修改。普通4MiB静态ELF、
+动态链接器、TLS初始化、clone/exec/信号与真实微信仍待后续装载器/代理扩展。
+限定的单线程静态切片已在4 CPU主线镜像通过真实客体：返回、跨页复制、拒绝边界与
+超时/退出回收，并观察到BSP和AP入口及远程owner唤醒；具体源码/镜像身份见
+[整合记录](../work_log/d16d49c2_f24_f11_mainline_reconcile.md)。
+完整COW、共享别名、pager及并发多目标组合未验，不从该限定运行推导这些资格。

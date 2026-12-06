@@ -22,7 +22,7 @@ class Guest:
     def __init__(self, image, name, *, cpu="qemu64,+rdrand", debug_port=None, work_disk=None, iso=None, network=False,
                  qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None, network_device_id=None,
                  qtest_enabled=False, work_disk_backend="ata", work_disk_read_only=False,
-                 disk_boot=False, boot_disk_backend="ata", cpus=1, dma_remapping=False):
+                 disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
         # Boot medium follows the image suffix unless the caller overrides:
         # .iso files need -cdrom, everything else (real_mode.img) stays floppy.
         if iso is None:
@@ -45,7 +45,7 @@ class Guest:
                                     qtest_pipe=qtest_path, work_disk_backend=work_disk_backend,
                                     work_disk_read_only=work_disk_read_only,
                                     disk_boot=disk_boot, boot_disk_backend=boot_disk_backend,
-                                    cpus=cpus, dma_remapping=dma_remapping)
+                                    cpus=cpus, pcm_capture=pcm_capture, dma_remapping=dma_remapping)
         self.stderr = (self.log_dir / f'{name}_qemu.log').open('wb')
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=self.stderr)

@@ -37,19 +37,20 @@ struct fixture {
     u32 slots[client_sessions]{};
     u32 controller = 0;
     u64 now = 1'000'000'000ull;
-    fixture() {
+    explicit fixture(bool grouped = false) {
         xos::user::network::stack_api stack{};
         stack.dropped = [](void*) -> u32 { return 0; };
         core.initialize(77, stack, {&resolver, fake_resolver::configure, fake_resolver::start, fake_resolver::cancel},
                         permitted_address);
         for (u32 i = 0; i < client_sessions; ++i) {
-            const auto result = core.attach(101 + i, now); assert(result == i); slots[i] = static_cast<u32>(result);
+            const u64 domain = grouped && i < sessions_per_domain ? 1000 : 2000 + i;
+            const auto result = core.attach(101 + i, now, &domain, 1); assert(result == i); slots[i] = static_cast<u32>(result);
         }
         assert(core.attach(101 + client_sessions, now) == resources);
         const auto result = core.attach(77, now); assert(result == client_sessions);
         controller = static_cast<u32>(result);
         const auto info = core.resource_information();
-        assert(info.sessions == 9 && info.max_sessions == 8 && info.max_connections == 8);
+        assert(info.sessions == session_limit && info.max_sessions == client_sessions && info.max_connections == connection_limit);
     }
     message dispatch(u32 slot, operation op, u64 object = 0) {
         message in{}, out{};
@@ -74,7 +75,7 @@ struct fixture {
 }
 
 int main() {
-    static_assert(client_sessions == 8 && session_limit == 9 && dns_ticket_capacity == 4);
+    static_assert(client_sessions == 12 && session_limit == 13 && dns_ticket_capacity == 4);
     static_assert(sizeof(readiness_page) == 128 && connections_per_session == 2);
     fixture f;
     u64 tokens[client_sessions]{};
@@ -111,5 +112,17 @@ int main() {
     assert(f.ticket_count() == 3);
     f.core.shutdown();
     assert(f.core.resource_information().sessions == 0);
-    std::puts("PASS Net2 eight sessions and truthful four outstanding DNS tickets (host ports)");
+    fixture grouped(true);
+    const auto first = grouped.dispatch(grouped.slots[0], operation::resolve_start);
+    const auto second = grouped.dispatch(grouped.slots[1], operation::resolve_start);
+    assert(!first.result && !second.result);
+    assert(grouped.dispatch(grouped.slots[2], operation::resolve_start).result == resources);
+    assert(!grouped.dispatch(grouped.slots[4], operation::resolve_start).result);
+    assert(!grouped.dispatch(grouped.slots[5], operation::resolve_start).result && grouped.ticket_count() == 4);
+    grouped.resolver.complete(0, grouped.now);
+    assert(grouped.dispatch(grouped.slots[2], operation::resolve_start).result == resources);
+    assert(!grouped.dispatch(grouped.slots[0], operation::resolve_result, first.object).result);
+    assert(!grouped.dispatch(grouped.slots[2], operation::resolve_start).result);
+    grouped.core.shutdown();
+    std::puts("PASS Net2 twelve sessions, inherited tree DNS quota and truthful four retained tickets (host ports)");
 }

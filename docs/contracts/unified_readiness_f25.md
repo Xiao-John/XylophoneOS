@@ -101,3 +101,33 @@ outstanding device/DMA ownership is governed by its own reset and isolation rule
 F25 implementation, mixed-source host and guest tests, SMP tests and performance
 measurements are **NOT_RUN** for this contract. Existing qualification remains
 bound to its own source, SDK, image, and stated scope.
+
+
+## Implemented descriptor progress slice
+
+The existing glibc Net2 `poll` bridge now bounds each blocking scan to one
+shared polling tick, preserving the original absolute caller deadline and
+retained read-only query identity. Delayed pipe data, write capacity, EOF and
+FD replacement can therefore be observed while a socket reply remains pending.
+The implementation and direct production-code host checks are recorded in
+[ed44cb8d](../work_log/ed44cb8d_f25_mixed_readiness_scan_progress.md).
+
+This is progress for the existing descriptor adapter. Unified IPC, timer and
+device registration, explicit wait cancellation and the mixed-source/SMP guest
+gates above remain open. It introduces no public ABI or cancellation behavior.
+
+## Native IPC/timer/cancellation implementation
+
+The [native mixed-wait subset](mixed_wait_native.md) now provides a callable
+SDK context combining authenticated endpoint readiness, one-shot monotonic
+timers and explicit per-wait cancellation. It uses the existing native wait set
+and a private cancellation notification, preserves non-consuming IPC readiness,
+and defines bounded delivery and one terminal result per wait. Production-code
+host tests and a native consumer are included. The notification adapter additionally
+retains consumed badge bits across cancelled/expired waits, short outputs and
+source close, with explicit delivery/discard ownership. The
+[device/descriptor adapters](mixed_wait_adapters.md) now combine authenticated
+sys112 IRQ observations and real glibc open-description leases with that same
+wait. They preserve explicit ACK, unknown negative readiness and the original
+deadline through bounded probes. The documented unsupported source profiles,
+combined guest and SMP qualification remain separate F25 work.

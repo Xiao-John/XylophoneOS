@@ -53,7 +53,8 @@ enum class ipc_v1_action : u64 {
     resource_snapshot = 27,
     pager_supply = 28,
     pager_supply_grant = 29,
-    handle_profile = 30
+    handle_profile = 30,
+    grant_reference_snapshot = 31
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -234,6 +235,14 @@ struct ipc_v1_grant_map {
 struct ipc_v1_grant_unmap {
     ipc_v1_header header; u64 handle; u64 map_id; u64 reserved[2];
 };
+// Input: header and an existing caller-owned handle; other fields are zero.
+// Counts cover the whole grant, including the caller's references/mappings.
+struct ipc_v1_grant_reference_snapshot {
+    ipc_v1_header header;
+    u64 handle;
+    u32 holders, mappings;
+    u64 reserved;
+};
 
 struct ipc_v1_feature_query {
     ipc_v1_header header;
@@ -348,6 +357,7 @@ static_assert(__builtin_offsetof(ipc_v1_delegation_authorize, authorization_id) 
 static_assert(__builtin_offsetof(ipc_v1_handle_release, object_kind) == 24);
 static_assert(sizeof(ipc_v1_grant_create) == 72 && sizeof(ipc_v1_grant_map) == 72);
 static_assert(sizeof(ipc_v1_grant_unmap) == 48);
+static_assert(sizeof(ipc_v1_grant_reference_snapshot) == 40 && alignof(ipc_v1_grant_reference_snapshot) == 8);
 static_assert(sizeof(ipc_v1_feature_query) == 72);
 static_assert(sizeof(ipc_v1_handle_profile) == 32);
 static_assert(sizeof(ipc_v1_endpoint_create) == 48);

@@ -328,6 +328,13 @@ release 暂时失败后原状态可重试；在清理成功或显式转移引用
 非 grant holder 可用 `handle_release` 独立归还引用，grant 继续用 action24。
 固定布局、并发和迁移见[接收同意契约](contracts/ipc_delegation_consent.md)。
 
+F28 新增 sys88 action31 的 `ipc_v1::query_grant_references(handle, output)`，
+只读查询当前自有 grant 的全对象 handle 引用数与 mapping 记录数（均含自身）。
+独立40字节 v1 布局，无新权限或 feature/query 位；readonly holder 可查，失败
+保留 output，旧内核返回 unsupported。生产者可保留原引用与树 charge，等待外部
+引用退役后再 local-release；不会为查询撤销正在读页的其他客户端。
+准确字段、计数和重试条件见[grant 契约](contracts/ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+
 sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
 `process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计
 user/system、当前线程 user/system、独立的 monotonic elapsed 及计数转换分辨率，
@@ -426,6 +433,14 @@ sys85 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写�
 中的身份字段。直连 channel 句柄可通过应用握手传递；sys86 的 name-connect/accept
 会自动把反向句柄交给注册服务。channel 句柄泄露给其他 PID 不会授予读写权。
 channel 创建者可 revoke；任一参与方可 close 整个 channel。
+
+sys84 action 4 `query_peer_budget(endpoint, &snapshot)` 通过已持有的 generic endpoint
+认证对端 PID、image_generation 及全部继承预算域。SDK
+`ipc_endpoint_peer_budget` 返回独立 version 1、288 字节 `ipc_peer_budget_snapshot`；
+32 个域 ID 槽按稳定 ID 升序，count=0 表示未设累计预算，不能推定新根额度。
+输入仅 version/size 非零；错误保留输出。旧内核返回 invalid，服务不可退化为
+相信消息 PID 或只计最近域。权限、生命周期和兼容边界见
+[端点契约](contracts/ipc_endpoint_lifecycle.md#对端累计预算身份)。
 
 sys86 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
 register/unregister/connect/accept；待 accept 队列最多保留 16 个连接。
@@ -676,6 +691,8 @@ PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
 
+## F27 存储恢复 SDK
+
 F27 Files op44 `storage_recover` 和 SDK `file::client::recover_storage()` 为明确管理入口，
 只有同时匹配 bootstrap 两个端点的内核认证会话可用。必须携带
 `storage_recovery_invalidate_handles`，否则在副作用前拒绝。只恢复故障或未挂载的
@@ -685,3 +702,37 @@ reset/close 确认、fresh claim、重新挂载及日志／孤儿恢复全部成
 任何中途失败保持离线；ATA、独立 private-slot broker profile 显式 not_supported。
 旧服务对 op44 返回 invalid，不尝试回退到 sync 或普通 open。`files-recover` 是真实
 原生监督消费者；它不替代包维护恢复策略，也不清除其 persistent recovery gate。
+
+## F25 原生混合等待 SDK
+
+`<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、
+应用 notification、单次单调绝对 timer 和显式 wait-ID 取消组合为同一次等待；不新增 syscall 或 wire
+布局。实现随普通／线程 `libxos.a` 及 glibc native support 的 `libxos_terminal.a`
+构建。业务 IPC 消息仍由正常 receive/reply 处理；notification 的已消费 bits
+缓存在每注册有界槽，取消／超时／输出不足不丢失，交付或显式 discard 后才能移除。
+最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
+新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
+宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。
+
+## F11 execution_domain v1
+
+SDK新增`xos/execution_domain.hpp`与共享wire头；先`available(info)`验证sys128。
+普通native launcher使用既有`spawn_options.prepare_child`绑定building目标，独立
+native broker确认后开始目标；ELF仍由用户态loader解析。broker receive/copy/complete
+仅持有效binding/token调用。操作布局、撤销、期限及错误见
+[执行域契约](contracts/mwh_execution_domain.md)。当前只支持单线程低用户窗口驻留页，
+只变更RAX的恢复及终止；SDK manifest记录结构/额度，不继承任何构建外的guest资格。
+
+## Net2 socket extension revision 3
+
+F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；
+原 revision 1/2 协商与 64 字节报头保持。24 字节 endpoint 使用 family 4/6、
+网络序地址字节和主机序端口；原生 SDK open 重载与 glibc AF_INET6 connect 共用
+原会话、deadline 和 handle 生命周期。具体配置与范围见
+[双栈契约](contracts/net_service_v2.md#f28-双栈-endpoint-扩展)。
+
+F28 原生 `net2::session_client::link_status` / `net2::client::link_status` 通过
+可选 operation22 返回严格 32-byte 静态链路快照；旧服务与 DHCP profile 返回
+unsupported，失败保留输出。应用在新 ready epoch 后显式重连并重开，不重放
+旧连接或请求。readonly readiness 页退休仍保留原树额度，直到真实外部引用
+消失并成功释放。[恢复契约](contracts/network_link_recovery.md)。

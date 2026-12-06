@@ -1,8 +1,10 @@
 # F24 x86-64 SMP foundation contract
 
-Status: **contract-only / implementation not started** (2026-12-03).
+Status: **BSP core-local state, wake inbox and address-space retirement
+rendezvous implemented; host checks passed, guest qualification not run**
+(2026-12-06).
 
-This contract is the first F24 module. It defines the reusable concurrency
+This contract defines the reusable concurrency
 boundary that the scheduler, virtual-memory, IPC, interrupt and resource
 lifetime implementations must share. It does not enable SMP, add a syscall,
 change an existing ABI, or qualify a multi-CPU guest. The current mainline
@@ -355,18 +357,76 @@ not-run entries, uses a flat manifest for new evidence, and states all
 unsupported features. No release or “SMP complete” claim is made from a
 contract-only PR.
 
-## 12. Current status and next module
+## 12. Current implementation and next module
 
-This PR delivers only this contract and its plan/work-log link. The following
-implementation modules remain separate PRs:
+`core/scheduler_core.hpp` provides owner-local current thread/process, scan
+cursor, CPU accounting, idle flag and a non-wrapping scheduler sequence. The
+x86-64 adapter instantiates only CPU 0. Ready selection and direct IPC handoff
+check that the selected thread belongs to this CPU. The ready set remains the
+existing object-table scan; migration and AP run queues are not implemented.
 
-1. core-local scheduler state and cross-CPU wake queue;
-2. address-space generation and TLB shootdown rendezvous;
-3. exit/revoke and resource-finalization integration;
-4. timer/interrupt completion and bounded backpressure; and
-5. 2-vCPU then 4-vCPU qualification fixtures and evidence.
+Every blocking entry advances a per-thread wait generation. Existing
+`ready_with` callers publish a bounded wake record containing slot, non-reused
+TID, owner CPU, wait generation and terminal result. The owner validates the
+record before accessing the saved frame or releasing its pin. A duplicate,
+closed waiter, later wait or reused thread slot cannot receive an old result.
+The BSP drains synchronously to preserve existing IPC and readiness behavior.
 
-Until those PRs merge and pass their named gates, F24 remains **planned /
-not implemented**, D6 remains open, and the single-CPU profile remains the
-compatibility baseline. Host-model, 2-vCPU guest, 4-vCPU guest and SMP build
-qualification are **NOT_RUN** in this contract-only module.
+The 32-record inbox supports concurrent producers through an acquire/release
+try-lock. Full, contended, invalid, wrong-CPU and sequence-exhausted publication
+return distinct results without changing the queue. Consumers release the lock
+before any thread or pin operation, and a drain is bounded by inbox capacity.
+The current serialized BSP path cannot normally fill or contend its own inbox;
+violating that assumption fails closed with an explicit scheduler diagnostic.
+Future remote producers must retain/authorize the source and thread identity,
+handle failed admission, and arrange IPI delivery. The queue does not protect
+object-table lookup, publish a remote wait predicate, or make current teardown
+safe on multiple CPUs. Those remain prerequisites to enabling an AP.
+
+The production inbox passed concurrent host-producer tests; the extracted
+production arm/delivery path passed stale/duplicate/close/reuse and existing
+IPC deadline/process-wait checks, including ASan/UBSan. Kernel objects compile
+with the existing strict host checks. These results are **not** Gate A in full
+or a linked/booted kernel qualification. See
+[implementation receipt](../work_log/af29c5e4_f24_core_local_scheduler_and_wake_inbox.md).
+
+### Address-space retirement module
+
+`core/tlb_rendezvous.hpp` now supplies a bounded address-space registry. Each
+created user root receives a non-reused identity; retirement records that
+identity, its generation, the target CPU set and one absolute monotonic
+deadline. Registry metadata uses an acquire/release try-lock. It does not
+serialize unrelated page-table mutation or enable remote CPU execution.
+
+The real x86-64 CR3 switch is performed before changing CPU residency. The
+current profile has no PCID and no global user mappings, so this switch also
+invalidates the departing user context. A retiring or quarantined root cannot
+be selected again. A successful switch away acknowledges that CPU's retirement
+target; merely receiving an IPI, presenting the right generation, or failing a
+flush does not. An independent platform offlining proof must match the CPU's
+incarnation; re-online/hotplug is unsupported.
+
+`destroy_task` starts retirement before any teardown. Pending/expired
+rendezvous keeps the process, threads, CR3, page charges and page tables intact
+and schedules a later reap. Retries preserve the first deadline. Expiry moves
+the registry entry to quarantine; a later verified flush/offlining can allow a
+subsequent cleanup attempt. `destroy_address_space` claims reclamation only
+after every target is acknowledged, then releases data/page-table pages and
+retires the registry entry. Constructor rollback and boot self-check roots
+never ran and retire immediately. Unsafe direct destruction is an invariant
+failure, not a successful-looking zero-page reclamation.
+
+This module protects **whole-address-space destruction**. Ordinary per-page
+unmap/protect, COW publication and table pruning still have their original
+single-CPU invalidation paths. They are not SMP-safe by this change and must
+join a range/permission-reduction rendezvous before AP admission. The platform
+adapter currently registers only the BSP; remote ACK, timeout and offline cases
+were tested through the production registry and real host-backed page tables,
+not hardware IPIs. See the
+[retirement receipt](../work_log/795599d0_f24_address_space_retirement_rendezvous.md).
+
+Remaining modules are AP/current-CPU selection, IPI and migration integration;
+range invalidation/permission-reduction rendezvous; cross-CPU exit/revoke and
+finalization; timer/interrupt integration; and 2-vCPU then 4-vCPU qualification. F24 and D6 remain
+open. All 1/2/4-vCPU guest runs for this change are **NOT_RUN**. No public ABI,
+syscall, SDK layout or CPU-count capability was added.

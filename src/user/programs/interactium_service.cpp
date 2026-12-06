@@ -6,6 +6,7 @@
 #include "../interactium/service_loop.hpp"
 #include "../interactium/client_gate.hpp"
 #include "../interactium/control_server.hpp"
+#include "../interactium/ipc_shared_buffer.hpp"
 
 namespace {
 using namespace xos;
@@ -13,6 +14,8 @@ using namespace xos::interactium;
 
 surface_buffer surfaces[surface_capacity];
 u32 display_pixels[800 * 600];
+// The event loop is serialized: one private snapshot suffices for all sessions.
+u8 shared_snapshot[shared_buffer_bytes];
 
 // The pointer is composited last by Interactium, never baked into client frames.
 void draw_cursor(u32* pixels, u32 width, u32 height, i32 x, i32 y) {
@@ -30,8 +33,11 @@ void draw_cursor(u32* pixels, u32 width, u32 height, i32 x, i32 y) {
 
 struct client_slot {
     ipc_session_transport transport{};
+    ipc_shared_buffer upload;
     client_gate gate;
-    explicit client_slot(service& manager) : gate(manager) {}
+    client_slot(service& manager, u32 slot, bool shared)
+        : upload(vm_arena_begin + 0x1200000 + u64(slot) * shared_buffer_bytes, shared_snapshot, shared),
+          gate(manager, &upload) {}
 };
 }
 
@@ -50,8 +56,13 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         (void)display.close();
         return 9;
     }
-    client_slot clients[] = {client_slot(manager), client_slot(manager),
-                             client_slot(manager), client_slot(manager)};
+    ipc_v1_feature_query features{};
+    const u64 shared_features = static_cast<u64>(ipc_v1_feature::bulk_grant) |
+        static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
+    const bool shared = ipc_v1::query_features(features, false, true, true) == 0 &&
+        (features.supported_features & shared_features) == shared_features;
+    client_slot clients[] = {client_slot(manager, 0, shared), client_slot(manager, 1, shared),
+                             client_slot(manager, 2, shared), client_slot(manager, 3, shared)};
     if (ipc_name_publish("interactium") != 0) {
         (void)display.focus(false);
         (void)display.close();
@@ -82,6 +93,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         // Revocations and expired handshakes release their windows and slot
         // before considering another connection or delivering hardware input.
         for (auto& client : clients) {
+            client.upload.reap();
             if (!client.gate.active()) continue;
             const auto result = client.gate.step(now);
             progressed |= result != loop_result::again;
@@ -95,9 +107,12 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             ipc_session_transport candidate(channel);
             const u64 peer = candidate.authenticated_owner();
             observe_native::snapshot identity{};
-            if (peer && control_detail::observe(observe_native::query::service, channel.receive, identity, peer) == observe_native::result::ok) {
+            bool pending_upload = false;
+            for (const auto& client : clients) pending_upload |= client.upload.owned_by(peer);
+            if (peer && !pending_upload &&
+                control_detail::observe(observe_native::query::service, channel.receive, identity, peer) == observe_native::result::ok) {
                 for (auto& client : clients) {
-                    if (client.gate.active()) continue;
+                    if (client.gate.active() || !client.upload.reusable()) continue;
                     client.transport.bind(channel);
                     attached = client.gate.bind(client.transport, admission, peer, identity.image_generation, now);
                     break;

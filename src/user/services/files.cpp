@@ -1526,6 +1526,47 @@ void resource_snapshot_reply(const request& in, response& out, const client_sess
     __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
 }
 
+void storage_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) { reply(out, in, status::io); return; }
+    const auto source = user::block_backend::observe();
+    // These are mapped explicitly; the internal driver type is not a wire ABI.
+    u32 flags = 0;
+    const auto flag = [&](u32 internal, u32 wire) { if (source.flags & internal) flags |= wire; };
+    flag(block_observation::counters_known, storage_counters_known);
+    flag(block_observation::geometry_known, storage_geometry_known);
+    flag(block_observation::ready, storage_ready);
+    flag(block_observation::failed, storage_failed);
+    flag(block_observation::read_only, storage_read_only);
+    flag(block_observation::counters_saturated, storage_counters_saturated);
+    flag(block_observation::result_known, storage_result_known);
+    flag(block_observation::close_result_known, storage_close_result_known);
+    flag(block_observation::last_reset_confirmed, storage_last_reset_confirmed);
+    const storage_snapshot snapshot{
+        storage_snapshot_version, sizeof(storage_snapshot), static_cast<u64>(clock),
+        source.backend == block_observation::backend_virtio ? storage_backend_virtio : storage_backend_ata, flags,
+        source.sectors, source.logical_block_bytes, source.queue_capacity, source.in_flight,
+        source.available_index, source.used_index, 0, source.submitted, source.completed, source.failures,
+        source.flush_submitted, source.flush_completed, source.reset_attempts, source.reset_completed,
+        source.last_result, source.last_close_result,
+    };
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1555,6 +1596,10 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         resource_snapshot_reply(in, out, session);
         return;
     }
+    if (operation == op::storage_snapshot) {
+        storage_snapshot_reply(in, out, session);
+        return;
+    }
     if (operation == op::ping) {
         reply(out, in, mounted && !recovery_failed ? status::ok : status::io);
         return;
@@ -1564,6 +1609,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid);
             return;
         }
+        user::block_backend::geometry geometry{};
         u64 sectors_available = 0;
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
         LBA_t public_sectors = 0;
@@ -1572,13 +1618,24 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             return;
         }
         sectors_available = public_sectors;
+        geometry = {sectors_available, 512}; // Private slots are admitted only on fixed-512 FatFs.
 #else
-        if (user::block_backend::info(sectors_available) != 0) {
+        if (user::block_backend::query_geometry(geometry) != 0) {
             reply(out, in, status::io);
             return;
         }
+        sectors_available = geometry.sectors;
 #endif
-        u32 remaining = (in.length + 511u) / 512u;
+        if (geometry.logical_block_bytes != 512 && geometry.logical_block_bytes != 4096) {
+            reply(out, in, status::not_supported);
+            return;
+        }
+        // Read the complete logical block containing the last requested byte.
+        // Nothing is written or returned from the disk; the result remains the
+        // caller's requested byte count, including a non-aligned final byte.
+        const u32 alignment = geometry.logical_block_bytes / 512;
+        u32 remaining = ((in.length + geometry.logical_block_bytes - 1) /
+                         geometry.logical_block_bytes) * alignment;
         if (static_cast<u64>(remaining) > sectors_available) {
             reply(out, in, status::no_space);
             return;

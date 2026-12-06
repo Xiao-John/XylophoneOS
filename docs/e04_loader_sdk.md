@@ -179,6 +179,14 @@ G3 文件扩展追加 op30 `read_at`、31 `write_at`：SDK 的同名方法以 ha
 旧请求保留 7 字节记录头。glibc 目录流及 pread/pwrite 使用这两个扩展，详情和
 客体复跑入口见 [G3 文件契约](contracts/glibc_files_v1.md#定位读写与目录流)。
 
+F27 Files op35 `storage_snapshot` 增加原生 `file::client::query_storage`，返回独立
+v1/128-byte 块后端快照；op33/80-byte Files 资源快照保持。权限只来自 bootstrap
+Files 双端点，普通客户端返回 access_denied，旧服务返回 invalid，SDK 失败时
+保留原输出。该查询不触发块 I/O 或设备重启，未挂载/故障后仍可读取历史统计，
+ATA 明示未观测。`files-resources` 显示它，原生和 threading SDK 的 manifest
+登记 `file_storage_observation`；格式与限定范围见
+[块设备观测](contracts/block_backend.md#f27-生产块设备观测)。
+
 files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
 cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。
 装载器显式 readonly pin 与已有可写打开互斥，冲突返回 open 阶段的 busy；普通只读

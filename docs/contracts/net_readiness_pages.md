@@ -27,7 +27,8 @@ A binding failure returns the existing resources/unsupported/denied errors.
 
 Operation 20, `shutdown_read`, takes one owned TCP connection handle and has no
 payload or flags. Unknown handles are closed; another owner's handle is denied;
-UDP is unsupported. A still-connecting TCP socket returns would-block. Successful
+F28 also supports UDP: read shutdown discards queued and later datagrams.
+A still-connecting TCP socket returns would-block. Successful
 read shutdown discards queued input, subsequently acknowledges and discards peer
 input, and makes receive return EOF. It does not send a TCP FIN or RST and leaves
 the write half usable. Write shutdown retains operation 17. Combined libc
@@ -137,6 +138,27 @@ observes concurrent descriptor changes before returning a timeout. A positive
 mixed-descriptor result lists the observed ready events; it does not certify
 negative freshness for unreported sockets. An all-negative immediate result
 still requires fresh negative snapshots for every connected socket.
+
+## Blocking connect and independent socket progress
+
+A blocking glibc TCP connect keeps its original absolute deadline and its FD
+lease throughout the call. The process-wide Net2 lock protects each complete
+RPC, but is released between the OPEN/STATUS replies while TCP is connecting.
+Another socket can send, receive or close during that wait. A concurrent connect
+on the same open description observes the pending connection and returns
+`EALREADY`; reassigning the original FD cannot redirect the held lease.
+
+After reacquiring the lock, connect checks the original handle and session
+generation before issuing STATUS or cleanup. A retired or replacement session
+returns `ENETDOWN` without querying or cancelling an old handle on the new
+channel. If the original deadline expires while reacquiring the lock, the route
+remains owned until ordinary close/reap; the service still applies the original
+OPEN deadline. No request with an uncertain outcome is replayed. The single
+channel's in-flight RPC remains serialized and retains its existing failure
+semantics.
+
+The focused host reproduction and scope are recorded in
+[F28 connect concurrency](../work_log/dc3da751_f28_glibc_tcp_connect_concurrency.md).
 
 ## Nonblocking sockets and further descriptors
 

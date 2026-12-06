@@ -78,22 +78,23 @@ public:
         if ((transport != protocol::tcp && transport != protocol::udp) || !port) return invalid;
         message request{}, reply{}; request.action = operation::open; request.transport = transport;
         request.address = address; request.port = port; request.deadline = deadline;
+        return open_request(request, reply, deadline, handle);
+    }
+    i64 open(protocol transport, const endpoint& peer, u64 deadline, u64& handle) {
+        handle = 0;
+        if ((transport != protocol::tcp && transport != protocol::udp) ||
+            peer.revision != endpoint_revision || !peer.port ||
+            (peer.family != address_family::ipv4 && peer.family != address_family::ipv6)) return invalid;
+        message request{}, reply{}; request.action = operation::capabilities;
+        request.flags = capabilities_addresses; request.deadline = deadline;
         i64 result = session_.request(request, reply);
-        if (result) return result;
-        const u64 candidate = reply.object;
-        for (;;) {
-            if ((reply.flags & ~(connecting | connected | eof)) ||
-                ((reply.flags & connecting) && (reply.flags & (connected | eof)))) { close(); return io; }
-            if (reply.flags & connected) { handle = candidate; return 0; }
-            if (reply.flags != connecting) { close(); return io; }
-            result = pause(deadline);
-            if (result) { close(); return result; }
-            request = {}; request.action = operation::status; request.object = candidate; request.deadline = deadline;
-            result = session_.request(request, reply);
-            if (result) {
-                (void)cancel_connection(candidate, deadline); return result;
-            }
-        }
+        if (result) return result == invalid ? unsupported : result;
+        capability_snapshot capability{}; __builtin_memcpy(&capability, reply.data, sizeof(capability));
+        if (!(capability.flags & capability_open_endpoint)) return unsupported;
+        request = {}; request.action = operation::open_endpoint; request.transport = transport;
+        request.deadline = deadline; request.length = sizeof(peer);
+        __builtin_memcpy(request.data, &peer, sizeof(peer));
+        return open_request(request, reply, deadline, handle);
     }
     // TCP stream operations return a short count. Retry only a confirmed
     // would_block response; an IPC timeout closes the session without replay.
@@ -124,6 +125,24 @@ public:
     i64 close_connection(u64 handle, u64 deadline) { return finish(handle, deadline, false); }
     i64 cancel_connection(u64 handle, u64 deadline) { return finish(handle, deadline, true); }
 private:
+    i64 open_request(message& request, message& reply, u64 deadline, u64& handle) {
+        i64 result = session_.request(request, reply);
+        if (result) return result;
+        const u64 candidate = reply.object;
+        for (;;) {
+            if ((reply.flags & ~(connecting | connected | eof)) ||
+                ((reply.flags & connecting) && (reply.flags & (connected | eof)))) { close(); return io; }
+            if (reply.flags & connected) { handle = candidate; return 0; }
+            if (reply.flags != connecting) { close(); return io; }
+            result = pause(deadline);
+            if (result) { close(); return result; }
+            request = {}; request.action = operation::status; request.object = candidate; request.deadline = deadline;
+            result = session_.request(request, reply);
+            if (result) {
+                (void)cancel_connection(candidate, deadline); return result;
+            }
+        }
+    }
     session_client session_;
     i64 pause(u64 deadline) {
         const i64 value = sdk::syscall(sys_clock_monotonic);

@@ -228,17 +228,18 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     sessions_[slot].last_sequence = input.sequence;
     sessions_[slot].last_active = now;
     output.version = version; output.action = input.action; output.sequence = input.sequence;
-    const bool assigns_object = input.action == operation::open || input.action == operation::resolve_start;
+    const bool assigns_object = input.action == operation::open || input.action == operation::open_endpoint || input.action == operation::resolve_start;
     output.object = assigns_object ? 0 : input.object;
     if (!input.deadline || input.deadline <= now || input.deadline - now > max_request_ns) {
         output.result = timeout; return true;
     }
-    const bool opening = input.action == operation::open;
+    const bool endpoint_open = input.action == operation::open_endpoint;
+    const bool opening = input.action == operation::open || endpoint_open;
     if ((!opening && (input.address || input.port || input.transport != protocol::none)) ||
         (input.action != operation::send && input.action != operation::configure &&
-         input.action != operation::resolve_start && input.length) ||
+         input.action != operation::resolve_start && !endpoint_open && input.length) ||
         (input.action != operation::receive &&
-         !(input.action == operation::capabilities && input.flags == capabilities_extended) && input.flags)) {
+         !(input.action == operation::capabilities && (input.flags == capabilities_extended || input.flags == capabilities_addresses)) && input.flags)) {
         output.result = invalid; return true;
     }
     if (input.action == operation::information) {
@@ -267,12 +268,15 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     if (stopping_) { output.result = closed; return true; }
     if (input.action == operation::capabilities) {
         if (input.object) { output.result = invalid; return true; }
-        const bool extended = input.flags == capabilities_extended;
-        const capability_snapshot capabilities{extended ? socket_extension_revision_2 : socket_extension_revision,
+        const bool addresses = input.flags == capabilities_addresses;
+        const bool extended = input.flags == capabilities_extended || addresses;
+        const capability_snapshot capabilities{addresses ? socket_extension_revision_3 :
+            extended ? socket_extension_revision_2 : socket_extension_revision,
             (stack_.readiness ? capability_readiness : 0) |
             (stack_.shutdown_write ? capability_shutdown_write : 0) |
             (extended && readiness_pages_ ? capability_readiness_page : 0) |
-            (extended && stack_.shutdown_read ? capability_shutdown_read : 0), 0};
+            (extended && stack_.shutdown_read ? capability_shutdown_read : 0) |
+            (addresses && stack_.open_endpoint ? capability_open_endpoint : 0), 0};
         __builtin_memcpy(output.data, &capabilities, sizeof(capabilities));
         output.length = sizeof(capabilities);
         return true;
@@ -297,10 +301,17 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     if (input.action >= operation::configuration && input.action <= operation::resolve_cancel)
         return resolve(slot, input, now, output);
     if (opening) {
-        if (input.object || !input.port || (input.transport != protocol::tcp && input.transport != protocol::udp)) {
+        net2::endpoint peer{};
+        if (endpoint_open && input.length == sizeof(peer)) __builtin_memcpy(&peer, input.data, sizeof(peer));
+        if (input.object || (endpoint_open ? (input.address || input.port || input.length != sizeof(peer) ||
+                peer.revision != endpoint_revision || !peer.port ||
+                (peer.family != address_family::ipv4 && peer.family != address_family::ipv6)) : !input.port) ||
+            (input.transport != protocol::tcp && input.transport != protocol::udp)) {
             output.result = invalid; return true;
         }
-        if (!egress_permitted(policy_, input.address, input.transport, input.port)) {
+        if (endpoint_open && !stack_.open_endpoint) { output.result = unsupported; return true; }
+        if (endpoint_open ? !egress_permitted(policy_, peer, input.transport) :
+                !egress_permitted(policy_, input.address, input.transport, input.port)) {
             output.result = denied; return true;
         }
         u32 owned = 0, free = connection_limit;
@@ -311,7 +322,8 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
         if (!next_handle_ || owned >= connections_per_session || free == connection_limit) {
             output.result = resources; return true;
         }
-        output.result = stack_.open(stack_.context, free, input.transport, input.address, input.port, input.deadline);
+        output.result = endpoint_open ? stack_.open_endpoint(stack_.context, free, input.transport, peer, input.deadline) :
+            stack_.open(stack_.context, free, input.transport, input.address, input.port, input.deadline);
         if (output.result) return true;
         connections_[free] = {next_handle_++, slot}; output.object = connections_[free].handle;
         output.result = stack_.status(stack_.context, free, output.flags);

@@ -23,7 +23,7 @@ enum class operation : u32 {
     information = 1, open = 2, status = 3, send = 4, receive = 5,
     close = 6, cancel = 7, revoke_peer = 8, stop = 9,
     configuration = 10, configure = 11, resolve_start = 12, resolve_result = 13, resolve_cancel = 14,
-    capabilities = 15, readiness = 16, shutdown_write = 17, lease_status = 18, readiness_bind = 19, shutdown_read = 20
+    capabilities = 15, readiness = 16, shutdown_write = 17, lease_status = 18, readiness_bind = 19, shutdown_read = 20, open_endpoint = 21
 };
 inline constexpr i64 invalid = -201, denied = -202, resources = -203, would_block = -204;
 inline constexpr i64 timeout = -205, closed = -206, io = -207, unsupported = -208;
@@ -56,6 +56,14 @@ inline constexpr u32 socket_extension_revision = 1;
 inline constexpr u32 capability_readiness = 1, capability_shutdown_write = 2;
 inline constexpr u32 socket_extension_revision_2 = 2, capabilities_extended = 1;
 inline constexpr u32 capability_readiness_page = 4, capability_shutdown_read = 8;
+inline constexpr u32 socket_extension_revision_3 = 3, capabilities_addresses = 2, capability_open_endpoint = 16;
+inline constexpr u32 endpoint_revision = 1;
+enum class address_family : u16 { ipv4 = 4, ipv6 = 6 };
+// Address bytes are network order; port is a host-order integer like v2 open.
+struct endpoint { u32 revision; address_family family; u16 port; u8 address[16]; };
+static_assert(sizeof(endpoint) == 24 && __builtin_offsetof(endpoint, address) == 8);
+inline constexpr u8 static_ipv6[16] = {0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x15};
+inline constexpr u8 permitted_ipv6[16] = {0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
 inline constexpr u32 readiness_page_revision = 1, readiness_page_bytes = 4096;
 inline constexpr u32 ready_read = 1, ready_write = 2, ready_eof = 4, ready_error = 8;
 inline constexpr u32 ready_write_closed = 16, ready_connecting = 32;

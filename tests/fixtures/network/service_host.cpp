@@ -54,6 +54,7 @@ struct packet_peer {
         u16 local_port = 0, remote_port = 0;
         u32 client_next = 0, peer_next = 0;
         bytes client_data;
+        bool ipv6 = false;
     };
     std::deque<bytes> input;
     std::vector<bytes> output, udp_payloads;
@@ -62,7 +63,7 @@ struct packet_peer {
     u32 random_state = 0x9712ab41, tcp_syn_count = 0, tcp_fin_count = 0, tcp_rst_count = 0;
     u16 udp_local_port = 0, udp_remote_port = 0;
     bool answer_arp = true, answer_syn = true, answer_data = true, echo_tcp = true, echo_udp = true;
-    bool answer_fin = true;
+    bool answer_fin = true, udp_ipv6 = false;
     bool transmit_blocked = false, transmit_failed = false, clock_failed = false, random_failed = false;
     bytes ethernet(u16 type, usize body_length) {
         bytes frame(14 + body_length);
@@ -77,6 +78,24 @@ struct packet_peer {
         write_u32(ip + 12, permitted_address); write_u32(ip + 16, local_address);
         write_u16(ip + 10, checksum(ip, 20)); return frame;
     }
+    static u32 ipv6_sum(const u8* from, const u8* to, u8 transport, u32 length) {
+        u32 sum = transport + (length >> 16) + (length & 65535);
+        for (u32 i = 0; i < 16; i += 2) sum += read_u16(from + i) + read_u16(to + i);
+        return sum;
+    }
+    bytes ipv6(u8 transport, usize body_length) {
+        auto frame = ethernet(0x86dd, 40 + body_length); auto* ip = frame.data() + 14;
+        ip[0] = 0x60; write_u16(ip + 4, static_cast<u16>(body_length)); ip[6] = transport; ip[7] = 255;
+        std::copy_n(permitted_ipv6, 16, ip + 8); std::copy_n(static_ipv6, 16, ip + 24);
+        return frame;
+    }
+    void neighbor_reply() {
+        auto frame = ipv6(58, 32); auto* body = frame.data() + 54;
+        body[0] = 136; write_u32(body + 4, 0x60000000); std::copy_n(permitted_ipv6, 16, body + 8);
+        body[24] = 2; body[25] = 1; std::copy(remote_mac.begin(), remote_mac.end(), body + 26);
+        write_u16(body + 2, checksum(body, 32, ipv6_sum(permitted_ipv6, static_ipv6, 58, 32)));
+        input.push_back(std::move(frame));
+    }
     void arp_reply() {
         auto frame = ethernet(0x0806, 28); auto* arp = frame.data() + 14;
         write_u16(arp, 1); write_u16(arp + 2, 0x0800); arp[4] = 6; arp[5] = 4; write_u16(arp + 6, 2);
@@ -85,23 +104,27 @@ struct packet_peer {
         input.push_back(std::move(frame));
     }
     void tcp_packet(tcp_peer& connection, u8 flags, const bytes& payload = {}) {
-        auto frame = ipv4(6, 20 + payload.size()); auto* tcp = frame.data() + 34;
+        auto frame = connection.ipv6 ? ipv6(6, 20 + payload.size()) : ipv4(6, 20 + payload.size());
+        auto* tcp = frame.data() + (connection.ipv6 ? 54 : 34);
         write_u16(tcp, connection.remote_port); write_u16(tcp + 2, connection.local_port);
         write_u32(tcp + 4, connection.peer_next); write_u32(tcp + 8, connection.client_next);
         tcp[12] = 0x50; tcp[13] = flags; write_u16(tcp + 14, 65535);
         std::copy(payload.begin(), payload.end(), tcp + 20);
         write_u16(tcp + 16, checksum(tcp, 20 + payload.size(),
+            connection.ipv6 ? ipv6_sum(permitted_ipv6, static_ipv6, 6, 20 + payload.size()) :
             pseudo_sum(permitted_address, local_address, 6, static_cast<u16>(20 + payload.size()))));
         connection.peer_next += static_cast<u32>(payload.size()) + !!(flags & syn_bit) + !!(flags & fin_bit);
         input.push_back(std::move(frame));
     }
     void udp_packet(const bytes& payload, u16 source_port = 0) {
         expect(udp_local_port != 0, "UDP peer observed local port");
-        auto frame = ipv4(17, 8 + payload.size()); auto* udp = frame.data() + 34;
+        auto frame = udp_ipv6 ? ipv6(17, 8 + payload.size()) : ipv4(17, 8 + payload.size());
+        auto* udp = frame.data() + (udp_ipv6 ? 54 : 34);
         write_u16(udp, source_port ? source_port : udp_remote_port); write_u16(udp + 2, udp_local_port);
         write_u16(udp + 4, static_cast<u16>(8 + payload.size()));
         std::copy(payload.begin(), payload.end(), udp + 8);
         const u16 checked = checksum(udp, 8 + payload.size(),
+            udp_ipv6 ? ipv6_sum(permitted_ipv6, static_ipv6, 17, 8 + payload.size()) :
             pseudo_sum(permitted_address, local_address, 17, static_cast<u16>(8 + payload.size())));
         write_u16(udp + 6, checked ? checked : 65535); input.push_back(std::move(frame));
     }
@@ -112,30 +135,46 @@ struct packet_peer {
             if (answer_arp && read_u16(frame + 20) == 1 && read_u32(frame + 38) == permitted_address) arp_reply();
             return;
         }
-        if (type != 0x0800) return;
-        expect(length >= 34, "outbound IPv4 header"); const auto* ip = frame + 14;
-        const u32 header = (ip[0] & 15) * 4, total = read_u16(ip + 2);
-        expect(header >= 20 && total >= header && length >= 14 + total, "outbound IPv4 bounds");
-        expect(checksum(ip, header) == 0, "outbound IPv4 checksum");
-        expect(read_u32(ip + 12) == local_address && read_u32(ip + 16) == permitted_address, "outbound address pair");
-        const auto* body = ip + header; const u32 body_length = total - header;
-        if (ip[9] == 17) {
+        const u8* body; u32 body_length, pseudo; u8 transport;
+        const bool is_ipv6 = type == 0x86dd;
+        if (is_ipv6) {
+            expect(length >= 54, "outbound IPv6 header"); const auto* ip = frame + 14;
+            body_length = read_u16(ip + 4); transport = ip[6]; body = ip + 40;
+            expect((ip[0] >> 4) == 6 && length >= 54 + body_length, "outbound IPv6 bounds");
+            pseudo = ipv6_sum(ip + 8, ip + 24, transport, body_length);
+            if (transport == 58) {
+                expect(checksum(body, body_length, pseudo) == 0, "outbound ICMPv6 checksum");
+                if (body_length >= 24 && body[0] == 135 && !std::memcmp(body + 8, permitted_ipv6, 16)) neighbor_reply();
+                return;
+            }
+            expect(!std::memcmp(ip + 8, static_ipv6, 16) && !std::memcmp(ip + 24, permitted_ipv6, 16),
+                   "outbound IPv6 address pair");
+        } else {
+            if (type != 0x0800) return;
+            expect(length >= 34, "outbound IPv4 header"); const auto* ip = frame + 14;
+            const u32 header = (ip[0] & 15) * 4, total = read_u16(ip + 2);
+            expect(header >= 20 && total >= header && length >= 14 + total, "outbound IPv4 bounds");
+            expect(checksum(ip, header) == 0, "outbound IPv4 checksum");
+            expect(read_u32(ip + 12) == local_address && read_u32(ip + 16) == permitted_address, "outbound address pair");
+            body = ip + header; body_length = total - header; transport = ip[9];
+            pseudo = pseudo_sum(local_address, permitted_address, transport, static_cast<u16>(body_length));
+        }
+        if (transport == 17) {
             expect(body_length >= 8 && read_u16(body + 4) == body_length, "outbound UDP bounds");
-            expect(checksum(body, body_length, pseudo_sum(local_address, permitted_address, 17,
-                   static_cast<u16>(body_length))) == 0, "outbound UDP checksum");
+            expect(checksum(body, body_length, pseudo) == 0, "outbound UDP checksum");
+            udp_ipv6 = is_ipv6;
             udp_local_port = read_u16(body); udp_remote_port = read_u16(body + 2);
             udp_payloads.emplace_back(body + 8, body + body_length);
             if (echo_udp) udp_packet(udp_payloads.back());
             return;
         }
-        if (ip[9] != 6) return;
+        if (transport != 6) return;
         expect(body_length >= 20, "outbound TCP header"); const u32 tcp_header = (body[12] >> 4) * 4;
         expect(tcp_header >= 20 && tcp_header <= body_length, "outbound TCP bounds");
-        expect(checksum(body, body_length, pseudo_sum(local_address, permitted_address, 6,
-               static_cast<u16>(body_length))) == 0, "outbound TCP checksum");
+        expect(checksum(body, body_length, pseudo) == 0, "outbound TCP checksum");
         const u16 local_port = read_u16(body), remote_port = read_u16(body + 2);
         auto& connection = connections[local_port];
-        connection.local_port = local_port; connection.remote_port = remote_port;
+        connection.local_port = local_port; connection.remote_port = remote_port; connection.ipv6 = is_ipv6;
         const u32 sequence = read_u32(body + 4); const u8 flags = body[13];
         if (flags & rst_bit) { ++tcp_rst_count; return; }
         if (flags & fin_bit) ++tcp_fin_count;
@@ -470,8 +509,8 @@ void socket_capabilities_and_isolation() {
     }
     expect(!env.peer.tcp_fin_count, "rejected shutdown emits no FIN");
     const u64 udp = env.open(owner);
-    expect(env.request(owner, operation::readiness, udp).result == unsupported &&
-           env.request(owner, operation::shutdown_write, udp).result == unsupported, "extension explicitly TCP only");
+    expect(env.request(owner, operation::readiness, udp).result == 0 &&
+           env.request(owner, operation::shutdown_write, udp).result == 0, "UDP uses the same owned readiness and shutdown path");
     expect(env.request(owner, operation::cancel, handle).result == 0, "cancel extended socket");
     expect(env.request(owner, operation::readiness, handle).result == closed, "stale snapshot handle rejected");
 }
@@ -513,6 +552,27 @@ void readiness_page_and_read_shutdown() {
     expect(env.request(owner, operation::shutdown_write, handle).result == 0, "both directions can shut independently");
     env.poll();
     expect(env.peer.tcp_fin_count == 1 && !env.peer.tcp_rst_count, "combined shutdown emits one clean FIN");
+}
+void udp_readiness_and_shutdown() {
+    environment env; const auto owner = env.attach(); const auto handle = env.open(owner);
+    expect(env.readiness(owner, handle).events == ready_write, "connected UDP begins writable");
+    expect(env.send(owner, handle, {}).result == 0, "empty UDP datagram accepted"); env.poll();
+    const auto empty = env.readiness(owner, handle);
+    expect((empty.events & ready_read) && !empty.readable_bytes, "empty datagram is readable, not absence of data");
+    const auto received = env.receive(owner, handle);
+    expect(!received.result && !received.length && !received.flags, "empty datagram is not EOF");
+    expect(env.receive(owner, handle).result == would_block, "exactly one datagram consumed");
+    const auto payload = pattern(101);
+    expect(env.send(owner, handle, payload).result == 101, "UDP send preserves whole payload"); env.poll();
+    expect(env.readiness(owner, handle).readable_bytes == 101, "readiness reports head datagram size");
+    expect(env.request(owner, operation::shutdown_read, handle).result == 0, "UDP read shutdown discards queue");
+    expect(env.send(owner, handle, payload).result == 101, "UDP write half remains usable"); env.poll();
+    expect(env.receive(owner, handle).flags == eof && !env.readiness(owner, handle).readable_bytes,
+           "read shutdown discards late datagrams without removing write authority");
+    expect(env.request(owner, operation::shutdown_write, handle).result == 0, "UDP write shutdown accepted");
+    expect(env.send(owner, handle, payload).result == closed && !(env.readiness(owner, handle).events & ready_write),
+           "write shutdown enforces backpressure without a fabricated FIN");
+    expect(!env.peer.tcp_fin_count && !env.peer.tcp_rst_count, "UDP shutdown emits no TCP control frames");
 }
 void read_shutdown_after_clean_fin() {
     // The two SHUT_RDWR wire operations can straddle a completed peer FIN.
@@ -847,6 +907,42 @@ void link_backpressure_and_budget() {
     env.poll(); expect(env.peer.input.size() == 36, "one poll processes at most 64 frames");
     env.poll(); expect(env.peer.input.empty(), "next poll makes bounded progress");
 }
+void dual_stack_endpoints() {
+    environment env; const u32 slot = env.attach();
+    auto capabilities = env.input(slot, operation::capabilities); capabilities.flags = capabilities_addresses;
+    const auto reply = env.dispatch(slot, capabilities); capability_snapshot caps{};
+    std::memcpy(&caps, reply.data, sizeof(caps));
+    expect(caps.revision == socket_extension_revision_3 && (caps.flags & capability_open_endpoint), "explicit dual-stack negotiation");
+    endpoint peer{endpoint_revision, address_family::ipv6, 9000, {}}; std::copy_n(permitted_ipv6, 16, peer.address);
+    auto open = env.input(slot, operation::open_endpoint); open.transport = protocol::udp; open.length = sizeof(peer);
+    std::memcpy(open.data, &peer, sizeof(peer));
+    expect(env.dispatch(slot, open).result == would_block && !env.core.connection_count(), "DAD gates IPv6 admission");
+    for (u32 i = 0; i < 3; ++i) { env.peer.now += 1'000'000'000ull; env.poll(); }
+    open.sequence = ++env.sequences[slot]; open.deadline = env.peer.now + 5'000'000'000ull;
+    const auto udp = env.dispatch(slot, open); expect(udp.result == 0 && udp.object, "IPv6 UDP admission after DAD");
+    const auto datagram = pattern(payload_bytes);
+    expect(env.send(slot, udp.object, datagram).result == payload_bytes, "IPv6 UDP sends complete datagram"); env.poll();
+    const auto received = env.receive(slot, udp.object);
+    expect(received.length == datagram.size() && !std::memcmp(received.data, datagram.data(), datagram.size()), "IPv6 ND and UDP echo");
+    expect(env.send(slot, udp.object, {}).result == 0, "IPv6 empty datagram"); env.poll();
+    expect(env.readiness(slot, udp.object).events & ready_read, "IPv6 empty datagram readable");
+    expect(env.receive(slot, udp.object).length == 0, "IPv6 empty datagram consumed");
+    open.sequence = ++env.sequences[slot]; open.transport = protocol::tcp;
+    const auto tcp = env.dispatch(slot, open); expect(tcp.result == 0 && tcp.flags == connecting, "IPv6 TCP starts connecting");
+    env.poll(); expect(env.request(slot, operation::status, tcp.object).flags == connected, "IPv6 TCP handshake");
+    expect(env.send(slot, tcp.object, datagram).result == payload_bytes, "IPv6 TCP send"); env.poll();
+    expect(env.receive(slot, tcp.object).length == payload_bytes, "IPv6 TCP echo");
+    const u32 other = env.attach(202); const u64 ipv4 = env.open(other);
+    expect(env.send(other, ipv4, bytes{1, 2, 3}).result == 3, "IPv4 session remains live beside IPv6"); env.poll();
+    expect(env.receive(other, ipv4).length == 3, "dual-stack IPv4 echo");
+    const auto frames = env.peer.output.size();
+    open.sequence = ++env.sequences[slot]; open.data[8] = 0xff;
+    expect(env.dispatch(slot, open).result == denied && env.peer.output.size() == frames, "IPv6 multicast denied before allocation");
+    open.sequence = ++env.sequences[slot]; open.length = sizeof(peer) - 1;
+    expect(env.dispatch(slot, open).result == invalid, "endpoint length is exact");
+    expect(env.request(slot, operation::cancel, tcp.object).result == 0 && env.request(slot, operation::close, udp.object).result == 0,
+           "dual-stack handles use existing cleanup");
+}
 void transport_faults() {
     environment env; env.peer.input.push_back(bytes(1515));
     expect(env.stack.poll() == io, "oversized device result fails closed");
@@ -895,6 +991,7 @@ const test_case cases[] = {
     {"socket_capabilities_and_isolation", socket_capabilities_and_isolation},
     {"readiness_page_and_read_shutdown", readiness_page_and_read_shutdown},
     {"read_shutdown_after_clean_fin", read_shutdown_after_clean_fin},
+    {"udp_readiness_and_shutdown", udp_readiness_and_shutdown},
     {"tcp_level_readiness", tcp_level_readiness}, {"tcp_readiness_backpressure", tcp_readiness_backpressure},
     {"tcp_half_close_keeps_receive", tcp_half_close_keeps_receive},
     {"tcp_half_close_passive_and_pressure", tcp_half_close_passive_and_pressure},
@@ -908,7 +1005,7 @@ const test_case cases[] = {
     {"tcp_timer_retransmission", tcp_timer_retransmission},
     {"udp_binary_and_empty", udp_binary_and_empty}, {"udp_pressure_and_source_filter", udp_pressure_and_source_filter},
     {"link_backpressure_and_budget", link_backpressure_and_budget}, {"transport_faults", transport_faults},
-    {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
+    {"dual_stack_endpoints", dual_stack_endpoints}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
     {"runtime_entropy_stops_transmit", runtime_entropy_stops_transmit}};
 }
 int main(int argc, char** argv) {

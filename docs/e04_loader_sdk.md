@@ -684,3 +684,11 @@ native broker确认后开始目标；ELF仍由用户态loader解析。broker rec
 仅持有效binding/token调用。操作布局、撤销、期限及错误见
 [执行域契约](contracts/mwh_execution_domain.md)。当前只支持单线程低用户窗口驻留页，
 只变更RAX的恢复及终止；SDK manifest记录结构/额度，不继承任何构建外的guest资格。
+
+## Net2 socket extension revision 3
+
+F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；
+原 revision 1/2 协商与 64 字节报头保持。24 字节 endpoint 使用 family 4/6、
+网络序地址字节和主机序端口；原生 SDK open 重载与 glibc AF_INET6 connect 共用
+原会话、deadline 和 handle 生命周期。具体配置与范围见
+[双栈契约](contracts/net_service_v2.md#f28-双栈-endpoint-扩展)。

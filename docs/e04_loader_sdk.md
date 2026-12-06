@@ -603,6 +603,14 @@ fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详�
 [匿名 VM 契约](contracts/anonymous_vm.md)，恢复和验收状态见
 [VM3 工作记录](work_log/58b24599_vm3_lifecycle_sdk.md)。
 
+原生 `sdk::vm_map_pager`、`vm_map_pager_shared` 和 `vm_map_pager_private` 的消费者
+可使用有界线程；已有映射后启用线程、已有线程后建立映射都按实际线程和 pending-call
+容量准入。在线消费者最多 8 个线程，提供者保持单线程。SDK 薄封装及 wire 不变；旧
+内核的 denied/unsupported 直接返回，调用方须协调 mapping 对象的建立、观测与解除。
+这项原生机制不增加 libc `mmap` 范围，也不赋予普通单线程 libc 线程安全资格。
+[消费者生命周期](contracts/file_pager_v1.md) ·
+[F22 多线程验证](work_log/1dde9c17_f22_threaded_pager_consumers.md)
+
 ## 原生动态元数据准入组件（2026-11-27）
 
 `<xos/dynamic_abi.hpp>` 与 `<xos/dynamic.hpp>` 登记并解码只读 native identity note、

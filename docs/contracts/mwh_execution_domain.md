@@ -136,10 +136,16 @@ abort也清理绑定。绑定和请求序号全局单调，达到INT64_MAX拒绝
 
 ## 当前实现边界
 
-x86-64单CPU：SYSCALL先在屏蔽可屏蔽中断的入口保存用户RSP，切换当前可信内核栈，
-构造现有IRET帧。当前全局入口暂存不适用于SMP；扩展SMP之前须改为每CPU状态。
-FS/GS不参与可信栈寻址；NMI/DF继续使用现有IST。绑定后禁止给目标追加创建权或PIO。
+x86-64固定最多4 CPU：每CPU初始化STAR/LSTAR/FMASK，LSTAR选择该CPU专用的
+SYSCALL入口，以固定RIP相对偏移保存用户RSP并读取当前可信内核栈，构造现有IRET帧。
+调度切换同步更新该CPU的TSS与SYSCALL内核栈槽；入口屏蔽可屏蔽中断，FS/GS不参与
+可信栈寻址，NMI/DF使用每CPU IST。绑定后禁止给目标追加创建权或PIO。
+陷入建立新的调度wait generation；代理complete通过目标owner CPU的有界唤醒队列
+发布返回值与ready状态，队列满时保留该generation的一次性终态，不直接唤醒远程线程。
 单线程目标的文本和栈须位于0x40000000..0x80000000内已有原生用户映射。
 探针仅按链接脚本改址，SYSCALL指令和Linux调用约定不修改。普通4MiB静态ELF、
 动态链接器、TLS初始化、clone/exec/信号与真实微信仍待后续装载器/代理扩展。
-完整COW、共享别名、pager和多CPU组合未验，不从跨页测试推导这些资格。
+限定的单线程静态切片已在4 CPU主线镜像通过真实客体：返回、跨页复制、拒绝边界与
+超时/退出回收，并观察到BSP和AP入口及远程owner唤醒；具体源码/镜像身份见
+[整合记录](../work_log/d16d49c2_f24_f11_mainline_reconcile.md)。
+完整COW、共享别名、pager及并发多目标组合未验，不从该限定运行推导这些资格。

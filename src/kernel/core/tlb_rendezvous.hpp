@@ -113,6 +113,7 @@ public:
         if (!item || item->value.state == phase::reclaiming) return result::invalid;
         if (item->value.state == phase::live) {
             if (deadline < now) return result::timed_out;
+            if (item->value.request.generation == ~u64{0}) return result::exhausted;
             item->value.state = phase::retiring;
             ++item->value.request.generation;
             item->value.targets = item->resident;
@@ -123,6 +124,27 @@ public:
         const auto status = observe(*item, now);
         output = item->value;
         return status;
+    }
+    // Reserve the next mapping generation before the page-table store. The
+    // caller holds the shared mutation gate until all targets flush or the
+    // original entry is restored; a failed mutation keeps its backing linked.
+    result invalidate(u64 root, snapshot& output) {
+        guard lock(*this);
+        if (!lock.held) return result::contended;
+        auto* item = find(root);
+        if (!item) return result::invalid;
+        if (item->value.state != phase::live) {
+            if ((item->value.state == phase::retiring || item->value.state == phase::quarantined) &&
+                !item->resident && !(item->value.targets & ~item->value.acknowledged)) {
+                output = {item->value.request, item->value.state, 0, 0, item->value.deadline};
+                return result::complete;
+            }
+            return result::invalid;
+        }
+        if (item->value.request.generation == ~u64{0}) return result::exhausted;
+        ++item->value.request.generation;
+        output = {item->value.request, phase::live, item->resident, 0, 0};
+        return result::complete;
     }
     result acknowledge(ticket request, u32 index, u64 incarnation) {
         guard lock(*this);

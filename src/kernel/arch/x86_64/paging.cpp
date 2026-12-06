@@ -8,6 +8,7 @@
 #include "cow1_probe.hpp"
 #include <xos/platform.hpp>
 #include "direct_map.hpp"
+#include "smp.hpp"
 
 namespace xos {
 namespace {
@@ -75,6 +76,28 @@ u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* resu
 
 void invalidate(u64 virtual_address) {
     __asm__ volatile("invlpg (%0)" : : "r"(virtual_address) : "memory");
+}
+
+bool replace_mapping(u64 space, u64 address, u64& entry, u64 replacement) {
+    const u64 previous = entry;
+    if (previous == replacement) return true;
+    tlb::snapshot change{};
+    const bool bootstrap = !bootstrap_address_space || space == bootstrap_address_space;
+    if (!bootstrap && tlb_spaces.invalidate(space, change) != tlb::result::complete) return false;
+    __atomic_store_n(&entry, replacement, __ATOMIC_RELEASE);
+    // The bootstrap kernel mappings are immutable after AP admission. Fresh
+    // user roots are tracked even before first execution (an empty target set).
+    const bool complete = bootstrap ? (arch::online_cpu_count() == 1) :
+        arch::synchronize_tlb(change.request, change.targets, 10000000);
+    if (complete) {
+        if (bootstrap || read_cr3() == space) invalidate(address);
+        return true;
+    }
+    // The caller still owns every old/new page. Restore the old mapping and
+    // keep its backing reachable; late ACKs cannot authorize another ticket.
+    __atomic_store_n(&entry, previous, __ATOMIC_RELEASE);
+    if (read_cr3() == space) invalidate(address);
+    return false;
 }
 }
 
@@ -233,9 +256,9 @@ memory_result unmap_page_in(u64 address_space, u64 virtual_address, u64* physica
     u64* pt = table(pd_entry);
     u64& leaf = pt[index_of(virtual_address, 12)];
     if ((leaf & present) == 0) { return memory_result::not_mapped; }
-    if (physical != nullptr) { *physical = leaf & address_mask; }
-    leaf = 0;
-    if (read_cr3() == address_space) { invalidate(virtual_address); }
+    const u64 unmapped = leaf & address_mask;
+    if (!replace_mapping(address_space, virtual_address, leaf, 0)) return memory_result::out_of_memory;
+    if (physical != nullptr) { *physical = unmapped; }
     // Thread reservations are repeatedly created/aborted in a live process.
     // Return their empty leaf tables too; the shared kernel tables stay intact.
     if (virtual_address >= 0x40000000ull && virtual_address < 0x80000000ull) {
@@ -244,8 +267,8 @@ memory_result unmap_page_in(u64 address_space, u64 virtual_address, u64* physica
             if ((pt[i] & present) != 0) { empty = false; break; }
         }
         if (empty) {
-            pd[index_of(virtual_address, 21)] = 0;
-            (void)release_page(pd_entry & address_mask);
+            if (replace_mapping(address_space, virtual_address, pd[index_of(virtual_address, 21)], 0))
+                (void)release_page(pd_entry & address_mask);
         }
     }
     return memory_result::none;
@@ -340,14 +363,17 @@ void vm_prune_empty_page_tables_in(u64 space, u64 address) {
         u64* pd=table(e3); u64& e2=pd[index_of(address,21)];
         if ((e2 & (present | user | writable)) == (present | user | writable) &&
             !(e2 & huge) && empty_table(table(e2))) {
-            const u64 physical=e2 & address_mask; e2=0; (void)release_page(physical);
+            const u64 physical=e2 & address_mask;
+            if (replace_mapping(space, address, e2, 0)) (void)release_page(physical);
         }
         if (empty_table(pd)) {
-            const u64 physical=e3 & address_mask; e3=0; (void)release_page(physical);
+            const u64 physical=e3 & address_mask;
+            if (replace_mapping(space, address, e3, 0)) (void)release_page(physical);
         }
     }
     if (empty_table(pdpt)) {
-        const u64 physical=e4 & address_mask; e4=0; (void)release_page(physical);
+        const u64 physical=e4 & address_mask;
+        if (replace_mapping(space, address, e4, 0)) (void)release_page(physical);
     }
 }
 memory_result vm_scan_page_in(u64 space, u64* cursor, u64 end, bool* found) {
@@ -439,15 +465,14 @@ memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protec
     u64 replacement=vm_entry(physical,protection);
     if (protection==vm_page_protection::read_write && user_page_references(physical)>1)
         replacement=(replacement & ~writable) | cow_private;
-    *vm_leaf(space,address)=replacement;
-    if (read_cr3()==space) invalidate(address);
+    if (!replace_mapping(space, address, *vm_leaf(space,address), replacement)) return memory_result::out_of_memory;
     return memory_result::none;
 }
 memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) {
     vm_page_protection old{}; u64 page_physical=0;
     const auto result=vm_lookup_page_in(space,address,&page_physical,&old);
     if (result!=memory_result::none) return result;
-    *vm_leaf(space,address)=0; if (read_cr3()==space) invalidate(address);
+    if (!replace_mapping(space, address, *vm_leaf(space,address), 0)) return memory_result::out_of_memory;
     if (physical) *physical=page_physical;
     vm_prune_empty_page_tables_in(space,address);
     return memory_result::none;
@@ -474,20 +499,12 @@ memory_result release_user_pages_batch(u64 space,u64* cursor,u32* released_pages
             if ((leaf & (present|vm_hidden))==(present|vm_hidden) || !(leaf & user) ||
                 !user_page_references(leaf & address_mask)) return memory_result::invalid;
             const u64 physical=leaf & address_mask;
-            leaf=0;if(read_cr3()==space)invalidate(address);
+            if (!replace_mapping(space, address, leaf, 0)) return memory_result::out_of_memory;
             if(release_user_page(physical)!=memory_result::none)return memory_result::invalid;
             ++*released_pages;
         }
         *cursor+=page_size;
-        if (empty_table(pt)) {
-            const u64 physical=e2 & address_mask;e2=0;(void)release_page(physical);
-            if (empty_table(pd)) {
-                const u64 parent=e3 & address_mask;e3=0;(void)release_page(parent);
-                if (empty_table(pdpt)) {
-                    const u64 grandparent=e4 & address_mask;e4=0;(void)release_page(grandparent);
-                }
-            }
-        }
+        if (empty_table(pt)) vm_prune_empty_page_tables_in(space, address);
     }
     return memory_result::none;
 }
@@ -573,8 +590,8 @@ memory_result cow1_publish_page(u64 source, u64 destination, u64 address) {
     if (*child & cow_private) {
         if (!(*parent & logical_writable) || !(*parent & present) || (normalized & no_execute)==0)
             return memory_result::invalid;
-        *parent=(*parent & ~writable) | cow_private | no_execute;
-        if (read_cr3()==source) invalidate(address);
+        if (!replace_mapping(source, address, *parent, (*parent & ~writable) | cow_private | no_execute))
+            return memory_result::out_of_memory;
     }
     return memory_result::none;
 }
@@ -705,8 +722,8 @@ void publish_user_write_in(u64 space,user_write_page& page) {
     u64* leaf=arch::cow1_leaf(space,page.address);
     const u64 old=page.mapping & address_mask;
     const u64 physical=page.replacement ? page.replacement : old;
-    *leaf=((page.mapping & ~address_mask) | physical | writable) & ~cow_private;
-    if (read_cr3()==space) invalidate(page.address);
+    if (!replace_mapping(space, page.address, *leaf,
+                         ((page.mapping & ~address_mask) | physical | writable) & ~cow_private)) arch::halt();
     if (page.replacement && release_user_page(old)!=memory_result::none) arch::halt();
     page.replacement=0;
 }
@@ -786,8 +803,28 @@ bool activate_address_space(u64 address_space) {
     if (!address_space || address_space % page_size || address_space >= max_managed_phys) return false;
     // PCID is not enabled in this profile. A CR3 write flushes the old user
     // context before the registry records departure and permits reclamation.
-    return tlb_spaces.switch_space(0, 1, address_space == bootstrap_address_space ? 0 : address_space,
+    return tlb_spaces.switch_space(current_cpu_id(), 1, address_space == bootstrap_address_space ? 0 : address_space,
         [address_space]() { write_cr3(address_space); return true; }) == tlb::result::complete;
+}
+
+u64 kernel_address_space() { return bootstrap_address_space ? bootstrap_address_space : read_cr3(); }
+bool paging_register_cpu(u32 cpu) { return tlb_spaces.add_cpu(cpu, 1) == tlb::result::complete; }
+bool prepare_ap_trampoline(const u8* bytes, u64 length) {
+    if (!bytes || !length || length > 1024 || online_cpu_count() != 1 ||
+        kernel_address_space() >= (u64{1} << 32)) return false;
+    auto* pml4 = table(kernel_address_space());
+    if (!(pml4[0] & present) || (pml4[0] & huge)) return false;
+    auto* pdpt = table(pml4[0]);
+    if (!(pdpt[0] & present) || (pdpt[0] & huge)) return false;
+    auto* pd = table(pdpt[0]);
+    if (!(pd[0] & present) || (pd[0] & huge)) return false;
+    auto& entry = table(pd[0])[7];
+    if ((entry & (address_mask | present | writable)) != (0x7000 | present | writable)) return false;
+    auto* destination = reinterpret_cast<u8*>(0x7000);
+    for (u64 i = 0; i < length; ++i) destination[i] = bytes[i];
+    entry = 0x7000 | present; // RX, supervisor-only; startup records are on a separate RW+NX page
+    invalidate(0x7000);
+    return true;
 }
 
 bool address_space_reclaim_ready(u64 address_space, u64 now, u64 deadline) {

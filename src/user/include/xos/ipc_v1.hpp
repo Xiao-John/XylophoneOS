@@ -174,6 +174,20 @@ inline i64 grant_release(u64 handle) {
     ipc_v1_object_close request{}; request.handle=handle;
     return invoke(ipc_v1_action::grant_release, request);
 }
+// Read-only observation through an existing holder reference. No manage right
+// is needed, and failure (including an older kernel) preserves caller output.
+inline i64 query_grant_references(u64 handle, ipc_v1_grant_reference_snapshot& output) {
+    ipc_v1_grant_reference_snapshot sample{}; sample.handle = handle;
+    const i64 result = invoke(ipc_v1_action::grant_reference_snapshot, sample);
+    if (result) return result;
+    if (sample.header.version != ipc_v1_version || sample.header.size != sizeof(sample) ||
+        sample.header.reserved || sample.reserved || sample.handle != handle || !sample.holders ||
+        sample.holders > ipc_v1_max_grants_system * ipc_v1_max_handles_per_process ||
+        sample.mappings > ipc_v1_max_grant_mappings_system)
+        return static_cast<i64>(ipc_v1_error::state);
+    output = sample;
+    return 0;
+}
 
 // One serialized receive operation. Keep this object alive until finish and
 // discard succeed, or transfer its received handle to an explicit owner. The

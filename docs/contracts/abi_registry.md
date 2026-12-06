@@ -211,6 +211,23 @@ F23 IPC handle 线分配 sys88 action **30** `handle_profile`，状态 **allocat
 资源快照布局及值不变；额度不预留全局资源。实现分支与 pipe 线分别修改 IPC
 和 pipe 段；跨线整合、生命周期和真实客体证据随实现 PR 交付。
 
+## F28 grant 引用只读观察认领
+
+sys88 action **31** `grant_reference_snapshot` 状态 **allocated**，由 F28 通用
+IPC 机制线负责。已有 action27 仅为 supervisor 查询全局池，不能表达普通 holder
+所需的单对象退役状态；action24 仅释放自身，action23 会撤销其他 reader 映射。
+因此新增只读观察，不扩展回收、授权或异步撤销机制。
+
+请求/响应固定40字节、8字节对齐：IPC v1 header16、u64 handle、u32 holders、
+u32 mappings、u64 reserved。version1、size40、arg3及所有保留字段为零；输入
+两个 count 为零。仅凭调用者当前持有的真实 grant handle 查询，不需要 manage。
+输出含自身的全对象 handle 引用数和 mapping 记录数，不返回身份、地址或页内容。
+重复 handle 分别计数，不按 PID 去重。未知版本、非法形状/地址/handle 与 closing
+调用者沿用现有错误，失败不写输出，不改归属或额度。旧内核返回 unsupported；
+现有 feature mask/query flag 不变。SDK `query_grant_references` 同步提供。
+布局、快照并发边界与退役条件见[grant 契约](ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+该模块定向 host 生命周期已验证，当前组合 guest 资格另记，不继承历史报告。
+
 F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action
 **29** `pager_supply_grant`，状态为 `allocated`。op10 使用 op8 的 64 字节请求和
 字段约束。action 29 使用对齐的 48 字节请求，IPC v1 头后依次为 u64 故障 token、

@@ -3755,6 +3755,33 @@ bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {
     return header.version == ipc_v1_version && header.size == expected && header.reserved == 0;
 }
 
+i64 ipc_v1_query_grant_references(u64 address) {
+    ipc_v1_grant_reference_snapshot request{};
+    if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false))
+        return static_cast<i64>(ipc_v1_error::address);
+    copy_from_user(&request, address, sizeof(request));
+    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.holders || request.mappings || request.reserved)
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    if (!current || current->closing) return static_cast<i64>(ipc_v1_error::state);
+    const auto* handle = ipc_v1_grant_handle_for(request.handle, current->pid);
+    if (!handle || handle->object_slot >= ipc_v1_max_grants_system || !ipc_v1_grants[handle->object_slot].used)
+        return static_cast<i64>(ipc_v1_error::invalid_handle);
+
+    ipc_v1_grant_reference_snapshot output{};
+    output.header = request.header; output.handle = request.handle;
+    for (const auto& holder : ipc_v1_grant_handles)
+        if (holder.used && holder.object_slot == handle->object_slot) ++output.holders;
+    for (const auto& mapping : ipc_v1_grant_mappings)
+        if (mapping.used && mapping.grant_slot == handle->object_slot) ++output.mappings;
+    // The existing syscall gate serializes this complete snapshot with grant
+    // delegation, local release, global close and process cleanup. No pin or
+    // foreign VM state is changed or required just to observe these counts.
+    if (!user_range_ok(address, sizeof(output), true)) return static_cast<i64>(ipc_v1_error::address);
+    copy_to_user(address, &output, sizeof(output));
+    return 0;
+}
+
 bool ipc_v1_ranges_overlap(u64 first, u64 first_length, u64 second, u64 second_length) {
     return first_length != 0 && second_length != 0 && first < second + second_length &&
            second < first + first_length;
@@ -4570,6 +4597,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             current->ipc_v1_handle_capacity = request.limit;
             result = 0;
         }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::grant_reference_snapshot)) {
+        result = ipc_v1_query_grant_references(address);
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::delegation_authorize)) {

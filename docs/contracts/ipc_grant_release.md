@@ -50,6 +50,29 @@ return `unsupported`; a missing, stale or foreign handle returns
 The release branch runs under the existing kernel object serialization, and
 cannot race another mutation between preflight and commit.
 
+On the SMP runtime, removing a selected set of grant mappings is a two-phase
+operation. The kernel first detaches and invalidates every selected leaf while
+retaining all data references, empty page tables, VMAs, handles and charges.
+If any CPU acknowledgement fails, it restores the detached leaves in those
+retained tables and returns `resources`; the holder's original mapping set and
+handle remain intact. Only after every leaf is acknowledged does it release
+the mapping references and handle. Global manage-close applies the same rule
+across all holders, and exec preflight applies it across the caller's grants.
+The user-fault path rechecks a restored PTE after acquiring kernel ownership,
+so a fault captured during a rolled-back detach is retried with current access
+rights rather than incorrectly terminating the holder.
+
+A failed `grant_map` construction is different: it has no published map ID.
+If its rollback cannot obtain an invalidation acknowledgement, the kernel keeps
+an internal pending-cleanup record for the installed prefix and the complete
+reserved VMA. Its mapping references and actual installed-page charges remain
+owned. A bounded scheduler retry, holder release or process teardown can finish
+cleanup; a failed rollback never makes the record available for reuse. Process
+reaping retains the process/root until its grant cleanup succeeds. This adds
+no public handle format or error number and does not authorize another holder
+to revoke the grant. See the
+[SMP grant reclamation receipt](../work_log/913cad38_f24_grant_reclamation_failure.md).
+
 Readiness pages require both bulk grant and local release features before the
 service advertises page support. Their writer has read, write and delegate
 rights, with no manage right. Either process can retire its own mapping while

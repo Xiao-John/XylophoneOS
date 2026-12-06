@@ -292,6 +292,9 @@ struct ipc_v1_grant_handle_record {
 };
 struct ipc_v1_grant_mapping_record {
     bool used; u32 grant_slot; u32 page_count; u32 access; u64 map_id; u64 holder_pid; u64 address;
+    // Failed construction can retain only a prefix of the full reserved VMA.
+    u32 reserved_pages = 0;
+    bool cleanup_pending = false;
 };
 struct ipc_v1_call_record {
     ipc_v1_call_state state;
@@ -478,7 +481,8 @@ void arm_thread_wait(thread_record& thread) {
     }
     thread.state = thread_state::blocked;
 }
-void ipc_v1_revoke_process(u64 pid);
+bool ipc_v1_revoke_process(u64 pid);
+void ipc_v1_retry_grant_cleanup();
 void ipc_v1_wake_call(u32 slot, i64 result);
 void device_revoke_process(u64 pid);
 void* device_authorize_syscall(interrupt_frame* frame);
@@ -1708,9 +1712,9 @@ void destroy_task(process_record* task) {
     quarantine_com1(task);
     release_channels(task->pid);
     (void)input_lease.remove(task->pid);
-    reap_pending[task_index(task)] = false;
     const u64 pid = task->pid;
-    ipc_v1_revoke_process(pid);
+    if (!ipc_v1_revoke_process(pid)) { mark_reap(task); return; }
+    reap_pending[task_index(task)] = false;
     device_revoke_process(pid);
     revoke_generic_ipc_process(pid);
     for (auto& endpoint : endpoints) {
@@ -1750,6 +1754,7 @@ void reap_dead() {
     });
     completions.collect([](const completion_record& item) { return !item.used; });
     collect_vm_metadata();
+    ipc_v1_retry_grant_cleanup();
 }
 
 completion_record* completion_for(u64 parent, u64 pid) {
@@ -3640,7 +3645,8 @@ u32 ipc_v1_allocate_grant_handle(u32 object_slot, u64 holder, u32 rights, u64 de
 bool ipc_v1_grant_overlap(u64 pid, u64 begin, u64 end) {
     for (const auto& mapping : ipc_v1_grant_mappings) {
         if (mapping.used && mapping.holder_pid == pid) {
-            const u64 mapping_end = mapping.address + u64{mapping.page_count} * page_size;
+            const u64 mapping_end = mapping.address +
+                u64{mapping.reserved_pages ? mapping.reserved_pages : mapping.page_count} * page_size;
             if (mapping.address < end && begin < mapping_end) { return true; }
         }
     }
@@ -3653,7 +3659,7 @@ i64 ipc_v1_grant_preflight(u32 slot, u64 holder) {
         if (!mapping.used || mapping.grant_slot != slot || (holder && mapping.holder_pid != holder)) continue;
         auto* owner = task_by_pid(mapping.holder_pid);
         if (owner && pinned_range(owner, mapping.address,
-                mapping.address + u64{mapping.page_count} * page_size)) {
+                mapping.address + u64{mapping.reserved_pages ? mapping.reserved_pages : mapping.page_count} * page_size)) {
             return static_cast<i64>(ipc_v1_error::busy);
         }
         continuing = continuing || (owner && owner->continuation.active());
@@ -3662,10 +3668,11 @@ i64 ipc_v1_grant_preflight(u32 slot, u64 holder) {
         if (holder && owner.pid != holder) continue;
         ipc_v1_close_regions = vm1_probe_regions[slot_index(tasks, &owner)];
         for (const auto& mapping : ipc_v1_grant_mappings) {
+            const u64 length = u64{mapping.reserved_pages ? mapping.reserved_pages : mapping.page_count} * page_size;
             if (mapping.used && mapping.grant_slot == slot && mapping.holder_pid == owner.pid &&
-                (!ipc_v1_close_regions.areas().contains(mapping.address, u64{mapping.page_count} * page_size,
+                (!ipc_v1_close_regions.areas().contains(mapping.address, length,
                                                       vma::kind::shared, mapping.map_id) ||
-                 ipc_v1_close_regions.areas().erase(mapping.address, u64{mapping.page_count} * page_size,
+                 ipc_v1_close_regions.areas().erase(mapping.address, length,
                                                    vma::kind::shared, mapping.map_id) != 0)) {
                 return static_cast<i64>(ipc_v1_error::resources);
             }
@@ -3677,40 +3684,75 @@ i64 ipc_v1_grant_preflight(u32 slot, u64 holder) {
 i64 ipc_v1_grant_close_status(u32 slot) { return ipc_v1_grant_preflight(slot, 0); }
 i64 ipc_v1_grant_release_status(u32 slot, u64 holder) { return ipc_v1_grant_preflight(slot, holder); }
 
-void ipc_v1_remove_grant_mapping(u32 mapping_slot) {
-    if (mapping_slot >= ipc_v1_max_grant_mappings_system || !ipc_v1_grant_mappings[mapping_slot].used) { return; }
-    const auto mapping = ipc_v1_grant_mappings[mapping_slot];
-    process_record* owner = task_by_pid(mapping.holder_pid);
-    if (owner == nullptr || owner->cr3 == 0) { halt(); }
-    const u32 owner_index = task_index(owner);
-    auto& regions = vm1_probe_regions[owner_index];
-    const u64 length = u64{mapping.page_count} * page_size;
-    // Each mapping owns an exact VMA under its kernel-generated map_id.
-    // Removing it never splits an adjacent anonymous/image/device owner.
-    const bool release_reservation = regions.areas().contains(mapping.address, length, vma::kind::shared, mapping.map_id) &&
-        regions.areas().can_erase(mapping.address, length, vma::kind::shared, mapping.map_id);
-    for (u32 page = 0; page < mapping.page_count; ++page) {
-        const u64 address = mapping.address + u64{page} * page_size;
-        u64 physical = 0;
-        if (vm_remove_page_in(owner->cr3, address, &physical) != memory_result::none ||
-            mapping.grant_slot >= ipc_v1_max_grants_system || !ipc_v1_grants[mapping.grant_slot].used ||
-            page >= ipc_v1_grants[mapping.grant_slot].page_count ||
-            physical != ipc_v1_grants[mapping.grant_slot].pages[page] ||
-            release_user_page(physical) != memory_result::none || owner->user_pages == 0) { halt(); }
-        --owner->user_pages;
-        vm_prune_empty_page_tables_in(owner->cr3, address);
-    }
-    if (release_reservation) { (void)regions.areas().erase(mapping.address, length, vma::kind::shared, mapping.map_id); }
-    ipc_v1_grant_mappings[mapping_slot] = ipc_v1_grant_mapping_record{};
-}
-
-void ipc_v1_destroy_grant(u32 slot) {
-    if (slot >= ipc_v1_max_grants_system || !ipc_v1_grants[slot].used) { return; }
-    for (u32 i = 0; i < ipc_v1_max_grant_mappings_system; ++i) {
-        if (ipc_v1_grant_mappings[i].used && ipc_v1_grant_mappings[i].grant_slot == slot) {
-            ipc_v1_remove_grant_mapping(i);
+i64 ipc_v1_remove_grant_mappings(u32 grant_slot, u64 holder, u32 only_mapping) {
+    // Keep every page/table reference until the entire selected set has ACKed.
+    // A failed remote flush restores earlier leaves without allocating tables
+    // or replaying a user write. Metadata/handles/charges remain unchanged.
+    u32 detached[ipc_v1_max_grant_mappings_system]{};
+    bool complete = true;
+    for (u32 index = 0; complete && index < ipc_v1_max_grant_mappings_system; ++index) {
+        const auto& mapping = ipc_v1_grant_mappings[index];
+        if (!mapping.used || (holder && mapping.holder_pid != holder) ||
+            (grant_slot < ipc_v1_max_grants_system && mapping.grant_slot != grant_slot) ||
+            (only_mapping < ipc_v1_max_grant_mappings_system && index != only_mapping)) continue;
+        auto* owner = task_by_pid(mapping.holder_pid);
+        if (!owner || !owner->cr3 || mapping.grant_slot >= ipc_v1_max_grants_system ||
+            !ipc_v1_grants[mapping.grant_slot].used ||
+            mapping.page_count > ipc_v1_grants[mapping.grant_slot].page_count) halt();
+        for (u32 page = 0; page < mapping.page_count; ++page) {
+            u64 physical = 0;
+            const u64 address = mapping.address + u64{page} * page_size;
+            if (vm_detach_page_in(owner->cr3, address, &physical) != memory_result::none) {
+                complete = false; break;
+            }
+            if (physical != ipc_v1_grants[mapping.grant_slot].pages[page]) halt();
+            ++detached[index];
         }
     }
+    if (!complete) {
+        for (u32 index = 0; index < ipc_v1_max_grant_mappings_system; ++index) {
+            const auto& mapping = ipc_v1_grant_mappings[index];
+            if (!detached[index]) continue;
+            const auto* owner = task_by_pid(mapping.holder_pid);
+            for (u32 page = 0; page < detached[index]; ++page) {
+                if (vm_install_page_in(owner->cr3, mapping.address + u64{page} * page_size,
+                        ipc_v1_grants[mapping.grant_slot].pages[page],
+                        mapping.access == static_cast<u32>(ipc_v1_grant_access::read)
+                            ? vm_page_protection::read : vm_page_protection::read_write) != memory_result::none) halt();
+            }
+        }
+        return static_cast<i64>(ipc_v1_error::resources);
+    }
+    for (u32 index = 0; index < ipc_v1_max_grant_mappings_system; ++index) {
+        const auto mapping = ipc_v1_grant_mappings[index];
+        if (!mapping.used || (holder && mapping.holder_pid != holder) ||
+            (grant_slot < ipc_v1_max_grants_system && mapping.grant_slot != grant_slot) ||
+            (only_mapping < ipc_v1_max_grant_mappings_system && index != only_mapping)) continue;
+        auto* owner = task_by_pid(mapping.holder_pid);
+        auto& regions = vm1_probe_regions[task_index(owner)];
+        const u64 length = u64{mapping.reserved_pages ? mapping.reserved_pages : mapping.page_count} * page_size;
+        for (u32 page = 0; page < mapping.page_count; ++page) {
+            if (!owner->user_pages || release_user_page(ipc_v1_grants[mapping.grant_slot].pages[page]) != memory_result::none) halt();
+            --owner->user_pages;
+            vm_prune_empty_page_tables_in(owner->cr3, mapping.address + u64{page} * page_size);
+        }
+        if (regions.areas().contains(mapping.address, length, vma::kind::shared, mapping.map_id) &&
+            regions.areas().can_erase(mapping.address, length, vma::kind::shared, mapping.map_id))
+            (void)regions.areas().erase(mapping.address, length, vma::kind::shared, mapping.map_id);
+        ipc_v1_grant_mappings[index] = {};
+    }
+    return 0;
+}
+
+i64 ipc_v1_remove_grant_mapping(u32 mapping_slot) {
+    if (mapping_slot >= ipc_v1_max_grant_mappings_system || !ipc_v1_grant_mappings[mapping_slot].used) return 0;
+    return ipc_v1_remove_grant_mappings(ipc_v1_max_grants_system, 0, mapping_slot);
+}
+
+i64 ipc_v1_destroy_grant(u32 slot) {
+    if (slot >= ipc_v1_max_grants_system || !ipc_v1_grants[slot].used) return 0;
+    const i64 result = ipc_v1_remove_grant_mappings(slot, 0, ipc_v1_max_grant_mappings_system);
+    if (result) return result;
     for (auto& handle : ipc_v1_grant_handles) {
         if (handle.used && handle.object_slot == slot) { handle = ipc_v1_grant_handle_record{}; }
     }
@@ -3718,6 +3760,7 @@ void ipc_v1_destroy_grant(u32 slot) {
         if (release_user_page(ipc_v1_grants[slot].pages[i]) != memory_result::none) { halt(); }
     }
     ipc_v1_grants[slot] = ipc_v1_grant_record{};
+    return 0;
 }
 
 i64 ipc_v1_release_grant(u64 value, u64 holder) {
@@ -3726,16 +3769,25 @@ i64 ipc_v1_release_grant(u64 value, u64 holder) {
     const u32 slot = handle->object_slot;
     const auto status = ipc_v1_grant_release_status(slot, holder);
     if (status) return status;
-    for (u32 i = 0; i < ipc_v1_max_grant_mappings_system; ++i) {
-        const auto& mapping = ipc_v1_grant_mappings[i];
-        if (mapping.used && mapping.grant_slot == slot && mapping.holder_pid == holder)
-            ipc_v1_remove_grant_mapping(i);
-    }
+    const auto removed = ipc_v1_remove_grant_mappings(slot, holder, ipc_v1_max_grant_mappings_system);
+    if (removed) return removed;
     *handle = ipc_v1_grant_handle_record{};
     for (const auto& reference : ipc_v1_grant_handles)
         if (reference.used && reference.object_slot == slot) return 0;
-    ipc_v1_destroy_grant(slot);
-    return 0;
+    return ipc_v1_destroy_grant(slot);
+}
+
+void ipc_v1_retry_grant_cleanup() {
+    // A failed map publication has no user-visible map_id to retry. Retain its
+    // original owner/VMA/charges and retry at most one record per scheduler pass.
+    static u32 cursor = 0;
+    const u32 index = cursor++ % ipc_v1_max_grant_mappings_system;
+    const auto& mapping = ipc_v1_grant_mappings[index];
+    if (!mapping.used || !mapping.cleanup_pending) return;
+    auto* owner = task_by_pid(mapping.holder_pid);
+    const u64 length = u64{mapping.reserved_pages ? mapping.reserved_pages : mapping.page_count} * page_size;
+    if (!owner || owner->continuation.active() || pinned_range(owner, mapping.address, mapping.address + length)) return;
+    (void)ipc_v1_remove_grant_mapping(index);
 }
 
 u32 ipc_v1_allocate_wait_set_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {
@@ -4171,31 +4223,33 @@ i64 ipc_v1_release_handle(u64 value, ipc_v1_object_kind kind) {
     return static_cast<i64>(ipc_v1_error::invalid_argument);
 }
 
-void ipc_v1_revoke_process(u64 pid) {
-    if (auto* owner = task_by_pid(pid)) pager_close_client_endpoints(*owner);
-    expire_waiters();
-    ipc_v1_revoke_permissions(pid);
+bool ipc_v1_revoke_grants(u64 pid) {
+    // Exec/exit removes this holder's complete mapping set before dropping any
+    // handle. A failed ACK rolls the whole set back, including across grants.
+    if (ipc_v1_remove_grant_mappings(ipc_v1_max_grants_system, pid,
+                                     ipc_v1_max_grant_mappings_system)) return false;
     bool had_grant[ipc_v1_max_grants_system]{};
-    for (u32 i = 0; i < ipc_v1_max_grant_mappings_system; ++i) {
-        if (ipc_v1_grant_mappings[i].used && ipc_v1_grant_mappings[i].holder_pid == pid) {
-            had_grant[ipc_v1_grant_mappings[i].grant_slot] = true;
-            ipc_v1_remove_grant_mapping(i);
-        }
-    }
     for (auto& handle : ipc_v1_grant_handles) {
         if (handle.used && handle.holder_pid == pid) {
-            if (handle.object_slot < ipc_v1_max_grants_system) { had_grant[handle.object_slot] = true; }
-            handle = ipc_v1_grant_handle_record{};
+            if (handle.object_slot < ipc_v1_max_grants_system) had_grant[handle.object_slot] = true;
+            handle = {};
         }
     }
     for (u32 slot = 0; slot < ipc_v1_max_grants_system; ++slot) {
-        if (!had_grant[slot] || !ipc_v1_grants[slot].used) { continue; }
+        if (!had_grant[slot] || !ipc_v1_grants[slot].used) continue;
         bool remains = false;
-        for (const auto& handle : ipc_v1_grant_handles) {
+        for (const auto& handle : ipc_v1_grant_handles)
             remains = remains || (handle.used && handle.object_slot == slot);
-        }
-        if (!remains) { ipc_v1_destroy_grant(slot); }
+        if (!remains && ipc_v1_destroy_grant(slot)) return false;
     }
+    return true;
+}
+
+bool ipc_v1_revoke_process(u64 pid) {
+    if (auto* owner = task_by_pid(pid)) pager_close_client_endpoints(*owner);
+    expire_waiters();
+    ipc_v1_revoke_permissions(pid);
+    const bool reclaimed = ipc_v1_revoke_grants(pid);
     bool had_notification[ipc_v1_max_notifications_system]{};
     bool had_wait_set[ipc_v1_max_wait_sets_system]{};
     for (auto& handle : ipc_v1_notification_handles) {
@@ -4294,6 +4348,7 @@ void ipc_v1_revoke_process(u64 pid) {
         if (thread.process == nullptr || thread.process->pid != pid) { continue; }
         ipc_v1_unpin(thread);
     }
+    return reclaimed;
 }
 
 inline constexpr u32 ipc_v1_fastpath_max_bytes = 64;
@@ -4945,6 +5000,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 if (reserved < 0) { result = reserved == anonymous_vm::collision
                     ? static_cast<i64>(ipc_v1_error::address) : static_cast<i64>(ipc_v1_error::resources); }
                 else {
+                    const u64 map_id = ipc_v1_next_map_id++;
+                    auto& mapping = ipc_v1_grant_mappings[map_slot];
+                    mapping = {true, handle->object_slot, 0, request.access, map_id,
+                        active_process()->pid, request.address, page_count, true};
                     bool prepared = true;
                     u32 done = 0;
                     for (; done < page_count; ++done) {
@@ -4966,23 +5025,17 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                             vm_prune_empty_page_tables_in(active_process()->cr3, page_address);
                             prepared = false; break;
                         }
+                        ++mapping.page_count;
+                        ++active_process()->user_pages;
                     }
                     if (!prepared) {
-                        for (u32 i = 0; i < done; ++i) {
-                            u64 physical = 0;
-                            if (vm_remove_page_in(active_process()->cr3, request.address + u64{i} * page_size, &physical) != memory_result::none ||
-                                release_user_page(physical) != memory_result::none) { halt(); }
-                            vm_prune_empty_page_tables_in(active_process()->cr3, request.address + u64{i} * page_size);
-                        }
-                        // The unpublished mapping owns an exact, nonmerged
-                        // VMA; removing it needs no extra fragment on rollback.
-                        (void)process_areas(active_process()).erase(request.address, rounded, vma::kind::shared, ipc_v1_next_map_id);
+                        // A failed rollback retains this unpublished record,
+                        // its full VMA and every remaining page/charge. The
+                        // scheduler, release or exit can reconcile it later.
+                        (void)ipc_v1_remove_grant_mapping(map_slot);
                         result = static_cast<i64>(ipc_v1_error::resources);
                     } else {
-                        active_process()->user_pages += page_count;
-                        const u64 map_id = ipc_v1_next_map_id++;
-                        ipc_v1_grant_mappings[map_slot] = {true, handle->object_slot, page_count,
-                            request.access, map_id, active_process()->pid, request.address};
+                        mapping.cleanup_pending = false;
                         request.map_id_out = map_id; request.length_out = grant.length;
                         copy_to_user(address, &request, sizeof(request)); result = 0;
                     }
@@ -5025,7 +5078,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     // The grant leaf may share page tables with unpublished
                     // anonymous pages. Let the VM continuation finish first.
                     result = static_cast<i64>(ipc_v1_error::state);
-                } else { ipc_v1_remove_grant_mapping(found); result = 0; }
+                } else { result = ipc_v1_remove_grant_mapping(found); }
             }
         }
         frame->rax = static_cast<u64>(result); return frame;
@@ -5048,7 +5101,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else {
             const u32 slot = handle->object_slot;
             result = ipc_v1_grant_close_status(slot);
-            if (result == 0) ipc_v1_destroy_grant(slot);
+            if (result == 0) result = ipc_v1_destroy_grant(slot);
         }
         frame->rax = static_cast<u64>(result); return frame;
     }
@@ -6339,7 +6392,10 @@ void* process_syscall(interrupt_frame* frame) {
         if (next_endpoint_handle > 0xfffffffeull || active_process()->image_generation == ~u64{0}) {
             result = process_error_resources; break;
         }
-        ipc_v1_revoke_process(active_process()->pid);
+        if (!ipc_v1_revoke_grants(active_process()->pid)) {
+            result = process_error_resources; break;
+        }
+        (void)ipc_v1_revoke_process(active_process()->pid);
         revoke_generic_ipc_process(active_process()->pid);
         device_revoke_process(active_process()->pid);
         release_pc_speaker(active_process());
@@ -7895,6 +7951,22 @@ void* syscall_entry(interrupt_frame* frame) {
 
 void* user_fault(interrupt_frame* frame) {
     const u64 fault_address = frame->vector == 14 ? read_cr2() : 0;
+    if (active_process() && !active_process()->closing && frame->vector == 14 &&
+        (frame->error & 4) && !(frame->error & ~u64{0x17})) {
+        // A remote CPU may fault while a grant transaction has detached a
+        // leaf, then wait at the kernel gate until that transaction rolls
+        // back. Recheck effective hardware rights before interpreting its
+        // earlier fault as a fatal access; no user operation is replayed here.
+        u64 physical = 0;
+        page_permissions permissions{};
+        const u64 page = fault_address & ~(page_size - 1);
+        if (query_page_in(active_process()->cr3, page, &physical, &permissions) == memory_result::none &&
+            permissions.user && (!(frame->error & 2) || permissions.writable) &&
+            (!(frame->error & 16) || permissions.executable)) {
+            __asm__ volatile("invlpg (%0)" :: "r"(page) : "memory");
+            return frame;
+        }
+    }
     if (active_process() && !active_process()->closing && frame->vector == 14 && (frame->error == 4 || frame->error == 6)) {
         const bool write = frame->error == 6;
         const auto result = materialize_demand_zero_page(*active_process(), fault_address & ~(page_size - 1), write);

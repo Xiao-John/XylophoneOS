@@ -444,12 +444,17 @@ memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protec
     if (!replace_mapping(space, address, *vm_leaf(space,address), replacement)) return memory_result::out_of_memory;
     return memory_result::none;
 }
-memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) {
+memory_result vm_detach_page_in(u64 space,u64 address,u64* physical) {
     vm_page_protection old{}; u64 page_physical=0;
     const auto result=vm_lookup_page_in(space,address,&page_physical,&old);
     if (result!=memory_result::none) return result;
     if (!replace_mapping(space, address, *vm_leaf(space,address), 0)) return memory_result::out_of_memory;
     if (physical) *physical=page_physical;
+    return memory_result::none;
+}
+memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) {
+    const auto result = vm_detach_page_in(space, address, physical);
+    if (result != memory_result::none) return result;
     vm_prune_empty_page_tables_in(space,address);
     return memory_result::none;
 }

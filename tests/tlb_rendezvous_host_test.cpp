@@ -97,6 +97,11 @@ int main() {
     assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
     const auto vm_pages = memory_status().allocated_pages;
     vm_page_protection protection{};
+    assert(vm_detach_page_in(remote, vm_address, &observed) == memory_result::none && observed == vm_page);
+    assert(memory_status().allocated_pages == vm_pages && user_page_references(vm_page) == 1);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::not_mapped);
+    assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    assert(memory_status().allocated_pages == vm_pages); // restore requires no allocation
     host_shootdown_success = false;
     assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::out_of_memory);
     assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::none);

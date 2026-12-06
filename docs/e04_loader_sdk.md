@@ -685,3 +685,8 @@ reset/close 确认、fresh claim、重新挂载及日志／孤儿恢复全部成
 任何中途失败保持离线；ATA、独立 private-slot broker profile 显式 not_supported。
 旧服务对 op44 返回 invalid，不尝试回退到 sync 或普通 open。`files-recover` 是真实
 原生监督消费者；它不替代包维护恢复策略，也不清除其 persistent recovery gate。
+
+F27 追加 storage_snapshot 的 backend=3 表示用户态 NVMe。128 字节版本和计数语义保持，
+新 SDK 按与 Virtio 相同的已知字段与计数约束校验；旧 SDK 对未知 kind 返回 io 并保持
+调用者输出，普通文件 wire 不变。op44 也接纳明确选择的 NVMe 后端，依旧要求完整
+停止证据、新 grant 与挂载恢复。

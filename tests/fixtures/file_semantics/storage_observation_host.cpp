@@ -124,6 +124,9 @@ int main(int argc, char** argv) {
                 "malformed or old-service response preserves SDK output");
     }
     fault = reply_fault::none;
+    backend_sample.backend = block_observation::backend_nvme;
+    require(client.query_storage(output) == 0 && output.backend == storage_backend_nvme &&
+            output.logical_block_bytes == 4096, "native SDK accepts the explicit NVMe provider kind");
     backend_sample = {};
     backend_sample.backend = block_observation::backend_ata;
     require(client.query_storage(output) == 0 && output.backend == storage_backend_ata && !output.flags &&

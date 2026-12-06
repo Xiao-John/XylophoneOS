@@ -131,7 +131,8 @@ void show_storage_resources() {
         return;
     }
     print("[storage] backend=");
-    print(sample.backend == file::storage_backend_virtio ? "virtio" : "ata");
+    print(sample.backend == file::storage_backend_virtio ? "virtio" :
+          sample.backend == file::storage_backend_nvme ? "nvme" : "ata");
     if (!(sample.flags & file::storage_counters_known)) {
         print(" counters=unobserved geometry=unobserved\n");
         return;

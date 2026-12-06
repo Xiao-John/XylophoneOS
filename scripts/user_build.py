@@ -27,7 +27,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
                 dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
                 descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
-                *, files_handle_capacity=None, files_object_capacity=None):
+                *, files_handle_capacity=None, files_object_capacity=None, nvme_block_instance=0):
     resource_options = {'descriptor_capacity': descriptor_capacity,
                         'files_handle_capacity': files_handle_capacity,
                         'files_object_capacity': files_object_capacity,
@@ -134,11 +134,18 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     private_storage_flags = (("-DXOS_FILES_PRIVATE_STORAGE_PROBE=1", *private_client_flags)
                              if files_private_storage_probe or files_slot_broker else ())
     private_storage_flags += provisioning_flags
-    private_storage_flags += (f"-DXOS_BLOCK_VIRTIO_INSTANCE={virtio_block_instance}u",)
+    if virtio_block_instance and nvme_block_instance:
+        raise ValueError("select only one sealed Files storage backend")
+    private_storage_flags += (f"-DXOS_BLOCK_VIRTIO_INSTANCE={virtio_block_instance}u",
+                              f"-DXOS_BLOCK_NVME_INSTANCE={nvme_block_instance}u")
     fatfs_objects = [compile_fatfs(root / "src/third_party/fatfs/ff.c"),
                      compile_fatfs(root / "src/user/services/fatfs_diskio.cpp", private_storage_flags),
                      compile_fatfs(root / "src/user/services/fatfs_unicode.cpp")]
-    if virtio_block_instance:
+    if nvme_block_instance:
+        fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
+            "src/user/services/block_backend.cpp", "src/user/drivers/nvme_block.cpp",
+            "src/user/drivers/nvme_block_native.cpp"))
+    elif virtio_block_instance:
         fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
             "src/user/services/block_backend.cpp", "src/user/drivers/virtio_block.cpp",
             "src/user/drivers/virtio_block_native.cpp"))

@@ -119,7 +119,7 @@ static_assert(sizeof(resource_snapshot) == 80);
 
 inline constexpr u32 storage_snapshot_version = 1;
 inline constexpr u32 storage_recovery_invalidate_handles = 1;
-inline constexpr u32 storage_backend_ata = 1, storage_backend_virtio = 2;
+inline constexpr u32 storage_backend_ata = 1, storage_backend_virtio = 2, storage_backend_nvme = 3;
 inline constexpr u32 storage_counters_known = 1u << 0, storage_geometry_known = 1u << 1,
     storage_ready = 1u << 2, storage_failed = 1u << 3, storage_read_only = 1u << 4,
     storage_counters_saturated = 1u << 5, storage_result_known = 1u << 6,

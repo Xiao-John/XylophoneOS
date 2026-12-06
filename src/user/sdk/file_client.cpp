@@ -268,7 +268,7 @@ i64 client::query_storage(storage_snapshot& output) {
         const auto* bytes = reinterpret_cast<const u8*>(&sample);
         for (u32 index = __builtin_offsetof(storage_snapshot, flags); index < sizeof(sample); ++index)
             if (bytes[index]) return status_value(status::io);
-    } else if (sample.backend == storage_backend_virtio) {
+    } else if (sample.backend == storage_backend_virtio || sample.backend == storage_backend_nvme) {
         if (!(sample.flags & storage_counters_known) || sample.queue_capacity != 8 || sample.in_flight > 1 ||
             sample.available_index > 65535 || sample.used_index > 65535 ||
             sample.completed > sample.submitted || sample.failures > sample.submitted ||

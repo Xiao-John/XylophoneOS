@@ -174,6 +174,24 @@ int main() {
     assert(platform::device_inspect(instance, device_right_all, result) == device_denied); // AHCI is not admitted.
     std::puts("PCI_OBSERVER_FRESH_MAPPING_PASS");
 
+    scenario("PCI_NVME_RESET_EVIDENCE_PASS", [] {
+        device(0xe4000000); config[0] = 0x00101b36; config[2] = 0x01080200;
+        config[1] |= 7; initial_status = 1;
+        device_grants::description resources{};
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == 0);
+        auto* cc = reinterpret_cast<volatile u32*>(mapped_address + 0x14);
+        auto* csts = reinterpret_cast<volatile u32*>(mapped_address + 0x1c);
+        *csts = 1;
+        assert(!platform::device_dma_start(instance));
+        *cc = 0; assert(!platform::device_dma_start(instance)); // EN alone is not a stop proof
+        *csts = ~u32{0}; assert(!platform::device_dma_start(instance));
+        *csts = 0; assert(platform::device_dma_start(instance));
+        *cc = 1; *csts = 1; assert(!platform::device_dma_stop(instance));
+        *cc = 0; assert(!platform::device_dma_stop(instance));
+        *csts = 0; assert(platform::device_dma_stop(instance));
+        platform::device_disable(instance); assert(!mapped_address);
+    });
+
     scenario("PCI_BOOTSTRAP_PENDING_RESET_PASS", [] {
         firmware_block(); device_grants::description resources{};
         const auto before = command_writes;

@@ -92,6 +92,8 @@ def main():
                         help="select 32..4096 nonanonymous records per process (default 512)")
     parser.add_argument("--virtio-block-instance", type=int, default=0,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
+    parser.add_argument("--nvme-block-instance", type=int, default=0,
+                        help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -166,12 +168,20 @@ def main():
         parser.error("capacity probe size must be 1..128 MiB")
     if not 0 <= args.virtio_block_instance <= 65536:
         parser.error("Virtio block instance must be 0 (ATA) or 1 + a 16-bit PCI BDF")
+    if not 0 <= args.nvme_block_instance <= 65536:
+        parser.error("NVMe block instance must be 0 (disabled) or 1 + a 16-bit PCI BDF")
+    if args.virtio_block_instance and args.nvme_block_instance:
+        parser.error("select only one sealed Files storage backend")
+    storage_instance = args.nvme_block_instance or args.virtio_block_instance
     storage_configuration = {
-        "backend": "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
-        "pci_instance": args.virtio_block_instance,
+        "backend": "nvme_pcie_nvm" if args.nvme_block_instance else
+                   "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
+        "pci_instance": storage_instance,
         "sector_bytes": 512, "max_transfer_sectors": 8,
-        "authority": "initial_files_sealed_device" if args.virtio_block_instance else "legacy_files_block_access",
+        "authority": "initial_files_sealed_device" if storage_instance else "legacy_files_block_access",
     }
+    if args.nvme_block_instance:
+        storage_configuration["namespace_id"] = 1
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -369,7 +379,8 @@ def main():
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
-        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n')
+        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
+        f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n')
     commands = []
 
     def run(command):
@@ -400,6 +411,7 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
+                                 nvme_block_instance=args.nvme_block_instance,
                                  boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog),
                                  **resource_options)
     if terminal_report is not None:

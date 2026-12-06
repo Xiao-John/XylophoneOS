@@ -320,6 +320,13 @@ release 暂时失败后原状态可重试；在清理成功或显式转移引用
 非 grant holder 可用 `handle_release` 独立归还引用，grant 继续用 action24。
 固定布局、并发和迁移见[接收同意契约](contracts/ipc_delegation_consent.md)。
 
+F28 新增 sys88 action31 的 `ipc_v1::query_grant_references(handle, output)`，
+只读查询当前自有 grant 的全对象 handle 引用数与 mapping 记录数（均含自身）。
+独立40字节 v1 布局，无新权限或 feature/query 位；readonly holder 可查，失败
+保留 output，旧内核返回 unsupported。生产者可保留原引用与树 charge，等待外部
+引用退役后再 local-release；不会为查询撤销正在读页的其他客户端。
+准确字段、计数和重试条件见[grant 契约](contracts/ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+
 sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
 `process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计
 user/system、当前线程 user/system、独立的 monotonic elapsed 及计数转换分辨率，

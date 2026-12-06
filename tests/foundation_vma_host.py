@@ -18,7 +18,7 @@ def main():
     functions=('vma::map& process_areas(', 'bool initialize_process_areas(', 'vma::kind image_page_kind(',
         'bool claim_area_page(', 'void restore_area_page(', 'void decommit_area_page(',
         'void release_thread_areas(', 'bool reserve_thread_areas(', 'bool reserve_device_vma(',
-        'void release_device_vma(', 'bool add_user_page(', 'i64 set_heap_break(', 'void release_thread_range(')
+        'void release_device_vma(', 'bool add_user_page(', 'i64 set_heap_break(', 'bool release_thread_range(')
     (args.out/'vma_production.inc').write_text('\n'.join(definition(source,name) for name in functions))
     records=('ipc_v1_grant_record','ipc_v1_grant_handle_record','ipc_v1_grant_mapping_record')
     (args.out/'grant_vma_records.inc').write_text('\n'.join(definition(source,'struct '+name+' {')+';' for name in records))

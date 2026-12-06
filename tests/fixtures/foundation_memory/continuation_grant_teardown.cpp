@@ -24,6 +24,8 @@ constexpr u64 present=1, writable=2, user=4, huge=128, logical_writable=1ull<<9,
 constexpr u64 vm_begin=0x100000000000ull, vm_end=0x200000000000ull;
 u64 read_cr3() { return active_cr3; }
 void invalidate(u64) {}
+bool mutation_allowed(u64) { return true; } // This fixture has one hosted CPU.
+bool replace_mapping(u64, u64, u64& entry, u64 replacement) { entry = replacement; return true; }
 u64* table(u64 entry) { return static_cast<u64*>(physical_pointer(entry & address_mask)); }
 u64 index_of(u64 address, u32 shift) { return (address >> shift) & 0x1ff; }
 #include "continuation_paging.inc"
@@ -37,7 +39,8 @@ struct process_record {
     u32 user_pages=0, budget_reserved_pages=0, demand_zero_resident=0, completion_slot=0;
     i32 exit_code=0;
     task_state state=task_state::free;
-    bool closing=false;
+    bool closing=false, remote_exit_pending=false;
+    u32 scheduler_cpu=0;
     cpu_value cpu, child_cpu;
     vm_continuation continuation;
     vm2_release_transaction vm_release{};
@@ -74,6 +77,9 @@ static ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappin
 static u32 revoke_calls, device_revoke_calls;
 static bool reaped;
 struct usage_record { cpu_value* process=nullptr; void stop(u64) {} } cpu_usage;
+usage_record& local_accounting() { return cpu_usage; }
+bool process_on_cpu(const process_record*, bool) { return false; }
+bool request_reschedule(u32) { std::abort(); }
 struct input_lease_record { bool remove(u64) { return true; } } input_lease;
 u64 execution_counter() { return 0; }
 void wake_ipc_waiters(u32, i64, thread_wait_kind) {}
@@ -96,14 +102,15 @@ process_record* task_by_pid(u64 pid) { for (auto& process:tasks) if (process.pid
 u32 task_index(process_record* process) { return static_cast<u32>(process-tasks); }
 template<class T, unsigned long N> u32 slot_index(T (&array)[N], const T* pointer) { return static_cast<u32>(pointer-array); }
 void finish_task(process_record*, process_outcome, i64, u64=0, u64=0, u64=0);
-void ipc_v1_remove_grant_mapping(u32);
-void ipc_v1_revoke_process(u64 pid) {
+i64 ipc_v1_remove_grant_mapping(u32);
+bool ipc_v1_revoke_process(u64 pid) {
     ++revoke_calls;
     // The other IPC objects do not affect page tables. Keep the production
     // holder mapping removal and backing references for this regression.
     for (u32 index=0; index<ipc_v1_max_grant_mappings_system; ++index)
         if (ipc_v1_grant_mappings[index].used && ipc_v1_grant_mappings[index].holder_pid==pid)
-            ipc_v1_remove_grant_mapping(index);
+            if (ipc_v1_remove_grant_mapping(index)) return false;
+    return true;
 }
 #include "continuation_lifetime.inc"
 

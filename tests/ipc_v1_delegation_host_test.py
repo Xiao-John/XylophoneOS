@@ -48,7 +48,7 @@ def sources(source):
         "ipc_v1_wait_set_handle_record* ipc_v1_wait_set_handle_for(u64 value, u64 holder) {",
         "ipc_v1_grant_handle_record* ipc_v1_grant_handle_for(u64 value, u64 holder) {",
         "u32 ipc_v1_allocate_grant_handle(u32 object_slot, u64 holder, u32 rights, u64 delegated_value = 0) {",
-        "void ipc_v1_destroy_grant(u32 slot) {",
+        "i64 ipc_v1_destroy_grant(u32 slot) {",
         "u32 ipc_v1_allocate_wait_set_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {",
         "u32 ipc_v1_allocate_notification_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {",
         "u32 ipc_v1_free_handle_slot() {",
@@ -63,7 +63,8 @@ def sources(source):
         "void ipc_v1_close_wait_set(u32 slot) {",
         "void ipc_v1_wake_released_handle(u64 value, thread_wait_kind kind) {",
         "i64 ipc_v1_release_handle(u64 value, ipc_v1_object_kind kind) {",
-        "void ipc_v1_revoke_process(u64 pid) {",
+        "bool ipc_v1_revoke_grants(u64 pid) {",
+        "bool ipc_v1_revoke_process(u64 pid) {",
         "bool page_fault_offer_allowed(const ipc_v1_endpoint_record& endpoint, const process_record* target, u32 rights) {",
         "bool can_create_pager_endpoint(const process_record& owner) {",
     )
@@ -95,10 +96,10 @@ def main():
              ROOT / 'src/shared/include/xos/ipc_v1_abi.hpp', ROOT / 'tests/fixtures/ipc_v1/delegation_host.cpp')
     snapshot = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
     if args.negative_control:
-        old = 'if (!current) return false;\n    if (target_pid == current->pid) return true;'
+        old = 'if (!active_process()) return false;\n    if (target_pid == active_process()->pid) return true;'
         if implementation.count(old) != 1:
             raise AssertionError('consent gate signature changed')
-        implementation = implementation.replace(old, 'if (!current) return false;\n    if (current) return true;')
+        implementation = implementation.replace(old, 'if (!active_process()) return false;\n    if (active_process()) return true;')
     with tempfile.TemporaryDirectory(prefix="xos_delegation_") as temporary:
         directory = args.output or Path(temporary)
         if args.output:

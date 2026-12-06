@@ -5,6 +5,7 @@
 #include <xos/ipc_v1_abi.hpp>
 #include "src/kernel/core/vm_continuation.hpp"
 #include "src/kernel/core/anonymous_reservations.hpp"
+#include "src/kernel/core/local_vm_update.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +18,14 @@ namespace xos {
 u64 supported_physical_address_limit() { return 32ull << 20; }
 void* physical_pointer(u64 physical) { assert(physical < supported_physical_address_limit()); return ram + physical; }
 u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - ram); }
+// This VMA fixture uses hosted leaves on one CPU; the real lease registry is
+// exercised by tlb_rendezvous_host and cow_runtime_host_test.
+memory_result begin_local_vm_update(u64 root, local_vm_update& update) {
+    assert(root && !update.root); update = {root, root, 1, 0}; return memory_result::none;
 }
+bool end_local_vm_update(local_vm_update& update) { update = {}; return true; }
+}
+namespace xos::arch { [[noreturn]] void halt() { std::abort(); } }
 struct process_record {
     u32 user_pages = 0, budget_reserved_pages = 0;
     u64 cr3 = 1, heap_break = process_heap_begin, pid = 11;

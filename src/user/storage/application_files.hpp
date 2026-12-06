@@ -19,7 +19,7 @@ struct file_info {
 // description. Recovery invalidates every retain; it reclaims durable orphans.
 class file_store {
 public:
-    explicit file_store(volume& backing) : backing_(backing) {}
+    constexpr explicit file_store(volume& backing) : backing_(backing) {}
     file_store(const file_store&) = delete;
     file_store& operator=(const file_store&) = delete;
     status recover();

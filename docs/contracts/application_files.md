@@ -7,8 +7,9 @@
 支持创建、枚举、查询、定位读写、截断、chmod、改名／替换与移除。
 卷核心的双 checkpoint、两次真实 flush、结果未知和完整根恢复规则保持不变。
 
-当前是内部实验格式 `XOSFILE1` v2（读取兼容 v1），尚未接入 Files wire、挂载表、SDK 文件描述或
-内核文件映射。接口接收的 principal 必须来自受信服务已经认证的主体；请求中
+当前是内部实验格式 `XOSFILE1` v2（读取兼容 v1）。
+[Files op36 与原生 SDK](application_files_service.md) 接入封存应用区、认证会话、打开描述和恢复；
+内核文件映射属于独立集成。接口接收的 principal 必须来自受信服务已经认证的主体；请求中
 自报的 UID/GID 不能直接传入。对象 ID 是持久引用，不单独授予权限。
 
 ## 对象、名字和权限
@@ -68,7 +69,8 @@
 `scripts/application_volume_image.py` 的原 `format/inspect/commit` 命令保持原样；
 新增 `files-init`、`file-create/list/stat/put/get/truncate/chmod/rename/unlink`。
 各命令真实重新打开镜像并恢复文件集合。每次修改使用最新事务 ID 加一，只提交一次。
-主体采用宿主实际 effective UID/GID，创建的文件默认属性由显式 octal mode 指定。
+主体默认采用宿主实际 effective UID/GID；受信离线管理者可显式提供配对的 `--uid`/`--gid`，
+用于与原生兼容 profile 的 UID/GID 1 匹配。创建的文件属性由显式 octal mode 指定。
 原始卷检查工具是受信镜像所有者的管理入口，不受文件内权限限制。
 
 例如，以下命令在专用镜像中写入大于 4 GiB 的逻辑偏移：
@@ -92,5 +94,6 @@ stat/list 用 `name_hex` 无损输出原始名字字节，避免不合法 UTF-8 
 记录生产代码的权限、身份、远偏移、尾部补零、容量和原子替换恢复测试，以及真实
 离线文件读写。打开引用、孤儿回收及磁盘快照复用见
 [后续工作记录](../work_log/13483ec0_f26_retained_file_objects_and_snapshot_space_rec.md)。
-尚未交付 Files 挂载／会话授权、原生块适配、
-共享映射、多写入者、客体和硬件掉电资格；这些能力不由宿主测试自动取得。
+Files 挂载／会话授权、串行多客户端、原生块适配和 SDK 见
+[服务接入契约](application_files_service.md)。共享映射和硬件掉电资格不能由普通 retain
+或宿主检查推导为已完成；实际运行配置按对应工作记录标明。

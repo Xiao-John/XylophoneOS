@@ -121,6 +121,15 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     }
     sectors = region.public_sectors();
 #endif
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    // The application region is a sealed, disjoint tail (or the whole device).
+    // Clamp every FatFs read/write before it can reach application metadata.
+    constexpr u64 application_start = XOS_APPLICATION_VOLUME_START;
+    constexpr u64 application_blocks = XOS_APPLICATION_VOLUME_BLOCKS;
+    if (!application_start || application_start > sectors / 8 ||
+        application_blocks > sectors / 8 - application_start) return g_status;
+    sectors = application_start * 8;
+#endif
     g_sectors = sectors;
     g_backend_sectors = backend_sectors;
     g_status = xos::user::block_backend::read_only() ? STA_PROTECT : 0;

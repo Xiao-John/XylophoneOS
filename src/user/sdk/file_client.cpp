@@ -192,6 +192,78 @@ i64 client::ping() {
     return call(op::ping);
 }
 
+i64 client::application_exchange(const application_file::request& input, application_file::response& output) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    if (input.version != application_file::version || input.size != sizeof(input))
+        return status_value(status::invalid);
+    request_ = {};
+    request_.length = sizeof(input);
+    __builtin_memcpy(request_.data, &input, sizeof(input));
+    const i64 result = call(op::application_volume);
+    if (result) return result;
+    if (response_.length != sizeof(output) || response_.handle || response_.flags || response_.reserved ||
+        response_.value || response_.name_length) return status_value(status::io);
+    for (const char byte : response_.name) if (byte) return status_value(status::io);
+    for (u32 i = sizeof(output); i < sizeof(response_.data); ++i)
+        if (response_.data[i]) return status_value(status::io);
+    application_file::response sample{};
+    __builtin_memcpy(&sample, response_.data, sizeof(sample));
+    if (sample.version != application_file::version || sample.size != sizeof(sample) || sample.reserved ||
+        sample.result_code > static_cast<u32>(application_file::result::unsupported) ||
+        sample.length > application_file::data_bytes) return status_value(status::io);
+    const auto zero = [](const void* data, u32 length) {
+        const auto* bytes = static_cast<const u8*>(data);
+        for (u32 i = 0; i < length; ++i) if (bytes[i]) return false;
+        return true;
+    };
+    if (sample.result_code != static_cast<u32>(application_file::result::ok)) {
+        if (sample.handle || sample.position || sample.length ||
+            !zero(&sample.identity, sizeof(sample.identity)) || !zero(&sample.info, sizeof(sample.info)) ||
+            !zero(sample.data, sizeof(sample.data))) return status_value(status::io);
+    } else {
+        using action = application_file::action;
+        const auto operation = static_cast<action>(input.operation);
+        const auto valid_info = [&](const application_file::file_info& info, bool unlinked) {
+            if (!info.object_id || !info.content_generation || info.mode > 0777 ||
+                (info.flags & ~application_file::info_unlinked) ||
+                (!unlinked && info.flags)) return false;
+            u32 length = 0;
+            while (length < application_file::name_bytes && info.name[length]) ++length;
+            return length < application_file::name_bytes &&
+                ((length == 0) == ((info.flags & application_file::info_unlinked) != 0)) &&
+                zero(info.name + length, application_file::name_bytes - length);
+        };
+        if (!sample.identity.mount_generation || zero(sample.identity.uuid, sizeof(sample.identity.uuid)))
+            return status_value(status::io);
+        const bool metadata = operation == action::create || operation == action::stat ||
+            operation == action::fstat || operation == action::open;
+        if (metadata ? !valid_info(sample.info, operation == action::fstat) : !zero(&sample.info, sizeof(sample.info)))
+            return status_value(status::io);
+        if (operation == action::open ? !sample.handle : sample.handle != 0) return status_value(status::io);
+        if (operation == action::read) {
+            if (sample.length > input.length || input.offset > ~u64{0} - sample.length ||
+                sample.position != input.offset + sample.length) return status_value(status::io);
+        } else if (operation == action::write) {
+            if (sample.length != input.length || sample.position < sample.length) return status_value(status::io);
+        } else if (operation == action::list) {
+            if (sample.length % sizeof(application_file::file_info)) return status_value(status::io);
+            for (u32 i = 0; i < sample.length; i += sizeof(application_file::file_info)) {
+                application_file::file_info item{};
+                __builtin_memcpy(&item, sample.data + i, sizeof(item));
+                if (!valid_info(item, false)) return status_value(status::io);
+            }
+        } else if (sample.length) return status_value(status::io);
+        if (operation == action::state ? !sample.position :
+            operation != action::read && operation != action::write && sample.position != 0)
+            return status_value(status::io);
+        const u32 used = operation == action::read || operation == action::list ? sample.length : 0;
+        if (!zero(sample.data + used, sizeof(sample.data) - used)) return status_value(status::io);
+    }
+    output = sample;
+    return 0;
+}
+
 i64 client::query_resources(resource_snapshot& output) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;

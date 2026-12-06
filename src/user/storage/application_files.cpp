@@ -132,7 +132,7 @@ bool file_store::decode(u64 length, u64 next_object_id) {
         file.uid = static_cast<u32>(read_le(bytes + 24, 4));
         file.gid = static_cast<u32>(read_le(bytes + 28, 4));
         file.mode = static_cast<u32>(read_le(bytes + 32, 4));
-        const u64 count = read_le(bytes + 36, 4);
+        const u32 count = static_cast<u32>(read_le(bytes + 36, 4));
         if (!file.object_id || file.object_id >= next_object_id || !file.content_generation ||
             (file.mode & ~0777u) || count > max_name_bytes || !zero(bytes + 40 + count, record_bytes - 40 - count)) return false;
         __builtin_memcpy(file.name, bytes + 40, static_cast<usize>(count));

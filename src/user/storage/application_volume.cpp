@@ -238,6 +238,13 @@ status volume::commit(u64 expected_sequence, u64 transaction_id, u64 next_object
     return publish(next);
 }
 
+status volume::synchronize() {
+    if (!ready_) return status::recovery_required;
+    if (io_.flush(io_.context)) return status::ok;
+    ready_ = false;
+    return status::outcome_unknown;
+}
+
 status volume::read_snapshot(u8* output, u64 capacity, u64& length) {
     length = 0;
     if (!ready_) return status::recovery_required;

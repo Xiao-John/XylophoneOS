@@ -29,6 +29,7 @@ struct owned_file {
 struct image_io {
     int fd;
     u64 blocks;
+    u64 first_block = 0;
     int error = 0;
     const char* operation = nullptr;
 
@@ -92,7 +93,7 @@ bool read_exact(int fd, u8* output, size_t length, off_t offset) {
 bool read_block(void* context, u64 block, u8* output) {
     auto& io = *static_cast<image_io*>(context);
     if (block >= io.blocks) return io.fail("pread range", EINVAL);
-    if (!read_exact(io.fd, output, av::block_bytes, static_cast<off_t>(block * av::block_bytes)))
+    if (!read_exact(io.fd, output, av::block_bytes, static_cast<off_t>((io.first_block + block) * av::block_bytes)))
         return io.fail("pread", errno);
     return true;
 }
@@ -100,7 +101,7 @@ bool read_block(void* context, u64 block, u8* output) {
 bool write_block(void* context, u64 block, const u8* input) {
     auto& io = *static_cast<image_io*>(context);
     if (block >= io.blocks) return io.fail("pwrite range", EINVAL);
-    const off_t offset = static_cast<off_t>(block * av::block_bytes);
+    const off_t offset = static_cast<off_t>((io.first_block + block) * av::block_bytes);
     size_t done = 0;
     while (done < av::block_bytes) {
         const ssize_t count = pwrite(io.fd, input + done, av::block_bytes - done,
@@ -223,7 +224,14 @@ bool write_output(const char* path, const u8* data, size_t length) {
 
 int files_command(int argc, char** argv, av::volume& volume) {
     auto files = std::make_unique<av::file_store>(volume);
-    const av::principal actor{static_cast<xos::u32>(geteuid()), static_cast<xos::u32>(getegid())};
+    av::principal actor{static_cast<xos::u32>(geteuid()), static_cast<xos::u32>(getegid())};
+    if (argc >= 6 && std::strcmp(argv[argc - 3], "--principal") == 0) {
+        u64 uid = 0, gid = 0;
+        if (!parse_number(argv[argc - 2], uid) || !parse_number(argv[argc - 1], gid) ||
+            uid > 0xffffffffu || gid > 0xffffffffu) return usage();
+        actor = {static_cast<xos::u32>(uid), static_cast<xos::u32>(gid)};
+        argc -= 3;
+    }
     const char* command = argv[1];
     const bool initializing = std::strcmp(command, "files-init") == 0;
     const bool listing = std::strcmp(command, "file-list") == 0;
@@ -291,8 +299,15 @@ int files_command(int argc, char** argv, av::volume& volume) {
 }
 
 int main(int argc, char** argv) {
+    u64 region_start = 0, region_blocks = 0;
+    if (argc >= 6 && std::strcmp(argv[argc - 3], "--region") == 0) {
+        if (!parse_number(argv[argc - 2], region_start) || !parse_number(argv[argc - 1], region_blocks) ||
+            region_blocks < 3) return usage();
+        argc -= 3;
+    }
     if (argc < 3) return usage();
     const bool formatting = std::strcmp(argv[1], "format") == 0;
+    if (formatting && region_blocks) return usage();
     const bool inspecting = std::strcmp(argv[1], "inspect") == 0;
     const bool committing = std::strcmp(argv[1], "commit") == 0;
     const bool files = std::strncmp(argv[1], "file-", 5) == 0 || std::strcmp(argv[1], "files-init") == 0;
@@ -334,7 +349,14 @@ int main(int argc, char** argv) {
         }
         blocks = static_cast<u64>(info.st_size) / av::block_bytes;
     }
-    image_io io{image.fd, blocks};
+    if (region_blocks) {
+        if (region_start > blocks || region_blocks > blocks - region_start) {
+            std::fprintf(stderr, "application_volume_image: selected region exceeds locked regular file\n");
+            return 1;
+        }
+        blocks = region_blocks;
+    }
+    image_io io{image.fd, blocks, region_start};
     av::volume volume({&io, blocks, read_block, write_block, flush});
     if (files) return files_command(argc, argv, volume);
     av::status result = formatting ? volume.format(uuid) : volume.recover();

@@ -26,6 +26,7 @@ struct process_record {
 struct thread_record { process_record* process; u64 tid, stack_bottom, stack_top, tls_begin, tls_end; };
 static process_record tasks[2];
 static process_record* current = &tasks[0];
+static process_record*& active_process() { return current; }
 static anonymous_vm::reservations vm1_probe_regions[2], ipc_v1_close_regions;
 #include "grant_vma_records.inc"
 static ipc_v1_grant_record ipc_v1_grants[ipc_v1_max_grants_system];
@@ -35,6 +36,7 @@ static process_record* task_by_pid(u64 pid) { for(auto& process:tasks)if(process
 static u32 task_index(process_record* process) { return static_cast<u32>(process-tasks); }
 static bool pinned;
 static i64 map_fail = -1;
+static i64 detach_fail_after = -1;
 struct mapping { u64 physical; page_permissions permissions; };
 static std::map<std::pair<u64,u64>, mapping> pages;
 [[noreturn]] void halt() { std::abort(); }
@@ -59,6 +61,14 @@ memory_result unmap_page_in(u64 space,u64 address,u64* physical) {
     pages.erase(it); return memory_result::none;
 }
 memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) { return unmap_page_in(space,address,physical); }
+memory_result vm_detach_page_in(u64 space,u64 address,u64* physical) {
+    if (detach_fail_after == 0) return memory_result::out_of_memory;
+    if (detach_fail_after > 0) --detach_fail_after;
+    return unmap_page_in(space,address,physical);
+}
+memory_result vm_install_page_in(u64 space,u64 address,u64 physical,vm_page_protection protection) {
+    return map_page_in(space,address,physical,{protection==vm_page_protection::read_write,false,true});
+}
 void vm_prune_empty_page_tables_in(u64,u64) {}
 memory_result query_page_in(u64 space,u64 address,u64* physical,page_permissions* permissions) {
     const auto it=pages.find({space,address});if(it==pages.end())return memory_result::not_mapped;
@@ -210,6 +220,16 @@ static void holder_release() {
         ++tasks[i].user_pages;
     }
     assert(user_page_references(physical)==3);
+    detach_fail_after=1;
+    assert(ipc_v1_destroy_grant(0)==static_cast<i64>(ipc_v1_error::resources));
+    assert(grant.used && pages.size()==2 && user_page_references(physical)==3);
+    assert(ipc_v1_grant_handles[0].used && ipc_v1_grant_handles[1].used);
+    assert(tasks[0].user_pages==1 && tasks[1].user_pages==1);
+    for (const auto& entry:pages) assert(entry.second.physical==physical && !entry.second.permissions.writable);
+    detach_fail_after=0;
+    assert(ipc_v1_release_grant(77,11)==static_cast<i64>(ipc_v1_error::resources));
+    assert(pages.size()==2 && ipc_v1_grant_handles[0].used && tasks[0].user_pages==1);
+    detach_fail_after=-1;
     assert(ipc_v1_release_grant(77,33)==static_cast<i64>(ipc_v1_error::invalid_handle));
     pinned=true;
     assert(ipc_v1_release_grant(77,11)==static_cast<i64>(ipc_v1_error::busy));
@@ -230,9 +250,35 @@ static void holder_release() {
     assert(!grant.used && !user_page_references(physical) && pages.empty() && !tasks[1].user_pages);
     assert(memory_status().free_pages==before.free_pages);current=&tasks[0];
 }
+static void unpublished_grant_cleanup() {
+    const auto before=memory_status();
+    auto& grant=ipc_v1_grants[0];grant={};grant.used=true;grant.page_count=2;grant.length=2*page_size;
+    for(auto& page:grant.pages)page=0;
+    assert(allocate_user_page(&grant.pages[0])==memory_result::none);
+    assert(allocate_user_page(&grant.pages[1])==memory_result::none);
+    const u64 begin=anonymous_vm::arena_begin;
+    ipc_v1_grant_handles[0]={true,0,1,88,11};
+    ipc_v1_grant_mappings[0]={true,0,1,3,200,11,begin,2,true};
+    assert(!process_areas(&tasks[0]).insert({begin,begin+2*page_size,200,vma::kind::shared,3,true}));
+    assert(retain_user_page(grant.pages[0])==memory_result::none);
+    assert(map_page_in(tasks[0].cr3,begin,grant.pages[0],{true,false,true})==memory_result::none);
+    tasks[0].user_pages=1;
+    detach_fail_after=0;
+    assert(ipc_v1_remove_grant_mapping(0)==static_cast<i64>(ipc_v1_error::resources));
+    assert(ipc_v1_grant_mappings[0].cleanup_pending && tasks[0].user_pages==1);
+    assert(user_page_references(grant.pages[0])==2 && pages.size()==1);
+    assert(process_areas(&tasks[0]).contains(begin,2*page_size,vma::kind::shared,200));
+    detach_fail_after=-1;
+    for(u32 i=0;i<ipc_v1_max_grant_mappings_system;++i)ipc_v1_retry_grant_cleanup();
+    assert(!ipc_v1_grant_mappings[0].used && !tasks[0].user_pages && pages.empty());
+    assert(!process_areas(&tasks[0]).overlaps(begin,begin+2*page_size));
+    assert(user_page_references(grant.pages[0])==1 && ipc_v1_grant_handles[0].used);
+    assert(!ipc_v1_release_grant(88,11));
+    assert(memory_status().free_pages==before.free_pages);
+}
 int main() {
     ram=static_cast<unsigned char*>(mmap(nullptr,supported_physical_address_limit(),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0));
-    assert(ram!=MAP_FAILED);setup();heap_rollback();thread_and_device_ownership();anonymous_and_lifecycle();holder_release();
+    assert(ram!=MAP_FAILED);setup();heap_rollback();thread_and_device_ownership();anonymous_and_lifecycle();holder_release();unpublished_grant_cleanup();
     munmap(ram,supported_physical_address_limit());
-    std::puts("PASS production VMA lifecycle: heap rollback, full-table shrink, thread guards, device ownership, fork/exec, anonymous preflight");
+    std::puts("PASS production VMA/grant lifecycle: atomic revoke rollback, retained unpublished mapping and exact retry recovery");
 }

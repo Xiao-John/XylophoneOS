@@ -69,7 +69,7 @@ struct user_page_stats { u32 unique_pages; u32 references; };
 user_page_stats user_pages_status();
 
 // Current kernel address space only. Intermediate tables are allocated on
-// demand and never reclaimed; unmap_page frees neither tables nor physical RAM.
+// demand; generic unmap_page frees neither tables nor physical RAM.
 memory_result map_page(u64 virtual_address, u64 physical, page_permissions permissions);
 memory_result unmap_page(u64 virtual_address);
 memory_result query_page(u64 virtual_address, u64* physical, page_permissions* permissions);
@@ -86,6 +86,9 @@ void publish_user_write_in(u64 space, user_write_page& page);
 memory_result map_device_page(u64 virtual_address, u64 physical);
 // Separate kernel-only PCI UC aperture; not an extension of the VBE mapping.
 memory_result map_pci_device_page(u64 virtual_address, u64 physical);
+// Renewable PCI observers also release their empty shared leaf table. Callers
+// serialize mapping changes; enclosing shared kernel directories remain live.
+memory_result unmap_pci_device_page(u64 virtual_address);
 memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool writable);
 
 // Kernel boot self-check only; -1 disables deterministic allocation failure.
@@ -113,6 +116,9 @@ memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_p
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
+// Revoke and ACK a leaf while retaining its empty page tables. The caller
+// keeps the data reference until a larger transaction commits or restores it.
+memory_result vm_detach_page_in(u64 space, u64 address, u64* physical);
 // Prunes empty user tables across all VMA arenas; never the shared kernel map.
 void vm_prune_empty_page_tables_in(u64 space, u64 address);
 // Advance over one sparse page-table entry; found is a committed page.

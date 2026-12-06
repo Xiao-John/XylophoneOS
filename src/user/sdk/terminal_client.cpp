@@ -81,7 +81,24 @@ i64 deadline_status(u64 deadline_ns) {
     if (now < 0) return now;
     return static_cast<u64>(now) >= deadline_ns ? thread_error_timeout : 0;
 }
+bool valid_reply(const response& reply, i64 length, u64 sequence) {
+    return length == static_cast<i64>(sizeof(reply)) && reply.version == version &&
+        reply.size == sizeof(reply) && reply.sequence == sequence && reply.length <= data_bytes &&
+        reply.reserved == 0 && known_error(reply.result);
+}
+i64 readiness_reply(client& session, const response& reply, i64 received) {
+    if (received < 0) {
+        close(session);
+        return received == process_error_denied ? pipe_error_broken : received;
+    }
+    if (!valid_reply(reply, received, session.readiness_sequence) || reply.length || reply.result > 1) {
+        close(session); return process_error_state;
+    }
+    session.readiness_sequence = 0;
+    return 0;
+}
 i64 exchange(client& session, request& message, response& reply, u64 deadline_ns = thread_deadline_infinite) {
+    if (const i64 pending = settle_readiness(session, deadline_ns); pending != 0) return pending;
     if (session.send_handle == 0 || session.receive_handle == 0 || session.next_sequence == 0) {
         close(session);
         return process_error_state;
@@ -99,15 +116,50 @@ i64 exchange(client& session, request& message, response& reply, u64 deadline_ns
         // handled separately below and retains its original status.
         return result == process_error_denied ? pipe_error_broken : result;
     }
-    if (result != static_cast<i64>(sizeof(reply)) || reply.version != version ||
-        reply.size != sizeof(reply) || reply.sequence != message.sequence || reply.length > data_bytes ||
-        reply.reserved != 0 || !known_error(reply.result)) {
+    if (!valid_reply(reply, result, message.sequence)) {
         close(session); return process_error_state;
     }
     // A complete matching reply synchronizes the parent transport even when
     // its caller's startup deadline has elapsed and the child must be aborted.
     return deadline_status(deadline_ns);
 }
+}
+
+i64 probe_readable(client& session, i64& readiness) {
+    readiness = 0;
+    if (!session.send_handle || !session.receive_handle) {
+        close(session); return process_error_state;
+    }
+    if (!session.readiness_sequence) {
+        if (!session.next_sequence) { close(session); return process_error_state; }
+        request message{};
+        message.version = version; message.size = sizeof(message);
+        message.operation = static_cast<u32>(operation::wait_readable);
+        message.sequence = session.next_sequence; // The service probe has deadline zero.
+        const i64 sent = sdk::ipc_send(session.send_handle, &message, sizeof(message));
+        if (sent == sdk::ipc_error_full) return process_error_would_block;
+        if (sent != 0) {
+            close(session);
+            return sent == process_error_denied ? pipe_error_broken : sent < 0 ? sent : process_error_state;
+        }
+        session.readiness_sequence = session.next_sequence++;
+    }
+    response reply{};
+    const i64 received = sdk::ipc_recv(session.receive_handle, &reply, sizeof(reply));
+    if (received == sdk::ipc_error_empty) return process_error_would_block;
+    const i64 result = readiness_reply(session, reply, received);
+    if (!result) readiness = reply.result;
+    return result;
+}
+
+i64 settle_readiness(client& session, u64 deadline_ns) {
+    if (!session.readiness_sequence) return 0;
+    if (const i64 expired = deadline_status(deadline_ns); expired != 0) return expired;
+    response reply{};
+    const i64 received = sdk::channel_receive_wait(session.receive_handle, &reply, sizeof(reply), deadline_ns);
+    if (received == thread_error_timeout) return received; // A read-only query remains owned by this session.
+    const i64 result = readiness_reply(session, reply, received);
+    return result ? result : deadline_status(deadline_ns);
 }
 
 i64 register_fork_until(client& session, const channel_fork_pair& pair, u64 deadline_ns) {

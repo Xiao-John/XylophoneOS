@@ -5,15 +5,27 @@
 #include <sys/mman.h>
 #include <xos/memory.hpp>
 #include "core/tlb_rendezvous.hpp"
+#include "core/tlb_mailbox.hpp"
 
 xos::u64 host_active_cr3, host_invalidations;
+xos::u64 host_shootdown_targets;
+bool host_shootdown_success = true;
 extern "C" {
 xos::u8 kernel_start[1];
 #if defined(__APPLE__)
 xos::u8 data_start[1];
 #endif
 }
-namespace xos::arch { [[noreturn]] void halt() { std::abort(); } }
+namespace xos::arch {
+[[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return 0; }
+u32 online_cpu_count() { return 2; }
+bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
+    assert(request.root && request.identity && request.generation && timeout);
+    host_shootdown_targets = targets;
+    return host_shootdown_success;
+}
+}
 namespace xos {
 // Test-only adapters into the real paging registry, emitted beside paging.cpp.
 tlb::result host_cpu_add(u32, u64);
@@ -67,6 +79,41 @@ int main() {
     *reinterpret_cast<u64*>(page) = 0x5678;
     assert(host_cpu_add(1, 23) == result::complete);
     assert(host_cpu_switch(1, 23, remote, true) == result::complete);
+    const auto mapped_pages = memory_status().allocated_pages;
+    u64 removed = 0xdeadbeef, observed = 0;
+    page_permissions permissions{};
+    host_shootdown_success = false;
+    assert(unmap_page_in(remote, 0x40000000, &removed) == memory_result::out_of_memory);
+    assert(host_shootdown_targets == 2 && removed == 0xdeadbeef);
+    assert(query_page_in(remote, 0x40000000, &observed, &permissions) == memory_result::none);
+    assert(observed == page && permissions.writable && user_page_references(page) == 1);
+    assert(memory_status().allocated_pages == mapped_pages);
+    host_shootdown_success = true;
+
+    constexpr u64 vm_address = 0x100000000000ull;
+    u64 vm_page = 0;
+    assert(allocate_user_page(&vm_page) == memory_result::none);
+    assert(vm_prepare_page_in(remote, vm_address) == memory_result::none);
+    assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    const auto vm_pages = memory_status().allocated_pages;
+    vm_page_protection protection{};
+    assert(vm_detach_page_in(remote, vm_address, &observed) == memory_result::none && observed == vm_page);
+    assert(memory_status().allocated_pages == vm_pages && user_page_references(vm_page) == 1);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::not_mapped);
+    assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    assert(memory_status().allocated_pages == vm_pages); // restore requires no allocation
+    host_shootdown_success = false;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::out_of_memory);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::none);
+    assert(observed == vm_page && protection == vm_page_protection::read_write);
+    assert(vm_remove_page_in(remote, vm_address, &removed) == memory_result::out_of_memory);
+    assert(removed == 0xdeadbeef && memory_status().allocated_pages == vm_pages);
+    host_shootdown_success = true;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::none);
+    assert(vm_remove_page_in(remote, vm_address, &removed) == memory_result::none && removed == vm_page);
+    assert(release_user_page(removed) == memory_result::none);
+    assert(memory_status().allocated_pages == mapped_pages);
+    std::puts("PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims");
     tlb::snapshot first{};
     assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
     assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.
@@ -119,4 +166,27 @@ int main() {
     assert(bounded.create(4096) == result::complete);
     assert(bounded.acknowledge(item.request, 0, 1) == result::invalid);
     std::puts("PASS bounded admission, expired start, exactly-once reclaim and stale retired generation");
+
+    tlb::mailboxes<2> inbox;
+    const tlb::ticket old_request{4096, 1, 3}, new_request{4096, 2, 1};
+    assert(!inbox.publish(2, old_request) && !inbox.publish(0, {}));
+    const u64 old_sequence = inbox.publish(1, old_request);
+    assert(old_sequence && !inbox.complete(1, old_sequence));
+    assert(!inbox.consume(1, [](tlb::ticket) { return false; }));
+    assert(!inbox.complete(1, old_sequence));
+    u64 new_sequence = 0;
+    assert(!inbox.consume(1, [&](tlb::ticket request) {
+        assert(request.root == old_request.root && request.identity == 1 && request.generation == 3);
+        new_sequence = inbox.publish(1, new_request); // timeout/reuse while old flush is in flight
+        return true;
+    }));
+    assert(new_sequence && new_sequence != old_sequence);
+    assert(!inbox.complete(1, old_sequence) && !inbox.complete(1, new_sequence));
+    assert(inbox.consume(1, [&](tlb::ticket request) {
+        assert(request.root == new_request.root && request.identity == 2 && request.generation == 1);
+        return true;
+    }));
+    assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
+    assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
+    std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
 }

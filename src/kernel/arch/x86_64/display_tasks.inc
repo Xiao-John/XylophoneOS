@@ -31,7 +31,7 @@ void display_release(u64 pid) {
 // page before the first device write. The single-core non-preemptible syscall
 // prevents any same-process thread from unmapping or mutating it mid-copy.
 i64 display_present_channel(u64 handle) {
-    if(current->pid!=display_service_pid || handle!=display_request_handle ||
+    if(active_process()->pid!=display_service_pid || handle!=display_request_handle ||
        !display_delivered || display_presented || display_focus_pid!=display_client_pid) {return display_denied;}
     const auto* endpoint=endpoint_for(handle);
     if(endpoint==nullptr || endpoint->length!=sizeof(display_request)){return display_invalid;}
@@ -73,7 +73,7 @@ void* display_syscall(interrupt_frame* frame) {
         const auto mode=display::mode();copy_to_user(second,&mode,sizeof(mode));result=0;break;
     }
     case display_action::grant_service: {
-        if(!current->supervisor){result=display_denied;break;}
+        if(!active_process()->supervisor){result=display_denied;break;}
         if(third!=0){break;}
         auto* service=owned_process(second);
         if(service==nullptr || service->closing || service->block_access ||
@@ -94,22 +94,22 @@ void* display_syscall(interrupt_frame* frame) {
         if(third!=0){break;}
         if(!user_range_ok(second,sizeof(display_channel),true)){result=display_fault;break;}
         if(!display::available() || display_service_pid==0){result=display_unavailable;break;}
-        if(current->pid==display_service_pid || current->supervisor || current->block_access){result=display_denied;break;}
+        if(active_process()->pid==display_service_pid || active_process()->supervisor || active_process()->block_access){result=display_denied;break;}
         if(display_client_pid!=0){result=display_busy;break;}
-        const u32 request=endpoint_attach(display_service_pid,current->pid,current->pid,sizeof(display_request));
-        const u32 response=endpoint_attach(current->pid,display_service_pid,current->pid,sizeof(display_reply));
+        const u32 request=endpoint_attach(display_service_pid,active_process()->pid,active_process()->pid,sizeof(display_request));
+        const u32 response=endpoint_attach(active_process()->pid,display_service_pid,active_process()->pid,sizeof(display_reply));
         if(request==0 || response==0) {
             if(auto* e=endpoint_for(request)){*e=endpoint_record{};}
             if(auto* e=endpoint_for(response)){*e=endpoint_record{};}
             result=display_resources;break;
         }
         display_request_handle=request;display_response_handle=response;
-        display_client_pid=current->pid;display_focus_pid=current->pid;display::input_reset(true);
-        const display_channel channel{request,response,current->pid};
+        display_client_pid=active_process()->pid;display_focus_pid=active_process()->pid;display::input_reset(true);
+        const display_channel channel{request,response,active_process()->pid};
         copy_to_user(second,&channel,sizeof(channel));display_wake(0,0);result=0;break;
     }
     case display_action::accept: {
-        if(current->pid!=display_service_pid){result=display_denied;break;}
+        if(active_process()->pid!=display_service_pid){result=display_denied;break;}
         if(third!=0){break;}
         if(!user_range_ok(second,sizeof(display_channel),true)){result=display_fault;break;}
         if(display_client_pid==0){result=display_again;break;}
@@ -118,26 +118,26 @@ void* display_syscall(interrupt_frame* frame) {
     }
     case display_action::wait: {
         if(third!=0){break;}
-        if(second==0 && current->pid==display_service_pid) {
+        if(second==0 && active_process()->pid==display_service_pid) {
             if(display_client_pid!=0){result=0;break;}
-        } else if(second==0 && current->pid==display_focus_pid) {
+        } else if(second==0 && active_process()->pid==display_focus_pid) {
             if(display::input_pending()){result=0;break;}
         } else {
             const auto* e=endpoint_for(second);
-            if(!display_endpoint(second) || e==nullptr || e->receiver_pid!=current->pid){result=display_denied;break;}
+            if(!display_endpoint(second) || e==nullptr || e->receiver_pid!=active_process()->pid){result=display_denied;break;}
             if(e->pending){result=0;break;}
         }
-        if(second==0 && current->pid!=display_service_pid && current->pid!=display_focus_pid){result=display_denied;break;}
-        frame->rax=0;current_thread->wait_kind=thread_wait_kind::display;
-        current_thread->wait_target=second;arm_thread_wait(*current_thread);
+        if(second==0 && active_process()->pid!=display_service_pid && active_process()->pid!=display_focus_pid){result=display_denied;break;}
+        frame->rax=0;active_thread()->wait_kind=thread_wait_kind::display;
+        active_thread()->wait_target=second;arm_thread_wait(*active_thread());
         return schedule(frame);
     }
     case display_action::disconnect:
         if(second!=0 || third!=0){break;}
-        if(current->pid!=display_client_pid){result=display_denied;break;}
+        if(active_process()->pid!=display_client_pid){result=display_denied;break;}
         display_drop_client();result=0;break;
     case display_action::input: {
-        if(current->pid!=display_service_pid || display_focus_pid==0){result=display_denied;break;}
+        if(active_process()->pid!=display_service_pid || display_focus_pid==0){result=display_denied;break;}
         if(third!=0){break;}
         if(!user_range_ok(second,sizeof(display_event),true)){result=display_fault;break;}
         display_event event{};
@@ -145,13 +145,13 @@ void* display_syscall(interrupt_frame* frame) {
         copy_to_user(second,&event,sizeof(event));result=0;break;
     }
     case display_action::focus:
-        if(current->pid!=display_service_pid){result=display_denied;break;}
+        if(active_process()->pid!=display_service_pid){result=display_denied;break;}
         if(third!=0 || (second!=0 && second!=display_client_pid)){break;}
         display_focus_pid=second;display::input_reset(second!=0);result=0;break;
     case display_action::shutdown:
-        if(current->pid!=display_service_pid){result=display_denied;break;}
+        if(active_process()->pid!=display_service_pid){result=display_denied;break;}
         if(second!=0 || third!=0){break;}
-        display_release(current->pid);result=0;break;
+        display_release(active_process()->pid);result=0;break;
     case display_action::service_info:
         if(second!=0 || third!=0){break;}
         result=static_cast<i64>(display_service_pid);break;

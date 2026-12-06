@@ -116,3 +116,20 @@ guest 完成后，仅在 `file_page_cache.hpp` 注释补充普通 SDK 主线程�
 file-fault 分支位于清理之后、改写 syscall RAX 之前。组合 F20 压力诊断时保留资源
 失败点的诊断 helper，同时适配本组 host 的诊断采样边界。不要把本轮 BSP 结果
 自动登记为组合后 SMP 资格。
+
+### F20 同批 host 组合适配
+
+在 F22 `6a5aa96a` 之后追加，仅修改新 host fixture 的三个边界：`memory_status`
+提供诊断采样，`budget_admit` 保留两参调用并接受可选失败域指针，`pager_pressure`
+返回原 resources。分类与格式由 F20 的独立 production seam 验证，本组不重复。
+
+使用 `git merge-file --stdout` 将 F20 `6b2bcf7d5a1919ce6db775f24b88254246b473cd`
+的 tasks.cpp 与 F22 tasks.cpp 按共同基线合成到临时源码副本，未修改工作树生产文件。
+现有 `f22_threaded_pager_host.main()` 仅将 ROOT 指向该副本，运行一次 `--sanitize`，
+上述五组均通过。合成 tasks SHA-256 为
+`78fdb92d451a351e9dd5b4553c1a21850058f36131a46c03e280fb33a9a10d3f`。
+适配后 host fixture SHA-256 为
+`e9b8dc92ed8d445f7bd3a2d8d5ee2dbbacdce333b3a1a911e9a50d01f9d4facf`。
+
+默认 runner 仍提取当前 F22 独立树，原两参预算调用保持兼容。未增加 guest、重构建
+或矩阵，未把这一 host 结果替换为新的客体资格；前文的原始 host/guest 摘要保留。

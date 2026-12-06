@@ -56,6 +56,7 @@ memory_result release_user_page(u64 physical) {
     return memory_result::none;
 }
 u32 user_page_references(u64 physical) { return page_refs.contains(physical) ? page_refs[physical] : 0; }
+memory_stats memory_status() { memory_stats sample{}; sample.free_pages = 1024; return sample; }
 bool vm_empty_user_leaf_in(u64 space, u64 address, bool) { return !leaves.contains({space, address}); }
 memory_result vm_prepare_page_in(u64, u64, u32*) { return fail_tables ? memory_result::out_of_memory : memory_result::none; }
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection) {
@@ -87,7 +88,11 @@ bool fail_thread_pages;
 bool user_range_ok(u64 address, u64, bool) { return address > 4096; }
 void commit_user_output() {}
 void copy_from_user(void* destination, u64 address, u64 length) { std::memcpy(destination, reinterpret_cast<const void*>(address), length); }
-bool budget_admit(const process_record&, process_budget_vector) { return true; }
+bool budget_admit(const process_record&, process_budget_vector, u64* = nullptr) { return true; }
+// F20 checks diagnostic classification/formatting in its own production seam.
+i64 pager_pressure(const process_record&, const char*, u32, u64 = 0) {
+    return static_cast<i64>(ipc_v1_error::resources);
+}
 void copy_ipc_payload(void* destination, const void* source, u32 count) { std::memcpy(destination, source, count); }
 void ipc_v1_notify_wait_sets() {}
 void ipc_v1_try_deliver_queued(u32) {} // Receiving is the explicit fixture boundary.

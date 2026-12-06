@@ -430,3 +430,15 @@ range invalidation/permission-reduction rendezvous; cross-CPU exit/revoke and
 finalization; timer/interrupt integration; and 2-vCPU then 4-vCPU qualification. F24 and D6 remain
 open. All 1/2/4-vCPU guest runs for this change are **NOT_RUN**. No public ABI,
 syscall, SDK layout or CPU-count capability was added.
+
+
+### Normalized platform input
+
+The shared BIOS ISO-file/disk loader now supplies explicit boot_info v3 CPU
+topology, with all raw ACPI reads and checksums confined to the loader. MADT
+hardware IDs are validated, unique and bounded at four; unsupported x2APIC or
+overcapacity is not silently truncated. The kernel preserves old v1/v2 input
+and display behavior. This input is not AP admission: startup, per-CPU exception
+state and synchronized runtime paths still have to consume it. The same record
+has a separately validated DMA-remapping description for F27. See the
+[boot receipt](../work_log/f8770223_f24_bios_platform_topology.md).

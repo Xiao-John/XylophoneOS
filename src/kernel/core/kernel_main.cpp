@@ -65,6 +65,7 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
     xos::format::decimal(bytes);
     xos::format::text("\r\n");
 #endif
+    xos::arch::cpu_topology_init(*info);
     xos::arch::exceptions_init();
     xos::format::text("[cpu] event=exceptions_ready idt=");
     xos::format::hex(xos::arch::exception_idt_address());

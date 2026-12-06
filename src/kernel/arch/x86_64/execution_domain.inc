@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: Apache-2.0
+// Included in the existing task implementation; identities/lifecycle are common.
+namespace domain = execution_domain;
+static u8 domain_buffer[domain::copy_limit];
+static user_copyout domain_output;
+static u32 domain_traced_cpus, domain_traced_wake_pairs;
+
+void domain_finish(process_record* target, process_outcome outcome, i64 code) {
+    // An unstarted child has no published wait result, exactly like abort.
+    if (target->state == task_state::building && target->completion_slot) {
+        completions[target->completion_slot-1] = {};
+        target->completion_slot = 0;
+    }
+    finish_task(target,outcome,code);
+}
+void domain_release(process_record* process) {
+    for (auto& item : domains.slots) {
+        if (!item.id || (item.target != process->pid && item.controller != process->pid && item.broker != process->pid)) continue;
+        const u64 target_pid = item.target;
+        item = {};
+        if (target_pid != process->pid) {
+            auto* target = task_by_pid(target_pid);
+            if (target) domain_finish(target, process_outcome::killed, -9);
+        }
+    }
+}
+void domain_expire() {
+    const u64 now = clock::monotonic_ns();
+    for (auto& item : domains.slots) {
+        if (!item.id || !item.trapped || now < item.deadline_ns) continue;
+        const u64 pid = item.target;
+        item = {};
+        auto* target = task_by_pid(pid);
+        if (target) domain_finish(target, process_outcome::killed, -9);
+    }
+}
+bool domain_return_valid(process_record* target, const interrupt_frame& frame) {
+    u64 physical = 0; page_permissions permissions{};
+    return frame.cs == user_code_selector && frame.ss == user_data_selector &&
+        space_range_ok(target->cr3, frame.rip, 1, false) &&
+        query_page_in(target->cr3, frame.rip & ~(page_size-1), &physical, &permissions) == memory_result::none &&
+        permissions.executable && !permissions.writable && frame.rsp >= process_user_begin + 8 &&
+        space_range_ok(target->cr3, frame.rsp-8, 8, true);
+}
+bool domain_shape(domain::request request) {
+    if (request.version != 1 || request.size != sizeof(request) || request.reserved) return false;
+    request.version = request.size = 0;
+    switch (request.action) {
+    case domain::operation::query: break;
+    case domain::operation::bind: request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
+    case domain::operation::confirm: case domain::operation::receive: case domain::operation::revoke:
+        request.binding = 0; break;
+    case domain::operation::copy:
+        if (request.flags > 1) return false;
+        request.flags = 0; request.binding = request.token = request.address = request.buffer = request.length = 0; break;
+    case domain::operation::complete:
+        if (request.flags > 1) return false;
+        request.flags = 0; request.binding = request.token = request.value = 0; break;
+    default: return false;
+    }
+    request.action = domain::operation::query;
+    const auto* bytes = reinterpret_cast<const u8*>(&request);
+    for (u32 i=0; i<sizeof(request); ++i) if (bytes[i]) return false;
+    return true;
+}
+void domain_transfer(u64 space, u64 address, u8* buffer, u64 length, bool write) {
+    while (length) {
+        u64 physical = 0; page_permissions permissions{};
+        (void)query_page_in(space, address & ~(page_size-1), &physical, &permissions);
+        const u64 offset = address & (page_size-1);
+        const u64 amount = length < page_size-offset ? length : page_size-offset;
+        auto* bytes = static_cast<u8*>(physical_pointer(physical + offset));
+        if (write) copy_bytes(bytes, buffer, amount); else copy_bytes(buffer, bytes, amount);
+        address += amount; buffer += amount; length -= amount;
+    }
+}
+i64 domain_call(interrupt_frame* frame) {
+    using result = domain::result;
+    domain::request request{};
+    if (frame->rdx || (frame->rdi & 7)) return static_cast<i64>(result::shape);
+    if (!user_range_ok(frame->rdi, sizeof(request), false)) return static_cast<i64>(result::address);
+    copy_from_user(&request, frame->rdi, sizeof(request));
+    if (!domain_shape(request)) return static_cast<i64>(result::shape);
+    if (request.action != domain::operation::query && request.action != domain::operation::receive && frame->rsi)
+        return static_cast<i64>(result::shape);
+    if (request.action == domain::operation::query) {
+        domain::information output{1,sizeof(output),0,1,1,domain::bindings_system,domain::bindings_per_broker,
+            domain::copy_limit,domain::request_copy_limit,domain::timeout_limit_ns,0};
+        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+    }
+    if (request.action == domain::operation::bind) {
+        auto* target = owned_process(request.target_pid);
+        auto* broker = owned_process(request.broker_pid);
+        if (!target || !broker || target == broker || broker == active_process() || target == active_process())
+            return static_cast<i64>(result::denied);
+        if (active_process()->threads_enabled || broker->threads_enabled || target->threads_enabled ||
+            active_process()->threads_prepared || broker->threads_prepared || target->threads_prepared ||
+            active_process()->closing || broker->closing || target->state != task_state::building ||
+            broker->state == task_state::building || broker->state == task_state::dead ||
+            target->fork_pending || target->replacement_pending || target->can_create || target->spawn_depth ||
+            target->block_access || target->supervisor || target->io_window_length || target->pc_speaker_io || target->pc_speaker_controller ||
+            domains.target(target->pid) || domains.target(broker->pid) || domains.actor(target->pid))
+            return static_cast<i64>(result::state);
+        if (!request.timeout_ns || request.timeout_ns > domain::timeout_limit_ns) return static_cast<i64>(result::shape);
+        auto* item = domains.reserve(broker->pid);
+        if (!item) return static_cast<i64>(result::resources);
+        item->controller=active_process()->pid; item->controller_generation=active_process()->image_generation;
+        item->broker=broker->pid; item->broker_generation=broker->image_generation;
+        item->target=target->pid; item->target_generation=target->image_generation;
+        item->tid=main_thread(target).tid; item->timeout_ns=request.timeout_ns;
+        return static_cast<i64>(item->id);
+    }
+    auto* item = domains.find(request.binding);
+    if (!item) return static_cast<i64>(result::stale);
+    const bool broker = item->broker == active_process()->pid && item->broker_generation == active_process()->image_generation;
+    const bool controller = item->controller == active_process()->pid && item->controller_generation == active_process()->image_generation;
+    if (!broker && !(request.action == domain::operation::revoke && controller)) return static_cast<i64>(result::denied);
+    auto* target = task_by_pid(item->target);
+    if (!target || target->image_generation != item->target_generation) return static_cast<i64>(result::stale);
+    if (request.action == domain::operation::revoke) {
+        *item={}; domain_finish(target,process_outcome::killed,-9); return 0;
+    }
+    if (request.action == domain::operation::confirm) {
+        if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
+        item->confirmed=true; return 0;
+    }
+    if (!item->trapped) return static_cast<i64>(request.action == domain::operation::receive ? result::again : result::stale);
+    auto& thread = main_thread(target);
+    auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
+    if (request.action == domain::operation::receive) {
+        if (item->delivered) return static_cast<i64>(result::state);
+        domain::event output{1,sizeof(output),0,1,0,item->id,item->token,target->pid,thread.tid,target->image_generation,
+            saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},item->deadline_ns};
+        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->rsi,&output,sizeof(output)); item->delivered=true; return 0;
+    }
+    if (!item->delivered || request.token != item->token || !request.token) return static_cast<i64>(result::stale);
+    if (request.action == domain::operation::copy) {
+        if (!request.length || request.length > domain::copy_limit) return static_cast<i64>(result::shape);
+        if (request.length > domain::request_copy_limit-item->copied) return static_cast<i64>(result::resources);
+        const bool write = request.flags == domain::copy_write;
+        if (!space_range_ok(target->cr3,request.address,request.length,false) ||
+            !user_range_ok(request.buffer,request.length,!write)) return static_cast<i64>(result::address);
+        if (write) {
+            domain_output.reset();
+            const auto ready = domain_output.prepare(target->cr3,request.address & ~(page_size-1),
+                                                     (request.address+request.length-1) & ~(page_size-1));
+            if (ready != memory_result::none) { domain_output.reset(); return static_cast<i64>(
+                ready == memory_result::out_of_memory ? result::resources : result::address); }
+            copy_from_user(domain_buffer,request.buffer,request.length);
+            if (domain_output.commit() != memory_result::none) return static_cast<i64>(result::address);
+            domain_transfer(target->cr3,request.address,domain_buffer,request.length,true);
+        } else {
+            domain_transfer(target->cr3,request.address,domain_buffer,request.length,false);
+            copy_to_user(request.buffer,domain_buffer,request.length);
+        }
+        item->copied += request.length; return static_cast<i64>(request.length);
+    }
+    if (request.flags == domain::complete_exit) {
+        if (static_cast<u64>(static_cast<i64>(static_cast<i32>(request.value))) != request.value)
+            return static_cast<i64>(result::shape);
+        *item={}; domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); return 0;
+    }
+    if (!domain_return_valid(target,*saved)) { *item={}; domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
+    saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
+    item->token=0; item->trapped=false; item->delivered=false; item->copied=0;
+    // The owner CPU publishes the return value and readiness for this wait
+    // generation, including when a remote broker exhausts its wake inbox.
+    const u32 cpu = current_cpu_id(), owner = thread.scheduler_wait.owner_cpu;
+    const u32 pair = u32{1} << (cpu * cpu_capacity + owner);
+    if (process_trace_enabled && cpu != owner && !(domain_traced_wake_pairs & pair)) {
+        domain_traced_wake_pairs |= pair;
+        format::text("[domain] event=remote_resume cpu="); format::decimal(cpu);
+        format::text(" owner="); format::decimal(owner);
+        format::text(" generation="); format::decimal(thread.scheduler_wait.generation);
+        format::text("\r\n");
+    }
+    ready_with(thread, static_cast<i64>(request.value));
+    return 0;
+}
+void* domain_trap(interrupt_frame* frame) {
+    auto* item = domains.target(active_process()->pid);
+    if (!item || !item->confirmed || item->trapped || !domain_return_valid(active_process(),*frame)) {
+        finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
+    }
+    item->token=domains.issue_token();
+    const u64 now=clock::monotonic_ns();
+    if (!item->token || now > ~u64{0}-item->timeout_ns) {
+        finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
+    }
+    item->deadline_ns=now+item->timeout_ns; item->trapped=true; item->delivered=false; item->copied=0;
+    active_thread()->wait_kind=thread_wait_kind::execution_domain;
+    arm_thread_wait(*active_thread());
+    const u32 cpu = current_cpu_id();
+    if (process_trace_enabled && !(domain_traced_cpus & (u32{1} << cpu))) {
+        domain_traced_cpus |= u32{1} << cpu;
+        format::text("[domain] event=trap cpu="); format::decimal(cpu);
+        format::text(" generation="); format::decimal(active_thread()->scheduler_wait.generation);
+        format::text("\r\n");
+    }
+    return schedule(frame);
+}

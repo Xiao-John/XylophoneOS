@@ -6,10 +6,13 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 from host_tools import gc_sections_flags
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from make_work_disk import make_image
 
 
 def main():
@@ -20,6 +23,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     flags = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g',
              '-ffunction-sections', '-fdata-sections',
+             '-DXOS_BLOCK_VIRTIO_INSTANCE=49',
              '-DXOS_APPLICATION_VOLUME_START=4096', '-DXOS_APPLICATION_VOLUME_BLOCKS=256',
              '-I', str(ROOT / 'src/shared/include'), '-I', str(ROOT / 'src/third_party/fatfs'),
              '-I', str(ROOT / 'src/user'), '-idirafter', str(ROOT / 'src/user/include')]
@@ -42,12 +46,16 @@ def main():
     environment = os.environ.copy()
     if args.sanitize:
         environment['ASAN_OPTIONS'] = environment.get('ASAN_OPTIONS', '') + ':detect_leaks=0'
-    run = subprocess.run([str(binary)], capture_output=True, text=True, env=environment)
+    disk = args.output / 'recovery_fixture.img'
+    disk.write_bytes(make_image())
+    run = subprocess.run([str(binary), str(disk)], capture_output=True, text=True, env=environment)
     sources += [fixture, 'tests/fixtures/file_semantics/file_semantics.cpp', 'src/user/services/files.cpp',
                 'src/shared/include/xos/application_file_abi.hpp', 'src/user/include/xos/application_file.hpp',
-                'src/user/services/application_files_service.hpp', 'tests/application_service_host.py']
+                'src/user/services/application_files_service.hpp', 'src/user/services/block_backend.hpp',
+                'src/shared/include/xos/file_abi.hpp', 'src/user/include/xos/file_client.hpp',
+                'scripts/make_work_disk.py', 'tests/application_service_host.py']
     report = {'status': 'passed' if not run.returncode else 'failed', 'sanitizers': args.sanitize,
-              'scope': 'actual Files dispatcher, native region and SDK; injected block/kernel transport',
+              'scope': 'actual Files dispatcher, native region and SDK; injected reset/block/kernel transport',
               'guest': 'not_run_by_this_runner', 'output': run.stdout, 'stderr': run.stderr,
               'sources': {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in sources}}
     (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')

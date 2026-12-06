@@ -14,8 +14,12 @@
 
 static struct xos_net2_message request;
 static xos_u64 now = 100000000, ready_after, next_handle = 17, last_handle;
-static unsigned int route_for_fd[32], leases, calls[21], closes;
+static xos_u64 pipe_read_after, pipe_write_after, pipe_close_after, move_fd_after;
+static unsigned int route_for_fd[32], leases, calls[22], closes;
 static int old_server, malformed, move_fd_on_sleep, no_reply, legacy_kernel;
+static int connect_interleave, corrupt_send, datagram_bytes = -1;
+static unsigned int open_transport;
+static xos_u64 status_handle, sent_handle;
 static int page_mode, freeze_page, nonblocking, pending_connect, closed_read, closed_write;
 static int release_error, move_fd_on_reply, current_busy, busy_after_reply;
 static unsigned int acquire_busy;
@@ -55,8 +59,9 @@ long __xos_wake_word (xos_u32 *address, xos_u32 count)
 long __xos_file_lease_acquire (int fd, int access, struct xos_file_lease *lease)
 {
   (void) access;
-  if (fd != 3 && fd != 4 && fd != 5 && fd != 10 && fd != 1) return -EBADF;
+  if (fd != 3 && fd != 4 && fd != 5 && fd != 6 && fd != 7 && fd != 10 && fd != 1) return -EBADF;
   *lease = (struct xos_file_lease) { .object = fd, .kind = fd == 10 ? xos_file_kind_file
+    : fd == 6 ? xos_file_kind_pipe_read : fd == 7 ? xos_file_kind_pipe_write
     : fd == 1 ? xos_file_kind_kernel : xos_file_kind_socket, .handle = route_for_fd[fd], .flags = nonblocking ? O_NONBLOCK : 0 };
   ++leases; return 0;
 }
@@ -76,7 +81,18 @@ void __xos_file_poll_lease_release (struct xos_file_lease *lease)
 { (void) __xos_file_lease_release (lease); }
 long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u64 third)
 {
-  if (number == 54) return -18;
+  if (number == 54)
+    {
+      if (first != 61 && first != 62) return -18;
+      struct pipe_snapshot { xos_u32 version, size, readable, writable, flags, reserved; xos_u64 reserved2; };
+      struct pipe_snapshot *snapshot = (void *) third;
+      assert (second == (1ULL << 63) && snapshot->version == 1 && snapshot->size == sizeof (*snapshot));
+      snapshot->flags = first == 61 ? 1 : 2;
+      snapshot->readable = pipe_read_after && now >= pipe_read_after ? 1 : 0;
+      snapshot->writable = pipe_write_after && now >= pipe_write_after ? 1 : 0;
+      if (pipe_close_after && now >= pipe_close_after) snapshot->flags |= 4;
+      return 0;
+    }
   if (number == 46) { publish_page (); return now; }
   if (number == 88)
     {
@@ -111,6 +127,31 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
   if (number == 47)
     {
       assert (first > now); now = first;
+      if (connect_interleave)
+        {
+          const int mode = connect_interleave; connect_interleave = 0;
+          assert (leases == 1); /* The original connect pins its description. */
+          if (mode == 1 || mode == 2)
+            {
+              assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1);
+              assert (__xos_net2_connect_fd (4, 0x0a000202, 9) == -EALREADY);
+              if (mode == 2) route_for_fd[3] = route_for_fd[5];
+            }
+          else if (mode == 3)
+            {
+              corrupt_send = 1;
+              assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == -EIO);
+              corrupt_send = 0;
+              __xos_net2_retire (route_for_fd[5]); __xos_net2_reap ();
+              route_for_fd[5] = __xos_net2_alloc ();
+              pending_connect = 0;
+              assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+            }
+          else if (mode == 4) now += 30000000000ULL;
+          else assert (!"unknown connect interleaving");
+          pending_connect = 0;
+          assert (leases == 1);
+        }
       if (move_fd_on_sleep) { route_for_fd[3] = route_for_fd[5]; move_fd_on_sleep = 0; }
       return 0;
     }
@@ -120,7 +161,12 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       assert (second == 5 || second == 6);
       if (legacy_kernel) return -2;
       if (second == 5 && (no_reply || (drop_bind_reply && request.action == xos_net2_readiness_bind)))
-        { now = third; return -13; }
+        {
+          now = third;
+          if (move_fd_after && now >= move_fd_after)
+            { route_for_fd[3] = route_for_fd[5]; move_fd_after = 0; }
+          return -13;
+        }
       return 0;
     }
   if (number == 84)
@@ -137,7 +183,7 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       memcpy (&request, (const void *) second, third);
       if (request.action == xos_net2_readiness_bind && page_mode && !server_bound && held_handle_credits < 8)
         { assert (consent_id); consent_receipt = 991; server_bound = 1; }
-      assert (request.action < 21); ++calls[request.action]; return 0;
+      assert (request.action < 22); ++calls[request.action]; return 0;
     }
   if (number == 5)
     {
@@ -146,13 +192,16 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       struct xos_net2_message *reply = (void *) second;
       *reply = (struct xos_net2_message) { .version = 2, .action = request.action,
         .sequence = request.sequence, .object = request.object };
-      if (request.action == xos_net2_open) { reply->object = next_handle++; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
+      if (request.action == xos_net2_open || request.action == xos_net2_open_endpoint) { open_transport = request.transport; reply->object = next_handle++; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
+      else if (request.action == xos_net2_status)
+        { status_handle = request.object; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
       else if (request.action == xos_net2_capabilities)
         {
           if (old_server) reply->result = xos_net2_unsupported;
           else
             {
-              const struct xos_net2_capability_snapshot snapshot = { request.flags ? 2 : 1, page_mode && request.flags ? 15 : 3, 0 };
+              const struct xos_net2_capability_snapshot snapshot = { request.flags == 2 ? 3 : request.flags ? 2 : 1,
+                (page_mode && request.flags ? 15 : 3) | (request.flags == 2 ? 16 : 0), 0 };
               memcpy (reply->data, &snapshot, sizeof (snapshot)); reply->length = sizeof (snapshot);
             }
         }
@@ -177,7 +226,18 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
         }
       else if (request.action == xos_net2_shutdown_read) closed_read = 1;
       else if (request.action == xos_net2_shutdown_write) closed_write = 1;
-      else if (request.action == xos_net2_send) reply->result = request.length;
+      else if (request.action == xos_net2_receive)
+        {
+          if (datagram_bytes < 0) reply->result = xos_net2_again;
+          else {
+            assert (request.flags == xos_net2_payload_bytes);
+            reply->length = (xos_u32) datagram_bytes;
+            for (int i = 0; i < datagram_bytes; ++i) reply->data[i] = (unsigned char) (i * 37 + 11);
+            datagram_bytes = -1;
+          }
+        }
+      else if (request.action == xos_net2_send)
+        { sent_handle = request.object; reply->result = request.length; if (corrupt_send) reply->flags = 1; }
       return 64 + reply->length;
     }
   assert (!"unexpected trap"); return -1;
@@ -186,7 +246,10 @@ static void reset_fixture (void)
 {
   __xos_net2_after_fork (); memset (calls, 0, sizeof (calls));
   now = 100000000; next_handle = 17; ready_after = 0; leases = closes = 0;
+  pipe_read_after = pipe_write_after = pipe_close_after = move_fd_after = 0;
   old_server = malformed = move_fd_on_sleep = no_reply = legacy_kernel = 0;
+  connect_interleave = corrupt_send = 0; status_handle = sent_handle = 0;
+  datagram_bytes = -1; open_transport = 0;
   page_mode = freeze_page = nonblocking = pending_connect = closed_read = closed_write = 0;
   release_error = move_fd_on_reply = current_busy = busy_after_reply = 0;
   acquire_busy = 0;
@@ -197,6 +260,7 @@ static void reset_fixture (void)
   shared_page = (struct xos_net2_readiness_page) { 0 };
   route_for_fd[3] = route_for_fd[4] = __xos_net2_alloc ();
   route_for_fd[5] = __xos_net2_alloc ();
+  route_for_fd[6] = 61; route_for_fd[7] = 62;
 }
 int main (void)
 {
@@ -246,6 +310,57 @@ int main (void)
   began = now;
   assert (__xos_net2_poll (busy_first, 1, 20) == 1 && busy_first[0].revents == POLLHUP
           && now == began + 1000000 && !leases);
+
+  /* Mixed waits must revisit every source while a socket query is pending. */
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  no_reply = 1; began = now; pipe_read_after = now + 3000000;
+  struct pollfd arriving[2] = { { .fd = 3, .events = POLLIN }, { .fd = 6, .events = POLLIN } };
+  assert (__xos_net2_poll (arriving, 2, 20) == 1 && !arriving[0].revents
+          && arriving[1].revents == POLLIN && now == pipe_read_after && !leases && !closes);
+  assert (calls[xos_net2_capabilities] == 1 && calls[xos_net2_readiness] == 1);
+
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  item = (struct pollfd) { .fd = 3, .events = POLLOUT };
+  assert (__xos_net2_poll (&item, 1, 20) == 1);
+  no_reply = 1; pipe_read_after = now + 3000000;
+  const unsigned int before_readiness = calls[xos_net2_readiness];
+  assert (__xos_net2_poll (arriving, 2, -1) == 1 && !arriving[0].revents
+          && arriving[1].revents == POLLIN && now == pipe_read_after && !leases && !closes);
+  assert (calls[xos_net2_readiness] == before_readiness + 1);
+  no_reply = 0; ready_after = now; item.events = POLLIN;
+  assert (__xos_net2_poll (&item, 1, 20) == 1 && item.revents == POLLIN && !leases);
+  assert (calls[xos_net2_readiness] == before_readiness + 1); /* Consume the retained reply once. */
+
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  no_reply = 1; pipe_write_after = now + 2000000;
+  arriving[1] = (struct pollfd) { .fd = 7, .events = POLLOUT };
+  assert (__xos_net2_poll (arriving, 2, 20) == 1 && !arriving[0].revents
+          && arriving[1].revents == POLLOUT && now == pipe_write_after && !leases);
+
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  no_reply = 1; pipe_close_after = now + 2000000;
+  arriving[1] = (struct pollfd) { .fd = 6, .events = POLLIN };
+  assert (__xos_net2_poll (arriving, 2, 20) == 1 && !arriving[0].revents
+          && arriving[1].revents == (POLLIN | POLLHUP) && now == pipe_close_after && !leases);
+
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+  no_reply = 1; began = now; move_fd_after = now + 2000000;
+  assert (__xos_net2_poll (arriving, 2, -1) == 1 && arriving[0].revents == POLLNVAL
+          && !arriving[1].revents && now == began + 2000000 && !leases && !closes);
+  assert (calls[xos_net2_capabilities] == 1 && calls[xos_net2_readiness] == 1);
+
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
+  no_reply = 1; began = now;
+  assert (__xos_net2_poll (arriving, 2, 5) == 0 && !arriving[0].revents && !arriving[1].revents
+          && now == began + 5000000 && !leases && !closes);
+  assert (calls[xos_net2_capabilities] == 1 && calls[xos_net2_readiness] == 1); /* No replay or deadline extension. */
 
   reset_fixture (); legacy_kernel = 1;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0);
@@ -323,11 +438,53 @@ int main (void)
   shared_page.sequence |= 1; freeze_page = 1;
   assert (__xos_net2_poll (&item, 1, 0) == -EAGAIN && !item.revents);
   freeze_page = 0; shared_page.sequence = 2;
+  /* The mixed-wait adapter probes an already retained description, with no
+     RPC, waiting or forged negative freshness at the captured wait entry. */
+  advance_page_on_peer = 0; publish_page ();
+  struct xos_file_lease retained_lease;
+  assert (!__xos_file_poll_lease_acquire (3, &retained_lease));
+  short retained_events = 0;
+  const xos_u64 entered = now;
+  const unsigned int retained_queries = calls[xos_net2_readiness];
+  assert (!__xos_net2_poll_description (&retained_lease, POLLOUT, &retained_events, entered)
+          && retained_events == POLLOUT && now == entered);
+  assert (__xos_net2_poll_description (&retained_lease, POLLIN, &retained_events, entered) == -EAGAIN
+          && !retained_events && now == entered);
+  ++now; publish_page ();
+  assert (!__xos_net2_poll_description (&retained_lease, POLLIN, &retained_events, entered)
+          && !retained_events && calls[xos_net2_readiness] == retained_queries);
+  __xos_file_poll_lease_release (&retained_lease);
   assert (__xos_net2_shutdown_fd (3, SHUT_RD) == 0);
   assert (__xos_net2_stream_fd (3, &malformed, 1, 0) == 0);
   assert (__xos_net2_poll (&item, 1, 0) == 1 && item.revents == (POLLIN | POLLHUP));
   assert (__xos_net2_shutdown_fd (3, SHUT_RDWR) == 0);
   assert (__xos_net2_stream_fd (3, &malformed, 1, 1) == -EPIPE);
+  for (int mode = 1; mode <= 2; ++mode)
+    {
+      reset_fixture ();
+      assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+      pending_connect = 1; connect_interleave = mode; began = now;
+      assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !leases);
+      assert (now == began + 1000000 && status_handle == 18 && sent_handle == 17
+              && calls[xos_net2_open] == 2 && calls[xos_net2_status] == 1 && !closes);
+      assert (__xos_net2_stream_fd (4, (void *) "x", 1, 1) == 1 && sent_handle == 18);
+      if (mode == 2)
+        assert (__xos_net2_stream_fd (3, (void *) "x", 1, 1) == 1 && sent_handle == 17);
+    }
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+  pending_connect = 1; connect_interleave = 3;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENETDOWN && !leases);
+  assert (!calls[xos_net2_status] && !calls[xos_net2_cancel] && name_connections == 2);
+  assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1 && sent_handle == 19);
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  assert (!calls[xos_net2_cancel] && closes == 2);
+  assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1 && sent_handle == 19);
+  reset_fixture (); pending_connect = 1; connect_interleave = 4; began = now;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ETIMEDOUT && !leases);
+  assert (now == began + 30001000000ULL && calls[xos_net2_open] == 1
+          && !calls[xos_net2_status] && !calls[xos_net2_cancel]);
+
   reset_fixture (); page_mode = nonblocking = pending_connect = 1;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EINPROGRESS);
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EALREADY);
@@ -388,6 +545,39 @@ int main (void)
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EAGAIN && consent_id == 999 && !release_attempts);
   consent_busy = 0; consent_id = 0;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !consent_id);
-  puts ("PASS actual glibc Net2 bridge: polling, timeout, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
+  reset_fixture (); nonblocking = 1;
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  route_for_fd[3] = route_for_fd[4] = __xos_net2_alloc_type (SOCK_DGRAM);
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9000) == 0 && open_transport == xos_net2_udp);
+  assert (__xos_net2_stream_fd (3, NULL, 0, 1) == 0 && calls[xos_net2_send] == 1);
+  unsigned char datagram[1025]; memset (datagram, 1, sizeof (datagram));
+  assert (__xos_net2_stream_fd (3, datagram, sizeof (datagram), 1) == -EMSGSIZE && calls[xos_net2_send] == 1);
+  assert (__xos_net2_stream_fd (4, datagram, 1024, 1) == 1024 && calls[xos_net2_send] == 2);
+  datagram_bytes = 1024;
+  assert (__xos_net2_stream_fd (3, datagram, 7, 0) == 7 && datagram_bytes == -1);
+  for (unsigned int i = 0; i < 7; ++i) assert (datagram[i] == (unsigned char) (i * 37 + 11));
+  assert (__xos_net2_stream_fd (3, datagram, 7, 0) == -EAGAIN);
+  datagram_bytes = 0;
+  assert (__xos_net2_stream_fd (3, datagram, sizeof (datagram), 0) == 0 && datagram_bytes == -1);
+  datagram_bytes = 17;
+  assert (__xos_net2_stream_fd (3, NULL, 0, 0) == 0 && datagram_bytes == -1);
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  assert (calls[xos_net2_close] == 1 && !leases);
+  reset_fixture ();
+  const unsigned char ipv6_peer[16] = { 0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 };
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == -EAFNOSUPPORT);
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  route_for_fd[3] = __xos_net2_alloc_family (AF_INET6, SOCK_DGRAM);
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9000) == -EAFNOSUPPORT);
+  old_server = 1;
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == -EOPNOTSUPP && !calls[xos_net2_open_endpoint]);
+  old_server = 0;
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == 0 && calls[xos_net2_open_endpoint] == 1);
+  struct xos_net2_endpoint endpoint; memcpy (&endpoint, request.data, sizeof (endpoint));
+  assert (request.action == xos_net2_open_endpoint && request.length == sizeof (endpoint) &&
+          endpoint.revision == 1 && endpoint.family == 6 && endpoint.port == 9000 &&
+          !memcmp (endpoint.address, ipv6_peer, sizeof (ipv6_peer)) && !request.address && !request.port);
+  assert (__xos_net2_stream_fd (3, datagram, 1024, 1) == 1024 && open_transport == xos_net2_udp && !leases);
+  puts ("PASS actual glibc Net2 bridge: bounded mixed polling, delayed pipe/close, timeout, concurrent connect progress, FD lease and session isolation, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
   return 0;
 }

@@ -108,12 +108,18 @@ IRQ 到达：内核按路由屏蔽并记录待处理事件、唤醒 WAIT；ACK �
 
 ## 5. 撤销与终止序（冻结）
 
-REVOKE/CLOSE/exec/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
+REVOKE/CLOSE/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
 token 失效；③ 屏蔽并解绑 IRQ；④ 撤销 CPU 映射并同步 TLB；⑤ **撤销映射不等于 DMA
 停止**——授权者/受控驱动须在相关权利撤去前完成设备协议停止，或经独立审查的总线
 机制禁用 bus mastering 并确认终止；⑥ 仅在有可验证停止与事务排空证据时解除 pin、
 归还页。设备无响应/超时/无法证实停机：设备标记不可用，DMA 页与必要对象
 **quarantine**（禁止重分配与新 owner 复用），在途操作结果 UNKNOWN。
+
+exec_prepare/exec_commit 在任何副作用之前检查设备所有权：仍持有或签发 grant 的
+进程返回既有 `process_error_busy`，须先成功 CLOSE/REVOKE。这也包括 CPU 映射
+已经消失但 DMA/IOTLB 尚未证明退休的 quarantine；不能把旧 root 移给 staging PID
+后留下绑定原 PID 的对象。退出回收遇到保留对象时继续保留 owner/issuer 的进程记录、
+CR3 和预算 domain mask，等待独立退休证明；没有证明时允许永久保留，不假报已回收。
 
 ## 6. ABI 登记
 
@@ -175,7 +181,9 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
 均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
 network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
-现代 Virtio 块设备，以及 class/subclass/prog-if 为 `01/08/02` 的 NVMe 控制器。
+现代 Virtio 块设备、class/subclass/prog-if 为 `01/08/02` 的 NVMe 控制器，
+以及 class/subclass 精确为 `04/01`、vendor/product 精确为
+`1af4:1059` 的 modern Virtio sound function。其他声卡、其他 multimedia subclass、
 其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
 PIO、全局 PCI 扫描、任意 config 写接口均未开放。
 
@@ -200,7 +208,8 @@ refcount 用同一 allocator，失败回滚，不把任意既存用户页“声�
 时方向和页配额不约束恶意设备的总线访问，仍要求受信设备与驱动组合。
 
 当前可安全回收 DMA 的设备限于 VirtIO-net `1af4:1041` / `1af4:1000`，以及
-Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capability。
+Virtio block `1af4:1042` / `1af4:1001`、class/subclass `04/01` 的 Virtio sound
+`1af4:1059`，均必须具有 modern common capability。
 用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
 只读观察器核对该完成状态，同时禁用并读回 Bus Master Enable，然后才归还页。
 依据 [VirtIO 1.2 §2.4.1 / §2.4.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)：
@@ -217,9 +226,14 @@ reset，内核不写 NVMe 配置、不识别命令或队列；首次 DMA 激活�
 
 DMA_RELEASE 先遮罩 IRQ、撤销该对象的 CPU 映射，再核对停止证据。成功时归还该对象页，
 设备保持 bus mastering 暂停；以后 DMA_ALLOC 才重新启用。无法确认时级联终止 grant，
-保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、exec、fault 都遵守
+保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、fault 都遵守
 相同页保留规则。未按设备协议 reset 的 kill/fault **可能 quarantine**，不承诺无条件回收。
 撤销不会把仍能 DMA 的页归还给下一进程，quarantined instance 不允许新 owner 重用。
+
+每个 DMA 对象记录仍存在的 CPU 页数。CPU 撤销成功移除的映射页不再计入
+`user_pages`，但尚未释放的 DMA backing 继续计入同一进程树预算；部分撤销与
+未发布分配回滚也保持这一转移。正常映射不重复收费，全部停止/失效证明成功后才
+归还最后 charge。只检查 `mapped(pid)` 无法证明生命周期已经结束。
 
 显式 `--dma-remapping-required` 构建另外在分配器启动前启用 Intel VT-d
 default-deny，并把受支持根总线 NVMe 的 DMA 对象映射进独立 requester domain。
@@ -270,3 +284,21 @@ grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，�
 C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
 内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。
+
+## 11. F29 modern Virtio sound 授予
+
+F29 的受信用户态 PCM 驱动需要同一 QUERY/MMIO/DMA 生命周期，但此前平台只接纳
+网络与块设备。现增加 `1af4:1059`、PCI class/subclass `04/01` 的精确组合，type-0
+header、完整页 BAR、BME/MSI/MSI-X 未启用及 modern common capability 检查不变。
+其他音频设备、PIO、任意 PCI config 写接口不因此开放。没有新增 syscall、操作、
+权利位或结构；旧内核对这个音频 profile 返回 DENIED，调用者须如实报告不可用。
+
+普通 GRANT 仍由真实 bootstrap supervisor 授予其 owned building child；音频服务
+不能自行认领设备，§10 的 BOOTSTRAP_CLAIM 仍仅限封存 Files 块设备。队列发现、
+特性协商、PCM 控制/传输、欠载和停止策略在用户态。内核只复用现代 Virtio reset
+观察器，设备 status=0 且 BME 清除读回成功才构成原有 DMA 回收条件；失败继续
+quarantine，不把清 CPU 映射或停止客户端当作设备已经停止。
+
+生产 PCI 后端的定向宿主回归、目标编译和 QEMU 设备身份观测见
+[F29 sound grant](../work_log/3fd3f98d_f29_virtio_sound_device_grant_admission.md)。
+这项平台准入不单独取得 PCM 播放或客体资源回收资格。

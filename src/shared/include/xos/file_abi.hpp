@@ -41,8 +41,8 @@ enum class op : u16 {
     remove_directory = 32, // remove an empty directory without accepting a regular file.
     resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
     retain_pin = 34, // owned readable handle to an independent content pin.
-    application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
     storage_snapshot = 35, // read-only block provider state on the bootstrap pair.
+    application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
     storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
 };
 

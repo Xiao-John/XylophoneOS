@@ -26,7 +26,7 @@ a budget does not grant create, file, network or device authority.
 | Dimension | Charged lifetime |
 | --- | --- |
 | `processes` | Every non-free member, including an unstarted child, until actual reclamation. A private exec constructor is excluded from this logical count. |
-| `pages` | Mapped user pages in every member address space, pending fork/VM pages, and IPC grant backing pages. A shared mapping consumes a logical mapping credit in each address space; grant backing consumes separate credits until destruction. Exec construction temporarily charges both old and new pages. |
+| `pages` | Mapped user pages in every member address space, pending fork/VM pages, IPC grant backing pages, and retained DMA backing whose CPU aliases were removed. A shared mapping consumes a logical mapping credit in each address space; grant backing consumes separate credits until destruction. DMA backing transfers its existing CPU mapping charge to retained storage without double charging. Exec construction temporarily charges both old and new pages. |
 | `threads` | Non-free thread records, including reservations and unreaped join results. A private exec constructor's temporary main thread is excluded. |
 | `ipc_objects` | One credit per sys84/86 endpoint pair, sys81 one-way endpoint, or IPC-v1 endpoint/notification/wait-set/grant object. Delegated aliases do not mint a fresh object, and do not release its original charge. |
 | `names` | Published generic service names until unpublish, exec revocation or process cleanup. |
@@ -47,9 +47,56 @@ reused after no process, pipe or IPC-v1 object refers to it. Objects retain thei
 creator's domain mask independently of the creator's process record. PID
 strings, names, paths, ELF bytes and caller-provided domain IDs grant nothing.
 
+Device quarantine retains the owner and issuer process records, including the
+owner's inherited domain mask. Removing a CPU alias cannot erase its still
+allocated DMA backing charge: the device store counts remaining CPU pages and
+the budget attributes each unmapped retained page to that same owner. Partial
+CPU revoke and failed unpublished-map rollback use the same accounting. The
+process and its budget domains remain retained until the device store no longer
+owns a binding; absence of CPU mappings alone is insufficient. Exec rejects a
+live or quarantined device binding before constructing or replacing the image.
+
+## Trusted launcher application roots
+
+The supervisor installs a local budget on every ordinary application root
+after its image is mapped and before its first runnable state. This covers
+ordinary file commands, `spawn-command`, `exec-file`/`spawn-file`, the legacy
+`exec-driver`/`exd` authority modes, terminal and desktop file launches, and both
+ordinary and desktop boot-image launches. A program cannot avoid its ancestor
+domain by selecting a different ordinary command spelling or image source.
+Dedicated service/device bootstrap and maintenance transactions retain their
+separate policies.
+
+`xos/application_budget.hpp` is user-space launcher policy using existing sys87
+mode 4. Its aggregate defaults are 16 processes, 128 threads, four times the
+existing per-process page bound (262144 pages), 32 IPC objects, two names and
+16 pipes. Process/thread/pipe counts are capped by a selected smaller system
+profile. These ceilings leave the existing per-process and physical admission
+checks in force; they reserve no memory, processes or other resources.
+
+The budget callback composes before existing create-authority/terminal prepare
+hooks and desktop admission. Existing grant/delegation options keep their
+semantics while the child remains unstarted. Refusal, domain-table exhaustion
+or an older kernel is a launch failure: the real loader aborts the building
+child, and no path retries without a budget. Failure in a later preparation or
+start uses the same cleanup, including the desktop's existing revoke handling.
+
+The application root already owns its local domain and cannot replace it by
+calling `set_process_budget` again. Descendants may install additional narrower
+domains, but every fork, spawn and successful exec retains the original root.
+F28 services authenticate and charge all inherited domain IDs through
+[sys84 peer-budget queries](ipc_endpoint_lifecycle.md#对端累计预算身份), so forking
+before installing a private domain cannot create fresh network credits.
+
+`tests/application_budget_host.py --output "$XOS_APPLICATION_BUDGET_EVIDENCE"`
+runs the actual loader and production callback composition with syscall/RPC
+seams under ASan/UBSan. It checks admission ordering, original authority modes,
+failure abort and desktop cleanup. Real fork/exec inheritance, resource
+exhaustion and native GNU compilation remain guest integration evidence.
+
 ## Transactions and concurrency
 
-The existing single-CPU syscall/continuation gate serializes admission checks
+The shared kernel entry/continuation gate serializes admission checks
 with table publication. Usage is derived from the bounded live kernel tables;
 it is not a user-supplied counter or a per-PID allowance copied on fork.
 

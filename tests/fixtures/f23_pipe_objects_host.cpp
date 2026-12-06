@@ -45,6 +45,7 @@ struct process_record {
 object_table<pipe_object, process_max_pipes> pipes;
 process_record processes[9]{};
 process_record* current = &processes[0];
+process_record*& active_process() { return current; }
 u64 next_pipe_token = process_pipe_token_min;
 struct budget_addition { u32 a, b, c, d, e, f; };
 bool budget_admit(const process_record&, budget_addition) { return allow_budget; }

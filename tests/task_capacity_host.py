@@ -27,6 +27,7 @@ def main():
     (output / 'capacity_records.inc').write_text(records)
     signatures = (
         'thread_record& main_thread(process_record* process)',
+        'i64 replacement_caller_error() {',
         'u64 page_align_up(u64 address)',
         'void copy_name(char (&destination)[12], const char* source)',
         'void append_text(char* buffer, u32& used, u32 capacity, const char* text)',
@@ -55,7 +56,7 @@ def main():
         'bool valid_header(const thread_header& header, u32 size)',
         'template<class T> i64 read_thread_request(u64 address, T& request)',
         'thread_record* thread_by_id(u64 tid)',
-        'void release_thread_range(thread_record& thread, u64 begin, u64 end)',
+        'bool release_thread_range(thread_record& thread, u64 begin, u64 end)',
         'void reap_threads() {',
     )
     implementation = ''.join(definition(source, signature) for signature in signatures)

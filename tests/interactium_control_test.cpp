@@ -381,12 +381,12 @@ int main() {
         auto ticket = state.permissions.attach(41, generation);
         assert(ticket);
         auto session = state.manager.connect(41);
-        for (u32 index = 0; index < surface_capacity; ++index)
+        for (u32 index = 0; index < single_session_surface_limit; ++index)
             assert(state.manager.create_window(session, {0, 0, 10, 10, window_role::normal, 0, 0}).valid());
         assert(!state.manager.create_window(session, {0, 0, 10, 10, window_role::normal, 0, 0}).valid());
         assert(state.owner.query_resources(reply) == 0);
         assert(reply.grants.used == 1 && reply.attached_grants.used == 1 && reply.sessions.used == 1 &&
-               reply.windows.used == surface_capacity && reply.drawables.used == surface_capacity);
+               reply.windows.used == single_session_surface_limit && reply.drawables.used == single_session_surface_limit);
         assert(state.manager.disconnect(session));
         state.permissions.release(ticket);
         assert(state.owner.revoke(41, generation) == 0);

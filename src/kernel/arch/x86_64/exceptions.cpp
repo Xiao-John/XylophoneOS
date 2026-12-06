@@ -6,6 +6,7 @@
 #include "frame.hpp"
 #include "interrupt_entry.hpp"
 #include "io_bitmap.hpp"
+#include "smp.hpp"
 
 namespace xos::arch {
 extern "C" {
@@ -17,6 +18,16 @@ extern void irq1_stub();
 extern void irq4_stub();
 extern void irq12_stub();
 extern void syscall_stub();
+extern void reschedule_stub();
+extern void shootdown_stub();
+extern void spurious_stub();
+extern void local_timer_stub();
+// Each LSTAR entry addresses only its statically assigned CPU's stack slots.
+// Keep the assembly entry table in sync with the supported fixed CPU profile.
+static_assert(cpu_capacity == 4);
+extern const u64 execution_syscall_stub_table[cpu_capacity];
+u64 execution_kernel_rsp[cpu_capacity]{};
+u64 execution_user_rsp[cpu_capacity]{};
 void gdt_load(const void* pointer);
 
 extern "C" void* interrupt_dispatch(void* frame);
@@ -79,15 +90,16 @@ struct [[gnu::packed]] descriptor_pointer {
     u64 base;
 };
 
-alignas(16) gdt_table gdt;
 struct tss_with_bitmap { task_state_segment state; io_bitmap ports; };
 static_assert(__builtin_offsetof(tss_with_bitmap, ports) == sizeof(task_state_segment));
-alignas(16) tss_with_bitmap tss;
+struct exception_state {
+    alignas(16) gdt_table gdt;
+    alignas(16) tss_with_bitmap tss;
+    alignas(16) u8 double_fault_stack[8192];
+    alignas(16) u8 nmi_stack[4096];
+} cpu_exceptions[cpu_capacity];
 alignas(16) idt_entry idt[256];
-descriptor_pointer gdt_pointer;
 descriptor_pointer idt_pointer;
-alignas(16) u8 double_fault_stack[8192];
-alignas(16) u8 nmi_stack[4096];
 
 void fill_code_entry(gdt_entry& entry, u8 access) {
     entry.limit_low = 0;
@@ -136,7 +148,14 @@ u64 read_cr2() {
 }
 }
 
-void exceptions_init() {
+void exceptions_init_cpu(u64 stack_top) {
+    const u32 cpu = current_cpu_id();
+    auto& local = cpu_exceptions[cpu];
+    auto& gdt = local.gdt;
+    auto& tss = local.tss;
+    auto& double_fault_stack = local.double_fault_stack;
+    auto& nmi_stack = local.nmi_stack;
+    descriptor_pointer gdt_pointer{};
     gdt = gdt_table{};
     tss.state = task_state_segment{};
     tss.ports.deny_all();
@@ -144,7 +163,7 @@ void exceptions_init() {
     fill_data_entry(gdt.data, 0x92, true);
     fill_code_entry(gdt.user_code, 0xfa);
     fill_data_entry(gdt.user_data, 0xf2, true);
-    tss.state.rsp0 = reinterpret_cast<u64>(kernel_stack_top);
+    tss.state.rsp0 = stack_top;
     tss.state.ist[0] = reinterpret_cast<u64>(double_fault_stack) + sizeof(double_fault_stack);
     tss.state.ist[1] = reinterpret_cast<u64>(nmi_stack) + sizeof(nmi_stack);
     tss.state.io_map_base = static_cast<u16>(__builtin_offsetof(tss_with_bitmap, ports));
@@ -153,9 +172,28 @@ void exceptions_init() {
     gdt_pointer.limit = static_cast<u16>(sizeof(gdt_table) - 1);
     gdt_pointer.base = reinterpret_cast<u64>(&gdt);
     gdt_load(&gdt_pointer);
+    // Clear inherited selectors once, before any thread's FS base is selected.
+    // An idle-to-user transition must preserve the selected thread's TLS base.
+    const u16 null_selector = 0;
+    __asm__ volatile("mov %w0, %%fs; mov %w0, %%gs" :: "r"(null_selector) : "memory");
     const u16 tss_selector = 0x18;
     __asm__ volatile("ltr %w0" : : "r"(tss_selector));
 
+    __asm__ volatile("lidt %0" : : "m"(idt_pointer));
+    execution_kernel_rsp[cpu] = stack_top;
+    auto write_msr = [](u32 index, u64 value) {
+        __asm__ volatile("wrmsr" : : "c"(index), "a"(static_cast<u32>(value)),
+                         "d"(static_cast<u32>(value >> 32)) : "memory");
+    };
+    u32 low = 0, high = 0;
+    __asm__ volatile("rdmsr" : "=a"(low), "=d"(high) : "c"(0xc0000080u));
+    write_msr(0xc0000081u, u64{0x08} << 32);
+    write_msr(0xc0000082u, execution_syscall_stub_table[cpu]);
+    write_msr(0xc0000084u, 0x77700); // mask TF/IF/DF/IOPL/NT/RF/VM/AC until IRET
+    write_msr(0xc0000080u, (u64{high} << 32) | low | 1);
+}
+
+void exceptions_init() {
     for (u32 vector = 0; vector < 256; ++vector) {
         idt[vector] = idt_entry{};
     }
@@ -167,16 +205,24 @@ void exceptions_init() {
     for (u32 irq = 0; irq < 16; ++irq) fill_gate(idt[32 + irq], irq_stub_table[irq], 0x08, 0, 0x8e);
     fill_gate(idt[128], reinterpret_cast<u64>(&syscall_stub), 0x08, 0, 0xee);
 
+    fill_gate(idt[reschedule_vector], reinterpret_cast<u64>(&reschedule_stub), 0x08, 0, 0x8e);
+    fill_gate(idt[shootdown_vector], reinterpret_cast<u64>(&shootdown_stub), 0x08, 0, 0x8e);
+    fill_gate(idt[spurious_vector], reinterpret_cast<u64>(&spurious_stub), 0x08, 0, 0x8e);
+    fill_gate(idt[local_timer_vector], reinterpret_cast<u64>(&local_timer_stub), 0x08, 0, 0x8e);
+
     idt_pointer.limit = static_cast<u16>(sizeof(idt) - 1);
     idt_pointer.base = reinterpret_cast<u64>(&idt);
-    __asm__ volatile("lidt %0" : : "m"(idt_pointer));
+    exceptions_init_cpu(reinterpret_cast<u64>(kernel_stack_top));
 }
 
 void set_kernel_stack(u64 top) {
-    tss.state.rsp0 = top;
+    const u32 cpu = current_cpu_id();
+    cpu_exceptions[cpu].tss.state.rsp0 = top;
+    execution_kernel_rsp[cpu] = top;
 }
 
 bool set_user_io_permissions(u32 first, u32 length, bool pc_speaker) {
+    auto& tss = cpu_exceptions[current_cpu_id()].tss;
     tss.ports.deny_all();
     if (length != 0 && !tss.ports.set_range(first, length, true)) { return false; }
     if (length == 0 && first != 0) { return false; }
@@ -192,7 +238,10 @@ u64 exception_idt_address() {
 static void* dispatch_interrupt(void* raw_frame) {
     auto* frame = static_cast<xos::arch::interrupt_frame*>(raw_frame);
     const xos::u32 vector = static_cast<xos::u32>(frame->vector);
+    if (vector == 129) { return xos::arch::execution_domain_entry(frame); }
     if (vector == 128) { return xos::arch::syscall_entry(frame); }
+    if (vector == xos::arch::reschedule_vector || vector == xos::arch::local_timer_vector)
+        return xos::arch::reschedule_entry(frame);
     if (vector == 32) { return xos::arch::timer_entry(frame); }
     if (vector > 32 && vector < 48) { return xos::arch::input_entry(frame); }
     if (vector < 32) {
@@ -211,9 +260,27 @@ static void* dispatch_interrupt(void* raw_frame) {
 }
 
 extern "C" void* interrupt_dispatch(void* raw_frame) {
-    xos::arch::cpu_interrupt_enter(static_cast<xos::arch::interrupt_frame*>(raw_frame));
-    auto* returned = static_cast<xos::arch::interrupt_frame*>(dispatch_interrupt(raw_frame));
+    using namespace xos::arch;
+    auto* frame = static_cast<interrupt_frame*>(raw_frame);
+    if (frame->vector == shootdown_vector) {
+        poll_tlb_shootdown(); local_apic_acknowledge(); return frame;
+    }
+    if (frame->vector == spurious_vector) return frame; // no in-service bit to EOI
+    if (frame->vector < 32 && (frame->cs & 3) == 0) return dispatch_interrupt(frame);
+    if (frame->vector == reschedule_vector || frame->vector == local_timer_vector)
+        local_apic_acknowledge();
+    kernel_gate_enter();
+    cpu_interrupt_enter(frame);
+    // Device/PIT IRQs still need their normal acknowledgement when the
+    // interrupted process was closed remotely. A stale syscall/fault does not.
+    auto* returned = static_cast<interrupt_frame*>(
+        (frame->cs & 3) == 3 && !cpu_dispatch_allowed() &&
+        (frame->vector < 32 || frame->vector == 128 || frame->vector == 129)
+            ? reschedule_entry(frame) : dispatch_interrupt(frame));
+    if ((returned->cs & 3) == 3 && !cpu_dispatch_allowed())
+        returned = static_cast<interrupt_frame*>(reschedule_entry(returned));
     xos::arch::cpu_interrupt_leave(returned);
+    kernel_gate_leave();
     return returned;
 }
 

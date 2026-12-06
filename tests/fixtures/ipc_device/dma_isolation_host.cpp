@@ -247,6 +247,7 @@ void grants() {
         require(grants.dma_release(io, 8, out.token) == 0 && m.data_releases == 2 && m.cpu.empty(),
                 "DMA release waits for CPU and IOTLB completion");
         require(grants.close(io, 8, grant, false) == 0 && m.hardware.allocated.empty(), "close releases domain tables");
+        require(!grants.retains_process(8) && !grants.unmapped_dma_pages(8), "successful close retires process binding and charge");
     }
     {
         grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
@@ -265,6 +266,11 @@ void grants() {
         m.hardware.fail_iotlb = true;
         require(grants.dma_release(io, 8, out.token) == device_unknown && !m.data_releases &&
                 !m.hardware.allocated.empty(), "failed IOTLB drain keeps both backing and translation tables");
+        require(!grants.mapped(8) && grants.retains_process(8) && grants.unmapped_dma_pages(8) == 2,
+                "CPU-empty DMA quarantine retains process identity and the complete page charge");
+        grants.revoke_process(io, 8);
+        require(grants.retains_process(8) && grants.unmapped_dma_pages(8) == 2 && !m.data_releases,
+                "repeated process teardown cannot forget a quarantined allocation");
     }
     {
         grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
@@ -288,6 +294,8 @@ void grants() {
         require(!m.data_releases && m.cpu.size() == 1 && grants.mapped(8) &&
                 grants.grant(io, 8, request, out) == device_unknown,
                 "failed CPU alias retirement retains data, mapping slot and quarantined owner");
+        require(grants.retains_process(8) && grants.unmapped_dma_pages(8) == 1,
+                "partial CPU rollback charges the remaining alias plus its unmapped DMA backing");
     }
 }
 }

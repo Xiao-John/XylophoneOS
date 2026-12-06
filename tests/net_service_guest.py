@@ -77,7 +77,7 @@ def main():
                            rb' connections_per_session=(\d+) payload_bytes=(\d+) receive_drops=(\d+)\r?\n',
                            output)
         if not sample or tuple(map(int, sample.groups())) != (
-                expected_sessions, 9, 8, expected_connections, 8, 2, 1024, int(match[3])):
+                expected_sessions, 13, 12, expected_connections, 24, 2, 1024, int(match[3])):
             raise AssertionError('typed service usage mismatch: ' + repr(output))
 
     def start_service():

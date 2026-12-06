@@ -5,7 +5,9 @@
 #include <xos/thread_abi.hpp>
 #include <xos/observation_abi.hpp>
 #include <xos/process_budget_abi.hpp>
+#include <xos/ipc_peer_budget_abi.hpp>
 #include "../../core/thread_lifecycle.hpp"
+#include "../../core/execution_domain.hpp"
 #include "../../core/object_table.hpp"
 #include <xos/resource_capacity.h>
 #include "../../core/stream_lease.hpp"
@@ -97,6 +99,10 @@ struct vm2_release_transaction {
     u64 pager_owner = 0;
 };
 
+execution_bindings domains;
+void domain_release(struct process_record*);
+void domain_expire();
+
 struct process_record {
 #if XOS_COW1_PROBE
     bool cow1_probe_enabled;
@@ -186,6 +192,7 @@ struct endpoint_record {
     u32 derived_from;
     u64 receiver_pid;
     u64 sender_pid;
+    u64 receiver_generation, sender_generation;
     u64 owner_pid;
     u32 capacity;
     bool session_response;
@@ -1440,6 +1447,9 @@ bool create_generic_channel(u64 sender_pid, u64 receiver_pid, u64 owner_pid,
         next_endpoint_handle > 0xfffffffeull) return false;
     const auto* budget_owner = task_by_pid(owner_pid);
     if (!budget_owner || !budget_admit(*budget_owner, {0, 0, 0, 1, 0, 0})) return false;
+    const auto* sender = task_by_pid(sender_pid);
+    const auto* receiver = task_by_pid(receiver_pid);
+    if (!sender || !receiver || !sender->image_generation || !receiver->image_generation) return false;
     u32 free_count = 0, owned_count = 0;
     for (const auto& endpoint : endpoints) {
         if (!endpoint.used) ++free_count;
@@ -1460,11 +1470,63 @@ bool create_generic_channel(u64 sender_pid, u64 receiver_pid, u64 owner_pid,
     auto* response_endpoint = endpoint_for(response);
     request_endpoint->generic = true;
     request_endpoint->channel_id = request;
+    request_endpoint->sender_generation = sender->image_generation;
+    request_endpoint->receiver_generation = receiver->image_generation;
     response_endpoint->generic = true;
     response_endpoint->channel_id = request;
+    response_endpoint->sender_generation = receiver->image_generation;
+    response_endpoint->receiver_generation = sender->image_generation;
     sender_channel = {request, response};
     receiver_channel = {response, request};
     return true;
+}
+
+i64 query_ipc_peer_budget(u64 handle, u64 address) {
+    if (!user_range_ok(address, sizeof(ipc_peer_budget_snapshot), false)) return process_error_invalid;
+    ipc_peer_budget_snapshot request{};
+    copy_from_user(&request, address, sizeof(request));
+    if (request.version != ipc_peer_budget_version || request.size != sizeof(request) ||
+        request.peer_pid || request.image_generation || request.domain_count || request.reserved)
+        return process_error_invalid;
+    for (const auto id : request.domain_ids) if (id) return process_error_invalid;
+
+    const auto* endpoint = endpoint_for(handle);
+    if (!endpoint || !endpoint->generic) return process_error_denied;
+    u64 peer_pid = 0, peer_generation = 0, caller_generation = 0;
+    if (endpoint->sender_pid == current->pid) {
+        peer_pid = endpoint->receiver_pid; peer_generation = endpoint->receiver_generation;
+        caller_generation = endpoint->sender_generation;
+    } else if (endpoint->receiver_pid == current->pid) {
+        peer_pid = endpoint->sender_pid; peer_generation = endpoint->sender_generation;
+        caller_generation = endpoint->receiver_generation;
+    } else return process_error_denied;
+    const auto* peer = task_by_pid(peer_pid);
+    if (caller_generation != current->image_generation || !peer || !peer_generation ||
+        peer_generation != peer->image_generation || peer->state == task_state::building ||
+        peer->state == task_state::dead || peer->closing || peer->replacement_pending)
+        return process_error_denied;
+
+    ipc_peer_budget_snapshot output{};
+    output.version = ipc_peer_budget_version; output.size = sizeof(output);
+    output.peer_pid = peer->pid; output.image_generation = peer->image_generation;
+    static_assert(sizeof(process_budgets) / sizeof(process_budgets[0]) == ipc_peer_budget_max_domains);
+    if (peer->budget_mask >> ipc_peer_budget_max_domains) return process_error_state;
+    for (u32 i = 0; i < ipc_peer_budget_max_domains; ++i) {
+        if (!(peer->budget_mask & (u64{1} << i))) continue;
+        const u64 id = process_budgets[i].id;
+        if (!id) return process_error_state;
+        // Table slots may be reused; stable IDs, not slot order or the newest
+        // child domain, define the service's complete ancestor charge set.
+        u32 slot = output.domain_count;
+        while (slot && output.domain_ids[slot - 1] > id) {
+            output.domain_ids[slot] = output.domain_ids[slot - 1]; --slot;
+        }
+        if (slot && output.domain_ids[slot - 1] == id) return process_error_state;
+        output.domain_ids[slot] = id; ++output.domain_count;
+    }
+    if (!user_range_ok(address, sizeof(output), true)) return process_error_invalid;
+    copy_to_user(address, &output, sizeof(output));
+    return 0;
 }
 
 void wake_ipc_acceptors(u64 service_pid, i64 result) {
@@ -1665,6 +1727,7 @@ void mark_reap(process_record* task) {
 void destroy_task(process_record* task) {
     if (task == nullptr || task->state == task_state::free || task == current || task->continuation.active() ||
         fork_child_staged(task)) { return; }
+    domain_release(task);
     release_pc_speaker(task);
     revoke_pc_speaker_controller(task);
     quarantine_com1(task);
@@ -1763,6 +1826,7 @@ void wake_process_waiters(u64 parent) {
 void finish_task(process_record* task, process_outcome outcome, i64 code,
                   u64 vector, u64 address, u64 instruction) {
     if (task->state == task_state::dead) { return; }
+    domain_release(task);
     if (task->pid == files_pid) {
         for (const auto& endpoint : endpoints) {
             if (endpoint.used && endpoint.session_response && endpoint.sender_pid == task->pid) {
@@ -2106,6 +2170,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
     drain_scheduler_wakes();
     if (current_thread != nullptr) { commit_user_output(); }
     if (cpu_usage.valid) { cpu_usage.stop(execution_counter()); }
+    domain_expire();
     expire_process_cleanup();
     expire_waiters();
     reap_dead();
@@ -2135,7 +2200,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
         while (next == nullptr) {
             boot_core.idle = true;
             arch::wait_for_interrupt();
-            drain_scheduler_wakes(); expire_process_cleanup(); expire_waiters(); next = pick_ready();
+            drain_scheduler_wakes(); domain_expire(); expire_process_cleanup(); expire_waiters(); next = pick_ready();
         }
         interrupt_frame* next_frame = next->state == thread_state::fresh
             ? make_initial_frame(next) : reinterpret_cast<interrupt_frame*>(next->kernel_rsp);
@@ -3796,6 +3861,33 @@ bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {
     return header.version == ipc_v1_version && header.size == expected && header.reserved == 0;
 }
 
+i64 ipc_v1_query_grant_references(u64 address) {
+    ipc_v1_grant_reference_snapshot request{};
+    if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false))
+        return static_cast<i64>(ipc_v1_error::address);
+    copy_from_user(&request, address, sizeof(request));
+    if (request.header.version != ipc_v1_version) return static_cast<i64>(ipc_v1_error::unsupported);
+    if (!ipc_v1_header_valid(request.header, sizeof(request)) || request.holders || request.mappings || request.reserved)
+        return static_cast<i64>(ipc_v1_error::invalid_argument);
+    if (!current || current->closing) return static_cast<i64>(ipc_v1_error::state);
+    const auto* handle = ipc_v1_grant_handle_for(request.handle, current->pid);
+    if (!handle || handle->object_slot >= ipc_v1_max_grants_system || !ipc_v1_grants[handle->object_slot].used)
+        return static_cast<i64>(ipc_v1_error::invalid_handle);
+
+    ipc_v1_grant_reference_snapshot output{};
+    output.header = request.header; output.handle = request.handle;
+    for (const auto& holder : ipc_v1_grant_handles)
+        if (holder.used && holder.object_slot == handle->object_slot) ++output.holders;
+    for (const auto& mapping : ipc_v1_grant_mappings)
+        if (mapping.used && mapping.grant_slot == handle->object_slot) ++output.mappings;
+    // The existing syscall gate serializes this complete snapshot with grant
+    // delegation, local release, global close and process cleanup. No pin or
+    // foreign VM state is changed or required just to observe these counts.
+    if (!user_range_ok(address, sizeof(output), true)) return static_cast<i64>(ipc_v1_error::address);
+    copy_to_user(address, &output, sizeof(output));
+    return 0;
+}
+
 bool ipc_v1_ranges_overlap(u64 first, u64 first_length, u64 second, u64 second_length) {
     return first_length != 0 && second_length != 0 && first < second + second_length &&
            second < first + first_length;
@@ -4611,6 +4703,10 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             current->ipc_v1_handle_capacity = request.limit;
             result = 0;
         }
+        frame->rax = static_cast<u64>(result); return frame;
+    }
+    if (action == static_cast<u64>(ipc_v1_action::grant_reference_snapshot)) {
+        result = ipc_v1_query_grant_references(address);
         frame->rax = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::delegation_authorize)) {
@@ -5737,6 +5833,8 @@ i64 observe_ipc_v1_resources(u64 address, u64 flags) {
     return 0;
 }
 
+#include "execution_domain.inc"
+
 void* process_syscall(interrupt_frame* frame) {
     if (frame->rax == sys_ipc_v1) {
         if (frame->rdi == static_cast<u64>(ipc_v1_action::resource_snapshot)) {
@@ -5794,7 +5892,7 @@ void* process_syscall(interrupt_frame* frame) {
             if (speaker_action == pio_grant_action::delegate) {
                 if (!current->supervisor) { result = process_error_denied; break; }
                 process_record* target = owned_process(second);
-                if (target == nullptr || target->state != task_state::building ||
+                if (target == nullptr || target->state != task_state::building || domains.target(target->pid) ||
                     target->replacement_pending || target->fork_pending || target->pc_speaker_controller) {
                     result = process_error_denied; break;
                 }
@@ -5830,7 +5928,7 @@ void* process_syscall(interrupt_frame* frame) {
                     result = process_error_denied; break;
                 }
                 process_record* target = owned_process(second);
-                if (target == nullptr || target->state != task_state::building ||
+                if (target == nullptr || target->state != task_state::building || domains.target(target->pid) ||
                     target->replacement_pending || target->fork_pending || target->pc_speaker_io ||
                     target->pc_speaker_controller) {
                     result = process_error_denied; break;
@@ -5872,7 +5970,7 @@ void* process_syscall(interrupt_frame* frame) {
             result = pio_com1_quarantined ? 2 : pio_com1_owner != 0 ? 1 : 0;
         } else if (action == pio_grant_action::grant) {
             process_record* target = owned_process(second);
-            if (target == nullptr || target->state != task_state::building || target->replacement_pending ||
+            if (target == nullptr || target->state != task_state::building || domains.target(target->pid) || target->replacement_pending ||
                 target->fork_pending || target->io_window_length != 0) {
                 result = process_error_denied; break;
             }
@@ -6517,7 +6615,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (second > 1) { break; }
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
-        if (task->state != task_state::building || task->replacement_pending) {
+        if (task->state != task_state::building || task->replacement_pending || domains.target(task->pid)) {
             result = process_error_state; break;
         }
         task->spawn_depth = second != 0 ? 1 : 0;
@@ -6535,7 +6633,7 @@ void* process_syscall(interrupt_frame* frame) {
         }
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_delegation; break; }
-        if (task->state != task_state::building || task->replacement_pending) {
+        if (task->state != task_state::building || task->replacement_pending || domains.target(task->pid)) {
             result = process_error_state; break;
         }
         task->spawn_depth = static_cast<u32>(second);
@@ -6573,7 +6671,7 @@ void* process_syscall(interrupt_frame* frame) {
             result = task->can_create ? 1 : 0;
             break;
         }
-        if (task->state != task_state::building || task->replacement_pending) {
+        if (task->state != task_state::building || task->replacement_pending || domains.target(task->pid)) {
             result = process_error_state; break;
         }
         if (!current->supervisor && !is_parent) {
@@ -6953,6 +7051,7 @@ void* process_syscall(interrupt_frame* frame) {
     case sys_process_start: {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
+        if (auto* binding = domains.target(first); binding && !binding->confirmed) { result=process_error_state; break; }
         // A copied continuation must use fork_commit after authenticated files
         // cloning; the ordinary ELF start API cannot bypass that barrier.
         if (task->state != task_state::building || task->fork_pending || task->replacement_pending) {
@@ -7067,6 +7166,10 @@ void* process_syscall(interrupt_frame* frame) {
     }
     case sys_ipc_endpoint: {
         const auto action = static_cast<ipc_endpoint_action>(first);
+        if (action == ipc_endpoint_action::query_peer_budget) {
+            result = query_ipc_peer_budget(second, third);
+            break;
+        }
         if (action == ipc_endpoint_action::create) {
             process_record* peer = task_by_pid(second == 0 ? current->parent : second);
             if (peer == nullptr || peer == current || peer->state == task_state::building ||
@@ -7355,6 +7458,13 @@ void* dispatch_syscall(interrupt_frame* frame) {
     reap_dead();
     reap_threads();
     const u64 number = frame->rax;
+    if (domains.target(current->pid)) { finish_task(current,process_outcome::killed,-9); return schedule(frame); }
+    domain_expire();
+    if (domains.actor(current->pid) && (number==sys_process_exec_prepare || number==sys_process_exec_commit ||
+        number==sys_process_fork_prepare || number==sys_process_fork_commit || number==sys_thread_prepare || number==sys_thread_profile)) {
+        frame->rax=static_cast<u64>(execution_domain::result::state); return frame;
+    }
+    if (number==sys_execution_domain) { frame->rax=static_cast<u64>(domain_call(frame)); return frame; }
     if(current->pid==display_service_pid &&
        (number==sys_process_create || number==sys_process_exec_prepare || number==sys_process_fork_prepare ||
         number==sys_process_delegate || number==sys_process_grant ||
@@ -7742,7 +7852,8 @@ void* syscall_entry(interrupt_frame* frame) {
     void* returned = dispatch_syscall(frame);
     if (returned == frame && caller->output.failure == memory_result::out_of_memory) {
         i64 error = process_error_resources;
-        if (number == sys_random_bytes) error = random_error_io;
+        if (number == sys_execution_domain) error = static_cast<i64>(execution_domain::result::resources);
+        else if (number == sys_random_bytes) error = random_error_io;
         else if (number == sys_block_read || number == sys_block_info) error = block_error_io;
         else if (number == sys_recv || number == sys_tasklist) error = sys_error_full;
         else if (number >= sys_thread_prepare && number <= sys_thread_profile) error = thread_error_memory;
@@ -7755,6 +7866,8 @@ void* syscall_entry(interrupt_frame* frame) {
     caller->output.reset();
     return returned;
 }
+
+void* execution_domain_entry(interrupt_frame* frame) { return domain_trap(frame); }
 
 void* user_fault(interrupt_frame* frame) {
     const u64 fault_address = frame->vector == 14 ? read_cr2() : 0;

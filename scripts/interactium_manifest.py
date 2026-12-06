@@ -19,6 +19,12 @@ def interactium_manifest_entry():
             'sessions_max': 4, 'windows_per_session_max': 8, 'drawable_surfaces_global_max': 8,
             'surface_width_max': 800, 'surface_height_max': 600,
             'pixel_format': 'ARGB8888_premultiplied', 'transport': 'bounded_copied_tiles',
+            'shared_upload': {'capability': 1, 'operations': [15, 16, 17],
+                              'bytes_per_session': 65536, 'grants_per_session': 1,
+                              'transport_syscall': 88, 'client_mapping_rights': 3,
+                              'snapshot': 'private_copy_before_pixel_validation',
+                              'lifetime': 'connection_scoped_revocable_grant',
+                              'release': 'client_local_release_then_service_revoke'},
             'deadline': 'caller_absolute_monotonic_ns', 'automatic_replay': False,
             'frame_commit': 'private_staging_to_front', 'damage': 'derived_from_accepted_tiles',
             'display_backend': 'exclusive_display_v1', 'guest_qualification': 'separate_matching_run'}

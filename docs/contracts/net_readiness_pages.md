@@ -135,9 +135,17 @@ contention prevents an all-negative result and no ready event is observed.
 Each iteration first scans all supported descriptors without waiting. A known
 ready Files or pipe descriptor, or a positive socket page, is reported promptly
 even if an earlier socket has an unknown page or a pending service reply. Only
-when no positive event is observed does a finite poll wait for fresh socket
-queries. After a query uses the caller deadline, one final nonblocking scan
-observes concurrent descriptor changes before returning a timeout. A positive
+when no positive event is observed does a blocking poll wait for fresh socket
+queries. All queries in that pass share a bounded scan deadline: at most one
+existing 1 ms polling tick, capped by the original caller deadline. A query
+that reaches this slice retains its request identity and transport deadline;
+the next iteration rescans every source without retransmitting the request.
+This lets a pipe become ready or an FD close while a socket service is stalled,
+including during an infinite poll. A consumed slice is followed immediately by
+the next scan, without adding another sleep. This bounds the requested wait
+between scans, not scheduling latency or a real-time guarantee. After a query
+uses the caller deadline, one final nonblocking scan observes concurrent
+descriptor changes before returning a timeout. A positive
 mixed-descriptor result lists the observed ready events; it does not certify
 negative freshness for unreported sockets. An all-negative immediate result
 still requires fresh negative snapshots for every connected socket.

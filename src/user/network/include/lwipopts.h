@@ -13,3 +13,13 @@
 /* Assertion failures take the normal process fault/cleanup path. */
 #undef LWIP_PLATFORM_ASSERT
 #define LWIP_PLATFORM_ASSERT(message) do { (void)(message); __builtin_trap(); } while (0)
+
+/* Native dual-stack service; legacy raw diagnostics keep their IPv4 profile. */
+#undef LWIP_IPV6
+#define LWIP_IPV6 1
+#define LWIP_IPV6_AUTOCONFIG 0
+#define LWIP_IPV6_SEND_ROUTER_SOLICIT 0
+#define LWIP_IPV6_DUP_DETECT_ATTEMPTS 1
+#define LWIP_IPV6_NUM_ADDRESSES 3
+/* The fragment helper holds an eight-byte pointer on x86_64. */
+#define IPV6_FRAG_COPYHEADER 1

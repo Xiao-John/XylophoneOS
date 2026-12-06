@@ -14,7 +14,7 @@
 
 static struct xos_net2_message request;
 static xos_u64 now = 100000000, ready_after, next_handle = 17, last_handle;
-static unsigned int route_for_fd[32], leases, calls[21], closes;
+static unsigned int route_for_fd[32], leases, calls[22], closes;
 static int old_server, malformed, move_fd_on_sleep, no_reply, legacy_kernel;
 static int connect_interleave, corrupt_send, datagram_bytes = -1;
 static unsigned int open_transport;
@@ -165,7 +165,7 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       memcpy (&request, (const void *) second, third);
       if (request.action == xos_net2_readiness_bind && page_mode && !server_bound && held_handle_credits < 8)
         { assert (consent_id); consent_receipt = 991; server_bound = 1; }
-      assert (request.action < 21); ++calls[request.action]; return 0;
+      assert (request.action < 22); ++calls[request.action]; return 0;
     }
   if (number == 5)
     {
@@ -174,7 +174,7 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       struct xos_net2_message *reply = (void *) second;
       *reply = (struct xos_net2_message) { .version = 2, .action = request.action,
         .sequence = request.sequence, .object = request.object };
-      if (request.action == xos_net2_open) { open_transport = request.transport; reply->object = next_handle++; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
+      if (request.action == xos_net2_open || request.action == xos_net2_open_endpoint) { open_transport = request.transport; reply->object = next_handle++; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
       else if (request.action == xos_net2_status)
         { status_handle = request.object; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
       else if (request.action == xos_net2_capabilities)
@@ -182,7 +182,8 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
           if (old_server) reply->result = xos_net2_unsupported;
           else
             {
-              const struct xos_net2_capability_snapshot snapshot = { request.flags ? 2 : 1, page_mode && request.flags ? 15 : 3, 0 };
+              const struct xos_net2_capability_snapshot snapshot = { request.flags == 2 ? 3 : request.flags ? 2 : 1,
+                (page_mode && request.flags ? 15 : 3) | (request.flags == 2 ? 16 : 0), 0 };
               memcpy (reply->data, &snapshot, sizeof (snapshot)); reply->length = sizeof (snapshot);
             }
         }
@@ -475,6 +476,21 @@ int main (void)
   assert (__xos_net2_stream_fd (3, NULL, 0, 0) == 0 && datagram_bytes == -1);
   __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
   assert (calls[xos_net2_close] == 1 && !leases);
+  reset_fixture ();
+  const unsigned char ipv6_peer[16] = { 0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 };
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == -EAFNOSUPPORT);
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  route_for_fd[3] = __xos_net2_alloc_family (AF_INET6, SOCK_DGRAM);
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9000) == -EAFNOSUPPORT);
+  old_server = 1;
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == -EOPNOTSUPP && !calls[xos_net2_open_endpoint]);
+  old_server = 0;
+  assert (__xos_net2_connect_ipv6_fd (3, ipv6_peer, 9000) == 0 && calls[xos_net2_open_endpoint] == 1);
+  struct xos_net2_endpoint endpoint; memcpy (&endpoint, request.data, sizeof (endpoint));
+  assert (request.action == xos_net2_open_endpoint && request.length == sizeof (endpoint) &&
+          endpoint.revision == 1 && endpoint.family == 6 && endpoint.port == 9000 &&
+          !memcmp (endpoint.address, ipv6_peer, sizeof (ipv6_peer)) && !request.address && !request.port);
+  assert (__xos_net2_stream_fd (3, datagram, 1024, 1) == 1024 && open_transport == xos_net2_udp && !leases);
   puts ("PASS actual glibc Net2 bridge: polling, timeout, concurrent connect progress, FD lease and session isolation, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
   return 0;
 }

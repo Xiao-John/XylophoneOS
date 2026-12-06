@@ -18,6 +18,7 @@ struct stack_api {
     i64 (*shutdown_write)(void*, u32) = nullptr;
     i64 (*lease_status)(void*, net2::lease_snapshot&) = nullptr;
     i64 (*shutdown_read)(void*, u32) = nullptr;
+    i64 (*open_endpoint)(void*, u32, net2::protocol, const net2::endpoint&, u64) = nullptr;
 };
 using resolver_completion = void (*)(void*, u64, i64, u32, u64, u64);
 struct resolver_api {

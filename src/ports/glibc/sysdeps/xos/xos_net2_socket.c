@@ -21,7 +21,7 @@ _Static_assert (sizeof (struct xos_net2_delegation_authorize) == 88, "delegation
 
 struct socket_route
 {
-  xos_u32 allocated, type, write_closed, read_closed, ready_valid, connecting, error_taken;
+  xos_u32 allocated, type, family, write_closed, read_closed, ready_valid, connecting, error_taken;
   xos_u64 generation, handle;
   long ready_result;
   struct xos_net2_readiness_snapshot ready;
@@ -210,7 +210,7 @@ network_error (long value)
 static int
 valid_response (const struct xos_net2_message *request, const struct xos_net2_message *reply, long bytes)
 {
-  const int opening = request->action == xos_net2_open;
+  const int opening = request->action == xos_net2_open || request->action == xos_net2_open_endpoint;
   int datagram = 0;
   for (unsigned int i = 0; i < xos_net2_local_sockets; ++i)
     if (routes[i].handle == request->object && routes[i].generation == generation)
@@ -227,7 +227,7 @@ valid_response (const struct xos_net2_message *request, const struct xos_net2_me
           || ((opening || request->action == xos_net2_status) && reply->flags == xos_net2_failed));
   switch (request->action)
     {
-    case xos_net2_open: case xos_net2_status:
+    case xos_net2_open: case xos_net2_open_endpoint: case xos_net2_status:
       return reply->result == 0 && reply->length == 0
         && (reply->flags == xos_net2_connecting || reply->flags == xos_net2_connected
             || reply->flags == (xos_net2_connected | xos_net2_eof));
@@ -243,9 +243,10 @@ valid_response (const struct xos_net2_message *request, const struct xos_net2_me
         struct xos_net2_capability_snapshot snapshot;
         if (reply->result || reply->flags || reply->length != sizeof (snapshot)) return 0;
         memcpy (&snapshot, reply->data, sizeof (snapshot));
+        const int addresses = request->flags == xos_net2_capabilities_addresses;
         const int extended = request->flags == xos_net2_capabilities_extended;
-        return snapshot.revision == (extended ? xos_net2_extension_revision_2 : xos_net2_extension_revision)
-          && !snapshot.reserved && !(snapshot.flags & ~(xos_u32) (extended ? 15 : 3));
+        return snapshot.revision == (addresses ? 3 : extended ? xos_net2_extension_revision_2 : xos_net2_extension_revision)
+          && !snapshot.reserved && !(snapshot.flags & ~(xos_u32) (addresses ? 31 : extended ? 15 : 3));
       }
     case xos_net2_readiness_bind:
       {
@@ -449,18 +450,23 @@ release_route (struct socket_route *route, xos_u64 deadline, int cancelling)
 }
 
 long
-__xos_net2_alloc_type (int type)
+__xos_net2_alloc_family (int family, int type)
 {
+  if (family != AF_INET && family != AF_INET6) return -EAFNOSUPPORT;
   if (type != SOCK_STREAM && type != SOCK_DGRAM) return -EOPNOTSUPP;
   for (unsigned int slot = 0; slot < xos_net2_local_sockets; ++slot)
     {
       xos_u32 unallocated = 0;
       if (__atomic_compare_exchange_n (&routes[slot].allocated, &unallocated, 1, 0,
                                       __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
-        { routes[slot].type = (xos_u32) type; return slot; }
+        { routes[slot].type = (xos_u32) type; routes[slot].family = (xos_u32) family; return slot; }
     }
   return -EMFILE;
 }
+
+long
+__xos_net2_alloc_type (int type)
+{ return __xos_net2_alloc_family (AF_INET, type); }
 
 long
 __xos_net2_alloc (void)
@@ -546,22 +552,40 @@ bind_readiness_page (xos_u64 deadline)
   return 0;
 }
 static long
-connect_route (unsigned int slot, xos_u32 address, unsigned int port, int nonblocking)
+connect_route (unsigned int slot, xos_u32 address, unsigned int port, int nonblocking, const unsigned char *ipv6)
 {
   const xos_u64 deadline = deadline_now ();
   if (!deadline) return -EIO;
   long result = lock_net (deadline);
   if (result) return result;
   struct socket_route *route = &routes[slot];
+  if (route->family != (xos_u32) (ipv6 ? AF_INET6 : AF_INET)) { result = -EAFNOSUPPORT; goto done; }
   if (current_route (route)) { result = route->connecting ? -EALREADY : -EISCONN; goto done; }
   if (route->handle) { result = -ENETDOWN; goto done; }
   result = open_session ();
   if (result) goto done;
+  if (ipv6)
+    {
+      struct xos_net2_message query = { .action = xos_net2_capabilities,
+        .flags = xos_net2_capabilities_addresses }, answer;
+      result = exchange (&query, &answer, deadline);
+      if (result) { if (result == -EINVAL) result = -EOPNOTSUPP; goto done; }
+      struct xos_net2_capability_snapshot capability;
+      memcpy (&capability, answer.data, sizeof (capability));
+      if (!(capability.flags & xos_net2_cap_open_endpoint)) { result = -EOPNOTSUPP; goto done; }
+    }
   result = bind_readiness_page (deadline);
   if (result) goto done;
   struct xos_net2_message reply, request = {
     .action = xos_net2_open, .transport = route->type == SOCK_DGRAM ? xos_net2_udp : xos_net2_tcp,
     .address = address, .port = (__UINT16_TYPE__) port };
+  if (ipv6)
+    {
+      struct xos_net2_endpoint peer = { .revision = 1, .family = 6, .port = (__UINT16_TYPE__) port };
+      memcpy (peer.address, ipv6, sizeof (peer.address));
+      request.action = xos_net2_open_endpoint; request.address = 0; request.port = 0;
+      request.length = sizeof (peer); memcpy (request.data, &peer, sizeof (peer));
+    }
   result = exchange (&request, &reply, deadline);
   if (result == 0)
     {
@@ -642,7 +666,20 @@ __xos_net2_connect_fd (int fd, xos_u32 address, unsigned int port)
   long result = __xos_file_lease_acquire (fd, -1, &lease);
   if (result < 0) return result;
   result = lease.kind == xos_file_kind_socket
-    ? connect_route (lease.handle, address, port, (lease.flags & O_NONBLOCK) != 0) : -ENOTSOCK;
+    ? connect_route (lease.handle, address, port, (lease.flags & O_NONBLOCK) != 0, NULL) : -ENOTSOCK;
+  (void) __xos_file_lease_release (&lease);
+  return result;
+}
+
+long
+__xos_net2_connect_ipv6_fd (int fd, const unsigned char *address, unsigned int port)
+{
+  if (!address) return -EFAULT;
+  struct xos_file_lease lease;
+  long result = __xos_file_lease_acquire (fd, -1, &lease);
+  if (result < 0) return result;
+  result = lease.kind == xos_file_kind_socket
+    ? connect_route (lease.handle, 0, port, (lease.flags & O_NONBLOCK) != 0, address) : -ENOTSOCK;
   (void) __xos_file_lease_release (&lease);
   return result;
 }

@@ -667,3 +667,12 @@ ownership, compatibility and qualification boundary is in
 PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程树和服务预算检查。
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
+
+
+## Net2 socket extension revision 3
+
+F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；
+原 revision 1/2 协商与 64 字节报头保持。24 字节 endpoint 使用 family 4/6、
+网络序地址字节和主机序端口；原生 SDK open 重载与 glibc AF_INET6 connect 共用
+原会话、deadline 和 handle 生命周期。具体配置与范围见
+[双栈契约](contracts/net_service_v2.md#f28-双栈-endpoint-扩展)。

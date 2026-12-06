@@ -346,7 +346,14 @@ private:
         i64 supplied = ipc_v1::pager_supply(token, supply);
         if (supplied == static_cast<i64>(ipc_v1_error::resources)) {
             if (hit != max_pages) __builtin_memcpy(scratch, reinterpret_cast<const void*>(supply), vm_page_size);
-            if (cache.relieve_pressure()) supplied = ipc_v1::pager_supply(token, reinterpret_cast<u64>(scratch));
+            // A cold fault can need both a data page and several page tables.
+            // Reclaim only existing cache pages, keeping the original deadline.
+            for (u32 released = 0; released < max_pages &&
+                supplied == static_cast<i64>(ipc_v1_error::resources); ++released) {
+                if (check_deadline(fault.deadline_ns) || !cache.relieve_pressure() ||
+                    check_deadline(fault.deadline_ns)) break;
+                supplied = ipc_v1::pager_supply(token, reinterpret_cast<u64>(scratch));
+            }
         }
         if (supplied) (void)ipc_v1::pager_fail(token);
         else if (hit == max_pages) cache.add(item.lease, offset, bytes);

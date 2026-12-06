@@ -253,6 +253,19 @@ public:
         for (const auto& item : mappings_) if (item.used && item.mapped && item.owner == pid) return true;
         return false;
     }
+    bool retains_process(u64 pid) const {
+        for (const auto& grant : grants_)
+            if (grant.used && (grant.owner == pid || grant.issuer == pid)) return true;
+        for (const auto& item : mappings_)
+            if (item.used && item.owner == pid) return true;
+        return false;
+    }
+    u32 unmapped_dma_pages(u64 pid) const {
+        u32 pages = 0;
+        for (const auto& item : mappings_) if (item.used && item.dma && item.owner == pid)
+            pages += static_cast<u32>(item.length / 4096) - item.mapped_pages;
+        return pages;
+    }
 
 private:
     struct grant_record {
@@ -263,7 +276,7 @@ private:
     struct mapping_record {
         bool used, mapped, dma;
         u64 token, owner, physical, length;
-        u32 grant, window;
+        u32 grant, window, mapped_pages;
     };
     grant_record grants_[device_max_grants]{};
     mapping_record mappings_[8 * device_mapping_slots]{};
@@ -316,19 +329,21 @@ private:
             if (!io.map(io.context, grant.owner, base + mapped, physical + mapped, write, dma)) break;
         if (mapped != length) {
             bool unmapped = true;
+            u32 remaining = static_cast<u32>(mapped / 4096);
             while (mapped) {
                 mapped -= 4096;
                 if (!io.unmap(io.context, grant.owner, base + mapped, dma)) unmapped = false;
+                else --remaining;
             }
             if (!unmapped) {
                 target = {true, true, dma, 0, grant.owner, physical, length,
-                          static_cast<u32>(&grant - grants_), window};
+                          static_cast<u32>(&grant - grants_), window, remaining};
                 return device_unknown;
             }
             return device_resources;
         }
         target = {true, true, dma, next_token_++, grant.owner, physical, length,
-                  static_cast<u32>(&grant - grants_), window};
+                  static_cast<u32>(&grant - grants_), window, static_cast<u32>(length / 4096)};
         return 0;
     }
     static bool remove_mapping(backend& io, mapping_record& item, bool cancel) {
@@ -336,8 +351,13 @@ private:
         const u64 base = mapping_address(item);
         if (cancel) io.cancel_pins(io.context, item.owner, base, base + item.length);
         bool unmapped = true;
+        u32 remaining = 0;
         for (u64 offset = 0; offset < item.length; offset += 4096)
-            if (!io.unmap(io.context, item.owner, base + offset, item.dma)) unmapped = false;
+            if (!io.unmap(io.context, item.owner, base + offset, item.dma)) { unmapped = false; ++remaining; }
+        // The backend treats an already absent leaf as success. Recompute the
+        // exact CPU charge after every attempt; do not credit retained DMA
+        // backing merely because some or all CPU aliases have disappeared.
+        item.mapped_pages = remaining;
         item.mapped = !unmapped; item.token = 0;
         return unmapped;
     }

@@ -97,6 +97,7 @@ endpoint_record endpoints[max_endpoints];
 process_record* current;
 thread_record* current_thread;
 process_record*& active_process() { return current; }
+thread_record*& active_thread() { return current_thread; }
 bool process_on_cpu(const process_record* process, bool remote_only = false) {
     return !remote_only && current == process;
 }
@@ -109,6 +110,12 @@ constexpr bool process_trace_enabled = false;
 stream_lease input_lease;
 bool budget_allowed = true;
 bool output_allowed = true;
+// The real grant/IOTLB store is tested by dma_isolation_host. Here its retained
+// ownership result is the teardown boundary, including CPU-empty quarantine.
+struct device_retirement_fixture {
+    u64 retained_pid = 0;
+    bool retains_process(u64 pid) const { return retained_pid && retained_pid == pid; }
+} device_store;
 u32 output_copies, output_commits;
 u64 checked_output_size;
 void release_process_metadata(process_record*);
@@ -224,6 +231,25 @@ void run() {
     host_reclaim_ready = true;
     reset();
     std::puts("PASS deferred_TLB_retirement_keeps_process_threads_root_and_page_charges");
+    auto* device_owner = prepare_task("deviceheld"); assert(device_owner);
+    assert(add_user_page(device_owner, user_base, nullptr, 0, 0, {true, false, true}));
+    device_owner->budget_mask = 4;
+    const u64 device_root = device_owner->cr3, device_tid = main_thread(device_owner).tid;
+    const auto device_allocations = allocations.size();
+    device_store.retained_pid = device_owner->pid;
+    select(device_owner);
+    assert(replacement_caller_error() == process_error_busy);
+    assert(device_owner->cr3 == device_root && device_owner->user_pages == 1 && device_owner->budget_mask == 4);
+    device_store.retained_pid = 0; assert(replacement_caller_error() == 0);
+    device_store.retained_pid = device_owner->pid;
+    select(nullptr);
+    destroy_task(device_owner); reap_dead();
+    assert(device_owner->cr3 == device_root && device_owner->user_pages == 1 && device_owner->budget_mask == 4);
+    assert(main_thread(device_owner).tid == device_tid && task_total == 1 && allocations.size() == device_allocations);
+    assert(reap_pending[task_index(device_owner)] && device_owner->closing && device_owner->state == task_state::dead);
+    device_store.retained_pid = 0; // The fixture now reports independently completed device retirement.
+    reset();
+    std::puts("PASS device_retention_blocks_exec_and_reap_without_losing_root_identity_or_budget");
     auto* queried = prepare_task("query"); assert(queried); select(queried);
     resource_limits limits{};
     limits.version = XOS_RESOURCE_LIMITS_VERSION; limits.size = sizeof(limits);

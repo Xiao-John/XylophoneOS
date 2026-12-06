@@ -108,12 +108,18 @@ IRQ 到达：内核按路由屏蔽并记录待处理事件、唤醒 WAIT；ACK �
 
 ## 5. 撤销与终止序（冻结）
 
-REVOKE/CLOSE/exec/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
+REVOKE/CLOSE/exit/故障：① 标记 closing，阻止新提交；② 取消 WAIT，使全部
 token 失效；③ 屏蔽并解绑 IRQ；④ 撤销 CPU 映射并同步 TLB；⑤ **撤销映射不等于 DMA
 停止**——授权者/受控驱动须在相关权利撤去前完成设备协议停止，或经独立审查的总线
 机制禁用 bus mastering 并确认终止；⑥ 仅在有可验证停止与事务排空证据时解除 pin、
 归还页。设备无响应/超时/无法证实停机：设备标记不可用，DMA 页与必要对象
 **quarantine**（禁止重分配与新 owner 复用），在途操作结果 UNKNOWN。
+
+exec_prepare/exec_commit 在任何副作用之前检查设备所有权：仍持有或签发 grant 的
+进程返回既有 `process_error_busy`，须先成功 CLOSE/REVOKE。这也包括 CPU 映射
+已经消失但 DMA/IOTLB 尚未证明退休的 quarantine；不能把旧 root 移给 staging PID
+后留下绑定原 PID 的对象。退出回收遇到保留对象时继续保留 owner/issuer 的进程记录、
+CR3 和预算 domain mask，等待独立退休证明；没有证明时允许永久保留，不假报已回收。
 
 ## 6. ABI 登记
 
@@ -217,9 +223,14 @@ reset，内核不写 NVMe 配置、不识别命令或队列；首次 DMA 激活�
 
 DMA_RELEASE 先遮罩 IRQ、撤销该对象的 CPU 映射，再核对停止证据。成功时归还该对象页，
 设备保持 bus mastering 暂停；以后 DMA_ALLOC 才重新启用。无法确认时级联终止 grant，
-保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、exec、fault 都遵守
+保留全部 DMA 页，返回 UNKNOWN。正常 CLOSE、issuer REVOKE、exit、fault 都遵守
 相同页保留规则。未按设备协议 reset 的 kill/fault **可能 quarantine**，不承诺无条件回收。
 撤销不会把仍能 DMA 的页归还给下一进程，quarantined instance 不允许新 owner 重用。
+
+每个 DMA 对象记录仍存在的 CPU 页数。CPU 撤销成功移除的映射页不再计入
+`user_pages`，但尚未释放的 DMA backing 继续计入同一进程树预算；部分撤销与
+未发布分配回滚也保持这一转移。正常映射不重复收费，全部停止/失效证明成功后才
+归还最后 charge。只检查 `mapped(pid)` 无法证明生命周期已经结束。
 
 显式 `--dma-remapping-required` 构建另外在分配器启动前启用 Intel VT-d
 default-deny，并把受支持根总线 NVMe 的 DMA 对象映射进独立 requester domain。

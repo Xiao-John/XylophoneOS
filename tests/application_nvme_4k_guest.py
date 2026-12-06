@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'scripts')]
@@ -26,12 +27,21 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 2, 4), default=1,
                         help='explicit CPU count for a matching kernel profile; default 1')
+    parser.add_argument('--seed-kib', type=int, choices=(256, 3072), default=256,
+                        help='actual preseeded file size in KiB; default 256')
+    parser.add_argument('--startup-timeout', type=int, default=90,
+                        help='bounded Xshell startup observation in host seconds, 90..600; default 90')
     args = parser.parse_args()
+    if not 90 <= args.startup_timeout <= 600:
+        parser.error('--startup-timeout must be 90..600 host seconds')
     system, output = args.system.resolve(), args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError('use a fresh 4Kn application guest evidence directory')
     report = {'status': 'failed', 'checks': [], 'requested_cpus': args.cpus,
+              'seed_kib': args.seed_kib, 'startup_timeout_seconds': args.startup_timeout,
+              'files_to_xshell_host_seconds': None,
+              'startup_timing': 'host monotonic observation of Files task creation to first xsh> prompt',
               'scope': 'Q35 TCG, required Intel VT-d, NVMe namespace 1 with 4096-byte blocks; whole-device application volume',
               'not_run': ['4Kn_FAT', 'guest_fault_injection', 'power_loss', 'physical_hardware',
                           'multi_cpu_storage_concurrency']}
@@ -62,7 +72,7 @@ def main():
             disk = folder / 'application.img'
             uuid = '4f37c6897adc4ac5bd15ac1f625e4901'
             prepared = create(disk, 0, region['blocks'], uuid, folder / 'host_build')
-            payload = bytes((i * 17 + i // 4093 + 19) % 251 for i in range(256 * 1024))
+            payload = bytes((i * 17 + i // 4093 + 19) % 251 for i in range(args.seed_kib * 1024))
             source = folder / 'prepared.bin'
             source.write_bytes(payload)
             image_tool = [sys.executable, str(ROOT / 'scripts/application_volume_image.py'),
@@ -87,17 +97,27 @@ def main():
             ready = b'[dma] isolation=vtd active=1 default=deny root_bus=0 allocator_started=0'
             if guest.expect_any((ready, b'[boot] result=failed', b'BOOT_ERROR:'), timeout=60) != ready:
                 raise AssertionError('firmware or required VT-d rejected the profile')
+            guest.expect(b'name=files bootstrap=trusted_segments', timeout=60)
+            files_observed = time.monotonic()
             guest.expect(b'xos64> ', timeout=60)
             send_bytes(guest, b'run\r')
-            guest.expect_supervisor(timeout=90)
+            startup_started = time.monotonic()
+            print(f'STARTUP seed_kib={args.seed_kib} timeout_seconds={args.startup_timeout}', flush=True)
+            try:
+                guest.expect_supervisor(timeout=args.startup_timeout)
+            finally:
+                report['startup_host_elapsed_seconds'] = time.monotonic() - startup_started
+            report['files_to_xshell_host_seconds'] = time.monotonic() - files_observed
+            print(f"STARTUP ready files_to_xshell_host_seconds={report['files_to_xshell_host_seconds']:.6f}",
+                  flush=True)
             app('state')
             before = metadata(app('stat large'))
             if before[1] != len(payload):
-                raise AssertionError('native mount did not recover the real 256KiB file')
+                raise AssertionError(f'native mount did not recover the real {args.seed_kib}KiB file')
             tail = app(f'read large {len(payload) - 32} 32')
             if b'hex=' + payload[-32:].hex().encode() not in tail:
                 raise AssertionError('guest native read differs at the end of the paged file')
-            mark('vtd_4kn_native_mount_and_read_real_256kib_file')
+            mark(f'vtd_4kn_native_mount_and_read_real_{args.seed_kib}kib_file')
             patch = b'nvme4k'
             app('write large 4094 ' + patch.decode())
             expected = bytearray(payload)
@@ -135,13 +155,13 @@ def main():
             exported = output / 'large_readback.bin'
             offline('file-get', 'large', 0, len(payload), exported)
             if exported.read_bytes() != expected:
-                raise AssertionError('offline full 256KiB readback differs after guest writes')
+                raise AssertionError(f'offline full {args.seed_kib}KiB readback differs after guest writes')
             sparse_export = output / 'sparse_readback.bin'
             offline('file-get', 'large', far - 2, len(sparse) + 2, sparse_export)
             if sparse_export.read_bytes() != b'\0\0' + sparse:
                 raise AssertionError('offline sparse readback differs')
             report['disk_after_sha256'] = sha(disk)
-            mark('offline_exact_256kib_preservation_and_sparse_readback')
+            mark(f'offline_exact_{args.seed_kib}kib_preservation_and_sparse_readback')
             if verify_system(system) != identity:
                 raise ValueError('source or system changed during the guest run')
             report['status'] = 'passed'

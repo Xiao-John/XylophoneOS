@@ -103,7 +103,7 @@ i64 budget_set(process_record& target, u64 address) {
         !budget_within(request.limits, system_bounds)) return process_error_invalid;
     if (target.budget_domain_id || target.replacement_pending || target.closing ||
         target.continuation.active()) return process_error_state;
-    if (&target != current && (target.parent != current->pid || target.state != task_state::building))
+    if (&target != active_process() && (target.parent != active_process()->pid || target.state != task_state::building))
         return process_error_denied;
     // Self-restriction is allowed before descendants exist. Restricting an
     // existing subtree without accounting its inherited aliases is forbidden.

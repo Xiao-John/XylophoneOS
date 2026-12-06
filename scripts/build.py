@@ -92,6 +92,8 @@ def main():
                         help="select 32..4096 nonanonymous records per process (default 512)")
     parser.add_argument("--virtio-block-instance", type=int, default=0,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
+    parser.add_argument("--nvme-block-instance", type=int, default=0,
+                        help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -166,12 +168,20 @@ def main():
         parser.error("capacity probe size must be 1..128 MiB")
     if not 0 <= args.virtio_block_instance <= 65536:
         parser.error("Virtio block instance must be 0 (ATA) or 1 + a 16-bit PCI BDF")
+    if not 0 <= args.nvme_block_instance <= 65536:
+        parser.error("NVMe block instance must be 0 (disabled) or 1 + a 16-bit PCI BDF")
+    if args.virtio_block_instance and args.nvme_block_instance:
+        parser.error("select only one sealed Files storage backend")
+    storage_instance = args.nvme_block_instance or args.virtio_block_instance
     storage_configuration = {
-        "backend": "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
-        "pci_instance": args.virtio_block_instance,
+        "backend": "nvme_pcie_nvm" if args.nvme_block_instance else
+                   "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
+        "pci_instance": storage_instance,
         "sector_bytes": 512, "max_transfer_sectors": 8,
-        "authority": "initial_files_sealed_device" if args.virtio_block_instance else "legacy_files_block_access",
+        "authority": "initial_files_sealed_device" if storage_instance else "legacy_files_block_access",
     }
+    if args.nvme_block_instance:
+        storage_configuration["namespace_id"] = 1
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -179,6 +189,8 @@ def main():
     if not 1 <= args.gpu_dma_page_limit <= 4096 or not 0 <= args.gpu_poll_limit <= 100000000:
         parser.error("invalid VirtIO-GPU diagnostic budget")
     gpu_config = {"dma_page_limit": args.gpu_dma_page_limit, "poll_limit": args.gpu_poll_limit}
+    if args.output_dir.is_symlink():
+        parser.error("output directory must not be a symlink")
     BUILD = args.output_dir.resolve()
     if args.dynamic_terminal_supervisor and (BUILD == ROOT / "build" or
             any(value for name, value in vars(args).items() if name.endswith('_probe')) or
@@ -205,8 +217,17 @@ def main():
         net_static_profile = load_static_profile(args.net_static_profile) if args.net_static_profile else None
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    if BUILD != ROOT / "build" and ROOT / "build" not in BUILD.parents:
-        raise SystemExit("output directory must be build/ or one of its subdirectories")
+    internal_build = BUILD == ROOT / "build" or ROOT / "build" in BUILD.parents
+    if not internal_build:
+        if BUILD == ROOT or ROOT in BUILD.parents or BUILD in ROOT.parents:
+            parser.error("external output must not contain or overwrite the source tree")
+        marker = BUILD / ".xos-build-directory"
+        expected_marker = str(ROOT.resolve()) + "\n"
+        if BUILD.exists() and any(BUILD.iterdir()) and (
+                not marker.is_file() or marker.read_text() != expected_marker):
+            parser.error("external output must be empty or a marked build of this source tree")
+        if args.clean and not marker.is_file():
+            parser.error("refusing to clean an unmarked external output directory")
     if args.vm1_probe and BUILD == ROOT / "build":
         parser.error("VM1 probe requires an isolated build subdirectory")
     if args.files_uncertain_probe and BUILD == ROOT / "build":
@@ -274,6 +295,8 @@ def main():
     if not nasm:
         raise SystemExit("NASM not found; install it or set NASM=/path/to/nasm")
     BUILD.mkdir(parents=True, exist_ok=True)
+    if not internal_build:
+        (BUILD / ".xos-build-directory").write_text(expected_marker)
     resource_include = BUILD / "resource_include"
     write_resource_profile(resource_include, **resource_options)
     catalog_metadata = {}
@@ -369,7 +392,8 @@ def main():
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
-        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n')
+        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
+        f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n')
     commands = []
 
     def run(command):
@@ -400,6 +424,7 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
+                                 nvme_block_instance=args.nvme_block_instance,
                                  boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog),
                                  **resource_options)
     if terminal_report is not None:
@@ -451,6 +476,10 @@ def main():
          "-Wno-reloc-abs-qword", "-Wno-reloc-rel-dword", "-Werror",
          str(ROOT / "src/kernel/arch/x86_64/interrupts.asm"), "-o", str(interrupts)])
     objects.append(str(interrupts))
+    trampoline = BUILD / "ap_trampoline.o"
+    run([nasm, "-f", "elf64", "-g", "-F", "dwarf", "-Wall", "-Werror",
+         str(ROOT / "src/kernel/arch/x86_64/ap_trampoline.asm"), "-o", str(trampoline)])
+    objects.append(str(trampoline))
     if args.capacity_probe:
         probe = BUILD / "capacity_probe.asm"
         probe.write_text("section .rodata.capacity_probe align=4096\n"

@@ -282,7 +282,10 @@ commit/protect/decommit/unmap 对重叠区间返回 IPC busy。每个映射有�
 同一进程持有对应 grant handle 才能 unmap。manage close 先整体检查所有进程的阻塞 pin，
 若任何映射被 pin 则无副作用地返回 busy；否则同步撤销所有映射、handle 与 backing
 references。exit/fault/成功 exec 撤销该 holder 的 map 与 handle；最后一个 handle 撤销时
-销毁对象。单核 syscall gate 串行化 map/revoke 和页表变更，活动映射引用使 backing 页
+销毁对象。内核 entry gate 串行化 map/revoke 和页表变更；SMP 撤销先取得整组叶项的
+TLB ACK，再释放映射引用。任一 ACK 失败则在保留的页表中恢复整组映射并返回 resources，
+handle、VMA、backing 引用和配额保持。未发布 map 的回滚失败则保留内部 cleanup 记录，
+由有界重试或 holder teardown 回收；完整失败边界见 [grant release](ipc_grant_release.md)。活动映射引用使 backing 页
 在映射销毁前保持存活。owner 已在 PR #112 完成真实 guest 验证（委派、跨进程共享、映射/关闭
 竞态、资源回收与失败路径，runs=3 资源守恒）；该记录不覆盖本轮组合版本。本轮采用
 其公开 ABI，启用可调用的 `bulk_grant_v1`，并把本轮 guest 标为 not_run。没有另设

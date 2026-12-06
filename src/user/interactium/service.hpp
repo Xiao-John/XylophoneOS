@@ -9,9 +9,17 @@ namespace xos::interactium {
 // Pixel storage is a separate first-version rendering budget from the window
 // quota: only this many windows hold drawable surfaces at once.
 inline constexpr u32 surface_capacity = max_windows_per_session;
+inline constexpr u32 reserved_surfaces_per_session = 1;
+inline constexpr u32 single_session_surface_limit =
+    surface_capacity - (max_sessions - 1) * reserved_surfaces_per_session;
+static_assert(surface_capacity >= max_sessions * reserved_surfaces_per_session);
 inline constexpr u32 surface_stride = 800;
 inline constexpr u32 surface_pixels = surface_stride * 600;
 inline constexpr u32 pressed_key_capacity = 16;
+// Sessions may borrow idle queue space. Under pressure each admitted session
+// can retain this many entries without another session evicting them.
+inline constexpr u32 input_session_reservation = display_event_capacity / max_sessions;
+static_assert(input_session_reservation != 0);
 
 struct surface_buffer {
     window_id id{};
@@ -43,7 +51,12 @@ class service {
     window_manager manager_{};
     compositor compositor_;
     surface_buffer* surfaces_ = nullptr;
-    struct queued_input { window_id target{}; input_payload payload{}; bool ready = false; };
+    struct queued_input {
+        window_id target{};
+        input_payload payload{};
+        u64 owner = 0;
+        bool ready = false;
+    };
     queued_input inputs_[display_event_capacity]{};
     u32 input_head_ = 0;
     u32 input_count_ = 0;
@@ -73,7 +86,8 @@ class service {
     u32 window_slot(window_id id) const;
     u64 assign_sequence(window_id target, u64 preferred);
     void record_loss(window_id target, u32 count);
-    void evict_oldest();
+    queued_input remove_input(u32 offset);
+    bool evict_input(u64 owner);
     bool put_input(window_id target, const input_payload& payload);
     bool enqueue_event(window_id target, const display_event& source);
     input_payload make_resync(u32 lost, window_id target);

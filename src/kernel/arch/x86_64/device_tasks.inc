@@ -76,18 +76,18 @@ void cancel_granted_memory_pins(void*, u64 pid, u64 begin, u64 end) {
 }
 
 bool device_grant_authorized(void*, u64 issuer, u64 target) {
-    if (!current || issuer != current->pid || !current->supervisor || current->closing) return false;
+    if (!active_process() || issuer != active_process()->pid || !active_process()->supervisor || active_process()->closing) return false;
     const auto* child = owned_process(target);
     return child && child->state == task_state::building && !child->closing && !child->replacement_pending;
 }
 bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
-    return current && files_pid && current->pid == files_pid && issuer == files_pid && target == files_pid &&
-        current->block_access && !current->supervisor && !current->closing && !current->replacement_pending;
+    return active_process() && files_pid && active_process()->pid == files_pid && issuer == files_pid && target == files_pid &&
+        active_process()->block_access && !active_process()->supervisor && !active_process()->closing && !active_process()->replacement_pending;
 }
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
 i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_bootstrap_inspect(instance, rights, out);
 }
@@ -136,8 +136,8 @@ device_grants::backend device_backend{nullptr, device_grant_authorized, device_i
 void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend, pid); }
 
 i64 device_bootstrap_claim(device_output& out) {
-    if (!current || !device_bootstrap_authorized(nullptr, current->pid, current->pid)) return device_denied;
-#if XOS_BLOCK_VIRTIO_INSTANCE
+    if (!active_process() || !device_bootstrap_authorized(nullptr, active_process()->pid, active_process()->pid)) return device_denied;
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
     // This configuration comes from the system build, never from the request,
     // executable name, environment, or an untrusted self-reported role.
     auto bootstrap_backend = device_backend;
@@ -145,7 +145,12 @@ i64 device_bootstrap_claim(device_output& out) {
     // store.grant checks the sealed caller and existing owner before inspect
     // may pause firmware DMA. Repeated claims cannot reset an active grant.
     bootstrap_backend.inspect = device_bootstrap_inspect_backend;
-    const device_grant_input grant{files_pid, XOS_BLOCK_VIRTIO_INSTANCE,
+#if XOS_BLOCK_NVME_INSTANCE
+    constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;
+#else
+    constexpr u64 instance = XOS_BLOCK_VIRTIO_INSTANCE;
+#endif
+    const device_grant_input grant{files_pid, instance,
         device_right_query | device_right_mmio | device_right_dma, 0};
     return device_store.grant(bootstrap_backend, files_pid, grant, out);
 #else
@@ -196,7 +201,7 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     if ((request.operation == device_operation::irq_wait || request.operation == device_operation::irq_ack) &&
         input.irq.reserved) return device_invalid;
     if (output && (!user_range_ok(request.output_address, sizeof(device_output), true) ||
-        !current_thread->ipc_v1_pins[0].set(request.output_address, sizeof(device_output)))) return device_fault;
+        !active_thread()->ipc_v1_pins[0].set(request.output_address, sizeof(device_output)))) return device_fault;
     return 0;
 }
 
@@ -206,7 +211,7 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     device_output out{};
     i64 result = read_device_request(frame, request, input);
     if (result) { frame->rax = static_cast<u64>(result); return frame; }
-    const u64 pid = current->pid, token = request.object_token;
+    const u64 pid = active_process()->pid, token = request.object_token;
     switch (request.operation) {
     case device_operation::grant: result = device_store.grant(device_backend, pid, input.grant, out); break;
     case device_operation::bootstrap_claim: result = device_bootstrap_claim(out); break;
@@ -221,12 +226,12 @@ void* device_authorize_syscall(interrupt_frame* frame) {
         if (result == device_busy) {
             if (!request.deadline_ns || thread_deadline_reached(clock::monotonic_ns(), request.deadline_ns)) result = device_timeout;
             else {
-                current_thread->device_result = {};
-                current_thread->device_event_token = token;
-                current_thread->wait_buffer = request.output_address;
-                current_thread->deadline_ns = request.deadline_ns;
-                current_thread->wait_kind = thread_wait_kind::device_irq;
-                current_thread->state = thread_state::blocked;
+                active_thread()->device_result = {};
+                active_thread()->device_event_token = token;
+                active_thread()->wait_buffer = request.output_address;
+                active_thread()->deadline_ns = request.deadline_ns;
+                active_thread()->wait_kind = thread_wait_kind::device_irq;
+                arm_thread_wait(*active_thread());
                 return schedule(frame);
             }
         }
@@ -236,9 +241,9 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     case device_operation::close: result = device_store.close(device_backend, pid, token, false); break;
     }
     if (request.output_length) {
-        if (!current_thread->ipc_v1_pins[0].active()) result = device_fault;
+        if (!active_thread()->ipc_v1_pins[0].active()) result = device_fault;
         else { if (result) out = {}; copy_to_user(request.output_address, &out, sizeof(out)); }
-        current_thread->ipc_v1_pins[0].clear();
+        active_thread()->ipc_v1_pins[0].clear();
     }
     frame->rax = static_cast<u64>(result); return frame;
 }

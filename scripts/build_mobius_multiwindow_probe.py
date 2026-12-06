@@ -14,6 +14,8 @@ HEADERS = ('src/shared/include/xos/interactium_abi.hpp',
            'src/shared/include/xos/interactium_control_abi.hpp',
            'src/user/include/xos/interactium_client.hpp', 'src/user/include/xos/interactium_control.hpp',
            'src/user/include/xos/channel_io.hpp', 'src/user/include/xos/sdk.hpp',
+           'src/user/include/xos/ipc_v1.hpp', 'src/shared/include/xos/ipc_v1_abi.hpp',
+           'src/shared/include/xos/vm_abi.hpp',
            'src/shared/include/xos/process_abi.hpp', 'src/shared/include/xos/thread_abi.hpp')
 INPUTS = ('tests/fixtures/mobius_multiwindow.cpp', 'scripts/build_mobius_multiwindow_probe.py', *HEADERS)
 
@@ -28,7 +30,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     sdk, out = args.sdk.resolve(strict=True), args.output.resolve()
-    out.relative_to(ROOT / 'build'); out.mkdir(parents=True, exist_ok=False)
+    if out == ROOT or (ROOT in out.parents and ROOT / 'build' not in out.parents):
+        raise ValueError('output must be outside the source tree or below its build directory')
+    out.mkdir(parents=True, exist_ok=False)
     sources = {name: sha(ROOT / name) for name in INPUTS}
     for name in HEADERS:
         if sha(sdk / 'include/xos' / Path(name).name) != sources[name]:

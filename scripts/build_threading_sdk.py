@@ -206,6 +206,7 @@ def main():
                         if p.name not in ('pthread_single.cpp', 'posix_clock.cpp')),
                ROOT / 'src/user/sdk/file_client.cpp', ROOT / 'src/user/sdk/text.cpp',
                ROOT / 'src/user/sdk/terminal_client.cpp', ROOT / 'src/user/sdk/launch_control.cpp',
+               ROOT / 'src/user/sdk/mixed_wait.cpp',
                *sorted((ROOT / 'src/user/observation').glob('*.cpp')),
                ROOT / 'src/user/arch/x86_64/syscall.cpp', ROOT / 'src/user/arch/x86_64/tls.cpp',
                ROOT / 'src/shared/runtime/memory.cpp',

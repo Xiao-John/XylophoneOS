@@ -281,6 +281,7 @@ err_t lwip_stack::on_receive(void* context, tcp_pcb* pcb, pbuf* packet, err_t er
 void lwip_stack::on_datagram(void* context, udp_pcb*, pbuf* packet, const ip_addr_t*, u16_t) {
     auto& item = *static_cast<connection*>(context);
     if (!packet) return;
+    if (item.read_closed) { pbuf_free(packet); return; }
     if (item.count == udp_queue_limit || packet->tot_len > payload_bytes) {
         if (active_stack && active_stack->dropped_ != ~u32{0}) ++active_stack->dropped_;
     } else {
@@ -362,6 +363,7 @@ i64 lwip_stack::receive(u32 slot, u8* data, u32 capacity, u32& length, u32& flag
 #endif
     auto& item = connections_[slot]; length = flags = 0;
     if (!capacity || capacity > payload_bytes || !data) return invalid;
+    if (item.read_closed) { flags = eof; return 0; }
     if (item.udp) {
         if (!item.count) return would_block;
         const u16 count = item.datagram_lengths[item.head];
@@ -388,16 +390,18 @@ i64 lwip_stack::readiness(u32 slot, readiness_snapshot& snapshot) {
     if (!gate_open_) return closed;
 #endif
     auto& item = connections_[slot];
-    if (item.udp) return unsupported;
     readiness_snapshot current{};
     current.error = item.error;
-    current.readable_bytes = item.count;
+    current.readable_bytes = item.udp ? (item.count ? item.datagram_lengths[item.head] : 0) : item.count;
     if (item.count || item.read_closed || (item.ended && !item.error)) current.events |= ready_read;
     if ((item.ended || item.read_closed) && !item.error) current.events |= ready_eof;
     if (item.read_closed) current.events |= ready_read_closed;
     if (item.error) current.events |= ready_error;
     if (item.write_closed) current.events |= ready_write_closed;
     if (item.tcp && !item.established) current.events |= ready_connecting;
+    if (item.udp && !item.write_closed && !item.error) {
+        current.events |= ready_write; current.writable_bytes = payload_bytes;
+    }
     if (item.tcp && item.established && !item.write_closed && !item.error &&
         tcp_sndqueuelen(item.tcp) < TCP_SND_QUEUELEN) {
         current.writable_bytes = tcp_sndbuf(item.tcp);
@@ -418,8 +422,8 @@ i64 lwip_stack::shutdown_read(u32 slot) {
     if (!gate_open_) return closed;
 #endif
     auto& item = connections_[slot];
-    if (item.udp) return unsupported;
     if (item.error) return item.error;
+    if (item.udp) { item.head = item.count = 0; item.read_closed = true; return 0; }
     if (item.read_closed) return 0;
     if (!item.established) return item.tcp ? would_block : closed;
     if (!item.tcp && !item.ended) return closed;
@@ -436,8 +440,8 @@ i64 lwip_stack::shutdown_write(u32 slot) {
     if (!gate_open_) return closed;
 #endif
     auto& item = connections_[slot];
-    if (item.udp) return unsupported;
     if (item.error) return item.error;
+    if (item.udp) { item.write_closed = true; return 0; }
     if (item.write_closed) return 0;
     if (!item.tcp) return closed;
     if (!item.established) return would_block;

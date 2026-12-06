@@ -21,7 +21,7 @@ _Static_assert (sizeof (struct xos_net2_delegation_authorize) == 88, "delegation
 
 struct socket_route
 {
-  xos_u32 allocated, write_closed, read_closed, ready_valid, connecting, error_taken;
+  xos_u32 allocated, type, write_closed, read_closed, ready_valid, connecting, error_taken;
   xos_u64 generation, handle;
   long ready_result;
   struct xos_net2_readiness_snapshot ready;
@@ -211,6 +211,10 @@ static int
 valid_response (const struct xos_net2_message *request, const struct xos_net2_message *reply, long bytes)
 {
   const int opening = request->action == xos_net2_open;
+  int datagram = 0;
+  for (unsigned int i = 0; i < xos_net2_local_sockets; ++i)
+    if (routes[i].handle == request->object && routes[i].generation == generation)
+      { datagram = routes[i].type == SOCK_DGRAM; break; }
   if (bytes < xos_net2_header_bytes || reply->version != xos_net2_version
       || reply->action != request->action || reply->sequence != request->sequence
       || reply->deadline || reply->reserved || reply->address || reply->port || reply->transport
@@ -228,11 +232,12 @@ valid_response (const struct xos_net2_message *request, const struct xos_net2_me
         && (reply->flags == xos_net2_connecting || reply->flags == xos_net2_connected
             || reply->flags == (xos_net2_connected | xos_net2_eof));
     case xos_net2_send:
-      return reply->length == 0 && reply->flags == 0 && reply->result > 0
-        && (xos_u64) reply->result <= request->length;
+      return reply->length == 0 && reply->flags == 0
+        && (datagram ? reply->result == request->length : reply->result > 0
+            && (xos_u64) reply->result <= request->length);
     case xos_net2_receive:
       return reply->result == 0 && reply->length <= request->flags
-        && !(reply->flags & ~(xos_u32) xos_net2_eof) && (reply->length != 0 || reply->flags == xos_net2_eof);
+        && !(reply->flags & ~(xos_u32) xos_net2_eof) && (datagram || reply->length != 0 || reply->flags == xos_net2_eof);
     case xos_net2_capabilities:
       {
         struct xos_net2_capability_snapshot snapshot;
@@ -444,17 +449,22 @@ release_route (struct socket_route *route, xos_u64 deadline, int cancelling)
 }
 
 long
-__xos_net2_alloc (void)
+__xos_net2_alloc_type (int type)
 {
+  if (type != SOCK_STREAM && type != SOCK_DGRAM) return -EOPNOTSUPP;
   for (unsigned int slot = 0; slot < xos_net2_local_sockets; ++slot)
     {
       xos_u32 unallocated = 0;
       if (__atomic_compare_exchange_n (&routes[slot].allocated, &unallocated, 1, 0,
                                       __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
-        return slot;
+        { routes[slot].type = (xos_u32) type; return slot; }
     }
   return -EMFILE;
 }
+
+long
+__xos_net2_alloc (void)
+{ return __xos_net2_alloc_type (SOCK_STREAM); }
 
 void
 __xos_net2_retire (unsigned int slot)
@@ -550,7 +560,8 @@ connect_route (unsigned int slot, xos_u32 address, unsigned int port, int nonblo
   result = bind_readiness_page (deadline);
   if (result) goto done;
   struct xos_net2_message reply, request = {
-    .action = xos_net2_open, .transport = xos_net2_tcp, .address = address, .port = (__UINT16_TYPE__) port };
+    .action = xos_net2_open, .transport = route->type == SOCK_DGRAM ? xos_net2_udp : xos_net2_tcp,
+    .address = address, .port = (__UINT16_TYPE__) port };
   result = exchange (&request, &reply, deadline);
   if (result == 0)
     {
@@ -602,15 +613,20 @@ __xos_net2_stream (unsigned int slot, void *buffer, size_t size, int writing, in
       if (!current_route (route)) result = route->handle ? -ENETDOWN : -ENOTCONN;
       else if (writing && route->write_closed) result = -EPIPE;
       else if (!writing && route->read_closed) result = 0;
-      else if (count)
+      else if (writing && route->type == SOCK_DGRAM && size > xos_net2_payload_bytes) result = -EMSGSIZE;
+      else if (count || route->type == SOCK_DGRAM)
         {
           struct xos_net2_message reply, request = {
             .action = writing ? xos_net2_send : xos_net2_receive, .object = route->handle };
           if (writing) { request.length = count; memcpy (request.data, buffer, count); }
-          else request.flags = count;
+          else request.flags = route->type == SOCK_DGRAM ? xos_net2_payload_bytes : count;
           result = exchange (&request, &reply, deadline);
           if (result == 0 && !writing)
-            { memcpy (buffer, reply.data, reply.length); result = reply.length; }
+            {
+              const size_t copied = reply.length < size ? reply.length : size;
+              if (copied) memcpy (buffer, reply.data, copied);
+              result = (long) copied;
+            }
         }
       unlock_net ();
       if (result != -EAGAIN || nonblocking) return result;

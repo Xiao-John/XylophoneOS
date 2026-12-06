@@ -6,7 +6,7 @@
 enum
 {
   xos_net2_version = 2, xos_net2_header_bytes = 64, xos_net2_payload_bytes = 1024,
-  xos_net2_tcp = 1, xos_net2_open = 2, xos_net2_status = 3, xos_net2_send = 4,
+  xos_net2_tcp = 1, xos_net2_udp = 2, xos_net2_open = 2, xos_net2_status = 3, xos_net2_send = 4,
   xos_net2_receive = 5, xos_net2_close = 6, xos_net2_cancel = 7,
   xos_net2_capabilities = 15, xos_net2_readiness = 16, xos_net2_shutdown_write = 17,
   xos_net2_readiness_bind = 19, xos_net2_shutdown_read = 20,

@@ -11,6 +11,7 @@
 #include "../../core/stream_lease.hpp"
 #include "../../core/vm_pin.hpp"
 #include "../../core/user_copyout.hpp"
+#include "../../core/local_vm_update.hpp"
 #include "../../core/cpu_accounting.hpp"
 #include "../../core/scheduler_core.hpp"
 #include "cpu_time.hpp"
@@ -175,6 +176,7 @@ struct process_record {
     // temporary kernel stack, but no completion, file session, or pipe routes.
     bool replacement_pending;
     vm_continuation continuation;
+    local_vm_update vm_update;
     vm2_release_transaction vm_release;
     process_outcome deferred_outcome;
     i64 deferred_code;
@@ -439,8 +441,12 @@ u64 next_vm_continuation_generation = 1;
 [[maybe_unused]] bool begin_vm_continuation(process_record& owner, thread_record& thread,
                                              void* context, vm_step_function step) {
     if (thread.process != &owner || thread.state != thread_state::running || owner.closing ||
-        !next_vm_continuation_generation ||
-        !owner.continuation.begin(thread.tid, next_vm_continuation_generation, context, step)) return false;
+        !next_vm_continuation_generation || owner.continuation.active()) return false;
+    if (begin_local_vm_update(owner.cr3, owner.vm_update) != memory_result::none) return false;
+    if (!owner.continuation.begin(thread.tid, next_vm_continuation_generation, context, step)) {
+        if (!end_local_vm_update(owner.vm_update)) halt();
+        return false;
+    }
     ++next_vm_continuation_generation;
     return true;
 }
@@ -1694,7 +1700,7 @@ void mark_reap(process_record* task) {
 
 // Runs on another process's stack. Each user mapping releases its own reference.
 void destroy_task(process_record* task) {
-    if (task == nullptr || task->state == task_state::free || process_on_cpu(task) || task->remote_exit_pending || task->continuation.active() ||
+    if (task == nullptr || task->state == task_state::free || process_on_cpu(task) || task->remote_exit_pending || task->continuation.active() || task->vm_update.root ||
         fork_child_staged(task)) { return; }
     if (task->cr3 != 0) {
         const u64 now = clock::monotonic_ns();
@@ -2257,6 +2263,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
             } else if (step_result == vm_step::finished) {
                 const bool cancelled = continuation.cancelled;
                 if (continuation.phase == vm_phase::rolling_back && !cancelled) result=continuation.failure;
+                if (!end_local_vm_update(next->process->vm_update)) halt();
                 continuation.clear();
                 if (cancelled) {
                     auto* owner = next->process;
@@ -2363,6 +2370,8 @@ i64 set_heap_break(u64 requested) {
     const u64 old_break = active_process()->heap_break;
     const u64 old_end = page_align_up(old_break);
     const u64 new_end = page_align_up(requested);
+    local_vm_scope update(active_process()->cr3);
+    if (!update.ready()) return process_error_resources;
     if (new_end > old_end) {
         const u64 add_pages = (new_end - old_end) / page_size;
         const u32 charged_pages = active_process()->user_pages + active_process()->budget_reserved_pages;
@@ -2722,7 +2731,7 @@ vm_step vm2_release_step(void* opaque, vm_phase phase, u32 budget, i64& result) 
     return vm_step::finished;
 }
 
-void release_thread_range(thread_record& thread, u64 begin, u64 end) {
+bool release_thread_range(thread_record& thread, u64 begin, u64 end) {
     if (begin < end) {
         auto& areas = process_areas(thread.process);
         const auto owner = areas.find(begin);
@@ -2730,16 +2739,18 @@ void release_thread_range(thread_record& thread, u64 begin, u64 end) {
     }
     for (u64 address = begin; address < end; address += page_size) {
         u64 physical = 0;
-        if (unmap_page_in(thread.process->cr3, address, &physical) == memory_result::none) {
+        const auto removed = unmap_page_in(thread.process->cr3, address, &physical);
+        if (removed == memory_result::none) {
             (void)release_user_page(physical);
             decommit_area_page(thread.process, address);
             if (thread.process->user_pages != 0) { --thread.process->user_pages; }
-        }
+        } else if (removed != memory_result::not_mapped) return false;
         // A completed worker owns no future use of these leaf tables. Keep
         // populated siblings, but return empty user tables just as VM/device
         // teardown does; the high arena otherwise retains two PTs per slot.
         vm_prune_empty_page_tables_in(thread.process->cr3, address);
     }
+    return true;
 }
 
 void deliver_scheduler_wake(thread_record& thread, i64 result) {
@@ -2802,12 +2813,18 @@ void ready_with(thread_record& thread, i64 result) {
 void reap_threads() {
     for (auto& thread : threads) {
         if (thread.state != thread_state::dead || thread.process == nullptr ||
-            thread.process->state == task_state::dead || thread_on_cpu(&thread)) { continue; }
+            thread.process->state == task_state::dead || thread.process->continuation.active() || thread_on_cpu(&thread)) { continue; }
+        if (thread.process->scheduler_cpu != current_cpu_id()) {
+            (void)request_reschedule(thread.process->scheduler_cpu);
+            continue;
+        }
+        local_vm_scope update(thread.process->cr3);
+        if (!update.ready()) continue; // Keep stacks, VMA ownership and result until admission succeeds.
         if (!thread.reaped) {
             if (pinned_range(thread.process, thread.stack_bottom, thread.stack_top) ||
                 pinned_range(thread.process, thread.tls_begin, thread.tls_end)) { continue; }
-            release_thread_range(thread, thread.stack_bottom, thread.stack_top);
-            release_thread_range(thread, thread.tls_begin, thread.tls_end);
+            if (!release_thread_range(thread, thread.stack_bottom, thread.stack_top) ||
+                !release_thread_range(thread, thread.tls_begin, thread.tls_end)) continue;
             release_thread_areas(thread);
             if (thread.kernel_stack_top != 0) {
                 (void)release_page(physical_address(reinterpret_cast<void*>(thread.kernel_stack_top - kernel_stack_bytes)));
@@ -3018,6 +3035,8 @@ void* thread_syscall(interrupt_frame* frame) {
             !budget_admit(*active_process(), {0, 0, 1, 0, 0, 0})) {
             result = process_error_resources; break;
         }
+        local_vm_scope update(active_process()->cr3);
+        if (!update.ready()) { result = thread_error_memory; break; }
         thread_record* target = free_thread(active_process());
         if (!target) { result = process_error_resources; break; }
         *target = thread_record{}; target->process = active_process(); target->tid = next_tid++;
@@ -3044,8 +3063,11 @@ void* thread_syscall(interrupt_frame* frame) {
             success = add_user_page(active_process(), address, nullptr, 0, 0, {true, false, true}, vma::kind::stack, target->tid);
         }
         if (!success) {
-            release_thread_range(*target, target->stack_bottom, target->stack_top);
-            release_thread_range(*target, target->tls_begin, target->tls_end);
+            target->state = thread_state::dead; target->detached = true;
+            if (!release_thread_range(*target, target->stack_bottom, target->stack_top) ||
+                !release_thread_range(*target, target->tls_begin, target->tls_end)) {
+                result = thread_error_memory; break;
+            }
             if (kernel_stack != 0) { (void)release_page(kernel_stack); }
             release_thread_areas(*target);
             *target = thread_record{}; result = thread_error_memory; break;
@@ -3084,6 +3106,8 @@ void* thread_syscall(interrupt_frame* frame) {
         if (target->state != thread_state::reserved) { result = process_error_state; break; }
         if (pinned_range(active_process(), target->stack_bottom, target->stack_top) ||
             pinned_range(active_process(), target->tls_begin, target->tls_end)) { result = thread_error_busy; break; }
+        local_vm_scope update(active_process()->cr3);
+        if (!update.ready()) { result = thread_error_memory; break; }
         target->state = thread_state::dead; target->detached = true;
         reap_threads(); result = 0; break;
     }
@@ -3370,6 +3394,7 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
     }
     const i64 pid=static_cast<i64>(child->pid);
     if (tx.cow) { tx.prepared_pid=pid; return pid; }
+    if (!end_local_vm_update(child->vm_update)) halt();
     tx.child=nullptr;tx.owner=nullptr;return pid;
 }
 vm_step fork_copy_step(void* opaque,vm_phase phase,u32 budget,i64& result) {
@@ -3412,6 +3437,7 @@ vm_step fork_copy_step(void* opaque,vm_phase phase,u32 budget,i64& result) {
             halt();
         if (tx.publish_cursor!=(u64{1}<<47)) return vm_step::again;
         result=tx.prepared_pid;
+        if (!end_local_vm_update(child->vm_update)) halt();
         tx.child=nullptr; tx.owner=nullptr;
         return vm_step::finished;
     }
@@ -3424,6 +3450,7 @@ vm_step fork_copy_step(void* opaque,vm_phase phase,u32 budget,i64& result) {
         if(tx.release_cursor!=(u64{1}<<47))return vm_step::again;
         if(tx.released!=child->user_pages)halt();
         child->user_pages=0;child->budget_reserved_pages=0;
+        if (!end_local_vm_update(child->vm_update)) halt();
         tx.child=nullptr;tx.owner=nullptr;destroy_task(child);
         result=0;return vm_step::finished;
     }
@@ -3477,8 +3504,12 @@ i64 prepare_fork(interrupt_frame* frame) {
     vm2_failures[slot_index(tasks, active_process())].fork=-1;
 #endif
     fpu_save(active_thread()->fpu_state);
+    if (begin_local_vm_update(child->cr3, child->vm_update) != memory_result::none) {
+        tx.owner=nullptr;tx.child=nullptr;destroy_task(child);return process_error_resources;
+    }
     if(!begin_vm_continuation(*active_process(),*active_thread(),&tx,fork_copy_step)) {
-        tx.owner=nullptr;tx.child=nullptr;destroy_task(child);return process_error_state;
+        if (!end_local_vm_update(child->vm_update)) halt();
+        tx.owner=nullptr;tx.child=nullptr;destroy_task(child);return process_error_resources;
     }
     return fork_async_result;
 }
@@ -7698,7 +7729,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (pinned_range(active_process(), area.begin, area.end)) { result = vm_error_busy; break; }
             active_process()->vm_release = {area.begin, area.end, area.begin, request.operation, 0, false, area.owner};
             if (!begin_vm_continuation(*active_process(), *active_thread(), active_process(), unmap_pager_step)) {
-                result = vm_error_closing; break;
+                result = vm_error_resources; break;
             }
             frame->rax = 0; return schedule(frame);
         }
@@ -7817,7 +7848,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             state.process_ticks=&active_process()->ticks; state.initial_ticks=active_process()->ticks;
             state.prepare_reported=false; state.publish_reported=false; state.rollback_reported=false;
             if (!begin_vm_continuation(*active_process(), *active_thread(), &state, vm2_probe_step)) {
-                result=process_error_state; break;
+                result=process_error_resources; break;
             }
             frame->rax=0; return schedule(frame);
         }
@@ -7861,7 +7892,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
                     break;
                 }
                 if (!begin_vm_continuation(*active_process(), *active_thread(), active_process(), vm2_release_step)) {
-                    result = anonymous_vm::closing;
+                    result = anonymous_vm::resources;
                     break;
                 }
                 frame->rax = 0;
@@ -7878,7 +7909,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             tx.fail_page=vm2_failures[slot].page; tx.fail_table=vm2_failures[slot].table;
             tx.trace=vm2_failures[slot].trace; tx.staging_reported=false; tx.publish_reported=false;
             vm2_failures[slot]=vm2_failure_injection{};
-            if (!begin_vm_continuation(*active_process(),*active_thread(),&tx,vm2_page_step)) { result=anonymous_vm::closing; break; }
+            if (!begin_vm_continuation(*active_process(),*active_thread(),&tx,vm2_page_step)) { result=anonymous_vm::resources; break; }
             frame->rax=0; return schedule(frame);
         }
         result = vm1_probe_regions[slot_index(tasks, active_process())].apply(request, active_process()->closing);

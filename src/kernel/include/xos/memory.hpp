@@ -78,6 +78,12 @@ memory_result query_logical_write_in(u64 address_space, u64 virtual_address, boo
 // The mapping token is architecture-private. Inspect/stage do not publish;
 // all tokens must still match before the first publication in a write set.
 struct user_write_page { u64 address, mapping, replacement; };
+// Internal identity-bound ownership for a batch prepared before side effects.
+// Admission fails if another CPU may execute the root. A live lease prevents
+// foreign CPU entry/mutation until the owner has published or rolled back.
+struct local_vm_update { u64 root = 0, identity = 0, generation = 0; u32 cpu = 0; };
+memory_result begin_local_vm_update(u64 space, local_vm_update& update);
+bool end_local_vm_update(local_vm_update& update);
 memory_result inspect_user_write_in(u64 space, u64 address, user_write_page& page);
 memory_result stage_user_write(user_write_page& page);
 bool user_write_unchanged_in(u64 space, const user_write_page& page);

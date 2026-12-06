@@ -20,6 +20,9 @@ template<u32 capacity, u32 cpu_capacity = 4> class registry {
     struct space {
         snapshot value;
         u64 resident = 0;
+        u64 local_generation = 0;
+        u32 local_cpu = 0;
+        u32 local_depth = 0;
     } spaces_[capacity]{};
     struct cpu {
         u64 incarnation = 0;
@@ -93,6 +96,7 @@ public:
             return result::invalid;
         space* next = root ? find(root) : nullptr;
         if (root && (!next || next->value.state != phase::live)) return result::invalid;
+        if (next && next->local_depth && next->local_cpu != index) return result::pending;
         if (!switch_and_flush()) return result::pending;
         const u64 bit = u64{1} << index;
         for (auto& item : spaces_) {
@@ -111,6 +115,7 @@ public:
         if (!lock.held) return result::contended;
         auto* item = find(root);
         if (!item || item->value.state == phase::reclaiming) return result::invalid;
+        if (item->local_depth) { output = item->value; return result::pending; }
         if (item->value.state == phase::live) {
             if (deadline < now) return result::timed_out;
             if (item->value.request.generation == ~u64{0}) return result::exhausted;
@@ -128,11 +133,16 @@ public:
     // Reserve the next mapping generation before the page-table store. The
     // caller holds the shared mutation gate until all targets flush or the
     // original entry is restored; a failed mutation keeps its backing linked.
-    result invalidate(u64 root, snapshot& output) {
+    result invalidate(u64 root, snapshot& output, u32 initiator = cpu_capacity) {
         guard lock(*this);
         if (!lock.held) return result::contended;
         auto* item = find(root);
         if (!item) return result::invalid;
+        if (item->local_depth) {
+            if (initiator != item->local_cpu || (item->resident & ~(u64{1} << initiator))) return result::pending;
+            output = {item->value.request, phase::live, item->resident, 0, 0};
+            return result::complete;
+        }
         if (item->value.state != phase::live) {
             if ((item->value.state == phase::retiring || item->value.state == phase::quarantined) &&
                 !item->resident && !(item->value.targets & ~item->value.acknowledged)) {
@@ -145,6 +155,52 @@ public:
         ++item->value.request.generation;
         output = {item->value.request, phase::live, item->resident, 0, 0};
         return result::complete;
+    }
+    // Reserve one generation for an existing single-CPU execution owner. The
+    // owner can yield while keeping this bounded batch's publication infallible:
+    // other CPUs cannot enter or mutate the root until the lease is returned.
+    result begin_local(u64 root, u32 index, ticket& output) {
+        guard lock(*this);
+        if (!lock.held) return result::contended;
+        auto* item = find(root);
+        if (!item || item->value.state != phase::live || index >= cpu_capacity || !cpus_[index].online)
+            return result::invalid;
+        if (item->resident & ~(u64{1} << index)) return result::pending;
+        if (item->local_depth) {
+            if (item->local_cpu != index) return result::pending;
+            if (item->local_depth == ~u32{0}) return result::exhausted;
+            ++item->local_depth;
+            output = item->value.request;
+            return result::complete;
+        }
+        if (item->value.request.generation == ~u64{0}) return result::exhausted;
+        ++item->value.request.generation;
+        item->local_generation = item->value.request.generation;
+        item->local_cpu = index;
+        item->local_depth = 1;
+        output = item->value.request;
+        return result::complete;
+    }
+    result end_local(ticket request, u32 index) {
+        guard lock(*this);
+        if (!lock.held) return result::contended;
+        auto* item = find(request.root);
+        if (!item || !request.generation || index >= cpu_capacity || item->value.request.identity != request.identity ||
+            item->local_generation != request.generation || item->local_cpu != index ||
+            (!item->local_depth && cpus_[index].online)) return result::invalid;
+        if (item->local_depth) --item->local_depth;
+        return result::complete;
+    }
+    result may_mutate(u64 root, u32 index) {
+        guard lock(*this);
+        if (!lock.held) return result::contended;
+        auto* item = find(root);
+        if (!item || index >= cpu_capacity || !cpus_[index].online) return result::invalid;
+        if (item->local_depth && item->local_cpu != index) return result::pending;
+        if (item->value.state == phase::live) return result::complete;
+        return (item->value.state == phase::retiring || item->value.state == phase::quarantined) &&
+            !item->resident && !(item->value.targets & ~item->value.acknowledged)
+                ? result::complete : result::invalid;
     }
     result acknowledge(ticket request, u32 index, u64 incarnation) {
         guard lock(*this);
@@ -172,6 +228,9 @@ public:
         cpus_[index].active_identity = 0;
         for (auto& item : spaces_) {
             item.resident &= ~bit;
+            // Only an independently verified platform offline transition may
+            // cancel this CPU's lease. A timeout never reaches this operation.
+            if (item.local_depth && item.local_cpu == index) item.local_depth = 0;
             if (item.value.state == phase::retiring || item.value.state == phase::quarantined)
                 item.value.acknowledged |= item.value.targets & bit;
         }

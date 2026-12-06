@@ -189,4 +189,28 @@ int main() {
     assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
     assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
     std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
+
+    tlb::registry<1> leases;
+    assert(leases.add_cpu(1, 9) == result::complete);
+    assert(leases.create(4096) == result::complete);
+    tlb::ticket outer{}, nested{}, later{};
+    assert(leases.begin_local(4096, 0, outer) == result::complete);
+    assert(leases.begin_local(4096, 0, nested) == result::complete && nested.generation == outer.generation);
+    assert(leases.switch_space(1, 9, 4096, []() { std::abort(); return true; }) == result::pending);
+    assert(leases.may_mutate(4096, 1) == result::pending);
+    assert(leases.invalidate(4096, item, 1) == result::pending);
+    assert(leases.invalidate(4096, item, 0) == result::complete && item.request.generation == outer.generation);
+    assert(leases.begin(4096, 1, 2, item) == result::pending && item.state == tlb::phase::live);
+    assert(leases.end_local(outer, 0) == result::complete);
+    assert(leases.begin_local(4096, 1, later) == result::pending);
+    assert(leases.end_local(nested, 0) == result::complete);
+    assert(leases.begin_local(4096, 0, later) == result::complete && later.generation > outer.generation);
+    assert(leases.end_local(outer, 0) == result::invalid);
+    assert(leases.offline(0, 1) == result::complete);
+    assert(leases.begin(4096, 3, 4, item) == result::complete);
+    assert(leases.end_local(later, 0) == result::complete); // independent offline proof cancelled it
+    assert(leases.claim(item.request) == result::complete && leases.finish(item.request) == result::complete);
+    assert(leases.create(4096) == result::complete);
+    assert(leases.end_local(later, 0) == result::invalid);
+    std::puts("PASS nested local lease, blocked foreign entry/mutation/reclaim, stale generation and proof-bound offline cancellation");
 }

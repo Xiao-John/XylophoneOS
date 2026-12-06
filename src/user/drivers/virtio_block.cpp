@@ -34,7 +34,7 @@ bool driver::alive() {
     u32 identity = 0;
     return grant_ && config(0, identity) == 0;
 }
-bool driver::read_geometry(u64& sectors) {
+bool driver::read_geometry(u64& sectors, u32& logical_block_bytes) {
     for (u32 attempt = 0; attempt < 8; ++attempt) {
         const u8 generation = static_cast<u8>(load(common_, 21, 1));
         const u64 low = load(configuration_, 0, 4), high = load(configuration_, 4, 4);
@@ -46,8 +46,10 @@ bool driver::read_geometry(u64& sectors) {
         barrier();
         if (generation == load(common_, 21, 1)) {
             const u64 capacity = low | (high << 32);
-            if (!capacity || block_size != sector_bytes) return false;
+            if (!capacity || (block_size != sector_bytes && block_size != 4096) ||
+                capacity % (block_size / sector_bytes)) return false;
             sectors = capacity;
+            logical_block_bytes = block_size;
             return true;
         }
     }
@@ -58,9 +60,11 @@ i64 driver::check() {
     if (active_) return device_busy;
     if (!alive() || load(common_, 20, 1) != 15) return fail(device_closed);
     u64 capacity = 0;
+    u32 block_bytes = 0;
     // This profile does not implement online filesystem resize. Retire the
     // old queue rather than sending requests against cached geometry.
-    if (!read_geometry(capacity) || capacity != sectors_) return fail(device_closed);
+    if (!read_geometry(capacity, block_bytes) || capacity != sectors_ ||
+        block_bytes != logical_block_bytes_) return fail(device_closed);
     return 0;
 }
 bool driver::reset() {
@@ -172,7 +176,7 @@ i64 driver::open(const transport& io) {
     store(common_, 16, 2, 0xffff); // No MSI-X vector; this profile polls.
     store(common_, 20, 1, 11);
     if (load(common_, 20, 1) != 11) return fail(device_io);
-    if (!read_geometry(sectors_)) return fail(device_no_device);
+    if (!read_geometry(sectors_, logical_block_bytes_)) return fail(device_no_device);
     store(common_, 22, 2, 0);
     if (load(common_, 18, 2) < 1 || load(common_, 24, 2) < queue_size || load(common_, 28, 2))
         return fail(device_no_device);
@@ -208,7 +212,7 @@ i64 driver::close() {
     const i64 result = control(device_operation::close, grant_);
     grant_ = 0; dma_ = nullptr; dma_physical_ = 0;
     common_ = {}; notify_ = {}; isr_ = {}; configuration_ = {};
-    sectors_ = 0; active_ = false;
+    sectors_ = 0; logical_block_bytes_ = 0; active_ = false;
     if (!stopped || result) failed_ = true;
     return result ? result : stopped ? 0 : device_unknown;
 }
@@ -225,6 +229,10 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     if (active_) return device_busy;
     if (type != 4 && (!data || !count || count > max_sectors || sector >= sectors_ || count > sectors_ - sector))
         return device_invalid;
+    // No read/modify/write emulation: callers must submit complete logical
+    // blocks. Keep the sector value in protocol units when writing the header.
+    const u32 block_sectors = logical_block_bytes_ / sector_bytes;
+    if (type != 4 && (sector % block_sectors || count % block_sectors)) return device_invalid;
     if (type == 1 && read_only_) return device_denied;
     const u64 now = io_.now(io_.context);
     if (!deadline) deadline = deadline_after(now, request_timeout);
@@ -254,7 +262,9 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
         if (!alive()) return fail(device_unknown);
         if (load(common_, 20, 1) != 15) return fail(device_unknown);
         u64 capacity = 0;
-        if (!read_geometry(capacity) || capacity != sectors_) return fail(device_unknown);
+        u32 block_bytes = 0;
+        if (!read_geometry(capacity, block_bytes) || capacity != sectors_ ||
+            block_bytes != logical_block_bytes_) return fail(device_unknown);
         const u16 observed = *used_index;
         if (observed != used_) {
             barrier();

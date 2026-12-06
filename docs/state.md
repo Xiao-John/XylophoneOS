@@ -6,12 +6,23 @@
 微信4.1.13.29并完成未登录Xvfb/D-Bus角色峰值及12秒syscall采样（#563/#564）；
 主客户端实测66线程超过原64线程目标，完整GNOME与登录后闭包仍待验。
 F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现通过12组客体及100轮回收，
-同哈希三个ELF通过Linux对照。动态装载、clone/信号、SMP和微信XOS执行另验。
+同哈希三个ELF通过Linux对照。本轮F24整合另通过有限4 CPU F11客体，覆盖实际
+跨核唤醒、超时与退出回收；动态装载、clone/信号及微信XOS执行仍另验。
+[主线SMP整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md)
 [初版设计](plans/mwh_initial_design.md) ·
 [角色峰值](work_log/82b14a7c_mwh_f10_roles.md) ·
 [syscall轨迹](work_log/e3714b96_mwh_f10_syscalls.md) ·
 [执行域契约](contracts/mwh_execution_domain.md) ·
 [客体回执](reports/mwh_f11_runtime/README.md)
+
+## F23 · Files 对象容量
+
+Files v2 全局打开描述可独立于进程 FD 与会话句柄配置，范围32–2048；默认仍为FD×4。
+系统、native/threading/glibc SDK 与共享GNU profile绑定同一实际容量。FD256、Files288、
+descriptions1280在当前实际Files/FatFs host通过满额原子拒绝、别名保留和回收，两项
+跨SDK容量审计通过；该新档客体及完整GNU组合未重跑。F26应用卷仍使用独立的64/128池。
+[独立description容量](work_log/8c31b5a7_f23_files_description_capacity.md) ·
+[容量契约](contracts/resource_capacity.md)
 
 ## F22 · VMA 与文件映射
 
@@ -80,6 +91,12 @@ F26 按各自契约实现和验收持久应用卷，F22 继续核验真实动态
 驻留净减约 11.93 MiB。原 inode 的活 pin、改名、截断、提供者撤销及退出回收均通过。
 [GNU 文件数据页与生命周期验收](work_log/a9385058_f22_d1_file_data.md)
 
+原生pager消费者现在支持至多8个线程（含主线程及已准备线程），按线程预留供页调用额度。
+同页首次成功供页完成该映像/绑定/页的等待者，保留各自期限及完整异常帧。SMP适配的
+生产host与一次4 CPU、三worker客体通过，退出后资源精确回收；provider仍单线程。
+普通libc、fork映射继承、F26应用卷mmap与共享写回不由本次结果覆盖。
+[线程供页与主线组合](work_log/1dde9c17_f22_threaded_pager_consumers.md)
+
 ## F21 · 物理内存与压力
 
 [#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
@@ -93,6 +110,11 @@ F26 按各自契约实现和验收持久应用卷，F22 继续核验真实动态
 64 页，独立进程在零页时仍能取样，提交零填充和相邻页保留均通过。物理分配点以
 零页作硬压力边界，连续工作区失败单列。客体整机 ECS 峰值仍待采样。
 [零页回收验收](work_log/94fb687d_f21_vm_release.md)
+
+文件页缓存遇供页资源不足时，按FIFO成功释放一页后重试，最多处理已有8页，沿用
+同一个token与绝对期限。生产host、sanitizer、旧实现负控和锁定对象编译通过；本轮
+主线自动合并，未新增真实物理压力客体，不引入全局水位或通用应急池。
+[有界缓存压力回收](work_log/f7b078ad_f21_bounded_pager_reclaim.md)
 
 ## F20 · 资源容量与只读观测
 
@@ -114,9 +136,14 @@ IPC 工作者退出后通知、等待集、grant、映射和占用页面精确�
 
 本机 QEMU 使用 1 vCPU、512 MiB RAM 和 512 MiB 工作盘。4 vCPU、8 GiB、
 40 GiB 是用户的 ECS 参考档，实际 ECS 联合验收与 Ubuntu 22.04 上的
-gnome-wechat 资源采样仍待运行。后续依 [底座路线](plans/foundation_expansion.md)
-推进 F22 的 VMA 与文件按需映射，再处理 F23 的对象容量。
+gnome-wechat 资源采样仍待运行。本批F20–F23的独立补齐已整合，后续按
+[底座路线](plans/foundation_expansion.md)推进真实消费者与整机组合。
 [重现和两次运行证据](work_log/39d20ab8_f20_combined_resources.md)
+
+供页资源拒绝现在区分进程额度、原树预算域、数据/页表物理与分配器失败、页表状态及
+共享grant引用等八类原因，记录真实接收者与当前CPU提供者身份。页表失败现场的空闲页
+取样保留在回滚之前；错误、token、期限与回滚行为不变。SMP/F22/F23组合的实际host与锁定单对象编译通过，未新增压力客体。
+[供页压力诊断](work_log/9a4269e7_f20_pager_pressure_observation.md)
 
 ## F01–F09 · 独立 PR 补齐与组合验收
 
@@ -440,6 +467,10 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 ## 基线
 
+- **本轮26个现有PR按依赖顺序整合**（2026-12-06，最后一项为#609），包含F24–F27
+  与F20–F23的#606–#609。主线保留F11/F28/F29，历史证据继续绑定各自受测树，
+  不把逐模块通过写成整机全矩阵资格。[顺序、修正与边界](work_log/fcc0659a_f20_f27_ordered_mainline_integration.md)
+
 - **F28/F29 本批 18 个 PR 已合入 main**（2026-12-06，整合提交 c7476271）；两阶段
   分别保留各自源码、SDK、镜像与实测绑定，既有发行资格不变。
   [合并与范围记录](work_log/f3ff3247_f28_f29_ordered_mainline_integration_and_remaini.md)
@@ -464,6 +495,10 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | P1-A 观测与提案 | 有界只读 endpoint、六类实际来源及离线提案验证已验；无执行授权、模型依赖或自动重试 | [本次交付](work_log/63c043b9_p1_a_observation.md)、[接口契约](contracts/observation_service.md) |
 | 应用故障包 FB0–FB2 | 受限通过；FB3/FB4、断电安全、全局收集未验 | [0080](work_log/0080_fb0_fault_bundle.md)、[0081](work_log/0081_fb1_fb2_fault_bundle.md) |
 | 时钟/IRQ 统一（C29） | #33 已合，统一时基落地 | [0112](work_log/0112_clock_irq_split.md) |
+| F24 / SMP | 已实现最多4 CPU与进程并行，TLB/VM/设备退休屏障进入主线；有限F11及线程供页组合通过。完整混跑、尾延迟与入口持有CPU失效隔离仍待补。 | [SMP契约](contracts/smp_foundation.md)、[F11整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md) |
+| F25 / 混合等待 | 原生IPC、timer、notification、设备IRQ与leased FD适配已交付，terminal等待/关闭生命周期已接入；GNU FD客体与libc完整支持矩阵保持原边界。 | [等待契约](contracts/unified_readiness_f25.md)、[适配器](contracts/mixed_wait_adapters.md) |
+| F26 / 原生应用卷 | 认证Files会话、持久身份、稀疏64位偏移、COW页树及恢复已交付；3MiB单核冷挂载在600秒观察窗内通过，未声称性能修复。 | [应用卷服务](contracts/application_files_service.md)、[冷挂载](work_log/8a302ca9_f26_3mib_native_cold_mount.md) |
+| F27 / 现代存储 | 用户态Virtio/NVMe、4Kn应用卷、显式reset/reopen与有限VT-d隔离已交付；设备仍持有映射或DMA时保留身份和预算，4Kn FAT/物理硬件另验。 | [块后端](contracts/block_backend.md)、[设备退休](work_log/8beec5a1_f24_f27_device_retirement_ownership.md) |
 | F28 / VirtIO-Net / Net2 | TCP/UDP、固定双栈、进程树额度与链路恢复已交付，最终 native 客体四项检查通过，覆盖其他树继续前进和精确回收。 | [阶段交付 #593](https://github.com/Xiao-John/XylophoneOS/pull/593)、[结果与边界](work_log/fad56d07_f28_source_bound_multi_tree_and_link_recovery_gu.md)、[v2 契约](contracts/net_service_v2.md) |
 | DNS/DHCP（P0-N3） | N3 的显式 DHCP/ACD profile 已通过 8 个真实对端场景及重启、续租、到期、NAK 和冲突恢复；DNS 与连接授权分离。默认安装网络组合另验。 | [N3 公开证据](reports/p0_n3_final_20261128/README.md)、[DHCP 契约](contracts/dhcp_service_profile.md) |
 | ClarkE 浏览器 | glibc Widgets 安装包已验证受控 TLS 1.3、HTML/CSS/图像及不受信任 CA 拒绝。原生 TLS 客体读取的已验证叶证书与实际对端一致。真实 JavaScriptCore 静态 shell 已合入，锁定的 Test262 同步子集通过 16 次执行。WebCore、完整测试套件和生产网络继续验收。 | [安装包 HTTPS](work_log/7e05f732_clarke_installed_https.md)、[TLS 叶证书](work_log/514a40f2_clarke_verified_peer_leaf.md)、[JSC 客体](work_log/3eba7c25_clarke_jsc_guest.md)、[Test262 子集](work_log/aca430b2_clarke_test262_guest.md) |
@@ -507,13 +542,10 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| F23 Files 对象客体验收 | files_guest 负责独立 runner/fixture/报告，验证 512 个不同 inode 的跨进程容量、满额拒绝与回收。 |
-| F23 IPC 委派客体验收 | ipc_guest 负责独立 runner/fixture/报告，验证四类对象在 8/16 额度下的跨进程委派、失败许可保留及回收。 |
-| F23 IPC handle profile | 默认每映像 8，可显式提升至 16；四类 handle 共享额度，真实客体验证混合额度、fork/exec、线程共享及 grant 池压力。跨服务组合另验。 |
-| F23 GNU spawn 描述符 | 静态与批准的共享 GNU 在 256、512 档通过描述符继承客体验收，旧接收端和容量失败行为已验证。 |
-| F23 Files 会话容量 | 原生默认 256 和可选 288 会话句柄已验。FD256 填满时扩展档可利用 Files 余量启动子进程，后续继续 IPC 等对象容量。 |
-| F23 IPC 缺页准入 | 同一客户映像的在线 pager 区间共享一条待处理调用额度。普通 RPC 满池、冷页读取与私有写入及额度回收已在客体验收。 |
-| F22 文件映射 | 已通过原生缓存、共享页、私有 COW 与固定启动 GNU 闭包的定向客体验收。F26 持久应用卷承接文件身份、写回及恢复。下一项为 F23 对象容量。 |
+| F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
+| F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
+| F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |
+| F24–F27 剩余边界 | 多核混跑/尾延迟与入口失效隔离、GNU混合等待客体、应用卷容量/恢复组合、设备故障和物理硬件分别推进。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |
@@ -530,6 +562,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   显式授权、预算、恢复及结果未知契约。[P1 路线](plans/p0_completion.md)
 - 按 [P1 表](plans/p0_completion.md#updated-p1-table-next-round-delivery-and-acceptance)
   推进权限预算、持久代际及应用所需组合；各项单独 PR、实际验收。
+- F20–F23 本批补齐完成；继续真实ECS观测、消费者压力回收、文件共享写回及跨服务
+  容量组合。F24–F27的剩余功能与资格边界见本轮整合记录，不重复已完成模块。
 - F28/F29 基础闭环完成；后续按消费者需求扩展网络配置、服务端接口和音频能力，
   并完善 PCM 进程树公平性与持续播放质量；整机压力、交互时延和新产物启动由 F31 承接。
 - 物理设备、完整 WebCore 与系统重建/自举继续各自计划。本轮静态 SDK

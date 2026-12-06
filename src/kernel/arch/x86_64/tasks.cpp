@@ -4795,6 +4795,20 @@ i64 pager_grant_source(u64 value, u32 page_index, u64& physical) {
     return 0;
 }
 
+i64 pager_pressure(const process_record& owner, const char* cause, u32 free_pages, u64 domain = 0) {
+    if (process_trace_enabled) {
+        format::text("[pager-pressure] pid="); format::decimal(owner.pid);
+        format::text(" generation="); format::decimal(owner.image_generation);
+        format::text(" provider="); format::decimal(active_process()->pid);
+        format::text(" provider_generation="); format::decimal(active_process()->image_generation);
+        format::text(" cause="); format::text(cause);
+        format::text(" free_pages="); format::decimal(free_pages);
+        format::text(" domain="); format::decimal(domain);
+        format::text("\r\n");
+    }
+    return static_cast<i64>(ipc_v1_error::resources);
+}
+
 enum class pager_reply_kind { copy, fail, grant };
 i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant_page = 0) {
     u32 slot = 0;
@@ -4842,17 +4856,27 @@ i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant
     auto& areas = process_areas(&owner);
     const auto area = areas.find(page);
     if (area.pager_resident >= (area.end - area.begin) / page_size) halt();
-    constexpr i64 resources = static_cast<i64>(ipc_v1_error::resources);
-    if (owner.user_pages + owner.budget_reserved_pages >= process_max_pages ||
-        !budget_admit(owner, {0, 1, 0, 0, 0, 0})) return resources;
+    if (owner.user_pages + owner.budget_reserved_pages >= process_max_pages)
+        return pager_pressure(owner, "process_limit", memory_status().free_pages);
+    u64 domain = 0;
+    if (!budget_admit(owner, {0, 1, 0, 0, 0, 0}, &domain))
+        return pager_pressure(owner, "tree_budget", memory_status().free_pages, domain);
     u64 physical = backing;
     if (shared) {
-        if (retain_user_page(physical) != memory_result::none) return resources;
+        if (retain_user_page(physical) != memory_result::none)
+            return pager_pressure(owner, "grant_reference", memory_status().free_pages);
     } else {
-        if (allocate_user_page(&physical) != memory_result::none) return resources;
+        const auto allocated = allocate_user_page(&physical);
+        if (allocated != memory_result::none) {
+            const u32 free_pages = memory_status().free_pages;
+            return pager_pressure(owner, allocated == memory_result::out_of_memory && !free_pages
+                ? "physical_data" : "data_allocator", free_pages);
+        }
         copy_bytes(physical_pointer(physical), physical_pointer(backing), page_size);
     }
-    auto status = vm_prepare_page_in(owner.cr3, page);
+    u32 table_free_pages = 0;
+    const auto prepared = vm_prepare_page_in(owner.cr3, page, &table_free_pages);
+    auto status = prepared;
     const bool expired = thread_deadline_reached(clock::monotonic_ns(), call.deadline_ns);
     if (status == memory_result::none && !expired) {
         const bool private_mapping = area.protection == vma::pager_private_protection;
@@ -4864,9 +4888,14 @@ i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant
         }
     }
     if (status != memory_result::none || expired) {
+        // vm_prepare_page_in can already have pruned temporary page tables.
+        // Keep its allocation-site sample rather than the restored free count.
+        const bool table_allocation = prepared == memory_result::out_of_memory;
+        const u32 free_pages = table_allocation ? table_free_pages : memory_status().free_pages;
+        const char* cause = table_allocation ? (free_pages ? "table_allocator" : "physical_table") : "table_state";
         if (release_user_page(physical) != memory_result::none) halt();
         vm_prune_empty_page_tables_in(owner.cr3, page);
-        if (!expired) return resources;
+        if (!expired) return pager_pressure(owner, cause, free_pages);
         ipc_v1_wake_call(slot, static_cast<i64>(ipc_v1_error::timeout));
         call = {};
         return stale;

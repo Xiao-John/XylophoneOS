@@ -597,3 +597,13 @@ syscall **128** `sys_execution_domain` 由MWH F11线认领，状态 **claimed**�
 内核不解释Linux syscall语义。具体结构、操作数值和错误码须经后续布局细化PR
 合入后实施，当前不生成共享常量或能力。详见[执行域契约](mwh_execution_domain.md)。
 128从上方未分配区间中单独认领，129–65535继续未分配；不创建私有试用号。
+
+## F29 PCM output service v1（2026-12-06）
+
+用户态服务 `xos-pcm` 使用已有 endpoint IPC 与设备授权，不新增 syscall。
+冻结 64-byte header、3840-byte payload、72-byte snapshot；operation 1–7 为
+information/write/status/drain/cancel/close/stop，错误 -301..-308 见
+[PCM 契约](pcm_service_v1.md)。服务端与客户端双向核验 endpoint peer，连接代际
+由服务产生；4 个普通客户端各有 2048-frame ring，另保留 controller slot。
+48 kHz stereo S16LE 固定格式；取消只撤回尚未提交的数据，设备消费独立记账，
+不自动重放未知完成状态的写入。旧 `xos-audio` wire 与 PC Speaker 能力不变。

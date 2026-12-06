@@ -192,6 +192,16 @@ int main() {
     compare(model);
     check(full[30 * 800 + 20] == 0x002860c0);
     check(full[30 * 800 + 70] == 0x00101820);
+    const configure_payload shrink{0, 20, 30, 20, 10, flag_visible, 0};
+    check(a.call(message_type::configure, one, &shrink, sizeof(shrink)) == 0);
+    check(a.begin(one, 5, 20, 10) == 0);
+    check(a.tile(one, 5, 20, {0, 0, 1, 1}, 0xffe02020) == 0);
+    check(a.commit(one, 5) == 0);
+    compare(model);
+    check(a.call(message_type::configure, one, &resize, sizeof(resize)) == 0);
+    compare(model);
+    check(full[30 * 800 + 20] == 0x00e02020);
+    check(full[30 * 800 + 45] == 0x00101820);   // discarded pixels do not reappear
     // Drag capture belongs to the original press even across another app.
     display_event event{};
     event.kind = 3; event.sequence = 1; event.x = 30; event.y = 40; event.buttons = 1;

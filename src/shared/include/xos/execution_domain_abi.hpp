@@ -2,8 +2,10 @@
 #pragma once
 #include <xos/abi_types.hpp>
 
+namespace xos { inline constexpr u64 sys_execution_domain = 128; }
+
 namespace xos::execution_domain {
-// Layout reservation only. The callable syscall constant accompanies implementation.
+// Callable version-1 interface; query before binding.
 inline constexpr u32 version = 1, profile_x86_64 = 1;
 inline constexpr u32 bindings_system = 16, bindings_per_broker = 8;
 inline constexpr u64 copy_limit = 4096, request_copy_limit = 65536;

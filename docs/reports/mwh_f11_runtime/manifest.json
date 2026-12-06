@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "serial.txt.gz": "f41d0acbaff2b2a48eaca51d567efe9329b4b3d1812f108fbb41302dd2290a87",
+    "report.json": "aa82edb4e24208791f497d43b884e9b4788b259c964bc2e691fe3446248d82bb",
+    "host_checks.json": "d452fa71c08b069618c3f1f81206feb9041d4c46185a1019a0ee15395b67c284",
+    "README.md": "8d1744b582ce1c9608393d3217e935b6a50d2ccec17c987830a6c6d1f41f1ad9",
+    "linux_reference.json": "b4e425d5cf7b04e041d9f7038a27a543779cbb9505561cda43cf8d25fc7af133"
+  }
+}

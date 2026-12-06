@@ -6,6 +6,7 @@
 #include "xos_wait_word.h"
 
 enum { xos_net2_local_sockets = 32 };
+long __xos_net2_alloc_type (int) __attribute__ ((visibility ("hidden")));
 long __xos_net2_alloc (void) __attribute__ ((visibility ("hidden")));
 void __xos_net2_retire (unsigned int) __attribute__ ((visibility ("hidden")));
 void __xos_net2_reap (void) __attribute__ ((visibility ("hidden")));

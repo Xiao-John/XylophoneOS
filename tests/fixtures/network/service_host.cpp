@@ -470,8 +470,8 @@ void socket_capabilities_and_isolation() {
     }
     expect(!env.peer.tcp_fin_count, "rejected shutdown emits no FIN");
     const u64 udp = env.open(owner);
-    expect(env.request(owner, operation::readiness, udp).result == unsupported &&
-           env.request(owner, operation::shutdown_write, udp).result == unsupported, "extension explicitly TCP only");
+    expect(env.request(owner, operation::readiness, udp).result == 0 &&
+           env.request(owner, operation::shutdown_write, udp).result == 0, "UDP uses the same owned readiness and shutdown path");
     expect(env.request(owner, operation::cancel, handle).result == 0, "cancel extended socket");
     expect(env.request(owner, operation::readiness, handle).result == closed, "stale snapshot handle rejected");
 }
@@ -513,6 +513,27 @@ void readiness_page_and_read_shutdown() {
     expect(env.request(owner, operation::shutdown_write, handle).result == 0, "both directions can shut independently");
     env.poll();
     expect(env.peer.tcp_fin_count == 1 && !env.peer.tcp_rst_count, "combined shutdown emits one clean FIN");
+}
+void udp_readiness_and_shutdown() {
+    environment env; const auto owner = env.attach(); const auto handle = env.open(owner);
+    expect(env.readiness(owner, handle).events == ready_write, "connected UDP begins writable");
+    expect(env.send(owner, handle, {}).result == 0, "empty UDP datagram accepted"); env.poll();
+    const auto empty = env.readiness(owner, handle);
+    expect((empty.events & ready_read) && !empty.readable_bytes, "empty datagram is readable, not absence of data");
+    const auto received = env.receive(owner, handle);
+    expect(!received.result && !received.length && !received.flags, "empty datagram is not EOF");
+    expect(env.receive(owner, handle).result == would_block, "exactly one datagram consumed");
+    const auto payload = pattern(101);
+    expect(env.send(owner, handle, payload).result == 101, "UDP send preserves whole payload"); env.poll();
+    expect(env.readiness(owner, handle).readable_bytes == 101, "readiness reports head datagram size");
+    expect(env.request(owner, operation::shutdown_read, handle).result == 0, "UDP read shutdown discards queue");
+    expect(env.send(owner, handle, payload).result == 101, "UDP write half remains usable"); env.poll();
+    expect(env.receive(owner, handle).flags == eof && !env.readiness(owner, handle).readable_bytes,
+           "read shutdown discards late datagrams without removing write authority");
+    expect(env.request(owner, operation::shutdown_write, handle).result == 0, "UDP write shutdown accepted");
+    expect(env.send(owner, handle, payload).result == closed && !(env.readiness(owner, handle).events & ready_write),
+           "write shutdown enforces backpressure without a fabricated FIN");
+    expect(!env.peer.tcp_fin_count && !env.peer.tcp_rst_count, "UDP shutdown emits no TCP control frames");
 }
 void read_shutdown_after_clean_fin() {
     // The two SHUT_RDWR wire operations can straddle a completed peer FIN.
@@ -895,6 +916,7 @@ const test_case cases[] = {
     {"socket_capabilities_and_isolation", socket_capabilities_and_isolation},
     {"readiness_page_and_read_shutdown", readiness_page_and_read_shutdown},
     {"read_shutdown_after_clean_fin", read_shutdown_after_clean_fin},
+    {"udp_readiness_and_shutdown", udp_readiness_and_shutdown},
     {"tcp_level_readiness", tcp_level_readiness}, {"tcp_readiness_backpressure", tcp_readiness_backpressure},
     {"tcp_half_close_keeps_receive", tcp_half_close_keeps_receive},
     {"tcp_half_close_passive_and_pressure", tcp_half_close_passive_and_pressure},

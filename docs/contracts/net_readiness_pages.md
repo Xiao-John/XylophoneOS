@@ -27,7 +27,8 @@ A binding failure returns the existing resources/unsupported/denied errors.
 
 Operation 20, `shutdown_read`, takes one owned TCP connection handle and has no
 payload or flags. Unknown handles are closed; another owner's handle is denied;
-UDP is unsupported. A still-connecting TCP socket returns would-block. Successful
+F28 also supports UDP: read shutdown discards queued and later datagrams.
+A still-connecting TCP socket returns would-block. Successful
 read shutdown discards queued input, subsequently acknowledges and discards peer
 input, and makes receive return EOF. It does not send a TCP FIN or RST and leaves
 the write half usable. Write shutdown retains operation 17. Combined libc

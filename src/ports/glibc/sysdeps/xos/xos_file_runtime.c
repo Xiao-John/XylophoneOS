@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/socket.h>
 #include "xos_file_runtime.h"
 #include "xos_file_limits.h"
 #include "xos_net2_socket.h"
@@ -649,7 +650,7 @@ free_object (int minimum)
 }
 
 long
-__xos_file_socket (int flags)
+__xos_file_socket_type (int flags, int type)
 {
   int error = lock_session ();
   if (error) return error;
@@ -662,7 +663,7 @@ __xos_file_socket (int flags)
   long result = fd < 0 ? fd : index < 0 ? index : -EMFILE;
   if (fd >= 0 && index >= 0)
     {
-      result = __xos_net2_alloc ();
+      result = __xos_net2_alloc_type (type);
       if (result >= 0)
         {
           (*object_at ((int) index)) = (struct open_object) { kind_socket, (unsigned int) result, O_RDWR | ((unsigned int) flags & O_NONBLOCK), 1 };
@@ -673,6 +674,10 @@ __xos_file_socket (int flags)
   unlock_session ();
   return result;
 }
+
+long
+__xos_file_socket (int flags)
+{ return __xos_file_socket_type (flags, SOCK_STREAM); }
 
 static long
 open_file (const char *path, int flags, unsigned int operation)

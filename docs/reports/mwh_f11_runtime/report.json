@@ -1,0 +1,162 @@
+{
+  "status": "passed_subset",
+  "cases": [
+    {
+      "command": "exec-driver /bin/domain_probe ",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit quota",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit_building",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe capacity",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe stress",
+      "status": "passed",
+      "after": [
+        129464,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-file /bin/write_exit",
+      "status": "passed_unbound_syscall_refused"
+    }
+  ],
+  "scope": "single_cpu_single_thread_static_linux_abi",
+  "not_run": [
+    "dynamic_loader",
+    "wechat",
+    "signals",
+    "clone_exec",
+    "shared_cow_pager",
+    "smp"
+  ],
+  "build_id": "137476b92af370c9",
+  "source_sha256": "137476b92af370c9f33d1a3a42065ced2bd55c88678e0a559ac7822b333ef521",
+  "system_manifest_sha256": "d84dcbd953642eacd75e4750332aacda9e71d4936526b83852a5b0f3c3f70450",
+  "iso_sha256": "5cdc0c43525b3dbf364446c7e5819fde64a92ba18493b429e7acbd341104c703",
+  "sdk_manifest_sha256": "e64ac8ea33e69e0a6b72ebf97630611af2f09409cee33492278cc1f2357dae2e",
+  "source_commit": "8eb149d0b709c896ac4ddcf914c0e5d85e53d905",
+  "sanitized_environment": [],
+  "tools": {
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.2"
+  },
+  "link_inputs": {
+    "libxos.a": "7ef7b2147dbeba82a4f52cc6737fee0e278701677df9ede75b5364012423e36b",
+    "libxos_loader.a": "3dc18662416320324d978464ebc99e530d0cb9366599d465502b3a0534453992",
+    "libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+    "libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+    "libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+    "crt0.o": "944db1e913d6fa50c4efe543b87d1fa2f64ee815ff31a78ea80e42c9e455819f",
+    "user.ld": "b8b57be81f11d8f181ba6221f2c51db906b5d282ef8e436c2f0f9bcff068a1de"
+  },
+  "sources": {
+    "tests/mwh_execution_domain_guest.py": "7902755554bd4c48a981cc9bc0f1761f33b31261772303ecbd1718f0bfa2fc8e",
+    "tests/fixtures/mwh/domain_probe.cpp": "4f602959a62b4425efa0aa31abf5d67e30dc3ca5ca3e9d3668a412258fddb2f5",
+    "tests/fixtures/mwh/linux_probe.ld": "5ea25ab1337f92375471838ab3a67b03dc2bb1b12f1a4d43bee685c1fe4f1e21",
+    "tests/fixtures/mwh/write_exit.S": "93ea7f0319a721e775becdf0cedef52d61f2fc5840de4e4b89a7e57c2381480b",
+    "tests/fixtures/mwh/unknown_call.S": "cfac94c8bd5aa4e7f09878fe95fd1ff5edae9fa2d5b5de044109c4fdbe69dae4",
+    "tests/fixtures/mwh/copy_roundtrip.S": "6de2122249108255b7013733992b9070693a5011f8b04a73070748c59ebcad89",
+    "tests/fixtures/mwh/native_bypass.S": "3244ae769753f9861ca43d12c77b74b255661bbe82011569abf76e3cbf3b819d",
+    "tests/fixtures/mwh/bad_stack.S": "0be20c396a1947ff3f7be27f5339069ecd99d5f5cc3e7bffd0cfa1dd11561969"
+  },
+  "elfs": {
+    "domain_probe.elf": "a34fde627eae76d688399c865ea65a80026b4b03252a44aaa977e26a69af9633",
+    "write_exit.elf": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1",
+    "unknown_call.elf": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+    "copy_roundtrip.elf": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+    "native_bypass.elf": "d5ea75c45cc90b871516b33802357c3c8ae4ae6f74d94599b53652a5dc70c455",
+    "bad_stack.elf": "08499caca8f6948c6b31022518e868952ffbe9166bb66216ac025921f4a8be8d"
+  },
+  "baseline_free_pages_tasks_completions": [
+    129464,
+    3,
+    1
+  ]
+}

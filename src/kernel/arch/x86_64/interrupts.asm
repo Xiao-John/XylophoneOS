@@ -98,6 +98,36 @@ device_irq_stub 13
 device_irq_stub 14
 device_irq_stub 15
 
+; Per-CPU LSTAR entry. Fixed RIP-relative slots provide trusted stack state
+; without clobbering a user GPR or trusting user GS/FS. NMI/DF use per-CPU IST.
+extern execution_kernel_rsp
+extern execution_user_rsp
+%macro execution_syscall_entry 1
+execution_syscall_stub_%1:
+    mov [rel execution_user_rsp + %1 * 8], rsp
+    mov rsp, [rel execution_kernel_rsp + %1 * 8]
+    push qword 0x33
+    push qword [rel execution_user_rsp + %1 * 8]
+    push r11
+    push qword 0x2b
+    push rcx
+    push qword 0
+    push qword 129
+    jmp interrupt_common
+%endmacro
+execution_syscall_entry 0
+execution_syscall_entry 1
+execution_syscall_entry 2
+execution_syscall_entry 3
+
+section .rodata
+align 8
+global execution_syscall_stub_table
+execution_syscall_stub_table:
+    dq execution_syscall_stub_0, execution_syscall_stub_1
+    dq execution_syscall_stub_2, execution_syscall_stub_3
+section .text
+
 global syscall_stub
 syscall_stub:
     push qword 0

@@ -22,6 +22,12 @@ extern void reschedule_stub();
 extern void shootdown_stub();
 extern void spurious_stub();
 extern void local_timer_stub();
+// Each LSTAR entry addresses only its statically assigned CPU's stack slots.
+// Keep the assembly entry table in sync with the supported fixed CPU profile.
+static_assert(cpu_capacity == 4);
+extern const u64 execution_syscall_stub_table[cpu_capacity];
+u64 execution_kernel_rsp[cpu_capacity]{};
+u64 execution_user_rsp[cpu_capacity]{};
 void gdt_load(const void* pointer);
 
 extern "C" void* interrupt_dispatch(void* frame);
@@ -143,7 +149,8 @@ u64 read_cr2() {
 }
 
 void exceptions_init_cpu(u64 stack_top) {
-    auto& local = cpu_exceptions[current_cpu_id()];
+    const u32 cpu = current_cpu_id();
+    auto& local = cpu_exceptions[cpu];
     auto& gdt = local.gdt;
     auto& tss = local.tss;
     auto& double_fault_stack = local.double_fault_stack;
@@ -173,6 +180,17 @@ void exceptions_init_cpu(u64 stack_top) {
     __asm__ volatile("ltr %w0" : : "r"(tss_selector));
 
     __asm__ volatile("lidt %0" : : "m"(idt_pointer));
+    execution_kernel_rsp[cpu] = stack_top;
+    auto write_msr = [](u32 index, u64 value) {
+        __asm__ volatile("wrmsr" : : "c"(index), "a"(static_cast<u32>(value)),
+                         "d"(static_cast<u32>(value >> 32)) : "memory");
+    };
+    u32 low = 0, high = 0;
+    __asm__ volatile("rdmsr" : "=a"(low), "=d"(high) : "c"(0xc0000080u));
+    write_msr(0xc0000081u, u64{0x08} << 32);
+    write_msr(0xc0000082u, execution_syscall_stub_table[cpu]);
+    write_msr(0xc0000084u, 0x77700); // mask TF/IF/DF/IOPL/NT/RF/VM/AC until IRET
+    write_msr(0xc0000080u, (u64{high} << 32) | low | 1);
 }
 
 void exceptions_init() {
@@ -198,7 +216,9 @@ void exceptions_init() {
 }
 
 void set_kernel_stack(u64 top) {
-    cpu_exceptions[current_cpu_id()].tss.state.rsp0 = top;
+    const u32 cpu = current_cpu_id();
+    cpu_exceptions[cpu].tss.state.rsp0 = top;
+    execution_kernel_rsp[cpu] = top;
 }
 
 bool set_user_io_permissions(u32 first, u32 length, bool pc_speaker) {
@@ -218,6 +238,7 @@ u64 exception_idt_address() {
 static void* dispatch_interrupt(void* raw_frame) {
     auto* frame = static_cast<xos::arch::interrupt_frame*>(raw_frame);
     const xos::u32 vector = static_cast<xos::u32>(frame->vector);
+    if (vector == 129) { return xos::arch::execution_domain_entry(frame); }
     if (vector == 128) { return xos::arch::syscall_entry(frame); }
     if (vector == xos::arch::reschedule_vector || vector == xos::arch::local_timer_vector)
         return xos::arch::reschedule_entry(frame);
@@ -254,7 +275,7 @@ extern "C" void* interrupt_dispatch(void* raw_frame) {
     // interrupted process was closed remotely. A stale syscall/fault does not.
     auto* returned = static_cast<interrupt_frame*>(
         (frame->cs & 3) == 3 && !cpu_dispatch_allowed() &&
-        (frame->vector < 32 || frame->vector == 128)
+        (frame->vector < 32 || frame->vector == 128 || frame->vector == 129)
             ? reschedule_entry(frame) : dispatch_interrupt(frame));
     if ((returned->cs & 3) == 3 && !cpu_dispatch_allowed())
         returned = static_cast<interrupt_frame*>(reschedule_entry(returned));

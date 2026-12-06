@@ -5,6 +5,7 @@
 #include <xos/text.hpp>
 #include <xos/thread_abi.hpp>
 #include <xos/read_chunks.hpp>
+#include <xos/device_abi.hpp>
 
 extern "C" void xos_file_session_lock() __attribute__((weak));
 extern "C" void xos_file_session_unlock() __attribute__((weak));
@@ -224,6 +225,70 @@ i64 client::query_resources(resource_snapshot& output) {
     } else if (sample.volume_total_bytes || sample.volume_free_bytes) {
         return status_value(status::io);
     }
+    output = sample;
+    return 0;
+}
+
+i64 client::recover_storage() {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = {};
+    request_.flags = storage_recovery_invalidate_handles;
+    const i64 result = call(op::storage_recover);
+    if (result) return result;
+    if (response_.handle || response_.flags || response_.reserved || response_.value ||
+        response_.length || response_.name_length) return static_cast<i64>(status::io);
+    for (const char byte : response_.name) if (byte) return static_cast<i64>(status::io);
+    for (const u8 byte : response_.data) if (byte) return static_cast<i64>(status::io);
+    return 0;
+}
+
+i64 client::query_storage(storage_snapshot& output) {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    request_ = request{};
+    const i64 result = call(op::storage_snapshot);
+    if (result != 0) return result;
+    if (response_.length != sizeof(storage_snapshot) || response_.handle || response_.flags ||
+        response_.reserved || response_.value || response_.name_length) return status_value(status::io);
+    for (const char byte : response_.name)
+        if (byte) return status_value(status::io);
+    for (u32 index = sizeof(storage_snapshot); index < sizeof(response_.data); ++index)
+        if (response_.data[index]) return status_value(status::io);
+    storage_snapshot sample{};
+    __builtin_memcpy(&sample, response_.data, sizeof(sample));
+    constexpr u32 known_flags = storage_counters_known | storage_geometry_known | storage_ready |
+        storage_failed | storage_read_only | storage_counters_saturated | storage_result_known |
+        storage_close_result_known | storage_last_reset_confirmed;
+    if (sample.version != storage_snapshot_version || sample.size != sizeof(sample) || sample.reserved ||
+        (sample.flags & ~known_flags)) return status_value(status::io);
+    if (sample.backend == storage_backend_ata) {
+        // ATA has no provider counters yet. Zero payload means unobserved,
+        // never a fabricated idle/healthy ATA device.
+        const auto* bytes = reinterpret_cast<const u8*>(&sample);
+        for (u32 index = __builtin_offsetof(storage_snapshot, flags); index < sizeof(sample); ++index)
+            if (bytes[index]) return status_value(status::io);
+    } else if (sample.backend == storage_backend_virtio || sample.backend == storage_backend_nvme) {
+        if (!(sample.flags & storage_counters_known) || sample.queue_capacity != 8 || sample.in_flight > 1 ||
+            sample.available_index > 65535 || sample.used_index > 65535 ||
+            sample.completed > sample.submitted || sample.failures > sample.submitted ||
+            sample.flush_submitted > sample.submitted || sample.flush_completed > sample.flush_submitted ||
+            sample.reset_completed > sample.reset_attempts ||
+            ((sample.flags & storage_ready) &&
+             (!(sample.flags & storage_geometry_known) || (sample.flags & storage_failed))) ||
+            (sample.in_flight && !(sample.flags & storage_ready))) return status_value(status::io);
+        if (sample.flags & storage_geometry_known) {
+            if (!sample.sectors || (sample.logical_block_bytes != 512 && sample.logical_block_bytes != 4096) ||
+                sample.sectors % (sample.logical_block_bytes / 512)) return status_value(status::io);
+        } else if (sample.sectors || sample.logical_block_bytes) return status_value(status::io);
+        if ((sample.flags & storage_last_reset_confirmed) && !sample.reset_completed) return status_value(status::io);
+        const auto valid_result = [](i64 value, bool known) {
+            return known ? value <= device_ok && value >= device_unknown : value == 0;
+        };
+        if (!valid_result(sample.last_result, (sample.flags & storage_result_known) != 0) ||
+            !valid_result(sample.last_close_result, (sample.flags & storage_close_result_known) != 0))
+            return status_value(status::io);
+    } else return status_value(status::io);
     output = sample;
     return 0;
 }

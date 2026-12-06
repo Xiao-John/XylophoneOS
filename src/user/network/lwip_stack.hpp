@@ -6,6 +6,7 @@ extern "C" {
 #include "lwip/netif.h"
 #include "lwip/tcp.h"
 #include "lwip/udp.h"
+#include "lwip/acd.h"
 }
 
 namespace xos::user::network {
@@ -24,6 +25,10 @@ public:
     i64 poll();
     stack_api api();
     resolver_api dns_api();
+    using static_link_publisher = bool (*)(void*, bool);
+    bool set_static_link_publisher(static_link_publisher callback, void* context);
+    i64 link_status(net2::link_snapshot&);
+
     i64 monotonic_time();
     u32 milliseconds();
     u32 random_word();
@@ -51,12 +56,24 @@ private:
         u16 datagram_lengths[net2::udp_queue_limit];
         u8 data[net2::tcp_receive_bytes];
     } connections_[net2::connection_limit]{};
+    tcp_pcb* retiring_[net2::connection_limit]{};
+    bool pending_close(u32 slot);
     frame_io io_{};
     netif interface_{};
     i64 failure_ = 0;
     u32 dropped_ = 0;
     bool active_ = false, link_active_ = false;
     i64 refresh_link();
+    acd static_acd_{};
+    static_link_publisher static_publish_ = nullptr;
+    void* static_publisher_ = nullptr;
+    net2::link_snapshot static_link_{net2::link_revision, net2::link_state::ready, 1, 0, 0, 0};
+    bool static_ready_ = true, static_acd_added_ = false, static_address_checked_ = false, static_conflict_ = false;
+    bool publish_static_state(net2::link_state);
+    void retire_static();
+    i64 advance_static();
+    static void on_static_acd(netif*, acd_callback_enum_t);
+
     i64 discard_input();
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     dhcp::policy dhcp_policy_{};
@@ -87,6 +104,8 @@ private:
     static void on_dns_found(const char*, const ip_addr_t*, void*);
 #endif
     i64 open(u32 slot, net2::protocol transport, u32 address, u16 port, u64 deadline);
+    i64 open_endpoint(u32 slot, net2::protocol, const net2::endpoint&, u64 deadline);
+    i64 open_address(u32 slot, net2::protocol, const ip_addr_t&, u16 port, u64 deadline);
     i64 status(u32 slot, u32& flags);
     i64 send(u32 slot, const u8* data, u32 length);
     i64 receive(u32 slot, u8* data, u32 capacity, u32& length, u32& flags);

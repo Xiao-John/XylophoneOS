@@ -11,6 +11,7 @@ bool cpu_dispatch_allowed();
 void* reschedule_entry(interrupt_frame* frame);
 void* input_entry(interrupt_frame* frame);
 void* timer_entry(interrupt_frame* frame);
+void* execution_domain_entry(interrupt_frame* frame);
 void* syscall_entry(interrupt_frame* frame);
 void* user_fault(interrupt_frame* frame);
 }

@@ -87,7 +87,7 @@ bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
 i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_bootstrap_inspect(instance, rights, out);
 }
@@ -137,7 +137,7 @@ void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend
 
 i64 device_bootstrap_claim(device_output& out) {
     if (!active_process() || !device_bootstrap_authorized(nullptr, active_process()->pid, active_process()->pid)) return device_denied;
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
     // This configuration comes from the system build, never from the request,
     // executable name, environment, or an untrusted self-reported role.
     auto bootstrap_backend = device_backend;
@@ -145,7 +145,12 @@ i64 device_bootstrap_claim(device_output& out) {
     // store.grant checks the sealed caller and existing owner before inspect
     // may pause firmware DMA. Repeated claims cannot reset an active grant.
     bootstrap_backend.inspect = device_bootstrap_inspect_backend;
-    const device_grant_input grant{files_pid, XOS_BLOCK_VIRTIO_INSTANCE,
+#if XOS_BLOCK_NVME_INSTANCE
+    constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;
+#else
+    constexpr u64 instance = XOS_BLOCK_VIRTIO_INSTANCE;
+#endif
+    const device_grant_input grant{files_pid, instance,
         device_right_query | device_right_mmio | device_right_dma, 0};
     return device_store.grant(bootstrap_backend, files_pid, grant, out);
 #else

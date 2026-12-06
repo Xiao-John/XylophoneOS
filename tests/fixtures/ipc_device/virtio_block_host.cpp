@@ -2,6 +2,7 @@
 // Device-side model around the production driver. DMA addresses deliberately
 // differ from host pointers; incorrect physical-pointer dereferences fail.
 #include "drivers/virtio_block.hpp"
+#include "services/block_backend.hpp"
 #include "ff.h"
 #include "diskio.h"
 #include <cstdio>
@@ -32,7 +33,10 @@ struct model {
     bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
     bool resize_on_notify = false;
+    u32 block_size_on_notify = 0;
     completion next = completion::good;
+    const vb::driver* observer = nullptr;
+    block_observation::snapshot at_notify{};
 
     model() {
         configuration[0] = 0x10421af4;
@@ -68,6 +72,7 @@ struct model {
     }
     void notify() {
         ++requests;
+        if (observer) at_notify = observer->observe();
         require(get(20, 1) == 15 && get(28, 2) == 1, "DRIVER_OK before notification");
         require(get(32, 8) == physical && get(40, 8) == physical + vb::available_offset &&
                 get(48, 8) == physical + vb::used_offset, "device sees physical ring addresses");
@@ -92,12 +97,16 @@ struct model {
                     descriptors[1].length && descriptors[1].length <= vb::sector_bytes * vb::max_sectors &&
                     descriptors[1].length % vb::sector_bytes == 0, "bounded data chain");
             require(descriptors[1].flags == (type == 0 ? 3 : 1), "read/write data direction");
+            const u32 logical_bytes = accepted[0] & (1u << 6) ? get(12288 + 20, 4) : 512;
+            require(sector % (logical_bytes / 512) == 0 && descriptors[1].length % logical_bytes == 0,
+                    "request uses complete aligned logical blocks in 512-byte protocol sectors");
             auto* buffer = dma(descriptors[1].address, descriptors[1].length);
             require(sector < 128 && descriptors[1].length <= sizeof(disk) - sector * 512, "disk request extent");
             if (type == 0) { std::memcpy(buffer, disk + sector * 512, descriptors[1].length); written += descriptors[1].length; }
             else std::memcpy(disk + sector * 512, buffer, descriptors[1].length);
         }
         if (resize_on_notify) put(12288, 4, 64);
+        if (block_size_on_notify) put(12288 + 20, 4, block_size_on_notify);
         if (next == completion::needs_reset) { put(20, 1, 79); return; }
         if (next == completion::stalled) return;
         *dma(descriptors[2].address, 1) = next == completion::io_error ? 1 :
@@ -115,6 +124,7 @@ struct model {
             ++m.claims;
             require(!token && !input && !bytes && out, "claim has no caller-selected authority");
             if (m.deny_claim) return device_denied;
+            if (m.quarantines) return device_unknown;
             if (m.claimed) return device_busy;
             m.claimed = true; m.closed = false;
             out->token = 1; out->rights = device_right_query | device_right_mmio | device_right_dma;
@@ -204,12 +214,12 @@ void success_paths() {
             "normal close proves reset before DMA release");
 }
 void reject_profiles() {
-    for (unsigned scenario = 0; scenario < 12; ++scenario) {
+    for (unsigned scenario = 0; scenario < 15; ++scenario) {
         model m; vb::driver driver;
         if (scenario == 0) m.high_features = 0;
         if (scenario == 1) m.low_features &= ~(1u << 9);
         if (scenario == 2) m.reject_features = true;
-        if (scenario == 3) m.put(12288 + 20, 4, 4096);
+        if (scenario == 3) m.put(12288 + 20, 4, 8192);
         if (scenario == 4) m.unstable_config = true;
         if (scenario == 5) m.maximum_queue = 2;
         if (scenario == 6) m.configuration[0x60 / 4] = 0x80000000;
@@ -218,6 +228,9 @@ void reject_profiles() {
         if (scenario == 9) m.deny_claim = true;
         if (scenario == 10) m.malformed_dma = true;
         if (scenario == 11) { m.refuse_initial_reset = true; m.put(20, 1, 15); m.put(28, 2, 1); }
+        if (scenario == 12) m.put(12288 + 20, 4, 0);
+        if (scenario == 13) m.put(12288 + 20, 4, 768);
+        if (scenario == 14) { m.put(12288 + 20, 4, 4096); m.put(12288, 4, 127); }
         require(driver.open(m.transport()) != 0 && !driver.ready() && !m.requests, "unsupported or malformed profile rejected");
         require(m.closes == (scenario == 9 ? 0u : 1u), "failed initialization revokes its grant");
         if (scenario == 11) require(!m.allocations && m.quarantines == 1,
@@ -231,6 +244,57 @@ void reject_profiles() {
     u8 data[512]{};
     require(ro.open(read_only.transport()) == 0 && ro.read_only() && ro.write(0, data, 1) == device_denied &&
             !read_only.requests && ro.read(0, data, 1) == 0 && ro.flush() == 0 && ro.close() == 0, "RO negotiation and enforcement");
+}
+void logical_block_paths() {
+    model m; vb::driver driver; u8 buffer[4096]{};
+    m.put(12288 + 20, 4, 4096);
+    require(driver.open(m.transport()) == 0 && driver.sectors() == 128 &&
+            driver.logical_block_bytes() == 4096, "4 KiB logical geometry preserves 512-byte capacity units");
+    require(driver.read(8, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 8 * 512, sizeof(buffer)),
+            "4 KiB read header retains protocol sector rather than logical block index");
+    std::memset(buffer, 0x4b, sizeof(buffer));
+    require(driver.write(120, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 120 * 512, sizeof(buffer)),
+            "last complete 4 KiB block is writable");
+    const auto before = m.requests;
+    require(driver.read(1, buffer, 8) == device_invalid && driver.read(8, buffer, 1) == device_invalid &&
+            driver.write(8, buffer, 7) == device_invalid && driver.write(8, buffer, 16) == device_invalid &&
+            driver.read(128, buffer, 8) == device_invalid && driver.read(~u64{0} - 7, buffer, 8) == device_invalid &&
+            m.requests == before, "partial, unaligned, oversized and out-of-range 4 KiB requests publish nothing");
+    require(driver.flush() == 0 && m.flushes == 1 && driver.close() == 0 && !m.quarantines &&
+            driver.logical_block_bytes() == 0, "4 KiB FLUSH and reset retain lifecycle semantics");
+
+    model no_feature; vb::driver fallback;
+    no_feature.low_features &= ~(1u << 6);
+    no_feature.put(12288 + 20, 4, 4096);
+    require(fallback.open(no_feature.transport()) == 0 && fallback.logical_block_bytes() == 512 &&
+            fallback.read(1, buffer, 1) == 0 && fallback.close() == 0,
+            "unnegotiated block-size field is ignored and defaults to 512");
+
+    model read_only; vb::driver ro;
+    read_only.low_features |= 1u << 5;
+    read_only.put(12288 + 20, 4, 4096);
+    require(ro.open(read_only.transport()) == 0 && ro.write(8, buffer, 8) == device_denied &&
+            !read_only.requests && ro.read(8, buffer, 8) == 0 && ro.flush() == 0 && ro.close() == 0,
+            "4 KiB read-only profile rejects writes before publication");
+
+    for (const bool inflight : {false, true}) {
+        model changed; vb::driver current; std::memset(buffer, 0xcc, sizeof(buffer));
+        changed.put(12288 + 20, 4, 4096);
+        require(current.open(changed.transport()) == 0, "4 KiB geometry-change setup");
+        if (inflight) changed.block_size_on_notify = 512;
+        else changed.put(12288 + 20, 4, 512);
+        require(current.read(8, buffer, 8) == (inflight ? device_unknown : device_closed) &&
+                !current.ready() && changed.closes == 1 && changed.requests == (inflight ? 1u : 0u),
+                "logical size change retires queue with pre/post-publication result");
+        for (u8 byte : buffer) require(byte == 0xcc, "logical-size change never copies stale data");
+    }
+    model stalled; vb::driver uncertain;
+    stalled.put(12288 + 20, 4, 4096);
+    require(uncertain.open(stalled.transport()) == 0, "4 KiB unknown-completion setup");
+    stalled.next = completion::stalled; stalled.refuse_reset = true;
+    require(uncertain.write(8, buffer, 8, stalled.time + 200000000) == device_unknown &&
+            stalled.closes == 1 && stalled.quarantines == 1 && uncertain.flush() == device_closed,
+            "4 KiB timed-out write with unproven reset retains DMA quarantine");
 }
 void bad_completions() {
     for (completion kind : {completion::bad_id, completion::long_length, completion::short_length,
@@ -289,6 +353,142 @@ void geometry_lifetime() {
             "generation change with identical stable geometry remains usable");
 }
 model backend_model;
+void recovery_paths() {
+    u8 data[4096]{};
+    model m; vb::driver driver;
+    require(driver.open(m.transport()) == 0, "recovery starts with a live queue");
+    require(driver.reopen(m.transport()) == device_busy && m.claims == 1,
+            "reopen cannot replace a live owner");
+    m.next = completion::stalled;
+    std::memset(data, 0x73, sizeof(data));
+    require(driver.write(0, data, 8, m.time + 200000000) == device_unknown &&
+            !m.quarantines && driver.close() == 0,
+            "unknown completion can retire only after confirmed reset and grant close");
+    const auto requests = m.requests;
+    require(driver.open(m.transport()) == device_closed && m.claims == 1,
+            "ordinary open still cannot silently recover");
+    m.next = completion::good; m.put(12288 + 20, 4, 4096);
+    require(driver.reopen(m.transport()) == 0 && m.claims == 2 && m.allocations == 2 &&
+            m.requests == requests && driver.logical_block_bytes() == 4096,
+            "explicit recovery admits fresh geometry without replaying the unknown write");
+    require(driver.observe().last_result == device_unknown && driver.observe().failures == 1 &&
+            driver.read(0, data, 8) == 0 && driver.close() == 0,
+            "recovery retains unknown history and new queue performs real I/O");
+
+    model stalled; vb::driver blocked;
+    require(blocked.open(stalled.transport()) == 0, "quarantine recovery setup");
+    stalled.next = completion::stalled; stalled.refuse_reset = true;
+    require(blocked.write(0, data, 1, stalled.time + 200000000) == device_unknown && stalled.quarantines == 1,
+            "failed stop retains quarantined DMA");
+    stalled.refuse_reset = false;
+    require(blocked.close() == device_unknown && blocked.reopen(stalled.transport()) == device_unknown &&
+            stalled.claims == 1 && stalled.allocations == 1,
+            "later recovery cannot erase unproven stop or allocate replacement DMA");
+    vb::driver replacement;
+    require(replacement.open(stalled.transport()) == device_unknown && stalled.allocations == 1,
+            "new driver instance remains subject to kernel quarantine admission");
+
+    namespace backend = xos::user::block_backend;
+    backend::geometry geometry{99, 4096};
+    require(backend::reopen(geometry) == block_error_denied && !geometry.sectors &&
+            !geometry.logical_block_bytes && !backend_model.claims,
+            "backend requires service quiescence before explicit reopen");
+    require(backend::query_geometry(geometry) == 0 && backend::quiesce() == 0,
+            "backend retires an admitted disk");
+    require(backend::query_geometry(geometry) == block_error_no_device && !geometry.sectors &&
+            backend::read(0, data, 1) == block_error_no_device && backend_model.claims == 1,
+            "ordinary requests remain closed between quiesce and reopen");
+    backend_model.deny_claim = true;
+    require(backend::reopen(geometry) == block_error_denied && !geometry.sectors &&
+            backend::query_geometry(geometry) == block_error_no_device,
+            "failed fresh claim leaves backend closed");
+    backend_model.deny_claim = false; backend_model.put(12288 + 20, 4, 4096);
+    require(backend::reopen(geometry) == 0 && geometry.logical_block_bytes == 4096 &&
+            backend::read(8, data, 8) == 0 && backend::quiesce() == 0,
+            "explicit retry claims new geometry and performs aligned I/O");
+}
+void observation_paths() {
+    model m; vb::driver driver; u8 data[4096]{};
+    m.observer = &driver;
+    const auto untouched = assertions;
+    auto sample = driver.observe();
+    require(assertions == untouched && sample.flags == block_observation::counters_known &&
+            sample.queue_capacity == 8 && !sample.submitted && !m.claims,
+            "unopened observation has no transport side effects");
+    m.put(12288 + 20, 4, 4096);
+    require(driver.open(m.transport()) == 0, "observation setup");
+    sample = driver.observe();
+    require(sample.reset_attempts == 1 && sample.reset_completed == 1 && sample.sectors == 128 &&
+            sample.logical_block_bytes == 4096 && (sample.flags & block_observation::ready),
+            "opened observation records real reset and admitted geometry");
+    require(driver.read(8, data, 8) == 0, "observed read");
+    sample = driver.observe();
+    require(sample.submitted == 1 && sample.completed == 1 && !sample.failures &&
+            sample.available_index == 1 && sample.used_index == 1 && !sample.in_flight &&
+            m.at_notify.in_flight == 1 && m.at_notify.submitted == 1 && !m.at_notify.completed,
+            "queue observation follows actual publication and completion");
+    require(driver.flush(m.time) == device_timeout, "unpublished expired flush");
+    sample = driver.observe();
+    require(sample.submitted == 1 && !sample.flush_submitted && sample.last_result == device_timeout,
+            "prepublication failure is not counted as submitted");
+    m.next = completion::io_error;
+    require(driver.flush() == device_io, "observed completed flush error");
+    sample = driver.observe();
+    require(sample.submitted == 2 && sample.completed == 2 && sample.failures == 1 &&
+            sample.flush_submitted == 1 && !sample.flush_completed && sample.last_result == device_io,
+            "failed flush completion is distinct from successful flush");
+    m.next = completion::good;
+    require(driver.flush() == 0, "observed successful flush");
+    m.next = completion::stalled; m.refuse_reset = true;
+    require(driver.write(8, data, 8, m.time + 200000000) == device_unknown,
+            "observed unknown write and reset refusal");
+    const auto after_failure = assertions;
+    sample = driver.observe();
+    require(assertions == after_failure && sample.submitted == 4 && sample.completed == 3 &&
+            sample.failures == 2 && sample.flush_submitted == 2 && sample.flush_completed == 1 &&
+            sample.reset_attempts == 2 && sample.reset_completed == 1 &&
+            !(sample.flags & (block_observation::ready | block_observation::last_reset_confirmed)) &&
+            (sample.flags & (block_observation::failed | block_observation::close_result_known)) &&
+            sample.last_close_result == device_unknown && sample.last_result == device_unknown &&
+            sample.sectors == 128 && sample.logical_block_bytes == 4096 && !sample.in_flight,
+            "failed backend retains truthful diagnostics without MMIO or regrant");
+    block_observation::snapshot saturated{};
+    saturated.submitted = ~u64{0} - 1;
+    saturated.increment(saturated.submitted);
+    saturated.increment(saturated.submitted);
+    require(saturated.submitted == ~u64{0} && (saturated.flags & block_observation::counters_saturated),
+            "observation counters saturate explicitly instead of wrapping");
+}
+void raw_4k_backend() {
+    namespace backend = xos::user::block_backend;
+    const auto initial = backend::observe();
+    require(!backend_model.claims && !backend_model.requests && !initial.sectors,
+            "backend observation never performs lazy initialization");
+    backend_model.put(12288 + 20, 4, 4096);
+    backend::geometry current{};
+    u64 sectors = 0;
+    require(backend::query_geometry(current) == 0 && current.sectors == 128 &&
+            current.logical_block_bytes == 4096 && backend::info(sectors) == 0 && sectors == 128,
+            "backend exposes logical geometry without changing sector API units");
+    u8 buffer[4096]{};
+    require(backend::read(8, buffer, 8) == 0 && !std::memcmp(buffer, backend_model.disk + 8 * 512, sizeof(buffer)),
+            "raw backend reads 4 KiB block");
+    std::memset(buffer, 0x6b, sizeof(buffer));
+    require(backend::write(16, buffer, 8) == 0 && !std::memcmp(buffer, backend_model.disk + 16 * 512, sizeof(buffer)) &&
+            backend::sync() == 0 && backend_model.flushes == 1, "raw backend writes and flushes 4 KiB block");
+    const auto submitted = backend_model.requests;
+    require(backend::read(1, buffer, 8) == block_error_invalid && backend::write(0, buffer, 1) == block_error_invalid,
+            "backend preserves logical alignment failure");
+    LBA_t unchanged = 77;
+    require(disk_initialize(0) == STA_NOINIT && disk_ioctl(0, GET_SECTOR_COUNT, &unchanged) == RES_NOTRDY &&
+            unchanged == 77 && disk_read(0, buffer, 0, 8) == RES_NOTRDY &&
+            disk_write(0, buffer, 0, 8) == RES_NOTRDY && disk_ioctl(0, CTRL_SYNC, nullptr) == RES_NOTRDY &&
+            backend_model.requests == submitted, "fixed-512 FatFs rejects 4 KiB backend without probing or writing");
+    backend_model.put(12288 + 20, 4, 512);
+    require(backend::query_geometry(current) == block_error_no_device && !current.sectors &&
+            !current.logical_block_bytes && backend_model.claims == 1,
+            "backend geometry failure clears output and never reclaims a changed disk");
+}
 void fatfs_backend(bool read_only, bool missing) {
     backend_model.deny_claim = missing;
     if (read_only) backend_model.low_features |= 1u << 5;
@@ -339,13 +539,23 @@ transport native_transport() { return backend_model.transport(); }
 }
 int main(int argc, char** argv) {
     if (argc == 2) {
+        if (!std::strcmp(argv[1], "recover")) {
+            recovery_paths();
+            std::printf("VIRTIO_BLOCK_RECOVERY_PASS assertions=%u fresh_claim no_replay quarantine_closed\n", assertions);
+            return 0;
+        }
+        if (!std::strcmp(argv[1], "4k")) {
+            raw_4k_backend();
+            std::printf("VIRTIO_BLOCK_4K_BACKEND_PASS assertions=%u\n", assertions);
+            return 0;
+        }
         const bool read_only = !std::strcmp(argv[1], "readonly"), missing = !std::strcmp(argv[1], "missing");
         require(read_only || missing, "known fixture mode");
         fatfs_backend(read_only, missing);
         std::printf("VIRTIO_BLOCK_FATFS_PASS mode=%s assertions=%u\n", argv[1], assertions);
         return 0;
     }
-    success_paths(); reject_profiles(); bad_completions(); geometry_lifetime();
+    success_paths(); reject_profiles(); logical_block_paths(); bad_completions(); geometry_lifetime(); observation_paths();
     fatfs_backend(false, false);
-    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u profiles=14 queue_wrap=65536 completion_faults=9 timeout_profiles=2 geometry_profiles=8\n", assertions);
+    std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u logical_block_bytes=512,4096 queue_wrap=65536\n", assertions);
 }

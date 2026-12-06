@@ -225,7 +225,7 @@ struct pipe_status_snapshot {
     u64 reserved2;
 };
 static_assert(sizeof(pipe_status_snapshot) == 32);
-enum class ipc_endpoint_action : u64 { create = 0, revoke = 1, query_peer = 2, close = 3 };
+enum class ipc_endpoint_action : u64 { create = 0, revoke = 1, query_peer = 2, close = 3, query_peer_budget = 4 };
 // file_reply_until uses a nonzero absolute monotonic nanosecond deadline in
 // arg3 and is limited to the current process's authenticated file reply route.
 enum class ipc_wait_mode : u64 {

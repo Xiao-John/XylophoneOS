@@ -159,6 +159,14 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 85 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
+F28 为 sys84 分配 action **4** `query_peer_budget`，状态 **allocated**；沿用既有
+generic endpoint 的真实双方权限。共享 `ipc_peer_budget_abi.hpp` 定义 version 1、
+288-byte snapshot：version/size、peer PID/image_generation、count/reserved、32 个
+升序累计预算域 ID。输入除 version/size 全零；失败不写输出，旧内核返回 invalid。
+包括全部祖先域，零域不虚构根身份；该机制不设置服务额度或授予新权限。原 action
+0–3 保留。完整语义见[端点预算身份契约](ipc_endpoint_lifecycle.md#对端累计预算身份)，
+host 与 native probe 编译证据见 [a9cad531](../work_log/a9cad531_f28_ipc_peer_budget_identity.md)。
+
 sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式选择
 4–32；mode 2 复用该请求显式选择 4–128 与 `0x220000000000` 高地址 arena。
 首次成功预留后 limit 与 arena 同时固定，详见[容量契约](resource_capacity.md)。

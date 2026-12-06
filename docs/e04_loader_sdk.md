@@ -419,6 +419,14 @@ sys85 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写�
 会自动把反向句柄交给注册服务。channel 句柄泄露给其他 PID 不会授予读写权。
 channel 创建者可 revoke；任一参与方可 close 整个 channel。
 
+sys84 action 4 `query_peer_budget(endpoint, &snapshot)` 通过已持有的 generic endpoint
+认证对端 PID、image_generation 及全部继承预算域。SDK
+`ipc_endpoint_peer_budget` 返回独立 version 1、288 字节 `ipc_peer_budget_snapshot`；
+32 个域 ID 槽按稳定 ID 升序，count=0 表示未设累计预算，不能推定新根额度。
+输入仅 version/size 非零；错误保留输出。旧内核返回 invalid，服务不可退化为
+相信消息 PID 或只计最近域。权限、生命周期和兼容边界见
+[端点契约](contracts/ipc_endpoint_lifecycle.md#对端累计预算身份)。
+
 sys86 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
 register/unregister/connect/accept；待 accept 队列最多保留 16 个连接。
 服务进程发布名称，客户端 connect 时内核创建双向 channel 并将服务侧反向句柄自动放入

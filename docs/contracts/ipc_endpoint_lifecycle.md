@@ -44,6 +44,38 @@ exit/fault/cancel、成功 exec 撤销 pair 后归还额度；失败 release、�
 全局池上限不扩大，仍可能因其他主体或系统资源压力提前失败。此机制保证单一
 PID 不能占满 pair/name 池，不承诺整个进程树的预算、任意客户端数或防 DoS。
 
+## 对端累计预算身份
+
+sys84 action **4** `query_peer_budget` 新增只读认证查询：第二参数为调用者持有的
+generic endpoint，第三参数指向 `ipc_peer_budget_snapshot`。它只接受 sys84–86
+双向端点之一，调用者须为真实 sender/receiver；Files、sys81 和第三方泄露的
+token 均不能用于此查询。内核记录创建端点时两侧的 image generation，查询要求
+本方仍为该映像且对端存活、非 building/closing/replacement、代次与端点相同。
+
+共享头 `xos/ipc_peer_budget_abi.hpp` version 1 的布局固定为 **288 字节**：
+`u32 version,size; u64 peer_pid,image_generation; u32 domain_count,reserved;
+u64 domain_ids[32]`。输入只有 version=1、size=288，其余字段必须为零；输出包含
+对端的真实 PID、当前代次以及其继承的**全部**稳定预算域 ID，按升序排列。
+未使用 ID 与 reserved 为零。没有显式预算域时 count=0，不虚构根域或按 PID
+生成新额度。只有最近域会允许创建子域绕过祖先计费，服务须对全部返回域计费。
+
+查询在既有非抢占 syscall gate 中完成；不改变任何预算、端点、进程或权限。
+错误输入/地址返回 invalid，错误主体、失效 token、已结束对端或旧代次返回
+denied；内核预算引用不一致返回 state。所有错误保留输出，SDK
+`ipc_endpoint_peer_budget(endpoint, output)` 也只在成功时覆盖调用者变量。
+预算 IDs 是一次原子快照，不是额度、授权或长期租约；服务为新会话认证并在实际
+分配时重查。无域主体应使用服务的保守公共组，不能每个 PID 独立获得新根额度。
+
+action 0–3、原 query_peer PID 查询和 syscall 号不变。旧内核对 action 4 返回
+invalid；依赖树级计费的服务不能据此回退到 PID 或消息自报身份。回滚该机制时
+同时撤下依赖它的服务版本。成功 exec、退出与 close 沿用既有整对撤销；新映像
+重新连接获得新 token 与新代次。该查询不把网络策略、连接表或服务资源放入内核。
+
+`tests/ipc_peer_budget_host.py --sanitize --output "$XOS_PEER_BUDGET_EVIDENCE"`
+提取未改写的生产 sys84 分派、创建/撤销与认证代码，验证全部祖先、slot 重用排序、
+32 域、两侧权限、旧代次、非法请求和输出保持。既有 native `ipc_endpoint_probe`
+增加真实 query/拒绝/撤销检查；独立模块的 host 通过不替代阶段整合客体运行。
+
 ## 与其它 IPC 的关系
 
 - sys81 通用 channel 的显式、静止继承沿用 [channel 契约](channel.md)；这里

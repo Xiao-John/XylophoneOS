@@ -115,7 +115,7 @@ memory_result unmap_page(u64 address) {
     return memory_result::none;
 }
 }
-namespace xos::platform { void irq_unmask(u8) {} }
+namespace xos::platform { void irq_unmask(u8) {} bool dma_isolation_required() { return false; } }
 
 int main() {
     device_grants::description result{};

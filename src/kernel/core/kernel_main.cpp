@@ -7,6 +7,7 @@
 #include <xos/task.hpp>
 #include <xos/block.hpp>
 #include <xos/display.hpp>
+#include <xos/dma_isolation.hpp>
 #include "build_info.hpp"
 
 namespace xos {
@@ -70,6 +71,10 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
     xos::format::text(" vectors=32 double_fault_ist=1\r\n");
 
     xos::arch::paging_init(*info, regions);
+    if (!xos::platform::dma_isolation_init(*info, regions)) {
+        xos::format::text("[boot] result=failed reason=dma_isolation\r\n");
+        xos::arch::halt();
+    }
     if (info->reserved != 0) {
         const auto& payload = *reinterpret_cast<const xos::boot_payload_descriptor*>(info->reserved);
         xos::boot_payload = static_cast<const xos::u8*>(xos::physical_pointer(payload.address));

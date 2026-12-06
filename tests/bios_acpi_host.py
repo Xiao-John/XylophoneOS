@@ -28,6 +28,28 @@ def main():
     # Flat BIOS memory is writable before paging. Separate the same parser's
     # trailing state bytes for a normal host ELF with no writable code segment.
     production = production.replace('acpi_stride: db 4', 'section .data\nacpi_stride: db 4')
+    dmar_production = (root / 'src/boot/x86/dmar.inc').read_text().replace('bits 32', 'bits 64')
+    # Replace only config-port reads with two present root functions. All scope
+    # validation, bitmap coverage and rejection execute the production parser.
+    port_reader = '''    mov eax, ebx
+    shl eax, 8
+    or eax, 0x80000000
+    mov dx, 0xcf8
+    out dx, eax
+    mov dx, 0xcfc
+    in eax, dx
+    ret'''
+    assert dmar_production.count(port_reader) == 1
+    dmar_production = dmar_production.replace(port_reader, '''    mov eax, 0xffffffff
+    test ebx, ebx
+    jz .present
+    cmp ebx, 48
+    jne .done
+.present:
+    mov eax, 0x12348086
+.done:
+    ret''')
+    dmar_production = dmar_production.replace('acpi_dmar_scopes: times', 'section .data\nacpi_dmar_scopes: times')
     harness = r'''
 bits 64
 default abs
@@ -128,6 +150,37 @@ _start:
     call acpi_normalize
     check dword [info + 120], 0, 9
     check dword [info + 168], 0, 9
+    call fixture
+    mov dword [dmar + 4], 88
+    mov word [dmar + 50], 40
+    mov byte [dmar + 52], 0
+    mov esi, dmar
+    mov ecx, 88
+    call checksum
+    call acpi_normalize
+    check dword [info + 168], 1, 10
+    check dword [info + 160], 0xfed90000, 10
+    mov byte [dmar + 86], 7       ; device 6 is present but now uncovered
+    mov esi, dmar
+    mov ecx, 88
+    call checksum
+    call acpi_normalize
+    check dword [info + 168], 2, 11
+    check dword [info + 160], 0, 11
+    mov byte [dmar + 86], 6
+    mov byte [dmar + 64], 2       ; no bridge/subhierarchy interpretation
+    mov esi, dmar
+    mov ecx, 88
+    call checksum
+    call acpi_normalize
+    check dword [info + 168], 2, 12
+    mov byte [dmar + 64], 3
+    mov byte [dmar + 52], 1       ; include-all cannot also list PCI endpoints
+    mov esi, dmar
+    mov ecx, 88
+    call checksum
+    call acpi_normalize
+    check dword [info + 168], 2, 13
     xor ebx, ebx
 failed:
     mov edi, ebx
@@ -151,6 +204,9 @@ fixture:
     rep movsb
     mov dword [xsdt + 44], dmar
     mov dword [madt + 4], 76
+    mov dword [dmar + 4], 64
+    mov word [dmar + 50], 16
+    mov byte [dmar + 52], 1
     mov dword [dmar + 56], 0xfed90000
     mov esi, madt
     mov ecx, 76
@@ -236,6 +292,9 @@ dmar:
     db 1, 0
     dw 0
     dq 0xfed90000
+    db 3, 8, 0, 0, 0, 255, 0, 0
+    db 1, 8, 0, 0, 0, 0, 0, 0
+    db 1, 8, 0, 0, 0, 0, 6, 0
 tables_end:
 rsdp:
     db 'RSD PTR ', 0
@@ -243,7 +302,7 @@ rsdp:
     dd 0, 36
     dd xsdt, 0
     dd 0
-message: db 'bios_acpi_host PASS 9 production-parser cases', 10
+message: db 'bios_acpi_host PASS 13 production-parser cases', 10
 message_end:
 section .bss
 align 16
@@ -252,7 +311,7 @@ section .note.GNU-stack noalloc noexec nowrite progbits
 '''
     source = args.output_dir / 'bios_acpi_host.asm'
     source.write_text(harness + production + '\nsection .text\n' +
-                      (root / 'src/boot/x86/dmar.inc').read_text().replace('bits 32', 'bits 64') + tail)
+                      dmar_production + tail)
     obj = args.output_dir / 'bios_acpi_host.o'
     binary = args.output_dir / 'bios_acpi_host'
     # Fixed-address host ELF deliberately uses linker-resolved absolute

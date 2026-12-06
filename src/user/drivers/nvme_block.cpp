@@ -63,31 +63,31 @@ bool driver::reset() {
     observation_.flags |= block_observation::last_reset_confirmed;
     return true;
 }
-i64 driver::submit(queue& queue, command& entry, u64 deadline, bool observed) {
+i64 driver::submit(queue& pending, command& entry, u64 deadline, bool observed) {
     if (io_.now(io_.context) >= deadline) return device_timeout;
     if (!controller_ready()) return fail(observed ? device_closed : device_io);
-    auto* completion_entry = reinterpret_cast<volatile completion*>(dma_ + queue.cq_offset) + queue.head;
-    if ((completion_entry->status & 1) == queue.phase) return fail(device_unknown);
-    const u16 command_id = queue.next_command++;
+    auto* completion_entry = reinterpret_cast<volatile completion*>(dma_ + pending.cq_offset) + pending.head;
+    if ((completion_entry->status & 1) == pending.phase) return fail(device_unknown);
+    const u16 command_id = pending.next_command++;
     entry.words[0] = (entry.words[0] & 0xffffu) | (u32{command_id} << 16);
-    reinterpret_cast<command*>(dma_ + queue.sq_offset)[queue.tail] = entry;
-    queue.tail = static_cast<u16>((queue.tail + 1) % queue_size);
+    reinterpret_cast<command*>(dma_ + pending.sq_offset)[pending.tail] = entry;
+    pending.tail = static_cast<u16>((pending.tail + 1) % queue_size);
     if (observed) {
         active_ = true;
         observation_.increment(observation_.submitted);
         if ((entry.words[0] & 0xff) == 0) observation_.increment(observation_.flush_submitted);
     }
-    barrier(); store(0x1000 + 2 * queue.id * stride_, queue.tail);
+    barrier(); store(0x1000 + 2 * pending.id * stride_, pending.tail);
     for (;;) {
         if (!controller_ready()) return fail(device_unknown);
         const u16 status = completion_entry->status;
-        if ((status & 1) == queue.phase) {
+        if ((status & 1) == pending.phase) {
             barrier();
-            if (completion_entry->command_id != command_id || completion_entry->sq_id != queue.id ||
-                completion_entry->sq_head != queue.tail) return fail(device_unknown);
-            queue.head = static_cast<u16>((queue.head + 1) % queue_size);
-            if (!queue.head) queue.phase = !queue.phase;
-            barrier(); store(0x1000 + (2 * queue.id + 1) * stride_, queue.head);
+            if (completion_entry->command_id != command_id || completion_entry->sq_id != pending.id ||
+                completion_entry->sq_head != pending.tail) return fail(device_unknown);
+            pending.head = static_cast<u16>((pending.head + 1) % queue_size);
+            if (!pending.head) pending.phase = !pending.phase;
+            barrier(); store(0x1000 + (2 * pending.id + 1) * stride_, pending.head);
             if (observed) observation_.increment(observation_.completed);
             if (status & ~u16{1}) {
                 if (observed) { observation_.increment(observation_.failures); active_ = false; }

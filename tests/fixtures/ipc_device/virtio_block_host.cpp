@@ -35,6 +35,8 @@ struct model {
     bool resize_on_notify = false;
     u32 block_size_on_notify = 0;
     completion next = completion::good;
+    const vb::driver* observer = nullptr;
+    block_observation::snapshot at_notify{};
 
     model() {
         configuration[0] = 0x10421af4;
@@ -70,6 +72,7 @@ struct model {
     }
     void notify() {
         ++requests;
+        if (observer) at_notify = observer->observe();
         require(get(20, 1) == 15 && get(28, 2) == 1, "DRIVER_OK before notification");
         require(get(32, 8) == physical && get(40, 8) == physical + vb::available_offset &&
                 get(48, 8) == physical + vb::used_offset, "device sees physical ring addresses");
@@ -349,8 +352,63 @@ void geometry_lifetime() {
             "generation change with identical stable geometry remains usable");
 }
 model backend_model;
+void observation_paths() {
+    model m; vb::driver driver; u8 data[4096]{};
+    m.observer = &driver;
+    const auto untouched = assertions;
+    auto sample = driver.observe();
+    require(assertions == untouched && sample.flags == block_observation::counters_known &&
+            sample.queue_capacity == 8 && !sample.submitted && !m.claims,
+            "unopened observation has no transport side effects");
+    m.put(12288 + 20, 4, 4096);
+    require(driver.open(m.transport()) == 0, "observation setup");
+    sample = driver.observe();
+    require(sample.reset_attempts == 1 && sample.reset_completed == 1 && sample.sectors == 128 &&
+            sample.logical_block_bytes == 4096 && (sample.flags & block_observation::ready),
+            "opened observation records real reset and admitted geometry");
+    require(driver.read(8, data, 8) == 0, "observed read");
+    sample = driver.observe();
+    require(sample.submitted == 1 && sample.completed == 1 && !sample.failures &&
+            sample.available_index == 1 && sample.used_index == 1 && !sample.in_flight &&
+            m.at_notify.in_flight == 1 && m.at_notify.submitted == 1 && !m.at_notify.completed,
+            "queue observation follows actual publication and completion");
+    require(driver.flush(m.time) == device_timeout, "unpublished expired flush");
+    sample = driver.observe();
+    require(sample.submitted == 1 && !sample.flush_submitted && sample.last_result == device_timeout,
+            "prepublication failure is not counted as submitted");
+    m.next = completion::io_error;
+    require(driver.flush() == device_io, "observed completed flush error");
+    sample = driver.observe();
+    require(sample.submitted == 2 && sample.completed == 2 && sample.failures == 1 &&
+            sample.flush_submitted == 1 && !sample.flush_completed && sample.last_result == device_io,
+            "failed flush completion is distinct from successful flush");
+    m.next = completion::good;
+    require(driver.flush() == 0, "observed successful flush");
+    m.next = completion::stalled; m.refuse_reset = true;
+    require(driver.write(8, data, 8, m.time + 200000000) == device_unknown,
+            "observed unknown write and reset refusal");
+    const auto after_failure = assertions;
+    sample = driver.observe();
+    require(assertions == after_failure && sample.submitted == 4 && sample.completed == 3 &&
+            sample.failures == 2 && sample.flush_submitted == 2 && sample.flush_completed == 1 &&
+            sample.reset_attempts == 2 && sample.reset_completed == 1 &&
+            !(sample.flags & (block_observation::ready | block_observation::last_reset_confirmed)) &&
+            (sample.flags & (block_observation::failed | block_observation::close_result_known)) &&
+            sample.last_close_result == device_unknown && sample.last_result == device_unknown &&
+            sample.sectors == 128 && sample.logical_block_bytes == 4096 && !sample.in_flight,
+            "failed backend retains truthful diagnostics without MMIO or regrant");
+    block_observation::snapshot saturated{};
+    saturated.submitted = ~u64{0} - 1;
+    saturated.increment(saturated.submitted);
+    saturated.increment(saturated.submitted);
+    require(saturated.submitted == ~u64{0} && (saturated.flags & block_observation::counters_saturated),
+            "observation counters saturate explicitly instead of wrapping");
+}
 void raw_4k_backend() {
     namespace backend = xos::user::block_backend;
+    const auto initial = backend::observe();
+    require(!backend_model.claims && !backend_model.requests && !initial.sectors,
+            "backend observation never performs lazy initialization");
     backend_model.put(12288 + 20, 4, 4096);
     backend::geometry current{};
     u64 sectors = 0;
@@ -437,7 +495,7 @@ int main(int argc, char** argv) {
         std::printf("VIRTIO_BLOCK_FATFS_PASS mode=%s assertions=%u\n", argv[1], assertions);
         return 0;
     }
-    success_paths(); reject_profiles(); logical_block_paths(); bad_completions(); geometry_lifetime();
+    success_paths(); reject_profiles(); logical_block_paths(); bad_completions(); geometry_lifetime(); observation_paths();
     fatfs_backend(false, false);
     std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u logical_block_bytes=512,4096 queue_wrap=65536\n", assertions);
 }

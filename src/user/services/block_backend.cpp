@@ -18,6 +18,7 @@ i64 error(i64 result) {
     return block_error_io;
 }
 }
+block_observation::snapshot observe() { return storage.observe(); }
 i64 query_geometry(geometry& out) {
     out = {};
     if (!attempted) {

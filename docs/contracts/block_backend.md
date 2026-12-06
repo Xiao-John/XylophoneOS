@@ -147,6 +147,54 @@ Virtio 的 `check()` 和每次提交、完成检查都在配置 generation 前�
 只读启动：真实Files写入返回read-only-volume，完整读取和真实FLUSH通过，退出后
 全盘摘要不变。ATA只验证既有读写和冷启动，未借用Virtio的RO特性资格。
 
+## F27 生产块设备观测
+
+Files wire v2 operation **35 `storage_snapshot`** 为已分配的只读操作，复用现有
+4096 字节 request/response 和 request ID，成功响应 `length=128`。仅允许启动时
+内核建立的 bootstrap Files 请求/响应双端点；普通会话、自报 PID 或仅匹配一端
+不授予权限。请求除 header/request ID 外必须清零。响应除 `data` 中的快照及
+`length` 外保留既有零值；旧服务返回 `invalid`，SDK 保留原输出。
+op33 的 80 字节布局、所有既有操作、syscall 与设备授权协议保持不变。
+
+`file::storage_snapshot` v1 按自然 8 字节对齐排列，共 128 字节：
+
+| 字段 | 类型与含义 |
+|---|---|
+| version, size, sampled_at_ns | u32、u32、u64；值为 1、128、应答时单调纳秒 |
+| backend, flags | 两个 u32；backend 1=ATA、2=Virtio；flags 见下文 |
+| sectors | u64；最后准入几何的容量，始终为 512 字节单位 |
+| logical_block_bytes, queue_capacity, in_flight | 三个 u32；逻辑尺寸、描述符上限 8、当前已发布请求数 0/1 |
+| available_index, used_index, reserved | 三个 u32；u16 环索引提升为 u32；reserved=0 |
+| submitted, completed, failures | 三个 u64；已发布请求、已校验完成记录、已发布请求失败 |
+| flush_submitted, flush_completed | 两个 u64；实际 FLUSH 发布、成功 FLUSH 完成 |
+| reset_attempts, reset_completed | 两个 u64；实际 status=0 写入、随后读回 0 的次数 |
+| last_result, last_close_result | 两个 i64；最后 read/write/flush 返回及最后 grant close 路径结果，使用 device v1 的 0..-11 错误域 |
+
+flags bit0 为计数已观测，bit1 为已有准入几何，bit2 为驱动 ready，bit3 为驱动
+永久失败闩锁，bit4 为只读，bit5 为计数饱和，bit6/7 分别说明两个结果字段有效，
+bit8 为最后一次 reset 路径确认了 status=0。未设置结果有效位时对应字段为零，
+含义是未观测而非成功。计数使用饱和加法，发生溢出尝试后 bit5 保持；计数作用域
+为当前驱动对象/Files 生命周期，不持久化。`completed` 包括合法 IOERR/UNSUPP
+完成，`failures` 包括这些错误与已发布后结果未知，不包括发布前参数或期限拒绝。
+
+快照仅复制驱动本地状态，不触发设备初始化、配置读取、I/O、flush、reset 或重认领。
+Files 未挂载或恢复失败仍可答复。驱动关闭后保留历史几何及计数，bit1 不表示设备
+当前仍可用；本操作不作新鲜硬件探测。bit8 不证明内核 DMA 回收，也不证明设备之后
+未再次启动。关闭结果未知仍沿既有隔离路径处理，诊断不清除失败闩锁。
+ATA 尚无这些生产计数，backend=1，其余 provider 字段和 flags 全零，明确表示
+未观测；查询不得通过隐式 ATA syscall 把未知改成成功。
+
+`files-resources` 通过原生 `file::client::query_storage` 显示 geometry、queue、
+flush 和 reset 记录，标记未知、饱和及 `kernel_dma_reclamation=unobserved`。
+SDK 检查版本/长度、保留字段、计数关系、索引、几何和结果域；拒绝或畸形回复
+保持调用方原快照。原生及 threading SDK manifest 登记 `file_storage_observation`，
+完整 SDK/客体资格仍绑定各自构建和运行。
+
+现有生产 `block_bench` 同时按实际逻辑块向上覆盖末尾请求字节，4KiB profile
+只发布完整 8 扇区读，先验证整个覆盖范围。成功仍返回请求字节数，不返回磁盘
+内容、不写盘，也不添加隐式 flush。固定 512 与私有槽公开区域边界保持。
+定向验证见[工作记录](../work_log/b71d0f27_storage_observation.md)。
+
 ## 可执行验证路径
 
 宿主：

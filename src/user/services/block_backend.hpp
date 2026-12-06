@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/sdk.hpp>
+#include "../drivers/block_observation.hpp"
 
 namespace xos::user::block_backend {
 // Sector addresses/counts always use 512-byte units. Consumers must also obey
@@ -13,6 +14,7 @@ struct geometry {
     u32 logical_block_bytes;
 };
 #if XOS_BLOCK_VIRTIO_INSTANCE
+block_observation::snapshot observe();
 i64 query_geometry(geometry& out);
 i64 info(u64& sectors);
 i64 read(u64 sector, void* data, u32 count);
@@ -20,6 +22,11 @@ i64 write(u64 sector, const void* data, u32 count);
 i64 sync();
 bool read_only();
 #else
+inline block_observation::snapshot observe() {
+    block_observation::snapshot result{};
+    result.backend = block_observation::backend_ata;
+    return result; // ATA does not expose these counters; do not query hardware.
+}
 inline i64 info(u64& sectors) { return sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors)); }
 inline i64 query_geometry(geometry& out) {
     out = {};

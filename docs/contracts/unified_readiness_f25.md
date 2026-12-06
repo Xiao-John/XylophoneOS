@@ -101,3 +101,17 @@ outstanding device/DMA ownership is governed by its own reset and isolation rule
 F25 implementation, mixed-source host and guest tests, SMP tests and performance
 measurements are **NOT_RUN** for this contract. Existing qualification remains
 bound to its own source, SDK, image, and stated scope.
+
+
+## Implemented descriptor progress slice
+
+The existing glibc Net2 `poll` bridge now bounds each blocking scan to one
+shared polling tick, preserving the original absolute caller deadline and
+retained read-only query identity. Delayed pipe data, write capacity, EOF and
+FD replacement can therefore be observed while a socket reply remains pending.
+The implementation and direct production-code host checks are recorded in
+[ed44cb8d](../work_log/ed44cb8d_f25_mixed_readiness_scan_progress.md).
+
+This is progress for the existing descriptor adapter. Unified IPC, timer and
+device registration, explicit wait cancellation and the mixed-source/SMP guest
+gates above remain open. It introduces no public ABI or cancellation behavior.

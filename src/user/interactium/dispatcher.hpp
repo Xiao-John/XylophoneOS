@@ -2,6 +2,7 @@
 #pragma once
 
 #include "service.hpp"
+#include "shared_buffer.hpp"
 
 namespace xos::interactium {
 
@@ -37,6 +38,9 @@ class protocol_dispatcher {
     session_token session_{};
     u64 last_sequence_ = 0;
     bool launch_activation_ = true;
+    shared_buffer_backend* shared_ = nullptr;
+    u32 capabilities_ = 0;
+    u64 shared_token_ = 0;
     pending_frame frame_{};
 
     bool session_matches(const wire_header& header) const;
@@ -47,8 +51,8 @@ class protocol_dispatcher {
                      u8* response, u32 response_capacity, u32& response_size) const;
 
 public:
-    protocol_dispatcher(service& service, u64 authenticated_owner)
-        : service_(&service), owner_(authenticated_owner) {}
+    protocol_dispatcher(service& service, u64 authenticated_owner, shared_buffer_backend* shared = nullptr)
+        : service_(&service), owner_(authenticated_owner), shared_(shared) {}
     void bind(service& service, u64 authenticated_owner, bool launch_activation = true) {
         service_ = &service;
         owner_ = authenticated_owner;
@@ -56,6 +60,8 @@ public:
         last_sequence_ = 0;
         launch_activation_ = launch_activation;
         frame_ = {};
+        capabilities_ = 0;
+        shared_token_ = 0;
     }
 
     i32 dispatch(const u8* request, u32 request_size, u8* response,

@@ -39,7 +39,7 @@ def main():
         # ASan/UBSan and cannot operate inside ptrace-based executor sandboxes.
         environment["ASAN_OPTIONS"] = environment.get("ASAN_OPTIONS", "") + ":detect_leaks=0"
     results = []
-    for arguments in ([], ["readonly"], ["missing"]):
+    for arguments in ([], ["readonly"], ["missing"], ["4k"]):
         run = subprocess.run([str(binary), *arguments], capture_output=True, text=True, env=environment)
         if run.returncode:
             raise SystemExit(run.stdout + run.stderr or f"fixture exited {run.returncode}")

@@ -24,7 +24,7 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 128 | claimed | F11 通用执行域，操作布局待细化；见下方认领。 |
+| 128 | 128 | reserved | F11 通用执行域，操作布局待细化；见下方认领。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、
@@ -587,6 +587,10 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
 
 ## F11 通用执行域认领（2026-12-06）
+
+| 号码 | 名称 | 负责线 | 状态 | 实现 |
+|---:|---|---|---|---|
+| 128 | `sys_execution_domain` | MWH F11 | claimed | 布局与实现待交付 |
 
 syscall **128** `sys_execution_domain` 由MWH F11线认领，状态 **claimed**。
 范围是building子进程执行域绑定、独立代理确认、捕获/受限copy/单次恢复和撤销；

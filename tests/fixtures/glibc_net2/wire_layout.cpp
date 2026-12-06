@@ -66,3 +66,8 @@ static_assert(__builtin_offsetof(xos_net2_delegation_authorize, authorization_id
               __builtin_offsetof(xos::ipc_v1_delegation_authorize, authorization_id));
 static_assert(__builtin_offsetof(xos_net2_delegation_authorize, handle_out) ==
               __builtin_offsetof(xos::ipc_v1_delegation_authorize, handle_out));
+
+static_assert(xos_net2_open_endpoint == static_cast<unsigned>(operation::open_endpoint));
+static_assert(xos_net2_cap_open_endpoint == xos::net2::capability_open_endpoint);
+static_assert(sizeof(xos_net2_endpoint) == sizeof(xos::net2::endpoint));
+static_assert(__builtin_offsetof(xos_net2_endpoint, address) == __builtin_offsetof(xos::net2::endpoint, address));

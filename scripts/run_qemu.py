@@ -149,7 +149,7 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
                  work_disk_backend="ata", work_disk_read_only=False,
-                 disk_boot=False, boot_disk_backend="ata"):
+                 disk_boot=False, boot_disk_backend="ata", pcm_capture=None):
     if work_disk_backend not in ("ata", "virtio", "virtio-transitional"):
         raise ValueError("unknown work-disk backend")
     if not isinstance(work_disk_read_only, bool):
@@ -212,6 +212,11 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
             legacy = "on" if work_disk_backend == "virtio" else "off"
             command += ["-drive", f"file={disk_path},format=raw,if=none,id=xoswork,cache=writeback{read_only}",
                         "-device", f"virtio-blk-pci,drive=xoswork,disable-legacy={legacy},disable-modern=off,addr=06.0"]
+    if pcm_capture is not None:
+        # Explicit finite WAV capture; never select a host speaker backend.
+        capture_path = str(pcm_capture).replace(",", ",,")
+        command += ["-audiodev", f"wav,id=xospcm,path={capture_path},out.frequency=48000,out.channels=2,out.format=s16",
+                    "-device", "virtio-sound-pci,audiodev=xospcm,streams=1,addr=07.0,id=xossound"]
     if network:
         backend = ("user,id=xosnet" if network_peer_port is None else
                    f"socket,id=xosnet,connect=127.0.0.1:{network_peer_port}")

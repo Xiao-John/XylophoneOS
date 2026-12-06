@@ -1,4 +1,4 @@
-# Files 块后端与现代 Virtio 块设备
+# Files 块后端、现代 Virtio 与 NVMe
 
 ## 实现范围
 
@@ -7,9 +7,25 @@ F09 将 Files 的块访问统一到 `src/user/services/block_backend.hpp`：FatF
 该接口的 `info/read/write/sync/read_only` 与文件协议分离，512 字节扇区、每次最多
 8 扇区。FatFs 在适配层拆分更大的请求；范围检查采用减法，避免扇区加法回绕。
 
+F27 增加内部 `query_geometry`，返回同一设备的 512 字节单位容量及
+`logical_block_bytes`。Virtio 可接受 512 或 4096 字节逻辑块；ATA 保持 512。
+`read/write` 的地址、计数与 Virtio 请求头始终使用 512 字节单位，不改已有
+syscall、Files wire 或 SDK ABI。4096 profile 的起始扇区和计数必须为 8 的倍数，
+每次仍最多传输 4096 字节；不对未对齐访问做读改写。容量须包含完整逻辑块。
+未协商 BLK_SIZE 时按 512 处理，不读取该可选字段。
+
+当前 FatFs 的 `FF_MIN_SS/FF_MAX_SS`、私有槽和卷布局仍固定 512。适配层在任何
+卷或私有槽探测前明确拒绝 4096 profile，保留 `STA_NOINIT`，后续 I/O/同步为
+`RES_NOTRDY`。支持 geometry 的用户态调用方可直接使用原始块后端。
+本模块不宣称 4Kn FAT 挂载、4KiB 客体或 F27 整体完成；实现和实际宿主验证见
+[F27 工作记录](../work_log/e37a0f27_virtio_4k_geometry.md)。
+
 后端由系统构建封存，并写入 source digest 与 `manifest.json.storage_backend`。
 默认 `--virtio-block-instance 0` 使用原有 ATA primary-master 系统调用。
 非零值选择用户态现代 Virtio 驱动，设备实例编码为 `1 + PCI BDF`。
+`--nvme-block-instance` 则选择同样编码的 NVMe 控制器 namespace 1；两种用户态
+后端选项互斥。选择进入构建摘要、kernel bootstrap grant 和 manifest，初始化
+失败不会转向其他控制器或命名空间。
 初始化或 I/O 失败不会回退至另一块盘，也不会格式化介质。
 
 Virtio 驱动代码位于 `src/user/drivers/virtio_block.*`，原生适配器为
@@ -78,14 +94,14 @@ address/length/flags 均为 0，没有活动 buffer。因此该 profile 的旧 q
 | PCI 身份 | `1af4:1042` 现代块设备；或 `1af4:1001` transitional 设备的现代 capability 接口 |
 | 传输 | PCI type 0，4 GiB 以下且不与固件 RAM 重叠的完整页隔离 memory BAR；不用 legacy I/O port transport |
 | capabilities | 各一个 common、notify、ISR、device configuration；检查链循环、对齐、长度与 BAR 范围 |
-| 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供必须为 512 |
+| 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供须为 512 或 4096 |
 | 初始化 | reset 完成→首次 DMA 申请→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
 | 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
 | 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
 | DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
 | 通知 | 轮询完成，单调绝对期限；关闭 PCI INTx，未启用 MSI/MSI-X，avail NO_INTERRUPT 仅作辅助抑制 |
 | 请求 | IN、OUT、FLUSH；IN 的 data/status 可写，OUT 的 data 只读，FLUSH 没有 data descriptor |
-| 非目标 | NVMe、AHCI、legacy virtio、4 KiB 逻辑扇区、共享中断、IOMMU、SMP、通用 ECS 资格 |
+| 非目标 | NVMe、AHCI、legacy virtio、4Kn FAT 挂载、共享中断、IOMMU、SMP、通用 ECS 资格 |
 
 未协商 CONFIG_WCE。按规范，在协商 FLUSH 的此 profile 中按 writeback 缓存处理，
 每个 `sync()` 都提交真实 FLUSH 并等待成功状态；没有“无 FLUSH 就返回成功”的路径。
@@ -124,7 +140,7 @@ reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先
 已关闭的 Virtio 实例不自动重新认领。失败的同步不能被下一次缓存命中改写为成功。
 
 Virtio 的 `check()` 和每次提交、完成检查都在配置 generation 前后相等时读取
-完整64位容量和逻辑扇区尺寸。容量缩小/增大/归零、非512逻辑扇区或持续变化的
+完整64位容量和逻辑扇区尺寸。容量缩小/增大/归零、逻辑尺寸相对初始化改变或持续变化的
 配置均关闭旧队列。提交前发现变化不发布描述符；提交后发现变化返回 UNKNOWN，
 不复制读取数据，仍沿原 reset/grant-close/DMA quarantine 流程清退。此行为是拒绝
 在线更换几何，不是在线 resize 或热插拔支持。generation变化而几何相同可继续。
@@ -133,6 +149,113 @@ Virtio 的 `check()` 和每次提交、完成检查都在配置 generation 前�
 始终使用整盘LBA，分区位移由FatFs独占处理。现代及transitional客体增加一次全新
 只读启动：真实Files写入返回read-only-volume，完整读取和真实FLUSH通过，退出后
 全盘摘要不变。ATA只验证既有读写和冷启动，未借用Virtio的RO特性资格。
+
+## F27 生产块设备观测
+
+Files wire v2 operation **35 `storage_snapshot`** 为已分配的只读操作，复用现有
+4096 字节 request/response 和 request ID，成功响应 `length=128`。仅允许启动时
+内核建立的 bootstrap Files 请求/响应双端点；普通会话、自报 PID 或仅匹配一端
+不授予权限。请求除 header/request ID 外必须清零。响应除 `data` 中的快照及
+`length` 外保留既有零值；旧服务返回 `invalid`，SDK 保留原输出。
+op33 的 80 字节布局、所有既有操作、syscall 与设备授权协议保持不变。
+
+`file::storage_snapshot` v1 按自然 8 字节对齐排列，共 128 字节：
+
+| 字段 | 类型与含义 |
+|---|---|
+| version, size, sampled_at_ns | u32、u32、u64；值为 1、128、应答时单调纳秒 |
+| backend, flags | 两个 u32；backend 1=ATA、2=Virtio；flags 见下文 |
+| sectors | u64；最后准入几何的容量，始终为 512 字节单位 |
+| logical_block_bytes, queue_capacity, in_flight | 三个 u32；逻辑尺寸、描述符上限 8、当前已发布请求数 0/1 |
+| available_index, used_index, reserved | 三个 u32；u16 环索引提升为 u32；reserved=0 |
+| submitted, completed, failures | 三个 u64；已发布请求、已校验完成记录、已发布请求失败 |
+| flush_submitted, flush_completed | 两个 u64；实际 FLUSH 发布、成功 FLUSH 完成 |
+| reset_attempts, reset_completed | 两个 u64；实际 status=0 写入、随后读回 0 的次数 |
+| last_result, last_close_result | 两个 i64；最后 read/write/flush 返回及最后 grant close 路径结果，使用 device v1 的 0..-11 错误域 |
+
+flags bit0 为计数已观测，bit1 为已有准入几何，bit2 为驱动 ready，bit3 为驱动
+失败闩锁，bit4 为只读，bit5 为计数饱和，bit6/7 分别说明两个结果字段有效，
+bit8 为最后一次 reset 路径确认了 status=0。未设置结果有效位时对应字段为零，
+含义是未观测而非成功。计数使用饱和加法，发生溢出尝试后 bit5 保持；计数作用域
+为当前驱动对象/Files 生命周期，不持久化。`completed` 包括合法 IOERR/UNSUPP
+完成，`failures` 包括这些错误与已发布后结果未知，不包括发布前参数或期限拒绝。
+
+快照仅复制驱动本地状态，不触发设备初始化、配置读取、I/O、flush、reset 或重认领。
+Files 未挂载或恢复失败仍可答复。驱动关闭后保留历史几何及计数，bit1 不表示设备
+当前仍可用；本操作不作新鲜硬件探测。bit8 不证明内核 DMA 回收，也不证明设备之后
+未再次启动。关闭结果未知仍沿既有隔离路径处理，诊断不清除失败闩锁。
+ATA 尚无这些生产计数，backend=1，其余 provider 字段和 flags 全零，明确表示
+未观测；查询不得通过隐式 ATA syscall 把未知改成成功。
+
+`files-resources` 通过原生 `file::client::query_storage` 显示 geometry、queue、
+flush 和 reset 记录，标记未知、饱和及 `kernel_dma_reclamation=unobserved`。
+SDK 检查版本/长度、保留字段、计数关系、索引、几何和结果域；拒绝或畸形回复
+保持调用方原快照。原生及 threading SDK manifest 登记 `file_storage_observation`，
+完整 SDK/客体资格仍绑定各自构建和运行。
+
+现有生产 `block_bench` 同时按实际逻辑块向上覆盖末尾请求字节，4KiB profile
+只发布完整 8 扇区读，先验证整个覆盖范围。成功仍返回请求字节数，不返回磁盘
+内容、不写盘，也不添加隐式 flush。固定 512 与私有槽公开区域边界保持。
+定向验证见[工作记录](../work_log/b71d0f27_storage_observation.md)。
+
+## F27 显式停止与重新认领
+
+`block_backend::quiesce()` 关闭当前驱动队列并调用 grant close，同时封住普通
+`query_geometry/read/write/sync` 的自动初始化路径。它不补发 flush、不重放请求，
+不能把未知完成解释为未写盘。Files 必须先停止接收普通 I/O，退役打开的文件、
+目录句柄、缓存与旧挂载，再明确调用 `reopen(geometry&)`；没有先 quiesce 的
+reopen 返回 `block_error_denied`。失败时输出几何清零，后端继续关闭。
+
+只有旧生命周期的 reset 读回与 grant close 均确认成功，Virtio 驱动才允许
+明确的 reopen 重新 bootstrap_claim。停止证据失败是不可由该 API 清除的闩锁：
+重复 close/reopen 继续失败，既不 MMIO 访问旧映射，也不分配新 DMA。内核仍独立
+拒绝 quarantined owner；创建新驱动对象也不能绕过此检查。成功认领后重新协商
+全部特性、几何与队列，旧请求与完成记录不复用。历史计数和最后 I/O 结果保留，
+恢复调用不会将旧 `UNKNOWN` 改写为成功。Files 必须重新检查卷布局和持久状态，
+不能把新几何直接用于旧文件系统缓存。
+
+ATA 的现有系统调用没有 reset/reclaim 机制，quiesce 与 reopen 均明确返回
+`block_error_denied`，不伪造恢复成功。定向驱动验证见
+[显式恢复记录](../work_log/c62e0f27_explicit_storage_reopen.md)。
+
+## F27 NVMe PCIe 生产后端
+
+`src/user/drivers/nvme_block.*` 在受信 Files 用户态实现 NVM 命令集；原生
+transport 沿用现有设备授权 syscall。内核只接受 class/subclass/prog-if
+`01/08/02` 的 type-0 PCI function，映射资源并独立观察 `CC.EN=0` 与
+`CSTS.RDY=0` 的停止证据。仅清 BME、仅清 EN 或读取不存在设备的全 1 值均不足
+以重新启用/释放 DMA。内核没有 NVMe admin 命令、队列或块 I/O 实现。
+
+此 profile 固定 namespace 1、4KiB memory page、各 8 项的 admin 和 I/O
+SQ/CQ、一次一个请求。PCI BAR0 及门铃步长经过范围检查。24KiB 连续 DMA 对象
+分别容纳四个队列页、Identify 页和数据页。驱动 reset 后申请 DMA，配置 admin
+队列并 enable，执行 Identify Controller、Identify Namespace、Number of Queues、
+Create I/O CQ/SQ。只接受无 metadata、无 protection information 的 512/4096
+逻辑块；不启用 IRQ、SGL、PRP 链表、controller memory buffer 或多 namespace。
+
+对外地址与计数仍为 512 字节扇区，只有生成 NVMe 命令时才换算为 namespace
+逻辑 LBA 与零基 NLB。每次最多传输一页，使用一个页对齐 PRP；所有读写须覆盖
+完整逻辑块。容量乘法和请求范围均检查溢出，64 位 LBA 不截断为 32 位。每次
+I/O 前后实际 Identify namespace 并对比容量、逻辑尺寸和只读属性；变化关闭旧
+生命周期，提交后的变化报告 UNKNOWN，读缓冲不复制。此简单轮询 profile 的
+Identify 成本是有意保留的正确性边界，不宣称高吞吐或在线 resize。
+
+完成项先检查 phase tag，再核对 CID、SQID 和唯一在途请求对应的 SQ head，
+之后才推进 CQ doorbell。设备错误与未知完成分开；未知、超时、控制器故障或
+畸形完成沿 reset/close/quarantine 路径退出。FLUSH opcode 0 真正提交至 I/O
+queue 并等待成功 CQ，不以缓存存在标记代替持久化。显式 quiesce/reopen 与
+Virtio 相同，不能清除未证明停止的闩锁。
+
+观测 provider 为 `backend_nvme=3`。队列索引为 I/O SQ tail/CQ head（0..7），
+计数只包括实际 I/O 命令；Identify 和队列管理不计入业务提交数。flush_completed
+在成功 CQ 到达时增加，后续几何检查仍可能使调用返回 UNKNOWN。查询本身仅
+复制本地状态，不发送 Identify。仍不以驱动快照宣称内核 DMA 已回收。
+
+协议依据：[NVM Express Base 2.0e](https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-2.0e-2024.07.29-Ratified.pdf)
+的控制器属性、初始化、队列、Identify、Create Queue、Flush 与 reset；
+[NVM Command Set 1.0d](https://nvmexpress.org/wp-content/uploads/NVM-Express-NVM-Command-Set-Specification-1.0d-2023.12.28-Ratified.pdf)
+的 namespace 格式、Read/Write 与逻辑块定义。© 2008–2024 NVM Express, Inc.
+当前实际验证见 [NVMe 工作记录](../work_log/d91a0f27_nvme_backend.md)。
 
 ## 可执行验证路径
 
@@ -148,6 +271,8 @@ python3 tests/ipc_device_host.py
 驱动模型运行生产驱动代码，模拟设备侧 MMIO/DMA 完成；覆盖 feature 拒绝、RO、
 范围、描述符方向、真实 FLUSH 结构、65536 次索引回绕、used id/length/index/status
 错误、deadline 与 reset 拒绝。ASan/UBSan 检查与 guest 资格分别记录。
+F27 同一 fixture 还覆盖 4KiB 读写、末块、对齐拒绝、真实 FLUSH、只读、未协商字段、
+逻辑尺寸变化前后提交语义、reset 拒绝的 DMA 隔离及固定 512 FatFs 的显式拒绝。
 PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现代块 ID、RAM 冲突、
 未绑定 INTx 屏蔽、reset observer、两阶段接管、非零 status 拒绝首次 DMA、重复 owner
 无副作用，以及暂停/启用/禁用读回失败和 observer 映射失败的隔离。它们不构成
@@ -172,3 +297,12 @@ Files 的设备。报告绑定 system source/artifact、fixture、镜像与 payl
 
 该 runner 只操作新建的临时普通镜像。正常 sync 后冷启动持久性不等同于掉电原子性。
 实际结果以对应运行报告与工作记录为准；本契约不把未执行的 guest 项写成通过。
+
+### Files 管理恢复入口
+
+Files op44 在认证 bootstrap 双端点和明确失效标志通过后，拒绝健康挂载卷；对故障卷
+先撤下挂载并注销旧 FatFs，不调用旧 FIL 的 close/sync，撤销全会话句柄／cwd、对象、
+描述、替换缓存和维护写入者，再 quiesce、fresh reopen、挂载并跑真实日志／孤儿恢复。
+计数器高水位保持，旧句柄不能因复用而复活。失效后的失败保持离线，不能把旧写入
+自动重放或宣告回滚。4Kn 不进入固定512 FatFs；ATA 和 private-slot 独立租约 profile
+暂不支持该管理入口，副作用前拒绝。SDK 与监督 files-recover 调用同一生产入口。

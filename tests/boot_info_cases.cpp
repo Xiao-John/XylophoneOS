@@ -14,6 +14,37 @@ int main() {
     memory_region regions[] = {{0, 0xa0000, memory_kind::usable, 1},
                                {0x100000, 0x3e00000, memory_kind::usable, 1}};
     CHECK(validate_boot_info(info, regions) == boot_error::none);
+    struct platform_record {
+        boot_info header;
+        boot_display display;
+        boot_cpu_topology cpus;
+        boot_dma_remapping dma;
+    } extended{info, {}, {1, sizeof(boot_cpu_topology), 1, 2, 0xfee00000,
+                         {0, 7, 0, 0}, {0, 0}}, {0xfed90000, 1, 48}};
+    static_assert(sizeof(platform_record) == boot_info_platform_size);
+    extended.header.version = boot_platform_version;
+    extended.header.size = boot_info_platform_size;
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::none);
+    CHECK(boot_has_display(extended.header));
+    CHECK(boot_cpus(extended.header) == &extended.cpus);
+    CHECK(boot_dma(extended.header) == &extended.dma);
+    extended.cpus.hardware_ids[1] = 0;
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::invalid_header);
+    extended.cpus.hardware_ids[1] = 7;
+    extended.cpus.count = 5;
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::invalid_header);
+    extended.cpus.count = 2;
+    extended.cpus.interrupt_controller_address += 1;
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::invalid_header);
+    extended.cpus = {1, sizeof(boot_cpu_topology), 2, 0, 0, {}, {}};
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::none);
+    extended.dma.status = 2;
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::invalid_header);
+    extended.dma = {0, 2, 0};
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::none);
+    extended.dma = {0xfed90000, 1, 65};
+    CHECK(validate_boot_info(extended.header, regions) == boot_error::invalid_header);
+    CHECK(boot_cpus(info) == nullptr && boot_dma(info) == nullptr);
     info.version=boot_display_version;info.size=boot_info_display_size;
     CHECK(validate_boot_info(info,regions)==boot_error::none);
     info.size=64;

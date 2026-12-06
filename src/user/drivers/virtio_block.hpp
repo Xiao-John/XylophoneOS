@@ -15,6 +15,8 @@ struct transport {
 };
 transport native_transport();
 
+// Virtio capacity and request sector fields always use 512-byte units, even
+// when the negotiated logical block is 4096 bytes.
 inline constexpr u32 sector_bytes = 512, max_sectors = 8;
 inline constexpr u32 queue_size = 8, dma_bytes = 16384;
 inline constexpr u32 available_offset = 128, used_offset = 256;
@@ -33,6 +35,7 @@ public:
     i64 check();
     i64 close();
     u64 sectors() const { return sectors_; }
+    u32 logical_block_bytes() const { return logical_block_bytes_; }
     bool read_only() const { return read_only_; }
     bool ready() const { return ready_; }
 
@@ -43,6 +46,7 @@ private:
     u64 grant_ = 0, dma_physical_ = 0, sectors_ = 0;
     u8* dma_ = nullptr;
     u32 notify_multiplier_ = 0, notify_offset_ = 0;
+    u32 logical_block_bytes_ = 0;
     u16 available_ = 0, used_ = 0;
     bool ready_ = false, active_ = false, read_only_ = false, failed_ = false;
     bool block_size_feature_ = false;
@@ -53,7 +57,7 @@ private:
     i64 map(region& area, bool writable);
     bool reset();
     bool alive();
-    bool read_geometry(u64& sectors);
+    bool read_geometry(u64& sectors, u32& logical_block_bytes);
     u64 load(const region& area, u32 offset, u32 bytes) const;
     void store(const region& area, u32 offset, u32 bytes, u64 value);
     void store_address(u32 offset, u64 value);

@@ -3,11 +3,17 @@
 #include <xos/sdk.hpp>
 
 namespace xos::user::block_backend {
-// One sector API for FatFs, private slots, maintenance and the block benchmark.
+// Sector addresses/counts always use 512-byte units. Consumers must also obey
+// the geometry's logical block alignment; no partial-block emulation is done.
 // Backend selection is sealed into the system build. Failure never falls back
 // to a different disk, which could silently mount or modify the wrong volume.
 inline constexpr u32 sector_bytes = 512, max_transfer_sectors = 8;
+struct geometry {
+    u64 sectors;
+    u32 logical_block_bytes;
+};
 #if XOS_BLOCK_VIRTIO_INSTANCE
+i64 query_geometry(geometry& out);
 i64 info(u64& sectors);
 i64 read(u64 sector, void* data, u32 count);
 i64 write(u64 sector, const void* data, u32 count);
@@ -15,6 +21,13 @@ i64 sync();
 bool read_only();
 #else
 inline i64 info(u64& sectors) { return sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors)); }
+inline i64 query_geometry(geometry& out) {
+    out = {};
+    u64 sectors = 0;
+    const i64 result = info(sectors);
+    if (!result) out = {sectors, sector_bytes};
+    return result;
+}
 inline i64 read(u64 sector, void* data, u32 count) {
     return sdk::syscall(sys_block_read, sector, reinterpret_cast<u64>(data), count);
 }

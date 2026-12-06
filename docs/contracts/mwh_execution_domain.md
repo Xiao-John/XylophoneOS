@@ -84,3 +84,54 @@ deadline形状、权限矩阵及旧内核行为；该细化合入后才编写dis
 
 输出打印、ELF结构检查、宿主Linux执行和XOS ring3往返分别记结果。
 第一切片完成前保留not_run；MSR设置日志不构成执行证据。
+
+## v1 布局细化（F11 第一片）
+
+`execution_domain_abi.hpp` 是固定宽度布局来源。本PR只冻结布局；sys128仍claimed。
+调用约定为原生INT80：RAX=128、RDI=96字节request、RSI=输出地址、RDX=0。
+request必须8字节对齐，version=1、size=96、reserved=0。所有未用字段必须零；
+形状错误不改变绑定、队列或调用方输出。结构为little-endian的x86-64 profile 1。
+
+| request偏移 | 字段 | 字节 |
+|---:|---|---:|
+| 0/4/8 | version / size / reserved | 4/4/8 |
+| 16/20 | action / flags | 4/4 |
+| 24/32 | binding / token | 8/8 |
+| 40/48 | target_pid / broker_pid | 8/8 |
+| 56/64/72 | address / buffer / length | 8/8/8 |
+| 80/88 | value / timeout_ns | 8/8 |
+
+| action | 主体与输入 | 输出及语义 |
+|---:|---|---|
+| 0 query | 普通原生调用者，全部参数零 | 64字节information，完整输出后返回0 |
+| 1 bind | controller；target_pid、broker_pid、timeout_ns | 返回正binding ID；RSI=0；timeout为每次陷入1..30秒的相对上限 |
+| 2 confirm | 指定broker；binding | RSI=0；一次确认后允许controller start |
+| 3 receive | 指定broker；binding | 128字节event；非阻塞，未陷入返回again；同一事件仅能receive一次 |
+| 4 copy | 指定broker；binding、token、address、buffer、length；flags=0读目标/1写目标 | RSI=0；成功返回length；length=1..4096，单token成功复制累计≤65536 |
+| 5 complete | 指定broker；binding、token、value；flags=0恢复/1退出 | RSI=0；恢复只写RAX；退出时value必须是符号扩展的i32，发布真实exited状态 |
+| 6 revoke | 原controller或broker；binding | RSI=0；撤销并终止目标，返回0；以后访问该binding为stale |
+
+information偏移：0/4/8为头，16/20为profile/features（u32），24/28为
+系统/每broker绑定数（u32），32/40/48为两档copy额度/最大timeout（u64），56保留零。
+features bit0表示完整第一片已实现；保留位零，SDK查询成功且profile/feature匹配才启用。
+event偏移：头0/4/8；16 profile、20保留（u32）；24 binding、32 token、40 PID、
+48 TID、56 image_generation、64原RAX、72..112六参数，120 deadline_ns（均u64）。
+参数按RDI/RSI/RDX/R10/R8/R9给出；event无可写恢复帧或内核指针。
+
+结果：0成功；-1 unsupported、-2 shape、-3 address、-4 denied、-5 stale、
+-6 state、-7 resources、-8 again、-9 timeout。正值仅bind ID/copy字节数。
+旧基线`762a21e0`普通客体实测未知sys128返回-2；这属于旧原生invalid，
+不解释为Linux errno。新SDK对任何失败query保持不可用，不靠-2区分版本。
+
+第一片只接受普通building目标：不允许fork/exec构造体、线程配置、原生设备/服务权利。
+controller与broker在活绑定期间不允许fork、exec替换或开启线程，返回state；
+避免替换后身份继承或多线程并发copy。原生目标无法自行调用这些操作。
+目标的内存访问限定当前原生低地址用户窗口内已驻留页；未映射/异步pager页返回address，
+无隐式阻塞供页。写入需完整预检及COW准备，失败不产生部分数据写入。
+受控进程的返回RIP必须是用户RX页，RSP须有可写用户栈；禁止恢复特权RFLAGS。
+
+receive本身不阻塞、不无限等待，broker可用原生yield轮询。陷入发布时使用系统
+monotonic_ns生成绝对deadline；到期目标以killed/-9终止并释放绑定，旧token为stale。
+complete退出先失效token再走正常完成/回收链；普通控制者/代理退出、目标fault和
+abort也清理绑定。绑定和请求序号全局单调，达到INT64_MAX拒绝新对象，不回绕。
+闭包对资源配额及生命周期的资格仍以实现PR的真实客体为准。

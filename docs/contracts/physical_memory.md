@@ -96,6 +96,43 @@ partial overlap and ACPI/bad RAM. A RAM-capacity ceiling is not an MMIO lower
 bound. BAR authorization and device reset-before-release remain separate device
 contracts; the allocator does not grant device authority.
 
+## File-pager pressure diagnostics
+
+With supervisor process tracing enabled, `pager_complete_fault` emits at most
+one `[pager-pressure]` record for each reply returning IPC `resources`. `pid` and
+`generation` identify the waiting recipient; `provider` and `provider_generation`
+identify the authenticated supplying process. These values come from the live
+kernel records, not from the supply request. The record also carries `cause`,
+`free_pages` and `domain`, with no virtual/physical address, fault token or file
+identity. Output uses the existing best-effort debug trace.
+
+- `process_limit` includes the recipient's staged page charges. `tree_budget`
+  reports the rejecting domain returned by the same admission check; other
+  causes report domain zero.
+- `physical_data` means data allocation returned out-of-memory with zero free
+  physical pages. Other data-allocation failures are `data_allocator`.
+- `physical_table` means page-table allocation returned out-of-memory with zero
+  free pages at that allocation. `table_allocator` is the same allocation
+  failure with available pages. The existing `vm_prepare_page_in` failure output
+  captures this count before its internal pruning restores temporary tables.
+- `table_state` covers other table-preparation or leaf-publication failures;
+  its count is sampled before caller rollback. `grant_reference` identifies a
+  failed retain of existing grant backing and does not imply physical shortage.
+
+The existing error result, rollback, live-token retry and deadline precedence
+are unchanged. A failure which completes as an expired fault reports the
+existing timeout/stale-token outcome without a resource diagnostic. Success,
+source/authority errors and disabled tracing emit no pressure record. A provider
+retry is a separate attempt and may produce another record. These are rejection
+samples, not occupancy peaks, cache-reclaim counts or new capacity reservations.
+
+`tests/f20_pager_pressure_host.py` extracts the production records, pressure
+helper and complete fault-supply function. It uses the production VMA map and
+formatters while controlling allocator, page-table, clock, wake and debug-output
+boundaries. It checks rejection identity/domain, allocation-site counts before
+rollback, resource-error/token preservation, and silent success/timeout paths.
+This host qualification does not establish guest pressure behavior.
+
 ## VM2 pressure diagnostics
 
 When supervisor process tracing is enabled, VM2 page transactions emit at

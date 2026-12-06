@@ -488,6 +488,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| F23 Files 对象客体验收 | files_guest 负责独立 runner/fixture/报告，验证 512 个不同 inode 的跨进程容量、满额拒绝与回收。 |
+| F23 IPC 委派客体验收 | ipc_guest 负责独立 runner/fixture/报告，验证四类对象在 8/16 额度下的跨进程委派、失败许可保留及回收。 |
 | F23 IPC handle profile | 默认每映像 8，可显式提升至 16；四类 handle 共享额度，真实客体验证混合额度、fork/exec、线程共享及 grant 池压力。跨服务组合另验。 |
 | F23 GNU spawn 描述符 | 静态与批准的共享 GNU 在 256、512 档通过描述符继承客体验收，旧接收端和容量失败行为已验证。 |
 | F23 Files 会话容量 | 原生默认 256 和可选 288 会话句柄已验。FD256 填满时扩展档可利用 Files 余量启动子进程，后续继续 IPC 等对象容量。 |

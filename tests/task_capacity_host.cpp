@@ -7,6 +7,7 @@
 #include <string>
 #include <initializer_list>
 #include <xos/memory.hpp>
+#include <xos/clock.hpp>
 #include <xos/audio_abi.hpp>
 #include <xos/ipc_v1_abi.hpp>
 #include <xos/device_abi.hpp>
@@ -68,7 +69,10 @@ memory_result unmap_page_in(u64 cr3, u64 address, u64* p) {
 void vm_prune_empty_page_tables_in(u64, u64) {}
 }
 namespace xos::platform { bool debug_write(const char*) { return true; } }
+namespace xos::clock { u64 monotonic_ns() { return 0; } }
 namespace xos::arch {
+bool host_reclaim_ready = true;
+bool address_space_reclaim_ready(u64, u64, u64) { return host_reclaim_ready; }
 [[noreturn]] void halt() { std::abort(); }
 u64 create_address_space() { return xos::create_address_space(); }
 u64 destroy_address_space(u64 space) { return xos::destroy_address_space(space); }
@@ -191,6 +195,20 @@ void check_tasklist() {
     std::puts("PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer");
 }
 void run() {
+    auto* retained = prepare_task("retained"); assert(retained);
+    const u64 retained_root = retained->cr3;
+    const u64 retained_tid = main_thread(retained).tid;
+    const auto retained_allocations = allocations.size();
+    host_reclaim_ready = false;
+    destroy_task(retained);
+    assert(retained->cr3 == retained_root && retained->state == task_state::building);
+    assert(main_thread(retained).tid == retained_tid && task_total == 1);
+    assert(allocations.size() == retained_allocations && reap_pending[task_index(retained)]);
+    reap_dead();
+    assert(retained->cr3 == retained_root && task_total == 1);
+    host_reclaim_ready = true;
+    reset();
+    std::puts("PASS deferred_TLB_retirement_keeps_process_threads_root_and_page_charges");
     auto* queried = prepare_task("query"); assert(queried); select(queried);
     resource_limits limits{};
     limits.version = XOS_RESOURCE_LIMITS_VERSION; limits.size = sizeof(limits);

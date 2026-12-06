@@ -17,6 +17,9 @@ extern void irq1_stub();
 extern void irq4_stub();
 extern void irq12_stub();
 extern void syscall_stub();
+extern void execution_syscall_stub();
+u64 execution_kernel_rsp = 0;
+u64 execution_user_rsp = 0;
 void gdt_load(const void* pointer);
 
 extern "C" void* interrupt_dispatch(void* frame);
@@ -170,10 +173,22 @@ void exceptions_init() {
     idt_pointer.limit = static_cast<u16>(sizeof(idt) - 1);
     idt_pointer.base = reinterpret_cast<u64>(&idt);
     __asm__ volatile("lidt %0" : : "m"(idt_pointer));
+    execution_kernel_rsp = tss.state.rsp0;
+    auto write_msr = [](u32 index, u64 value) {
+        __asm__ volatile("wrmsr" : : "c"(index), "a"(static_cast<u32>(value)), "d"(static_cast<u32>(value>>32)) : "memory");
+    };
+    u32 low=0, high=0;
+    __asm__ volatile("rdmsr" : "=a"(low), "=d"(high) : "c"(0xc0000080u));
+    write_msr(0xc0000081u, u64{0x08}<<32);
+    write_msr(0xc0000082u, reinterpret_cast<u64>(&execution_syscall_stub));
+    write_msr(0xc0000084u, 0x77700); // mask TF/IF/DF/IOPL/NT/RF/VM/AC until IRET
+    write_msr(0xc0000080u, (u64{high}<<32)|low|1);
+
 }
 
 void set_kernel_stack(u64 top) {
     tss.state.rsp0 = top;
+    execution_kernel_rsp = top;
 }
 
 bool set_user_io_permissions(u32 first, u32 length, bool pc_speaker) {
@@ -192,6 +207,7 @@ u64 exception_idt_address() {
 static void* dispatch_interrupt(void* raw_frame) {
     auto* frame = static_cast<xos::arch::interrupt_frame*>(raw_frame);
     const xos::u32 vector = static_cast<xos::u32>(frame->vector);
+    if (vector == 129) { return xos::arch::execution_domain_entry(frame); }
     if (vector == 128) { return xos::arch::syscall_entry(frame); }
     if (vector == 32) { return xos::arch::timer_entry(frame); }
     if (vector > 32 && vector < 48) { return xos::arch::input_entry(frame); }

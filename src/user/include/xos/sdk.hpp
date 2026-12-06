@@ -3,6 +3,7 @@
 #pragma once
 #include <xos/process_abi.hpp>
 #include <xos/process_budget_abi.hpp>
+#include <xos/ipc_peer_budget_abi.hpp>
 #include <xos/observation_abi.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/spawn.hpp>
@@ -110,6 +111,14 @@ inline i64 ipc_channel_revoke(u32 endpoint) {
 inline i64 ipc_endpoint_peer(u32 endpoint, u64& peer_pid) {
     return syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::query_peer), endpoint,
                    reinterpret_cast<u64>(&peer_pid));
+}
+inline i64 ipc_endpoint_peer_budget(u32 endpoint, ipc_peer_budget_snapshot& output) {
+    ipc_peer_budget_snapshot request{};
+    request.version = ipc_peer_budget_version; request.size = sizeof(request);
+    const i64 result = syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::query_peer_budget),
+                               endpoint, reinterpret_cast<u64>(&request));
+    if (!result) output = request;
+    return result;
 }
 inline i64 ipc_channel_close(u32 endpoint) {
     return syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::close), endpoint, 0);

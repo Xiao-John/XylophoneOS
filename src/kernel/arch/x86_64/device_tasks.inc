@@ -231,7 +231,7 @@ void* device_authorize_syscall(interrupt_frame* frame) {
                 current_thread->wait_buffer = request.output_address;
                 current_thread->deadline_ns = request.deadline_ns;
                 current_thread->wait_kind = thread_wait_kind::device_irq;
-                current_thread->state = thread_state::blocked;
+                arm_thread_wait(*current_thread);
                 return schedule(frame);
             }
         }

@@ -217,6 +217,8 @@ gdt_pointer:
     dd gdt
 
 bits 32
+%include "acpi.inc"
+%include "dmar.inc"
 protected_entry:
     mov ax, 0x10
     mov ds, ax
@@ -951,6 +953,7 @@ cd_kernel_name:
 cd_dash_name:
     db 'DASH.ELF;1'
 load_done_32:
+    call acpi_normalize
 
     ; The linker reserves exactly enough leaf tables for the kernel span.
     mov edi, 0x1000

@@ -33,6 +33,7 @@ std::map<u64, handle> handles;
 u64 next_object = 1, next_handle = 100, clock = 1000, pid = 42;
 u64 supported = ipc_v1_feature_ip2_mask | ipc_v1_feature_ip3_mask;
 std::function<void()> on_block;
+i64 (*extra_trap)(u64, u64, u64, u64) = nullptr;
 std::vector<u64> deadlines;
 bool fail_add = false, fail_signal = false;
 unsigned notification_consumptions = 0;
@@ -51,6 +52,7 @@ void reset() {
     objects.clear(); next_object = 1; next_handle = 100; clock = 1000; pid = 42;
     supported = ipc_v1_feature_ip2_mask | ipc_v1_feature_ip3_mask;
     on_block = {}; deadlines.clear(); fail_add = fail_signal = false; notification_consumptions = 0;
+    extra_trap = nullptr;
 }
 i64 close(u64 token) {
     const auto found = handles.find(token);
@@ -77,6 +79,7 @@ u32 collect(object& set, ipc_v1_wait_event* events) {
 i64 trap(u64 number, u64 action, u64 address, u64 flags) {
     if (number == 6) return static_cast<i64>(pid);
     if (number == sys_clock_monotonic) return static_cast<i64>(clock);
+    if (number != sys_ipc_v1 && extra_trap) return extra_trap(number, action, address, flags);
     need(number == sys_ipc_v1 && !flags, "only existing native IPC/clock/pid syscalls");
     auto& header = *reinterpret_cast<ipc_v1_header*>(address);
     need(header.version == ipc_v1_version && !header.reserved, "unchanged IPC header");
@@ -164,7 +167,9 @@ i64 trap(u64 number, u64 action, u64 address, u64 flags) {
     case ipc_v1_action::notification_close: {
         auto& r = *reinterpret_cast<ipc_v1_object_close*>(address); return close(r.handle);
     }
-    default: need(false, "unexpected syscall would consume business state"); return -1;
+    default:
+        if (extra_trap) return extra_trap(number, action, address, flags);
+        need(false, "unexpected syscall would consume business state"); return -1;
     }
 }
 }
@@ -172,6 +177,7 @@ namespace xos::sdk {
 i64 syscall(u64 number, u64 first, u64 second, u64 third) { return model::trap(number, first, second, third); }
 }
 
+#ifndef F25_MIXED_WAIT_NO_MAIN
 int main() {
     using namespace model;
     mw::event events[mw::max_sources]{};
@@ -357,3 +363,4 @@ int main() {
     reset();
     std::printf("PASS F25 native mixed wait: %u assertions; IPC/timer/notification/cancel, identity, deadlines, retained delivery and cleanup\n", checks);
 }
+#endif

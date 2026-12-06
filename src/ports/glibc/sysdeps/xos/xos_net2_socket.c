@@ -866,6 +866,22 @@ poll_pipe (const struct xos_file_lease *lease, short events, short *revents)
 }
 
 long
+__xos_net2_poll_description (const struct xos_file_lease *lease, short events,
+                            short *revents, xos_u64 entered)
+{
+  if (!lease || !revents) return -EFAULT;
+  *revents = 0;
+  if (lease->object < 0) return -EBADF;
+  if (events & ~(POLLIN | POLLOUT | POLLERR | POLLHUP | POLLNVAL)) return -EOPNOTSUPP;
+  if (lease->kind == xos_file_kind_file) { *revents = events & (POLLIN | POLLOUT); return 0; }
+  if (lease->kind == xos_file_kind_pipe_read || lease->kind == xos_file_kind_pipe_write ||
+      lease->kind == xos_file_kind_kernel) return poll_pipe (lease, events, revents);
+  if (lease->kind != xos_file_kind_socket) return -EOPNOTSUPP;
+  if (lease->handle >= xos_net2_local_sockets) return -EBADF;
+  return poll_route (lease->handle, events, revents, entered, 1);
+}
+
+long
 __xos_net2_poll (struct pollfd *descriptors, nfds_t count, int timeout_ms)
 {
   /* Keep each acquired description until return so concurrent close/reuse

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/mixed_wait.hpp>
 #include <xos/ipc_v1.hpp>
+#include <xos/device.hpp>
 #include <xos/thread_abi.hpp>
 
 namespace xos::mixed_wait {
@@ -40,7 +41,10 @@ i64 context::cleanup() {
         if (released(closed)) { cancel_note_ = cancel_signal_ = 0; }
         else if (!failure) failure = closed;
     }
-    if (!failure) for (auto& item : sources_) item = {};
+    if (!failure) for (auto& item : sources_) {
+        if (item.release) item.release(item);
+        item = {};
+    }
     return failure;
 }
 
@@ -118,18 +122,75 @@ i64 context::add_endpoint(u64 handle, u64& registration) { return add(source_kin
 i64 context::add_notification(u64 handle, u64& registration) { return add(source_kind::notification, handle, registration); }
 i64 context::add_timer(u64 absolute_ns, u64& registration) { return add(source_kind::timer, absolute_ns, registration); }
 
+i64 context::probe_device(source& item, u64, event& output) {
+    device_output observed{};
+    const i64 failure = device::irq_wait(item.value, item.acknowledged, immediate, observed);
+    if (failure == device_timeout) return 0;
+    if (failure == device_stale || failure == device_closed) {
+        item.closed = true;
+        output = {item.registration, event_kind::closed, 0}; return 1;
+    }
+    if (failure) return failure;
+    if (observed.token != item.value || !observed.generation ||
+        (item.generation && item.generation != observed.generation) || observed.offset <= item.acknowledged ||
+        observed.attributes != device_attribute_irq || observed.rights || observed.length || observed.address)
+        return device_io;
+    item.generation = observed.generation;
+    output = {item.registration, event_kind::device_irq, observed.offset}; return 1;
+}
+
+i64 context::add_device_irq(u64 token, u64 acknowledged, u64& registration) {
+    registration = 0;
+    lock();
+    if (!owned()) { unlock(); return device_denied; }
+    if (!opened_ || active()) { unlock(); return device_busy; }
+    if (!token) { unlock(); return device_invalid; }
+    source* available = nullptr;
+    for (auto& item : sources_) {
+        if (!item.registration && !available) available = &item;
+        if (item.registration && item.kind == source_kind::device_irq && item.value == token)
+            { unlock(); return device_invalid; }
+    }
+    if (!available || !next_registration_) { unlock(); return device_resources; }
+    source candidate{};
+    candidate.kind = source_kind::device_irq; candidate.value = token;
+    candidate.acknowledged = acknowledged; candidate.probe = probe_device;
+    event observed{};
+    const i64 probed = probe_device(candidate, 0, observed);
+    if (probed < 0 || candidate.closed) { unlock(); return candidate.closed ? device_stale : probed; }
+    registration = candidate.registration = next_registration_++;
+    *available = candidate;
+    unlock(); return 0;
+}
+
+i64 context::acknowledge_device_irq(u64 registration, u64 sequence) {
+    lock();
+    if (!owned()) { unlock(); return device_denied; }
+    if (!opened_ || active()) { unlock(); return device_busy; }
+    for (auto& item : sources_) if (item.registration && item.registration == registration) {
+        if (item.kind != source_kind::device_irq) { unlock(); return device_invalid; }
+        if (!sequence || sequence != item.delivered || sequence <= item.acknowledged)
+            { unlock(); return device_stale; }
+        const i64 failure = device::irq_ack(item.value, sequence);
+        if (!failure) { item.acknowledged = sequence; item.delivered = 0; }
+        unlock(); return failure;
+    }
+    unlock(); return device_stale;
+}
+
 i64 context::remove(u64 registration) {
     lock();
     if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
     if (!opened_ || active()) { unlock(); return error(ipc_v1_error::busy); }
     for (auto& item : sources_) if (item.registration && item.registration == registration) {
         if (item.pending_bits) { unlock(); return error(ipc_v1_error::busy); }
-        if (item.kind != source_kind::timer) {
+        if (item.kernel_id) {
             ipc_v1_wait_set_remove request{};
             request.wait_set_handle = wait_set_; request.source_id = item.kernel_id;
             const i64 failure = ipc_v1::wait_set_remove(request);
             if (failure) { unlock(); return failure; }
         }
+        if (item.release) item.release(item);
         item = {};
         unlock(); return 0;
     }
@@ -187,8 +248,11 @@ i64 context::start(u64 deadline, u64& id) {
     u64 bits = 0;
     const i64 drained = ipc_v1::notification_wait(cancel_note_, immediate, bits);
     if (drained && drained != error(ipc_v1_error::would_block)) { unlock(); return drained; }
+    const i64 failure = now(entered_);
+    if (failure) { unlock(); return failure; }
     id = wait_id_ = next_wait_++;
     deadline_ = deadline; terminal_ = outcome::pending; terminal_error_ = 0; collected_ = false;
+    terminal_domain_ = error_domain::ipc_v1; terminal_registration_ = 0;
     unlock(); return 0;
 }
 
@@ -213,10 +277,14 @@ i64 context::cancel(u64 id) {
     unlock(); return answer;
 }
 
-result context::finish(outcome state, i64 failure, u32 count, u32 required) {
-    if (terminal_ == outcome::pending) { terminal_ = state; terminal_error_ = failure; }
+result context::finish(outcome state, i64 failure, u32 count, u32 required,
+                       error_domain domain, u64 registration) {
+    if (terminal_ == outcome::pending) {
+        terminal_ = state; terminal_error_ = failure;
+        terminal_domain_ = domain; terminal_registration_ = registration;
+    }
     collected_ = true; waiting_ = false;
-    return {wait_id_, terminal_, count, required, terminal_error_};
+    return {wait_id_, terminal_, count, required, terminal_error_, terminal_domain_, terminal_registration_};
 }
 
 result context::wait(u64 id, event* output, u32 capacity) {
@@ -227,6 +295,8 @@ result context::wait(u64 id, event* output, u32 capacity) {
     if ((!output && capacity) || capacity > max_sources)
         { unlock(); return rejected(id, error(ipc_v1_error::invalid_argument)); }
     waiting_ = true;
+    i64 unknown = 0;
+    u64 unknown_source = 0;
     for (;;) {
         if (terminal_ != outcome::pending) {
             const auto answer = finish(terminal_); unlock(); return answer;
@@ -235,7 +305,10 @@ result context::wait(u64 id, event* output, u32 capacity) {
         i64 failure = now(sampled);
         if (failure) { const auto answer = finish(outcome::failed, failure); unlock(); return answer; }
         if (expired(deadline_, sampled)) {
-            const auto answer = finish(outcome::timed_out); unlock(); return answer;
+            const auto answer = unknown
+                ? finish(outcome::failed, unknown, 0, 0, error_domain::descriptor, unknown_source)
+                : finish(outcome::timed_out);
+            unlock(); return answer;
         }
         ipc_v1_wait_event native[ipc_v1_max_wait_set_sources]{};
         ipc_v1_wait_set_wait request{};
@@ -250,7 +323,11 @@ result context::wait(u64 id, event* output, u32 capacity) {
         event selected[max_sources]{};
         u32 count = 0;
         u64 next_deadline = deadline_;
-        for (const auto& item : sources_) if (item.registration) {
+        i64 source_failure = 0;
+        error_domain source_domain = error_domain::ipc_v1;
+        u64 failed_source = 0;
+        unknown = 0; unknown_source = 0;
+        for (auto& item : sources_) if (item.registration) {
             if (item.kind == source_kind::timer) {
                 if (!item.armed) continue;
                 if (item.value <= sampled) selected[count++] = {item.registration, event_kind::timer, item.value};
@@ -258,7 +335,24 @@ result context::wait(u64 id, event* output, u32 capacity) {
             } else if (item.pending_bits) {
                 selected[count++] = {item.registration, event_kind::notification, item.pending_bits};
             } else if (item.closed) {
-                selected[count++] = {item.registration, event_kind::closed, 0};
+                selected[count++] = {item.registration,
+                    item.kind == source_kind::descriptor ? event_kind::descriptor_ready : event_kind::closed,
+                    item.kind == source_kind::descriptor ? item.value : 0};
+            } else if (item.probe) {
+                event observed{};
+                const i64 probed = item.probe(item, entered_, observed);
+                if (probed == 1) selected[count++] = observed;
+                else if (probed == probe_unknown) {
+                    if (!unknown) { unknown = item.probe_error; unknown_source = item.registration; }
+                } else if (probed < 0) {
+                    if (!source_failure) {
+                        source_failure = probed; failed_source = item.registration;
+                        source_domain = item.kind == source_kind::descriptor
+                            ? error_domain::descriptor : error_domain::device;
+                    }
+                }
+                const u64 next_probe = sampled > last_time - probe_interval_ns ? last_time : sampled + probe_interval_ns;
+                if (next_deadline != immediate && next_probe < next_deadline) next_deadline = next_probe;
             } else if (item.kind == source_kind::endpoint) for (u32 index = 0; index < request.count_out; ++index) {
                 if (native[index].source_id != item.kernel_id) continue;
                 if (native[index].kind != static_cast<u32>(ipc_v1_wait_event_kind::endpoint_ready) &&
@@ -275,7 +369,11 @@ result context::wait(u64 id, event* output, u32 capacity) {
         failure = now(sampled);
         if (failure) { const auto answer = finish(outcome::failed, failure); unlock(); return answer; }
         if (expired(deadline_, sampled)) {
-            const auto answer = finish(outcome::timed_out); unlock(); return answer;
+            const auto answer = source_failure
+                ? finish(outcome::failed, source_failure, 0, 0, source_domain, failed_source)
+                : unknown ? finish(outcome::failed, unknown, 0, 0, error_domain::descriptor, unknown_source)
+                : finish(outcome::timed_out);
+            unlock(); return answer;
         }
         if (count > capacity) {
             const auto answer = finish(outcome::output_full, error(ipc_v1_error::buffer_too_small), 0, count);
@@ -287,12 +385,20 @@ result context::wait(u64 id, event* output, u32 capacity) {
                 for (auto& item : sources_) if (item.registration == selected[index].registration) {
                     if (selected[index].kind == event_kind::timer) item.armed = false;
                     if (selected[index].kind == event_kind::notification) item.pending_bits = 0;
+                    if (selected[index].kind == event_kind::device_irq) item.delivered = selected[index].value;
                 }
             }
             const auto answer = finish(outcome::ready, 0, count, count); unlock(); return answer;
         }
+        if (source_failure) {
+            const auto answer = finish(outcome::failed, source_failure, 0, 0, source_domain, failed_source);
+            unlock(); return answer;
+        }
         if (deadline_ == immediate) {
-            const auto answer = finish(outcome::not_ready); unlock(); return answer;
+            const auto answer = unknown
+                ? finish(outcome::failed, unknown, 0, 0, error_domain::descriptor, unknown_source)
+                : finish(outcome::not_ready);
+            unlock(); return answer;
         }
         // The kernel rechecks readiness atomically when arming. Endpoint events
         // are hints, never receive/ACK. Consumed notifications are buffered

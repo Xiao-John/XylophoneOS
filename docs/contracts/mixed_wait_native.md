@@ -11,8 +11,8 @@ existing `poll`, notification, timer, IRQ or POSIX cancellation interfaces.
 This is a callable native SDK subset of [F25](unified_readiness_f25.md): owned
 IPC endpoint readiness, consuming application notifications, one-shot absolute
 monotonic timers, and explicit same-process cancellation of one wait.
-Descriptors and device completions are not adapters in this version. Passing a
-notification as an endpoint is rejected by the kernel, rather than consumed or
+It additionally supports [leased glibc descriptors and device IRQs](mixed_wait_adapters.md).
+Passing a notification as an endpoint is rejected by the kernel, rather than consumed or
 reported ready. `open()` checks the existing IPC endpoint/deadline/notification/
 wait-set feature bits and returns `ipc_v1_error::unsupported` if unavailable.
 
@@ -57,6 +57,9 @@ for explicit `close()` retry if cleanup itself fails.
 | `add_endpoint(handle, id)` | Register authenticated, non-consuming queued-call readiness; duplicate registration of the same handle is refused. |
 | `add_notification(handle, id)` | Register an authenticated consuming notification. A delivered notification event carries its coalesced badge bitset in `value`. |
 | `add_timer(absolute_ns, id)` | Register one timer, disarmed only after successful event delivery. Zero is already due; infinity is not a timer value. |
+| `add_device_irq(token, acknowledged, id)` | Observe a borrowed authenticated sys112 IRQ token; does not acknowledge it. This method returns existing `device_*` errors. |
+| `acknowledge_device_irq(id, sequence)` | Explicitly ACK the last successfully delivered IRQ sequence after the consumer clears its device cause. Returns existing `device_*` errors. |
+| `add_descriptor(context, fd, events, id)` | glibc-only free function in `mixed_wait_fd.hpp`; retains the original open description and returns negative libc errno on failure. |
 | `remove(id)` | Remove exactly that generation. Unknown/stale IDs and removal with undelivered buffered notification bits are rejected. Unconsumed kernel bits remain on the caller-owned notification. |
 | `discard_notification(id)` | Explicitly abandon buffered bits for that generation, allowing removal/close. Does not query, drain or close the kernel notification. |
 | `start(absolute_deadline, id)` | Allocate one wait identity. Zero means immediate and `UINT64_MAX` infinite; finite values use the signed nonnegative clock range. |
@@ -78,10 +81,14 @@ reported as successful cancellation. A finite deadline already expired at the
 serialization point commits `timed_out`; a late cancellation reports timeout.
 
 Results are `ready`, `cancelled`, `timed_out`, `not_ready` (immediate empty),
-`output_full`, or `failed`, with the original wait ID. Native/setup errors use
+`output_full`, or `failed`, with the original wait ID. Context/native wait errors use
 the existing `ipc_v1_error` domain. A batch contains endpoint-ready, notification,
-closed, and/or timer events with their registration IDs. Closed sources remain
+closed, timer, device-IRQ and descriptor-ready events with their registration IDs. Closed sources remain
 observable until removed. Delivered one-shot timers remain registered but disarmed.
+`result.domain` identifies IPC v1, device or negative descriptor errno when a
+failure is returned; `result.registration` identifies the failing source, or
+zero for a context/native wait failure. Source errors retain their existing
+values. A positive source may be delivered while another source is unavailable.
 
 ## Native blocking and consumption
 
@@ -90,8 +97,11 @@ nothing is ready it blocks in that same native wait set until the earlier of
 the original caller deadline and earliest armed timer, or until IPC/cancellation
 wakes it. The kernel atomically rechecks level readiness when arming, closing
 the check/arm gap. Wakes are hints; the collector rechecks predicates, identities
-and the original absolute deadline. There is no sleep/polling quantum and no
-relative timeout restart. Readiness does not reserve or receive a queued call.
+and the original absolute deadline. Endpoint/notification/timer-only contexts
+have no polling quantum. Registered descriptor/device probes additionally cap
+each native wait at a one-millisecond absolute reprobe deadline; see the adapter
+contract for level persistence, negative freshness and unknown results. No
+relative timeout restart occurs. Readiness does not reserve or receive a queued call.
 
 Endpoint observation is non-consuming. A native notification wait consumes its
 badge bits, so the context retains **every successful native return**, including
@@ -124,8 +134,9 @@ this user-space API does not probe arbitrary pointers as a kernel syscall would.
 `tests/fixtures/f25_mixed_wait_probe.cpp` is an actual native pthread consumer:
 it waits for an IPC call, then receives/replies normally; waits for a timer and
 a real thread's application notification; recovers notification bits after a
-short output batch; and has a second thread cancel an infinite wait. It requires a matching threaded
-SDK. For a rebuilt glibc C++ profile, the existing builder can link it:
+short output batch; reads a real pipe after descriptor readiness; and has a
+second thread cancel an infinite wait with the pipe still registered. It requires
+matching glibc native support. For a rebuilt glibc C++ profile, the existing builder can link it:
 
 ```sh
 python3 scripts/build_glibc_program.py --sdk "$XOS_GLIBC_SYSROOT" \

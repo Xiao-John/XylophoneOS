@@ -678,3 +678,12 @@ PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程
 最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
 新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
 宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。
+
+`add_device_irq` 以原 sys112 非消费 query 组合设备 IRQ，交付后由调用方清除设备
+原因并显式 `acknowledge_device_irq`；这两个方法返回原 device 错误。
+glibc native support 另提供 `<xos/mixed_wait_fd.hpp>` 的 `add_descriptor`，绑定真实
+open-description lease，返回负 libc errno。所有等待失败由 `result.domain` 和
+`registration` 区分原错误域／来源；FD 争用或过期负快照不冒充 empty。
+有 FD／device 时用至多 1ms 的绝对 probe 间隔并保留原 deadline；详见
+[adapter 契约](contracts/mixed_wait_adapters.md)。无新增 wire ABI；普通 native
+archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。

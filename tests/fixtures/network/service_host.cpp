@@ -987,6 +987,20 @@ void dual_stack_endpoints() {
     expect(env.request(slot, operation::cancel, tcp.object).result == 0 && env.request(slot, operation::close, udp.object).result == 0,
            "dual-stack handles use existing cleanup");
 }
+void concurrent_neighbor_resolution() {
+    environment env; env.peer.answer_arp = false;
+    const auto first = env.attach(101), second = env.attach(202);
+    const auto first_handle = env.open(first), second_handle = env.open(second);
+    const auto first_data = pattern(41), second_data = pattern(53);
+    expect(env.send(first, first_handle, first_data).result == 41, "first root's UDP waits behind ARP");
+    expect(env.send(second, second_handle, second_data).result == 53, "second root's UDP waits behind same ARP");
+    expect(env.peer.udp_payloads.empty(), "both accepted datagrams remain unresolved");
+    env.peer.arp_reply(); env.poll();
+    expect(env.peer.udp_payloads.size() == 2, "neighbor resolution preserves both roots' datagrams");
+    const auto first_reply = env.receive(first, first_handle), second_reply = env.receive(second, second_handle);
+    expect(first_reply.length == 41 && !std::memcmp(first_reply.data, first_data.data(), first_data.size()), "first root receives its own queued echo");
+    expect(second_reply.length == 53 && !std::memcmp(second_reply.data, second_data.data(), second_data.size()), "second root receives its own queued echo");
+}
 void static_link_recovery() {
     environment env; const auto controller = env.attach(environment::controller), owner = env.attach();
     const u64 old_udp = env.open(owner); env.peer.answer_arp = false;
@@ -1093,7 +1107,9 @@ const test_case cases[] = {
     {"tcp_timer_retransmission", tcp_timer_retransmission},
     {"udp_binary_and_empty", udp_binary_and_empty}, {"udp_pressure_and_source_filter", udp_pressure_and_source_filter},
     {"link_backpressure_and_budget", link_backpressure_and_budget}, {"transport_faults", transport_faults},
-    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation}, {"static_link_recovery", static_link_recovery}, {"static_link_conflict", static_link_conflict}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
+    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation},
+    {"concurrent_neighbor_resolution", concurrent_neighbor_resolution}, {"static_link_recovery", static_link_recovery},
+    {"static_link_conflict", static_link_conflict}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
     {"runtime_entropy_stops_transmit", runtime_entropy_stops_transmit}};
 }
 int main(int argc, char** argv) {

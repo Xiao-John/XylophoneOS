@@ -233,7 +233,7 @@ i64 lwip_stack::refresh_link() {
     if (dhcp_enabled_) {
         if (!up) {
             netif_set_link_down(&interface_); nd6_cleanup_netif(&interface_);
-            for (u32 i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
+            for (s8_t i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
         } else {
             link_active_ = true; netif_set_link_up(&interface_);
             netif_create_ip6_linklocal_address(&interface_, 1);
@@ -275,7 +275,7 @@ void lwip_stack::retire_static() {
     etharp_cleanup_netif(&interface_); nd6_cleanup_netif(&interface_);
     for (u32 i = 0; i < connection_limit; ++i) (void)close(i, true);
     netif_set_addr(&interface_, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
-    for (u32 i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
+    for (s8_t i = 0; i < LWIP_IPV6_NUM_ADDRESSES; ++i) netif_ip6_addr_set_state(&interface_, i, IP6_ADDR_INVALID);
 }
 void lwip_stack::on_static_acd(netif* interface, acd_callback_enum_t state) {
     auto& self = *static_cast<lwip_stack*>(interface->state);

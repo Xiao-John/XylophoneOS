@@ -102,8 +102,8 @@ bool service_core::domain_admits(const session& candidate, quota kind) const {
             if (!matches) continue;
             if (kind == quota::sessions) ++used;
             else if (kind == quota::tickets) used += tickets_[slot].id != 0;
-            else for (const auto& connection : connections_)
-                used += (connection.handle || connection.retiring) && connection.owner == slot;
+            else for (const auto& entry : connections_)
+                used += (entry.handle || entry.retiring) && entry.owner == slot;
         }
         if (used >= limit) return false;
     }

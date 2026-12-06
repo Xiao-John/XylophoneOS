@@ -190,3 +190,8 @@ directions, pipe EOF/backpressure and concurrent close while poll is observed
 pending. Old frozen reports retain their original source and capability scope.
 Rolling back requires the matching prior SDK and image; old clients can continue
 to request revision 1 against the new service.
+
+
+F28 容量扩为 12 个普通 session（每个仍 2 records），线布局保持 128 字节。
+服务通过现有 IPC-v1 handle_profile 选择 16 个 handle；全局 grant/mapping 额度仍
+共同约束实际页面数。每棵认证预算树最多 4 个网络 session，不能独占全部服务页。

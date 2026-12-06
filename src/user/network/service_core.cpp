@@ -79,30 +79,68 @@ u32 service_core::connection_count() const {
 bool service_core::alive(u32 slot) const { return slot < session_limit && sessions_[slot].peer; }
 u64 service_core::peer(u32 slot) const { return alive(slot) ? sessions_[slot].peer : 0; }
 u64 service_core::generation(u32 slot) const { return alive(slot) ? sessions_[slot].generation : 0; }
-i64 service_core::attach(u64 peer_pid, u64 now) {
+bool service_core::domain_admits(const session& candidate, quota kind) const {
+    if (candidate.peer == controller_) return true;
+    const u32 limit = kind == quota::sessions ? sessions_per_domain :
+        kind == quota::connections ? connections_per_domain : dns_tickets_per_domain;
+    // All unbudgeted peers share one conservative bucket, never a PID bucket.
+    for (u32 domain = 0; domain < (candidate.domain_count ? candidate.domain_count : 1); ++domain) {
+        const u64 id = candidate.domain_count ? candidate.domains[domain] : 0;
+        u32 used = 0;
+        for (u32 slot = 0; slot < client_sessions; ++slot) {
+            const auto& member = sessions_[slot];
+            if (!member.peer) continue;
+            bool matches = !id && !member.domain_count;
+            for (u32 i = 0; i < member.domain_count; ++i) matches |= member.domains[i] == id;
+            if (!matches) continue;
+            if (kind == quota::sessions) ++used;
+            else if (kind == quota::tickets) used += tickets_[slot].id != 0;
+            else for (const auto& connection : connections_)
+                used += (connection.handle || connection.retiring) && connection.owner == slot;
+        }
+        if (used >= limit) return false;
+    }
+    return true;
+}
+i64 service_core::attach(u64 peer_pid, u64 now, const u64* domains, u32 domain_count) {
     if (!peer_pid || stopping_) return closed;
+    if (domain_count > ipc_peer_budget_max_domains || (domain_count && !domains)) return invalid;
+    session candidate{}; candidate.peer = peer_pid; candidate.domain_count = domain_count;
+    for (u32 i = 0; i < domain_count; ++i) {
+        if (!domains[i] || (i && domains[i] <= domains[i - 1])) return invalid;
+        candidate.domains[i] = domains[i];
+    }
     if (!next_generation_) return resources;
     for (const auto revoked : revoked_) if (revoked == peer_pid) return denied;
     for (const auto& item : sessions_) if (item.peer == peer_pid) return resources;
+    reap_retired();
+    if (!domain_admits(candidate, quota::sessions)) return resources;
     const u32 first = peer_pid == controller_ ? client_sessions : 0;
     const u32 end = peer_pid == controller_ ? session_limit : client_sessions;
     for (u32 i = first; i < end; ++i) if (!sessions_[i].peer) {
-        sessions_[i] = {peer_pid, 0, now, next_generation_++}; return i;
+        candidate.last_active = now; candidate.generation = next_generation_++;
+        sessions_[i] = candidate; return i;
     }
     return resources;
 }
+void service_core::reap_retired() {
+    for (u32 i = 0; i < connection_limit; ++i)
+        if (connections_[i].retiring && (!stack_.pending_close || !stack_.pending_close(stack_.context, i)))
+            connections_[i] = {};
+}
 void service_core::release(u32 slot) {
-    if (connections_[slot].handle) (void)stack_.close(stack_.context, slot, true);
+    if (connections_[slot].handle || connections_[slot].retiring) (void)stack_.close(stack_.context, slot, true);
     connections_[slot] = {};
 }
 void service_core::detach(u32 slot) {
     if (!alive(slot)) return;
     if (slot < client_sessions) retire_ticket(slot);
     for (u32 i = 0; i < connection_limit; ++i)
-        if (connections_[i].handle && connections_[i].owner == slot) release(i);
+        if ((connections_[i].handle || connections_[i].retiring) && connections_[i].owner == slot) release(i);
     sessions_[slot] = {};
 }
 void service_core::expire(u64 now) {
+    reap_retired();
     for (u32 i = 0; i < session_limit; ++i)
         if (alive(i) && now >= sessions_[i].last_active && now - sessions_[i].last_active >= idle_ns) detach(i);
     for (auto& item : tickets_) {
@@ -192,7 +230,7 @@ bool service_core::resolve(u32 slot, const message& input, u64 now, message& out
         // validate the configuration count against their four-session limit.
         u32 count = 0;
         for (const auto& current : tickets_) if (current.id) ++count;
-        if (item.id || !next_ticket_ || count >= dns_ticket_capacity) { output.result = resources; return true; }
+        if (item.id || !next_ticket_ || count >= dns_ticket_capacity || !domain_admits(sessions_[slot], quota::tickets)) { output.result = resources; return true; }
         item = {next_ticket_++, generation(slot), config_epoch_, input.deadline, 0, would_block, 0};
         output.result = resolver_.start(resolver_.context, name, item.id, complete_ticket, this);
         if (output.result) item = {};
@@ -314,18 +352,20 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
                 !egress_permitted(policy_, input.address, input.transport, input.port)) {
             output.result = denied; return true;
         }
+        reap_retired();
         u32 owned = 0, free = connection_limit;
         for (u32 i = 0; i < connection_limit; ++i) {
-            if (!connections_[i].handle) free = i;
+            if (!connections_[i].handle && !connections_[i].retiring) free = i;
             else if (connections_[i].owner == slot) ++owned;
         }
-        if (!next_handle_ || owned >= connections_per_session || free == connection_limit) {
+        if (!next_handle_ || owned >= connections_per_session || free == connection_limit ||
+            !domain_admits(sessions_[slot], quota::connections)) {
             output.result = resources; return true;
         }
         output.result = endpoint_open ? stack_.open_endpoint(stack_.context, free, input.transport, peer, input.deadline) :
             stack_.open(stack_.context, free, input.transport, input.address, input.port, input.deadline);
         if (output.result) return true;
-        connections_[free] = {next_handle_++, slot}; output.object = connections_[free].handle;
+        connections_[free] = {next_handle_++, slot, false}; output.object = connections_[free].handle;
         output.result = stack_.status(stack_.context, free, output.flags);
         if (output.result) { release(free); output.object = 0; }
         return true;
@@ -367,7 +407,10 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     case operation::close:
     case operation::cancel:
         output.result = stack_.close(stack_.context, connection_slot, input.action == operation::cancel);
-        if (!output.result) connections_[connection_slot] = {};
+        if (!output.result) {
+            const bool retiring = stack_.pending_close && stack_.pending_close(stack_.context, connection_slot);
+            connections_[connection_slot] = {0, slot, retiring};
+        }
         break;
     default: output.result = unsupported; break;
     }

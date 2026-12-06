@@ -51,6 +51,8 @@ private:
         u16 datagram_lengths[net2::udp_queue_limit];
         u8 data[net2::tcp_receive_bytes];
     } connections_[net2::connection_limit]{};
+    tcp_pcb* retiring_[net2::connection_limit]{};
+    bool pending_close(u32 slot);
     frame_io io_{};
     netif interface_{};
     i64 failure_ = 0;

@@ -31,7 +31,10 @@ bool debug_serial_attached();
 bool realtime_clock_init(u64 monotonic_ns);
 i64 realtime_clock_ns(u64 monotonic_ns);
 }
+namespace xos { struct boot_info; }
 namespace xos::arch {
+// Select the boot-normalized CPU topology before installing exception state.
+void cpu_topology_init(const boot_info& info);
 const char* name();
 [[noreturn]] void halt();
 }

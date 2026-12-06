@@ -41,6 +41,8 @@ bool execution_clock_init() {
     return true;
 }
 
+bool execution_clock_ready() { return cycles_per_tick != 0; }
+
 u64 execution_time_ns(u64 cycles) {
     const u64 whole = cycles / cycles_per_tick;
     const u64 fraction = (cycles % cycles_per_tick) * clock::resolution_ns / cycles_per_tick;

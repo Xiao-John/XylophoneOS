@@ -149,7 +149,9 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
                  work_disk_backend="ata", work_disk_read_only=False,
-                 disk_boot=False, boot_disk_backend="ata"):
+                 disk_boot=False, boot_disk_backend="ata", cpus=1):
+    if isinstance(cpus, bool) or cpus not in (1, 2, 4):
+        raise ValueError("CPU count must be 1, 2, or 4")
     if work_disk_backend not in ("ata", "virtio", "virtio-transitional"):
         raise ValueError("unknown work-disk backend")
     if not isinstance(work_disk_read_only, bool):
@@ -179,7 +181,7 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         raise SystemExit("QEMU not found; install it or set QEMU=/path/to/qemu-system-x86_64")
     command = [
         qemu, "-machine", MACHINE, "-accel", "tcg", "-cpu", cpu,
-        "-m", "512M", "-smp", "1", "-nic", "none", "-vga", "std",
+        "-m", "512M", "-smp", str(cpus), "-nic", "none", "-vga", "std",
         "-rtc", "base=utc,clock=host",
     ]
     if disk_boot:
@@ -248,6 +250,7 @@ def main():
     parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata",
                         help="Virtio uses modern PCI transport at instance 49; requires a matching system build")
     parser.add_argument("--work-disk-read-only", action="store_true")
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--disk-boot", action="store_true", help="boot an explicit BIOS/EDD system disk without an optical drive")
     parser.add_argument("--boot-disk-backend", choices=("ata", "virtio", "virtio-transitional"), default="ata")
     parser.add_argument("--image", type=Path,
@@ -278,7 +281,8 @@ def main():
                                     work_disk_read_only=args.work_disk_read_only,
                                     network=args.network,
                                     iso=iso_boot, disk_boot=args.disk_boot,
-                                    boot_disk_backend=args.boot_disk_backend), check=True)
+                                    boot_disk_backend=args.boot_disk_backend,
+                                    cpus=args.cpus), check=True)
     except KeyboardInterrupt:
         pass
 

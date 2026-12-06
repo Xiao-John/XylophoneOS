@@ -451,6 +451,10 @@ def main():
          "-Wno-reloc-abs-qword", "-Wno-reloc-rel-dword", "-Werror",
          str(ROOT / "src/kernel/arch/x86_64/interrupts.asm"), "-o", str(interrupts)])
     objects.append(str(interrupts))
+    trampoline = BUILD / "ap_trampoline.o"
+    run([nasm, "-f", "elf64", "-g", "-F", "dwarf", "-Wall", "-Werror",
+         str(ROOT / "src/kernel/arch/x86_64/ap_trampoline.asm"), "-o", str(trampoline)])
+    objects.append(str(trampoline))
     if args.capacity_probe:
         probe = BUILD / "capacity_probe.asm"
         probe.write_text("section .rodata.capacity_probe align=4096\n"

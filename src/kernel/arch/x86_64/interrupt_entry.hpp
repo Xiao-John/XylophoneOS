@@ -7,6 +7,8 @@ namespace xos::arch {
 bool set_user_io_permissions(u32 first, u32 length, bool pc_speaker);
 void cpu_interrupt_enter(interrupt_frame* frame);
 void cpu_interrupt_leave(interrupt_frame* frame);
+bool cpu_dispatch_allowed();
+void* reschedule_entry(interrupt_frame* frame);
 void* input_entry(interrupt_frame* frame);
 void* timer_entry(interrupt_frame* frame);
 void* syscall_entry(interrupt_frame* frame);

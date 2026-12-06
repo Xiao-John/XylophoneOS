@@ -3,6 +3,7 @@ bits 64
 default rel
 
 extern interrupt_dispatch
+extern scheduler_idle_entry
 
 section .text
 
@@ -103,6 +104,37 @@ syscall_stub:
     push qword 128
     jmp interrupt_common
 
+global reschedule_stub
+reschedule_stub:
+    push qword 0
+    push qword 240
+    jmp interrupt_common
+global shootdown_stub
+shootdown_stub:
+    push qword 0
+    push qword 241
+    jmp interrupt_common
+global spurious_stub
+spurious_stub:
+    push qword 0
+    push qword 255
+    jmp interrupt_common
+global local_timer_stub
+local_timer_stub:
+    push qword 0
+    push qword 242
+    jmp interrupt_common
+
+; Discard the completed scheduler invocation before permitting its previous
+; thread's kernel stack to be reclaimed on another CPU.
+global enter_scheduler_idle
+enter_scheduler_idle:
+    mov rsp, rdi
+    and rsp, -16
+    xor ebp, ebp
+    call scheduler_idle_entry
+    ud2
+
 global interrupt_common
 interrupt_common:
     push rax
@@ -148,6 +180,9 @@ interrupt_common:
 ; Enter a ring3 frame that is already laid out like interrupt_common's stack.
 global enter_frame
 enter_frame:
+    mov ax, 0x33
+    mov ds, ax
+    mov es, ax
     mov rsp, rdi
     pop r15
     pop r14
@@ -165,12 +200,6 @@ enter_frame:
     pop rbx
     pop rax
     add rsp, 16
-    mov ax, 0x33
-    mov ds, ax
-    mov es, ax
-    xor eax, eax
-    mov fs, ax
-    mov gs, ax
     iretq
 
 ; rdi points at { u16 limit; u64 base; }.

@@ -9,10 +9,10 @@ inline constexpr u64 immediate = 0;
 inline constexpr u64 infinite = ~u64{0};
 inline constexpr u64 probe_interval_ns = 1000000;
 
-enum class source_kind : u32 { endpoint, timer, notification, device_irq, descriptor };
-enum class event_kind : u32 { endpoint_ready, timer, closed, notification, device_irq, descriptor_ready };
+enum class source_kind : u32 { endpoint, timer, notification, device_irq, descriptor, irq_event };
+enum class event_kind : u32 { endpoint_ready, timer, closed, notification, device_irq, descriptor_ready, irq_event };
 enum class outcome : u32 { pending, ready, cancelled, timed_out, not_ready, output_full, failed };
-enum class error_domain : u32 { ipc_v1, device, descriptor };
+enum class error_domain : u32 { ipc_v1, device, descriptor, process };
 struct event { u64 registration; event_kind kind; u64 value; };
 struct result {
     u64 wait_id = 0;
@@ -44,6 +44,9 @@ public:
     // borrowed; only this explicit ACK consumes an observed IRQ sequence.
     i64 add_device_irq(u64 event_token, u64 acknowledged, u64& registration);
     i64 acknowledge_device_irq(u64 registration, u64 sequence);
+    // Legacy sys83 COM1 event; returns process/thread errors. Observation never
+    // ACKs. The existing UART owner clears the cause and acknowledges normally.
+    i64 add_irq_event(u64 event_token, u64& registration);
     i64 remove(u64 registration);
     // Explicitly abandon only adapter-buffered bits. remove/close otherwise
     // refuse to discard bits retained after cancellation or output_full.
@@ -81,6 +84,7 @@ private:
     i64 add(source_kind kind, u64 value, u64& registration);
     i64 retain(const ipc_v1_wait_event* events, u32 count);
     static i64 probe_device(source&, u64, event&);
+    static i64 probe_irq_event(source&, u64, event&);
     static i64 probe_descriptor(source&, u64, event&);
     static void release_descriptor(source&);
     result finish(outcome state, i64 error = 0, u32 count = 0, u32 required = 0,

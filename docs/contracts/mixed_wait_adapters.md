@@ -40,6 +40,33 @@ under [device authorization](device_authorization_v1.md). Both device-specific
 context methods return the existing `device_*` domain; ordinary context methods
 retain their IPC v1 error domain.
 
+## Legacy UART event and real terminal worker
+
+`add_irq_event(token, registration)` observes the existing sys83 COM1 token
+using `sdk::irq_event(wait, token, 0)`. Admission authenticates the owner through
+that native operation; foreign/retired tokens fail before registration. A
+positive native sequence becomes an `irq_event` event, while native would-block
+means empty. Once admitted, token retirement produces a persistent `closed`
+event. This adapter returns process/thread errors in `result.domain=process`
+and never ACKs or closes the borrowed IRQ. The existing driver remains the
+exclusive cause-clearing/ACK owner. No new PIO or device authority is granted.
+
+`src/user/services/terminal.cpp::receive_worker` is a production consumer. It
+waits through this adapter, then passes the exact delivered sequence to the real
+`uart_16550::driver::service_irq`, which drains FIFO into its bounded input queue
+and ACKs after handling the cause. The worker's wait-ID publication and stopping
+check share the service lock. Shutdown therefore either cancels that active
+wait or prevents another from starting; cancellation racing committed readiness
+is collected before the worker exits. The normal path joins the worker before
+closing its private wait objects and the driver-owned IRQ.
+
+A failed cancellation wake remains a shutdown error. The service then retires
+the original IRQ token to unblock the bounded probe path, rather than leaving
+an infinite join. Cancellation never reads FIFO or acknowledges a pending
+sequence. This consumer uses the same one-millisecond bounded observation
+profile as sys112; it does not add IRQ to the kernel IPC wait set. The terminal
+request/response wire protocol and UART driver cause/ACK policy are unchanged.
+
 ## Descriptors and open-description identity
 
 `add_descriptor(context, fd, events, registration)` returns zero or a negative
@@ -121,8 +148,8 @@ The Net2 host fixture exercises the new private helper's positive and stale/fres
 negative page paths without an RPC. The native pthread consumer includes an
 actual pipe and application notification in addition to IPC/timer/cancellation.
 
-Remaining functional scope is explicit: legacy sys83 COM1 IRQ events, terminal
-readiness, POSIX timer/signal cancellation, arbitrary DMA/completion queues,
+Remaining functional scope is explicit: terminal readiness, POSIX timer/signal
+cancellation, arbitrary DMA/completion queues,
 socket profiles without a readiness page, and cross-process contexts are not
 adapters here. There is no fully event-driven kernel FD/device wait-set ABI.
 Full matching SDK/guest and SMP qualification remain unrun; deterministic host

@@ -178,6 +178,41 @@ i64 context::acknowledge_device_irq(u64 registration, u64 sequence) {
     unlock(); return device_stale;
 }
 
+i64 context::probe_irq_event(source& item, u64, event& output) {
+    const i64 observed = sdk::irq_event(irq_event_action::wait, item.value, immediate);
+    if (observed == process_error_would_block) return 0;
+    if (observed == process_error_denied) {
+        item.closed = true;
+        output = {item.registration, event_kind::closed, 0}; return 1;
+    }
+    if (observed <= 0) return observed ? observed : process_error_state;
+    output = {item.registration, event_kind::irq_event, static_cast<u64>(observed)}; return 1;
+}
+
+i64 context::add_irq_event(u64 token, u64& registration) {
+    registration = 0;
+    lock();
+    if (!owned()) { unlock(); return process_error_denied; }
+    if (!opened_ || active()) { unlock(); return process_error_busy; }
+    if (!token) { unlock(); return process_error_invalid; }
+    source* available = nullptr;
+    for (auto& item : sources_) {
+        if (!item.registration && !available) available = &item;
+        if (item.registration && item.kind == source_kind::irq_event && item.value == token)
+            { unlock(); return process_error_invalid; }
+    }
+    if (!available || !next_registration_) { unlock(); return process_error_resources; }
+    source candidate{};
+    candidate.kind = source_kind::irq_event; candidate.value = token; candidate.probe = probe_irq_event;
+    event observed{};
+    const i64 probed = probe_irq_event(candidate, 0, observed);
+    if (probed < 0 || candidate.closed)
+        { unlock(); return candidate.closed ? process_error_denied : probed; }
+    registration = candidate.registration = next_registration_++;
+    *available = candidate;
+    unlock(); return 0;
+}
+
 i64 context::remove(u64 registration) {
     lock();
     if (!owned()) { unlock(); return error(ipc_v1_error::denied); }
@@ -348,7 +383,8 @@ result context::wait(u64 id, event* output, u32 capacity) {
                     if (!source_failure) {
                         source_failure = probed; failed_source = item.registration;
                         source_domain = item.kind == source_kind::descriptor
-                            ? error_domain::descriptor : error_domain::device;
+                            ? error_domain::descriptor : item.kind == source_kind::irq_event
+                            ? error_domain::process : error_domain::device;
                     }
                 }
                 const u64 next_probe = sampled > last_time - probe_interval_ns ? last_time : sampled + probe_interval_ns;

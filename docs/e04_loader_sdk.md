@@ -728,6 +728,10 @@ open-description lease，返回负 libc errno。所有等待失败由 `result.do
 [adapter 契约](contracts/mixed_wait_adapters.md)。无新增 wire ABI；普通 native
 archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。
 
+`add_irq_event` 另观察已有 sys83 COM1 token，事件保留实际 IRQ sequence；返回
+原 process/thread 错误域。它不 ACK 或关闭借用 token；真实 terminal 接收线程
+已经使用此路径与显式 shutdown cancellation，FIFO／ACK 仍由 UART driver 完成。
+
 ## F11 execution_domain v1
 
 SDK新增`xos/execution_domain.hpp`与共享wire头；先`available(info)`验证sys128。

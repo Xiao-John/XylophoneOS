@@ -24,6 +24,15 @@
 并发访问同一客户端对象尚不支持。内部 mailbox 最多一个待处理请求；服务还使用一条
 IRQ 线程和一条控制接收线程。请求中断、应用交接与服务重启已有[受限客体检查](../work_log/0149_terminal_handoff_and_fault.md)；并发访问同一客户端、全部请求交错和故障后的结果仍未获得完整资格。
 
+IRQ 接收线程现通过 [F25 mixed wait adapter](mixed_wait_adapters.md) 观察已有
+sys83 COM1 token，并保留原 UART `service_irq` 的清原因／ACK 所有权。
+停机状态与新 wait-ID 的发布在服务锁内序列化，正常停机显式取消、收集并 join
+接收线程后再关闭 IRQ。取消唤醒失败仍返回失败，并用原 IRQ close 使有界探测
+退出，不能把失败伪称成功取消。该路径采用至多 1ms 的绝对重查边界，不是新增
+kernel IRQ wait-set ABI。生产 worker、驱动和 SDK 的宿主边界检查见
+[b0de4417](../work_log/b0de4417_f25_terminal_uart_mixed_wait_lifecycle.md)；旧客体资格
+不会自动转移为这次生命周期变更的客体通过。
+
 supervisor 可用 `attach` 请求一个应用通道对：两个 handle 必须均由内核报告为该
 supervisor 创建，具有正确的服务端收发方向和同一目标 PID。服务仅保留一个应用
 会话，运行独立接收线程；应用仅能请求读、写和取消，不能发控制命令。会话存在时

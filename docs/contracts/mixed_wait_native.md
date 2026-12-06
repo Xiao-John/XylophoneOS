@@ -59,6 +59,7 @@ for explicit `close()` retry if cleanup itself fails.
 | `add_timer(absolute_ns, id)` | Register one timer, disarmed only after successful event delivery. Zero is already due; infinity is not a timer value. |
 | `add_device_irq(token, acknowledged, id)` | Observe a borrowed authenticated sys112 IRQ token; does not acknowledge it. This method returns existing `device_*` errors. |
 | `acknowledge_device_irq(id, sequence)` | Explicitly ACK the last successfully delivered IRQ sequence after the consumer clears its device cause. Returns existing `device_*` errors. |
+| `add_irq_event(token, id)` | Observe an existing authorized legacy sys83 COM1 IRQ without ACK; returns existing process/thread errors. Its UART owner services and ACKs the delivered sequence. |
 | `add_descriptor(context, fd, events, id)` | glibc-only free function in `mixed_wait_fd.hpp`; retains the original open description and returns negative libc errno on failure. |
 | `remove(id)` | Remove exactly that generation. Unknown/stale IDs and removal with undelivered buffered notification bits are rejected. Unconsumed kernel bits remain on the caller-owned notification. |
 | `discard_notification(id)` | Explicitly abandon buffered bits for that generation, allowing removal/close. Does not query, drain or close the kernel notification. |
@@ -85,7 +86,7 @@ Results are `ready`, `cancelled`, `timed_out`, `not_ready` (immediate empty),
 the existing `ipc_v1_error` domain. A batch contains endpoint-ready, notification,
 closed, timer, device-IRQ and descriptor-ready events with their registration IDs. Closed sources remain
 observable until removed. Delivered one-shot timers remain registered but disarmed.
-`result.domain` identifies IPC v1, device or negative descriptor errno when a
+`result.domain` identifies IPC v1, device, process/thread or negative descriptor errno when a
 failure is returned; `result.registration` identifies the failing source, or
 zero for a context/native wait failure. Source errors retain their existing
 values. A positive source may be delivered while another source is unavailable.

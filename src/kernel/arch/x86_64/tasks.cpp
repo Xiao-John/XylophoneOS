@@ -219,6 +219,7 @@ struct ipc_connection_record {
 };
 
 struct thread_record : thread_lifetime {
+    bool pager_call_reserved = false;
     u64 wake_generation = 0;
     i64 wake_result = 0;
     process_record* process;
@@ -401,8 +402,8 @@ struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
 inline constexpr u32 ipc_v1_endpoint_handle_index_capacity = 512;
 ipc_v1_endpoint_handle_index_entry ipc_v1_endpoint_handle_index[ipc_v1_endpoint_handle_index_capacity];
 ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
-// A live pager client has only one CPU thread and can block on one fault.
-u32 ipc_v1_pager_clients;
+// Each admitted consumer thread can block on one fault across all its ranges.
+u32 ipc_v1_pager_reservations;
 u64 ipc_v1_next_authorization = 1;
 ipc_v1_notification_record ipc_v1_notifications[ipc_v1_max_notifications_system];
 ipc_v1_notification_handle_record ipc_v1_notification_handles[
@@ -497,6 +498,8 @@ void arm_thread_wait(thread_record& thread) {
 bool ipc_v1_revoke_process(u64 pid);
 void ipc_v1_retry_grant_cleanup();
 void ipc_v1_wake_call(u32 slot, i64 result);
+bool ipc_v1_call_room(u32 count);
+bool pager_client_has_binding(u64 pid, u64 generation);
 void device_revoke_process(u64 pid);
 void* device_authorize_syscall(interrupt_frame* frame);
 void ipc_v1_notify_wait_sets();
@@ -529,9 +532,41 @@ bool has_pager_role(const process_record& owner) {
 }
 
 bool pager_process_live(const process_record* process) {
-    return process && !process->closing && !process->threads_enabled &&
+    return process && !process->closing &&
         process->state != task_state::free && process->state != task_state::building &&
         process->state != task_state::dead;
+}
+
+bool pager_provider_live(const process_record* process) {
+    return pager_process_live(process) && !process->threads_enabled;
+}
+
+bool pager_thread_live(const thread_record& thread, const process_record& owner) {
+    return thread.process == &owner && thread.state != thread_state::free && thread.state != thread_state::dead;
+}
+
+u32 pager_thread_count(const process_record& owner) {
+    u32 count = 0;
+    for (const auto& thread : threads) if (pager_thread_live(thread, owner)) ++count;
+    return count;
+}
+
+bool pager_thread_prepare_allowed(const process_record& owner) {
+    return !pager_client_has_binding(owner.pid, owner.image_generation) ||
+        (pager_thread_count(owner) < ipc_v1_max_queue_per_endpoint && ipc_v1_call_room(1));
+}
+
+void pager_reserve_thread(thread_record& thread) {
+    if (thread.pager_call_reserved || ipc_v1_pager_reservations == ipc_v1_max_pending_calls) halt();
+    thread.pager_call_reserved = true;
+    ++ipc_v1_pager_reservations;
+}
+
+void pager_release_thread(thread_record& thread) {
+    if (!thread.pager_call_reserved) return;
+    if (!ipc_v1_pager_reservations) halt();
+    thread.pager_call_reserved = false;
+    --ipc_v1_pager_reservations;
 }
 
 void release_irq() {
@@ -2830,6 +2865,13 @@ bool release_thread_range(thread_record& thread, u64 begin, u64 end) {
 
 void deliver_scheduler_wake(thread_record& thread, i64 result) {
     thread.wake_generation = 0;
+    if (thread.wait_kind == thread_wait_kind::file_fault) {
+        // Retry the original instruction with every exception register intact.
+        // A failed fault keeps its address/kind for the scheduler's fatal path.
+        if (!result) { thread.wait_kind = thread_wait_kind::none; thread.wait_target = 0; }
+        thread.state = thread_state::ready;
+        return;
+    }
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
     saved->rax = static_cast<u64>(result);
     thread.user_pin.clear();
@@ -2906,6 +2948,7 @@ void reap_threads() {
                 thread.kernel_stack_top = 0;
             }
             thread.reaped = true;
+            pager_release_thread(thread);
         }
         if (thread.joiner != 0) {
             for (auto& waiter : threads) {
@@ -3043,7 +3086,7 @@ void* thread_syscall(interrupt_frame* frame) {
     }
     switch (frame->rax) {
     case sys_thread_profile: {
-        if (has_pager_role(*active_process())) { result = thread_error_unsupported; break; }
+        if (owns_pager_endpoint(*active_process())) { result = thread_error_unsupported; break; }
 #if XOS_COW1_PROBE
         // COW1 deliberately does not implement the threaded copyout/pin paths.
         if (active_process()->cow1_probe_enabled) { result = thread_error_unsupported; break; }
@@ -3107,7 +3150,7 @@ void* thread_syscall(interrupt_frame* frame) {
         u32 arena_slot = 0;
         while (arena_slot < active_process()->thread_limit && occupied[arena_slot]) ++arena_slot;
         if (arena_slot == active_process()->thread_limit || next_tid == 0 || next_tid > 0x7fffffffffffffff ||
-            !budget_admit(*active_process(), {0, 0, 1, 0, 0, 0})) {
+            !budget_admit(*active_process(), {0, 0, 1, 0, 0, 0}) || !pager_thread_prepare_allowed(*active_process())) {
             result = process_error_resources; break;
         }
         local_vm_scope update(active_process()->cr3);
@@ -3151,6 +3194,8 @@ void* thread_syscall(interrupt_frame* frame) {
         thread_reservation reservation{{thread_abi_version, sizeof(thread_reservation), 0}, target->tid,
             target->stack_bottom, target->stack_top, target->tls_begin, target->tls_end};
         copy_to_user(second, &reservation, sizeof(reservation));
+        if (pager_client_has_binding(target->process->pid, target->process->image_generation))
+            pager_reserve_thread(*target);
         active_process()->threads_prepared = true;
         result = 0; break;
     }
@@ -4106,12 +4151,16 @@ u32 ipc_v1_free_call_slot() {
     return ipc_v1_max_pending_calls;
 }
 
-bool ipc_v1_has_ordinary_call_room() {
-    u32 claimed = ipc_v1_pager_clients;
+bool ipc_v1_call_room(u32 count) {
+    u32 claimed = ipc_v1_pager_reservations;
     for (const auto& call : ipc_v1_calls) {
         if (call.state != ipc_v1_call_state::free && !call.pager_binding) ++claimed;
     }
-    return claimed < ipc_v1_max_pending_calls;
+    return count <= ipc_v1_max_pending_calls && claimed <= ipc_v1_max_pending_calls - count;
+}
+
+bool ipc_v1_has_ordinary_call_room() {
+    return ipc_v1_call_room(1);
 }
 
 u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {
@@ -4168,13 +4217,9 @@ void ipc_v1_wake_call(u32 slot, i64 result) {
     if (call.pager_binding) {
         auto* waiter = pager_fault_waiter(call, slot);
         if (!waiter) return;
-        if (result == 0) {
-            waiter->wait_kind = thread_wait_kind::none;
-            waiter->wait_target = 0;
-        }
         waiter->ipc_v1_call_slot = ipc_v1_max_pending_calls;
         waiter->deadline_ns = 0;
-        waiter->state = thread_state::ready;
+        ready_with(*waiter, result);
         return;
     }
     if (call.caller_thread_slot >= system_thread_capacity || !threads.get(call.caller_thread_slot)) { return; }
@@ -4208,8 +4253,9 @@ void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {
     // Publish removal before waking a fault waiter, whose teardown may also
     // close a different pager endpoint bound to this image.
     if (bound_pager && !pager_client_has_binding(client_pid, client_generation)) {
-        if (!ipc_v1_pager_clients) halt();
-        --ipc_v1_pager_clients;
+        for (auto& thread : threads)
+            if (thread.process && thread.process->pid == client_pid &&
+                thread.process->image_generation == client_generation) pager_release_thread(thread);
     }
     for (auto& wait_set : ipc_v1_wait_sets) {
         if (!wait_set.used) { continue; }
@@ -4585,7 +4631,7 @@ bool page_fault_offer_allowed(const ipc_v1_endpoint_record& endpoint, const proc
 }
 
 bool can_create_pager_endpoint(const process_record& owner) {
-    if (!pager_process_live(&owner) || has_pager_mapping(owner)) return false;
+    if (!pager_provider_live(&owner) || has_pager_mapping(owner)) return false;
     for (const auto& child : tasks) {
         if (child.state == task_state::building && child.fork_pending && child.fork_source == owner.pid) return false;
     }
@@ -4606,12 +4652,14 @@ i64 map_pager(const vm_pager_request& request) {
     if (!handle || handle->rights != static_cast<u32>(ipc_v1_right::call)) return vm_error_denied;
     auto& endpoint = ipc_v1_endpoints[handle->endpoint_slot];
     auto* provider = task_by_pid(endpoint.owner_pid);
-    if (!endpoint.used || !endpoint.page_fault || endpoint.closed || provider == active_process() || !pager_process_live(provider) ||
+    if (!endpoint.used || !endpoint.page_fault || endpoint.closed || provider == active_process() || !pager_provider_live(provider) ||
         provider->image_generation != endpoint.pager_generation) return vm_error_denied;
     if (endpoint.binding) return vm_error_busy;
     if (!next_pager_binding) return vm_error_resources;
     const bool new_pager_client = !pager_client_has_binding(active_process()->pid, active_process()->image_generation);
-    if (new_pager_client && !ipc_v1_has_ordinary_call_room()) return vm_error_resources;
+    const u32 consumer_threads = pager_thread_count(*active_process());
+    if (new_pager_client && (!consumer_threads || consumer_threads > ipc_v1_max_queue_per_endpoint ||
+                            !ipc_v1_call_room(consumer_threads))) return vm_error_resources;
 
     auto& areas = process_areas(active_process());
     const u64 begin = request.address ? request.address
@@ -4631,7 +4679,8 @@ i64 map_pager(const vm_pager_request& request) {
     endpoint.pager_badge = handle->badge;
     endpoint.pager_accepts_grant = private_mapping ||
         request.operation == static_cast<u32>(vm_operation::map_pager_shared);
-    if (new_pager_client) ++ipc_v1_pager_clients;
+    if (new_pager_client)
+        for (auto& thread : threads) if (pager_thread_live(thread, *active_process())) pager_reserve_thread(thread);
     ipc_v1_clear_endpoint_handle(static_cast<u32>(handle - ipc_v1_handles));
     return static_cast<i64>(begin);
 }
@@ -4684,7 +4733,7 @@ bool queue_pager_fault(u64 fault_address, bool write) {
     if (endpoint_slot >= ipc_v1_max_endpoints_system) return false;
     const auto& endpoint = ipc_v1_endpoints[endpoint_slot];
     const auto* provider = task_by_pid(endpoint.owner_pid);
-    if (!pager_process_live(provider) ||
+    if (!pager_provider_live(provider) || !active_thread()->pager_call_reserved ||
         provider->image_generation != endpoint.pager_generation) return false;
     const u32 slot = ipc_v1_free_call_slot();
     const u64 now = clock::monotonic_ns();
@@ -4824,8 +4873,20 @@ i64 pager_complete_fault(u64 token, pager_reply_kind kind, u64 source, u32 grant
     }
     ++owner.user_pages;
     if (!areas.set_pager_resident(page, call.pager_binding, area.pager_resident + 1)) halt();
-    ipc_v1_wake_call(slot, 0);
-    call = {};
+    // A successful publication satisfies every waiter for this same leaf.
+    // Copy identity before clearing any record, including the supplying token.
+    const u64 binding = call.pager_binding;
+    const u64 now = clock::monotonic_ns();
+    for (u32 waiting_slot = 0; waiting_slot < ipc_v1_max_pending_calls; ++waiting_slot) {
+        auto& pending = ipc_v1_calls[waiting_slot];
+        if (pending.state == ipc_v1_call_state::free || pending.pager_binding != binding ||
+            pending.caller_pid != owner.pid || pending.pager_caller_generation != owner.image_generation) continue;
+        auto* peer = pager_fault_waiter(pending, waiting_slot);
+        if (!peer || (peer->wait_target & ~(page_size - 1)) != page) continue;
+        ipc_v1_wake_call(waiting_slot, thread_deadline_reached(now, pending.deadline_ns)
+            ? static_cast<i64>(ipc_v1_error::timeout) : 0);
+        pending = {};
+    }
     return 0;
 }
 
@@ -5731,7 +5792,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             } else {
                 const u32 slot = ipc_v1_free_call_slot();
                 if (slot == ipc_v1_max_pending_calls || !ipc_v1_next_wait_order ||
-                    (ipc_v1_pager_clients && !ipc_v1_has_ordinary_call_room())) {
+                    (ipc_v1_pager_reservations && !ipc_v1_has_ordinary_call_room())) {
                     result = static_cast<i64>(ipc_v1_error::resources);
                 }
                 else if (!ipc_v1_pin(*active_thread(), 0, address, sizeof(request)) ||

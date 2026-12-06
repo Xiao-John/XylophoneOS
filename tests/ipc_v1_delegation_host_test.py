@@ -30,6 +30,8 @@ def sources(source):
         "bool owns_pager_endpoint(const process_record& owner) {",
         "bool has_pager_mapping(const process_record& owner) {",
         "bool pager_process_live(const process_record* process) {",
+        "bool pager_provider_live(const process_record* process) {",
+        "void pager_release_thread(thread_record& thread) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {",

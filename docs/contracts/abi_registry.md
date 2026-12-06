@@ -190,8 +190,10 @@ F22 分配 sys67 operation 8 `map_pager`、operation 9 `unmap_pager`，
 sys88 action 28 `pager_supply`，以及 IPC v1 `endpoint_create.flags` bit 0
 `page_fault`。请求、资格与权限见[用户态只读页提供者](file_pager_v1.md)。
 
-F23 沿用 sys67 已登记 pager map 和 sys88 action4。每个具有在线绑定的单线程映像
-预留一个现有待处理调用槽，先在首次映射时准入，最后一个在线绑定关闭时归还。
+F23 沿用 sys67 已登记 pager map 和 sys88 action4。具有在线绑定的映像按实际消费者
+线程预留现有待处理调用槽，首次映射及后续 thread prepare 原子准入，最多 8 个线程；
+线程 reap 或最后一个在线绑定关闭时归还对应预留。F22 多线程消费者继续使用同一
+故障与供页记录，同页首次成功供页完成相符的全部等待，其他已交付 token 失效。
 调用池上限、查询布局、普通端点队列上限和错误号沿用原分配。
 保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
 

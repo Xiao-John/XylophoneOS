@@ -24,7 +24,7 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 128 | reserved | F11 通用执行域，操作布局待细化；见下方认领。 |
+| 128 | 128 | allocated | F11 通用执行域 v1；单线程受控 SYSCALL 代理，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、
@@ -154,6 +154,7 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 89 | `sys_process_cpu_time` | `src/shared/include/xos/process_abi.hpp` |
 | 90 | `sys_observe` | `src/shared/include/xos/observation_abi.hpp` |
 | 112 | `sys_device` | `src/shared/include/xos/device_abi.hpp` |
+| 128 | `sys_execution_domain` | `src/shared/include/xos/execution_domain_abi.hpp` |
 | 84 | `sys_ipc_endpoint` | `src/shared/include/xos/process_abi.hpp` |
 | 85 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
@@ -586,14 +587,12 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
 
-## F11 通用执行域认领（2026-12-06）
+## F11 通用执行域 v1（2026-12-06）
 
-| 号码 | 名称 | 负责线 | 状态 | 实现 |
-|---:|---|---|---|---|
-| 128 | `sys_execution_domain` | MWH F11 | claimed | 布局与实现待交付 |
-
-syscall **128** `sys_execution_domain` 由MWH F11线认领，状态 **claimed**。
-范围是building子进程执行域绑定、独立代理确认、捕获/受限copy/单次恢复和撤销；
-内核不解释Linux syscall语义。具体结构、操作数值和错误码须经后续布局细化PR
-合入后实施，当前不生成共享常量或能力。详见[执行域契约](mwh_execution_domain.md)。
-128从上方未分配区间中单独认领，129–65535继续未分配；不创建私有试用号。
+sys128 `sys_execution_domain` 已分配；布局 #556 先行合入，实现随后交付。
+request96、information64、event128 bytes；operations 0..6 为query/bind/confirm/
+receive/copy/complete/revoke。绑定直接拥有的单线程building子目标与活代理；
+内核只捕获寄存器、受限复制与恢复，不解释Linux号码。
+[执行域契约](mwh_execution_domain.md)与[运行记录](../work_log/c827e49a_mwh_f11_runtime.md)
+区分实际静态探针资格、旧内核拒绝及后续完整Linux运行环境。
+129–65535继续未分配。

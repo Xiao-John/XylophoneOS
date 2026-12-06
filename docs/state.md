@@ -3,13 +3,15 @@
 ## MWH · Linux 应用兼容起步
 
 初版设计已通过 #549 合入，参考档为4 vCPU / 8 GiB / 40 GiB。F10已冻结官方
-微信4.1.13.29的包、主ELF、解释器及libc；独立Ubuntu/Xvfb未登录采样获得X11
-窗口和进程树，完整GNOME、登录后闭包及XOS执行仍待验。F11的sys128仅为已认领
-执行域，布局和内核实现待交付；静态Linux探针的Linux对照另见 #554。
+微信4.1.13.29并完成未登录Xvfb/D-Bus角色峰值及12秒syscall采样（#563/#564）；
+主客户端实测66线程超过原64线程目标，完整GNOME与登录后闭包仍待验。
+F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现通过12组客体及100轮回收，
+同哈希三个ELF通过Linux对照。动态装载、clone/信号、SMP和微信XOS执行另验。
 [初版设计](plans/mwh_initial_design.md) ·
-[输入清单](work_log/7b410c2e_mwh_f10_inputs.md) ·
-[未登录启动](work_log/4c182b7a_mwh_f10_startup.md) ·
-[执行域契约](contracts/mwh_execution_domain.md)
+[角色峰值](work_log/82b14a7c_mwh_f10_roles.md) ·
+[syscall轨迹](work_log/e3714b96_mwh_f10_syscalls.md) ·
+[执行域契约](contracts/mwh_execution_domain.md) ·
+[客体回执](reports/mwh_f11_runtime/README.md)
 
 ## F22 · VMA 与文件映射
 

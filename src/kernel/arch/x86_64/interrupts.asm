@@ -97,6 +97,23 @@ device_irq_stub 13
 device_irq_stub 14
 device_irq_stub 15
 
+; Single-CPU syscall entry. RIP-relative supervisor memory supplies the stack;
+; no user GS/FS is dereferenced. NMI/DF have independent IST stacks.
+extern execution_kernel_rsp
+extern execution_user_rsp
+global execution_syscall_stub
+execution_syscall_stub:
+    mov [rel execution_user_rsp], rsp
+    mov rsp, [rel execution_kernel_rsp]
+    push qword 0x33
+    push qword [rel execution_user_rsp]
+    push r11
+    push qword 0x2b
+    push rcx
+    push qword 0
+    push qword 129
+    jmp interrupt_common
+
 global syscall_stub
 syscall_stub:
     push qword 0

@@ -668,6 +668,14 @@ PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
 
+## F11 execution_domain v1
+
+SDK新增`xos/execution_domain.hpp`与共享wire头；先`available(info)`验证sys128。
+普通native launcher使用既有`spawn_options.prepare_child`绑定building目标，独立
+native broker确认后开始目标；ELF仍由用户态loader解析。broker receive/copy/complete
+仅持有效binding/token调用。操作布局、撤销、期限及错误见
+[执行域契约](contracts/mwh_execution_domain.md)。当前只支持单线程低用户窗口驻留页，
+只变更RAX的恢复及终止；SDK manifest记录结构/额度，不继承任何构建外的guest资格。
 
 ## Net2 socket extension revision 3
 

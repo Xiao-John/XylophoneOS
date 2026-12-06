@@ -26,8 +26,7 @@ volatile xos::u64 data_probe = 0x584f535f44415441;
 
 extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
                                          const xos::memory_region* regions) {
-    if (info != nullptr && info->version == xos::boot_display_version &&
-        info->size == xos::boot_info_display_size) {
+    if (info != nullptr && xos::boot_has_display(*info)) {
         const auto* display = reinterpret_cast<const xos::boot_display*>(info + 1);
         xos::platform::debug_graphics(display->status == 1);
     }

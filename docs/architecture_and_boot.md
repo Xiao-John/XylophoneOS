@@ -49,6 +49,36 @@ C/H/S，读失败最多三次；保留的 `real_mode.img` 练习仍用同样的�
 E04 的用户态 ELF 解析属于另一层机制，详见 `e04_loader_sdk.md`。
 构建器从实际链接符号生成 `kernel_layout.inc`，而不是手写第二份内核尺寸。
 
+## 平台扩展 v3
+
+2026-12-06 起，file-backed ISO 与 BIOS disk 共用引导器在进入分页前读取
+ACPI。RSDP 搜索限于 EBDA 首 KiB 和 BIOS `0xe0000..0x100000`，校验
+RSDP 及 RSDT/XSDT 的长度、checksum；SDT 限 64 KiB，root 限 256 项，
+每次解引用前验证整个范围在规范化 E820 非 bad 记录或 BIOS ROM 窗口内。
+此处固件仍是启动信任根；这些检查不把恶意固件变成可信输入。
+首个 BIOS profile 不读取高于 4 GiB 的 ACPI 表，不解释 AML。
+
+`boot_info` v3 为 176 字节。前 64 字节与 payload descriptor 保持原义，
+64 处保留 v2 的 48 字节显示记录。112 处 `boot_cpu_topology` 为 48 字节：
+四个 u32 `version=1,size=48,status,count`、u64 本地中断控制器物理地址、
+四个 u32 CPU 硬件标识、两个为零的 u32 reserved。status 0/1/2 分别为
+不存在、支持的 xAPIC 拓扑、不支持或无效。只接受 MADT 启用的唯一硬件
+标识，最多四 CPU，要求 PC-AT 兼容中断模式；不以 CPUID 数量推断 APIC ID。
+超限、重复 MADT、启用的 x2APIC 或无效地址均输出 status 2，count/address
+清零；不悄悄截断 CPU 集合。
+
+160 处 `boot_dma_remapping` 为 16 字节：u64 `register_base`、u32 `status`、
+u32 `host_address_bits`。status 1 只表示校验过的 DMAR 具有唯一 segment 0
+INCLUDE_PCI_ALL DRHD、无 device scope/RMRR/其它结构，MMIO 非零、4 KiB
+对齐且低于 4 GiB，地址位宽 32..64。status 0 为无表，2 为存在但不支持
+或无效；非 1 状态其它字段全零。该描述本身不启用 IOMMU、不授予 DMA。
+
+内核接受 v1/v2/v3 的精确长度，并对 v3 的数量、重复 ID、保留字段、地址与
+状态一致性作二次检查。v3 仍用旧显示布局。旧内核按原有版本检查拒绝 v3，
+回滚需匹配旧 loader/kernel；不借用保留位暗中扩展。原始 RSDP、MADT、DMAR
+地址与结构不传入通用内核。本模块提供后续 AP 和 DMA runtime 的启动输入，
+不表示 AP 已执行用户线程或 DMA 隔离已经启用。
+
 ## 初版物理布局（E01–E07历史，扩展见后文及ISO契约）
 
 | 地址 / 范围 | 用途 |

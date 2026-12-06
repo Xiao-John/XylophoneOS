@@ -42,6 +42,10 @@ void firmware_block() {
     config[0] = 0x10421af4; config[2] = 0x01000000;
     config[1] |= 7; initial_status = 15;
 }
+void sound_device() {
+    device(0xe4000000);
+    config[0] = 0x10591af4; config[2] = 0x04010000;
+}
 volatile u8& device_status() { assert(mapped_address); return *reinterpret_cast<volatile u8*>(mapped_address + 20); }
 bool target() { return (selected & 0xffffff00u) == 0x80002800u; }
 void scenario(const char* name, void (*body)()) {
@@ -173,6 +177,77 @@ int main() {
     device(0xe3000000); config[0] = 0x29228086; config[2] = 0x01060000;
     assert(platform::device_inspect(instance, device_right_all, result) == device_denied); // AHCI is not admitted.
     std::puts("PCI_OBSERVER_FRESH_MAPPING_PASS");
+
+    scenario("PCI_SOUND_GRANT_RESET_CLOSE_PASS", [] {
+        sound_device(); device_grants::store grants;
+        auto io = bootstrap_backend();
+        io.inspect = [](void*, u64 id, u64 rights, device_grants::description& resources) {
+            return platform::device_inspect(id, rights, resources);
+        };
+        device_output out{};
+        const device_grant_input input{8, instance, polling_rights, 0};
+        const auto before = command_writes;
+        assert(grants.grant(io, 9, input, out) == device_denied);
+        assert(command_writes == before && !mapped_address);
+        assert(grants.grant(io, 8, input, out) == 0);
+        const u64 token = out.token;
+        assert(mapped_physical == 0xe4000000 && (config[1] & 0x400));
+        assert(grants.query(8, token, device_configuration_index, out) == 0 &&
+               (out.attributes >> 32) == 0x10591af4);
+        assert(grants.close(io, 9, token, false) == device_denied);
+        assert(platform::device_dma_start(instance));
+        device_status() = 15;
+        assert(!platform::device_dma_stop(instance));
+        device_status() = 0;
+        assert(platform::device_dma_stop(instance));
+        assert(grants.close(io, 8, token, false) == 0 && !mapped_address);
+        assert(grants.query(8, token, 0, out) == device_stale);
+        sound_device();
+        assert(grants.grant(io, 8, input, out) == 0 && out.token != token);
+        assert(grants.close(io, 8, out.token, false) == 0 && !mapped_address);
+    });
+    scenario("PCI_SOUND_EXACT_PROFILE_PASS", [] {
+        device_grants::description resources{};
+        for (u32 identity : {0x24158086u, 0x10581af4u, 0x10591234u}) {
+            sound_device(); config[0] = identity;
+            assert(platform::device_inspect(instance, polling_rights, resources) == device_denied);
+        }
+        sound_device(); config[2] = 0x04030000;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_denied);
+        sound_device(); config[2] = 0x02000000;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+        sound_device(); config[3] = 1u << 16;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_denied);
+        sound_device(); config[0x34 / 4] = 0;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+        assert(!mapped_address);
+        sound_device();
+        const auto before = command_writes;
+        assert(platform::device_bootstrap_inspect(instance, polling_rights, resources) == device_denied);
+        assert(command_writes == before && !mapped_address); // Files bootstrap remains block-only.
+    });
+    scenario("PCI_SOUND_ACTIVE_DEVICE_REFUSAL_PASS", [] {
+        device_grants::description resources{};
+        sound_device(); config[1] |= 4;
+        const auto before = command_writes;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_busy);
+        assert(command_writes == before && !mapped_address);
+        sound_device(); config[0x40 / 4] |= 0x60u << 8; config[0x60 / 4] = 5u | (1u << 16);
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_busy);
+        assert(command_writes == before && !mapped_address);
+        sound_device();
+        assert(platform::device_inspect(instance, polling_rights, resources) == 0);
+        assert(platform::device_dma_start(instance));
+        keep_bme = true;
+        assert(!platform::device_dma_stop(instance));
+        platform::device_disable(instance);
+        assert(mapped_address); // Failed bus-master readback cannot erase the observer.
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_no_device);
+        keep_bme = false;
+        assert(platform::device_dma_stop(instance));
+        platform::device_disable(instance);
+        assert(!mapped_address);
+    });
 
     scenario("PCI_BOOTSTRAP_PENDING_RESET_PASS", [] {
         firmware_block(); device_grants::description resources{};

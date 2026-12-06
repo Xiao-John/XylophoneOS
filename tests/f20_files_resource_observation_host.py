@@ -20,6 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--descriptor-capacity', type=int)
     parser.add_argument('--files-handle-capacity', type=int)
+    parser.add_argument('--files-description-capacity', type=int)
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='xos_f20_files_host_') as scratch:
@@ -27,7 +28,8 @@ def main():
         image = output / 'work.img'
         image.write_bytes(make_image())
         header = write_resource_profile(output / 'include', args.descriptor_capacity,
-                                        files_handle_capacity=args.files_handle_capacity)
+                                        files_handle_capacity=args.files_handle_capacity,
+                                        files_description_capacity=args.files_description_capacity)
         includes = [header.parent.parent, ROOT / 'src/shared/include',
                     ROOT / 'src/user/include', ROOT / 'src/third_party/fatfs']
         flags = [host_compiler(), '-std=c++20', '-O1', '-g', '-ffunction-sections', '-fdata-sections']

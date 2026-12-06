@@ -628,6 +628,15 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
 
+## F23 Files 全局打开描述配置（2026-12-06）
+
+`XOS_FILE_DESCRIPTION_CAPACITY` / `--files-description-capacity` 仅选择服务构建预算，
+范围32–2048，默认继续FD×4。沿用 manifest 的 `file_descriptions_system`、Files v2
+已有打开描述索引、引用生命周期、`full` 错误和 op33 观测布局；不增加 syscall、
+operation、wire 字段或能力位。系统、SDK生成头和共享服务配置须绑定一致。
+四/五宏旧profile只在字节匹配且描述额度仍为历史FD×4时兼容。新1280配置的生产
+服务host和目标对象编译不代表guest资格，见[容量契约](resource_capacity.md)。
+
 ## F28 Net2 static link status（2026-12-06）
 
 Net2 operation **22** `link_status` 已分配，复用 v2 认证会话、sequence 与绝对

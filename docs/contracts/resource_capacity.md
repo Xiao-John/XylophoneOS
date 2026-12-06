@@ -30,11 +30,12 @@ inode/FatFs 锁，不会先撞上隐藏的 256 inode 上限。共享 GNU runtime
 与 F07 同时选择的 `--vma-anonymous-capacity` 和 `--vma-other-capacity` 必须
 沿相同入口透传。资源 helper 的首个位置参数继续表示 FD，VMA 参数按名字传递。
 共享 GNU runtime 验证完整 FD、Files、VMA 清单与已安装 profile 的字节一致，再分别用于
-GNU 源码和 native PIC 私有头；两路使用同一份规范化配置。已有完整绑定的四宏头只有在
-Files 上限等于 FD 且其字节与历史生成格式完全相同时可供共享 GNU 重建。
+GNU 源码和 native PIC 私有头；两路使用同一份规范化配置。已有完整绑定的四宏或五宏头
+只有在全局打开描述上限仍为 FD×4、字节与对应历史生成格式完全相同时可供共享 GNU
+重建；四宏头另要求 Files 会话句柄上限等于 FD。独立打开描述预算须使用新的完整头。
 静态 terminal adapter 保留安装的完整 profile。动态程序、TLS 探针和原生 launcher
 分别验证 C SDK 和 native SDK 的有效配置，要求两个构建输入使用同一 Files 会话
-句柄容量和全局 inode 对象容量。各进程的 FD 和 VMA 配置可独立声明。
+句柄容量、全局打开描述容量和全局 inode 对象容量。各进程的 FD 和 VMA 配置可独立声明。
 缺少完整策略或 profile 的旧 SDK 必须重建，不会推测成默认值。生成器本身纳入
 这些构建的输入摘要，任何一项宏与 SDK 冲突时均在编译期拒绝。
 
@@ -52,6 +53,21 @@ Files v2 布局、认证及原 `full` 错误保持。原生装载器可用这段
 该档静态增大服务对象表和 FatFs 锁表，实际成功仍受内存、会话、句柄、打开描述及
 磁盘限制。选择较小值亦可，但可能先于进程 FD 达到全局上限；所有匹配服务和 SDK
 须成套构建，不能据 SDK 配置推断已有系统的运行值。
+
+三个构建入口还支持 `--files-description-capacity N`（32–2048），通过
+`XOS_FILE_DESCRIPTION_CAPACITY` 独立选择 Files 全局打开描述上限。省略时继续为
+FD×4，即 FD256 对应1024、FD512对应2048；显式配置不扩大单进程 FD、每会话句柄、
+inode/FatFs 锁或进程额度。2048仍是历史FD512配置的存储上界。比如 FD256、Files288
+配合打开描述1280，可以让多个会话独立打开同一 inode 并越过旧1024限制。
+生成 profile、系统和三种 SDK 的 `file_descriptions_system` 同时记录实际选择并纳入
+构建身份。与同一服务配合的 C/native SDK 即使 FD 不同，也须显式声明相同打开描述额度。
+
+独立 open、anonymous 和 retain_pin 各占一个全局打开描述；transfer/fork会话
+别名保留原描述，另计各自Files句柄，libc dup沿用原本地描述引用规则。
+槽位、引用及最后关闭/退出回收继续使用已有表和生命周期。
+服务在发布 handle 及执行 O_TRUNC 前检查描述额度，失败沿用 `full`，不改文件内容、
+引用或 pin。释放一个槽后其它会话可重新准入；尚存别名继续持有原描述和 inode。
+观测沿用 `files-resources` 的 description used/capacity 和已有全局描述拒绝计数。
 
 外部单独改编译宏不是对已安装发行包的运行时调参，也不能沿用旧资格。
 Files 的独立 inode 预算、全局 64 个 pipe、每进程 16 个 native pipe 引用，以及
@@ -248,6 +264,13 @@ COW 输出事务验证 tasklist 跨页 OOM、只读尾页和成功完整复制�
 `tests/file_identity_host.py` 与 `tests/glibc_g3_files_host.py` 都连接真实运行库、Files
 和 FatFs，默认配置验证 48 个、512 配置验证 508 个不同 inode 同时 open/read/write/close、最高 FD、CLOEXEC、共享
 offset、FD 耗尽后内容不变、对象增长失败先于 O_TRUNC，以及回收后复用。
+
+`tests/f20_files_resource_observation_host.py --descriptor-capacity 256
+--files-handle-capacity 288 --files-description-capacity 1280` 直接运行生产 Files 和
+FatFs，跨多个会话填满1280个真实打开描述，在句柄和 inode 仍有余量时验证全局拒绝、
+失败 O_TRUNC/retain_pin 的原子性、满池别名转交、单槽恢复、持有者退出及最后别名回收。
+默认1024档同样保留检查。新1280配置目前只有宿主及生产目标对象编译证据，guest 未运行；
+既有512 inode客体刻意保留description余量，不能替代这一新配置的客体资格。
 
 原生入口：先构建当前整合系统 SDK，再运行 `scripts/build_task_capacity_probe.py`
 生成带完整 source/SDK/ELF binding 的独立 supervisor 目录；传给已有

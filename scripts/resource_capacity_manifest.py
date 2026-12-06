@@ -5,7 +5,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 
 def capacity_values(descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
-                    *, files_handle_capacity=None, files_object_capacity=None):
+                    *, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None):
     headers = ROOT / 'src/shared/include/xos'
     source = '\n'.join((headers / name).read_text() for name in ('resource_capacity.h', 'pipe_capacity.h'))
     values = {name: int(value) for name, value in re.findall(r'^#\s*define\s+(XOS_\w+)\s+(\d+)\s*$', source, re.M)}
@@ -25,6 +25,11 @@ def capacity_values(descriptor_capacity=None, vma_anonymous_capacity=None, vma_o
     if type(files_handle_capacity) is not int or not 32 <= files_handle_capacity <= 512:
         raise ValueError('Files handle capacity must be in 32..512')
     values['XOS_FILE_HANDLE_CAPACITY'] = files_handle_capacity
+    if files_description_capacity is None:
+        files_description_capacity = values['XOS_DESCRIPTOR_CAPACITY'] * 4
+    if type(files_description_capacity) is not int or not 32 <= files_description_capacity <= 2048:
+        raise ValueError('Files description capacity must be in 32..2048')
+    values['XOS_FILE_DESCRIPTION_CAPACITY'] = files_description_capacity
     for name, value in (('XOS_VMA_ANONYMOUS_CAPACITY', vma_anonymous_capacity),
                         ('XOS_VMA_OTHER_CAPACITY', vma_other_capacity)):
         if value is not None:
@@ -35,16 +40,22 @@ def capacity_values(descriptor_capacity=None, vma_anonymous_capacity=None, vma_o
 
 
 def resource_profile_bytes(descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
-                           *, files_handle_capacity=None, files_object_capacity=None, legacy=False):
+                           *, files_handle_capacity=None, files_object_capacity=None,
+                           files_description_capacity=None, legacy=False, legacy_descriptions=False):
     values = capacity_values(descriptor_capacity, vma_anonymous_capacity=vma_anonymous_capacity,
                              vma_other_capacity=vma_other_capacity, files_handle_capacity=files_handle_capacity,
-                             files_object_capacity=files_object_capacity)
+                             files_object_capacity=files_object_capacity,
+                             files_description_capacity=files_description_capacity)
     names = ('XOS_DESCRIPTOR_CAPACITY', 'XOS_FILE_OBJECT_CAPACITY',
              'XOS_VMA_ANONYMOUS_CAPACITY', 'XOS_VMA_OTHER_CAPACITY')
     if not legacy:
         names += ('XOS_FILE_HANDLE_CAPACITY',)
     elif values['XOS_FILE_HANDLE_CAPACITY'] != values['XOS_DESCRIPTOR_CAPACITY']:
         raise ValueError('legacy resource profile requires matching FD and Files handle capacity')
+    if not legacy and not legacy_descriptions:
+        names += ('XOS_FILE_DESCRIPTION_CAPACITY',)
+    elif values['XOS_FILE_DESCRIPTION_CAPACITY'] != values['XOS_DESCRIPTOR_CAPACITY'] * 4:
+        raise ValueError('legacy resource profile requires FD-derived Files description capacity')
     lines = ['/* SPDX-License-Identifier: Apache-2.0 */',
              '#ifndef XOS_RESOURCE_PROFILE_H', '#define XOS_RESOURCE_PROFILE_H 1']
     for name in names:
@@ -57,9 +68,11 @@ def resource_profile_bytes(descriptor_capacity=None, vma_anonymous_capacity=None
 
 
 def write_resource_profile(include_root, descriptor_capacity=None, vma_anonymous_capacity=None,
-                           vma_other_capacity=None, *, files_handle_capacity=None, files_object_capacity=None):
+                           vma_other_capacity=None, *, files_handle_capacity=None, files_object_capacity=None,
+                           files_description_capacity=None):
     data = resource_profile_bytes(descriptor_capacity, vma_anonymous_capacity, vma_other_capacity,
-                                  files_handle_capacity=files_handle_capacity, files_object_capacity=files_object_capacity)
+                                  files_handle_capacity=files_handle_capacity, files_object_capacity=files_object_capacity,
+                                  files_description_capacity=files_description_capacity)
     path = Path(include_root) / 'xos/resource_profile.h'
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
@@ -89,6 +102,7 @@ def resource_options_from_manifest(policy):
         options = {'descriptor_capacity': policy['descriptors'],
                    'files_handle_capacity': policy['file_handles_per_session'],
                    'files_object_capacity': policy['file_objects_system'],
+                   'files_description_capacity': policy['file_descriptions_system'],
                    'vma_anonymous_capacity': vm['anonymous_fragments'],
                    'vma_other_capacity': vm['other_fragments']}
     except (KeyError, TypeError) as error:
@@ -112,14 +126,18 @@ def match_dynamic_files_policy(c_policy, native_policy):
         raise ValueError('C and native SDK Files handle capacities differ')
     if c_options['files_object_capacity'] != native_options['files_object_capacity']:
         raise ValueError('C and native SDK Files object capacities differ')
+    if c_options['files_description_capacity'] != native_options['files_description_capacity']:
+        raise ValueError('C and native SDK Files description capacities differ')
     return native_options
 
 
 def resource_capacity_manifest_entry(descriptor_capacity=None, vma_anonymous_capacity=None,
-                                     vma_other_capacity=None, *, files_handle_capacity=None, files_object_capacity=None):
+                                     vma_other_capacity=None, *, files_handle_capacity=None, files_object_capacity=None,
+                                     files_description_capacity=None):
     values = capacity_values(descriptor_capacity, vma_anonymous_capacity=vma_anonymous_capacity,
                              vma_other_capacity=vma_other_capacity, files_handle_capacity=files_handle_capacity,
-                             files_object_capacity=files_object_capacity)
+                             files_object_capacity=files_object_capacity,
+                             files_description_capacity=files_description_capacity)
     fd = values['XOS_DESCRIPTOR_CAPACITY']
     return {'version': 1, 'processes': values['XOS_PROCESS_CAPACITY'],
             'kernel_limits_query': {'syscall': 21, 'mode': 1, 'version': 1, 'bytes': 64,
@@ -136,7 +154,8 @@ def resource_capacity_manifest_entry(descriptor_capacity=None, vma_anonymous_cap
             'descriptors': fd, 'open_descriptions_per_process': fd,
             'file_handles_per_session': values['XOS_FILE_HANDLE_CAPACITY'],
             'file_sessions': values['XOS_PROCESS_CAPACITY'],
-            'file_descriptions_system': fd * 4, 'file_objects_system': values['XOS_FILE_OBJECT_CAPACITY'],
+            'file_descriptions_system': values['XOS_FILE_DESCRIPTION_CAPACITY'],
+            'file_objects_system': values['XOS_FILE_OBJECT_CAPACITY'],
             'pipes': {'native_references_max': values['XOS_NATIVE_PIPE_REFERENCE_CAPACITY'],
                       'global_pipe_objects_max': values['XOS_SYSTEM_PIPE_CAPACITY']},
             'virtual_memory': {'syscall': 67, 'capacity_operation': 6, 'query_bytes': 128,

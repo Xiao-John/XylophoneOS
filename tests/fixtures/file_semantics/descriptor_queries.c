@@ -29,7 +29,8 @@ int main(void)
   CHECK(xos_test_getrlimit(RLIM_NLIMITS, &result) == -1 && errno == EINVAL);
   CHECK(result.rlim_cur == 17 && result.rlim_max == 19);
   CHECK(XOS_FILE_OBJECT_CAPACITY >= XOS_DESCRIPTOR_CAPACITY);
-  printf("FD_QUERY_PASS descriptors=%d file_objects=%d files_handles=%d checks=10\n",
-         XOS_DESCRIPTOR_CAPACITY, XOS_FILE_OBJECT_CAPACITY, XOS_FILE_HANDLE_CAPACITY);
+  printf("FD_QUERY_PASS descriptors=%d file_objects=%d files_handles=%d files_descriptions=%d checks=10\n",
+         XOS_DESCRIPTOR_CAPACITY, XOS_FILE_OBJECT_CAPACITY, XOS_FILE_HANDLE_CAPACITY,
+         XOS_FILE_DESCRIPTION_CAPACITY);
   return 0;
 }

@@ -28,7 +28,7 @@ template<class F> void budget_visit_ipc(F visitor) {
 process_budget_vector budget_attributed(const process_record& task, bool objects = true) {
     process_budget_vector result{};
     result.processes = task.replacement_pending ? 0 : 1;
-    result.pages = u64{task.user_pages} + task.budget_reserved_pages;
+    result.pages = u64{task.user_pages} + task.budget_reserved_pages + device_store.unmapped_dma_pages(task.pid);
     if (!task.replacement_pending) {
         for (const auto& thread : threads)
             if (thread.process == &task && thread.state != thread_state::free) ++result.threads;

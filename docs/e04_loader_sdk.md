@@ -489,6 +489,11 @@ sys61 exec_prepare(0,name_ptr,name_len)允许普通无构造权任务准备自�
 `XOS_PROCESS_CAPACITY` 进程对象预算（默认 64），但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
 普通start/grant/delegate/stdio不能把它变成可运行子任务。
 
+持有或签发设备 grant 的进程须先成功 CLOSE/REVOKE；sys61 与 sys60 的共同准入
+检查以既有 `process_error_busy` 拒绝仍保留的设备身份，包括 CPU 映射已撤销但
+DMA/IOTLB quarantine 未完成的对象。失败发生在构造或换绑 CR3、清队列和撤销
+其它句柄之前，保留原图和预算。此次修复不增加 syscall、结构字段或错误码。
+
 sys60 exec_commit(stage,&entry,depth_mode)在同一不可抢占提交前完整验证stage所有权、
 RX入口/栈/startup、源文件会话和新endpoint token配额。mode0保留构造深度，n>0
 请求n-1且必须严格小于源深度。成功保留原PID/TID、父/完成记录、子任务、stdio/raw

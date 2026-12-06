@@ -27,6 +27,7 @@ def main():
     (output / 'capacity_records.inc').write_text(records)
     signatures = (
         'thread_record& main_thread(process_record* process)',
+        'i64 replacement_caller_error() {',
         'u64 page_align_up(u64 address)',
         'void copy_name(char (&destination)[12], const char* source)',
         'void append_text(char* buffer, u32& used, u32 capacity, const char* text)',

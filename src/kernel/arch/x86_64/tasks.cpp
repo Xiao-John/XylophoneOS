@@ -1783,8 +1783,14 @@ void destroy_task(process_record* task) {
     (void)input_lease.remove(task->pid);
     const u64 pid = task->pid;
     if (!ipc_v1_revoke_process(pid)) { mark_reap(task); return; }
-    reap_pending[task_index(task)] = false;
     device_revoke_process(pid);
+    if (device_store.retains_process(pid)) {
+        // An aborted building child must not become startable again while its
+        // already-retiring root is held for device cleanup.
+        task->closing = true; task->state = task_state::dead;
+        mark_reap(task); return;
+    }
+    reap_pending[task_index(task)] = false;
     revoke_generic_ipc_process(pid);
     for (auto& endpoint : endpoints) {
         if (!endpoint.used || (endpoint.owner_pid != pid && endpoint.receiver_pid != pid &&
@@ -2407,6 +2413,10 @@ bool valid_process_entry(const process_record* task, const process_entry& entry)
 // separate replacement protocols and cannot silently take this path.
 i64 replacement_caller_error() {
     if (active_process() == nullptr || active_process()->supervisor || active_process()->block_access) { return process_error_denied; }
+    // Device close/revoke can leave CPU aliases or DMA backing quarantined.
+    // Require explicit successful retirement before constructing/rebinding an
+    // image, while the old CR3, queues, handles and budget are still unchanged.
+    if (device_store.retains_process(active_process()->pid)) return process_error_busy;
     if (active_process()->threads_enabled || active_thread() != &main_thread(active_process()) || !active_thread()->main) {
         return thread_error_unsupported;
     }

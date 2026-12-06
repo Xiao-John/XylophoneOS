@@ -86,7 +86,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
 
     sdk_objects = [compile_source(root / name) for name in (
         "src/user/sdk/text.cpp", "src/user/sdk/file_client.cpp", "src/user/sdk/terminal_client.cpp",
-        "src/user/sdk/launch_control.cpp", "src/user/arch/x86_64/syscall.cpp", "src/shared/runtime/memory.cpp")]
+        "src/user/sdk/launch_control.cpp", "src/user/sdk/mixed_wait.cpp", "src/user/arch/x86_64/syscall.cpp", "src/shared/runtime/memory.cpp")]
     sdk_objects.extend(compile_source(source) for source in sorted((root / "src/user/observation").glob("*.cpp")))
     sdk_objects.extend(compile_source(source, ("-w", "-ffunction-sections", "-fdata-sections")
                                       if source.name == "newlib_syscalls.cpp" else ("-w",))

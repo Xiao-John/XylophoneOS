@@ -667,3 +667,13 @@ ownership, compatibility and qualification boundary is in
 PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程树和服务预算检查。
 64 字节请求/回包、旧内核识别和失败保持输出规则见
 [容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
+
+## F25 原生混合等待 SDK
+
+`<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、
+单次单调绝对 timer 和显式 wait-ID 取消组合为同一次等待；不新增 syscall 或 wire
+布局。实现随普通／线程 `libxos.a` 及 glibc native support 的 `libxos_terminal.a`
+构建。取消只消费私有 notification，业务 IPC 消息仍由正常 receive/reply 处理。
+最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
+新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
+宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。

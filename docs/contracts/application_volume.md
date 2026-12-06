@@ -6,8 +6,9 @@
 实际调用该核心的离线 `scripts/application_volume_image.py` 工具。当前持久化的是
 一份不透明的元数据根快照；不解析目录、文件内容、对象权限或文件映射。
 [F22/F26 文件映射与写回契约](file_mapping_writeback.md) 是后续集成目标，尚未由
-本模块实现。格式为内部实验 **v1**，不分配公共 syscall、Files 操作号或 SDK ABI，
-也不承诺未来格式升级兼容。
+本模块实现。metadata-only 格式为内部实验 **v1**；新文件根另使用持久划分
+metadata/data 区的 **v2**，见[盘上数据页契约](application_paged_files.md)。不分配
+公共 syscall、Files 操作号或 SDK ABI，也不承诺任意未来格式升级兼容。
 
 调用者必须是独占该卷区域的受信所有者，并串行执行全部操作。`block_io` 提供
 区域内块数及同步 `read/write/flush` 回调：每次读写恰好 4096 字节；回调在返回前
@@ -33,6 +34,13 @@
 无限期结果日志；调用者不能把新 ID 当成不确定旧请求的自动重试。
 
 ## 提交与恢复
+
+v1 的已有不透明根行为保持；新文件卷从空白格式化根提交 v2 时，在受校验 header
+中保存 data 起始块 66 与物理 pool 长度。v2 的 snapshot 只能使用块 2–65，后续
+回绕也受该边界约束；数据区绝不参加 metadata ring。候选外部数据／索引写入也
+由同一 commit 的第一道 flush 持久化，再执行 header 与第二道 flush。完整规则
+见[分区、容量和旧格式边界](application_paged_files.md)。旧 v1 工具必须拒绝
+checksum 正确但版本不支持的 header，不得回退到初始化根再写入。
 
 新提交在任何写入前校验参数、expected sequence、ID 和剩余空间，然后：
 

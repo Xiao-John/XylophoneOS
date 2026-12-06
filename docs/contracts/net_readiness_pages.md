@@ -138,6 +138,27 @@ mixed-descriptor result lists the observed ready events; it does not certify
 negative freshness for unreported sockets. An all-negative immediate result
 still requires fresh negative snapshots for every connected socket.
 
+## Blocking connect and independent socket progress
+
+A blocking glibc TCP connect keeps its original absolute deadline and its FD
+lease throughout the call. The process-wide Net2 lock protects each complete
+RPC, but is released between the OPEN/STATUS replies while TCP is connecting.
+Another socket can send, receive or close during that wait. A concurrent connect
+on the same open description observes the pending connection and returns
+`EALREADY`; reassigning the original FD cannot redirect the held lease.
+
+After reacquiring the lock, connect checks the original handle and session
+generation before issuing STATUS or cleanup. A retired or replacement session
+returns `ENETDOWN` without querying or cancelling an old handle on the new
+channel. If the original deadline expires while reacquiring the lock, the route
+remains owned until ordinary close/reap; the service still applies the original
+OPEN deadline. No request with an uncertain outcome is replayed. The single
+channel's in-flight RPC remains serialized and retains its existing failure
+semantics.
+
+The focused host reproduction and scope are recorded in
+[F28 connect concurrency](../work_log/dc3da751_f28_glibc_tcp_connect_concurrency.md).
+
 ## Nonblocking sockets and further descriptors
 
 `SOCK_NONBLOCK` and `F_SETFL(O_NONBLOCK)` affect the shared open description,

@@ -118,6 +118,7 @@ memory_result unmap_page(u64 address) {
     mapped_address = mapped_physical = 0; ++unmaps;
     return memory_result::none;
 }
+memory_result unmap_pci_device_page(u64 address) { return unmap_page(address); }
 }
 namespace xos::platform { void irq_unmask(u8) {} }
 

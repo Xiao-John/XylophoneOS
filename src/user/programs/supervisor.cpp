@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/application_budget.hpp>
 #include <xos/ipc_v1.hpp>
 #include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
@@ -909,6 +910,8 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         options.prepare_child = launch_prepare_child;
         options.prepare_context = &prepare_ctx;
     }
+    application_budget::launch root_budget;
+    root_budget.install(options);
     interactium::desktop_launch desktop_admission{desktop_control};
     desktop_admission.launcher = desktop_mode == 2;
     if (desktop_mode) desktop_admission.install(options);
@@ -1359,6 +1362,8 @@ void execute(u32 argc, char** argv) {
                         background, false, false, false, launcher ? 2 : 1);
         } else {
             spawn_options options{};
+            application_budget::launch root_budget;
+            root_budget.install(options);
             interactium::desktop_launch admission{desktop_control};
             admission.install(options);
             const i64 child = spawn_image_options(image, argc - first, argv + first, options);
@@ -1376,7 +1381,10 @@ void execute(u32 argc, char** argv) {
         }
         const u32 image = image_named(argv[1]);
         if (image == 0) { print("exec: unknown image\n"); return; }
-        const i64 child = spawn(image, argc - 1, argv + 1);
+        spawn_options options{};
+        application_budget::launch root_budget;
+        root_budget.install(options);
+        const i64 child = spawn_image_options(image, argc - 1, argv + 1, options);
         if (child < 0) { print("exec: error="); signed_decimal(child); print("\n"); return; }
         if (verbose_trace || equal(argv[0], "spawn")) {
             print("[loader] started pid="); decimal(static_cast<u64>(child));

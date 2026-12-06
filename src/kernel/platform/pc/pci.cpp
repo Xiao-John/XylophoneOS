@@ -248,7 +248,7 @@ void device_disable(u64 instance) {
         const u64 address = reinterpret_cast<u64>(observer.status) & ~(page_size - 1);
         // A failed unmap remains occupied and prevents future admission. No
         // caller can obtain a fresh grant backed by this old observer.
-        if (unmap_page(address) == memory_result::none) observer = {};
+        if (unmap_pci_device_page(address) == memory_result::none) observer = {};
     }
 }
 bool device_irq_enable(u64 instance, u8 irq) {

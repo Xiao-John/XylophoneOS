@@ -230,6 +230,8 @@ i64 client::query_resources(resource_snapshot& output) {
 }
 
 i64 client::recover_storage() {
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
     request_ = {};
     request_.flags = storage_recovery_invalidate_handles;
     const i64 result = call(op::storage_recover);

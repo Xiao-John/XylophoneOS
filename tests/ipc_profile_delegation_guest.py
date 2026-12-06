@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Qualify IPC authority, deterministic blocked revocation, and service restart."""
+"""Qualify four-kind IPC delegation at default and extended recipient quotas."""
 import argparse
 import hashlib
 import json
@@ -35,7 +35,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--repeat', type=int, default=3, choices=range(1, 17))
     parser.add_argument('--serial-only', action='store_true')
-    parser.add_argument('--suite', choices=('lifecycle', 'deadline', 'delegation', 'handle_profile'), default='delegation')
+    parser.add_argument('--suite', choices=('delegation',), default='delegation')
     args = parser.parse_args()
     system, fixture, out = args.system.resolve(), args.fixture.resolve(), args.output.absolute()
     out.relative_to(ROOT / 'build')
@@ -45,9 +45,9 @@ def main():
     report = {'status': 'not_run', 'suite': args.suite, 'runner_sha256': sha(Path(__file__)), 'checks': [],
               'not_run': ['sys81_explicit_channel_inheritance_stress', 'terminal_display_interactium_regression']}
     if args.suite == 'delegation':
-        report['scope'] = 'native sys88 consent, four object kinds, local release, exec/fork and worker receipt recovery'
+        report['scope'] = 'native sys88 sender 8/16 by recipient 8/16 by four object kinds; quota failure retains consent, retry, receipt and local release; default lifecycle regression'
         report['not_run'] += ['WebKit revision2 rebuilt guest', 'Net2 combined guest',
-                              'real copyout allocation failure injection', 'pthread cancellation']
+                              'real copyout allocation failure injection', 'pthread cancellation', 'direct IPC object and handle pool snapshots; recovery checks cover free pages/tasks/completions']
     guest = None
 
     def verify_inputs():

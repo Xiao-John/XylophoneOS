@@ -49,6 +49,12 @@ Unsubmitted pixels retain their accepted values. A tile's complete bounds,
 source offset, length and premultiplied channels are validated before any pixel
 in that tile changes. Each channel must be no greater than alpha.
 
+The front/staging copies for begin and commit cover only the current window's
+width and height, using the fixed surface stride. A small window does not copy
+the unused portion of an 800×600 surface on every frame. Resize still erases
+discarded pixels before they can become visible again; this does not change the
+allocated surface pool or introduce a shared mapping.
+
 `commit_frame` makes staging visible only after the full request validates.
 `cancel_frame` discards staging without changing the front. A commit reply means
 accepted, not vertical-blank presentation or persistence. Damage comes from the
@@ -90,7 +96,18 @@ capture owner suppresses the remaining held gesture; a fresh press is needed
 after release. Hidden windows receive no new input.
 
 Per-window monotonic input sequences, the bounded event queue and explicit
-resync/loss reports remain in use. Closing the focused window selects the
+resync/loss reports remain in use. The 64-entry queue is shared, with 16 entries
+reserved per admitted session under pressure. Idle reservations are borrowable:
+a single session may still use all 64 entries. On a full queue, a session already
+holding 16 entries replaces its own oldest entry. A session below 16 reclaims an
+entry from the session holding the largest backlog. Windows in one session share
+that reservation; one application cannot erase another's reserved input with a
+burst. Borrowed entries may be evicted, and their original window receives the
+existing loss/resync indication. Synthetic resyncs use the same queue, preserve
+carried loss if evicted, and do not count as an additional lost input event.
+
+Hiding a window discards its queued input and pending loss report; showing it
+does not resurrect either. Closing the focused window selects the
 topmost remaining visible window. Disconnect, fault, kill and successful exec
 invalidate all of a peer's windows, input and staged frames. The next service
 scan repairs their pixels without affecting another peer's accepted frame.

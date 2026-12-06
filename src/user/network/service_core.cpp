@@ -52,6 +52,13 @@ void service_core::enable_dhcp() {
     address_ = mask_ = gateway_ = resolver_address_ = secondary_resolver_ = 0;
     configure_resolvers(false);
 }
+bool service_core::publish_static_link(bool online) {
+    if (mode_ == network_mode::dhcp || config_epoch_ == ~u64{0}) return false;
+    for (u32 slot = 0; slot < client_sessions; ++slot) detach(slot);
+    link_online_ = online; ++config_epoch_;
+    configure_resolvers(online && mode_ == network_mode::static_direct);
+    return true;
+}
 bool service_core::publish_dhcp(u32 address, u32 mask, u32 gateway, u32 resolver, u32 secondary_resolver) {
     if (mode_ != network_mode::dhcp || config_epoch_ == ~u64{0}) return false;
     if (address ? !valid_lease_configuration(address, mask, gateway, resolver) : (mask || gateway || resolver)) return false;
@@ -222,7 +229,7 @@ bool service_core::resolve(u32 slot, const message& input, u64 now, message& out
     if (slot >= client_sessions) { output.result = denied; return true; }
     auto& item = tickets_[slot];
     if (input.action == operation::resolve_start) {
-        if (mode_ == network_mode::disabled || !resolver_address_) { output.result = closed; return true; }
+        if (!link_online_ || mode_ == network_mode::disabled || !resolver_address_) { output.result = closed; return true; }
         char name[dns_name_limit + 1]{};
         if (input.object || !normalize_name(input.data, input.length, name)) { output.result = invalid; return true; }
         // Count every outstanding ticket, including completed or expired
@@ -304,6 +311,13 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
         return true;
     }
     if (stopping_) { output.result = closed; return true; }
+    if (input.action == operation::link_status) {
+        if (input.object) { output.result = invalid; return true; }
+        link_snapshot value{};
+        output.result = stack_.link_status ? stack_.link_status(stack_.context, value) : unsupported;
+        if (!output.result) { __builtin_memcpy(output.data, &value, sizeof(value)); output.length = sizeof(value); }
+        return true;
+    }
     if (input.action == operation::capabilities) {
         if (input.object) { output.result = invalid; return true; }
         const bool addresses = input.flags == capabilities_addresses;

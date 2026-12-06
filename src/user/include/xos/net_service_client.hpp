@@ -116,6 +116,12 @@ public:
         if (!result) __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
         return result;
     }
+    i64 link_status(u64 deadline, link_snapshot& snapshot) {
+        message input{}, reply{}; input.action = operation::link_status; input.deadline = deadline;
+        const auto result = request(input, reply);
+        if (!result) __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
+        return result;
+    }
     i64 lease_status(u64 deadline, lease_snapshot& snapshot) {
         message input{}, reply{};
         input.action = operation::lease_status; input.deadline = deadline;
@@ -308,6 +314,12 @@ private:
                  (config.address == static_address && config.mask == static_mask && config.gateway == permitted_address &&
                   ((config.mode == network_mode::disabled && !config.resolver) ||
                    (config.mode == network_mode::static_direct && valid_static_resolver(config.resolver)))));
+        }
+        case operation::link_status: {
+            if (reply.result || reply.length != sizeof(link_snapshot) || reply.flags) return false;
+            link_snapshot value{}; __builtin_memcpy(&value, reply.data, sizeof(value));
+            return value.revision == link_revision && !value.reserved && value.epoch &&
+                value.state >= link_state::down && value.state <= link_state::conflict;
         }
         case operation::lease_status: {
             if (reply.result || reply.length != sizeof(lease_snapshot) || reply.flags) return false;

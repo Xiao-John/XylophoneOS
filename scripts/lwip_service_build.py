@@ -12,7 +12,7 @@ import tarfile
 core_sources = ["init.c", "def.c", "inet_chksum.c", "ip.c", "mem.c", "memp.c", "netif.c",
                 "pbuf.c", "raw.c", "stats.c", "sys.c", "tcp.c", "tcp_in.c", "tcp_out.c",
                 "timeouts.c", "udp.c", "ipv6/ethip6.c", "ipv6/icmp6.c", "ipv6/inet6.c",
-                "ipv6/ip6.c", "ipv6/ip6_addr.c", "ipv6/ip6_frag.c", "ipv6/mld6.c", "ipv6/nd6.c"]
+                "ipv6/ip6.c", "ipv6/ip6_addr.c", "ipv6/ip6_frag.c", "ipv6/mld6.c", "ipv6/nd6.c", "ipv4/acd.c"]
 ipv4_sources = ["etharp.c", "icmp.c", "ip4.c", "ip4_addr.c", "ip4_frag.c"]
 
 
@@ -224,7 +224,7 @@ def build(root, output, sdk, run, tool, isa_flags, dns_probe=False, static_profi
         sources.append(source / "src/core/dns.c")
     sources += [source / "src/core/ipv4" / name for name in ipv4_sources]
     if dhcp_profile:
-        sources += [source / "src/core/ipv4" / name for name in ("dhcp.c", "acd.c")]
+        sources += [source / "src/core/ipv4" / name for name in ("dhcp.c",)]
     sources += [source / "src/netif/ethernet.c"]
     objects = []
     for item in sources:

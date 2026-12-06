@@ -699,3 +699,9 @@ F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；
 网络序地址字节和主机序端口；原生 SDK open 重载与 glibc AF_INET6 connect 共用
 原会话、deadline 和 handle 生命周期。具体配置与范围见
 [双栈契约](contracts/net_service_v2.md#f28-双栈-endpoint-扩展)。
+
+F28 原生 `net2::session_client::link_status` / `net2::client::link_status` 通过
+可选 operation22 返回严格 32-byte 静态链路快照；旧服务与 DHCP profile 返回
+unsupported，失败保留输出。应用在新 ready epoch 后显式重连并重开，不重放
+旧连接或请求。readonly readiness 页退休仍保留原树额度，直到真实外部引用
+消失并成功释放。[恢复契约](contracts/network_link_recovery.md)。

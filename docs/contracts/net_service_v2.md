@@ -220,9 +220,9 @@ start 拒绝/abort 成功、abort 未确认、服务死亡和无关网络所有�
 `information` wire 格式不变。`sessions` 是全部已接纳会话，含占用的
 controller 槽。`max_sessions` 是普通应用会话上限，另有一个专用
 controller 槽。查询会话本身计入当时用量。现有配置满载时合法结果为
-`sessions=9, max_sessions=8`。旧系统的历史资格仍是 5/4。连接计的是仍占用服务槽的应用 handle。
-lwIP 后续继续处理的 FIN/TIME_WAIT 等后台 PCB 不占该 handle 槽，实际
-分配仍可能因协议栈或设备的预算失败。
+`sessions=13, max_sessions=12`。旧系统的历史资格是 9/8 和 5/4。连接计的是
+仍公开有效的应用 handle。F28 使 lwIP 后续 FIN/TIME_WAIT PCB 在真实退休前
+继续占原连接和进程树额度，因此实际分配仍可能因这些后台连接而失败。
 
 `net2::session_client::query_resources` 和 `net2::client::query_resources`
 使用已连接的会话，沿用认证 peer、绝对期限和请求序号，输出
@@ -297,3 +297,10 @@ DNS 已完成/超时但未消费的 ticket 继续占域和全局额度。成功 
 私有 PCB、128 TCP segments、192 KiB heap 和 96 packet buffers；每会话接收环、
 UDP 队列、128 字节 readiness page 与 VirtIO 64 descriptor 队列保持有界。
 真实栈验证 24 连接容量、同树耗尽时另一树继续收发/OPEN、FIN churn 拒绝和退出回收。
+
+F28 的静态链路状态通过可选只读 operation 22 `link_status` 暴露。link down
+立即退休应用代际；link up 经真实 IPv4 ACD 与 IPv6 DAD 后恢复新代际，客户端
+显式重连与重开。旧 readonly readiness page 保留 owner 与所有原祖先额度，
+直到真实外部 holder/mapping 消失并成功 local-release。普通树不能靠会话重连
+或反复 link 切换耗尽全局 grant。布局、旧端 unsupported 与回收边界见
+[链路恢复契约](network_link_recovery.md#static-ipv4ipv6-recovery-f28)。

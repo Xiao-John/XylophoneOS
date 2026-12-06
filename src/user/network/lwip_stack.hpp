@@ -6,6 +6,7 @@ extern "C" {
 #include "lwip/netif.h"
 #include "lwip/tcp.h"
 #include "lwip/udp.h"
+#include "lwip/acd.h"
 }
 
 namespace xos::user::network {
@@ -24,6 +25,10 @@ public:
     i64 poll();
     stack_api api();
     resolver_api dns_api();
+    using static_link_publisher = bool (*)(void*, bool);
+    bool set_static_link_publisher(static_link_publisher callback, void* context);
+    i64 link_status(net2::link_snapshot&);
+
     i64 monotonic_time();
     u32 milliseconds();
     u32 random_word();
@@ -59,6 +64,16 @@ private:
     u32 dropped_ = 0;
     bool active_ = false, link_active_ = false;
     i64 refresh_link();
+    acd static_acd_{};
+    static_link_publisher static_publish_ = nullptr;
+    void* static_publisher_ = nullptr;
+    net2::link_snapshot static_link_{net2::link_revision, net2::link_state::ready, 1, 0, 0, 0};
+    bool static_ready_ = true, static_acd_added_ = false, static_address_checked_ = false, static_conflict_ = false;
+    bool publish_static_state(net2::link_state);
+    void retire_static();
+    i64 advance_static();
+    static void on_static_acd(netif*, acd_callback_enum_t);
+
     i64 discard_input();
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     dhcp::policy dhcp_policy_{};

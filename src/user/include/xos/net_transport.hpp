@@ -37,6 +37,7 @@ public:
     }
     // Read authority on this authenticated session without competing for a
     // second per-process session or changing any connection's lifetime.
+    i64 link_status(u64 deadline, link_snapshot& snapshot) { return session_.link_status(deadline, snapshot); }
     i64 lease_status(u64 deadline, lease_snapshot& snapshot) {
         return session_.lease_status(deadline, snapshot);
     }

@@ -39,3 +39,8 @@
 #undef MEMP_NUM_TCP_SEG
 #define MEMP_NUM_TCP_SEG 128
 #define MEMP_NUM_ND6_QUEUE 32
+
+/* Static link recovery runs the same upstream IPv4 conflict detector. */
+#ifndef LWIP_ACD
+#define LWIP_ACD 1
+#endif

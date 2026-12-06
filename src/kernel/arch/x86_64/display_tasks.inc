@@ -129,7 +129,7 @@ void* display_syscall(interrupt_frame* frame) {
         }
         if(second==0 && current->pid!=display_service_pid && current->pid!=display_focus_pid){result=display_denied;break;}
         frame->rax=0;current_thread->wait_kind=thread_wait_kind::display;
-        current_thread->wait_target=second;current_thread->state=thread_state::blocked;
+        current_thread->wait_target=second;arm_thread_wait(*current_thread);
         return schedule(frame);
     }
     case display_action::disconnect:

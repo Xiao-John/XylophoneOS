@@ -13,6 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from boot_smoke import Guest
+from f20_ipc_resource_guest import snapshot as ipc_snapshot
 from build_ipc_exec_probe import INPUTS
 from build_ipc_deadline_probe import INPUTS as DEADLINE_INPUTS
 from build_ipc_profile_delegation_probe import INPUTS as DELEGATION_INPUTS
@@ -42,12 +43,12 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     inputs = {'lifecycle': INPUTS, 'deadline': DEADLINE_INPUTS, 'delegation': DELEGATION_INPUTS,
               'handle_profile': DELEGATION_INPUTS}[args.suite]
-    report = {'status': 'not_run', 'suite': args.suite, 'runner_sha256': sha(Path(__file__)), 'checks': [],
+    report = {'status': 'not_run', 'suite': args.suite, 'runner_sha256': sha(Path(__file__)), 'ipc_snapshot_helper_sha256': sha(ROOT / 'tests/f20_ipc_resource_guest.py'), 'checks': [],
               'not_run': ['sys81_explicit_channel_inheritance_stress', 'terminal_display_interactium_regression']}
     if args.suite == 'delegation':
         report['scope'] = 'native sys88 sender 8/16 by recipient 8/16 by four object kinds; quota failure retains consent, retry, receipt and local release; default lifecycle regression'
         report['not_run'] += ['WebKit revision2 rebuilt guest', 'Net2 combined guest',
-                              'real copyout allocation failure injection', 'pthread cancellation', 'direct IPC object and handle pool snapshots; recovery checks cover free pages/tasks/completions']
+                              'real copyout allocation failure injection', 'pthread cancellation', 'direct private handle-table count; IPC snapshots expose object pools and mappings']
     guest = None
 
     def verify_inputs():
@@ -99,6 +100,8 @@ def main():
             pump(guest, 0.2)
             baseline = resources(guest)
             report['baseline'] = baseline
+            initial_ipc = ipc_snapshot(guest)
+            report['ipc_baseline'] = initial_ipc
             for round_number in range(args.repeat):
                 nonce = secrets.token_hex(16)
                 cases = {
@@ -138,10 +141,13 @@ def main():
                             b'IPC_EXEC_FAIL' in output):
                         raise AssertionError(output[-8000:])
                     actual = resources(guest)
+                    current_ipc = ipc_snapshot(guest)
+                    if any(current_ipc[key] != initial_ipc[key] for key in ('pools', 'details')):
+                        raise AssertionError(f'IPC resource mismatch: {current_ipc}, expected {initial_ipc}')
                     if actual != baseline:
                         raise AssertionError(f'resource mismatch {actual}, expected {baseline}')
                     report['checks'].append({'round': round_number, 'mode': mode, 'nonce': nonce,
-                        'resources': actual, 'status': 'passed',
+                        'resources': actual, 'ipc_resources': current_ipc, 'status': 'passed',
                         'markers': [marker.decode() for marker in expected]})
             verify_inputs()
             report['status'] = 'passed'

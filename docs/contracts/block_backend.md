@@ -7,6 +7,19 @@ F09 将 Files 的块访问统一到 `src/user/services/block_backend.hpp`：FatF
 该接口的 `info/read/write/sync/read_only` 与文件协议分离，512 字节扇区、每次最多
 8 扇区。FatFs 在适配层拆分更大的请求；范围检查采用减法，避免扇区加法回绕。
 
+F27 增加内部 `query_geometry`，返回同一设备的 512 字节单位容量及
+`logical_block_bytes`。Virtio 可接受 512 或 4096 字节逻辑块；ATA 保持 512。
+`read/write` 的地址、计数与 Virtio 请求头始终使用 512 字节单位，不改已有
+syscall、Files wire 或 SDK ABI。4096 profile 的起始扇区和计数必须为 8 的倍数，
+每次仍最多传输 4096 字节；不对未对齐访问做读改写。容量须包含完整逻辑块。
+未协商 BLK_SIZE 时按 512 处理，不读取该可选字段。
+
+当前 FatFs 的 `FF_MIN_SS/FF_MAX_SS`、私有槽和卷布局仍固定 512。适配层在任何
+卷或私有槽探测前明确拒绝 4096 profile，保留 `STA_NOINIT`，后续 I/O/同步为
+`RES_NOTRDY`。支持 geometry 的用户态调用方可直接使用原始块后端。
+本模块不宣称 4Kn FAT 挂载、4KiB 客体或 F27 整体完成；实现和实际宿主验证见
+[F27 工作记录](../work_log/e37a0f27_virtio_4k_geometry.md)。
+
 后端由系统构建封存，并写入 source digest 与 `manifest.json.storage_backend`。
 默认 `--virtio-block-instance 0` 使用原有 ATA primary-master 系统调用。
 非零值选择用户态现代 Virtio 驱动，设备实例编码为 `1 + PCI BDF`。
@@ -78,14 +91,14 @@ address/length/flags 均为 0，没有活动 buffer。因此该 profile 的旧 q
 | PCI 身份 | `1af4:1042` 现代块设备；或 `1af4:1001` transitional 设备的现代 capability 接口 |
 | 传输 | PCI type 0，4 GiB 以下且不与固件 RAM 重叠的完整页隔离 memory BAR；不用 legacy I/O port transport |
 | capabilities | 各一个 common、notify、ISR、device configuration；检查链循环、对齐、长度与 BAR 范围 |
-| 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供必须为 512 |
+| 特性 | 必须协商 `VIRTIO_F_VERSION_1` 和 `VIRTIO_BLK_F_FLUSH`；接受 RO、BLK_SIZE；BLK_SIZE 若提供须为 512 或 4096 |
 | 初始化 | reset 完成→首次 DMA 申请→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
 | 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
 | 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
 | DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
 | 通知 | 轮询完成，单调绝对期限；关闭 PCI INTx，未启用 MSI/MSI-X，avail NO_INTERRUPT 仅作辅助抑制 |
 | 请求 | IN、OUT、FLUSH；IN 的 data/status 可写，OUT 的 data 只读，FLUSH 没有 data descriptor |
-| 非目标 | NVMe、AHCI、legacy virtio、4 KiB 逻辑扇区、共享中断、IOMMU、SMP、通用 ECS 资格 |
+| 非目标 | NVMe、AHCI、legacy virtio、4Kn FAT 挂载、共享中断、IOMMU、SMP、通用 ECS 资格 |
 
 未协商 CONFIG_WCE。按规范，在协商 FLUSH 的此 profile 中按 writeback 缓存处理，
 每个 `sync()` 都提交真实 FLUSH 并等待成功状态；没有“无 FLUSH 就返回成功”的路径。
@@ -124,7 +137,7 @@ reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先
 已关闭的 Virtio 实例不自动重新认领。失败的同步不能被下一次缓存命中改写为成功。
 
 Virtio 的 `check()` 和每次提交、完成检查都在配置 generation 前后相等时读取
-完整64位容量和逻辑扇区尺寸。容量缩小/增大/归零、非512逻辑扇区或持续变化的
+完整64位容量和逻辑扇区尺寸。容量缩小/增大/归零、逻辑尺寸相对初始化改变或持续变化的
 配置均关闭旧队列。提交前发现变化不发布描述符；提交后发现变化返回 UNKNOWN，
 不复制读取数据，仍沿原 reset/grant-close/DMA quarantine 流程清退。此行为是拒绝
 在线更换几何，不是在线 resize 或热插拔支持。generation变化而几何相同可继续。
@@ -148,6 +161,8 @@ python3 tests/ipc_device_host.py
 驱动模型运行生产驱动代码，模拟设备侧 MMIO/DMA 完成；覆盖 feature 拒绝、RO、
 范围、描述符方向、真实 FLUSH 结构、65536 次索引回绕、used id/length/index/status
 错误、deadline 与 reset 拒绝。ASan/UBSan 检查与 guest 资格分别记录。
+F27 同一 fixture 还覆盖 4KiB 读写、末块、对齐拒绝、真实 FLUSH、只读、未协商字段、
+逻辑尺寸变化前后提交语义、reset 拒绝的 DMA 隔离及固定 512 FatFs 的显式拒绝。
 PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现代块 ID、RAM 冲突、
 未绑定 INTx 屏蔽、reset observer、两阶段接管、非零 status 拒绝首次 DMA、重复 owner
 无副作用，以及暂停/启用/禁用读回失败和 observer 映射失败的隔离。它们不构成

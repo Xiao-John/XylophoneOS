@@ -18,6 +18,7 @@ from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
 from observation_manifest import observation_manifest_entry
 from interactium_manifest import interactium_manifest_entry
 from device_manifest import device_manifest_entry
+from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance
 from archive_member_map import verify_bundle
 
@@ -390,6 +391,7 @@ def main():
                'ipc_endpoint': ipc_endpoint_manifest_entry(),
                'observation': observation_manifest_entry(),
                'device_authorization': device_manifest_entry(),
+               'pcm_output': pcm_manifest_entry(),
                'network_service': {'wire_version': 2, 'server_selection': 'verified_service_pid',
                                    'guest_qualification': 'not_run'},
                'file_identity': {'version': 1, 'wire_version': 2, 'status': 'implemented_unverified',

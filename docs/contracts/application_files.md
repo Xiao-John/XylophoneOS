@@ -1,0 +1,88 @@
+# F26 持久文件对象与稀疏命名空间
+
+## 已实现范围
+
+`src/user/storage/application_files.*` 在[应用卷提交核心](application_volume.md)之上
+实现可持久恢复的扁平文件命名空间。离线镜像工具实际调用同一份生产 C++ 实现，
+支持创建、枚举、查询、定位读写、截断、chmod、改名／替换与移除。
+卷核心的双 checkpoint、两次真实 flush、结果未知和完整根恢复规则保持不变。
+
+当前是内部实验格式 `XOSFILE1`，尚未接入 Files wire、挂载表、SDK 文件描述或
+内核文件映射。接口接收的 principal 必须来自受信服务已经认证的主体；请求中
+自报的 UID/GID 不能直接传入。对象 ID 是持久引用，不单独授予权限。
+
+## 对象、名字和权限
+
+- 一个卷根最多 32 个普通文件，名字为 1–63 个非零字节，不含 `/`，拒绝 `.`、`..`。
+  没有子目录、硬链接、符号链接、名称归一化或大小写折叠。
+- 每次创建使用卷核心的 `next_object_id` 并在同一提交中递增它。失败不向调用方
+  发布新 ID。删除、替换、冷恢复不会重用已经提交的 ID。
+- 改名保留源对象 ID；原子替换删除目标对象并把源对象绑定到目标名。默认拒绝
+  覆盖，只有显式 `replace` 才允许。名字、内容、权限、ID 高水位随一个根提交。
+- 文件记录持久保存 64 位长度、内容代次及 UID、GID、三组 rwx 位。内容写入或
+  长度改变递增内容代次；改名和 chmod 保持内容代次。
+- 目录读权限允许枚举，执行权限允许按名查询，写加执行权限允许创建、改名和移除。
+  按 ID 的读写／截断仍检查文件权限；ID 可在改名后继续引用原对象。
+  owner 权限优先于 group，再使用 other；UID 0 为受信管理主体。chmod 仅允许
+  文件 owner 或 UID 0。当前只有一个主 GID，没有附加组、ACL、setuid 或 sticky 位。
+- 对象操作不提供打开描述、租约或 pin。移除／替换目标后，旧 ID 返回 `not_found`；
+  不将该行为宣称为 POSIX unlink-while-open。F22/F26 的旧引用存续仍须单独接入。
+
+## 64 位稀疏内容和容量
+
+卷根最多保存 24 个 4 KiB 数据页，分配给全部文件共享；元数据和页内容总计不超过
+底层 128 KiB 根快照限制。逻辑文件长度与页索引为 `u64`，因此在 4 GiB、1 TiB
+等远处定位写只分配被触及的页。未分配的空洞读取为零，扩展长度不分配数据页。
+
+写入先检查 offset/length 溢出和整次操作所需的新页；容量不足在任何持久写入前
+拒绝，不部分修改文件。缩短文件移除 EOF 后整页，并清零最后一页的尾部；之后
+重新扩展不能读回被截去的字节。文件数量和数据页数量均有确定上限。
+
+本模块回收当前根中的对象／页名额，但底层卷仍为追加日志，不回收旧磁盘快照。
+物理追加空间不足返回 `no_space`，旧持久根与内存视图保持。该 profile 支持大逻辑
+稀疏文件，不代表已支持大量实际文件数据或通用应用容量。
+
+## 发布与恢复
+
+每次修改先在独立 candidate 中完成；只有底层提交返回 `ok`，candidate 才成为
+当前可见文件集合。写入失败或结果未知后要求恢复，避免向调用方暴露半个命名空间。
+事务 ID 由受信调用方单调分配，操作不自动重试；再次执行操作使用旧 ID 时拒绝
+冲突，不承诺在文件操作层缓存历史请求结果。结果未知时先恢复并检查持久根。
+
+恢复不仅验证卷根摘要，还检查命名空间 magic/version、精确长度、保留字节、
+数量上限、重复名字／ID、对象 ID 高水位、模式位、重复／无主数据页和 EOF 尾部零。
+已正确封存但语义畸形的根返回 `corrupt`，不创建新卷或静默忽略坏对象。
+
+一个 `file_store` 绑定它加载的 checkpoint sequence。另一调用方提交了新根时，
+旧实例必须重新恢复，不能把旧缓存覆盖到新根。本机制检测顺序变化，不代替多线程
+锁；所有卷与文件操作仍由一个受信所有者串行执行。
+
+## 离线消费者
+
+`scripts/application_volume_image.py` 的原 `format/inspect/commit` 命令保持原样；
+新增 `files-init`、`file-create/list/stat/put/get/truncate/chmod/rename/unlink`。
+各命令真实重新打开镜像并恢复文件集合。每次修改使用最新事务 ID 加一，只提交一次。
+主体采用宿主实际 effective UID/GID，创建的文件默认属性由显式 octal mode 指定。
+原始卷检查工具是受信镜像所有者的管理入口，不受文件内权限限制。
+
+例如，以下命令在专用镜像中写入大于 4 GiB 的逻辑偏移：
+
+```sh
+python3 scripts/application_volume_image.py format "$XOS_IMAGE" 512 00112233445566778899aabbccddeeff
+python3 scripts/application_volume_image.py files-init "$XOS_IMAGE" 0770
+python3 scripts/application_volume_image.py file-create "$XOS_IMAGE" alpha 0640
+python3 scripts/application_volume_image.py file-put "$XOS_IMAGE" alpha 4294971390 "$XOS_INPUT"
+python3 scripts/application_volume_image.py file-get "$XOS_IMAGE" alpha 4294971386 8 "$XOS_OUTPUT"
+python3 scripts/application_volume_image.py file-rename "$XOS_IMAGE" alpha renamed
+```
+
+输入和单次导出限制为 128 KiB；输出通过 `O_EXCL` 新建，拒绝覆盖已有路径。
+stat/list 用 `name_hex` 无损输出原始名字字节，避免不合法 UTF-8 破坏 JSON。
+镜像独占锁、常规文件检查、偏移检查、真实 fsync 和失败不自动重放继续适用。
+
+## 证据和下一步
+
+[工作记录](../work_log/36ccfe30_f26_persistent_file_objects_and_sparse_namespace.md)
+记录生产代码的权限、身份、远偏移、尾部补零、容量和原子替换恢复测试，以及真实
+离线文件读写。尚未交付 Files 挂载／会话授权、打开引用、回收器、原生块适配、
+共享映射、多写入者、客体和硬件掉电资格；这些能力不由宿主测试自动取得。

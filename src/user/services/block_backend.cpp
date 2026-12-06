@@ -18,8 +18,8 @@ i64 error(i64 result) {
     return block_error_io;
 }
 }
-i64 info(u64& sectors) {
-    sectors = 0;
+i64 query_geometry(geometry& out) {
+    out = {};
     if (!attempted) {
         attempted = true;
         const i64 result = storage.open(virtio_block::native_transport());
@@ -27,8 +27,14 @@ i64 info(u64& sectors) {
     }
     const i64 result = storage.check();
     if (result) return error(result);
-    sectors = storage.sectors();
+    out = {storage.sectors(), storage.logical_block_bytes()};
     return 0;
+}
+i64 info(u64& sectors) {
+    geometry current{};
+    const i64 result = query_geometry(current);
+    sectors = current.sectors;
+    return result;
 }
 i64 read(u64 sector, void* data, u32 count) { return error(storage.read(sector, data, count)); }
 i64 write(u64 sector, const void* data, u32 count) { return error(storage.write(sector, data, count)); }

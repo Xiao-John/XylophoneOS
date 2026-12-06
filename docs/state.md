@@ -3,13 +3,15 @@
 ## MWH · Linux 应用兼容起步
 
 初版设计已通过 #549 合入，参考档为4 vCPU / 8 GiB / 40 GiB。F10已冻结官方
-微信4.1.13.29的包、主ELF、解释器及libc；独立Ubuntu/Xvfb未登录采样获得X11
-窗口和进程树，完整GNOME、登录后闭包及XOS执行仍待验。F11的sys128仅为已认领
-执行域，布局和内核实现待交付；静态Linux探针的Linux对照另见 #554。
+微信4.1.13.29并完成未登录Xvfb/D-Bus角色峰值及12秒syscall采样（#563/#564）；
+主客户端实测66线程超过原64线程目标，完整GNOME与登录后闭包仍待验。
+F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现通过12组客体及100轮回收，
+同哈希三个ELF通过Linux对照。动态装载、clone/信号、SMP和微信XOS执行另验。
 [初版设计](plans/mwh_initial_design.md) ·
-[输入清单](work_log/7b410c2e_mwh_f10_inputs.md) ·
-[未登录启动](work_log/4c182b7a_mwh_f10_startup.md) ·
-[执行域契约](contracts/mwh_execution_domain.md)
+[角色峰值](work_log/82b14a7c_mwh_f10_roles.md) ·
+[syscall轨迹](work_log/e3714b96_mwh_f10_syscalls.md) ·
+[执行域契约](contracts/mwh_execution_domain.md) ·
+[客体回执](reports/mwh_f11_runtime/README.md)
 
 ## F22 · VMA 与文件映射
 
@@ -438,6 +440,10 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 ## 基线
 
+- **F28/F29 本批 18 个 PR 已合入 main**（2026-12-06，整合提交 c7476271）；两阶段
+  分别保留各自源码、SDK、镜像与实测绑定，既有发行资格不变。
+  [合并与范围记录](work_log/f3ff3247_f28_f29_ordered_mainline_integration_and_remaini.md)
+
 - **0.0.2-1103 已发布**（2026-11-04，tag `v0.0.2-1103` → `071330f3`）：
   build `8356e45af316fc93`，release_smoke **11/11**，license_audit **0 open**，
   含 **Qt 静态资产**（用户指令）。[回执](releases/release_0_0_2_1103.json)、
@@ -458,10 +464,11 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | P1-A 观测与提案 | 有界只读 endpoint、六类实际来源及离线提案验证已验；无执行授权、模型依赖或自动重试 | [本次交付](work_log/63c043b9_p1_a_observation.md)、[接口契约](contracts/observation_service.md) |
 | 应用故障包 FB0–FB2 | 受限通过；FB3/FB4、断电安全、全局收集未验 | [0080](work_log/0080_fb0_fault_bundle.md)、[0081](work_log/0081_fb1_fb2_fault_bundle.md) |
 | 时钟/IRQ 统一（C29） | #33 已合，统一时基落地 | [0112](work_log/0112_clock_irq_split.md) |
-| VirtIO-Net / N2–N3 | sys112 授权的用户态驱动和 lwIP v2 已合入。传输、多应用隔离、生命周期和撤销有绑定客体结果。raw 诊断保持隔离。 | [原始帧纵切](contracts/net_user_driver.md)、[v2 契约](contracts/net_service_v2.md)、[多应用复验](work_log/69b0e274_network_guest_readiness_and_window.md) |
+| F28 / VirtIO-Net / Net2 | TCP/UDP、固定双栈、进程树额度与链路恢复已交付，最终 native 客体四项检查通过，覆盖其他树继续前进和精确回收。 | [阶段交付 #593](https://github.com/Xiao-John/XylophoneOS/pull/593)、[结果与边界](work_log/fad56d07_f28_source_bound_multi_tree_and_link_recovery_gu.md)、[v2 契约](contracts/net_service_v2.md) |
 | DNS/DHCP（P0-N3） | N3 的显式 DHCP/ACD profile 已通过 8 个真实对端场景及重启、续租、到期、NAK 和冲突恢复；DNS 与连接授权分离。默认安装网络组合另验。 | [N3 公开证据](reports/p0_n3_final_20261128/README.md)、[DHCP 契约](contracts/dhcp_service_profile.md) |
 | ClarkE 浏览器 | glibc Widgets 安装包已验证受控 TLS 1.3、HTML/CSS/图像及不受信任 CA 拒绝。原生 TLS 客体读取的已验证叶证书与实际对端一致。真实 JavaScriptCore 静态 shell 已合入，锁定的 Test262 同步子集通过 16 次执行。WebCore、完整测试套件和生产网络继续验收。 | [安装包 HTTPS](work_log/7e05f732_clarke_installed_https.md)、[TLS 叶证书](work_log/514a40f2_clarke_verified_peer_leaf.md)、[JSC 客体](work_log/3eba7c25_clarke_jsc_guest.md)、[Test262 子集](work_log/aca430b2_clarke_test262_guest.md) |
 | Mobius 系统 UI | 正式入口和 glibc Qt Widgets 会话已合入。统一 glibc SDK v1 套件通过独立接收、静态复链、双入口和 XPK 升级回退。原 newlib 桌面的旧入口仍可恢复。Mobius v2 Widgets 构建和 Curvive 分发许可继续验收。 | [v1 Widgets 套件](work_log/2d4bde25_mobius_unified_widgets.md)、[旧版工作盘与回退](work_log/f38242fd_mobius_glibc_xpk_lifecycle.md) |
+| F29 / 图形与 PCM 底座 | 共享窗口、合成、输入与用户态 PCM 基础已交付，真实 native GCC 后台构建共存及窗口、输入、音频独立回收八项客体检查通过。 | [阶段交付 #588](https://github.com/Xiao-John/XylophoneOS/pull/588)、[结果与边界](work_log/9a7ac1a9_f29_shared_graphics_guest_qualification.md) |
 | Pumpkin | 身份核心、原生 IPC、私有存储区和受信客户端已合入。开发配置通过跨重启多账户登录、具名资源 FAT 导入、独立 broker 授权、注销、单账户吊销和旧盘拒绝。生产代际及凭据交付继续验收。 | [持久登录和 broker](work_log/7ce64487_pumpkin_durable_account_resource_login.md)、[FAT 导入](work_log/a64d215d_pumpkin_fat_import_integrated.md)、[多账户 PR #272](https://github.com/Xiao-John/XylophoneOS/pull/272) |
 | Aurora UI v2 SDK | #29 已合（含 C30 改名与评审修复） | [0102](work_log/0102_aurora_ui_v2_sdk.md)、[0112](work_log/0112_aurora_c30_rename_and_fixes.md) |
 | Semantic Broker / 时间语义 / G3 复核 | #30/#31/#32 已合（勘查与限定模型） | [0108](work_log/0108_semantic_pipe_probe.md)、[0109](work_log/0109_temporal_semantics.md)、[0110](work_log/0110_aurora_g3_review.md) |
@@ -484,7 +491,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | 显示/ISO | sys65/66 在 buildef83c9fc92217380 重验 G02 19组通过 | [当前报告](reports/qt_e16_qualified_20261028/g02/report.json)、[显示历史](history/boot_display.md)；QtGui/QPA 单全屏 raster 已验 |
 | CPython | PY0–PY2/T3-PY、A1–A3、B1–B4 有原 profile 专项证据。统一 glibc SDK 的静态核心已验证实际 stock 安装、重启、旧包拒绝及卸载保留数据。静态 zlib 通过 gzip、压缩 ZIP/导入与卸载。可选静态 `_hashlib` 在普通 CLI 客体验证 OpenSSL 已知向量。发行 IDNA 组合、`_hashlib` 安装包及 `_ssl` 各自验收。 | [用户态摘要](history/userland.md)、[统一 SDK 实测](work_log/4d321863_glibc_cpython_unified_stock.md)、[zlib 实测](work_log/9739fdaa_glibc_cpython_zlib.md)、[OpenSSL hashlib](work_log/c1c3d3d7_cpython_static_openssl_hashlib.md) |
 | OpenSSL | 统一 glibc SDK 的 OpenSSL 3.5.9 静态归档已通过普通离线客体的 SHA-256、熵、TLS 1.3 内存通道和主机名校验。WebCore WebCrypto、CPython `_ssl` 及网络 TLS 独立验收。 | [构建与实测](work_log/e832a3fc_openssl_static_glibc_foundation.md) |
-| glibc 网络 | N1/N2 已验原生就绪/写半关闭与静态 glibc TCP/poll/shutdown 的有限 profile；N4 已验版本化 CA 与 TLS。IPv6 实际联网、connected poll(0)、并发 close/revoke-in-poll 与默认安装组合另验。 | [N1](reports/p0_n1_final_20261128/README.md)、[N2](reports/p0_n2_final_20261128/README.md)、[N4](reports/p0_n4_final_20261128/README.md) |
+| 网络 / glibc | N1/N2/N4 既有资格保持；F28 增加 glibc 并发连接、连接式 UDP 与双栈 endpoint，实际 lwIP IPv4/IPv6 TCP/UDP 有宿主证据，最终树隔离和链路组合通过 native 客体。 | [F28 范围](work_log/fad56d07_f28_source_bound_multi_tree_and_link_recovery_gu.md)、[N1](reports/p0_n1_final_20261128/README.md)、[N2](reports/p0_n2_final_20261128/README.md)、[N4](reports/p0_n4_final_20261128/README.md)；新 GNU libc/IPv6 客体组合与默认安装另验，固定 IPv6 配置及主动连接边界见 [Net2 契约](contracts/net_service_v2.md)。 |
+| PCM | 用户态四会话混音、48 kHz 双声道 S16LE 输出及独立回收已验，后台构建共存有实际设备消费记录。 | [PCM 契约](contracts/pcm_service_v1.md)、[同版客体](work_log/9a7ac1a9_f29_shared_graphics_guest_qualification.md)；当前按 PID 接纳，无重采样或采集，本轮记录欠载，不授予持续无欠载、物理声卡或实时延迟资格。 |
 | 统一 glibc v2 候选 | R1 最终候选已完成包生命周期、原生 GNU C/C++/Make/Python、升级中断恢复、17 个静态程序重链与替换客体，冻结 newlib 往返通过 4 次冷启。公开资产状态见最终交付回执。 | [R1 证据](reports/p0_release_final_20261128/README.md)、[工作记录](work_log/90c2ce10_p0_r1_final_distribution.md) |
 | xypm | P2 与 glibc C++ 客体安装、升级、卸载、重启和恢复已有实验 profile 证据，冻结 newlib 入口已复验。P3 离线仓库、锁和重启回读已合入。同 glibc profile 已验证历史 P2 重放升级至 P3、冷启和中断恢复，旧 newlib 盘复制品拒绝跨 profile 升级后仍能由 P2 正常读取。 | [glibc 事务](work_log/24df429a_xypm_glibc_guest_transactions.md)、[P2](work_log/0066_xypm_p2_validation.md)、[P3](work_log/7c2de8a4_xypm_p3_preview_guest.md)、[跨版本](work_log/3ce98ac7_glibc_g4_xypm_p2_p3.md) |
 | glibc | 静态 C/C++ SDK 与 9 类公开 GNU 动态启动用例已通过；R2 代际激活、旧 pin、失败保留、撤销和回滚已验。动态资格是批准的启动闭包；在线 dlopen/dlmopen/dlclose、动态 fork→exec 迁移仍拒绝或另验。 | [公开运行时](reports/p0_public_runtime_closure_20261128/README.md)、[代际生命周期](reports/p0_generation_closure_20261128/README.md) |
@@ -522,7 +530,9 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   显式授权、预算、恢复及结果未知契约。[P1 路线](plans/p0_completion.md)
 - 按 [P1 表](plans/p0_completion.md#updated-p1-table-next-round-delivery-and-acceptance)
   推进权限预算、持久代际及应用所需组合；各项单独 PR、实际验收。
-- 物理设备、完整 WebCore、多窗口与系统重建/自举继续各自计划。本轮静态 SDK
+- F28/F29 基础闭环完成；后续按消费者需求扩展网络配置、服务端接口和音频能力，
+  并完善 PCM 进程树公平性与持续播放质量；整机压力、交互时延和新产物启动由 F31 承接。
+- 物理设备、完整 WebCore 与系统重建/自举继续各自计划。本轮静态 SDK
   发布不代表 full POSIX、任意动态装卸或这些产品已经完成。
 - 按 Discipline → 本页 → 宪法 → 专项契约/登记接手，构建目录独占，公开证据绑定
   实际源码和产物，失败与未运行项继续保留。

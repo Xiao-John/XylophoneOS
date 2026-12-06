@@ -93,8 +93,9 @@ bool observe_supported_reset(u64 instance, pci::function function,
                              const device_grants::description& resources, reset_observer* reserved) {
     const u32 identity = resources.configuration[0];
     const u16 product = static_cast<u16>(identity >> 16);
+    const bool sound = product == 0x1059 && (resources.configuration[2] >> 16) == 0x0401;
     if (static_cast<u16>(identity) != 0x1af4 ||
-        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042)) return false;
+        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !sound)) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
     // device-generation identity and must never authorize a cached pointer.
     reset_observer* available = reserved;
@@ -130,13 +131,16 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     const u32 identity = pci::read32(function, 0);
     if (static_cast<u16>(identity) == 0xffff) return device_no_device;
     // Display and the legacy ATA controller remain kernel-owned. Unused
-    // network functions and the two modern-capable Virtio block IDs can be
-    // granted; all queue/feature/request handling belongs to user space.
-    const u32 device_class = pci::read32(function, 8) >> 24;
+    // network functions, modern-capable Virtio block IDs and the exact modern
+    // Virtio audio function can be granted. Queue/protocol handling stays in
+    // user space; no generic multimedia or legacy sound device is admitted.
+    const u32 class_code = pci::read32(function, 8) >> 16;
+    const u32 device_class = class_code >> 8;
     const u16 product = static_cast<u16>(identity >> 16);
     const bool block = device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
         (product == 0x1001 || product == 0x1042);
-    if ((device_class != 2 && !block) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
+    const bool sound = class_code == 0x0401 && identity == 0x10591af4;
+    if ((device_class != 2 && !block && !sound) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
     if (bootstrap && (!block || rights != (device_right_query | device_right_mmio | device_right_dma)))
         return device_denied;
     // An unresolved reset or failed unmap also excludes a later MMIO-only
@@ -244,7 +248,7 @@ void device_disable(u64 instance) {
         const u64 address = reinterpret_cast<u64>(observer.status) & ~(page_size - 1);
         // A failed unmap remains occupied and prevents future admission. No
         // caller can obtain a fresh grant backed by this old observer.
-        if (unmap_page(address) == memory_result::none) observer = {};
+        if (unmap_pci_device_page(address) == memory_result::none) observer = {};
     }
 }
 bool device_irq_enable(u64 instance, u8 irq) {

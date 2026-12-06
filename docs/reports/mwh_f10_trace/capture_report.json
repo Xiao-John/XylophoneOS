@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "status": "observed_subset",
+  "strace_version": "strace -- version 5.16",
+  "argv": [
+    "strace",
+    "-f",
+    "-ttt",
+    "-T",
+    "-s",
+    "0",
+    "/usr/bin/wechat"
+  ],
+  "elapsed_seconds": 12.343222636000064,
+  "end_reason": "time_budget",
+  "tracer_exit": -2,
+  "captured_bytes": 7286326,
+  "max_bytes": 8388608,
+  "summary": {
+    "started_calls": {},
+    "error_returns": {},
+    "incomplete_by_tid": {},
+    "unmatched_lines": 85468
+  },
+  "limitations": [
+    "ptrace changes timing and may affect sandbox or crash handlers",
+    "unlogged test invocation only; no application success inferred",
+    "stopping at a budget can truncate a line or in-flight syscall",
+    "trace includes application stderr; string payload length is zero",
+    "resource peaks must come from an untraced run"
+  ]
+}

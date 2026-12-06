@@ -27,7 +27,8 @@ A binding failure returns the existing resources/unsupported/denied errors.
 
 Operation 20, `shutdown_read`, takes one owned TCP connection handle and has no
 payload or flags. Unknown handles are closed; another owner's handle is denied;
-UDP is unsupported. A still-connecting TCP socket returns would-block. Successful
+F28 also supports UDP: read shutdown discards queued and later datagrams.
+A still-connecting TCP socket returns would-block. Successful
 read shutdown discards queued input, subsequently acknowledges and discards peer
 input, and makes receive return EOF. It does not send a TCP FIN or RST and leaves
 the write half usable. Write shutdown retains operation 17. Combined libc
@@ -83,8 +84,11 @@ Revision 2 adds read-closed bit 64 to page readiness events. The original operat
 The sole writer makes the sequence odd before mutation and even after publishing
 all fields. Clients make a bounded copy, accepting it only if the sequence was
 nonzero, even and unchanged. They bind both session generation and connection
-handle. Retirement publishes an invalid odd sequence before dropping the service
-mapping. A torn page, an in-progress writer or a missing record is unknown.
+handle. Retirement publishes an invalid odd sequence. F28 retains the service
+owner, mapping and all original tree charges until authenticated reference
+counts prove only the service's own handle/mapping remain and actual local
+release succeeds. A torn page, an in-progress writer or a missing record is
+unknown.
 
 ## `poll(0)` and finite deadlines
 
@@ -146,6 +150,27 @@ mixed-descriptor result lists the observed ready events; it does not certify
 negative freshness for unreported sockets. An all-negative immediate result
 still requires fresh negative snapshots for every connected socket.
 
+## Blocking connect and independent socket progress
+
+A blocking glibc TCP connect keeps its original absolute deadline and its FD
+lease throughout the call. The process-wide Net2 lock protects each complete
+RPC, but is released between the OPEN/STATUS replies while TCP is connecting.
+Another socket can send, receive or close during that wait. A concurrent connect
+on the same open description observes the pending connection and returns
+`EALREADY`; reassigning the original FD cannot redirect the held lease.
+
+After reacquiring the lock, connect checks the original handle and session
+generation before issuing STATUS or cleanup. A retired or replacement session
+returns `ENETDOWN` without querying or cancelling an old handle on the new
+channel. If the original deadline expires while reacquiring the lock, the route
+remains owned until ordinary close/reap; the service still applies the original
+OPEN deadline. No request with an uncertain outcome is replayed. The single
+channel's in-flight RPC remains serialized and retains its existing failure
+semantics.
+
+The focused host reproduction and scope are recorded in
+[F28 connect concurrency](../work_log/dc3da751_f28_glibc_tcp_connect_concurrency.md).
+
 ## Nonblocking sockets and further descriptors
 
 `SOCK_NONBLOCK` and `F_SETFL(O_NONBLOCK)` affect the shared open description,
@@ -176,3 +201,11 @@ directions, pipe EOF/backpressure and concurrent close while poll is observed
 pending. Old frozen reports retain their original source and capability scope.
 Rolling back requires the matching prior SDK and image; old clients can continue
 to request revision 1 against the new service.
+
+
+F28 容量扩为 12 个普通 session（每个仍 2 records），线布局保持 128 字节。
+服务通过现有 IPC-v1 handle_profile 选择 16 个 handle；全局 grant/mapping 额度仍
+共同约束实际页面数。每棵认证预算树最多 4 个网络 session；另对所有 active 和
+retired readonly 页合计限 4，按每个原祖先域计费。反复重连或 link down/up
+不能绕过旧 holder/mapping 的占额；其他树可继续申请剩余页面。仅在 sys88
+action31 明确可用时启用可选页，旧内核保留原 RPC 等待路径。

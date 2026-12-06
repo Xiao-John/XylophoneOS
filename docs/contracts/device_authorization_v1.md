@@ -175,7 +175,9 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
 均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
 network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
-现代 Virtio 块设备；其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
+现代 Virtio 块设备，以及 class/subclass 精确为 `04/01`、vendor/product 精确为
+`1af4:1059` 的 modern Virtio sound function。其他声卡、其他 multimedia subclass、
+其他存储控制器与内核仍使用的显示、ATA 设备不在授予范围。
 PIO、全局 PCI 扫描、任意 config 写接口均未开放。
 
 QUERY 索引 0..5 是完整页隔离的 memory BAR，6 是独占 legacy IRQ；不存在的资源返回
@@ -199,7 +201,8 @@ refcount 用同一 allocator，失败回滚，不把任意既存用户页“声�
 时方向和页配额不约束恶意设备的总线访问，仍要求受信设备与驱动组合。
 
 当前可安全回收 DMA 的设备限于 VirtIO-net `1af4:1041` / `1af4:1000`，以及
-Virtio block `1af4:1042` / `1af4:1001`，均必须具有 modern common capability。
+Virtio block `1af4:1042` / `1af4:1001`、class/subclass `04/01` 的 Virtio sound
+`1af4:1059`，均必须具有 modern common capability。
 用户驱动写 reset 并等 device_status=0；内核仅以有界 UC
 只读观察器核对该完成状态，同时禁用并读回 Bus Master Enable，然后才归还页。
 依据 [VirtIO 1.2 §2.4.1 / §2.4.2](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html)：
@@ -256,3 +259,21 @@ grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，�
 C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
 内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。
+
+## 11. F29 modern Virtio sound 授予
+
+F29 的受信用户态 PCM 驱动需要同一 QUERY/MMIO/DMA 生命周期，但此前平台只接纳
+网络与块设备。现增加 `1af4:1059`、PCI class/subclass `04/01` 的精确组合，type-0
+header、完整页 BAR、BME/MSI/MSI-X 未启用及 modern common capability 检查不变。
+其他音频设备、PIO、任意 PCI config 写接口不因此开放。没有新增 syscall、操作、
+权利位或结构；旧内核对这个音频 profile 返回 DENIED，调用者须如实报告不可用。
+
+普通 GRANT 仍由真实 bootstrap supervisor 授予其 owned building child；音频服务
+不能自行认领设备，§10 的 BOOTSTRAP_CLAIM 仍仅限封存 Files 块设备。队列发现、
+特性协商、PCM 控制/传输、欠载和停止策略在用户态。内核只复用现代 Virtio reset
+观察器，设备 status=0 且 BME 清除读回成功才构成原有 DMA 回收条件；失败继续
+quarantine，不把清 CPU 映射或停止客户端当作设备已经停止。
+
+生产 PCI 后端的定向宿主回归、目标编译和 QEMU 设备身份观测见
+[F29 sound grant](../work_log/3fd3f98d_f29_virtio_sound_device_grant_admission.md)。
+这项平台准入不单独取得 PCM 播放或客体资源回收资格。

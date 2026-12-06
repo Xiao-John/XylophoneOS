@@ -249,3 +249,30 @@ EAGAIN；别名继续引用同一 socket 描述符。
 
 本入口是既有 Net2 主动连接接口的 UDP 映射，不新增 bind/listen、广播或多播授权。
 后续地址扩展保留该报文语义。[工作记录](../work_log/9bcb555c_f28_connected_udp_runtime.md)。
+
+## F28 双栈 endpoint 扩展
+
+`capabilities` 的显式 `flags=2` 返回 revision 3，bit4 表示 `open_endpoint`。
+原 flags=0/1 继续返回 revision 1/2，旧客户端不接受未知能力的规则保持。
+客户端只在成功协商后使用操作 21；旧服务对 flags=2 返回 invalid/unsupported 时，
+新客户端明确报告 unsupported，IPv4 原操作 2 仍可使用。
+
+操作 21 的报头 address/port/object/flags 必须为 0，transport 为 TCP/UDP；
+负载恰好 24 字节：`u32 revision=1; u16 family, port; u8 address[16]`。
+family=4/6；地址字节为网络顺序，port 为主机序非零整数；IPv4 后 12 字节必须为零。
+成功和失败形状与 OPEN 相同；handle、deadline、额度、取消、代际与退出回收共用原路径。
+`net2::client::open(protocol, endpoint, deadline, handle)` 与 glibc
+`socket(AF_INET6, SOCK_STREAM/SOCK_DGRAM, ...)`/`connect(sockaddr_in6)` 接入此扩展。
+不支持 scope_id/flowinfo，明确拒绝，不能静默忽略地址作用域。
+
+确定性双栈 profile 同时使用 IPv4 10.0.2.15/24 与 IPv6 `fd00:2::15/64`，
+默认目标为 `fd00:2::2`。IPv6 使用真实 lwIP ND、DAD、TCP/UDP 校验和与分片重组；
+DAD 完成前 OPEN 返回 would_block。64 位目标显式启用 IPV6_FRAG_COPYHEADER，
+避免上游 32 位 fragment helper 假设触发断言。原 raw 诊断构建仍是原 IPv4 profile。
+可信安装 egress 条目可使用规范 IPv6 CIDR；目的授权仍在 PCB 分配前执行。
+仅 global unicast/ULA 可授权，拒绝 mapped/scoped/loopback/multicast 与 DHCPv6 控制端口。
+DNS 当前仍为 A 记录，SLAAC/DHCPv6 与通用路由配置不在此固定 profile 能力内。
+
+定向真实栈覆盖 ND、DAD 后准入、IPv6 TCP 握手/回显、完整/空 UDP、IPv4 并行会话、
+地址拒绝与关闭；glibc bridge 覆盖能力兼容、family 不匹配和 endpoint 线布局。
+这些宿主结果不替代阶段后续匹配 SDK/镜像的真实客体组合记录。

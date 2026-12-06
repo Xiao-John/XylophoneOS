@@ -87,6 +87,8 @@ private:
     static void on_dns_found(const char*, const ip_addr_t*, void*);
 #endif
     i64 open(u32 slot, net2::protocol transport, u32 address, u16 port, u64 deadline);
+    i64 open_endpoint(u32 slot, net2::protocol, const net2::endpoint&, u64 deadline);
+    i64 open_address(u32 slot, net2::protocol, const ip_addr_t&, u16 port, u64 deadline);
     i64 status(u32 slot, u32& flags);
     i64 send(u32 slot, const u8* data, u32 length);
     i64 receive(u32 slot, u8* data, u32 capacity, u32& length, u32& flags);

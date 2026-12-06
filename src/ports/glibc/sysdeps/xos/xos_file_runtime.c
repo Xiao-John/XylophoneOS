@@ -650,7 +650,7 @@ free_object (int minimum)
 }
 
 long
-__xos_file_socket_type (int flags, int type)
+__xos_file_socket_family (int flags, int family, int type)
 {
   int error = lock_session ();
   if (error) return error;
@@ -663,7 +663,7 @@ __xos_file_socket_type (int flags, int type)
   long result = fd < 0 ? fd : index < 0 ? index : -EMFILE;
   if (fd >= 0 && index >= 0)
     {
-      result = __xos_net2_alloc_type (type);
+      result = __xos_net2_alloc_family (family, type);
       if (result >= 0)
         {
           (*object_at ((int) index)) = (struct open_object) { kind_socket, (unsigned int) result, O_RDWR | ((unsigned int) flags & O_NONBLOCK), 1 };
@@ -674,6 +674,10 @@ __xos_file_socket_type (int flags, int type)
   unlock_session ();
   return result;
 }
+
+long
+__xos_file_socket_type (int flags, int type)
+{ return __xos_file_socket_family (flags, AF_INET, type); }
 
 long
 __xos_file_socket (int flags)

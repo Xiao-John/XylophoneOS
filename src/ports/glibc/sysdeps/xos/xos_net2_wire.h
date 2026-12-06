@@ -9,10 +9,11 @@ enum
   xos_net2_tcp = 1, xos_net2_udp = 2, xos_net2_open = 2, xos_net2_status = 3, xos_net2_send = 4,
   xos_net2_receive = 5, xos_net2_close = 6, xos_net2_cancel = 7,
   xos_net2_capabilities = 15, xos_net2_readiness = 16, xos_net2_shutdown_write = 17,
-  xos_net2_readiness_bind = 19, xos_net2_shutdown_read = 20,
+  xos_net2_readiness_bind = 19, xos_net2_shutdown_read = 20, xos_net2_open_endpoint = 21,
   xos_net2_extension_revision = 1, xos_net2_cap_readiness = 1, xos_net2_cap_shutdown_write = 2,
   xos_net2_extension_revision_2 = 2, xos_net2_capabilities_extended = 1,
   xos_net2_cap_readiness_page = 4, xos_net2_cap_shutdown_read = 8,
+  xos_net2_cap_open_endpoint = 16, xos_net2_capabilities_addresses = 2,
   xos_net2_ready_read = 1, xos_net2_ready_write = 2, xos_net2_ready_eof = 4,
   xos_net2_ready_error = 8, xos_net2_ready_write_closed = 16, xos_net2_ready_connecting = 32,
   xos_net2_ready_read_closed = 64,
@@ -22,6 +23,8 @@ enum
   xos_net2_io = -207, xos_net2_unsupported = -208, xos_net2_buffer = -209,
   xos_net2_reset = -210
 };
+
+struct xos_net2_endpoint { xos_u32 revision; __UINT16_TYPE__ family, port; unsigned char address[16]; };
 
 /* C representation of the existing xos::net2::message. */
 struct xos_net2_message

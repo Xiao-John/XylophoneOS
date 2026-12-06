@@ -59,7 +59,7 @@ public:
             close_transport(); return timeout;
         }
         input.version = version; input.sequence = next_sequence_++;
-        const bool assigns_object = input.action == operation::open || input.action == operation::resolve_start;
+        const bool assigns_object = input.action == operation::open || input.action == operation::open_endpoint || input.action == operation::resolve_start;
         bool sent = false;
         for (;;) {
             const i64 clock = sdk::syscall(sys_clock_monotonic);
@@ -229,7 +229,7 @@ private:
         if (reply.result < 0) {
             const bool n4 = input.action >= operation::configuration && input.action <= operation::resolve_cancel;
             if (reply.result < (n4 ? dns_expired : reset) || reply.result > invalid) return false;
-            if (input.action == operation::open || input.action == operation::status)
+            if (input.action == operation::open || input.action == operation::open_endpoint || input.action == operation::status)
                 return !reply.flags || reply.flags == failed;
             if (input.action == operation::receive && reply.result == buffer_too_small)
                 return reply.flags > input.flags && reply.flags <= payload_bytes;
@@ -249,6 +249,7 @@ private:
                 info.connections <= static_cast<u64>(info.sessions) * info.max_per_session;
         }
         case operation::open:
+        case operation::open_endpoint:
         case operation::status:
             return !reply.result && !reply.length &&
                 (reply.flags == connecting || reply.flags == connected || reply.flags == (connected | eof));
@@ -269,9 +270,11 @@ private:
             if (reply.result || reply.length != sizeof(capability_snapshot) || reply.flags) return false;
             capability_snapshot snapshot{};
             __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
+            const bool addresses = input.flags == capabilities_addresses;
             const bool extended = input.flags == capabilities_extended;
-            return snapshot.revision == (extended ? socket_extension_revision_2 : socket_extension_revision) &&
-                !snapshot.reserved && !(snapshot.flags & ~(extended ? 15u : 3u));
+            return snapshot.revision == (addresses ? socket_extension_revision_3 :
+                extended ? socket_extension_revision_2 : socket_extension_revision) &&
+                !snapshot.reserved && !(snapshot.flags & ~(addresses ? 31u : extended ? 15u : 3u));
         }
         case operation::readiness_bind: {
             if (reply.result || reply.length != sizeof(readiness_binding) || reply.flags) return false;

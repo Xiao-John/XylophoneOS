@@ -5,6 +5,7 @@ extern "C" {
 #include "lwip/dns.h"
 #include "lwip/dhcp.h"
 #include "lwip/etharp.h"
+#include "lwip/ethip6.h"
 #include "lwip/timeouts.h"
 #include "netif/ethernet.h"
 }
@@ -78,7 +79,7 @@ err_t lwip_stack::configure(netif* interface) {
     interface->name[0] = 'x'; interface->name[1] = 'n';
     interface->mtu = 1500; interface->hwaddr_len = 6;
     interface->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_LINK_UP;
-    interface->output = etharp_output; interface->linkoutput = link_output;
+    interface->output = etharp_output; interface->output_ip6 = ethip6_output; interface->linkoutput = link_output;
     return ERR_OK;
 }
 i64 lwip_stack::initialize(const frame_io& callbacks, const u8* mac) {
@@ -98,7 +99,12 @@ i64 lwip_stack::initialize(const frame_io& callbacks, const u8* mac) {
     if (!netif_add(&interface_, &address, &mask, &gateway, this, configure, ethernet_input)) {
         active_stack = nullptr; return resources;
     }
-    netif_set_default(&interface_); netif_set_up(&interface_); active_ = true;
+    netif_set_default(&interface_);
+    netif_create_ip6_linklocal_address(&interface_, 1);
+    ip6_addr_t ipv6{}; __builtin_memcpy(ipv6.addr, static_ipv6, sizeof(static_ipv6));
+    netif_ip6_addr_set(&interface_, 1, &ipv6);
+    netif_ip6_addr_set_state(&interface_, 1, IP6_ADDR_TENTATIVE);
+    netif_set_up(&interface_); active_ = true;
     if (io_.link) {
         const auto link = io_.link(io_.context);
         if (link < 0) { failure_ = io; return failure_; }
@@ -292,6 +298,24 @@ void lwip_stack::on_datagram(void* context, udp_pcb*, pbuf* packet, const ip_add
     pbuf_free(packet);
 }
 i64 lwip_stack::open(u32 slot, protocol transport, u32 address, u16 port, u64 deadline) {
+    ip_addr_t remote;
+    IP_ADDR4(&remote, (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255, address & 255);
+    return open_address(slot, transport, remote, port, deadline);
+}
+i64 lwip_stack::open_endpoint(u32 slot, protocol transport, const endpoint& peer, u64 deadline) {
+    ip_addr_t remote{};
+    if (peer.family == address_family::ipv4) {
+        for (u32 i = 4; i < 16; ++i) if (peer.address[i]) return invalid;
+        IP_ADDR4(&remote, peer.address[0], peer.address[1], peer.address[2], peer.address[3]);
+    } else if (peer.family == address_family::ipv6) {
+        // DAD completion is required before application traffic is admitted.
+        if (!ip6_addr_isvalid(netif_ip6_addr_state(&interface_, 1))) return would_block;
+        IP_SET_TYPE_VAL(remote, IPADDR_TYPE_V6);
+        __builtin_memcpy(ip_2_ip6(&remote)->addr, peer.address, sizeof(peer.address));
+    } else return unsupported;
+    return open_address(slot, transport, remote, peer.port, deadline);
+}
+i64 lwip_stack::open_address(u32 slot, protocol transport, const ip_addr_t& remote, u16 port, u64 deadline) {
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     if (advance_dhcp()) return failure_;
     if (!gate_open_) return closed;
@@ -300,16 +324,14 @@ i64 lwip_stack::open(u32 slot, protocol transport, u32 address, u16 port, u64 de
     auto& item = connections_[slot];
     if (item.tcp || item.udp) return resources;
     item = {}; item.deadline = deadline;
-    ip_addr_t remote;
-    IP_ADDR4(&remote, (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255, address & 255);
     if (transport == protocol::tcp) {
-        item.tcp = tcp_new_ip_type(IPADDR_TYPE_V4);
+        item.tcp = tcp_new_ip_type(IP_GET_TYPE(&remote));
         if (!item.tcp) return resources;
         tcp_arg(item.tcp, &item); tcp_err(item.tcp, on_error); tcp_recv(item.tcp, on_receive);
         const err_t result = tcp_connect(item.tcp, &remote, port, on_connected);
         if (result != ERR_OK) { (void)close(slot, true); return map_error(result); }
     } else if (transport == protocol::udp) {
-        item.udp = udp_new_ip_type(IPADDR_TYPE_V4);
+        item.udp = udp_new_ip_type(IP_GET_TYPE(&remote));
         if (!item.udp) return resources;
         const err_t result = udp_connect(item.udp, &remote, port);
         if (result != ERR_OK) { (void)close(slot, true); return map_error(result); }
@@ -493,6 +515,8 @@ stack_api lwip_stack::api() {
         nullptr
 #endif
         , [](void* self, u32 slot) { return static_cast<lwip_stack*>(self)->shutdown_read(slot); }
+        , [](void* self, u32 slot, protocol transport, const endpoint& peer, u64 deadline) {
+            return static_cast<lwip_stack*>(self)->open_endpoint(slot, transport, peer, deadline); }
     };
 }
 

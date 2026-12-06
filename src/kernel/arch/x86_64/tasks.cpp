@@ -14,6 +14,7 @@
 #include "../../core/vm_pin.hpp"
 #include "../../core/user_copyout.hpp"
 #include "../../core/cpu_accounting.hpp"
+#include "../../core/scheduler_core.hpp"
 #include "cpu_time.hpp"
 #include "../../core/vm_continuation.hpp"
 #include <xos/block.hpp>
@@ -409,8 +410,12 @@ u64 ipc_v1_next_wait_order = 1;
 u64 ipc_v1_next_map_id = 1;
 u64 next_pager_binding = 1;
 constinit device_grants::store device_store;
-thread_record* current_thread;
-cpu_accounting cpu_usage;
+// The BSP owns these fields. Keep legacy call sites bound to that one core
+// until the architecture supplies a validated AP/current-CPU adapter.
+constexpr u32 scheduler_wake_capacity = 32;
+constinit scheduler::core_state<thread_record, process_record, scheduler_wake_capacity> boot_core{0};
+thread_record*& current_thread = boot_core.current_thread;
+cpu_accounting& cpu_usage = boot_core.accounting;
 u64 next_vm_continuation_generation = 1;
 [[maybe_unused]] bool begin_vm_continuation(process_record& owner, thread_record& thread,
                                              void* context, vm_step_function step) {
@@ -427,8 +432,8 @@ thread_record& main_thread(process_record* process) {
 }
 
 u32 task_total;
-u32 cursor;
-process_record* current;
+u32& cursor = boot_core.cursor;
+process_record*& current = boot_core.current_process;
 u64 next_pid = 1;
 endpoint_record endpoints[max_endpoints];
 u64 next_endpoint_handle = 1;
@@ -450,6 +455,14 @@ u64 pio_speaker_delegated_controller;
 u64 irq_owner, irq_token, irq_next_token = 1, irq_sequence;
 bool irq_pending, irq_quarantined;
 void ready_with(thread_record& thread, i64 result);
+void drain_scheduler_wakes();
+void arm_thread_wait(thread_record& thread) {
+    if (!thread.scheduler_wait.arm()) {
+        format::text("[sched] wait generation exhausted\r\n");
+        halt();
+    }
+    thread.state = thread_state::blocked;
+}
 void ipc_v1_revoke_process(u64 pid);
 void ipc_v1_wake_call(u32 slot, i64 result);
 void device_revoke_process(u64 pid);
@@ -2096,7 +2109,8 @@ thread_record* pick_ready() {
         auto* selected = threads.get(index);
         if (!selected) continue;
         thread_record& thread = *selected;
-        if (thread.process == nullptr || thread.process->state == task_state::building ||
+        if (thread.scheduler_wait.owner_cpu != boot_core.cpu_id ||
+            thread.process == nullptr || thread.process->state == task_state::building ||
             thread.process->state == task_state::dead) { continue; }
         if (thread.process->continuation.active() &&
             thread.tid != thread.process->continuation.owner_tid) { continue; }
@@ -2114,8 +2128,11 @@ void set_thread_pointer(u64 pointer) {
 }
 
 void switch_to(thread_record* thread) {
-    current_thread = thread;
-    current = thread->process;
+    if (thread->scheduler_wait.owner_cpu != boot_core.cpu_id ||
+        !boot_core.select(thread, thread->process, thread->tid)) {
+        format::text("[sched] invalid core ownership\r\n");
+        halt();
+    }
     current->state = task_state::running;
     thread->state = thread_state::running;
     if (current->pc_speaker_io && !current->pc_speaker_lease_started) {
@@ -2150,6 +2167,7 @@ void reap_threads();
 void expire_waiters();
 void expire_process_cleanup();
 interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nullptr) {
+    drain_scheduler_wakes();
     if (current_thread != nullptr) { commit_user_output(); }
     if (cpu_usage.valid) { cpu_usage.stop(execution_counter()); }
     domain_expire();
@@ -2168,6 +2186,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
             thread_record* candidate = preferred;
             preferred = nullptr;
             if (candidate != current_thread && candidate->state == thread_state::ready &&
+                candidate->scheduler_wait.owner_cpu == boot_core.cpu_id &&
                 candidate->process != nullptr && candidate->process->state != task_state::dead &&
                 candidate->process->state != task_state::building &&
                 (!candidate->process->continuation.active() ||
@@ -2179,7 +2198,9 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
         }
         if (next == nullptr) { next = pick_ready(); }
         while (next == nullptr) {
-            arch::wait_for_interrupt(); domain_expire(); expire_process_cleanup(); expire_waiters(); next = pick_ready();
+            boot_core.idle = true;
+            arch::wait_for_interrupt();
+            drain_scheduler_wakes(); domain_expire(); expire_process_cleanup(); expire_waiters(); next = pick_ready();
         }
         interrupt_frame* next_frame = next->state == thread_state::fresh
             ? make_initial_frame(next) : reinterpret_cast<interrupt_frame*>(next->kernel_rsp);
@@ -2689,7 +2710,7 @@ void release_thread_range(thread_record& thread, u64 begin, u64 end) {
     }
 }
 
-void ready_with(thread_record& thread, i64 result) {
+void deliver_scheduler_wake(thread_record& thread, i64 result) {
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
     saved->rax = static_cast<u64>(result);
     thread.user_pin.clear();
@@ -2703,6 +2724,34 @@ void ready_with(thread_record& thread, i64 result) {
     thread.wait_target = 0;
     thread.wait_channel_count = 0;
     thread.state = thread_state::ready;
+}
+
+void drain_scheduler_wakes() {
+    // Bounded even when future remote producers keep publishing. No queue lock
+    // is held during pin release or any source-specific completion handling.
+    for (u32 count = 0; count < scheduler_wake_capacity; ++count) {
+        scheduler::wake_record wake{};
+        if (boot_core.wakes.pop(boot_core.cpu_id, wake) != scheduler::queue_result::success) return;
+        auto* thread = scheduler::thread_at(threads, wake.slot);
+        if (!thread || thread->state != thread_state::blocked ||
+            !scheduler::matches_wait(*thread, wake, boot_core.cpu_id)) continue;
+        deliver_scheduler_wake(*thread, wake.result);
+    }
+}
+
+void ready_with(thread_record& thread, i64 result) {
+    if (thread.state != thread_state::blocked) return;
+    const scheduler::wake_record wake{slot_index(threads, &thread),
+        thread.scheduler_wait.owner_cpu, thread.tid, thread.scheduler_wait.generation, result};
+    // Current source callbacks run on the BSP under its syscall/interrupt gate.
+    // Drain synchronously so direct IPC handoff and immediate ready scans keep
+    // their existing behavior. An AP adapter must propagate full/contended and
+    // send an IPI after successful publication; it cannot use this local path.
+    if (boot_core.wakes.push(wake) != scheduler::queue_result::success) {
+        format::text("[sched] local wake publication failed\r\n");
+        halt();
+    }
+    drain_scheduler_wakes();
 }
 
 void reap_threads() {
@@ -3036,7 +3085,7 @@ void* thread_syscall(interrupt_frame* frame) {
             else if (peer.state != thread_state::free && peer.state != thread_state::dead) { stopped = false; }
         }
         if (stopped) { current_thread->leaving = false; result = 1; break; }
-        current_thread->state = thread_state::blocked;
+        arm_thread_wait(*current_thread);
         current_thread->wait_kind = thread_wait_kind::exit_barrier;
         frame->rax = 1; return schedule(frame);
     }
@@ -3133,7 +3182,7 @@ void* thread_syscall(interrupt_frame* frame) {
         current_thread->wait_target = first; current_thread->wait_buffer = second;
         current_thread->wait_kind = thread_wait_kind::join;
         current_thread->deadline_ns = until;
-        current_thread->state = thread_state::blocked;
+        arm_thread_wait(*current_thread);
         frame->rax = 0; return schedule(frame);
     }
     case sys_thread_detach: {
@@ -3148,7 +3197,7 @@ void* thread_syscall(interrupt_frame* frame) {
     case sys_sleep_until:
         if (thread_deadline_reached(clock::monotonic_ns(), first)) { result = 0; break; }
         current_thread->deadline_ns = first; current_thread->wait_kind = thread_wait_kind::sleep;
-        current_thread->state = thread_state::blocked; frame->rax = 0; return schedule(frame);
+        arm_thread_wait(*current_thread); frame->rax = 0; return schedule(frame);
     case sys_wait_word: {
         thread_wait_request request{};
         result = read_thread_request(first, request); if (result != 0) { break; }
@@ -3164,7 +3213,7 @@ void* thread_syscall(interrupt_frame* frame) {
         current_thread->wait_target = request.address;
         current_thread->deadline_ns = request.deadline_ns;
         current_thread->wait_kind = thread_wait_kind::word;
-        current_thread->state = thread_state::blocked; frame->rax = 0; return schedule(frame);
+        arm_thread_wait(*current_thread); frame->rax = 0; return schedule(frame);
     }
     case sys_wake_word: {
         if (first % 4 != 0) { result = thread_error_address; break; }
@@ -4462,7 +4511,7 @@ bool queue_pager_fault(u64 fault_address, bool write) {
     current_thread->wait_kind = thread_wait_kind::file_fault;
     current_thread->wait_target = fault_address;
     current_thread->deadline_ns = message.deadline_ns;
-    current_thread->state = thread_state::blocked;
+    arm_thread_wait(*current_thread);
     ipc_v1_try_deliver_queued(endpoint_slot);
     if (call.state == ipc_v1_call_state::queued) ipc_v1_notify_wait_sets();
     return true;
@@ -5351,7 +5400,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 current_thread->wait_order = ipc_v1_next_wait_order++;
                 current_thread->deadline_ns = request.deadline_ns;
                 current_thread->wait_kind = thread_wait_kind::ipc_v1_wait_set;
-                current_thread->state = thread_state::blocked;
+                arm_thread_wait(*current_thread);
                 frame->rax = 0; return schedule(frame);
             }
         }
@@ -5425,7 +5474,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 current_thread->wait_order = ipc_v1_next_wait_order++;
                 current_thread->deadline_ns = request.deadline_ns;
                 current_thread->wait_kind = thread_wait_kind::ipc_v1_notification;
-                current_thread->state = thread_state::blocked;
+                arm_thread_wait(*current_thread);
                 frame->rax = 0; return schedule(frame);
             }
         }
@@ -5519,7 +5568,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                         frame->rax = static_cast<u64>(result); return frame;
                     }
                     current_thread->wait_kind = thread_wait_kind::ipc_v1_call;
-                    current_thread->state = thread_state::blocked;
+                    arm_thread_wait(*current_thread);
                     frame->rax = 0; return schedule(frame, direct_receiver);
                 }
             }
@@ -5583,7 +5632,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 current_thread->ipc_v1_call_slot = handle->endpoint_slot;
                 current_thread->wait_target = request.handle; current_thread->wait_order = ipc_v1_next_wait_order++;
                 current_thread->deadline_ns = request.deadline_ns; current_thread->wait_kind = thread_wait_kind::ipc_v1_receive;
-                current_thread->state = thread_state::blocked;
+                arm_thread_wait(*current_thread);
                 ipc_v1_try_deliver_queued(handle->endpoint_slot);
                 frame->rax = 0; return schedule(frame);
             }
@@ -5720,7 +5769,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             current_thread->wait_order = ipc_v1_next_wait_order++;
             current_thread->deadline_ns = request.deadline_ns;
             current_thread->wait_kind = thread_wait_kind::ipc_v1_receive;
-            current_thread->state = thread_state::blocked;
+            arm_thread_wait(*current_thread);
             ipc_v1_try_deliver_queued(receive_handle->endpoint_slot);
             frame->rax = 0; return schedule(frame);
         }
@@ -5822,7 +5871,7 @@ void* process_syscall(interrupt_frame* frame) {
                 current_thread->wait_kind = thread_wait_kind::irq_event;
                 current_thread->wait_target = irq_token;
                 current_thread->deadline_ns = third;
-                current_thread->state = thread_state::blocked;
+                arm_thread_wait(*current_thread);
                 frame->rax = 0; return schedule(frame);
             }
             if (action == irq_event_action::ack) {
@@ -6106,7 +6155,7 @@ void* process_syscall(interrupt_frame* frame) {
             current_thread->wait_channel_count = request.count;
             current_thread->wait_kind = thread_wait_kind::channel_many;
             current_thread->deadline_ns = third;
-            current_thread->state = thread_state::blocked;
+            arm_thread_wait(*current_thread);
             frame->rax = 0; return schedule(frame);
         } else if (action == channel_action::wait) {
             endpoint_record* endpoint = endpoint_for(second);
@@ -6121,7 +6170,7 @@ void* process_syscall(interrupt_frame* frame) {
             current_thread->wait_kind = sender ? thread_wait_kind::channel_write : thread_wait_kind::channel_read;
             current_thread->wait_target = endpoint->handle;
             current_thread->deadline_ns = third;
-            current_thread->state = thread_state::blocked;
+            arm_thread_wait(*current_thread);
             frame->rax = 0; return schedule(frame);
         }
         break;
@@ -6775,7 +6824,7 @@ void* process_syscall(interrupt_frame* frame) {
         current_thread->wait_kind = writable ? thread_wait_kind::pipe_write : thread_wait_kind::pipe_read;
         current_thread->wait_target = pipe_index;
         current_thread->deadline_ns = third == 0 ? thread_deadline_infinite : third;
-        current_thread->state = thread_state::blocked;
+        arm_thread_wait(*current_thread);
         frame->rax = 0;
         return schedule(frame);
     }
@@ -7061,7 +7110,7 @@ void* process_syscall(interrupt_frame* frame) {
             commit_user_output();
             current_thread->wait_target = any ? 0 : first; current_thread->wait_buffer = second;
             current_thread->wait_kind = thread_wait_kind::process;
-            current_thread->state = thread_state::blocked; frame->rax = 0;
+            arm_thread_wait(*current_thread); frame->rax = 0;
             if (process_trace_enabled) {
                 format::text("[process] event=wait_blocked parent="); format::decimal(current->pid);
                 format::text(" child="); format::decimal(first); format::text("\r\n");
@@ -7209,7 +7258,7 @@ void* process_syscall(interrupt_frame* frame) {
         current_thread->wait_kind = receiving ? thread_wait_kind::ipc_receive : thread_wait_kind::ipc_send;
         current_thread->wait_target = endpoint->handle;
         current_thread->deadline_ns = third;
-        current_thread->state = thread_state::blocked;
+        arm_thread_wait(*current_thread);
         frame->rax = 0;
         return schedule(frame);
     }
@@ -7310,7 +7359,7 @@ void* process_syscall(interrupt_frame* frame) {
             if (pending) { result = 0; break; }
             current_thread->wait_kind = thread_wait_kind::ipc_accept;
             current_thread->wait_target = current->pid;
-            current_thread->state = thread_state::blocked;
+            arm_thread_wait(*current_thread);
             frame->rax = 0;
             return schedule(frame);
         }

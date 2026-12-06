@@ -50,8 +50,8 @@ def create(image, fat_mib, blocks, volume_uuid, build_output=None):
     prefix_bytes = fat_mib * 1024 * 1024
     if fat_mib not in (0, 16) and not 512 <= fat_mib <= 2048:
         raise ValueError('FAT prefix must be 0, 16, or 512..2048 MiB')
-    if blocks < 66 or blocks > ((1 << 63) - 1 - prefix_bytes) // 4096:
-        raise ValueError('application region must have at least 66 blocks and fit signed 64-bit file offsets')
+    if blocks < 67 or blocks > ((1 << 63) - 1 - prefix_bytes) // 4096:
+        raise ValueError('application region must have at least 67 blocks and fit signed 64-bit file offsets')
     parsed_uuid = uuid.UUID(hex=volume_uuid)
     if not parsed_uuid.int:
         raise ValueError('volume UUID must be nonzero')
@@ -98,7 +98,7 @@ def main():
     parser.add_argument('image', type=Path)
     parser.add_argument('--fat-mib', type=int, default=512,
                         help='FAT exchange prefix; 0 selects a whole-device application volume')
-    parser.add_argument('--application-blocks', type=int, default=16384, help='region size in 4096-byte blocks')
+    parser.add_argument('--application-blocks', type=int, default=16384, help='region size in 4096-byte blocks (minimum 67)')
     parser.add_argument('--uuid', default=None, help='persistent nonzero volume UUID; generated if omitted')
     parser.add_argument('--output', type=Path, help='temporary host compilation directory')
     args = parser.parse_args()

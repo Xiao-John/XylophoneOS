@@ -306,9 +306,16 @@ Files 的设备。报告绑定 system source/artifact、fixture、镜像与 payl
 
 ### Files 管理恢复入口
 
-Files op44 在认证 bootstrap 双端点和明确失效标志通过后，拒绝健康挂载卷；对故障卷
-先撤下挂载并注销旧 FatFs，不调用旧 FIL 的 close/sync，撤销全会话句柄／cwd、对象、
-描述、替换缓存和维护写入者，再 quiesce、fresh reopen、挂载并跑真实日志／孤儿恢复。
+Files op44 在认证 bootstrap 双端点和明确失效标志通过后，若驱动未失败且任一已配置
+消费者健康则返回 busy。检查同时覆盖 FAT 和应用卷，应用卷整盘 profile 不会因为
+FAT 未挂载而被强制丢弃。对故障卷先 suspend 应用卷，撤销其全部会话授权与打开描述，
+再撤下 FAT 挂载，不调用旧 FIL 的 close/sync，撤销全会话句柄／cwd、对象、描述、
+替换缓存和维护写入者，之后才 quiesce、fresh reopen。
+
+重新认领后按封存布局恢复实际消费者：FAT 前缀仍要求 512 字节逻辑块，并执行真实
+日志／孤儿恢复；start=0 的应用卷整盘 profile 跳过 FAT，可直接使用 4096 字节后端。
+应用卷从持久根重新校验并恢复。全部已配置消费者恢复成功才返回 ok；任一恢复失败
+均使两侧离线，并无 flush 地关闭新认领，不能留下可被普通请求重新使用的健康后端。
 计数器高水位保持，旧句柄不能因复用而复活。失效后的失败保持离线，不能把旧写入
 自动重放或宣告回滚。4Kn 不进入固定512 FatFs；ATA 和 private-slot 独立租约 profile
 暂不支持该管理入口，副作用前拒绝。SDK 与监督 files-recover 调用同一生产入口。

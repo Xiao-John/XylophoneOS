@@ -8,7 +8,7 @@ namespace xos::user::application_files {
 namespace {
 constexpr u64 first_block = XOS_APPLICATION_VOLUME_START;
 constexpr u64 block_count = XOS_APPLICATION_VOLUME_BLOCKS;
-static_assert(block_count >= 66 && first_block <= ~u64{0} / 8 &&
+static_assert(block_count >= 67 && first_block <= ~u64{0} / 8 &&
               block_count <= ~u64{0} / 8 - first_block);
 bool region_ready;
 bool open_region() {
@@ -47,11 +47,16 @@ bool zero(const void* data, u32 size) {
 }
 }
 bool native_ready() { return region_ready && files.mounted(); }
-void native_start() {
-    region_ready = open_region();
-    if (region_ready) (void)files.mount();
-}
 void native_suspend() { region_ready = false; files.invalidate(); }
+storage::status native_recover() {
+    native_suspend();
+    region_ready = open_region();
+    if (!region_ready) return storage::status::io_error;
+    const auto result = files.mount();
+    if (result != storage::status::ok) native_suspend();
+    return result;
+}
+void native_start() { (void)native_recover(); }
 void native_disconnect(u64 pid) { files.disconnect(pid); }
 void native_request(actor source, const file::request& in, file::response& out) {
     out = {};
@@ -63,8 +68,15 @@ void native_request(actor source, const file::request& in, file::response& out) 
         return;
     }
     __builtin_memcpy(&incoming, in.data, sizeof(incoming));
-    if (incoming.operation == static_cast<u16>(wire::action::mount) && source.bootstrap)
+    // Invalid or already-admitted mount requests must not touch the device.
+    // The service still checks authority and refuses a healthy retained mount.
+    if (source.bootstrap && !region_ready && incoming.version == wire::version &&
+        incoming.size == sizeof(incoming) &&
+        incoming.operation == static_cast<u16>(wire::action::mount) &&
+        zero(&incoming.flags, sizeof(incoming) - __builtin_offsetof(wire::request, flags))) {
         region_ready = open_region();
+        if (!region_ready) files.invalidate();
+    }
     files.dispatch(source, incoming, outgoing);
     out.length = sizeof(outgoing);
     __builtin_memcpy(out.data, &outgoing, sizeof(outgoing));

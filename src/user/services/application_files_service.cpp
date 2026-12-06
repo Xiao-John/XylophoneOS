@@ -115,7 +115,12 @@ void service::dispatch(actor source, const wire::request& in, wire::response& ou
         if (source.bootstrap) owner.authority = wire::authority_all;
         result = operation(source, owner, in, out);
     }
-    if (ready_ && !volume_.current()) ready_ = false;
+    // The file store may reject a corrupt data page while the volume root is
+    // still valid. Consumer health must include the operation's actual result,
+    // so old retained descriptions cannot keep a failed mount permanently busy.
+    if (ready_ && (!volume_.current() || result == wire::result::corrupt ||
+        result == wire::result::io || result == wire::result::not_committed ||
+        result == wire::result::outcome_unknown || result == wire::result::recovery_required)) ready_ = false;
     if (result == wire::result::ok && ready_) {
         __builtin_memcpy(out.identity.uuid, volume_.current()->volume_uuid, sizeof(out.identity.uuid));
         out.identity.mount_generation = mount_generation_;

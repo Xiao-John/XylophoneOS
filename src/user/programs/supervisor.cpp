@@ -1245,7 +1245,8 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
-        !equal(argv[0], "files-resources") && !equal(argv[0], "app-files") &&
+        !equal(argv[0], "files-resources") && !equal(argv[0], "files-recover") &&
+        !equal(argv[0], "app-files") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;

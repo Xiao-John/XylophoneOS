@@ -108,7 +108,7 @@ def main():
     parser.add_argument("--application-volume-start", type=int, default=0,
                         help="sealed application region start in 4096-byte blocks; 0 selects the whole device")
     parser.add_argument("--application-volume-blocks", type=int, default=0,
-                        help="enable an existing application volume of this many 4096-byte blocks (minimum 66)")
+                        help="enable an existing application volume of this many 4096-byte blocks (minimum 67)")
     parser.add_argument("--capacity-probe", action="store_true",
                         help="link a verified kernel section and a >128 KiB boot module for capacity gates")
     parser.add_argument("--capacity-probe-mib", type=int, default=5,
@@ -190,7 +190,7 @@ def main():
     }
     if (args.application_volume_start < 0 or args.application_volume_blocks < 0 or
             args.application_volume_start + args.application_volume_blocks > (2**64 - 1) // 8 or
-            (args.application_volume_blocks and args.application_volume_blocks < 66) or
+            (args.application_volume_blocks and args.application_volume_blocks < 67) or
             (args.application_volume_start and not args.application_volume_blocks)):
         parser.error("invalid application-volume extent")
     storage_configuration["application_volume"] = {

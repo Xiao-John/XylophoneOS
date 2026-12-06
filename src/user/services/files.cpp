@@ -1623,13 +1623,37 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
     if (stopped) { reply(out, in, status::io); return; }
     user::block_backend::geometry fresh{};
     if (user::block_backend::reopen(fresh)) { reply(out, in, status::io); return; }
-    if (fresh.logical_block_bytes != 512) { reply(out, in, status::not_supported); return; }
-    if (f_mount(&fs, "", 1) != FR_OK) { reply(out, in, status::io); return; }
+    const auto failed_recovery = [&](status result) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        user::application_files::native_suspend();
+#endif
+        mounted = false;
+        recovery_failed = true;
+        (void)f_mount(nullptr, "", 0);
+        fs = {};
+        // Close the fresh admission without flushing uncertain consumer state.
+        // An unproved close remains quarantined by the backend; no auto-reopen.
+        (void)user::block_backend::quiesce();
+        reply(out, in, result);
+    };
+#if !XOS_APPLICATION_VOLUME_BLOCKS || XOS_APPLICATION_VOLUME_START
+    // A FAT prefix is an explicit 512-byte consumer. Whole-device application
+    // volumes skip FatFs and retain the native backend's supported geometry.
+    if (fresh.logical_block_bytes != 512) { failed_recovery(status::not_supported); return; }
+    if (f_mount(&fs, "", 1) != FR_OK) { failed_recovery(status::io); return; }
     mounted = true;
     recovery_failed = false;
     recover();
     if (!recovery_failed) recover_orphans();
-    reply(out, in, recovery_failed ? status::io : status::ok);
+    if (recovery_failed) { failed_recovery(status::io); return; }
+#endif
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    if (user::application_files::native_recover() != user::application_files::storage::status::ok) {
+        failed_recovery(status::io); return;
+    }
+#endif
+    recovery_failed = false;
+    reply(out, in, status::ok);
 #endif
 }
 

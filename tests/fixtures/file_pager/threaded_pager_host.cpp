@@ -12,6 +12,7 @@
 #include "core/anonymous_reservations.hpp"
 #include "core/cpu_accounting.hpp"
 #include "core/execution_domain.hpp"
+#include "core/local_vm_update.hpp"
 #include "core/scheduler_core.hpp"
 #include "core/object_table.hpp"
 #include "core/thread_lifecycle.hpp"
@@ -19,14 +20,16 @@
 #include "core/vm_continuation.hpp"
 #include "core/vm_pin.hpp"
 #include "arch/x86_64/frame.hpp"
+#include "arch/x86_64/smp.hpp"
 
 namespace xos {
 namespace {
 struct leaf { u64 physical; bool cow; };
 std::map<u64, u32> page_refs;
 std::map<std::pair<u64, u64>, leaf> leaves;
-u32 allocated, retained;
-bool fail_allocation, fail_tables;
+u32 allocated, retained, vm_update_attempts, live_vm_updates;
+u32 test_cpu, reschedule_count[arch::cpu_capacity];
+bool fail_allocation, fail_tables, fail_vm_update;
 u64 test_now = 100;
 }
 namespace clock { u64 monotonic_ns() { return test_now; } }
@@ -57,6 +60,17 @@ memory_result release_user_page(u64 physical) {
 }
 u32 user_page_references(u64 physical) { return page_refs.contains(physical) ? page_refs[physical] : 0; }
 memory_stats memory_status() { memory_stats sample{}; sample.free_pages = 1024; return sample; }
+memory_result begin_local_vm_update(u64 space, local_vm_update& update) {
+    ++vm_update_attempts;
+    assert(!update.root && !live_vm_updates);
+    if (fail_vm_update) return memory_result::out_of_memory;
+    update = {space, 1, 1, test_cpu}; ++live_vm_updates;
+    return memory_result::none;
+}
+bool end_local_vm_update(local_vm_update& update) {
+    if (update.root) { assert(live_vm_updates == 1 && update.cpu == test_cpu); --live_vm_updates; }
+    update = {}; return true;
+}
 bool vm_empty_user_leaf_in(u64 space, u64 address, bool) { return !leaves.contains({space, address}); }
 memory_result vm_prepare_page_in(u64, u64, u32*) { return fail_tables ? memory_result::out_of_memory : memory_result::none; }
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection) {
@@ -71,20 +85,19 @@ memory_result query_page_in(u64 space, u64 address, u64* physical, page_permissi
 }
 
 namespace xos::arch {
+[[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return test_cpu; }
+bool request_reschedule(u32 cpu) { assert(cpu < cpu_capacity); ++reschedule_count[cpu]; return true; }
 memory_result cow1_install_shared_page(u64 space, u64 address, u64 physical) {
     assert(!leaves.contains({space, address})); leaves[{space, address}] = {physical, true}; return memory_result::none;
 }
 namespace {
 #include "pager_records.inc"
 object_table<anonymous_vm::reservations, process_capacity> vm1_probe_regions;
-constexpr u32 scheduler_wake_capacity = 32;
-scheduler::core_state<thread_record, process_record, scheduler_wake_capacity> boot_core{0};
-process_record*& current = boot_core.current_process;
-thread_record*& current_thread = boot_core.current_thread;
+u64 wake_backpressure;
 u64 next_tid = 100;
 u8 fpu_template[512]{};
-bool fail_thread_pages;
-[[noreturn]] void halt() { std::abort(); }
+bool fail_thread_pages, fail_thread_release;
 bool user_range_ok(u64 address, u64, bool) { return address > 4096; }
 void commit_user_output() {}
 void copy_from_user(void* destination, u64 address, u64 length) { std::memcpy(destination, reinterpret_cast<const void*>(address), length); }
@@ -101,8 +114,11 @@ thread_record* free_thread(process_record*) {
 }
 bool reserve_thread_areas(thread_record&) { return true; }
 void release_thread_areas(thread_record&) {}
-void release_thread_range(thread_record&, u64, u64) {}
-bool add_user_page(process_record*, u64, const void*, u64, u64, page_permissions, vma::kind, u64) { return !fail_thread_pages; }
+bool release_thread_range(thread_record&, u64, u64) { assert(live_vm_updates == 1); return !fail_thread_release; }
+bool pinned_range(process_record*, u64, u64) { return false; }
+bool add_user_page(process_record*, u64, const void*, u64, u64, page_permissions, vma::kind, u64) {
+    assert(live_vm_updates == 1); return !fail_thread_pages;
+}
 
 #include "pager_implementation.inc"
 
@@ -113,11 +129,19 @@ constexpr i64 closed = static_cast<i64>(ipc_v1_error::closed);
 interrupt_frame frames[16];
 
 void reset(u32 consumer_threads = 3) {
+    assert(!live_vm_updates);
+    for (auto& core : scheduler_cores) {
+        scheduler::wake_record ignored{};
+        while (core.wakes.pop(core.cpu_id, ignored) == scheduler::queue_result::success) {}
+        core.current_thread = nullptr; core.current_process = nullptr;
+    }
+    test_cpu = vm_update_attempts = 0; wake_backpressure = 0;
+    for (auto& count : reschedule_count) count = 0;
     for (u32 i = 0; i < tasks.capacity; ++i) { tasks.release(i); vm1_probe_regions.release(i); }
     for (u32 i = 0; i < threads.capacity; ++i) threads.release(i);
     for (const auto& page : page_refs) std::free(physical_pointer(page.first));
     page_refs.clear(); leaves.clear(); allocated = retained = 0;
-    fail_allocation = fail_tables = fail_thread_pages = false; test_now = 100;
+    fail_allocation = fail_tables = fail_thread_pages = fail_thread_release = fail_vm_update = false; test_now = 100;
     for (auto& value : ipc_v1_endpoints) value = {};
     for (auto& value : ipc_v1_handles) value = {};
     for (auto& value : ipc_v1_endpoint_handle_index) value = {};
@@ -139,7 +163,7 @@ void reset(u32 consumer_threads = 3) {
         std::memset(&frames[i], static_cast<int>(i + 1), sizeof(frames[i]));
         thread.kernel_rsp = reinterpret_cast<u64>(&frames[i]);
     }
-    current = &tasks[0]; current_thread = &threads[0];
+    active_process() = &tasks[0]; active_thread() = &threads[0];
     u64 source = 0; assert(allocate_user_page(&source) == memory_result::none);
     std::memset(physical_pointer(source), 0x5a, page_size);
     leaves[{tasks[1].cr3, source_address}] = {source, false};
@@ -159,10 +183,11 @@ vm_pager_request offer(u32 slot = 0, u64 address = mapping, bool private_mapping
 }
 
 u32 fault(u32 thread_slot, u64 page) {
-    current = &tasks[0]; current_thread = &threads[thread_slot];
-    current_thread->state = thread_state::running;
+    test_cpu = tasks[0].scheduler_cpu;
+    active_process() = &tasks[0]; active_thread() = &threads[thread_slot];
+    active_thread()->state = thread_state::running;
     assert(queue_pager_fault(mapping + page * page_size + thread_slot, false));
-    return current_thread->ipc_v1_call_slot;
+    return active_thread()->ipc_v1_call_slot;
 }
 u64 deliver(u32 slot) {
     auto& call = ipc_v1_calls[slot]; assert(call.state == ipc_v1_call_state::queued);
@@ -170,7 +195,8 @@ u64 deliver(u32 slot) {
     call.reply_token = ipc_v1_next_reply_token++; return call.reply_token;
 }
 i64 supply(u64 token, pager_reply_kind kind = pager_reply_kind::copy, u64 source = source_address) {
-    current = &tasks[1]; return pager_complete_fault(token, kind, source);
+    test_cpu = tasks[1].scheduler_cpu; active_process() = &tasks[1];
+    return pager_complete_fault(token, kind, source);
 }
 
 void admission() {
@@ -187,7 +213,7 @@ void admission() {
 
     reset(9); const auto too_many = offer();
     assert(map_pager(too_many) == vm_error_resources && !ipc_v1_pager_reservations);
-    assert(ipc_v1_handles[0].used && !ipc_v1_endpoints[0].binding && !process_areas(current).find(mapping).end);
+    assert(ipc_v1_handles[0].used && !ipc_v1_endpoints[0].binding && !process_areas(active_process()).find(mapping).end);
     reset(4); const auto full = offer();
     for (u32 i = 0; i < 29; ++i) ipc_v1_calls[i].state = ipc_v1_call_state::queued;
     assert(map_pager(full) == vm_error_resources && ipc_v1_handles[0].used && next_pager_binding == 1);
@@ -199,7 +225,7 @@ void admission() {
 }
 
 i64 prepare() {
-    current = &tasks[0];
+    test_cpu = tasks[0].scheduler_cpu; active_process() = &tasks[0];
     thread_prepare_request request{{thread_abi_version, sizeof(thread_prepare_request), 0}, thread_stack_min, page_size, 0};
     thread_reservation output{};
     interrupt_frame frame{}; frame.rax = sys_thread_prepare;
@@ -208,33 +234,59 @@ i64 prepare() {
 }
 void thread_reservations() {
     reset(7); assert(map_pager(offer()) == static_cast<i64>(mapping));
+    fail_vm_update = true;
+    assert(prepare() == thread_error_memory && ipc_v1_pager_reservations == 7 && pager_thread_count(tasks[0]) == 7);
+    fail_vm_update = false;
     fail_allocation = true;
     assert(prepare() == thread_error_memory && ipc_v1_pager_reservations == 7 && pager_thread_count(tasks[0]) == 7);
     fail_allocation = false; fail_thread_pages = true;
     assert(prepare() == thread_error_memory && ipc_v1_pager_reservations == 7 && pager_thread_count(tasks[0]) == 7);
     fail_thread_pages = false;
     assert(!prepare() && ipc_v1_pager_reservations == 8 && pager_thread_count(tasks[0]) == 8);
+    const u32 attempts = vm_update_attempts;
     assert(prepare() == process_error_resources && ipc_v1_pager_reservations == 8);
+    assert(vm_update_attempts == attempts); // Pager capacity fails before the VM lease.
     auto& worker = threads[7];
     assert(worker.state == thread_state::reserved && worker.pager_call_reserved);
-    release_page(physical_address(reinterpret_cast<void*>(worker.kernel_stack_top - kernel_stack_bytes)));
-    worker.kernel_stack_top = 0; worker.state = thread_state::dead;
-    pager_release_thread(worker); pager_release_thread(worker);
+    worker.state = thread_state::dead;
+    fail_vm_update = true; reap_threads();
+    assert(worker.kernel_stack_top && !worker.reaped && ipc_v1_pager_reservations == 8);
+    fail_vm_update = false; fail_thread_release = true; reap_threads();
+    assert(worker.kernel_stack_top && !worker.reaped && ipc_v1_pager_reservations == 8);
+    fail_thread_release = false; reap_threads(); reap_threads();
+    assert(!worker.kernel_stack_top && worker.reaped && !live_vm_updates);
     assert(ipc_v1_pager_reservations == 7);
     ipc_v1_close_endpoint(0, closed); assert(!ipc_v1_pager_reservations);
     std::puts("F22_THREADED_HOST prepare_rollback_limit_release=ok");
 }
 
 void same_page() {
-    reset(); assert(map_pager(offer()) == static_cast<i64>(mapping));
+    reset(); active_process() = nullptr; active_thread() = nullptr;
+    tasks[0].scheduler_cpu = 2; tasks[1].scheduler_cpu = 1;
+    for (auto& thread : threads) if (thread.process == &tasks[0]) thread.scheduler_wait.owner_cpu = 2;
+    test_cpu = 2; active_process() = &tasks[0]; active_thread() = &threads[0];
+    assert(map_pager(offer()) == static_cast<i64>(mapping));
     const u32 first = fault(0, 0), sibling = fault(1, 0), different = fault(2, 1);
     const u64 token = deliver(first), late = deliver(sibling), other = deliver(different);
     const auto before = frames[0]; const auto peer_before = frames[1];
+    const auto other_before = frames[2];
+    for (u32 i = 0; i < scheduler_wake_capacity; ++i)
+        assert(scheduler_cores[2].wakes.push({0, 2, ~u64{0}, 1, 0}) == scheduler::queue_result::success);
     assert(!supply(token) && allocated == 1 && tasks[0].user_pages == 1);
+    assert(test_cpu == 1 && threads[0].state == thread_state::blocked && threads[1].state == thread_state::blocked);
+    assert(wake_backpressure == 2 && reschedule_count[2] == 2);
+    assert(threads[0].wake_generation && threads[1].wake_generation);
+    assert(!std::memcmp(&before, &frames[0], sizeof(before)) && !std::memcmp(&peer_before, &frames[1], sizeof(peer_before)));
+    test_cpu = 2; drain_scheduler_wakes();
     assert(threads[0].state == thread_state::ready && threads[1].state == thread_state::ready);
+    assert(!threads[0].wake_generation && !threads[1].wake_generation);
     assert(threads[2].state == thread_state::blocked && ipc_v1_calls[different].state == ipc_v1_call_state::delivered);
     assert(!std::memcmp(&before, &frames[0], sizeof(before)) && !std::memcmp(&peer_before, &frames[1], sizeof(peer_before)));
     assert(supply(late) == stale && !supply(other) && allocated == 2);
+    assert(threads[2].state == thread_state::blocked && threads[2].wake_generation);
+    test_cpu = 2; drain_scheduler_wakes();
+    assert(threads[2].state == thread_state::ready && !threads[2].wake_generation);
+    assert(!std::memcmp(&other_before, &frames[2], sizeof(other_before)));
     assert(process_areas(&tasks[0]).find(mapping).pager_resident == 2);
     std::puts("F22_THREADED_HOST same_page_tokens_frames=ok");
 }

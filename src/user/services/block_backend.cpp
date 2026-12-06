@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "block_backend.hpp"
+#if XOS_BLOCK_NVME_INSTANCE
+#include "../drivers/nvme_block.hpp"
+#else
 #include "../drivers/virtio_block.hpp"
+#endif
 
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE && XOS_BLOCK_NVME_INSTANCE
+#error "Select exactly one sealed userspace block backend"
+#endif
 namespace xos::user::block_backend {
 namespace {
-virtio_block::driver storage;
+#if XOS_BLOCK_NVME_INSTANCE
+namespace selected = nvme_block;
+#else
+namespace selected = virtio_block;
+#endif
+selected::driver storage;
 bool attempted = false;
+bool quiesced = false;
 i64 error(i64 result) {
     if (!result) return 0;
     if (result == device_invalid) return block_error_invalid;
@@ -18,11 +31,12 @@ i64 error(i64 result) {
     return block_error_io;
 }
 }
+block_observation::snapshot observe() { return storage.observe(); }
 i64 query_geometry(geometry& out) {
     out = {};
     if (!attempted) {
         attempted = true;
-        const i64 result = storage.open(virtio_block::native_transport());
+        const i64 result = storage.open(selected::native_transport());
         if (result) return error(result);
     }
     const i64 result = storage.check();
@@ -40,5 +54,19 @@ i64 read(u64 sector, void* data, u32 count) { return error(storage.read(sector, 
 i64 write(u64 sector, const void* data, u32 count) { return error(storage.write(sector, data, count)); }
 i64 sync() { return error(storage.flush()); }
 bool read_only() { return storage.read_only(); }
+i64 quiesce() {
+    attempted = true; // ordinary geometry queries cannot claim a closed disk
+    quiesced = true;
+    return error(storage.close());
+}
+i64 reopen(geometry& out) {
+    out = {};
+    if (!quiesced) return block_error_denied;
+    const i64 result = storage.reopen(selected::native_transport());
+    if (result) return error(result);
+    quiesced = false;
+    out = {storage.sectors(), storage.logical_block_bytes()};
+    return 0;
+}
 }
 #endif

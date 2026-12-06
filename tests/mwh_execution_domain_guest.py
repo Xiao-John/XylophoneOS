@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,12 +31,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--cpus', type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument('--integration', action='store_true',
+                        help='bounded SMP/mainline checks without the 100-cycle or capacity matrix')
     args = parser.parse_args()
     system = args.system.resolve(strict=True)
     out = args.output.absolute()
     out.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'failed', 'cases': [], 'scope': 'single_cpu_single_thread_static_linux_abi',
-              'not_run': ['dynamic_loader', 'wechat', 'signals', 'clone_exec', 'shared_cow_pager', 'smp']}
+    report = {'status': 'failed', 'cases': [], 'cpus': args.cpus,
+              'scope': 'single_thread_static_linux_abi_mainline_integration' if args.integration
+                       else 'single_thread_static_linux_abi',
+              'not_run': ['dynamic_loader', 'wechat', 'signals', 'clone_exec', 'shared_cow_pager']}
+    if args.cpus == 1:
+        report['not_run'].append('smp')
+    if args.integration:
+        report['not_run'] += ['100_cycle_stress', 'binding_capacity', 'copy_quota']
     guest = None
     try:
         identity = system_identity(system)
@@ -77,9 +87,10 @@ def main():
             transfer(disk, 'mkdir', '/bin')
             for name in ['domain_probe', *names]:
                 transfer(disk, 'import', '/bin/' + name, out / (name + '.elf'))
-            guest = Guest(system / 'xos-install.iso', 'runtime', work_disk=disk, log_dir=out)
+            guest = Guest(system / 'xos-install.iso', 'runtime', work_disk=disk, log_dir=out, cpus=args.cpus)
             guest.expect(b'xos64> ', timeout=45)
             command(guest, 'run', b'xsh> ')
+            assert f'[smp] event=runtime online={args.cpus}'.encode() in guest.output
             for pid in range(1, 7):
                 command(guest, 'kill ' + str(pid), b'xsh> ')
             command(guest, 'trace on', b'xsh> ')
@@ -89,6 +100,10 @@ def main():
                      '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/write_exit timeout',
                      '/bin/write_exit broker_exit', '/bin/write_exit broker_exit_building',
                      'capacity', '/bin/write_exit controller_exit', 'stress']
+            if args.integration:
+                cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
+                         '/bin/bad_stack killed', '/bin/write_exit timeout',
+                         '/bin/write_exit broker_exit', '/bin/write_exit controller_exit']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=120 if arguments == 'stress' else 45)
@@ -106,6 +121,13 @@ def main():
             assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply
             assert resources(guest) == baseline
             report['cases'].append({'command': 'exec-file /bin/write_exit', 'status': 'passed_unbound_syscall_refused'})
+            if args.integration and args.cpus > 1:
+                report['syscall_cpus'] = sorted({int(cpu) for cpu in re.findall(
+                    rb'\[domain\] event=trap cpu=(\d+) generation=\d+', guest.output)})
+                report['remote_resumes'] = [list(map(int, item)) for item in re.findall(
+                    rb'\[domain\] event=remote_resume cpu=(\d+) owner=(\d+) generation=(\d+)', guest.output)]
+                assert len(report['syscall_cpus']) >= 2 and any(report['syscall_cpus']), report['syscall_cpus']
+                assert report['remote_resumes'], 'no observed owner-CPU execution-domain resume'
             verify_system_identity(system, identity)
             assert all(sha(root / path) == digest for path, digest in report['sources'].items())
             report['status'] = 'passed_subset'

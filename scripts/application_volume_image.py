@@ -16,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path,
                         help='external directory for temporary host build products')
+    parser.add_argument('--region-start', type=int, help='explicit region start in 4096-byte blocks')
+    parser.add_argument('--region-blocks', type=int, help='explicit region length in 4096-byte blocks')
     commands = parser.add_subparsers(dest='command', required=True)
     create = commands.add_parser('format', help='exclusively create a new sparse image')
     create.add_argument('image')
@@ -41,6 +43,8 @@ def main():
         command.add_argument('image')
         for field in fields:
             command.add_argument(field)
+        command.add_argument('--uid', type=int, help='trusted offline principal UID (requires --gid)')
+        command.add_argument('--gid', type=int, help='trusted offline principal GID (requires --uid)')
         if name == 'file-rename':
             command.add_argument('--replace', action='store_true')
     args = parser.parse_args()
@@ -54,6 +58,18 @@ def main():
         arguments += [getattr(args, field) for field in file_arguments[args.command]]
         if args.command == 'file-rename' and args.replace:
             arguments += ['--replace']
+        if (args.uid is None) != (args.gid is None):
+            parser.error('--uid and --gid must be supplied together')
+        if args.uid is not None:
+            if not 0 <= args.uid <= 0xffffffff or not 0 <= args.gid <= 0xffffffff:
+                parser.error('principal is outside u32 range')
+            arguments += ['--principal', str(args.uid), str(args.gid)]
+    if (args.region_start is None) != (args.region_blocks is None):
+        parser.error('--region-start and --region-blocks must be supplied together')
+    if args.region_blocks is not None:
+        if args.command == 'format' or args.region_start < 0 or args.region_blocks < 3:
+            parser.error('region selection is only for an existing regular image and needs at least three blocks')
+        arguments += ['--region', str(args.region_start), str(args.region_blocks)]
     try:
         if args.output:
             args.output.mkdir(parents=True, exist_ok=True)

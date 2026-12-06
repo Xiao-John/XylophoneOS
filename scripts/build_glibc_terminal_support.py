@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ('src/ports/glibc/terminal_support.cpp', 'src/user/sdk/terminal_client.cpp',
            'src/user/arch/x86_64/syscall.cpp', 'src/user/loader/elf.cpp',
            'src/ports/glibc/wait_support.cpp', 'src/user/sdk/launch_control.cpp',
+           'src/user/sdk/mixed_wait.cpp', 'src/ports/glibc/mixed_wait_fd.cpp',
            'src/ports/glibc/spawn_support.cpp', 'src/user/loader/load.cpp',
            'src/user/sdk/file_client.cpp', 'src/user/sdk/text.cpp', 'src/user/arch/x86_64/tls.cpp',
            'src/user/loader/dynamic/identity.cpp', 'src/user/loader/dynamic/generation.cpp',

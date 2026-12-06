@@ -10,6 +10,7 @@
 #include <xos/process_budget_abi.hpp>
 #include "core/anonymous_reservations.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
 #include "core/device_grants.hpp"
 #include "core/object_table.hpp"
 #include "core/thread_lifecycle.hpp"
@@ -36,6 +37,7 @@ namespace {
 #include "delegation_records.inc"
 object_table<anonymous_vm::reservations, process_capacity> vm1_probe_regions;
 process_record* current;
+process_record*& active_process() { return current; }
 u32 scenarios, notified;
 u64 bad_address;
 bool budget_available = true;
@@ -52,7 +54,12 @@ void ready_with(thread_record& thread, i64 result) {
     thread.state = thread_state::ready; thread.result = static_cast<u64>(result);
 }
 void ipc_v1_notify_wait_sets() { ++notified; }
-void ipc_v1_remove_grant_mapping(u32) { std::abort(); }
+i64 ipc_v1_remove_grant_mappings(u32, u64, u32) {
+    // Mapping behavior is outside this consent fixture; do not silently fake
+    // removal if a future scenario accidentally installs one.
+    for (const auto& mapping : ipc_v1_grant_mappings) assert(!mapping.used);
+    return 0;
+}
 void ipc_v1_unpin(thread_record& thread) { for (auto& pin : thread.ipc_v1_pins) pin.clear(); }
 
 #include "delegation_implementation.inc"
@@ -87,6 +94,7 @@ void reset() {
     for (auto& value : ipc_v1_calls) value = {};
     ipc_v1_next_handle = ipc_v1_next_authorization = 1;
     ipc_v1_next_reply_token = ipc_v1_next_wait_order = ipc_v1_next_map_id = 1;
+    next_pager_binding = 1;
     bad_address = 0; budget_available = true; notified = 0; current = &tasks[0];
 }
 template<class T> i64 invoke(ipc_v1_action action, T& request, u64 flags = 0) {

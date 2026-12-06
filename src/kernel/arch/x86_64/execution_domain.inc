@@ -3,6 +3,7 @@
 namespace domain = execution_domain;
 static u8 domain_buffer[domain::copy_limit];
 static user_copyout domain_output;
+static u32 domain_traced_cpus, domain_traced_wake_pairs;
 
 void domain_finish(process_record* target, process_outcome outcome, i64 code) {
     // An unstarted child has no published wait result, exactly like abort.
@@ -91,11 +92,11 @@ i64 domain_call(interrupt_frame* frame) {
     if (request.action == domain::operation::bind) {
         auto* target = owned_process(request.target_pid);
         auto* broker = owned_process(request.broker_pid);
-        if (!target || !broker || target == broker || broker == current || target == current)
+        if (!target || !broker || target == broker || broker == active_process() || target == active_process())
             return static_cast<i64>(result::denied);
-        if (current->threads_enabled || broker->threads_enabled || target->threads_enabled ||
-            current->threads_prepared || broker->threads_prepared || target->threads_prepared ||
-            current->closing || broker->closing || target->state != task_state::building ||
+        if (active_process()->threads_enabled || broker->threads_enabled || target->threads_enabled ||
+            active_process()->threads_prepared || broker->threads_prepared || target->threads_prepared ||
+            active_process()->closing || broker->closing || target->state != task_state::building ||
             broker->state == task_state::building || broker->state == task_state::dead ||
             target->fork_pending || target->replacement_pending || target->can_create || target->spawn_depth ||
             target->block_access || target->supervisor || target->io_window_length || target->pc_speaker_io || target->pc_speaker_controller ||
@@ -104,7 +105,7 @@ i64 domain_call(interrupt_frame* frame) {
         if (!request.timeout_ns || request.timeout_ns > domain::timeout_limit_ns) return static_cast<i64>(result::shape);
         auto* item = domains.reserve(broker->pid);
         if (!item) return static_cast<i64>(result::resources);
-        item->controller=current->pid; item->controller_generation=current->image_generation;
+        item->controller=active_process()->pid; item->controller_generation=active_process()->image_generation;
         item->broker=broker->pid; item->broker_generation=broker->image_generation;
         item->target=target->pid; item->target_generation=target->image_generation;
         item->tid=main_thread(target).tid; item->timeout_ns=request.timeout_ns;
@@ -112,8 +113,8 @@ i64 domain_call(interrupt_frame* frame) {
     }
     auto* item = domains.find(request.binding);
     if (!item) return static_cast<i64>(result::stale);
-    const bool broker = item->broker == current->pid && item->broker_generation == current->image_generation;
-    const bool controller = item->controller == current->pid && item->controller_generation == current->image_generation;
+    const bool broker = item->broker == active_process()->pid && item->broker_generation == active_process()->image_generation;
+    const bool controller = item->controller == active_process()->pid && item->controller_generation == active_process()->image_generation;
     if (!broker && !(request.action == domain::operation::revoke && controller)) return static_cast<i64>(result::denied);
     auto* target = task_by_pid(item->target);
     if (!target || target->image_generation != item->target_generation) return static_cast<i64>(result::stale);
@@ -162,23 +163,41 @@ i64 domain_call(interrupt_frame* frame) {
         *item={}; domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); return 0;
     }
     if (!domain_return_valid(target,*saved)) { *item={}; domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
-    saved->rax=request.value;
     saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
     item->token=0; item->trapped=false; item->delivered=false; item->copied=0;
-    thread.wait_kind=thread_wait_kind::none; thread.state=thread_state::ready; return 0;
+    // The owner CPU publishes the return value and readiness for this wait
+    // generation, including when a remote broker exhausts its wake inbox.
+    const u32 cpu = current_cpu_id(), owner = thread.scheduler_wait.owner_cpu;
+    const u32 pair = u32{1} << (cpu * cpu_capacity + owner);
+    if (process_trace_enabled && cpu != owner && !(domain_traced_wake_pairs & pair)) {
+        domain_traced_wake_pairs |= pair;
+        format::text("[domain] event=remote_resume cpu="); format::decimal(cpu);
+        format::text(" owner="); format::decimal(owner);
+        format::text(" generation="); format::decimal(thread.scheduler_wait.generation);
+        format::text("\r\n");
+    }
+    ready_with(thread, static_cast<i64>(request.value));
+    return 0;
 }
 void* domain_trap(interrupt_frame* frame) {
-    auto* item = domains.target(current->pid);
-    if (!item || !item->confirmed || item->trapped || !domain_return_valid(current,*frame)) {
-        finish_task(current,process_outcome::killed,-9); return schedule(frame);
+    auto* item = domains.target(active_process()->pid);
+    if (!item || !item->confirmed || item->trapped || !domain_return_valid(active_process(),*frame)) {
+        finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
     item->token=domains.issue_token();
     const u64 now=clock::monotonic_ns();
     if (!item->token || now > ~u64{0}-item->timeout_ns) {
-        finish_task(current,process_outcome::killed,-9); return schedule(frame);
+        finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
     item->deadline_ns=now+item->timeout_ns; item->trapped=true; item->delivered=false; item->copied=0;
-    current_thread->wait_kind=thread_wait_kind::execution_domain;
-    current_thread->state=thread_state::blocked;
+    active_thread()->wait_kind=thread_wait_kind::execution_domain;
+    arm_thread_wait(*active_thread());
+    const u32 cpu = current_cpu_id();
+    if (process_trace_enabled && !(domain_traced_cpus & (u32{1} << cpu))) {
+        domain_traced_cpus |= u32{1} << cpu;
+        format::text("[domain] event=trap cpu="); format::decimal(cpu);
+        format::text(" generation="); format::decimal(active_thread()->scheduler_wait.generation);
+        format::text("\r\n");
+    }
     return schedule(frame);
 }

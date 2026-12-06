@@ -3,6 +3,7 @@
 """Verify one native threaded consumer, real file pin and immutable page supply."""
 import argparse
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -50,7 +51,7 @@ def compile_probe(system, output):
     return binary
 
 
-def run_guest(system, output, binary, report):
+def run_guest(system, output, binary, report, cpus):
     with tempfile.TemporaryDirectory(prefix="xos_threaded_pager_guest_") as temporary:
         folder = Path(temporary)
         disk = folder / "work.img"
@@ -62,9 +63,13 @@ def run_guest(system, output, binary, report):
         transfer(disk, "import", "/source.bin", source)
         report["inputs"]["source_sha256"] = sha(source)
         guest = Guest(system / "xos-install.iso", "f22_threaded_pager", work_disk=disk,
-                      iso=True, log_dir=output, qmp_enabled=False)
+                      iso=True, log_dir=output, qmp_enabled=False, cpus=cpus)
         try:
             boot_guest(guest)
+            online = re.search(rb"\[smp\] event=runtime online=(\d+)", guest.output)
+            require(online is not None, "runtime online CPU count missing")
+            report["online_cpus"] = int(online.group(1))
+            require(report["online_cpus"] == cpus, "requested CPUs did not come online")
             command(guest, "audio stop", b"audio: service stopped")
             before = sample(guest)
             start = len(guest.output)
@@ -90,11 +95,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
     args = parser.parse_args()
     system, output = args.system.resolve(), args.output.resolve()
     require(output != system and not system.is_relative_to(output), "output overlaps built system")
     output.mkdir(parents=True, exist_ok=False)
-    report = {"status": "failed", "qualification": "BSP native mechanism, no libc/threaded-provider/fork qualification"}
+    profile = "BSP" if args.cpus == 1 else "SMP"
+    report = {"status": "failed", "requested_cpus": args.cpus,
+              "qualification": profile + " native mechanism, no libc/threaded-provider/fork qualification",
+              "per_fault_cpu_observed": False}
     try:
         manifest = bind_system(system)
         require(not manifest.get("vm1_probe") and not manifest.get("cow1_probe"), "ordinary kernel required")
@@ -103,7 +112,7 @@ def main():
                             "sdk_manifest_sha256": sha(system / "sdk/manifest.json"), "sources": source_ids}
         binary = compile_probe(system, output)
         report["inputs"]["fixture_sha256"] = sha(binary)
-        run_guest(system, output, binary, report)
+        run_guest(system, output, binary, report, args.cpus)
         require(bind_system(system) == manifest and all(sha(ROOT / name) == digest for name, digest in source_ids.items()),
                 "input identity changed")
         report["status"] = "passed"

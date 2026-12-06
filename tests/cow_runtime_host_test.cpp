@@ -2,19 +2,30 @@
 #include <xos/memory.hpp>
 #include "arch/x86_64/cow1_probe.hpp"
 #include "core/user_copyout.hpp"
+#include "core/tlb_rendezvous.hpp"
 #include <sys/mman.h>
 #include <cassert>
 #include <cstdlib>
 #include <cstdio>
 
 xos::u64 host_active_cr3, host_invalidations;
+xos::u32 host_cpu;
 extern "C" {
 xos::u8 kernel_start[1];
 #if defined(__APPLE__)
 xos::u8 data_start[1];
 #endif
 }
-namespace xos::arch { [[noreturn]] void halt() { std::abort(); } }
+namespace xos::arch {
+[[noreturn]] void halt() { std::abort(); }
+u32 current_cpu_id() { return host_cpu; }
+u32 online_cpu_count() { return 2; }
+bool synchronize_tlb(tlb::ticket, u64, u64) { return true; }
+}
+namespace xos {
+tlb::result host_cow_cpu_add();
+tlb::result host_cow_cpu_switch(u64);
+}
 namespace {
 using namespace xos;
 constexpr u64 physical_base = 0x10000000;
@@ -108,6 +119,37 @@ int main() {
     reinterpret_cast<u64*>(bootstrap_pdpt)[0] = bootstrap_pd | 3;
     const u64 bootstrap = host_active_cr3;
     const u32 baseline = memory_status().allocated_pages;
+
+    {
+        const u64 parent = make_space(), child = make_space();
+        const u64 original = add_page(parent, data_address);
+        snapshot(parent, child, 1);
+        assert(host_cow_cpu_add() == tlb::result::complete);
+        assert(host_cow_cpu_switch(parent) == tlb::result::complete);
+        const u32 before = memory_status().allocated_pages;
+        user_copyout output;
+        assert(output.prepare(parent, data_address, data_address) == memory_result::out_of_memory);
+        assert(arch::cow1_resolve_page(parent, data_address) == memory_result::out_of_memory);
+        assert(output.count == 0 && memory_status().allocated_pages == before);
+        assert(mapped_page(parent, data_address, false) == original && user_page_references(original) == 2);
+        assert(host_cow_cpu_switch(0) == tlb::result::complete);
+        output.reset();
+        assert(output.prepare(parent, data_address, data_address) == memory_result::none);
+        assert(host_cow_cpu_switch(parent) == tlb::result::pending);
+        assert(!arch::address_space_reclaim_ready(parent, 10, 20));
+        host_cpu = 1;
+        assert(vm_protect_page_in(parent, data_address, vm_page_protection::read) == memory_result::out_of_memory);
+        assert(vm_prepare_page_in(parent, data_address + page_size) == memory_result::out_of_memory);
+        assert(vm_install_page_in(parent, data_address + page_size, original, vm_page_protection::read) == memory_result::out_of_memory);
+        host_cpu = 0;
+        assert(output.commit() == memory_result::none);
+        assert(mapped_page(parent, data_address, true) != original);
+        assert(host_cow_cpu_switch(parent) == tlb::result::complete);
+        assert(host_cow_cpu_switch(0) == tlb::result::complete);
+        arch::destroy_address_space(parent); arch::destroy_address_space(child);
+        verify_empty(baseline);
+    }
+    std::puts("PASS real copyout/COW admission rejects remote residency before allocation; live lease blocks foreign entry/mutation/reclaim");
 
     // A later allocation failure must not change an earlier destination page.
     {

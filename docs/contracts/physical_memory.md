@@ -126,6 +126,21 @@ owners and does not select a victim or set aside a pool of general-purpose pages
 Contiguous allocation pressure is diagnosed separately. A soft watermark for
 cache eviction needs an actual reclaimable cache and a measured working set.
 
+The native file-page provider reclaims its own optional FIFO cache after an
+actual `pager_supply` resource rejection. A copied cold fault can require one
+data page and up to three missing page-table pages; releasing only one cache
+page is not enough for every fault. The provider copies a cache hit into its
+existing scratch page before reclaim, then retries after each successful cache
+decommit, up to its eight existing cache pages. Every retry keeps the original
+fault token and absolute deadline. The deadline is checked before and after
+decommit, which may suspend. Success, a non-resource reply, no remaining cache
+page, a decommit failure or an expired/unreadable clock ends the loop.
+
+This is bounded reclamation by a real owner, not a reservation of physical
+pages. A competing allocator or a process/tree admission limit can still cause
+failure. Existing cache statistics count successful pressure evictions and
+remaining resident pages; they do not identify the kernel's rejection cause.
+
 ## Verification
 
 `tests/firmware_memory_map_guest.py` executes the shared production real-mode
@@ -140,6 +155,13 @@ above 512 MiB/4 GiB, exact holes, unaligned edges, high-bank metadata scaling,
 CPU/profile clipping, single-page fragmented metadata and atomic shortage,
 exhaustion, zeroing, duplicate releases, reference counts,
 contiguous rollback, DMA32 exhaustion and NX/supervisor/read-only aliases.
+
+`tests/f22_file_page_cache_host.py` extracts the production cache and fault
+handler, using the real SDK VM/IPC wrappers with controlled syscall boundaries.
+It models one data page plus up to three page-table pages, checks bounded cache
+reclaim, preserves bytes when the hit itself is evicted, and stops on deadline,
+clock, supply and decommit failures. This is host recovery evidence, not a guest
+physical-memory-pressure qualification.
 
 The kernel boot self-check independently attempts allocations at or above
 512 MiB and 4 GiB, checks

@@ -5,6 +5,7 @@
 #include <xos/pci.hpp>
 #include <xos/memory.hpp>
 #include <xos/format.hpp>
+#include <xos/dma_isolation.hpp>
 #ifndef XOS_VGPU_DMA_PAGE_LIMIT
 #define XOS_VGPU_DMA_PAGE_LIMIT 512
 #endif
@@ -155,6 +156,7 @@ bool update(u32 id,display_rect rect){
 bool valid_rect(display_rect r){return r.width && r.height && r.x<width && r.y<height && r.width<=width-r.x && r.height<=height-r.y;}
 }
 bool init(){
+ if(platform::dma_isolation_required()){log("unisolated_DMA_backend_disabled");return false;}
  if(ready){return true;}if(dma_pages){log("old_DMA_ownership_retained");return false;}
  if(!probe())return false;
  if(!configure_queue()){log("queue_init_failed");release();return false;}

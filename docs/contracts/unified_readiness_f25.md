@@ -115,3 +115,19 @@ The implementation and direct production-code host checks are recorded in
 This is progress for the existing descriptor adapter. Unified IPC, timer and
 device registration, explicit wait cancellation and the mixed-source/SMP guest
 gates above remain open. It introduces no public ABI or cancellation behavior.
+
+## Native IPC/timer/cancellation implementation
+
+The [native mixed-wait subset](mixed_wait_native.md) now provides a callable
+SDK context combining authenticated endpoint readiness, one-shot monotonic
+timers and explicit per-wait cancellation. It uses the existing native wait set
+and a private cancellation notification, preserves non-consuming IPC readiness,
+and defines bounded delivery and one terminal result per wait. Production-code
+host tests and a native consumer are included. The notification adapter additionally
+retains consumed badge bits across cancelled/expired waits, short outputs and
+source close, with explicit delivery/discard ownership. The
+[device/descriptor adapters](mixed_wait_adapters.md) now combine authenticated
+sys112 IRQ observations and real glibc open-description leases with that same
+wait. They preserve explicit ACK, unknown negative readiness and the original
+deadline through bounded probes. The documented unsupported source profiles,
+combined guest and SMP qualification remain separate F25 work.

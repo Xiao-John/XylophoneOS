@@ -438,6 +438,22 @@ int main (void)
   shared_page.sequence |= 1; freeze_page = 1;
   assert (__xos_net2_poll (&item, 1, 0) == -EAGAIN && !item.revents);
   freeze_page = 0; shared_page.sequence = 2;
+  /* The mixed-wait adapter probes an already retained description, with no
+     RPC, waiting or forged negative freshness at the captured wait entry. */
+  advance_page_on_peer = 0; publish_page ();
+  struct xos_file_lease retained_lease;
+  assert (!__xos_file_poll_lease_acquire (3, &retained_lease));
+  short retained_events = 0;
+  const xos_u64 entered = now;
+  const unsigned int retained_queries = calls[xos_net2_readiness];
+  assert (!__xos_net2_poll_description (&retained_lease, POLLOUT, &retained_events, entered)
+          && retained_events == POLLOUT && now == entered);
+  assert (__xos_net2_poll_description (&retained_lease, POLLIN, &retained_events, entered) == -EAGAIN
+          && !retained_events && now == entered);
+  ++now; publish_page ();
+  assert (!__xos_net2_poll_description (&retained_lease, POLLIN, &retained_events, entered)
+          && !retained_events && calls[xos_net2_readiness] == retained_queries);
+  __xos_file_poll_lease_release (&retained_lease);
   assert (__xos_net2_shutdown_fd (3, SHUT_RD) == 0);
   assert (__xos_net2_stream_fd (3, &malformed, 1, 0) == 0);
   assert (__xos_net2_poll (&item, 1, 0) == 1 && item.revents == (POLLIN | POLLHUP));

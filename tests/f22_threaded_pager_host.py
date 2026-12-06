@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run production pager admission, fault completion and thread-prepare paths.
 
-The fixture substitutes physical storage, page-table publication and user-copy
-accessibility. Records, VMA bookkeeping, scheduler wakes and selected kernel
-functions/prepare branch are extracted unchanged. Real COW and CPU exception
-entry remain covered by the accompanying native guest.
+The fixture substitutes physical storage, VM lease admission, page-table
+publication and user-copy accessibility. Records, VMA bookkeeping, CPU-local
+scheduler wakes, thread reaping and selected kernel functions/prepare branch
+are extracted unchanged. Real COW and CPU exception entry remain covered by
+the accompanying native guest.
 """
 import argparse
 import hashlib
@@ -23,7 +24,10 @@ def sources(source):
     records = source[source.index("constexpr u64 user_base"):source.index("struct fork_copy_transaction {")]
     start = source.index("object_table<thread_record, system_thread_capacity> threads;")
     records += source[start:source.index("constinit device_grants::store", start)]
+    start = source.index("constexpr u32 scheduler_wake_capacity")
+    records += source[start:source.index("cpu_accounting& local_accounting()", start)]
     signatures = (
+        "bool thread_on_cpu(const thread_record* thread) {",
         "process_record* task_by_pid(u64 pid) {",
         "vma::map& process_areas(process_record* process) {",
         "bool owns_pager_endpoint(const process_record& owner) {",
@@ -57,6 +61,7 @@ def sources(source):
         "void drain_scheduler_wakes() {",
         "void ready_with(thread_record& thread, i64 result) {",
         "void arm_thread_wait(thread_record& thread) {",
+        "void reap_threads() {",
         "void ipc_v1_wake_call(u32 slot, i64 result) {",
         "void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {",
         "void pager_close_client_endpoints(const process_record& owner) {",

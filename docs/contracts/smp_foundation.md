@@ -452,13 +452,21 @@ pages remain retained. Empty-table pruning may defer reclamation while keeping
 the empty table linked. Startup kernel mappings become immutable before AP
 admission; failed bootstrap-map removal with multiple CPUs is rejected.
 
+Grant unmap, global close, holder release and exec grant cleanup now detach
+their complete selected mapping set while retaining all page/table references.
+Any failed ACK restores the original mapping set before returning resources;
+successful ACK of the whole set precedes all reference/charge release. Failed
+unpublished-map rollback retains its VMA, internal map ID and actual installed
+page charges for bounded reconciliation. Process destruction cannot discard a
+root while its grant cleanup remains pending. See the
+[grant reclamation receipt](../work_log/913cad38_f24_grant_reclamation_failure.md).
+
 The production page-table/allocator host probe covers unmap/protect timeout,
 unchanged PTE/backing/accounting, retry after ACK, retirement, stale identity,
-matching offlining proof and mailbox supersession. Existing grant and copyout
-callers still contain invariant-halt assumptions for some newly fallible
-operations. Typed grant revoke quarantine and reconciliation are the next
-independent module; this runtime does **not** claim all error paths isolate a
-nonresponding CPU or service.
+matching offlining proof and mailbox supersession. Existing copyout and some
+VM continuation callers still contain invariant-halt assumptions for newly
+fallible operations. Those are the next independent module; this runtime does
+**not** claim all error paths isolate a nonresponding CPU or service.
 
 ### Evidence boundary
 

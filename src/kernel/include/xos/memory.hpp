@@ -116,6 +116,9 @@ memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_p
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
+// Revoke and ACK a leaf while retaining its empty page tables. The caller
+// keeps the data reference until a larger transaction commits or restores it.
+memory_result vm_detach_page_in(u64 space, u64 address, u64* physical);
 // Prunes empty user tables across all VMA arenas; never the shared kernel map.
 void vm_prune_empty_page_tables_in(u64 space, u64 address);
 // Advance over one sparse page-table entry; found is a committed page.

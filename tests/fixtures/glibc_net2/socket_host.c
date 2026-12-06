@@ -16,6 +16,8 @@ static struct xos_net2_message request;
 static xos_u64 now = 100000000, ready_after, next_handle = 17, last_handle;
 static unsigned int route_for_fd[32], leases, calls[21], closes;
 static int old_server, malformed, move_fd_on_sleep, no_reply, legacy_kernel;
+static int connect_interleave, corrupt_send;
+static xos_u64 status_handle, sent_handle;
 static int page_mode, freeze_page, nonblocking, pending_connect, closed_read, closed_write;
 static int release_error, move_fd_on_reply, current_busy, busy_after_reply;
 static unsigned int acquire_busy;
@@ -111,6 +113,31 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
   if (number == 47)
     {
       assert (first > now); now = first;
+      if (connect_interleave)
+        {
+          const int mode = connect_interleave; connect_interleave = 0;
+          assert (leases == 1); /* The original connect pins its description. */
+          if (mode == 1 || mode == 2)
+            {
+              assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1);
+              assert (__xos_net2_connect_fd (4, 0x0a000202, 9) == -EALREADY);
+              if (mode == 2) route_for_fd[3] = route_for_fd[5];
+            }
+          else if (mode == 3)
+            {
+              corrupt_send = 1;
+              assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == -EIO);
+              corrupt_send = 0;
+              __xos_net2_retire (route_for_fd[5]); __xos_net2_reap ();
+              route_for_fd[5] = __xos_net2_alloc ();
+              pending_connect = 0;
+              assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+            }
+          else if (mode == 4) now += 30000000000ULL;
+          else assert (!"unknown connect interleaving");
+          pending_connect = 0;
+          assert (leases == 1);
+        }
       if (move_fd_on_sleep) { route_for_fd[3] = route_for_fd[5]; move_fd_on_sleep = 0; }
       return 0;
     }
@@ -147,6 +174,8 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
       *reply = (struct xos_net2_message) { .version = 2, .action = request.action,
         .sequence = request.sequence, .object = request.object };
       if (request.action == xos_net2_open) { reply->object = next_handle++; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
+      else if (request.action == xos_net2_status)
+        { status_handle = request.object; reply->flags = pending_connect ? xos_net2_connecting : xos_net2_connected; }
       else if (request.action == xos_net2_capabilities)
         {
           if (old_server) reply->result = xos_net2_unsupported;
@@ -177,7 +206,8 @@ long __xos_file_test_trap (xos_u64 number, xos_u64 first, xos_u64 second, xos_u6
         }
       else if (request.action == xos_net2_shutdown_read) closed_read = 1;
       else if (request.action == xos_net2_shutdown_write) closed_write = 1;
-      else if (request.action == xos_net2_send) reply->result = request.length;
+      else if (request.action == xos_net2_send)
+        { sent_handle = request.object; reply->result = request.length; if (corrupt_send) reply->flags = 1; }
       return 64 + reply->length;
     }
   assert (!"unexpected trap"); return -1;
@@ -187,6 +217,7 @@ static void reset_fixture (void)
   __xos_net2_after_fork (); memset (calls, 0, sizeof (calls));
   now = 100000000; next_handle = 17; ready_after = 0; leases = closes = 0;
   old_server = malformed = move_fd_on_sleep = no_reply = legacy_kernel = 0;
+  connect_interleave = corrupt_send = 0; status_handle = sent_handle = 0;
   page_mode = freeze_page = nonblocking = pending_connect = closed_read = closed_write = 0;
   release_error = move_fd_on_reply = current_busy = busy_after_reply = 0;
   acquire_busy = 0;
@@ -328,6 +359,32 @@ int main (void)
   assert (__xos_net2_poll (&item, 1, 0) == 1 && item.revents == (POLLIN | POLLHUP));
   assert (__xos_net2_shutdown_fd (3, SHUT_RDWR) == 0);
   assert (__xos_net2_stream_fd (3, &malformed, 1, 1) == -EPIPE);
+  for (int mode = 1; mode <= 2; ++mode)
+    {
+      reset_fixture ();
+      assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+      pending_connect = 1; connect_interleave = mode; began = now;
+      assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !leases);
+      assert (now == began + 1000000 && status_handle == 18 && sent_handle == 17
+              && calls[xos_net2_open] == 2 && calls[xos_net2_status] == 1 && !closes);
+      assert (__xos_net2_stream_fd (4, (void *) "x", 1, 1) == 1 && sent_handle == 18);
+      if (mode == 2)
+        assert (__xos_net2_stream_fd (3, (void *) "x", 1, 1) == 1 && sent_handle == 17);
+    }
+  reset_fixture ();
+  assert (__xos_net2_connect_fd (5, 0x0a000202, 9) == 0);
+  pending_connect = 1; connect_interleave = 3;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ENETDOWN && !leases);
+  assert (!calls[xos_net2_status] && !calls[xos_net2_cancel] && name_connections == 2);
+  assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1 && sent_handle == 19);
+  __xos_net2_retire (route_for_fd[3]); __xos_net2_reap ();
+  assert (!calls[xos_net2_cancel] && closes == 2);
+  assert (__xos_net2_stream_fd (5, (void *) "x", 1, 1) == 1 && sent_handle == 19);
+  reset_fixture (); pending_connect = 1; connect_interleave = 4; began = now;
+  assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -ETIMEDOUT && !leases);
+  assert (now == began + 30001000000ULL && calls[xos_net2_open] == 1
+          && !calls[xos_net2_status] && !calls[xos_net2_cancel]);
+
   reset_fixture (); page_mode = nonblocking = pending_connect = 1;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EINPROGRESS);
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EALREADY);
@@ -388,6 +445,6 @@ int main (void)
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == -EAGAIN && consent_id == 999 && !release_attempts);
   consent_busy = 0; consent_id = 0;
   assert (__xos_net2_connect_fd (3, 0x0a000202, 9) == 0 && !consent_id);
-  puts ("PASS actual glibc Net2 bridge: polling, timeout, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
+  puts ("PASS actual glibc Net2 bridge: polling, timeout, concurrent connect progress, FD lease and session isolation, same-session quota retry, owned receipt retry, fresh-session bind, deferred release, stale-id isolation");
   return 0;
 }

@@ -558,11 +558,24 @@ connect_route (unsigned int slot, xos_u32 address, unsigned int port, int nonblo
       route->handle = reply.object;
       route->connecting = reply.flags == xos_net2_connecting;
       if (route->connecting && nonblocking) { result = -EINPROGRESS; goto done; }
+      const xos_u64 connecting_generation = route->generation, connecting_handle = route->handle;
       while (result == 0 && reply.flags == xos_net2_connecting)
         {
+          /* No RPC is outstanding here. Keep the caller's FD lease, but let
+             other sockets use the authenticated channel during SYN wait. */
+          unlock_net ();
           result = pause_until (deadline);
+          const long locked = lock_net (deadline);
+          /* On lock timeout the pinned route stays owned: close/reap can
+             reclaim it, and the server still enforces the OPEN deadline. */
+          if (locked) return locked;
+          /* Another socket may have retired/replaced the shared session.
+             Never query or cancel an old handle on its replacement. */
+          if (!current_route (route) || route->generation != connecting_generation
+              || route->handle != connecting_handle)
+            { result = -ENETDOWN; goto done; }
           if (result != 0) break;
-          request = (struct xos_net2_message) { .action = xos_net2_status, .object = route->handle };
+          request = (struct xos_net2_message) { .action = xos_net2_status, .object = connecting_handle };
           result = exchange (&request, &reply, deadline);
         }
       route->connecting = 0;

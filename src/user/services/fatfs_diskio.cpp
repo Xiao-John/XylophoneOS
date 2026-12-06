@@ -91,9 +91,10 @@ bool verify_test_slots() {
 extern "C" DSTATUS disk_status(BYTE pdrv) {
     if (pdrv != 0) { return STA_NOINIT | STA_NODISK; }
     if (!(g_status & STA_NOINIT)) {
-        u64 sectors = 0;
-        const i64 result = xos::user::block_backend::info(sectors);
-        if (result != 0 || sectors != g_backend_sectors) {
+        xos::user::block_backend::geometry current{};
+        const i64 result = xos::user::block_backend::query_geometry(current);
+        if (result != 0 || current.sectors != g_backend_sectors ||
+            current.logical_block_bytes != xos::user::block_backend::sector_bytes) {
             (void)io_result(result ? result : xos::block_error_no_device);
         }
     }
@@ -104,13 +105,18 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
     if (pdrv != 0) { return STA_NOINIT | STA_NODISK; }
     g_status = STA_NOINIT;
     g_sectors = g_backend_sectors = 0;
-    u64 sectors = 0;
-    const xos::i64 result = xos::user::block_backend::info(sectors);
+    xos::user::block_backend::geometry current{};
+    const xos::i64 result = xos::user::block_backend::query_geometry(current);
+    u64 sectors = current.sectors;
     if (result != 0 || sectors == 0) {
         g_status = STA_NOINIT | STA_NODISK;
         g_sectors = 0;
         return g_status;
     }
+    // This FatFs build and its private-slot layout use fixed 512-byte sectors.
+    // A raw 4 KiB backend is usable by aware clients, but must never be mounted
+    // through this adapter or probed with a partial logical-block request.
+    if (current.logical_block_bytes != xos::user::block_backend::sector_bytes) return g_status;
     const u64 backend_sectors = sectors;
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
     auto& region = xos::user::files_private_storage::private_region;
@@ -120,6 +126,15 @@ extern "C" DSTATUS disk_initialize(BYTE pdrv) {
         return g_status;
     }
     sectors = region.public_sectors();
+#endif
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    // The application region is a sealed, disjoint tail (or the whole device).
+    // Clamp every FatFs read/write before it can reach application metadata.
+    constexpr u64 application_start = XOS_APPLICATION_VOLUME_START;
+    constexpr u64 application_blocks = XOS_APPLICATION_VOLUME_BLOCKS;
+    if (!application_start || application_start > sectors / 8 ||
+        application_blocks > sectors / 8 - application_start) return g_status;
+    sectors = application_start * 8;
 #endif
     g_sectors = sectors;
     g_backend_sectors = backend_sectors;

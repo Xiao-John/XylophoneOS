@@ -20,14 +20,18 @@ bool granted_memory_map(void*, u64 pid, u64 address, u64 physical, bool writable
     ++process->user_pages;
     return true;
 }
-void granted_memory_unmap(void*, u64 pid, u64 address) {
+bool granted_memory_unmap(void*, u64 pid, u64 address) {
     auto* process = task_by_pid(pid);
     u64 physical = 0;
-    if (!process || unmap_page_in(process->cr3, address, &physical) != memory_result::none ||
-        release_user_page(physical) != memory_result::none) halt();
+    if (!process) return false;
+    const auto result = unmap_page_in(process->cr3, address, &physical);
+    if (result == memory_result::not_mapped) return true; // already retired prefix of a failed rollback
+    if (result != memory_result::none) return false;
+    if (release_user_page(physical) != memory_result::none) halt();
     --process->user_pages;
     vm_prune_empty_page_tables_in(process->cr3, address);
     release_device_vma(process, address);
+    return true;
 }
 bool granted_memory_pinned(void*, u64 pid, u64 begin, u64 end) {
     return pinned_range(task_by_pid(pid), begin, end);
@@ -87,7 +91,7 @@ bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
 i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_bootstrap_inspect(instance, rights, out);
 }
@@ -95,6 +99,13 @@ i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_gra
 bool device_memory_enable_backend(void*, u64 instance) { return platform::device_memory_enable(instance); }
 bool device_dma_start_backend(void*, u64 instance) { return platform::device_dma_start(instance); }
 bool device_dma_stop_backend(void*, u64 instance) { return platform::device_dma_stop(instance); }
+i64 device_dma_allow_backend(void*, u64 instance, u64 physical, u64 bytes, device_dma_direction direction) {
+    return platform::device_dma_allow(instance, physical, bytes, direction);
+}
+bool device_dma_forbid_backend(void*, u64 instance, u64 physical, u64 bytes) {
+    return platform::device_dma_forbid(instance, physical, bytes);
+}
+bool device_dma_revoke_backend(void*, u64 instance) { return platform::device_dma_revoke(instance); }
 void device_disable_backend(void*, u64 instance) { platform::device_disable(instance); }
 bool device_dma_allocate_backend(void*, u32 pages, u64 alignment, u64& physical) {
     return allocate_contiguous_user_pages(pages, alignment, &physical) == memory_result::none;
@@ -110,13 +121,17 @@ bool device_map_backend(void* context, u64 pid, u64 address, u64 physical, bool 
     }
     ++process->user_pages; return true;
 }
-void device_unmap_backend(void* context, u64 pid, u64 address, bool dma) {
-    if (dma) { granted_memory_unmap(context, pid, address); return; }
+bool device_unmap_backend(void* context, u64 pid, u64 address, bool dma) {
+    if (dma) return granted_memory_unmap(context, pid, address);
     auto* process = task_by_pid(pid);
-    if (!process || unmap_page_in(process->cr3, address, nullptr) != memory_result::none) halt();
+    if (!process) return false;
+    const auto result = unmap_page_in(process->cr3, address, nullptr);
+    if (result == memory_result::not_mapped) return true;
+    if (result != memory_result::none) return false;
     --process->user_pages;
     vm_prune_empty_page_tables_in(process->cr3, address);
     release_device_vma(process, address);
+    return true;
 }
 void device_mask_backend(void*, u8 irq) { platform::irq_mask(irq); }
 bool device_unmask_backend(void*, u64 instance, u8 irq) { return platform::device_irq_enable(instance, irq); }
@@ -132,12 +147,13 @@ void device_wake_backend(void*, u64 event, i64 result, const device_output& out)
 device_grants::backend device_backend{nullptr, device_grant_authorized, device_inspect_backend,
     device_memory_enable_backend, device_dma_start_backend, device_dma_stop_backend, device_disable_backend,
     device_dma_allocate_backend, granted_memory_release, device_map_backend, device_unmap_backend,
-    granted_memory_pinned, cancel_granted_memory_pins, device_mask_backend, device_unmask_backend, device_wake_backend};
+    granted_memory_pinned, cancel_granted_memory_pins, device_mask_backend, device_unmask_backend, device_wake_backend,
+    device_dma_allow_backend, device_dma_forbid_backend, device_dma_revoke_backend};
 void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend, pid); }
 
 i64 device_bootstrap_claim(device_output& out) {
     if (!active_process() || !device_bootstrap_authorized(nullptr, active_process()->pid, active_process()->pid)) return device_denied;
-#if XOS_BLOCK_VIRTIO_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
     // This configuration comes from the system build, never from the request,
     // executable name, environment, or an untrusted self-reported role.
     auto bootstrap_backend = device_backend;
@@ -145,7 +161,12 @@ i64 device_bootstrap_claim(device_output& out) {
     // store.grant checks the sealed caller and existing owner before inspect
     // may pause firmware DMA. Repeated claims cannot reset an active grant.
     bootstrap_backend.inspect = device_bootstrap_inspect_backend;
-    const device_grant_input grant{files_pid, XOS_BLOCK_VIRTIO_INSTANCE,
+#if XOS_BLOCK_NVME_INSTANCE
+    constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;
+#else
+    constexpr u64 instance = XOS_BLOCK_VIRTIO_INSTANCE;
+#endif
+    const device_grant_input grant{files_pid, instance,
         device_right_query | device_right_mmio | device_right_dma, 0};
     return device_store.grant(bootstrap_backend, files_pid, grant, out);
 #else

@@ -65,7 +65,7 @@ struct boot_cpu_topology {
 };
 struct boot_dma_remapping {
     u64 register_base;
-    u32 status; // 0 absent, 1 single segment-0 include-all unit, 2 unsupported
+    u32 status; // 0 absent, 1 segment-0 unit covers all root endpoints, 2 unsupported
     u32 host_address_bits;
 };
 static_assert(sizeof(boot_cpu_topology) == 48);

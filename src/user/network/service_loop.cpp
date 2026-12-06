@@ -137,21 +137,21 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
             // No manage right: a client can safely finish reading an invalid
             // old snapshot while its retained grant remains charged.
             u64 length = 0, delegated = 0;
-            i64 result = ipc_v1::grant_create(0, net2::readiness_page_bytes, 1 | 2 | 8, owner.grant, length);
-            if (result || length != net2::readiness_page_bytes) return net2::resources;
+            i64 created = ipc_v1::grant_create(0, net2::readiness_page_bytes, 1 | 2 | 8, owner.grant, length);
+            if (created || length != net2::readiness_page_bytes) return net2::resources;
             const u64 address = vm_arena_begin + 0x900000 + slot * net2::readiness_page_bytes;
-            result = ipc_v1::grant_map(owner.grant, address, ipc_v1_grant_access::read_write, owner.map, length);
-            if (result) return net2::resources;
+            created = ipc_v1::grant_map(owner.grant, address, ipc_v1_grant_access::read_write, owner.map, length);
+            if (created) return net2::resources;
             owner.page = reinterpret_cast<net2::readiness_page*>(address);
             if (length != net2::readiness_page_bytes) return net2::resources;
-            result = ipc_v1::grant_delegate(owner.grant, owner.identity.peer_pid, 1, delegated);
-            return result || delegated != owner.grant ? net2::resources : 0;
+            created = ipc_v1::grant_delegate(owner.grant, owner.identity.peer_pid, 1, delegated);
+            return created || delegated != owner.grant ? net2::resources : 0;
         },
         [](void*, u64 grant, u32& holders, u32& mappings) -> i64 {
             ipc_v1_grant_reference_snapshot snapshot{};
-            const auto result = ipc_v1::query_grant_references(grant, snapshot);
-            if (!result) { holders = snapshot.holders; mappings = snapshot.mappings; }
-            return result;
+            const auto queried = ipc_v1::query_grant_references(grant, snapshot);
+            if (!queried) { holders = snapshot.holders; mappings = snapshot.mappings; }
+            return queried;
         },
         [](void*, u64 grant) { return ipc_v1::grant_release(grant); }});
     // Twelve optional readiness pages need more than the legacy eight handles.

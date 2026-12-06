@@ -296,6 +296,8 @@ DNS 已完成/超时但未消费的 ticket 继续占域和全局额度。成功 
 原生池扩为 TCP PCB 32（24 个公共连接外留 8）、UDP 24 + 最多 5 个 DNS/DHCP
 私有 PCB、128 TCP segments、192 KiB heap 和 96 packet buffers；每会话接收环、
 UDP 队列、128 字节 readiness page 与 VirtIO 64 descriptor 队列保持有界。
+原生 profile 显式启用 ARP_QUEUEING；全局 24 项与每邻居最多 24 项共同限制
+未解析报文，避免默认单包缓存使并发会话在同一邻居解析前互相替换已接纳 UDP。
 真实栈验证 24 连接容量、同树耗尽时另一树继续收发/OPEN、FIN churn 拒绝和退出回收。
 
 F28 的静态链路状态通过可选只读 operation 22 `link_status` 暴露。link down

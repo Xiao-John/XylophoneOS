@@ -33,6 +33,8 @@
 #define PBUF_POOL_SIZE 96
 #undef MEMP_NUM_ARP_QUEUE
 #define MEMP_NUM_ARP_QUEUE 24
+/* Keep concurrent applications' accepted packets until one neighbor resolves. */
+#define ARP_QUEUEING 1
 #define ARP_QUEUE_LEN 24
 #undef MEMP_NUM_TCP_PCB
 #define MEMP_NUM_TCP_PCB 32

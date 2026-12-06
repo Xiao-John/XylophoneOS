@@ -584,3 +584,11 @@ IPC handle profile 线独立，能力不足时不依赖它的新 action。
 每会话句柄288、全局对象与 FatFs 锁512。双 SDK 使用同一 Files 服务时须核验
 各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
 operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
+
+## F11 通用执行域认领（2026-12-06）
+
+syscall **128** `sys_execution_domain` 由MWH F11线认领，状态 **claimed**。
+范围是building子进程执行域绑定、独立代理确认、捕获/受限copy/单次恢复和撤销；
+内核不解释Linux syscall语义。具体结构、操作数值和错误码须经后续布局细化PR
+合入后实施，当前不生成共享常量或能力。详见[执行域契约](mwh_execution_domain.md)。
+128从上方未分配区间中单独认领，129–65535继续未分配；不创建私有试用号。

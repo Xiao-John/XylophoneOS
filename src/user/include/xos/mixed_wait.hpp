@@ -7,17 +7,21 @@ namespace xos::mixed_wait {
 inline constexpr u32 max_sources = 7; // The eighth kernel slot is private cancellation.
 inline constexpr u64 immediate = 0;
 inline constexpr u64 infinite = ~u64{0};
+inline constexpr u64 probe_interval_ns = 1000000;
 
-enum class source_kind : u32 { endpoint, timer, notification };
-enum class event_kind : u32 { endpoint_ready, timer, closed, notification };
+enum class source_kind : u32 { endpoint, timer, notification, device_irq, descriptor };
+enum class event_kind : u32 { endpoint_ready, timer, closed, notification, device_irq, descriptor_ready };
 enum class outcome : u32 { pending, ready, cancelled, timed_out, not_ready, output_full, failed };
+enum class error_domain : u32 { ipc_v1, device, descriptor };
 struct event { u64 registration; event_kind kind; u64 value; };
 struct result {
     u64 wait_id = 0;
     outcome state = outcome::failed;
     u32 count = 0;
     u32 required = 0;
-    i64 error = 0; // Existing ipc_v1_error domain; no new kernel ABI.
+    i64 error = 0; // Original source error; domain identifies its existing ABI.
+    error_domain domain = error_domain::ipc_v1;
+    u64 registration = 0; // Failing source, or zero for context/native wait errors.
 };
 
 // One process owns this non-copyable context. Registration/start/close are
@@ -36,6 +40,10 @@ public:
     // this notification. Delivered event.value is its coalesced badge bitset.
     i64 add_notification(u64 wait_handle, u64& registration);
     i64 add_timer(u64 absolute_ns, u64& registration);
+    // Device-specific calls return existing device_* results. The token is
+    // borrowed; only this explicit ACK consumes an observed IRQ sequence.
+    i64 add_device_irq(u64 event_token, u64 acknowledged, u64& registration);
+    i64 acknowledge_device_irq(u64 registration, u64 sequence);
     i64 remove(u64 registration);
     // Explicitly abandon only adapter-buffered bits. remove/close otherwise
     // refuse to discard bits retained after cancellation or output_full.
@@ -45,6 +53,9 @@ public:
     result wait(u64 wait_id, event* output, u32 capacity);
 
 private:
+    static constexpr i64 probe_unknown = 2;
+    // Defined only by the glibc native adapter declared in mixed_wait_fd.hpp.
+    friend i64 add_descriptor(context&, int, short, u64&);
     struct source {
         u64 registration = 0;
         u64 value = 0; // Borrowed native handle or absolute timer deadline.
@@ -53,6 +64,14 @@ private:
         bool armed = false;
         bool closed = false;
         u64 pending_bits = 0;
+        u64 acknowledged = 0, delivered = 0, generation = 0;
+        // Private glibc open-description identity; no libc layout enters ABI.
+        int descriptor = -1, object = -1;
+        u32 descriptor_kind = 0, handle = 0, flags = 0;
+        short requested = 0;
+        i64 probe_error = 0;
+        i64 (*probe)(source&, u64, event&) = nullptr; // 0 empty, 1 event, 2 unknown, negative error.
+        void (*release)(source&) = nullptr;
     };
     void lock();
     void unlock();
@@ -61,14 +80,20 @@ private:
     i64 cleanup();
     i64 add(source_kind kind, u64 value, u64& registration);
     i64 retain(const ipc_v1_wait_event* events, u32 count);
-    result finish(outcome state, i64 error = 0, u32 count = 0, u32 required = 0);
+    static i64 probe_device(source&, u64, event&);
+    static i64 probe_descriptor(source&, u64, event&);
+    static void release_descriptor(source&);
+    result finish(outcome state, i64 error = 0, u32 count = 0, u32 required = 0,
+                  error_domain domain = error_domain::ipc_v1, u64 registration = 0);
     u32 lock_ = 0;
     u64 owner_ = 0, wait_set_ = 0, cancel_note_ = 0, cancel_signal_ = 0;
     u32 cancel_source_ = 0;
     bool opened_ = false, waiting_ = false, collected_ = true;
-    u64 next_registration_ = 1, next_wait_ = 1, wait_id_ = 0, deadline_ = 0;
+    u64 next_registration_ = 1, next_wait_ = 1, wait_id_ = 0, deadline_ = 0, entered_ = 0;
     outcome terminal_ = outcome::pending;
     i64 terminal_error_ = 0;
+    error_domain terminal_domain_ = error_domain::ipc_v1;
+    u64 terminal_registration_ = 0;
     source sources_[max_sources]{};
 };
 }

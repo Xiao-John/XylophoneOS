@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Native consumer: link with a matching threaded SDK; guest execution is separate.
+// Native consumer: link with matching glibc native support; guest execution is separate.
 #include <pthread.h>
 #include <stdio.h>
+#include <unistd.h>
 #include <xos/mixed_wait.hpp>
+#include <xos/mixed_wait_fd.hpp>
 #include <xos/ipc_v1.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -25,6 +27,15 @@ void* send_request(void* opaque) {
 }
 struct cancellation_context { mw::context* wait; u64 id; i64 result = -1; };
 struct notification_context { u64 signal; i64 result = -1; };
+struct pipe_context { int descriptor; i64 result = -1; };
+void* write_pipe(void* opaque) {
+    auto& input = *static_cast<pipe_context*>(opaque);
+    input.result = sdk::syscall(sys_sleep_until, clock_now() + 1000000);
+    if (!input.result) {
+        const char byte = 'q'; input.result = write(input.descriptor, &byte, 1) == 1 ? 0 : -1;
+    }
+    return nullptr;
+}
 void* signal_notification(void* opaque) {
     auto& input = *static_cast<notification_context*>(opaque);
     input.result = sdk::syscall(sys_sleep_until, clock_now() + 1000000);
@@ -93,13 +104,26 @@ int main() {
         badge_delivered = badge_delivered || (events[index].registration == note_id &&
             events[index].kind == mw::event_kind::notification && events[index].value == 5);
     REQUIRE(badge_delivered && wait.remove(note_id) == 0 && ipc_v1::notification_close(note) == 0);
+    int descriptors[2]{}; u64 descriptor_id = 0;
+    REQUIRE(pipe(descriptors) == 0 && mw::add_descriptor(wait, descriptors[0], POLLIN, descriptor_id) == 0);
+    REQUIRE(wait.start(clock_now() + 1000000000, id) == 0);
+    pipe_context pipe_writer{descriptors[1]};
+    REQUIRE(pthread_create(&worker, nullptr, write_pipe, &pipe_writer) == 0);
+    answer = wait.wait(id, events, mw::max_sources);
+    REQUIRE(answer.state == mw::outcome::ready && answer.count == 1 &&
+            events[0].registration == descriptor_id && events[0].kind == mw::event_kind::descriptor_ready &&
+            (events[0].value & POLLIN));
+    char byte = 0;
+    REQUIRE(read(descriptors[0], &byte, 1) == 1 && byte == 'q');
+    REQUIRE(pthread_join(worker, nullptr) == 0 && pipe_writer.result == 0);
     REQUIRE(wait.start(mw::infinite, id) == 0);
     cancellation_context cancellation{&wait, id};
     REQUIRE(pthread_create(&worker, nullptr, cancel_wait, &cancellation) == 0);
     answer = wait.wait(id, events, mw::max_sources);
     REQUIRE(answer.state == mw::outcome::cancelled && answer.count == 0);
     REQUIRE(pthread_join(worker, nullptr) == 0 && cancellation.result == 0);
-    REQUIRE(wait.close() == 0 && ipc_v1::endpoint_close(endpoint) == 0);
-    puts("PASS F25 native mixed wait: IPC receive, timer, retained notification, blocked cancellation");
+    REQUIRE(wait.close() == 0 && ipc_v1::endpoint_close(endpoint) == 0 &&
+            close(descriptors[0]) == 0 && close(descriptors[1]) == 0);
+    puts("PASS F25 native mixed wait: IPC receive, timer, retained notification, leased pipe, blocked cancellation");
     return 0;
 }

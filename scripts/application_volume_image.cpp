@@ -2,12 +2,14 @@
 // Offline regular-file adapter for the production application-volume core.
 #define _FILE_OFFSET_BITS 64
 #include "application_volume.hpp"
+#include "application_files.hpp"
 #include <cerrno>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
 #include <limits>
+#include <memory>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -168,9 +170,123 @@ int usage() {
         "usage: application_volume_image format IMAGE BLOCK_COUNT UUID32\n"
         "       application_volume_image inspect IMAGE\n"
         "       application_volume_image commit IMAGE EXPECTED_SEQUENCE TRANSACTION_ID NEXT_OBJECT_ID SNAPSHOT_FILE\n"
+        "       application_volume_image files-init IMAGE OCTAL_MODE\n"
+        "       application_volume_image file-create IMAGE NAME OCTAL_MODE\n"
+        "       application_volume_image file-list IMAGE\n"
+        "       application_volume_image file-stat IMAGE NAME\n"
+        "       application_volume_image file-put IMAGE NAME OFFSET INPUT\n"
+        "       application_volume_image file-get IMAGE NAME OFFSET LENGTH OUTPUT\n"
+        "       application_volume_image file-truncate IMAGE NAME SIZE\n"
+        "       application_volume_image file-chmod IMAGE NAME OCTAL_MODE\n"
+        "       application_volume_image file-rename IMAGE OLD NEW [--replace]\n"
+        "       application_volume_image file-unlink IMAGE NAME\n"
         "Images must be regular files; format exclusively creates a new sparse image.\n"
         "Snapshot files are limited to 128 KiB. Inspect also locks and flushes for recovery.\n");
     return 2;
+}
+
+bool parse_mode(const char* text, xos::u32& mode) {
+    mode = 0;
+    if (!*text) return false;
+    for (; *text; ++text) {
+        if (*text < '0' || *text > '7' || mode > 0777 / 8) return false;
+        mode = mode * 8 + static_cast<unsigned>(*text - '0');
+    }
+    return mode <= 0777;
+}
+
+void print_file(const av::file_info& file) {
+    // Names are byte strings. Hex preserves invalid UTF-8 and control bytes in
+    // valid JSON without inventing a normalization or lossy display identity.
+    std::printf("{\"object_id\":%" PRIu64 ",\"size\":%" PRIu64
+                ",\"content_generation\":%" PRIu64 ",\"uid\":%u,\"gid\":%u,\"mode\":%u,\"name_hex\":\"",
+                file.object_id, file.size, file.content_generation, file.uid, file.gid, file.mode);
+    print_hex(reinterpret_cast<const u8*>(file.name), std::strlen(file.name));
+    std::printf("\"}");
+}
+
+bool write_output(const char* path, const u8* data, size_t length) {
+    owned_file output;
+    output.fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (output.fd < 0) return false;
+    size_t done = 0;
+    while (done < length) {
+        const ssize_t count = write(output.fd, data + done, length - done);
+        if (count < 0) { if (errno == EINTR) continue; return false; }
+        if (!count) { errno = EIO; return false; }
+        done += static_cast<size_t>(count);
+    }
+    int result;
+    do { result = fsync(output.fd); } while (result < 0 && errno == EINTR);
+    return result == 0;
+}
+
+int files_command(int argc, char** argv, av::volume& volume) {
+    auto files = std::make_unique<av::file_store>(volume);
+    const av::principal actor{static_cast<xos::u32>(geteuid()), static_cast<xos::u32>(getegid())};
+    const char* command = argv[1];
+    const bool initializing = std::strcmp(command, "files-init") == 0;
+    const bool listing = std::strcmp(command, "file-list") == 0;
+    const bool stating = std::strcmp(command, "file-stat") == 0;
+    const bool creating = std::strcmp(command, "file-create") == 0;
+    const bool writing = std::strcmp(command, "file-put") == 0;
+    const bool reading = std::strcmp(command, "file-get") == 0;
+    const bool truncating = std::strcmp(command, "file-truncate") == 0;
+    const bool changing_mode = std::strcmp(command, "file-chmod") == 0;
+    const bool renaming = std::strcmp(command, "file-rename") == 0;
+    const bool unlinking = std::strcmp(command, "file-unlink") == 0;
+    if ((initializing && argc != 4) || (listing && argc != 3) || (stating && argc != 4) ||
+        (creating && argc != 5) || (writing && argc != 6) || (reading && argc != 7) ||
+        (truncating && argc != 5) || (changing_mode && argc != 5) || (unlinking && argc != 4) ||
+        (renaming && argc != 5 && argc != 6) ||
+        !(initializing || listing || stating || creating || writing || reading || truncating || changing_mode || renaming || unlinking))
+        return usage();
+    xos::u32 mode = 0;
+    u64 offset = 0, size = 0;
+    std::vector<u8> data;
+    if (initializing && !parse_mode(argv[3], mode)) return usage();
+    if ((creating || changing_mode) && !parse_mode(argv[4], mode)) return usage();
+    if ((writing || reading || truncating) && !parse_number(argv[4], offset)) return usage();
+    if (reading && (!parse_number(argv[5], size) || size > av::max_snapshot_bytes)) return usage();
+    if (writing && !read_snapshot(argv[5], data)) return system_error("read file input");
+    if (renaming && argc == 6 && std::strcmp(argv[5], "--replace")) return usage();
+    av::status result = initializing ? volume.recover() : files->recover();
+    if (result != av::status::ok) { print_result(result, volume.current()); return 1; }
+    const u64 previous_transaction = volume.current()->transaction_id;
+    if (!(listing || stating || reading) && previous_transaction == std::numeric_limits<u64>::max()) {
+        print_result(av::status::exhausted, volume.current()); return 1;
+    }
+    const u64 transaction = previous_transaction + 1;
+    av::file_info info{};
+    u64 id = 0;
+    if (initializing) result = files->initialize(actor, mode, transaction);
+    else if (listing) {
+        av::file_info entries[av::max_files]; xos::u32 count = 0;
+        result = files->list(actor, entries, av::max_files, count);
+        if (result == av::status::ok) {
+            std::printf("{\"status\":\"ok\",\"files\":[");
+            for (xos::u32 i = 0; i < count; ++i) { if (i) std::printf(","); print_file(entries[i]); }
+            std::printf("]}\n"); return 0;
+        }
+    } else if (creating) result = files->create(argv[3], actor, mode, transaction, id);
+    else if (renaming) result = files->rename(argv[3], argv[4], actor, argc == 6, transaction);
+    else if (unlinking) result = files->unlink(argv[3], actor, transaction);
+    else {
+        result = files->stat(argv[3], actor, info);
+        if (result == av::status::ok) {
+            if (stating) { print_file(info); std::printf("\n"); return 0; }
+            if (writing) result = files->write(info.object_id, actor, offset, data.data(), data.size(), transaction);
+            if (truncating) result = files->truncate(info.object_id, actor, offset, transaction);
+            if (changing_mode) result = files->chmod(info.object_id, actor, mode, transaction);
+            if (reading) {
+                data.resize(static_cast<size_t>(size)); xos::u32 actual = 0;
+                result = files->read(info.object_id, actor, offset, data.data(), static_cast<xos::u32>(size), actual);
+                if (result == av::status::ok && !write_output(argv[6], data.data(), actual)) return system_error("write file output");
+            }
+        }
+    }
+    print_result(result, volume.current());
+    return result == av::status::ok ? 0 : 1;
 }
 }
 
@@ -179,7 +295,8 @@ int main(int argc, char** argv) {
     const bool formatting = std::strcmp(argv[1], "format") == 0;
     const bool inspecting = std::strcmp(argv[1], "inspect") == 0;
     const bool committing = std::strcmp(argv[1], "commit") == 0;
-    if ((!formatting && !inspecting && !committing) || (formatting && argc != 5) ||
+    const bool files = std::strncmp(argv[1], "file-", 5) == 0 || std::strcmp(argv[1], "files-init") == 0;
+    if ((!formatting && !inspecting && !committing && !files) || (formatting && argc != 5) ||
         (inspecting && argc != 3) || (committing && argc != 7)) return usage();
     u64 blocks = 0, expected = 0, transaction = 0, next_object = 0;
     u8 uuid[16]{};
@@ -219,6 +336,7 @@ int main(int argc, char** argv) {
     }
     image_io io{image.fd, blocks};
     av::volume volume({&io, blocks, read_block, write_block, flush});
+    if (files) return files_command(argc, argv, volume);
     av::status result = formatting ? volume.format(uuid) : volume.recover();
     if (result == av::status::ok && committing)
         result = volume.commit(expected, transaction, next_object, snapshot.data(), snapshot.size());

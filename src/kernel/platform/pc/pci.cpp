@@ -3,6 +3,7 @@
 #include <xos/pci.hpp>
 #include <xos/memory.hpp>
 #include <xos/device_backend.hpp>
+#include <xos/dma_isolation.hpp>
 #include <xos/platform.hpp>
 #include "arch/x86_64/io.hpp"
 namespace xos::pci {
@@ -56,8 +57,17 @@ void* map_bar_range(const bar& b,u32 offset,u32 length){
 
 namespace xos::platform {
 namespace {
-struct reset_observer { u64 instance; volatile u8* status; bool bootstrap_pending; };
+struct reset_observer { u64 instance; volatile u8* status; bool bootstrap_pending; bool nvme; };
 reset_observer reset_observers[device_max_grants];
+bool stopped(const reset_observer& observer) {
+    if (!observer.status) return false;
+    if (!observer.nvme) return *observer.status == 0;
+    // NVMe Base 2.0e: clearing CC.EN resets queues; CSTS.RDY=0 confirms
+    // completion. This observer never configures or submits storage commands.
+    auto* configuration = reinterpret_cast<volatile u32*>(observer.status);
+    const u32 cc = configuration[0], csts = configuration[2];
+    return cc != ~u32{0} && csts != ~u32{0} && !(cc & 1) && !(csts & 1);
+}
 pci::function device_function(u64 instance) {
     const u32 bdf = static_cast<u32>(instance - 1);
     return {static_cast<u8>(bdf >> 8), static_cast<u8>((bdf >> 3) & 31), static_cast<u8>(bdf & 7)};
@@ -94,8 +104,9 @@ bool observe_supported_reset(u64 instance, pci::function function,
     const u32 identity = resources.configuration[0];
     const u16 product = static_cast<u16>(identity >> 16);
     const bool sound = product == 0x1059 && (resources.configuration[2] >> 16) == 0x0401;
-    if (static_cast<u16>(identity) != 0x1af4 ||
-        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !sound)) return false;
+    const bool nvme = (resources.configuration[2] >> 8) == 0x010802;
+    if (!nvme && (static_cast<u16>(identity) != 0x1af4 ||
+        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !sound))) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
     // device-generation identity and must never authorize a cached pointer.
     reset_observer* available = reserved;
@@ -103,7 +114,16 @@ bool observe_supported_reset(u64 instance, pci::function function,
         for (const auto& observer : reset_observers) if (observer.instance == instance) return false;
         for (auto& observer : reset_observers) if (!observer.instance && !available) available = &observer;
     }
-    if (!available || !(pci::read16(function, 6) & 0x10)) return false;
+    if (!available) return false;
+    if (nvme) {
+        if (resources.bars[0].length < 4096) return false;
+        const u64 address = pci::reset_mapping_begin +
+            static_cast<u64>(available - reset_observers) * page_size;
+        if (map_pci_device_page(address, resources.bars[0].physical) != memory_result::none) return false;
+        *available = {instance, reinterpret_cast<volatile u8*>(address + 0x14), reserved != nullptr, true};
+        return true;
+    }
+    if (!(pci::read16(function, 6) & 0x10)) return false;
     u32 offset = resources.configuration[0x34 / 4] & 0xff;
     for (u32 count = 0; offset && count < 48; ++count) {
         if (offset < 0x40 || offset > 0xf0 || (offset & 3)) return false;
@@ -119,7 +139,7 @@ bool observe_supported_reset(u64 instance, pci::function function,
                 static_cast<u64>(available - reset_observers) * page_size;
             if (map_pci_device_page(address, physical & ~(page_size - 1)) != memory_result::none) return false;
             auto* status = reinterpret_cast<volatile u8*>(address + (physical & (page_size - 1)));
-            *available = {instance, status, reserved != nullptr}; return true;
+            *available = {instance, status, reserved != nullptr, false}; return true;
         }
         offset = (header >> 8) & 0xff;
     }
@@ -131,15 +151,19 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     const u32 identity = pci::read32(function, 0);
     if (static_cast<u16>(identity) == 0xffff) return device_no_device;
     // Display and the legacy ATA controller remain kernel-owned. Unused
-    // network functions, modern-capable Virtio block IDs and the exact modern
-    // Virtio audio function can be granted. Queue/protocol handling stays in
-    // user space; no generic multimedia or legacy sound device is admitted.
-    const u32 class_code = pci::read32(function, 8) >> 16;
-    const u32 device_class = class_code >> 8;
+    // network functions, modern-capable Virtio block, NVM Express controllers
+    // and the exact modern Virtio audio function can be granted. Queue/protocol
+    // handling stays in user space; other multimedia devices remain excluded.
+    const u32 class_code = pci::read32(function, 8) >> 8, device_class = class_code >> 16;
     const u16 product = static_cast<u16>(identity >> 16);
-    const bool block = device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
-        (product == 0x1001 || product == 0x1042);
-    const bool sound = class_code == 0x0401 && identity == 0x10591af4;
+    const bool block = class_code == 0x010802 || (device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
+        (product == 0x1001 || product == 0x1042));
+    const bool sound = (class_code >> 8) == 0x0401 && identity == 0x10591af4;
+    // The first isolated profile admits native NVMe on the root bus. Virtio
+    // transports that can bypass a platform IOMMU are not admitted as DMA
+    // owners until their ACCESS_PLATFORM contract is implemented end to end.
+    if ((rights & device_right_dma) && dma_isolation_required() &&
+        (class_code != 0x010802 || function.bus)) return device_denied;
     if ((device_class != 2 && !block && !sound) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
     if (bootstrap && (!block || rights != (device_right_query | device_right_mmio | device_right_dma)))
         return device_denied;
@@ -159,7 +183,7 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
         // could be mapped; ordinary grants cannot bypass the reset gate.
         for (auto& observer : reset_observers) if (!observer.instance && !reserved) reserved = &observer;
         if (!reserved) return device_resources;
-        *reserved = {instance, nullptr, true};
+        *reserved = {instance, nullptr, true, false};
         // Only the initial Files identity can reach this path, after the
         // grant store has excluded another owner. Pausing bus mastering is
         // not reset completion; user space must reset before first DMA.
@@ -215,7 +239,7 @@ bool device_dma_start(u64 instance) {
     const auto function = device_function(instance);
     reset_observer* observed = nullptr;
     for (auto& observer : reset_observers) if (observer.instance == instance) observed = &observer;
-    if (!observed || !observed->status || (observed->bootstrap_pending && *observed->status != 0)) return false;
+    if (!observed || !observed->status || (observed->bootstrap_pending && !stopped(*observed))) return false;
     pci::write16(function, 4, static_cast<u16>(pci::read16(function, 4) | 6));
     const u16 command = pci::read16(function, 4);
     if (command == 0xffff || (command & 6) != 6) return false;
@@ -230,7 +254,7 @@ bool device_dma_stop(u64 instance) {
     // The user driver performs reset; this narrow lifecycle observer only
     // reads its completion. BME/PCIe Transactions Pending alone is not proof.
     for (const auto& observer : reset_observers)
-        if (observer.instance == instance) return observer.status && *observer.status == 0;
+        if (observer.instance == instance) return stopped(observer);
     return false;
 }
 void device_disable(u64 instance) {
@@ -239,7 +263,7 @@ void device_disable(u64 instance) {
     // Read while memory decoding is still enabled. A failed bootstrap reset
     // must remain unavailable even when no new DMA object was allocated.
     for (const auto& observer : reset_observers) if (observer.instance == instance)
-        unresolved_bootstrap = !observer.status || (observer.bootstrap_pending && *observer.status != 0);
+        unresolved_bootstrap = !observer.status || (observer.bootstrap_pending && !stopped(observer));
     pci::write16(function, 4, static_cast<u16>((pci::read16(function, 4) & ~6u) | 0x400));
     const u16 disabled = pci::read16(function, 4);
     if (disabled == 0xffff || (disabled & 6) || !(disabled & 0x400)) return;

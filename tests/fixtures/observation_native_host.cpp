@@ -12,6 +12,7 @@
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
 #include "core/object_table.hpp"
 #include "arch/x86_64/frame.hpp"
 
@@ -43,6 +44,7 @@ object_table<thread_record, system_thread_capacity> threads;
 endpoint_record endpoints[max_endpoints];
 ipc_name_record ipc_names[8];
 process_record* current;
+process_record*& active_process() { return current; }
 u64 input_address, output_address;
 bool writable = true, deadline_during_copy = false;
 

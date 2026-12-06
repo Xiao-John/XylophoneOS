@@ -26,7 +26,7 @@ a budget does not grant create, file, network or device authority.
 | Dimension | Charged lifetime |
 | --- | --- |
 | `processes` | Every non-free member, including an unstarted child, until actual reclamation. A private exec constructor is excluded from this logical count. |
-| `pages` | Mapped user pages in every member address space, pending fork/VM pages, and IPC grant backing pages. A shared mapping consumes a logical mapping credit in each address space; grant backing consumes separate credits until destruction. Exec construction temporarily charges both old and new pages. |
+| `pages` | Mapped user pages in every member address space, pending fork/VM pages, IPC grant backing pages, and retained DMA backing whose CPU aliases were removed. A shared mapping consumes a logical mapping credit in each address space; grant backing consumes separate credits until destruction. DMA backing transfers its existing CPU mapping charge to retained storage without double charging. Exec construction temporarily charges both old and new pages. |
 | `threads` | Non-free thread records, including reservations and unreaped join results. A private exec constructor's temporary main thread is excluded. |
 | `ipc_objects` | One credit per sys84/86 endpoint pair, sys81 one-way endpoint, or IPC-v1 endpoint/notification/wait-set/grant object. Delegated aliases do not mint a fresh object, and do not release its original charge. |
 | `names` | Published generic service names until unpublish, exec revocation or process cleanup. |
@@ -46,6 +46,15 @@ Domain IDs are monotonic and never recycled. The bounded internal slot is only
 reused after no process, pipe or IPC-v1 object refers to it. Objects retain their
 creator's domain mask independently of the creator's process record. PID
 strings, names, paths, ELF bytes and caller-provided domain IDs grant nothing.
+
+Device quarantine retains the owner and issuer process records, including the
+owner's inherited domain mask. Removing a CPU alias cannot erase its still
+allocated DMA backing charge: the device store counts remaining CPU pages and
+the budget attributes each unmapped retained page to that same owner. Partial
+CPU revoke and failed unpublished-map rollback use the same accounting. The
+process and its budget domains remain retained until the device store no longer
+owns a binding; absence of CPU mappings alone is insufficient. Exec rejects a
+live or quarantined device binding before constructing or replacing the image.
 
 ## Trusted launcher application roots
 
@@ -87,7 +96,7 @@ exhaustion and native GNU compilation remain guest integration evidence.
 
 ## Transactions and concurrency
 
-The existing single-CPU syscall/continuation gate serializes admission checks
+The shared kernel entry/continuation gate serializes admission checks
 with table publication. Usage is derived from the bounded live kernel tables;
 it is not a user-supplied counter or a per-PID allowance copied on fork.
 

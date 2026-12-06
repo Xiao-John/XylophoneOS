@@ -69,6 +69,11 @@ inode/FatFs 锁或进程额度。2048仍是历史FD512配置的存储上界。�
 引用或 pin。释放一个槽后其它会话可重新准入；尚存别名继续持有原描述和 inode。
 观测沿用 `files-resources` 的 description used/capacity 和已有全局描述拒绝计数。
 
+这些 Files 容量、`file_descriptions_system` 和 op33 观测绑定 Files v2 的
+FAT/匿名对象池。F26 的 [op36 原生应用卷服务](application_files_service.md)
+使用独立的每会话64个句柄、全局128个打开描述；本配置不扩展该池，op33也不把
+其占用合计到上述Files v2计数。应用卷的容量与恢复资格继续按自身契约记录。
+
 外部单独改编译宏不是对已安装发行包的运行时调参，也不能沿用旧资格。
 Files 的独立 inode 预算、全局 64 个 pipe、每进程 16 个 native pipe 引用，以及
 IPC/设备各自的预算继续存在。扩大 FD 不产生这些资源的额外授权或配额。

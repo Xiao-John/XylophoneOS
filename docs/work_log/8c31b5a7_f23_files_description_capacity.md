@@ -75,3 +75,42 @@ PASS Files handle and description exhaustion handles=256 descriptions=1024 objec
 | `src/shared/include/xos/file_abi.hpp` | `0ac26fe6103780438969b8cc8a1a13491587d5374f07061e1e77f661e0402180` |
 | `scripts/resource_capacity_manifest.py` | `9aa947870b73cce056edec4ec84252b3bcd3b6fc03524625e62c293793f8341e` |
 | `tests/fixtures/file_semantics/files_resource_observation_host.cpp` | `5ac7d1eaa62ab5989764889185797663ab5a6909b38cd439a7518a752419bfc4` |
+
+## 按序主线整合
+
+将本模块原 PR head `587d72beb5dd3ae914d8a32d2dd616eb407af9b9` 与 #606 后
+主线 `a958068e2de71dd65a38a62811b5cae7ebbf50b5` 合并。唯一文本冲突是
+`scripts/user_build.py` 的函数参数，保留独立 description 额度、应用卷和 NVMe
+配置并集。Files op34/35/36/44、F26 恢复路径及既有 F11/F24–F29 主线内容保留。
+无需修改实际 Files 服务或原 host fixture。
+
+容量契约补充：本模块的 Files 配置与 op33 使用量只覆盖 Files v2 的 FAT/匿名
+对象池。F26 op36 原生应用卷仍有独立的每会话64个句柄和全局128个打开描述，
+不受 `--files-description-capacity` 扩容，也不计入上述 op33 池。
+
+本次只执行以下定向检查，没有复跑原容量矩阵：
+
+```sh
+python3 -B tests/f20_files_resource_observation_host.py \
+  --descriptor-capacity 256 --files-handle-capacity 288 \
+  --files-description-capacity 1280
+python3 -B tests/resource_capacity_audit_test.py \
+  resource_capacity_audit_test.test_independent_files_descriptions_bind_all_sdks \
+  resource_capacity_audit_test.test_files_description_mismatch_with_equal_fd_policy
+```
+
+- **PASS** 一次实际 Files/FatFs host：原27项语义与 FD256 / Files288 /
+  description1280 / inode256 的满额、失败 O_TRUNC/pin 无副作用、别名及回收路径。
+- **PASS** 两项 description 审计：系统与三种 SDK 一致声明1280可通过；FD相同
+  但 description 不同仍拒绝。
+- **PASS** 三个已合并构建入口的 Python 语法检查。
+
+本次未重构建、未运行 guest；1280配置的运行资格仍限于上述实际服务 host，
+不继承 F26 应用卷或旧组合镜像的 guest 资格。原批次证据与源码摘要保留在上文；
+本次实际服务关键源码摘要如下。
+
+| 关键源码 | SHA-256 |
+|---|---|
+| `src/shared/include/xos/file_abi.hpp` | `a22d942cde85c0b255d950f361c30f42dc511bcb3fa262460bd9822938506b76` |
+| `src/user/services/files.cpp` | `5954b1b53da9a1445d48c7aa3708dff1ac031f2d114489f3913a5f69a7b09a37` |
+| `scripts/user_build.py` | `0c8d6c4545a9a9d8a09accf5625adf5ed94be29cbbecbad6179b00230597b0d8` |

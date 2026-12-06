@@ -25,4 +25,10 @@ long __xos_net2_shutdown_fd (int, int)
 long __xos_net2_error_fd (int, int *) __attribute__ ((visibility ("hidden")));
 long __xos_net2_poll (struct pollfd *, nfds_t, int)
   __attribute__ ((visibility ("hidden")));
+/* Immediate non-consuming observation of an already retained description.
+   The caller checks FD identity before/after and keeps the lease alive. A
+   stale negative socket page returns EAGAIN; no RPC or wait occurs here. */
+struct xos_file_lease;
+long __xos_net2_poll_description (const struct xos_file_lease *, short, short *, xos_u64)
+  __attribute__ ((visibility ("hidden")));
 #endif

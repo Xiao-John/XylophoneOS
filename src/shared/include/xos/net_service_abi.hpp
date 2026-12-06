@@ -5,9 +5,11 @@
 namespace xos::net2 {
 inline constexpr char service_name[] = "net2";
 inline constexpr u32 version = 2, header_bytes = 64, payload_bytes = 1024;
-inline constexpr u32 client_sessions = 8, session_limit = 9, connection_limit = 8;
+inline constexpr u32 client_sessions = 12, session_limit = 13, connection_limit = 24;
 // Old v2 clients reject configuration snapshots with more than four tickets.
 inline constexpr u32 dns_ticket_capacity = 4;
+// Each inherited process-budget domain shares these service-owned ceilings.
+inline constexpr u32 sessions_per_domain = 4, connections_per_domain = 8, dns_tickets_per_domain = 2;
 inline constexpr u32 connections_per_session = 2, tcp_receive_bytes = 8192, udp_queue_limit = 4;
 inline constexpr u64 max_request_ns = 30'000'000'000ull, idle_ns = 60'000'000'000ull;
 inline constexpr u64 reply_timeout_ns = 500'000'000ull;

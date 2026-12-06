@@ -60,18 +60,18 @@ open/status成功无负载，状态为connecting、connected或connected|EOF；s
 
 默认确定性 profile 为静态10.0.2.15/24、网关10.0.2.2，只允许向10.0.2.2非零端口
 发起TCP/UDP；不允许应用绑定监听、广播、多播或修改配置。地址授权在分配PCB前执行。
-八个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
-全局八个连接。handle在一次服务生命周期单调分配且不复用；服务重启使全部旧IPC失效。
-会话不预留连接：8 个会话共同竞争 8 个连接，单会话仍最多 2 个。DNS 真实
+十二个普通会话、另保留一个controller会话，每PID最多一个会话；每会话最多两个连接、
+全局二十四个连接。handle在一次服务生命周期单调分配且不复用；服务重启使全部旧IPC失效。
+会话不预留连接：12 个会话共同竞争 24 个连接，单会话仍最多 2 个。DNS 真实
 未退休 ticket 总额为 4，包含已完成或超时但未消费的结果；满额拒绝新建，不截断
 configuration 中的真实计数，保留旧 C++ 客户端的 `tickets <= 4` 校验。
 
-每条会话使用两个现有内核 generic endpoint，最多 9 条会话会占用 18 个全局
+每条会话使用两个现有内核 generic endpoint，最多 13 条会话会占用 26 个全局
 endpoint；服务 accept 排队上限、客户端创建通道预算和其它服务继续共同竞争。
-每个 readiness page 使用服务端一个 IPC-v1 handle 与一个全局 grant；八个页面
-恰好占满旧默认服务进程的 8 个 IPC-v1 handle，并占用 16 个 grant 映射（每端
-各一个），还受全局 16 grant、64 映射和物理页预算约束。无论目录是否有空槽，
-资源竞争或提前耗尽都按现有错误返回，不承诺八页总能同时建立。controller 不分配
+每个 readiness page 使用服务端一个 IPC-v1 handle 与一个全局 grant；服务显式
+选择已有 16-handle profile，12 个页面需要 24 个 grant 映射（每端各一个），
+仍受全局 16 grant、64 映射和物理页预算约束。旧内核或资源竞争导致提前耗尽时
+按现有错误返回，不承诺所有页面总能同时建立。controller 不分配
 应用 readiness page。v1 128 字节布局和每会话两个 record 保持不变。
 最多16个撤销PID；表满返回resources且不部分撤销。
 
@@ -276,3 +276,24 @@ DNS 当前仍为 A 记录，SLAAC/DHCPv6 与通用路由配置不在此固定 pr
 定向真实栈覆盖 ND、DAD 后准入、IPv6 TCP 握手/回显、完整/空 UDP、IPv4 并行会话、
 地址拒绝与关闭；glibc bridge 覆盖能力兼容、family 不匹配和 endpoint 线布局。
 这些宿主结果不替代阶段后续匹配 SDK/镜像的真实客体组合记录。
+
+## F28 认证进程树与真实传输额度
+
+生产 service_loop 在接纳前对双向 endpoint 分别调用 sys84/query_peer_budget=4，
+核对完整 PID、映像代次和祖先 domain 列表相等；任何失败关闭两个端点，不采用
+客户端自报 PID/域。需要该认证查询的新内核，旧内核不静默变成按 PID 记账。
+每个继承域共享 **4 会话、8 连接、2 DNS ticket**，嵌套新域同时计入所有祖先；
+没有域的调用方共同使用一个保守组。可信 launcher 为普通应用根设置预算后，
+fork/spawn/exec 自然继承；未安装该 launcher 策略的任意无域启动树不取得完整
+树隔离资格，因为它仍可在 fork 后分别自建首个域。
+
+DNS 已完成/超时但未消费的 ticket 继续占域和全局额度。成功 orderly close 立即
+使公开 handle 失效，但真实 FIN/TIME_WAIT PCB 在退休前继续占原会话/树连接额度；
+后续 OPEN 因此可能返回 resources。information 继续统计公开 handle，不伪装成
+物理 PCB 计数。服务在 input/timer 后和新 PCB 分配前核对上游存活链表，不解引用
+已释放的退休指针；exit/detach 同时中止尚未退休的 PCB，返还全部额度。
+
+原生池扩为 TCP PCB 32（24 个公共连接外留 8）、UDP 24 + 最多 5 个 DNS/DHCP
+私有 PCB、128 TCP segments、192 KiB heap 和 96 packet buffers；每会话接收环、
+UDP 队列、128 字节 readiness page 与 VirtIO 64 descriptor 队列保持有界。
+真实栈验证 24 连接容量、同树耗尽时另一树继续收发/OPEN、FIN churn 拒绝和退出回收。

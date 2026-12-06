@@ -240,7 +240,7 @@ struct environment {
     }
     ~environment() { core.shutdown(); stack.shutdown(); }
     u32 attach(u64 pid = 101) {
-        const i64 slot = core.attach(pid, peer.now); expect(slot >= 0, "attach authenticated peer");
+        const i64 slot = core.attach(pid, peer.now, &pid, 1); expect(slot >= 0, "attach authenticated peer");
         sequences[slot] = 0; return static_cast<u32>(slot);
     }
     message input(u32 slot, operation action, u64 handle = 0) {
@@ -415,7 +415,7 @@ void connection_quotas() {
     auto input = env.input(controller, operation::open); input.address = permitted_address;
     input.port = 9; input.transport = protocol::udp;
     expect(env.dispatch(controller, input).result == resources, "global quota includes controller");
-    env.core.detach(owners[0]); expect(env.core.connection_count() == 6, "detach releases all peer PCBs");
+    env.core.detach(owners[0]); expect(env.core.connection_count() == connection_limit - connections_per_session, "detach releases all peer PCBs");
     (void)env.open(controller); (void)env.open(controller);
     env.core.shutdown(); expect(env.core.connection_count() == 0 && env.core.session_count() == 0, "shutdown releases service resources");
 }
@@ -762,29 +762,57 @@ void tcp_closing_pool_preserves_other_application() {
     environment env; const u32 victim = env.attach(), churn = env.attach(102);
     const u64 victim_handle = env.connected_tcp(victim);
     env.peer.answer_data = false; env.peer.echo_tcp = false;
-    // One app keeps closing connections whose FIN is unacknowledged. Their
-    // public handles are gone, but the real PCB pool still contains them.
-    for (u32 i = 0; i < connection_limit - 1; ++i) {
-        env.peer.now += 500'000'000ull; env.poll();
-        const u64 handle = env.open(churn, protocol::tcp, static_cast<u16>(9100 + i));
-        env.poll();
-        expect(env.request(churn, operation::status, handle).flags == connected, "churn connection established");
-        expect(env.request(churn, operation::close, handle).result == 0, "churn FIN accepted while peer withholds ACK");
+    // Successful close invalidates the handle, but its physical FIN PCB keeps
+    // consuming the original session/domain quota until lwIP really retires it.
+    for (u32 i = 0; i < connections_per_session; ++i) {
+        const u64 handle = env.open(churn, protocol::tcp, static_cast<u16>(9100 + i)); env.poll();
+        expect(env.request(churn, operation::close, handle).result == 0, "FIN accepted with withheld ACK");
     }
     auto request = env.input(churn, operation::open); request.address = permitted_address;
     request.port = 9200; request.transport = protocol::tcp;
     const auto reply = env.dispatch(churn, request);
-    const auto survivor = env.request(victim, operation::status, victim_handle);
-    expect(survivor.result == 0 && survivor.flags == connected,
-           "one application's close churn must never make lwIP evict another application's live PCB");
-    expect(reply.result == resources && !reply.object, "physical closing PCBs impose backpressure before lwIP eviction");
-    expect(env.core.connection_count() == 1, "failed churn OPEN leaves other application ownership intact");
+    expect(reply.result == resources && !reply.object, "FIN ownership blocks close/open quota escape");
+    expect(env.request(victim, operation::status, victim_handle).flags == connected, "existing other-tree PCB survives churn");
+    env.peer.answer_data = env.peer.echo_tcp = true;
+    const u64 next = env.open(victim, protocol::tcp, 9201); env.poll();
+    expect(env.request(victim, operation::status, next).flags == connected, "other tree can still open a real PCB");
+    expect(env.send(victim, victim_handle, bytes{1, 2, 3}).result == 3, "other tree sends through the real stack"); env.poll();
+    expect(env.receive(victim, victim_handle).length == 3, "other tree continues receiving");
+    env.core.detach(churn); const u32 replacement = env.attach(103);
+    const auto reused = env.open(replacement, protocol::tcp, 9202); env.poll();
+    expect(env.request(replacement, operation::status, reused).flags == connected, "exit releases retired PCB charges");
     env.core.shutdown(); env.stack.shutdown();
     std::vector<void*> pcbs;
     while (void* pcb = memp_malloc(MEMP_TCP_PCB)) pcbs.push_back(pcb);
-    expect(pcbs.size() == MEMP_NUM_TCP_PCB,
-           "stack shutdown reclaims the active PCB and all FIN-pending PCBs handed to lwIP");
+    expect(pcbs.size() == MEMP_NUM_TCP_PCB, "all active and FIN PCB resources returned");
     for (void* pcb : pcbs) memp_free(MEMP_TCP_PCB, pcb);
+}
+void process_tree_resource_isolation() {
+    environment env; u32 owned[sessions_per_domain]{};
+    for (u32 i = 0; i < sessions_per_domain; ++i) {
+        const u64 domains[] = {100, 200 + i};
+        const auto slot = env.core.attach(1000 + i, env.peer.now, domains, 2);
+        expect(slot >= 0, "siblings with distinct nested domains admitted under common root");
+        owned[i] = static_cast<u32>(slot); (void)env.open(owned[i]); (void)env.open(owned[i]);
+    }
+    const u64 escaped[] = {100, 9999};
+    expect(env.core.attach(2000, env.peer.now, escaped, 2) == resources, "nested domain cannot escape ancestor session ceiling");
+    const u64 separate = 300;
+    const auto other = env.core.attach(3000, env.peer.now, &separate, 1);
+    expect(other >= 0, "one full tree leaves admission for another tree");
+    const auto live = env.open(static_cast<u32>(other));
+    expect(env.send(static_cast<u32>(other), live, pattern(73)).result == 73, "other tree sends beside eight exhausted connections"); env.poll();
+    expect(env.receive(static_cast<u32>(other), live).length == 73, "other tree receives beside full tree");
+    env.core.detach(owned[0]);
+    const auto replacement = env.core.attach(2000, env.peer.now, escaped, 2);
+    expect(replacement >= 0, "exit returns ancestor session admission");
+    env.sequences[replacement] = 0;
+    expect(env.open(static_cast<u32>(replacement)), "exit returns ancestor connections");
+    const u64 reversed[] = {999, 100};
+    expect(env.core.attach(4000, env.peer.now, reversed, 2) == invalid, "identity domains must be canonical");
+    for (u32 i = 0; i < sessions_per_domain; ++i)
+        expect(env.core.attach(5000 + i, env.peer.now) >= 0, "unbudgeted peer uses common conservative group");
+    expect(env.core.attach(6000, env.peer.now) == resources, "different unbudgeted PIDs share a quota");
 }
 void tcp_receive_wrap_and_reset() {
     environment env; const u32 slot = env.attach(); const u64 handle = env.connected_tcp(slot);
@@ -1005,7 +1033,7 @@ const test_case cases[] = {
     {"tcp_timer_retransmission", tcp_timer_retransmission},
     {"udp_binary_and_empty", udp_binary_and_empty}, {"udp_pressure_and_source_filter", udp_pressure_and_source_filter},
     {"link_backpressure_and_budget", link_backpressure_and_budget}, {"transport_faults", transport_faults},
-    {"dual_stack_endpoints", dual_stack_endpoints}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
+    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
     {"runtime_entropy_stops_transmit", runtime_entropy_stops_transmit}};
 }
 int main(int argc, char** argv) {

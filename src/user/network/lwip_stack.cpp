@@ -7,6 +7,7 @@ extern "C" {
 #include "lwip/etharp.h"
 #include "lwip/ethip6.h"
 #include "lwip/timeouts.h"
+#include "lwip/priv/tcp_priv.h"
 #include "netif/ethernet.h"
 }
 
@@ -184,12 +185,13 @@ i64 lwip_stack::poll() {
     // timers can free such PCBs, including after an arbitrarily long pause.
     for (auto& item : connections_) if (item.tcp && item.tcp->state == TIME_WAIT) {
         tcp_arg(item.tcp, nullptr); tcp_recv(item.tcp, nullptr); tcp_err(item.tcp, nullptr);
-        item.tcp = nullptr;
+        retiring_[static_cast<u32>(&item - connections_)] = item.tcp; item.tcp = nullptr;
     }
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     if (advance_dhcp()) return failure_;
 #endif
     sys_check_timeouts();
+    for (u32 slot = 0; slot < connection_limit; ++slot) (void)pending_close(slot);
 #ifdef XOS_LWIP_DHCP_AUTHORITY
     if (advance_dhcp()) return failure_;
 #endif
@@ -321,8 +323,9 @@ i64 lwip_stack::open_address(u32 slot, protocol transport, const ip_addr_t& remo
     if (!gate_open_) return closed;
 #endif
     if (slot >= connection_limit || failure_) return io;
+    for (u32 i = 0; i < connection_limit; ++i) (void)pending_close(i);
     auto& item = connections_[slot];
-    if (item.tcp || item.udp) return resources;
+    if (item.tcp || item.udp || retiring_[slot]) return resources;
     item = {}; item.deadline = deadline;
     if (transport == protocol::tcp) {
         item.tcp = tcp_new_ip_type(IP_GET_TYPE(&remote));
@@ -472,7 +475,17 @@ i64 lwip_stack::shutdown_write(u32 slot) {
     item.write_closed = true;
     return 0;
 }
+bool lwip_stack::pending_close(u32 slot) {
+    auto*& retired = retiring_[slot];
+    if (!retired) return false;
+    // Never dereference a retired pointer: lwIP can free it during input/timers.
+    // Reap before every allocation, so allocator reuse cannot revive its owner.
+    for (auto* pcb = tcp_active_pcbs; pcb; pcb = pcb->next) if (pcb == retired) return true;
+    for (auto* pcb = tcp_tw_pcbs; pcb; pcb = pcb->next) if (pcb == retired) return true;
+    retired = nullptr; return false;
+}
 i64 lwip_stack::close(u32 slot, bool aborting) {
+    if (aborting && pending_close(slot)) { tcp_abort(retiring_[slot]); retiring_[slot] = nullptr; }
     auto& item = connections_[slot];
     if (item.udp) udp_remove(item.udp);
     if (item.tcp) {
@@ -492,6 +505,7 @@ i64 lwip_stack::close(u32 slot, bool aborting) {
             // In pinned 2.2.1, FIN allocation pressure sets TF_CLOSEPEND and
             // returns ERR_OK: lwIP retries from its timer and owns the PCB.
             // No callback may retain the application slot after this point.
+            retiring_[slot] = pcb; (void)pending_close(slot);
         }
     }
     item = {}; return 0;
@@ -517,6 +531,7 @@ stack_api lwip_stack::api() {
         , [](void* self, u32 slot) { return static_cast<lwip_stack*>(self)->shutdown_read(slot); }
         , [](void* self, u32 slot, protocol transport, const endpoint& peer, u64 deadline) {
             return static_cast<lwip_stack*>(self)->open_endpoint(slot, transport, peer, deadline); }
+        , [](void* self, u32 slot) { return static_cast<lwip_stack*>(self)->pending_close(slot); }
     };
 }
 

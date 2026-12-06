@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "../../../ports/lwip/include/lwipopts.h"
-/* Match the native service's eight-connection quota for both transports. */
+/* Match 24 application connections, with private DNS/DHCP capacity. */
 #ifdef XOS_LWIP_DNS_LIFETIME
-#define MEMP_NUM_UDP_PCB 12
+#define MEMP_NUM_UDP_PCB 29
 #else
-#define MEMP_NUM_UDP_PCB 8
+#define MEMP_NUM_UDP_PCB 24
 #endif
 #define DNS_RANDOM_TRY(value) xos_lwip_dns_random(value)
 #define DNS_MAX_RANDOM_ATTEMPTS 32
@@ -23,3 +23,19 @@
 #define LWIP_IPV6_NUM_ADDRESSES 3
 /* The fragment helper holds an eight-byte pointer on x86_64. */
 #define IPV6_FRAG_COPYHEADER 1
+
+/* Bounded pools for the native twelve-session profile. Raw stays unchanged. */
+#undef MEM_SIZE
+#define MEM_SIZE (192 * 1024)
+#undef MEMP_NUM_PBUF
+#define MEMP_NUM_PBUF 96
+#undef PBUF_POOL_SIZE
+#define PBUF_POOL_SIZE 96
+#undef MEMP_NUM_ARP_QUEUE
+#define MEMP_NUM_ARP_QUEUE 24
+#define ARP_QUEUE_LEN 24
+#undef MEMP_NUM_TCP_PCB
+#define MEMP_NUM_TCP_PCB 32
+#undef MEMP_NUM_TCP_SEG
+#define MEMP_NUM_TCP_SEG 128
+#define MEMP_NUM_ND6_QUEUE 32

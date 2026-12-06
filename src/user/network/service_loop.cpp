@@ -134,6 +134,8 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
         }, nullptr);
     if (result) { stack.shutdown(); return result; }
 #endif
+    // Twelve optional readiness pages need more than the legacy eight handles.
+    (void)ipc_v1::configure_handle_profile(ipc_v1_extended_handles_per_process);
     ipc_v1_feature_query features{};
     const u64 page_features = static_cast<u64>(ipc_v1_feature::bulk_grant) |
         static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
@@ -144,7 +146,7 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
     if (result) { stack.shutdown(); return result; }
     result = sdk::ipc_name_publish(net::service_name);
     if (result) { (void)sdk::ipc_name_unpublish(net2::service_name); stack.shutdown(); return result; }
-    sdk::print("[net] ready native_v2=1 user_driver=1 lwip=2.2.1 sessions=8 raw_ethernet=0\n");
+    sdk::print("[net] ready native_v2=1 user_driver=1 lwip=2.2.1 sessions=12 raw_ethernet=0\n");
     u32 round_robin = 0;
     u64 stop_deadline = 0;
     for (;;) {
@@ -238,10 +240,12 @@ i64 serve(u64 controller, virtio_net::driver& nic) {
                 const i64 accepted = sdk::ipc_name_try_accept(channel);
                 if (accepted == process_error_would_block) break;
                 if (accepted) { result = accepted; break; }
-                u64 send_peer = 0, receive_peer = 0;
-                const bool authenticated = !sdk::ipc_endpoint_peer(channel.send, send_peer) &&
-                    !sdk::ipc_endpoint_peer(channel.receive, receive_peer) && send_peer && send_peer == receive_peer;
-                const i64 slot = authenticated ? core.attach(send_peer, now) : net2::denied;
+                ipc_peer_budget_snapshot send_peer{}, receive_peer{};
+                const bool authenticated = !sdk::ipc_endpoint_peer_budget(channel.send, send_peer) &&
+                    !sdk::ipc_endpoint_peer_budget(channel.receive, receive_peer) &&
+                    !__builtin_memcmp(&send_peer, &receive_peer, sizeof(send_peer));
+                const i64 slot = authenticated ? core.attach(send_peer.peer_pid, now,
+                    send_peer.domain_ids, send_peer.domain_count) : net2::denied;
                 if (slot < 0) close_channel(channel);
                 else {
                     const u32 index = static_cast<u32>(slot);

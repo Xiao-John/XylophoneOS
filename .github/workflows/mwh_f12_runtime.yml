@@ -50,6 +50,16 @@ jobs:
           set -euo pipefail
           rootfs="$RUNNER_TEMP/xos-sdk/xos-sdk-glibc-preview-3-linux-x86_64/rootfs"
           test -x "$rootfs/bin/bash"
+          gxx="$(sudo find -L "$rootfs" -type f -name x86_64-elf-g++ -perm /111 -print -quit)"
+          nasm="$(sudo find -L "$rootfs" -type f -name nasm -perm /111 -print -quit)"
+          qemu="$(sudo find -L "$rootfs" -type f -name qemu-system-x86_64 -perm /111 -print -quit)"
+          test -n "$gxx" && test -n "$nasm" && test -n "$qemu"
+          toolbin="${gxx%/*}"
+          nasmbin="${nasm%/*}"
+          qemubin="${qemu%/*}"
+          toolbin="${toolbin#"$rootfs"}"
+          nasmbin="${nasmbin#"$rootfs"}"
+          qemubin="${qemubin#"$rootfs"}"
           sudo mkdir -p "$rootfs/work"
           sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"
           sudo mount --rbind /dev "$rootfs/dev"
@@ -60,11 +70,11 @@ jobs:
             sudo umount "$rootfs/work" || true
           }
           trap cleanup EXIT
-          sudo chroot "$rootfs" /bin/bash -c '
+          sudo chroot "$rootfs" /usr/bin/env TOOL_BIN="$toolbin" NASM_BIN="$nasmbin" QEMU_BIN="$qemubin" /bin/bash -c '
             set -euo pipefail
-            export PATH="/home/linuxbrew/.linuxbrew/opt/x86_64-elf-gcc/bin:/home/linuxbrew/.linuxbrew/opt/nasm/bin:/usr/local/bin:/usr/bin:/bin"
-            export NASM="/home/linuxbrew/.linuxbrew/opt/nasm/bin/nasm"
-            export QEMU="/bin/qemu-system-x86_64"
+            export PATH="$TOOL_BIN:$NASM_BIN:$QEMU_BIN:/usr/local/bin:/usr/bin:/bin"
+            export NASM="$NASM_BIN/nasm"
+            export QEMU="$QEMU_BIN/qemu-system-x86_64"
             cd /work
             test "$(x86_64-elf-g++ -dumpfullversion)" = "16.2.0"
             x86_64-elf-ld --version | grep -F "2.47.20260726"

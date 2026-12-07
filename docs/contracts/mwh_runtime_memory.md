@@ -37,6 +37,8 @@ flags=0 与旧 `available()` 仍严格要求 features=1。映射使用目标 ima
 通过现有 VM 安装/保护/移除和 TLB rendezvous；FS base 使用线程现有 `thread_pointer` 字段，
 由 `switch_to` 在目标恢复时加载，broker 的 FS 状态不变。
 
+验收新增 `tests/fixtures/mwh/pages_tls.S`：broker 建立并初始化 TCB 页，测试 R/RX/RW 保护转换，设置目标 FS base，目标通过 FS:0 校验后再次陷入并移除该页。`tests/mwh_execution_domain_guest.py` 将此客体纳入完整与 SMP integration 流程。
+
 验收：旧query不变、扩展发现、外域/旧token拒绝、重复map、零填、页额度失败、W^X，
 protect-none/read-write/read-execute、remove后复用、目标TLS和broker TLS隔离、退出回收，
 单核与四核组合；再以未修改Linux ld-linux/libc和两个独立动态程序验证消费者。

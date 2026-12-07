@@ -58,12 +58,13 @@ Each row is an independent module and a separate PR. Independent rows may be dev
 
 ## First execution priorities
 
-1. Finish the full WebCore static archive using the existing locked source preparation and software CMake graph. The latest evidence proves configuration and selected object compilation, not full archive completion.
-2. Link a minimal local-page guest against the actual WebCore archive and existing JSC/Skia/font stack. Prove DOM, computed style, layout tree and page pixels before connecting browser networking.
-3. Integrate the page into the Qt viewport with input and resize.
-4. Bind JSC to the actual DOM and validate script-driven mutation.
-5. Only then make navigation asynchronous and connect the NetworkProcess.
-6. Add process separation and adversarial isolation checks after the single-process WebCore page is stable.
+1. Preserve the completed WebCore archive result: 2,205-member, 382,134,964-byte `libWebCore.a` built with GCC 16.2.0 from the locked software source. Do not spend another full build on the same inputs.
+2. Resolve the actual local-page static-link frontier. The full archive report records 110 unresolved symbols in an earlier link attempt; a later partial frontier reports 2,197 unresolved symbols, and the software/font extension reports 2,266. Reconcile the exact link inputs and symbol ownership before adding shims. Prefer compiling the missing real WebCore/PAL/WTF platform units or correcting archive/link ordering over stubbing engine behavior.
+3. Link and run the existing `tests/fixtures/webkit/local_page.cpp` guest against the real WebCore archive. Prove DOM, computed-style geometry, layout and page pixels; the guest currently remains `not_run`.
+4. Integrate the real page into the Qt viewport with input, resize and scrolling.
+5. Bind JSC to the actual DOM and validate script-driven mutation, events and microtasks.
+6. Only then make navigation asynchronous and connect the NetworkProcess.
+7. Add WebKit2 process separation and adversarial isolation checks after the single-process WebCore page is stable.
 
 ## Current baseline and known gaps
 

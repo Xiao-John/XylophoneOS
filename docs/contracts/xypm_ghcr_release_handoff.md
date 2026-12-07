@@ -6,19 +6,26 @@ zstd，通道为 `stable-glibc-four-ports-v1`；不新增 SDK 或客体 ABI。
 
 ## 权限与顺序
 
-保留 `push` 到 `xypm-release-r*` 的触发条件，执行入口另核完整合法 revision。
-发布组串行，失败停止后继 job。各角色使用新的受管 runner：
+发版只接受默认分支上的 `repository_dispatch` 事件 `xypm-ghcr-release`。只读
+authorize job 同时要求原事件 actor 与 rerun actor 都是仓库 owner、请求 tag 完整
+合法、tag 当前指向本次默认分支 workflow 的精确 commit；任一条件失败时后继 job
+全部跳过。tag push
+本身不再触发任何带发布权限的 workflow。发布组串行，失败停止后继 job。各角色
+使用新的受管 runner：
 
 | Job | GitHub 权限 | 行为 |
 |---|---|---|
+| authorize | contents: read | 从可信默认分支核 owner 请求、tag 与 workflow commit，输出固定发版身份 |
 | candidate | contents: read | 认证来源，构建 SDK、installer、四包，封存候选 |
 | stage | contents: read、actions: read、packages: write | 认证候选数据，静态核验，只用 ORAS 暂存不可变摘要 |
 | qualify | contents: read、actions: read | 验证原 SDK，先构建 catalog/stable 两系统，再运行四包完整资格 |
 | promote | contents: read、actions: read、packages: write | 认证资格及所有父产物，只用 ORAS 提升已测试摘要 |
 | smoke | contents: read、actions: read | 恢复原 stable 系统，安装通道 zstd，断网冷启动核对 |
 
-写权限 job 只含固定 checkout、Python、ORAS、仓库内静态接收/发布入口及固定
-回执上传；不安装构建依赖，不执行收到的 launcher、SDK、ELF、源码或 guest。
+写权限 job 只 checkout 可信默认分支，只含固定 Python、ORAS、仓库内静态接收/
+发布入口及固定回执上传；不安装构建依赖，不执行收到的 launcher、SDK、ELF、
+源码或 guest。candidate、qualify 与 smoke checkout authorize 已固定且与 workflow
+commit 相同的源码 commit。
 资格和 smoke 的 API token 只进入静态接收步骤。checkout 不保留凭据。
 ORAS token 只经 stdin 登录，调用前从环境移除，私有临时 0600 配置正常/异常均
 删除。匿名 readback 使用另一份空配置，不复用发布凭据或已有 Docker 登录。
@@ -37,8 +44,9 @@ Artifact ID/ZIP SHA256 来自 upload Action outputs；manifest SHA256 来自生�
 收到的 `SHA256SUMS`、JSON 或归档不能提供自己的期望摘要。
 
 schema 1 的 `handoff.json` 精确包含 schema、binding、phase、parents、files。
-binding 核仓库名称/ID、run ID/attempt、source commit、workflow SHA/ref、push
-event 和 release tag。每个 file 只有 size/SHA256；阶段和父集合由代码固定。
+binding 核仓库名称/ID、run ID/attempt、source commit、workflow SHA/ref、
+repository_dispatch event 和 owner 批准的 release tag；source commit 必须等于可信
+workflow SHA。每个 file 只有 size/SHA256；阶段和父集合由代码固定。
 
 | Phase | 固定数据成员 | 父阶段 |
 |---|---|---|
@@ -97,5 +105,5 @@ synthetic 库存、fake registry 和宿主测试均不是客体资格。旧固�
 [首发回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。作者另在
 `3febc12f` 与当前 IPC 主线组合上完成已发布 zstd 的安装和冷启动重放；该记录
 保留自身系统、SDK 与包身份，不作为新候选或五角色流程的资格。
-后续使用新流程公开发布时，必须完成全部五个 job；
+后续使用新流程公开发布时，必须完成 authorize 与全部五个发版 job；
 只读 PR gate 的离线子集不能替代对应的公开 named 安装与通道 smoke 资格。

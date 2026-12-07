@@ -22,8 +22,20 @@ jq、Lua、lz4 和 zstd 使用各自的 `xypm-*` 包。日常发版沿用这些�
 
 ## 发布新版本
 
-在已审查的提交上创建新的 `xypm-release-r<N>` Git 标签并推送。每次发版增加
-revision，同一 revision 不覆盖。GitHub Actions 自动执行以下步骤。
+确认默认分支 HEAD 是已审查的发版提交，在该精确提交上创建新的
+`xypm-release-r<N>` Git 标签并推送。每次发版增加 revision，同一 revision 不覆盖。
+tag push 本身不取得包写权限；仓库 owner 核对 tag 后独立发送默认分支 dispatch：
+
+```sh
+gh api --method POST repos/Xiao-John/XylophoneOS/dispatches \
+  -f event_type=xypm-ghcr-release \
+  -f 'client_payload[tag]=xypm-release-r<N>'
+```
+
+workflow 先核 dispatch actor 和 rerun actor 都是仓库 owner，并核 tag 仍精确指向
+承载本次可信 workflow 的默认分支 commit。普通 write collaborator 的 dispatch 或
+rerun、已移动 tag、非当前默认分支 commit 都在任何包写 job 前失败。授权通过后 GitHub Actions 自动
+执行以下步骤。
 
 1. 验证锁定的上游输入与 Linux 构建工具链，构建同一 glibc SDK/profile 的四个
    XPK、xypm 和对应源码归档。此作业没有包写权限。

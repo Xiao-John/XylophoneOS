@@ -67,8 +67,8 @@ def context(environment=os.environ):
     result = {key: environment.get(variable, '') for key, variable in (
         ('repository', 'GITHUB_REPOSITORY'), ('repository_id', 'GITHUB_REPOSITORY_ID'),
         ('run_id', 'GITHUB_RUN_ID'), ('run_attempt', 'GITHUB_RUN_ATTEMPT'),
-        ('source_commit', 'GITHUB_SHA'), ('workflow_sha', 'GITHUB_WORKFLOW_SHA'),
-        ('workflow_ref', 'GITHUB_WORKFLOW_REF'), ('tag', 'GITHUB_REF_NAME'),
+        ('source_commit', 'XYPM_RELEASE_SOURCE_COMMIT'), ('workflow_sha', 'GITHUB_WORKFLOW_SHA'),
+        ('workflow_ref', 'GITHUB_WORKFLOW_REF'), ('tag', 'XYPM_RELEASE_TAG'),
         ('event', 'GITHUB_EVENT_NAME'))}
     require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', result['repository']),
             'invalid repository')
@@ -76,11 +76,22 @@ def context(environment=os.environ):
         require(re.fullmatch(r'[1-9][0-9]{0,19}', result[key]), 'invalid run identity: ' + key)
     for key in ('source_commit', 'workflow_sha'):
         require(re.fullmatch(r'[0-9a-f]{40}', result[key]), 'invalid commit: ' + key)
-    require(result['event'] == 'push' and
+    default_branch = environment.get('XYPM_DEFAULT_BRANCH', '')
+    owner = environment.get('GITHUB_REPOSITORY_OWNER', '')
+    actor = environment.get('GITHUB_ACTOR', '')
+    triggering_actor = environment.get('GITHUB_TRIGGERING_ACTOR', '')
+    require(result['event'] == 'repository_dispatch' and
             re.fullmatch(r'xypm-release-r[1-9][0-9]{0,8}', result['tag']) and
-            environment.get('GITHUB_REF') == 'refs/tags/' + result['tag'],
-            'XYPm publication requires the release-tag push context')
-    expected_ref = result['repository'] + '/.github/workflows/xypm_ghcr_release.yml@refs/tags/' + result['tag']
+            re.fullmatch(r'[A-Za-z0-9._/-]{1,255}', default_branch) and '..' not in default_branch and
+            actor and actor.casefold() == owner.casefold() and
+            triggering_actor and triggering_actor.casefold() == owner.casefold() and
+            result['source_commit'] == result['workflow_sha'] and
+            environment.get('GITHUB_SHA') == result['workflow_sha'] and
+            environment.get('GITHUB_REF_NAME') == default_branch and
+            environment.get('GITHUB_REF') == 'refs/heads/' + default_branch,
+            'XYPm publication requires an owner dispatch on the trusted default branch')
+    expected_ref = (result['repository'] + '/.github/workflows/xypm_ghcr_release.yml@refs/heads/' +
+                    default_branch)
     require(result['workflow_ref'] == expected_ref, 'unexpected release workflow identity')
     return result
 
@@ -357,6 +368,58 @@ def github_json(endpoint):
     return strict_json(output.getvalue())
 
 
+def release_tag_commit(repository, tag_name):
+    require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository) and
+            re.fullmatch(r'xypm-release-r[1-9][0-9]{0,8}', tag_name),
+            'invalid release tag request')
+    prefix = 'repos/' + repository + '/git/'
+    tag = github_json(prefix + 'ref/tags/' + tag_name)
+    require(tag['ref'] == 'refs/tags/' + tag_name, 'release tag identity differs')
+    obj = tag['object']
+    for _ in range(8):
+        require(obj['type'] in ('commit', 'tag') and
+                re.fullmatch(r'[0-9a-f]{40}', obj['sha']), 'invalid release tag object')
+        if obj['type'] == 'commit':
+            return obj['sha']
+        obj = github_json(prefix + 'tags/' + obj['sha'])['object']
+    raise ValueError('release tag nesting exceeds its budget')
+
+
+def authorize_release(environment=os.environ):
+    repository = environment.get('GITHUB_REPOSITORY', '')
+    repository_id = environment.get('GITHUB_REPOSITORY_ID', '')
+    owner = environment.get('GITHUB_REPOSITORY_OWNER', '')
+    actor = environment.get('GITHUB_ACTOR', '')
+    triggering_actor = environment.get('GITHUB_TRIGGERING_ACTOR', '')
+    workflow_sha = environment.get('GITHUB_WORKFLOW_SHA', '')
+    tag_name = environment.get('XYPM_RELEASE_TAG', '')
+    require(environment.get('GITHUB_EVENT_NAME') == 'repository_dispatch' and
+            environment.get('XYPM_RELEASE_EVENT_TYPE') == 'xypm-ghcr-release' and
+            actor and actor.casefold() == owner.casefold() and
+            triggering_actor and triggering_actor.casefold() == owner.casefold(),
+            'release dispatch actor or rerun actor is not the repository owner')
+    require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository) and
+            re.fullmatch(r'[1-9][0-9]{0,19}', repository_id) and
+            re.fullmatch(r'[0-9a-f]{40}', workflow_sha), 'invalid release repository identity')
+    details = github_json('repos/' + repository)
+    default_branch = details['default_branch']
+    require(details['id'] == int(repository_id) and
+            details['full_name'].casefold() == repository.casefold() and
+            details['owner']['login'].casefold() == owner.casefold() and
+            re.fullmatch(r'[A-Za-z0-9._/-]{1,255}', default_branch) and '..' not in default_branch and
+            environment.get('GITHUB_SHA') == workflow_sha and
+            environment.get('GITHUB_REF_NAME') == default_branch and
+            environment.get('GITHUB_REF') == 'refs/heads/' + default_branch and
+            environment.get('GITHUB_WORKFLOW_REF') ==
+            repository + '/.github/workflows/xypm_ghcr_release.yml@refs/heads/' + default_branch,
+            'release workflow is not the trusted default-branch workflow')
+    source_commit = release_tag_commit(repository, tag_name)
+    require(source_commit == workflow_sha,
+            'release tag must identify the exact trusted default-branch workflow commit')
+    return {'status': 'authorized_owner_default_branch_release', 'source_commit': source_commit,
+            'tag': tag_name, 'default_branch': default_branch}
+
+
 def receive(directory, binding, phase, parents, artifact_id,
             expected_zip_sha256, expected_manifest_sha256):
     parents_for(phase, parents)
@@ -375,11 +438,12 @@ def receive(directory, binding, phase, parents, artifact_id,
             run['id'] == int(binding['run_id']) and
             run['repository_id'] == int(binding['repository_id']) and
             run['head_repository_id'] == int(binding['repository_id']) and
-            run['head_sha'] == binding['source_commit'], 'artifact API identity differs')
+            run['head_sha'] == binding['workflow_sha'], 'artifact API identity differs')
     current = github_json(prefix + 'runs/' + binding['run_id'])
     require(current['id'] == int(binding['run_id']) and
-            current['run_attempt'] == int(binding['run_attempt']) and current['event'] == 'push' and
-            current['head_sha'] == binding['source_commit'] and
+            current['run_attempt'] == int(binding['run_attempt']) and
+            current['event'] == 'repository_dispatch' and
+            current['head_sha'] == binding['workflow_sha'] and
             current['repository']['id'] == int(binding['repository_id']) and
             current['head_repository']['id'] == int(binding['repository_id']) and
             current['path'] == '.github/workflows/xypm_ghcr_release.yml',
@@ -480,18 +544,8 @@ def verify_staged(staged, candidate, binding, candidate_sha256):
 
 
 def verify_tag(binding):
-    prefix = 'repos/' + binding['repository'] + '/git/'
-    tag = github_json(prefix + 'ref/tags/' + binding['tag'])
-    require(tag['ref'] == 'refs/tags/' + binding['tag'], 'release tag identity differs')
-    obj = tag['object']
-    for _ in range(8):
-        require(obj['type'] in ('commit', 'tag') and
-                re.fullmatch(r'[0-9a-f]{40}', obj['sha']), 'invalid release tag object')
-        if obj['type'] == 'commit':
-            require(obj['sha'] == binding['source_commit'], 'release tag moved to another source')
-            return
-        obj = github_json(prefix + 'tags/' + obj['sha'])['object']
-    raise ValueError('release tag nesting exceeds its budget')
+    require(release_tag_commit(binding['repository'], binding['tag']) == binding['source_commit'],
+            'release tag moved to another source')
 
 
 @contextmanager
@@ -699,6 +753,7 @@ def verify_smoke(inputs, system, report_path, binding):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('authorize-release')
     candidate = commands.add_parser('pack-candidate')
     candidate.add_argument('--source', type=Path, required=True)
     candidate.add_argument('--directory', type=Path, required=True)
@@ -714,25 +769,30 @@ def main():
     for argument in ('inputs', 'system', 'report'):
         smoke.add_argument('--' + argument, type=Path, required=True)
     args = parser.parse_args()
-    binding = context()
-    if args.command == 'pack-candidate':
-        verify_candidate(args.source, binding)
-        result = pack(args.source, args.directory, binding, 'candidate', {})
-        verify_candidate(args.directory, binding)
-    elif args.command == 'stage':
-        result = stage(args.directory, binding)
-    elif args.command == 'promote':
-        result = promote(args.directory, binding)
-    elif args.command == 'receive-required':
-        result = receive_required(args.directory, binding, args.role)
-    elif args.command == 'qualify':
-        result = qualify(args.inputs, args.catalog_system, args.stable_system,
-                         args.report, args.directory, binding)
+    if args.command == 'authorize-release':
+        result = authorize_release()
     else:
-        result = verify_smoke(args.inputs, args.system, args.report, binding)
-    if 'manifest_sha256' in result and os.environ.get('GITHUB_OUTPUT'):
+        binding = context()
+        if args.command == 'pack-candidate':
+            verify_candidate(args.source, binding)
+            result = pack(args.source, args.directory, binding, 'candidate', {})
+            verify_candidate(args.directory, binding)
+        elif args.command == 'stage':
+            result = stage(args.directory, binding)
+        elif args.command == 'promote':
+            result = promote(args.directory, binding)
+        elif args.command == 'receive-required':
+            result = receive_required(args.directory, binding, args.role)
+        elif args.command == 'qualify':
+            result = qualify(args.inputs, args.catalog_system, args.stable_system,
+                             args.report, args.directory, binding)
+        else:
+            result = verify_smoke(args.inputs, args.system, args.report, binding)
+    if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-            output.write('manifest_sha256=' + result['manifest_sha256'] + '\n')
+            for key in ('manifest_sha256', 'source_commit', 'tag', 'default_branch'):
+                if key in result:
+                    output.write(key + '=' + result[key] + '\n')
     print(json.dumps(result, sort_keys=True))
 
 

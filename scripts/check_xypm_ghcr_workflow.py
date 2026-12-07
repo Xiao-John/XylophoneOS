@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Check the XYPm tag-release job authority and authenticated artifact graph."""
+"""Check the XYPm owner-release authority and authenticated artifact graph."""
 import argparse
 from pathlib import Path
 import shlex
@@ -15,9 +15,10 @@ setup_python = 'actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1'
 setup_oras = 'oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6'
 upload = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'
 phases = {'candidate': 'candidate', 'stage': 'staged', 'qualify': 'qualified', 'promote': 'promoted'}
-dependencies = {'candidate': [], 'stage': ['candidate'], 'qualify': ['candidate', 'stage'],
-                'promote': ['candidate', 'stage', 'qualify'],
-                'smoke': ['candidate', 'stage', 'qualify', 'promote']}
+dependencies = {'candidate': ['authorize'], 'stage': ['authorize', 'candidate'],
+                'qualify': ['authorize', 'candidate', 'stage'],
+                'promote': ['authorize', 'candidate', 'stage', 'qualify'],
+                'smoke': ['authorize', 'candidate', 'stage', 'qualify', 'promote']}
 
 
 def expression(value):
@@ -27,6 +28,8 @@ def expression(value):
 def token_inputs(needs):
     result = {'GH_TOKEN': expression('github.token')}
     for job in needs:
+        if job == 'authorize':
+            continue
         for key, field in (('ID', 'artifact_id'), ('ZIP_SHA256', 'artifact_sha256'),
                            ('MANIFEST_SHA256', 'manifest_sha256')):
             result['EXPECTED_' + phases[job].upper() + '_' + key] = expression('needs.' + job + '.outputs.' + field)
@@ -58,19 +61,58 @@ def check_transfer(job, name, step_id):
 def check_workflow(document):
     check_action_pins(document)
     events = document.get('on', document.get(True, {}))
-    require(events == {'push': {'tags': ['xypm-release-r*']}}, 'XYPm release must keep its existing tag trigger')
+    require(events == {'repository_dispatch': {'types': ['xypm-ghcr-release']}},
+            'XYPm release must use the trusted default-branch dispatch trigger')
     require(document.get('permissions') == {'contents': 'read'}, 'global release authority must be read-only')
     require(document.get('concurrency') == {'group': 'xypm-public-ghcr-release', 'cancel-in-progress': False},
             'release promotion must remain serialized')
     require(not {'GH_TOKEN', 'GITHUB_TOKEN'} & set(document.get('env', {})), 'global token is forbidden')
     jobs = document['jobs']
-    require(set(jobs) == set(dependencies), 'release requires five separate authority roles')
-    for name, job in jobs.items():
+    require(set(jobs) == {'authorize'} | set(dependencies),
+            'release requires owner authorization and five separate authority roles')
+    authorize = jobs['authorize']
+    require(authorize.get('if') == expression(
+                'github.actor == github.repository_owner && github.triggering_actor == github.repository_owner') and
+            authorize.get('runs-on') == 'ubuntu-22.04' and
+            authorize.get('timeout-minutes') == 10 and
+            authorize.get('permissions') == {'contents': 'read'} and
+            not {'needs', 'environment', 'container', 'services'} & set(authorize),
+            'authorization must be an owner-only read job on the trusted workflow')
+    require(authorize.get('outputs') == {
+        'source_commit': expression('steps.release.outputs.source_commit'),
+        'tag': expression('steps.release.outputs.tag'),
+        'default_branch': expression('steps.release.outputs.default_branch')},
+        'authorization outputs must come from the trusted release validator')
+    authorization_steps = authorize['steps']
+    require(len(authorization_steps) == 3 and
+            authorization_steps[0].get('uses') == checkout and
+            authorization_steps[0].get('with') == {'persist-credentials': False} and
+            authorization_steps[1].get('uses') == setup_python and
+            authorization_steps[1].get('with') == {'python-version': '3.12'},
+            'authorization must execute only from the default-branch checkout')
+    authorization = authorization_steps[2]
+    require(authorization.get('id') == 'release' and
+            authorization.get('env') == {
+                'GH_TOKEN': expression('github.token'),
+                'XYPM_RELEASE_EVENT_TYPE': expression('github.event.action'),
+                'XYPM_RELEASE_TAG': expression('github.event.client_payload.tag')} and
+            command(authorization) == ['python3', 'scripts/xypm_ghcr_handoff.py', 'authorize-release'],
+            'authorization must validate the owner dispatch and release tag')
+    release_environment = {
+        'XYPM_RELEASE_SOURCE_COMMIT': expression('needs.authorize.outputs.source_commit'),
+        'XYPM_RELEASE_TAG': expression('needs.authorize.outputs.tag'),
+        'XYPM_DEFAULT_BRANCH': expression('needs.authorize.outputs.default_branch')}
+    release_gate = expression(
+        'success() && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner')
+    for name in dependencies:
+        job = jobs[name]
         require(job.get('runs-on') == 'ubuntu-22.04' and not {'container', 'services'} & set(job),
                 'each release role requires a fresh hosted runner')
-        require(job.get('needs', []) == dependencies[name] and
+        require(job.get('needs', []) == dependencies[name] and job.get('if') == release_gate and
                 type(job.get('timeout-minutes')) is int and 0 < job['timeout-minutes'] <= 100 and
-                not {'if', 'continue-on-error'} & set(job), 'release graph or failure gate differs')
+                'continue-on-error' not in job, 'release graph or failure gate differs')
+        require(job.get('env') == release_environment,
+                'release roles must consume only the validated release identity')
         expected = {'contents': 'read'}
         if name != 'candidate':
             expected['actions'] = 'read'
@@ -128,6 +170,17 @@ def check_workflow(document):
                         'smoke must consume the same qualified stable image without rebuilding')
         else:
             check_transfer(job, name, 'pack')
+        checkout_step = job['steps'][0]
+        checkout_inputs = {'persist-credentials': False}
+        if name in ('candidate', 'qualify', 'smoke'):
+            checkout_inputs['ref'] = expression('needs.authorize.outputs.source_commit')
+        require(checkout_step.get('uses') == checkout and checkout_step.get('with') == checkout_inputs,
+                'release role checked out code outside its validated authority boundary')
+    runs = '\n'.join(step.get('run', '') for name in dependencies for step in jobs[name]['steps'])
+    require('$GITHUB_REF_NAME' not in runs and '--source-commit "$GITHUB_SHA"' not in runs and
+            'xypm-build "$revision" "$GITHUB_SHA"' not in runs and
+            'xypm-qualify "$GITHUB_SHA"' not in runs and 'xypm-smoke "$GITHUB_SHA"' not in runs,
+            'release phases must not reinterpret the dispatch workflow commit as an unvalidated tag')
 
 
 def check_candidate_workflow(document):

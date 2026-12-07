@@ -24,7 +24,7 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 128 | allocated | F11 通用执行域 v1；单线程受控 SYSCALL 代理，见专项契约。 |
+| 128 | 128 | allocated | F11 通用执行域 v1；F12 显式扩展查询及受控页/TLS operations 7–10，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、

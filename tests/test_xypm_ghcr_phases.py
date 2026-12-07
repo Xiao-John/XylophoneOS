@@ -37,7 +37,8 @@ class phase_tests(unittest.TestCase):
         self.inputs = self.root / 'inputs'
         self.inputs.mkdir()
         self.seal(self.fixture.bundle, 'candidate')
-        self.catalog, self.stable = self.fixture.catalog(), self.fixture.catalog(channel=True)
+        self.catalog = self.fixture.catalog()
+        self.stable = copy.deepcopy(self.catalog)
         staged = self.root / 'stage-data'
         staged.mkdir()
         self.write(staged / 'catalog.json', self.catalog)
@@ -123,15 +124,16 @@ class phase_tests(unittest.TestCase):
 
     def test_other_stable_iso_is_rejected(self):
         path = self.inputs / 'qualified/stable.iso'
-        path.write_bytes((self.inputs / 'qualified/catalog.iso').read_bytes())
+        path.write_bytes(path.read_bytes() + b'changed after qualification')
         with self.assertRaisesRegex(ValueError, 'qualified image'):
             self.verify()
 
-    def test_stable_archive_cannot_be_another_catalog_system(self):
-        target = self.inputs / 'qualified'
-        for suffix in ('-system.tar', '-manifest.json', '.iso'):
-            shutil.copyfile(target / ('catalog' + suffix), target / ('stable' + suffix))
-        with self.assertRaisesRegex(ValueError, 'staged catalog'):
+    def test_changed_stable_manifest_is_rejected(self):
+        path = self.inputs / 'qualified/stable-manifest.json'
+        manifest = json.loads(path.read_bytes())
+        manifest['build_id'] = '0' * 16
+        self.write(path, manifest)
+        with self.assertRaisesRegex(ValueError, 'qualified image'):
             self.verify()
 
     def test_qualification_receipt_must_bind_both_parent_artifacts(self):

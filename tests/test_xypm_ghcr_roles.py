@@ -279,8 +279,7 @@ class stage_gate_tests(role_fixture):
                                           'manifest_sha256': 'd' * 64,
                                           'xpk_sha256': sha_file(args.bundle / (port + '.xpk'))}
                                     for port in release.PORTS}}
-            stable = {**catalog, 'packages': {port: {'repository': 'owner/xypm-' + port,
-                                                    'channel': release.CHANNEL} for port in release.PORTS}}
+            stable = catalog
             values = {'catalog.json': catalog, 'stable.json': stable,
                       'versions.json': {port: '1.0-r3-glibc-four-ports-v1' for port in release.PORTS},
                       'network.json': {'revision': 2, 'pci_instance': 41, 'resolver': '10.0.2.2',

@@ -124,9 +124,7 @@ def stage(args):
                                      'xpk_sha256': xpk_sha}
     (args.output / 'catalog.json').write_bytes(canonical(catalog))
     (args.output / 'versions.json').write_bytes(canonical(versions))
-    stable = {**catalog, 'packages': {name: {'repository': entry['repository'], 'channel': CHANNEL}
-                                     for name, entry in catalog['packages'].items()}}
-    (args.output / 'stable.json').write_bytes(canonical(stable))
+    (args.output / 'stable.json').write_bytes(canonical(catalog))
     rules = [{'cidr': address + '/32', 'protocol': 'tcp', 'ports': [443, 443]}
              for address in sorted({catalog['registry_ip'], catalog['blob_ip']})]
     (args.output / 'network.json').write_bytes(canonical(

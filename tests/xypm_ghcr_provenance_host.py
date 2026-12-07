@@ -132,13 +132,12 @@ class synthetic_candidate:
         names = sorted(candidate.BUNDLE_MEMBERS - {'SHA256SUMS'})
         (self.bundle / 'SHA256SUMS').write_text(''.join(f'{sha_file(self.bundle / name)}  {name}\n' for name in names))
 
-    def catalog(self, *, channel=False):
+    def catalog(self):
         return {'registry_ip': '192.0.2.1', 'blob_ip': '192.0.2.2', 'ca_generation': 1,
                 'ca_sha256': sha_file(self.bundle / 'ca.bin'),
                 'packages': {port: {'repository': 'owner/xypm-' + port,
-                    **({'channel': 'stable-glibc-four-ports-v1'} if channel else
-                       {'manifest_sha256': digest(('manifest ' + port).encode()),
-                        'xpk_sha256': sha_file(self.bundle / (port + '.xpk'))})} for port in candidate.PORTS}}
+                    'manifest_sha256': digest(('manifest ' + port).encode()),
+                    'xpk_sha256': sha_file(self.bundle / (port + '.xpk'))} for port in candidate.PORTS}}
 
     def make_system(self, path, catalog=None):
         path = Path(path)

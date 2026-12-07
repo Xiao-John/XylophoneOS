@@ -66,7 +66,27 @@ static int broker(const char* mode) {
             check(ed::invoke(complete)==0,"complete exit");
             check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"exit stale"); return 0;
         }
-        if (event.number==0) {
+        if (!strcmp(mode,"pages_tls") && event.number==10) {
+            alignas(16) static const u64 tcb[2] = {0x50000000ull,0x4653544c53504153ull};
+            auto map=ed::make_request(ed::operation::page_map,binding,event.token);
+            map.address=0x50000000ull; map.buffer=reinterpret_cast<u64>(tcb);
+            map.length=sizeof(tcb); map.value=3;
+            check(ed::invoke(map)==0,"controlled page map");
+            auto protect=ed::make_request(ed::operation::page_protect,binding,event.token);
+            protect.address=0x50000000ull; protect.value=1;
+            check(ed::invoke(protect)==0,"controlled page read-only");
+            protect.value=5; check(ed::invoke(protect)==0,"controlled page RX");
+            protect.value=3; check(ed::invoke(protect)==0,"controlled page RW");
+            auto tls=ed::make_request(ed::operation::thread_pointer,binding,event.token);
+            tls.address=0x50000000ull;
+            check(ed::invoke(tls)==0,"controlled target FS base");
+            complete.value=0;
+        } else if (!strcmp(mode,"pages_tls") && event.number==11) {
+            auto remove=ed::make_request(ed::operation::page_remove,binding,event.token);
+            remove.address=0x50000000ull;
+            check(ed::invoke(remove)==0,"controlled page remove");
+            complete.value=0;
+        } else if (event.number==0) {
             char bytes[8]={'M','W','H','C','O','P','Y','!'};
             auto copy=ed::make_request(ed::operation::copy,binding,event.token);
             copy.buffer=reinterpret_cast<u64>(bytes); copy.length=8; copy.flags=ed::copy_write;
@@ -170,6 +190,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
     const auto* argv=reinterpret_cast<const char* const*>(startup->argv);
     if(argc>=3 && !strcmp(argv[1],"broker")) return broker(argv[2]);
     ed::information info{}; check(ed::available(info),"query feature");
+    check(ed::available_extended(info),"query extended feature");
     auto malformed=ed::make_request(ed::operation::query);malformed.flags=1;info.version=99;
     check(ed::invoke(malformed,&info)==static_cast<i64>(ed::result::shape) && info.version==99,"query unchanged");
     if(argc==2 && !strcmp(argv[1],"capacity")) {capacity();sdk::write(2,"F11_DOMAIN_PASS\n",16);return 0;}

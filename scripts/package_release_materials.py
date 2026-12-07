@@ -6,10 +6,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+from release_version import read_release_version, release_directory
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION=(ROOT/'VERSION').read_text().strip()
-OUT=ROOT/'build/releases'/VERSION
+VERSION=read_release_version(ROOT/'VERSION')
+OUT=release_directory(ROOT,VERSION)
 
 def sha_bytes(data):
     return hashlib.sha256(data).hexdigest()

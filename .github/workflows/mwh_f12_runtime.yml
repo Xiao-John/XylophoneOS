@@ -50,14 +50,19 @@ jobs:
           set -euo pipefail
           rootfs="$RUNNER_TEMP/xos-sdk/xos-sdk-glibc-preview-3-linux-x86_64/rootfs"
           test -x "$rootfs/bin/bash"
-          gxx="$(sudo find -L "$rootfs" -type f -name x86_64-elf-g++ -perm /111 -print -quit)"
-          nasm="$(sudo find -L "$rootfs" -type f -name nasm -perm /111 -print -quit)"
-          qemu="$(sudo find -L "$rootfs" -type f -name qemu-system-x86_64 -perm /111 -print -quit)"
-          test -n "$gxx" && test -n "$nasm" && test -n "$qemu"
-          toolbin="${gxx%/*}"
+          toolbin=""
+          for tool in x86_64-elf-g++ x86_64-elf-gcc x86_64-elf-as x86_64-elf-ld x86_64-elf-objcopy x86_64-elf-nm x86_64-elf-ar; do
+            found="$(sudo find -L "$rootfs" -type f -name "$tool" -perm /111 -print -quit 2>/dev/null || true)"
+            test -n "$found"
+            directory="${found%/*}"
+            directory="${directory#"$rootfs"}"
+            case ":$toolbin:" in *":$directory:"*) ;; *) toolbin="${toolbin:+$toolbin:}$directory" ;; esac
+          done
+          nasm="$(sudo find -L "$rootfs" -type f -name nasm -perm /111 -print -quit 2>/dev/null || true)"
+          qemu="$(sudo find -L "$rootfs" -type f -name qemu-system-x86_64 -perm /111 -print -quit 2>/dev/null || true)"
+          test -n "$nasm" && test -n "$qemu"
           nasmbin="${nasm%/*}"
           qemubin="${qemu%/*}"
-          toolbin="${toolbin#"$rootfs"}"
           nasmbin="${nasmbin#"$rootfs"}"
           qemubin="${qemubin#"$rootfs"}"
           sudo mkdir -p "$rootfs/work"
@@ -93,6 +98,6 @@ jobs:
           name: mwh-f12-guest-${{ github.run_id }}
           path: |
             ${{ github.workspace }}/build/f12-guest-1cpu
-            WORKSPACE/build/f12-guest-4cpu
+            ${{ github.workspace }}/build/f12-guest-4cpu
           if-no-files-found: warn
           retention-days: 14

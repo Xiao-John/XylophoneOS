@@ -199,7 +199,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
     if(argc>=3 && !strcmp(argv[1],"broker")) return broker(argv[2]);
     ed::information info{}; check(ed::available(info),"query feature");
     check(ed::available_extended(info),"query extended feature");
-    auto malformed=ed::make_request(ed::operation::query);malformed.flags=1;info.version=99;
+    auto malformed=ed::make_request(ed::operation::query);malformed.flags=2;info.version=99;
     check(ed::invoke(malformed,&info)==static_cast<i64>(ed::result::shape) && info.version==99,"query unchanged");
     if(argc==2 && !strcmp(argv[1],"capacity")) {capacity();sdk::write(2,"F11_DOMAIN_PASS\n",16);return 0;}
     if(argc==2 && !strcmp(argv[1],"stress")) {

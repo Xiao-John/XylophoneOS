@@ -62,7 +62,7 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
@@ -97,7 +97,7 @@ def main():
             baseline = resources(guest)
             report['baseline_free_pages_tasks_completions'] = baseline
             cases = ['', '/bin/copy_roundtrip normal', '/bin/write_exit quota',
-                     '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/write_exit timeout',
+                     '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                      '/bin/write_exit broker_exit', '/bin/write_exit broker_exit_building',
                      'capacity', '/bin/write_exit controller_exit', 'stress']
             if args.integration:

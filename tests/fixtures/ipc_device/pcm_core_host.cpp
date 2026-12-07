@@ -7,16 +7,76 @@
 using namespace xos;
 using namespace xos::pcm;
 namespace {
+void admission_lifecycle() {
+    constexpr u64 attached_at = 1000;
+    service_core bounded;
+    bounded.initialize(77);
+    constexpr u64 root = 400;
+    for (u32 i = 0; i < sessions_per_domain; ++i) {
+        const u64 domains[]{root, 500 + i};
+        assert(bounded.attach(200 + i, attached_at, domains, 2) == i);
+    }
+    const u64 escaped[]{root, 900};
+    assert(bounded.attach(300, attached_at, escaped, 2) == resources);
+    constexpr u64 independent = 401;
+    assert(bounded.attach(301, attached_at, &independent, 1) == sessions_per_domain);
+    const u64 reversed[]{900, root};
+    assert(bounded.attach(302, attached_at, reversed, 2) == invalid);
+
+    // A denied pre-handshake request must not extend the short admission lease.
+    message request{}, reply{};
+    request.revision = version; request.action = operation::status; request.sequence = 1;
+    request.deadline = attached_at + handshake_timeout_ns + 1000;
+    assert(bounded.dispatch(0, request, header_bytes,
+                            attached_at + handshake_timeout_ns - 1, reply));
+    assert(reply.result == denied);
+    request.action = operation::information; request.sequence = 2; request.frames = 1;
+    assert(bounded.dispatch(0, request, header_bytes,
+                            attached_at + handshake_timeout_ns - 1, reply));
+    assert(reply.result == invalid);
+    bounded.expire(attached_at + handshake_timeout_ns - 1);
+    assert(bounded.alive(0) && bounded.alive(sessions_per_domain));
+    bounded.expire(attached_at + handshake_timeout_ns);
+    assert(!bounded.alive(0) && !bounded.alive(sessions_per_domain));
+
+    service_core unbudgeted;
+    unbudgeted.initialize(77);
+    for (u32 i = 0; i < sessions_per_domain; ++i)
+        assert(unbudgeted.attach(600 + i, attached_at) == i);
+    assert(unbudgeted.attach(700, attached_at) == resources);
+
+    service_core leased;
+    leased.initialize(77);
+    assert(leased.attach(800, attached_at, &independent, 1) == 0);
+    request = {}; request.revision = version; request.action = operation::information;
+    request.sequence = 1; request.deadline = attached_at + 1000;
+    assert(leased.dispatch(0, request, header_bytes, attached_at, reply) && !reply.result);
+    const u64 generation = reply.object;
+    const u64 refresh = attached_at + idle_ns - 1;
+    leased.expire(refresh);
+    assert(leased.alive(0));
+    request = {}; request.revision = version; request.action = operation::status;
+    request.sequence = 2; request.object = generation; request.deadline = refresh + 1000;
+    assert(leased.dispatch(0, request, header_bytes, refresh, reply) && !reply.result);
+    leased.expire(refresh + idle_ns - 1);
+    assert(leased.alive(0));
+    leased.expire(refresh + idle_ns);
+    assert(!leased.alive(0));
+}
+
 struct fixture {
     service_core core;
     u64 sequences[session_slots]{}, generations[session_slots]{};
     message input{}, output{};
     fixture() {
         core.initialize(77);
-        for (u32 i = 0; i < max_sessions; ++i) assert(core.attach(100 + i) == i);
-        assert(core.attach(200) == resources);
-        assert(core.attach(100) == resources);
-        assert(core.attach(77) == max_sessions);
+        for (u32 i = 0; i < max_sessions; ++i) {
+            const u64 domain = 1000 + i;
+            assert(core.attach(100 + i, 1, &domain, 1) == i);
+        }
+        assert(core.attach(200, 1) == resources);
+        assert(core.attach(100, 1) == resources);
+        assert(core.attach(77, 1) == max_sessions);
         for (u32 i = 0; i < session_slots; ++i) {
             send(i, operation::information);
             assert(!output.result && output.frames == sizeof(snapshot));
@@ -45,6 +105,7 @@ struct fixture {
 };
 }
 int main() {
+    admission_lifecycle();
     fixture f;
     assert(f.send(0, operation::write, 960, 1000) == 960);
     assert(f.send(0, operation::write, 960, 1000) == 960);
@@ -63,7 +124,8 @@ int main() {
     assert(f.status(0).consumed == 480 && f.status(1).consumed == 480);
     const auto old_generation = f.generations[0];
     f.core.detach(0);
-    assert(f.core.attach(100) == 0);
+    constexpr u64 replacement_domain = 1000;
+    assert(f.core.attach(100, 1, &replacement_domain, 1) == 0);
     f.generations[0] = 0; f.sequences[0] = 0;
     assert(f.send(0, operation::information) == 0);
     f.generations[0] = f.output.object;
@@ -110,5 +172,5 @@ int main() {
     assert(!f.core.render(mixed, 480, 2880));
     for (u32 i = 0; i < session_slots; ++i) f.core.detach(i);
     assert(f.core.session_count() == 0);
-    std::puts("PCM_CORE_HOST_PASS admission isolation mixing clipping silence drain cancel reuse authority");
+    std::puts("PCM_CORE_HOST_PASS admission domain_quota leases isolation mixing clipping silence drain cancel reuse authority");
 }

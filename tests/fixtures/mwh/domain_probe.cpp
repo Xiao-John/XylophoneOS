@@ -70,14 +70,21 @@ static int broker(const char* mode) {
             alignas(16) static const u64 tcb[2] = {0x50000000ull,0x4653544c53504153ull};
             auto map=ed::make_request(ed::operation::page_map,binding,event.token);
             map.address=0x50000000ull; map.buffer=reinterpret_cast<u64>(tcb);
-            map.length=sizeof(tcb); map.value=3;
+            map.length=sizeof(tcb); map.value=7;
+            check(ed::invoke(map)==static_cast<i64>(ed::result::shape),"reject W+X page map");
+            map.value=3;
             check(ed::invoke(map)==0,"controlled page map");
+            check(ed::invoke(map)==static_cast<i64>(ed::result::state),"reject duplicate page map");
             auto protect=ed::make_request(ed::operation::page_protect,binding,event.token);
-            protect.address=0x50000000ull; protect.value=1;
+            protect.address=0x50000000ull; protect.value=7;
+            check(ed::invoke(protect)==static_cast<i64>(ed::result::shape),"reject W+X protection");
+            protect.value=1;
             check(ed::invoke(protect)==0,"controlled page read-only");
             protect.value=5; check(ed::invoke(protect)==0,"controlled page RX");
             protect.value=3; check(ed::invoke(protect)==0,"controlled page RW");
             auto tls=ed::make_request(ed::operation::thread_pointer,binding,event.token);
+            tls.address=0x50000001ull;
+            check(ed::invoke(tls)==static_cast<i64>(ed::result::address),"reject unaligned FS base");
             tls.address=0x50000000ull;
             check(ed::invoke(tls)==0,"controlled target FS base");
             complete.value=0;
@@ -85,6 +92,7 @@ static int broker(const char* mode) {
             auto remove=ed::make_request(ed::operation::page_remove,binding,event.token);
             remove.address=0x50000000ull;
             check(ed::invoke(remove)==0,"controlled page remove");
+            check(ed::invoke(remove)==static_cast<i64>(ed::result::address),"reject duplicate page remove");
             complete.value=0;
         } else if (event.number==0) {
             char bytes[8]={'M','W','H','C','O','P','Y','!'};

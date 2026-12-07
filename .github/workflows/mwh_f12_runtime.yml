@@ -31,11 +31,11 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
-      - name: Install archive prerequisite
+      - name: Install SDK sandbox prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y zstd
-      - name: Download the prerelease SDK toolchain bundle
+          sudo apt-get install -y bubblewrap zstd
+      - name: Download and verify the prerelease SDK
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/xos-sdk-glibc-preview-3-linux-x86_64.tar.zst"
@@ -45,38 +45,32 @@ jobs:
           echo "d3a4dd424fe33215df1d5ef9f93415b634799d52b4126d07dbe08f1fb59b1dcb  $archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/xos-sdk"
           tar --zstd -xf "$archive" -C "$RUNNER_TEMP/xos-sdk"
-          gxx="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name x86_64-elf-g++ -perm /111 -print -quit 2>/dev/null || true)"
-          nasm="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name nasm -perm /111 -print -quit 2>/dev/null || true)"
-          qemu="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name qemu-system-x86_64 -perm /111 -print -quit 2>/dev/null || true)"
-          test -n "$gxx" && test -n "$nasm" && test -n "$qemu"
-          bindir="$(dirname "$gxx")"
-          echo "$bindir" >> "$GITHUB_PATH"
-          echo "NASM=$nasm" >> "$GITHUB_ENV"
-          echo "QEMU=$qemu" >> "$GITHUB_ENV"
-          test "$("$gxx" -dumpfullversion)" = "16.2.0"
-          "$bindir/x86_64-elf-ld" --version | grep -F "2.47.20260726"
-          "$nasm" -v | grep -F "NASM version 3.02"
-          "$qemu" --version | grep -F "QEMU emulator version 11.1.3"
-      - name: Build the current kernel, SDK and install image
+          launcher="$(find -L "$RUNNER_TEMP/xos-sdk" -maxdepth 3 -type f -name xos-sdk -perm /111 -print -quit 2>/dev/null || true)"
+          test -n "$launcher"
+          echo "XOS_SDK_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+      - name: Build and run single-CPU and SMP guest qualification in the SDK sandbox
         run: |
-          python3 scripts/build.py --output-dir "$RUNNER_TEMP/f12-system"
-      - name: Run single-CPU execution-domain and controlled TLS guest
-        run: |
-          python3 tests/mwh_execution_domain_guest.py \
-            --system "$RUNNER_TEMP/f12-system" \
-            --output "$RUNNER_TEMP/f12-guest-1cpu" --cpus 1
-      - name: Run four-CPU execution-domain and controlled TLS guest
-        run: |
-          python3 tests/mwh_execution_domain_guest.py \
-            --system "$RUNNER_TEMP/f12-system" \
-            --output "$RUNNER_TEMP/f12-guest-4cpu" --cpus 4 --integration
+          set -euo pipefail
+          "$XOS_SDK_LAUNCHER" --workdir "$GITHUB_WORKSPACE" /bin/bash -c '
+            set -euo pipefail
+            cd /work
+            test "$(x86_64-elf-g++ -dumpfullversion)" = "16.2.0"
+            x86_64-elf-ld --version | grep -F "2.47.20260726"
+            nasm -v | grep -F "NASM version 3.02"
+            qemu-system-x86_64 --version | grep -F "QEMU emulator version 11.1.3"
+            python3 scripts/build.py --output-dir /work/build/f12
+            python3 tests/mwh_execution_domain_guest.py \
+              --system /work/build/f12 --output /work/build/f12-guest-1cpu --cpus 1
+            python3 tests/mwh_execution_domain_guest.py \
+              --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
+          '
       - name: Preserve guest qualification reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mwh-f12-guest-${{ github.run_id }}
           path: |
-            ${{ runner.temp }}/f12-guest-1cpu
-            ${{ runner.temp }}/f12-guest-4cpu
+            ${{ github.workspace }}/build/f12-guest-1cpu
+            WORKSPACE/build/f12-guest-4cpu
           if-no-files-found: warn
           retention-days: 14

@@ -45,9 +45,9 @@ jobs:
           echo "d3a4dd424fe33215df1d5ef9f93415b634799d52b4126d07dbe08f1fb59b1dcb  $archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/xos-sdk"
           tar --zstd -xf "$archive" -C "$RUNNER_TEMP/xos-sdk"
-          gxx="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name x86_64-elf-g++ -perm /111 -print -quit)"
-          nasm="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name nasm -perm /111 -print -quit)"
-          qemu="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name qemu-system-x86_64 -perm /111 -print -quit)"
+          gxx="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name x86_64-elf-g++ -perm /111 -print -quit 2>/dev/null || true)"
+          nasm="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name nasm -perm /111 -print -quit 2>/dev/null || true)"
+          qemu="$(find -L "$RUNNER_TEMP/xos-sdk" -type f -name qemu-system-x86_64 -perm /111 -print -quit 2>/dev/null || true)"
           test -n "$gxx" && test -n "$nasm" && test -n "$qemu"
           bindir="$(dirname "$gxx")"
           echo "$bindir" >> "$GITHUB_PATH"
@@ -77,6 +77,6 @@ jobs:
           name: mwh-f12-guest-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/f12-guest-1cpu
-            RUNNER_TEMP/f12-guest-4cpu
+            ${{ runner.temp }}/f12-guest-4cpu
           if-no-files-found: warn
           retention-days: 14

@@ -3,7 +3,7 @@
 F12需要让未修改动态解释器在SYSCALL暂停期间建立/保护/释放目标页，并安装自己的TLS。
 已有sys17只接受building子任务，普通VM接口只操作调用者；代理不能用现有机制完成。
 扩展sys128通用操作，Linux mmap/brk/arch_prctl解释仍由用户态负责。
-本认领只定义接口；实现资格由后续固定源码客体记录。
+内核 dispatch 与 SDK 扩展发现已实现；动态 Linux 客体资格仍由固定源码客体记录。
 
 ## 兼容和发现
 
@@ -32,7 +32,13 @@ stack/startup、设备、共享grant或pager。线程指针可位于当前低用
 保护/解除先校验归属、pin、元数据容量及TLB更新资格；SMP复用已有地址空间更新协议，
 回收不得早于远程失效确认。broker只在用户态迭代批量事务，并承担Linux层区间/回滚语义。
 
-验收：旧query不变、扩展发现、外域/旧token拒绝、重复map、零填、页额度失败、W^X、
+实现：operation 7–10 已接入 `execution_domain.inc`。扩展查询仅在 flags=1 时报告 features=3，
+flags=0 与旧 `available()` 仍严格要求 features=1。映射使用目标 image VMA owner=0、进程及祖先预算，
+通过现有 VM 安装/保护/移除和 TLB rendezvous；FS base 使用线程现有 `thread_pointer` 字段，
+由 `switch_to` 在目标恢复时加载，broker 的 FS 状态不变。
+
+验收：旧query不变、扩展发现、外域/旧token拒绝、重复map、零填、页额度失败、W^X，
 protect-none/read-write/read-execute、remove后复用、目标TLS和broker TLS隔离、退出回收，
 单核与四核组合；再以未修改Linux ld-linux/libc和两个独立动态程序验证消费者。
+当前仅完成实现与 host ABI 布局断言；未运行固定工具链构建或真实动态 Linux guest，不能据此宣称 ld-linux/libc 已通过。
 回滚需停止使用扩展的实例，再替换匹配内核/SDK；旧静态profile可继续独立验证。

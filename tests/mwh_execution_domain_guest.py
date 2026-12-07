@@ -102,7 +102,7 @@ def main():
                      'capacity', '/bin/write_exit controller_exit', 'stress']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
-                         '/bin/bad_stack killed', '/bin/write_exit timeout',
+                         '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                          '/bin/write_exit broker_exit', '/bin/write_exit controller_exit']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments

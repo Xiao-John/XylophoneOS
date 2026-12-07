@@ -163,3 +163,8 @@ Pumpkin 双角色部署的封存钱包登录。新普通镜像 `7d3b9663dc070599
 10 项许可材料和 ABI 核对。发行默认切换、Qt 对应材料、Pumpkin 物理部署和完整
 WebCore 页面继续按各自验收门推进。
 [本轮普通组合](../work_log/515a2e65_next_stage_combined.md)
+
+
+## 2026-12-07 · ClarkE 现代浏览器升级
+
+ClarkE 目标升级为基于锁定 WebKit 的现代浏览器底座，保留 Qt 6.8.3/QPA、GCC 16.2.0、静态 glibc C/C++ SDK 与 CPU Skia 路线。按独立模块分别提交 PR，依赖顺序合并。首要工作是完成 WebCore 全量静态归档，随后真实本地页面、CSS/布局与媒体、Qt 视口/输入、JSC/DOM、异步导航、NetworkProcess、WebKit2 进程隔离、安全加固和浏览器 UX。liteHTML、现有 HTTP/受控 HTTPS 与 Skia 像素证据仅保留为旧基线。完整交付计划和各阶段退出条件见 [ClarkE 现代浏览器升级计划](clarke_modern_browser_upgrade.md)。

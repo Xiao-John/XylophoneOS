@@ -13,6 +13,8 @@ void interrupts_init();
 void timer_interrupt();
 // Best-effort, idempotent safety stop for the PC Speaker output gate.
 void pc_speaker_stop();
+// Select PIT channel 2 with the fixed speaker mode; never exposes port 0x43.
+void pc_speaker_prepare_tone();
 // Interrupt-controller mechanisms; do not advance time or access devices.
 void irq_mask(u8 irq);
 void irq_unmask(u8 irq);

@@ -3,8 +3,11 @@
 `--dma-remapping-required` 将 Intel VT-d 隔离要求封存进系统构建摘要和
 `manifest.json.storage_backend.dma_remapping`。它要求同时选择根总线的
 `--nvme-block-instance 1..256`；未提供受支持固件描述、寄存器能力不符或启用
-确认失败均停止启动，不降级到未隔离 DMA。默认构建没有启用此 profile，继续
-使用已有的受信设备、协议停止证明与失败隔离约束。
+确认失败均停止启动，不降级到未隔离 DMA。默认构建不授予 DMA，也不会开启
+PCI Bus Master Enable。旧的未重映射设备路径只能通过显式
+`--trusted-dma-without-remapping` profile 启用；该 profile 仅适用于受信设备，
+明确位于恶意或已攻陷设备的安全边界之外。选择 PCI block storage 时必须同时
+选择这两个 profile 之一；默认 ATA PIO 路径不需要 DMA。
 
 ## 固件、时序与支持边界
 
@@ -37,9 +40,10 @@ requester 默认无映射。启动串口明确记录 `allocator_started=0`，不
 
 当前启用 profile 只准入 bus 0 的 NVMe DMA grant。Virtio 尚未协商
 ACCESS_PLATFORM，因此其 DMA grant 与内核 Virtio GPU 在此 profile 中明确
-拒绝；显示沿用已有 VBE 路径。默认未启用 profile 的网络与显示行为保持。
-这是一条实际可运行的受限 NVMe 隔离路径，不是所有 PCI 拓扑或设备的 IOMMU
-支持承诺。
+拒绝；显示沿用已有 VBE 路径。默认 profile 同样拒绝这些未隔离 DMA 路径；
+显式 trusted compatibility profile 保留原有网络、声音、Virtio block 与 GPU
+行为，但不声称抵抗恶意设备。这是一条实际可运行的受限 NVMe 隔离路径，不是
+所有 PCI 拓扑或设备的 IOMMU 支持承诺。
 
 ## grant、映射与撤销
 
@@ -49,8 +53,9 @@ ACCESS_PLATFORM，因此其 DMA grant 与内核 Virtio GPU 在此 profile 中明
 用户映射不会变成 DMA 映射。walk table 由内核分配器取得，用户没有其 CPU 映射。
 最多 16 个同时存在的 domain，每个有界 64 个 walk table；不够时显式拒绝。
 
-DMA_ALLOC 先安装 CPU 映射，再准备完整 walk path 和 leaf，完成 context/IOTLB
-失效确认后才允许启动设备 BME。发布前的确定性资源失败撤销 CPU 映射并退还页；
+DMA_ALLOC 首先要求完整的 allow/forbid/revoke provider；缺少任一 hook 时在分配
+页或开启 BME 前拒绝。随后安装 CPU 映射，再准备完整 walk path 和 leaf，完成
+context/IOTLB 失效确认后才允许启动设备 BME。发布前的确定性资源失败撤销 CPU 映射并退还页；
 发布或硬件确认后的未知结果级联关闭 grant，保留 DMA 页与相关页表，拒绝新
 owner。即使 allocation 返回失败，也不会把硬件可能缓存的页归还给其他进程。
 

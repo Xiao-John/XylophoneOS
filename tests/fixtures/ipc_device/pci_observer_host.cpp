@@ -120,9 +120,33 @@ memory_result unmap_page(u64 address) {
 }
 memory_result unmap_pci_device_page(u64 address) { return unmap_page(address); }
 }
-namespace xos::platform { void irq_unmask(u8) {} bool dma_isolation_required() { return false; } }
+namespace xos::platform {
+bool isolation_required;
+bool isolation_active;
+bool trusted_dma_compatibility = true;
+void irq_unmask(u8) {}
+bool dma_isolation_required() { return isolation_required; }
+bool dma_isolation_active() { return isolation_active; }
+bool dma_unisolated_compatibility_enabled() { return trusted_dma_compatibility; }
+}
 
 int main() {
+    scenario("PCI_DMA_SECURE_DEFAULT_DENY_PASS", [] {
+        platform::trusted_dma_compatibility = false;
+        device(0xe0000000); device_grants::description resources{};
+        const auto before = command_writes;
+        assert(platform::device_inspect(instance, polling_rights, resources) == device_denied);
+        assert(platform::device_inspect(instance, device_right_query | device_right_mmio, resources) == 0);
+        assert(command_writes > before && !(config[1] & 4) && !mapped_address);
+
+        platform::trusted_dma_compatibility = true;
+        assert(platform::device_inspect(instance, polling_rights, resources) == 0);
+        device_status() = 0;
+        platform::trusted_dma_compatibility = false;
+        const auto guarded = command_writes;
+        assert(!platform::device_dma_start(instance) && command_writes == guarded && !(config[1] & 4));
+        platform::device_disable(instance);
+    });
     device_grants::description result{};
     device(0xe0000000);
     assert(platform::device_inspect(instance, device_right_all, result) == 0);
@@ -180,6 +204,8 @@ int main() {
     std::puts("PCI_OBSERVER_FRESH_MAPPING_PASS");
 
     scenario("PCI_NVME_RESET_EVIDENCE_PASS", [] {
+        platform::isolation_required = platform::isolation_active = true;
+        platform::trusted_dma_compatibility = false;
         device(0xe4000000); config[0] = 0x00101b36; config[2] = 0x01080200;
         config[1] |= 7; initial_status = 1;
         device_grants::description resources{};

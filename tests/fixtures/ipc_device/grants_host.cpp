@@ -76,6 +76,9 @@ bool enable(void*, u64) { return true; }
 bool start(void*, u64) { operations.emplace_back("start"); return start_ok; }
 bool stop(void*, u64) { operations.emplace_back("stop"); return stop_ok; }
 void disable(void*, u64) { operations.emplace_back("disable"); }
+i64 dma_allow(void*, u64, u64, u64, device_dma_direction) { operations.emplace_back("allow"); return 0; }
+bool dma_forbid(void*, u64, u64, u64) { operations.emplace_back("forbid"); return true; }
+bool dma_revoke(void*, u64) { operations.emplace_back("revoke"); return true; }
 bool dma_allocate(void*, u32 pages, u64 alignment, u64& physical) {
     return allocate_contiguous_user_pages(pages, alignment, &physical) == memory_result::none;
 }
@@ -85,7 +88,8 @@ void wake(void*, u64 event, i64 result, const device_output& out) {
     awakened_event = event; awakened_result = result; awakened_output = out;
 }
 device_grants::backend hardware{nullptr, authorized, inspect, enable, start, stop, disable,
-    dma_allocate, release, map_tracked, unmap, pinned, cancel, mask, unmask, wake};
+    dma_allocate, release, map_tracked, unmap, pinned, cancel, mask, unmask, wake,
+    dma_allow, dma_forbid, dma_revoke};
 
 void read_only_fault(u64 address) {
     const pid_t child = fork(); assert(child >= 0);
@@ -130,8 +134,9 @@ void device_cases(u32 free) {
     assert(store.irq_ack(hardware, 2, event.token, 1) == device_stale);
     assert(store.irq_wait(2, event.token, 0, out) == device_stale); ++scenarios;
     operations.clear(); assert(store.dma_release(hardware, 2, dma.token) == 0);
-    assert(operations.size() == 6 && operations[0] == "mask" && operations[1] == "unmap" &&
-           operations[2] == "unmap" && operations[3] == "stop" && operations[4] == "release");
+    assert(operations.size() == 7 && operations[0] == "mask" && operations[1] == "unmap" &&
+           operations[2] == "unmap" && operations[3] == "stop" && operations[4] == "forbid" &&
+           operations[5] == "release");
     assert(store.close(hardware, 3, grant.token, true) == device_denied);
     assert(store.close(hardware, 1, grant.token, true) == 0 && awakened_result == device_closed);
     baseline(free); ++scenarios;

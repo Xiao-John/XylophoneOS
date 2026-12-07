@@ -239,6 +239,18 @@ struct grant_model {
 void grants() {
     const device_grant_input request{8, 9, 7, 0};
     const device_dma_input allocation{8192, 4096, device_dma_direction::bidirectional, 0};
+    for (u32 missing = 0; missing < 3; ++missing) {
+        grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
+        if (missing == 0) io.dma_allow = nullptr;
+        if (missing == 1) io.dma_forbid = nullptr;
+        if (missing == 2) io.dma_revoke = nullptr;
+        require(grants.grant(io, 8, request, out) == 0, "incomplete provider grant");
+        const auto grant = out.token;
+        require(grants.dma_allocate(io, 8, grant, allocation, out) == device_denied &&
+                !m.last && !m.starts && !m.allow_calls,
+                "incomplete DMA provider is denied before allocation or bus mastering");
+        require(grants.close(io, 8, grant, false) == 0, "denied provider grant remains closable");
+    }
     {
         grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
         require(grants.grant(io, 8, request, out) == 0, "normal grant"); const auto grant = out.token;

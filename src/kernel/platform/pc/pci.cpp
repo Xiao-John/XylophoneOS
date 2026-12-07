@@ -162,8 +162,10 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     // The first isolated profile admits native NVMe on the root bus. Virtio
     // transports that can bypass a platform IOMMU are not admitted as DMA
     // owners until their ACCESS_PLATFORM contract is implemented end to end.
-    if ((rights & device_right_dma) && dma_isolation_required() &&
-        (class_code != 0x010802 || function.bus)) return device_denied;
+    if (rights & device_right_dma) {
+        if (!dma_isolation_active() && !dma_unisolated_compatibility_enabled()) return device_denied;
+        if (dma_isolation_required() && (class_code != 0x010802 || function.bus)) return device_denied;
+    }
     if ((device_class != 2 && !block && !sound) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
     if (bootstrap && (!block || rights != (device_right_query | device_right_mmio | device_right_dma)))
         return device_denied;
@@ -236,6 +238,9 @@ bool device_memory_enable(u64 instance) {
     return observed != 0xffff && (observed & 2) != 0;
 }
 bool device_dma_start(u64 instance) {
+    // Recheck at the hardware authority sink so a failed or absent remapper can
+    // never be converted into PCI bus-master authority by another caller.
+    if (!dma_isolation_active() && !dma_unisolated_compatibility_enabled()) return false;
     const auto function = device_function(instance);
     reset_observer* observed = nullptr;
     for (auto& observer : reset_observers) if (observer.instance == instance) observed = &observer;

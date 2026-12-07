@@ -64,13 +64,11 @@ def main():
                 transfer(disk,'import','/bin/bad_probe.elf',bad)
                 g=boot(disk,f'e08_{mib}_boot1')
                 before=resources(g)
-                # Read-only ATA/file benchmark at both capacity candidates.
+                # Ordinary clients cannot trigger the raw-device benchmark; file throughput remains available.
                 mark=len(g.output)
                 send_bytes(g,b'exec-file /bin/e08_probe.elf bench\r')
                 g.expect(b'[e08] ata-start',start=mark,timeout=30)
-                raw_start=time.monotonic()
-                g.expect(b'[e08] ata-done',start=mark,timeout=60)
-                raw_seconds=time.monotonic()-raw_start
+                g.expect(b'[e08] ata-denied',start=mark,timeout=30)
                 g.expect(b'[e08] bench-start',start=mark,timeout=30)
                 file_start=time.monotonic()
                 g.expect(b'[e08] bench-done',start=mark,timeout=120)
@@ -80,8 +78,7 @@ def main():
                 bench=bytes(g.output[mark:])
                 if f'bench-done bytes={payload.stat().st_size} hash={expected}'.encode() not in bench:
                     raise AssertionError('guest throughput payload corrupted')
-                report['measurements'].append({'disk_mib':mib,'raw_ata_read_seconds':raw_seconds,'raw_ata_mib_per_second':8/raw_seconds,
-                                               'file_read_seconds':elapsed,
+                report['measurements'].append({'disk_mib':mib,'file_read_seconds':elapsed,
                                                'file_mib_per_second_lower_bound':8/elapsed})
                 result=execute(g)
                 if b'large-elf bss=ok path=ok stream=262144 sync=ok' not in result: raise AssertionError(result)

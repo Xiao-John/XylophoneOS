@@ -25,7 +25,8 @@ enum class op : u16 {
     ping = 1, list = 2, stat = 3, open = 4, read = 5, write = 6, seek = 7,
     close = 8, replace_begin = 9, replace_chunk = 10, replace_commit = 11,
     replace_abort = 12, remove = 13, sync = 14, mkdir = 15, rename = 16,
-    block_bench = 17, fstat = 18,
+    block_bench = 17, // Bootstrap Files endpoint pair only; ordinary sessions are denied.
+    fstat = 18,
     transfer = 19,
     maintenance_acquire = 23, maintenance_release = 24,
     truncate = 25, // handle + offset=size; FatFs-backed, regular writable file only.

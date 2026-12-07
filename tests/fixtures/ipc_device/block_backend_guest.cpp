@@ -55,7 +55,8 @@ extern "C" int xos_user_main(const startup_info* startup) {
         return failure("read_size");
     for (u32 index = 0; index < payload_bytes; ++index)
         if (received[index] != expected[index]) return failure("read_bytes");
-    if (files.block_bench(16384) != 16384) return failure("block_bench_backend");
+    if (files.block_bench(16384) != static_cast<i64>(file::status::access_denied))
+        return failure("ordinary_block_bench_authority");
     sdk::print(write ? "BLOCK_BACKEND_WRITE_PASS\n" : readonly ?
                "BLOCK_BACKEND_READONLY_PASS unchanged_bytes real_flush\n" : "BLOCK_BACKEND_REBOOT_READ_PASS\n");
     return 0;

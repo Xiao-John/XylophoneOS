@@ -94,7 +94,10 @@ enum class process_authority_mode : u64 {
     budget_set = 4, budget_query = 5
 };
 enum class irq_event_action : u64 { bind = 0, wait = 1, ack = 2, close = 3 };
-enum class pio_grant_action : u64 { grant = 0, revoke = 1, query = 2, controller = 3, recover = 4, release = 5, delegate = 6 };
+enum class pio_grant_action : u64 {
+    grant = 0, revoke = 1, query = 2, controller = 3, recover = 4,
+    release = 5, delegate = 6, speaker_prepare = 7
+};
 inline constexpr u64 pio_resource_com1 = 1;
 inline constexpr u64 pio_resource_pc_speaker = 2;
 enum class channel_action : u64 {

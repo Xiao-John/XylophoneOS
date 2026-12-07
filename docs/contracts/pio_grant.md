@@ -35,10 +35,12 @@ supervisor，target=0，结果 0 可授权、1 已授权、
 
 ## 资源 2：PC Speaker（AU1）
 
-资源 `pio_resource_pc_speaker=2` 是单核 x86-64 PC Speaker 的固定 PIO grant，端口
-集合严格为 `0x42`、`0x43`、`0x61`。TSS bitmap 分别放开 channel 2 数据端口、PIT 命令
-端口和 Speaker gate；不开放 `0x40`/`0x41`、channel 0/1、它们之间的端口或任意 I/O。
-该授权没有 IRQ、DMA、转授或设备重置权。资源 1 的 COM1 语义保持独立。
+资源 `pio_resource_pc_speaker=2` 是单核 x86-64 PC Speaker 的固定 PIO grant，TSS bitmap
+严格只放开 channel 2 数据端口 `0x42` 和 Speaker gate `0x61`。共享 PIT 命令端口 `0x43`
+保持 ring 3 禁止，因其控制字也能选择内核时钟 channel 0 和 channel 1；不开放 `0x40`/
+`0x41`、channel 0/1、它们之间的端口或任意 I/O。当前 PIO owner 以 target=0 调用 sys82
+`speaker_prepare=7`，由内核向 `0x43` 只写固定的 channel 2 控制字 `0xb6`，其他调用者返回
+denied。该授权没有 IRQ、DMA、转授或设备重置权。资源 1 的 COM1 语义保持独立。
 
 资源 2 的 `delegate=6` 仅允许真实 supervisor 将 **controller-only** 权限交给一个直接
 building 子进程。它不给目标 PIO 权限；该 controller 不可再委派。controller 可用
@@ -63,9 +65,10 @@ controller 可查询状态；当前 PIO 所有者可用 `controller=3` 查询其
 停机路径都先执行同一幂等 safety stop。该 hook 只在 `0x61` 上读改写，清除 bit 0/1
 （PIT2 gate 与 Speaker data enable）并保留其余位。无 UART 等待或繁忙延迟。
 
-用户态音频服务对固定设备资源负责音高与时长预校验；内核不解析音符或旋律。直接 PIO
-访问本身允许 worker 选择任意 PIT2 控制字，因此安全边界是“每个 worker 最多 2.5 秒后强制
-静音”，不是频率白名单或声学音量限制。PC Speaker stop 是 best-effort；平台/CPU 已无法执行内核代码、
+用户态音频服务对固定设备资源负责音高与时长预校验；内核不解析音符或旋律。worker
+只能通过固定 `0xb6` 控制字选择 PIT channel 2，但仍可在租约期间写任意 channel 2 divisor
+及 Speaker gate，因此声学输出安全边界仍是“每个 worker 最多 2.5 秒后强制静音”，不是
+频率白名单或声学音量限制。PC Speaker stop 是 best-effort；平台/CPU 已无法执行内核代码、
 硬件卡死或外部电路故障时无法保证静音。
 
 接口要求定向测试无权 fault、边界、

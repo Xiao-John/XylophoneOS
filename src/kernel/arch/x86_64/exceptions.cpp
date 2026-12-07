@@ -263,7 +263,7 @@ extern "C" void* interrupt_dispatch(void* raw_frame) {
     using namespace xos::arch;
     auto* frame = static_cast<interrupt_frame*>(raw_frame);
     if (frame->vector == shootdown_vector) {
-        poll_tlb_shootdown(); local_apic_acknowledge(); return frame;
+        poll_remote_enforcement(); local_apic_acknowledge(); return frame;
     }
     if (frame->vector == spurious_vector) return frame; // no in-service bit to EOI
     if (frame->vector < 32 && (frame->cs & 3) == 0) return dispatch_interrupt(frame);

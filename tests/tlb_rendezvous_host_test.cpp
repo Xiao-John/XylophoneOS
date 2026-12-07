@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <sys/mman.h>
 #include <xos/memory.hpp>
+#include "core/io_permission_mailbox.hpp"
 #include "core/tlb_rendezvous.hpp"
 #include "core/tlb_mailbox.hpp"
 
@@ -189,6 +190,34 @@ int main() {
     assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
     assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
     std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
+
+    io_permissions::mailboxes<2> io_inbox;
+    const io_permissions::snapshot com1_and_speaker{0x3f8, 8, true};
+    const io_permissions::snapshot com1_only{0x3f8, 8, false};
+    const io_permissions::snapshot speaker_only{0, 0, true};
+    assert(!io_inbox.publish(2, 2, com1_and_speaker));
+    assert(!io_inbox.publish(1, 1, com1_and_speaker));
+    assert(io_inbox.publish(0, 2, com1_only));
+    assert(io_inbox.consume(0, [](io_permissions::snapshot permissions) {
+        return permissions.first == 0x3f8 && permissions.length == 8 && !permissions.pc_speaker;
+    }));
+    assert(io_inbox.complete(0, 2));
+    assert(io_inbox.publish(1, 2, com1_and_speaker));
+    u64 replacement_generation = 0;
+    assert(!io_inbox.consume(1, [&](io_permissions::snapshot permissions) {
+        assert(permissions.first == 0x3f8 && permissions.length == 8 && permissions.pc_speaker);
+        replacement_generation = 4;
+        assert(io_inbox.publish(1, replacement_generation, speaker_only));
+        return true;
+    }));
+    assert(!io_inbox.complete(1, 2) && !io_inbox.complete(1, replacement_generation));
+    assert(!io_inbox.consume(1, [](io_permissions::snapshot) { return false; }));
+    assert(!io_inbox.complete(1, replacement_generation));
+    assert(io_inbox.consume(1, [](io_permissions::snapshot permissions) {
+        return permissions.first == 0 && permissions.length == 0 && permissions.pc_speaker;
+    }));
+    assert(io_inbox.complete(1, replacement_generation) && !io_inbox.complete(1, 2));
+    std::puts("PASS I/O bitmap mailbox preserves remaining grants and rejects stale acknowledgements");
 
     tlb::registry<1> leases;
     assert(leases.add_cpu(1, 9) == result::complete);

@@ -107,7 +107,10 @@ def main():
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=120 if arguments == 'stress' else 45)
-                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in reply and b'F11_FAIL' not in reply, reply
+                # Other CPUs may emit a complete reclaim record inside the wait line.
+                # Strip only that structured diagnostic; still require the actual exit status.
+                status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
+                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
                 after = resources(guest)
                 for _ in range(20):
                     if after == baseline:

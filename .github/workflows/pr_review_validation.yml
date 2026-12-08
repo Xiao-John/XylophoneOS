@@ -1,0 +1,49 @@
+name: Open PR combination validation
+'on':
+  pull_request:
+    paths:
+      - '.github/workflows/pr_review_validation.yml'
+      - 'scripts/release_*.py'
+      - 'scripts/xypm_ghcr*.py'
+      - 'src/kernel/core/device_grants.hpp'
+      - 'src/kernel/platform/pc/pci.cpp'
+      - 'src/kernel/core/io_permission_mailbox.hpp'
+      - 'src/user/services/files.cpp'
+      - 'src/user/audio/pcm_core.*'
+      - 'src/user/pumpkin/native_ipc.cpp'
+  push:
+    branches: [codex/open_pr_review_20261208]
+permissions:
+  contents: read
+jobs:
+  linux_host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install PyYAML
+      - name: Release and catalog regressions
+        run: |
+          python3 tests/release_version_host.py
+          python3 tests/release_inputs_host.py
+          python3 tests/glibc_release_pipeline_host.py
+          python3 -m unittest discover -s tests -p 'test_xypm_ghcr*.py'
+          python3 tests/xypm_ghcr_catalog_binding.py
+          python3 tests/xypm_ghcr_provenance_host.py
+      - name: Device admission and retirement
+        run: |
+          python3 tests/ipc_device_host.py
+          python3 tests/pci_observer_host.py
+          python3 tests/dma_isolation_host.py --sanitize --output build/pr_review/dma_linux
+          python3 tests/tlb_rendezvous_host.py --sanitize --output build/pr_review/tlb_linux
+          python3 tests/pio_revocation_order_host.py
+      - name: Files and bounded application services
+        run: |
+          python3 tests/file_semantics.py
+          python3 tests/pcm_core_host.py
+          python3 tests/pumpkin_daemon_loop_host.py --sanitize

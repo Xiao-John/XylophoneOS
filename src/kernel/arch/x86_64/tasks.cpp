@@ -7801,7 +7801,10 @@ void* dispatch_syscall(interrupt_frame* frame) {
         number==sys_process_fork_prepare || number==sys_process_fork_commit || number==sys_thread_prepare || number==sys_thread_profile)) {
         frame->rax=static_cast<u64>(execution_domain::result::state); return frame;
     }
-    if (number==sys_execution_domain) { frame->rax=static_cast<u64>(domain_call(frame)); return frame; }
+    if (number==sys_execution_domain) {
+        frame->rax=static_cast<u64>(domain_call(frame));
+        return active_thread()->state == thread_state::blocked ? schedule(frame) : frame;
+    }
     if(active_process()->pid==display_service_pid &&
        (number==sys_process_create || number==sys_process_exec_prepare || number==sys_process_fork_prepare ||
         number==sys_process_delegate || number==sys_process_grant ||

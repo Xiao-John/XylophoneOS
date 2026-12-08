@@ -64,7 +64,7 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts', 'word_wait']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
@@ -104,7 +104,10 @@ def main():
                      'capacity', '/bin/write_exit controller_exit', 'stress', 'contexts_stress', '/bin/contexts contexts',
                      '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort',
                      '/bin/contexts contexts_broker_exit', '/bin/contexts contexts_controller_exit', '/bin/contexts contexts_timeout',
-                     '/bin/contexts contexts_revoke', '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status']
+                     '/bin/contexts contexts_revoke', '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
+                     '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
+                     '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit',
+                     '/bin/word_wait word_long', 'word_stress']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
                          '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
@@ -112,10 +115,13 @@ def main():
                          '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort',
                          '/bin/contexts contexts_broker_exit', '/bin/contexts contexts_controller_exit',
                          '/bin/contexts contexts_timeout', '/bin/contexts contexts_revoke',
-                         '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status']
+                         '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
+                         '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
+                         '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
-                reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress') else 45)
+                reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress','word_stress') else
+                                70 if arguments == '/bin/word_wait word_long' else 45)
                 # Other CPUs may emit a complete reclaim record inside the wait line.
                 # Strip only that structured diagnostic; still require the actual exit status.
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)

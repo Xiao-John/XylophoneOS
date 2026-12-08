@@ -460,10 +460,18 @@ int broker_main() {
     if (sdk::syscall(sys_pipe_write, identity.ack_token, reinterpret_cast<u64>(&identity.binding), 8) != 8)
         return 125;
     int status = 0;
+    ed::information_waits wait_info{};
+    const bool blocking_activity = ed::available_waits(wait_info);
     for (;;) {
         i64 got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
         if (got == static_cast<i64>(ed::result::again)) {
-            sdk::syscall(3);
+            if (blocking_activity) {
+                auto wait = ed::make_request(ed::operation::wait_activity,identity.binding);
+                wait.timeout_ns = ed::deadline_infinite;
+                const auto result = ed::invoke(wait);
+                if (result == static_cast<i64>(ed::result::stale)) break;
+                if (result) { status = 125; break; }
+            } else sdk::syscall(3);
             continue;
         }
         if (got == static_cast<i64>(ed::result::stale))

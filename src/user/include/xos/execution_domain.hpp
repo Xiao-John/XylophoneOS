@@ -37,5 +37,18 @@ inline bool available_contexts(information_contexts& output) {
         candidate.requests_per_context!=1 || candidate.context_seed_bytes!=sizeof(context_seed)) return false;
     output=candidate; return true;
 }
+inline bool available_waits(information_waits& output) {
+    information_waits candidate{};
+    const auto& base = candidate.base.base;
+    if (invoke(make_request(operation::query_waits),&candidate) || base.version!=3 ||
+        base.size!=sizeof(candidate) || base.profile!=profile_x86_64 ||
+        base.features!=(1u | feature_controlled_memory | feature_contexts | feature_waits) ||
+        base.reserved || base.reserved_tail || candidate.base.reserved[0] || candidate.base.reserved[1] ||
+        candidate.reserved || !candidate.base.contexts_system ||
+        candidate.base.contexts_per_target!=context_limit || candidate.base.requests_per_context!=1 ||
+        candidate.base.context_seed_bytes!=sizeof(context_seed) || candidate.wait_seed_bytes!=sizeof(wait_seed) ||
+        candidate.waits_per_context!=1) return false;
+    output=candidate; return true;
+}
 
 }

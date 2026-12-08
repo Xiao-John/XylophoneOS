@@ -14,12 +14,23 @@ enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
                              copy = 4, complete = 5, revoke = 6, page_map = 7,
                              page_protect = 8, page_remove = 9, thread_pointer = 10,
                              query_contexts = 11, context_prepare = 12, context_start = 13,
-                             context_abort = 14, context_finish = 15 };
+                             context_abort = 14, context_finish = 15,
+                             query_waits = 16, context_park = 17, context_wake = 18,
+                             word_atomic = 19, wait_activity = 20 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
 inline constexpr u32 query_extended = 1, feature_controlled_memory = 1u << 1;
 inline constexpr u32 bind_contexts = 1, feature_contexts = 1u << 2, context_limit = 128;
+inline constexpr u32 feature_waits = 1u << 3;
+inline constexpr u32 word_load = 0, word_exchange = 1, word_compare_exchange = 2;
+inline constexpr u64 deadline_infinite = ~u64{0};
+struct alignas(8) wait_seed {
+    u32 version, size;
+    u64 reserved, address, deadline_ns;
+    u32 expected, flags;
+    i64 wake_value, timeout_value, invalid_value;
+};
 struct alignas(8) context_seed {
     u32 version, size;
     u64 reserved, stack, thread_pointer, return_value;
@@ -45,6 +56,16 @@ struct alignas(8) information_contexts {
     u32 contexts_system, contexts_per_target, requests_per_context, context_seed_bytes;
     u64 reserved[2];
 };
+struct alignas(8) information_waits {
+    information_contexts base;
+    u32 wait_seed_bytes, waits_per_context;
+    u64 reserved;
+};
+static_assert(sizeof(wait_seed) == 64 && alignof(wait_seed) == 8);
+static_assert(__builtin_offsetof(wait_seed, expected) == 32);
+static_assert(__builtin_offsetof(wait_seed, wake_value) == 40);
+static_assert(sizeof(information_waits) == 112 && alignof(information_waits) == 8);
+static_assert(__builtin_offsetof(information_waits, wait_seed_bytes) == 96);
 static_assert(sizeof(context_seed) == 40 && alignof(context_seed) == 8);
 static_assert(sizeof(information_contexts) == 96 && alignof(information_contexts) == 8);
 static_assert(__builtin_offsetof(information_contexts, contexts_system) == 64);

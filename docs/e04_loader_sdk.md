@@ -780,8 +780,13 @@ SDK新增`xos/execution_domain.hpp`与共享wire头；先`available(info)`验证
 普通native launcher使用既有`spawn_options.prepare_child`绑定building目标，独立
 native broker确认后开始目标；ELF仍由用户态loader解析。broker receive/copy/complete
 仅持有效binding/token调用。操作布局、撤销、期限及错误见
-[执行域契约](contracts/mwh_execution_domain.md)。当前只支持单线程低用户窗口驻留页，
-只变更RAX的恢复及终止；SDK manifest记录结构/额度，不继承任何构建外的guest资格。
+[执行域契约](contracts/mwh_execution_domain.md)。旧profile继续为单线程低用户窗口
+驻留页、只变更RAX的恢复及整组终止。F12经`available_extended`发现受控页与TLS。
+F13-A经`available_contexts`独立查询v2/96字节回复后，显式bind flags=1及length额度，
+用40字节seed prepare/start/abort新上下文、用context_finish结束token所属线程。
+新上下文继承源保存现场及FPU，显式替换RSP/FS/RAX；Linux栈/TLS页由broker管理。
+旧query64、request96及event128保持；SDK manifest只记录布局和额度，实际客体资格见
+[上下文契约](contracts/mwh_execution_contexts.md)，Linux clone/futex继续由后续消费者实现。
 
 ## Net2 socket extension revision 3
 

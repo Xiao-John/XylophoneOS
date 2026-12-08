@@ -24,7 +24,7 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 128 | allocated | F11 通用执行域 v1；F12 显式扩展查询及受控页/TLS operations 7–10，见专项契约。 |
+| 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、
@@ -672,15 +672,15 @@ information/write/status/drain/cancel/close/stop，错误 -301..-308 见
 ## F12 执行域受控内存扩展认领
 
 sys128 query flags=1（features bit1）及operations 7 page_map、8 page_protect、
-9 page_remove、10 thread_pointer由MWH F12认领，状态claimed。
+9 page_remove、10 thread_pointer已由MWH F12实现并经#613/#628限定客体验收。
 原query flags=0、操作0..6和全部wire尺寸保持；仅暂停目标的指定broker和有效token可用。
-详见[受控页契约](mwh_runtime_memory.md)。该登记不授予尚未实现的能力。
+详见[受控页契约](mwh_runtime_memory.md)及其动态消费者资格边界。
 
 ## F13-A 执行域多上下文认领
 
 sys128 operations **11–15**由MWH F13-A认领：query_contexts/context_prepare/
 context_start/context_abort/context_finish；bind flags=1显式选择多上下文额度，length为
-包括主线程的1..128上限。状态claimed，未实现，不发布feature。原query0/flags1与
+包括主线程的1..128上限。状态implemented，限定资格见#631及其工作记录。原query0/flags1与
 operations0–10、96-byte request和128-byte event保持；新op11输出独立96-byte
 information_contexts v2，feature bit2；context_seed为40-byte v1。权限、逐线程槽、
 回滚、SMP与验收见[契约](mwh_execution_contexts.md)。op16以上继续未分配。

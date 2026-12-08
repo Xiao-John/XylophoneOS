@@ -17,7 +17,8 @@ using namespace xos;
 namespace {
 constexpr u64 ram_begin = 0x10000000, ram_bytes = 0x4000000, mmio_begin = 0xe0000000;
 int ram_fd, mmio_fd, map_budget = -1;
-u32 scenarios, cancelled;
+u32 scenarios, cancelled, enable_calls, allocation_calls, reserved_pages;
+u64 page_budget = ~u64{0};
 u64 pinned_pid;
 vm_pin pin;
 bool stop_ok = true, start_ok = true;
@@ -72,12 +73,23 @@ i64 inspect(void*, u64 instance, u64, device_grants::description& out) {
     out.configuration[0] = 0x10411af4;
     return 0;
 }
-bool enable(void*, u64) { return true; }
+bool enable(void*, u64) { ++enable_calls; return true; }
 bool start(void*, u64) { operations.emplace_back("start"); return start_ok; }
 bool stop(void*, u64) { operations.emplace_back("stop"); return stop_ok; }
 void disable(void*, u64) { operations.emplace_back("disable"); }
 bool dma_allocate(void*, u32 pages, u64 alignment, u64& physical) {
+    ++allocation_calls;
     return allocate_contiguous_user_pages(pages, alignment, &physical) == memory_result::none;
+}
+bool page_reserve(void*, u64, u32 pages) {
+    const u64 charged = mappings.size() + reserved_pages;
+    if (charged > page_budget || pages > page_budget - charged) return false;
+    reserved_pages += pages;
+    return true;
+}
+void page_release(void*, u64, u32 pages) {
+    assert(pages <= reserved_pages);
+    reserved_pages -= pages;
 }
 void mask(void*, u8) { operations.emplace_back("mask"); }
 bool unmask(void*, u64, u8) { operations.emplace_back("unmask"); return true; }
@@ -85,7 +97,8 @@ void wake(void*, u64 event, i64 result, const device_output& out) {
     awakened_event = event; awakened_result = result; awakened_output = out;
 }
 device_grants::backend hardware{nullptr, authorized, inspect, enable, start, stop, disable,
-    dma_allocate, release, map_tracked, unmap, pinned, cancel, mask, unmask, wake};
+    dma_allocate, release, map_tracked, unmap, pinned, cancel, mask, unmask, wake,
+    nullptr, nullptr, nullptr, page_reserve, page_release};
 
 void read_only_fault(u64 address) {
     const pid_t child = fork(); assert(child >= 0);
@@ -96,7 +109,7 @@ void read_only_fault(u64 address) {
 void baseline(u32 free) {
     assert(memory_status().free_pages == free);
     assert(user_pages_status().unique_pages == 0 && user_pages_status().references == 0);
-    assert(mappings.empty());
+    assert(mappings.empty() && !reserved_pages);
 }
 void device_cases(u32 free) {
     device_grants::store store;
@@ -108,6 +121,20 @@ void device_cases(u32 free) {
     assert(store.query(3, grant.token, 0, out) == device_denied);
     assert(store.query(2, grant.token, 0, out) == 0 && out.length == 0x4000 && out.address == 0);
     assert(store.query(2, grant.token, device_configuration_index, out) == 0 && (out.attributes >> 32) == 0x10411af4);
+    page_budget = 1;
+    const u32 enabled_before = enable_calls;
+    assert(store.map(hardware, 2, grant.token, {0, 0, 8192, 3}, mmio) == device_resources);
+    assert(enable_calls == enabled_before && mappings.empty() && !reserved_pages);
+    assert(store.map(hardware, 2, grant.token, {0, 0, 4096, 3}, mmio) == 0 && !reserved_pages);
+    assert(store.unmap(hardware, 2, mmio.token) == 0);
+    const u32 allocations_before = allocation_calls;
+    assert(store.dma_allocate(hardware, 2, grant.token,
+        {8192, 4096, device_dma_direction::bidirectional, 0}, dma) == device_resources);
+    assert(allocation_calls == allocations_before && mappings.empty() && !reserved_pages);
+    assert(store.dma_allocate(hardware, 2, grant.token,
+        {4096, 4096, device_dma_direction::bidirectional, 0}, dma) == 0 && !reserved_pages);
+    assert(store.dma_release(hardware, 2, dma.token) == 0);
+    page_budget = ~u64{0};
     ++scenarios;
     assert(store.map(hardware, 2, grant.token, {0, 0, 8192, 3}, mmio) == 0);
     *reinterpret_cast<u64*>(host_address(2, mmio.address)) = 0x12345;

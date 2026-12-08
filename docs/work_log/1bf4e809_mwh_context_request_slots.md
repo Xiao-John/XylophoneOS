@@ -16,3 +16,17 @@ task_capacity_host扩展检查停在已有pager相关stub缺失的编译错误�
 后续：新冻结镜像运行F11完整组和四核integration，以及F12动态1/4CPU，核对资源回收；
 随后再实现上下文prepare/start/abort/finish和多线程准入。外置构建目录复用一份，
 源码工作树约46MiB，无容器。
+
+## 冻结回归结果
+
+F11完整单核13项（含100周期与未绑定拒绝）、四核integration9项，F12动态单核7项，
+四核重跑7项均passed_subset。逐请求host状态检查及ASan/UBSan通过。
+四核动态第一次退出0但任务回收日志插入结果诊断，测试状态为failed；修正为只移除
+严格匹配的完整reclaimed记录后核对真实结果，重新构建并重跑四核动态通过。
+各组build/commit/ISO/SDK身份分别保留在docs/reports/mwh_context_slots/qualification.json，
+避免把后续文档/CI提交冒充早先运行的源码身份。单线程公共准入保持。
+
+额外ipc_v1_grant_reference_host停止在已有源码抽取签名不存在处，未进入编译；
+原task_capacity_host停止在pager相关stub缺失。两项不作为本组通过证据。
+下一实现直接从本PR主线开始，按已合并#629契约为同一目标创建第二个实际上下文，
+为独立事件添加prepare/start/abort/finish，继续受控clone/TLS与futex纵切。

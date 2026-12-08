@@ -24,13 +24,28 @@ def main():
         ('void flush_tlb() {', 'void flush_tlb() { ++host_invalidations; }'),
         ('void invalidate(u64 virtual_address) {',
          'void invalidate(u64 virtual_address) { (void)virtual_address; }'),
+        ('u64* table(u64 entry) {',
+         'u64* table(u64 entry) { return static_cast<u64*>(physical_pointer(entry & address_mask)); }'),
         ('void* physical_pointer(u64 physical) {',
-         'void* physical_pointer(u64 physical) { return reinterpret_cast<void*>(physical); }'),
+         '''void* physical_pointer(u64 physical) {
+    assert(physical >= host_physical_begin && physical < host_physical_begin + host_physical_bytes);
+    return host_physical_memory + (physical - host_physical_begin);
+}'''),
         ('u64 physical_address(const void* pointer) {',
-         'u64 physical_address(const void* pointer) { return reinterpret_cast<u64>(pointer); }'),
+         '''u64 physical_address(const void* pointer) {
+    const u64 address = reinterpret_cast<u64>(pointer), base = reinterpret_cast<u64>(host_physical_memory);
+    return address >= base && address < base + host_physical_bytes ?
+        host_physical_begin + address - base : address;
+}'''),
+        ('u64 supported_physical_address_limit() {',
+         'u64 supported_physical_address_limit() { return max_managed_phys; }'),
     ):
         source = replace_definition(source, signature, replacement)
-    source = '#include <xos/types.hpp>\nextern xos::u64 host_active_cr3, host_invalidations;\n' + source
+    source = '''#include <xos/types.hpp>
+#include <cassert>
+extern xos::u64 host_active_cr3, host_invalidations, host_physical_begin, host_physical_bytes;
+extern xos::u8* host_physical_memory;
+''' + source
     source += '''
 namespace xos {
 tlb::result host_cpu_add(u32 cpu, u64 incarnation) { return tlb_spaces.add_cpu(cpu, incarnation); }

@@ -25,6 +25,8 @@ compute:
     cmp $2,%eax
     je write_page
     cmp $4,%eax
+    je write_page
+    cmp $9,%eax
     jne read_page
 write_page:
     mov 12(%rbx),%eax

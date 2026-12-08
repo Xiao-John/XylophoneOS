@@ -70,7 +70,11 @@ u64* ensure_table(u64* parent, u64 index, bool user_mapping, memory_result* resu
         if (free_pages_on_failure) *free_pages_on_failure = memory_status().free_pages;
         return nullptr;
     }
-    parent[index] = physical | present | writable | (user_mapping ? user : 0);
+    // allocate_page zeroes the child before its parent becomes reachable.
+    // x86-64 caches no translation/paging-structure information from P=0
+    // entries; a fresh link needs release publication, not a remote flush.
+    __atomic_store_n(&parent[index], physical | present | writable | (user_mapping ? user : 0),
+                     __ATOMIC_RELEASE);
     return table(physical);
 }
 
@@ -89,12 +93,22 @@ bool replace_mapping(u64 space, u64 address, u64& entry, u64 replacement) {
     tlb::snapshot change{};
     const bool bootstrap = !bootstrap_address_space || space == bootstrap_address_space;
     if (!bootstrap && tlb_spaces.invalidate(space, change, arch::current_cpu_id()) != tlb::result::complete) return false;
-    __atomic_store_n(&entry, replacement, __ATOMIC_RELEASE);
+    // Break before make: no CPU may cache replacement rights or backing until
+    // every old translation is acknowledged. On timeout, restoring previous
+    // therefore leaves only the original translation or a nonpresent fault.
+    // Faults caught in this window wait at the kernel gate and recheck current
+    // effective rights in user_fault before deciding whether to terminate.
+    __atomic_store_n(&entry, u64{0}, __ATOMIC_RELEASE);
     // The bootstrap kernel mappings are immutable after AP admission. Fresh
     // user roots are tracked even before first execution (an empty target set).
     const bool complete = bootstrap ? (arch::online_cpu_count() == 1) :
         arch::synchronize_tlb(change.request, change.targets, 10000000);
     if (complete) {
+        // x86-64 does not cache P=0 entries (Intel SDM vol.3A 4.10.4.3).
+        // All earlier positive entries are gone, so this final publication
+        // cannot fail and requires no second shootdown. The caller may now
+        // release the old backing; the new backing was never exposed early.
+        __atomic_store_n(&entry, replacement, __ATOMIC_RELEASE);
         if (bootstrap || read_cr3() == space) invalidate(address);
         return true;
     }
@@ -482,7 +496,10 @@ memory_result vm_install_page_in(u64 space,u64 address,u64 physical,vm_page_prot
     u64* leaf=vm_leaf(space,address);
     if (!leaf) return memory_result::not_mapped;
     if (*leaf) return memory_result::already_mapped;
-    *leaf=vm_entry(physical,protection); if (read_cr3()==space) invalidate(address);
+    // A genuinely empty leaf has no cached translation. Prior removals are
+    // acknowledged before returning; publish initialized backing only once.
+    __atomic_store_n(leaf,vm_entry(physical,protection),__ATOMIC_RELEASE);
+    if (read_cr3()==space) invalidate(address);
     return memory_result::none;
 }
 memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protection) {

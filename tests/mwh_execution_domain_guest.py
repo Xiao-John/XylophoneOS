@@ -99,8 +99,9 @@ def main():
             cases = ['', '/bin/copy_roundtrip normal', '/bin/write_exit quota',
                      '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                      '/bin/write_exit broker_exit', '/bin/write_exit broker_exit_building',
-                     'capacity', '/bin/write_exit controller_exit', 'stress', '/bin/contexts contexts',
-                     '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort']
+                     'capacity', '/bin/write_exit controller_exit', 'stress', 'contexts_stress', '/bin/contexts contexts',
+                     '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort',
+                     '/bin/contexts contexts_broker_exit', '/bin/contexts contexts_controller_exit', '/bin/contexts contexts_timeout']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
                          '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
@@ -108,7 +109,7 @@ def main():
                          '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
-                reply = command(guest, line, b'xsh> ', timeout=120 if arguments == 'stress' else 45)
+                reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress') else 45)
                 # Other CPUs may emit a complete reclaim record inside the wait line.
                 # Strip only that structured diagnostic; still require the actual exit status.
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)

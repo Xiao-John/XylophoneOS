@@ -31,6 +31,9 @@ static u64 fd_read(u32 fd) {
 }
 static int context_broker(u64 binding,const char* mode) {
     const bool main_first=!strcmp(mode,"contexts_main_first");
+    const bool broker_exit=!strcmp(mode,"contexts_broker_exit");
+    const bool controller_exit=!strcmp(mode,"contexts_controller_exit");
+    const bool timeout=!strcmp(mode,"contexts_timeout");
     const bool automatic_abort=!strcmp(mode,"contexts_auto_abort");
     const u64 deadline=now()+10000000000ull;
     ed::event parent{},held{};
@@ -79,6 +82,14 @@ static int context_broker(u64 binding,const char* mode) {
             check(ed::invoke(action)==static_cast<i64>(ed::result::state),"context start once");
             action.action=ed::operation::context_abort;
             check(ed::invoke(action)==static_cast<i64>(ed::result::state),"started context abort rejected");
+            if(broker_exit)return 0;
+            if(controller_exit || timeout) {
+                if(controller_exit) { const u64 trapped=2;check(sdk::write(1,&trapped,8)==8,"contexts controller ack"); }
+                while(ed::invoke(ed::make_request(ed::operation::receive,binding),&held)!=static_cast<i64>(ed::result::stale)) {
+                    check(now()<deadline,"contexts cancellation timeout");sdk::syscall(3);
+                }
+                return 0;
+            }
             if(!automatic_abort) { action.value=static_cast<u64>(reserved);check(ed::invoke(action)==0,"spare reservation abort"); }
             // Keep the parent's delivered syscall pending until the child traps.
             continue;
@@ -233,7 +244,7 @@ static i64 bind_target(u64 target,void* context) {
     auto& s=*static_cast<setup*>(context);
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
-    if(!strncmp(s.mode,"contexts",8)) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=10000000000ull;}
+    if(!strncmp(s.mode,"contexts",8)) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
@@ -252,8 +263,8 @@ static void run_one(const char* path,const char* mode) {
     const char* target_args[]={path};
     i64 target=sdk::spawn_file_options(path,1,target_args,target_options);
     // Broker exit may invalidate the building target before start completes.
-    if(!strcmp(mode,"controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
-    bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed");
+    if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
+    bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout");
     if (!expect_kill) check(target>0,"start target");
     if(target>0) {
         process_status status{}; check(sdk::wait(target,status)==0,"wait target");
@@ -297,9 +308,10 @@ extern "C" int xos_user_main(const startup_info* startup) {
     auto malformed=ed::make_request(ed::operation::query);malformed.flags=2;info.version=99;
     check(ed::invoke(malformed,&info)==static_cast<i64>(ed::result::shape) && info.version==99,"query unchanged");
     if(argc==2 && !strcmp(argv[1],"capacity")) {capacity();sdk::write(2,"F11_DOMAIN_PASS\n",16);return 0;}
-    if(argc==2 && !strcmp(argv[1],"stress")) {
+    if(argc==2 && (!strcmp(argv[1],"stress") || !strcmp(argv[1],"contexts_stress"))) {
+        const bool contexts_stress=!strcmp(argv[1],"contexts_stress");
         const auto before=sdk::stats();
-        for(u32 i=0;i<100;++i) { run_one("/bin/write_exit","normal");const auto after=sdk::stats();
+        for(u32 i=0;i<100;++i) { run_one(contexts_stress?"/bin/contexts":"/bin/write_exit",contexts_stress?"contexts":"normal");const auto after=sdk::stats();
             check(before.tasks==after.tasks && before.completions==after.completions && before.free_pages==after.free_pages,"stress reclaim"); }
     } else if(argc>=3) { run_one(argv[1],argv[2]); }
     else { run_one("/bin/write_exit","normal"); run_one("/bin/unknown_call","normal"); }

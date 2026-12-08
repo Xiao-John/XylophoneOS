@@ -144,7 +144,8 @@ SYSCALL入口，以固定RIP相对偏移保存用户RSP并读取当前可信内�
 发布返回值与ready状态，队列满时保留该generation的一次性终态，不直接唤醒远程线程。
 单线程目标的文本和栈须位于0x40000000..0x80000000内已有原生用户映射。
 探针仅按链接脚本改址，SYSCALL指令和Linux调用约定不修改。普通4MiB静态ELF、
-动态链接器、TLS初始化、clone/exec/信号与真实微信仍待后续装载器/代理扩展。
+动态链接器和首线程TLS已由F12用户态消费者通过限定动态程序验证，见
+[mwh_dynamic_profile](mwh_dynamic_profile.md)；clone/exec/信号与真实微信仍待后续扩展。
 限定的单线程静态切片已在4 CPU主线镜像通过真实客体：返回、跨页复制、拒绝边界与
 超时/退出回收，并观察到BSP和AP入口及远程owner唤醒；具体源码/镜像身份见
 [整合记录](../work_log/d16d49c2_f24_f11_mainline_reconcile.md)。

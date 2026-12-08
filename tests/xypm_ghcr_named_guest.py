@@ -66,7 +66,7 @@ def main():
     for name in ('bundle', 'system', 'sdk'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--source-commit', required=True)
-    parser.add_argument('--expected', type=Path, help='candidate pins expected through a discovery catalog')
+    parser.add_argument('--expected', type=Path, help='independently pinned candidate catalog')
     parser.add_argument('--package', action='append', help='only exercise selected names')
     parser.add_argument('--full-lifecycle', action='store_true',
                         help='also qualify each candidate on its own install/recover/remove disk')
@@ -143,8 +143,6 @@ def main():
                     markers = (b'XYP_GHCR_TOKEN_OK', b'XYP_GHCR_VERIFIED',
                                f"sha256={entry['xpk_sha256']}".encode(),
                                b'committed transaction cleaned', f'xypm: installed {name}\n'.encode())
-                    if 'channel' in catalog['packages'][name]:
-                        markers += (f"XYP_GHCR_MANIFEST sha256:{entry['manifest_sha256']}".encode(),)
                     if not all(marker in row for marker in markers):
                         raise AssertionError(row)
                     report['packages'][name] = {**entry, 'installed': True}

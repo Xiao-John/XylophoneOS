@@ -62,7 +62,7 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
@@ -99,11 +99,13 @@ def main():
             cases = ['', '/bin/copy_roundtrip normal', '/bin/write_exit quota',
                      '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                      '/bin/write_exit broker_exit', '/bin/write_exit broker_exit_building',
-                     'capacity', '/bin/write_exit controller_exit', 'stress']
+                     'capacity', '/bin/write_exit controller_exit', 'stress', '/bin/contexts contexts',
+                     '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
                          '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
-                         '/bin/write_exit broker_exit', '/bin/write_exit controller_exit']
+                         '/bin/write_exit broker_exit', '/bin/write_exit controller_exit', '/bin/contexts contexts',
+                         '/bin/contexts contexts_main_first', '/bin/contexts contexts_auto_abort']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=120 if arguments == 'stress' else 45)

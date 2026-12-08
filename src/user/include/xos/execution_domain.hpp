@@ -27,4 +27,15 @@ inline bool available_extended(information& output) {
         candidate.reserved || candidate.reserved_tail) return false;
     output=candidate; return true;
 }
+inline bool available_contexts(information_contexts& output) {
+    information_contexts candidate{};
+    if (invoke(make_request(operation::query_contexts),&candidate) || candidate.base.version!=2 ||
+        candidate.base.size!=sizeof(candidate) || candidate.base.profile!=profile_x86_64 ||
+        candidate.base.features!=(1u | feature_controlled_memory | feature_contexts) ||
+        candidate.base.reserved || candidate.base.reserved_tail || candidate.reserved[0] || candidate.reserved[1] ||
+        !candidate.contexts_system || candidate.contexts_per_target!=context_limit ||
+        candidate.requests_per_context!=1 || candidate.context_seed_bytes!=sizeof(context_seed)) return false;
+    output=candidate; return true;
+}
+
 }

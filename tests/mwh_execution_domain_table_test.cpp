@@ -10,6 +10,10 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::page_remov
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::thread_pointer) == 10);
 static_assert(xos::execution_domain::query_extended == 1);
 static_assert(xos::execution_domain::feature_controlled_memory == 2);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_contexts) == 11);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_finish) == 15);
+static_assert(sizeof(xos::execution_domain::context_seed) == 40);
+static_assert(sizeof(xos::execution_domain::information_contexts) == 96);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {

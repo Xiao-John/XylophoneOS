@@ -29,6 +29,98 @@ static u64 fd_read(u32 fd) {
         check(now()<deadline,"fd timeout"); sdk::syscall(3);
     }
 }
+static int context_broker(u64 binding,const char* mode) {
+    const bool main_first=!strcmp(mode,"contexts_main_first");
+    const bool automatic_abort=!strcmp(mode,"contexts_auto_abort");
+    const u64 deadline=now()+10000000000ull;
+    ed::event parent{},held{};
+    u64 child_tid=0,spare_tid=0;
+    u32 exits=0;
+    for(;;) {
+        ed::event event{};
+        i64 got=ed::invoke(ed::make_request(ed::operation::receive,binding),&event);
+        if(got==static_cast<i64>(ed::result::again)) { check(now()<deadline,"context event timeout");sdk::syscall(3);continue; }
+        if(got==static_cast<i64>(ed::result::stale))break;
+        check(got==0,"context event");
+        auto complete=ed::make_request(ed::operation::complete,binding,event.token);
+        if(event.number==56) {
+            parent=event;
+            alignas(16) static u64 tcb[2];
+            for(u32 index=0;index<2;++index) {
+                tcb[0]=index?0x50010000:0x50000000; tcb[1]=0;
+                auto map=ed::make_request(ed::operation::page_map,binding,event.token);
+                map.address=tcb[0];map.buffer=reinterpret_cast<u64>(tcb);map.length=sizeof(tcb);map.value=3;
+                check(ed::invoke(map)==0,"context TCB map");
+            }
+            for(u32 index=0;index<2;++index) {
+                auto map=ed::make_request(ed::operation::page_map,binding,event.token);
+                map.address=0x50020000+u64{index}*4096;map.value=3;
+                check(ed::invoke(map)==0,"context stack map");
+            }
+            auto fs=ed::make_request(ed::operation::thread_pointer,binding,event.token);
+            fs.address=0x50000000;check(ed::invoke(fs)==0,"parent FS");
+            ed::context_seed seed{1,sizeof(seed),0,0x50021000,0x50010000,0};
+            auto prepare=ed::make_request(ed::operation::context_prepare,binding,event.token);
+            prepare.buffer=reinterpret_cast<u64>(&seed);prepare.length=sizeof(seed);
+            seed.stack=1;
+            check(ed::invoke(prepare)==static_cast<i64>(ed::result::address),"bad context stack");
+            seed.stack=0x50021000;seed.reserved=1;
+            check(ed::invoke(prepare)==static_cast<i64>(ed::result::shape),"context seed reserved");seed.reserved=0;
+            i64 first=ed::invoke(prepare);check(first>0,"context prepare");
+            auto action=ed::make_request(ed::operation::context_abort,binding,event.token);action.value=static_cast<u64>(first);
+            check(ed::invoke(action)==0,"context abort");
+            check(ed::invoke(action)==static_cast<i64>(ed::result::stale),"abort stale TID");
+            i64 second=ed::invoke(prepare);check(second>first,"context TID no reuse");child_tid=static_cast<u64>(second);
+            action.action=ed::operation::context_start;action.value=child_tid;
+            seed.stack=0x50022000;
+            i64 reserved=ed::invoke(prepare);check(reserved>second,"second reservation");spare_tid=static_cast<u64>(reserved);
+            check(ed::invoke(prepare)==static_cast<i64>(ed::result::resources),"context limit");
+            check(ed::invoke(action)==0,"context start");
+            check(ed::invoke(action)==static_cast<i64>(ed::result::state),"context start once");
+            action.action=ed::operation::context_abort;
+            check(ed::invoke(action)==static_cast<i64>(ed::result::state),"started context abort rejected");
+            if(!automatic_abort) { action.value=static_cast<u64>(reserved);check(ed::invoke(action)==0,"spare reservation abort"); }
+            // Keep the parent's delivered syscall pending until the child traps.
+            continue;
+        }
+        if(event.number==101) {
+            check(event.target_tid==child_tid,"nonprimary event TID");
+            check(!held.token,"child event once"); held=event;
+            auto parent_complete=ed::make_request(ed::operation::complete,binding,parent.token);
+            parent_complete.value=child_tid;check(ed::invoke(parent_complete)==0,"parent resume while child pending");
+            check(ed::invoke(parent_complete)==static_cast<i64>(ed::result::stale),"parent token stale");
+            continue;
+        }
+        if(event.number==100) {
+            check(event.target_tid==parent.target_tid && held.token,"parent progresses with delivered child");
+            auto expired=ed::make_request(ed::operation::context_start,binding,event.token);expired.value=spare_tid;
+            check(ed::invoke(expired)==static_cast<i64>(ed::result::stale),"unpublished reservation reclaimed");
+            auto child_complete=ed::make_request(ed::operation::complete,binding,held.token);
+            child_complete.value=0;
+            if(main_first) {
+                // Child stays trapped while the parent resumes and exits.
+                held.arguments[0]=event.token;
+                check(ed::invoke(complete)==0,"parent step resume");
+            } else {
+                check(ed::invoke(child_complete)==0,"child resume");
+                held.arguments[0]=event.token;
+            }
+            continue;
+        }
+        check(event.number==60 && event.arguments[0]==0,"context Linux outcome");
+        auto finish=ed::make_request(ed::operation::context_finish,binding,event.token);
+        check(ed::invoke(finish)==0,"context finish");
+        check(ed::invoke(finish)==static_cast<i64>(ed::result::stale),"finished token stale");
+        ++exits;
+        if(exits==1) {
+            auto resume=ed::make_request(ed::operation::complete,binding,
+                main_first?held.token:held.arguments[0]);
+            check(ed::invoke(resume)==0,"surviving peer resume");
+        }
+    }
+    check(exits==2,"two independent exits");
+    return 0;
+}
 static int broker(const char* mode) {
     const u64 binding=fd_read(0);
     if(!binding) return 0;
@@ -36,6 +128,7 @@ static int broker(const char* mode) {
     check(ed::invoke(request)==0,"confirm");
     const u64 ack=1; check(sdk::write(1,&ack,8)==8,"ack");
     if (!strcmp(mode,"broker_exit_building")) return 0;
+    if(!strncmp(mode,"contexts",8))return context_broker(binding,mode);
     const u64 deadline=now()+4000000000ull;
     for (;;) {
         ed::event event{};
@@ -140,6 +233,7 @@ static i64 bind_target(u64 target,void* context) {
     auto& s=*static_cast<setup*>(context);
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
+    if(!strncmp(s.mode,"contexts",8)) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=10000000000ull;}
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
@@ -199,6 +293,7 @@ extern "C" int xos_user_main(const startup_info* startup) {
     if(argc>=3 && !strcmp(argv[1],"broker")) return broker(argv[2]);
     ed::information info{}; check(ed::available(info),"query feature");
     check(ed::available_extended(info),"query extended feature");
+    ed::information_contexts contexts{};check(ed::available_contexts(contexts),"query contexts feature");
     auto malformed=ed::make_request(ed::operation::query);malformed.flags=2;info.version=99;
     check(ed::invoke(malformed,&info)==static_cast<i64>(ed::result::shape) && info.version==99,"query unchanged");
     if(argc==2 && !strcmp(argv[1],"capacity")) {capacity();sdk::write(2,"F11_DOMAIN_PASS\n",16);return 0;}

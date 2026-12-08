@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "runtime.hpp"
+#include "linux_threads.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
 namespace xos::mwh {
@@ -24,7 +25,7 @@ struct mapped_page {
 static mapped_page pages[process_max_pages];
 static u32 page_count, next_identity = 1;
 static u8 previous_protection[process_max_pages];
-static u64 next_map = 0x48000000, heap_end = 0x44000000, clear_tid;
+static u64 next_map = 0x48000000, heap_end = 0x44000000;
 static bool console_open[3] = {true, true, true};
 static i64 copy(u64 address, void *bytes, u64 length, bool write) {
     auto r = ed::make_request(ed::operation::copy, identity.binding, event.token);
@@ -380,17 +381,6 @@ static i64 dispatch() {
         i64 r = files.stat(native, size, version);
         return r ? file_error(r) : (a[1] & 2) ? -30 : 0;
     }
-    case 39:
-        return identity.target;
-    case 158:
-        if (a[0] != 0x1002)
-            return -22;
-        return page_action(ed::operation::thread_pointer, a[1]) ? -14 : 0;
-    case 186:
-        return event.target_tid;
-    case 218:
-        clear_tid = a[0];
-        return event.target_tid;
     case 257:
         if (static_cast<i32>(a[0]) != -100)
             return -95;
@@ -404,7 +394,7 @@ static i64 dispatch() {
         return -95;
     }
     case 302: {
-        if (a[0] && a[0] != identity.target)
+        if (a[0] && a[0] != 1)
             return -3;
         if (a[2])
             return -1;
@@ -481,19 +471,20 @@ int broker_main() {
             break;
         }
         diagnostic("MWH_SYSCALL ", event.number);
+        if (event.number == 202) {
+            diagnostic("MWH_FUTEX_OP ", event.arguments[1]);
+            diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);
+            diagnostic("MWH_FUTEX_VALUE ", event.arguments[2]);
+        }
         auto complete = ed::make_request(ed::operation::complete, identity.binding, event.token);
-        if (event.number == 60 || event.number == 231) {
-            if (clear_tid) {
-                u32 zero = 0;
-                (void)copy(clear_tid, &zero, 4, true);
-            }
-            complete.flags = ed::complete_exit;
-            complete.value = static_cast<u64>(static_cast<i64>(static_cast<i32>(event.arguments[0])));
-            if (ed::invoke(complete))
-                status = 125;
+        const auto handled = linux_thread_call(identity.binding, event, copy);
+        if (handled.action == thread_action::fatal) {
+            status = 125;
             break;
         }
-        i64 result = dispatch();
+        if (handled.action == thread_action::consumed)
+            continue;
+        const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
         if (result == -4096) {
             status = 125;
             break;

@@ -4,6 +4,26 @@
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
     {
+      "name": "MWH Ubuntu Linux pthread qualification inputs",
+      "version": "Ubuntu 22.04 libc6-dev 2.35-0ubuntu3.18; linux-libc-dev 5.15.0-208.218",
+      "path": "tests/fixtures/mwh/thread_inputs.json",
+      "source": "https://security.ubuntu.com/ubuntu/",
+      "source_lock": "tests/fixtures/mwh/thread_inputs.json",
+      "license": "per-file LGPL/GPL and Linux syscall-note exceptions; see original package copyright notices",
+      "notices": [
+        "licenses/mwh_libc6_dev_copyright.txt",
+        "licenses/mwh_linux_libc_dev_copyright.txt"
+      ],
+      "used_in": [
+        "local and CI Linux pthread fixture compilation with official headers/CRT; no downloaded ELF committed"
+      ],
+      "modifications": "Official selected files remain unchanged; XOS-authored preparation and consumer fixtures use Apache-2.0. The interpreter and libc are locked separately by dynamic_inputs.json. This is qualification tooling, with no binary Release in this PR.",
+      "artifact_sha256": {
+        "licenses/mwh_libc6_dev_copyright.txt": "d3c95b56fa33e28b57860580f0baf4e4f4de2a268a2b80f1d031a5191bade265",
+        "licenses/mwh_linux_libc_dev_copyright.txt": "4ab34baa23c94237ffef144c80348b982d2d8e814c46b3a6a3538a706ef26114"
+      }
+    },
+    {
       "name": "XOS loader image reader",
       "path": "src/user/loader/image_reader.hpp",
       "source": "src/user/loader/load.cpp",

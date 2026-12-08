@@ -151,8 +151,8 @@ static i64 prepare_broker(u64 child, void *context) {
     return result;
 }
 int launch(int argc, const char *const *argv) {
-    ed::information info{};
-    if (!ed::available_extended(info) || !files.init())
+    ed::information_waits info{};
+    if (!ed::available_waits(info) || !files.init())
         return 125;
     pipe_handles input{}, output{};
     i64 broker = -1, target = -1;
@@ -188,6 +188,8 @@ int launch(int argc, const char *const *argv) {
         auto bind = ed::make_request(ed::operation::bind);
         bind.target_pid = target;
         bind.broker_pid = broker;
+        bind.flags = ed::bind_contexts;
+        bind.length = ed::context_limit;
         bind.timeout_ns = 30000000000ull;
         i64 r = ed::invoke(bind);
         if (r <= 0)

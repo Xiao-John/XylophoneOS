@@ -23,7 +23,8 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
 
 ## 当前语义
 
-- sys128 捕获/单次 token 恢复、受限 copy 和受控页/TLS 机制支持单线程目标。
+- sys128 捕获/单次 token 恢复、受限 copy、受控页/TLS 与上下文等待机制支持显式
+  多上下文目标。Linux线程消费者及其限定范围见[线程profile](mwh_linux_threads.md)。
 - Linux read/pread、write/writev、close、fstat、lseek、openat 的只读绝对路径、
   newfstatat 的 AT_EMPTY_PATH 子集，access、uname、PID/TID、prlimit 查询和 getrandom。
   普通输出分别使用继承的 stdout/stderr，内部确认使用独立管道引用。
@@ -32,13 +33,15 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
   全段预检，页更新失败则回滚，回滚失败终止实例。文件映射 eager-copy，关闭 FD 后
   已复制内容继续存在；MAP_FIXED 重新读取文件，丢弃该页的私有修改。
 - exit/exit_group 发布实际 i32 退出码；故障/撤销单独报告，完整清理子任务、FD、管道。
-  未实现的 syscall 返回 -ENOSYS，并记录号码；当前 glibc 可接受 robust_list/rseq 的拒绝。
+  未实现的 syscall 返回 -ENOSYS，并记录号码；rseq 仍明确拒绝，普通 robust_list
+  的注册与有界退出清理由线程消费者处理。
 
 ## 明确的后续缺口
 
 本片仅用于建立真正的动态执行入口。尚需推进以下可复用能力：
 
-1. F13 的多线程、多请求、clone/exec/wait、futex、robust list 与信号/同步异常。
+1. F13 的 clone/futex/普通robust 线程消费者在本组验收；exec/wait、完整信号/同步异常
+   与其余线程语义继续后续模块。
 2. F14 的开放文件描述共享、dup/继承、Unix socket、memfd 与事件等待。
 3. Linux 文件视图：相对路径/dirfd、目录/stat 完整属性、真实 inode 身份、软链接、
    持久 home/cache/tmp 与权限；F26 应用卷接入后独立验收。

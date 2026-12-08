@@ -1,4 +1,4 @@
-name: MWH F12 controlled pages and TLS guest
+name: MWH controlled domains and Linux threads guest
 
 on:
   pull_request:
@@ -15,6 +15,7 @@ on:
       - "tests/fixtures/mwh/**"
       - "tests/mwh_execution_domain_guest.py"
       - "tests/mwh_dynamic_guest.py"
+      - "tests/mwh_linux_threads_host.py"
       - "tests/mwh_linux_elf_test.cpp"
       - "src/user/mwh/**"
   workflow_dispatch:
@@ -79,7 +80,9 @@ jobs:
             tests/mwh_execution_domain_table_test.cpp -o "$RUNNER_TEMP/mwh_context_test"
           "$RUNNER_TEMP/mwh_context_test"
           python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
+          python3 tests/mwh_linux_threads_host.py --sanitize
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
+          python3 scripts/prepare_mwh_thread_inputs.py --output build/mwh_thread_inputs
           sudo mkdir -p "$rootfs/work"
           sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"
           sudo mount --rbind /dev "$rootfs/dev"
@@ -106,8 +109,10 @@ jobs:
             python3 tests/mwh_execution_domain_guest.py \
               --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
+              --thread-inputs /work/build/mwh_thread_inputs --linux-control \
               --output /work/build/mwh-dynamic-1cpu --cpus 1
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
+              --thread-inputs /work/build/mwh_thread_inputs \
               --output /work/build/mwh-dynamic-4cpu --cpus 4
           '
       - name: Preserve guest qualification reports
@@ -121,5 +126,7 @@ jobs:
             ${{ github.workspace }}/build/mwh-dynamic-*/report.json
             ${{ github.workspace }}/build/mwh-dynamic-*/serial.txt
             ${{ github.workspace }}/build/mwh-dynamic-*/native/build_receipt.json
+            ${{ github.workspace }}/build/mwh-dynamic-*/thread_fixture/receipt.json
+            ${{ github.workspace }}/build/mwh-dynamic-*/linux_control.txt
           if-no-files-found: warn
           retention-days: 14

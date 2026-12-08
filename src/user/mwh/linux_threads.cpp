@@ -1,0 +1,352 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "linux_threads.hpp"
+#include <xos/thread_abi.hpp>
+
+namespace xos::mwh {
+void diagnostic(const char* message, i64 value);
+namespace {
+namespace ed = execution_domain;
+struct linux_thread {
+    u64 native_tid, thread_pointer, clear_tid, robust_head, signal_mask;
+    u32 tid;
+    u64 wait_address;
+    bool waiting, wait_private;
+};
+struct signal_action { u64 handler, flags, restorer, mask; };
+struct linux_timespec { i64 seconds, nanoseconds; };
+static_assert(sizeof(signal_action) == 32 && sizeof(linux_timespec) == 16);
+static linux_thread threads[ed::context_limit];
+static signal_action signal_actions[64];
+static u64 current_binding;
+static u32 next_tid = 2;
+constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
+constexpr u64 clone_vm = 0x100, clone_fs = 0x200, clone_files = 0x400;
+constexpr u64 clone_sighand = 0x800, clone_thread = 0x10000, clone_sysvsem = 0x40000;
+constexpr u64 clone_settls = 0x80000, clone_parent_settid = 0x100000;
+constexpr u64 clone_child_cleartid = 0x200000, clone_child_settid = 0x1000000;
+constexpr u64 required_clone_flags = clone_vm | clone_fs | clone_files | clone_sighand | clone_thread;
+constexpr u64 supported_clone_flags = required_clone_flags | clone_sysvsem | clone_settls |
+                                      clone_parent_settid | clone_child_cleartid | clone_child_settid;
+
+thread_result reply(i64 value) { return {thread_action::reply, value}; }
+thread_result fatal() { return {thread_action::fatal, -5}; }
+i64 linux_error(i64 value) {
+    if (value >= 0) return value;
+    switch (static_cast<ed::result>(value)) {
+    case ed::result::address: return -14;
+    case ed::result::resources: return -11;
+    case ed::result::again: return -11;
+    case ed::result::timeout: return -110;
+    case ed::result::denied: return -1;
+    case ed::result::unsupported: return -38;
+    default: return -22;
+    }
+}
+i64 atomic_word(u64 binding, u64 token, u64 address, u32 action, u32 value = 0, u32 expected = 0) {
+    auto request = ed::make_request(ed::operation::word_atomic, binding, token);
+    request.address = address; request.flags = action; request.value = value; request.length = expected;
+    return ed::invoke(request);
+}
+i64 wake_word(u64 binding, u64 token, u64 address, u32 count) {
+    auto request = ed::make_request(ed::operation::context_wake, binding, token);
+    request.address = address; request.length = count;
+    return ed::invoke(request);
+}
+// The generic kernel queue is keyed by address and mapping identity. Linux
+// also distinguishes PRIVATE and shared futex keys. This consumer permits one
+// active namespace at an address and rejects a mixed wait explicitly; a wake
+// for the other namespace must never reach the generic queue.
+bool opposite_wait(u64 address, bool private_wait) {
+    for (const auto& thread : threads)
+        if (thread.waiting && thread.wait_address == address && thread.wait_private != private_wait)
+            return true;
+    return false;
+}
+i64 wake_futex(u64 binding, u64 token, u64 address, u32 count, bool private_wait) {
+    if (opposite_wait(address, private_wait)) {
+        // Validate the pointer even when this namespace has no waiters.
+        const auto value = atomic_word(binding, token, address, ed::word_load);
+        return value < 0 ? value : 0;
+    }
+    return wake_word(binding, token, address, count);
+}
+linux_thread* find_thread(u64 native_tid) {
+    for (auto& thread : threads) if (thread.native_tid == native_tid) return &thread;
+    return nullptr;
+}
+bool timespec_ns(const linux_timespec& value, u64& result) {
+    if (value.seconds < 0 || value.nanoseconds < 0 || value.nanoseconds >= 1000000000) return false;
+    if (static_cast<u64>(value.seconds) > (~u64{0} - static_cast<u64>(value.nanoseconds)) / 1000000000)
+        return false;
+    result = static_cast<u64>(value.seconds) * 1000000000 + static_cast<u64>(value.nanoseconds);
+    return true;
+}
+thread_result clone_context(u64 binding, const ed::event& event, linux_thread& parent) {
+    const auto* args = event.arguments;
+    const u64 flags = args[0];
+    if ((flags & required_clone_flags) != required_clone_flags || (flags & ~supported_clone_flags))
+        return reply(-22);
+    if (!args[1] || (args[1] & 15)) return reply(-14);
+    linux_thread* child = nullptr;
+    for (auto& candidate : threads) if (!candidate.native_tid) { child = &candidate; break; }
+    if (!child || next_tid > 0x3fffffff) return reply(-11);
+    const u64 tls = (flags & clone_settls) ? args[4] : parent.thread_pointer;
+    ed::context_seed seed{1, sizeof(seed), 0, args[1], tls, 0};
+    auto prepare = ed::make_request(ed::operation::context_prepare, binding, event.token);
+    prepare.buffer = reinterpret_cast<u64>(&seed); prepare.length = sizeof(seed);
+    const auto native_tid = ed::invoke(prepare);
+    if (native_tid <= 0) return reply(linux_error(native_tid));
+    struct tid_publication { u64 address; u32 previous; } published[2]{};
+    u32 count = 0;
+    i64 error = 0;
+    const u64 addresses[2] = {(flags & clone_parent_settid) ? args[2] : 0,
+                              (flags & clone_child_settid) ? args[3] : 0};
+    for (u32 i = 0; i < 2; ++i) {
+        if (!(flags & (i ? clone_child_settid : clone_parent_settid))) continue;
+        const u64 address = addresses[i];
+        if (count && address == published[0].address) continue;
+        const auto old = atomic_word(binding, event.token, address, ed::word_exchange, next_tid);
+        if (old < 0) { error = linux_error(old); break; }
+        published[count++] = {address, static_cast<u32>(old)};
+    }
+    if (!error) {
+        auto start = ed::make_request(ed::operation::context_start, binding, event.token);
+        start.value = static_cast<u64>(native_tid);
+        const auto result = ed::invoke(start);
+        if (result) error = linux_error(result);
+    }
+    if (error) {
+        bool restored = true;
+        while (count) {
+            const auto& item = published[--count];
+            // A concurrent user write owns its new value; restore only our TID.
+            if (atomic_word(binding, event.token, item.address, ed::word_compare_exchange,
+                            item.previous, next_tid) < 0) restored = false;
+        }
+        auto abort = ed::make_request(ed::operation::context_abort, binding, event.token);
+        abort.value = static_cast<u64>(native_tid);
+        if (ed::invoke(abort) || !restored) return fatal();
+        return reply(error);
+    }
+    *child = {static_cast<u64>(native_tid), tls,
+              (flags & clone_child_cleartid) ? args[3] : 0, 0, parent.signal_mask, next_tid,
+              0, false, false};
+    return reply(next_tid++);
+}
+thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    const auto* args = event.arguments;
+    if (args[0] & 3) return reply(-22);
+    if (args[1] & ~u64{0x1ff}) return reply(-38);
+    const u32 operation = static_cast<u32>(args[1]) & 0x7f;
+    const bool private_wait = (args[1] & 0x80) != 0;
+    const bool realtime = (args[1] & 0x100) != 0;
+    if (operation == 1) {
+        if (realtime) return reply(-38);
+        if (static_cast<i32>(args[2]) < 0) return reply(-22);
+        return reply(linux_error(wake_futex(binding, event.token, args[0],
+                                           static_cast<u32>(args[2]), private_wait)));
+    }
+    if (operation != 0 && operation != 9) return reply(-38);
+    if (operation == 0 && realtime) return reply(-38);
+    if (operation == 9 && static_cast<u32>(args[5]) != 0xffffffffu)
+        return reply(static_cast<u32>(args[5]) ? -95 : -22);
+    if (opposite_wait(args[0], private_wait)) {
+        const auto value = atomic_word(binding, event.token, args[0], ed::word_load);
+        if (value < 0) return reply(linux_error(value));
+        return reply(-95);
+    }
+    u64 deadline = ed::deadline_infinite;
+    if (args[3]) {
+        linux_timespec time{};
+        if (copy(args[3], &time, sizeof(time), false) != sizeof(time)) return reply(-14);
+        u64 requested = 0;
+        if (!timespec_ns(time, requested)) return reply(-22);
+        const auto before = sdk::syscall(sys_clock_monotonic);
+        if (before < 0) return reply(-5);
+        if (operation == 0) {
+            if (requested >= ed::deadline_infinite - static_cast<u64>(before)) return reply(-22);
+            deadline = static_cast<u64>(before) + requested;
+        } else if (!realtime) {
+            deadline = requested;
+        } else {
+            // RTC-derived Unix time and monotonic time are distinct domains.
+            // Bracket the real wall sample; using the later monotonic sample
+            // avoids an early timeout by at most the conversion sampling cost.
+            const auto wall = sdk::syscall(sys_clock_realtime);
+            const auto after = sdk::syscall(sys_clock_monotonic);
+            if (wall < 0 || after < before) return reply(-95);
+            if (requested <= static_cast<u64>(wall)) deadline = 0;
+            else {
+                const u64 remaining = requested - static_cast<u64>(wall);
+                if (remaining >= ed::deadline_infinite - static_cast<u64>(after)) return reply(-22);
+                deadline = static_cast<u64>(after) + remaining;
+            }
+        }
+    }
+    ed::wait_seed seed{1, sizeof(seed), 0, args[0], deadline, static_cast<u32>(args[2]), 0,
+                       0, -110, -14};
+    auto request = ed::make_request(ed::operation::context_park, binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&seed); request.length = sizeof(seed);
+    const auto result = ed::invoke(request);
+    if (result) return reply(linux_error(result));
+    thread.wait_address = args[0];
+    thread.wait_private = private_wait;
+    thread.waiting = true;
+    diagnostic("MWH_FUTEX_PARKED ", args[0]);
+    return {thread_action::consumed, 0};
+}
+bool offset_address(u64 entry, i64 offset, u64& address) {
+    if (offset >= 0) {
+        if (static_cast<u64>(offset) > ~u64{0} - entry) return false;
+        address = entry + static_cast<u64>(offset);
+    } else {
+        const u64 magnitude = u64{0} - static_cast<u64>(offset);
+        if (entry < magnitude) return false;
+        address = entry - magnitude;
+    }
+    return !(address & 3);
+}
+void robust_word(u64 binding, u64 token, u64 entry, i64 offset, u32 tid, bool pending = false) {
+    u64 address = 0;
+    if (!entry || !offset_address(entry, offset, address)) return;
+    auto old = atomic_word(binding, token, address, ed::word_load);
+    // User memory may keep changing. Match Linux's best-effort bounded exit
+    // cleanup and preserve a word whose owner changed to another thread.
+    for (u32 attempt = 0; old >= 0 && attempt < 32; ++attempt) {
+        const u32 value = static_cast<u32>(old);
+        // An exiting owner may have cleared the lock but not yet executed its
+        // wake. list_op_pending identifies that interrupted unlock window.
+        if (pending && !(value & 0x3fffffffu)) {
+            (void)wake_futex(binding, token, address, 1, false);
+            return;
+        }
+        if ((value & 0x3fffffffu) != tid) return;
+        const u32 replacement = (value & 0x80000000u) | 0x40000000u;
+        const auto exchanged = atomic_word(binding, token, address, ed::word_compare_exchange,
+                                            replacement, value);
+        if (exchanged == old) {
+            if (value & 0x80000000u) (void)wake_futex(binding, token, address, 1, false);
+            return;
+        }
+        old = exchanged;
+    }
+}
+void robust_exit(u64 binding, const ed::event& event, const linux_thread& thread, target_copy copy) {
+    if (!thread.robust_head) return;
+    struct robust_head { u64 next; i64 offset; u64 pending; } head{};
+    if (copy(thread.robust_head, &head, sizeof(head), false) != sizeof(head)) return;
+    u64 entry = head.next;
+    for (u32 visited = 0; visited < 2048; ++visited) {
+        const u64 address = entry & ~u64{1};
+        if (!address || address == thread.robust_head) break;
+        u64 next = 0;
+        if (copy(address, &next, sizeof(next), false) != sizeof(next)) break;
+        if (!(entry & 1) && address != (head.pending & ~u64{1}))
+            robust_word(binding, event.token, address, head.offset, thread.tid);
+        entry = next;
+    }
+    // list_op_pending covers death between ownership publication and linking.
+    if (!(head.pending & 1))
+        robust_word(binding, event.token, head.pending, head.offset, thread.tid, true);
+}
+thread_result finish_context(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    robust_exit(binding, event, thread, copy);
+    if (thread.clear_tid) {
+        // Invalid user pointers do not prevent normal thread exit on Linux.
+        if (atomic_word(binding, event.token, thread.clear_tid, ed::word_exchange, 0) >= 0) {
+            const auto count = wake_futex(binding, event.token, thread.clear_tid, 1, false);
+            diagnostic("MWH_CLEAR_TID_ADDRESS ", thread.clear_tid);
+            diagnostic("MWH_CLEAR_TID_WAKE ", count);
+        }
+    }
+    auto request = ed::make_request(ed::operation::context_finish, binding, event.token);
+    request.value = static_cast<u64>(static_cast<i64>(static_cast<i32>(event.arguments[0])));
+    if (ed::invoke(request)) return fatal();
+    thread = {};
+    return {thread_action::consumed, 0};
+}
+} // namespace
+
+thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy) {
+    if (!current_binding) {
+        current_binding = binding;
+        threads[0].native_tid = event.target_tid;
+        threads[0].tid = 1;
+    }
+    if (binding != current_binding || !event.target_tid || !copy) return fatal();
+    auto* thread = find_thread(event.target_tid);
+    if (!thread) return fatal();
+    // A parked context produces its next event only after wake, timeout or
+    // mapping invalidation has retired the native wait. Until then retaining
+    // this namespace claim is conservative, including after a timer fires.
+    thread->waiting = false;
+    const auto* args = event.arguments;
+    switch (event.number) {
+    case 39: return reply(1);
+    case 56: return clone_context(binding, event, *thread);
+    case 60: return finish_context(binding, event, *thread, copy);
+    case 186: return reply(thread->tid);
+    case 218:
+        thread->clear_tid = args[0];
+        return reply(thread->tid);
+    case 158: {
+        if (args[0] != 0x1002) return reply(-22);
+        auto request = ed::make_request(ed::operation::thread_pointer, binding, event.token);
+        request.address = args[1];
+        const auto result = ed::invoke(request);
+        if (result) return reply(linux_error(result));
+        thread->thread_pointer = args[1];
+        return reply(0);
+    }
+    case 202: return futex_call(binding, event, *thread, copy);
+    case 231: {
+        auto request = ed::make_request(ed::operation::complete, binding, event.token);
+        request.flags = ed::complete_exit;
+        request.value = static_cast<u64>(static_cast<i64>(static_cast<i32>(args[0])));
+        return ed::invoke(request) ? fatal() : thread_result{thread_action::consumed, 0};
+    }
+    case 273:
+        if (args[1] != 24) return reply(-22);
+        thread->robust_head = args[0];
+        return reply(0);
+    case 14: {
+        if (args[3] != 8) return reply(-22);
+        u64 requested = 0;
+        if (args[1] && copy(args[1], &requested, sizeof(requested), false) != sizeof(requested))
+            return reply(-14);
+        if (args[1] && args[0] > 2) return reply(-22);
+        if (args[2] && copy(args[2], &thread->signal_mask, sizeof(thread->signal_mask), true) !=
+                           sizeof(thread->signal_mask)) return reply(-14);
+        if (args[1]) {
+            if (args[0] == 0) thread->signal_mask |= requested;
+            else if (args[0] == 1) thread->signal_mask &= ~requested;
+            else thread->signal_mask = requested;
+            thread->signal_mask &= ~unblockable_signals;
+        }
+        return reply(0);
+    }
+    case 13: {
+        if (!args[0] || args[0] > 64 || args[3] != 8 ||
+            (args[1] && (args[0] == 9 || args[0] == 19))) return reply(-22);
+        signal_action requested{};
+        if (args[1] && copy(args[1], &requested, sizeof(requested), false) != sizeof(requested))
+            return reply(-14);
+        if (args[1] && (requested.flags & ~u64{0xdc000007})) return reply(-22);
+        auto& previous = signal_actions[args[0] - 1];
+        if (args[2] && copy(args[2], &previous, sizeof(previous), true) != sizeof(previous)) return reply(-14);
+        if (args[1]) { requested.mask &= ~unblockable_signals; previous = requested; }
+        return reply(0);
+    }
+    case 228: {
+        i64 nanoseconds = 0;
+        if (args[0] == 0) nanoseconds = sdk::syscall(sys_clock_realtime);
+        else if (args[0] == 1) nanoseconds = sdk::syscall(sys_clock_monotonic);
+        else return reply(-22);
+        if (nanoseconds < 0) return reply(-5);
+        linux_timespec result{nanoseconds / 1000000000, nanoseconds % 1000000000};
+        return reply(copy(args[1], &result, sizeof(result), true) == sizeof(result) ? 0 : -14);
+    }
+    default: return {thread_action::unhandled, 0};
+    }
+}
+} // namespace xos::mwh

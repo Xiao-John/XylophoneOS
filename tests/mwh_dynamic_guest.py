@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ from build_mwh import build
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from process_wait_any_guest import system_identity, verify_system_identity
+from prepare_mwh_thread_inputs import build_probe, verify as verify_thread_inputs
 from task_smoke import pump
 from work_disk import transfer
 
@@ -25,13 +27,45 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_JOIN_PASS',
+                   b'MWH_PTHREAD_CONDITION_TIMEOUT_PASS', b'MWH_PTHREAD_SIGNAL_MASK_PASS',
+                   b'MWH_PTHREAD_BLOCKING_JOIN_PASS', b'MWH_PTHREAD_ROBUST_OWNER_DEATH_PASS',
+                   b'MWH_PTHREAD_PASS')
+
+
+def pthread_evidence(reply):
+    for marker in pthread_markers:
+        assert marker in reply, ('missing pthread behavior', marker, reply[-8000:])
+    for number in (56, 202, 273, 60):
+        assert f'MWH_SYSCALL {number}\n'.encode() in reply, ('missing actual pthread syscall', number)
+    parked = [int(value) for value in re.findall(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)]
+    evidence = {'parked_addresses': parked}
+    for name in ('MUTEX', 'CONDITION'):
+        matches = re.findall(f'MWH_PTHREAD_{name}_RANGE ('.encode() + rb'\d+) (\d+)\r?\n', reply)
+        assert len(matches) == 1, ('missing object address range', name)
+        address, size = map(int, matches[0])
+        observed = [word for word in parked if address <= word < address + size]
+        assert observed, ('no successful wait within actual pthread object', name, address, parked)
+        evidence[name.lower()] = {'address': address, 'bytes': size, 'parked_addresses': observed}
+    clear_addresses = [int(value) for value in re.findall(rb'MWH_CLEAR_TID_ADDRESS (\d+)\r?\n', reply)]
+    join_addresses = sorted(set(parked) & set(clear_addresses))
+    assert join_addresses, ('pthread join never parked on clear_child_tid', parked, clear_addresses)
+    evidence['join_parked_addresses'] = join_addresses
+    evidence['clear_tid_wakes'] = [int(value) for value in re.findall(rb'MWH_CLEAR_TID_WAKE (\d+)\r?\n', reply)]
+    return evidence
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
     parser.add_argument('--inputs', type=Path, required=True, help='directory containing rootfs/')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
+    parser.add_argument('--thread-inputs', type=Path, help='verified official headers/CRT prepared by prepare_mwh_thread_inputs.py')
+    parser.add_argument('--linux-control', action='store_true', help='run this exact pthread ELF with the locked Linux loader/libc before guest qualification')
     args = parser.parse_args()
+    if args.linux_control and not args.thread_inputs:
+        parser.error('--linux-control requires --thread-inputs')
     system = args.system.resolve(strict=True)
     inputs = args.inputs.resolve(strict=True)
     out = args.output.absolute()
@@ -60,6 +94,44 @@ def main():
         subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
                         '-z', 'noexecstack', str(out / 'dynamic_vm.o'), '-o', str(out / 'dynamic_vm.elf')], check=True)
         report['vm_elf_sha256'] = sha(out / 'dynamic_vm.elf')
+        thread_inputs = args.thread_inputs.resolve(strict=True) if args.thread_inputs else None
+        if thread_inputs:
+            report['scope'] = 'dynamic_linux_private_threads_and_normal_robust_exit'
+            report['not_run'].remove('threads')
+            report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
+                                  'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
+            report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
+            report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
+            report['linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
+            if args.linux_control:
+                loader = out / 'locked_ld_linux'
+                shutil.copyfile(inputs / 'rootfs/lib64/ld-linux-x86-64.so.2', loader)
+                library = inputs / 'rootfs/lib/x86_64-linux-gnu'
+                loader.chmod(0o700)
+                control = subprocess.run([str(loader), '--library-path', str(library),
+                                          str(out / 'thread_fixture/pthread_probe.elf')],
+                                         capture_output=True, timeout=30, check=False)
+                control_output = control.stdout + control.stderr
+                (out / 'linux_control.txt').write_bytes(control_output)
+                report['linux_control'] = {'status': 'failed', 'exit': control.returncode,
+                                           'output_sha256': sha(out / 'linux_control.txt'),
+                                           'elf_sha256': report['pthread_build']['elf_sha256'],
+                                           'loader_sha256': sha(loader),
+                                           'libc_sha256': sha(library / 'libc.so.6')}
+                assert control.returncode == 0, control_output[-8000:]
+                assert all(marker in control_output for marker in pthread_markers), control_output[-8000:]
+                report['linux_control']['status'] = 'passed'
+            thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
+                              root / 'tests/fixtures/mwh/thread_inputs.json',
+                              root / 'tests/fixtures/mwh/pthread_probe.c',
+                              root / 'tests/fixtures/mwh/clone_threads.S']
+            report['thread_sources'] = {str(path.relative_to(root)): sha(path) for path in thread_sources}
+            subprocess.run(['x86_64-elf-as', '--64', str(thread_sources[-1]),
+                            '-o', str(out / 'clone_threads.o')], check=True)
+            subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
+                            '-z', 'noexecstack', str(out / 'clone_threads.o'),
+                            '-o', str(out / 'clone_threads.elf')], check=True)
+            report['clone_elf_sha256'] = sha(out / 'clone_threads.elf')
         with tempfile.TemporaryDirectory(prefix='mwh_dynamic_disk_') as directory:
             disk = Path(directory) / 'work.img'
             create_fat32(disk, 512)
@@ -70,6 +142,9 @@ def main():
             for name in lock['files']:
                 transfer(disk, 'import', '/mwh/rootfs/' + name, inputs / 'rootfs' / name)
             transfer(disk, 'import', '/mwh/rootfs/bin/dynamic_vm', out / 'dynamic_vm.elf')
+            if thread_inputs:
+                transfer(disk, 'import', '/mwh/rootfs/bin/clone_threads', out / 'clone_threads.elf')
+                transfer(disk, 'import', '/mwh/rootfs/bin/pthread_probe', out / 'thread_fixture/pthread_probe.elf')
             malformed = out / 'malformed.elf'
             data = bytearray((inputs / 'rootfs/bin/true').read_bytes())
             data[0] = 0
@@ -87,12 +162,18 @@ def main():
             cases = [('/bin/true', 0, None), ('/bin/dynamic_vm', 0, b'MWH_DYNAMIC_VM_PASS\n'), ('/bin/echo MWH_DYNAMIC_ECHO_OK', 0, b'MWH_DYNAMIC_ECHO_OK\r?\n'),
                      ('/bin/malformed', 125, b'MWH_LOAD_FAILED'), ('/bin/missing', 125, b'MWH_LOAD_FAILED'),
                      ('/../bin/true', 125, b'MWH_LOAD_FAILED'), ('/bin/true', 0, None)]
+            if thread_inputs:
+                cases[2:2] = [('/bin/clone_threads', 0, b'MWH_CLONE_THREADS_PASS\n'),
+                              ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n'),
+                              ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n')]
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert f'kind=exited code={code}'.encode() in status_reply, reply[-8000:]
                 if marker:
                     assert re.search(marker, reply), reply[-8000:]
+                if arguments == '/bin/pthread_probe':
+                    observed = pthread_evidence(reply)
                 if code == 0:
                     assert b'MWH_TARGET_CODE 0' in status_reply and b'MWH_TARGET_OUTCOME 1' in status_reply, reply[-8000:]
                 for _ in range(30):
@@ -101,13 +182,22 @@ def main():
                         break
                     pump(guest, 0.1)
                 assert after == baseline, (baseline, after)
-                report['cases'].append({'arguments': arguments, 'exit': code, 'status': 'passed', 'after': after})
+                case = {'arguments': arguments, 'exit': code, 'status': 'passed', 'after': after}
+                if arguments == '/bin/pthread_probe':
+                    case['pthread_evidence'] = observed
+                report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)
             for name, entry in lock['files'].items():
                 assert sha(inputs / 'rootfs' / name) == entry['sha256']
             assert sha(lock_path) == report['input_lock_sha256']
             assert sha(fixture) == report['vm_fixture_sha256']
+            if thread_inputs:
+                verify_thread_inputs(thread_inputs)
+                assert sha(thread_inputs / 'receipt.json') == report['thread_input_receipt_sha256']
+                assert all(sha(root / name) == digest for name, digest in report['thread_sources'].items())
+                assert sha(out / 'thread_fixture/pthread_probe.elf') == report['pthread_build']['elf_sha256']
+                assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

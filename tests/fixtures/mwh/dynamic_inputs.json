@@ -37,5 +37,25 @@
       "stdout": "MWH_DYNAMIC_ECHO_OK\n",
       "stderr": ""
     }
+  ],
+  "archives": [
+    {
+      "url": "https://security.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.35-0ubuntu3.18_amd64.deb",
+      "bytes": 3235596,
+      "sha256": "cbed4dfa159019c759edae73ece1af67817e163686ad8925a26c90849ba1660a",
+      "members": {
+        "lib64/ld-linux-x86-64.so.2": "./lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+        "lib/x86_64-linux-gnu/libc.so.6": "./lib/x86_64-linux-gnu/libc.so.6"
+      }
+    },
+    {
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/c/coreutils/coreutils_8.32-4.1ubuntu1.4_amd64.deb",
+      "bytes": 1437190,
+      "sha256": "647ae75c608700f7cf144b1076138032ce023680f2d8c16061fb84e3787ae50c",
+      "members": {
+        "bin/echo": "./bin/echo",
+        "bin/true": "./bin/true"
+      }
+    }
   ]
 }

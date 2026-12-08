@@ -6,7 +6,7 @@
 #include <cstring>
 using namespace xos;
 using namespace xos::mwh;
-static u8 bytes[8192];
+alignas(8) static u8 bytes[8192];
 static bool read_bytes(void *, u64 offset, void *output, u32 length) {
     if (offset > sizeof(bytes) || length > sizeof(bytes) - offset)
         return false;

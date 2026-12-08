@@ -54,6 +54,12 @@ def main():
         report['inputs'] = lock['files']
         binary = build(system, out / 'native')
         report['native_build'] = json.loads((out / 'native/build_receipt.json').read_text())
+        fixture = root / 'tests/fixtures/mwh/dynamic_vm.S'
+        report['vm_fixture_sha256'] = sha(fixture)
+        subprocess.run(['x86_64-elf-as', '--64', str(fixture), '-o', str(out / 'dynamic_vm.o')], check=True)
+        subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
+                        '-z', 'noexecstack', str(out / 'dynamic_vm.o'), '-o', str(out / 'dynamic_vm.elf')], check=True)
+        report['vm_elf_sha256'] = sha(out / 'dynamic_vm.elf')
         with tempfile.TemporaryDirectory(prefix='mwh_dynamic_disk_') as directory:
             disk = Path(directory) / 'work.img'
             create_fat32(disk, 512)
@@ -63,6 +69,7 @@ def main():
             transfer(disk, 'import', '/bin/mwh', binary)
             for name in lock['files']:
                 transfer(disk, 'import', '/mwh/rootfs/' + name, inputs / 'rootfs' / name)
+            transfer(disk, 'import', '/mwh/rootfs/bin/dynamic_vm', out / 'dynamic_vm.elf')
             malformed = out / 'malformed.elf'
             data = bytearray((inputs / 'rootfs/bin/true').read_bytes())
             data[0] = 0
@@ -77,7 +84,7 @@ def main():
             command(guest, 'trace on', b'xsh> ')
             baseline = resources(guest)
             report['baseline'] = baseline
-            cases = [('/bin/true', 0, None), ('/bin/echo MWH_DYNAMIC_ECHO_OK', 0, b'MWH_DYNAMIC_ECHO_OK\r?\n'),
+            cases = [('/bin/true', 0, None), ('/bin/dynamic_vm', 0, b'MWH_DYNAMIC_VM_PASS\n'), ('/bin/echo MWH_DYNAMIC_ECHO_OK', 0, b'MWH_DYNAMIC_ECHO_OK\r?\n'),
                      ('/bin/malformed', 125, b'MWH_LOAD_FAILED'), ('/bin/missing', 125, b'MWH_LOAD_FAILED'),
                      ('/../bin/true', 125, b'MWH_LOAD_FAILED'), ('/bin/true', 0, None)]
             for arguments, code, marker in cases:
@@ -100,6 +107,7 @@ def main():
             for name, entry in lock['files'].items():
                 assert sha(inputs / 'rootfs' / name) == entry['sha256']
             assert sha(lock_path) == report['input_lock_sha256']
+            assert sha(fixture) == report['vm_fixture_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

@@ -47,19 +47,3 @@ jobs:
           python3 tests/file_semantics.py
           python3 tests/pcm_core_host.py
           python3 tests/pumpkin_daemon_loop_host.py --sanitize
-  dma_profile_host:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: 910d0c16c9d706c5108fb329f97dc43c6f3af490
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.12'
-      - name: Validate the reconciled DMA profile fixtures
-        run: |
-          python3 tests/ipc_device_host.py
-          python3 tests/pci_observer_host.py
-          python3 tests/dma_isolation_host.py --sanitize --output build/pr_review/dma_profile

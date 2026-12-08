@@ -18,7 +18,10 @@ against the old ordering and passes with the fix.
 `910d0c16c9d706c5108fb329f97dc43c6f3af490`. It remains open: its default image
 `6e42f734c0e015c2` returns `pcm: start error=-3` for `pcm-start 57`; installed
 network, sound, GPU and PCI-storage build entrypoints need profile migration
-and corresponding guest coverage before merging the default change.
+and corresponding guest coverage before merging the default change. Its reconciled
+[Linux host job](https://github.com/Xiao-John/XylophoneOS/actions/runs/48032405501/job/147360493955)
+passed grants, immutable PCI/default denial and DMA isolation. One earlier CI
+checkout failed on an abbreviated commit; the full-SHA rerun passed.
 
 ## Verification
 

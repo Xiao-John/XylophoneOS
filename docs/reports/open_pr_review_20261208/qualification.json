@@ -37,6 +37,10 @@
     "Existing SMP demo probe expects startup v1 and exited 91; replacement hello/slow/fault four-CPU cleanup run passed.",
     "PR 614 default DMA image 6e42f734c0e015c2 rejected pcm-start 57 with start error=-3; retained for integration follow-up.",
     "PR 631 remained an active draft and was not merged.",
-    "No physical hardware, power-loss, new release or full application qualification."
-  ]
+    "No physical hardware, power-loss, new release or full application qualification.",
+    "One review-only CI checkout used an abbreviated SHA and failed before tests; rerun with the full 40-character SHA passed the DMA profile host job."
+  ],
+  "dma_profile_host_ci": "https://github.com/Xiao-John/XylophoneOS/actions/runs/48032405501/job/147360493955",
+  "dma_profile_review_commit": "910d0c16c9d706c5108fb329f97dc43c6f3af490",
+  "dma_profile_host_status": "passed: device grants, immutable PCI/default denial, DMA isolation"
 }

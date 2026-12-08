@@ -14,6 +14,10 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_cont
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_finish) == 15);
 static_assert(sizeof(xos::execution_domain::context_seed) == 40);
 static_assert(sizeof(xos::execution_domain::information_contexts) == 96);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_waits) == 16);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::wait_activity) == 20);
+static_assert(sizeof(xos::execution_domain::wait_seed) == 64);
+static_assert(sizeof(xos::execution_domain::information_waits) == 112);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {
@@ -41,5 +45,10 @@ int main() {
     assert(!first.capture(102,~xos::u64{0}-10,20));
     assert(!first.trapped && !first.token);
     assert(first.capture(103,40,20));
+    xos::execution_word_wait wait{};
+    assert(!wait.claim());
+    wait.parked=true;
+    wait.wake_value=-14;
+    assert(wait.claim() && !wait.claim() && wait.wake_value==-14);
     printf("binding=%zu table=%zu\n",sizeof(xos::execution_binding),sizeof(table));
 }

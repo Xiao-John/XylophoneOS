@@ -788,6 +788,14 @@ F13-A经`available_contexts`独立查询v2/96字节回复后，显式bind flags=
 旧query64、request96及event128保持；SDK manifest只记录布局和额度，实际客体资格见
 [上下文契约](contracts/mwh_execution_contexts.md)，Linux clone/futex继续由后续消费者实现。
 
+F13-B `available_waits`独立查询v3/112字节回复；旧`available_contexts`仍为v2/96及
+原features7。`context_park`读取64字节wait_seed，原子比较u32并消费源token；
+成功后目标真正阻塞，wake/timeout/映射失效通过seed选择的不透明值恢复。等待有独立
+绝对期限，使用u64_max表达无限。`word_atomic`提供load/exchange/CAS，返回旧u32；
+`context_wake`返回真实唤醒数。`wait_activity`阻塞指定broker直到该binding有未交付
+陷入、撤销或deadline；不消费事件。权限、驻留页限制、旧内核拒绝与生命周期见
+[字等待契约](contracts/mwh_context_waits.md)，不能从此推导Linux pthread资格。
+
 ## Net2 socket extension revision 3
 
 F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；

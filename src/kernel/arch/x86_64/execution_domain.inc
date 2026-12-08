@@ -4,6 +4,30 @@ namespace domain = execution_domain;
 static u8 domain_buffer[domain::copy_limit];
 static user_copyout domain_output;
 static u32 domain_traced_cpus, domain_traced_wake_pairs;
+static u32 domain_activity_traced_cpus;
+
+void domain_notify_activity(u64 binding, i64 result) {
+    for (auto& thread : threads) {
+        if (thread.state == thread_state::blocked &&
+            thread.wait_kind == thread_wait_kind::execution_activity && thread.wait_target == binding)
+            ready_with(thread, result);
+    }
+}
+void domain_retire(execution_binding& item) {
+    const u64 binding = item.id;
+    item = {};
+    domain_notify_activity(binding, static_cast<i64>(domain::result::stale));
+}
+void domain_finish_word_wait(thread_record& thread, i64 result) {
+    if (thread.domain_request.word_wait.claim()) ready_with(thread, result);
+}
+void domain_invalidate_word_waits(process_record* target, u64 page) {
+    for (auto& thread : threads) {
+        const auto& wait = thread.domain_request.word_wait;
+        if (thread.process == target && wait.parked && (wait.address & ~(page_size - 1)) == page)
+            domain_finish_word_wait(thread, wait.invalid_value);
+    }
+}
 
 void domain_finish(process_record* target, process_outcome outcome, i64 code) {
     // An unstarted child has no published wait result, exactly like abort.
@@ -17,7 +41,7 @@ void domain_release(process_record* process) {
     for (auto& item : domains.slots) {
         if (!item.id || (item.target != process->pid && item.controller != process->pid && item.broker != process->pid)) continue;
         const u64 target_pid = item.target;
-        item = {};
+        domain_retire(item);
         if (target_pid != process->pid) {
             auto* target = task_by_pid(target_pid);
             if (target) domain_finish(target, process_outcome::killed, -9);
@@ -27,12 +51,18 @@ void domain_release(process_record* process) {
 void domain_expire() {
     const u64 now = clock::monotonic_ns();
     for (auto& thread : threads) {
+        const auto& wait = thread.domain_request.word_wait;
+        if (wait.parked && wait.deadline_ns != domain::deadline_infinite && now >= wait.deadline_ns)
+            domain_finish_word_wait(thread, wait.timeout_value);
+        if (thread.state == thread_state::blocked && thread.wait_kind == thread_wait_kind::execution_activity &&
+            thread.deadline_ns != domain::deadline_infinite && now >= thread.deadline_ns)
+            ready_with(thread, static_cast<i64>(domain::result::timeout));
         const auto& request = thread.domain_request;
         if (!request.binding || !request.trapped || now < request.deadline_ns) continue;
         auto* item = domains.find(request.binding);
         if (!item) continue;
         const u64 pid = item->target;
-        *item = {};
+        domain_retire(*item);
         auto* target = task_by_pid(pid);
         if (target) domain_finish(target, process_outcome::killed, -9);
     }
@@ -57,9 +87,19 @@ bool domain_shape(domain::request request) {
         if (request.flags > domain::bind_contexts || (!request.flags && request.length) ||
             (request.flags && (!request.length || request.length > domain::context_limit))) return false;
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
-    case domain::operation::query_contexts: break;
-    case domain::operation::context_prepare:
+    case domain::operation::query_contexts: case domain::operation::query_waits: break;
+    case domain::operation::wait_activity:
+        request.binding = request.timeout_ns = 0; break;
+    case domain::operation::context_prepare: case domain::operation::context_park:
         request.binding = request.token = request.buffer = request.length = 0; break;
+    case domain::operation::context_wake:
+        if (request.length > 0xffffffffull) return false;
+        request.binding = request.token = request.address = request.length = 0; break;
+    case domain::operation::word_atomic:
+        if (request.flags > domain::word_compare_exchange || request.value > 0xffffffffull ||
+            request.length > 0xffffffffull || (request.flags != domain::word_compare_exchange && request.length) ||
+            (request.flags == domain::word_load && request.value)) return false;
+        request.flags = 0; request.binding = request.token = request.address = request.length = request.value = 0; break;
     case domain::operation::context_start: case domain::operation::context_abort: case domain::operation::context_finish:
         request.binding = request.token = request.value = 0; break;
     case domain::operation::confirm: case domain::operation::receive: case domain::operation::revoke:
@@ -103,6 +143,17 @@ bool domain_pointer_valid(process_record* target,u64 address) {
     return !(address&15) && address>=low_begin && address<=low_end-16 &&
         space_range_ok(target->cr3,address,16,true);
 }
+u32* domain_word_pointer(process_record* target, u64 address, bool write, u64& physical_page) {
+    if ((address & 3) || address < 0x40000000ull || address > 0x80000000ull - sizeof(u32) ||
+        !space_range_ok(target->cr3, address, sizeof(u32), write)) return nullptr;
+    const auto area = process_areas(target).find(address);
+    if (!area.end || !area.committed ||
+        (area.type != vma::kind::image && area.type != vma::kind::stack)) return nullptr;
+    page_permissions permissions{};
+    if (query_page_in(target->cr3, address & ~(page_size - 1), &physical_page, &permissions) != memory_result::none ||
+        !permissions.user || (write && !permissions.writable)) return nullptr;
+    return static_cast<u32*>(physical_pointer(physical_page + (address & (page_size - 1))));
+}
 void domain_abort_context(thread_record& child) {
     if(child.state!=thread_state::reserved || thread_on_cpu(&child)) halt();
     if(child.kernel_stack_top && release_page(physical_address(reinterpret_cast<void*>(
@@ -121,7 +172,8 @@ i64 domain_call(interrupt_frame* frame) {
     copy_from_user(&request, frame->rdi, sizeof(request));
     const u32 query_flags = request.flags;
     if (!domain_shape(request)) return static_cast<i64>(result::shape);
-    if (request.action != domain::operation::query && request.action != domain::operation::receive && request.action != domain::operation::query_contexts && frame->rsi)
+    if (request.action != domain::operation::query && request.action != domain::operation::receive &&
+        request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits && frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -137,6 +189,16 @@ i64 domain_call(interrupt_frame* frame) {
             domain::bindings_system,domain::bindings_per_broker,domain::copy_limit,
             domain::request_copy_limit,domain::timeout_limit_ns,0},
             system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}};
+        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+    }
+    if (request.action == domain::operation::query_waits) {
+        domain::information_waits output{{{3,sizeof(output),0,1,
+            1u | domain::feature_controlled_memory | domain::feature_contexts | domain::feature_waits,
+            domain::bindings_system,domain::bindings_per_broker,domain::copy_limit,
+            domain::request_copy_limit,domain::timeout_limit_ns,0},
+            system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}},
+            sizeof(domain::wait_seed),1,0};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
     }
@@ -179,11 +241,33 @@ i64 domain_call(interrupt_frame* frame) {
     auto* target = task_by_pid(item->target);
     if (!target || target->image_generation != item->target_generation) return static_cast<i64>(result::stale);
     if (request.action == domain::operation::revoke) {
-        *item={}; domain_finish(target,process_outcome::killed,-9); return 0;
+        domain_retire(*item); domain_finish(target,process_outcome::killed,-9); return 0;
     }
     if (request.action == domain::operation::confirm) {
         if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
         item->confirmed=true; return 0;
+    }
+    if (request.action == domain::operation::wait_activity) {
+        if (!item->confirmed) return static_cast<i64>(result::state);
+        for (const auto& peer : threads) {
+            const auto& pending = peer.domain_request;
+            if (peer.process == target && pending.binding == item->id && pending.trapped && !pending.delivered) return 0;
+        }
+        if (request.timeout_ns != domain::deadline_infinite && clock::monotonic_ns() >= request.timeout_ns)
+            return static_cast<i64>(result::timeout);
+        if (active_thread()->scheduler_wait.generation == ~u64{0}) return static_cast<i64>(result::resources);
+        active_thread()->wait_target = item->id;
+        active_thread()->deadline_ns = request.timeout_ns;
+        active_thread()->wait_kind = thread_wait_kind::execution_activity;
+        arm_thread_wait(*active_thread());
+        const u32 cpu=current_cpu_id();
+        if (process_trace_enabled && !(domain_activity_traced_cpus & (u32{1} << cpu))) {
+            domain_activity_traced_cpus |= u32{1} << cpu;
+            format::text("[domain] event=activity_wait cpu="); format::decimal(cpu);
+            format::text(" generation="); format::decimal(active_thread()->scheduler_wait.generation);
+            format::text("\r\n");
+        }
+        return 0;
     }
     thread_record* selected = nullptr;
     bool outstanding = false;
@@ -207,6 +291,66 @@ i64 domain_call(interrupt_frame* frame) {
             saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},pending.deadline_ns};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); pending.delivered=true; return 0;
+    }
+    if (request.action == domain::operation::word_atomic || request.action == domain::operation::context_wake ||
+        request.action == domain::operation::context_park) {
+        const bool park = request.action == domain::operation::context_park;
+        if ((park || request.action == domain::operation::context_wake) && !item->multiple_contexts)
+            return static_cast<i64>(result::state);
+        domain::wait_seed seed{};
+        if (park) {
+            if (request.length != sizeof(seed)) return static_cast<i64>(result::shape);
+            if ((request.buffer & 7) || !user_range_ok(request.buffer,sizeof(seed),false)) return static_cast<i64>(result::address);
+            copy_from_user(&seed,request.buffer,sizeof(seed));
+            if (seed.version != 1 || seed.size != sizeof(seed) || seed.reserved || seed.flags)
+                return static_cast<i64>(result::shape);
+        }
+        // The kernel gate serializes page-table retirement with this complete
+        // lookup/atomic/queue transaction. These operations do not mutate a
+        // mapping and must allow peers to execute on another CPU. A local-only
+        // VM mutation lease would reject precisely those live remote peers.
+        u64 physical = 0;
+        auto* word = domain_word_pointer(target, park ? seed.address : request.address,
+            request.action == domain::operation::word_atomic && request.flags != domain::word_load, physical);
+        if (!word) return static_cast<i64>(result::address);
+        if (request.action == domain::operation::word_atomic) {
+            if (request.flags == domain::word_load) return __atomic_load_n(word, __ATOMIC_SEQ_CST);
+            if (request.flags == domain::word_exchange)
+                return __atomic_exchange_n(word,static_cast<u32>(request.value),__ATOMIC_SEQ_CST);
+            u32 expected = static_cast<u32>(request.length);
+            (void)__atomic_compare_exchange_n(word,&expected,static_cast<u32>(request.value),false,
+                __ATOMIC_SEQ_CST,__ATOMIC_SEQ_CST);
+            return expected;
+        }
+        if (park) {
+            if (!domain_return_valid(target,*saved)) return static_cast<i64>(result::address);
+            if (__atomic_load_n(word,__ATOMIC_SEQ_CST) != seed.expected) return static_cast<i64>(result::again);
+            if (seed.deadline_ns != domain::deadline_infinite && clock::monotonic_ns() >= seed.deadline_ns)
+                return static_cast<i64>(result::timeout);
+            if (!next_wait_order || thread.scheduler_wait.generation == ~u64{0}) return static_cast<i64>(result::resources);
+            saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
+            domain_abort_prepared(target,pending.token);
+            pending.resume();
+            pending.word_wait={seed.address,physical,seed.deadline_ns,next_wait_order++,
+                seed.wake_value,seed.timeout_value,seed.invalid_value,true};
+            thread.wait_kind=thread_wait_kind::execution_word;
+            arm_thread_wait(thread);
+            return 0;
+        }
+        u32 count=0;
+        while (count < request.length) {
+            thread_record* oldest=nullptr;
+            for (auto& peer : threads) {
+                const auto& wait=peer.domain_request.word_wait;
+                if (peer.process==target && peer.domain_request.binding==item->id && wait.parked &&
+                    wait.address==request.address && wait.physical_page==physical &&
+                    (!oldest || wait.order < oldest->domain_request.word_wait.order)) oldest=&peer;
+            }
+            if (!oldest) break;
+            domain_finish_word_wait(*oldest,oldest->domain_request.word_wait.wake_value);
+            ++count;
+        }
+        return count;
     }
     if (request.action == domain::operation::context_prepare || request.action == domain::operation::context_start ||
         request.action == domain::operation::context_abort || request.action == domain::operation::context_finish) {
@@ -270,7 +414,7 @@ i64 domain_call(interrupt_frame* frame) {
         bool last=true;
         for(const auto& peer:threads) if(peer.process==target && peer.state!=thread_state::free &&
             peer.state!=thread_state::dead && peer.state!=thread_state::reserved) last=false;
-        if(last) { *item={}; domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); }
+        if(last) { domain_retire(*item); domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); }
         return 0;
     }
     if (request.action == domain::operation::page_map ||
@@ -336,6 +480,7 @@ i64 domain_call(interrupt_frame* frame) {
                 restore_area_page(target, request.address, area);
                 return static_cast<i64>(result::resources);
             }
+            if (!request.value) domain_invalidate_word_waits(target,request.address);
             return 0;
         }
         if (areas.change(request.address, page_size, vma::kind::image, 0, 0, false))
@@ -345,6 +490,7 @@ i64 domain_call(interrupt_frame* frame) {
             restore_area_page(target, request.address, area);
             return static_cast<i64>(result::address);
         }
+        domain_invalidate_word_waits(target,request.address);
         if (areas.erase(request.address, page_size, vma::kind::image, 0) ||
             release_user_page(physical) != memory_result::none || !target->user_pages) halt();
         --target->user_pages;
@@ -386,9 +532,9 @@ i64 domain_call(interrupt_frame* frame) {
     if (request.flags == domain::complete_exit) {
         if (static_cast<u64>(static_cast<i64>(static_cast<i32>(request.value))) != request.value)
             return static_cast<i64>(result::shape);
-        *item={}; domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); return 0;
+        domain_retire(*item); domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); return 0;
     }
-    if (!domain_return_valid(target,*saved)) { *item={}; domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
+    if (!domain_return_valid(target,*saved)) { domain_retire(*item); domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
     saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
     domain_abort_prepared(target,pending.token);
     pending.resume();
@@ -419,6 +565,7 @@ void* domain_trap(interrupt_frame* frame) {
     }
     active_thread()->wait_kind=thread_wait_kind::execution_domain;
     arm_thread_wait(*active_thread());
+    domain_notify_activity(item->id,0);
     const u32 cpu = current_cpu_id();
     if (process_trace_enabled && !(domain_traced_cpus & (u32{1} << cpu))) {
         domain_traced_cpus |= u32{1} << cpu;

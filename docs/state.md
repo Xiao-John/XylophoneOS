@@ -22,6 +22,10 @@ op11–15的显式多上下文准入、构造/启动/回滚和独立退出；单
 两组100轮及动态1/4CPU回归通过，TLS/FPU/栈隔离与资源回收有实际证据。
 同进程线程仍按group单CPU执行。Linux clone/futex/信号、完整Linux文件视图、
 桌面及微信XOS执行继续F13–F16。
+F13-B #634提供原子字操作、比较休眠/有界唤醒和broker阻塞等待；单核32项、四核
+25项两次及动态1/4CPU回归通过，35秒等待期间独立实例继续运行并回收。Linux线程
+消费者、活同伴下的通用VM更新及同进程SMP继续后续模块。
+[字等待证据](reports/mwh_context_waits/README.md) ·
 [上下文证据](reports/mwh_execution_contexts/README.md) ·
 [动态profile](contracts/mwh_dynamic_profile.md) · [F12证据](reports/mwh_f12_dynamic/README.md)
 [主线SMP整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md)

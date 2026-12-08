@@ -688,7 +688,8 @@ information_contexts v2，feature bit2；context_seed为40-byte v1。权限、�
 ## F13-B 受控上下文字等待认领
 
 sys128 operations **16–20**由MWH F13-B认领：query_waits/context_park/context_wake/
-word_atomic/wait_activity。状态claimed，尚未实现，不发布feature bit3。op16独立
+word_atomic/wait_activity。状态implemented，op16独立查询发布feature bit3；限定证据
+见#634及其[运行记录](../work_log/9ad81e72_mwh_context_wait_runtime.md)。op16独立
 输出v3/112字节information_waits，op17读取v1/64字节wait_seed；旧query与op11的
 长度/features及request96/event128保持。word_atomic为通用u32 load/exchange/CAS，
 park使用不透明恢复值及独立绝对期限；Linux futex/clone/robust策略由用户态实现。

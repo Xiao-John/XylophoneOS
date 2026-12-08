@@ -17,4 +17,14 @@ inline bool available(information& output) {
         candidate.features!=1 || candidate.reserved || candidate.reserved_tail) return false;
     output=candidate; return true;
 }
+inline bool available_extended(information& output) {
+    auto query = make_request(operation::query);
+    query.flags = query_extended;
+    information candidate{};
+    if (invoke(query,&candidate) || candidate.version!=version ||
+        candidate.size!=sizeof(candidate) || candidate.profile!=profile_x86_64 ||
+        candidate.features!=(1u | feature_controlled_memory) ||
+        candidate.reserved || candidate.reserved_tail) return false;
+    output=candidate; return true;
+}
 }

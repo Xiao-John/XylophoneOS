@@ -1,0 +1,103 @@
+name: MWH F12 controlled pages and TLS guest
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mwh_f12_runtime.yml"
+      - "config/toolchain.json"
+      - "scripts/**"
+      - "src/kernel/arch/x86_64/**"
+      - "src/shared/include/xos/execution_domain_abi.hpp"
+      - "src/user/include/xos/execution_domain.hpp"
+      - "tests/fixtures/mwh/**"
+      - "tests/mwh_execution_domain_guest.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mwh-f12-guest-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install archive prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd
+      - name: Download and verify the prerelease SDK
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xos-sdk-glibc-preview-3-linux-x86_64.tar.zst"
+          curl --fail --location --retry 3 \
+            "https://github.com/Xiao-John/XylophoneOS/releases/download/xos-sdk-glibc-preview-3/xos-sdk-glibc-preview-3-linux-x86_64.tar.zst" \
+            --output "$archive"
+          echo "d3a4dd424fe33215df1d5ef9f93415b634799d52b4126d07dbe08f1fb59b1dcb  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/xos-sdk"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/xos-sdk"
+      - name: Build and run guest qualification in the verified SDK rootfs
+        run: |
+          set -euo pipefail
+          rootfs="$RUNNER_TEMP/xos-sdk/xos-sdk-glibc-preview-3-linux-x86_64/rootfs"
+          test -x "$rootfs/bin/bash"
+          toolbin=""
+          for tool in x86_64-elf-g++ x86_64-elf-gcc x86_64-elf-as x86_64-elf-ld x86_64-elf-objcopy x86_64-elf-nm x86_64-elf-ar; do
+            found="$(sudo find -L "$rootfs" -type f -name "$tool" -perm /111 -print -quit 2>/dev/null || true)"
+            test -n "$found"
+            directory="${found%/*}"
+            directory="${directory#"$rootfs"}"
+            case ":$toolbin:" in *":$directory:"*) ;; *) toolbin="${toolbin:+$toolbin:}$directory" ;; esac
+          done
+          nasm="$(sudo find -L "$rootfs" -type f -name nasm -perm /111 -print -quit 2>/dev/null || true)"
+          qemu="$(sudo find -L "$rootfs" -type f -name qemu-system-x86_64 -perm /111 -print -quit 2>/dev/null || true)"
+          test -n "$nasm" && test -n "$qemu"
+          nasmbin="${nasm%/*}"
+          qemubin="${qemu%/*}"
+          nasmbin="${nasmbin#"$rootfs"}"
+          qemubin="${qemubin#"$rootfs"}"
+          sudo mkdir -p "$rootfs/work"
+          sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"
+          sudo mount --rbind /dev "$rootfs/dev"
+          sudo mount -t proc proc "$rootfs/proc"
+          cleanup() {
+            sudo umount -R "$rootfs/dev" || true
+            sudo umount "$rootfs/proc" || true
+            sudo umount "$rootfs/work" || true
+          }
+          trap cleanup EXIT
+          sudo chroot "$rootfs" /usr/bin/env TOOL_BIN="$toolbin" NASM_BIN="$nasmbin" QEMU_BIN="$qemubin" /bin/bash -c '
+            set -euo pipefail
+            export PATH="$TOOL_BIN:$NASM_BIN:$QEMU_BIN:/usr/local/bin:/usr/bin:/bin"
+            export NASM="$NASM_BIN/nasm"
+            export QEMU="$QEMU_BIN/qemu-system-x86_64"
+            cd /work
+            test "$(x86_64-elf-g++ -dumpfullversion)" = "16.2.0"
+            x86_64-elf-ld --version | grep -F "2.47.20260726"
+            "$NASM" -v | grep -F "NASM version 3.02"
+            "$QEMU" --version | grep -F "QEMU emulator version 11.1.3"
+            python3 scripts/build.py --output-dir /work/build/f12
+            python3 tests/mwh_execution_domain_guest.py \
+              --system /work/build/f12 --output /work/build/f12-guest-1cpu --cpus 1
+            python3 tests/mwh_execution_domain_guest.py \
+              --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
+          '
+      - name: Preserve guest qualification reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mwh-f12-guest-${{ github.run_id }}
+          path: |
+            ${{ github.workspace }}/build/f12-guest-1cpu
+            ${{ github.workspace }}/build/f12-guest-4cpu
+          if-no-files-found: warn
+          retention-days: 14

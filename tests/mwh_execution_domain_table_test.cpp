@@ -2,6 +2,14 @@
 #include "../src/kernel/core/execution_domain.hpp"
 #include <assert.h>
 #include <stdio.h>
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query) == 0);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::revoke) == 6);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::page_map) == 7);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::page_protect) == 8);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::page_remove) == 9);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::thread_pointer) == 10);
+static_assert(xos::execution_domain::query_extended == 1);
+static_assert(xos::execution_domain::feature_controlled_memory == 2);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {

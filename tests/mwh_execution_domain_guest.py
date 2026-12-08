@@ -62,7 +62,7 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
@@ -97,17 +97,20 @@ def main():
             baseline = resources(guest)
             report['baseline_free_pages_tasks_completions'] = baseline
             cases = ['', '/bin/copy_roundtrip normal', '/bin/write_exit quota',
-                     '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/write_exit timeout',
+                     '/bin/native_bypass killed', '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                      '/bin/write_exit broker_exit', '/bin/write_exit broker_exit_building',
                      'capacity', '/bin/write_exit controller_exit', 'stress']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
-                         '/bin/bad_stack killed', '/bin/write_exit timeout',
+                         '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
                          '/bin/write_exit broker_exit', '/bin/write_exit controller_exit']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=120 if arguments == 'stress' else 45)
-                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in reply and b'F11_FAIL' not in reply, reply
+                # Other CPUs may emit a complete reclaim record inside the wait line.
+                # Strip only that structured diagnostic; still require the actual exit status.
+                status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
+                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
                 after = resources(guest)
                 for _ in range(20):
                     if after == baseline:

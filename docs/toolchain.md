@@ -2,7 +2,7 @@
 
 2026-10-27。构建输入以config/toolchain.json、config/x86_64_bios.json与实际manifest为准。
 固定目标x86_64-elf、GCC/G++16.2.0、Binutils2.47（版本串2.47.20260726）、NASM3.02、
-QEMU11.1.2。宿主交叉工具、XOS原生Seed、目标运行库和原生重建是不同产物。
+QEMU11.1.3。宿主交叉工具、XOS原生Seed、目标运行库和原生重建是不同产物。
 
 ## 普通系统构建
 

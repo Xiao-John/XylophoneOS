@@ -46,8 +46,8 @@ extern "C" int xos_user_main(const xos::startup_info* start) {
        client.remove("/out/open_replacement.txt")!=0) return failure(6);
     if(bench) {
         sdk::print("[e08] ata-start\n");
-        if(client.block_bench(8*1024*1024)!=8*1024*1024) return failure(18);
-        sdk::print("[e08] ata-done\n");
+        if(client.block_bench(8*1024*1024)!=static_cast<i64>(file::status::access_denied)) return failure(18);
+        sdk::print("[e08] ata-denied\n");
         if(client.open("/src/throughput_payload.bin",file::read_only,h,size,version)!=0) return failure(7);
         sdk::print("[e08] bench-start bytes="); sdk::decimal(size); sdk::print("\n");
         u32 total=0; u32 hash=2166136261u;

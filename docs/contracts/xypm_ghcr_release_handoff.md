@@ -2,23 +2,31 @@
 
 本契约约束 `xypm_ghcr_release.yml`、`xypm_ghcr_handoff.py` 与候选和 named guest
 身份回执。profile 固定为 `xos-x86_64-glibc-four-ports-v1`，包集合为 jq、lua、lz4、
-zstd，通道为 `stable-glibc-four-ports-v1`；不新增 SDK 或客体 ABI。
+zstd；发布保留 `stable-glibc-four-ports-v1` 标签，但客体目录只接受固定清单和 XPK
+摘要；不新增 SDK 或客体 ABI。
 
 ## 权限与顺序
 
-保留 `push` 到 `xypm-release-r*` 的触发条件，执行入口另核完整合法 revision。
-发布组串行，失败停止后继 job。各角色使用新的受管 runner：
+发版只接受默认分支上的 `repository_dispatch` 事件 `xypm-ghcr-release`。只读
+authorize job 同时要求原事件 actor 与 rerun actor 都是仓库 owner、请求 tag 完整
+合法、tag 当前指向本次默认分支 workflow 的精确 commit；任一条件失败时后继 job
+全部跳过。tag push
+本身不再触发任何带发布权限的 workflow。发布组串行，失败停止后继 job。各角色
+使用新的受管 runner：
 
 | Job | GitHub 权限 | 行为 |
 |---|---|---|
+| authorize | contents: read | 从可信默认分支核 owner 请求、tag 与 workflow commit，输出固定发版身份 |
 | candidate | contents: read | 认证来源，构建 SDK、installer、四包，封存候选 |
 | stage | contents: read、actions: read、packages: write | 认证候选数据，静态核验，只用 ORAS 暂存不可变摘要 |
 | qualify | contents: read、actions: read | 验证原 SDK，先构建 catalog/stable 两系统，再运行四包完整资格 |
 | promote | contents: read、actions: read、packages: write | 认证资格及所有父产物，只用 ORAS 提升已测试摘要 |
-| smoke | contents: read、actions: read | 恢复原 stable 系统，安装通道 zstd，断网冷启动核对 |
+| smoke | contents: read、actions: read | 恢复原 stable 系统，按固定摘要安装 zstd，断网冷启动核对 |
 
-写权限 job 只含固定 checkout、Python、ORAS、仓库内静态接收/发布入口及固定
-回执上传；不安装构建依赖，不执行收到的 launcher、SDK、ELF、源码或 guest。
+写权限 job 只 checkout 可信默认分支，只含固定 Python、ORAS、仓库内静态接收/
+发布入口及固定回执上传；不安装构建依赖，不执行收到的 launcher、SDK、ELF、
+源码或 guest。candidate、qualify 与 smoke checkout authorize 已固定且与 workflow
+commit 相同的源码 commit。
 资格和 smoke 的 API token 只进入静态接收步骤。checkout 不保留凭据。
 ORAS token 只经 stdin 登录，调用前从环境移除，私有临时 0600 配置正常/异常均
 删除。匿名 readback 使用另一份空配置，不复用发布凭据或已有 Docker 登录。
@@ -37,8 +45,9 @@ Artifact ID/ZIP SHA256 来自 upload Action outputs；manifest SHA256 来自生�
 收到的 `SHA256SUMS`、JSON 或归档不能提供自己的期望摘要。
 
 schema 1 的 `handoff.json` 精确包含 schema、binding、phase、parents、files。
-binding 核仓库名称/ID、run ID/attempt、source commit、workflow SHA/ref、push
-event 和 release tag。每个 file 只有 size/SHA256；阶段和父集合由代码固定。
+binding 核仓库名称/ID、run ID/attempt、source commit、workflow SHA/ref、
+repository_dispatch event 和 owner 批准的 release tag；source commit 必须等于可信
+workflow SHA。每个 file 只有 size/SHA256；阶段和父集合由代码固定。
 
 | Phase | 固定数据成员 | 父阶段 |
 |---|---|---|
@@ -67,7 +76,8 @@ SDK tar 保留原 manifest、完整 sysroot 和 source verification。写角色�
 核全部文件；只读消费者解包原 SDK 后实际调用 `verify_profile`。原 `linked`、
 `packed_guest_not_run` 状态保留，新的 guest 资格另记，不改写旧构建回执。
 
-staged 证明公开不可变摘要与 candidate 一致，不表示运行通过。revision 来自
+staged 证明 catalog.json 与 stable.json 均保留和 candidate 一致的公开不可变摘要，
+不表示运行通过。revision 来自
 触发 tag，目标限本仓库 owner 的四个 `xypm-*` repository。暂存和提升前另核
 tag 仍指本次源码。网络配置只允许 catalog 地址的 HTTPS。
 
@@ -76,13 +86,13 @@ inputs_before/inputs_after；scope 为 `full_lifecycle_and_named_install`。
 身份含当前源码、原 SDK/candidate、原 catalog、完整系统 artifacts/ISO，生成
 catalog 头也须是实际 artifact。失败、缺项或漂移不能产生提升资格。
 
-两套系统均在提升前构建，qualified 携完整系统 capsule 和独立 ISO。promote
-静态核 archive/manifest/report/ISO 一致，全部版本和通道 ORAS readback 成功
-后才产回执。GHCR 多标签无单一事务；失败可能已有部分合法标签更新，不能称
+两套系统均在提升前构建，并嵌入相同固定摘要；qualified 携完整系统 capsule 和独立
+ISO。promote 静态核 archive/manifest/report/ISO 一致，全部版本和通道 ORAS readback
+成功后才产回执；可变标签不参与客体安装授权。GHCR 多标签无单一事务；失败可能已有部分合法标签更新，不能称
 原子回滚；重试仍拒绝覆盖不同摘要的现存版本。
 
 smoke 只恢复原 stable 系统，不重建；报告 scope 为 `named_install_and_cold_read`，
-结束再次要求全部 artifact 和 ISO 身份未变化，精确验证已提升的 zstd。
+结束再次要求全部 artifact 和 ISO 身份未变化，按目录固定摘要精确验证 zstd。
 
 ## 回归与未完成门
 
@@ -97,5 +107,5 @@ synthetic 库存、fake registry 和宿主测试均不是客体资格。旧固�
 [首发回执](../reports/xypm_ghcr_ci_release_20261129/README.md)。作者另在
 `3febc12f` 与当前 IPC 主线组合上完成已发布 zstd 的安装和冷启动重放；该记录
 保留自身系统、SDK 与包身份，不作为新候选或五角色流程的资格。
-后续使用新流程公开发布时，必须完成全部五个 job；
+后续使用新流程公开发布时，必须完成 authorize 与全部五个发版 job；
 只读 PR gate 的离线子集不能替代对应的公开 named 安装与通道 smoke 资格。

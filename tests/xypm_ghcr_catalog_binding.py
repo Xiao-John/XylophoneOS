@@ -25,7 +25,8 @@ class catalog_binding_tests(unittest.TestCase):
         self.catalog = {'registry_ip': '192.0.2.1', 'blob_ip': '192.0.2.2',
                         'ca_generation': 7, 'ca_sha256': 'a' * 64,
                         'packages': {'zstd': {'repository': 'owner/xypm-zstd',
-                                             'channel': 'stable-glibc-four-ports-v1'}}}
+                                             'manifest_sha256': 'b' * 64,
+                                             'xpk_sha256': 'c' * 64}}}
         self.original = (json.dumps(self.catalog, indent=4) + '\n\n').encode()
         self.source.write_bytes(self.original)
 
@@ -44,9 +45,6 @@ class catalog_binding_tests(unittest.TestCase):
                                                 'sha256': hashlib.sha256(target.read_bytes()).hexdigest()}})
 
     def test_fixed_pin_catalog_uses_the_same_binding(self):
-        self.catalog['packages']['zstd'] = {'repository': 'owner/xypm-zstd',
-                                          'manifest_sha256': 'b' * 64, 'xpk_sha256': 'c' * 64}
-        self.source.write_text(json.dumps(self.catalog))
         binding, _ = self.capture_and_emit()
         self.assertEqual(binding['xypm_ghcr_catalog'], self.catalog)
         self.assertEqual(len(bind_xypm_catalog_artifact(self.source, binding, self.build)), 1)
@@ -56,8 +54,9 @@ class catalog_binding_tests(unittest.TestCase):
         with self.assertRaises(PackageError):
             capture_xypm_catalog(self.source)
 
-    def test_schema_invalid_channel_is_rejected(self):
-        self.catalog['packages']['zstd']['channel'] = 'unapproved-channel'
+    def test_channel_only_catalog_is_rejected(self):
+        self.catalog['packages']['zstd'] = {'repository': 'owner/xypm-zstd',
+                                           'channel': 'stable-glibc-four-ports-v1'}
         self.source.write_text(json.dumps(self.catalog))
         with self.assertRaises(PackageError):
             capture_xypm_catalog(self.source)

@@ -24,14 +24,11 @@ def load_catalog(path):
     require(isinstance(packages, dict) and 0 < len(packages) <= 128, 'invalid GHCR package count')
     for name, entry in packages.items():
         require(re.fullmatch(r'[a-z][a-z0-9-]{0,39}', name) and isinstance(entry, dict)
-                and set(entry) in ({'repository', 'manifest_sha256', 'xpk_sha256'},
-                                   {'repository', 'channel'}), 'invalid package entry')
+                and set(entry) == {'repository', 'manifest_sha256', 'xpk_sha256'},
+                'invalid package entry')
         require(isinstance(entry['repository'], str) and re.fullmatch(
             r'[a-z0-9]+(?:[._-][a-z0-9]+)*/[a-z0-9]+(?:[._-][a-z0-9]+)*', entry['repository'])
             and len(entry['repository']) <= 255, 'invalid repository name')
-        if 'channel' in entry:
-            require(entry['channel'] == 'stable-glibc-four-ports-v1', 'unsupported GHCR release channel')
-            continue
         require(all(isinstance(entry[k], str) and re.fullmatch(digest, entry[k])
                     for k in ('manifest_sha256', 'xpk_sha256')), 'invalid package digest')
     return catalog
@@ -44,7 +41,6 @@ def header(catalog):
         lines.append(f'inline constexpr char {key}[] = {json.dumps(str(catalog[key]))};')
     lines.append('inline constexpr entry packages[] = {')
     for name, item in sorted(catalog['packages'].items()):
-        fields = (name, item['repository'], item.get('channel') or 'sha256:' + item['manifest_sha256'],
-                  item.get('xpk_sha256', ''))
+        fields = (name, item['repository'], 'sha256:' + item['manifest_sha256'], item['xpk_sha256'])
         lines.append('    {' + ', '.join(map(json.dumps, fields)) + '},')
     return '\n'.join(lines + ['};', '}', ''])

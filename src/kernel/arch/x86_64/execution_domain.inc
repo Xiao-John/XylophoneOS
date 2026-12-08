@@ -26,10 +26,13 @@ void domain_release(process_record* process) {
 }
 void domain_expire() {
     const u64 now = clock::monotonic_ns();
-    for (auto& item : domains.slots) {
-        if (!item.id || !item.trapped || now < item.deadline_ns) continue;
-        const u64 pid = item.target;
-        item = {};
+    for (auto& thread : threads) {
+        const auto& request = thread.domain_request;
+        if (!request.binding || !request.trapped || now < request.deadline_ns) continue;
+        auto* item = domains.find(request.binding);
+        if (!item) continue;
+        const u64 pid = item->target;
+        *item = {};
         auto* target = task_by_pid(pid);
         if (target) domain_finish(target, process_outcome::killed, -9);
     }
@@ -46,7 +49,10 @@ bool domain_shape(domain::request request) {
     if (request.version != 1 || request.size != sizeof(request) || request.reserved) return false;
     request.version = request.size = 0;
     switch (request.action) {
-    case domain::operation::query: break;
+    case domain::operation::query:
+        if (request.flags > domain::query_extended) return false;
+        request.flags = 0;
+        break;
     case domain::operation::bind: request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
     case domain::operation::confirm: case domain::operation::receive: case domain::operation::revoke:
         request.binding = 0; break;
@@ -56,6 +62,16 @@ bool domain_shape(domain::request request) {
     case domain::operation::complete:
         if (request.flags > 1) return false;
         request.flags = 0; request.binding = request.token = request.value = 0; break;
+    case domain::operation::page_map:
+        if (request.flags) return false;
+        request.flags = 0; request.binding = request.token = request.address =
+            request.buffer = request.length = request.value = 0; break;
+    case domain::operation::page_protect:
+        if (request.flags) return false;
+        request.flags = 0; request.binding = request.token = request.address = request.value = 0; break;
+    case domain::operation::page_remove: case domain::operation::thread_pointer:
+        if (request.flags) return false;
+        request.flags = 0; request.binding = request.token = request.address = 0; break;
     default: return false;
     }
     request.action = domain::operation::query;
@@ -80,11 +96,14 @@ i64 domain_call(interrupt_frame* frame) {
     if (frame->rdx || (frame->rdi & 7)) return static_cast<i64>(result::shape);
     if (!user_range_ok(frame->rdi, sizeof(request), false)) return static_cast<i64>(result::address);
     copy_from_user(&request, frame->rdi, sizeof(request));
+    const u32 query_flags = request.flags;
     if (!domain_shape(request)) return static_cast<i64>(result::shape);
     if (request.action != domain::operation::query && request.action != domain::operation::receive && frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
-        domain::information output{1,sizeof(output),0,1,1,domain::bindings_system,domain::bindings_per_broker,
+        domain::information output{1,sizeof(output),0,1,
+            static_cast<u32>(1u | (query_flags ? domain::feature_controlled_memory : 0)),
+            domain::bindings_system,domain::bindings_per_broker,
             domain::copy_limit,domain::request_copy_limit,domain::timeout_limit_ns,0};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
@@ -108,7 +127,9 @@ i64 domain_call(interrupt_frame* frame) {
         item->controller=active_process()->pid; item->controller_generation=active_process()->image_generation;
         item->broker=broker->pid; item->broker_generation=broker->image_generation;
         item->target=target->pid; item->target_generation=target->image_generation;
-        item->tid=main_thread(target).tid; item->timeout_ns=request.timeout_ns;
+        item->timeout_ns=request.timeout_ns;
+        main_thread(target).domain_request = execution_request{};
+        main_thread(target).domain_request.binding = item->id;
         return static_cast<i64>(item->id);
     }
     auto* item = domains.find(request.binding);
@@ -125,20 +146,121 @@ i64 domain_call(interrupt_frame* frame) {
         if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
         item->confirmed=true; return 0;
     }
-    if (!item->trapped) return static_cast<i64>(request.action == domain::operation::receive ? result::again : result::stale);
-    auto& thread = main_thread(target);
+    thread_record* selected = nullptr;
+    bool outstanding = false;
+    for (auto& peer : threads) {
+        auto& pending = peer.domain_request;
+        if (peer.process != target || pending.binding != item->id || !pending.trapped) continue;
+        outstanding = true;
+        if (request.action == domain::operation::receive) {
+            if (!pending.delivered && (!selected || pending.token < selected->domain_request.token)) selected = &peer;
+        } else if (pending.delivered && pending.token == request.token && request.token) {
+            selected = &peer;
+        }
+    }
+    if (!selected) return static_cast<i64>(request.action == domain::operation::receive ?
+        (outstanding ? result::state : result::again) : result::stale);
+    auto& thread = *selected;
+    auto& pending = thread.domain_request;
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
     if (request.action == domain::operation::receive) {
-        if (item->delivered) return static_cast<i64>(result::state);
-        domain::event output{1,sizeof(output),0,1,0,item->id,item->token,target->pid,thread.tid,target->image_generation,
-            saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},item->deadline_ns};
+        domain::event output{1,sizeof(output),0,1,0,item->id,pending.token,target->pid,thread.tid,target->image_generation,
+            saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},pending.deadline_ns};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); item->delivered=true; return 0;
+        copy_to_user(frame->rsi,&output,sizeof(output)); pending.delivered=true; return 0;
     }
-    if (!item->delivered || request.token != item->token || !request.token) return static_cast<i64>(result::stale);
+    if (request.action == domain::operation::page_map ||
+        request.action == domain::operation::page_protect ||
+        request.action == domain::operation::page_remove) {
+        constexpr u64 page_begin = 0x40000000ull, page_end = 0x5fe00000ull;
+        if ((request.address & (page_size - 1)) || request.address < page_begin ||
+            request.address >= page_end) return static_cast<i64>(result::address);
+        auto& areas = process_areas(target);
+        const auto area = areas.find(request.address);
+        local_vm_scope update(target->cr3);
+        if (!update.ready()) return static_cast<i64>(result::resources);
+        if (request.action == domain::operation::page_map) {
+            if (request.length > page_size || (request.length && !request.buffer) ||
+                (!request.length && request.buffer) ||
+                (request.value != 1 && request.value != 3 && request.value != 5))
+                return static_cast<i64>(result::shape);
+            if (area.end && (area.type != vma::kind::image || area.owner != 0 || area.committed))
+                return static_cast<i64>(result::state);
+            if (!area.end && area.begin && area.begin != request.address) return static_cast<i64>(result::state);
+            if (target->user_pages + target->budget_reserved_pages >= process_max_pages ||
+                !budget_admit(*target, {0, 1, 0, 0, 0, 0}))
+                return static_cast<i64>(result::resources);
+            if (request.length && !user_range_ok(request.buffer, request.length, false))
+                return static_cast<i64>(result::address);
+            if (request.length) copy_from_user(domain_buffer, request.buffer, request.length);
+            vma::area previous{};
+            if (!claim_area_page(target, request.address, vma::kind::image, 0,
+                                 static_cast<u8>(request.value), previous))
+                return static_cast<i64>(result::state);
+            u64 physical = 0;
+            auto mapped = allocate_user_page(&physical);
+            if (mapped == memory_result::none) {
+                auto* bytes = static_cast<u8*>(physical_pointer(physical));
+                for (u32 i = 0; i < page_size; ++i) bytes[i] = 0;
+                if (request.length) copy_bytes(bytes, domain_buffer, request.length);
+                mapped = vm_prepare_page_in(target->cr3, request.address);
+            }
+            if (mapped == memory_result::none)
+                mapped = vm_install_page_in(target->cr3, request.address, physical,
+                    static_cast<vm_page_protection>(request.value));
+            if (mapped != memory_result::none) {
+                if (physical) (void)release_user_page(physical);
+                vm_prune_empty_page_tables_in(target->cr3, request.address);
+                restore_area_page(target, request.address, previous);
+                return static_cast<i64>(mapped == memory_result::out_of_memory ? result::resources : result::state);
+            }
+            ++target->user_pages;
+            return 0;
+        }
+        if (!area.end || area.type != vma::kind::image || area.owner != 0 || !area.committed)
+            return static_cast<i64>(result::address);
+        if (pinned_range(target, request.address, request.address + page_size))
+            return static_cast<i64>(result::state);
+        if (request.action == domain::operation::page_protect) {
+            if (request.value != 0 && request.value != 1 && request.value != 3 && request.value != 5)
+                return static_cast<i64>(result::shape);
+            if (areas.change(request.address, page_size, vma::kind::image, 0,
+                             static_cast<u8>(request.value), true))
+                return static_cast<i64>(result::resources);
+            if (vm_protect_page_in(target->cr3, request.address,
+                    static_cast<vm_page_protection>(request.value)) != memory_result::none) {
+                restore_area_page(target, request.address, area);
+                return static_cast<i64>(result::resources);
+            }
+            return 0;
+        }
+        if (areas.change(request.address, page_size, vma::kind::image, 0, 0, false))
+            return static_cast<i64>(result::resources);
+        u64 physical = 0;
+        if (vm_remove_page_in(target->cr3, request.address, &physical) != memory_result::none) {
+            restore_area_page(target, request.address, area);
+            return static_cast<i64>(result::address);
+        }
+        if (areas.erase(request.address, page_size, vma::kind::image, 0) ||
+            release_user_page(physical) != memory_result::none || !target->user_pages) halt();
+        --target->user_pages;
+        return 0;
+    }
+    if (request.action == domain::operation::thread_pointer) {
+        constexpr u64 low_begin = 0x40000000ull, low_end = 0x80000000ull;
+        if ((request.address & 15) || request.address < low_begin ||
+            request.address > low_end - 16 || !space_range_ok(target->cr3, request.address, 16, true))
+            return static_cast<i64>(result::address);
+        u64 physical = 0; page_permissions permissions{};
+        if (query_page_in(target->cr3, request.address & ~(page_size - 1),
+                          &physical, &permissions) != memory_result::none || !permissions.writable)
+            return static_cast<i64>(result::address);
+        thread.thread_pointer = request.address;
+        return 0;
+    }
     if (request.action == domain::operation::copy) {
         if (!request.length || request.length > domain::copy_limit) return static_cast<i64>(result::shape);
-        if (request.length > domain::request_copy_limit-item->copied) return static_cast<i64>(result::resources);
+        if (request.length > domain::request_copy_limit-pending.copied) return static_cast<i64>(result::resources);
         const bool write = request.flags == domain::copy_write;
         if (!space_range_ok(target->cr3,request.address,request.length,false) ||
             !user_range_ok(request.buffer,request.length,!write)) return static_cast<i64>(result::address);
@@ -155,7 +277,7 @@ i64 domain_call(interrupt_frame* frame) {
             domain_transfer(target->cr3,request.address,domain_buffer,request.length,false);
             copy_to_user(request.buffer,domain_buffer,request.length);
         }
-        item->copied += request.length; return static_cast<i64>(request.length);
+        pending.copied += request.length; return static_cast<i64>(request.length);
     }
     if (request.flags == domain::complete_exit) {
         if (static_cast<u64>(static_cast<i64>(static_cast<i32>(request.value))) != request.value)
@@ -164,7 +286,7 @@ i64 domain_call(interrupt_frame* frame) {
     }
     if (!domain_return_valid(target,*saved)) { *item={}; domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
     saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
-    item->token=0; item->trapped=false; item->delivered=false; item->copied=0;
+    pending.resume();
     // The owner CPU publishes the return value and readiness for this wait
     // generation, including when a remote broker exhausts its wake inbox.
     const u32 cpu = current_cpu_id(), owner = thread.scheduler_wait.owner_cpu;
@@ -181,15 +303,15 @@ i64 domain_call(interrupt_frame* frame) {
 }
 void* domain_trap(interrupt_frame* frame) {
     auto* item = domains.target(active_process()->pid);
-    if (!item || !item->confirmed || item->trapped || !domain_return_valid(active_process(),*frame)) {
+    auto& pending = active_thread()->domain_request;
+    if (!item || !item->confirmed || pending.binding != item->id || pending.trapped ||
+        !domain_return_valid(active_process(),*frame)) {
         finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
-    item->token=domains.issue_token();
-    const u64 now=clock::monotonic_ns();
-    if (!item->token || now > ~u64{0}-item->timeout_ns) {
+    const u64 token=domains.issue_token(), now=clock::monotonic_ns();
+    if (!pending.capture(token,now,item->timeout_ns)) {
         finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
-    item->deadline_ns=now+item->timeout_ns; item->trapped=true; item->delivered=false; item->copied=0;
     active_thread()->wait_kind=thread_wait_kind::execution_domain;
     arm_thread_wait(*active_thread());
     const u32 cpu = current_cpu_id();

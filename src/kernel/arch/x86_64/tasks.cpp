@@ -6205,6 +6205,13 @@ void* process_syscall(interrupt_frame* frame) {
                 release_pc_speaker(active_process()); result = 0;
                 break;
             }
+            if (speaker_action == pio_grant_action::speaker_prepare) {
+                if (second != 0 || active_process()->pid != pio_speaker_owner) {
+                    result = process_error_denied; break;
+                }
+                platform::pc_speaker_prepare_tone(); result = 0;
+                break;
+            }
             if (speaker_action == pio_grant_action::controller) {
                 if (second != 0) { break; }
                 result = active_process()->pid == pio_speaker_owner && pio_speaker_controller != 0

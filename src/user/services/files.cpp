@@ -1710,6 +1710,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         return;
     }
     if (operation == op::block_bench) {
+        if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+            session.request_handle != resource_bootstrap_channel.receive ||
+            session.response_handle != resource_bootstrap_channel.send) {
+            reply(out, in, status::access_denied);
+            return;
+        }
         if (in.length == 0 || in.length > max_block_bench_bytes) {
             reply(out, in, status::invalid);
             return;

@@ -1,0 +1,41 @@
+{
+  "os": "PRETTY_NAME=\"Ubuntu 22.04.5 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"\nVERSION=\"22.04.5 LTS (Jammy Jellyfish)\"\nVERSION_CODENAME=jammy\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=jammy\n",
+  "packages": "coreutils\t8.32-4.1ubuntu1.4\nlibc6:amd64\t2.35-0ubuntu3.18\n",
+  "files": {
+    "lib64/ld-linux-x86-64.so.2": {
+      "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "bytes": 240936
+    },
+    "lib/x86_64-linux-gnu/libc.so.6": {
+      "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+      "bytes": 2220400
+    },
+    "bin/echo": {
+      "sha256": "9a5f1677e19094e8bf7f1a5942deb913f3f42dd16208aaccf6416a8f6267ae2b",
+      "bytes": 35128
+    },
+    "bin/true": {
+      "sha256": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "bytes": 26936
+    }
+  },
+  "commands": [
+    {
+      "argv": [
+        "/bin/true"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/bin/echo",
+        "MWH_DYNAMIC_ECHO_OK"
+      ],
+      "exit": 0,
+      "stdout": "MWH_DYNAMIC_ECHO_OK\n",
+      "stderr": ""
+    }
+  ]
+}

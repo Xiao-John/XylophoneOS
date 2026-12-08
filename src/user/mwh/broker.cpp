@@ -1,356 +1,510 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "runtime.hpp"
-#include <xos/thread_abi.hpp>
 #include <string.h>
+#include <xos/thread_abi.hpp>
 namespace xos::mwh {
-namespace ed=execution_domain;
+namespace ed = execution_domain;
 static file::client files;
 static launch_message identity;
 static ed::event event;
 static u8 buffer[4096];
-struct descriptor { u32 handle,size,identity;
- u64 offset;
- bool used;
- };
+struct descriptor {
+    u32 handle, size, identity;
+    u64 offset;
+    bool used;
+};
 static descriptor descriptors[256];
-struct mapped_page {u64 address;
-u32 identity,offset;
-u8 protection;
-bool anonymous;
+struct mapped_page {
+    u64 address;
+    u32 identity;
+    u64 offset;
+    u8 protection;
+    bool anonymous;
 };
 static mapped_page pages[process_max_pages];
-static u32 page_count,next_identity=1;
-static u64 next_map=0x48000000,heap_end=0x44000000,clear_tid;
-static bool console_open[3]={true,true,true};
-static i64 copy(u64 address,void* bytes,u64 length,bool write) {
-    auto r=ed::make_request(ed::operation::copy,identity.binding,event.token);
-    r.address=address;
-    r.buffer=reinterpret_cast<u64>(bytes);
-    r.length=length;
-    r.flags=write?ed::copy_write:0;
+static u32 page_count, next_identity = 1;
+static u8 previous_protection[process_max_pages];
+static u64 next_map = 0x48000000, heap_end = 0x44000000, clear_tid;
+static bool console_open[3] = {true, true, true};
+static i64 copy(u64 address, void *bytes, u64 length, bool write) {
+    auto r = ed::make_request(ed::operation::copy, identity.binding, event.token);
+    r.address = address;
+    r.buffer = reinterpret_cast<u64>(bytes);
+    r.length = length;
+    r.flags = write ? ed::copy_write : 0;
     return ed::invoke(r);
 }
-static i64 page_action(ed::operation action,u64 address,u64 protection=0,const void* data=nullptr,u64 length=0) {
-    auto r=ed::make_request(action,identity.binding,event.token);
-    r.address=address;
-    r.value=protection;
-    r.buffer=reinterpret_cast<u64>(data);
-    r.length=length;
+static i64 page_action(ed::operation action, u64 address, u64 protection = 0, const void *data = nullptr,
+                       u64 length = 0) {
+    auto r = ed::make_request(action, identity.binding, event.token);
+    r.address = address;
+    r.value = protection;
+    r.buffer = reinterpret_cast<u64>(data);
+    r.length = length;
     return ed::invoke(r);
 }
-static bool string(u64 address,char* value,u32 capacity) {
+static bool string(u64 address, char *value, u32 capacity) {
     // Never read past the first NUL or across an unchecked target page.
-    for(u32 i=0;i<capacity;++i) {if(copy(address+i,value+i,1,false)!=1)return false;
-    if(!value[i])return true;
+    for (u32 i = 0; i < capacity; ++i) {
+        if (copy(address + i, value + i, 1, false) != 1)
+            return false;
+        if (!value[i])
+            return true;
     }
     return false;
 }
 static i64 file_error(i64 code) {
-    if(code==static_cast<i64>(file::status::not_found))return -2;
-    if(code==static_cast<i64>(file::status::access_denied))return -13;
-    if(code==static_cast<i64>(file::status::full))return -24;
+    if (code == static_cast<i64>(file::status::not_found))
+        return -2;
+    if (code == static_cast<i64>(file::status::access_denied))
+        return -13;
+    if (code == static_cast<i64>(file::status::full))
+        return -24;
     return -5;
 }
-static i64 open_file(u64 name,u64 flags) {
-    if(flags & ~(u64{0x80000}|0x800))return -30;
-     // private rootfs is read-only
-    char path[256],native[256];
-    if(!string(name,path,sizeof(path)))return -14;
-    if(!root_name(path,native,sizeof(native)))return -13;
-    u32 fd=3;
-    while(fd<256 && descriptors[fd].used)++fd;
-    if(fd==256)return -24;
-    u32 h=0,n=0,v=0;
-    i64 result=files.open(native,file::read_only|file::open_pin,h,n,v);
-    if(result)return file_error(result);
-    descriptors[fd]={h,n,next_identity++,0,true};
+static i64 open_file(u64 name, u64 flags) {
+    if (flags & ~(u64{0x80000} | 0x800))
+        return -30;
+    // private rootfs is read-only
+    char path[256], native[256];
+    if (!string(name, path, sizeof(path)))
+        return -14;
+    if (!root_name(path, native, sizeof(native)))
+        return -13;
+    u32 fd = 3;
+    while (fd < 256 && descriptors[fd].used)
+        ++fd;
+    if (fd == 256)
+        return -24;
+    u32 h = 0, n = 0, v = 0;
+    i64 result = files.open(native, file::read_only | file::open_pin, h, n, v);
+    if (result)
+        return file_error(result);
+    descriptors[fd] = {h, n, next_identity++, 0, true};
     return fd;
 }
-static i64 read_file(u64 fd,u64 address,u64 length,u64 offset,bool positional) {
-    if(fd>=256 || !descriptors[fd].used)return -9;
-    auto& d=descriptors[fd];
-    if(!positional)offset=d.offset;
-    u32 amount=static_cast<u32>(length>4096?4096:length);
-    if(offset>d.size)amount=0;
-    else if(amount>d.size-offset)amount=static_cast<u32>(d.size-offset);
-    if(!amount)return 0;
-    if(!read_exact(files,d.handle,offset,buffer,amount))return -5;
-    if(copy(address,buffer,amount,true)!=amount)return -14;
-    if(!positional)d.offset+=amount;
+static i64 read_file(u64 fd, u64 address, u64 length, u64 offset, bool positional) {
+    if (fd >= 256 || !descriptors[fd].used)
+        return -9;
+    auto &d = descriptors[fd];
+    if (!positional)
+        offset = d.offset;
+    u32 amount = static_cast<u32>(length > 4096 ? 4096 : length);
+    if (offset > d.size)
+        amount = 0;
+    else if (amount > d.size - offset)
+        amount = static_cast<u32>(d.size - offset);
+    if (!amount)
+        return 0;
+    if (!read_exact(files, d.handle, offset, buffer, amount))
+        return -5;
+    if (copy(address, buffer, amount, true) != amount)
+        return -14;
+    if (!positional)
+        d.offset += amount;
     return amount;
 }
 struct linux_stat {
-    u64 dev,ino,nlink;
-    u32 mode,uid,gid,pad;
-    u64 rdev,size,blksize,blocks;
-    i64 atime,atime_ns,mtime,mtime_ns,ctime,ctime_ns,unused[3];
+    u64 dev, ino, nlink;
+    u32 mode, uid, gid, pad;
+    u64 rdev, size, blksize, blocks;
+    i64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns, unused[3];
 };
-static_assert(sizeof(linux_stat)==144);
-static i64 stat_file(u64 fd,u64 address) {
+static_assert(sizeof(linux_stat) == 144);
+static i64 stat_file(u64 fd, u64 address) {
     linux_stat s{};
-    s.nlink=1;
-    s.uid=s.gid=1000;
-    s.blksize=4096;
-    if(fd<3 && console_open[fd]) {s.mode=0010600;
-    s.ino=fd+1;
-    }
-    else if(fd<256 && descriptors[fd].used) {s.mode=0100444;
-    s.size=descriptors[fd].size;
-    s.ino=descriptors[fd].identity+4;
-    s.blocks=(s.size+511)/512;
-    }
-    else return -9;
-    return copy(address,&s,sizeof(s),true)==sizeof(s)?0:-14;
+    s.nlink = 1;
+    s.uid = s.gid = 1000;
+    s.blksize = 4096;
+    if (fd < 3 && console_open[fd]) {
+        s.mode = 0010600;
+        s.ino = fd + 1;
+    } else if (fd < 256 && descriptors[fd].used) {
+        s.mode = 0100444;
+        s.size = descriptors[fd].size;
+        s.ino = descriptors[fd].identity + 4;
+        s.blocks = (s.size + 511) / 512;
+    } else
+        return -9;
+    return copy(address, &s, sizeof(s), true) == sizeof(s) ? 0 : -14;
 }
-static mapped_page* mapped(u64 address) {
-    for(u32 i=0;i<page_count;++i)if(pages[i].address==address)return &pages[i];
+static mapped_page *mapped(u64 address) {
+    for (u32 i = 0; i < page_count; ++i)
+        if (pages[i].address == address)
+            return &pages[i];
     return nullptr;
 }
-static bool valid_range(u64 address,u64 length) {
-    return length && !(address&4095) && address>=0x40000000 && address<0x5fe00000 && length<=0x5fe00000-address;
+static bool valid_range(u64 address, u64 length) {
+    return length && !(address & 4095) && address >= 0x40000000 && address < 0x5fe00000 &&
+           length <= 0x5fe00000 - address;
 }
 static bool remove_page(u64 address) {
-    if(page_action(ed::operation::page_remove,address))return false;
-    for(u32 i=0;i<page_count;++i)if(pages[i].address==address) {pages[i]=pages[--page_count];
-    break;
-    }return true;
+    if (page_action(ed::operation::page_remove, address))
+        return false;
+    for (u32 i = 0; i < page_count; ++i)
+        if (pages[i].address == address) {
+            pages[i] = pages[--page_count];
+            break;
+        }
+    return true;
 }
-static i64 protect(u64 address,u64 length,u64 protection) {
-    if((protection!=0 && protection!=1 && protection!=3 && protection!=5) || !valid_range(address,length))return -22;
-    length=(length+4095)&~u64{4095};
-    // Snapshot original page protections so publication can roll back on failure.
-    // Initial ELF pages are R/RX/RW; their precise state is supplied by the kernel.
-    for(u64 offset=0;offset<length;offset+=4096) {
-        i64 result=page_action(ed::operation::page_protect,address+offset,protection);
-        if(result)return result==static_cast<i64>(ed::result::address)?-12:-5;
-        if(auto* p=mapped(address+offset))p->protection=static_cast<u8>(protection);
+static i64 protect(u64 address, u64 length, u64 protection) {
+    if ((protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
+        !valid_range(address, length))
+        return -22;
+    length = (length + 4095) & ~u64{4095};
+    if (length / 4096 > process_max_pages)
+        return -12;
+    // Validate the whole tracked range before publishing any protection change.
+    for (u64 offset = 0; offset < length; offset += 4096) {
+        auto *p = mapped(address + offset);
+        if (!p)
+            return -12;
+        previous_protection[offset / 4096] = p->protection;
+    }
+    for (u64 offset = 0; offset < length; offset += 4096) {
+        i64 result = page_action(ed::operation::page_protect, address + offset, protection);
+        if (result) {
+            while (offset) {
+                offset -= 4096;
+                u8 old = previous_protection[offset / 4096];
+                if (page_action(ed::operation::page_protect, address + offset, old))
+                    return -4096;
+                mapped(address + offset)->protection = old;
+            }
+            return result == static_cast<i64>(ed::result::address) ? -12 : -5;
+        }
+        mapped(address + offset)->protection = static_cast<u8>(protection);
     }
     return 0;
 }
-static i64 map_memory(u64 hint,u64 length,u64 protection,u64 flags,u64 fd,u64 offset) {
-    if(!length || length>256ull*1024*1024 || (offset&4095) ||
-       (protection!=0 && protection!=1 && protection!=3 && protection!=5) ||
-       (flags & ~(u64{2}|0x10|0x20|0x800|0x1000)) || !(flags&2))return -22;
-    const bool anonymous=(flags&0x20)!=0,fixed=(flags&0x10)!=0;
-    if(!anonymous && (fd>=256 || !descriptors[fd].used))return -9;
-    length=(length+4095)&~u64{4095};
-    u64 address=fixed?hint:next_map;
-    if(!valid_range(address,length) || (!fixed && (address>=0x50000000 || length>0x50000000-address)))return -12;
-    if(page_count>process_max_pages || length/4096>process_max_pages-page_count)return -12;
-    for(u64 delta=0;delta<length;delta+=4096) {
-        auto* old=mapped(address+delta);
-        if(old && !fixed)return -95;
+static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u64 offset) {
+    if (!length || length > 256ull * 1024 * 1024 || (offset & 4095) ||
+        (protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
+        (flags & ~(u64{2} | 0x10 | 0x20 | 0x800 | 0x1000)) || !(flags & 2))
+        return -22;
+    const bool anonymous = (flags & 0x20) != 0, fixed = (flags & 0x10) != 0;
+    if (!anonymous && (fd >= 256 || !descriptors[fd].used))
+        return -9;
+    length = (length + 4095) & ~u64{4095};
+    u64 address = fixed ? hint : next_map;
+    if (!valid_range(address, length) || (!fixed && (address >= 0x50000000 || length > 0x50000000 - address)))
+        return -12;
+    u64 additional = 0;
+    for (u64 delta = 0; delta < length; delta += 4096) {
+        auto *old = mapped(address + delta);
+        if (old && !fixed)
+            return -95;
+        if (!old)
+            ++additional;
     }
-    u64 made=0;
-    for(;made<length;made+=4096) {
-        const u64 at=address+made;
-        auto* old=mapped(at);
-        if(old && !anonymous && !old->anonymous && old->identity==descriptors[fd].identity && old->offset==offset+made) {
-            if(page_action(ed::operation::page_protect,at,protection))break;
-            old->protection=static_cast<u8>(protection);
-            continue;
-        }
-        memset(buffer,0,sizeof(buffer));
-        u32 bytes=0;
-        if(!anonymous) {
-            const auto& d=descriptors[fd];
-            u64 position=offset+made;
-            if(position<d.size) {bytes=static_cast<u32>(d.size-position>4096?4096:d.size-position);
-                if(!read_exact(files,d.handle,position,buffer,bytes))break;
-                }
+    if (additional > process_max_pages - page_count)
+        return -12;
+    if (offset > ~u64{0} - length)
+        return -22;
+    u64 made = 0;
+    for (; made < length; made += 4096) {
+        const u64 at = address + made;
+        auto *old = mapped(at);
+        memset(buffer, 0, sizeof(buffer));
+        u32 bytes = 0;
+        if (!anonymous) {
+            const auto &d = descriptors[fd];
+            u64 position = offset + made;
+            if (position < d.size) {
+                bytes = static_cast<u32>(d.size - position > 4096 ? 4096 : d.size - position);
+                if (!read_exact(files, d.handle, position, buffer, bytes))
+                    break;
+            }
         }
         // Read replacement bytes before changing an existing page.
-        if(old && !remove_page(at))break;
-        u64 actual=protection?protection:1;
-        if(page_action(ed::operation::page_map,at,actual,bytes?buffer:nullptr,bytes))break;
-        pages[page_count++]={at,anonymous?0:descriptors[fd].identity,static_cast<u32>(offset+made),static_cast<u8>(actual),anonymous};
-        // A wholly beyond-EOF file page cannot be accessed until replaced.
-        if(!protection || (!anonymous && !bytes)) {
-            if(page_action(ed::operation::page_protect,at,0)) {remove_page(at);
+        if (old && !remove_page(at))
             break;
+        u64 actual = protection ? protection : 1;
+        if (page_action(ed::operation::page_map, at, actual, bytes ? buffer : nullptr, bytes))
+            break;
+        pages[page_count++] = {at, anonymous ? 0 : descriptors[fd].identity, offset + made,
+                               static_cast<u8>(actual), anonymous};
+        // A wholly beyond-EOF file page cannot be accessed until replaced.
+        if (!protection || (!anonymous && !bytes)) {
+            if (page_action(ed::operation::page_protect, at, 0)) {
+                remove_page(at);
+                break;
             }
-            mapped(at)->protection=0;
+            mapped(at)->protection = 0;
         }
     }
-    if(made!=length) {
+    if (made != length) {
         // A failed fixed replacement terminates this slice's instance rather
         // than returning a partially replaced mapping as a successful mmap.
-        if(fixed)return -4096;
-        while(made){made-=4096;
-        if(!remove_page(address+made))return -4096;
-        }return -12;
+        if (fixed)
+            return -4096;
+        while (made) {
+            made -= 4096;
+            if (!remove_page(address + made))
+                return -4096;
+        }
+        return -12;
     }
-    if(!fixed)next_map=address+length+4096;
+    if (!fixed)
+        next_map = address + length + 4096;
     return static_cast<i64>(address);
 }
 static i64 dispatch() {
-    const auto* a=event.arguments;
-    switch(event.number) {
-    case 0:return read_file(a[0],a[1],a[2],0,false);
+    const auto *a = event.arguments;
+    switch (event.number) {
+    case 0:
+        return read_file(a[0], a[1], a[2], 0, false);
     case 1: {
-        if(a[0]>2 || !console_open[a[0]] || !a[0])return -9;
-        u64 n=a[2]>4096?4096:a[2];
-        if(!n)return 0;
-        if(copy(a[1],buffer,n,false)!=static_cast<i64>(n))return -14;
-        return sdk::write(2,buffer,n);
+        if (a[0] > 2 || !console_open[a[0]] || !a[0])
+            return -9;
+        u64 n = a[2] > 4096 ? 4096 : a[2];
+        if (!n)
+            return 0;
+        if (copy(a[1], buffer, n, false) != static_cast<i64>(n))
+            return -14;
+        return sdk::write(static_cast<u32>(a[0]), buffer, n);
     }
     case 3:
-        if(a[0]<3 && console_open[a[0]]) {console_open[a[0]]=false;
-        return 0;
+        if (a[0] < 3 && console_open[a[0]]) {
+            console_open[a[0]] = false;
+            return 0;
         }
-        if(a[0]>=256 || !descriptors[a[0]].used)return -9;
-        {auto& d=descriptors[a[0]];
-        i64 r=files.close(d.handle);
-        d={};
-        return r?file_error(r):0;
+        if (a[0] >= 256 || !descriptors[a[0]].used)
+            return -9;
+        {
+            auto &d = descriptors[a[0]];
+            i64 r = files.close(d.handle);
+            d = {};
+            return r ? file_error(r) : 0;
         }
-    case 5:return stat_file(a[0],a[1]);
+    case 5:
+        return stat_file(a[0], a[1]);
     case 8: {
-        if(a[0]>=256 || !descriptors[a[0]].used)return -9;
-        auto& d=descriptors[a[0]];
-        i64 base=a[2]==0?0:a[2]==1?static_cast<i64>(d.offset):a[2]==2?d.size:-1;
-        i64 delta=static_cast<i64>(a[1]);
-        if(base<0 || (delta<0 && delta < -base) || (delta>=0 && static_cast<u64>(delta)>0xffffffffull-base))return -22;
-        d.offset=static_cast<u64>(base+delta);
+        if (a[0] >= 256 || !descriptors[a[0]].used)
+            return -9;
+        auto &d = descriptors[a[0]];
+        i64 base = a[2] == 0 ? 0 : a[2] == 1 ? static_cast<i64>(d.offset) : a[2] == 2 ? d.size : -1;
+        i64 delta = static_cast<i64>(a[1]);
+        if (base < 0 || (delta < 0 && delta < -base) ||
+            (delta >= 0 && static_cast<u64>(delta) > 0xffffffffull - base))
+            return -22;
+        d.offset = static_cast<u64>(base + delta);
         return static_cast<i64>(d.offset);
     }
-    case 9:return map_memory(a[0],a[1],a[2],a[3],a[4],a[5]);
-    case 10:return protect(a[0],a[1],a[2]);
+    case 9:
+        return map_memory(a[0], a[1], a[2], a[3], a[4], a[5]);
+    case 10:
+        return protect(a[0], a[1], a[2]);
     case 11:
-        if(!valid_range(a[0],a[1]))return -22;
-        for(u64 d=0;d<((a[1]+4095)&~u64{4095});d+=4096)if(mapped(a[0]+d) && !remove_page(a[0]+d))return -4096;
+        if (!valid_range(a[0], a[1]))
+            return -22;
+        for (u64 d = 0; d < ((a[1] + 4095) & ~u64{4095}); d += 4096)
+            if (mapped(a[0] + d) && !remove_page(a[0] + d))
+                return -4096;
         return 0;
     case 12: {
-        if(!a[0])return heap_end;
-        if(a[0]<0x44000000 || a[0]>=0x47000000)return heap_end;
-        u64 end=(a[0]+4095)&~u64{4095},old=(heap_end+4095)&~u64{4095},cursor=old;
-        for(;cursor<end;cursor+=4096)if(page_action(ed::operation::page_map,cursor,3))break;
-        if(cursor<end) {while(cursor>old){cursor-=4096;
-        if(page_action(ed::operation::page_remove,cursor))return -4096;
-        }return heap_end;
+        if (!a[0])
+            return heap_end;
+        if (a[0] < 0x44000000 || a[0] >= 0x47000000)
+            return heap_end;
+        u64 end = (a[0] + 4095) & ~u64{4095}, old = (heap_end + 4095) & ~u64{4095}, cursor = old;
+        for (; cursor < end; cursor += 4096) {
+            if (page_count == process_max_pages || mapped(cursor) ||
+                page_action(ed::operation::page_map, cursor, 3))
+                break;
+            pages[page_count++] = {cursor, 0, 0, 3, true};
         }
-        for(cursor=end;cursor<old;cursor+=4096)if(page_action(ed::operation::page_remove,cursor))return -4096;
-        heap_end=a[0];
+        if (cursor < end) {
+            while (cursor > old) {
+                cursor -= 4096;
+                if (!remove_page(cursor))
+                    return -4096;
+            }
+            return heap_end;
+        }
+        for (cursor = end; cursor < old; cursor += 4096)
+            if (!remove_page(cursor))
+                return -4096;
+        heap_end = a[0];
         return heap_end;
     }
-    case 16:return -25;
-    case 17:return read_file(a[0],a[1],a[2],a[3],true);
+    case 16:
+        return -25;
+    case 17:
+        return read_file(a[0], a[1], a[2], a[3], true);
     case 20: {
-        if(a[0]<1 || a[0]>2 || !console_open[a[0]])return -9;
-        if(a[2]>16)return -22;
-        struct vector {u64 address,length;
+        if (a[0] < 1 || a[0] > 2 || !console_open[a[0]])
+            return -9;
+        if (a[2] > 16)
+            return -22;
+        struct vector {
+            u64 address, length;
         };
-         vector vectors[16]{};
-        if(a[2] && copy(a[1],vectors,a[2]*16,false)!=static_cast<i64>(a[2]*16))return -14;
-        i64 written=0;
-        for(u32 i=0;i<a[2];++i) {
-            u64 n=vectors[i].length>4096?4096:vectors[i].length;
-            if(!n)continue;
-            if(copy(vectors[i].address,buffer,n,false)!=static_cast<i64>(n))return written?written:-14;
-            i64 result=sdk::write(2,buffer,n);
-            if(result<0)return written?written:-5;
-            written+=result;
-            if(static_cast<u64>(result)!=vectors[i].length)break;
+        vector vectors[16]{};
+        if (a[2] && copy(a[1], vectors, a[2] * 16, false) != static_cast<i64>(a[2] * 16))
+            return -14;
+        i64 written = 0;
+        for (u32 i = 0; i < a[2]; ++i) {
+            u64 n = vectors[i].length > 4096 ? 4096 : vectors[i].length;
+            if (!n)
+                continue;
+            if (copy(vectors[i].address, buffer, n, false) != static_cast<i64>(n))
+                return written ? written : -14;
+            i64 result = sdk::write(static_cast<u32>(a[0]), buffer, n);
+            if (result < 0)
+                return written ? written : -5;
+            written += result;
+            if (static_cast<u64>(result) != vectors[i].length)
+                break;
         }
         return written;
     }
     case 63: {
         char fields[6][65]{};
-        memcpy(fields[0],"Linux",6);
-        memcpy(fields[1],"mwh",4);
-        memcpy(fields[2],"3.2.0-mwh",10);
-        memcpy(fields[3],"MWH compatibility profile",26);
-        memcpy(fields[4],"x86_64",7);
-        memcpy(fields[5],"local",6);
-        return copy(a[0],fields,sizeof(fields),true)==sizeof(fields)?0:-14;
+        memcpy(fields[0], "Linux", 6);
+        memcpy(fields[1], "mwh", 4);
+        memcpy(fields[2], "3.2.0-mwh", 10);
+        memcpy(fields[3], "MWH compatibility profile", 26);
+        memcpy(fields[4], "x86_64", 7);
+        memcpy(fields[5], "local", 6);
+        return copy(a[0], fields, sizeof(fields), true) == sizeof(fields) ? 0 : -14;
     }
-    case 21: {char name[256],native[256];
-    if(!string(a[0],name,sizeof(name)))return -14;
-        if(!root_name(name,native,sizeof(native)))return -13;
-        u32 size=0,version=0;
-        i64 r=files.stat(native,size,version);
-        return r?file_error(r):(a[1]&2)?-30:0;
-        }
-    case 39:return identity.target;
+    case 21: {
+        char name[256], native[256];
+        if (!string(a[0], name, sizeof(name)))
+            return -14;
+        if (!root_name(name, native, sizeof(native)))
+            return -13;
+        u32 size = 0, version = 0;
+        i64 r = files.stat(native, size, version);
+        return r ? file_error(r) : (a[1] & 2) ? -30 : 0;
+    }
+    case 39:
+        return identity.target;
     case 158:
-        if(a[0]!=0x1002)return -22;
-        return page_action(ed::operation::thread_pointer,a[1])?-14:0;
-    case 186:return event.target_tid;
-    case 218:clear_tid=a[0];
-    return event.target_tid;
+        if (a[0] != 0x1002)
+            return -22;
+        return page_action(ed::operation::thread_pointer, a[1]) ? -14 : 0;
+    case 186:
+        return event.target_tid;
+    case 218:
+        clear_tid = a[0];
+        return event.target_tid;
     case 257:
-        if(static_cast<i32>(a[0])!=-100)return -95;
-        return open_file(a[1],a[2]);
-    case 262: {char path[256];
-    if(!string(a[1],path,sizeof(path)))return -14;
-        if(!path[0] && a[3]==0x1000)return stat_file(a[0],a[2]);
+        if (static_cast<i32>(a[0]) != -100)
+            return -95;
+        return open_file(a[1], a[2]);
+    case 262: {
+        char path[256];
+        if (!string(a[1], path, sizeof(path)))
+            return -14;
+        if (!path[0] && a[3] == 0x1000)
+            return stat_file(a[0], a[2]);
         return -95;
-        }
+    }
     case 302: {
-        if(a[0] && a[0]!=identity.target)return -3;
-        if(a[2])return -1;
+        if (a[0] && a[0] != identity.target)
+            return -3;
+        if (a[2])
+            return -1;
         u64 limit[2]{};
-        if(a[1]==3)limit[0]=limit[1]=process_stack_pages*4096;
-        else if(a[1]==7)limit[0]=limit[1]=256;
-        else if(a[1]==9)limit[0]=limit[1]=process_max_pages*4096ull;
-        else return -22;
-        return !a[3] || copy(a[3],limit,sizeof(limit),true)==sizeof(limit)?0:-14;
+        if (a[1] == 3)
+            limit[0] = limit[1] = process_stack_pages * 4096;
+        else if (a[1] == 7)
+            limit[0] = limit[1] = 256;
+        else if (a[1] == 9)
+            limit[0] = limit[1] = process_max_pages * 4096ull;
+        else
+            return -22;
+        return !a[3] || copy(a[3], limit, sizeof(limit), true) == sizeof(limit) ? 0 : -14;
     }
     case 318: {
-        if(a[2]&~u64{3})return -22;
-        u64 n=a[1]>256?256:a[1];
-        if(!n)return 0;
-        if(sdk::syscall(sys_random_bytes,reinterpret_cast<u64>(buffer),n))return -5;
-        return copy(a[0],buffer,n,true)==static_cast<i64>(n)?static_cast<i64>(n):-14;
+        if (a[2] & ~u64{3})
+            return -22;
+        u64 n = a[1] > 256 ? 256 : a[1];
+        if (!n)
+            return 0;
+        if (sdk::syscall(sys_random_bytes, reinterpret_cast<u64>(buffer), n))
+            return -5;
+        return copy(a[0], buffer, n, true) == static_cast<i64>(n) ? static_cast<i64>(n) : -14;
     }
-    default:diagnostic("MWH_UNSUPPORTED syscall=",event.number);
-    return -38;
+    default:
+        diagnostic("MWH_UNSUPPORTED syscall=", event.number);
+        return -38;
     }
 }
 int broker_main() {
-    if(!files.init())return 125;
-    u64 deadline=static_cast<u64>(sdk::syscall(sys_clock_monotonic))+5000000000ull;
-    while(sdk::read(0,&identity,sizeof(identity))!=sizeof(identity)) {
-        if(static_cast<u64>(sdk::syscall(sys_clock_monotonic))>=deadline)return 125;
+    if (!files.init())
+        return 125;
+    u64 deadline = static_cast<u64>(sdk::syscall(sys_clock_monotonic)) + 5000000000ull;
+    while (sdk::read(0, &identity, sizeof(identity)) != sizeof(identity)) {
+        if (static_cast<u64>(sdk::syscall(sys_clock_monotonic)) >= deadline)
+            return 125;
         sdk::syscall(3);
+    }
+    if (ed::invoke(ed::make_request(ed::operation::confirm, identity.binding)))
+        return 125;
+    if (identity.area_count > 32)
+        return 125;
+    for (u32 i = 0; i < identity.area_count; ++i) {
+        const auto &area = identity.areas[i];
+        if (area.end <= area.begin || !valid_range(area.begin, area.end - area.begin))
+            return 125;
+        for (u64 address = area.begin; address < area.end; address += 4096) {
+            if (page_count == process_max_pages || mapped(address))
+                return 125;
+            pages[page_count++] = {address, 0, 0, static_cast<u8>(area.protection), false};
         }
-    if(ed::invoke(ed::make_request(ed::operation::confirm,identity.binding)))return 125;
-    if(sdk::write(1,&identity.binding,8)!=8)return 125;
-    int status=0;
-    for(;;) {
-        i64 got=ed::invoke(ed::make_request(ed::operation::receive,identity.binding),&event);
-        if(got==static_cast<i64>(ed::result::again)){sdk::syscall(3);
-        continue;
+    }
+    if (sdk::syscall(sys_pipe_write, identity.ack_token, reinterpret_cast<u64>(&identity.binding), 8) != 8)
+        return 125;
+    int status = 0;
+    for (;;) {
+        i64 got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
+        if (got == static_cast<i64>(ed::result::again)) {
+            sdk::syscall(3);
+            continue;
         }
-        if(got==static_cast<i64>(ed::result::stale))break;
-        if(got){status=125;
-        break;
-        }
-        diagnostic("MWH_SYSCALL ",event.number);
-        auto complete=ed::make_request(ed::operation::complete,identity.binding,event.token);
-        if(event.number==60 || event.number==231) {
-            if(clear_tid) {u32 zero=0;
-            (void)copy(clear_tid,&zero,4,true);
-            }
-            complete.flags=ed::complete_exit;
-            complete.value=static_cast<u64>(static_cast<i64>(static_cast<i32>(event.arguments[0])));
-            if(ed::invoke(complete))status=125;
+        if (got == static_cast<i64>(ed::result::stale))
+            break;
+        if (got) {
+            status = 125;
             break;
         }
-        i64 result=dispatch();
-        if(result==-4096){status=125;
-        break;
+        diagnostic("MWH_SYSCALL ", event.number);
+        auto complete = ed::make_request(ed::operation::complete, identity.binding, event.token);
+        if (event.number == 60 || event.number == 231) {
+            if (clear_tid) {
+                u32 zero = 0;
+                (void)copy(clear_tid, &zero, 4, true);
+            }
+            complete.flags = ed::complete_exit;
+            complete.value = static_cast<u64>(static_cast<i64>(static_cast<i32>(event.arguments[0])));
+            if (ed::invoke(complete))
+                status = 125;
+            break;
         }
-        diagnostic("MWH_RESULT ",result);
-        complete.value=static_cast<u64>(result);
-        if(ed::invoke(complete)){status=125;
-        break;
+        i64 result = dispatch();
+        if (result == -4096) {
+            status = 125;
+            break;
+        }
+        diagnostic("MWH_RESULT ", result);
+        complete.value = static_cast<u64>(result);
+        if (ed::invoke(complete)) {
+            status = 125;
+            break;
         }
     }
-    for(auto& d:descriptors)if(d.used){if(files.close(d.handle))status=125;
-    d={};
-    }
-    if(status)ed::invoke(ed::make_request(ed::operation::revoke,identity.binding));
+    for (auto &d : descriptors)
+        if (d.used) {
+            if (files.close(d.handle))
+                status = 125;
+            d = {};
+        }
+    if (status)
+        ed::invoke(ed::make_request(ed::operation::revoke, identity.binding));
     return status;
 }
-}
+} // namespace xos::mwh

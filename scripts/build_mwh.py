@@ -25,7 +25,7 @@ def build(system, out, bind=True):
     headers = subprocess.check_output([cc, '-print-file-name=include'], text=True, env=env).strip()
     libgcc = subprocess.check_output([cc, '-print-libgcc-file-name'], text=True, env=env).strip()
     objects = []
-    for name in ['linux_elf', 'launcher', 'broker']:
+    for name in ['linux_elf', 'root_path', 'launcher', 'broker']:
         obj = out / (name + '.o')
         subprocess.run([cc, *COMMON_FLAGS, *X86_FLAGS, '-fno-builtin', '-nostdinc',
                         '-isystem', str(sdk / 'include'), '-isystem', headers, '-c',

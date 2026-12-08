@@ -180,9 +180,11 @@ static i64 protect(u64 address, u64 length, u64 protection) {
     return 0;
 }
 static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u64 offset) {
+    // Linux MAP_STACK is a mapping hint with no additional x86-64 semantics.
+    // glibc supplies it for its explicitly allocated pthread stack mappings.
     if (!length || length > 256ull * 1024 * 1024 || (offset & 4095) ||
         (protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
-        (flags & ~(u64{2} | 0x10 | 0x20 | 0x800 | 0x1000)) || !(flags & 2))
+        (flags & ~(u64{2} | 0x10 | 0x20 | 0x800 | 0x1000 | 0x20000)) || !(flags & 2))
         return -22;
     const bool anonymous = (flags & 0x20) != 0, fixed = (flags & 0x10) != 0;
     if (!anonymous && (fd >= 256 || !descriptors[fd].used))
@@ -476,6 +478,8 @@ int broker_main() {
             diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);
             diagnostic("MWH_FUTEX_VALUE ", event.arguments[2]);
         }
+        if (event.number == 9)
+            diagnostic("MWH_MMAP_FLAGS ", event.arguments[3]);
         auto complete = ed::make_request(ed::operation::complete, identity.binding, event.token);
         const auto handled = linux_thread_call(identity.binding, event, copy);
         if (handled.action == thread_action::fatal) {

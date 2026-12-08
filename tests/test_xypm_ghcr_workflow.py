@@ -16,7 +16,7 @@ class workflow_tests(unittest.TestCase):
     def setUp(self):
         self.document = yaml.safe_load((root / '.github/workflows/xypm_ghcr_release.yml').read_text())
 
-    def test_current_five_role_workflow(self):
+    def test_current_owner_authorized_five_role_workflow(self):
         check_workflow(self.document)
 
     def reject(self, modify):
@@ -33,6 +33,22 @@ class workflow_tests(unittest.TestCase):
         for name in ('candidate', 'qualify', 'smoke'):
             with self.subTest(name=name):
                 self.reject(lambda d: d['jobs'][name]['permissions'].update({'packages': 'write'}))
+
+    def test_tag_push_and_non_owner_dispatch_cannot_authorize_publication(self):
+        self.reject(lambda d: d.update(on={'push': {'tags': ['xypm-release-r*']}}))
+        self.reject(lambda d: d['jobs']['authorize'].pop('if'))
+        self.reject(lambda d: d['jobs']['authorize'].update({'if': '${{ github.actor == github.repository_owner }}'}))
+        self.reject(lambda d: d['jobs']['candidate'].update(needs=[]))
+        self.reject(lambda d: d['jobs']['stage'].update({'if': '${{ success() }}'}))
+
+    def test_authorization_must_bind_trusted_workflow_and_tag(self):
+        self.reject(lambda d: d['jobs']['authorize']['steps'][0]['with'].update({'ref': 'refs/tags/untrusted'}))
+        self.reject(lambda d: d['jobs']['authorize']['steps'][2]['env'].update(
+            XYPM_RELEASE_TAG='xypm-release-r7'))
+        self.reject(lambda d: d['jobs']['candidate']['env'].update(
+            XYPM_RELEASE_SOURCE_COMMIT='unvalidated'))
+        self.reject(lambda d: d['jobs']['stage']['steps'][0]['with'].update(
+            {'ref': '${{ needs.authorize.outputs.source_commit }}'}))
 
     def test_write_runner_cannot_execute_extra_programs(self):
         for name in ('stage', 'promote'):
@@ -64,7 +80,7 @@ class workflow_tests(unittest.TestCase):
         self.reject(lambda d: d['jobs']['candidate']['steps'][2].update(env={'GH_TOKEN': 'secret'}))
         self.reject(lambda d: d['jobs']['candidate']['steps'][2].update(run='echo ${{ github.ref }}'))
 
-    def test_tag_trigger_and_original_prebuilt_stable_image_are_preserved(self):
+    def test_dispatch_trigger_and_original_prebuilt_stable_image_are_preserved(self):
         self.reject(lambda d: d.update(on={'workflow_dispatch': {}}))
         self.reject(lambda d: d['jobs']['smoke']['steps'].insert(4, {'run': 'python3 scripts/build.py'}))
         self.reject(lambda d: d['jobs']['qualify']['steps'][5].update(run='echo skipped full lifecycle'))

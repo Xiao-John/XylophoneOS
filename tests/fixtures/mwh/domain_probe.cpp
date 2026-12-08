@@ -58,7 +58,10 @@ static int word_broker(u64 binding,const char* mode) {
     };
     auto wake=[&](u64 token,u64 count) {
         auto request=ed::make_request(ed::operation::context_wake,binding,token);
-        request.address=0x50030000;request.length=count;return ed::invoke(request);
+        request.address=0x50030000;request.length=count;
+        const auto result=ed::invoke(request);
+        if(result<0)check_value(result,0,"word wake rejected");
+        return result;
     };
     auto park=[&](u64 token,u64 address,u64 until,i64 timeout_value) {
         ed::wait_seed seed{1,sizeof(seed),0,address,until,7,0,0,timeout_value,-14};

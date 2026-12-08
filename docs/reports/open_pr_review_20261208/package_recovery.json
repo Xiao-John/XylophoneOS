@@ -1,0 +1,30 @@
+{
+  "baseline": [
+    129413,
+    2,
+    0
+  ],
+  "checks": [
+    "rollback",
+    "partial_rollback",
+    "committed",
+    "commit_moved",
+    "commit_orphan",
+    "unpublished",
+    "unpublished_bad",
+    "corrupt_journal",
+    "corrupt_commit",
+    "changed_target",
+    "corrupt_backup"
+  ],
+  "image_sha256": "6a59c3c80c16e35462152d0e2b807987eed704717a47bda2a652c03162435705",
+  "not_run": [
+    "actual_xypm_transaction_producer",
+    "power_loss",
+    "sector_tearing"
+  ],
+  "status": "passed",
+  "system_build_id": "97773f87b33c14a1",
+  "test_sha256": "9cce36457b5ef554fd0d9203cdf03f3dd201d57408abea50544c69f2db11d13c",
+  "evidence_form": "derived summary; raw local report retains original command and execution identity"
+}

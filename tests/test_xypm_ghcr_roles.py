@@ -26,7 +26,7 @@ from xypm_format import canonical, pack_package, sha_file
 
 class role_fixture(unittest.TestCase):
     token = 'inert-role-test-token'
-    actor = 'release-actor'
+    actor = 'owner'
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix='xos_xypm_roles_')
@@ -34,6 +34,7 @@ class role_fixture(unittest.TestCase):
         self.root = Path(temporary.name)
         environment = patch.dict(os.environ, {
             'GH_TOKEN': self.token, 'GITHUB_ACTOR': self.actor,
+            'GITHUB_TRIGGERING_ACTOR': self.actor,
         }, clear=True)
         environment.start()
         self.addCleanup(environment.stop)
@@ -187,10 +188,12 @@ class stage_gate_tests(role_fixture):
         os.environ.update({
             'GITHUB_REPOSITORY': 'owner/project', 'GITHUB_REPOSITORY_ID': '12',
             'GITHUB_RUN_ID': '34', 'GITHUB_RUN_ATTEMPT': '2',
-            'GITHUB_SHA': 'a' * 40, 'GITHUB_WORKFLOW_SHA': 'b' * 40,
-            'GITHUB_REF_NAME': 'xypm-release-r3', 'GITHUB_REF': 'refs/tags/xypm-release-r3',
-            'GITHUB_EVENT_NAME': 'push',
-            'GITHUB_WORKFLOW_REF': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/tags/xypm-release-r3',
+            'GITHUB_SHA': 'a' * 40, 'GITHUB_WORKFLOW_SHA': 'a' * 40,
+            'GITHUB_REF_NAME': 'main', 'GITHUB_REF': 'refs/heads/main',
+            'GITHUB_EVENT_NAME': 'repository_dispatch', 'GITHUB_REPOSITORY_OWNER': 'owner',
+            'XYPM_RELEASE_SOURCE_COMMIT': 'a' * 40, 'XYPM_RELEASE_TAG': 'xypm-release-r3',
+            'XYPM_DEFAULT_BRANCH': 'main',
+            'GITHUB_WORKFLOW_REF': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/heads/main',
             'EXPECTED_CANDIDATE_MANIFEST_SHA256': '1' * 64,
         })
         self.binding = handoff.context()
@@ -279,8 +282,7 @@ class stage_gate_tests(role_fixture):
                                           'manifest_sha256': 'd' * 64,
                                           'xpk_sha256': sha_file(args.bundle / (port + '.xpk'))}
                                     for port in release.PORTS}}
-            stable = {**catalog, 'packages': {port: {'repository': 'owner/xypm-' + port,
-                                                    'channel': release.CHANNEL} for port in release.PORTS}}
+            stable = catalog
             values = {'catalog.json': catalog, 'stable.json': stable,
                       'versions.json': {port: '1.0-r3-glibc-four-ports-v1' for port in release.PORTS},
                       'network.json': {'revision': 2, 'pci_instance': 41, 'resolver': '10.0.2.2',

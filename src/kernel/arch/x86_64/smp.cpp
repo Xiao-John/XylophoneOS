@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "smp.hpp"
 #include "cpu_time.hpp"
+#include "interrupt_entry.hpp"
+#include "../../core/io_permission_mailbox.hpp"
 #include "../../core/tlb_mailbox.hpp"
 #include <xos/format.hpp>
 #include <xos/memory.hpp>
@@ -22,6 +24,8 @@ u32 gate_owner = no_owner;
 u64 lapic_physical;
 bool lapic_ready, runtime_ready, released;
 constinit tlb::mailboxes<cpu_capacity> shootdowns;
+constinit io_permissions::mailboxes<cpu_capacity> io_revocations;
+u64 next_io_revocation_generation = 2;
 extern "C" const u8 ap_trampoline_begin[], ap_trampoline_end[];
 extern "C" [[noreturn]] void application_processor_entry(u32 index);
 
@@ -214,11 +218,11 @@ void kernel_gate_enter() {
         u32 expected = no_owner;
         if (__atomic_compare_exchange_n(&gate_owner, &expected, cpu, false,
                                          __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) break;
-        poll_tlb_shootdown();
+        poll_remote_enforcement();
         pause();
     }
     cpus[cpu].gate_held = true;
-    poll_tlb_shootdown();
+    poll_remote_enforcement();
 }
 void kernel_gate_leave() {
     if (!__atomic_load_n(&runtime_ready, __ATOMIC_ACQUIRE)) return;
@@ -240,6 +244,48 @@ void poll_tlb_shootdown() {
         return true;
     });
 }
+void poll_io_permission_revocation() {
+    (void)io_revocations.consume(current_cpu_id(), [](io_permissions::snapshot permissions) {
+        if (!set_user_io_permissions(permissions.first, permissions.length,
+                                     permissions.pc_speaker)) halt();
+        return true;
+    });
+}
+void poll_remote_enforcement() {
+    poll_tlb_shootdown();
+    poll_io_permission_revocation();
+}
+void synchronize_user_io_permissions(u32 targets, u32 first, u32 length, bool pc_speaker) {
+    if (!targets) return;
+    const u32 mask = online_cpu_mask();
+    if ((targets & ~mask) || (online_cpu_count() > 1 && !kernel_gate_held()) ||
+        next_io_revocation_generation > ~u64{0} - 2) halt();
+    const u32 local = current_cpu_id();
+    const u64 generation = next_io_revocation_generation;
+    next_io_revocation_generation += 2;
+    const io_permissions::snapshot permissions{first, length, pc_speaker};
+    for (u32 cpu = 0; cpu < cpu_capacity; ++cpu) {
+        if (cpu != local && (targets & (1u << cpu)) &&
+            !io_revocations.publish(cpu, generation, permissions)) halt();
+    }
+    if ((targets & (1u << local)) && !set_user_io_permissions(first, length, pc_speaker)) halt();
+    for (u32 cpu = 0; cpu < cpu_capacity; ++cpu) {
+        if (cpu == local || !(targets & (1u << cpu))) continue;
+        while (!send_ipi(cpu, shootdown_vector)) pause();
+    }
+    for (;;) {
+        bool complete = true;
+        for (u32 cpu = 0; cpu < cpu_capacity; ++cpu) {
+            if (cpu != local && (targets & (1u << cpu)) &&
+                !io_revocations.complete(cpu, generation)) complete = false;
+        }
+        if (complete) return;
+        // A target blocked on the kernel gate consumes this mailbox while
+        // spinning, so acknowledgement does not depend on taking that gate.
+        poll_remote_enforcement();
+        pause();
+    }
+}
 bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns) {
     if (!targets) return true;
     const u32 mask = online_cpu_mask();
@@ -259,7 +305,7 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns) {
     }
     for (u32 i = 0; i < cpu_capacity; ++i) {
         if (!sequences[i]) continue;
-        if (i == local) poll_tlb_shootdown();
+        if (i == local) poll_remote_enforcement();
         else if (!send_ipi(i, shootdown_vector)) return false;
     }
     const u64 start = execution_counter();

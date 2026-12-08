@@ -22,11 +22,48 @@ namespace {
 struct transport_session {
     ipc_channel channel{};
     connection_id connection;
+    u64 peer = 0;
     u64 sequence = 0;
     u64 expires = 0;
+    u64 preauthentication_expires = 0;
     u64 reply_expires = 0;
     bool catalog_publisher = false;
 };
+
+constexpr u32 established_client_reserve = 4;
+constexpr u32 preauthentication_client_limit = client_limit - established_client_reserve;
+constexpr u32 preauthentication_peer_limit = 3;
+static_assert(preauthentication_client_limit > preauthentication_peer_limit);
+
+bool session_live(const transport_session& session, u64 now) {
+    return now < session.expires &&
+        (session.preauthentication_expires == 0 || now < session.preauthentication_expires);
+}
+
+transport_session* select_client_slot(transport_session (&clients)[client_limit], u64 peer) {
+    if (peer == 0) { return nullptr; }
+    transport_session* free = nullptr;
+    transport_session* oldest_idle = nullptr;
+    u32 peer_pending = 0;
+    u32 pending = 0;
+    for (auto& client : clients) {
+        if (client.channel.send == 0) {
+            if (free == nullptr) { free = &client; }
+            continue;
+        }
+        if (client.preauthentication_expires == 0) { continue; }
+        ++pending;
+        if (client.peer == peer) { ++peer_pending; }
+        if (client.reply_expires == 0 &&
+            (oldest_idle == nullptr ||
+             client.preauthentication_expires < oldest_idle->preauthentication_expires)) {
+            oldest_idle = &client;
+        }
+    }
+    if (peer_pending >= preauthentication_peer_limit) { return nullptr; }
+    if (pending >= preauthentication_client_limit || free == nullptr) { return oldest_idle; }
+    return free;
+}
 
 void disconnect(service_core& core, transport_session& session) {
     core.detach(session.connection);
@@ -34,13 +71,18 @@ void disconnect(service_core& core, transport_session& session) {
     session = {};
 }
 
-bool attach(service_core& core, transport_session& session, ipc_channel channel, admission_role role, u64 now) {
+bool attach(service_core& core, transport_session& session, ipc_channel channel, admission_role role,
+            u64 peer, u64 now) {
     connection_id connection;
-    if (core.attach(role, now, connection) != status::ok) {
+    if (peer == 0 || authenticated_peer(channel) != peer ||
+        core.attach(role, now, connection) != status::ok) {
         close_ipc(channel);
         return false;
     }
-    session = {channel, connection, 0, now + connection_lifetime_ns, 0};
+    const u64 preauthentication_expires = role == admission_role::client
+        ? now + preauthentication_lifetime_ns : 0;
+    session = {channel, connection, peer, 0, now + connection_lifetime_ns,
+               preauthentication_expires, 0};
     return true;
 }
 
@@ -54,7 +96,7 @@ progress process_request(service_core& core, transport_session& session, u64& no
                          [[maybe_unused]] provisioning_store* provisioning = nullptr,
                          [[maybe_unused]] const entropy_api& entropy = {},
                          [[maybe_unused]] transport_session* clients = nullptr) {
-    if (now >= session.expires) {
+    if (!session_live(session, now)) {
         return progress::drop;
     }
     const auto send_ready = sdk::ipc_wait(session.channel.send, ipc_wait_mode::try_send);
@@ -90,7 +132,7 @@ progress process_request(service_core& core, transport_session& session, u64& no
         catalog::query_request operation{};
         __builtin_memcpy(&operation, incoming, sizeof(operation));
         wipe_bytes(incoming, sizeof(incoming));
-        if (!provisioning || !clock_ok || now >= session.expires ||
+        if (!provisioning || !clock_ok || !session_live(session, now) ||
             operation.magic != catalog::query_magic || operation.version != catalog::query_version ||
             !operation.sequence || operation.sequence != session.sequence + 1 ||
             operation.deadline <= now || operation.deadline - now > max_request_ns) {
@@ -136,12 +178,13 @@ progress process_request(service_core& core, transport_session& session, u64& no
                 if (target.channel.send == binding.send && target.channel.receive == binding.receive) {
                     if (target.catalog_publisher) { return status::conflict; }
                     target.catalog_publisher = true;
+                    target.preauthentication_expires = 0;
                     return status::ok;
                 }
             }
             return status::not_found;
         }};
-        const bool sent = provisioning && clock_ok && now < session.expires &&
+        const bool sent = provisioning && clock_ok && session_live(session, now) &&
             dispatch_provisioning(*provisioning, core, session.connection,
                 registrar ? provisioning_role::registrar : session.catalog_publisher ?
                     provisioning_role::catalog_publisher : provisioning_role::client,
@@ -196,9 +239,13 @@ progress process_request(service_core& core, transport_session& session, u64& no
 #endif
     // The kernel copies the single-slot packet. Never retry after dispatch,
     // since the mutation may already have executed.
-    const bool sent = received == sizeof(request) && clock_ok && now < session.expires &&
+    const bool sent = received == sizeof(request) && clock_ok && session_live(session, now) &&
         dispatch_request(core, session.connection, session.sequence, request, now, reply, extension) &&
         sdk::ipc_send(session.channel.send, &reply, sizeof(reply)) == 0;
+    const bool authenticated = sent && request.operation == wire_operation::authenticate &&
+        reply.result == wire_status::ok;
+    const bool logged_out = sent && request.operation == wire_operation::logout &&
+        reply.result == wire_status::ok;
     wipe_bytes(&request, sizeof(request));
     wipe_bytes(&reply, sizeof(reply));
     if (!clock_ok) {
@@ -212,6 +259,13 @@ progress process_request(service_core& core, transport_session& session, u64& no
         return progress::failure;
     }
     now = static_cast<u64>(enqueued_at);
+    if (authenticated) {
+        session.preauthentication_expires = 0;
+    } else if (logged_out && !session.catalog_publisher) {
+        const u64 remaining = now < session.expires ? session.expires - now : 0;
+        session.preauthentication_expires = remaining < preauthentication_lifetime_ns
+            ? session.expires : now + preauthentication_lifetime_ns;
+    }
     session.reply_expires = now + reply_budget_ns;
     return progress::keep;
 }
@@ -230,7 +284,8 @@ int serve_native(const store_api& store, const nonce& realm, const entropy_api& 
         close_ipc(control);
         return 11;
     }
-    if (!attach(core, registrar, control, admission_role::registrar, static_cast<u64>(initial))) {
+    if (!attach(core, registrar, control, admission_role::registrar, controller,
+                static_cast<u64>(initial))) {
         return 11;
     }
     if (sdk::ipc_name_publish(service_name) != 0) {
@@ -304,18 +359,14 @@ int serve_native(const store_api& store, const nonce& realm, const entropy_api& 
                     exit_code = 12;
                     break;
                 }
-                transport_session* free_session = nullptr;
-                for (auto& client : clients) {
-                    if (client.channel.send == 0) {
-                        free_session = &client;
-                        break;
-                    }
-                }
-                if (free_session == nullptr || authenticated_peer(incoming) == 0) {
+                const u64 peer = authenticated_peer(incoming);
+                auto* slot = select_client_slot(clients, peer);
+                if (slot == nullptr) {
                     close_ipc(incoming);
                     continue;
                 }
-                (void)attach(core, *free_session, incoming, admission_role::client, now);
+                if (slot->channel.send != 0) { disconnect(core, *slot); }
+                (void)attach(core, *slot, incoming, admission_role::client, peer, now);
             }
         }
         if (!sleep_tick(now)) {

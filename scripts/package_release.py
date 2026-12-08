@@ -8,12 +8,14 @@ import shutil
 import subprocess
 import sys
 import tarfile
+from release_inputs import copy_license_materials, copy_regular, load_components
 from sdk_receipt import verify_sdk, verify_runtime, tree_receipt, verify_copied_inputs
 from work_disk import host_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-VERSION = (ROOT/'VERSION').read_text().strip()
+from release_version import read_release_version
+VERSION = read_release_version(ROOT/'VERSION')
 PREFIX = 'xylophoneos_revival_' + VERSION
 
 
@@ -27,16 +29,10 @@ def sha(path):
 
 def copy_notices(destination):
     destination.mkdir(parents=True, exist_ok=True)
-    for name in ('LICENSE', 'NOTICE'):
-        shutil.copyfile(ROOT/name, destination/name)
-    shutil.copyfile(ROOT/'src/third_party/newlib/COPYING.NEWLIB', destination/'COPYING.NEWLIB')
-    shutil.copytree(ROOT/'licenses', destination/'licenses', dirs_exist_ok=True)
-    for component in json.loads((ROOT/'licenses/components.json').read_text())['components']:
+    copy_license_materials(ROOT, destination, 'COPYING.NEWLIB')
+    for component in load_components(ROOT)['components']:
         for notice in component.get('notices',[]):
-            source=ROOT/notice
-            target=destination/'third_party_notices'/notice
-            target.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(source,target)
+            copy_regular(ROOT, notice, destination, 'third_party_notices/' + notice)
 
 
 def archive(source, output):

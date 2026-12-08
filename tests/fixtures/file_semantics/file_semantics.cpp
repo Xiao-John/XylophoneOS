@@ -200,6 +200,16 @@ response mkdir_path(client_session& client, const char* name) {
     return call(client, in);
 }
 
+response set_read_only(client_session& client, const char* name, u32 handle = 0) {
+    request in = make_request(op::set_metadata);
+    if (handle != 0) { in.handle = handle; }
+    else { set_name(in, name); }
+    const metadata_request metadata{1, metadata_read_only, AM_RDO, 0, 0, 0, 0, 0};
+    in.length = sizeof(metadata);
+    std::memcpy(in.data, &metadata, sizeof(metadata));
+    return call(client, in);
+}
+
 std::string read_file(const char* path) {
     FIL file{};
     if (f_open(&file, path, FA_READ) != FR_OK) { return "<absent>"; }
@@ -712,6 +722,113 @@ int main(int argc, char** argv) {
     for (const auto& description : descriptions) {
         require(!description.used, "truncate failure leaves no owned description");
     }
+    ++checks;
+
+    // Package-managed files and recovery state are readable by ordinary
+    // clients, but every content, namespace and metadata mutation requires the
+    // kernel-designated maintenance worker to hold the Files write lease.
+    reset_media();
+    const char* protected_directories[] = {
+        "usr", "usr/bin", "usr/lib", "usr/lib/xos", "usr/share",
+        "var", "var/lib", "var/lib/xypm",
+    };
+    for (const char* directory : protected_directories) {
+        const FRESULT made = f_mkdir(directory);
+        require(made == FR_OK || made == FR_EXIST, "seed protected directory");
+    }
+    seed_file("usr/bin/xypm", "trusted", 7);
+    seed_file("usr/lib/library.so", "library", 7);
+    seed_file("usr/lib/xos/runtime", "runtime", 7);
+    seed_file("usr/share/package", "share", 5);
+    seed_file("var/lib/xypm/db.json", "{}", 2);
+
+    constexpr i32 denied = static_cast<i32>(status::access_denied);
+    const char* protected_creates[] = {
+        "/usr/bin/new-tool", "/usr/lib/new-library", "/usr/lib/xos/new-runtime",
+        "/usr/share/new-data", "/var/lib/xypm/transaction",
+    };
+    for (const char* path : protected_creates) {
+        require(open_path(client, path, write_only | open_create | open_exclusive).status_code == denied,
+                "ordinary protected create denied");
+    }
+    require(open_path(client, "/USR/BIN/XYPM", write_only | open_truncate).status_code == denied,
+            "case-folded protected truncate-open denied");
+    opened = open_path(client, "/USR/BIN/XYPM", read_only);
+    require(opened.status_code == static_cast<i32>(status::ok), "ordinary protected read open");
+    const response protected_read = read_handle(client, opened.handle, 7);
+    require(protected_read.length == 7 && std::memcmp(protected_read.data, "trusted", 7) == 0,
+            "ordinary protected read content");
+    require(call(client, make_request(op::sync)).status_code == static_cast<i32>(status::ok),
+            "ordinary sync preserves readable protected object");
+    require(close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
+            "ordinary protected read close");
+
+    removal = make_request(op::remove);
+    set_name(removal, "/usr/bin/xypm");
+    require(call(client, removal).status_code == denied, "ordinary protected remove denied");
+    require(mkdir_path(client, "/usr/share/new-directory").status_code == denied,
+            "ordinary protected mkdir denied");
+    require(rename_path(client, "/usr/bin/xypm", "/stolen-xypm").status_code == denied,
+            "ordinary protected rename source denied");
+    seed_file("attacker", "forged", 6);
+    require(rename_path(client, "/attacker", "/usr/bin/xypm").status_code == denied,
+            "ordinary protected rename target denied");
+    require(rename_path(client, "/usr", "/moved-usr").status_code == denied,
+            "ordinary protected ancestor rename denied");
+    begin = make_request(op::replace_begin);
+    set_name(begin, "/var/lib/xypm/transaction");
+    begin.length = 4;
+    require(call(client, begin).status_code == denied && !staging_active,
+            "ordinary recovery journal replacement denied");
+    require(set_read_only(client, "/usr/bin/xypm").status_code == denied,
+            "ordinary protected path metadata denied");
+
+    // Model a stale writable description directly: even if a caller somehow
+    // retained one, handle-only write, truncate and metadata paths recheck the
+    // current worker and lease instead of trusting open-time authorization.
+    kernel_guard = process_guard_info{1, client.pid};
+    require(call(client, make_request(op::maintenance_acquire)).status_code ==
+            static_cast<i32>(status::ok), "maintenance lease acquired for stale-handle fixture");
+    opened = open_path(client, "/usr/bin/xypm", read_write);
+    require(opened.status_code == static_cast<i32>(status::ok), "worker protected writable open");
+    kernel_guard = process_guard_info{};
+    maintenance_writer = 0;
+    require(write_handle(client, opened.handle, "X", 1).status_code == denied,
+            "stale protected handle write denied");
+    require(truncate_handle(client, opened.handle, 1).status_code == denied,
+            "stale protected handle truncate denied");
+    require(set_read_only(client, nullptr, opened.handle).status_code == denied,
+            "stale protected handle metadata denied");
+    require(close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
+            "stale protected handle close");
+    require(read_file("usr/bin/xypm") == "trusted", "stale handle leaves protected bytes intact");
+
+    opened = open_path(client, "/ordinary.txt", write_only | open_create | open_exclusive);
+    require(opened.status_code == static_cast<i32>(status::ok) &&
+            write_handle(client, opened.handle, "ordinary", 8).value == 8 &&
+            close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
+            "ordinary unprotected write preserved");
+
+    // The same operations remain available to the authenticated worker after
+    // it acquires the existing maintenance lease used by xypm and recovery.
+    kernel_guard = process_guard_info{1, client.pid};
+    require(call(client, make_request(op::maintenance_acquire)).status_code ==
+            static_cast<i32>(status::ok), "maintenance worker lease acquired");
+    opened = open_path(client, "/usr/bin/xypm", read_write);
+    require(opened.status_code == static_cast<i32>(status::ok) &&
+            write_handle(client, opened.handle, "T", 1).value == 1 &&
+            close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
+            "maintenance worker protected write preserved");
+    opened = open_path(client, "/var/lib/xypm/transaction",
+                       write_only | open_create | open_exclusive);
+    require(opened.status_code == static_cast<i32>(status::ok) &&
+            write_handle(client, opened.handle, "journal", 7).value == 7 &&
+            close_handle(client, opened.handle).status_code == static_cast<i32>(status::ok),
+            "maintenance worker journal creation preserved");
+    require(rename_path(client, "/usr/share/package", "/usr/share/package-renamed").status_code ==
+            static_cast<i32>(status::ok), "maintenance worker protected rename preserved");
+    require(set_read_only(client, "/usr/bin/xypm").status_code == static_cast<i32>(status::ok),
+            "maintenance worker protected metadata preserved");
     ++checks;
 
     std::printf("FILE_SEMANTICS_CASES_PASSED=%d\n", checks);

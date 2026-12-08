@@ -41,7 +41,7 @@ class release_version_cases(unittest.TestCase):
             releases.mkdir(parents=True)
             outside.mkdir()
             self.assertEqual(release_directory(root, 'RC_1.alpha-2'),
-                             releases / 'RC_1.alpha-2')
+                             (releases / 'RC_1.alpha-2').resolve())
             (releases / '0.0.2-1103').symlink_to(outside, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, 'escapes build/releases'):
                 release_directory(root, '0.0.2-1103')

@@ -160,6 +160,8 @@ i64 domain_call(interrupt_frame* frame) {
             request.address >= page_end) return static_cast<i64>(result::address);
         auto& areas = process_areas(target);
         const auto area = areas.find(request.address);
+        local_vm_scope update(target->cr3);
+        if (!update.ready()) return static_cast<i64>(result::resources);
         if (request.action == domain::operation::page_map) {
             if (request.length > page_size || (request.length && !request.buffer) ||
                 (!request.length && request.buffer) ||
@@ -205,19 +207,26 @@ i64 domain_call(interrupt_frame* frame) {
         if (request.action == domain::operation::page_protect) {
             if (request.value != 0 && request.value != 1 && request.value != 3 && request.value != 5)
                 return static_cast<i64>(result::shape);
-            if (vm_protect_page_in(target->cr3, request.address,
-                    static_cast<vm_page_protection>(request.value)) != memory_result::none)
-                return static_cast<i64>(result::state);
             if (areas.change(request.address, page_size, vma::kind::image, 0,
-                             static_cast<u8>(request.value), true)) halt();
+                             static_cast<u8>(request.value), true))
+                return static_cast<i64>(result::resources);
+            if (vm_protect_page_in(target->cr3, request.address,
+                    static_cast<vm_page_protection>(request.value)) != memory_result::none) {
+                restore_area_page(target, request.address, area);
+                return static_cast<i64>(result::resources);
+            }
             return 0;
         }
+        if (areas.change(request.address, page_size, vma::kind::image, 0, 0, false))
+            return static_cast<i64>(result::resources);
         u64 physical = 0;
-        if (vm_remove_page_in(target->cr3, request.address, &physical) != memory_result::none)
+        if (vm_remove_page_in(target->cr3, request.address, &physical) != memory_result::none) {
+            restore_area_page(target, request.address, area);
             return static_cast<i64>(result::address);
-        if (release_user_page(physical) != memory_result::none || !target->user_pages) halt();
+        }
+        if (areas.erase(request.address, page_size, vma::kind::image, 0) ||
+            release_user_page(physical) != memory_result::none || !target->user_pages) halt();
         --target->user_pages;
-        decommit_area_page(target, request.address);
         return 0;
     }
     if (request.action == domain::operation::thread_pointer) {

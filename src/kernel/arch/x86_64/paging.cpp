@@ -349,7 +349,9 @@ namespace {
 constexpr u64 vm_begin = 0x100000000000ull, vm_end = 0x200000000000ull;
 bool valid_vm_location(u64 space, u64 address) {
     return space && !(space % page_size) && space < max_managed_phys &&
-           !(address % page_size) && address >= vm_begin && address < vm_end;
+           !(address % page_size) &&
+           ((address >= 0x40000000ull && address < 0x80000000ull) ||
+            (address >= vm_begin && address < vm_end));
 }
 bool empty_table(const u64* entries) {
     for (u32 i=0;i<512;++i) if (entries[i] != 0) return false;

@@ -42,5 +42,7 @@ flags=0 与旧 `available()` 仍严格要求 features=1。映射使用目标 ima
 验收：旧query不变、扩展发现、外域/旧token拒绝、重复map、零填、页额度失败、W^X，
 protect-none/read-write/read-execute、remove后复用、目标TLS和broker TLS隔离、退出回收，
 单核与四核组合；再以未修改Linux ld-linux/libc和两个独立动态程序验证消费者。
-当前仅完成实现与 host ABI 布局断言；未运行固定工具链构建或真实动态 Linux guest，不能据此宣称 ld-linux/libc 已通过。
+#613 的固定工具链单核完整组与四核 integration 已通过，真实动态 Linux 消费者由
+#628 的 [profile](mwh_dynamic_profile.md) 逐项限定：未修改 Ubuntu ld-linux/libc 的
+true/echo、自有动态 VM 探针及拒绝/回收已在1/4 CPU通过；完整文件/VM语义继续验收。
 回滚需停止使用扩展的实例，再替换匹配内核/SDK；旧静态profile可继续独立验证。

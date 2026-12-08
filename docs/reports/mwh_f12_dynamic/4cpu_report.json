@@ -1,0 +1,139 @@
+{
+  "status": "passed_subset",
+  "cpus": 4,
+  "cases": [
+    {
+      "arguments": "/bin/true",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/dynamic_vm",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/echo MWH_DYNAMIC_ECHO_OK",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/malformed",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/missing",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/../bin/true",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/true",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129378,
+        3,
+        1
+      ]
+    }
+  ],
+  "scope": "single_thread_dynamic_linux_private_read_only_rootfs",
+  "not_run": [
+    "wechat",
+    "threads",
+    "signals",
+    "fork_exec",
+    "desktop",
+    "network"
+  ],
+  "build_id": "8e4f4b34a719372d",
+  "source_sha256": "8e4f4b34a719372d40de935d6f40f98b4128901ab7e05b76de975f2d4dec2344",
+  "system_manifest_sha256": "6407207cf1b3c1e14110b1a2ea188e89b0c02c9d3e1f11c0bf80d12e8a51694e",
+  "iso_sha256": "4a23c9608817f4cee47728e59f9ecf0cde0b7f19c9043eaff79c6cb0b9b40510",
+  "sdk_manifest_sha256": "b72681fcecb6b9271a7a54777e03f38a55008e9d378350cbe131c34c7e07962a",
+  "source_commit": "4df14d3a3f6b97619ad19287b57904b1b1a849e9",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "input_lock_sha256": "3d542f8dba6e85a6ffc1846df28e90ebafcc60223f920ad58e449c08fd217088",
+  "inputs": {
+    "lib64/ld-linux-x86-64.so.2": {
+      "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "bytes": 240936
+    },
+    "lib/x86_64-linux-gnu/libc.so.6": {
+      "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+      "bytes": 2220400
+    },
+    "bin/echo": {
+      "sha256": "9a5f1677e19094e8bf7f1a5942deb913f3f42dd16208aaccf6416a8f6267ae2b",
+      "bytes": 35128
+    },
+    "bin/true": {
+      "sha256": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "bytes": 26936
+    }
+  },
+  "native_build": {
+    "status": "built_unverified",
+    "build_id": "8e4f4b34a719372d",
+    "source_sha256": "8e4f4b34a719372d40de935d6f40f98b4128901ab7e05b76de975f2d4dec2344",
+    "system_manifest_sha256": "6407207cf1b3c1e14110b1a2ea188e89b0c02c9d3e1f11c0bf80d12e8a51694e",
+    "iso_sha256": "4a23c9608817f4cee47728e59f9ecf0cde0b7f19c9043eaff79c6cb0b9b40510",
+    "sdk_manifest_sha256": "b72681fcecb6b9271a7a54777e03f38a55008e9d378350cbe131c34c7e07962a",
+    "elf_sha256": "b2d56d6ee8f66b8c27e020ffd20bf438f4250b1398e2bab566eea46a94e354cf",
+    "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+    "libgcc_sha256": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+    "sources": {
+      "scripts/build_mwh.py": "32bb4142fac4430e3e4085d41d01f3957b4fc08f8fe6e714cbef9c73aac115b2",
+      "src/user/mwh/linux_elf.hpp": "a0650088b1fae0d26f01b7321a1c01af6ac645a11c1d2e83905389976f0976fd",
+      "src/user/mwh/runtime.hpp": "5f7264916a607a585c7ba163bc6e2b3a1880ac569f9c8ff2a41e56e82ed9f428",
+      "src/user/mwh/root_path.hpp": "efa2d0f1974c00c235bed76adfe8a12be34c0d9ae37a5f9765d8af17c84f43de",
+      "src/user/mwh/root_path.cpp": "422d26e4d7709c6117f744882e383d0c84740eea90e592fc81e22bffa7c99dfa",
+      "src/user/mwh/broker.cpp": "1b17d04ef91afcc212f4161f274b1d28b8e8933337432e2e464e85f37f5f767f",
+      "src/user/mwh/linux_elf.cpp": "996de708cbb9a6fd5dc9b4b414d6ef647b689f8dcce4445fc68fa085e75bbb76",
+      "src/user/mwh/launcher.cpp": "c5ea11b65a8a0a1ab2cfa6940d252a84cdb0832746c24553f9fea944dc494831"
+    }
+  },
+  "vm_fixture_sha256": "bd72ce3fc4fbc499b4247e6d3aa992c3a242bba0c0a8555b2cace65eb06cc58a",
+  "vm_elf_sha256": "6b3620e0ef98104fe75383b7797e603ab3b0f5ff48d37fa04fc02cbeca409c6a",
+  "baseline": [
+    129378,
+    3,
+    1
+  ]
+}

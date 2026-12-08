@@ -11,6 +11,9 @@ on:
       - "src/user/include/xos/execution_domain.hpp"
       - "tests/fixtures/mwh/**"
       - "tests/mwh_execution_domain_guest.py"
+      - "tests/mwh_dynamic_guest.py"
+      - "tests/mwh_linux_elf_test.cpp"
+      - "src/user/mwh/**"
   workflow_dispatch:
 
 permissions:
@@ -65,6 +68,11 @@ jobs:
           qemubin="${qemu%/*}"
           nasmbin="${nasmbin#"$rootfs"}"
           qemubin="${qemubin#"$rootfs"}"
+          c++ -std=c++20 -Wall -Wextra -Werror -Isrc/shared/include \
+            tests/mwh_linux_elf_test.cpp src/user/mwh/linux_elf.cpp src/user/mwh/root_path.cpp \
+            -o "$RUNNER_TEMP/mwh_elf_test"
+          "$RUNNER_TEMP/mwh_elf_test"
+          python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           sudo mkdir -p "$rootfs/work"
           sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"
           sudo mount --rbind /dev "$rootfs/dev"
@@ -90,6 +98,10 @@ jobs:
               --system /work/build/f12 --output /work/build/f12-guest-1cpu --cpus 1
             python3 tests/mwh_execution_domain_guest.py \
               --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
+            python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
+              --output /work/build/mwh-dynamic-1cpu --cpus 1
+            python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
+              --output /work/build/mwh-dynamic-4cpu --cpus 4
           '
       - name: Preserve guest qualification reports
         if: always()
@@ -99,5 +111,8 @@ jobs:
           path: |
             ${{ github.workspace }}/build/f12-guest-1cpu
             ${{ github.workspace }}/build/f12-guest-4cpu
+            ${{ github.workspace }}/build/mwh-dynamic-*/report.json
+            ${{ github.workspace }}/build/mwh-dynamic-*/serial.txt
+            ${{ github.workspace }}/build/mwh-dynamic-*/native/build_receipt.json
           if-no-files-found: warn
           retention-days: 14

@@ -7,7 +7,11 @@
 主客户端实测66线程超过原64线程目标，完整GNOME与登录后闭包仍待验。
 F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现通过12组客体及100轮回收，
 同哈希三个ELF通过Linux对照。本轮F24整合另通过有限4 CPU F11客体，覆盖实际
-跨核唤醒、超时与退出回收；动态装载、clone/信号及微信XOS执行仍另验。
+跨核唤醒、超时与退出回收。F12受控页/TLS扩展 #613 已合入；原生MWH用户态
+launcher/broker已通过未修改Ubuntu ld-linux/libc的true、echo及动态VM探针，单核/四核
+各7项含拒绝与资源回收，固定QEMU11.1.3 CI通过。clone/futex/信号、完整Linux文件
+视图、桌面及微信XOS执行继续F13–F16。
+[动态profile](contracts/mwh_dynamic_profile.md) · [F12证据](reports/mwh_f12_dynamic/README.md)
 [主线SMP整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md)
 [初版设计](plans/mwh_initial_design.md) ·
 [角色峰值](work_log/82b14a7c_mwh_f10_roles.md) ·

@@ -514,7 +514,6 @@ def stage_receipt(staged, candidate, binding, candidate_sha256):
 
 def verify_staged(staged, candidate, binding, candidate_sha256):
     from xypm_ghcr_catalog import load_catalog
-    import release_xypm_ghcr as release
     versions = verify_candidate(candidate, binding)
     catalog = load_catalog(staged / 'catalog.json')
     stable = load_catalog(staged / 'stable.json')
@@ -528,10 +527,7 @@ def verify_staged(staged, candidate, binding, candidate_sha256):
                 entry['repository'] == owner + '/xypm-' + port and
                 entry['xpk_sha256'] == file_identity(candidate / (port + '.xpk'), MAX_ARCHIVE)['sha256'],
                 'staged package or repository differs')
-    expected_stable = {**catalog, 'packages': {
-        name: {'repository': entry['repository'], 'channel': release.CHANNEL}
-        for name, entry in catalog['packages'].items()}}
-    require(stable == expected_stable, 'stable channel does not describe the staged repositories')
+    require(stable == catalog, 'stable catalog does not preserve the staged package pins')
     rules = [{'cidr': address + '/32', 'protocol': 'tcp', 'ports': [443, 443]}
              for address in sorted({catalog['registry_ip'], catalog['blob_ip']})]
     require(read_json(staged / 'network.json') == {

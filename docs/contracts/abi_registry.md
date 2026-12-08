@@ -683,4 +683,13 @@ context_start/context_abort/context_finish；bind flags=1显式选择多上下�
 包括主线程的1..128上限。状态implemented，限定资格见#631及其工作记录。原query0/flags1与
 operations0–10、96-byte request和128-byte event保持；新op11输出独立96-byte
 information_contexts v2，feature bit2；context_seed为40-byte v1。权限、逐线程槽、
-回滚、SMP与验收见[契约](mwh_execution_contexts.md)。op16以上继续未分配。
+回滚、SMP与验收见[契约](mwh_execution_contexts.md)。
+
+## F13-B 受控上下文字等待认领
+
+sys128 operations **16–20**由MWH F13-B认领：query_waits/context_park/context_wake/
+word_atomic/wait_activity。状态claimed，尚未实现，不发布feature bit3。op16独立
+输出v3/112字节information_waits，op17读取v1/64字节wait_seed；旧query与op11的
+长度/features及request96/event128保持。word_atomic为通用u32 load/exchange/CAS，
+park使用不透明恢复值及独立绝对期限；Linux futex/clone/robust策略由用户态实现。
+权限、等待与VM身份、撤销/回收及验收见[契约](mwh_context_waits.md)。op21以上未分配。

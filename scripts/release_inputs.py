@@ -168,13 +168,15 @@ def _copy_open_regular(source_parent, source_name, source, before, destination_p
         digest = _copy_data(source, output, before[2], label)
         output_identity = _identity(os.fstat(output))
         _verify_regular(source_parent, source_name, source, before, label)
-        os.close(output)
-        output = -1
         os.replace(temporary, destination_name, src_dir_fd=destination_parent,
                    dst_dir_fd=destination_parent)
         published = True
         current = _lstat(destination_parent, destination_name, f'destination for {label}')
-        if not stat.S_ISREG(current.st_mode) or _identity(current) != output_identity:
+        # Rename may change ctime. Keep the descriptor open to authenticate the
+        # published inode, while retaining the original size and mtime checks.
+        if (not stat.S_ISREG(current.st_mode) or
+                _identity(current) != _identity(os.fstat(output)) or
+                _identity(current)[:4] != output_identity[:4]):
             raise UnsafeReleaseInput(f'destination for {label} changed during publication')
         return digest
     finally:

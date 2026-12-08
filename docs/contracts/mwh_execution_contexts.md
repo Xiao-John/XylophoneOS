@@ -1,7 +1,9 @@
 # F13-A：受控执行域多上下文契约
 
-状态：claimed / 未实现。属于F13线程与进程模块的第一片，扩充通用执行机制。
-Linux clone/futex/robust list/信号策略仍在用户态。当前F12仍按单线程profile运行。
+状态：implemented / 受控上下文切片，实际资格见
+[实现与回执](../work_log/0de835ab_mwh_execution_contexts.md)。属于F13线程与进程模块
+的第一片，扩充通用执行机制。Linux clone/futex/robust list/信号策略仍在用户态；
+当前MWH动态消费者仍按单线程F12 profile运行。
 
 ## 必要性与已有机制
 
@@ -37,7 +39,7 @@ offset80/88为两个保留u64且零。不得把旧information的reserved改作�
 
 bind新增显式flags=1，length为包括主线程及reserved上下文的额度1..128；其他新字段零。
 flags=0必须length=0，继续原单线程行为。绑定时预留主线程请求槽并冻结额度，控制者、
-broker仍为单线程，保留已有关联/构造权限检查。扩展实现尚未具备时flags=1明确拒绝。
+broker仍为单线程，保留已有关联/构造权限检查。旧内核不支持该扩展时明确拒绝flags=1。
 
 context_seed的40字节布局：u32 version=1/size=40，u64 reserved=0，u64 stack、
 thread_pointer、return_value。新上下文从源token保存的全部通用寄存器、RIP、允许
@@ -91,11 +93,16 @@ peer仍可写应用内存，broker必须复制元数据后解析，不能声称�
 5. Linux消费者：先自有clone/TLS小程序；然后单独F13-B交付原子compare-and-park/wake、
    clear_child_tid/robust退出与未修改glibc pthread。futex/信号/exec不由F13-A通过推导。
 
+当前调度器以整个process group为单位选择一个CPU。线程是1:1真实内核上下文，
+同进程抢占及迁移已经存在；4CPU验收覆盖独立broker/target的跨核执行和恢复，
+同一进程的多个线程同时在不同CPU执行仍属F24后续工作。验收项4中的VM/终止
+竞争也须按实际案例记录，不能从online=4推导所有并发场景通过。
+
 F13-B futex等待及F13-C fork/exec/wait/信号的具体ABI另行认领。PI/shared futex、
 异步信号打断纯计算线程、signal frame/sigreturn校验和zygote须有各自真实客体。
 
 ## 回滚与交付
 
-先合入本认领，再同步共享头、SDK、实现及客体；未实现期间不发布feature bit2。
+认领已通过#629合入；#631同步共享头、SDK、实现及客体，op11发布feature bit2。
 回滚先停多上下文实例，再换匹配SDK/内核；旧单线程F11/F12继续独立回归。
 本契约不改变原生GNU线程资格，不承诺微信已能启动。

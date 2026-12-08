@@ -17,9 +17,12 @@ F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现�
 同哈希三个ELF通过Linux对照。本轮F24整合另通过有限4 CPU F11客体，覆盖实际
 跨核唤醒、超时与退出回收。F12受控页/TLS扩展 #613 已合入；原生MWH用户态
 launcher/broker已通过未修改Ubuntu ld-linux/libc的true、echo及动态VM探针，单核/四核
-各7项含拒绝与资源回收，固定QEMU11.1.3 CI通过。clone/futex/信号、完整Linux文件
-视图、桌面及微信XOS执行继续F13–F16。F13-A契约 #629 已先行认领op11–15；
-内部陷入状态已迁入逐线程预留请求并通过单/四核回归，多上下文准入/构造尚待实现。
+各7项含拒绝与资源回收，固定QEMU11.1.3 CI通过。F13-A #631按#629契约实现
+op11–15的显式多上下文准入、构造/启动/回滚和独立退出；单核23项、四核18项、
+两组100轮及动态1/4CPU回归通过，TLS/FPU/栈隔离与资源回收有实际证据。
+同进程线程仍按group单CPU执行。Linux clone/futex/信号、完整Linux文件视图、
+桌面及微信XOS执行继续F13–F16。
+[上下文证据](reports/mwh_execution_contexts/README.md) ·
 [动态profile](contracts/mwh_dynamic_profile.md) · [F12证据](reports/mwh_f12_dynamic/README.md)
 [主线SMP整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md)
 [初版设计](plans/mwh_initial_design.md) ·

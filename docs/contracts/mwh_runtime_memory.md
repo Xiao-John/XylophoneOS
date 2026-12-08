@@ -22,7 +22,7 @@ controller不能使用这些操作。其余未用字段和RSI/RDX必须零；错
 | 7 | binding/token/address/buffer/length/value | address页对齐；length=0..4096，buffer为broker的初始字节（length=0时buffer=0）；其余清零。value为通用protection 1=R、3=RW、5=RX；新页独占、零填未初始化区；已有映射返回state，不替换。成功0。 |
 | 8 | binding/token/address/value | 一页保护，value=0/1/3/5；禁止W+X；支持已存在的PROT_NONE页；成功0。 |
 | 9 | binding/token/address | 解除一页并归还该进程的物理页和页表/元数据；缺页返回address；成功0。 |
-| 10 | binding/token/address | 设置目标主线程的FS线程指针；地址16字节对齐且目标至少16字节驻留可写，成功0；保存值由调度恢复，broker自身FS不变。 |
+| 10 | binding/token/address | 设置token所属目标线程的FS线程指针（旧单线程profile即主线程）；地址16字节对齐且目标至少16字节驻留可写，成功0；保存值由调度恢复，broker自身FS不变。 |
 
 页操作限定[0x40000000,0x5fe00000)中owner=0的image页；不触及原生heap/TLS/
 stack/startup、设备、共享grant或pager。线程指针可位于当前低用户窗口的驻留可写页。

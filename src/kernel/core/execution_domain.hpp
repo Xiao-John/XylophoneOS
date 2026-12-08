@@ -7,13 +7,15 @@ namespace xos {
 struct execution_binding {
     u64 id, controller, controller_generation, broker, broker_generation;
     u64 target, target_generation, timeout_ns;
-    bool confirmed;
+    u32 contexts = 1;
+    bool confirmed, multiple_contexts;
 };
 // Stored with its owning thread. A binding owns policy and identities; each
 // admitted context owns a preallocated request and its own copy/deadline state.
 struct execution_request {
     u64 binding = 0, token = 0, deadline_ns = 0, copied = 0;
-    bool trapped = false, delivered = false;
+    u64 prepared_from = 0;
+    bool trapped = false, delivered = false, borrowed_memory = false;
     bool capture(u64 next_token, u64 now, u64 timeout) {
         if (!binding || trapped || !next_token || now > ~u64{0} - timeout) return false;
         token = next_token; deadline_ns = now + timeout; copied = 0;

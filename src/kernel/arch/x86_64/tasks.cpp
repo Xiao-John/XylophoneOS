@@ -2942,11 +2942,13 @@ void reap_threads() {
         local_vm_scope update(thread.process->cr3);
         if (!update.ready()) continue; // Keep stacks, VMA ownership and result until admission succeeds.
         if (!thread.reaped) {
-            if (pinned_range(thread.process, thread.stack_bottom, thread.stack_top) ||
-                pinned_range(thread.process, thread.tls_begin, thread.tls_end)) { continue; }
-            if (!release_thread_range(thread, thread.stack_bottom, thread.stack_top) ||
-                !release_thread_range(thread, thread.tls_begin, thread.tls_end)) continue;
-            release_thread_areas(thread);
+            if (!thread.domain_request.borrowed_memory) {
+                if (pinned_range(thread.process, thread.stack_bottom, thread.stack_top) ||
+                    pinned_range(thread.process, thread.tls_begin, thread.tls_end)) { continue; }
+                if (!release_thread_range(thread, thread.stack_bottom, thread.stack_top) ||
+                    !release_thread_range(thread, thread.tls_begin, thread.tls_end)) continue;
+                release_thread_areas(thread);
+            }
             if (thread.kernel_stack_top != 0) {
                 (void)release_page(physical_address(reinterpret_cast<void*>(thread.kernel_stack_top - kernel_stack_bytes)));
                 thread.kernel_stack_top = 0;

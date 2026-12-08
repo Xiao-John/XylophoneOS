@@ -200,9 +200,11 @@ SDK 检查版本/长度、保留字段、计数关系、索引、几何和结果
 保持调用方原快照。原生及 threading SDK manifest 登记 `file_storage_observation`，
 完整 SDK/客体资格仍绑定各自构建和运行。
 
-现有生产 `block_bench` 同时按实际逻辑块向上覆盖末尾请求字节，4KiB profile
-只发布完整 8 扇区读，先验证整个覆盖范围。成功仍返回请求字节数，不返回磁盘
-内容、不写盘，也不添加隐式 flush。固定 512 与私有槽公开区域边界保持。
+现有生产 `block_bench` 仅接纳同时匹配 bootstrap Files 双端点的管理会话；普通
+会话在查询几何或读取介质前返回 `access_denied`。获准请求按实际逻辑块向上覆盖
+末尾请求字节，4KiB profile 只发布完整 8 扇区读，先验证整个覆盖范围。成功仍
+返回请求字节数，不返回磁盘内容、不写盘，也不添加隐式 flush。固定 512 与私有
+槽公开区域边界保持。
 定向验证见[工作记录](../work_log/b71d0f27_storage_observation.md)。
 
 ## F27 显式停止与重新认领

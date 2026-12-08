@@ -11,10 +11,12 @@ inline constexpr u32 bindings_system = 16, bindings_per_broker = 8;
 inline constexpr u64 copy_limit = 4096, request_copy_limit = 65536;
 inline constexpr u64 timeout_limit_ns = 30000000000ull;
 enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
-                             copy = 4, complete = 5, revoke = 6 };
+                             copy = 4, complete = 5, revoke = 6, page_map = 7,
+                             page_protect = 8, page_remove = 9, thread_pointer = 10 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
+inline constexpr u32 query_extended = 1, feature_controlled_memory = 1u << 1;
 inline constexpr u32 copy_write = 1, complete_exit = 1;
 struct alignas(8) request {
     u32 version, size;

@@ -183,7 +183,7 @@ struct grant_model {
     vtd::remapper remapper;
     std::map<u64, u64> cpu;
     u64 next = 0x8000000, last = 0, fail_address = 0;
-    unsigned data_releases = 0, starts = 0, inspections = 0, maps = 0, allow_calls = 0;
+    unsigned data_releases = 0, starts = 0, inspections = 0, maps = 0, allow_calls = 0, reserved_pages = 0;
     bool fail_second_map = false, known_allow_failure = false;
     grant_model() { require(remapper.initialize(hardware.io()), "grant isolation setup"); }
     static bool authorized(void*, u64 issuer, u64 target) { return issuer == 8 && target == 8; }
@@ -231,9 +231,17 @@ struct grant_model {
         return static_cast<grant_model*>(c)->remapper.forbid(id, physical, bytes);
     }
     static bool revoke(void* c, u64 id) { return static_cast<grant_model*>(c)->remapper.revoke(id); }
+    static bool page_reserve(void* c, u64, u32 pages) {
+        static_cast<grant_model*>(c)->reserved_pages += pages; return true;
+    }
+    static void page_release(void* c, u64, u32 pages) {
+        auto& m = *static_cast<grant_model*>(c);
+        require(pages <= m.reserved_pages, "page reservation release is bounded");
+        m.reserved_pages -= pages;
+    }
     device_grants::backend io() {
         return {this, authorized, inspect, enable, start, stop, disable, allocate, release, map, unmap,
-                pinned, cancel, mask, unmask, wake, allow, forbid, revoke};
+                pinned, cancel, mask, unmask, wake, allow, forbid, revoke, page_reserve, page_release};
     }
 };
 void grants() {
@@ -254,7 +262,7 @@ void grants() {
     {
         grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
         require(grants.grant(io, 8, request, out) == 0, "normal grant"); const auto grant = out.token;
-        require(grants.dma_allocate(io, 8, grant, allocation, out) == 0 && m.starts == 1,
+        require(grants.dma_allocate(io, 8, grant, allocation, out) == 0 && m.starts == 1 && !m.reserved_pages,
                 "real grant allocation admits only its data pages");
         require(grants.dma_release(io, 8, out.token) == 0 && m.data_releases == 2 && m.cpu.empty(),
                 "DMA release waits for CPU and IOTLB completion");
@@ -266,7 +274,7 @@ void grants() {
         require(grants.grant(io, 8, request, out) == 0, "unknown mapping grant"); const auto grant = out.token;
         m.hardware.fail_iotlb = true;
         require(grants.dma_allocate(io, 8, grant, allocation, out) == device_unknown && !out.token &&
-                !m.starts && !m.data_releases && m.cpu.empty() && m.remapper.failed(),
+                !m.starts && !m.data_releases && m.cpu.empty() && m.remapper.failed() && !m.reserved_pages,
                 "unconfirmed translation publication quarantines unpublished DMA backing");
         require(grants.grant(io, 8, request, out) == device_unknown && m.inspections == 1,
                 "quarantined requester cannot be rebound");
@@ -274,7 +282,8 @@ void grants() {
     {
         grant_model m; auto io = m.io(); device_grants::store grants; device_output out{};
         require(grants.grant(io, 8, request, out) == 0, "unknown revoke grant"); const auto grant = out.token;
-        require(grants.dma_allocate(io, 8, grant, allocation, out) == 0, "unknown revoke allocation");
+        require(grants.dma_allocate(io, 8, grant, allocation, out) == 0 && !m.reserved_pages,
+                "unknown revoke allocation");
         m.hardware.fail_iotlb = true;
         require(grants.dma_release(io, 8, out.token) == device_unknown && !m.data_releases &&
                 !m.hardware.allocated.empty(), "failed IOTLB drain keeps both backing and translation tables");
@@ -289,7 +298,8 @@ void grants() {
         require(grants.grant(io, 8, request, out) == 0, "known mapping refusal grant"); const auto grant = out.token;
         m.known_allow_failure = true;
         require(grants.dma_allocate(io, 8, grant, allocation, out) == device_resources &&
-                m.data_releases == 2 && !m.starts && m.cpu.empty() && grants.close(io, 8, grant, false) == 0,
+                m.data_releases == 2 && !m.starts && m.cpu.empty() && !m.reserved_pages &&
+                grants.close(io, 8, grant, false) == 0,
                 "known prepublication refusal rolls back safely");
     }
     for (bool partial_install : {false, true}) {
@@ -297,10 +307,12 @@ void grants() {
         require(grants.grant(io, 8, request, out) == 0, "CPU retirement failure grant"); const auto grant = out.token;
         m.fail_address = device_window_begin; m.fail_second_map = partial_install;
         if (partial_install)
-            require(grants.dma_allocate(io, 8, grant, allocation, out) == device_unknown && !m.allow_calls,
+            require(grants.dma_allocate(io, 8, grant, allocation, out) == device_unknown &&
+                    !m.allow_calls && !m.reserved_pages,
                     "partial CPU install with failed rollback never publishes DMA");
         else {
-            require(grants.dma_allocate(io, 8, grant, allocation, out) == 0, "CPU retirement failure allocation");
+            require(grants.dma_allocate(io, 8, grant, allocation, out) == 0 && !m.reserved_pages,
+                    "CPU retirement failure allocation");
             require(grants.close(io, 8, grant, false) == device_unknown, "CPU TLB timeout is not successful close");
         }
         require(!m.data_releases && m.cpu.size() == 1 && grants.mapped(8) &&

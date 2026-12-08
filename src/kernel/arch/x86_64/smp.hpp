@@ -24,13 +24,16 @@ void reschedule_other_cpus();
 
 // The initial runtime serializes shared kernel objects, while independently
 // owned processes execute user code concurrently. No IPC or IRQ wait may hold
-// this gate. Waiters poll the lock-independent TLB mailbox with IF=0.
+// this gate. Waiters poll lock-independent enforcement mailboxes with IF=0.
 void kernel_gate_enter();
 void kernel_gate_leave();
 bool kernel_gate_held();
 u64 scheduler_idle_stack();
 void poll_tlb_shootdown();
+void poll_io_permission_revocation();
+void poll_remote_enforcement();
 bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns);
+void synchronize_user_io_permissions(u32 targets, u32 first, u32 length, bool pc_speaker);
 
 bool paging_register_cpu(u32 cpu);
 bool prepare_ap_trampoline(const u8* bytes, u64 length);

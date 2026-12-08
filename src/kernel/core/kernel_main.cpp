@@ -8,6 +8,7 @@
 #include <xos/block.hpp>
 #include <xos/display.hpp>
 #include <xos/dma_isolation.hpp>
+#include <xos/pci.hpp>
 #include "build_info.hpp"
 
 namespace xos {
@@ -87,6 +88,9 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
         xos::format::text("\r\n");
     }
     xos::memory_init(*info, regions);
+    xos::format::text(xos::pci::initialize_resources(*info, regions)
+        ? "[pci] resources=immutable ownership=verified\r\n"
+        : "[pci] resources=disabled reason=ownership_unverified\r\n");
     xos::display::init(*info);
     const xos::memory_stats stats = xos::memory_status();
     xos::format::text("[mem] event=initialized usable_kib=");

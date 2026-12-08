@@ -35,7 +35,7 @@ python3 scripts/license_audit.py    # 必须 PASS 且 open=0（或明确带病�
 ## 3. 冻结发行目录
 
 ```bash
-V=$(cat VERSION)   # 例 0.0.2-1103
+V=$(python3 scripts/release_version.py)   # 校验后输出，例如 0.0.2-1103
 R=build/releases/$V
 mkdir -p "$R"
 cp build/manifest.json "$R/system_manifest.json"

@@ -25,9 +25,28 @@ struct backend {
     i64 (*dma_allow)(void*, u64 instance, u64 physical, u64 bytes, device_dma_direction) = nullptr;
     bool (*dma_forbid)(void*, u64 instance, u64 physical, u64 bytes) = nullptr;
     bool (*dma_revoke)(void*, u64 instance) = nullptr;
+    // MAP and DMA_ALLOC require both callbacks. A false reserve result must
+    // leave no charge; a successful reservation spans every publication path.
+    bool (*page_reserve)(void*, u64 pid, u32 pages) = nullptr;
+    void (*page_release)(void*, u64 pid, u32 pages) = nullptr;
 };
 
 class store {
+    class page_reservation {
+    public:
+        page_reservation(backend& io, u64 pid, u32 pages) : io_(io), pid_(pid), pages_(pages) {
+            held_ = io_.page_reserve && io_.page_release && io_.page_reserve(io_.context, pid_, pages_);
+        }
+        ~page_reservation() { if (held_) io_.page_release(io_.context, pid_, pages_); }
+        page_reservation(const page_reservation&) = delete;
+        page_reservation& operator=(const page_reservation&) = delete;
+        explicit operator bool() const { return held_; }
+    private:
+        backend& io_;
+        u64 pid_;
+        u32 pages_;
+        bool held_ = false;
+    };
 public:
     i64 grant(backend& io, u64 issuer, const device_grant_input& input, device_output& out) {
         out = {};
@@ -87,6 +106,8 @@ public:
         if (input.offset > resource.length || input.length > resource.length - input.offset) return device_invalid;
         mapping_record* target = nullptr; u32 window = 0;
         if (!mapping_slot(pid, target, window) || !next_token_) return device_resources;
+        page_reservation reservation(io, pid, static_cast<u32>(input.length / 4096));
+        if (!reservation) return device_resources;
         if (!io.memory_enable(io.context, grant->instance)) return device_io;
         result = install(io, *target, *grant, window, resource.physical + input.offset,
                          input.length, input.permissions == 3, false);
@@ -132,6 +153,8 @@ public:
         if (pages > device_dma_max_pages - owned || pages > device_dma_owner_pages - owner_pages ||
             pages > device_dma_system_pages - total ||
             !mapping_slot(pid, target, window) || !next_token_) return device_resources;
+        page_reservation reservation(io, pid, pages);
+        if (!reservation) return device_resources;
         u64 physical = 0;
         if (!io.allocate(io.context, pages, input.alignment, physical)) return device_resources;
         // from_device is CPU read-only; drivers receive the DMA address only here.

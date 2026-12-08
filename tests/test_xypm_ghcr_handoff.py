@@ -27,10 +27,14 @@ class transfer_tests(unittest.TestCase):
         self.environment = {
             'GITHUB_REPOSITORY': 'owner/project', 'GITHUB_REPOSITORY_ID': '12',
             'GITHUB_RUN_ID': '34', 'GITHUB_RUN_ATTEMPT': '2',
-            'GITHUB_SHA': 'a' * 40, 'GITHUB_WORKFLOW_SHA': 'b' * 40,
-            'GITHUB_REF_NAME': 'xypm-release-r3', 'GITHUB_REF': 'refs/tags/xypm-release-r3',
-            'GITHUB_EVENT_NAME': 'push',
-            'GITHUB_WORKFLOW_REF': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/tags/xypm-release-r3',
+            'GITHUB_SHA': 'a' * 40, 'GITHUB_WORKFLOW_SHA': 'a' * 40,
+            'GITHUB_REF_NAME': 'main', 'GITHUB_REF': 'refs/heads/main',
+            'GITHUB_EVENT_NAME': 'repository_dispatch', 'GITHUB_ACTOR': 'owner',
+            'GITHUB_TRIGGERING_ACTOR': 'owner',
+            'GITHUB_REPOSITORY_OWNER': 'owner', 'XYPM_RELEASE_EVENT_TYPE': 'xypm-ghcr-release',
+            'XYPM_RELEASE_SOURCE_COMMIT': 'a' * 40, 'XYPM_RELEASE_TAG': 'xypm-release-r3',
+            'XYPM_DEFAULT_BRANCH': 'main',
+            'GITHUB_WORKFLOW_REF': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/heads/main',
         }
         self.binding = handoff.context(self.environment)
         self.phase = 'staged'
@@ -77,7 +81,7 @@ class transfer_tests(unittest.TestCase):
                                  'head_sha': 'a' * 40}}
 
     def run_identity(self):
-        return {'id': 34, 'run_attempt': 2, 'event': 'push', 'head_sha': 'a' * 40,
+        return {'id': 34, 'run_attempt': 2, 'event': 'repository_dispatch', 'head_sha': 'a' * 40,
                 'repository': {'id': 12}, 'head_repository': {'id': 12},
                 'path': '.github/workflows/xypm_ghcr_release.yml'}
 
@@ -98,15 +102,47 @@ class transfer_tests(unittest.TestCase):
         for name in handoff.phase_members[self.phase]:
             self.assertEqual((self.source / name).read_bytes(), (self.received / name).read_bytes())
 
-    def test_context_rejects_other_event_tag_repository_and_workflow(self):
+    def test_context_rejects_other_actor_event_tag_repository_and_workflow(self):
         for name, value in (
-                ('GITHUB_EVENT_NAME', 'pull_request'), ('GITHUB_REF', 'refs/heads/main'),
-                ('GITHUB_REF_NAME', 'xypm-release-r0'), ('GITHUB_REPOSITORY_ID', '0'),
+                ('GITHUB_EVENT_NAME', 'push'), ('GITHUB_ACTOR', 'collaborator'),
+                ('GITHUB_TRIGGERING_ACTOR', 'collaborator'),
+                ('GITHUB_REF', 'refs/tags/xypm-release-r3'), ('GITHUB_REF_NAME', 'other'),
+                ('XYPM_RELEASE_TAG', 'xypm-release-r0'), ('XYPM_DEFAULT_BRANCH', '../main'),
+                ('XYPM_RELEASE_SOURCE_COMMIT', 'b' * 40), ('GITHUB_REPOSITORY_ID', '0'),
                 ('GITHUB_REPOSITORY', '../bad'), ('GITHUB_RUN_ATTEMPT', '0'),
-                ('GITHUB_SHA', 'a' * 39), ('GITHUB_WORKFLOW_SHA', 'b' * 39),
-                ('GITHUB_WORKFLOW_REF', 'owner/project/.github/workflows/other.yml@refs/tags/xypm-release-r3')):
+                ('GITHUB_SHA', 'a' * 39), ('GITHUB_WORKFLOW_SHA', 'b' * 40),
+                ('GITHUB_WORKFLOW_REF', 'owner/project/.github/workflows/other.yml@refs/heads/main')):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 handoff.context({**self.environment, name: value})
+
+    def test_owner_dispatch_authorizes_exact_default_branch_tag(self):
+        repository = {'id': 12, 'full_name': 'owner/project', 'owner': {'login': 'owner'},
+                      'default_branch': 'main'}
+        tag = {'ref': 'refs/tags/xypm-release-r3',
+               'object': {'type': 'commit', 'sha': 'a' * 40}}
+        with patch.object(handoff, 'github_json', side_effect=[repository, tag]) as api:
+            result = handoff.authorize_release(self.environment)
+        self.assertEqual(result, {'status': 'authorized_owner_default_branch_release',
+                                  'source_commit': 'a' * 40, 'tag': 'xypm-release-r3',
+                                  'default_branch': 'main'})
+        self.assertEqual([item.args[0] for item in api.call_args_list],
+                         ['repos/owner/project', 'repos/owner/project/git/ref/tags/xypm-release-r3'])
+
+    def test_non_owner_dispatch_is_rejected_before_tag_lookup(self):
+        for variable in ('GITHUB_ACTOR', 'GITHUB_TRIGGERING_ACTOR'):
+            with self.subTest(variable=variable), patch.object(handoff, 'github_json') as api, \
+                    self.assertRaisesRegex(ValueError, 'actor'):
+                handoff.authorize_release({**self.environment, variable: 'collaborator'})
+            api.assert_not_called()
+
+    def test_tag_outside_exact_trusted_commit_is_rejected(self):
+        repository = {'id': 12, 'full_name': 'owner/project', 'owner': {'login': 'owner'},
+                      'default_branch': 'main'}
+        tag = {'ref': 'refs/tags/xypm-release-r3',
+               'object': {'type': 'commit', 'sha': 'b' * 40}}
+        with patch.object(handoff, 'github_json', side_effect=[repository, tag]), \
+                self.assertRaisesRegex(ValueError, 'exact trusted'):
+            handoff.authorize_release(self.environment)
 
     def test_parent_set_is_closed_and_independently_bound(self):
         for parents in ({}, {'candidate': '1' * 64, 'extra': '2' * 64}, {'candidate': 'bad'}):

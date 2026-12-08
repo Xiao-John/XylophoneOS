@@ -13,6 +13,114 @@ u64 next_mapping=0x32000000ull;
 // The last sixteen pages belong to renewable reset observers. Display and
 // boot mappings below this boundary retain their original lifetime.
 constexpr u64 reset_mapping_begin = 0x33000000ull - device_max_grants * page_size;
+constexpr u32 function_capacity=1024,resource_capacity=4096;
+struct function_record {
+ function owner{};u32 identity=0,header=0,bars[6]{};u8 bar_count=0;
+};
+struct resource_record {
+ function owner{};u8 index=0;u64 base=0,size=0;bool conflict=false;
+};
+struct physical_resource {u64 base=0,size=0;};
+enum class resource_state:u8 {empty,building,ready,failed};
+function_record functions[function_capacity]{};resource_record resources[resource_capacity]{};
+physical_resource protected_ranges[max_memory_regions+8]{};
+u32 function_count=0,resource_count=0,protected_count=0;
+resource_state state=resource_state::empty;
+bool q35_ecam=false;u32 q35_ecam_low=0,q35_ecam_high=0;
+
+bool same(function left,function right){return left.bus==right.bus && left.slot==right.slot && left.number==right.number;}
+bool intersects(u64 left,u64 left_size,u64 right,u64 right_size){
+ return left<right+right_size && right<left+left_size;
+}
+bool protect(u64 base,u64 size){
+ if(!size || size>~u64{0}-base || protected_count==max_memory_regions+8)return false;
+ protected_ranges[protected_count++]={base,size};return true;
+}
+bool protected_overlap(u64 base,u64 size){
+ for(u32 i=0;i<protected_count;++i)if(intersects(base,size,protected_ranges[i].base,protected_ranges[i].size))return true;
+ return false;
+}
+bool append(resource_record candidate){
+ if(resource_count==resource_capacity)return false;
+ candidate.conflict=protected_overlap(candidate.base,candidate.size);
+ for(u32 i=0;i<resource_count;++i)if(intersects(candidate.base,candidate.size,resources[i].base,resources[i].size)){
+  candidate.conflict=true;resources[i].conflict=true;
+ }
+ resources[resource_count++]=candidate;return true;
+}
+bool capture_q35_ecam(){
+ const function host{0,0,0};
+ const u32 identity=read32(host,0);
+ if(identity!=read32(host,0))return false;
+ if(identity==0x12378086u)return true; // Supported i440fx uses only configuration mechanism #1.
+ if(identity!=0x29c08086u)return false; // Unknown hosts may hide an unreported ECAM aperture.
+ const u32 low=read32(host,0x60),high=read32(host,0x64);
+ if(low!=read32(host,0x60) || high!=read32(host,0x64))return false;
+ q35_ecam=true;q35_ecam_low=low;q35_ecam_high=high;
+ if(!(low&1))return true;
+ const u32 selector=(low>>1)&3;
+ if(selector==3)return false;
+ const u64 size=selector==0?u64{256}<<20:selector==1?u64{128}<<20:u64{64}<<20;
+ const u64 base=((u64{high}<<32)|(low&~u32{7}))&~(size-1);
+ return base && protect(base,size);
+}
+bool snapshot(function owner){
+ const u32 identity=read32(owner,0),header=read32(owner,12);
+ if(static_cast<u16>(identity)==0xffff)return true;
+ const u8 kind=static_cast<u8>((header>>16)&0x7f);
+ const u8 count=kind==0?6:kind==1?2:kind==2?1:0;
+ if(!count || function_count==function_capacity)return false;
+ function_record record{};record.owner=owner;record.identity=identity;record.header=header;record.bar_count=count;
+ for(u8 index=0;index<count;++index)record.bars[index]=read32(owner,static_cast<u16>(16+index*4));
+ const u16 command=read16(owner,4);if(command==0xffff)return false;
+ write16(owner,4,static_cast<u16>(command&~7u));
+ if(read16(owner,4)&7){write16(owner,4,command);return false;}
+ resource_record candidates[6]{};u8 candidate_count=0;
+ bool valid=true;
+ for(u8 index=0;index<count && valid;++index){
+  const u32 low=record.bars[index];if(low&1)continue;
+  const u32 type=(low>>1)&3;if(type!=0 && type!=2){valid=false;break;}
+  if(type==2 && index+1>=count){valid=false;break;}
+  const u32 high=type==2?record.bars[index+1]:0;
+  const u16 offset=static_cast<u16>(16+index*4);
+  write32(owner,offset,0xffffffffu);if(type==2)write32(owner,offset+4,0xffffffffu);
+  const u32 mask_low=read32(owner,offset)&~15u;
+  const u32 mask_high=type==2?read32(owner,offset+4):0xffffffffu;
+  write32(owner,offset,low);if(type==2)write32(owner,offset+4,high);
+  if(read32(owner,offset)!=low || (type==2 && read32(owner,offset+4)!=high)){valid=false;break;}
+  const u64 mask=(u64{mask_high}<<32)|mask_low,size=~mask+1;
+  const u64 base=(u64{high}<<32)|(low&~15u);
+  // A zero BAR is unimplemented. Every implemented aperture must have a
+  // canonical power-of-two mask, aligned immutable base and fit in DMA32.
+  if(!base){if(type==2)++index;continue;}
+  if(!size || (size&(size-1)) || mask!=~(size-1) || (base&(size-1)) ||
+     base>=dma32_physical_limit || size>dma32_physical_limit-base){valid=false;break;}
+  candidates[candidate_count++]={owner,index,base,size,false};
+  if(type==2)++index;
+ }
+ write16(owner,4,command);
+ if(read16(owner,4)!=command || read32(owner,0)!=identity || read32(owner,12)!=header)valid=false;
+ for(u8 index=0;index<count;++index)if(read32(owner,static_cast<u16>(16+index*4))!=record.bars[index])valid=false;
+ if(!valid)return false;
+ functions[function_count++]=record;
+ for(u8 index=0;index<candidate_count;++index)if(!append(candidates[index]))return false;
+ return true;
+}
+bool snapshot_unchanged(){
+ if(state!=resource_state::ready)return false;
+ if(q35_ecam && (read32({0,0,0},0)!=0x29c08086u || read32({0,0,0},0x60)!=q35_ecam_low ||
+                  read32({0,0,0},0x64)!=q35_ecam_high))return false;
+ for(u32 i=0;i<function_count;++i){
+  const auto& record=functions[i];
+  if(read32(record.owner,0)!=record.identity || read32(record.owner,0)!=record.identity ||
+     read32(record.owner,12)!=record.header || read32(record.owner,12)!=record.header)return false;
+  for(u8 index=0;index<record.bar_count;++index){
+   const u16 offset=static_cast<u16>(16+index*4);
+   if(read32(record.owner,offset)!=record.bars[index] || read32(record.owner,offset)!=record.bars[index])return false;
+  }
+ }
+ return true;
+}
 }
 u32 read32(function f,u16 offset){if(offset>252)return ~u32{0};arch::out_dword(0xcf8,address(f,offset));return arch::in_dword(0xcfc);}
 void write32(function f,u16 offset,u32 value){if(offset>252)return;arch::out_dword(0xcf8,address(f,offset));arch::out_dword(0xcfc,value);}
@@ -26,21 +134,47 @@ bool find(u16 vendor,u16 device,function& result){
  }
  return false;
 }
+bool initialize_resources(const boot_info& info,const memory_region* regions){
+ if(state!=resource_state::empty)return false;
+ state=resource_state::building;
+ if(!regions || !info.region_count || info.region_count>max_memory_regions){state=resource_state::failed;return false;}
+ for(u32 i=0;i<info.region_count;++i)if(!protect(regions[i].base,regions[i].length)){
+  state=resource_state::failed;return false;
+ }
+ // PC platform registers are never PCI-owned, even when E820 leaves their
+ // MMIO holes unclassified. Normalized records add relocated APIC/VT-d and
+ // loader-provided framebuffer ranges.
+ if(!protect(0,0x100000) || !protect(0xfec00000,0x1000) ||
+    !protect(0xfed00000,0x1000) || !protect(0xfee00000,0x1000)){
+  state=resource_state::failed;return false;
+ }
+ if(const auto* cpus=boot_cpus(info);cpus && cpus->status==1 &&
+    !protect(cpus->interrupt_controller_address,page_size)){state=resource_state::failed;return false;}
+ if(const auto* dma=boot_dma(info);dma && dma->status==1 && !protect(dma->register_base,page_size)){
+  state=resource_state::failed;return false;
+ }
+ if(boot_has_display(info)){
+  const auto& display=*reinterpret_cast<const boot_display*>(&info+1);
+  if(display.status==1 && !protect(display.physical,display.bytes)){state=resource_state::failed;return false;}
+ }
+ if(!capture_q35_ecam()){state=resource_state::failed;return false;}
+ for(u32 bus=0;bus<256;++bus)for(u8 slot=0;slot<32;++slot)for(u8 number=0;number<8;++number)
+  if(!snapshot({static_cast<u8>(bus),slot,number})){state=resource_state::failed;return false;}
+ state=resource_state::ready;return true;
+}
 bool memory_bar(function f,u8 index,bar& result){
- result={};if(index && !(read32(f,u16(12+index*4))&1) && ((read32(f,u16(12+index*4))>>1)&3)==2)return false;
- if(index>=6 || (read32(f,12)&0x7f0000u)!=0)return false;
- const u16 offset=u16(16+index*4);const u32 low=read32(f,offset);if(low&1)return false;
- const u32 type=(low>>1)&3;if(type!=0 && type!=2)return false;if(type==2 && index==5)return false;
- const u32 high=type==2?read32(f,offset+4):0;
- const u16 command=read16(f,4);write16(f,4,u16(command&~7u));
- write32(f,offset,0xffffffffu);if(type==2)write32(f,offset+4,0xffffffffu);
- const u32 mask_low=read32(f,offset)&~15u;const u32 mask_high=type==2?read32(f,offset+4):0xffffffffu;
- write32(f,offset,low);if(type==2)write32(f,offset+4,high);write16(f,4,command);
- const u64 base=(u64(high)<<32)|(low&~15u);u64 mask=(u64(mask_high)<<32)|mask_low;
- const u64 size=~mask+1;
- if(!base || !size || (size&(size-1)) || base>=0x100000000ull || size>0x100000000ull-base ||
-    physical_range_overlaps_ram(base,size))return false;
- result={base,size,true};return true;
+ result={};if(index>=6 || !snapshot_unchanged())return false;
+ for(u32 i=0;i<resource_count;++i){const auto& resource=resources[i];
+  if(same(resource.owner,f) && resource.index==index && !resource.conflict){
+   result={resource.base,resource.size,true};return true;
+  }
+ }
+ return false;
+}
+bool resources_unchanged(function owner){
+ bool accepted=false;
+ for(u32 i=0;i<resource_count;++i)if(same(resources[i].owner,owner) && !resources[i].conflict)accepted=true;
+ return accepted && snapshot_unchanged();
 }
 void* map_bar_range(const bar& b,u32 offset,u32 length){
  if(!b.memory || !length || offset>b.size || length>b.size-offset)return nullptr;
@@ -232,6 +366,7 @@ i64 device_bootstrap_inspect(u64 instance, u64 rights, device_grants::descriptio
 }
 bool device_memory_enable(u64 instance) {
     const auto function = device_function(instance);
+    if (!pci::resources_unchanged(function)) return false;
     const u16 command = pci::read16(function, 4);
     pci::write16(function, 4, static_cast<u16>(command | 2));
     const u16 observed = pci::read16(function, 4);

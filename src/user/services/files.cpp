@@ -853,6 +853,50 @@ bool equals_path(const char* path, const char* name) {
 bool is_dev_directory(const char* path) { return equals_path(path, "dev"); }
 bool is_null_device(const char* path) { return equals_path(path, "dev/null"); }
 
+// Package payloads and their recovery state are a service-enforced namespace.
+// Include ancestors so an ordinary rename cannot move a protected tree under
+// an unprotected spelling (or replace a missing protected ancestor). Paths
+// reaching here have already been resolved against retained directory objects;
+// fold ASCII because FatFs resolves these fixed roots case-insensitively.
+bool path_related_to_root(const char* path, const char* root) {
+    if (path[0] == '/') { ++path; }
+    if (root[0] == '/') { ++root; }
+    u32 index = 0;
+    while (path[index] != '\0' && root[index] != '\0' &&
+           upper(path[index]) == upper(root[index])) { ++index; }
+    if (path[index] != '\0' && root[index] != '\0') { return false; }
+    return (path[index] == '\0' && (root[index] == '\0' || root[index] == '/')) ||
+           (root[index] == '\0' && path[index] == '/');
+}
+
+bool protected_namespace_path(const char* path) {
+    // usr/lib also covers the narrower usr/lib/xos package runtime root.
+    const char* const roots[] = {"usr/bin", "usr/lib", "usr/share", "var/lib/xypm"};
+    for (const char* root : roots) {
+        if (path_related_to_root(path, root)) { return true; }
+    }
+    return false;
+}
+
+bool protected_mutation_allowed(const client_session& session, const process_guard_info& gate) {
+    return session.pid != 0 && gate.owner_pid != 0 && gate.worker_pid == session.pid &&
+           maintenance_writer == session.pid;
+}
+
+status authorize_path_mutation(const client_session& session, const process_guard_info& gate,
+                               const char* path) {
+    return !protected_namespace_path(path) || protected_mutation_allowed(session, gate)
+        ? status::ok : status::access_denied;
+}
+
+status authorize_object_mutation(const client_session& session, const process_guard_info& gate,
+                                 const open_description& description) {
+    char path[max_name]{};
+    const status named = object_path(description.object, path);
+    if (named != status::ok) { return named; }
+    return authorize_path_mutation(session, gate, path);
+}
+
 status open_null_object(u32& index) {
     for (u32 i = 0; i < max_file_objects; ++i) {
         if (file_objects[i].used && file_objects[i].null_device) {
@@ -1710,6 +1754,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         return;
     }
     if (operation == op::block_bench) {
+        if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+            session.request_handle != resource_bootstrap_channel.receive ||
+            session.response_handle != resource_bootstrap_channel.send) {
+            reply(out, in, status::access_denied);
+            return;
+        }
         if (in.length == 0 || in.length > max_block_bench_bytes) {
             reply(out, in, status::invalid);
             return;
@@ -1937,6 +1987,10 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             ((flags & open_pin) != 0 && (access != read_only || options != 0))) {
             reply(out, in, status::invalid); break;
         }
+        if ((access != read_only || options != 0) &&
+            authorize_path_mutation(session, gate, resolved.path) != status::ok) {
+            reply(out, in, status::access_denied); break;
+        }
         open_slots slots{};
         const status selected = select_open_slots(session, session_index, slots);
         if (selected != status::ok) { reply(out, in, selected); break; }
@@ -2095,6 +2149,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         // POSIX: a zero-byte write is a pure no-op. It must not move the
         // offset, must not extend the file, and append mode gains nothing.
         if (in.length == 0) { reply(out, in, status::ok); out.value = 0; break; }
+        const status authorized = authorize_object_mutation(session, gate, *description);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         u32 position = positioned ? static_cast<u32>(in.offset) : description->position;
         if (object_for(*description).null_device) {
             if (position > fat32_max_file_bytes || in.length > fat32_max_file_bytes - position) {
@@ -2195,6 +2251,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid); break;
         }
         if (object_for(*description).null_device) { reply(out, in, status::ok); break; }
+        const status authorized = authorize_object_mutation(session, gate, *description);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         const u32 target = static_cast<u32>(in.offset);
         const u32 current = static_cast<u32>(f_size(&file_for(*description)));
         if (target > current) {
@@ -2277,6 +2335,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid); break;
         }
         if (in.length > fat32_max_file_bytes) { reply(out, in, status::invalid); break; }
+        const status authorized = authorize_path_mutation(session, gate, path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         if (staging_active) {
             reply(out, in, status::busy);
             break;
@@ -2321,6 +2381,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!staging_active || staging_owner != session.pid) { reply(out, in, status::bad_handle); break; }
         if (!staging_open || staging_written != staging_total) { reply(out, in, status::invalid); break; }
         if (!refresh_staging_path()) { abort_staging(); reply(out, in, status::not_found); break; }
+        const status authorized = authorize_path_mutation(session, gate, staging_path);
+        if (authorized != status::ok) { abort_staging(); reply(out, in, authorized); break; }
         FRESULT result = f_sync(&staging_file);
         const FRESULT closed = f_close(&staging_file);
         if (result == FR_OK) { result = closed; }
@@ -2359,19 +2421,25 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         status code = status::ok;
         for (auto& item : file_objects) {
             if (!item.used || item.directory || item.closed) { continue; }
+            char full_path[max_name]{};
+            const u32 index = static_cast<u32>(&item - file_objects) + 1;
+            code = object_path(index, full_path);
+            if (code != status::ok) { break; }
+            // A read-only open must not let an ordinary sync rewrite protected
+            // FAT metadata. There can be no pending ordinary data for this
+            // object because writable protected opens are rejected above.
+            if (protected_namespace_path(full_path) && !protected_mutation_allowed(session, gate)) {
+                continue;
+            }
             const FRESULT synced = f_sync(&item.file);
             if (synced != FR_OK) { code = from_fr(synced); break; }
             // f_sync rewrites the directory entry timestamp; keep the cache in sync.
             // item.name is the leaf name; use object_path for the full path so
             // nested and unlinked objects are queried correctly.
-            char full_path[max_name];
-            const u32 index = static_cast<u32>(&item - file_objects) + 1;
-            if (object_path(index, full_path) == status::ok) {
-                FILINFO refreshed_info{};
-                if (f_stat(full_path, &refreshed_info) == FR_OK) {
-                    item.metadata_attrib = refreshed_info.fattrib;
-                    item.mtime_sec = fat_to_unix(refreshed_info.fdate, refreshed_info.ftime);
-                }
+            FILINFO refreshed_info{};
+            if (f_stat(full_path, &refreshed_info) == FR_OK) {
+                item.metadata_attrib = refreshed_info.fattrib;
+                item.mtime_sec = fat_to_unix(refreshed_info.fdate, refreshed_info.ftime);
             }
         }
         if (code == status::ok && staging_active && staging_open && f_sync(&staging_file) != FR_OK) {
@@ -2394,6 +2462,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!resolved_path) { reply(out, in, resolved.error); break; }
         const char* path = resolved.path;
         if (resolved.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
+        const status authorized = authorize_path_mutation(session, gate, path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         if (directory_only && is_dev_directory(path)) { reply(out, in, status::not_empty); break; }
         if (directory_only && is_null_device(path)) { reply(out, in, status::not_directory); break; }
         if (staging_active && refresh_staging_path() && same_path_object(staging_path, path)) {
@@ -2424,6 +2494,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (resolved.leaf[0] == '\0' || is_dev_directory(resolved.path) || is_null_device(resolved.path)) {
             reply(out, in, status::exists); break;
         }
+        const status authorized = authorize_path_mutation(session, gate, resolved.path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         reply(out, in, from_fr(f_mkdir(resolved.path)));
         break;
     }
@@ -2435,6 +2507,11 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (source.leaf[0] == '\0' || target.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
         const char* old_path = source.path;
         const char* new_path = target.path;
+        const status source_authorized = authorize_path_mutation(session, gate, old_path);
+        const status target_authorized = authorize_path_mutation(session, gate, new_path);
+        if (source_authorized != status::ok || target_authorized != status::ok) {
+            reply(out, in, status::access_denied); break;
+        }
         if (staging_active && refresh_staging_path() &&
             (same_path_object(staging_path, old_path) || same_path_object(staging_path, new_path))) {
             reply(out, in, status::busy); break;
@@ -2509,21 +2586,25 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (in.handle != 0) {
             open_description* description = description_for(find_open(session, in.handle));
             if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+            object = &object_for(*description);
+            if (object->null_device || object->unlinked) { reply(out, in, status::not_supported); break; }
+            const status named = file_object_path(*object, path);
+            if (named != status::ok) { reply(out, in, named); break; }
+            const status authorized = authorize_path_mutation(session, gate, path);
+            if (authorized != status::ok) { reply(out, in, authorized); break; }
             // Flush pending data so a later f_sync/f_close cannot rewrite the
             // directory entry with GET_FATTIME() and undo f_utime.  Directories
             // have no open FIL and must not be synced here.
-            object = &object_for(*description);
             if (!object->directory) {
                 const FRESULT synced = f_sync(&file_for(*description));
                 if (synced != FR_OK) { reply(out, in, from_fr(synced)); break; }
             }
-            if (object->null_device || object->unlinked) { reply(out, in, status::not_supported); break; }
-            const status named = file_object_path(*object, path);
-            if (named != status::ok) { reply(out, in, named); break; }
         } else {
             path_reference resolved;
             if (!request_path(in, session, resolved)) { reply(out, in, resolved.error); break; }
             copy_text(path, resolved.path);
+            const status authorized = authorize_path_mutation(session, gate, path);
+            if (authorized != status::ok) { reply(out, in, authorized); break; }
         }
         if ((metadata.mask & metadata_atime) != 0) { reply(out, in, status::not_supported); break; }
         FILINFO info{};

@@ -15,6 +15,7 @@ from device_manifest import device_manifest_entry
 from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance, digest
 from lwip_service_build import build as build_lwip_service
+from release_inputs import copy_license_materials, copy_regular
 
 
 def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=False,
@@ -51,7 +52,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     apply_patches(sdk / "include", headers=True)
     shutil.copyfile(newlib / "lib/libc.a", sdk / "lib/libc.a")
     shutil.copyfile(newlib / "lib/libm.a", sdk / "lib/libm.a")
-    shutil.copyfile(root / "src/third_party/newlib/COPYING.NEWLIB", sdk / "COPYING.NEWLIB")
+    copy_regular(root, "src/third_party/newlib/COPYING.NEWLIB", sdk, "COPYING.NEWLIB")
     for folder in ("src/shared/include/xos", "src/user/include/xos"):
         for header in sorted(p for p in (root / folder).iterdir() if p.suffix in (".h", ".hpp")):
             if header.name == "thread_core.hpp":
@@ -65,10 +66,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     # runtime in the threading SDK) is declared by the shared header, not newlib's.
     shutil.copyfile(root / "src/user/threading/include/pthread.h", sdk / "include/pthread.h")
     shutil.copyfile(root / "src/user/arch/x86_64/user.ld", sdk / "user.ld")
-    shutil.copyfile(root / "LICENSE", sdk / "LICENSE")
-    shutil.copyfile(root / "NOTICE", sdk / "NOTICE")
-    shutil.copytree(root / "licenses", sdk / "licenses", dirs_exist_ok=True)
-    shutil.copyfile(root / "src/third_party/newlib/COPYING.NEWLIB", sdk / "licenses/newlib.txt")
+    copy_license_materials(root, sdk, "licenses/newlib.txt")
     run([nasm, "-f", "elf64", "-g", "-F", "dwarf", "-o", str(sdk / "crt0.o"),
          str(root / "src/user/arch/x86_64/start.asm")])
 

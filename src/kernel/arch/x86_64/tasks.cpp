@@ -441,6 +441,12 @@ bool process_on_cpu(const process_record* process, bool remote_only = false) {
         if ((!remote_only || cpu != local) && scheduler_cores[cpu].current_process == process) return true;
     return false;
 }
+u32 process_cpu_mask(const process_record* process) {
+    u32 mask = 0;
+    for (u32 cpu = 0; cpu < cpu_capacity; ++cpu)
+        if (scheduler_cores[cpu].current_process == process) mask |= 1u << cpu;
+    return mask;
+}
 bool thread_on_cpu(const thread_record* thread) {
     for (const auto& core : scheduler_cores) if (core.current_thread == thread) return true;
     return false;
@@ -583,6 +589,8 @@ void quarantine_com1(process_record* task) {
     platform::irq_mask(4);
     release_irq();
     task->io_window_first = task->io_window_length = 0;
+    synchronize_user_io_permissions(process_cpu_mask(task), task->io_window_first,
+                                    task->io_window_length, task->pc_speaker_io);
     pio_com1_owner = 0;
     pio_com1_controller = 0;
     pio_com1_quarantined = true;
@@ -590,18 +598,14 @@ void quarantine_com1(process_record* task) {
 
 void release_pc_speaker(process_record* task) {
     if (task == nullptr || pio_speaker_owner != task->pid) { return; }
-    platform::pc_speaker_stop();
     task->pc_speaker_io = false;
+    synchronize_user_io_permissions(process_cpu_mask(task), task->io_window_first,
+                                    task->io_window_length, task->pc_speaker_io);
+    platform::pc_speaker_stop();
     task->pc_speaker_lease_started = false;
     task->pc_speaker_deadline_ns = 0;
     pio_speaker_owner = 0;
     pio_speaker_controller = 0;
-    if (task == active_process()) {
-        if (!set_user_io_permissions(task->io_window_first, task->io_window_length, false)) {
-            format::text("[sched] event=invalid_io_permissions result=halt\r\n");
-            halt();
-        }
-    }
 }
 
 void revoke_pc_speaker_controller(process_record* task) {
@@ -6199,6 +6203,13 @@ void* process_syscall(interrupt_frame* frame) {
                     result = process_error_denied; break;
                 }
                 release_pc_speaker(active_process()); result = 0;
+                break;
+            }
+            if (speaker_action == pio_grant_action::speaker_prepare) {
+                if (second != 0 || active_process()->pid != pio_speaker_owner) {
+                    result = process_error_denied; break;
+                }
+                platform::pc_speaker_prepare_tone(); result = 0;
                 break;
             }
             if (speaker_action == pio_grant_action::controller) {

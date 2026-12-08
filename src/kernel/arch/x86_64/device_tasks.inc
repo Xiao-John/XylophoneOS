@@ -5,7 +5,9 @@ void granted_memory_release(void*, u64 physical) {
 }
 bool granted_memory_map(void*, u64 pid, u64 address, u64 physical, bool writable) {
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages + process->budget_reserved_pages >= process_max_pages ||
+    // device_grants holds the full operation reservation until mapped or
+    // retained state is published, so only already-published pages grow here.
+    if (!process || !process->budget_reserved_pages || process->user_pages >= process_max_pages ||
         !reserve_device_vma(process, address, writable, true))
         return false;
     if (retain_user_page(physical) != memory_result::none) {
@@ -110,10 +112,24 @@ void device_disable_backend(void*, u64 instance) { platform::device_disable(inst
 bool device_dma_allocate_backend(void*, u32 pages, u64 alignment, u64& physical) {
     return allocate_contiguous_user_pages(pages, alignment, &physical) == memory_result::none;
 }
+bool device_page_reserve_backend(void*, u64 pid, u32 pages) {
+    auto* process = task_by_pid(pid);
+    if (!process || !pages) return false;
+    const u64 charged = u64{process->user_pages} + process->budget_reserved_pages;
+    if (charged > process_max_pages || pages > process_max_pages - charged ||
+        !budget_admit(*process, {0, pages, 0, 0, 0, 0})) return false;
+    process->budget_reserved_pages += pages;
+    return true;
+}
+void device_page_release_backend(void*, u64 pid, u32 pages) {
+    auto* process = task_by_pid(pid);
+    if (!process || pages > process->budget_reserved_pages) halt();
+    process->budget_reserved_pages -= pages;
+}
 bool device_map_backend(void* context, u64 pid, u64 address, u64 physical, bool write, bool dma) {
     if (dma) return granted_memory_map(context, pid, address, physical, write);
     auto* process = task_by_pid(pid);
-    if (!process || process->user_pages + process->budget_reserved_pages >= process_max_pages ||
+    if (!process || !process->budget_reserved_pages || process->user_pages >= process_max_pages ||
         !reserve_device_vma(process, address, write, false)) return false;
     if (map_device_page_in(process->cr3, address, physical, write) != memory_result::none) {
         vm_prune_empty_page_tables_in(process->cr3, address);
@@ -148,7 +164,8 @@ device_grants::backend device_backend{nullptr, device_grant_authorized, device_i
     device_memory_enable_backend, device_dma_start_backend, device_dma_stop_backend, device_disable_backend,
     device_dma_allocate_backend, granted_memory_release, device_map_backend, device_unmap_backend,
     granted_memory_pinned, cancel_granted_memory_pins, device_mask_backend, device_unmask_backend, device_wake_backend,
-    device_dma_allow_backend, device_dma_forbid_backend, device_dma_revoke_backend};
+    device_dma_allow_backend, device_dma_forbid_backend, device_dma_revoke_backend,
+    device_page_reserve_backend, device_page_release_backend};
 void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend, pid); }
 
 i64 device_bootstrap_claim(device_output& out) {

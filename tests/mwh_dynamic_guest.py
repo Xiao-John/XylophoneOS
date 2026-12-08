@@ -33,15 +33,24 @@ pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_J
                    b'MWH_PTHREAD_PASS')
 
 
+def target_text(reply):
+    # A real short write can split an application line around broker diagnostics.
+    # Reassemble its text for marker matching; keep the raw stream for evidence.
+    return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
+                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE) -?\d+|'
+                  rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
+
+
 def pthread_evidence(reply):
+    application = target_text(reply)
     for marker in pthread_markers:
-        assert marker in reply, ('missing pthread behavior', marker, reply[-8000:])
+        assert marker in application, ('missing pthread behavior', marker, reply[-8000:])
     for number in (56, 202, 273, 60):
         assert f'MWH_SYSCALL {number}\n'.encode() in reply, ('missing actual pthread syscall', number)
     parked = [int(value) for value in re.findall(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)]
     evidence = {'parked_addresses': parked}
     for name in ('MUTEX', 'CONDITION'):
-        matches = re.findall(f'MWH_PTHREAD_{name}_RANGE ('.encode() + rb'\d+) (\d+)\r?\n', reply)
+        matches = re.findall(f'MWH_PTHREAD_{name}_RANGE ('.encode() + rb'\d+) (\d+)\r?\n', application)
         assert len(matches) == 1, ('missing object address range', name)
         address, size = map(int, matches[0])
         observed = [word for word in parked if address <= word < address + size]
@@ -171,7 +180,7 @@ def main():
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert f'kind=exited code={code}'.encode() in status_reply, reply[-8000:]
                 if marker:
-                    assert re.search(marker, reply), reply[-8000:]
+                    assert re.search(marker, target_text(reply)), reply[-8000:]
                 if arguments == '/bin/pthread_probe':
                     observed = pthread_evidence(reply)
                 if code == 0:

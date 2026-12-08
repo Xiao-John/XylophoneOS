@@ -7,15 +7,40 @@ u32 service_core::session_count() const {
     for (u32 i = 0; i < max_sessions; ++i) if (sessions_[i].peer) ++count;
     return count;
 }
-i64 service_core::attach(u64 peer_pid) {
+bool service_core::domain_admits(const session& candidate) const {
+    if (candidate.peer == controller_) return true;
+    // An unbudgeted peer belongs to one conservative shared bucket. For a
+    // budgeted peer, every inherited ancestor domain must remain below quota.
+    for (u32 domain = 0; domain < (candidate.domain_count ? candidate.domain_count : 1); ++domain) {
+        const u64 id = candidate.domain_count ? candidate.domains[domain] : 0;
+        u32 used = 0;
+        for (u32 slot = 0; slot < max_sessions; ++slot) {
+            const auto& member = sessions_[slot];
+            if (!member.peer) continue;
+            bool matches = !id && !member.domain_count;
+            for (u32 i = 0; i < member.domain_count; ++i) matches |= member.domains[i] == id;
+            if (matches) ++used;
+        }
+        if (used >= sessions_per_domain) return false;
+    }
+    return true;
+}
+i64 service_core::attach(u64 peer_pid, u64 now, const u64* domains, u32 domain_count) {
     if (!peer_pid || stopping_) return closed;
+    if (domain_count > ipc_peer_budget_max_domains || (domain_count && !domains)) return invalid;
+    session candidate{}; candidate.peer = peer_pid; candidate.domain_count = domain_count;
+    for (u32 i = 0; i < domain_count; ++i) {
+        if (!domains[i] || (i && domains[i] <= domains[i - 1])) return invalid;
+        candidate.domains[i] = domains[i];
+    }
     if (!next_generation_) return resources;
     for (const auto& item : sessions_) if (item.peer == peer_pid) return resources;
+    if (!domain_admits(candidate)) return resources;
     const u32 begin = peer_pid == controller_ ? max_sessions : 0;
     const u32 end = peer_pid == controller_ ? session_slots : max_sessions;
     for (u32 i = begin; i < end; ++i) if (!sessions_[i].peer) {
-        sessions_[i] = {}; sessions_[i].peer = peer_pid;
-        sessions_[i].generation = next_generation_++;
+        candidate.last_active = now; candidate.generation = next_generation_++;
+        sessions_[i] = candidate;
         return i;
     }
     return resources;
@@ -29,6 +54,14 @@ void service_core::cancel(u32 slot) {
 }
 void service_core::detach(u32 slot) {
     if (alive(slot)) { cancel(slot); sessions_[slot] = {}; }
+}
+void service_core::expire(u64 now) {
+    for (u32 slot = 0; slot < session_slots; ++slot) {
+        if (!alive(slot)) continue;
+        const auto& item = sessions_[slot];
+        const u64 limit = item.handshaken ? idle_ns : handshake_timeout_ns;
+        if (now >= item.last_active && now - item.last_active >= limit) detach(slot);
+    }
 }
 snapshot service_core::information(u32 slot) const {
     const auto& item = sessions_[slot];
@@ -54,6 +87,11 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
     if (input.action != operation::write && (input.frames || input.rate || input.channel_count || input.format)) {
         output.result = invalid; return true;
     }
+    if (!item.handshaken) {
+        if (input.action != operation::information || input.object) { output.result = denied; return true; }
+        item.handshaken = true;
+    }
+    item.last_active = now;
     if (input.action == operation::information || input.action == operation::status) {
         const snapshot value = information(slot);
         __builtin_memcpy(output.data, &value, sizeof(value));

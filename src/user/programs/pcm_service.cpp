@@ -53,11 +53,15 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     for (;;) {
         result = sound.poll(); if (result) break;
         core.complete(sound.consumed_frames());
+        const u64 lifecycle_clock = now();
+        if (lifecycle_clock == ~u64{0}) { result = pcm::io; break; }
+        core.expire(lifecycle_clock);
         bool replies = false;
         for (u32 step = 0; step < pcm::session_slots; ++step) {
             const u32 slot = (cursor + step) % pcm::session_slots;
             auto& item = sessions[slot];
             if (!item.channel.send) continue;
+            if (!core.alive(slot)) { detach(slot); continue; }
             const i64 ready = sdk::ipc_wait(item.channel.send, ipc_wait_mode::try_send);
             if (ready && ready != process_error_would_block) { detach(slot); continue; }
             const u64 clock = now();
@@ -96,10 +100,14 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                 const i64 accepted = sdk::ipc_name_try_accept(channel);
                 if (accepted == process_error_would_block) break;
                 if (accepted) { result = accepted; break; }
-                u64 send_peer = 0, receive_peer = 0;
-                const bool authenticated = !sdk::ipc_endpoint_peer(channel.send, send_peer) &&
-                    !sdk::ipc_endpoint_peer(channel.receive, receive_peer) && send_peer && send_peer == receive_peer;
-                const i64 slot = authenticated ? core.attach(send_peer) : pcm::denied;
+                const u64 accepted_at = now();
+                if (accepted_at == ~u64{0}) { close_channel(channel); result = pcm::io; break; }
+                ipc_peer_budget_snapshot send_peer{}, receive_peer{};
+                const bool authenticated = !sdk::ipc_endpoint_peer_budget(channel.send, send_peer) &&
+                    !sdk::ipc_endpoint_peer_budget(channel.receive, receive_peer) &&
+                    !__builtin_memcmp(&send_peer, &receive_peer, sizeof(send_peer));
+                const i64 slot = authenticated ? core.attach(send_peer.peer_pid, accepted_at,
+                    send_peer.domain_ids, send_peer.domain_count) : pcm::denied;
                 if (slot < 0) close_channel(channel);
                 else sessions[u32(slot)].channel = channel;
             }

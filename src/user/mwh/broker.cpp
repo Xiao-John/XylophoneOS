@@ -139,18 +139,17 @@ static i64 map_memory(u64 hint,u64 length,u64 protection,u64 flags,u64 fd,u64 of
     if(page_count>process_max_pages || length/4096>process_max_pages-page_count)return -12;
     for(u64 delta=0;delta<length;delta+=4096) {
         auto* old=mapped(address+delta);
-        if(old && (!fixed || (!anonymous && (old->anonymous || old->identity!=descriptors[fd].identity || old->offset!=offset+delta))))return -95;
+        if(old && !fixed)return -95;
     }
     u64 made=0;
     for(;made<length;made+=4096) {
         const u64 at=address+made;
         auto* old=mapped(at);
-        if(old && !anonymous) {
+        if(old && !anonymous && !old->anonymous && old->identity==descriptors[fd].identity && old->offset==offset+made) {
             if(page_action(ed::operation::page_protect,at,protection))break;
             old->protection=static_cast<u8>(protection);
             continue;
         }
-        if(old && !remove_page(at))break;
         memset(buffer,0,sizeof(buffer));
         u32 bytes=0;
         if(!anonymous) {
@@ -160,6 +159,8 @@ static i64 map_memory(u64 hint,u64 length,u64 protection,u64 flags,u64 fd,u64 of
                 if(!read_exact(files,d.handle,position,buffer,bytes))break;
                 }
         }
+        // Read replacement bytes before changing an existing page.
+        if(old && !remove_page(at))break;
         u64 actual=protection?protection:1;
         if(page_action(ed::operation::page_map,at,actual,bytes?buffer:nullptr,bytes))break;
         pages[page_count++]={at,anonymous?0:descriptors[fd].identity,static_cast<u32>(offset+made),static_cast<u8>(actual),anonymous};

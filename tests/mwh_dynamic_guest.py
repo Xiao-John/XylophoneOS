@@ -94,7 +94,7 @@ def main():
                 if marker:
                     assert re.search(marker, reply), reply[-8000:]
                 if code == 0:
-                    assert b'MWH_TARGET_CODE 0' in reply and b'MWH_TARGET_OUTCOME 1' in reply, reply[-8000:]
+                    assert b'MWH_TARGET_CODE 0' in status_reply and b'MWH_TARGET_OUTCOME 1' in status_reply, reply[-8000:]
                 for _ in range(30):
                     after = resources(guest)
                     if after == baseline:

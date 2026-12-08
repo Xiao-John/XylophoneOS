@@ -598,10 +598,10 @@ void quarantine_com1(process_record* task) {
 
 void release_pc_speaker(process_record* task) {
     if (task == nullptr || pio_speaker_owner != task->pid) { return; }
-    platform::pc_speaker_stop();
     task->pc_speaker_io = false;
     synchronize_user_io_permissions(process_cpu_mask(task), task->io_window_first,
                                     task->io_window_length, task->pc_speaker_io);
+    platform::pc_speaker_stop();
     task->pc_speaker_lease_started = false;
     task->pc_speaker_deadline_ns = 0;
     pio_speaker_owner = 0;

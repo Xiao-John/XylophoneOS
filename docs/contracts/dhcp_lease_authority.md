@@ -27,9 +27,9 @@ IPv4 数值统一用网络记法：`10.0.2.2 == 0x0a000202`；lwIP 存储字段�
 | 当前 phase | 可接受消息 | server/address 关系 |
 |---|---|---|
 | selecting | OFFER | allowlist 内服务器，地址在租约范围 |
-| requesting | ACK / NAK | 选定服务器；ACK 必须等于请求地址 |
-| renewing | ACK / NAK | 原服务器；ACK 必须等于当前地址 |
-| rebinding | ACK / NAK | allowlist 内服务器；ACK 必须等于当前地址 |
+| requesting | ACK / NAK | 选定服务器；ACK 必须等于请求地址；NAK 只能结束尚未发布的获取 |
+| renewing | ACK | 原服务器；ACK 必须等于当前地址；无认证 NAK 不能撤销已发布租约 |
+| rebinding | ACK | allowlist 内服务器；ACK 必须等于当前地址；无认证 NAK 不能撤销已发布租约 |
 
 OFFER/ACK 必须完整给出有限 lease 和精确匹配的 subnet mask。启用网关策略时
 必须包含一个已获准的 router；未启用时不得携带 router option。resolver 同理，
@@ -68,8 +68,11 @@ profile 不受支持。其余 BOOTP boot-server/name/file 字段不会成为网�
 加到发送时刻之前检查溢出，恰好等于 `UINT64_MAX` 的有限 expiry 可以表示。
 
 ACK 到达时租期已耗尽、原有效租约已过期，或获取期限已到，均不得复活旧地址。
-`accept_nak` 同样核对已实际发出的事务；成功后同步失效全部 request/candidate，
-并返回是否要撤销此前已发布 epoch。无实际发送的事务不能凭 NAK 撤销已有租约。
+`accept_nak` 同样核对已实际发出的事务，但此 profile 没有能认证 issuer 的凭据。
+因此 NAK 只能结束尚未发布的 requesting 获取；renewing/rebinding 的 NAK 即使
+匹配 XID、MAC、server ID 与 allowlist 也按 identity 失败，不能撤销已发布 epoch。
+随后合法 ACK 仍可完成同一事务；若一直没有 ACK，原租约只在绝对 expires、
+链路丢失或 ACD 冲突等本地授权边界失效。
 
 首次地址必须经过 lwIP ACD。`approve_address(candidate.generation, now, changed)`
 只在 ACD clear 回调后调用；续租保持原地址时可以复用已有 ACD 结果，但仍须
@@ -97,7 +100,7 @@ expiry 优先于 T2，T2 优先于 T1；长暂停后的第一轮直接执行已�
 | `dhcp_check` / `dhcp_conflict_callback` / `dhcp_bind` | 初次或新获取先 ACD；把 candidate generation 保存到回调；approve 成功后才运行 netif_set_addr 并发布配置 |
 | `dhcp_handle_ack` 的 rebinding 成功路径 | 将已验证 server ID 写回 `dhcp->server_ip_addr`，后续 T1 单播到新 issuer |
 | `lwip_stack::poll`、应用 send 与输入回调前 | advance；expiry/clock failure 时先禁止旧地址应用流量并同步撤销 core epoch，再清地址并停止旧 DHCP/ACD |
-| `dhcp_handle_nak` / ACD 冲突 / link loss / stop | 取消候选与未完成 REQUEST；已发布地址先撤 epoch；重新获取仍受本轮总期限约束 |
+| `dhcp_handle_nak` / ACD 冲突 / link loss / stop | NAK 只取消未发布获取；冲突、链路丢失和 stop 可撤已发布 epoch；重新获取仍受本轮总期限约束 |
 | `dhcp_coarse_tmr` / 原 lease-used 计数 | 不再用向上取整的 coarse 时间授权地址；不能在绝对 expiry 后先跑一次旧地址 TX/RX |
 
 本表是接入要求，**不是声称这些 hook 已在本模块接入**。lwIP 的 fine timer、

@@ -230,10 +230,15 @@ void run(const std::string& scenario) {
             }
             e.until(initial.expires);expect(!e.snapshot().address && !e.core.alive(slot) && e.publications==epoch+1,"expiry retires application generation");
             const auto frames=e.wire.app_frames;e.wire.arp_reply(server2,address1);e.poll();expect(e.wire.app_frames==frames,"retired ARP queue cannot transmit");
-        } else if(scenario=="nak_config_change") {
-            e.wire.ack=false;e.until(initial.t1+second);e.wire.answer(6);e.wire.offered=address2;e.wire.ack=true;e.poll();
-            expect(!e.snapshot().address,"NAK immediately closes old epoch");e.until(e.wire.now+12*second);
-            expect(e.snapshot().address==address2 && e.publications==epoch+2,"bounded reacquisition publishes new address");
+        } else if(scenario=="nak_resistance") {
+            e.wire.ack=false;e.until(initial.t1+second);e.wire.answer(6);e.poll();auto rejected=e.snapshot();
+            expect(rejected.address==address1 && rejected.epoch==initial.epoch &&
+                   rejected.rejected==initial.rejected+1 && e.publications==epoch,
+                   "unauthenticated NAK retains active epoch");
+            e.wire.answer();e.poll();auto renewed=e.snapshot();
+            expect(renewed.address==address1 && renewed.epoch==initial.epoch &&
+                   renewed.expires>initial.expires && e.publications==epoch,
+                   "valid renewal ACK remains accepted after NAK rejection");
         } else if(scenario=="rebind_new_issuer") {
             e.wire.ack=false;e.until(initial.t1+second);const auto xid=r32(e.wire.last_request.data()+4);const auto sent=e.wire.request_times.back();
             e.until(initial.t2+100'000'000ull);expect(r32(e.wire.last_request.data()+4)==xid,"T2 retains transaction XID");
@@ -251,7 +256,7 @@ void run(const std::string& scenario) {
 }
 }
 int main(int argc,char** argv) {
-    const char* cases[]={"renew","expire","nak_config_change","rebind_new_issuer","malformed_reply","acd_conflict","conflict_backoff_recover","request_tx_anchor","queued_arp_retirement","no_static_fallback","untransmitted_request","max_finite_lease","arp_deferred_request_anchor","initial_discover_backpressure","initial_discover_budget","initial_udp_pcb_pressure","initial_udp_pcb_budget","clock_regression","multiple_resolvers","initial_link_down","link_loss_reacquire"};
+    const char* cases[]={"renew","expire","nak_resistance","rebind_new_issuer","malformed_reply","acd_conflict","conflict_backoff_recover","request_tx_anchor","queued_arp_retirement","no_static_fallback","untransmitted_request","max_finite_lease","arp_deferred_request_anchor","initial_discover_backpressure","initial_discover_budget","initial_udp_pcb_pressure","initial_udp_pcb_budget","clock_regression","multiple_resolvers","initial_link_down","link_loss_reacquire"};
     if(argc==2 && std::string(argv[1])=="--list") {for(auto value:cases)std::puts(value);return 0;}
     expect(argc==2,"one scenario");run(argv[1]);std::printf("DHCP_PRODUCTION_PASS %s\n",argv[1]);
 }

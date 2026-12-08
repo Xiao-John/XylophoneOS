@@ -142,6 +142,7 @@ static int word_broker(u64 binding,const char* mode) {
                 check(ed::invoke(resume)==0,"third context waker resume");
             } else if(timeout || long_wait) {
                 check(park(child.token,0x50030004,parked_at+(long_wait?35000000000ull:200000000ull),0)==0,"child timed park");
+                if(long_wait) { const u64 ack=2;check(sdk::write(1,&ack,8)==8,"long wait independent instance ack"); }
             } else {
                 auto resume=ed::make_request(ed::operation::complete,binding,child.token);
                 check(ed::invoke(resume)==0,"word child resume");
@@ -452,6 +453,14 @@ static void run_one(const char* path,const char* mode) {
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit");
     const i64 expected_code=!strcmp(mode,"contexts_group_exit")?23:!strcmp(mode,"contexts_final_status")?-17:0;
     if (!expect_kill) check(target>0,"start target");
+    if(!strcmp(mode,"word_long")) {
+        check(pipe_read(s.ack)==2,"two parked contexts ready");
+        const auto before=sdk::stats();
+        run_one("/bin/write_exit","normal");
+        const auto after=sdk::stats();
+        check(before.tasks==after.tasks && before.completions==after.completions && before.free_pages==after.free_pages,
+            "independent instance progresses during long wait");
+    }
     if(target>0) {
         process_status status{}; check(sdk::wait(target,status)==0,"wait target");
         check(expect_kill ? status.outcome==process_outcome::killed :

@@ -34,6 +34,8 @@ def main():
     parser.add_argument('--cpus', type=int, choices=(1, 2, 4), default=1)
     parser.add_argument('--integration', action='store_true',
                         help='bounded SMP/mainline checks without the 100-cycle or capacity matrix')
+    parser.add_argument('--case', action='append', default=[],
+                        help='run only an exact default argument string or its final mode name; repeatable')
     args = parser.parse_args()
     system = args.system.resolve(strict=True)
     out = args.output.absolute()
@@ -64,7 +66,7 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts', 'word_wait']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts', 'word_wait', 'live_vm']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
@@ -107,7 +109,9 @@ def main():
                      '/bin/contexts contexts_revoke', '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
                      '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
                      '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit',
-                     '/bin/word_wait word_long', '/bin/word_wait word_multi', 'word_stress']
+                     '/bin/word_wait word_long', '/bin/word_wait word_multi', 'word_stress',
+                     '/bin/live_vm live_vm', '/bin/live_vm live_vm_read_fault',
+                     '/bin/live_vm live_vm_none_fault', '/bin/live_vm live_vm_unmap_fault']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
                          '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
@@ -118,7 +122,21 @@ def main():
                          '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
                          '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
                          '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit',
-                         '/bin/word_wait word_multi']
+                         '/bin/word_wait word_multi', '/bin/live_vm live_vm',
+                         '/bin/live_vm live_vm_read_fault', '/bin/live_vm live_vm_none_fault',
+                         '/bin/live_vm live_vm_unmap_fault']
+            default_cases = [*cases, 'exec-file /bin/write_exit']
+            if args.case:
+                selected = [case for case in cases if case in args.case or
+                            (case and case.split()[-1] in args.case)]
+                matched = {requested for requested in args.case for case in selected
+                           if requested == case or requested == case.split()[-1]}
+                assert matched == set(args.case), ('unknown case selection', sorted(set(args.case) - matched))
+                cases = selected
+                report['scope'] = 'controlled_contexts_selected_cases'
+                report['selected_cases'] = cases
+                report['omitted_cases'] = [case for case in default_cases if case not in cases]
+                report['not_run'].append('full_default_matrix')
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress','word_stress') else
@@ -127,6 +145,24 @@ def main():
                 # Strip only that structured diagnostic; still require the actual exit status.
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
+                if 'live_vm' in arguments:
+                    assert b'F11_LIVE_VM_HEARTBEAT' in reply, 'no actual computing parent heartbeat'
+                    if arguments.endswith('_fault'):
+                        assert re.search(rb'\[task\] event=fault pid=\d+ vector=14 rip=0x[0-9a-f]+ '
+                                         rb'cr2=0x0*52000000 result=killed', reply), reply
+                    else:
+                        assert b'F11_LIVE_VM_UPDATES_PASS' in reply
+                    updates = [list(map(int, item)) for item in re.findall(
+                        rb'\[domain\] event=page_update cpu=(\d+) owner=(\d+) action=(\d+) '
+                        rb'address=(\d+) result=(-?\d+)', reply)]
+                    report.setdefault('live_vm_page_updates', []).append({'case': arguments, 'updates': updates})
+                    if args.cpus > 1:
+                        remote_actions = {action for cpu, owner, action, address, result in updates
+                                          if cpu != owner and owner < args.cpus and
+                                          address == 0x52000000 and result == 0}
+                        required = {7, 8, 9} if not arguments.endswith(('read_fault', 'none_fault')) else {7, 8}
+                        assert required <= remote_actions, ('missing actual remote-owner VM updates', arguments,
+                                                            required, remote_actions, updates)
                 after = resources(guest)
                 for _ in range(20):
                     if after == baseline:
@@ -136,14 +172,16 @@ def main():
                 assert after == baseline, (baseline, after)
                 report['cases'].append({'command': line, 'status': 'passed', 'after': after})
                 print('PASS', arguments or 'write_exit + unknown_call', flush=True)
-            reply = command(guest, 'exec-file /bin/write_exit', b'xsh> ', timeout=45)
-            assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply
-            assert resources(guest) == baseline
-            report['cases'].append({'command': 'exec-file /bin/write_exit', 'status': 'passed_unbound_syscall_refused'})
+            if not args.case:
+                reply = command(guest, 'exec-file /bin/write_exit', b'xsh> ', timeout=45)
+                assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply
+                assert resources(guest) == baseline
+                report['cases'].append({'command': 'exec-file /bin/write_exit', 'status': 'passed_unbound_syscall_refused'})
             report['activity_wait_cpus'] = sorted({int(cpu) for cpu in re.findall(
                 rb'\[domain\] event=activity_wait cpu=(\d+) generation=\d+', guest.output)})
-            assert report['activity_wait_cpus'], 'no observed execution-domain broker blocking wait'
-            if args.integration and args.cpus > 1:
+            if any('word_' in case for case in cases):
+                assert report['activity_wait_cpus'], 'no observed execution-domain broker blocking wait'
+            if args.integration and args.cpus > 1 and not args.case:
                 report['syscall_cpus'] = sorted({int(cpu) for cpu in re.findall(
                     rb'\[domain\] event=trap cpu=(\d+) generation=\d+', guest.output)})
                 report['remote_resumes'] = [list(map(int, item)) for item in re.findall(

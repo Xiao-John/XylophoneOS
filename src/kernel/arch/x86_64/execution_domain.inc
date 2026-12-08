@@ -26,10 +26,13 @@ void domain_release(process_record* process) {
 }
 void domain_expire() {
     const u64 now = clock::monotonic_ns();
-    for (auto& item : domains.slots) {
-        if (!item.id || !item.trapped || now < item.deadline_ns) continue;
-        const u64 pid = item.target;
-        item = {};
+    for (auto& thread : threads) {
+        const auto& request = thread.domain_request;
+        if (!request.binding || !request.trapped || now < request.deadline_ns) continue;
+        auto* item = domains.find(request.binding);
+        if (!item) continue;
+        const u64 pid = item->target;
+        *item = {};
         auto* target = task_by_pid(pid);
         if (target) domain_finish(target, process_outcome::killed, -9);
     }
@@ -124,7 +127,9 @@ i64 domain_call(interrupt_frame* frame) {
         item->controller=active_process()->pid; item->controller_generation=active_process()->image_generation;
         item->broker=broker->pid; item->broker_generation=broker->image_generation;
         item->target=target->pid; item->target_generation=target->image_generation;
-        item->tid=main_thread(target).tid; item->timeout_ns=request.timeout_ns;
+        item->timeout_ns=request.timeout_ns;
+        main_thread(target).domain_request = execution_request{};
+        main_thread(target).domain_request.binding = item->id;
         return static_cast<i64>(item->id);
     }
     auto* item = domains.find(request.binding);
@@ -141,17 +146,29 @@ i64 domain_call(interrupt_frame* frame) {
         if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
         item->confirmed=true; return 0;
     }
-    if (!item->trapped) return static_cast<i64>(request.action == domain::operation::receive ? result::again : result::stale);
-    auto& thread = main_thread(target);
+    thread_record* selected = nullptr;
+    bool outstanding = false;
+    for (auto& peer : threads) {
+        auto& pending = peer.domain_request;
+        if (peer.process != target || pending.binding != item->id || !pending.trapped) continue;
+        outstanding = true;
+        if (request.action == domain::operation::receive) {
+            if (!pending.delivered && (!selected || pending.token < selected->domain_request.token)) selected = &peer;
+        } else if (pending.delivered && pending.token == request.token && request.token) {
+            selected = &peer;
+        }
+    }
+    if (!selected) return static_cast<i64>(request.action == domain::operation::receive ?
+        (outstanding ? result::state : result::again) : result::stale);
+    auto& thread = *selected;
+    auto& pending = thread.domain_request;
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
     if (request.action == domain::operation::receive) {
-        if (item->delivered) return static_cast<i64>(result::state);
-        domain::event output{1,sizeof(output),0,1,0,item->id,item->token,target->pid,thread.tid,target->image_generation,
-            saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},item->deadline_ns};
+        domain::event output{1,sizeof(output),0,1,0,item->id,pending.token,target->pid,thread.tid,target->image_generation,
+            saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},pending.deadline_ns};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); item->delivered=true; return 0;
+        copy_to_user(frame->rsi,&output,sizeof(output)); pending.delivered=true; return 0;
     }
-    if (!item->delivered || request.token != item->token || !request.token) return static_cast<i64>(result::stale);
     if (request.action == domain::operation::page_map ||
         request.action == domain::operation::page_protect ||
         request.action == domain::operation::page_remove) {
@@ -243,7 +260,7 @@ i64 domain_call(interrupt_frame* frame) {
     }
     if (request.action == domain::operation::copy) {
         if (!request.length || request.length > domain::copy_limit) return static_cast<i64>(result::shape);
-        if (request.length > domain::request_copy_limit-item->copied) return static_cast<i64>(result::resources);
+        if (request.length > domain::request_copy_limit-pending.copied) return static_cast<i64>(result::resources);
         const bool write = request.flags == domain::copy_write;
         if (!space_range_ok(target->cr3,request.address,request.length,false) ||
             !user_range_ok(request.buffer,request.length,!write)) return static_cast<i64>(result::address);
@@ -260,7 +277,7 @@ i64 domain_call(interrupt_frame* frame) {
             domain_transfer(target->cr3,request.address,domain_buffer,request.length,false);
             copy_to_user(request.buffer,domain_buffer,request.length);
         }
-        item->copied += request.length; return static_cast<i64>(request.length);
+        pending.copied += request.length; return static_cast<i64>(request.length);
     }
     if (request.flags == domain::complete_exit) {
         if (static_cast<u64>(static_cast<i64>(static_cast<i32>(request.value))) != request.value)
@@ -269,7 +286,7 @@ i64 domain_call(interrupt_frame* frame) {
     }
     if (!domain_return_valid(target,*saved)) { *item={}; domain_finish(target,process_outcome::killed,-9); return static_cast<i64>(result::address); }
     saved->rflags=(saved->rflags & 0x200cd5ull) | 0x202ull;
-    item->token=0; item->trapped=false; item->delivered=false; item->copied=0;
+    pending.resume();
     // The owner CPU publishes the return value and readiness for this wait
     // generation, including when a remote broker exhausts its wake inbox.
     const u32 cpu = current_cpu_id(), owner = thread.scheduler_wait.owner_cpu;
@@ -286,15 +303,15 @@ i64 domain_call(interrupt_frame* frame) {
 }
 void* domain_trap(interrupt_frame* frame) {
     auto* item = domains.target(active_process()->pid);
-    if (!item || !item->confirmed || item->trapped || !domain_return_valid(active_process(),*frame)) {
+    auto& pending = active_thread()->domain_request;
+    if (!item || !item->confirmed || pending.binding != item->id || pending.trapped ||
+        !domain_return_valid(active_process(),*frame)) {
         finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
-    item->token=domains.issue_token();
-    const u64 now=clock::monotonic_ns();
-    if (!item->token || now > ~u64{0}-item->timeout_ns) {
+    const u64 token=domains.issue_token(), now=clock::monotonic_ns();
+    if (!pending.capture(token,now,item->timeout_ns)) {
         finish_task(active_process(),process_outcome::killed,-9); return schedule(frame);
     }
-    item->deadline_ns=now+item->timeout_ns; item->trapped=true; item->delivered=false; item->copied=0;
     active_thread()->wait_kind=thread_wait_kind::execution_domain;
     arm_thread_wait(*active_thread());
     const u32 cpu = current_cpu_id();

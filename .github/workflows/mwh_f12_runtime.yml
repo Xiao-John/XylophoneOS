@@ -7,6 +7,9 @@ on:
       - "config/toolchain.json"
       - "scripts/**"
       - "src/kernel/arch/x86_64/**"
+      - "src/kernel/core/execution_domain.hpp"
+      - "src/kernel/core/thread_lifecycle.hpp"
+      - "tests/mwh_execution_domain_table_test.cpp"
       - "src/shared/include/xos/execution_domain_abi.hpp"
       - "src/user/include/xos/execution_domain.hpp"
       - "tests/fixtures/mwh/**"
@@ -72,6 +75,9 @@ jobs:
             tests/mwh_linux_elf_test.cpp src/user/mwh/linux_elf.cpp src/user/mwh/root_path.cpp \
             -o "$RUNNER_TEMP/mwh_elf_test"
           "$RUNNER_TEMP/mwh_elf_test"
+          c++ -std=c++20 -Wall -Wextra -Werror -Isrc/shared/include \
+            tests/mwh_execution_domain_table_test.cpp -o "$RUNNER_TEMP/mwh_context_test"
+          "$RUNNER_TEMP/mwh_context_test"
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           sudo mkdir -p "$rootfs/work"
           sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"

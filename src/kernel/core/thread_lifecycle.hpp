@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <xos/thread_abi.hpp>
+#include "execution_domain.hpp"
 
 namespace xos {
 enum class thread_state : u32 { free, reserved, fresh, ready, running, blocked, dead };
@@ -20,6 +21,7 @@ struct thread_wait_state {
 
 // No ISA state or kernel pointers in the shared lifecycle contract.
 struct thread_lifetime {
+    execution_request domain_request;
     thread_wait_state scheduler_wait;
     u64 tid;
     thread_state state;

@@ -24,5 +24,18 @@ int main() {
     table.next_id=xos::u64{1}<<63; table.slots[0]={}; assert(!table.reserve(4));
     table.next_token=(xos::u64{1}<<63)-1;
     assert(table.issue_token()==(xos::u64{1}<<63)-1 && table.issue_token()==0 && table.issue_token()==0);
+    xos::execution_request first{}, second{};
+    first.binding=second.binding=1;
+    assert(first.capture(table.issue_token(),10,20)==false); // exhausted global token
+    assert(first.capture(100,10,20) && second.capture(101,12,20));
+    first.delivered=true; first.copied=4096;
+    assert(!first.capture(102,15,20));
+    assert(second.token==101 && second.deadline_ns==32 && !second.delivered && second.copied==0);
+    first.resume();
+    assert(first.binding==1 && !first.trapped && !first.delivered && !first.token && !first.copied);
+    assert(second.trapped && second.token==101);
+    assert(!first.capture(102,~xos::u64{0}-10,20));
+    assert(!first.trapped && !first.token);
+    assert(first.capture(103,40,20));
     printf("binding=%zu table=%zu\n",sizeof(xos::execution_binding),sizeof(table));
 }

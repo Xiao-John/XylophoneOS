@@ -13,7 +13,8 @@ from work_disk import host_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-VERSION = (ROOT/'VERSION').read_text().strip()
+from release_version import read_release_version
+VERSION = read_release_version(ROOT/'VERSION')
 PREFIX = 'xylophoneos_revival_' + VERSION
 
 

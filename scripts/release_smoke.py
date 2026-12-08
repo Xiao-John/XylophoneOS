@@ -16,6 +16,7 @@ from process_smoke import command,resources
 from xypm_image import Disk
 from xypm_format import canonical,require,sha_file
 from release_launcher import build_command
+from release_version import read_release_version
 from sdk_receipt import verify_sdk, verify_packaged_sdk, verify_copied_inputs
 
 PYTHON_RELEASE_SMOKE = '''import threading,json,zlib,gzip,zipfile,io,idna
@@ -155,7 +156,7 @@ def main():
         return
     if arguments.output or arguments.foreign_package:
         parser.error('--output and --foreign-package require --glibc-release')
-    version=(ROOT/'VERSION').read_text().strip();release=ROOT/'build/releases'/version
+    version=read_release_version(ROOT/'VERSION');release=ROOT/'build/releases'/version
     images=release/('xylophoneos_revival_'+version+'_images');sdk=release/('xylophoneos_revival_'+version+'_sdk')
     metadata=json.loads((release/'release_manifest.json').read_text())
     system=json.loads((release/'system_manifest.json').read_text())

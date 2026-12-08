@@ -36,8 +36,9 @@ static int word_broker(u64 binding,const char* mode) {
     const bool protect=!strcmp(mode,"word_protect");
     const bool broker_exit=!strcmp(mode,"word_broker_exit");
     const bool controller_exit=!strcmp(mode,"word_controller_exit");
+    const bool multiple=!strcmp(mode,"word_multi");
     const u64 deadline=now()+50000000000ull;
-    ed::event parent{},child{};
+    ed::event parent{},child{},second_child{};
     u64 parked_at=0;
     u32 exits=0;
     auto atomic=[&](u64 token,u32 kind,u32 value=0,u32 expected=0) {
@@ -71,9 +72,9 @@ static int word_broker(u64 binding,const char* mode) {
         if(event.number==56) {
             parent=event;
             alignas(16) const u64 initial[2]={7 | (u64{7}<<32),0};
-            for(u32 i=0;i<3;++i) {
+            for(u32 i=0;i<(multiple?4u:3u);++i) {
                 auto map=ed::make_request(ed::operation::page_map,binding,event.token);
-                map.address=i==0?0x50010000:i==1?0x50020000:0x50030000;map.value=3;
+                map.address=i==0?0x50010000:i==1?0x50020000:i==2?0x50030000:0x50021000;map.value=3;
                 if(i==2) { map.buffer=reinterpret_cast<u64>(initial);map.length=sizeof(initial); }
                 check(ed::invoke(map)==0,"word fixture map");
             }
@@ -83,20 +84,32 @@ static int word_broker(u64 binding,const char* mode) {
             check(atomic(event.token,ed::word_load)==9,"CAS mismatch unchanged");
             check(atomic(event.token,ed::word_compare_exchange,7,9)==9,"atomic CAS success");
             check(atomic(event.token,ed::word_load)==7,"CAS success published");
+            check(atomic(event.token,ed::word_exchange,0xffffffffu)==7,"atomic u32 maximum store");
+            check(atomic(event.token,ed::word_load)==4294967295ll,"atomic u32 maximum result");
+            check(atomic(event.token,ed::word_compare_exchange,7,0xffffffffu)==4294967295ll,"atomic u32 maximum CAS");
             auto invalid=ed::make_request(ed::operation::word_atomic,binding,event.token);
             invalid.address=0x50030001;
             check(ed::invoke(invalid)==static_cast<i64>(ed::result::address),"atomic alignment");
             invalid.address=0x50030000;invalid.value=1;
             check(ed::invoke(invalid)==static_cast<i64>(ed::result::shape),"atomic load shape");
-            ed::context_seed seed{1,sizeof(seed),0,0x50021000,0x50010000,0};
-            auto prepare=ed::make_request(ed::operation::context_prepare,binding,event.token);
-            prepare.buffer=reinterpret_cast<u64>(&seed);prepare.length=sizeof(seed);
-            const auto tid=ed::invoke(prepare);check(tid>0,"word child prepare");
-            auto start=ed::make_request(ed::operation::context_start,binding,event.token);start.value=tid;
-            check(ed::invoke(start)==0,"word child start");continue;
+            auto protection=ed::make_request(ed::operation::page_protect,binding,event.token);
+            protection.address=0x50030000;protection.value=1;
+            check(ed::invoke(protection)==0 && atomic(event.token,ed::word_load)==7,"atomic readonly load");
+            check(atomic(event.token,ed::word_exchange,9)==static_cast<i64>(ed::result::address),"atomic readonly store rejected");
+            protection.value=3;check(ed::invoke(protection)==0,"atomic restore writable");
+            for(u32 i=0;i<(multiple?2u:1u);++i) {
+                ed::context_seed seed{1,sizeof(seed),0,0x50021000+u64{i}*4096,0x50010000+u64{i}*16,0};
+                auto prepare=ed::make_request(ed::operation::context_prepare,binding,event.token);
+                prepare.buffer=reinterpret_cast<u64>(&seed);prepare.length=sizeof(seed);
+                const auto tid=ed::invoke(prepare);check(tid>0,"word child prepare");
+                auto start=ed::make_request(ed::operation::context_start,binding,event.token);start.value=tid;
+                check(ed::invoke(start)==0,"word child start");
+            }
+            continue;
         }
         if(event.number==201) {
-            child=event;
+            if(!child.token)child=event;else {check(multiple && !second_child.token,"word child event once");second_child=event;}
+            if(multiple && !second_child.token)continue;
             auto wait=ed::make_request(ed::operation::wait_activity,binding);
             check(ed::invoke(wait)==static_cast<i64>(ed::result::timeout),"delivered requests are not activity");
             check(atomic(event.token,ed::word_exchange,9)==7 && wake(event.token,1)==0,"wake before park");
@@ -104,6 +117,12 @@ static int word_broker(u64 binding,const char* mode) {
             check(ed::invoke(resume)==0,"word parent resume");continue;
         }
         if(event.number==200) {
+            ed::wait_seed invalid_seed{1,sizeof(invalid_seed),1,0x50030000,ed::deadline_infinite,7,0,0,-110,-14};
+            auto invalid=ed::make_request(ed::operation::context_park,binding,event.token);
+            invalid.buffer=reinterpret_cast<u64>(&invalid_seed);invalid.length=sizeof(invalid_seed);
+            check(ed::invoke(invalid)==static_cast<i64>(ed::result::shape),"park reserved seed");
+            invalid_seed.reserved=0;invalid.length=63;
+            check(ed::invoke(invalid)==static_cast<i64>(ed::result::shape),"park seed size");
             check(park(event.token,0x50030000,ed::deadline_infinite,-110)==static_cast<i64>(ed::result::again),"park expected changed");
             check(atomic(event.token,ed::word_exchange,7)==9,"word reset");
             check(park(event.token,0x50030000,0,-110)==static_cast<i64>(ed::result::timeout),"park elapsed deadline");
@@ -117,7 +136,11 @@ static int word_broker(u64 binding,const char* mode) {
                 auto wait=ed::make_request(ed::operation::wait_activity,binding);wait.timeout_ns=deadline;
                 check(ed::invoke(wait)==static_cast<i64>(ed::result::stale),"controller retires broker wait");return 0;
             }
-            if(timeout || long_wait) {
+            if(multiple) {
+                check(park(child.token,0x50030000,ed::deadline_infinite,-110)==0,"second waiter same word");
+                auto resume=ed::make_request(ed::operation::complete,binding,second_child.token);
+                check(ed::invoke(resume)==0,"third context waker resume");
+            } else if(timeout || long_wait) {
                 check(park(child.token,0x50030004,parked_at+(long_wait?35000000000ull:200000000ull),0)==0,"child timed park");
             } else {
                 auto resume=ed::make_request(ed::operation::complete,binding,child.token);
@@ -134,20 +157,25 @@ static int word_broker(u64 binding,const char* mode) {
                 check(ed::invoke(map)==0,"same address reused");
             }
             check(wake(event.token,0)==0,"zero wake bound");
-            check(wake(event.token,1)==(timeout || unmap || protect?0:1),"word wake count");
-            check(wake(event.token,1)==0,"word wake once");
+            const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):timeout || unmap || protect?0:1;
+            check(wake(event.token,1)==expected_wake,"word wake count");
+            if(!multiple || !expected_wake)check(wake(event.token,1)==0,"word wake once");
             check(ed::invoke(complete)==0,"word waker resume");continue;
         }
         if(event.number==203) {
             const i64 expected=timeout?-110:unmap || protect?-14:0;
             check(static_cast<i64>(event.arguments[0])==expected,"word opaque resume result");
+            if(multiple) {
+                check(wake(event.token,1)==1,"bounded wake leaves second waiter");
+                check(wake(event.token,1)==0,"second waiter wakes once");
+            }
             check(ed::invoke(complete)==0,"word parent validates result");continue;
         }
         check(event.number==60 && !event.arguments[0],"word Linux outcome");
         auto finish=ed::make_request(ed::operation::context_finish,binding,event.token);
         check(ed::invoke(finish)==0,"word context finish");++exits;
     }
-    check(exits==2,"word independent exits");return 0;
+    check(exits==(multiple?3u:2u),"word independent exits");return 0;
 }
 static int context_broker(u64 binding,const char* mode) {
     const bool main_first=!strcmp(mode,"contexts_main_first");

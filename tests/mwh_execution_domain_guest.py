@@ -107,7 +107,7 @@ def main():
                      '/bin/contexts contexts_revoke', '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
                      '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
                      '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit',
-                     '/bin/word_wait word_long', 'word_stress']
+                     '/bin/word_wait word_long', '/bin/word_wait word_multi', 'word_stress']
             if args.integration:
                 cases = ['', '/bin/copy_roundtrip normal', '/bin/native_bypass killed',
                          '/bin/bad_stack killed', '/bin/pages_tls pages_tls', '/bin/write_exit timeout',
@@ -117,7 +117,8 @@ def main():
                          '/bin/contexts contexts_timeout', '/bin/contexts contexts_revoke',
                          '/bin/contexts contexts_group_exit', '/bin/contexts contexts_final_status',
                          '/bin/word_wait word_normal', '/bin/word_wait word_timeout', '/bin/word_wait word_unmap',
-                         '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit']
+                         '/bin/word_wait word_protect', '/bin/word_wait word_broker_exit', '/bin/word_wait word_controller_exit',
+                         '/bin/word_wait word_multi']
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
                 reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress','word_stress') else
@@ -139,6 +140,9 @@ def main():
             assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply
             assert resources(guest) == baseline
             report['cases'].append({'command': 'exec-file /bin/write_exit', 'status': 'passed_unbound_syscall_refused'})
+            report['activity_wait_cpus'] = sorted({int(cpu) for cpu in re.findall(
+                rb'\[domain\] event=activity_wait cpu=(\d+) generation=\d+', guest.output)})
+            assert report['activity_wait_cpus'], 'no observed execution-domain broker blocking wait'
             if args.integration and args.cpus > 1:
                 report['syscall_cpus'] = sorted({int(cpu) for cpu in re.findall(
                     rb'\[domain\] event=trap cpu=(\d+) generation=\d+', guest.output)})

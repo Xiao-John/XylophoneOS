@@ -261,7 +261,9 @@ static i64 dispatch() {
     case 1: {
         if (a[0] > 2 || !console_open[a[0]] || !a[0])
             return -9;
-        u64 n = a[2] > 4096 ? 4096 : a[2];
+        // Native console writes accept at most256 bytes. Returning a real
+        // short write lets Linux stdio retry the rest of its buffered output.
+        u64 n = a[2] > 256 ? 256 : a[2];
         if (!n)
             return 0;
         if (copy(a[1], buffer, n, false) != static_cast<i64>(n))
@@ -349,7 +351,7 @@ static i64 dispatch() {
             return -14;
         i64 written = 0;
         for (u32 i = 0; i < a[2]; ++i) {
-            u64 n = vectors[i].length > 4096 ? 4096 : vectors[i].length;
+            u64 n = vectors[i].length > 256 ? 256 : vectors[i].length;
             if (!n)
                 continue;
             if (copy(vectors[i].address, buffer, n, false) != static_cast<i64>(n))

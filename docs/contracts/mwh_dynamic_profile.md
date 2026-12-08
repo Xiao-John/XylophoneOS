@@ -51,7 +51,8 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
    执行域故障，尚未转换为 Linux SIGBUS。原生栈等受保留区不纳入本片页操作。
 5. 网络、X11/Mobius、输入法、剪贴板及微信交互与持久化。
 
-FD 上限256，read/write 每次最多4096字节，writev最多16项，受 sys128 每 token
+FD 上限256，read 每次最多4096字节，console write/writev按原生256字节上限返回
+真实短写，writev最多16项，受 sys128 每 token
 64KiB copy 总额约束；最大页数与进程树额度仍独立生效。匿名 mmap 分配 arena 为
 0x48000000..0x50000000，堆为0x44000000..0x47000000；allocator 当前单调前进。
 这些为当前实测切片的边界，现代 OS 容量目标仍由 F20+ 底座路线裁定。

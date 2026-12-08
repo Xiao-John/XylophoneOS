@@ -135,7 +135,13 @@ int main(int argc, char** argv) {
 
     request bench = make_request(op::block_bench);
     bench.length = 1;
-    auto response = call(sessions[0], bench);
+    const auto reads_before_denial = raw_reads;
+    const auto geometry_before_denial = geometry_queries;
+    auto response = call(sessions[1], bench);
+    require(response.status_code == static_cast<i32>(status::access_denied) &&
+            raw_reads == reads_before_denial && geometry_queries == geometry_before_denial,
+            "ordinary benchmark request is denied before geometry or raw reads");
+    response = call(sessions[0], bench);
     require(response.status_code == 0 && response.value == 1 && raw_reads == 1 && last_read_count == 8,
             "one requested byte reads a complete 4KiB logical block");
     bench.length = 4097;

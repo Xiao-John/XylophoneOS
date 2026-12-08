@@ -10,6 +10,10 @@
 
 xos::u64 host_active_cr3, host_invalidations;
 xos::u64 host_shootdown_targets;
+xos::u64 host_physical_begin, host_physical_bytes;
+xos::u8* host_physical_memory;
+xos::u64 host_observe_root, host_observe_address, host_observe_backing;
+xos::u32 host_observed_breaks, host_shootdown_calls;
 bool host_shootdown_success = true;
 extern "C" {
 xos::u8 kernel_start[1];
@@ -24,6 +28,18 @@ u32 online_cpu_count() { return 2; }
 bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
     assert(request.root && request.identity && request.generation && timeout);
     host_shootdown_targets = targets;
+    ++host_shootdown_calls;
+    if (request.root == host_observe_root && host_observe_address) {
+        u64 physical = 0;
+        page_permissions permissions{};
+        // Observe the production page table at the exact remote-ACK boundary.
+        // Neither expanded rights nor replacement backing may be visible yet.
+        assert(query_page_in(request.root, host_observe_address, &physical, &permissions) ==
+               memory_result::not_mapped);
+        assert(user_page_references(host_observe_backing) == 1);
+        assert(*static_cast<u64*>(physical_pointer(host_observe_backing)) == 0x89abcdef);
+        ++host_observed_breaks;
+    }
     return host_shootdown_success;
 }
 }
@@ -39,10 +55,16 @@ tlb::result host_offline(u32, u64);
 int main() {
     using namespace xos;
     using tlb::result;
-    constexpr u64 physical_base = 0x10000000, physical_bytes = 32 * 1024 * 1024;
-    void* mapping = mmap(reinterpret_cast<void*>(physical_base), physical_bytes,
-        PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    assert(mapping == reinterpret_cast<void*>(physical_base));
+    constexpr u64 physical_base = 0x10000000;
+    constexpr u64 physical_bytes = 32 * 1024 * 1024;
+    // Production physical addresses are translated by the test ISA adapter;
+    // the host chooses a vacant range, including on native arm64 macOS.
+    void* mapping = mmap(nullptr, physical_bytes, PROT_READ | PROT_WRITE,
+                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    assert(mapping != MAP_FAILED);
+    host_physical_memory = static_cast<u8*>(mapping);
+    host_physical_begin = physical_base;
+    host_physical_bytes = physical_bytes;
     boot_info info{};
     info.reserved_low_end = physical_base;
     info.region_count = 1;
@@ -52,8 +74,8 @@ int main() {
     assert(allocate_page(&host_active_cr3) == memory_result::none);
     assert(allocate_page(&pdpt) == memory_result::none);
     assert(allocate_page(&pd) == memory_result::none);
-    reinterpret_cast<u64*>(host_active_cr3)[0] = pdpt | 3;
-    reinterpret_cast<u64*>(pdpt)[0] = pd | 3;
+    static_cast<u64*>(physical_pointer(host_active_cr3))[0] = pdpt | 3;
+    static_cast<u64*>(physical_pointer(pdpt))[0] = pd | 3;
     const u64 bootstrap = host_active_cr3;
     const u32 baseline = memory_status().allocated_pages;
 
@@ -62,7 +84,7 @@ int main() {
     u64 page = 0;
     assert(allocate_user_page(&page) == memory_result::none);
     assert(map_page_in(root, 0x40000000, page, {true, false, true}) == memory_result::none);
-    *reinterpret_cast<u64*>(page) = 0x1234;
+    *static_cast<u64*>(physical_pointer(page)) = 0x1234;
     assert(arch::activate_address_space(root));
     assert(host_active_cr3 == root && host_invalidations == 1);
     assert(!arch::address_space_reclaim_ready(root, 10, 20));
@@ -77,7 +99,7 @@ int main() {
     assert(remote);
     assert(allocate_user_page(&page) == memory_result::none);
     assert(map_page_in(remote, 0x40000000, page, {true, false, true}) == memory_result::none);
-    *reinterpret_cast<u64*>(page) = 0x5678;
+    *static_cast<u64*>(physical_pointer(page)) = 0x5678;
     assert(host_cpu_add(1, 23) == result::complete);
     assert(host_cpu_switch(1, 23, remote, true) == result::complete);
     const auto mapped_pages = memory_status().allocated_pages;
@@ -95,7 +117,15 @@ int main() {
     u64 vm_page = 0;
     assert(allocate_user_page(&vm_page) == memory_result::none);
     assert(vm_prepare_page_in(remote, vm_address) == memory_result::none);
+    *static_cast<u64*>(physical_pointer(vm_page)) = 0x89abcdef;
+    const auto before_fresh_install = host_shootdown_calls;
+    host_shootdown_success = false;
     assert(vm_install_page_in(remote, vm_address, vm_page, vm_page_protection::read_write) == memory_result::none);
+    assert(host_shootdown_calls == before_fresh_install); // zero -> present cannot fail an ACK
+    host_shootdown_success = true;
+    host_observe_root = remote;
+    host_observe_address = vm_address;
+    host_observe_backing = vm_page;
     const auto vm_pages = memory_status().allocated_pages;
     vm_page_protection protection{};
     assert(vm_detach_page_in(remote, vm_address, &observed) == memory_result::none && observed == vm_page);
@@ -111,10 +141,31 @@ int main() {
     assert(removed == 0xdeadbeef && memory_status().allocated_pages == vm_pages);
     host_shootdown_success = true;
     assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read) == memory_result::none);
+    host_shootdown_success = false;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read_write) == memory_result::out_of_memory);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::none);
+    assert(observed == vm_page && protection == vm_page_protection::read);
+    assert(query_page_in(remote, vm_address, &observed, &permissions) == memory_result::none &&
+           !permissions.writable && !permissions.executable);
+    assert(memory_status().allocated_pages == vm_pages && user_page_references(vm_page) == 1);
+    host_shootdown_success = true;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::none) == memory_result::none);
+    host_shootdown_success = false;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read_write) == memory_result::out_of_memory);
+    assert(vm_lookup_page_in(remote, vm_address, &observed, &protection) == memory_result::none &&
+           observed == vm_page && protection == vm_page_protection::none);
+    assert(query_page_in(remote, vm_address, &observed, &permissions) == memory_result::not_mapped);
+    host_shootdown_success = true;
+    assert(vm_protect_page_in(remote, vm_address, vm_page_protection::read_write) == memory_result::none);
+    assert(query_page_in(remote, vm_address, &observed, &permissions) == memory_result::none &&
+           observed == vm_page && permissions.writable && !permissions.executable);
+    assert(host_observed_breaks == 8);
     assert(vm_remove_page_in(remote, vm_address, &removed) == memory_result::none && removed == vm_page);
+    host_observe_address = 0;
     assert(release_user_page(removed) == memory_result::none);
     assert(memory_status().allocated_pages == mapped_pages);
     std::puts("PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims");
+    std::puts("PASS break-before-make exposes no new rights before ACK; failed R/NONE to RW restores old rights; fresh install needs no ACK");
     tlb::snapshot first{};
     assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
     assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.
@@ -124,7 +175,7 @@ int main() {
     assert(expired.deadline == 110 && expired.state == tlb::phase::quarantined);
     assert(!arch::address_space_reclaim_ready(remote, 111, 1000));
     assert(memory_status().allocated_pages == held && user_page_references(page) == 1);
-    assert(*reinterpret_cast<u64*>(page) == 0x5678);
+    assert(*static_cast<u64*>(physical_pointer(page)) == 0x5678);
     assert(!arch::activate_address_space(remote));
     auto stale = first.request;
     ++stale.generation;
@@ -242,4 +293,5 @@ int main() {
     assert(leases.create(4096) == result::complete);
     assert(leases.end_local(later, 0) == result::invalid);
     std::puts("PASS nested local lease, blocked foreign entry/mutation/reclaim, stale generation and proof-bound offline cancellation");
+    assert(munmap(mapping, physical_bytes) == 0);
 }

@@ -439,8 +439,9 @@ been recorded. See the
 [retirement receipt](../work_log/795599d0_f24_address_space_retirement_rendezvous.md).
 
 Per-page unmap, VM permission changes, COW publication and empty table removal
-now publish a new address-space generation before replacing the PTE, then send
-full-context invalidation tickets to resident CPUs. Full-context flushes are
+reserve a new address-space generation, clear the old entry, then send
+full-context invalidation tickets to resident CPUs. A nonzero replacement is
+published only after every target acknowledges the detached entry. Full-context flushes are
 the first implementation of range invalidation; they are conservative but
 correct for the current no-PCID profile. `core/tlb_mailbox.hpp` binds request
 root, identity and generation to a non-wrapping sequence. A failed flush or late
@@ -450,7 +451,19 @@ is independent of the kernel gate and performs an actual local CR3 reload.
 No removed data/page-table page is released before ACK. On invalidation timeout,
 the paging operation restores the previous PTE, leaves its output parameter
 unchanged and reports the existing resource failure. All old backing and table
-pages remain retained. Empty-table pruning may defer reclamation while keeping
+pages remain retained. Because the new entry is never visible before ACK, a
+failed operation cannot leave a cached translation to new backing or widened
+permissions. Remote faults during the temporary hole recheck effective rights
+after acquiring the gate; the existing fault path retries a now-valid access.
+Genuinely zero entries and freshly zeroed intermediate tables are release-published;
+x86 does not cache nonpresent entries (Intel SDM volume 3A section 4.10.4.3), so
+this first publication has no fallible shootdown after exposing new backing.
+This profile assumes no PCID and no global user mappings.
+The live remote sys128 consumer covers exclusive image pages; COW fork/copyout
+continue to require owner-local leases. A future remote COW consumer must also
+recognize a transient nonpresent write fault against a now-COW leaf as a COW
+retry; that expanded fault path is outside this qualification.
+Empty-table pruning may defer reclamation while keeping
 the empty table linked. Startup kernel mappings become immutable before AP
 admission; failed bootstrap-map removal with multiple CPUs is rejected.
 

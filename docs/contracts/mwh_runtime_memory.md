@@ -32,6 +32,13 @@ stack/startup、设备、共享grant或pager。线程指针可位于当前低用
 保护/解除先校验归属、pin、元数据容量及TLB更新资格；SMP复用已有地址空间更新协议，
 回收不得早于远程失效确认。broker只在用户态迭代批量事务，并承担Linux层区间/回滚语义。
 
+F13活上下文接入：单页操作复用逐项TLB事务，允许目标同伴继续在远端CPU执行。
+清除旧entry、所有驻留CPU确认失效后才发布新entry；应答失败恢复旧项，保留
+原物理页、页表和VMA，原有错误域不变。新建页以真正空entry发布；旧页回收先确认
+失效。全局gate序列化VMA/预算/页表与退休，远端失效处理不获取该gate。
+owner本地copyout/COW与多页不可失败批量租约继续独立准入，不能从本单页资格
+推导它们可在任意远端活上下文下运行。无新ABI布局/功能位，旧query结果保持。
+
 实现：operation 7–10 已接入 `execution_domain.inc`。扩展查询仅在 flags=1 时报告 features=3，
 flags=0 与旧 `available()` 仍严格要求 features=1。映射使用目标 image VMA owner=0、进程及祖先预算，
 通过现有 VM 安装/保护/移除和 TLB rendezvous；FS base 使用线程现有 `thread_pointer` 字段，

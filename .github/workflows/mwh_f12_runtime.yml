@@ -78,6 +78,7 @@ jobs:
           c++ -std=c++20 -Wall -Wextra -Werror -Isrc/shared/include \
             tests/mwh_execution_domain_table_test.cpp -o "$RUNNER_TEMP/mwh_context_test"
           "$RUNNER_TEMP/mwh_context_test"
+          python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           sudo mkdir -p "$rootfs/work"
           sudo mount --bind "$GITHUB_WORKSPACE" "$rootfs/work"

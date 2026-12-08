@@ -305,8 +305,10 @@ i64 domain_call(interrupt_frame* frame) {
             if (seed.version != 1 || seed.size != sizeof(seed) || seed.reserved || seed.flags)
                 return static_cast<i64>(result::shape);
         }
-        local_vm_scope update(target->cr3);
-        if (!update.ready()) return static_cast<i64>(result::resources);
+        // The kernel gate serializes page-table retirement with this complete
+        // lookup/atomic/queue transaction. These operations do not mutate a
+        // mapping and must allow peers to execute on another CPU. A local-only
+        // VM mutation lease would reject precisely those live remote peers.
         u64 physical = 0;
         auto* word = domain_word_pointer(target, park ? seed.address : request.address,
             request.action == domain::operation::word_atomic && request.flags != domain::word_load, physical);

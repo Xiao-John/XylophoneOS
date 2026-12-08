@@ -173,6 +173,9 @@ static int word_broker(u64 binding,const char* mode) {
             check(wake(event.token,0)==0,"zero wake bound");
             const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):timeout || unmap || protect?0:1;
             check(wake(event.token,1)==expected_wake,"word wake count");
+            if(!multiple)for(u32 i=0;i<64;++i) {
+                check_value(wake(event.token,0),0,"wake while peer executes");sdk::syscall(3);
+            }
             if(!multiple || !expected_wake)check_value(wake(event.token,1),0,"word wake once");
             check(ed::invoke(complete)==0,"word waker resume");continue;
         }

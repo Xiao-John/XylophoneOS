@@ -10,6 +10,10 @@ _start:
     mov $200,%eax
     syscall
     mov %rax,%rdi
+    /* Keep a woken peer executing while the broker issues more wake calls. */
+    mov $1000000,%ecx
+1:  dec %ecx
+    jnz 1b
     mov $203,%eax
     syscall
     test %rax,%rax

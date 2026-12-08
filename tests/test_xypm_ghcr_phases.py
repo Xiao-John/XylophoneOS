@@ -31,9 +31,9 @@ class phase_tests(unittest.TestCase):
         self.addCleanup(environment.stop)
         self.binding = {'repository': 'owner/project', 'repository_id': '12', 'run_id': '34',
                         'run_attempt': '2', 'source_commit': self.fixture.source_commit,
-                        'workflow_sha': 'b' * 40, 'event': 'push',
+                        'workflow_sha': self.fixture.source_commit, 'event': 'repository_dispatch',
                         'tag': 'xypm-release-r' + str(self.fixture.revision),
-                        'workflow_ref': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/tags/xypm-release-r7'}
+                        'workflow_ref': 'owner/project/.github/workflows/xypm_ghcr_release.yml@refs/heads/main'}
         self.inputs = self.root / 'inputs'
         self.inputs.mkdir()
         self.seal(self.fixture.bundle, 'candidate')

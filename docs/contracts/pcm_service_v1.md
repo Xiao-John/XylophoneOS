@@ -15,12 +15,21 @@ authority. `pcm-start <instance>` selects the device; QEMU's test profile assign
 the sound device PCI 07.0, instance 57.
 
 The SDK requires the expected service PID and authenticates both connected
-endpoints. The service also authenticates both peer endpoints. It admits four
-ordinary application sessions, one per PID, plus one reserved controller
-session. Only that bootstrap controller can stop the service. The controller
-has no sample ring and cannot write audio. Each admission receives a fresh,
-non-wrapping generation; late completions from an exited client cannot update a
-replacement client's counters.
+endpoints. The service authenticates both endpoints' PID, image generation and
+complete inherited process-budget identity. It admits four ordinary application
+sessions globally, one per PID, but at most three may share any ancestor budget
+domain; all unbudgeted peers share one conservative bucket. This leaves capacity
+for an independently launched application. A fifth slot remains reserved for
+the bootstrap controller and is exempt from application-domain quotas. Only
+that controller can stop the service; it has no sample ring and cannot write
+audio. Each admission receives a fresh, non-wrapping generation; late
+completions from an exited client cannot update a replacement client's counters.
+
+A newly admitted peer must complete its generation-binding information request
+within 500 ms. A bound session with no structurally valid authenticated request
+for 60 seconds is detached, releasing its ring and admission charge. Ordinary
+SDK clients send the binding request as part of `connect`; continuing writers
+and status/drain pollers refresh the idle lease.
 
 ## Fixed wire ABI
 
@@ -63,11 +72,13 @@ gets would_block and cannot consume another client's reserved capacity.
 
 The service processes clients in round-robin order, with at most one reply
 pending per connection. A client that does not consume its reply is detached
-after at most 500 ms or its earlier original request deadline. Mixing uses
-signed accumulation and saturation to the 16-bit range. An active stream with
-insufficient frames contributes zeroes; its underrun counter increments once
-per affected period. The hardware queue has two 480-frame periods, in 32 KiB of
-pinned DMA. No resampling, capture or unbounded buffering is implemented.
+after at most 500 ms or its earlier original request deadline. The initial
+handshake and idle leases independently reclaim clients that never request or
+stop requesting work. Mixing uses signed accumulation and saturation to the
+16-bit range. An active stream with insufficient frames contributes zeroes; its
+underrun counter increments once per affected period. The hardware queue has
+two 480-frame periods, in 32 KiB of pinned DMA. No resampling, capture or
+unbounded buffering is implemented.
 
 Accepted, submitted, consumed and cancelled counters have different meanings.
 Only actual device consumption advances consumed. Cancel/close removes queued
@@ -97,10 +108,11 @@ cancel and controller authority under ASan/UBSan. The production driver has its
 own MMIO/DMA fixture and strict freestanding compilation.
 
 `tests/pcm_service_guest.py` uses a real QEMU Virtio sound device and WAV backend.
-It exercises four concurrent applications, rejects a fifth while preserving
-controller access, kills one client while three finish, then stops/reopens the
-device and plays again. It checks the captured sample bytes and format. QEMU can
-leave streaming RIFF/data length fields zero; the runner preserves the original
-file and separately writes a finalized container around the unchanged payload.
-The report records both hashes. This is finite emulator evidence, not physical
-hardware, recording or long-duration qualification.
+It exercises four independently launched concurrent applications, rejects a
+fifth while preserving controller access, kills one client while three finish,
+then stops/reopens the device and plays again. It checks the captured sample
+bytes and format. QEMU can leave streaming RIFF/data length fields zero; the
+runner preserves the original file and separately writes a finalized container
+around the unchanged payload. The report records both hashes. This is finite
+emulator evidence, not physical hardware, recording or long-duration
+qualification.

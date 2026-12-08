@@ -675,3 +675,12 @@ sys128 query flags=1（features bit1）及operations 7 page_map、8 page_protect
 9 page_remove、10 thread_pointer由MWH F12认领，状态claimed。
 原query flags=0、操作0..6和全部wire尺寸保持；仅暂停目标的指定broker和有效token可用。
 详见[受控页契约](mwh_runtime_memory.md)。该登记不授予尚未实现的能力。
+
+## F13-A 执行域多上下文认领
+
+sys128 operations **11–15**由MWH F13-A认领：query_contexts/context_prepare/
+context_start/context_abort/context_finish；bind flags=1显式选择多上下文额度，length为
+包括主线程的1..128上限。状态claimed，未实现，不发布feature。原query0/flags1与
+operations0–10、96-byte request和128-byte event保持；新op11输出独立96-byte
+information_contexts v2，feature bit2；context_seed为40-byte v1。权限、逐线程槽、
+回滚、SMP与验收见[契约](mwh_execution_contexts.md)。op16以上继续未分配。

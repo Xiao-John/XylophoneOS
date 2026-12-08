@@ -99,7 +99,7 @@ static int context_broker(u64 binding,const char* mode) {
             action.action=ed::operation::context_abort;
             check(ed::invoke(action)==static_cast<i64>(ed::result::state),"started context abort rejected");
             if(revoke || group_exit) {
-                auto stop=ed::make_request(revoke?ed::operation::revoke:ed::operation::complete,binding,event.token);
+                auto stop=ed::make_request(revoke?ed::operation::revoke:ed::operation::complete,binding,revoke?0:event.token);
                 if(group_exit) { stop.flags=ed::complete_exit;stop.value=23; }
                 check(ed::invoke(stop)==0,"active group termination");
                 check(ed::invoke(action)==static_cast<i64>(ed::result::stale),"terminated group stale");

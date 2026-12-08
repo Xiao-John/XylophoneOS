@@ -5,7 +5,7 @@
 十一项安全修复（#616–#626）已合入，覆盖发行输入与权限、
 固定 GHCR 摘要、包目录写授权、DHCP NAK、PCM/Pumpkin 准入、PCI 归属、设备页预算
 及跨核 PIO 撤权。Linux 组合 host 通过；组合镜像通过七项真实 PCM、十一种包恢复
-及四核普通进程回收。#614 的默认 DMA profile 仍待迁移既有设备入口，#631 为在验草稿。
+及四核普通进程回收。#614 的默认 DMA profile 仍待迁移既有设备入口，MWH后续进展见下节。
 [整合记录与失败范围](work_log/9977a7d9_open_pr_security_review_20261208.md)
 
 ## MWH · Linux 应用兼容起步
@@ -24,7 +24,10 @@ op11–15的显式多上下文准入、构造/启动/回滚和独立退出；单
 桌面及微信XOS执行继续F13–F16。
 F13-B #634提供原子字操作、比较休眠/有界唤醒和broker阻塞等待；单核32项、四核
 25项两次及动态1/4CPU回归通过，35秒等待期间独立实例继续运行并回收。Linux线程
-消费者、活同伴下的通用VM更新及同进程SMP继续后续模块。
+消费者及同进程SMP继续后续模块。活远核同伴下的受控单页VM已完成：
+四核42次实际owner更新、三种权限/解除缺页、单核36项/四核29项及动态1/4CPU
+回归通过，旧规则对照实际返回-7；COW/copyout批量仍保持本地租约。
+[活上下文VM证据](reports/mwh_live_context_vm/README.md) ·
 [字等待证据](reports/mwh_context_waits/README.md) ·
 [上下文证据](reports/mwh_execution_contexts/README.md) ·
 [动态profile](contracts/mwh_dynamic_profile.md) · [F12证据](reports/mwh_f12_dynamic/README.md)

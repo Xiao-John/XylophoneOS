@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "public_derivative",
+  "transformation": "complete selected reports and byte-identical raw serial/host logs; original file hashes indexed separately",
+  "source_commit": "0d004594a1a8f7ee7ac25ab94a6a4d5bf44e16b7",
+  "negative_source_commit": "66e04bc8ed8bc7af3e6b5b79bc5aeb7f5dca85eb",
+  "original_files": {
+    "negative_4/report.json": "34a9021ce2bec12eca46f7ed9eb98f267326f30a5bc4ab72d7604c7d6f3d351a",
+    "negative_4/serial.txt": "65da02c4fbe5ece9e74d1182619438d67624b636da37973fbb31476296ec38ab",
+    "targeted_4/report.json": "10bf84e6772dc54f9039a9bd59422c2c631996d1f13e3e2674a5fa2bd226f4f8",
+    "targeted_4/serial.txt": "1ec9f7e6246d052df092f22ade0108500f2b05bf80cb4c781552b2b4ecd0ac3c",
+    "static_1/report.json": "06ffb018bc57d77d06a4fd2603c4acacfa605fcd84f6c2595afa78a8545384f8",
+    "static_1/serial.txt": "26bff3541a19aa5f02640919e435047d5086189fc8e96a0e86b54b0d517b6ca1",
+    "static_4/report.json": "3710f0d65ceaa0942292668c755ea0720ea2fabec728609ce6eaf7421636706b",
+    "static_4/serial.txt": "9aa757b4640c985b61d77f4b6697ecf129615449828e419b31aa0a901dbd0947",
+    "host/host.log": "5eeb5e66277bd7dce4deede975911b1c9a21a367b1944ae4a47d32477d68e1bc",
+    "host_ubsan/host.log": "5eeb5e66277bd7dce4deede975911b1c9a21a367b1944ae4a47d32477d68e1bc",
+    "dynamic_1/report.json": "32a8f9d6904d6b351e359f2ffce0e6a35b85105d50d840566d47e6a4a9d2b313",
+    "dynamic_1/serial.txt": "c620288878c7035fd5e025a1f15f18c0a586fe9247444818bcb32c7da78832bd",
+    "dynamic_4/report.json": "5983e058e7bd35183d06175c69137128149995eda61d23d23e651efb79b8f5f1",
+    "dynamic_4/serial.txt": "7e3af3f017b30e3e8af005529b8927305c05660e59dcadcaaec4e7a79cf61bc5"
+  }
+}

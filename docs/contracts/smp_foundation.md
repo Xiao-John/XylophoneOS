@@ -459,6 +459,10 @@ Genuinely zero entries and freshly zeroed intermediate tables are release-publis
 x86 does not cache nonpresent entries (Intel SDM volume 3A section 4.10.4.3), so
 this first publication has no fallible shootdown after exposing new backing.
 This profile assumes no PCID and no global user mappings.
+The live remote sys128 consumer covers exclusive image pages; COW fork/copyout
+continue to require owner-local leases. A future remote COW consumer must also
+recognize a transient nonpresent write fault against a now-COW leaf as a COW
+retry; that expanded fault path is outside this qualification.
 Empty-table pruning may defer reclamation while keeping
 the empty table linked. Startup kernel mappings become immutable before AP
 admission; failed bootstrap-map removal with multiple CPUs is rejected.

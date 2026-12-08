@@ -10,6 +10,16 @@ static void check(bool ok, const char* what) {
     sdk::write(2,"F11_FAIL ",9); sdk::write(2,what,strlen(what)); sdk::write(2,"\n",1);
     sdk::syscall(2,90); for (;;) {}
 }
+static void check_value(i64 actual,i64 expected,const char* what) {
+    if(actual==expected)return;
+    char digits[24];u32 size=0;
+    u64 magnitude=actual<0?u64{0}-static_cast<u64>(actual):static_cast<u64>(actual);
+    do {digits[size++]=static_cast<char>('0'+magnitude%10);magnitude/=10;}while(magnitude);
+    if(actual<0)digits[size++]='-';
+    sdk::write(2,"F11_ACTUAL ",11);
+    while(size)sdk::write(2,&digits[--size],1);
+    sdk::write(2,"\n",1);check(false,what);
+}
 static u64 now() { return static_cast<u64>(sdk::syscall(46)); }
 static void pipe_send(u32 token,u64 value) {
     check(sdk::syscall(sys_pipe_write,token,reinterpret_cast<u64>(&value),8)==8,"pipe send");
@@ -160,7 +170,7 @@ static int word_broker(u64 binding,const char* mode) {
             check(wake(event.token,0)==0,"zero wake bound");
             const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):timeout || unmap || protect?0:1;
             check(wake(event.token,1)==expected_wake,"word wake count");
-            if(!multiple || !expected_wake)check(wake(event.token,1)==0,"word wake once");
+            if(!multiple || !expected_wake)check_value(wake(event.token,1),0,"word wake once");
             check(ed::invoke(complete)==0,"word waker resume");continue;
         }
         if(event.number==203) {

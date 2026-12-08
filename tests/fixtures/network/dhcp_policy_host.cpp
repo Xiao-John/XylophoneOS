@@ -125,7 +125,7 @@ void valid_messages() {
     expect(ack.address == address && ack.server == server && ack.gateway == server &&
            ack.mask == 0xffffff00 && ack.resolvers[0] == resolver && ack.lease_seconds == 16, "exact parsed configuration");
     expect(parsed(packet(message_type::offer), context(phase::selecting)).type == message_type::offer, "offer only selecting");
-    expect(parsed(packet(message_type::nak)).type == message_type::nak, "authenticated NAK");
+    expect(parsed(packet(message_type::nak)).type == message_type::nak, "shape-valid NAK");
     auto data = packet(); option(data, 61, {1, 0x52, 0x54, 0, 0x12, 0x34, 0x56});
     option(data, 200, {}); data.push_back(0); parsed(data);
     auto authority = trusted(); authority.gateway_count = authority.resolver_count = 0;
@@ -334,9 +334,39 @@ void nak_and_late_ack() {
     expect(clock.accept_nak(nak, renew_at + 1, revoke) == error::identity && clock.usable(renew_at + 1),
            "NAK xid matches actual request");
     nak.xid ^= 1;
-    expect(clock.accept_nak(nak, renew_at + 2, revoke) == error::none && revoke && clock.last_reason() == reason::nak,
-           "matching NAK revokes published lease");
-    expect(clock.accept_nak(nak, renew_at + 3, revoke) == error::state, "repeated NAK cannot mutate a retired transaction");
+    expect(clock.accept_nak(nak, renew_at + 2, revoke) == error::identity && !revoke &&
+           clock.usable(renew_at + 2) && clock.last_reason() == reason::none,
+           "unauthenticated NAK cannot revoke published lease");
+    candidate_result renewed{};
+    const auto renewal = parsed(packet(message_type::ack, xid + 1), context(phase::renewing, xid + 1));
+    expect(clock.accept_ack(renewal, renew_at + 3, renewed) == error::none,
+           "valid ACK remains usable after rejected NAK");
+    bool changed = true;
+    expect(clock.approve_address(renewed.generation, renew_at + 4, changed) == error::none && !changed &&
+           clock.usable(renew_at + 4), "renewal preserves published configuration");
+    lease_clock rebinding; bind(rebinding);
+    expect(rebinding.advance(renew_at).next == action::renew &&
+           rebinding.note_request_sent(phase::renewing, xid + 1, renew_at) == error::none,
+           "rebind test records renewal request");
+    const u64 rebind_at = start_time + 14 * second_ns;
+    expect(rebinding.advance(rebind_at).next == action::rebind &&
+           rebinding.note_request_sent(phase::rebinding, xid + 1, rebind_at) == error::none,
+           "rebind test records broadcast request");
+    auto rebound_nak = parsed(packet(message_type::nak, xid + 1, second_server),
+                              context(phase::rebinding, xid + 1), trusted(), second_server);
+    revoke = false;
+    expect(rebinding.accept_nak(rebound_nak, rebind_at + 1, revoke) == error::identity &&
+           !revoke && rebinding.usable(rebind_at + 1),
+           "alternate allowlisted NAK cannot revoke during rebinding");
+    lease_clock acquiring;
+    expect(acquiring.start(start_time, start_time + 30 * second_ns) == error::none,
+           "NAK acquisition begins");
+    expect(acquiring.note_request_sent(phase::requesting, xid, start_time) == error::none,
+           "NAK acquisition request sent");
+    revoke = true;
+    expect(acquiring.accept_nak(parsed(packet(message_type::nak)), start_time + 1, revoke) == error::none &&
+           !revoke && acquiring.last_reason() == reason::nak && !acquiring.usable(start_time + 1),
+           "NAK may end unpublished acquisition without revocation");
     lease_clock late;
     expect(late.start(start_time, start_time + 30 * second_ns) == error::none, "late ACK acquisition");
     expect(late.note_request_sent(phase::requesting, xid, start_time) == error::none, "late ACK request");

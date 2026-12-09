@@ -1,5 +1,8 @@
 # Mobius 的统一 glibc 接收方与 XPK
 
+桌面常驻、多应用窗口、应用发现与桌面服务的后续实施见
+[Mobius 桌面升级计划](mobius_desktop_upgrade.md)。本文继续记录 SDK 接收、包与复链范围。
+
 正式 Mobius 继续使用现有 Qt Widgets 桌面和 Aurora 共享组件，以
 `xos.mobius`、`/usr/bin/mobius.elf` 和 `/usr/bin/mobius-session.elf`
 交付。本阶段 Qt Quick 与 Widgets 各用独立目标前缀。统一 glibc C/C++ SDK、

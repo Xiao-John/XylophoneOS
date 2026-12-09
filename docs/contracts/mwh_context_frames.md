@@ -1,6 +1,7 @@
 # F13-C1：受控上下文现场读取与恢复
 
-状态：claimed / 实现与客体验证进行中。接口认领先于实现；本文件不授予信号资格。
+状态：implemented / passed_subset；具体源码、系统与限定资格见
+[运行回执](../reports/mwh_context_frames/README.md)。
 依赖 [执行上下文](mwh_execution_contexts.md) 与 [字等待](mwh_context_waits.md)。
 
 ## 必要性与分层

@@ -698,7 +698,8 @@ park使用不透明恢复值及独立绝对期限；Linux futex/clone/robust策�
 ## F13-C1 受控上下文现场认领
 
 sys128 operations **21–23**由MWH F13-C1认领：query_frames/context_snapshot/
-context_restore。状态claimed；独立op21输出v4/128字节information_frames，
+context_restore。状态implemented，限定资格见#637及
+[运行回执](../reports/mwh_context_frames/README.md)；独立op21输出v4/128字节information_frames，
 feature bit4；op22/23使用v1/768字节、16字节对齐的显式x86-64用户现场，
 包含身份、通用寄存器/FS与规范化FXSAVE64。旧query/op11/op16严格布局和features
 保持。主体、验证、单次恢复与回滚见[契约](mwh_context_frames.md)。op24以上未分配。

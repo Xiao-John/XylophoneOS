@@ -25,6 +25,7 @@
 #include <xos/format.hpp>
 #include <xos/platform.hpp>
 #include "frame.hpp"
+#include "execution_frame.hpp"
 #include "build_info.hpp"
 #include "cow1_probe.hpp"
 #ifndef XOS_COW_FORK

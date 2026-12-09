@@ -4,6 +4,15 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
+## F13-C1 受控用户现场
+
+sys128 op21独立查询v4/128字节information_frames，op22/23使用16字节对齐的
+v1/768字节x86-64 frame_state读取/恢复已delivery token的GPR、FS与规范化
+FXSAVE64。SDK提供available_frames，普通/线程SDK共同导出头与构建描述；旧查询
+保持原长度/features。主体、全量预检、失败保留与owner唤醒见
+[现场契约](contracts/mwh_context_frames.md)。实际资格由专项客体记录提供，
+不从头文件或query推导Linux信号、异步capture或受控进程生命周期已完成。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

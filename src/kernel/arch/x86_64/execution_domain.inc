@@ -2,9 +2,11 @@
 // Included in the existing task implementation; identities/lifecycle are common.
 namespace domain = execution_domain;
 static u8 domain_buffer[domain::copy_limit];
+static domain::frame_state domain_frame;
 static user_copyout domain_output;
 static u32 domain_traced_cpus, domain_traced_wake_pairs;
 static u32 domain_activity_traced_cpus;
+static u32 domain_frames_traced_pairs;
 
 void domain_notify_activity(u64 binding, i64 result) {
     for (auto& thread : threads) {
@@ -87,10 +89,12 @@ bool domain_shape(domain::request request) {
         if (request.flags > domain::bind_contexts || (!request.flags && request.length) ||
             (request.flags && (!request.length || request.length > domain::context_limit))) return false;
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
-    case domain::operation::query_contexts: case domain::operation::query_waits: break;
+    case domain::operation::query_contexts: case domain::operation::query_waits:
+    case domain::operation::query_frames: break;
     case domain::operation::wait_activity:
         request.binding = request.timeout_ns = 0; break;
     case domain::operation::context_prepare: case domain::operation::context_park:
+    case domain::operation::context_snapshot: case domain::operation::context_restore:
         request.binding = request.token = request.buffer = request.length = 0; break;
     case domain::operation::context_wake:
         if (request.length > 0xffffffffull) return false;
@@ -173,7 +177,8 @@ i64 domain_call(interrupt_frame* frame) {
     const u32 query_flags = request.flags;
     if (!domain_shape(request)) return static_cast<i64>(result::shape);
     if (request.action != domain::operation::query && request.action != domain::operation::receive &&
-        request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits && frame->rsi)
+        request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
+        request.action != domain::operation::query_frames && frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -200,6 +205,15 @@ i64 domain_call(interrupt_frame* frame) {
             system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}},
             sizeof(domain::wait_seed),1,0};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+    }
+    if (request.action == domain::operation::query_frames) {
+        domain::information_frames output{{{{4,sizeof(output),0,1,31,
+            domain::bindings_system,domain::bindings_per_broker,domain::copy_limit,
+            domain::request_copy_limit,domain::timeout_limit_ns,0},
+            system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}},
+            sizeof(domain::wait_seed),1,0}, sizeof(domain::frame_state),512,domain::frame_mxcsr_mask,0};
+        if ((frame->rsi & 15) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
     }
     if (request.action == domain::operation::bind) {
@@ -291,6 +305,56 @@ i64 domain_call(interrupt_frame* frame) {
             saved->rax,{saved->rdi,saved->rsi,saved->rdx,saved->r10,saved->r8,saved->r9},pending.deadline_ns};
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); pending.delivered=true; return 0;
+    }
+    if (request.action == domain::operation::context_snapshot || request.action == domain::operation::context_restore) {
+        // kernel_gate and domain_trap -> schedule guarantee that the blocked
+        // context's GPR/FPU save completed before another CPU can enter here.
+        const bool restore = request.action == domain::operation::context_restore;
+        if (request.length != sizeof(domain_frame)) return static_cast<i64>(result::shape);
+        if ((request.buffer & 15) || !user_range_ok(request.buffer,sizeof(domain_frame),!restore))
+            return static_cast<i64>(result::address);
+        if (thread.state != thread_state::blocked || thread.wait_kind != thread_wait_kind::execution_domain ||
+            thread.wake_generation == thread.scheduler_wait.generation) return static_cast<i64>(result::state);
+        if (!restore) {
+            domain_frame = {};
+            domain_frame.version = 1; domain_frame.size = sizeof(domain_frame);
+            domain_frame.profile = domain::profile_x86_64;
+            domain_frame.binding = item->id; domain_frame.token = pending.token;
+            domain_frame.target_pid = target->pid; domain_frame.target_tid = thread.tid;
+            domain_frame.image_generation = target->image_generation;
+            execution_frame::export_registers(*saved,domain_frame);
+            domain_frame.thread_pointer = thread.thread_pointer;
+            if (!execution_frame::export_fxsave(thread.fpu_state,domain_frame.fxsave))
+                return static_cast<i64>(result::unsupported);
+            copy_to_user(request.buffer,&domain_frame,sizeof(domain_frame));
+            return 0;
+        }
+        copy_from_user(&domain_frame,request.buffer,sizeof(domain_frame));
+        if (!execution_frame::valid_shape(domain_frame)) return static_cast<i64>(result::shape);
+        if (domain_frame.binding != item->id || domain_frame.token != pending.token ||
+            domain_frame.target_pid != target->pid || domain_frame.target_tid != thread.tid ||
+            domain_frame.image_generation != target->image_generation) return static_cast<i64>(result::stale);
+        interrupt_frame candidate = *saved;
+        execution_frame::import_registers(domain_frame,candidate);
+        if (!domain_return_valid(target,candidate) ||
+            (domain_frame.thread_pointer && !domain_pointer_valid(target,domain_frame.thread_pointer)))
+            return static_cast<i64>(result::address);
+        domain_abort_prepared(target,pending.token);
+        *saved = candidate;
+        thread.thread_pointer = domain_frame.thread_pointer;
+        copy_bytes(thread.fpu_state,domain_frame.fxsave,sizeof(thread.fpu_state));
+        pending.resume();
+        const u32 cpu = current_cpu_id(), owner = thread.scheduler_wait.owner_cpu;
+        const u32 pair = u32{1} << (cpu * cpu_capacity + owner);
+        if (process_trace_enabled && !(domain_frames_traced_pairs & pair)) {
+            domain_frames_traced_pairs |= pair;
+            format::text("[domain] event=frame_restore cpu="); format::decimal(cpu);
+            format::text(" owner="); format::decimal(owner);
+            format::text(" generation="); format::decimal(thread.scheduler_wait.generation);
+            format::text("\r\n");
+        }
+        ready_with(thread,static_cast<i64>(domain_frame.rax));
+        return 0;
     }
     if (request.action == domain::operation::word_atomic || request.action == domain::operation::context_wake ||
         request.action == domain::operation::context_park) {

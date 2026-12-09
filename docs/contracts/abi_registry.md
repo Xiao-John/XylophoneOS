@@ -693,4 +693,12 @@ word_atomic/wait_activity。状态implemented，op16独立查询发布feature bi
 输出v3/112字节information_waits，op17读取v1/64字节wait_seed；旧query与op11的
 长度/features及request96/event128保持。word_atomic为通用u32 load/exchange/CAS，
 park使用不透明恢复值及独立绝对期限；Linux futex/clone/robust策略由用户态实现。
-权限、等待与VM身份、撤销/回收及验收见[契约](mwh_context_waits.md)。op21以上未分配。
+权限、等待与VM身份、撤销/回收及验收见[契约](mwh_context_waits.md)。
+
+## F13-C1 受控上下文现场认领
+
+sys128 operations **21–23**由MWH F13-C1认领：query_frames/context_snapshot/
+context_restore。状态claimed；独立op21输出v4/128字节information_frames，
+feature bit4；op22/23使用v1/768字节、16字节对齐的显式x86-64用户现场，
+包含身份、通用寄存器/FS与规范化FXSAVE64。旧query/op11/op16严格布局和features
+保持。主体、验证、单次恢复与回滚见[契约](mwh_context_frames.md)。op24以上未分配。

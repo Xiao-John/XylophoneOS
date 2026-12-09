@@ -39,6 +39,7 @@ static u64 fd_read(u32 fd) {
         check(now()<deadline,"fd timeout"); sdk::syscall(3);
     }
 }
+#include "context_frames_broker.hpp"
 static int word_broker(u64 binding,const char* mode) {
     const bool timeout=!strcmp(mode,"word_timeout");
     const bool long_wait=!strcmp(mode,"word_long");
@@ -455,6 +456,7 @@ static int broker(const char* mode) {
     check(ed::invoke(request)==0,"confirm");
     const u64 ack=1; check(sdk::write(1,&ack,8)==8,"ack");
     if (!strcmp(mode,"broker_exit_building")) return 0;
+    if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
     if(!strncmp(mode,"live_vm",7))return live_vm_broker(binding,mode);
     if(!strncmp(mode,"contexts",8))return context_broker(binding,mode);
@@ -562,7 +564,7 @@ static i64 bind_target(u64 target,void* context) {
     auto& s=*static_cast<setup*>(context);
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
-    if(!strncmp(s.mode,"contexts",8) || !strncmp(s.mode,"word_",5) || !strncmp(s.mode,"live_vm",7)) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
+    if(!strncmp(s.mode,"contexts",8) || !strncmp(s.mode,"word_",5) || !strncmp(s.mode,"live_vm",7) || !strcmp(s.mode,"context_frames")) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
@@ -571,6 +573,9 @@ static i64 bind_target(u64 target,void* context) {
                                         ed::operation::context_abort,ed::operation::context_finish};
         for(auto operation:operations)
             check(ed::invoke(ed::make_request(operation,bound,1))==static_cast<i64>(ed::result::denied),"context foreign controller");
+        const ed::operation frame_operations[]={ed::operation::context_snapshot,ed::operation::context_restore};
+        for(auto operation:frame_operations)
+            check(ed::invoke(ed::make_request(operation,bound,1))==static_cast<i64>(ed::result::denied),"frame foreign controller");
     }
     check(sdk::syscall(sys_process_authority,target,1)==process_error_state,"bound authority frozen");
     pipe_send(s.send,bound); check(pipe_read(s.ack)==1,"confirmed ack"); return 0;

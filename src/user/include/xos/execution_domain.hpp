@@ -50,5 +50,18 @@ inline bool available_waits(information_waits& output) {
         candidate.waits_per_context!=1) return false;
     output=candidate; return true;
 }
+inline bool available_frames(information_frames& output) {
+    information_frames candidate{};
+    const auto& base = candidate.base.base.base;
+    if (invoke(make_request(operation::query_frames), &candidate) || base.version != 4 ||
+        base.size != sizeof(candidate) || base.profile != profile_x86_64 || base.features != 31 ||
+        base.reserved || base.reserved_tail || candidate.base.base.reserved[0] || candidate.base.base.reserved[1] ||
+        candidate.base.reserved || candidate.reserved || !candidate.base.base.contexts_system ||
+        candidate.base.base.contexts_per_target != context_limit || candidate.base.base.requests_per_context != 1 ||
+        candidate.base.base.context_seed_bytes != sizeof(context_seed) || candidate.base.wait_seed_bytes != sizeof(wait_seed) ||
+        candidate.base.waits_per_context != 1 || candidate.frame_state_bytes != sizeof(frame_state) ||
+        candidate.fxsave_bytes != 512 || candidate.mxcsr_mask != frame_mxcsr_mask) return false;
+    output = candidate; return true;
+}
 
 }

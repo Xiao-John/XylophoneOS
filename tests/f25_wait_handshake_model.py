@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Bounded F25 protocol exploration; this does not execute kernel code."""
 
 import itertools

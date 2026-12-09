@@ -238,7 +238,7 @@ class glibc_composition_tests(unittest.TestCase):
             subprocess.run([ar, 'rcsD', target, *sorted(old.iterdir())], check=True, capture_output=True)
             def run(_name, command):
                 subprocess.run(command, check=True, capture_output=True)
-            compose_unwinder(target, sorted(new.iterdir()), ar, run)
+            self.assertEqual(compose_unwinder(target, sorted(new.iterdir()), ar, run), 1)
             with archive_map.read_archive(target) as index:
                 self.assertEqual(index['unchanged.o'], original.read_bytes())
             def corrupt(_name, command):

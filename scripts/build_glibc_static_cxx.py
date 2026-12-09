@@ -32,6 +32,7 @@ def write_json(path, value):
 
 
 def compose_unwinder(libgcc, objects, ar, run):
+    """Validate the composed archive and return the preserved member count."""
     # The reader is a lazy live descriptor. Freeze bounded digests and close it
     # before ar replaces/rewrites the file; never treat it as a payload snapshot.
     with archive_members(libgcc) as original:
@@ -47,6 +48,7 @@ def compose_unwinder(libgcc, objects, ar, run):
         require(GLIBC_UNWINDER_SYMBOLS <= (strong_undefined_symbols(composed['unwind-dw2-fde.o']) |
                                           strong_undefined_symbols(composed['unwind-dw2.o'])),
                 'unwinder lacks strong POSIX frame-registry synchronization')
+    return len(original_hashes.keys() - GLIBC_UNWINDER_MEMBERS)
 
 
 def configure_source(source):
@@ -228,7 +230,7 @@ def build(args):
         for name in ('libstdc++.a', 'libsupc++.a'):
             shutil.copyfile(export / 'usr/lib' / name, sysroot / 'usr/lib' / name)
         libgcc = sysroot / 'usr/lib/libgcc.a'
-        compose_unwinder(libgcc, objects, tools['ar']['path'], run)
+        preserved_members = compose_unwinder(libgcc, objects, tools['ar']['path'], run)
         materials = sysroot / 'usr/share/xos-glibc/cxx'
         (materials / 'port/keys').mkdir(parents=True)
         (materials / 'licenses').mkdir()
@@ -287,7 +289,7 @@ def build(args):
                       'configure_link_probe_sha256': sha(std / 'xos_link_test'), 'public_cxx_abi_macros': abi,
                       'configure_sha256': sha(std / 'config.h'),
                       'unwinder_configure_sha256': sha(unwind / 'auto-target.h'),
-                      'unmodified_base_libgcc_members': len(original) - len(objects),
+                      'unmodified_base_libgcc_members': preserved_members,
                       'unwinder_dependency_receipts': {p.name: sha(p.with_suffix('.d')) for p in objects}}}
         write_json(output / 'manifest.json', result)
         report['sdk_binding'] = inspect_sdk('glibc', output, cxx=True, features=FEATURES)['binding']

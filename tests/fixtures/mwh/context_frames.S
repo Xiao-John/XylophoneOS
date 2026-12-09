@@ -72,6 +72,11 @@ initial_return:
     jz worker
     cmp $1,%rax
     jne bad
+    mov $0x50030000,%ebx
+compute:
+    lock incl (%rbx)
+    cmpl $0,4(%rbx)
+    je compute
     mov $60,%eax
     xor %edi,%edi
     syscall
@@ -85,7 +90,10 @@ handler:
 worker:
     mov $213,%eax
     syscall
-    cmp $0x5a,%rax
+    observe 1
+    mov observation(%rip),%rax
+    movabs $0x800000000000005a,%rbx
+    cmp %rbx,%rax
     jne bad
     cmp $0x77,%r12
     jne bad
@@ -94,6 +102,10 @@ worker:
     jne bad
     movabs $0x50010000,%rbx
     cmp %rbx,%fs:0
+    jne bad
+    mov $214,%eax
+    syscall
+    test %rax,%rax
     jne bad
     mov $60,%eax
     xor %edi,%edi

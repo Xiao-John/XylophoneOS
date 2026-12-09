@@ -28,6 +28,18 @@ sys128 operations21–23、独立 v4/128-byte 查询、v1/768-byte x86-64 现场
 未发布上下文回滚与退出回收；回归既有受控上下文/等待及真实 glibc pthread。
 结果、源码与系统/SDK 身份待实际运行后追加。
 
+## 首次实际运行与夹具修订
+
+执行源 `27a75c9d`、system/SDK `7d79848fac9f3756`：单核全37项与动态10项
+通过。首次四核全30项行为和精确回收通过，但runner最终缺少远owner的新增恢复
+证据，记录failed，实际只有cpu2/owner2；原报告/串口保留。相同源的固定QEMU
+11.1.3 CI `48236932019` 通过37/30项与两组动态10项，记录到cpu2/owner3恢复，
+其成功不覆盖本地失败。两者说明原夹具的远核场景依赖调度时机。
+
+夹具修订保留远owner硬断言，让parent实际运行纯用户态heartbeat，broker以held
+worker token确认进展后再snapshot/restore。新增bit63为1的RAX和FCW/MXCSR/
+RFLAGS改值的实际目标观察；内核实现保持原逻辑。修订版须重新构建并绑定资格。
+
 ## 后续范围
 
 Linux 信号号、pending、sigaction/掩码、signal frame 与 sigreturn 留在用户态。

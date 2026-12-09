@@ -148,6 +148,7 @@ def main():
                 assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
                 if arguments == '/bin/context_frames context_frames':
                     assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
+                    assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if 'live_vm' in arguments:
                     assert b'F11_LIVE_VM_HEARTBEAT' in reply, 'no actual computing parent heartbeat'
                     if arguments.endswith('_fault'):

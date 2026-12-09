@@ -126,10 +126,14 @@ class bounded_tarinfo(tarfile.TarInfo):
     _proc_gnusparse_10 = _proc_gnusparse_00
 
 
-def member_path(name, root_name, limits):
+def member_path(name, root_name, limits, *, literal_backslash_files=()):
     path = PurePosixPath(name)
+    # Compare the raw archive name, not pathlib's normalized result.
+    prefix = root_name + '/'
+    allowed_literal = (os.name == 'posix' and name.startswith(prefix) and
+                       name[len(prefix):] in literal_backslash_files)
     if (not name or len(name.encode('utf-8', 'surrogateescape')) > limits.name_bytes or
-            path.is_absolute() or '\\' in name or '..' in path.parts or
+            path.is_absolute() or ('\\' in name and not allowed_literal) or '..' in path.parts or
             not path.parts or path.parts[0] != root_name):
         raise ValueError('tar member is outside the expected root')
     return path
@@ -140,14 +144,18 @@ def real_directory(path):
         raise ValueError('archive parent must be a real directory')
 
 
-def extract_members(archive, destination, root_name, limits):
+def extract_members(archive, destination, root_name, limits, *, literal_backslash_files=None):
     """Never follow archive-created links while writing to the host filesystem."""
     real_directory(destination)
     seen = set()
     total, names = 0, 0
     directories = []
+    locked_literals = dict(literal_backslash_files or {})
+    verified_literals = set()
     for member in archive:
-        relative = member_path(member.name, root_name, limits)
+        regular_literal = member.type in (tarfile.REGTYPE, tarfile.AREGTYPE)
+        relative = member_path(member.name, root_name, limits,
+                               literal_backslash_files=locked_literals if regular_literal else ())
         if relative in seen or len(seen) >= limits.members:
             raise ValueError('duplicate tar member or member count exceeds budget')
         seen.add(relative)
@@ -175,8 +183,18 @@ def extract_members(archive, destination, root_name, limits):
             target.chmod((member.mode & 0o777) | 0o700)
             directories.append((target, member.mode & 0o777))
         elif member.isreg():
+            raw_name = member.name[len(root_name) + 1:]
             with archive.extractfile(member) as source, target.open('xb') as output:
-                shutil.copyfileobj(source, output, chunk_bytes)
+                if raw_name in locked_literals:
+                    digest = hashlib.sha256()
+                    while block := source.read(chunk_bytes):
+                        output.write(block)
+                        digest.update(block)
+                    if digest.hexdigest() != digest_value(locked_literals[raw_name]):
+                        raise ValueError('inherited SDK literal filename bytes differ from the lock')
+                    verified_literals.add(raw_name)
+                else:
+                    shutil.copyfileobj(source, output, chunk_bytes)
             target.chmod(member.mode & 0o777)
         elif member.issym():
             if len(member.linkname.encode('utf-8', 'surrogateescape')) > limits.name_bytes:
@@ -198,6 +216,8 @@ def extract_members(archive, destination, root_name, limits):
             raise ValueError('special tar member is not a host SDK/source input')
         # Streaming readers otherwise retain every TarInfo, including PAX data.
         archive.members.clear()
+    if verified_literals != locked_literals.keys():
+        raise ValueError('locked inherited SDK literal filename is missing')
     real_directory(destination / root_name)
     for path, mode in reversed(directories):
         path.chmod(mode)
@@ -205,7 +225,7 @@ def extract_members(archive, destination, root_name, limits):
 
 
 def extract_verified_tar(archive, destination, root_name, *, compression,
-                         limits=extraction_limits()):
+                         limits=extraction_limits(), literal_backslash_files=None):
     """Parse only a caller's verified private snapshot; never execute it here."""
     if compression == 'zstd':
         executable = shutil.which('zstd', path=os.defpath)
@@ -216,7 +236,8 @@ def extract_verified_tar(archive, destination, root_name, *, compression,
                               stdout=subprocess.PIPE) as process:
             try:
                 with tarfile.open(fileobj=process.stdout, mode='r|', tarinfo=bounded_tarinfo) as stream:
-                    result = extract_members(stream, destination, root_name, limits)
+                    result = extract_members(stream, destination, root_name, limits,
+                                             literal_backslash_files=literal_backslash_files)
                 # Drain trailing tar padding without retaining it, so the
                 # decompressor can finish and its exit status is checked.
                 trailing = 0
@@ -234,4 +255,5 @@ def extract_verified_tar(archive, destination, root_name, *, compression,
     if compression != 'gz':
         raise ValueError('unsupported host archive compression')
     with tarfile.open(archive, mode='r|gz', tarinfo=bounded_tarinfo) as stream:
-        return extract_members(stream, destination, root_name, limits)
+        return extract_members(stream, destination, root_name, limits,
+                               literal_backslash_files=literal_backslash_files)

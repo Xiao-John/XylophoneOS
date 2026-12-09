@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
@@ -89,8 +90,13 @@ def qualify_archive(output, *, expected_archive_sha256, expected_source_archive_
         # the exact bytes later extracted.
         for field, name, expected in inputs:
             verified_snapshot(output / name, check / name, expected)
+        # The authenticated base Preview 2 Linux host has two inherited
+        # regular files with literal backslashes in their names. Trust only
+        # the repository's exact path and byte lock, not the candidate manifest.
+        inherited = load(LOCK)['literal_backslash_files']
         sdk = extract_verified_tar(check / package['archive']['name'], check,
-                                   tag + '-linux-x86_64', compression='zstd')
+                                   tag + '-linux-x86_64', compression='zstd',
+                                   literal_backslash_files=inherited if sys.platform == 'linux' else None)
         if tree(sdk, exclude=('file-manifest.json',)) != load(sdk / 'file-manifest.json'):
             raise ValueError('fresh extraction differs from the packaged file manifest')
         consumer = check / 'consumer'

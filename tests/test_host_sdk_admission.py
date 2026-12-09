@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +30,11 @@ class admission_tests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
+        fixture_lock = self.root / 'config.json'
+        fixture_lock.write_text(json.dumps({'literal_backslash_files': {}}))
+        lock_patch = patch.object(sdk, 'LOCK', fixture_lock)
+        lock_patch.start()
+        self.addCleanup(lock_patch.stop)
         self.output = self.root / 'output'
         self.output.mkdir()
         self.tag = 'xos-sdk-glibc-preview-3'
@@ -103,6 +109,36 @@ class admission_tests(unittest.TestCase):
         self.assertEqual(result['trust']['source_commit'], self.expected['expected_source_commit'])
         self.assertEqual(before, {p.name: sdk.sha(p) for p in self.output.iterdir()})
         self.assertFalse(self.canary.exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'literal backslashes are POSIX filenames')
+    def test_linux_consumer_admits_only_exact_inherited_literal_bytes(self):
+        name = r'rootfs/usr/lib/systemd/system/system-systemd\x2dmute\x2dconsole.slice'
+        target = self.stage / name
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'pinned host bytes')
+        expected = hashlib.sha256(target.read_bytes()).hexdigest()
+        sdk.LOCK.write_text(json.dumps({'literal_backslash_files': {name: expected}}))
+
+        def repack():
+            self.pack()
+            digest = sdk.sha(self.archive)
+            self.expected['expected_archive_sha256'] = digest
+            self.package['archive']['sha256'] = digest
+            self.write_package()
+
+        repack()
+        with patch.object(sdk, 'sys', SimpleNamespace(platform='linux')), \
+                patch.object(sdk.subprocess, 'run', side_effect=self.consumer) as run:
+            sdk.qualify_archive(self.output, **self.expected)
+            run.assert_called_once()
+
+        target.write_bytes(b'candidate changed the inherited file')
+        repack()
+        with patch.object(sdk, 'sys', SimpleNamespace(platform='linux')), \
+                patch.object(sdk.subprocess, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'bytes differ'):
+                sdk.qualify_archive(self.output, **self.expected)
+            run.assert_not_called()
 
     def test_self_consistent_candidate_cannot_nominate_new_trust(self):
         (self.stage / 'rootfs/opt/xos/bin/xos-sdk-smoke').write_text('changed candidate')
@@ -244,7 +280,7 @@ class snapshot_tests(unittest.TestCase):
 
 
 class extraction_tests(unittest.TestCase):
-    def extract(self, entries, limits=host_archive.extraction_limits()):
+    def extract(self, entries, limits=host_archive.extraction_limits(), **options):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
@@ -259,7 +295,7 @@ class extraction_tests(unittest.TestCase):
                 else:
                     member.linkname = data
                     stream.addfile(member)
-        return host_archive.extract_verified_tar(archive, root, 'sdk', compression='gz', limits=limits)
+        return host_archive.extract_verified_tar(archive, root, 'sdk', compression='gz', limits=limits, **options)
 
     def test_parent_traversal_and_absolute_members_rejected(self):
         for name in ('../escaped', '/escaped', 'sdk/../escaped', 'another/file'):
@@ -276,6 +312,29 @@ class extraction_tests(unittest.TestCase):
         for entries in cases:
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 self.extract(entries)
+
+    @unittest.skipUnless(os.name == 'posix', 'literal backslashes are POSIX filenames')
+    def test_literal_backslash_exception_is_raw_exact_regular_and_opt_in(self):
+        name = r'rootfs/usr/lib/systemd/system/system-systemd\x2dmute\x2dconsole.slice'
+        regular = ('sdk/' + name, tarfile.REGTYPE, b'locked base bytes')
+        with self.assertRaisesRegex(ValueError, 'expected root'):
+            self.extract([regular])
+        allowed = {'literal_backslash_files': {name: hashlib.sha256(regular[2]).hexdigest()}}
+        root = self.extract([regular], **allowed)
+        self.assertEqual((root / name).read_bytes(), b'locked base bytes')
+        with self.assertRaisesRegex(ValueError, 'bytes differ'):
+            self.extract([('sdk/' + name, tarfile.REGTYPE, b'changed bytes')], **allowed)
+        with self.assertRaisesRegex(ValueError, 'filename is missing'):
+            self.extract([('sdk/somewhere', tarfile.REGTYPE, b'other')], **allowed)
+        for member in [
+            ('sdk/./' + name, tarfile.REGTYPE, b'no'),
+            ('another/' + name, tarfile.REGTYPE, b'no'),
+            ('sdk/' + name + '.other', tarfile.REGTYPE, b'no'),
+            ('sdk/' + name, tarfile.SYMTYPE, 'somewhere'),
+            ('sdk/hardlink', tarfile.LNKTYPE, 'sdk/' + name),
+        ]:
+            with self.subTest(member=member), self.assertRaisesRegex(ValueError, 'expected root'):
+                self.extract([member], **allowed)
 
     def test_regular_files_long_names_and_internal_hardlinks_remain_compatible(self):
         name = 'sdk/' + 'long-directory/' * 12 + 'file'

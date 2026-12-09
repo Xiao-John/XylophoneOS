@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "files": {
+    "binding.json": "5d673f42e5c4769765bcb81659992d51eb69464406011720331642bfd14f9229",
+    "checks.json": "f27949fdbc2a1a8db661a9b27b832749366eb317fc0ebd36b2597dd5179689cf",
+    "gpgv.status": "9d915a8cc98e587708c88f33bc3bce8c5b1fe95d88ac25e397536d9e5186339f"
+  }
+}

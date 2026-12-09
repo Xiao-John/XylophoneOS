@@ -29,7 +29,7 @@ def build(system, out):
     libgcc = subprocess.check_output([cc, '-print-libgcc-file-name'], text=True, env=env).strip()
     compiler_version = subprocess.check_output([cc, '--version'], text=True, env=env).splitlines()[0]
     objects = []
-    for name in ['linux_elf', 'root_path', 'launcher', 'broker']:
+    for name in ['linux_elf', 'root_path', 'launcher', 'broker', 'linux_threads']:
         obj = out / (name + '.o')
         subprocess.run([cc, *COMMON_FLAGS, *X86_FLAGS, '-fno-builtin', '-nostdinc',
                         '-isystem', str(sdk / 'include'), '-isystem', headers, '-c',

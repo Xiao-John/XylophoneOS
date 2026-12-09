@@ -20,13 +20,17 @@ launcher/broker已通过未修改Ubuntu ld-linux/libc的true、echo及动态VM�
 各7项含拒绝与资源回收，固定QEMU11.1.3 CI通过。F13-A #631按#629契约实现
 op11–15的显式多上下文准入、构造/启动/回滚和独立退出；单核23项、四核18项、
 两组100轮及动态1/4CPU回归通过，TLS/FPU/栈隔离与资源回收有实际证据。
-同进程线程仍按group单CPU执行。Linux clone/futex/信号、完整Linux文件视图、
+同进程线程仍按group单CPU执行。Linux进程/信号、完整Linux文件视图、
 桌面及微信XOS执行继续F13–F16。
 F13-B #634提供原子字操作、比较休眠/有界唤醒和broker阻塞等待；单核32项、四核
-25项两次及动态1/4CPU回归通过，35秒等待期间独立实例继续运行并回收。Linux线程
-消费者及同进程SMP继续后续模块。活远核同伴下的受控单页VM已完成：
+25项两次及动态1/4CPU回归通过，35秒等待期间独立实例继续运行并回收。同进程SMP继续后续模块。活远核同伴下的受控单页VM已完成：
 四核42次实际owner更新、三种权限/解除缺页、单核36项/四核29项及动态1/4CPU
 回归通过，旧规则对照实际返回-7；COW/copyout批量仍保持本地租约。
+Linux线程消费者#636接入真实clone/TLS/TID、字等待与正常robust退出；单核/四核
+各10项动态组合通过，锁定未修改glibc的mutex/condition/join、超时、mask继承及
+owner death有实际阻塞与回收证据，同一pthread ELF的Linux对照及固定QEMU CI通过。
+每地址仅一种活动futex命名空间；完整信号、进程和同进程并行仍继续后续模块。
+[线程profile与证据](reports/mwh_linux_threads/README.md) ·
 [活上下文VM证据](reports/mwh_live_context_vm/README.md) ·
 [字等待证据](reports/mwh_context_waits/README.md) ·
 [上下文证据](reports/mwh_execution_contexts/README.md) ·

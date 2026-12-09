@@ -2,7 +2,8 @@
 
 状态：implemented / 私有驻留页通用机制；实现与限定证据见
 [运行记录](../work_log/9ad81e72_mwh_context_wait_runtime.md)。基于F13-A真实上下文，
-契约通过#633先行冻结，通用机制由#634交付。Linux线程消费者仍待独立实现与验收。
+契约通过#633先行冻结，通用机制由#634交付。Linux线程消费者的独立实现与限定
+资格见[线程profile](mwh_linux_threads.md)。
 关联C01/C15/C20/C22/C23/C25/C29/C31、
 [上下文契约](mwh_execution_contexts.md)及[线程等待契约](threading.md)。
 

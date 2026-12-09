@@ -3,7 +3,7 @@
 状态：implemented / 受控上下文切片，实际资格见
 [实现与回执](../work_log/0de835ab_mwh_execution_contexts.md)。属于F13线程与进程模块
 的第一片，扩充通用执行机制。Linux clone/futex/robust list/信号策略仍在用户态；
-当前MWH动态消费者仍按单线程F12 profile运行。
+动态消费者的Linux线程接入与限定资格见[线程profile](mwh_linux_threads.md)。
 
 ## 必要性与已有机制
 

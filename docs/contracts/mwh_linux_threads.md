@@ -1,6 +1,6 @@
 # MWH Linux 线程消费者 profile
 
-状态：implemented / 待本组客体验收。基线 main `ecea4775`，依赖 sys128
+状态：implemented / passed_subset。基线 main `ecea4775`，依赖 sys128
 op11–20，公共内核 ABI、原生 GNU pthread profile 和 wire 布局沿用既有契约。
 Linux 号码、clone 标志、虚拟 TID、futex、robust list 和信号掩码由用户态
 `src/user/mwh/linux_threads.cpp` 解释。

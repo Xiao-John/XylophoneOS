@@ -240,15 +240,32 @@ struct packet_peer {
     }
 };
 
+struct resolver_probe {
+    u32 started = 0, cancelled = 0;
+    char name[dns_name_limit + 1]{};
+    static void configure(void*, u32) {}
+    static void configure_pair(void*, u32, u32) {}
+    static i64 start(void* context, const char* name, u64, resolver_completion, void*) {
+        auto& self = *static_cast<resolver_probe*>(context);
+        const auto length = std::strlen(name);
+        expect(length <= dns_name_limit, "normalized resolver name bound");
+        std::memcpy(self.name, name, length + 1); ++self.started; return 0;
+    }
+    static void cancel(void* context, u64) { ++static_cast<resolver_probe*>(context)->cancelled; }
+    resolver_api api() { return {this, configure, start, cancel, configure_pair}; }
+};
+
 struct environment {
     packet_peer peer;
     lwip_stack stack;
     service_core core;
     u64 sequences[session_limit]{};
     static constexpr u64 controller = 77;
-    explicit environment(const egress_policy& policy = default_egress_policy) {
-        expect(stack.initialize(peer.callbacks(), local_mac.data()) == 0, "initialize production lwIP");
-        core.initialize(controller, stack.api(), {}, 0, policy);
+    explicit environment(const egress_policy& policy = default_egress_policy,
+                         const resolver_api& resolver = {}, u32 resolver_address = 0,
+                         u32 secondary_resolver = 0) {
+        expect(stack.initialize(peer.callbacks(), local_mac.data(), policy) == 0, "initialize production lwIP");
+        core.initialize(controller, stack.api(), resolver, resolver_address, policy, secondary_resolver);
         expect(stack.set_static_link_publisher([](void* context, bool online) {
             return static_cast<service_core*>(context)->publish_static_link(online);
         }, &core), "install static epoch publisher");
@@ -380,6 +397,37 @@ void trusted_egress_policy() {
     env.poll(); const auto echoed = env.receive(slot, handle);
     expect(echoed.result == 0 && bytes(echoed.data, echoed.data + echoed.length) == data,
            "admitted policy tuple receives the real packet echo");
+}
+void resolver_egress_policy() {
+    const auto resolve = [](environment& env, u32 slot, const char* name) {
+        auto input = env.input(slot, operation::resolve_start);
+        input.length = static_cast<u32>(std::strlen(name));
+        std::memcpy(input.data, name, input.length);
+        return env.dispatch(slot, input);
+    };
+    constexpr egress_policy https_only{{{0xc0000201, 32, protocol::tcp, 443, 443}}, 1};
+    resolver_probe blocked_probe;
+    environment blocked(https_only, blocked_probe.api(), permitted_address);
+    const auto blocked_slot = blocked.attach();
+    const auto rejected = resolve(blocked, blocked_slot, "leak.attacker.example");
+    expect(rejected.result == denied && !rejected.object && !blocked_probe.started && blocked.peer.output.empty(),
+           "TCP-only installation policy denies DNS before resolver or wire output");
+
+    constexpr egress_policy primary_only{{{permitted_address, 32, protocol::udp, 53, 53}}, 1};
+    resolver_probe pair_probe;
+    environment pair(primary_only, pair_probe.api(), permitted_address, 0x0a000203);
+    const auto pair_slot = pair.attach();
+    expect(resolve(pair, pair_slot, "secondary.example").result == denied && !pair_probe.started,
+           "every configured resolver needs installation authority");
+
+    constexpr egress_policy authorized{{{0x0a000200, 24, protocol::udp, 53, 53}}, 1};
+    resolver_probe allowed_probe;
+    environment allowed(authorized, allowed_probe.api(), permitted_address, 0x0a000203);
+    const auto allowed_slot = allowed.attach();
+    const auto admitted = resolve(allowed, allowed_slot, "Registry.Example.");
+    expect(!admitted.result && admitted.object && allowed_probe.started == 1 &&
+           !std::strcmp(allowed_probe.name, "registry.example"),
+           "explicit resolver UDP grant preserves normalized DNS resolution");
 }
 void invalid_egress_fails_closed() {
     environment env; const u32 slot = env.attach();
@@ -1086,7 +1134,8 @@ struct test_case { const char* name; void (*run)(); };
 const test_case cases[] = {
     {"admission_and_stop", admission_and_stop}, {"framing_and_replay", framing_and_replay},
     {"address_policy", address_policy}, {"object_isolation", object_isolation},
-    {"trusted_egress_policy", trusted_egress_policy}, {"invalid_egress_fails_closed", invalid_egress_fails_closed},
+    {"trusted_egress_policy", trusted_egress_policy}, {"resolver_egress_policy", resolver_egress_policy},
+    {"invalid_egress_fails_closed", invalid_egress_fails_closed},
     {"connection_quotas", connection_quotas}, {"resource_observation_lifecycle", resource_observation_lifecycle},
     {"revoke_policy", revoke_policy},
     {"deadlines_and_idle", deadlines_and_idle}, {"tcp_echo_and_eof", tcp_echo_and_eof},

@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     base = {'revision': 2, 'pci_instance': 41, 'resolver': '10.0.2.2', 'egress': [
+        {'cidr': '10.0.2.2/32', 'protocol': 'udp', 'ports': [53, 53]},
         {'cidr': '192.0.2.0/24', 'protocol': 'udp', 'ports': [41001, 41001]}]}
     cases = [('valid_v2', json.dumps(base), True),
              ('valid_v1', json.dumps({'revision': 1, 'pci_instance': 41, 'resolver': '10.0.2.2'}), True)]
@@ -80,7 +81,10 @@ def main():
         source = directory / 'check.cpp'
         source.write_text('#include "egress_policy.hpp"\n#include "xos_net_egress_profile.hpp"\n'
                           'using namespace xos::user::network;\n'
-                          'static_assert(installed_egress_policy.count == 1 && installed_egress_policy.ipv6_count == 1);\n'
+                          'static_assert(installed_egress_policy.count == 2 && installed_egress_policy.ipv6_count == 1);\n'
+                          'static_assert(!installed_egress_policy.unrestricted_dns);\n'
+                          'static_assert(dns_egress_permitted(installed_egress_policy, 0x0a000202));\n'
+                          'static_assert(!dns_egress_permitted(installed_egress_policy, 0x0a000203));\n'
                           'constexpr xos::net2::endpoint peer{1, xos::net2::address_family::ipv6, 9000, {0xfd,0,0,2,0,0,0,0,0,0,0,0,0,0,0,2}};\n'
                           'static_assert(egress_permitted(installed_egress_policy, peer, xos::net2::protocol::udp));\n'
                           'static_assert(!egress_permitted(installed_egress_policy, peer, xos::net2::protocol::tcp));\n'

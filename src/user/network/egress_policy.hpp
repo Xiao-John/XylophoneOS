@@ -17,6 +17,9 @@ struct egress_policy {
     u32 count;
     ipv6_egress_rule ipv6_rules[egress_rule_limit]{};
     u32 ipv6_count = 0;
+    // Revision 1 profiles predate explicit egress grants. Keep their resolver
+    // compatibility without making DNS implicit in a sealed policy.
+    bool unrestricted_dns = false;
 };
 inline constexpr bool ipv6_prefix_matches(const u8* address, const u8* network, u32 prefix) {
     if (prefix > 128) return false;
@@ -50,7 +53,7 @@ inline constexpr egress_policy default_egress_policy{{
     {net2::permitted_address, 32, net2::protocol::tcp, 1, 65535},
     {net2::permitted_address, 32, net2::protocol::udp, 1, 65535}}, 2,
     {{{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::tcp, 1, 65535},
-     {{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::udp, 1, 65535}}, 2};
+     {{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::udp, 1, 65535}}, 2, true};
 static_assert(valid_egress_policy(default_egress_policy));
 
 // This policy is installation authority, never data received from DNS/DHCP.
@@ -86,6 +89,11 @@ inline constexpr bool egress_permitted(const egress_policy& policy, const net2::
             ipv6_prefix_matches(peer.address, rule.network, rule.prefix)) return true;
     }
     return false;
+}
+
+inline constexpr bool dns_egress_permitted(const egress_policy& policy, u32 resolver) {
+    return valid_egress_policy(policy) && net2::unicast_ipv4(resolver) &&
+        (policy.unrestricted_dns || egress_permitted(policy, resolver, net2::protocol::udp, 53));
 }
 
 }

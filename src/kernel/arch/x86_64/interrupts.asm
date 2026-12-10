@@ -205,6 +205,8 @@ interrupt_common:
     pop rbx
     pop rax
     add rsp, 16
+global interrupt_return_iret
+interrupt_return_iret:
     iretq
 
 ; Enter a ring3 frame that is already laid out like interrupt_common's stack.
@@ -230,6 +232,8 @@ enter_frame:
     pop rbx
     pop rax
     add rsp, 16
+global enter_frame_iret
+enter_frame_iret:
     iretq
 
 ; rdi points at { u16 limit; u64 base; }.

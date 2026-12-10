@@ -22,6 +22,8 @@ extern void reschedule_stub();
 extern void shootdown_stub();
 extern void spurious_stub();
 extern void local_timer_stub();
+extern void interrupt_return_iret();
+extern void enter_frame_iret();
 // Each LSTAR entry addresses only its statically assigned CPU's stack slots.
 // Keep the assembly entry table in sync with the supported fixed CPU profile.
 static_assert(cpu_capacity == 4);
@@ -146,6 +148,16 @@ u64 read_cr2() {
     __asm__ volatile("mov %%cr2, %0" : "=r"(value));
     return value;
 }
+
+bool is_user_return_fault(const interrupt_frame& frame) {
+    if ((frame.vector != 12 && frame.vector != 13) || frame.cs != 0x08) return false;
+    const u64 faulting_instruction = frame.rip;
+    const bool at_return = faulting_instruction == reinterpret_cast<u64>(&interrupt_return_iret) ||
+        faulting_instruction == reinterpret_cast<u64>(&enter_frame_iret);
+    // A same-CPL IRET fault ends before rsp/ss in this exception frame. The
+    // abandoned IRET target follows it, so this slot is that target's CS.
+    return at_return && (frame.ss & 3) == 3;
+}
 }
 
 void exceptions_init_cpu(u64 stack_top) {
@@ -262,11 +274,21 @@ static void* dispatch_interrupt(void* raw_frame) {
 extern "C" void* interrupt_dispatch(void* raw_frame) {
     using namespace xos::arch;
     auto* frame = static_cast<interrupt_frame*>(raw_frame);
+    const bool interrupted_user = (frame->cs & 3) == 3;
     if (frame->vector == shootdown_vector) {
-        poll_remote_enforcement(); local_apic_acknowledge(); return frame;
+        poll_remote_enforcement();
+        local_apic_acknowledge();
+        if (!interrupted_user) return frame;
     }
-    if (frame->vector == spurious_vector) return frame; // no in-service bit to EOI
-    if (frame->vector < 32 && (frame->cs & 3) == 0) return dispatch_interrupt(frame);
+    if (frame->vector == spurious_vector && !interrupted_user) return frame; // no in-service bit to EOI
+    if (frame->vector < 32 && (frame->cs & 3) == 0) {
+        if (!is_user_return_fault(*frame)) return dispatch_interrupt(frame);
+        kernel_gate_enter();
+        auto* returned = static_cast<interrupt_frame*>(recover_user_return_fault(frame));
+        cpu_interrupt_leave(returned);
+        kernel_gate_leave();
+        return returned;
+    }
     if (frame->vector == reschedule_vector || frame->vector == local_timer_vector)
         local_apic_acknowledge();
     kernel_gate_enter();
@@ -279,6 +301,8 @@ extern "C" void* interrupt_dispatch(void* raw_frame) {
             ? reschedule_entry(frame) : dispatch_interrupt(frame));
     if ((returned->cs & 3) == 3 && !cpu_dispatch_allowed())
         returned = static_cast<interrupt_frame*>(reschedule_entry(returned));
+    if (interrupted_user)
+        returned = static_cast<interrupt_frame*>(validate_user_return(returned));
     xos::arch::cpu_interrupt_leave(returned);
     kernel_gate_leave();
     return returned;

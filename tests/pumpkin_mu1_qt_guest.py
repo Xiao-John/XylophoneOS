@@ -149,8 +149,8 @@ def exercise(system, state, wallet, controls, refs, output, report, *, revoke=Fa
             screen = monitor(addresses[0])
             stack.callback(screen.close)
 
-            def observe(name, previous=None, source=None):
-                wait_frame(screen, result, name, refs[source or name], refs[previous][0] if previous else None,
+            def observe(name, previous=None):
+                wait_frame(screen, result, name, refs[name], refs[previous][0] if previous else None,
                            output, report["frames"])
 
             observe("ready")
@@ -168,7 +168,7 @@ def exercise(system, state, wallet, controls, refs, output, report, *, revoke=Fa
                 click(screen, controls["apps"])
                 observe("survivor", "together")
                 click(screen, controls["reopen_notes"])
-                observe("second_notes", "survivor", "notes")
+                observe("second_notes", "survivor")
             click(screen, controls["apps"])
             observe("together", "survivor")
             if revoke:
@@ -207,7 +207,7 @@ def main():
     first = reference["rounds"][0]
     assert first["status"] == "PASSED"
     frames = {}
-    for name in ("ready", "apps_initial", "showcase", "home_with_demo", "notes", "survivor", "together"):
+    for name in ("ready", "apps_initial", "showcase", "home_with_demo", "notes", "survivor", "second_notes", "together"):
         item = first["frames"][name]
         path = args.xsh_report.parent / item["file"]
         assert operator.digest(path) == item["sha256"]

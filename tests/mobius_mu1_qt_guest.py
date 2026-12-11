@@ -84,6 +84,7 @@ def enter_desktop(guest, start, began, folder, report, capture):
     press(guest, "l", "ctrl")
     guest.expect(b"DESKTOP_PAGE index=1", start=apps)
     report["first_action_wall_s"] = round(time.monotonic()-began, 3)
+    guest.expect(b"text=Running apps: None", start=apps, timeout=60)
     guest.expect(b"stride=3200 ", start=apps, timeout=90)
     if capture:
         snapshot(guest, "apps_initial", folder, report)

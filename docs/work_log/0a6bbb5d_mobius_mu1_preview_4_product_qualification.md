@@ -6,6 +6,21 @@
 开始。目标是在 xsh 和已认证的 Pumpkin 会话运行同一份 XPK 安装盘上的 Mobius、
 Notes 与独立 Aurora 示例。
 
+## 2026-12-11 暂停点
+
+23:11 JST 按请求暂停。Preview 4 原装交叉工具和 Qt 6.8.3 宿主生成器已核验；
+目标 Ninja 图完成 **579/866** 步。QtCore、内置 PCRE2、zlib、FreeType 和
+HarfBuzz 已生成，最后完成的对象是 QtGui 的 `qfont.cpp.o`。
+[构建检查点](../reports/mobius_mu1_preview4_20261211/checkpoint.json)记录了已完成的静态归档，
+[原始输入清单](../reports/mobius_mu1_preview4_20261211/widgets_build_inputs.json)绑定
+SDK、编译器、生成器和源代码。完整 Widgets 套件和最终构建回执尚未产出。
+
+四个正式产品 ELF、三个 XPK、共同安装盘均待构建。xsh 与 Pumpkin 中的真实 Qt 双应用、
+20 次 Notes 启停、30 分钟组合运行和 5 次冷启动尚未执行。下面的原生回收、故障和
+认证测试已有独立回执。此次暂停保留目标构建目录；后续从相同输入完成套件构建，
+再按[产品说明](../../src/ports/aurora_desktop/README.md#start-the-mu1-resident-desktop-preview)
+依次打包、制盘和运行双入口测试。
+
 ## 构建与准入
 
 目标为 Preview 4 glibc profile `xos-x86_64-glibc-host-6f5426d986aa`。

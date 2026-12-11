@@ -1,0 +1,65 @@
+{
+  "cross_tools": {
+    "ar": "34536c1aa11af4aa97124a17bbd4a7cddb335d6fd8c54b9b3f30ebc261d424c0",
+    "as": "37afceb16d9450c1e7973d8b55bb65d3d56b3c82ed10a5f733ee0726063cb1c5",
+    "g++": "763d8030ec4f6794ddb0aa7b42e2ccb7c686aa08f02003769f228864949a2a99",
+    "gcc": "9e7bfa60f3bb71cb815130641221cda183be6738c9aeff1558730bb994b2babf",
+    "ld": "f95ae5843670ac5423cb1b746c7236dc24ff0a8dfec6aa1966ed2bf513d1ef19",
+    "ranlib": "7428cac88865cdb9aa5750f71c66babcddf2c16c925491818ca251becd974216"
+  },
+  "host_platform": "linux-x86_64",
+  "host_qt_tree_sha256": "3daca92d7b8c93bab0fe85528a5e5c8cf9e75f62d809d1f1ab566ff4e202290d",
+  "native_generators": {
+    "moc": "846426b3183ba5ebf0eaaf1967373417d9398785aa6c51519da0aafaa9fd9d59",
+    "rcc": "00536d71e281a1a9d820d3cf3885fa4192ad0f04e4beaa6c074c0c75a1f6541b",
+    "uic": "f1dc495addcbdfc5e63ebb8e4a1da43b3b5701287d68d7ff9fefebb5c4ea398c"
+  },
+  "qt_version": "6.8.3",
+  "qtbase_features": {
+    "filedialog": "OFF",
+    "widgets": "ON"
+  },
+  "recipes": {
+    "src/ports/qt6/cmake/Platform/XOS.cmake": "e6aae49930d8da4ccecfa8dc9e888e4bac246944638c9ea2a2dc15b055affe2a",
+    "src/ports/qt6/glibc/glibc_qtcore.patch": "8798d8aaa9e56e5b49ad181dd6eb4c4239c07fcb3c7a48243f0dc53116936c39",
+    "src/ports/qt6/glibc/glibc_toolchain.cmake": "5a318cb8aa557c0d065b8f890392dbabf5bb7277fd7d3f8c0c2ef46394e11d1b",
+    "src/ports/qt6/mkspecs/xos-g++/qmake.conf": "184edcc991089b601cf0d6a741ed5681dc1f874e0697b9024b09ab17c37aec4d",
+    "src/ports/qt6/mkspecs/xos-g++/qplatformdefs.h": "e4fbbe3fdc62fd588f07a31d0e343bd9effa42a6d82af11f77ca229345e1a7c3",
+    "src/ports/qt6/patches/0001-xos-platform-detection.patch": "fbce5274742c204e1aae33f2784dd2af4173171783d4b8ca253fc7e81263f9aa",
+    "src/ports/qt6/patches/0002-xos-event-dispatcher-selection.patch": "cdec41ec6eeefe15dfb71593c3025ea536e15aff1d0838885d506afbc380b2f7",
+    "src/ports/qt6/patches/0003-xos-system-info.patch": "0f21850057360b30c959dc2dce2346e4fa5f28fb3e3b86fb0ab6f70cba8d1435",
+    "src/ports/qt6/patches/0004-xos-environment.patch": "738455a0da869c08209a3a9d533121ad123340d5adce8265acaa568c46b9ab81",
+    "src/ports/qt6/patches/0005-xos-no-mmap.patch": "5263f0c2be9eac37fd83f851661e25c5fd31c67bfa2a34936b4ce51dd3cf4ece",
+    "src/ports/qt6/patches/0006-xos-sha3-endian.patch": "38c46c7e3d310104c0d81686df877dda94770f2ad5259bbf025595a5bc328580",
+    "src/ports/qt6/patches/0007-xos-filesystem.patch": "4e4bc852cb32fac245603c3338019fe53793855c139b47e1fc8267b5712fb63c",
+    "src/ports/qt6/patches/0008-xos-gui-platform.patch": "04f5d45d8d97e334bed40d6f042099b6387f014e9356faee0c996b1ba6339d11",
+    "src/ports/qt6/patches/0009-xos-freetype-no-mmap.patch": "2551ba2f64fbd5c3b875ec1232a9861b300b63109e4b08bfdfb596ba7ec67967",
+    "src/ports/qt6/patches/0010-xos-host-arm64-acle.patch": "3d667d1ae8d77008a147c691db9837022f2ef0b6d4d5cff865826d613987a442",
+    "src/ports/qt6/patches/0011-xos-qmalloc-qtglobal.patch": "7e57a67954734f7000dc979e68c699f9dd675e32af84b1bb6832060ed0a150d5",
+    "src/ports/qt6/patches/MODIFICATIONS.md": "7a499b11c231a67ad35d9b99a613ab6067d1e0d99c0e36305ac13c4922f1a42f",
+    "src/ports/qt6/prepare_gui_source.py": "23e94af7643e05b6b2ccae72777fcdbeb4e3bcb970cf2f1f3b62c1c486c4e8da",
+    "src/ports/qt6/prepare_source.py": "78ad5f4a9831533145ba252800ce605abe36aab3c4ba9ab70ff04d905028f9e6",
+    "src/ports/qt6/quick/build_target.py": "219b33be0c009ba317106b3031e352847318b1d7cca22f7c0654e2a0c0290929",
+    "src/ports/qt6/quick/glibc_qtbase_platform.patch": "cc3f8344f1dc93178812108c6945d57451771865e14fdc165784417708478b7d",
+    "src/ports/qt6/quick/quick_kit.py": "dc8b864a7c17c05f6429ef938ba0e38eaef13ba14bebf2e11fb4b8772bbd4bba",
+    "src/ports/qt6/runtime/qeventdispatcher_xos.cpp": "1931d168f974a419d6c846e531daf957e39539274fc8ff6c032f1faacaf83fee",
+    "src/ports/qt6/runtime/qeventdispatcher_xos_p.h": "8b5fafe1af64fb375987f9a1649e5b056bd326d33cac78b4f2228f2d9e93c9e3",
+    "src/ports/qt6/runtime/qmutex_xos.cpp": "80fe2cca2604e4f0d7221e8356386299190aca474b39c53f634bba7749d16d88",
+    "src/ports/qt6/runtime/unsupported_posix.cpp": "cc4e0f62231f0764ee0c6732824a85f01f1621e8c176884aea554aedea6c3eb6",
+    "src/ports/qt6/runtime/wake_gate.hpp": "dfcee67c979807ae4fa4cf2c764ba597701622dc2df5b6d66e38fbbe35d168ff",
+    "src/ports/qt6/source_lock.json": "f37d1f82234b71066d59dd704febf86ba59762bce53021ef0ef0774709c6ed04"
+  },
+  "sdk_binding": {
+    "guest_qualification": "not_run",
+    "profile_id": "xos-x86_64-glibc-host-6f5426d986aa",
+    "profile_sha256": "e0c8f6e0f5b0962d23368d86f1d5e0f695953a6547180b485e126caaa7eae8a1",
+    "runtime_family": "glibc",
+    "sdk_tree_sha256": "9086efe1a0e32eef57d86f00c2d3fdf4773652bd7bd96cdee04afae0e3daa44e",
+    "status": "candidate_binding_verified"
+  },
+  "sdk_manifest_sha256": "1b6ea8f7beaa3c6bc15f1333d94e52fb32bd52f725d2aef770bcffeda4aad97c",
+  "sdk_profile_file_sha256": "e0c8f6e0f5b0962d23368d86f1d5e0f695953a6547180b485e126caaa7eae8a1",
+  "sources": {
+    "qtbase": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80"
+  }
+}

@@ -44,7 +44,7 @@ binds the effective Qt features, target tree, CMake cache, prepared source,
 native generators, cross-tools and SDK profile. The earlier v1 kit format
 continues to work with its original SDK and profile.
 
-Move the kit to a new Linux arm64 prefix. The reported manifest digest is
+Move the kit to a new prefix on the matching Linux host architecture. The reported manifest digest is
 supplied separately to the receiver. The receiver needs the same glibc SDK
 profile, matching cross-tools, CMake, Ninja and the Mobius sources. Its build
 binds both full widgets-kit trees and the exact application link inputs.
@@ -98,8 +98,42 @@ interactium-session /usr/bin/mobius-session.elf --mu1
 Apps open as children of the resident controller. The three app slots share
 64 launch-history records per session. An unconfigured app reports unavailable.
 Use the same xsh command without `--mu1` for the original single-app session.
-Product and guest qualification is tracked in the
-[MU1 work log](../../../docs/work_log/f0abd09a_mobius_mu1_runtime_implementation.md).
+To reproduce the two entry points, set `SYSTEM` to the extracted Preview 4
+system containing its ISO and manifest. Use a fresh output directory per run.
+The xsh test reads the installed disk and records the application process
+identities, window contents, exit notifications and resources after logout.
+
+```sh
+run_xsh() {
+  python3 -B tests/mobius_mu1_qt_guest.py --system "$SYSTEM" \
+    --session "$MOBIUS_BUILD/mobius_session.elf" --desktop "$MOBIUS_BUILD/mobius.elf" \
+    --notes "$MOBIUS_BUILD/notes.elf" --showcase "$MOBIUS_BUILD/qt_demo.elf" \
+    --installed-disk "$DISK_OUTPUT/installed.img" --profile "$PROFILE" \
+    --package "$MOBIUS_XPK" --notes-package "$NOTES_XPK" --showcase-package "$DEMO_XPK" "$@"
+}
+run_xsh --output "$XSH_OUTPUT"
+run_xsh --app-cycles 20 --hold-seconds 1800 --output "$STRESS_OUTPUT"
+run_xsh --cold-samples 5 --output "$COLD_OUTPUT"
+```
+
+Build the authenticated Pumpkin image with the same controller. The guest test
+copies the verified public FAT volume into a fresh installation, enrolls a
+test account and drives the graphical session using QMP. It checks the
+desktop's visible running list against the xsh reference and exercises login
+after logout and after administrative revocation.
+
+```sh
+python3 -B scripts/build.py --output-dir "$PUMPKIN_SYSTEM" \
+  --pumpkin-anchored-probe --pumpkin-native-login --pumpkin-user-login \
+  --pumpkin-mu1-session-elf "$MOBIUS_BUILD/mobius_session.elf"
+python3 -B tests/pumpkin_mu1_qt_guest.py --system "$PUMPKIN_SYSTEM" \
+  --disk "$DISK_OUTPUT/installed.img" --profile "$PROFILE" --build "$MOBIUS_BUILD" \
+  --mobius "$MOBIUS_XPK" --notes "$NOTES_XPK" --demo "$DEMO_XPK" \
+  --xsh-report "$XSH_OUTPUT/first_round.json" --output "$PUMPKIN_OUTPUT"
+```
+
+See the [Preview 4 qualification log](../../../docs/work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)
+for the tested inputs and results.
 
 The XPK uses the existing `xos.mobius` package and the public Mobius executable
 and session paths. It carries the SDK and Qt notices, the QtBase source lock and

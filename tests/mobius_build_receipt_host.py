@@ -40,6 +40,25 @@ class receipt_tests(unittest.TestCase):
         second["inputs"][second["relocation_paths"]["profile"]] = "f" * 64
         self.assertNotEqual(expected, packaged_build_binding(second, "b" * 64))
 
+    def test_out_of_tree_application(self):
+        def with_demo(root):
+            receipt = receiver_receipt(root)
+            app = f"{root}/applications/demo.elf"
+            receipt["relocation_paths"]["mu1_demo"] = app
+            receipt["inputs"][app] = "d" * 64
+            receipt["commands"][0].append(f"-DXOS_MU1_DEMO={app}")
+            return receipt, app
+
+        first, _ = with_demo("/a")
+        second, app = with_demo("/receiver/b")
+        expected = packaged_build_binding(first, "a" * 64)
+        self.assertEqual(expected, packaged_build_binding(second, "b" * 64))
+        second["inputs"][app] = "e" * 64
+        self.assertNotEqual(expected, packaged_build_binding(second, "b" * 64))
+        del second["inputs"][app]
+        with self.assertRaisesRegex(ValueError, "Unbound Mobius application"):
+            packaged_build_binding(second, "b" * 64)
+
     def test_unknown_absolute_path_rejected(self):
         receipt = receiver_receipt("/a")
         receipt["commands"][0].append("-DCMAKE_PREFIX_PATH=/a/qt-other")

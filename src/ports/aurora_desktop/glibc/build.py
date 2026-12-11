@@ -27,9 +27,15 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("qt-build", "qt-prefix", "qt-source", "host-qt", "widgets-kit"):
         parser.add_argument(f"--{name}", type=Path)
+    app_names = ("notes", "clarke", "studio", "demo")
+    for name in app_names:
+        parser.add_argument(f"--mu1-{name}", type=Path, metavar="ELF",
+                            help=f"bind the installed {name} executable to this MU1 controller")
     parser.add_argument("--widgets-kit-sha256", help="expected manifest SHA-256 of the relocated Widgets kit")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    app_inputs = {name: path.resolve(strict=True) for name in app_names
+                  if (path := getattr(args, f"mu1_{name}")) is not None}
     original = (args.qt_build, args.qt_prefix, args.qt_source, args.host_qt)
     if args.widgets_kit is not None:
         if any(path is not None for path in original) or args.widgets_kit_sha256 is None:
@@ -102,7 +108,8 @@ def main():
                       *sorted((QT / "aurora").glob("*.[ch]*")),
                       *(QT / "aurora/assets" / name for name in ("aurora.bmp", "curvive_wallpaper.bmp"))]
     product_inputs = [PORT / "CMakeLists.txt", PORT / "widgets_kit.py", Path(__file__).resolve(),
-                      PORT.parent / "main.cpp", PORT.parent / "session.cpp"]
+                      PORT.parent / "main.cpp", PORT.parent / "session.cpp", PORT.parent / "session_pins.py",
+                      *sorted(PORT.parent.glob("session_*.hpp")), *app_inputs.values()]
     xos_headers = [path for directory in (ROOT / "src/shared/include", ROOT / "src/user/include")
                    for path in sorted(directory.rglob("*")) if path.suffix in (".h", ".hpp")]
     paths = [sdk_manifest, args.sdk_profile.resolve(), qt_record, font,
@@ -118,6 +125,7 @@ def main():
                  f"-DXOS_SOURCE_ROOT={ROOT}", f"-DXOS_GLIBC_CXX_INCLUDES={includes}",
                  f"-DXOS_GLIBC_CC={tools['gcc']['path']}", f"-DXOS_GLIBC_CXX={tools['g++']['path']}",
                  f"-DXOS_GLIBC_AR={tools['ar']['path']}", f"-DXOS_GLIBC_RANLIB={tools['ranlib']['path']}"]
+    configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))
     subprocess.run(configure, env=env, check=True)
@@ -153,6 +161,9 @@ def main():
                 "profile": str(args.sdk_profile.resolve()), "widgets": str(kit),
                 **{name: tools[name]["path"] for name in ("gcc", "g++", "ar", "ranlib")},
             }
+            for app, path in app_inputs.items():
+                if str(path) not in receipt["relocation_paths"].values():
+                    receipt["relocation_paths"][f"mu1_{app}"] = str(path)
         elf.with_suffix(".receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
         print(elf)
 

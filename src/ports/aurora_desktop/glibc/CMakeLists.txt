@@ -67,3 +67,23 @@ target_compile_features(mobius_session PRIVATE cxx_std_17)
 # Keep the loader and libc on the same file-service session.
 target_link_options(mobius_session PRIVATE "LINKER:--require-defined=xos_file_session_exchange")
 file(WRITE "${CMAKE_BINARY_DIR}/loader_sources.txt" "${loader_sources}")
+
+# Generate after linking so the receipt describes the exact installed desktop.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(pin_generator "${CMAKE_CURRENT_LIST_DIR}/../session_pins.py")
+set(pin_header "${CMAKE_CURRENT_BINARY_DIR}/mobius_session_pins.hpp")
+set(pin_args)
+set(pin_inputs)
+foreach(app IN ITEMS NOTES CLARKE STUDIO DEMO)
+    if(XOS_MU1_${app})
+        string(TOLOWER "${app}" name)
+        list(APPEND pin_args "--${name}" "${XOS_MU1_${app}}")
+        list(APPEND pin_inputs "${XOS_MU1_${app}}")
+    endif()
+endforeach()
+add_custom_command(OUTPUT "${pin_header}"
+    COMMAND Python3::Interpreter "${pin_generator}" --output "${pin_header}"
+            --desktop "$<TARGET_FILE:mobius>" ${pin_args}
+    DEPENDS mobius "${pin_generator}" ${pin_inputs} VERBATIM)
+target_sources(mobius_session PRIVATE "${pin_header}")
+target_include_directories(mobius_session PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

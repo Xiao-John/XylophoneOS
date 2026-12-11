@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "session_client.hpp"
 #include "../qt6/aurora/desktop.hpp"
 #include "../qt6/aurora/style.hpp"
 #include <QtWidgets/QLabel>
@@ -18,6 +19,30 @@
 #include <functional>
 Q_IMPORT_PLUGIN(QXosIntegrationPlugin)
 namespace {
+namespace session = mobius::session;
+constexpr const char* app_ids[] = {"xos.notes", "xos.clarke", "xos.studio", "friends.qt_demo"};
+constexpr const char* app_names[] = {"Notes", "Browser", "SDK Studio", "Qt Demo"};
+
+QString app_name(const char* id) {
+    for (int i = 0; i < 4; ++i)
+        if (session::same_text(app_ids[i], id)) return QString::fromLatin1(app_names[i]);
+    return QString::fromLatin1(id);
+}
+QString failure(session::error result) {
+    using session::error;
+    switch (result) {
+    case error::invalid: return "Invalid session request";
+    case error::unsupported: return "Session operation unavailable";
+    case error::denied: return "Permission denied";
+    case error::not_found: return "Application or request not found";
+    case error::busy: return "Session busy";
+    case error::resources: return "Session capacity reached";
+    case error::timeout: return "Request expired";
+    case error::closed: return "Session disconnected";
+    case error::unknown_outcome: return "Launch outcome unknown";
+    default: return "Application launch failed";
+    }
+}
 class desktop final : public aurora::desktop_surface {
     aurora::glass_panel *bar, *dock, *card;
     QStackedWidget *pages;
@@ -28,6 +53,10 @@ class desktop final : public aurora::desktop_surface {
     QElapsedTimer elapsed;
     int page=0;
     bool session_mode=false;
+    session::client* runtime;
+    QTimer session_timer;
+    QString requested_app;
+    bool reconciling = false;
     QIcon dock_icon(int kind) {
         QPixmap image(16,16);image.fill(Qt::transparent);QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing);
@@ -76,7 +105,64 @@ class desktop final : public aurora::desktop_surface {
         QTimer::singleShot(50,this,[this]{points();});
     }
     void scheme(aurora::Scheme value) {auto p=aurora::preferences();p.scheme=value;aurora::set_preferences(p);apply();}
+    void poll_session() {
+        session::response reply{};
+        session::u64 reconcile = 0;
+        const auto result = runtime->poll(reply, reconcile);
+        if (!result) return;
+        if (result < 0) {
+            if (reconcile) {
+                reconciling = runtime->request(session::operation::query_request, nullptr, reconcile);
+                if (reconciling) notify(requested_app + ": checking launch outcome");
+                else notify(requested_app + (runtime->connected() ? ": launch outcome unknown" :
+                                                                   ": launch outcome unknown (disconnected)"));
+            } else if (reconciling) {
+                reconciling = false;
+                notify(requested_app + ": launch outcome unknown (" + failure(session::error(result)) + ")");
+            } else {
+                notify(failure(session::error(result)));
+            }
+            if (!runtime->connected()) {
+                session_timer.stop();
+                qApp->exit(1);
+            }
+            return;
+        }
+        const bool event = reply.action == session::operation::application_event;
+        const bool query = reply.action == session::operation::request_result;
+        if (!event) reconciling = false;
+        if (reply.result != session::error::ok) {
+            if (query && !reply.count)
+                notify(requested_app + ": no confirmed launch (" + failure(reply.result) + ")");
+            else
+                notify(requested_app + ": " + failure(reply.result));
+            return;
+        }
+        const auto& app = reply.records[0];
+        const QString name = app_name(app.app_id);
+        switch (app.phase) {
+        case session::state::running: notify(name + " is running"); break;
+        case session::state::starting: notify(name + " is starting"); break;
+        case session::state::exited:
+            if (app.outcome == session::u32(xos::process_outcome::faulted)) notify(name + " crashed");
+            else if (app.outcome == session::u32(xos::process_outcome::killed)) notify(name + " was stopped");
+            else notify(name + QString(" exited (code %1)").arg(qlonglong(app.exit_code)));
+            break;
+        case session::state::failed: notify(name + ": launch failed"); break;
+        default: break;
+        }
+    }
     void launch(int id) {
+        if (runtime) {
+            if (runtime->busy()) { notify("Waiting for the previous launch request"); return; }
+            if (!runtime->request(session::operation::launch, app_ids[id - 1])) {
+                notify(runtime->connected() ? "Unable to submit launch request" : "Session disconnected");
+                return;
+            }
+            requested_app = QString::fromLatin1(app_names[id - 1]);
+            notify("Opening " + requested_app);
+            return;
+        }
         if(!session_mode){notify("Preview mode. Start the desktop session to open apps.");return;}
         const auto p=aurora::preferences();const int bits=(p.scheme==aurora::Scheme::daybreak?1:0)|(p.high_contrast?2:0)|(p.reduce_transparency?4:0)|(p.reduce_motion?8:0)|(int(p.quality)<<4)|(p.glass_enabled?0:64);
         // A normal process exit, interpreted only by our unprivileged session parent.
@@ -99,12 +185,13 @@ class desktop final : public aurora::desktop_surface {
 protected:
     void resizeEvent(QResizeEvent *e) override {desktop_surface::resizeEvent(e);if(bar)arrange();}
 public:
-    desktop(int bits,const QString &last,bool session):bar(nullptr),dock(nullptr),card(nullptr) {
-        session_mode=session;elapsed.start();auto p=aurora::preferences();p.scheme=bits&1?aurora::Scheme::daybreak:aurora::Scheme::midnight;
+    desktop(int bits,const QString &last,bool session_mode_enabled,session::client* client)
+        :bar(nullptr),dock(nullptr),card(nullptr),runtime(client) {
+        session_mode=session_mode_enabled;elapsed.start();auto p=aurora::preferences();p.scheme=bits&1?aurora::Scheme::daybreak:aurora::Scheme::midnight;
         p.high_contrast=bits&2;p.reduce_transparency=bits&4;p.reduce_motion=bits&8;p.quality=aurora::Quality((bits>>4)&3);p.glass_enabled=!(bits&64);aurora::set_preferences(p);
         bar=new aurora::glass_panel(this);auto *top=new QHBoxLayout(bar);top->setContentsMargins(18,6,12,6);
         auto *brand=new QLabel("X Y L O P H O N E");auto font=brand->font();font.setBold(true);brand->setFont(font);top->addWidget(brand);top->addStretch();
-        top->addWidget(new QLabel("Mobius  /  Single-app session"));button("Exit",top,[]{qApp->quit();});
+        top->addWidget(new QLabel(runtime ? "Mobius  /  Desktop session" : "Mobius  /  Single-app session"));button("Exit",top,[]{qApp->quit();});
         heading=new QLabel(this);subtitle=new QLabel(this);
         dock=new aurora::glass_panel(this);auto *nav=new QBoxLayout(QBoxLayout::LeftToRight,dock);nav->setContentsMargins(10,6,10,6);nav->setSpacing(8);
         auto dock_button=[&](const QString &name,int icon,std::function<void()> action){
@@ -119,11 +206,12 @@ public:
         label("A native desktop built around calm materials, clear controls and your own applications.",home);
         home->addStretch();auto *quick=new QHBoxLayout;home->addLayout(quick);
         button("Notes",quick,[this]{launch(1);},true);button("Browser",quick,[this]{launch(2);});button("Explore components",quick,[this]{select(2);});
-        label("Apps open one at a time. Closing an app returns to this desktop.",home,12);
+        label(runtime ? "Open up to three apps in this session." : "Apps open one at a time. Closing an app returns to this desktop.",home,12);
         auto *apps=new_page();label("APPLICATIONS",apps,12);label("Your tools, within reach.",apps,24);
-        label("Choose an app. When it closes, return to your workspace.",apps);
+        label(runtime ? "Choose an app to open in this session." : "Choose an app. When it closes, return to your workspace.",apps);
         auto *tiles=new QHBoxLayout;apps->addLayout(tiles);button("Aurora Notes",tiles,[this]{launch(1);},true);
         button("Xylophone Browser",tiles,[this]{launch(2);});button("SDK Studio",tiles,[this]{launch(3);});
+        if (runtime) button("Qt Demo",apps,[this]{launch(4);});
         apps->addStretch();label("LocalPilot: platform support in progress.",apps,12);
         auto *studio=new_page();label("NATIVE COMPONENT STUDIO",studio,12);
         auto *field=new QLineEdit;field->setPlaceholderText("A standard Qt text field. Try typing here.");field->setMinimumHeight(36);studio->addWidget(field);
@@ -158,6 +246,10 @@ public:
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_D),[this]{scheme(aurora::preferences().scheme==aurora::Scheme::midnight?aurora::Scheme::daybreak:aurora::Scheme::midnight);});
         shortcut(QKeySequence(Qt::Key_Escape),[this]{if(page!=0 || !card->isVisible())select(0);else qApp->quit();});
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_Q),[]{qApp->quit();});
+        if (runtime) {
+            connect(&session_timer,&QTimer::timeout,this,[this]{poll_session();});
+            session_timer.start(100);
+        }
         if(!last.isEmpty())notify(last);
         QTimer::singleShot(250,this,[this]{
             std::printf("DESKTOP_READY width=%d height=%d theme=%s\n",width(),height(),aurora::theme_json().constData());
@@ -169,7 +261,18 @@ public:
 };
 }
 int main(int argc,char **argv) {
+    const bool mu1 = argc > 1 && xos::sdk::equal(argv[argc - 1], "--mu1");
+    session::client runtime;
+    if (mu1) {
+        const auto result = runtime.open();
+        if (result) {
+            std::printf("MU1_DESKTOP_HELLO_FAILED error=%lld\n", static_cast<long long>(result));
+            return 1;
+        }
+        argv[--argc] = nullptr;
+    }
     QApplication app(argc,argv);app.setApplicationName(QStringLiteral("Mobius"));aurora::initialize(app);
-    desktop window(argc>1?std::atoi(argv[1]):16,argc>2?QString::fromUtf8(argv[2]):QString(),argc>2);
+    desktop window(argc>1?std::atoi(argv[1]):16,argc>2?QString::fromUtf8(argv[2]):QString(),
+                   argc>2,mu1 ? &runtime : nullptr);
     window.setGeometry(app.primaryScreen()->geometry());window.showFullScreen();return app.exec();
 }

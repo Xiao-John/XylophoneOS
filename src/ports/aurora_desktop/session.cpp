@@ -1,68 +1,277 @@
 // SPDX-License-Identifier: Apache-2.0
-// Explicitly trusted non-GUI launcher, started with xsh interactium-session.
-// Its private control channel is not inherited by the GUI applications.
-#include <xos/execution.hpp>
-#include <xos/file_abi.hpp>
-#include <xos/sdk.hpp>
-#include <xos/interactium_control.hpp>
-#include <cstdio>
+#include "session_channel.hpp"
+#include "session_model.hpp"
+#include "session_legacy.hpp"
+#include <stdio.h>
+
+// The installed controller selects its own build profile. Older SDK builds
+// keep the legacy entry and reject --mu1 until supplied trusted image inputs.
+#if __has_include(<mobius_session_pins.hpp>)
+#include <mobius_session_pins.hpp>
+#else
+namespace mobius::pins {
+constexpr xos::execution::image_receipt desktop{}, notes{}, clarke{}, studio{}, demo{};
+}
+#endif
 
 namespace {
+using namespace mobius::session;
 struct app_entry {
+    const char* id;
     const char* path;
-    const char* legacy_path = nullptr;
+    const xos::execution::image_receipt& receipt;
 };
-
-xos::i64 launch_app(xos::interactium::desktop_controller& controller, const app_entry& entry,
-                    xos::u32 argc, const char** argv, bool desktop) {
-    argv[0] = entry.path;
-    xos::execution::launch_diagnostic diagnostic{};
-    xos::sdk::spawn_options options{};
-    xos::interactium::desktop_launch admission{controller, desktop ? xos::interactium::control_wire::client_role::desktop
-                                                                : xos::interactium::control_wire::client_role::application};
-    admission.install(options);
-    const auto child = xos::execution::spawn_file_diagnosed(entry.path, argc, argv, options, diagnostic);
-    admission.finish(child);
-    if (entry.legacy_path == nullptr || diagnostic.stage != xos::execution::launch_stage::open ||
-        child != static_cast<xos::i64>(xos::file::status::not_found)) {
-        return child;
+constexpr app_entry approved_apps[] = {
+    {"xos.notes", "/bin/notes.elf", mobius::pins::notes},
+    {"xos.clarke", "/usr/bin/clarke.elf", mobius::pins::clarke},
+    {"xos.studio", "/bin/studio.elf", mobius::pins::studio},
+    {"friends.qt_demo", "/usr/bin/qt_demo.elf", mobius::pins::demo},
+};
+struct backend {
+    xos::interactium::desktop_controller& controller;
+    u64 deadline = 0;
+    struct preparation {
+        xos::interactium::desktop_launch* admission;
+        u64 until;
+    };
+    static i64 prepare(u64 child, void* context) {
+        auto& p = *static_cast<preparation*>(context);
+        const u64 now = clock_ns();
+        if (!now || now >= p.until)
+            return xos::thread_error_timeout;
+        const i64 result = xos::interactium::desktop_launch::prepare(child, p.admission);
+        if (result)
+            return result;
+        const u64 after = clock_ns();
+        return after && after < p.until ? 0 : xos::thread_error_timeout;
     }
-    argv[0] = entry.legacy_path;
-    const auto fallback = xos::sdk::spawn_file_options(entry.legacy_path, argc, argv, options);
-    admission.finish(fallback);
-    return fallback;
+    error launch(const char* app_id, u64& pid, u64& generation) {
+        const app_entry* selected = nullptr;
+        for (const auto& app : approved_apps)
+            if (same_text(app.id, app_id))
+                selected = &app;
+        if (!selected || !selected->receipt.size)
+            return error::not_found;
+        xos::sdk::spawn_options options{};
+        xos::interactium::desktop_launch admission{controller};
+        // Recheck deadline after file mapping, immediately before admission/start.
+        options.extended_control_channels = true;
+        preparation prep{&admission, deadline};
+        options.prepare_child = prepare;
+        options.prepare_context = &prep;
+        const char* args[] = {selected->path};
+        const auto child =
+            xos::execution::spawn_verified_file(selected->path, 1, args, options, selected->receipt);
+        admission.finish(child);
+        if (child < 0) {
+            ::printf("MU1_LAUNCH_FAILED id=%s error=%lld\n", app_id, static_cast<long long>(child));
+            if (child == xos::thread_error_timeout)
+                return error::timeout;
+            if (child == xos::process_error_denied)
+                return error::denied;
+            return error::failed;
+        }
+        pid = u64(child);
+        generation = admission.generation;
+        ::printf("MU1_APP_STARTED id=%s pid=%llu generation=%llu\n", app_id,
+                 static_cast<unsigned long long>(pid), static_cast<unsigned long long>(generation));
+        return error::ok;
+    }
+};
+struct outbox {
+    response frames[8]{};
+    u32 begin = 0, count = 0;
+    u64 stalled_since = 0;
+    bool add(const response& r) {
+        if (count == 8)
+            return false;
+        frames[(begin + count) % 8] = r;
+        ++count;
+        return true;
+    }
+    i64 flush(connection& channel) {
+        if (!count)
+            return 0;
+        const auto frame = encode(frames[begin]);
+        const auto rc = xos::sdk::ipc_send(channel.outgoing(), &frame, sizeof(frame));
+        if (!rc) {
+            begin = (begin + 1) % 8;
+            --count;
+            stalled_since = 0;
+        }
+        if (rc != xos::sdk::ipc_error_full)
+            return rc;
+        const auto now = clock_ns();
+        if (!now)
+            return xos::process_error_state;
+        if (!stalled_since)
+            stalled_since = now;
+        return now - stalled_since >= request_ns ? xos::thread_error_timeout : 0;
+    }
+};
+bool shutdown(xos::interactium::desktop_controller& controller, connection& channel, model& processes,
+              u64 desktop_pid) {
+    channel.close();
+    u64 pids[app_capacity + 1]{};
+    u32 count = 0;
+    if (desktop_pid)
+        pids[count++] = desktop_pid;
+    for (u32 i = 0; i < app_capacity; ++i)
+        if (const auto* item = processes.active(i))
+            pids[count++] = item->pid;
+    for (u32 i = 0; i < count; ++i)
+        (void)xos::sdk::syscall(xos::sys_process_cancel, pids[i]);
+    controller.close();
+    const u64 until = clock_ns() + request_ns;
+    for (;;) {
+        bool pending = false;
+        for (u32 i = 0; i < count; ++i) {
+            if (!pids[i])
+                continue;
+            xos::process_status status{};
+            const auto rc = xos::sdk::wait_flags(pids[i], status, xos::process_wait_nonblocking);
+            if (!rc)
+                pids[i] = 0;
+            else if (rc == xos::process_error_would_block)
+                pending = true;
+            else {
+                ::printf("MU1_REAP_FAILED error=%lld\n", static_cast<long long>(rc));
+                return false;
+            }
+        }
+        if (!pending) {
+            ::printf("MU1_SESSION_REAPED children=%u\n", count);
+            return true;
+        }
+        if (clock_ns() >= until) {
+            ::printf("MU1_REAP_TIMEOUT\n");
+            return false;
+        }
+        (void)xos::sdk::syscall(xos::sys_sleep_until, clock_ns() + 10000000ULL);
+    }
 }
-}
-
-int main() {
+int run() {
+    if (!mobius::pins::desktop.size) {
+        ::printf("MU1_DESKTOP_RECEIPT_REQUIRED\n");
+        return 5;
+    }
     xos::interactium::desktop_controller controller;
     if (controller.adopt_launcher() != 0) {
-        std::printf("SESSION_ADMISSION_DENIED\n"); return 5;
+        ::printf("SESSION_ADMISSION_DENIED\n");
+        return 5;
     }
-    const app_entry apps[] = {
-        {"/usr/bin/mobius.elf", "/bin/desktop.elf"},
-        {"/bin/notes.elf"},
-        {"/usr/bin/clarke.elf", "/bin/browser.elf"},
-        {"/bin/studio.elf"},
-    };
-    char preferences[16]="16";const char *notice="";
+    connection channel;
+    xos::sdk::spawn_options options{};
+    options.prepare_child = connection::prepare;
+    options.prepare_context = &channel;
+    xos::interactium::desktop_launch admission{controller,
+                                               xos::interactium::control_wire::client_role::desktop};
+    admission.install(options);
+    const char* args[] = {"/usr/bin/mobius.elf", "16", "", "--mu1"};
+    const auto child = xos::execution::spawn_verified_file(args[0], 4, args, options, mobius::pins::desktop);
+    admission.finish(child);
+    if (child < 0) {
+        ::printf("MU1_DESKTOP_FAILED error=%lld\n", static_cast<long long>(child));
+        channel.close();
+        return 1;
+    }
+    u64 desktop_pid = u64(child);
+    model processes(channel.self_generation(), channel.peer_generation());
+    backend launcher{controller};
+    outbox outgoing;
+    const u64 hello_until = clock_ns() + request_ns;
+    bool ready = false;
+    int result = 0;
+    ::printf("MU1_SESSION_STARTED desktop=%llu app_capacity=%u history_capacity=%u\n",
+             static_cast<unsigned long long>(desktop_pid), app_capacity, history_capacity);
     for (;;) {
-        const char *args[]={nullptr,preferences,notice};
-        const auto child=launch_app(controller,apps[0],3,args,true);
-        if(child<0){std::printf("SESSION_START_FAILED error=%lld\n",(long long)child);return 1;}
-        xos::process_status status{};const auto result=xos::sdk::wait(child,status);
-        if(result<0){std::printf("SESSION_WAIT_FAILED error=%lld\n",(long long)result);return 2;}
-        if(status.outcome!=xos::process_outcome::exited || status.code<16)return status.outcome==xos::process_outcome::exited && status.code==0?0:1;
-        if(status.code>16+127*8+7){std::printf("SESSION_REQUEST_REJECTED\n");return 3;}
-        const int request=static_cast<int>(status.code-16),id=request%8,bits=request/8;
-        if(id<1 || id>3 || bits>127){std::printf("SESSION_REQUEST_REJECTED\n");return 3;}
-        std::snprintf(preferences,sizeof(preferences),"%d",bits);
-        const char *app_args[]={nullptr,preferences};
-        const auto app=launch_app(controller,apps[id],id==3?2:1,app_args,false);
-        if(app<0){std::printf("SESSION_APP_FAILED app=%d error=%lld\n",id,(long long)app);notice="Application could not start. See serial diagnostics.";continue;}
-        std::printf("SESSION_APP_STARTED app=%d pid=%lld\n",id,(long long)app);
-        if(xos::sdk::wait(app,status)<0)return 4;
-        std::printf("SESSION_APP_ENDED app=%d kind=%u code=%lld\n",id,unsigned(status.outcome),(long long)status.code);
-        notice=status.outcome==xos::process_outcome::exited && status.code==0 ? "Application closed. Welcome back." : "Application ended with an error. See serial diagnostics.";
+        xos::process_status status{};
+        const auto desktop_wait = xos::sdk::wait_flags(desktop_pid, status, xos::process_wait_nonblocking);
+        if (!desktop_wait) {
+            desktop_pid = 0;
+            result = status.outcome == xos::process_outcome::exited && status.code == 0 ? 0 : 1;
+            break;
+        }
+        if (desktop_wait != xos::process_error_would_block || !channel.live() || !controller.live()) {
+            ::printf("MU1_SESSION_LOST\n");
+            result = 2;
+            break;
+        }
+        if (outgoing.flush(channel)) {
+            result = 2;
+            break;
+        }
+        // Reserve room for one request result and all three completion events.
+        if (outgoing.count <= 4) {
+            request_frame frame{};
+            const auto received = xos::sdk::ipc_recv(channel.incoming(), &frame, sizeof(frame));
+            if (received != xos::sdk::ipc_error_empty) {
+                command request{};
+                if (received != sizeof(frame) || !decode(frame, request) ||
+                    request.controller_generation != channel.self_generation() ||
+                    request.desktop_generation != channel.peer_generation()) {
+                    ::printf("MU1_INVALID_FRAME\n");
+                    result = 2;
+                    break;
+                }
+                launcher.deadline = request.deadline_ns;
+                const auto reply = processes.handle(request, clock_ns(), launcher);
+                if (request.action == operation::hello && reply.result == error::ok)
+                    ready = true;
+                if (!outgoing.add(reply)) {
+                    result = 2;
+                    break;
+                }
+            }
+            for (u32 i = 0; i < app_capacity; ++i) {
+                const auto* item = processes.active(i);
+                if (!item)
+                    continue;
+                const u64 pid = item->pid;
+                const auto waited = xos::sdk::wait_flags(pid, status, xos::process_wait_nonblocking);
+                if (!waited) {
+                    record changed{};
+                    if (processes.complete(pid, u32(status.outcome), status.code, changed)) {
+                        (void)controller.revoke(pid, changed.generation);
+                        response event{operation::application_event,
+                                       changed.request_id,
+                                       clock_ns() + request_ns,
+                                       channel.self_generation(),
+                                       channel.peer_generation(),
+                                       error::ok,
+                                       1,
+                                       {}};
+                        event.records[0] = changed;
+                        (void)outgoing.add(event);
+                        ::printf("MU1_APP_ENDED pid=%llu outcome=%u code=%lld\n",
+                                 static_cast<unsigned long long>(pid), u32(status.outcome),
+                                 static_cast<long long>(status.code));
+                    }
+                } else if (waited != xos::process_error_would_block) {
+                    result = 2;
+                    break;
+                }
+            }
+            if (result)
+                break;
+        }
+        if (!ready && clock_ns() >= hello_until) {
+            ::printf("MU1_HELLO_TIMEOUT\n");
+            result = 2;
+            break;
+        }
+        (void)xos::sdk::syscall(xos::sys_sleep_until, clock_ns() + 10000000ULL);
     }
+    if (!shutdown(controller, channel, processes, desktop_pid))
+        return 3;
+    return result;
+}
+} // namespace
+int main(int argc, char** argv) {
+    if (argc == 2 && xos::sdk::equal(argv[1], "--mu1"))
+        return run();
+    if (argc == 1 || (argc == 2 && xos::sdk::equal(argv[1], "--legacy")))
+        return mobius::legacy::run();
+    ::printf("Usage: mobius-session.elf [--mu1|--legacy]\n");
+    return 2;
 }

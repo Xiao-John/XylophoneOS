@@ -58,6 +58,32 @@ python3 -B scripts/package_desktop_products.py mobius "$MOBIUS_BUILD/mobius.elf"
   --revision "$REVISION" --output "$MOBIUS_XPK"
 ```
 
+### Start the MU1 resident desktop preview
+
+Pass any installed pilot app images to the glibc builder above with
+`--mu1-notes PATH`, `--mu1-clarke PATH`, `--mu1-studio PATH` or `--mu1-demo PATH`.
+The controller binds the built desktop and selected app images by SHA-256 and
+size. Install the exact ELF at its guest path before launching it.
+
+| Desktop choice | Stable ID | Guest executable |
+|---|---|---|
+| Notes | `xos.notes` | `/bin/notes.elf` |
+| ClarkE | `xos.clarke` | `/usr/bin/clarke.elf` |
+| Studio | `xos.studio` | `/bin/studio.elf` |
+| Qt demo | `friends.qt_demo` | `/usr/bin/qt_demo.elf` |
+
+With Interactium running, enter this command in xsh:
+
+```sh
+interactium-session /usr/bin/mobius-session.elf --mu1
+```
+
+Apps open as children of the resident controller. The three app slots share
+64 launch-history records per session. An unconfigured app reports unavailable.
+Use the same xsh command without `--mu1` for the original single-app session.
+Product and guest qualification is tracked in the
+[MU1 work log](../../../docs/work_log/f0abd09a_mobius_mu1_runtime_implementation.md).
+
 The XPK uses the existing `xos.mobius` package and the public Mobius executable
 and session paths. It carries the SDK and Qt notices, the QtBase source lock and
 the generated Aurora wallpaper's provenance. The v2 package records the

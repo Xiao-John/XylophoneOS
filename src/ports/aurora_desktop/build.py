@@ -23,6 +23,12 @@ def main():
     commands=[]
     def run(cmd):
         commands.append(list(map(str,cmd)));subprocess.run(cmd,check=True)
+    port = Path(__file__).resolve().parent
+    def input_digests(paths):
+        return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+    common = [port / 'session_wire.hpp', port / 'session_channel.hpp', Path(__file__).resolve()]
+    desktop_inputs = [*common, port / 'main.cpp', port / 'session_client.hpp']
+    desktop_digests = input_digests(desktop_inputs)
     widgets = [('desktop', ROOT / 'src/ports/aurora_desktop/main.cpp')]
     native = [('session', ROOT / 'src/ports/aurora_desktop/session.cpp')]
     if not a.products_only:
@@ -34,15 +40,25 @@ def main():
     for name,source in widgets:
         run([sys.executable,ROOT/'src/ports/qt6/build_widgets_fixture.py',*args,
              '--bind-sdk-tree','--source',source,'--output',out/name/(name+'.elf')])
+        if name == 'desktop':
+            require(input_digests(desktop_inputs) == desktop_digests, 'Mobius desktop inputs changed during build')
+            receipt_path = out / name / (name + '.receipt.json')
+            receipt = json.loads(receipt_path.read_text())
+            receipt['inputs'].update(desktop_digests)
+            receipt_path.write_text(json.dumps(receipt, indent=2) + '\n')
     for name,source in native:
+        inputs = [source, sdk/'manifest.json', Path(__file__).resolve()]
+        if name == 'session':
+            inputs.extend([*common, port / 'session_model.hpp', port / 'session_legacy.hpp'])
+        digests = input_digests(inputs)
         target=out/(name+'.elf')
         run([sys.executable,sdk/'compile.py',source,'-o',target])
         require(tree_receipt(sdk)[0] == sdk_tree_digest, 'SDK changed during desktop build')
+        require(input_digests(inputs) == digests, 'Native build inputs changed during compilation')
         target.with_suffix('.receipt.json').write_text(json.dumps({
             'elf_sha256':hashlib.sha256(target.read_bytes()).hexdigest(),
             'sdk_tree_sha256':sdk_tree_digest,
-            'inputs':{str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in
-                      [source,sdk/'manifest.json',Path(__file__).resolve()]}
+            'inputs':digests
         },indent=2)+'\n')
     (out/'commands.json').write_text(json.dumps(commands,indent=2)+'\n')
 if __name__=='__main__':main()

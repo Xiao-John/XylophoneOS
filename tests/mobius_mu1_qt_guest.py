@@ -53,6 +53,18 @@ def snapshot(guest, stage, folder, report):
     return result
 
 
+def notes_stride(guest, start):
+    # Desktop is 800 pixels wide. The two showcase windows are 320 and 360.
+    until = time.monotonic() + 90
+    while time.monotonic() < until:
+        for value in re.findall(rb"\[qpa-frame\] rects=\d+ stride=(\d+) ", guest.output[start:]):
+            stride = int(value)
+            if stride not in (3200, 1280, 1440):
+                return stride
+        pump(guest, 0.25)
+    raise AssertionError("Missing frame from the windowed Notes application")
+
+
 def running_frame(guest, stage, names, start, folder, report):
     text = "Running apps: " + ", ".join(names)
     prefix = f"DESKTOP_RUNNING count={len(names)} rect=".encode()
@@ -135,6 +147,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
         assert notes["id"] == "xos.notes" and demo["pid"] != notes["pid"]
         assert b"MU1_APP_ENDED " not in guest.output[before:]
         if not index:
+            report["notes_stride"] = notes_stride(guest, before)
             snapshot(guest, "notes", folder, report)
         close = len(guest.output)
         close_began = time.monotonic()
@@ -155,6 +168,8 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
     reopen = len(guest.output)
     desktop_button(guest, "Aurora Notes", page, controls, "reopen_notes")
     guest.expect(b"QT_EDITOR_READY", start=reopen, timeout=LOAD_TIMEOUT)
+    guest.expect(f"stride={report['notes_stride']} ".encode(), start=reopen, timeout=90)
+    snapshot(guest, "second_notes", folder, report)
     if hold_seconds:
         held = time.monotonic()
         samples = []

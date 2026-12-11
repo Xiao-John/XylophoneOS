@@ -52,6 +52,7 @@ static int word_broker(u64 binding,const char* mode) {
     const bool wake_first=!strcmp(mode,"word_wake_first");
     const bool async=interrupt_first || wake_first;
     bool observed_interrupt=false;
+    bool observed_running=false;
     if(async) {
         ed::information_interrupts information{};
         check(ed::available_interrupts(information),"word asynchronous ABI");
@@ -95,18 +96,24 @@ static int word_broker(u64 binding,const char* mode) {
         if(async) check(event.version==2 && event.size==sizeof(extended) && !extended.reserved &&
                        !extended.reserved_tail,"word typed event");
         if(extended.kind!=ed::event_kind::syscall) {
-            check(async && !observed_interrupt && event.target_tid==parent.target_tid && !event.number,
+            const bool first_wait_interrupt=interrupt_first && !observed_interrupt;
+            check(async && !observed_running && event.target_tid==parent.target_tid && !event.number,
                   "word interrupt identity");
             for(const auto argument:event.arguments) check(!argument,"word interrupt has no syscall arguments");
-            check(extended.kind==(interrupt_first?ed::event_kind::word_wait:ed::event_kind::running),
+            check(extended.kind==(first_wait_interrupt?ed::event_kind::word_wait:ed::event_kind::running),
                   "word capture kind reflects winner");
             ed::frame_state snapshot{};
             auto get=ed::make_request(ed::operation::context_snapshot,binding,event.token);
             get.buffer=reinterpret_cast<u64>(&snapshot);get.length=sizeof(snapshot);
             check(ed::invoke(get)==0,"word interrupt snapshot");
             if(wake_first) check(snapshot.rax==37,"word wake result preserved");
-            complete.value=interrupt_first?static_cast<u64>(-4):snapshot.rax;
+            complete.value=first_wait_interrupt?static_cast<u64>(-4):snapshot.rax;
             check(ed::invoke(complete)==0,"word interrupt complete");
+            if(first_wait_interrupt) {
+                auto again=ed::make_request(ed::operation::context_interrupt,binding);
+                again.value=event.target_tid;
+                check(ed::invoke(again)==0,"word retarget immediately after broker completion");
+            } else observed_running=true;
             check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"word interrupt token once");
             observed_interrupt=true;
             continue;

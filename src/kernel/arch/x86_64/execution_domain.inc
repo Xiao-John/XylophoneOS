@@ -236,14 +236,17 @@ domain::result domain_request_interrupt(execution_binding& item, process_record&
         // An existing broker-owned event already provides a dispatch point.
         if (pending.trapped || pending.interrupt_requested) return result::ok;
         if (thread.state == thread_state::blocked) {
-            if (thread.wait_kind != thread_wait_kind::execution_word) return result::state;
-            if (pending.word_wait.parked) {
+            const bool word_wait = thread.wait_kind == thread_wait_kind::execution_word;
+            const bool broker_wait = thread.wait_kind == thread_wait_kind::execution_domain;
+            if (word_wait && pending.word_wait.parked) {
                 auto& saved = *reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
                 return domain_capture_interrupt(item, thread, saved, domain::event_kind::word_wait);
             }
-            // Ordinary completion already won. Let the owner publish its
-            // result, then capture the runnable frame without changing RAX.
-            if (!thread.wake_generation) return result::state;
+            // The owner still has to publish a claimed word result or broker
+            // completion. Capture only after it has made the frame runnable.
+            if ((!word_wait && !broker_wait) || !thread.wake_generation ||
+                thread.wake_generation != thread.scheduler_wait.generation)
+                return result::state;
         }
         if (thread.scheduler_wait.generation == ~u64{0} || domains.next_token >= (u64{1} << 63))
             return result::resources;

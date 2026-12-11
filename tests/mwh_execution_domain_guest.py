@@ -126,13 +126,14 @@ def main():
                          '/bin/word_wait word_multi', '/bin/live_vm live_vm',
                          '/bin/live_vm live_vm_read_fault', '/bin/live_vm live_vm_none_fault',
                          '/bin/live_vm live_vm_unmap_fault', '/bin/context_frames context_frames']
-            cases.extend(('/bin/word_wait word_interrupt_first', '/bin/word_wait word_wake_first'))
+            async_word_cases = ('/bin/word_wait word_interrupt_first', '/bin/word_wait word_wake_first')
+            cases.extend(async_word_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
                             (case and case.split()[-1] in args.case)]
                 matched = {requested for requested in args.case for case in selected
-                           if requested == case or requested == case.split()[-1]}
+                           if requested == case or (case and requested == case.split()[-1])}
                 assert matched == set(args.case), ('unknown case selection', sorted(set(args.case) - matched))
                 cases = selected
                 report['scope'] = 'controlled_contexts_selected_cases'
@@ -150,6 +151,13 @@ def main():
                 if arguments == '/bin/context_frames context_frames':
                     assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
+                if arguments in async_word_cases:
+                    captures = [list(map(int, item)) for item in re.findall(
+                        rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]
+                    word_captures = [item for item in captures if item[0] == 2]
+                    expected = int(arguments == async_word_cases[0])
+                    assert len(word_captures) == expected, (arguments, captures)
+                    report.setdefault('word_interrupt_captures', []).append({'case': arguments, 'captures': captures})
                 if 'live_vm' in arguments:
                     assert b'F11_LIVE_VM_HEARTBEAT' in reply, 'no actual computing parent heartbeat'
                     if arguments.endswith('_fault'):
@@ -191,7 +199,7 @@ def main():
                 if args.cpus > 1:
                     assert any(cpu != owner for cpu, owner, generation in report['frame_restores']), \
                         ('no observed remote-owner context restore', report['frame_restores'])
-            if any('word_' in case for case in cases):
+            if any('word_' in case and case not in async_word_cases for case in cases):
                 assert report['activity_wait_cpus'], 'no observed execution-domain broker blocking wait'
             if args.integration and args.cpus > 1 and not args.case:
                 report['syscall_cpus'] = sorted({int(cpu) for cpu in re.findall(

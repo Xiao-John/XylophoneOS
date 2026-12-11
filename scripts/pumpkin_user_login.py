@@ -39,6 +39,11 @@ cancel_image_command = "cancel-image-update"
 image_update_commands = (begin_image_command, finish_image_command, cancel_image_command)
 duplicate_enrollment = 6
 desktop_revoked = 7
+desktop_errors = {
+    37: "display startup", 38: "compositor startup", 39: "compositor admission",
+    40: "verified controller startup", 41: "controller exit", 42: "identity confirmation",
+    43: "controller cleanup",
+}
 mark_layout = struct.Struct("<16sQQ32s")
 credential_file_header = struct.Struct("<8s16sQ")
 file_magic = b"PUMKEY\0\1"
@@ -248,7 +253,7 @@ def bind_system(system):
              "user_pumpkin_durable.image.elf", "user_p2_anchor_proxy.image.elf", "user_pumpkin_holder.image.elf")
     if checked.get("pumpkin_user_resource") is True:
         names += (broker_artifact,)
-    if "pumpkin_mobius_executable" in checked:
+    if "pumpkin_mobius_executable" in checked or "pumpkin_mu1_controller" in checked:
         names += ("user_display.image.elf", "user_interactiumd.image.elf")
     artifacts = {name: digest(system / name) for name in names}
     require(all(checked["artifacts"][name]["sha256"] == value for name, value in artifacts.items()),
@@ -711,6 +716,8 @@ def boot(system, state, command, authority, previous, path, stored, account, sel
                         require(vm.process.wait(timeout=8) == 0, "Private guest shutdown failed")
                         if command in ("read-resource", "read-named") and status in resource_errors:
                             raise login_error(resource_errors[status])
+                        if command in desktop_commands and status in desktop_errors and not revocation_sent:
+                            raise login_error("Pumpkin MU1 failed during " + desktop_errors[status])
                         if command in desktop_commands and status == 36 and not revocation_sent:
                             raise login_error("Pumpkin desktop could not start or its logout was not confirmed")
                         if command == "enroll" and status == duplicate_enrollment:

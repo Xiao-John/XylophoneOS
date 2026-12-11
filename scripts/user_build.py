@@ -30,7 +30,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
                 application_volume_start=0, application_volume_blocks=0,
                 descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
-                *, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None,
+                *, pumpkin_mu1_session=False, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None,
                 nvme_block_instance=0):
     resource_options = {'descriptor_capacity': descriptor_capacity,
                         'files_handle_capacity': files_handle_capacity,
@@ -121,6 +121,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         login_flags += (f"-DXOS_PUMPKIN_DEPLOYMENT_REALM={values}",)
     if pumpkin_mobius:
         login_flags += ("-DXOS_PUMPKIN_MOBIUS=1", "-I", str(build))
+    if pumpkin_mu1_session or pumpkin_launch_probe or pumpkin_catalog_fixture:
+        login_flags += ("-DXOS_PUMPKIN_PROXY_ENDPOINT=1",)
     if pumpkin_user_resource:
         login_flags += ("-DXOS_PUMPKIN_USER_RESOURCE=1", "-DXOS_PUMPKIN_RESOURCE_BRIDGE=1")
     if pumpkin_named_resource_store:

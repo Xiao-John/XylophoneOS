@@ -31,13 +31,14 @@ pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_J
                    b'MWH_PTHREAD_CONDITION_TIMEOUT_PASS', b'MWH_PTHREAD_SIGNAL_MASK_PASS',
                    b'MWH_PTHREAD_BLOCKING_JOIN_PASS', b'MWH_PTHREAD_ROBUST_OWNER_DEATH_PASS',
                    b'MWH_PTHREAD_PASS')
+signal_marker = b'MWH_SIGNAL_PROBE_PASS'
 
 
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
-                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE) -?\d+|'
+                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -64,6 +65,25 @@ def pthread_evidence(reply):
     return evidence
 
 
+def signal_evidence(reply):
+    delivered = [int(value) for value in re.findall(rb'MWH_SIGNAL_DELIVER (\d+)\r?\n', reply)]
+    returned = [int(value) for value in re.findall(rb'MWH_SIGNAL_RETURN (\d+)\r?\n', reply)]
+    assert delivered and sorted(delivered) == sorted(returned), ('unpaired signal frames', delivered, returned)
+    return {'delivered': delivered, 'returned': returned}
+
+
+def run_linux_control(loader, library, executable, output, markers, report):
+    control = subprocess.run([str(loader), '--library-path', str(library), str(executable)],
+                             capture_output=True, timeout=30, check=False)
+    control_output = control.stdout + control.stderr
+    output.write_bytes(control_output)
+    report.update(status='failed', exit=control.returncode, output_sha256=sha(output),
+                  elf_sha256=sha(executable), loader_sha256=sha(loader), libc_sha256=sha(library / 'libc.so.6'))
+    assert control.returncode == 0, control_output[-8000:]
+    assert all(marker in control_output for marker in markers), control_output[-8000:]
+    report['status'] = 'passed'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -71,10 +91,13 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--thread-inputs', type=Path, help='verified official headers/CRT prepared by prepare_mwh_thread_inputs.py')
-    parser.add_argument('--linux-control', action='store_true', help='run this exact pthread ELF with the locked Linux loader/libc before guest qualification')
+    parser.add_argument('--signals', action='store_true', help='include the glibc signal handler fixture')
+    parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
         parser.error('--linux-control requires --thread-inputs')
+    if args.signals and not args.thread_inputs:
+        parser.error('--signals requires --thread-inputs')
     system = args.system.resolve(strict=True)
     inputs = args.inputs.resolve(strict=True)
     out = args.output.absolute()
@@ -111,30 +134,36 @@ def main():
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
+            signal_elf = out / 'signal_fixture/signal_probe.elf'
+            if args.signals:
+                report['scope'] = 'dynamic_linux_private_threads_robust_exit_and_signal_frames'
+                report['signal_build'] = build_probe(thread_inputs, inputs, signal_elf.parent, fixture='signal_probe')
+                report['not_run'].remove('signals')
+                report['not_run'].remove('signals_delivery')
+                report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption',
+                                      'alternate_signal_stack', 'realtime_signals']
+                report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             report['linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             if args.linux_control:
                 loader = out / 'locked_ld_linux'
                 shutil.copyfile(inputs / 'rootfs/lib64/ld-linux-x86-64.so.2', loader)
                 library = inputs / 'rootfs/lib/x86_64-linux-gnu'
                 loader.chmod(0o700)
-                control = subprocess.run([str(loader), '--library-path', str(library),
-                                          str(out / 'thread_fixture/pthread_probe.elf')],
-                                         capture_output=True, timeout=30, check=False)
-                control_output = control.stdout + control.stderr
-                (out / 'linux_control.txt').write_bytes(control_output)
-                report['linux_control'] = {'status': 'failed', 'exit': control.returncode,
-                                           'output_sha256': sha(out / 'linux_control.txt'),
-                                           'elf_sha256': report['pthread_build']['elf_sha256'],
-                                           'loader_sha256': sha(loader),
-                                           'libc_sha256': sha(library / 'libc.so.6')}
-                assert control.returncode == 0, control_output[-8000:]
-                assert all(marker in control_output for marker in pthread_markers), control_output[-8000:]
-                report['linux_control']['status'] = 'passed'
+                report['linux_control'] = {}
+                run_linux_control(loader, library, out / 'thread_fixture/pthread_probe.elf',
+                                  out / 'linux_control.txt', pthread_markers, report['linux_control'])
+                if args.signals:
+                    report['signal_linux_control'] = {}
+                    run_linux_control(loader, library, signal_elf, out / 'signal_control.txt',
+                                      (signal_marker,), report['signal_linux_control'])
             thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
                               root / 'tests/fixtures/mwh/thread_inputs.json',
                               root / 'tests/fixtures/mwh/pthread_probe.c',
                               root / 'tests/fixtures/mwh/clone_threads.S']
             report['thread_sources'] = {str(path.relative_to(root)): sha(path) for path in thread_sources}
+            if args.signals:
+                signal_source = root / 'tests/fixtures/mwh/signal_probe.c'
+                report['thread_sources'][str(signal_source.relative_to(root))] = sha(signal_source)
             subprocess.run(['x86_64-elf-as', '--64', str(thread_sources[-1]),
                             '-o', str(out / 'clone_threads.o')], check=True)
             subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
@@ -154,6 +183,8 @@ def main():
             if thread_inputs:
                 transfer(disk, 'import', '/mwh/rootfs/bin/clone_threads', out / 'clone_threads.elf')
                 transfer(disk, 'import', '/mwh/rootfs/bin/pthread_probe', out / 'thread_fixture/pthread_probe.elf')
+            if args.signals:
+                transfer(disk, 'import', '/mwh/rootfs/bin/signal_probe', signal_elf)
             malformed = out / 'malformed.elf'
             data = bytearray((inputs / 'rootfs/bin/true').read_bytes())
             data[0] = 0
@@ -175,6 +206,8 @@ def main():
                 cases[2:2] = [('/bin/clone_threads', 0, b'MWH_CLONE_THREADS_PASS\n'),
                               ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n'),
                               ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n')]
+            if args.signals:
+                cases.insert(5, ('/bin/signal_probe', 0, signal_marker + rb'\r?\n'))
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
@@ -194,6 +227,8 @@ def main():
                 case = {'arguments': arguments, 'exit': code, 'status': 'passed', 'after': after}
                 if arguments == '/bin/pthread_probe':
                     case['pthread_evidence'] = observed
+                if arguments == '/bin/signal_probe':
+                    case['signal_evidence'] = signal_evidence(reply)
                 report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)
@@ -207,6 +242,10 @@ def main():
                 assert all(sha(root / name) == digest for name, digest in report['thread_sources'].items())
                 assert sha(out / 'thread_fixture/pthread_probe.elf') == report['pthread_build']['elf_sha256']
                 assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
+            if args.signals:
+                assert sha(signal_elf) == report['signal_build']['elf_sha256']
+                if args.linux_control:
+                    assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

@@ -29,7 +29,7 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def build(sdk, out, report, fault_child=False):
+def build(sdk, out, report, fault_child=False, *, lifetime=False):
     cc = tool('g++')
     report['compiler'] = subprocess.check_output([cc, '--version'], text=True).splitlines()[0]
     report['build_commands'] = []
@@ -41,6 +41,8 @@ def build(sdk, out, report, fault_child=False):
     def compile_elf(name, source, startup, libraries):
         target = out / (name + '.elf')
         fixture_flags = ['-DXOS_MU1_FIXTURE_FAULT'] if fault_child and source.parent == FIXTURES else []
+        if lifetime and source == FIXTURES / 'desktop.cpp':
+            fixture_flags.append('-DXOS_MU1_FIXTURE_HOLD')
         run([cc, *fixture_flags, '-std=c++20', '-Os', '-ffreestanding', '-fno-builtin', '-nostdinc++',
              '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-fno-threadsafe-statics',
              '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-fno-pic', '-fno-pie',
@@ -64,7 +66,11 @@ def build(sdk, out, report, fault_child=False):
     changed[15] ^= 1
     mismatched = out / 'changed_demo.elf'
     mismatched.write_bytes(changed)
-    report['compiled'] = {p.name: sha(p) for p in (desktop, app, controller, pins, mismatched)}
+    artifacts = [desktop, app, controller, pins, mismatched]
+    if lifetime:
+        artifacts.append(compile_elf('owner', FIXTURES / 'lifetime_owner.cpp', 'crt0_posix.o',
+                                      ['libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a']))
+    report['compiled'] = {p.name: sha(p) for p in artifacts}
     return {'/usr/bin/session.elf': controller, '/usr/bin/mobius.elf': desktop,
             '/usr/bin/notes.elf': app, '/usr/bin/clarke.elf': app, '/bin/studio.elf': app,
             '/usr/bin/qt_demo.elf': mismatched}

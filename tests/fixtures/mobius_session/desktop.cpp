@@ -93,6 +93,10 @@ int check() {
     if (window.configure(object, {0, 48, 48, 64, 64, interactium::flag_visible, 0},
                          clock_ns() + request_ns)) return 18;
     sdk::print("MU1_FIXTURE_AT_CAPACITY\n");
+#ifdef XOS_MU1_FIXTURE_HOLD
+    // The host and the test service owner can interrupt this live state.
+    (void)sdk::syscall(sys_sleep_until, clock_ns() + 2'000'000'000ULL);
+#endif
     const u8 token = 1;
     if (sdk::ipc_send(gates[0].send, &token, sizeof(token))) return 12;
     if (!desktop.receive(clock_ns() + request_ns) || desktop.last.action != operation::application_event) return 13;

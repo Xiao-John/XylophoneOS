@@ -17,6 +17,18 @@ class client {
     bool matches_pending(const response& reply) const {
         if (!sent_ || reply.request_id != pending_.request_id || reply.deadline_ns != pending_.deadline_ns)
             return false;
+        if (pending_.action == operation::list_running) {
+            if (reply.action != operation::running_snapshot || (reply.result != error::ok && reply.count))
+                return false;
+            for (u32 i = 0; i < reply.count; ++i) {
+                const auto& item = reply.records[i];
+                if (item.phase != state::running || !item.pid || !item.generation) return false;
+                for (u32 j = 0; j < i; ++j)
+                    if (reply.records[j].pid == item.pid || reply.records[j].request_id == item.request_id)
+                        return false;
+            }
+            return true;
+        }
         const bool launch = pending_.action == operation::launch;
         if (reply.action != (launch ? operation::launch_result : operation::request_result))
             return false;
@@ -65,11 +77,21 @@ public:
     bool request(operation action, const char* app_id = nullptr, u64 target = 0) {
         if (busy() || !connected() || next_id_ == ~u64{0}) return false;
         const bool launch = action == operation::launch;
-        if (launch ? (!app_id || !valid_text(app_id) || target) :
-                     (action != operation::query_request || app_id || !target)) return false;
-        const u64 now = clock_ns();
-        if (!now || now >= ~u64{0} - request_ns) return false;
-        pending_ = {action, next_id_++, now + request_ns, channel_.peer_generation(), channel_.self_generation(), target, {}};
+        switch (action) {
+        case operation::launch:
+            if (!app_id || !valid_text(app_id) || target) return false;
+            break;
+        case operation::query_request:
+            if (app_id || !target) return false;
+            break;
+        case operation::list_running:
+            if (app_id || target) return false;
+            break;
+        default: return false;
+        }
+        const u64 now = clock_ns(), budget = operation_budget_ns(action);
+        if (!now || now >= ~u64{0} - budget) return false;
+        pending_ = {action, next_id_++, now + budget, channel_.peer_generation(), channel_.self_generation(), target, {}};
         if (launch) for (u32 i = 0; app_id[i]; ++i) pending_.app_id[i] = app_id[i];
         return true;
     }

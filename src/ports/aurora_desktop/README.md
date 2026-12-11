@@ -67,11 +67,28 @@ size. Install the exact ELF at its guest path before launching it.
 
 | Desktop choice | Stable ID | Guest executable |
 |---|---|---|
-| Notes | `xos.notes` | `/bin/notes.elf` |
+| Notes | `xos.notes` | `/usr/bin/notes.elf` |
 | ClarkE | `xos.clarke` | `/usr/bin/clarke.elf` |
 | Studio | `xos.studio` | `/bin/studio.elf` |
 | Qt demo | `friends.qt_demo` | `/usr/bin/qt_demo.elf` |
 
+For Preview 4, use the glibc profile from the published SDK and the
+[Linux x86-64 Widgets producer](../qt6/quick/unified_sdk.md). Build the
+windowed Notes and independent Aurora example along with Mobius by adding
+`--build-mu1-apps` to the glibc receiver invocation above. The receiver pins
+the three linked product ELFs into the controller.
+
+```sh
+python3 -B scripts/package_desktop_products.py notes "$MOBIUS_BUILD/notes.elf" \
+  --sdk "$SDK" --profile "$PROFILE" --output "$NOTES_XPK"
+python3 -B scripts/package_desktop_products.py qt_demo "$MOBIUS_BUILD/qt_demo.elf" \
+  --sdk "$SDK" --profile "$PROFILE" --output "$DEMO_XPK"
+python3 -B tests/mobius_mu1_product_disk.py --profile "$PROFILE" \
+  --kit-manifest "$MOVED_KIT/manifest.json" --build "$MOBIUS_BUILD" \
+  --mobius "$MOBIUS_XPK" --notes "$NOTES_XPK" --demo "$DEMO_XPK" --output "$DISK_OUTPUT"
+```
+
+The resulting 512 MiB FAT32 image contains all three installed XPKs.
 With Interactium running, enter this command in xsh:
 
 ```sh

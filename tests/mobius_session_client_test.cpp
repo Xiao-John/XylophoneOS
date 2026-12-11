@@ -44,7 +44,7 @@ void exercise() {
     peer.full = true;
     check(desktop.request(operation::launch, "xos.notes"), "enqueue first launch");
     check(!desktop.poll(reply, reconcile), "queue full leaves request pending");
-    peer.now += request_ns;
+    peer.now += launch_ns;
     check(desktop.poll(reply, reconcile) == i64(error::timeout) && !reconcile && !peer.launches,
           "unsent timeout causes no launch or reconciliation");
 
@@ -55,7 +55,7 @@ void exercise() {
     auto late = peer.result(operation::launch_result);
     late.result = error::not_found;
     peer.deliver(late);
-    peer.now += request_ns;
+    peer.now += launch_ns;
     check(desktop.poll(reply, reconcile) == i64(error::unknown_outcome) && reconcile == launch_id,
           "expired submitted launch must be queried");
     check(desktop.request(operation::query_request, nullptr, launch_id), "queue reconciliation");
@@ -67,6 +67,16 @@ void exercise() {
     peer.deliver(answer);
     check(desktop.poll(reply, reconcile) == 1 && !desktop.busy() && peer.launches == 1,
           "reconciliation reports the admitted launch without resubmitting it");
+
+    check(desktop.request(operation::list_running) && !desktop.poll(reply, reconcile),
+          "submit running-app snapshot");
+    auto snapshot = peer.result(operation::running_snapshot);
+    snapshot.count = 1;
+    snapshot.records[0] = answer.records[0];
+    peer.deliver(snapshot);
+    check(desktop.poll(reply, reconcile) == 1 && !desktop.busy() && reply.records[0].pid == 12,
+          "snapshot reports a running application");
+    check(!desktop.request(operation::list_running, "xos.notes"), "snapshot rejects app arguments");
 
     check(desktop.request(operation::launch, "xos.clarke"), "enqueue pending launch");
     check(!desktop.poll(reply, reconcile) && peer.launches == 2, "pending launch sent");

@@ -21,6 +21,11 @@ enum class operation : u32 {
     request_result = 9,
     running_snapshot = 10
 };
+// A verified graphical ELF can take minutes to read from a guest FAT disk.
+inline constexpr u64 launch_ns = 300000000000ULL;
+inline constexpr u64 operation_budget_ns(operation action) {
+    return action == operation::launch ? launch_ns : request_ns;
+}
 enum class error : i64 {
     ok = 0,
     invalid = -1,

@@ -10,7 +10,7 @@ public:
     connection channel;
     response last{};
     bool request(operation action, u64 id, error expected, const char* app = "", u64 target = 0) {
-        const u64 deadline = clock_ns() + request_ns;
+        const u64 deadline = clock_ns() + operation_budget_ns(action);
         command request{action, id, deadline, channel.peer_generation(), channel.self_generation(), target, {}};
         for (u32 i = 0; app[i] && i + 1 < app_id_capacity; ++i) request.app_id[i] = app[i];
         const auto frame = encode(request);

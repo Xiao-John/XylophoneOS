@@ -118,7 +118,7 @@ class model {
             result.result = error::timeout;
             return result;
         }
-        if (value.deadline_ns - now > request_ns) {
+        if (value.deadline_ns - now > operation_budget_ns(value.action)) {
             result.result = error::invalid;
             return result;
         }

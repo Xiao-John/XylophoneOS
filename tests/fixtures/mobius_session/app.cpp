@@ -3,15 +3,16 @@
 
 extern "C" int xos_user_main(const xos::startup_info* startup) {
     using namespace xos;
-    if (startup->argc != 1) return 1;
+    if (!startup->argc) return 1;
     const auto argv = reinterpret_cast<const char* const*>(startup->argv);
+    const bool notes = sdk::equal(argv[0], "/usr/bin/notes.elf");
+    if (notes ? (startup->argc != 2 || !sdk::equal(argv[1], "--windowed")) : startup->argc != 1) return 1;
     channel_info channel{};
     if (sdk::channel_get(0, channel) != thread_error_not_found) return 2;
     interactium::client client;
     u64 window = 0;
     if (mu1_fixture::open_window(client, window)) { sdk::print("MU1_FIXTURE_APP_WINDOW_FAILED\n"); return 3; }
     sdk::print("MU1_FIXTURE_APP_WINDOW "); sdk::print(argv[0]); sdk::print("\n");
-    const bool notes = sdk::equal(argv[0], "/bin/notes.elf");
     ipc_channel probe{};
     if (sdk::ipc_name_connect("mu1.fixture.gate", probe)) return 4;
     const auto receive = [&]() {

@@ -87,7 +87,7 @@ void negotiation_and_deadlines() {
     check(server.handle(value,1000,worker).result==error::denied,"controller generation change");
     value=request(operation::launch,4,"friends.net"); value.deadline_ns=1000;
     check(server.handle(value,1000,worker).result==error::timeout,"equal deadline expired");
-    value=request(operation::launch,5,"friends.net"); value.deadline_ns=1000+request_ns+1;
+    value=request(operation::launch,5,"friends.net"); value.deadline_ns=1000+launch_ns+1;
     check(server.handle(value,1000,worker).result==error::invalid,"future deadline bounded");
     value=request(operation::launch,6,"friends.net"); value.deadline_ns=std::numeric_limits<u64>::max();
     check(server.handle(value,1000,worker).result==error::invalid,"infinite deadline rejected");

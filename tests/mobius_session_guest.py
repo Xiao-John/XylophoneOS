@@ -65,7 +65,7 @@ def build(sdk, out, report):
     mismatched.write_bytes(changed)
     report['compiled'] = {p.name: sha(p) for p in (desktop, app, controller, pins, mismatched)}
     return {'/usr/bin/session.elf': controller, '/usr/bin/mobius.elf': desktop,
-            '/bin/notes.elf': app, '/usr/bin/clarke.elf': app, '/bin/studio.elf': app,
+            '/usr/bin/notes.elf': app, '/usr/bin/clarke.elf': app, '/bin/studio.elf': app,
             '/usr/bin/qt_demo.elf': mismatched}
 
 
@@ -142,7 +142,7 @@ def main():
                     if marker.encode() not in result:
                         raise AssertionError(f'round {number} missing {marker}: {result!r}')
                 attempt['checks'] = list(markers)
-                for name in ('/bin/notes.elf', '/usr/bin/clarke.elf', '/bin/studio.elf'):
+                for name in ('/usr/bin/notes.elf', '/usr/bin/clarke.elf', '/bin/studio.elf'):
                     if result.count(('MU1_FIXTURE_APP_WINDOW ' + name).encode()) != 1:
                         raise AssertionError(f'round {number} unexpected launches {name}: {result!r}')
                 started_apps = re.findall(rb'MU1_APP_STARTED id=([.a-z]+) pid=(\d+) generation=(\d+)', result)

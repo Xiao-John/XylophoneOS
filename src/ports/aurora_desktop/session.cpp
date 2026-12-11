@@ -20,18 +20,21 @@ struct app_entry {
     const char* id;
     const char* path;
     const xos::execution::image_receipt& receipt;
+    const char* option = nullptr;
 };
 constexpr app_entry approved_apps[] = {
-    {"xos.notes", "/bin/notes.elf", mobius::pins::notes},
+    {"xos.notes", "/usr/bin/notes.elf", mobius::pins::notes, "--windowed"},
     {"xos.clarke", "/usr/bin/clarke.elf", mobius::pins::clarke},
     {"xos.studio", "/bin/studio.elf", mobius::pins::studio},
     {"friends.qt_demo", "/usr/bin/qt_demo.elf", mobius::pins::demo},
 };
 struct backend {
     xos::interactium::desktop_controller& controller;
+    const connection& desktop;
     u64 deadline = 0;
     struct preparation {
         xos::interactium::desktop_launch* admission;
+        const connection& desktop;
         u64 until;
     };
     static i64 prepare(u64 child, void* context) {
@@ -39,11 +42,13 @@ struct backend {
         const u64 now = clock_ns();
         if (!now || now >= p.until)
             return xos::thread_error_timeout;
+        if (!p.desktop.live()) return xos::process_error_denied;
         const i64 result = xos::interactium::desktop_launch::prepare(child, p.admission);
         if (result)
             return result;
         const u64 after = clock_ns();
-        return after && after < p.until ? 0 : xos::thread_error_timeout;
+        if (!after || after >= p.until) return xos::thread_error_timeout;
+        return p.desktop.live() ? 0 : xos::process_error_denied;
     }
     error launch(const char* app_id, u64& pid, u64& generation) {
         const app_entry* selected = nullptr;
@@ -56,12 +61,12 @@ struct backend {
         xos::interactium::desktop_launch admission{controller};
         // Recheck deadline after file mapping, immediately before admission/start.
         options.extended_control_channels = true;
-        preparation prep{&admission, deadline};
+        preparation prep{&admission, desktop, deadline};
         options.prepare_child = prepare;
         options.prepare_context = &prep;
-        const char* args[] = {selected->path};
+        const char* args[] = {selected->path, selected->option};
         const auto child =
-            xos::execution::spawn_verified_file(selected->path, 1, args, options, selected->receipt);
+            xos::execution::spawn_verified_file(selected->path, selected->option ? 2 : 1, args, options, selected->receipt);
         admission.finish(child);
         if (child < 0) {
             ::printf("MU1_LAUNCH_FAILED id=%s error=%lld\n", app_id, static_cast<long long>(child));
@@ -177,7 +182,7 @@ int run() {
     }
     u64 desktop_pid = u64(child);
     model processes(channel.self_generation(), channel.peer_generation());
-    backend launcher{controller};
+    backend launcher{controller, channel};
     outbox outgoing;
     const u64 hello_until = clock_ns() + request_ns;
     bool ready = false;

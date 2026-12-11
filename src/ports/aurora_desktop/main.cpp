@@ -13,6 +13,7 @@
 #include <QtGui/QShortcut>
 #include <QtGui/QIcon>
 #include <QtCore/QtPlugin>
+#include <QtCore/QStringList>
 #include <xos/sdk.hpp>
 #include <xos/thread_core.hpp>
 #include <cstdlib>
@@ -56,6 +57,8 @@ class desktop final : public aurora::desktop_surface {
     session::client* runtime;
     QTimer session_timer;
     QString requested_app;
+    QLabel* running_apps = nullptr;
+    bool refresh_running = false;
     bool reconciling = false;
     QIcon dock_icon(int kind) {
         QPixmap image(16,16);image.fill(Qt::transparent);QPainter p(&image);
@@ -95,7 +98,14 @@ class desktop final : public aurora::desktop_surface {
         for(auto *b:controls)if(b->isVisible()){const auto pos=b->mapTo(this,b->rect().center());std::printf("DESKTOP_POINT name=%s xy=%d,%d\n",b->text().toUtf8().constData(),pos.x(),pos.y());}
         for(auto *b:{contrast,opaque,motion,glass})if(b->isVisible()){const auto pos=b->mapTo(this,QPoint(10,b->height()/2));std::printf("DESKTOP_POINT name=%s xy=%d,%d\n",b->text().toUtf8().constData(),pos.x(),pos.y());}
     }
-    void select(int index) {page=index;card->show();pages->setCurrentIndex(index);std::printf("DESKTOP_PAGE index=%d\n",index);QTimer::singleShot(50,this,[this]{points();});}
+    void select(int index) {
+        page = index;
+        card->show();
+        pages->setCurrentIndex(index);
+        if (runtime && index == 1) refresh_running = true;
+        std::printf("DESKTOP_PAGE index=%d\n", index);
+        QTimer::singleShot(50, this, [this]{ points(); });
+    }
     void apply() {
         auto prefs=aurora::preferences();prefs.high_contrast=contrast->isChecked();
         prefs.reduce_transparency=opaque->isChecked();prefs.reduce_motion=motion->isChecked();prefs.glass_enabled=glass->isChecked();
@@ -106,6 +116,9 @@ class desktop final : public aurora::desktop_surface {
     }
     void scheme(aurora::Scheme value) {auto p=aurora::preferences();p.scheme=value;aurora::set_preferences(p);apply();}
     void poll_session() {
+        if (refresh_running && page == 1 && !runtime->busy() &&
+            runtime->request(session::operation::list_running))
+            refresh_running = false;
         session::response reply{};
         session::u64 reconcile = 0;
         const auto result = runtime->poll(reply, reconcile);
@@ -128,6 +141,26 @@ class desktop final : public aurora::desktop_surface {
             }
             return;
         }
+        if (reply.action == session::operation::running_snapshot) {
+            if (reply.result != session::error::ok) {
+                running_apps->setText(failure(reply.result));
+                return;
+            }
+            QStringList names;
+            for (session::u32 i = 0; i < reply.count; ++i)
+                names.append(app_name(reply.records[i].app_id));
+            const QString summary = QStringLiteral("Running apps: ") +
+                (names.isEmpty() ? QStringLiteral("None") : names.join(QStringLiteral(", ")));
+            running_apps->setText(summary);
+            if (running_apps->isVisible()) {
+                const auto pos = running_apps->mapToGlobal(QPoint(0, 0));
+                std::printf("DESKTOP_RUNNING count=%u rect=%d,%d,%d,%d text=%s\n", reply.count,
+                            pos.x(), pos.y(), running_apps->width(), running_apps->height(),
+                            summary.toUtf8().constData());
+            }
+            return;
+        }
+        refresh_running = true;
         const bool event = reply.action == session::operation::application_event;
         const bool query = reply.action == session::operation::request_result;
         if (!event) reconciling = false;
@@ -208,7 +241,8 @@ public:
         button("Notes",quick,[this]{launch(1);},true);button("Browser",quick,[this]{launch(2);});button("Explore components",quick,[this]{select(2);});
         label(runtime ? "Open up to three apps in this session." : "Apps open one at a time. Closing an app returns to this desktop.",home,12);
         auto *apps=new_page();label("APPLICATIONS",apps,12);label("Your tools, within reach.",apps,24);
-        label(runtime ? "Choose an app to open in this session." : "Choose an app. When it closes, return to your workspace.",apps);
+        if (runtime) running_apps = label("Loading running apps…", apps);
+        else label("Choose an app. When it closes, return to your workspace.", apps);
         auto *tiles=new QHBoxLayout;apps->addLayout(tiles);button("Aurora Notes",tiles,[this]{launch(1);},true);
         button("Xylophone Browser",tiles,[this]{launch(2);});button("SDK Studio",tiles,[this]{launch(3);});
         if (runtime) button("Qt Demo",apps,[this]{launch(4);});

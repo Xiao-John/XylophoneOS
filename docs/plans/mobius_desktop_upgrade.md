@@ -20,7 +20,7 @@ Qt 小游戏，移动和切换两个应用窗口，关闭或故障一个应用�
 
 | 面 | 核对结果 | 来源与适用范围 |
 |---|---|---|
-| MU0 正式会话基线 | `session.cpp` 启动桌面并阻塞等待；桌面以退出码请求启动固定应用，父进程等待应用结束后重建桌面。`main.cpp` 标识 Single-app session | [会话源码](../../src/ports/aurora_desktop/session.cpp)、[桌面源码](../../src/ports/aurora_desktop/main.cpp) |
+| MU0 正式会话基线 | `session.cpp` 启动桌面并阻塞等待；桌面以退出码请求启动固定应用，父进程等待应用结束后重建桌面。`main.cpp` 标识 Single-app session | [兼容入口实现](../../src/ports/aurora_desktop/session_legacy.hpp)、[桌面源码](../../src/ports/aurora_desktop/main.cpp) |
 | 多窗口与准入 | Interactium 已有认证的桌面/应用准入、焦点、按键归属、拖动捕获、移动/缩放、帧提交和退出清理 | [准入契约](../contracts/desktop_admission.md)、[多窗口契约](../contracts/mobius_multiwindow.md)；已有协议消费者资格与正式产品组合资格分别登记 |
 | 容量 | 四个会话槽为桌面一份、应用三份；八个全局 drawable，各槽保留首个 drawable；每会话八条窗口记录；当前尺寸上限 800×600 | 同上；桌面、弹出窗口和应用都须纳入预算，窗口记录与 drawable 分开计算 |
 | 图形数据通路 | 原复制路径可用；F29 可协商 64 KiB 连接级共享上传，服务读取私有快照；begin/commit 已按实际窗口范围复制，并有循环公平性处理 | [F29 契约](../contracts/mobius_multiwindow.md#shared-upload-buffer-f29)；当前 Qt QPA 仍用复制 tile，接入共享上传需新组合证据 |

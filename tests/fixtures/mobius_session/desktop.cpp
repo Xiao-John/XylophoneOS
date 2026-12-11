@@ -35,7 +35,7 @@ public:
     }
 };
 
-bool responsive_apps(const record (&apps)[3], ipc_channel& notes_gate) {
+bool responsive_apps(const record (&apps)[3], ipc_channel (&gates)[3]) {
     const u64 until = clock_ns() + request_ns;
     bool replied[3]{};
     for (u32 i = 0; i < 3; ++i) {
@@ -58,11 +58,7 @@ bool responsive_apps(const record (&apps)[3], ipc_channel& notes_gate) {
             sdk::ipc_recv(gate.receive, &ack, sizeof(ack)) != sizeof(ack) || ack != token)
             return false;
         replied[index] = true;
-        if (index == 0) notes_gate = gate;
-        else {
-            (void)sdk::ipc_channel_close(gate.send);
-            (void)sdk::ipc_channel_close(gate.receive);
-        }
+        gates[index] = gate;
     }
     return true;
 }
@@ -92,18 +88,23 @@ int check() {
         desktop.last.count != 1 || desktop.last.records[0].phase != state::failed) return 10;
     if (!desktop.request(operation::list_running, 8, error::ok) || desktop.last.count != 3) return 11;
     const record apps[]{notes, clarke, studio};
-    ipc_channel release{};
-    if (!responsive_apps(apps, release)) return 17;
+    ipc_channel gates[3]{};
+    if (!responsive_apps(apps, gates)) return 17;
     if (window.configure(object, {0, 48, 48, 64, 64, interactium::flag_visible, 0},
                          clock_ns() + request_ns)) return 18;
     sdk::print("MU1_FIXTURE_AT_CAPACITY\n");
     const u8 token = 1;
-    if (sdk::ipc_send(release.send, &token, sizeof(token))) return 12;
+    if (sdk::ipc_send(gates[0].send, &token, sizeof(token))) return 12;
     if (!desktop.receive(clock_ns() + request_ns) || desktop.last.action != operation::application_event) return 13;
-    const auto& ended = desktop.last.records[0];
+#ifdef XOS_MU1_FIXTURE_FAULT
+    constexpr auto expected = process_outcome::faulted;
+#else
+    constexpr auto expected = process_outcome::exited;
+#endif
+    const auto ended = desktop.last.records[0];
     if (desktop.last.count != 1 || ended.request_id != 3 || ended.pid != notes.pid || ended.generation != notes.generation ||
-        ended.phase != state::exited || ended.outcome != u32(process_outcome::exited) || ended.exit_code != 7) return 14;
-    if (!desktop.request(operation::query_request, 9, error::ok, "", 3) || desktop.last.records[0].exit_code != 7) return 15;
+        ended.phase != state::exited || ended.outcome != u32(expected) || (expected == process_outcome::exited && ended.exit_code != 7)) return 14;
+    if (!desktop.request(operation::query_request, 9, error::ok, "", 3) || desktop.last.records[0].exit_code != ended.exit_code || desktop.last.records[0].outcome != ended.outcome) return 15;
     if (!desktop.request(operation::list_running, 10, error::ok) || desktop.last.count != 2 ||
         desktop.last.records[0].pid != clarke.pid || desktop.last.records[1].pid != studio.pid) return 16;
     if (!desktop.request(operation::launch, 11, error::denied, "friends.qt_demo") ||
@@ -112,6 +113,15 @@ int check() {
         desktop.last.records[0].pid || desktop.last.records[0].phase != state::failed) return 20;
     if (!desktop.request(operation::list_running, 13, error::ok) || desktop.last.count != 2) return 21;
     sdk::print("MU1_FIXTURE_PIN_MISMATCH_DENIED\n");
+    for (u32 i = 1; i < 3; ++i) {
+        u8 ack = 0;
+        if (sdk::ipc_send(gates[i].send, &token, sizeof(token)) ||
+            sdk::ipc_wait_until(gates[i].receive, ipc_wait_mode::receive, clock_ns() + request_ns) ||
+            sdk::ipc_recv(gates[i].receive, &ack, sizeof(ack)) != sizeof(ack) || ack != token) return 23;
+    }
+#ifdef XOS_MU1_FIXTURE_FAULT
+    sdk::print("MU1_FIXTURE_FAULT_ISOLATED\n");
+#endif
     sdk::print("MU1_FIXTURE_EXIT_ISOLATED\n");
     return 0;
 }

@@ -29,8 +29,18 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
     if (sdk::ipc_send(probe.send, &ack, sizeof(ack))) return 8;
     if (notes) {
         if (!receive()) return 9;
+#ifdef XOS_MU1_FIXTURE_FAULT
+        __builtin_trap();
+#else
         return 7;
+#endif
     }
+    // A second round trip proves this application still services its window
+    // after the sibling's terminal event has reached the desktop.
+    if (!receive() ||
+        client.configure(window, {0, 56, 56, 64, 64, interactium::flag_visible, 0},
+                         mu1_fixture::now() + 5000000000ULL) ||
+        sdk::ipc_send(probe.send, &ack, sizeof(ack))) return 10;
     (void)sdk::syscall(sys_sleep_until, mu1_fixture::now() + 60000000000ULL);
     return 6;
 }

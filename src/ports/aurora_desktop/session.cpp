@@ -28,6 +28,18 @@ constexpr app_entry approved_apps[] = {
     {"xos.studio", "/bin/studio.elf", mobius::pins::studio},
     {"friends.qt_demo", "/usr/bin/qt_demo.elf", mobius::pins::demo},
 };
+// Pumpkin supplies no console routes to its verified launcher. Preserve each
+// closed route when the loader builds a child, including after desktop login.
+bool inherit_stdio(xos::sdk::spawn_options& options) {
+    for (u32 fd = 0; fd < 3; ++fd) {
+        const auto route = xos::sdk::syscall(xos::sys_process_stdio, 0, fd);
+        if (route == xos::process_error_denied)
+            options.stdio[fd] = -2;
+        else if (route != 0 && route != 1) // 0 is a pipe, 1 is a console.
+            return false;
+    }
+    return true;
+}
 struct backend {
     xos::interactium::desktop_controller& controller;
     const connection& desktop;
@@ -58,6 +70,8 @@ struct backend {
         if (!selected || !selected->receipt.size)
             return error::not_found;
         xos::sdk::spawn_options options{};
+        if (!inherit_stdio(options))
+            return error::failed;
         xos::interactium::desktop_launch admission{controller};
         // Recheck deadline after file mapping, immediately before admission/start.
         options.extended_control_channels = true;
@@ -155,6 +169,22 @@ bool shutdown(xos::interactium::desktop_controller& controller, connection& chan
         (void)xos::sdk::syscall(xos::sys_sleep_until, clock_ns() + 10000000ULL);
     }
 }
+// Destructing the desktop's client can close both endpoints before its
+// exit record is available. Dispatch stops immediately on disconnect.
+int finish_disconnected_desktop(u64& pid, bool ready) {
+    const u64 until = clock_ns() + 500000000ULL;
+    for (;;) {
+        xos::process_status status{};
+        const auto result = xos::sdk::wait_flags(pid, status, xos::process_wait_nonblocking);
+        if (!result) {
+            pid = 0;
+            return ready && status.outcome == xos::process_outcome::exited && status.code == 0 ? 0 : 1;
+        }
+        const u64 now = clock_ns();
+        if (result != xos::process_error_would_block || !now || now >= until) return 2;
+        (void)xos::sdk::syscall(xos::sys_sleep_until, now + 10000000ULL);
+    }
+}
 int run() {
     if (!mobius::pins::desktop.size) {
         ::printf("MU1_DESKTOP_RECEIPT_REQUIRED\n");
@@ -167,6 +197,8 @@ int run() {
     }
     connection channel;
     xos::sdk::spawn_options options{};
+    if (!inherit_stdio(options))
+        return 1;
     options.prepare_child = connection::prepare;
     options.prepare_context = &channel;
     xos::interactium::desktop_launch admission{controller,
@@ -194,16 +226,16 @@ int run() {
         const auto desktop_wait = xos::sdk::wait_flags(desktop_pid, status, xos::process_wait_nonblocking);
         if (!desktop_wait) {
             desktop_pid = 0;
-            result = status.outcome == xos::process_outcome::exited && status.code == 0 ? 0 : 1;
+            result = ready && status.outcome == xos::process_outcome::exited && status.code == 0 ? 0 : 1;
             break;
         }
-        if (desktop_wait != xos::process_error_would_block || !channel.live() || !controller.live()) {
+        if (desktop_wait != xos::process_error_would_block || !controller.live()) {
             ::printf("MU1_SESSION_LOST\n");
             result = 2;
             break;
         }
-        if (outgoing.flush(channel)) {
-            result = 2;
+        if (!channel.live() || outgoing.flush(channel)) {
+            result = finish_disconnected_desktop(desktop_pid, ready);
             break;
         }
         // Reserve room for one request result and all three completion events.
@@ -211,6 +243,10 @@ int run() {
             request_frame frame{};
             const auto received = xos::sdk::ipc_recv(channel.incoming(), &frame, sizeof(frame));
             if (received != xos::sdk::ipc_error_empty) {
+                if (received < 0) {
+                    result = finish_disconnected_desktop(desktop_pid, ready);
+                    break;
+                }
                 command request{};
                 if (received != sizeof(frame) || !decode(frame, request) ||
                     request.controller_generation != channel.self_generation() ||

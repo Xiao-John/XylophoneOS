@@ -29,7 +29,7 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def build(sdk, out, report):
+def build(sdk, out, report, fault_child=False):
     cc = tool('g++')
     report['compiler'] = subprocess.check_output([cc, '--version'], text=True).splitlines()[0]
     report['build_commands'] = []
@@ -40,7 +40,8 @@ def build(sdk, out, report):
 
     def compile_elf(name, source, startup, libraries):
         target = out / (name + '.elf')
-        run([cc, '-std=c++20', '-Os', '-ffreestanding', '-fno-builtin', '-nostdinc++',
+        fixture_flags = ['-DXOS_MU1_FIXTURE_FAULT'] if fault_child and source.parent == FIXTURES else []
+        run([cc, *fixture_flags, '-std=c++20', '-Os', '-ffreestanding', '-fno-builtin', '-nostdinc++',
              '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-fno-threadsafe-statics',
              '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-fno-pic', '-fno-pie',
              *X86_FLAGS, '-I', sdk / 'include', '-I', out, source, '-nostdlib', '-static',
@@ -82,6 +83,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', required=True, type=Path, help='system build with original ISO, SDK and manifest')
     parser.add_argument('--output', required=True, type=Path, help='fresh result directory')
+    parser.add_argument('--fault-child', action='store_true', help='exercise guest fault reporting and surviving windows')
     parser.add_argument('--rounds', type=int, default=1, help='complete sessions on the same boot (default 1)')
     args = parser.parse_args()
     if args.rounds < 1:
@@ -105,7 +107,8 @@ def main():
         report.update(system_build_id=manifest['build_id'], iso_sha256=sha(image),
                       system_manifest_sha256=sha(system / 'manifest.json'), sdk_tree_sha256=sdk_hash,
                       sources={str(p.relative_to(ROOT)): sha(p) for p in inputs})
-        files = build(sdk, out, report)
+        report['fault_child'] = args.fault_child
+        files = build(sdk, out, report, args.fault_child)
         os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
         with tempfile.TemporaryDirectory(prefix='mu1_guest_') as temp:
             disk = Path(temp) / 'work.img'
@@ -138,6 +141,8 @@ def main():
                 markers = ('MU1_FIXTURE_HELLO_WINDOW', 'MU1_FIXTURE_REPLAY_QUERY', 'MU1_FIXTURE_AT_CAPACITY',
                            'MU1_FIXTURE_EXIT_ISOLATED', 'MU1_FIXTURE_PIN_MISMATCH_DENIED', 'MU1_FIXTURE_PASSED',
                            'MU1_SESSION_REAPED children=2', 'kind=exited code=0')
+                if args.fault_child:
+                    markers += ('MU1_FIXTURE_FAULT_ISOLATED',)
                 for marker in markers:
                     if marker.encode() not in result:
                         raise AssertionError(f'round {number} missing {marker}: {result!r}')

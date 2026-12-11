@@ -154,6 +154,12 @@ class desktop final : public aurora::desktop_surface {
             running_apps->setText(summary);
             if (running_apps->isVisible()) {
                 const auto pos = running_apps->mapToGlobal(QPoint(0, 0));
+                for (session::u32 i = 0; i < reply.count; ++i) {
+                    const auto& record = reply.records[i];
+                    std::printf("DESKTOP_RUNNING_APP index=%u id=%s pid=%llu generation=%llu\n", i,
+                                record.app_id, static_cast<unsigned long long>(record.pid),
+                                static_cast<unsigned long long>(record.generation));
+                }
                 std::printf("DESKTOP_RUNNING count=%u rect=%d,%d,%d,%d text=%s\n", reply.count,
                             pos.x(), pos.y(), running_apps->width(), running_apps->height(),
                             summary.toUtf8().constData());

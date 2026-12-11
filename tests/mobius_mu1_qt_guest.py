@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Launch the windowed Aurora showcase and Notes from one MU1 desktop."""
+"""Exercise Notes and the independent Aurora showcase in the same xsh MU1 session."""
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,102 +22,189 @@ from desktop_product_packages import press
 from graphics_guest import start_graphics, stop_graphics
 from make_work_disk import create_fat32
 from mobius_glibc_guest import sha
-from process_smoke import resources
+from process_smoke import command, resources
 from ssg_p3b_guest import click
 from task_smoke import pump, send_bytes
 from work_disk import transfer
 
-
-def desktop_button(guest, name, start):
-    label = b"DESKTOP_POINT name=" + name.encode() + b" xy="
-    guest.expect(label, start=start, timeout=30)
-    guest.expect(b"\n", start=guest.output.rfind(label) + len(label))
-    point = re.findall(re.escape(label) + rb"(\d+),(\d+)\r?\n", guest.output[start:])[-1]
-    click(guest, *map(int, point))
+APP_STARTED = rb"MU1_APP_STARTED id=([\w.]+) pid=(\d+) generation=(\d+)"
+LOAD_TIMEOUT = 360
 
 
-def run_guest(image, disk, output, report):
+def desktop_button(guest, name, start, controls, label):
+    prefix = b"DESKTOP_POINT name=" + name.encode() + b" xy="
+    guest.expect(prefix, start=start, timeout=30)
+    guest.expect(b"\n", start=guest.output.rfind(prefix) + len(prefix))
+    point = re.findall(re.escape(prefix) + rb"(\d+),(\d+)\r?\n", guest.output[start:])[-1]
+    controls[label] = list(map(int, point))
+    click(guest, *controls[label])
+
+
+def snapshot(guest, stage, folder, report):
+    # The producer logs frame commit before the display service presents its copy.
+    pump(guest, 0.5)
+    path = folder / (stage + ".ppm")
+    guest.qmp("screendump", {"filename": str(path)})
+    header, geometry, depth, pixels = path.read_bytes().split(b"\n", 3)
+    assert (header, geometry, depth) == (b"P6", b"800 600", b"255") and len(pixels) == 800*600*3
+    result = {"file": f"{folder.name}/{path.name}", "sha256": sha(path)}
+    report["frames"][stage] = result
+    return result
+
+
+def running_frame(guest, stage, names, start, folder, report):
+    text = "Running apps: " + ", ".join(names)
+    prefix = f"DESKTOP_RUNNING count={len(names)} rect=".encode()
+    pattern = re.escape(prefix) + rb"(\d+),(\d+),(\d+),(\d+) text=" + re.escape(text.encode()) + rb"\r?\n"
+    guest.expect(b"text=" + text.encode(), start=start, timeout=60)
+    guest.expect(b"\n", start=guest.output.rfind(b"text=" + text.encode()) + len(text) + 5)
+    found = re.search(pattern, guest.output[start:])
+    assert found is not None, guest.output[start:][-2000:]
+    rect = list(map(int, found.groups()))
+    x, y, width, height = rect
+    assert width and height and x+width <= 800 and y+height <= 600
+    guest.expect(b"stride=3200 ", start=start, timeout=90)
+    frame = snapshot(guest, stage, folder, report)
+    pixels = (folder / (stage + ".ppm")).read_bytes().split(b"\n", 3)[3]
+    crop = b"".join(pixels[(row*800+x)*3:(row*800+x+width)*3] for row in range(y, y+height))
+    frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": hashlib.sha256(crop).hexdigest()}
+
+
+def exercise_desktop(guest, start, began, folder, report, hold_seconds):
+    controls = report["controls"] = {}
+    report["frames"] = {}
+    guest.expect(b"[qpa-frame]", start=start, timeout=LOAD_TIMEOUT)
+    report["first_frame_wall_s"] = round(time.monotonic() - began, 3)
+    guest.expect(b"DESKTOP_READY", start=start, timeout=LOAD_TIMEOUT)
+    report["desktop_ready_wall_s"] = round(time.monotonic() - began, 3)
+    snapshot(guest, "ready", folder, report)
+
+    apps = len(guest.output)
+    press(guest, "l", "ctrl")
+    guest.expect(b"DESKTOP_PAGE index=1", start=apps)
+    report["first_action_wall_s"] = round(time.monotonic() - began, 3)
+    guest.expect(b"stride=3200 ", start=apps, timeout=90)
+    snapshot(guest, "apps_initial", folder, report)
+    desktop_button(guest, "Qt Demo", apps, controls, "demo")
+    guest.expect(b"MU1_APP_STARTED id=friends.qt_demo", start=apps, timeout=LOAD_TIMEOUT)
+    for stride in (1280, 1440):
+        guest.expect(f"stride={stride} ".encode(), start=apps, timeout=90)
+    snapshot(guest, "showcase", folder, report)
+
+    home = len(guest.output)
+    desktop_button(guest, "Home", apps, controls, "home")
+    guest.expect(b"DESKTOP_PAGE index=0", start=home)
+    guest.expect(b"stride=3200 ", start=home, timeout=90)
+    snapshot(guest, "home_with_demo", folder, report)
+    desktop_button(guest, "Notes", home, controls, "notes")
+    guest.expect(b"QT_EDITOR_READY", start=home, timeout=LOAD_TIMEOUT)
+    snapshot(guest, "notes", folder, report)
+    launched = re.findall(APP_STARTED, guest.output[start:])
+    assert [app for app, _, _ in launched] == [b"friends.qt_demo", b"xos.notes"]
+    assert launched[0][1] != launched[1][1] and b"MU1_APP_ENDED " not in guest.output[start:]
+
+    close = len(guest.output)
+    press(guest, "esc")
+    guest.expect(b"DESKTOP_NOTICE Notes exited (code 0)", start=close, timeout=60)
+    assert b"MU1_APP_ENDED pid=" + launched[1][1] + b" " in guest.output[close:]
+    page = len(guest.output)
+    desktop_button(guest, "Apps", home, controls, "apps")
+    guest.expect(b"DESKTOP_PAGE index=1", start=page)
+    running_frame(guest, "survivor", ["Qt Demo"], page, folder, report)
+
+    reopen = len(guest.output)
+    desktop_button(guest, "Aurora Notes", page, controls, "reopen_notes")
+    guest.expect(b"QT_EDITOR_READY", start=reopen, timeout=LOAD_TIMEOUT)
+    if hold_seconds:
+        held = time.monotonic()
+        samples = []
+        while time.monotonic()-held < hold_seconds:
+            event = len(guest.output)
+            press(guest, "right")
+            guest.expect(b"EDITOR_KEY ", start=event)
+            samples.append(round(time.monotonic()-held, 3))
+            pump(guest, min(30, max(0, hold_seconds - (time.monotonic()-held))))
+        report["interactive_hold"] = {"wall_seconds": round(time.monotonic()-held, 3), "input_samples_s": samples}
+    together = len(guest.output)
+    click(guest, *controls["apps"])
+    guest.expect(b"DESKTOP_PAGE index=1", start=together)
+    running_frame(guest, "together", ["Qt Demo", "Notes"], together, folder, report)
+    assert report["frames"]["survivor"]["running_label"]["rgb_sha256"] != report["frames"]["together"]["running_label"]["rgb_sha256"]
+    launched = re.findall(APP_STARTED, guest.output[start:])
+    assert [app for app, _, _ in launched] == [b"friends.qt_demo", b"xos.notes", b"xos.notes"]
+    assert len({pid for _, pid, _ in launched}) == 3
+    report["launches"] = [{"id": app.decode(), "pid": int(pid), "generation": int(gen)} for app, pid, gen in launched]
+    press(guest, "q", "ctrl")
+    guest.expect(b"MU1_SESSION_REAPED children=2", start=together, timeout=60)
+    guest.expect(b"kind=exited code=0", start=together, timeout=60)
+    guest.expect_supervisor(start=together)
+    assert guest.output[start:].count(b"DESKTOP_READY") == 1
+    assert guest.output[start:].count(b"MU1_APP_ENDED ") == 1
+    # Selecting Home can restore the exact starting frame.
+    distinct = ("showcase", "notes", "survivor", "together")
+    assert len({report["frames"][stage]["sha256"] for stage in distinct}) == len(distinct)
+
+
+def run_guest(image, disk, output, report, rounds, hold_seconds):
+    os.environ.setdefault("XOS_QMP_TRANSPORT", "pipe")
     guest = Guest(image, "mu1_qt", work_disk=disk, log_dir=output)
     try:
         report["qemu_version"] = subprocess.check_output([guest.command[0], "--version"], text=True).splitlines()[0]
+        report["qemu_command"] = guest.command
         guest.expect(b"xos64> ", timeout=60)
         send_bytes(guest, b"run\r")
         guest.expect_supervisor(trace=True, timeout=60)
-        pump(guest, 1.5)
+        command(guest, "demo quiet", b"demo tasks")
+        command(guest, "audio stop", b"xsh> ")
         baseline = resources(guest)
         graphics = start_graphics(guest)
         with_graphics = resources(guest)
-        start = len(guest.output)
-        before_launch = time.monotonic()
-        send_bytes(guest, b"interactium-session /usr/bin/mobius-session.elf --mu1\r")
-        guest.expect(b"DESKTOP_READY", start=start, timeout=360)
-        report["desktop_ready_wall_s"] = round(time.monotonic() - before_launch, 3)
-        guest.expect(b"[qpa-frame]", start=start, timeout=60)
-
-        apps = len(guest.output)
-        press(guest, "l", "ctrl")
-        desktop_button(guest, "Qt Demo", apps)
-        guest.expect(b"MU1_APP_STARTED id=friends.qt_demo", start=apps, timeout=360)
-        # The showcase creates a 320x260 counter and a 360x320 notes window.
-        for stride in (1280, 1440):
-            guest.expect(f"stride={stride} ".encode(), start=apps, timeout=90)
-        guest.qmp("screendump", {"filename": str(output / "showcase.ppm")})
-
-        # Both showcase windows leave the desktop dock exposed.
-        home = len(guest.output)
-        desktop_button(guest, "Home", apps)
-        guest.expect(b"DESKTOP_PAGE index=0", start=home)
-        desktop_button(guest, "Notes", home)
-        guest.expect(b"QT_EDITOR_READY", start=home, timeout=360)
-        guest.qmp("screendump", {"filename": str(output / "notes.ppm")})
-        launched = re.findall(rb"MU1_APP_STARTED id=([\w.]+) pid=(\d+) generation=(\d+)", guest.output[start:])
-        assert [app for app, _, _ in launched] == [b"friends.qt_demo", b"xos.notes"]
-        assert launched[0][1] != launched[1][1]
-        assert b"MU1_APP_ENDED " not in guest.output[start:]
-        report["applications"] = [
-            {"id": app.decode(), "pid": int(pid), "generation": int(generation)} for app, pid, generation in launched
-        ]
-
-        close = len(guest.output)
-        press(guest, "esc")
-        guest.expect(b"DESKTOP_NOTICE Notes exited (code 0)", start=close, timeout=60)
-        assert b"MU1_APP_ENDED pid=" + launched[1][1] + b" " in guest.output[close:]
-        began_page = len(guest.output)
-        desktop_button(guest, "Settings", home)
-        guest.expect(b"DESKTOP_PAGE index=3", start=began_page)
-        guest.qmp("screendump", {"filename": str(output / "desktop_after_notes.ppm")})
-        press(guest, "q", "ctrl")
-        guest.expect(b"MU1_SESSION_REAPED children=1", start=close, timeout=60)
-        guest.expect(b"kind=exited code=0", start=began_page, timeout=60)
-        guest.expect_supervisor(start=began_page)
-        assert guest.output[start:].count(b"DESKTOP_READY") == 1
-        assert b"MU1_APP_ENDED pid=" + launched[0][1] + b" " not in guest.output[start:]
-        after_session = resources(guest)
-        assert after_session == with_graphics
+        report["baseline"], report["with_graphics"] = baseline, with_graphics
+        report["rounds"] = []
+        for index in range(rounds):
+            folder = output / f"round_{index+1:02d}"
+            folder.mkdir()
+            result = {"status": "FAILED"}
+            report["rounds"].append(result)
+            start, began = len(guest.output), time.monotonic()
+            send_bytes(guest, b"interactium-session /usr/bin/mobius-session.elf --mu1\r")
+            exercise_desktop(guest, start, began, folder, result, hold_seconds if index+1 == rounds else 0)
+            result["after_logout"] = resources(guest)
+            assert result["after_logout"] == with_graphics
+            counters = command(guest, "interactium-resources", b"[mobius-resources]")
+            for label in ("grants", "attached", "sessions", "windows", "drawables", "pending_inputs"):
+                assert re.search(rb"\b"+label.encode()+rb"=0/\d+", counters), counters
+            result["status"] = "PASSED"
+            if index == 0:
+                checkpoint = {**report, "status": "FIRST_ROUND_PASSED"}
+                (output / "first_round.json").write_text(json.dumps(checkpoint, indent=2) + "\n")
         stop_graphics(guest, *graphics)
-        after_services = resources(guest)
-        assert after_services == baseline
-        report["resources"] = {"baseline": baseline, "with_graphics": with_graphics,
-                               "after_session": after_session, "after_services": after_services}
-        report["screenshots"] = {p.name: sha(p) for p in sorted(output.glob("*.ppm"))}
-        assert len(set(report["screenshots"].values())) == 3
+        report["after_services"] = resources(guest)
+        assert report["after_services"] == baseline
     finally:
         guest.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("system", "session", "desktop", "notes", "output"):
+    for name in ("system", "session", "desktop", "notes", "showcase", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--showcase", required=True, type=Path,
-                        help="independent src/ports/qt6/aurora/interactium_showcase.cpp ELF pinned as --demo")
+    for name in ("installed-disk", "profile", "package", "notes-package", "showcase-package"):
+        parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--hold-seconds", type=int, default=0, help="interact with both apps present during the final round")
     args = parser.parse_args()
+    inputs = [args.installed_disk, args.profile, args.package, args.notes_package, args.showcase_package]
+    if any(inputs) and not all(inputs):
+        parser.error("Supply the installed disk, SDK profile and all three packages together")
+    if args.rounds <= 0 or args.hold_seconds < 0:
+        parser.error("Use a positive round count and a nonnegative hold duration")
     image = args.system / "xos-install.iso"
     manifest_path = args.system / "manifest.json"
     manifest = json.loads(manifest_path.read_bytes())
     assert sha(image) == manifest["artifacts"][image.name]["sha256"]
     payloads = {"/usr/bin/mobius-session.elf": args.session, "/usr/bin/mobius.elf": args.desktop,
-                "/bin/notes.elf": args.notes, "/usr/bin/qt_demo.elf": args.showcase}
+                "/usr/bin/notes.elf": args.notes, "/usr/bin/qt_demo.elf": args.showcase}
     output = args.output.resolve()
     output.mkdir(parents=True)
     report = {"status": "FAILED", "system_manifest_sha256": sha(manifest_path), "iso_sha256": sha(image),
@@ -122,13 +212,22 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="xos_mu1_qt_") as temporary:
             disk = Path(temporary) / "work.img"
-            create_fat32(disk, 512)
-            for directory in ("/bin", "/usr", "/usr/bin"):
-                transfer(disk, "mkdir", directory)
-            for destination, source in payloads.items():
-                transfer(disk, "import", destination, source)
+            if args.installed_disk:
+                from mobius_mu1_product_disk import verify_product_disk
+                packages = {"xos.mobius": args.package, "xos.notes": args.notes_package,
+                            "friends.qt_demo": args.showcase_package}
+                shutil.copyfile(args.installed_disk, disk)
+                profile = json.loads(args.profile.read_bytes())
+                report["profile_sha256"] = sha(args.profile)
+                report["installed_packages"] = verify_product_disk(disk, profile, packages, payloads)
+            else:
+                create_fat32(disk, 512)
+                for directory in ("/usr", "/usr/bin"):
+                    transfer(disk, "mkdir", directory)
+                for destination, source in payloads.items():
+                    transfer(disk, "import", destination, source)
             report["work_disk_sha256"] = sha(disk)
-            run_guest(image, disk, output, report)
+            run_guest(image, disk, output, report, args.rounds, args.hold_seconds)
             report["status"] = "PASSED"
     finally:
         (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -456,6 +456,8 @@ int broker_main() {
     int status = 0;
     ed::information_waits wait_info{};
     const bool blocking_activity = ed::available_waits(wait_info);
+    ed::information_frames frame_info{};
+    configure_linux_signal_frames(ed::available_frames(frame_info));
     for (;;) {
         i64 got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
         if (got == static_cast<i64>(ed::result::again)) {
@@ -496,6 +498,13 @@ int broker_main() {
             break;
         }
         diagnostic("MWH_RESULT ", result);
+        const auto signal = linux_signal_on_reply(identity.binding, event, copy, result);
+        if (signal.action == thread_action::consumed)
+            continue;
+        if (signal.action == thread_action::fatal) {
+            status = 125;
+            break;
+        }
         complete.value = static_cast<u64>(result);
         if (ed::invoke(complete)) {
             status = 125;

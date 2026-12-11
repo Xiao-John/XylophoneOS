@@ -23,6 +23,11 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_sn
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_restore) == 23);
 static_assert(sizeof(xos::execution_domain::information_frames) == 128);
 static_assert(sizeof(xos::execution_domain::frame_state) == 768);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_interrupts) == 24);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_interrupt) == 25);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::receive_interrupts) == 26);
+static_assert(sizeof(xos::execution_domain::information_interrupts) == 144);
+static_assert(sizeof(xos::execution_domain::interrupt_event) == 144);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {
@@ -49,7 +54,15 @@ int main() {
     assert(second.trapped && second.token==101);
     assert(!first.capture(102,~xos::u64{0}-10,20));
     assert(!first.trapped && !first.token);
-    assert(first.capture(103,40,20));
+    using xos::execution_domain::event_kind;
+    first.interrupt_requested = true;
+    assert(!first.capture(0,40,20,event_kind::running) && first.interrupt_requested);
+    assert(first.capture(103,40,20,event_kind::running));
+    assert(first.kind==event_kind::running && !first.interrupt_requested);
+    assert(!first.capture(104,40,20,event_kind::word_wait) && first.kind==event_kind::running);
+    first.resume();
+    first.interrupt_requested = true;
+    assert(first.capture(105,40,20) && first.kind==event_kind::syscall && !first.interrupt_requested);
     xos::execution_word_wait wait{};
     assert(!wait.claim());
     wait.parked=true;

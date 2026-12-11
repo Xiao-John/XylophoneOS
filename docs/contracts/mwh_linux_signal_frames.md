@@ -20,9 +20,10 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
   递送待退栈后再试。此档要求处理函数经 rt_sigreturn 成对退栈，siglongjmp
   等非局部退出会保留原栈槽直到线程结束。
 - 已可递送的信号可在进入字等待前阻止入睡。参数、值和期限有效时返回 EINTR
-  并进入处理函数。已有 park、纯计算中的线程和无可恢复 token 的线程继续
-  等待下一次系统调用。SA_RESTART 可通过 sigaction 保存、查询，此档没有
-  broker 自动重启。备用信号栈、同步异常翻译和线程取消独立推进。
+  并进入处理函数。支持 [F13-C3](mwh_context_interrupts.md) 时，broker 可请求
+  已知且未屏蔽的目标线程在调度点递送，或者领取已登记字等待并以 EINTR 恢复。
+  普通唤醒先胜出时保留其返回值。SA_RESTART 可通过 sigaction 保存、查询，
+  此档没有 broker 自动重启。备用信号栈、同步异常翻译和线程取消独立推进。
 
 ## 帧及返回
 

@@ -13,6 +13,13 @@ FXSAVE64。SDK提供available_frames，普通/线程SDK共同导出头与构建�
 [现场契约](contracts/mwh_context_frames.md)。实际资格由专项客体记录提供，
 不从头文件或query推导Linux信号、异步capture或受控进程生命周期已完成。
 
+## F13-C3 受控上下文异步捕获
+
+SDK 通过 `available_interrupts` 发现 sys128 op24 的独立 v5/144 字节回执。
+op25 由认证 broker 请求捕获其绑定中的完整 TID，op26 消费独立 v2/144 字节
+事件。运行现场与字等待采用统一 token 和恢复接口，调度、单次等待领取、
+权限及回滚见[异步捕获契约](contracts/mwh_context_interrupts.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

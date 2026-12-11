@@ -457,9 +457,31 @@ int broker_main() {
     ed::information_waits wait_info{};
     const bool blocking_activity = ed::available_waits(wait_info);
     ed::information_frames frame_info{};
-    configure_linux_signal_frames(ed::available_frames(frame_info));
+    ed::information_interrupts interrupt_info{};
+    const bool signal_frames = ed::available_frames(frame_info);
+    const bool async_signals = signal_frames && ed::available_interrupts(interrupt_info);
+    configure_linux_signal_frames(signal_frames, async_signals);
     for (;;) {
-        i64 got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
+        auto kind = ed::event_kind::syscall;
+        i64 got;
+        if (async_signals) {
+            ed::interrupt_event packet{};
+            got = ed::invoke(ed::make_request(ed::operation::receive_interrupts, identity.binding), &packet);
+            if (!got) {
+                const auto& base = packet.base;
+                if (base.version != 2 || base.size != sizeof(packet) || base.profile != ed::profile_x86_64 ||
+                    base.reserved || base.reserved_profile || packet.reserved || packet.reserved_tail ||
+                    base.binding != identity.binding || base.target_pid != identity.target ||
+                    !base.target_tid || !base.token) {
+                    status = 125;
+                    break;
+                }
+                event = base;
+                kind = packet.kind;
+            }
+        } else {
+            got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
+        }
         if (got == static_cast<i64>(ed::result::again)) {
             if (blocking_activity) {
                 auto wait = ed::make_request(ed::operation::wait_activity,identity.binding);
@@ -475,6 +497,11 @@ int broker_main() {
         if (got) {
             status = 125;
             break;
+        }
+        if (kind != ed::event_kind::syscall) {
+            const auto signal = linux_signal_on_interrupt(identity.binding, event, kind, copy);
+            if (signal.action != thread_action::consumed) { status = 125; break; }
+            continue;
         }
         diagnostic("MWH_SYSCALL ", event.number);
         if (event.number == 202) {

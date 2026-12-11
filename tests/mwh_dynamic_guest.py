@@ -32,13 +32,16 @@ pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_J
                    b'MWH_PTHREAD_BLOCKING_JOIN_PASS', b'MWH_PTHREAD_ROBUST_OWNER_DEATH_PASS',
                    b'MWH_PTHREAD_PASS')
 signal_marker = b'MWH_SIGNAL_PROBE_PASS'
+async_signal_markers = (b'MWH_ASYNC_SIGNAL_RUNNING_PASS', b'MWH_ASYNC_SIGNAL_WAIT_PASS',
+                        b'MWH_ASYNC_SIGNAL_PROBE_PASS')
 
 
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
-                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN) -?\d+|'
+                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
+                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -72,8 +75,36 @@ def signal_evidence(reply):
     return {'delivered': delivered, 'returned': returned}
 
 
-def run_linux_control(loader, library, executable, output, markers, report):
-    control = subprocess.run([str(loader), '--library-path', str(library), str(executable)],
+def async_signal_evidence(reply):
+    application = target_text(reply)
+    assert all(marker in application for marker in async_signal_markers), application[-8000:]
+
+    def app_value(label):
+        matches = re.findall(b'MWH_ASYNC_SIGNAL_' + label + rb' (\d+)\r?\n', application)
+        assert len(matches) == 1, ('missing or repeated async fixture value', label, matches)
+        return int(matches[0])
+
+    running_tid = app_value(b'RUNNING_TID')
+    waiting_tid = app_value(b'WAIT_TID')
+    wait_word = app_value(b'WAIT_ADDRESS')
+    assert running_tid > 1 and waiting_tid > 1 and running_tid != waiting_tid, (running_tid, waiting_tid)
+    running = list(re.finditer(rb'MWH_SIGNAL_ASYNC_RUNNING (\d+)\r?\n', reply))
+    waiting = list(re.finditer(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply))
+    assert [int(match[1]) for match in running] == [running_tid], ('running capture', running_tid, running)
+    assert [int(match[1]) for match in waiting] == [waiting_tid], ('wait capture', waiting_tid, waiting)
+    parks = [match for match in re.finditer(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)
+             if int(match[1]) == wait_word]
+    assert len(parks) == 1 and running[0].start() < parks[0].start() < waiting[0].start(), (
+        'fixture word must already be parked before capture', wait_word, parks)
+
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == [10, 10] and evidence['returned'] == [10, 10], evidence
+    return {**evidence, 'running_tid': running_tid, 'waiting_tid': waiting_tid,
+            'parked_word_address': wait_word, 'park_preceded_wait_interrupt': True}
+
+
+def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
+    control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
     control_output = control.stdout + control.stderr
     output.write_bytes(control_output)
@@ -92,12 +123,15 @@ def main():
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--thread-inputs', type=Path, help='verified official headers/CRT prepared by prepare_mwh_thread_inputs.py')
     parser.add_argument('--signals', action='store_true', help='include the glibc signal handler fixture')
+    parser.add_argument('--async-signals', action='store_true', help='include the running and parked pthread signal fixture')
     parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
         parser.error('--linux-control requires --thread-inputs')
     if args.signals and not args.thread_inputs:
         parser.error('--signals requires --thread-inputs')
+    if args.async_signals and not args.signals:
+        parser.error('--async-signals requires --signals')
     system = args.system.resolve(strict=True)
     inputs = args.inputs.resolve(strict=True)
     out = args.output.absolute()
@@ -143,6 +177,11 @@ def main():
                 report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption',
                                       'alternate_signal_stack', 'realtime_signals']
                 report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
+                if args.async_signals:
+                    report['scope'] = 'dynamic_linux_threads_and_async_signals_with_park_interruption'
+                    report['not_run'].remove('asynchronous_signal_capture')
+                    report['not_run'].remove('parked_signal_interruption')
+                    report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             report['linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             if args.linux_control:
                 loader = out / 'locked_ld_linux'
@@ -156,6 +195,10 @@ def main():
                     report['signal_linux_control'] = {}
                     run_linux_control(loader, library, signal_elf, out / 'signal_control.txt',
                                       (signal_marker,), report['signal_linux_control'])
+                if args.async_signals:
+                    report['async_signal_linux_control'] = {}
+                    run_linux_control(loader, library, signal_elf, out / 'async_signal_control.txt',
+                                      async_signal_markers, report['async_signal_linux_control'], ('async',))
             thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
                               root / 'tests/fixtures/mwh/thread_inputs.json',
                               root / 'tests/fixtures/mwh/pthread_probe.c',
@@ -208,6 +251,8 @@ def main():
                               ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n')]
             if args.signals:
                 cases.insert(5, ('/bin/signal_probe', 0, signal_marker + rb'\r?\n'))
+            if args.async_signals:
+                cases.insert(6, ('/bin/signal_probe async', 0, async_signal_markers[-1] + rb'\r?\n'))
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
@@ -229,6 +274,8 @@ def main():
                     case['pthread_evidence'] = observed
                 if arguments == '/bin/signal_probe':
                     case['signal_evidence'] = signal_evidence(reply)
+                if arguments == '/bin/signal_probe async':
+                    case['async_signal_evidence'] = async_signal_evidence(reply)
                 report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)
@@ -246,6 +293,8 @@ def main():
                 assert sha(signal_elf) == report['signal_build']['elf_sha256']
                 if args.linux_control:
                     assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
+                    if args.async_signals:
+                        assert report['async_signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

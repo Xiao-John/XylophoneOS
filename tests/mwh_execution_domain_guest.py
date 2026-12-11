@@ -126,6 +126,7 @@ def main():
                          '/bin/word_wait word_multi', '/bin/live_vm live_vm',
                          '/bin/live_vm live_vm_read_fault', '/bin/live_vm live_vm_none_fault',
                          '/bin/live_vm live_vm_unmap_fault', '/bin/context_frames context_frames']
+            cases.extend(('/bin/word_wait word_interrupt_first', '/bin/word_wait word_wake_first'))
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or

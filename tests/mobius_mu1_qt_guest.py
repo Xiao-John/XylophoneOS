@@ -122,20 +122,24 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
     report["cycles"] = []
     page = home
     for index in range(app_cycles):
+        selected = time.monotonic()
         before = len(guest.output)
         if index:
             desktop_button(guest, "Aurora Notes", page, controls, "reopen_notes")
         else:
             desktop_button(guest, "Notes", home, controls, "notes")
         guest.expect(b"QT_EDITOR_READY", start=before, timeout=LOAD_TIMEOUT)
+        ready_elapsed = round(time.monotonic()-selected, 3)
         notes, = launched_apps(guest.output[before:])
         assert notes["id"] == "xos.notes" and demo["pid"] != notes["pid"]
         assert b"MU1_APP_ENDED " not in guest.output[before:]
         if not index:
             snapshot(guest, "notes", folder, report)
         close = len(guest.output)
+        close_began = time.monotonic()
         press(guest, "esc")
         guest.expect(b"DESKTOP_NOTICE Notes exited (code 0)", start=close, timeout=60)
+        close_elapsed = round(time.monotonic()-close_began, 3)
         assert f"MU1_APP_ENDED pid={notes['pid']} outcome=1 code=0".encode() in guest.output[close:]
         page = len(guest.output)
         desktop_button(guest, "Apps", home, controls, "apps")
@@ -143,7 +147,8 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
         running_frame(guest, "survivor" if not index else None, ["Qt Demo"], page, folder, report)
         record = f"DESKTOP_RUNNING_APP index=0 id={demo['id']} pid={demo['pid']} generation={demo['generation']}"
         assert record.encode() in guest.output[page:]
-        report["cycles"].append({"closed": notes, "survivor": demo})
+        report["cycles"].append({"closed": notes, "survivor": demo, "selection_to_ready_wall_s": ready_elapsed,
+                                 "escape_to_exit_notice_wall_s": close_elapsed})
         (folder / "cycles.json").write_text(json.dumps(report["cycles"], indent=2) + "\n")
 
     reopen = len(guest.output)

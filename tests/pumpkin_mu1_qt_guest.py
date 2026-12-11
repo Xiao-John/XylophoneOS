@@ -49,8 +49,10 @@ def install_public_volume(state, public, expected):
         assert target.read(8) == b"XOSPRIV1"
 
 
-def pixels(path):
+def pixels(path, *, allow_boot_mode=False):
     magic, size, depth, data = path.read_bytes().split(b"\n", 3)
+    if allow_boot_mode and size != b"800 600":
+        return None
     assert (magic, size, depth) == (b"P6", b"800 600", b"255") and len(data) == WIDTH * HEIGHT * 3
     return data
 
@@ -89,7 +91,8 @@ def wait_frame(screen, future, name, reference, previous, output, result):
         if future.done():
             raise RuntimeError(f"Pumpkin session ended before {name}: {future.result()}")
         screen.qmp("screendump", {"filename": str(path)})
-        if compare_frame(pixels(path), reference_pixels, previous, label):
+        data = pixels(path, allow_boot_mode=name == "ready")
+        if data is not None and compare_frame(data, reference_pixels, previous, label):
             result[name] = {"sha256": operator.digest(path), "file": path.name}
             if label:
                 result[name]["running_label"] = label
@@ -169,10 +172,12 @@ def exercise(system, state, wallet, controls, refs, output, report, *, revoke=Fa
             click(screen, controls["apps"])
             observe("together", "survivor")
             if revoke:
+                screen.close()
                 revoke_requested.set()
                 assert result.result(timeout=375) == operator.desktop_revoked
             else:
                 screen.press_ctrl("q")
+                screen.close()
                 assert result.result(timeout=120) == 1, "Pumpkin did not confirm logout and resource recovery"
         finally:
             if not result.done() and machines:

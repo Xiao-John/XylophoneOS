@@ -2,6 +2,8 @@
   "version": 1,
   "files": {
     "ci_8d2b4128_altstack_linux.txt": "e87487fa5611b601d6c1888cc0f59a3e37b69c65b0225c6a1170d379269b015d",
-    "ci_8d2b4128_failed.json": "881464ff158bb656472a6f37957ee242bdb997eabd43eb6854babc02f25619f0"
+    "ci_8d2b4128_failed.json": "881464ff158bb656472a6f37957ee242bdb997eabd43eb6854babc02f25619f0",
+    "local_590f0d9e_failed.json": "e7b3619caf36206692c7630f55c450f1379cc7342b94c0a75cbc8edcbce0724d",
+    "local_590f0d9e_failed.serial.txt": "39e08def6e001f9f4c2b15e0f2aa49bd29066d933b21c29ffff564d0a3d38e3f"
   }
 }

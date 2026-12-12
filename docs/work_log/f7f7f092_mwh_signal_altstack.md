@@ -62,3 +62,14 @@ loader、libc 复现 50。拆开编辑路径后看到在普通备用栈内返回
 后按实际对照环境修正：使用 restorer 的 RSP 校验 uc_stack，再恢复 GPR。
 宿主和真实探针分别强制检查两个场景，另保留无效大小的拒绝。修正后本地 Linux
 复测通过。该排查使用临时 initramfs，仅作定位，正式 Linux 对照绑定 CI 回执。
+
+## 退出诊断交错
+
+修正返回顺序后的执行源 `590f0d9e8a81bdeac134b31475e6b03338e2d1a0`，build
+`24e259b2029113e1`。单核前 13 项通过，包含备用栈探针的 32 次栈操作和 9 组
+递送/返回。随后只读备用栈触发的目标和启动器退出码均为 139，broker 向控制台
+逐字符输出诊断值期间，启动器插入了退出日志，严格的坏帧标记检查失败。
+[失败报告](../reports/mwh_signal_altstack/local_590f0d9e_failed.json)与
+[串口](../reports/mwh_signal_altstack/local_590f0d9e_failed.serial.txt)逐字节保留。
+`launcher.cpp` 将共享诊断函数的前缀、整数和换行合成单次受限写入，
+原有退出码、标记和资源检查继续生效。

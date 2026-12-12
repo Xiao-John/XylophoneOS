@@ -14,7 +14,8 @@ inline constexpr u32 single_session_surface_limit =
     surface_capacity - (max_sessions - 1) * reserved_surfaces_per_session;
 static_assert(surface_capacity >= max_sessions * reserved_surfaces_per_session);
 inline constexpr u32 surface_stride = 800;
-inline constexpr u32 surface_pixels = surface_stride * 600;
+inline constexpr u32 surface_rows = 600;
+inline constexpr u32 surface_pixels = surface_stride * surface_rows;
 inline constexpr u32 pressed_key_capacity = 16;
 // Sessions may borrow idle queue space. Under pressure each admitted session
 // can retain this many entries without another session evicting them.
@@ -24,7 +25,17 @@ static_assert(input_session_reservation != 0);
 struct surface_buffer {
     window_id id{};
     u32 pixels[surface_pixels]{};
-    u32 pending_pixels[surface_pixels]{};
+};
+
+// A session can stage one frame at a time, even if it owns several windows.
+struct staging_buffer {
+    u32 pixels[surface_pixels]{};
+    bool written[surface_rows]{};
+};
+
+struct surface_pool {
+    surface_buffer fronts[surface_capacity]{};
+    staging_buffer staging[max_sessions]{};
 };
 
 struct session_token { u64 value = 0; };
@@ -45,12 +56,20 @@ struct resource_observation {
 // Policy shared by the deployed endpoint loop. It authenticates every operation
 // against an owner-bound session before forwarding it to the window model.
 class service {
-    struct session { session_token token{}; u64 owner = 0; bool launch_activation = false; };
+    struct session {
+        session_token token{};
+        u64 owner = 0;
+        bool launch_activation = false;
+        surface_buffer* target = nullptr;
+
+        bool staging_for(window_id id) const { return target && target->id == id; }
+    };
     session sessions_[max_sessions]{};
     u64 next_session_ = 1;
     window_manager manager_{};
     compositor compositor_;
     surface_buffer* surfaces_ = nullptr;
+    staging_buffer* staging_ = nullptr;
     struct queued_input {
         window_id target{};
         input_payload payload{};
@@ -101,7 +120,9 @@ class service {
     void invalidate(const window_state& window);
 
 public:
-    explicit service(surface_buffer* surfaces = nullptr) : compositor_(manager_), surfaces_(surfaces) {}
+    service() : compositor_(manager_) {}
+    explicit service(surface_pool& pool)
+        : compositor_(manager_), surfaces_(pool.fronts), staging_(pool.staging) {}
 
     resource_observation observe_resources() const;
 
@@ -114,6 +135,7 @@ public:
     bool accept_frame(session_token token, window_id id, u64 frame_serial,
                       const dirty_rect* damage = nullptr, u32 damage_count = 0);
     bool begin_frame(session_token token, window_id id);
+    bool cancel_frame(session_token token, window_id id);
     bool write_tile(session_token token, window_id id, const tile_payload& tile,
                     const u8* pixels, u32 length);
     bool queue_input(const display_event& event);

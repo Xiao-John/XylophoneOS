@@ -159,7 +159,7 @@ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
 }
 }
 
-static surface_buffer surfaces[surface_capacity];
+static surface_pool surfaces;
 
 struct world {
     admission_table permissions;

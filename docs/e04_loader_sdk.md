@@ -20,6 +20,13 @@ op25 由认证 broker 请求捕获其绑定中的完整 TID，op26 消费独立 
 事件。运行现场与字等待采用统一 token 和恢复接口，调度、单次等待领取、
 权限及回滚见[异步捕获契约](contracts/mwh_context_interrupts.md)。
 
+## F13-C6 受控上下文期限等待
+
+SDK 的 `available_deadlines` 校验 sys128 op27 v6/160 字节回执。op28 消费
+已交付 token 并登记绝对单调期限，到期将约定值交付目标线程。op25 中断成功
+先领取时由 op26 交付 kind=3 事件。复用每线程原有等待槽，权限、旧接口
+兼容性和生命周期见[期限等待契约](contracts/mwh_context_deadlines.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

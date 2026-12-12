@@ -139,6 +139,9 @@ public:
         grant_record* grant = nullptr;
         i64 result = owned_grant(pid, token, device_right_dma, grant);
         if (result) return result;
+        // DMA authority requires both publication and acknowledged revocation.
+        // A missing provider is not evidence that an identity mapping is safe.
+        if (!io.dma_allow || !io.dma_forbid || !io.dma_revoke) return device_denied;
         const u32 pages = static_cast<u32>((input.length + 4095) / 4096);
         u32 owned = 0, owner_pages = 0, total = 0;
         for (const auto& item : mappings_) if (item.used && item.dma) {
@@ -161,14 +164,12 @@ public:
             for (u32 page = 0; page < pages; ++page) io.release(io.context, physical + u64{page} * 4096);
             return result;
         }
-        if (io.dma_allow) {
-            result = io.dma_allow(io.context, grant->instance, physical, u64{pages} * 4096, input.direction);
-            if (result == device_unknown) return terminate(io, *grant, true);
-            if (result) {
-                if (!remove_mapping(io, *target, false)) return terminate(io, *grant, true);
-                release_pages(io, *target); *target = {};
-                return result;
-            }
+        result = io.dma_allow(io.context, grant->instance, physical, u64{pages} * 4096, input.direction);
+        if (result == device_unknown) return terminate(io, *grant, true);
+        if (result) {
+            if (!remove_mapping(io, *target, false)) return terminate(io, *grant, true);
+            release_pages(io, *target); *target = {};
+            return result;
         }
         grant->dma_active = true;
         if (!io.dma_start(io.context, grant->instance)) {

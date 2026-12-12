@@ -125,13 +125,14 @@ status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索�
 用户驱动先写 status=0 并有界等待，之后关闭 grant。内核独立关闭 BME 并读取
 受支持设备的 reset status；只有 status=0 证明设备已停止队列访问才允许归还 DMA。
 reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先 DMA_RELEASE。
-原始 CPU 映射撤销不等于 DMA 停止。受权驱动与设备仍属于信任边界，未实现 IOMMU。
+原始 CPU 映射撤销不等于 DMA 停止。选择
+`--trusted-dma-without-remapping` 时，受权驱动与设备仍属于信任边界，未实现 IOMMU。
 
-上述默认 Virtio profile 保留此信任边界。NVMe 可另外选择构建封存的
+安全默认 profile 拒绝 Virtio DMA；上述兼容路径必须显式选择。NVMe 可另外选择构建封存的
 `--dma-remapping-required`，通过[VT-d DMA 隔离](dma_isolation.md)在分配器
 启动前启用默认拒绝，并把实际 DMA 对象绑定到独立 requester domain；无法
 确认映射、撤销或 drain 时保持 quarantine。该选项不为未协商 ACCESS_PLATFORM
-的 Virtio 宣称硬件隔离，也不改变默认构建。
+的 Virtio 宣称硬件隔离。
 
 ## F09 生命周期与容量变化
 

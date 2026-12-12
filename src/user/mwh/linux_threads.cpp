@@ -25,6 +25,7 @@ struct linux_thread {
     u32 tid;
     futex_wait wait;
     u64 pending_signals;
+    signal_stack alternate;
     u32 signal_depth;
     active_signal signals[signal_depth_limit];
 };
@@ -40,7 +41,7 @@ static bool signal_interrupts_available;
 static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
-constexpr u64 signal_restorer = 0x04000000, signal_restart = 0x10000000,
+constexpr u64 signal_restorer = 0x04000000, signal_onstack = 0x08000000, signal_restart = 0x10000000,
               signal_nodefer = 0x40000000, signal_resethand = 0x80000000;
 constexpr u64 linux_futex = 202;
 constexpr i64 interrupted = -4;
@@ -207,6 +208,23 @@ bool signal_state(ed::operation operation, u64 binding, const ed::event& event, 
     request.length = sizeof(state);
     return ed::invoke(request) == 0;
 }
+thread_result signal_altstack(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    if (!signal_frames_available) return reply(-38);
+    const auto input = event.arguments[0], output = event.arguments[1];
+    if (!input && !output) return reply(0);
+    signal_stack requested{};
+    if (input && copy(input, &requested, sizeof(requested), false) != sizeof(requested)) return reply(-14);
+    ed::frame_state state{};
+    if (!signal_state(ed::operation::context_snapshot, binding, event, state)) return fatal();
+    auto old = thread.alternate.query(state.stack);
+    if (input) {
+        const i64 error = thread.alternate.configure(requested, state.stack);
+        if (error) return reply(error);
+    }
+    // Linux installs the new registration before copying the old one out.
+    if (output && copy(output, &old, sizeof(old), true) != sizeof(old)) return reply(-14);
+    return reply(0);
+}
 struct pending_signal {
     u64* queue;
     u32 number;
@@ -266,15 +284,19 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
         }
     }
     signal_frame_location location{};
+    const signal_delivery delivery{action.handler, action.restorer, thread.signal_mask, pending.number,
+                                   pending.code, (action.flags & signal_onstack) != 0};
+    const auto& bounds = thread.signal_depth ? thread.signals[thread.signal_depth - 1].location.bounds
+                                            : disabled_stack;
     if (!signal_has_frame(action) ||
-        !write_signal_frame(copy, state, action.handler, action.restorer, pending.number,
-                            pending.code, thread.signal_mask, location) ||
+        !write_signal_frame(copy, state, delivery, thread.alternate, bounds, location) ||
         !signal_state(ed::operation::context_restore, binding, event, state))
         return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
 
     *pending.queue &= ~signal_bit(pending.number);
     if (pending.queue == &process_pending_signals) process_signal_targets[pending.number - 1] = 0;
     thread.signals[thread.signal_depth++] = {location, pending.number};
+    if (thread.alternate.flags & stack_autodisarm) thread.alternate = disabled_stack;
     thread.signal_mask |= action.mask;
     if (!(action.flags & signal_nodefer)) thread.signal_mask |= signal_bit(pending.number);
     thread.signal_mask &= ~unblockable_signals;
@@ -291,7 +313,8 @@ thread_result signal_return(u64 binding, const ed::event& event, linux_thread& t
     ed::frame_state state{};
     u64 mask = 0;
     if (!thread.signal_depth || !signal_state(ed::operation::context_snapshot, binding, event, state) ||
-        !read_signal_frame(copy, state, thread.signals[thread.signal_depth - 1].location, mask))
+        !read_signal_frame(copy, state, thread.signals[thread.signal_depth - 1].location, mask,
+                           thread.alternate))
         return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
 
     const u32 number = thread.signals[--thread.signal_depth].number;
@@ -364,6 +387,7 @@ thread_result clone_context(u64 binding, const ed::event& event, linux_thread& p
     child->thread_pointer = tls;
     child->clear_tid = (flags & clone_child_cleartid) ? args[3] : 0;
     child->signal_mask = parent.signal_mask;
+    child->alternate = disabled_stack;
     child->tid = next_tid;
     return reply(next_tid++);
 }
@@ -565,6 +589,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         current_binding = binding;
         threads[0].native_tid = event.target_tid;
         threads[0].tid = 1;
+        threads[0].alternate = disabled_stack;
     }
     if (binding != current_binding || !event.target_tid || !copy) return fatal();
     auto* thread = find_thread(event.target_tid);
@@ -579,6 +604,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     case 60: return finish_context(binding, event, *thread, copy);
     case 62: case 200: case 234: return signal_send(binding, event, *thread);
     case 15: return signal_return(binding, event, *thread, copy);
+    case 131: return signal_altstack(binding, event, *thread, copy);
     case 127: {
         if (!signal_frames_available) return reply(-38);
         if (args[1] != sizeof(u64)) return reply(-22);

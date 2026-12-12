@@ -153,6 +153,12 @@ def exercise(system, state, wallet, controls, refs, output, report, *, revoke=Fa
                 wait_frame(screen, result, name, refs[name], refs[previous][0] if previous else None,
                            output, report["frames"])
 
+            def press(key):
+                for down in (True, False):
+                    screen.qmp("input-send-event", {"events": [
+                        {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": key}}}]})
+                time.sleep(.1)
+
             observe("ready")
             screen.press_ctrl("l")
             observe("apps_initial", "ready")
@@ -162,13 +168,16 @@ def exercise(system, state, wallet, controls, refs, output, report, *, revoke=Fa
             observe("home_with_demo", "showcase")
             click(screen, controls["notes"])
             observe("notes", "home_with_demo")
+            # Match xsh without a click that would mask missing launch focus.
+            press("right")
             if not revoke:
-                screen.qmp("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+                press("esc")
                 time.sleep(.5)
                 click(screen, controls["apps"])
                 observe("survivor", "together")
                 click(screen, controls["reopen_notes"])
                 observe("second_notes", "survivor")
+                press("right")
             click(screen, controls["apps"])
             observe("together", "survivor")
             if revoke:

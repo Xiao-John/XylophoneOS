@@ -139,9 +139,19 @@ def running_frame(guest, stage, names, start, folder, report):
     rect = list(map(int, found.groups()))
     x, y, width, height = rect
     assert width and height and x+width <= 800 and y+height <= 600
-    guest.expect(b"stride=3200 ", start=start, timeout=90)
+    # Re-selecting Apps can expose an already painted list. Verify its pixels
+    # directly instead of expecting a new backing-store flush for the same text.
     if not stage:
-        return
+        previous = report["frames"]["survivor"]["running_label"]
+        assert rect == previous["rect"] and text == previous["text"]
+        path = folder / f"survivor_{len(report['cycles'])+1:02d}.ppm"
+        deadline = time.monotonic() + 30
+        while True:
+            pump(guest, 0.5)
+            guest.qmp("screendump", {"filename": str(path)})
+            if label_sha(scanout(path), rect) == previous["rgb_sha256"]:
+                return
+            assert time.monotonic() < deadline, "Stale running list after Notes exit"
     frame = snapshot(guest, stage, folder, report)
     pixels = scanout(folder / (stage + ".ppm"))
     frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": label_sha(pixels, rect)}

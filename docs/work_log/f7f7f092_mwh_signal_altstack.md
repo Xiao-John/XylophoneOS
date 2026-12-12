@@ -73,3 +73,27 @@ loader、libc 复现 50。拆开编辑路径后看到在普通备用栈内返回
 [串口](../reports/mwh_signal_altstack/local_590f0d9e_failed.serial.txt)逐字节保留。
 `launcher.cpp` 将共享诊断函数的前缀、整数和换行合成单次受限写入，
 原有退出码、标记和资源检查继续生效。
+
+## 重新验收
+
+最终执行源 `162946c11a47253716fa003ca4145bc72384e262`，系统和 SDK build
+`29d7b23ebcba72b9`，本地工具版本与首次执行相同。
+
+```sh
+python3 tests/mwh_linux_threads_host.py --sanitize
+python3 tests/mwh_context_frames_host.py --sanitize
+python3 scripts/build.py --output-dir build/mwh_altstack_v3_system
+for cpus in 1 4; do
+    python3 tests/mwh_dynamic_guest.py --system build/mwh_altstack_v3_system \
+        --output "build/mwh_altstack_v3_dynamic_$cpus" --cpus "$cpus" --signals --async-signals \
+        --inputs build/mwh_signal_snapshot_inputs --thread-inputs build/mwh_signal_snapshot_thread_inputs
+done
+python3 scripts/license_audit.py --build build/mwh_altstack_v3_system
+```
+
+本地 1/4 CPU 和固定 QEMU 11.1.3 [CI](https://github.com/Xiao-John/XylophoneOS/actions/runs/48942436034)
+动态各 15/15。CI 原生 39/39 和 32/32，Linux 同 ELF 重启和备用栈对照均通过。
+每套动态用例逐项恢复资源基线。再次核对本地 2768 项源码、两端报告中的
+20 项源码、CI 合并树及归档摘要。宿主 ASan/UBSan 通过，完整许可审计仍停在
+同一既有文件。下一组验证期限到达和信号竞争，以及 SA_RESTART 下的休眠语义。
+[验收报告及失败证据](../reports/mwh_signal_altstack/README.md)

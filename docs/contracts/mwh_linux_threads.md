@@ -22,7 +22,9 @@ sys_exit 对本线程执行普通 robust 清理、原子清零 clear_child_tid�
 shared-key 等待者，再 context_finish。主线程先退出仍允许同伴运行；exit_group
 沿既有 complete_exit 终止整个实例。用户地址错误不阻止线程退出。信号掩码逐线程
 继承并独立修改，SIGKILL/SIGSTOP 不可屏蔽；sigaction 保存/查询真实进程状态。
-信号发送、异步递送、signal frame 和取消继续后续模块，未实现调用真实拒绝。
+普通信号发送、异步捕获、等待中断、SA_RESTART、备用信号栈与 rt_sigreturn 见
+[Linux 信号帧](mwh_linux_signal_frames.md)。线程取消继续后续模块。
+无地址的休眠及其与异步信号的关系见[期限等待](mwh_context_deadlines.md)。
 
 ## 等待和退出
 

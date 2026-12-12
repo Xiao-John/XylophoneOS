@@ -46,6 +46,7 @@ static std::vector<u64> interrupted_tids;
 static std::vector<u64> completion_values;
 static std::vector<ed::wait_seed> parked_seeds;
 static std::vector<u64> delays;
+static bool reject_delay;
 static ed::frame_state captured, restored;
 static constexpr u64 stack_base = 0x41000000;
 static u8 user_stack[8192];
@@ -96,6 +97,7 @@ i64 invoke(const request& input, void*) {
         input.action == operation::context_finish || input.action == operation::thread_pointer) return 0;
     if (input.action == operation::context_delay) {
         assert(input.binding == 1 && input.token && !input.value && !input.address && !input.flags);
+        if (reject_delay) return static_cast<i64>(result::resources);
         if (input.timeout_ns <= static_cast<u64>(monotonic_time)) return static_cast<i64>(result::timeout);
         delays.push_back(input.timeout_ns);
         return 0;
@@ -157,6 +159,7 @@ static void reset() {
     completion_values.clear();
     parked_seeds.clear();
     delays.clear();
+    reject_delay = false;
     monotonic_time = 1000000000;
     captured = {};
     captured.rax = saved_rax;
@@ -485,7 +488,7 @@ static void sleep_deadlines() {
     assert(delays.empty());
     request = {3, 123};
     assert(call(101, 230, 0, 1, input, 1).action == thread_action::consumed);
-    assert(delays.back() == 2000000123 && !threads[1].sleep.remainder);
+    assert(delays.back() == 2000000123 && !threads[1].delay.remainder);
     // No deliverable signal remains after capture. Retrying the original
     // request must not reread the timespec or change the duration.
     ed::event event{};
@@ -499,7 +502,7 @@ static void sleep_deadlines() {
     ++event.token;
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
            thread_action::consumed);
-    assert(!threads[1].sleep.deadline && completion_values.size() == 1 && !completion_values.back());
+    assert(!threads[1].delay.deadline && completion_values.size() == 1 && !completion_values.back());
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
            thread_action::fatal);
     std::puts("MWH_THREAD_HOST sleep_validation_and_original_deadline PASS");
@@ -534,6 +537,66 @@ static void sleep_deadlines() {
     }
     std::puts("MWH_THREAD_HOST sleep_interruption_before_after_park_never_restarts PASS");
 }
+static void signal_suspension() {
+    using namespace xos::mwh;
+    reset();
+    configure_linux_signal_frames(true, true);
+    u64 original = signal_bit(10), temporary = signal_bit(12) | unblockable_signals;
+    const auto input = reinterpret_cast<u64>(&temporary);
+    expect_reply(call(101, 34), -38);
+    expect_reply(call(101, 130, input, 8), -38);
+    configure_linux_signal_frames(true, true, true);
+    auto& child = threads[1];
+    child.signal_mask = original;
+    expect_reply(call(101, 130, input, 16), -22);
+    expect_reply(call(101, 130, 1, 8), -14);
+    child.signal_depth = signal_depth_limit;
+    expect_reply(call(101, 130, input, 8), -11);
+    child.signal_depth = 0;
+    reject_delay = true;
+    expect_reply(call(101, 130, input, 8), -11);
+    assert(child.signal_mask == original && !child.delay.deadline && delays.empty());
+    reject_delay = false;
+
+    signal_action action{0x40008000, signal_restorer | signal_restart, 0x40009000, signal_bit(14)};
+    expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&action), 0, 8), 0);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    assert(child.pending_signals == original && interrupted_tids.empty());
+    captured.rax = 130;
+    ed::event event{};
+    event.binding = 1; event.token = 201; event.target_tid = 101;
+    expect_reply(call(101, 130, input, 8), -4);
+    assert(child.signal_mask == signal_bit(12) && delays.empty());
+    assert(linux_signal_on_reply(1, event, copy_target, -4).action == thread_action::consumed);
+    assert(child.signal_mask == (signal_bit(12) | signal_bit(10) | signal_bit(14)));
+    assert(!child.delay.deadline && !child.pending_signals);
+    captured = restored;
+    captured.stack += 8;
+    assert(call(101, 15).action == thread_action::consumed);
+    assert(child.signal_mask == original && !child.signal_depth);
+    assert(static_cast<i64>(restored.rax) == -4 && restored.instruction == 0x40001002);
+    std::puts("MWH_THREAD_HOST suspend_pending_before_park_and_restored_mask PASS");
+
+    assert(call(101, 130, input, 8).action == thread_action::consumed);
+    assert(child.signal_mask == signal_bit(12) && child.delay.saved_mask == original);
+    assert(delays.size() == 1 && delays[0] == ed::deadline_infinite);
+    temporary = 0; // Input was copied before parking.
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
+    signal_action ignore{1, 0, 0, 0};
+    expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&ignore), 0, 8), 0);
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::consumed);
+    assert(child.signal_mask == signal_bit(12) && child.delay.saved_mask == original);
+    assert(delays.size() == 2 && delays.back() == ed::deadline_infinite && completion_values.empty());
+    reject_delay = true;
+    ++event.token;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::consumed);
+    assert(child.signal_mask == original && !child.delay.deadline);
+    assert(completion_values.size() == 1 && static_cast<i64>(completion_values.back()) == -11);
+    std::puts("MWH_THREAD_HOST suspend_discard_rearm_and_failed_park_rollback PASS");
+}
 int main() {
     namespaces();
     robust_pending();
@@ -545,6 +608,7 @@ int main() {
     signal_stack_policy();
     signal_stack_frames();
     sleep_deadlines();
+    signal_suspension();
 }
 '''
 

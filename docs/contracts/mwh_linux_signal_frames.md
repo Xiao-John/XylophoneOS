@@ -26,6 +26,24 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
   nanosleep 与 clock_nanosleep。两者即使设置 SA_RESTART 也在处理函数后返回
   EINTR。相对休眠在进入信号帧前按需写回剩余时间，写入失败返回 EFAULT。
 
+## 等待信号
+
+F13-C7 使用 [无限期限](mwh_context_deadlines.md) 实现 Linux x86-64 pause (34)
+与 rt_sigsuspend (130)。旧内核缺少该能力时返回 ENOSYS。若已用尽每线程八层帧，
+新的信号等待返回 EAGAIN，避免在无可用返回帧的处理函数中进入无限等待。
+
+- pause 保持当前掩码。rt_sigsuspend 要求八字节 Linux 内核掩码，先完整复制，
+  再清除 SIGKILL、SIGSTOP 位。单一 broker 在更换掩码、检查挂起项和提交等待
+  之间串行处理本实例的信号。已有可递送项直接进入信号路径，提交失败恢复旧掩码。
+- 等待期间使用临时掩码判定线程及进程定向信号的可递送性。屏蔽的信号保留挂起，
+  忽略的信号不能完成等待。中断被领取后若动作转为忽略，沿用复制的临时掩码重新
+  登记。若重新登记失败，恢复原掩码并复查可递送项。
+- 处理函数运行掩码是等待掩码、动作掩码及通常的自屏蔽位之并集。
+  ucontext 保存等待前的掩码。rt_sigreturn 按用户最终编辑的掩码恢复。
+  两个调用在捕获信号后均返回 EINTR，SA_RESTART 不使其自动重试。
+  参考 [Linux 信号等待](https://github.com/torvalds/linux/blob/v6.8/kernel/signal.c#L4358-L4398)
+  与 [sigsuspend 接口](https://man7.org/linux/man-pages/man2/sigsuspend.2.html)。
+
 ## SA_RESTART 与 futex
 
 F13-C4 在实际选中的信号动作带有 SA_RESTART 且等待未指定超时时，对

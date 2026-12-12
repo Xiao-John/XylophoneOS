@@ -15,6 +15,7 @@ on:
       - "tests/fixtures/mwh/**"
       - "tests/mwh_execution_domain_guest.py"
       - "tests/mwh_dynamic_guest.py"
+      - "tests/mwh_dynamic_output_test.py"
       - "tests/mwh_linux_threads_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
@@ -40,6 +41,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
+      - name: Replay the four-CPU short write and reject damaged markers
+        run: python3 tests/mwh_dynamic_output_test.py docs/reports/mwh_signal_output_replay/ci_failed.serial.txt
       - name: Install archive prerequisite
         run: |
           sudo apt-get update

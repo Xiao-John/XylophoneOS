@@ -18,7 +18,8 @@
 | 27 query_deadlines | RSI 指向 16 字节对齐的 information_deadlines | 输出 v6、160 字节、features=127。前 144 字节为 information_interrupts 布局。offset144 为 u64 infinite，offset152 为 u32 deadline_event=3，offset156 保留 u32 为零 |
 | 28 context_delay | binding、已交付的 token、timeout_ns 为绝对单调纳秒期限，value 为到期 RAX，RSI=0 | 消费 token，原线程进入无地址期限等待 |
 
-期限 `~u64{0}` 表示无限，等待显式中断或生命周期终止。到期时内核将 value
+期限 `~u64{0}` 表示无限，等待显式中断或生命周期终止，用户态用于
+[pause 和 rt_sigsuspend](mwh_linux_signal_frames.md)。到期时内核将 value
 直接交付目标线程。入队时已到期返回 timeout，保留 token 供 broker 完成。
 旧查询与结构大小保持原值。op26 的 interrupt_event v2 增加
 `kind=3` deadline_wait，仅有成功提交 op28 的 broker 会收到该类捕获。

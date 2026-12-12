@@ -42,7 +42,11 @@ using namespace xos;
 namespace ed = xos::execution_domain;
 struct native_wait { u64 tid, address; bool active; };
 static std::vector<native_wait> waits;
+static std::vector<u64> interrupted_tids;
+static std::vector<u64> completion_values;
 static u64 current_tid, next_native_tid = 101;
+static u64 stale_interrupt_tid, exhausted_interrupt_tid;
+static constexpr u64 saved_rax = 0xfedcba9876543210ull;
 static int wakes;
 namespace xos::sdk {
 i64 syscall(u64 number) { return number == sys_clock_realtime ? 2000000000 : 1000000000; }
@@ -60,9 +64,25 @@ i64 invoke(const request& input, void*) {
         return before;
     }
     if (input.action == operation::context_prepare) return next_native_tid++;
+    if (input.action == operation::context_interrupt) {
+        assert(input.binding == 1 && !input.token && input.value);
+        interrupted_tids.push_back(input.value);
+        if (input.value == stale_interrupt_tid) return static_cast<i64>(result::stale);
+        if (input.value == exhausted_interrupt_tid) return static_cast<i64>(result::resources);
+        return 0;
+    }
+    if (input.action == operation::context_snapshot) {
+        assert(input.binding == 1 && input.token && input.length == sizeof(frame_state));
+        auto& state = *reinterpret_cast<frame_state*>(input.buffer);
+        state.rax = saved_rax;
+        return 0;
+    }
+    if (input.action == operation::complete) {
+        completion_values.push_back(input.value);
+        return 0;
+    }
     if (input.action == operation::context_start || input.action == operation::context_abort ||
-        input.action == operation::context_finish || input.action == operation::complete ||
-        input.action == operation::thread_pointer) return 0;
+        input.action == operation::context_finish || input.action == operation::thread_pointer) return 0;
     if (input.action == operation::context_park) {
         const auto& seed = *reinterpret_cast<const wait_seed*>(input.buffer);
         if (seed.address < 4096 || (seed.address & 3)) return static_cast<i64>(result::address);
@@ -105,10 +125,14 @@ static void reset() {
     using namespace xos::mwh;
     for (auto& thread : threads) thread = {};
     for (auto& action : signal_actions) action = {};
+    for (auto& target : process_signal_targets) target = 0;
     process_pending_signals = 0;
     configure_linux_signal_frames(false);
     current_binding = 0; next_tid = 2; next_native_tid = 101;
     waits.clear(); wakes = 0;
+    interrupted_tids.clear();
+    completion_values.clear();
+    stale_interrupt_tid = exhausted_interrupt_tid = 0;
     expect_reply(call(100, 186), 1);
     // The simulated backend owns stack/TLS validation; this test targets the
     // production consumer's publication, namespaces and robust exit policy.
@@ -197,7 +221,78 @@ static void signal_pending_before_park() {
     assert(target.pending_signals == (signal_bit(2) | signal_bit(9)));
     std::puts("MWH_THREAD_HOST signal_pending_isolated_futex_interrupted_before_park PASS");
 }
-int main() { namespaces(); robust_pending(); robust_owned(); signal_pending_before_park(); }
+static void asynchronous_signal_routing() {
+    using namespace xos::mwh;
+    reset();
+    const auto user = signal_bit(10);
+    const auto ignored = signal_bit(17);
+    configure_linux_signal_frames(true);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    assert(interrupted_tids.empty() && threads[1].pending_signals == user);
+    threads[1].pending_signals = 0;
+
+    configure_linux_signal_frames(true, true);
+    threads[1].signal_mask = user;
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    expect_reply(call(100, 234, 1, 2, 17), 0);
+    assert(interrupted_tids.empty() && threads[1].pending_signals == user);
+    assert(!(threads[1].pending_signals & ignored));
+
+    threads[1].signal_mask = threads[1].pending_signals = 0;
+    stale_interrupt_tid = 101;
+    expect_reply(call(100, 200, 2, 10), -3);
+    assert(!threads[1].pending_signals);
+    stale_interrupt_tid = 0;
+    exhausted_interrupt_tid = 101;
+    expect_reply(call(100, 200, 2, 10), -11);
+    assert(!threads[1].pending_signals);
+    exhausted_interrupt_tid = 0;
+    expect_reply(call(100, 200, 2, 10), 0);
+    assert(interrupted_tids.back() == 101 && threads[1].pending_signals == user);
+    threads[1].pending_signals = 0;
+
+    expect_reply(call(100, 56, required_clone_flags, 0x1000), 3);
+    threads[0].signal_mask = user;
+    stale_interrupt_tid = 101;
+    expect_reply(call(100, 62, 1, 10), 0);
+    assert(interrupted_tids.back() == 102 && process_signal_targets[9] == 102);
+    threads[0].signal_mask = 0;
+    assert(!next_signal(threads[0], 0).number && next_signal(threads[2], 0).number == 10);
+    u64 mask = user;
+    expect_reply(call(102, 14, 0, reinterpret_cast<u64>(&mask), 0, 8), 0);
+    assert(interrupted_tids.back() == 100 && process_signal_targets[9] == 100);
+    assert(next_signal(threads[0], 0).number == 10);
+    assert(call(100, 60, 0).action == thread_action::consumed);
+    assert(!process_signal_targets[9] && process_pending_signals == user);
+    std::puts("MWH_THREAD_HOST async_targeted_and_shared_signal_routing PASS");
+}
+static void asynchronous_signal_passthrough() {
+    using namespace xos::mwh;
+    reset();
+    configure_linux_signal_frames(true, true);
+    ed::event event{};
+    event.binding = 1;
+    event.target_tid = 101;
+    event.token = 111;
+    threads[1].waiting = true;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::running, copy_target).action ==
+        thread_action::consumed);
+    assert(!threads[1].waiting && completion_values.back() == saved_rax);
+    event.token = 112;
+    threads[1].waiting = true;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::word_wait, copy_target).action ==
+        thread_action::consumed);
+    assert(!threads[1].waiting && completion_values.back() == static_cast<u64>(-4));
+    std::puts("MWH_THREAD_HOST async_running_rax_and_claimed_wait_eintr PASS");
+}
+int main() {
+    namespaces();
+    robust_pending();
+    robust_owned();
+    signal_pending_before_park();
+    asynchronous_signal_routing();
+    asynchronous_signal_passthrough();
+}
 '''
 
 

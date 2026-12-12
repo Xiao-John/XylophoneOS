@@ -48,6 +48,15 @@ static int word_broker(u64 binding,const char* mode) {
     const bool broker_exit=!strcmp(mode,"word_broker_exit");
     const bool controller_exit=!strcmp(mode,"word_controller_exit");
     const bool multiple=!strcmp(mode,"word_multi");
+    const bool interrupt_first=!strcmp(mode,"word_interrupt_first");
+    const bool wake_first=!strcmp(mode,"word_wake_first");
+    const bool async=interrupt_first || wake_first;
+    bool observed_interrupt=false;
+    bool observed_running=false;
+    if(async) {
+        ed::information_interrupts information{};
+        check(ed::available_interrupts(information),"word asynchronous ABI");
+    }
     const u64 deadline=now()+50000000000ull;
     ed::event parent{},child{},second_child{};
     u64 parked_at=0;
@@ -65,14 +74,15 @@ static int word_broker(u64 binding,const char* mode) {
         return result;
     };
     auto park=[&](u64 token,u64 address,u64 until,i64 timeout_value) {
-        ed::wait_seed seed{1,sizeof(seed),0,address,until,7,0,0,timeout_value,-14};
+        ed::wait_seed seed{1,sizeof(seed),0,address,until,7,0,wake_first?37:0,timeout_value,-14};
         auto request=ed::make_request(ed::operation::context_park,binding,token);
         request.buffer=reinterpret_cast<u64>(&seed);request.length=sizeof(seed);return ed::invoke(request);
     };
     for(;;) {
-        ed::event event{};
-        auto request=ed::make_request(ed::operation::receive,binding);
-        i64 result=ed::invoke(request,&event);
+        ed::interrupt_event extended{};
+        auto& event=extended.base;
+        auto request=ed::make_request(async?ed::operation::receive_interrupts:ed::operation::receive,binding);
+        i64 result=ed::invoke(request,async?static_cast<void*>(&extended):static_cast<void*>(&event));
         if(result==static_cast<i64>(ed::result::again)) {
             auto wait=ed::make_request(ed::operation::wait_activity,binding);
             wait.timeout_ns=deadline;
@@ -83,6 +93,31 @@ static int word_broker(u64 binding,const char* mode) {
         if(result==static_cast<i64>(ed::result::stale))break;
         check(result==0,"word receive");
         auto complete=ed::make_request(ed::operation::complete,binding,event.token);
+        if(async) check(event.version==2 && event.size==sizeof(extended) && !extended.reserved &&
+                       !extended.reserved_tail,"word typed event");
+        if(extended.kind!=ed::event_kind::syscall) {
+            const bool first_wait_interrupt=interrupt_first && !observed_interrupt;
+            check(async && !observed_running && event.target_tid==parent.target_tid && !event.number,
+                  "word interrupt identity");
+            for(const auto argument:event.arguments) check(!argument,"word interrupt has no syscall arguments");
+            check(extended.kind==(first_wait_interrupt?ed::event_kind::word_wait:ed::event_kind::running),
+                  "word capture kind reflects winner");
+            ed::frame_state snapshot{};
+            auto get=ed::make_request(ed::operation::context_snapshot,binding,event.token);
+            get.buffer=reinterpret_cast<u64>(&snapshot);get.length=sizeof(snapshot);
+            check(ed::invoke(get)==0,"word interrupt snapshot");
+            if(wake_first) check(snapshot.rax==37,"word wake result preserved");
+            complete.value=first_wait_interrupt?static_cast<u64>(-4):snapshot.rax;
+            check(ed::invoke(complete)==0,"word interrupt complete");
+            if(first_wait_interrupt) {
+                auto again=ed::make_request(ed::operation::context_interrupt,binding);
+                again.value=event.target_tid;
+                check(ed::invoke(again)==0,"word retarget immediately after broker completion");
+            } else observed_running=true;
+            check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"word interrupt token once");
+            observed_interrupt=true;
+            continue;
+        }
         if(event.number==56) {
             parent=event;
             alignas(16) const u64 initial[2]={7 | (u64{7}<<32),0};
@@ -144,6 +179,21 @@ static int word_broker(u64 binding,const char* mode) {
             parked_at=now();
             check(park(event.token,0x50030000,timeout?parked_at+50000000ull:ed::deadline_infinite,-110)==0,"parent park");
             check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"park consumes token");
+            if(async) {
+                auto interrupt=ed::make_request(ed::operation::context_interrupt,binding);
+                interrupt.value=~u64{0};
+                check(ed::invoke(interrupt)==static_cast<i64>(ed::result::stale),"word unknown interrupt TID");
+                if(wake_first) check(wake(child.token,1)==1,"word wake claims before interrupt");
+                interrupt.value=event.target_tid;
+                check(ed::invoke(interrupt)==0,"word interrupt requested");
+                if(interrupt_first) {
+                    check(ed::invoke(interrupt)==0,"word duplicate request coalesces");
+                    check(wake(child.token,1)==0,"word interrupted wait cannot wake");
+                    ed::event old{};
+                    check(ed::invoke(ed::make_request(ed::operation::receive,binding),&old)==
+                          static_cast<i64>(ed::result::again),"old receive excludes interrupt");
+                }
+            }
             if(broker_exit)return 0;
             if(controller_exit) {
                 const u64 ack=2;check(sdk::write(1,&ack,8)==8,"word controller ack");
@@ -172,7 +222,8 @@ static int word_broker(u64 binding,const char* mode) {
                 check(ed::invoke(map)==0,"same address reused");
             }
             check(wake(event.token,0)==0,"zero wake bound");
-            const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):timeout || unmap || protect?0:1;
+            const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):
+                timeout || unmap || protect || async?0:1;
             check(wake(event.token,1)==expected_wake,"word wake count");
             if(!multiple)for(u32 i=0;i<64;++i) {
                 check_value(wake(event.token,0),0,"wake while peer executes");sdk::syscall(3);
@@ -181,8 +232,9 @@ static int word_broker(u64 binding,const char* mode) {
             check(ed::invoke(complete)==0,"word waker resume");continue;
         }
         if(event.number==203) {
-            const i64 expected=timeout?-110:unmap || protect?-14:0;
+            const i64 expected=interrupt_first?-4:wake_first?37:timeout?-110:unmap || protect?-14:0;
             check(static_cast<i64>(event.arguments[0])==expected,"word opaque resume result");
+            if(wake_first) observed_interrupt=true; // The normal syscall can beat capture.
             if(multiple) {
                 check(wake(event.token,1)==1,"bounded wake leaves second waiter");
                 check(wake(event.token,1)==0,"second waiter wakes once");
@@ -193,7 +245,9 @@ static int word_broker(u64 binding,const char* mode) {
         auto finish=ed::make_request(ed::operation::context_finish,binding,event.token);
         check(ed::invoke(finish)==0,"word context finish");++exits;
     }
-    check(exits==(multiple?3u:2u),"word independent exits");return 0;
+    check(exits==(multiple?3u:2u),"word independent exits");
+    if(async) check(observed_interrupt,"word interrupt finished");
+    return 0;
 }
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
@@ -576,6 +630,11 @@ static i64 bind_target(u64 target,void* context) {
         const ed::operation frame_operations[]={ed::operation::context_snapshot,ed::operation::context_restore};
         for(auto operation:frame_operations)
             check(ed::invoke(ed::make_request(operation,bound,1))==static_cast<i64>(ed::result::denied),"frame foreign controller");
+        if(!strcmp(s.mode,"word_interrupt_first") || !strcmp(s.mode,"word_wake_first")) {
+            auto interrupt=ed::make_request(ed::operation::context_interrupt,bound);
+            interrupt.value=1;
+            check(ed::invoke(interrupt)==static_cast<i64>(ed::result::denied),"interrupt foreign controller");
+        }
     }
     check(sdk::syscall(sys_process_authority,target,1)==process_error_state,"bound authority frozen");
     pipe_send(s.send,bound); check(pipe_read(s.ack)==1,"confirmed ack"); return 0;

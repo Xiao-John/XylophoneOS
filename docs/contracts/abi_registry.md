@@ -702,4 +702,11 @@ context_restore。状态implemented，限定资格见#637及
 [运行回执](../reports/mwh_context_frames/README.md)；独立op21输出v4/128字节information_frames，
 feature bit4；op22/23使用v1/768字节、16字节对齐的显式x86-64用户现场，
 包含身份、通用寄存器/FS与规范化FXSAVE64。旧query/op11/op16严格布局和features
-保持。主体、验证、单次恢复与回滚见[契约](mwh_context_frames.md)。op24以上未分配。
+保持。主体、验证、单次恢复与回滚见[契约](mwh_context_frames.md)。
+
+## F13-C3 受控上下文异步捕获认领
+
+sys128 operations **24–26** 认领为 query_interrupts、context_interrupt、
+receive_interrupts。查询使用独立 v5/144 字节回执，新增 feature bit5。
+接收使用独立 v2/144 字节事件，区分 syscall、运行现场和被中断的字等待。
+已有查询、事件及请求保留原格式。见[异步捕获契约](mwh_context_interrupts.md)。op27以上未分配。

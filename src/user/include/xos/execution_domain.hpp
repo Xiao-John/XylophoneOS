@@ -64,4 +64,27 @@ inline bool available_frames(information_frames& output) {
     output = candidate; return true;
 }
 
+inline bool available_interrupts(information_interrupts& output) {
+    information_interrupts candidate{};
+    const auto& frames = candidate.base;
+    const auto& waits = frames.base;
+    const auto& contexts = waits.base;
+    const auto& base = contexts.base;
+    constexpr u32 features = 1 | feature_controlled_memory | feature_contexts |
+                             feature_waits | feature_frames | feature_interrupts;
+    if (invoke(make_request(operation::query_interrupts), &candidate) ||
+        base.version != 5 || base.size != sizeof(candidate) ||
+        base.profile != profile_x86_64 || base.features != features ||
+        base.reserved || base.reserved_tail || contexts.reserved[0] || contexts.reserved[1] ||
+        waits.reserved || frames.reserved || candidate.reserved ||
+        !contexts.contexts_system || contexts.contexts_per_target != context_limit ||
+        contexts.requests_per_context != 1 || contexts.context_seed_bytes != sizeof(context_seed) ||
+        waits.wait_seed_bytes != sizeof(wait_seed) || waits.waits_per_context != 1 ||
+        frames.frame_state_bytes != sizeof(frame_state) || frames.fxsave_bytes != 512 ||
+        frames.mxcsr_mask != frame_mxcsr_mask || candidate.event_bytes != sizeof(interrupt_event) ||
+        candidate.interrupts_per_context != 1) return false;
+    output = candidate;
+    return true;
+}
+
 }

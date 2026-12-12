@@ -29,15 +29,21 @@ struct execution_request {
     u64 binding = 0, token = 0, deadline_ns = 0, copied = 0;
     u64 prepared_from = 0;
     bool trapped = false, delivered = false, borrowed_memory = false;
-    bool capture(u64 next_token, u64 now, u64 timeout) {
+    bool interrupt_requested = false;
+    execution_domain::event_kind kind = execution_domain::event_kind::syscall;
+    bool capture(u64 next_token, u64 now, u64 timeout,
+                 execution_domain::event_kind capture_kind = execution_domain::event_kind::syscall) {
         if (!binding || trapped || !next_token || now > ~u64{0} - timeout) return false;
         token = next_token; deadline_ns = now + timeout; copied = 0;
         trapped = true; delivered = false;
+        kind = capture_kind;
+        interrupt_requested = false;
         return true;
     }
     void resume() {
         token = deadline_ns = copied = 0;
         trapped = delivered = false;
+        kind = execution_domain::event_kind::syscall;
     }
 };
 struct execution_bindings {

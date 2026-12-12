@@ -112,10 +112,10 @@ jobs:
             python3 tests/mwh_execution_domain_guest.py \
               --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
-              --thread-inputs /work/build/mwh_thread_inputs --signals --linux-control \
+              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --linux-control \
               --output /work/build/mwh-dynamic-1cpu --cpus 1
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
-              --thread-inputs /work/build/mwh_thread_inputs --signals \
+              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals \
               --output /work/build/mwh-dynamic-4cpu --cpus 4
           '
       - name: Preserve guest qualification reports
@@ -133,5 +133,6 @@ jobs:
             ${{ github.workspace }}/build/mwh-dynamic-*/signal_fixture/receipt.json
             ${{ github.workspace }}/build/mwh-dynamic-*/linux_control.txt
             ${{ github.workspace }}/build/mwh-dynamic-*/signal_control.txt
+            ${{ github.workspace }}/build/mwh-dynamic-*/async_signal_control.txt
           if-no-files-found: warn
           retention-days: 14

@@ -51,6 +51,8 @@ altstack_markers = (b'MWH_ALTSTACK_ISOLATION_PASS', b'MWH_ALTSTACK_NESTED_PASS',
 sleep_trials = ('NANOSLEEP', 'REALTIME', 'ABSOLUTE', 'BAD_OUTPUT')
 sleep_markers = ((b'MWH_SLEEP_TIMERS_PASS',) + tuple(f'MWH_SLEEP_{trial}_PASS'.encode() for trial in sleep_trials)
                  + (b'MWH_SLEEP_PROBE_PASS',))
+suspend_trials = ('PENDING', 'TEMPORARY', 'PAUSE')
+suspend_markers = tuple(f'MWH_SUSPEND_{trial}_PASS'.encode() for trial in suspend_trials) + (b'MWH_SUSPEND_PROBE_PASS',)
 
 
 def target_text(reply):
@@ -58,7 +60,8 @@ def target_text(reply):
     # Reassemble its text for marker matching; keep the raw stream for evidence.
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
-                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP) -?\d+|'
+                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
+                  rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -199,6 +202,30 @@ def sleep_evidence(reply):
     return {**evidence, 'main_parks': main_parks, 'trials': trials}
 
 
+def suspend_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in suspend_markers), application[-2500:]
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == evidence['returned'] == [10, 10, 12, 12], evidence
+    assert b'MWH_SIGNAL_RESTART ' not in reply and b'MWH_SIGNAL_ASYNC_RUNNING ' not in reply
+    assert len(re.findall(rb'MWH_SYSCALL 130\r?\n', reply)) == 4
+    assert len(re.findall(rb'MWH_SYSCALL 34\r?\n', reply)) == 1
+    events = [(label, int(tid)) for label, tid in
+              re.findall(rb'MWH_(SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) (\d+)\r?\n', reply)]
+    expected = []
+    trials = {}
+    for name in suspend_trials:
+        matches = re.findall(f'MWH_SUSPEND_{name}_PASS '.encode() + rb'(\d+) (\d+) (\d+) (\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches)
+        tid, error, first, deferred = map(int, matches[0])
+        assert tid > 1 and error == 4 and first == 1 and deferred == int(name == 'TEMPORARY'), (name, matches)
+        if name != 'PENDING':
+            expected.extend([(b'SUSPEND_PARKED', tid), (b'SIGNAL_ASYNC_SUSPEND', tid)])
+        trials[name] = {'tid': tid, 'errno': error, 'first': first, 'deferred': deferred}
+    assert events == expected and len({t['tid'] for t in trials.values()}) == len(trials), events
+    return {**evidence, 'trials': trials, 'suspended_tids': [tid for label, tid in events if label == b'SUSPEND_PARKED']}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -236,6 +263,7 @@ def main():
     if args.async_signals:
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
+        probes['suspend'] = (suspend_markers, suspend_evidence)
     if args.signals:
         probes['altstack'] = (altstack_markers, altstack_evidence)
     probe_elfs = {name: out / f'{name}_fixture/{name}_probe.elf' for name in probes}
@@ -280,7 +308,7 @@ def main():
                 report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption', 'realtime_signals']
                 report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
                 if args.async_signals:
-                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_and_interruptible_sleep'
+                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_sleep_and_sigsuspend'
                     report['not_run'].remove('asynchronous_signal_capture')
                     report['not_run'].remove('parked_signal_interruption')
                     report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}

@@ -2468,15 +2468,14 @@ bool space_range_ok(u64 space, u64 address, u64 length, bool write) {
 }
 
 bool valid_user_return(const process_record* task, const interrupt_frame& frame) {
-    if (task == nullptr || frame.cs != user_code_selector || frame.ss != user_data_selector ||
-        (frame.rflags & ~user_return_rflags_mask) != 0 ||
-        (frame.rflags & user_return_rflags_required) != user_return_rflags_required) return false;
-    u64 physical = 0;
-    page_permissions permissions{};
-    return space_range_ok(task->cr3, frame.rip, 1, false) &&
-        query_page_in(task->cr3, frame.rip & ~(page_size - 1), &physical, &permissions) == memory_result::none &&
-        permissions.executable && !permissions.writable && frame.rsp >= process_user_begin + 8 &&
-        space_range_ok(task->cr3, frame.rsp - 8, 8, true);
+    // IRETQ requires canonical addresses. Native code and stacks also live in
+    // the anonymous and extended thread arenas above the low image window.
+    // Let the next user access fault normally (COW, lazy pages, pager or NX).
+    constexpr u64 lower_half_end = u64{1} << 47;
+    return task != nullptr && frame.cs == user_code_selector && frame.ss == user_data_selector &&
+        frame.rip < lower_half_end && frame.rsp < lower_half_end &&
+        (frame.rflags & ~user_return_rflags_mask) == 0 &&
+        (frame.rflags & user_return_rflags_required) == user_return_rflags_required;
 }
 
 bool valid_process_entry(const process_record* task, const process_entry& entry) {
@@ -7759,11 +7758,6 @@ void* process_syscall(interrupt_frame* frame) {
 
 void* validate_user_return(interrupt_frame* frame) {
     if (valid_user_return(active_process(), *frame)) return frame;
-    reject_user_return();
-    return schedule(frame);
-}
-
-void* recover_user_return_fault(interrupt_frame* frame) {
     reject_user_return();
     return schedule(frame);
 }

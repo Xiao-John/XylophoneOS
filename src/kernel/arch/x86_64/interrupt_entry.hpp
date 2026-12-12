@@ -9,7 +9,6 @@ void cpu_interrupt_enter(interrupt_frame* frame);
 void cpu_interrupt_leave(interrupt_frame* frame);
 bool cpu_dispatch_allowed();
 void* validate_user_return(interrupt_frame* frame);
-void* recover_user_return_fault(interrupt_frame* frame);
 void* reschedule_entry(interrupt_frame* frame);
 void* input_entry(interrupt_frame* frame);
 void* timer_entry(interrupt_frame* frame);

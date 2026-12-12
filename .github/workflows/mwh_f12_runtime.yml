@@ -19,6 +19,8 @@ on:
       - "tests/mwh_linux_threads_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
+      - "tests/x86_64_user_return_test.cpp"
+      - "tests/x86_64_user_return_test.py"
       - "tests/mwh_linux_elf_test.cpp"
       - "src/user/mwh/**"
   workflow_dispatch:
@@ -87,6 +89,7 @@ jobs:
           python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
           python3 tests/mwh_linux_threads_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
+          python3 -B tests/x86_64_user_return_test.py
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           python3 scripts/prepare_mwh_thread_inputs.py --output build/mwh_thread_inputs
           sudo mkdir -p "$rootfs/work"

@@ -41,13 +41,39 @@ def desktop_button(guest, name, start, controls, label):
     click(guest, *controls[label])
 
 
-def snapshot(guest, stage, folder, report):
-    # The producer logs frame commit before the display service presents its copy.
-    pump(guest, 0.5)
-    path = folder / (stage + ".ppm")
-    guest.qmp("screendump", {"filename": str(path)})
+def editor_key(guest):
+    # The newly launched editor must own the first key without a pointer click.
+    event = len(guest.output)
+    press(guest, "right")
+    guest.expect(b"EDITOR_KEY key=16777236 ", start=event, timeout=30)
+
+
+def scanout(path):
     header, geometry, depth, pixels = path.read_bytes().split(b"\n", 3)
     assert (header, geometry, depth) == (b"P6", b"800 600", b"255") and len(pixels) == 800*600*3
+    return pixels
+
+
+def snapshot(guest, stage, folder, report):
+    # The producer logs frame commit before the display service presents its copy.
+    path = folder / (stage + ".ppm")
+    # Compare the page heading, clear of the toast, dock, cursor and running list.
+    # Raising the desktop may expose the previous page before Qt repaints it.
+    heading = slice(200 * 800 * 3, 265 * 800 * 3)
+    reference = None
+    if stage in ("home_with_demo", "survivor", "together"):
+        home = scanout(folder / "ready.ppm")[heading]
+        apps = scanout(folder / "apps_initial.ppm")[heading]
+        assert home != apps, "Home and Apps must have distinct page headings"
+        reference = home if stage == "home_with_demo" else apps
+    until = time.monotonic() + 30
+    while True:
+        pump(guest, 0.5)
+        guest.qmp("screendump", {"filename": str(path)})
+        pixels = scanout(path)
+        if reference is None or pixels[heading] == reference:
+            break
+        assert time.monotonic() < until, "Stale desktop scanout at " + stage
     result = {"file": f"{folder.name}/{path.name}", "sha256": sha(path)}
     report["frames"][stage] = result
     return result
@@ -80,7 +106,7 @@ def running_frame(guest, stage, names, start, folder, report):
     if not stage:
         return
     frame = snapshot(guest, stage, folder, report)
-    pixels = (folder / (stage + ".ppm")).read_bytes().split(b"\n", 3)[3]
+    pixels = scanout(folder / (stage + ".ppm"))
     crop = b"".join(pixels[(row*800+x)*3:(row*800+x+width)*3] for row in range(y, y+height))
     frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": hashlib.sha256(crop).hexdigest()}
 
@@ -97,7 +123,8 @@ def enter_desktop(guest, start, began, folder, report, capture):
     guest.expect(b"DESKTOP_PAGE index=1", start=apps)
     report["first_action_wall_s"] = round(time.monotonic()-began, 3)
     guest.expect(b"text=Running apps: None", start=apps, timeout=60)
-    guest.expect(b"stride=3200 ", start=apps, timeout=90)
+    empty = guest.output.index(b"text=Running apps: None", apps)
+    guest.expect(b"stride=3200 ", start=empty, timeout=90)
     if capture:
         snapshot(guest, "apps_initial", folder, report)
     return apps
@@ -128,7 +155,8 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
     home = len(guest.output)
     desktop_button(guest, "Home", apps, controls, "home")
     guest.expect(b"DESKTOP_PAGE index=0", start=home)
-    guest.expect(b"stride=3200 ", start=home, timeout=90)
+    action = guest.output.index(b"DESKTOP_PAGE index=0", home)
+    guest.expect(b"stride=3200 ", start=action, timeout=90)
     snapshot(guest, "home_with_demo", folder, report)
     demo, = launched_apps(guest.output[apps:home])
     assert demo["id"] == "friends.qt_demo"
@@ -149,6 +177,8 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
         if not index:
             report["notes_stride"] = notes_stride(guest, before)
             snapshot(guest, "notes", folder, report)
+        assert b"XOS QPA: Interactium focus failed" not in guest.output[before:]
+        editor_key(guest)
         close = len(guest.output)
         close_began = time.monotonic()
         press(guest, "esc")
@@ -170,13 +200,13 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
     guest.expect(b"QT_EDITOR_READY", start=reopen, timeout=LOAD_TIMEOUT)
     guest.expect(f"stride={report['notes_stride']} ".encode(), start=reopen, timeout=90)
     snapshot(guest, "second_notes", folder, report)
+    assert b"XOS QPA: Interactium focus failed" not in guest.output[start:]
+    editor_key(guest)
     if hold_seconds:
         held = time.monotonic()
         samples = []
         while time.monotonic()-held < hold_seconds:
-            event = len(guest.output)
-            press(guest, "right")
-            guest.expect(b"EDITOR_KEY ", start=event)
+            editor_key(guest)
             samples.append(round(time.monotonic()-held, 3))
             pump(guest, min(30, max(0, hold_seconds - (time.monotonic()-held))))
         report["interactive_hold"] = {"wall_seconds": round(time.monotonic()-held, 3), "input_samples_s": samples}

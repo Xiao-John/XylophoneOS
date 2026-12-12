@@ -89,13 +89,17 @@ def prepare(output):
     print('MWH_THREAD_INPUTS_VERIFIED', len(receipt['files']), total)
 
 
-def build_probe(inputs, runtime, output):
+def build_probe(inputs, runtime, output, fixture='pthread_probe'):
+    if fixture not in ('pthread_probe', 'signal_probe'):
+        raise ValueError('unknown MWH glibc fixture: ' + fixture)
     receipt = verify(inputs)
     runtime_lock = json.loads((root / 'tests/fixtures/mwh/dynamic_inputs.json').read_text())
     for name in ('lib/x86_64-linux-gnu/libc.so.6', 'lib64/ld-linux-x86-64.so.2'):
         assert sha(runtime / 'rootfs' / name) == runtime_lock['files'][name]['sha256']
     output.mkdir(parents=True, exist_ok=False)
-    source = root / 'tests/fixtures/mwh/pthread_probe.c'
+    source = root / 'tests/fixtures/mwh' / (fixture + '.c')
+    object_file = output / (fixture + '.o')
+    executable = output / (fixture + '.elf')
     cc = 'x86_64-elf-gcc'
     environment = os.environ.copy()
     for key in ('CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'LIBRARY_PATH', 'COMPILER_PATH', 'GCC_EXEC_PREFIX'):
@@ -107,11 +111,11 @@ def build_probe(inputs, runtime, output):
     commands = [[cc, '-std=c11', '-O2', '-g', '-Wall', '-Wextra', '-Werror', '-D_GNU_SOURCE', '-fPIE',
                  '-fno-stack-protector', '-nostdinc', '-isystem', str(sysroot / 'usr/include'),
                  '-isystem', str(sysroot / 'usr/include/x86_64-linux-gnu'), '-isystem', headers,
-                 '-MD', '-MF', str(output / 'dependencies.d'), '-c', str(source), '-o', str(output / 'pthread_probe.o')],
+                 '-MD', '-MF', str(output / 'dependencies.d'), '-c', str(source), '-o', str(object_file)],
                 [cc, '-nostdlib', '-pie', '-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096',
                  '-Wl,--dynamic-linker,/lib64/ld-linux-x86-64.so.2', '-Wl,-rpath-link,' + str(runtime / 'rootfs/lib64'), str(library / 'Scrt1.o'), str(library / 'crti.o'),
-                 str(output / 'pthread_probe.o'), str(runtime / 'rootfs/lib/x86_64-linux-gnu/libc.so.6'),
-                 str(library / 'libc_nonshared.a'), str(libgcc), str(library / 'crtn.o'), '-o', str(output / 'pthread_probe.elf')]]
+                 str(object_file), str(runtime / 'rootfs/lib/x86_64-linux-gnu/libc.so.6'),
+                 str(library / 'libc_nonshared.a'), str(libgcc), str(library / 'crtn.o'), '-o', str(executable)]]
     with (output / 'build.log').open('w') as log:
         for command in commands:
             subprocess.run(command, check=True, env=environment, stdout=log, stderr=subprocess.STDOUT)
@@ -136,7 +140,7 @@ def build_probe(inputs, runtime, output):
               'command_roots': {'$THREAD_INPUTS': 'prepared official sysroot directory', '$MWH_INPUTS': 'verified dynamic input directory',
                                 '$OUTPUT': 'this fixture build directory', '$SOURCE': 'repository root',
                                 '$COMPILER_INCLUDE': 'compiler intrinsic include directory', '$LIBGCC': 'compiler runtime archive'},
-              'input_lock_sha256': receipt['lock_sha256'], 'elf_sha256': sha(output / 'pthread_probe.elf'),
+              'input_lock_sha256': receipt['lock_sha256'], 'elf_sha256': sha(executable),
               'runtime': {name: runtime_lock['files'][name] for name in ('lib/x86_64-linux-gnu/libc.so.6', 'lib64/ld-linux-x86-64.so.2')},
               'compiler': subprocess.check_output([cc, '--version'], text=True, env=environment).splitlines()[0],
               'compiler_target': subprocess.check_output([cc, '-dumpmachine'], text=True, env=environment).strip(),

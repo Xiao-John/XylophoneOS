@@ -104,6 +104,9 @@ static void expect_reply(xos::mwh::thread_result result, i64 value) {
 static void reset() {
     using namespace xos::mwh;
     for (auto& thread : threads) thread = {};
+    for (auto& action : signal_actions) action = {};
+    process_pending_signals = 0;
+    configure_linux_signal_frames(false);
     current_binding = 0; next_tid = 2; next_native_tid = 101;
     waits.clear(); wakes = 0;
     expect_reply(call(100, 186), 1);
@@ -158,7 +161,43 @@ static void robust_owned() {
     assert(node.word == 0xc0000000u && wakes == 1 && !waits[0].active);
     std::puts("MWH_THREAD_HOST robust_owned_owner_dead_wake PASS");
 }
-int main() { namespaces(); robust_pending(); robust_owned(); }
+static void signal_pending_before_park() {
+    using namespace xos::mwh;
+    reset();
+    expect_reply(call(100, 234, 1, 2, 10), -38);
+    configure_linux_signal_frames(true);
+    expect_reply(call(100, 234, 1, 3, 0), -3);
+    expect_reply(call(100, 234, 1, 2, 0), 0);
+    expect_reply(call(100, 234, 1, 2, 32), -95);
+
+    u64 blocked = u64{1} << 9, pending = 0;
+    const auto blocked_address = reinterpret_cast<u64>(&blocked);
+    const auto pending_address = reinterpret_cast<u64>(&pending);
+    expect_reply(call(101, 14, 0, blocked_address, 0, 8), 0);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    expect_reply(call(100, 127, pending_address, 8), 0);
+    assert(!pending);
+    expect_reply(call(101, 127, pending_address, 8), 0);
+    assert(pending == blocked);
+
+    expect_reply(call(101, 14, 1, blocked_address, 0, 8), 0);
+    alignas(4) u32 word = 17;
+    const auto address = reinterpret_cast<u64>(&word);
+    expect_reply(call(101, 202, address, 128, 18), -11);
+    expect_reply(call(101, 202, address, 128, 17), -4);
+    assert(waits.empty());
+
+    signal_action handler{0x40001000, 0xffffffff84000000ull, 0x40002000, 0};
+    expect_reply(call(101, 13, 2, reinterpret_cast<u64>(&handler), 0, 8), 0);
+    auto& target = threads[1];
+    target.signal_depth = signal_depth_limit;
+    target.pending_signals = signal_bit(2) | signal_bit(9);
+    assert(next_signal(target, 0).number == 9);
+    assert(target.pending_signals == (signal_bit(2) | signal_bit(9)));
+    std::puts("MWH_THREAD_HOST signal_pending_isolated_futex_interrupted_before_park PASS");
+}
+int main() { namespaces(); robust_pending(); robust_owned(); signal_pending_before_park(); }
 '''
 
 
@@ -174,7 +213,8 @@ def main():
         (path / 'probe.cpp').write_text(FIXTURE)
         command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra',
                    '-Werror', '-I', str(path), '-I', str(ROOT / 'src/shared/include'),
-                   '-I', str(ROOT / 'src/user/mwh'), str(path / 'probe.cpp'), '-o', str(path / 'probe')]
+                   '-I', str(ROOT / 'src/user/mwh'), str(path / 'probe.cpp'),
+                   str(ROOT / 'src/user/mwh/linux_signal_frame.cpp'), '-o', str(path / 'probe')]
         if args.sanitize:
             command.extend(['-fsanitize=address,undefined', '-fno-omit-frame-pointer'])
         subprocess.run(command, check=True)

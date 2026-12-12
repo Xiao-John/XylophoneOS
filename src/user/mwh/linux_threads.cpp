@@ -1,25 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "linux_threads.hpp"
+#include "linux_signal_frame.hpp"
 #include <xos/thread_abi.hpp>
 
 namespace xos::mwh {
 void diagnostic(const char* message, i64 value);
 namespace {
 namespace ed = execution_domain;
+constexpr u32 signal_depth_limit = 8;
+struct active_signal {
+    signal_frame_location location;
+    u32 number;
+};
 struct linux_thread {
     u64 native_tid, thread_pointer, clear_tid, robust_head, signal_mask;
     u32 tid;
     u64 wait_address;
     bool waiting, wait_private;
+    u64 pending_signals;
+    u32 signal_depth;
+    active_signal signals[signal_depth_limit];
 };
 struct signal_action { u64 handler, flags, restorer, mask; };
 struct linux_timespec { i64 seconds, nanoseconds; };
 static_assert(sizeof(signal_action) == 32 && sizeof(linux_timespec) == 16);
 static linux_thread threads[ed::context_limit];
 static signal_action signal_actions[64];
+static u64 process_pending_signals;
+static bool signal_frames_available;
 static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
+constexpr u64 signal_restorer = 0x04000000, signal_nodefer = 0x40000000,
+              signal_resethand = 0x80000000;
+constexpr u32 signal_segv = 11, signal_stop = 19;
 constexpr u64 clone_vm = 0x100, clone_fs = 0x200, clone_files = 0x400;
 constexpr u64 clone_sighand = 0x800, clone_thread = 0x10000, clone_sysvsem = 0x40000;
 constexpr u64 clone_settls = 0x80000, clone_parent_settid = 0x100000;
@@ -73,6 +87,142 @@ i64 wake_futex(u64 binding, u64 token, u64 address, u32 count, bool private_wait
 linux_thread* find_thread(u64 native_tid) {
     for (auto& thread : threads) if (thread.native_tid == native_tid) return &thread;
     return nullptr;
+}
+constexpr u64 signal_bit(u32 number) { return u64{1} << (number - 1); }
+bool signal_ignored(u32 number, const signal_action& action) {
+    return action.handler == 1 || (!action.handler && (number == 17 || number == 23 || number == 28));
+}
+bool signal_job_control(u32 number) { return number >= 18 && number <= 22; }
+bool signal_has_frame(const signal_action& action) {
+    return action.handler > 1 && (action.flags & signal_restorer) && action.restorer;
+}
+thread_result signal_send(const ed::event& event) {
+    if (!signal_frames_available) return reply(-38);
+    const auto* args = event.arguments;
+    const bool group = event.number == 62;
+    const bool tgkill = event.number == 234;
+    const auto number = static_cast<u32>(args[tgkill ? 2 : 1]);
+    const auto id = static_cast<i32>(args[tgkill ? 1 : 0]);
+    if (number > 64) return reply(-22);
+    if (group ? id <= 0 : (id <= 0 || (tgkill && static_cast<i32>(args[0]) <= 0)))
+        return reply(group ? -95 : -22);
+    if ((group && id != 1) || (tgkill && static_cast<i32>(args[0]) != 1)) return reply(-3);
+
+    linux_thread* target = nullptr;
+    if (!group) {
+        for (auto& candidate : threads) {
+            if (candidate.native_tid && candidate.tid == static_cast<u32>(id)) {
+                target = &candidate;
+                break;
+            }
+        }
+        if (!target) return reply(-3);
+    }
+    if (!number) return reply(0);
+    if (number > 31 || number == signal_stop) return reply(-95);
+    const auto& action = signal_actions[number - 1];
+    if ((!action.handler && signal_job_control(number)) || (action.handler > 1 && !signal_has_frame(action)))
+        return reply(-95);
+
+    const u64 bit = signal_bit(number);
+    if (signal_ignored(number, action)) {
+        if (target && !(target->signal_mask & bit)) return reply(0);
+        if (!target) {
+            for (const auto& candidate : threads)
+                if (candidate.native_tid && !(candidate.signal_mask & bit)) return reply(0);
+        }
+    }
+    if (target) target->pending_signals |= bit;
+    else process_pending_signals |= bit;
+    return reply(0);
+}
+thread_result signal_terminate(u64 binding, const ed::event& event, u32 number, const char* reason) {
+    auto request = ed::make_request(ed::operation::complete, binding, event.token);
+    request.flags = ed::complete_exit;
+    request.value = 128 + number;
+    if (ed::invoke(request)) return fatal();
+    diagnostic(reason, number);
+    return {thread_action::consumed, 0};
+}
+bool signal_state(ed::operation operation, u64 binding, const ed::event& event, ed::frame_state& state) {
+    auto request = ed::make_request(operation, binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&state);
+    request.length = sizeof(state);
+    return ed::invoke(request) == 0;
+}
+struct pending_signal {
+    u64* queue;
+    u32 number;
+    i32 code;
+};
+pending_signal next_signal(linux_thread& thread, u64 mask) {
+    u64* queues[] = {&thread.pending_signals, &process_pending_signals};
+    for (auto* queue : queues) {
+        u64 ready = *queue & ~mask;
+        while (ready) {
+            const auto number = static_cast<u32>(__builtin_ctzll(ready) + 1);
+            const auto bit = signal_bit(number);
+            ready &= ~bit;
+            const auto& action = signal_actions[number - 1];
+            if (!signal_ignored(number, action) && (action.handler || !signal_job_control(number))) {
+                if (action.handler && thread.signal_depth == signal_depth_limit) continue;
+                return {queue, number, queue == &thread.pending_signals ? -6 : 0};
+            }
+            *queue &= ~bit;
+        }
+    }
+    return {};
+}
+thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& thread,
+                             target_copy copy, i64 syscall_result, ed::frame_state* resume = nullptr,
+                             u32 returning_number = 0) {
+    const auto pending = next_signal(thread, thread.signal_mask);
+    if (!pending.number) return {thread_action::unhandled, 0};
+    auto& action = signal_actions[pending.number - 1];
+    if (!action.handler)
+        return signal_terminate(binding, event, pending.number, "MWH_SIGNAL_TERMINATE ");
+
+    ed::frame_state state{};
+    if (resume) state = *resume;
+    else {
+        if (!signal_state(ed::operation::context_snapshot, binding, event, state))
+            return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
+        state.rax = static_cast<u64>(syscall_result);
+    }
+    signal_frame_location location{};
+    if (!signal_has_frame(action) ||
+        !write_signal_frame(copy, state, action.handler, action.restorer, pending.number,
+                            pending.code, thread.signal_mask, location) ||
+        !signal_state(ed::operation::context_restore, binding, event, state))
+        return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
+
+    *pending.queue &= ~signal_bit(pending.number);
+    thread.signals[thread.signal_depth++] = {location, pending.number};
+    thread.signal_mask |= action.mask;
+    if (!(action.flags & signal_nodefer)) thread.signal_mask |= signal_bit(pending.number);
+    thread.signal_mask &= ~unblockable_signals;
+    if (action.flags & signal_resethand) action.handler = 0;
+    if (returning_number) diagnostic("MWH_SIGNAL_RETURN ", returning_number);
+    diagnostic("MWH_SIGNAL_DELIVER ", pending.number);
+    return {thread_action::consumed, 0};
+}
+thread_result signal_return(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    if (!signal_frames_available) return reply(-38);
+    ed::frame_state state{};
+    u64 mask = 0;
+    if (!thread.signal_depth || !signal_state(ed::operation::context_snapshot, binding, event, state) ||
+        !read_signal_frame(copy, state, thread.signals[thread.signal_depth - 1].location, mask))
+        return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
+
+    const u32 number = thread.signals[--thread.signal_depth].number;
+    thread.signals[thread.signal_depth] = {};
+    thread.signal_mask = mask & ~unblockable_signals;
+    const auto delivery = deliver_signal(binding, event, thread, copy, 0, &state, number);
+    if (delivery.action != thread_action::unhandled) return delivery;
+    if (!signal_state(ed::operation::context_restore, binding, event, state))
+        return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
+    diagnostic("MWH_SIGNAL_RETURN ", number);
+    return {thread_action::consumed, 0};
 }
 bool timespec_ns(const linux_timespec& value, u64& result) {
     if (value.seconds < 0 || value.nanoseconds < 0 || value.nanoseconds >= 1000000000) return false;
@@ -130,7 +280,7 @@ thread_result clone_context(u64 binding, const ed::event& event, linux_thread& p
     }
     *child = {static_cast<u64>(native_tid), tls,
               (flags & clone_child_cleartid) ? args[3] : 0, 0, parent.signal_mask, next_tid,
-              0, false, false};
+              0, false, false, 0, 0, {}};
     return reply(next_tid++);
 }
 thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
@@ -182,6 +332,17 @@ thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thre
                 deadline = static_cast<u64>(after) + remaining;
             }
         }
+    }
+    if (signal_frames_available && next_signal(thread, thread.signal_mask).number) {
+        const auto current = atomic_word(binding, event.token, args[0], ed::word_load);
+        if (current < 0) return reply(linux_error(current));
+        if (static_cast<u32>(current) != static_cast<u32>(args[2])) return reply(-11);
+        if (deadline != ed::deadline_infinite) {
+            const auto now = sdk::syscall(sys_clock_monotonic);
+            if (now < 0) return reply(-5);
+            if (deadline <= static_cast<u64>(now)) return reply(-110);
+        }
+        return reply(-4);
     }
     ed::wait_seed seed{1, sizeof(seed), 0, args[0], deadline, static_cast<u32>(args[2]), 0,
                        0, -110, -14};
@@ -267,6 +428,15 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 }
 } // namespace
 
+void configure_linux_signal_frames(bool available) { signal_frames_available = available; }
+
+thread_result linux_signal_on_reply(u64 binding, const ed::event& event, target_copy copy, i64 value) {
+    if (!signal_frames_available) return {thread_action::unhandled, 0};
+    auto* thread = find_thread(event.target_tid);
+    if (binding != current_binding || !thread || !copy) return fatal();
+    return deliver_signal(binding, event, *thread, copy, value);
+}
+
 thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy) {
     if (!current_binding) {
         current_binding = binding;
@@ -285,6 +455,14 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     case 39: return reply(1);
     case 56: return clone_context(binding, event, *thread);
     case 60: return finish_context(binding, event, *thread, copy);
+    case 62: case 200: case 234: return signal_send(event);
+    case 15: return signal_return(binding, event, *thread, copy);
+    case 127: {
+        if (!signal_frames_available) return reply(-38);
+        if (args[1] != sizeof(u64)) return reply(-22);
+        u64 mask = (thread->pending_signals | process_pending_signals) & thread->signal_mask;
+        return reply(copy(args[0], &mask, sizeof(mask), true) == sizeof(mask) ? 0 : -14);
+    }
     case 186: return reply(thread->tid);
     case 218:
         thread->clear_tid = args[0];
@@ -331,10 +509,26 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         signal_action requested{};
         if (args[1] && copy(args[1], &requested, sizeof(requested), false) != sizeof(requested))
             return reply(-14);
-        if (args[1] && (requested.flags & ~u64{0xdc000007})) return reply(-22);
+        if (args[1]) {
+            // glibc can widen its signed sa_flags with bit 31 set.
+            const auto flags = static_cast<u32>(requested.flags);
+            const auto sign_extended = static_cast<u64>(static_cast<i64>(static_cast<i32>(flags)));
+            if ((requested.flags != flags && requested.flags != sign_extended) || (flags & ~0xdc000007u))
+                return reply(-22);
+            requested.flags = flags;
+        }
         auto& previous = signal_actions[args[0] - 1];
         if (args[2] && copy(args[2], &previous, sizeof(previous), true) != sizeof(previous)) return reply(-14);
-        if (args[1]) { requested.mask &= ~unblockable_signals; previous = requested; }
+        if (args[1]) {
+            requested.mask &= ~unblockable_signals;
+            previous = requested;
+            const auto number = static_cast<u32>(args[0]);
+            if (signal_ignored(number, requested)) {
+                const u64 bit = signal_bit(number);
+                process_pending_signals &= ~bit;
+                for (auto& peer : threads) peer.pending_signals &= ~bit;
+            }
+        }
         return reply(0);
     }
     case 228: {

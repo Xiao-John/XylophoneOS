@@ -84,6 +84,8 @@ struct input_lease_record { bool remove(u64) { return true; } } input_lease;
 u64 execution_counter() { return 0; }
 void wake_ipc_waiters(u32, i64, thread_wait_kind) {}
 void wake_process_waiters(u64) {}
+// Only the native VM owner exits here. It has no execution-domain bindings.
+void domain_release(process_record* process) { assert(process == &tasks[0]); }
 void device_revoke_process(u64) { ++device_revoke_calls; }
 void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}

@@ -4,6 +4,29 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
+## F13-C1 受控用户现场
+
+sys128 op21独立查询v4/128字节information_frames，op22/23使用16字节对齐的
+v1/768字节x86-64 frame_state读取/恢复已delivery token的GPR、FS与规范化
+FXSAVE64。SDK提供available_frames，普通/线程SDK共同导出头与构建描述；旧查询
+保持原长度/features。主体、全量预检、失败保留与owner唤醒见
+[现场契约](contracts/mwh_context_frames.md)。实际资格由专项客体记录提供，
+不从头文件或query推导Linux信号、异步capture或受控进程生命周期已完成。
+
+## F13-C3 受控上下文异步捕获
+
+SDK 通过 `available_interrupts` 发现 sys128 op24 的独立 v5/144 字节回执。
+op25 由认证 broker 请求捕获其绑定中的完整 TID，op26 消费独立 v2/144 字节
+事件。运行现场与字等待采用统一 token 和恢复接口，调度、单次等待领取、
+权限及回滚见[异步捕获契约](contracts/mwh_context_interrupts.md)。
+
+## F13-C6 受控上下文期限等待
+
+SDK 的 `available_deadlines` 校验 sys128 op27 v6/160 字节回执。op28 消费
+已交付 token 并登记绝对单调期限，到期将约定值交付目标线程。op25 中断成功
+先领取时由 op26 交付 kind=3 事件。复用每线程原有等待槽，权限、旧接口
+兼容性和生命周期见[期限等待契约](contracts/mwh_context_deadlines.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

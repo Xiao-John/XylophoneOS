@@ -6,7 +6,7 @@
     {
       "package": "libc6-dev",
       "version": "2.35-0ubuntu3.18",
-      "url": "https://security.ubuntu.com/ubuntu/pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.18_amd64.deb",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.18_amd64.deb",
       "bytes": 2100056,
       "sha256": "4f1ca098ff488496629324ffcd8a5ad2b4dc5763078f3a511a2918fca0119d74",
       "prefixes": [
@@ -22,7 +22,7 @@
     {
       "package": "linux-libc-dev",
       "version": "5.15.0-208.218",
-      "url": "https://security.ubuntu.com/ubuntu/pool/main/l/linux/linux-libc-dev_5.15.0-208.218_amd64.deb",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/l/linux/linux-libc-dev_5.15.0-208.218_amd64.deb",
       "bytes": 1414956,
       "sha256": "512d7b7b3f393d88257fbf4a02d9e23481e69afba0804381e824fc7805306865",
       "prefixes": [],

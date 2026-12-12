@@ -1,0 +1,7 @@
+MWH_FRAME_HOST canonical_fxsave_fields_and_reserved_output PASS
+MWH_FRAME_HOST every_reserved_fxsave_bit_rejected PASS
+MWH_FRAME_HOST mxcsr_each_bit_fixed_mask_and_no_write_failure PASS
+MWH_FRAME_HOST strict_header_flags_rflags_and_reserved_tail PASS
+MWH_FRAME_HOST complete_gpr_mapping_internal_metadata_preserved PASS
+MWH_FRAME_HOST checks=2378 PASS
+MWH_FRAME_HOST mode=asan_ubsan PASS

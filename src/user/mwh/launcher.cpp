@@ -21,19 +21,24 @@ bool read_exact(file::client &client, u32 handle, u64 offset, void *output, u32 
     return true;
 }
 void diagnostic(const char *message, i64 value) {
-    sdk::write(2, message, strlen(message));
-    char buf[32];
-    u32 n = 0;
+    // The broker and the launcher can both log immediately after target
+    // exit. Emit the prefix, signed value and newline in one console write.
+    char line[256];
+    u32 offset = sizeof(line);
+    line[--offset] = '\n';
     u64 v = value < 0 ? u64{0} - static_cast<u64>(value) : value;
     do {
-        buf[n++] = static_cast<char>('0' + v % 10);
+        line[--offset] = static_cast<char>('0' + v % 10);
         v /= 10;
     } while (v);
     if (value < 0)
-        buf[n++] = '-';
-    while (n)
-        sdk::write(2, &buf[--n], 1);
-    sdk::write(2, "\n", 1);
+        line[--offset] = '-';
+    const auto length = strlen(message);
+    if (length > offset)
+        return;
+    offset -= static_cast<u32>(length);
+    memcpy(line + offset, message, length);
+    sdk::write(2, line + offset, sizeof(line) - offset);
 }
 struct source {
     u32 handle;

@@ -18,6 +18,11 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_wait
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::wait_activity) == 20);
 static_assert(sizeof(xos::execution_domain::wait_seed) == 64);
 static_assert(sizeof(xos::execution_domain::information_waits) == 112);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_frames) == 21);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_snapshot) == 22);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_restore) == 23);
+static_assert(sizeof(xos::execution_domain::information_frames) == 128);
+static_assert(sizeof(xos::execution_domain::frame_state) == 768);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {

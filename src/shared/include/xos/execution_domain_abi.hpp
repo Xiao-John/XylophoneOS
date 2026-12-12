@@ -16,13 +16,16 @@ enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
                              query_contexts = 11, context_prepare = 12, context_start = 13,
                              context_abort = 14, context_finish = 15,
                              query_waits = 16, context_park = 17, context_wake = 18,
-                             word_atomic = 19, wait_activity = 20 };
+                             word_atomic = 19, wait_activity = 20,
+                             query_frames = 21, context_snapshot = 22, context_restore = 23 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
 inline constexpr u32 query_extended = 1, feature_controlled_memory = 1u << 1;
 inline constexpr u32 bind_contexts = 1, feature_contexts = 1u << 2, context_limit = 128;
 inline constexpr u32 feature_waits = 1u << 3;
+inline constexpr u32 feature_frames = 1u << 4, frame_mxcsr_mask = 0xffbf;
+inline constexpr u64 frame_rflags_allowed = 0x200cd5ull, frame_rflags_fixed = 0x202ull;
 inline constexpr u32 word_load = 0, word_exchange = 1, word_compare_exchange = 2;
 inline constexpr u64 deadline_infinite = ~u64{0};
 struct alignas(8) wait_seed {
@@ -61,6 +64,29 @@ struct alignas(8) information_waits {
     u32 wait_seed_bytes, waits_per_context;
     u64 reserved;
 };
+struct alignas(16) information_frames {
+    information_waits base;
+    u32 frame_state_bytes, fxsave_bytes, mxcsr_mask, reserved;
+};
+// An explicit x86-64 user profile, independent of the kernel interrupt frame.
+// fxsave contains canonical FXSAVE64 bytes, with reserved bytes zeroed.
+struct alignas(16) frame_state {
+    u32 version, size;
+    u64 reserved;
+    u32 profile, flags;
+    u64 binding, token, target_pid, target_tid, image_generation;
+    u64 rax, rbx, rcx, rdx, rsi, rdi, rbp, r8, r9, r10, r11, r12, r13, r14, r15;
+    u64 instruction, stack, rflags, thread_pointer;
+    u64 reserved_tail[5];
+    u8 fxsave[512];
+};
+static_assert(sizeof(information_frames) == 128 && alignof(information_frames) == 16);
+static_assert(__builtin_offsetof(information_frames, frame_state_bytes) == 112);
+static_assert(sizeof(frame_state) == 768 && alignof(frame_state) == 16);
+static_assert(__builtin_offsetof(frame_state, binding) == 24);
+static_assert(__builtin_offsetof(frame_state, rax) == 64);
+static_assert(__builtin_offsetof(frame_state, instruction) == 184);
+static_assert(__builtin_offsetof(frame_state, fxsave) == 256);
 static_assert(sizeof(wait_seed) == 64 && alignof(wait_seed) == 8);
 static_assert(__builtin_offsetof(wait_seed, expected) == 32);
 static_assert(__builtin_offsetof(wait_seed, wake_value) == 40);

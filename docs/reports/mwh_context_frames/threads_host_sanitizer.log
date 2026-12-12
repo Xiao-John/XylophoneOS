@@ -1,0 +1,3 @@
+MWH_THREAD_HOST namespaces opposite_wake_zero mixed_wait_unsupported PASS
+MWH_THREAD_HOST robust_pending_unlocked_wake PASS
+MWH_THREAD_HOST robust_owned_owner_dead_wake PASS

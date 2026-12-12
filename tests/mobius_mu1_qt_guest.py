@@ -41,6 +41,21 @@ def desktop_button(guest, name, start, controls, label):
     click(guest, *controls[label])
 
 
+def apps_page(guest, start):
+    # An exit event can refresh the old page while the pointer crosses the dock.
+    # Wait for the list requested by this selection before launching again.
+    marker = b"DESKTOP_PAGE index=1"
+    guest.expect(marker, start=start)
+    return guest.output.index(marker, start)
+
+
+def editor_ready(guest, start):
+    ready = b"QT_EDITOR_READY"
+    busy = b"DESKTOP_NOTICE Waiting for the previous launch request"
+    result = guest.expect_any((ready, busy), start=start, timeout=LOAD_TIMEOUT)
+    assert result == ready, result
+
+
 def editor_key(guest):
     # The newly launched editor must own the first key without a pointer click.
     event = len(guest.output)
@@ -141,7 +156,7 @@ def enter_desktop(guest, start, began, folder, report, capture):
         snapshot(guest, "ready", folder, report)
     apps = len(guest.output)
     press(guest, "l", "ctrl")
-    guest.expect(b"DESKTOP_PAGE index=1", start=apps)
+    apps = apps_page(guest, apps)
     report["first_action_wall_s"] = round(time.monotonic()-began, 3)
     guest.expect(b"text=Running apps: None", start=apps, timeout=60)
     empty = guest.output.index(b"text=Running apps: None", apps)
@@ -190,7 +205,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
             desktop_button(guest, "Aurora Notes", page, controls, "reopen_notes")
         else:
             desktop_button(guest, "Notes", home, controls, "notes")
-        guest.expect(b"QT_EDITOR_READY", start=before, timeout=LOAD_TIMEOUT)
+        editor_ready(guest, before)
         ready_elapsed = round(time.monotonic()-selected, 3)
         notes, = launched_apps(guest.output[before:])
         assert notes["id"] == "xos.notes" and demo["pid"] != notes["pid"]
@@ -216,9 +231,14 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
             assert b"EDITOR_UNSAVED_GUARD" not in guest.output[before:]
             assert b"EDITOR_CHANGE" not in guest.output[before:]
         assert f"MU1_APP_ENDED pid={notes['pid']} outcome=1 code=0".encode() in guest.output[close:]
+        if index:
+            # The Apps page also refreshes automatically on an exit notice.
+            # Drain that reply before requesting a new snapshot from the dock.
+            notice = guest.output.index(b"DESKTOP_NOTICE Notes exited (code 0)", close)
+            guest.expect(b"text=Running apps: Qt Demo", start=notice, timeout=60)
         page = len(guest.output)
         desktop_button(guest, "Apps", home, controls, "apps")
-        guest.expect(b"DESKTOP_PAGE index=1", start=page)
+        page = apps_page(guest, page)
         running_frame(guest, "survivor" if not index else None, ["Qt Demo"], page, folder, report)
         record = f"DESKTOP_RUNNING_APP index=0 id={demo['id']} pid={demo['pid']} generation={demo['generation']}"
         assert record.encode() in guest.output[page:]
@@ -228,7 +248,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
 
     reopen = len(guest.output)
     desktop_button(guest, "Aurora Notes", page, controls, "reopen_notes")
-    guest.expect(b"QT_EDITOR_READY", start=reopen, timeout=LOAD_TIMEOUT)
+    editor_ready(guest, reopen)
     guest.expect(f"stride={report['notes_stride']} ".encode(), start=reopen, timeout=90)
     snapshot(guest, "second_notes", folder, report)
     assert b"XOS QPA: Interactium focus failed" not in guest.output[start:]
@@ -244,7 +264,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
         report["interactive_hold"] = {"wall_seconds": round(time.monotonic()-held, 3), "input_samples_s": samples}
     together = len(guest.output)
     click(guest, *controls["apps"])
-    guest.expect(b"DESKTOP_PAGE index=1", start=together)
+    together = apps_page(guest, together)
     running_frame(guest, "together", ["Qt Demo", "Notes"], together, folder, report)
     assert report["frames"]["survivor"]["running_label"]["rgb_sha256"] != report["frames"]["together"]["running_label"]["rgb_sha256"]
     launched = launched_apps(guest.output[start:])

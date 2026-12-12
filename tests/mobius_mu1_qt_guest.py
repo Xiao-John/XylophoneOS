@@ -48,10 +48,30 @@ def editor_key(guest):
     guest.expect(b"EDITOR_KEY key=16777236 ", start=event, timeout=30)
 
 
+def discard_edit(guest, start, stride):
+    guest.expect(b"EDITOR_UNSAVED_GUARD", start=start, timeout=30)
+    prefix = b"EDITOR_POINT discard="
+    guest.expect(prefix, start=start, timeout=30)
+    point = guest.output.index(prefix, start)
+    guest.expect(b"\n", start=point)
+    match = re.match(rb"EDITOR_POINT discard=(\d+),(\d+)\r?\n", guest.output[point:])
+    assert match and b"MU1_APP_ENDED" not in guest.output[start:]
+    guest.expect(f"stride={stride} ".encode(), start=point, timeout=30)
+    discard = list(map(int, match.groups()))
+    click(guest, *discard)
+    return discard
+
+
 def scanout(path):
     header, geometry, depth, pixels = path.read_bytes().split(b"\n", 3)
     assert (header, geometry, depth) == (b"P6", b"800 600", b"255") and len(pixels) == 800*600*3
     return pixels
+
+
+def label_sha(pixels, rect):
+    x, y, width, height = rect
+    crop = b"".join(pixels[(row*800+x)*3:(row*800+x+width)*3] for row in range(y, y+height))
+    return hashlib.sha256(crop).hexdigest()
 
 
 def snapshot(guest, stage, folder, report):
@@ -66,12 +86,14 @@ def snapshot(guest, stage, folder, report):
         apps = scanout(folder / "apps_initial.ppm")[heading]
         assert home != apps, "Home and Apps must have distinct page headings"
         reference = home if stage == "home_with_demo" else apps
+    previous = report["frames"]["survivor"]["running_label"] if stage == "together" else None
     until = time.monotonic() + 30
     while True:
         pump(guest, 0.5)
         guest.qmp("screendump", {"filename": str(path)})
         pixels = scanout(path)
-        if reference is None or pixels[heading] == reference:
+        refreshed = previous is None or label_sha(pixels, previous["rect"]) != previous["rgb_sha256"]
+        if refreshed and (reference is None or pixels[heading] == reference):
             break
         assert time.monotonic() < until, "Stale desktop scanout at " + stage
     result = {"file": f"{folder.name}/{path.name}", "sha256": sha(path)}
@@ -107,8 +129,7 @@ def running_frame(guest, stage, names, start, folder, report):
         return
     frame = snapshot(guest, stage, folder, report)
     pixels = scanout(folder / (stage + ".ppm"))
-    crop = b"".join(pixels[(row*800+x)*3:(row*800+x+width)*3] for row in range(y, y+height))
-    frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": hashlib.sha256(crop).hexdigest()}
+    frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": label_sha(pixels, rect)}
 
 
 def enter_desktop(guest, start, began, folder, report, capture):
@@ -142,7 +163,7 @@ def launched_apps(data):
             for app, pid, gen in re.findall(APP_STARTED, data)]
 
 
-def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_seconds):
+def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_seconds, check_unsaved):
     controls = report["controls"] = {}
     report["frames"] = {}
     apps = enter_desktop(guest, start, began, folder, report, True)
@@ -179,11 +200,21 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
             snapshot(guest, "notes", folder, report)
         assert b"XOS QPA: Interactium focus failed" not in guest.output[before:]
         editor_key(guest)
+        edited = check_unsaved and index == 0
+        if edited:
+            change = len(guest.output)
+            press(guest, "a")
+            guest.expect_any((b"EDITOR_CHANGE characters=1\n", b"EDITOR_CHANGE characters=1\r\n"), start=change, timeout=30)
         close = len(guest.output)
         close_began = time.monotonic()
         press(guest, "esc")
+        if edited:
+            report["unsaved_guard"] = {"discard": discard_edit(guest, close, report["notes_stride"])}
         guest.expect(b"DESKTOP_NOTICE Notes exited (code 0)", start=close, timeout=60)
         close_elapsed = round(time.monotonic()-close_began, 3)
+        if not edited:
+            assert b"EDITOR_UNSAVED_GUARD" not in guest.output[before:]
+            assert b"EDITOR_CHANGE" not in guest.output[before:]
         assert f"MU1_APP_ENDED pid={notes['pid']} outcome=1 code=0".encode() in guest.output[close:]
         page = len(guest.output)
         desktop_button(guest, "Apps", home, controls, "apps")
@@ -208,6 +239,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
         while time.monotonic()-held < hold_seconds:
             editor_key(guest)
             samples.append(round(time.monotonic()-held, 3))
+            (folder / "input_samples_s.json").write_text(json.dumps(samples) + "\n")
             pump(guest, min(30, max(0, hold_seconds - (time.monotonic()-held))))
         report["interactive_hold"] = {"wall_seconds": round(time.monotonic()-held, 3), "input_samples_s": samples}
     together = len(guest.output)
@@ -230,7 +262,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
     assert len({report["frames"][stage]["sha256"] for stage in distinct}) == len(distinct)
 
 
-def run_guest(image, disk, output, report, rounds, app_cycles, hold_seconds, *, baseline_only=False):
+def run_guest(image, disk, output, report, rounds, app_cycles, hold_seconds, *, baseline_only=False, check_unsaved=False):
     os.environ.setdefault("XOS_QMP_TRANSPORT", "pipe")
     guest = Guest(image, "mu1_qt", work_disk=disk, log_dir=output)
     try:
@@ -259,7 +291,7 @@ def run_guest(image, disk, output, report, rounds, app_cycles, hold_seconds, *, 
                 assert b"MU1_APP_STARTED" not in guest.output[start:]
             else:
                 exercise_desktop(guest, start, began, folder, result, app_cycles,
-                                 hold_seconds if index+1 == rounds else 0)
+                                 hold_seconds if index+1 == rounds else 0, check_unsaved)
             result["after_logout"] = resources(guest)
             assert result["after_logout"] == with_graphics
             counters = command(guest, "interactium-resources", b"[mobius-resources]")
@@ -287,13 +319,15 @@ def main():
     parser.add_argument("--cold-samples", type=int, default=0,
                         help="measure only fresh-boot desktop first frame, ready and first action")
     parser.add_argument("--hold-seconds", type=int, default=0, help="interact with both apps present during the final round")
+    parser.add_argument("--check-unsaved", action="store_true",
+                        help="type one character in the first editor, verify the guard and discard the edit")
     args = parser.parse_args()
     inputs = [args.installed_disk, args.profile, args.package, args.notes_package, args.showcase_package]
     if any(inputs) and not all(inputs):
         parser.error("Supply the installed disk, SDK profile and all three packages together")
     if args.rounds <= 0 or args.hold_seconds < 0 or not 1 <= args.app_cycles <= 62 or args.cold_samples < 0:
         parser.error("Specify positive rounds, 1–62 Notes cycles and nonnegative hold and sample counts")
-    if args.cold_samples and (args.rounds != 1 or args.app_cycles != 1 or args.hold_seconds):
+    if args.cold_samples and (args.rounds != 1 or args.app_cycles != 1 or args.hold_seconds or args.check_unsaved):
         parser.error("--cold-samples runs only the fresh-boot desktop measurement")
     image = args.system / "xos-install.iso"
     manifest_path = args.system / "manifest.json"
@@ -338,7 +372,8 @@ def main():
                     values = [r["rounds"][0][key] for r in report["cold_samples"]]
                     report["timing_wall_s"][key] = {"samples": values, "median": median(values), "max": max(values)}
             else:
-                run_guest(image, disk, output, report, args.rounds, args.app_cycles, args.hold_seconds)
+                run_guest(image, disk, output, report, args.rounds, args.app_cycles, args.hold_seconds,
+                          check_unsaved=args.check_unsaved)
             report["status"] = "PASSED"
     finally:
         (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -131,8 +131,10 @@ jobs:
             ${{ github.workspace }}/build/mwh-dynamic-*/native/build_receipt.json
             ${{ github.workspace }}/build/mwh-dynamic-*/thread_fixture/receipt.json
             ${{ github.workspace }}/build/mwh-dynamic-*/signal_fixture/receipt.json
+            ${{ github.workspace }}/build/mwh-dynamic-*/restart_fixture/receipt.json
             ${{ github.workspace }}/build/mwh-dynamic-*/linux_control.txt
             ${{ github.workspace }}/build/mwh-dynamic-*/signal_control.txt
             ${{ github.workspace }}/build/mwh-dynamic-*/async_signal_control.txt
+            ${{ github.workspace }}/build/mwh-dynamic-*/restart_control.txt
           if-no-files-found: warn
           retention-days: 14

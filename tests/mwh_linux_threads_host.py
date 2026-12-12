@@ -25,9 +25,9 @@ namespace xos::sdk { i64 syscall(u64); }
 
 THREAD_HEADER = r'''
 #pragma once
-#include <xos/abi_types.hpp>
+#include <xos/process_abi.hpp>
 namespace xos {
-inline constexpr u64 sys_clock_monotonic = 46, sys_clock_realtime = 64;
+inline constexpr u64 sys_clock_monotonic = 46;
 }
 '''
 
@@ -44,12 +44,17 @@ struct native_wait { u64 tid, address; bool active; };
 static std::vector<native_wait> waits;
 static std::vector<u64> interrupted_tids;
 static std::vector<u64> completion_values;
+static std::vector<ed::wait_seed> parked_seeds;
+static ed::frame_state captured, restored;
+static constexpr u64 stack_base = 0x41000000;
+static u8 user_stack[8192];
 static u64 current_tid, next_native_tid = 101;
 static u64 stale_interrupt_tid, exhausted_interrupt_tid;
 static constexpr u64 saved_rax = 0xfedcba9876543210ull;
 static int wakes;
+static i64 monotonic_time;
 namespace xos::sdk {
-i64 syscall(u64 number) { return number == sys_clock_realtime ? 2000000000 : 1000000000; }
+i64 syscall(u64 number) { return number == sys_clock_realtime ? 2000000000 : monotonic_time; }
 }
 namespace xos::mwh { void diagnostic(const char*, i64) {} }
 namespace xos::execution_domain {
@@ -74,7 +79,12 @@ i64 invoke(const request& input, void*) {
     if (input.action == operation::context_snapshot) {
         assert(input.binding == 1 && input.token && input.length == sizeof(frame_state));
         auto& state = *reinterpret_cast<frame_state*>(input.buffer);
-        state.rax = saved_rax;
+        state = captured;
+        return 0;
+    }
+    if (input.action == operation::context_restore) {
+        assert(input.binding == 1 && input.token && input.length == sizeof(frame_state));
+        restored = *reinterpret_cast<const frame_state*>(input.buffer);
         return 0;
     }
     if (input.action == operation::complete) {
@@ -87,6 +97,8 @@ i64 invoke(const request& input, void*) {
         const auto& seed = *reinterpret_cast<const wait_seed*>(input.buffer);
         if (seed.address < 4096 || (seed.address & 3)) return static_cast<i64>(result::address);
         if (*reinterpret_cast<u32*>(seed.address) != seed.expected) return static_cast<i64>(result::again);
+        if (seed.deadline_ns <= static_cast<u64>(monotonic_time)) return static_cast<i64>(result::timeout);
+        parked_seeds.push_back(seed);
         waits.push_back({current_tid, seed.address, true});
         return 0;
     }
@@ -105,6 +117,10 @@ i64 invoke(const request& input, void*) {
 }
 static i64 copy_target(u64 address, void* buffer, u64 length, bool write) {
     if (address < 4096) return -3;
+    if (address >= stack_base && address < stack_base + sizeof(user_stack)) {
+        if (length > stack_base + sizeof(user_stack) - address) return -3;
+        address = reinterpret_cast<u64>(user_stack + (address - stack_base));
+    }
     if (write) std::memcpy(reinterpret_cast<void*>(address), buffer, length);
     else std::memcpy(buffer, reinterpret_cast<const void*>(address), length);
     return length;
@@ -132,6 +148,14 @@ static void reset() {
     waits.clear(); wakes = 0;
     interrupted_tids.clear();
     completion_values.clear();
+    parked_seeds.clear();
+    monotonic_time = 1000000000;
+    captured = {};
+    captured.rax = saved_rax;
+    captured.instruction = 0x40001002;
+    captured.stack = stack_base + sizeof(user_stack);
+    captured.rflags = 0x202;
+    restored = {};
     stale_interrupt_tid = exhausted_interrupt_tid = 0;
     expect_reply(call(100, 186), 1);
     // The simulated backend owns stack/TLS validation; this test targets the
@@ -274,16 +298,71 @@ static void asynchronous_signal_passthrough() {
     event.binding = 1;
     event.target_tid = 101;
     event.token = 111;
-    threads[1].waiting = true;
+    alignas(4) u32 word = 17;
+    const auto address = reinterpret_cast<u64>(&word);
+    threads[1].wait = {address, ed::deadline_infinite, word, true};
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::running, copy_target).action ==
         thread_action::consumed);
-    assert(!threads[1].waiting && completion_values.back() == saved_rax);
+    assert(!threads[1].wait.address && completion_values.back() == saved_rax);
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::word_wait, copy_target).action ==
+        thread_action::fatal);
+    // A SIG_IGN change between capture and receive discards the signal.
+    // Retry the comparison with the old absolute deadline, even after delay.
+    linux_timespec duration{2, 0};
+    assert(call(101, 202, address, 128, word, reinterpret_cast<u64>(&duration)).action ==
+           thread_action::consumed);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    signal_action ignore{1, 0, 0, 0};
+    expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&ignore), 0, 8), 0);
     event.token = 112;
-    threads[1].waiting = true;
+    monotonic_time += 500000000;
+    waits.back().active = false;
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::word_wait, copy_target).action ==
         thread_action::consumed);
-    assert(!threads[1].waiting && completion_values.back() == static_cast<u64>(-4));
-    std::puts("MWH_THREAD_HOST async_running_rax_and_claimed_wait_eintr PASS");
+    assert(threads[1].wait.address == address && completion_values.size() == 1);
+    assert(parked_seeds.size() == 2 && parked_seeds.back().deadline_ns == 3000000000ull);
+    for (const auto& seed : parked_seeds) assert(seed.address == address && seed.expected == 17);
+    monotonic_time = 3000000000;
+    event.token = 113;
+    waits.back().active = false;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::word_wait, copy_target).action ==
+        thread_action::consumed);
+    assert(!threads[1].wait.address && completion_values.back() == static_cast<u64>(-110));
+    std::puts("MWH_THREAD_HOST async_running_rax_and_discarded_wait_deadline PASS");
+}
+static void signal_restart_before_park() {
+    using namespace xos::mwh;
+    for (const auto operation : {128u, 137u}) {
+        reset();
+        configure_linux_signal_frames(true, true);
+        alignas(4) u32 word = 7;
+        const auto address = reinterpret_cast<u64>(&word);
+        signal_action action{0x40008000, signal_restorer | signal_restart, 0x40009000, 0};
+        expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&action), 0, 8), 0);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        ed::event event{};
+        event.binding = 1;
+        event.target_tid = 101;
+        event.token = 205;
+        event.number = captured.rax = linux_futex;
+        event.arguments[0] = captured.rdi = address;
+        event.arguments[1] = captured.rsi = operation;
+        event.arguments[2] = captured.rdx = word;
+        event.arguments[5] = captured.r9 = 0xffffffff;
+        const auto result = linux_thread_call(1, event, copy_target);
+        expect_reply(result, -4);
+        assert(parked_seeds.empty());
+        assert(linux_signal_on_reply(1, event, copy_target, result.value).action == thread_action::consumed);
+        assert(restored.instruction == action.handler);
+        // Enter sigreturn using a fresh trap, as the glibc restorer would.
+        captured = restored;
+        captured.stack += sizeof(u64);
+        assert(call(101, 15).action == thread_action::consumed);
+        assert(restored.rax == linux_futex && restored.instruction == 0x40001000);
+        assert(restored.rsi == operation && restored.rdi == address && restored.rdx == word);
+        assert(!threads[1].signal_depth && !threads[1].pending_signals);
+    }
+    std::puts("MWH_THREAD_HOST restart_before_park_roundtrip PASS");
 }
 int main() {
     namespaces();
@@ -292,6 +371,7 @@ int main() {
     signal_pending_before_park();
     asynchronous_signal_routing();
     asynchronous_signal_passthrough();
+    signal_restart_before_park();
 }
 '''
 

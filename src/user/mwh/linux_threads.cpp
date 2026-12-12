@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "linux_threads.hpp"
 #include "linux_signal_frame.hpp"
+#include <xos/process_abi.hpp>
 #include <xos/thread_abi.hpp>
 
 namespace xos::mwh {
@@ -12,11 +13,17 @@ struct active_signal {
     signal_frame_location location;
     u32 number;
 };
+// Only a successful park records a nonzero address. A captured wait whose
+// signal was discarded can repeat the comparison with its original deadline.
+struct futex_wait {
+    u64 address, deadline;
+    u32 expected;
+    bool private_wait;
+};
 struct linux_thread {
     u64 native_tid, thread_pointer, clear_tid, robust_head, signal_mask;
     u32 tid;
-    u64 wait_address;
-    bool waiting, wait_private;
+    futex_wait wait;
     u64 pending_signals;
     u32 signal_depth;
     active_signal signals[signal_depth_limit];
@@ -33,8 +40,10 @@ static bool signal_interrupts_available;
 static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
-constexpr u64 signal_restorer = 0x04000000, signal_nodefer = 0x40000000,
-              signal_resethand = 0x80000000;
+constexpr u64 signal_restorer = 0x04000000, signal_restart = 0x10000000,
+              signal_nodefer = 0x40000000, signal_resethand = 0x80000000;
+constexpr u64 linux_futex = 202;
+constexpr i64 interrupted = -4;
 constexpr u32 signal_segv = 11, signal_stop = 19;
 constexpr u64 clone_vm = 0x100, clone_fs = 0x200, clone_files = 0x400;
 constexpr u64 clone_sighand = 0x800, clone_thread = 0x10000, clone_sysvsem = 0x40000;
@@ -74,7 +83,7 @@ i64 wake_word(u64 binding, u64 token, u64 address, u32 count) {
 // for the other namespace must never reach the generic queue.
 bool opposite_wait(u64 address, bool private_wait) {
     for (const auto& thread : threads)
-        if (thread.waiting && thread.wait_address == address && thread.wait_private != private_wait)
+        if (thread.wait.address && thread.wait.address == address && thread.wait.private_wait != private_wait)
             return true;
     return false;
 }
@@ -224,6 +233,12 @@ pending_signal next_signal(linux_thread& thread, u64 mask) {
     }
     return {};
 }
+bool restartable_futex(const ed::frame_state& state) {
+    // Both a syscall trap and a claimed park retain the SYSCALL registers.
+    // R10 is the original timeout pointer, including for WAIT_BITSET.
+    const auto operation = state.rsi & 0x7f;
+    return state.rax == linux_futex && (operation == 0 || operation == 9) && !state.r10;
+}
 thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& thread,
                              target_copy copy, const i64* syscall_result, const ed::frame_state* resume = nullptr,
                              u32 returning_number = 0) {
@@ -238,7 +253,17 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
     else {
         if (!signal_state(ed::operation::context_snapshot, binding, event, state))
             return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
-        if (syscall_result) state.rax = static_cast<u64>(*syscall_result);
+        if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
+            restartable_futex(state)) {
+            // Use the real two-byte x86-64 SYSCALL again after rt_sigreturn.
+            // The handler sees the restart point and may edit it.
+            if (state.instruction < process_user_begin + 2)
+                return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
+            state.instruction -= 2;
+            diagnostic("MWH_SIGNAL_RESTART ", thread.tid);
+        } else if (syscall_result) {
+            state.rax = static_cast<u64>(*syscall_result);
+        }
     }
     signal_frame_location location{};
     if (!signal_has_frame(action) ||
@@ -334,10 +359,24 @@ thread_result clone_context(u64 binding, const ed::event& event, linux_thread& p
         if (ed::invoke(abort) || !restored) return fatal();
         return reply(error);
     }
-    *child = {static_cast<u64>(native_tid), tls,
-              (flags & clone_child_cleartid) ? args[3] : 0, 0, parent.signal_mask, next_tid,
-              0, false, false, 0, 0, {}};
+    *child = {};
+    child->native_tid = static_cast<u64>(native_tid);
+    child->thread_pointer = tls;
+    child->clear_tid = (flags & clone_child_cleartid) ? args[3] : 0;
+    child->signal_mask = parent.signal_mask;
+    child->tid = next_tid;
     return reply(next_tid++);
+}
+thread_result park_futex(u64 binding, const ed::event& event, linux_thread& thread, futex_wait wait) {
+    ed::wait_seed seed{1, sizeof(seed), 0, wait.address, wait.deadline, wait.expected, 0, 0, -110, -14};
+    auto request = ed::make_request(ed::operation::context_park, binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&seed);
+    request.length = sizeof(seed);
+    const auto result = ed::invoke(request);
+    if (result) return reply(linux_error(result));
+    thread.wait = wait;
+    diagnostic("MWH_FUTEX_PARKED ", wait.address);
+    return {thread_action::consumed, 0};
 }
 thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
     const auto* args = event.arguments;
@@ -373,6 +412,7 @@ thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thre
             if (requested >= ed::deadline_infinite - static_cast<u64>(before)) return reply(-22);
             deadline = static_cast<u64>(before) + requested;
         } else if (!realtime) {
+            if (requested == ed::deadline_infinite) return reply(-22);
             deadline = requested;
         } else {
             // RTC-derived Unix time and monotonic time are distinct domains.
@@ -398,19 +438,9 @@ thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thre
             if (now < 0) return reply(-5);
             if (deadline <= static_cast<u64>(now)) return reply(-110);
         }
-        return reply(-4);
+        return reply(interrupted);
     }
-    ed::wait_seed seed{1, sizeof(seed), 0, args[0], deadline, static_cast<u32>(args[2]), 0,
-                       0, -110, -14};
-    auto request = ed::make_request(ed::operation::context_park, binding, event.token);
-    request.buffer = reinterpret_cast<u64>(&seed); request.length = sizeof(seed);
-    const auto result = ed::invoke(request);
-    if (result) return reply(linux_error(result));
-    thread.wait_address = args[0];
-    thread.wait_private = private_wait;
-    thread.waiting = true;
-    diagnostic("MWH_FUTEX_PARKED ", args[0]);
-    return {thread_action::consumed, 0};
+    return park_futex(binding, event, thread, {args[0], deadline, static_cast<u32>(args[2]), private_wait});
 }
 bool offset_address(u64 entry, i64 offset, u64& address) {
     if (offset >= 0) {
@@ -504,24 +534,25 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     if (!signal_interrupts_available || (!running && kind != ed::event_kind::word_wait) ||
         binding != current_binding || event.binding != binding || !event.token || !copy) return fatal();
     auto* thread = find_thread(event.target_tid);
-    if (!thread) return fatal();
+    if (!thread || (!running && !thread->wait.address)) return fatal();
     // A capture is either a new run-boundary event or owns the single
     // terminal decision of the former wait. Both release the broker's key.
-    thread->waiting = false;
-    constexpr i64 interrupted = -4;
+    const auto wait = thread->wait;
+    thread->wait = {};
     const auto delivery = deliver_signal(binding, event, *thread, copy, running ? nullptr : &interrupted);
     if (delivery.action == thread_action::fatal) return delivery;
     if (delivery.action == thread_action::unhandled) {
         // A mask or disposition may have changed since the request was made.
-        // The running thread keeps its RAX and an already claimed wait still
-        // returns EINTR without recreating the old queue entry.
         auto complete = ed::make_request(ed::operation::complete, binding, event.token);
-        complete.value = static_cast<u64>(interrupted);
         if (running) {
             ed::frame_state snapshot{};
             if (!signal_state(ed::operation::context_snapshot, binding, event, snapshot))
                 return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
             complete.value = snapshot.rax;
+        } else {
+            const auto retry = park_futex(binding, event, *thread, wait);
+            if (retry.action != thread_action::reply) return retry;
+            complete.value = static_cast<u64>(retry.value);
         }
         if (ed::invoke(complete)) return fatal();
     }
@@ -540,7 +571,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     if (!thread) return fatal();
     // A syscall event after a park means a terminal decision already removed
     // its native wait. Until a new event, retain the conservative key claim.
-    thread->waiting = false;
+    thread->wait = {};
     const auto* args = event.arguments;
     switch (event.number) {
     case 39: return reply(1);
@@ -567,7 +598,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         thread->thread_pointer = args[1];
         return reply(0);
     }
-    case 202: return futex_call(binding, event, *thread, copy);
+    case linux_futex: return futex_call(binding, event, *thread, copy);
     case 231: {
         auto request = ed::make_request(ed::operation::complete, binding, event.token);
         request.flags = ed::complete_exit;

@@ -717,4 +717,10 @@ sys128 operations **27–28** 认领为 query_deadlines 和 context_delay。
 查询增加独立 v6/160 字节回执和 feature bit6。op28 以现有 request96
 提交绝对单调期限和到期返回值，op26 为这类等待增加 kind=3 的捕获。
 原查询与既有操作长度、编号保持。见[期限等待契约](mwh_context_deadlines.md)。
-op29 以上未分配。
+
+## F13-C8 受控字更新与双队列唤醒
+
+sys128 operations **29–30** 认领为 query_updates 和 word_update_wake。
+op29 独立返回 v7/176 字节回执，新增 feature bit7。op30 以 request96 指向
+v1/48 字节 update_seed，在一次比较交换成功后按序唤醒至多两个受控队列。
+权限、错误与兼容方案见[契约](mwh_word_updates.md)。op31 以上未分配。

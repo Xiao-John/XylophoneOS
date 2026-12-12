@@ -142,7 +142,13 @@ public:
         saveButton=save;exitButton=quit;top->addWidget(path,1);top->addWidget(open);top->addWidget(save);top->addWidget(quit);column->addWidget(toolbar);
         auto *paper=new aurora::panel(this,28,true);auto *body=new QVBoxLayout(paper);body->setContentsMargins(22,20,18,15);body->setSpacing(12);column->addWidget(paper,1);
         fileTitle=new QLabel("NEW DOCUMENT");fileTitle->setTextFormat(Qt::PlainText);fileTitle->setStyleSheet("color: #94a8c7; font-size: 10px; letter-spacing: 1px;");body->addWidget(fileTitle);
-        text=new QPlainTextEdit; text->setObjectName("document");text->setContextMenuPolicy(Qt::NoContextMenu);text->setFrameShape(QFrame::NoFrame);text->setCursorWidth(1);text->setLineWrapMode(QPlainTextEdit::NoWrap);text->document()->setDocumentMargin(0);new note_highlight(text->document());body->addWidget(text,1);
+        text=new QPlainTextEdit; text->setObjectName("document");text->setContextMenuPolicy(Qt::NoContextMenu);text->setFrameShape(QFrame::NoFrame);text->setCursorWidth(1);text->setLineWrapMode(QPlainTextEdit::NoWrap);
+        // Qt records the root frame's margin change as an undoable edit.
+        // Establish the empty document baseline before loading any user data.
+        text->document()->setDocumentMargin(0);
+        text->document()->clearUndoRedoStacks();
+        text->document()->setModified(false);
+        new note_highlight(text->document());body->addWidget(text,1);
         connect(current,&QPushButton::clicked,text,[this]{text->setFocus();});
         confirmation=new QWidget(this);auto *confirm=new QHBoxLayout(confirmation);confirm->setContentsMargins(0,0,0,0);confirm->setSpacing(6);
         auto *keep=new aurora::button("Save and continue",true);auto *discard=new aurora::button("Discard");auto *cancel=new aurora::button("Cancel");

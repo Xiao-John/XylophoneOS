@@ -58,6 +58,11 @@ suspend_markers = tuple(f'MWH_SUSPEND_{trial}_PASS'.encode() for trial in suspen
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
+    # A remote resume can be emitted after a returned write and before its
+    # continuation. Match only that complete trace at the write boundary.
+    reply = re.sub(rb'(MWH_RESULT 256\r?\n)'
+                   rb'\[domain\] event=remote_resume cpu=\d+ owner=\d+ generation=\d+\r?\n'
+                   rb'(?=MWH_SYSCALL (?:1|20)\r?\n)', rb'\1', reply)
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'

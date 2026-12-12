@@ -41,3 +41,12 @@ libc 验证三种场景。CI 使用各自构建的相同 ELF 执行 Linux 对照
 通过原生 42/42 和 35/35，动态各 18/18。每组均有两次实际阻塞和四次成对递送。
 [报告与局限](../reports/mwh_signal_suspension/README.md)。下一步针对 F10 中实际
 出现的带条件双队列唤醒检查原子性和重启后入队。
+
+## 四核回放修复
+
+b366db72 的[复跑](https://github.com/Xiao-John/XylophoneOS/actions/runs/48945126289)
+在四核 pthread 用例失败。程序成功退出，两个短写片段之间恰有首次跨核恢复记录。
+原解析器在该份串口上复现缺失标记。现仅在完整结果行和下一次 write / writev
+进入行之间匹配该格式的恢复记录。加入 [原件与回放](../reports/mwh_signal_output_replay/README.md)，
+本地 Python 3.12.15 通过实际 pthread 证据检查和五个损坏反例，在 CI 客体运行前
+同步执行。复跑保留完整测试范围和原始输出。此变更只涉及验收与回执。

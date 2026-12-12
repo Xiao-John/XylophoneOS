@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "00b8362c97678a500dba8cde05be6d7ebe02ca6a72b7d64f9e161e931f6cc6db",
+    "host.txt": "0134909561324c1c7aa3d03dd6cd13acc51027249d651932f610ad314d62ee4b",
+    "preflight_first_1.serial.txt": "6ace274579bd6802eda55328415a756162abc7411a2ffa81192d739bc673479f",
+    "preflight_first_4.serial.txt": "02de97f23305c0d13480bd131622e970fb66d90b36df1b58832bc272edcf84b2",
+    "preflight_first_source.c.txt": "9945f9ed5668aac8b522fd567dbb67d7708e403ce7a09b3a46e9018bc90539e8",
+    "preflight_linux_first.serial.txt": "d9ab356ba8f9845cf5369478bbfe5318d1ff57fcb695dbc47a026c0d4d9e86ad",
+    "preflight_linux_stale.serial.txt": "6bb005cfb399f3578a108944315fc3f5899a1be5b2d37a2f460f0aa36b6838ec",
+    "preflight_native.json": "dbee084af8b8daa2aeb5e197ad543c674b8ddea167f26b47d4f906875c36e798",
+    "preflight_stale_4.serial.txt": "63d04d0fe9a94d498597d0e51de013f68ba95f53dd383c6a16dbfdab5d8ba994"
+  }
+}

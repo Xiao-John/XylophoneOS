@@ -26,6 +26,28 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
   nanosleep 与 clock_nanosleep。两者即使设置 SA_RESTART 也在处理函数后返回
   EINTR。相对休眠在进入信号帧前按需写回剩余时间，写入失败返回 EFAULT。
 
+## 同步领取普通信号
+
+F13-C10 使用 Linux x86-64 rt_sigtimedwait (128) 支持 glibc sigwait、
+sigwaitinfo 和 sigtimedwait。内核仍通过 sys128 op28 记录绝对单调期限和
+到期返回值，通过 op25/26 领取被中断的等待。仅当 broker 查询到这三项能力
+时启用。Linux 号码、集合、队列、返回值和信号信息由 broker 处理。
+
+- 集合长度为 8 字节，忽略 SIGKILL 和 SIGSTOP，含实时信号的集合返回
+  EOPNOTSUPP。复制集合与可选相对 timespec 并校验后，先查本线程，再查
+  进程共享挂起项。已屏蔽的目标信号可以被同步领取。只清除选定队列的一位。
+  非空输出地址在领取之后写入同一份 128 字节 siginfo 布局，失败返回
+  EFAULT，已消费的信号不会重新挂起。
+- 无匹配项时，零期限轮询返回 EAGAIN，空指针表示无限等待。非零相对时间
+  在首次等待时转换为单调截止点。等待兴趣与实际屏蔽字分别保存，定向发送
+  只请求对应线程，进程信号最多选一名接收者。消费目标信号不会进入其处理函数。
+- 到期直接交付 EAGAIN。若到期先胜出，下一次运行捕获或系统调用会撤销旧
+  等待兴趣，晚到信号仍属于正常挂起集合。其他未屏蔽信号进入处理函数时，
+  该调用返回 EINTR，即使指定 SA_RESTART。捕获后已经丢弃的信号沿原期限
+  重新等待。实时排队、pthread 取消、作业控制及跨实例发送另行验收。
+  参见 [Linux v6.12 等待实现](https://github.com/torvalds/linux/blob/v6.12/kernel/signal.c#L3412-L3496)
+  和 [sigwaitinfo(2)](https://man7.org/linux/man-pages/man2/sigwaitinfo.2.html)。
+
 ## 等待信号
 
 F13-C7 使用 [无限期限](mwh_context_deadlines.md) 实现 Linux x86-64 pause (34)

@@ -72,13 +72,32 @@ size. Install the exact ELF at its guest path before launching it.
 | Studio | `xos.studio` | `/bin/studio.elf` |
 | Qt demo | `friends.qt_demo` | `/usr/bin/qt_demo.elf` |
 
-For Preview 4, use the glibc profile from the published SDK and the
-[Linux x86-64 Widgets producer](../qt6/quick/unified_sdk.md). Build the
-windowed Notes and independent Aurora example along with Mobius by adding
-`--build-mu1-apps` to the glibc receiver invocation above. The receiver pins
-the three linked product ELFs into the controller.
+For Preview 4, start with the published glibc SDK and profile. Follow the
+[Linux x86-64 Widgets producer](../qt6/quick/unified_sdk.md) to prepare
+`HOST_QT` and build `WIDGETS_BUILD`. Stage that build with the same host
+prefix and QtBase archive. Use the reported manifest SHA-256 as
+`KIT_MANIFEST_SHA256`. Set `MOVED_KIT` to the verified kit directory on
+the receiving Linux host.
 
 ```sh
+python3 -B src/ports/aurora_desktop/glibc/widgets_kit.py \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --target-receipt "$WIDGETS_BUILD/target_receipt.json" \
+  --qt-build "$WIDGETS_BUILD/qtbase_build" --qt-prefix "$WIDGETS_BUILD/target" \
+  --qt-source "$WIDGETS_BUILD/qtbase_source" --host-qt "$HOST_QT" \
+  --qtbase "$QTBASE_ARCHIVE" --output "$WIDGETS_KIT"
+```
+
+Build in a fresh directory. The receiver links Mobius, windowed Notes and
+the independent Aurora example, then embeds their sizes and digests into
+the session controller. Package all four executables in the build environment.
+
+```sh
+python3 -B src/ports/aurora_desktop/glibc/build.py --build-mu1-apps \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --widgets-kit "$MOVED_KIT" \
+  --widgets-kit-sha256 "$KIT_MANIFEST_SHA256" --output "$MOBIUS_BUILD" --jobs 4
+python3 -B scripts/package_desktop_products.py mobius "$MOBIUS_BUILD/mobius.elf" \
+  --session "$MOBIUS_BUILD/mobius_session.elf" --sdk "$SDK" --profile "$PROFILE" \
+  --output "$MOBIUS_XPK"
 python3 -B scripts/package_desktop_products.py notes "$MOBIUS_BUILD/notes.elf" \
   --sdk "$SDK" --profile "$PROFILE" --output "$NOTES_XPK"
 python3 -B scripts/package_desktop_products.py qt_demo "$MOBIUS_BUILD/qt_demo.elf" \
@@ -111,8 +130,9 @@ run_xsh() {
     --installed-disk "$DISK_OUTPUT/installed.img" --profile "$PROFILE" \
     --package "$MOBIUS_XPK" --notes-package "$NOTES_XPK" --showcase-package "$DEMO_XPK" "$@"
 }
-run_xsh --output "$XSH_OUTPUT"
-run_xsh --app-cycles 20 --hold-seconds 1800 --output "$STRESS_OUTPUT"
+run_xsh --check-unsaved --output "$XSH_OUTPUT"
+run_xsh --app-cycles 20 --output "$STRESS_OUTPUT"
+run_xsh --hold-seconds 1800 --output "$HOLD_OUTPUT"
 run_xsh --cold-samples 5 --output "$COLD_OUTPUT"
 ```
 

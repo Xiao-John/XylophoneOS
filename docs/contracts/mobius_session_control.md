@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Mobius MU1：运行时会话控制契约
 
-状态：MU1 v1 已有显式 xsh 预览实现；整套产品的验收仍在进行。本文不新增 syscall，不改变
-Interactium 窗口协议、现有准入 ABI 或 xypm 包格式。
+MU1 v1 已接入显式 xsh 和认证 Pumpkin 入口，见[双入口产品验收](../work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)。
+两种入口沿用 Interactium 窗口协议、现有准入 ABI 和 xypm 包格式。
 
 ## 1. 目的与边界
 
@@ -126,6 +126,9 @@ XPK、普通镜像和工作盘；分别记录 xsh 与 Pumpkin 客体结果。运
 回收。协议文档检查不能替代真实客体资格。
 
 ## 9. xsh 预览实现
+
+Pumpkin 通过 `--pumpkin-mu1-session-elf` 绑定控制器，在登录后启动同一版会话协议。
+图形应用的身份、请求格式和容量与下列 xsh 入口一致。
 
 `interactium-session /usr/bin/mobius-session.elf --mu1` 选择 v1。省略选项或选择
 `--legacy` 使用退出码入口。v1 把桌面身份和可选应用身份固定到控制器构建输入；

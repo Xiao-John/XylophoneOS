@@ -121,6 +121,9 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
 }
 extern "C" void xos_file_session_lock() { check(!lock_depth++, "one session lock"); }
 extern "C" void xos_file_session_unlock() { check(lock_depth-- == 1, "release session lock"); }
+// This fixture routes every call through the locked exchange, including on
+// Mach-O where the optional fallback hook must resolve at link time.
+extern "C" xos::u32 xos_file_request_id() { std::abort(); }
 extern "C" xos::i64 xos_file_session_lock_until(xos::u64 deadline) {
     check(deadline == 1000, "original finite deadline enters session lock");
     xos_file_session_lock(); return 0;
@@ -212,8 +215,11 @@ int main(int argc, char** argv) {
     check(client->write(opened, far, "abcdef", 6, end) == af::result::ok && end == far + 6,
           "actual native wire preserves offsets beyond 4GiB");
     char bytes[16]{}; u32 actual = 0;
+    const auto before_read = reads;
     check(client->read(opened, far - 2, bytes, 8, actual) == af::result::ok && actual == 8 &&
           bytes[0] == 0 && bytes[1] == 0 && !std::memcmp(bytes + 2, "abcdef", 6), "sparse holes read zero across pages");
+    std::printf("APPLICATION_RPC_CROSS_PAGE_READS=%u\n", reads - before_read);
+    check(reads - before_read == 11, "one verified nine-level path and two data pages per RPC");
     check(client->mount() == af::result::busy, "healthy mount cannot invalidate live descriptions");
     caller = 1;
     check(client->read(opened, far, bytes, 6, actual) == af::result::bad_handle, "knowing another session handle grants no access");

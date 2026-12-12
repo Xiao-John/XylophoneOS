@@ -60,11 +60,12 @@ bool file_store::live() const {
 }
 i32 file_store::find_name(const catalog& state, const char* name) {
     for (u32 i = 0; i < state.file_count; ++i)
-        if (state.files[i].name[0] && same_name(state.files[i].name, name)) return i;
+        if (state.files[i].name[0] && same_name(state.files[i].name, name)) return static_cast<i32>(i);
     return -1;
 }
 i32 file_store::find_id(const catalog& state, u64 id) {
-    for (u32 i = 0; i < state.file_count; ++i) if (state.files[i].object_id == id) return i;
+    for (u32 i = 0; i < state.file_count; ++i)
+        if (state.files[i].object_id == id) return static_cast<i32>(i);
     return -1;
 }
 status file_store::check_file(u64 id, principal who, u32 rights, u32& slot) const {
@@ -266,7 +267,7 @@ status file_store::save_node(block_ref& ref, u32 level) {
     block_digest(nodes_[level], next.digest); ref = next;
     return status::ok;
 }
-status file_store::load_page(u32 slot, u64 index, u8* output) const {
+status file_store::load_page(u32 slot, u64 index, u8* output, bool consecutive) const {
     if (legacy_) {
         for (u32 page = 0; page < legacy_page_count_; ++page)
             if (legacy_pages_[page].object == current_.files[slot].object_id && legacy_pages_[page].index == index) {
@@ -279,8 +280,12 @@ status file_store::load_page(u32 slot, u64 index, u8* output) const {
     for (u32 depth = tree_levels; depth != 0; --depth) {
         if (!ref.block) { __builtin_memset(output, 0, block_bytes); return status::ok; }
         const u32 level = depth - 1;
-        const status result = read_node(ref, current_.files[slot].object_id, level, prefix);
-        if (result != status::ok) return result;
+        // prefix is the first page under this node. Consecutive pages in
+        // one read share the verified path down to the first new subtree.
+        if (!consecutive || index == prefix) {
+            const status result = read_node(ref, current_.files[slot].object_id, level, prefix);
+            if (result != status::ok) return result;
+        }
         const u32 part = static_cast<u32>((index >> (6 * level)) & (radix_entries - 1));
         prefix += u64(part) << (6 * level);
         ref = reference_at(nodes_[level] + node_header_bytes + part * reference_bytes);
@@ -582,7 +587,7 @@ status file_store::read(u64 id, principal who, u64 offset, u8* output, u32 reque
         const u64 position = offset + done;
         const u32 within = static_cast<u32>(position % block_bytes);
         const u32 bytes = length - done < block_bytes - within ? length - done : block_bytes - within;
-        const status loaded = load_page(slot, position / block_bytes, page_buffer_);
+        const status loaded = load_page(slot, position / block_bytes, page_buffer_, done != 0);
         if (loaded != status::ok) return loaded;
         __builtin_memcpy(output + done, page_buffer_ + within, bytes);
         done += bytes;

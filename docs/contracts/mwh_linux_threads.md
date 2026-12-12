@@ -28,11 +28,12 @@ shared-key 等待者，再 context_finish。主线程先退出仍允许同伴运
 
 ## 等待和退出
 
-支持 FUTEX_WAIT/WAKE、WAIT_BITSET 的 MATCH_ANY 子集。WAIT 为相对单调期限；
+支持 FUTEX_WAIT/WAKE、WAIT_BITSET 的 MATCH_ANY 子集。WAKE_BITSET 的非零
+掩码与本档所有等待者相交，零掩码返回 EINVAL。WAIT 为相对单调期限；
 WAIT_BITSET 为绝对期限，可指定 MONOTONIC 或 REALTIME。后者按有界的墙钟/单调
 采样转换；不承诺等待期间墙钟重新校准后的动态跟随。成功 compare-and-park 消费
 token 并阻塞真实线程；不匹配、坏地址、期限、unsupported 分别映射 Linux errno。
-PI、requeue、任意 bitset 和跨进程共享 backing 均明确拒绝。
+PI、requeue、任意等待 bitset 和跨进程共享 backing 均未开放。
 
 当前通用内核队列按 binding/VA/映射身份区分，尚无 Linux PRIVATE key 字段。
 本消费者每地址允许一种活动等待命名空间；相反命名空间的 wake 返回0，新增混合
@@ -40,6 +41,24 @@ WAIT 返回 EOPNOTSUPP，确保不会误唤醒另一类队列。记录保守保�
 陷入，因此已唤醒而尚未再次陷入的线程仍可触发此明确拒绝。普通 glibc 私有锁和
 shared-key clear_child_tid 使用不同地址，各自可阻塞。扩展为完整双命名空间队列
 须另行冻结通用机制及真实混合等待资格。
+
+### 条件更新与双队列唤醒
+
+F13-C8 使用[受控字更新](mwh_word_updates.md)实现 FUTEX_WAKE_OP。broker
+解释 SET、ADD、OR、ANDN、XOR 和移位标志。两个立即数按 12 位符号扩展，
+移位量取低五位，结果按 32 位回绕。对旧值进行有符号 EQ、NE、LT、GE、
+LE、GT 比较。两处队列各自检查 PRIVATE 命名空间，第二处始终执行合法的
+原子更新，只有条件成立时才允许领取第二队列。若目标线程改写了值，重新
+读取并计算替换值和比较结果。连续 32 次不匹配返回 EAGAIN。
+
+旧式 Linux futex 调用在领取第一人之后才检查有符号唤醒计数，因此非正数
+等效于上限 1。通用接口的零上限用于跳过条件不成立或命名空间不符的队列。
+未知操作返回 ENOSYS。未知比较码在合法更新完成后返回 ENOSYS，两个队列
+均不唤醒。参考 [Linux v6.12 等待与唤醒](https://github.com/torvalds/linux/blob/v6.12/kernel/futex/waitwake.c#L148-L317)
+与 [FUTEX_WAKE_OP](https://man7.org/linux/man-pages/man2/FUTEX_WAKE_OP.2const.html)。
+两地址均需满足受控字映射权限。跨进程共享、PI 及 requeue 仍待独立机制。
+
+### 退出清理
 
 set_robust_list 接受 Linux24字节头；退出有界遍历最多2048成员，每个原子 owner
 转换最多32次CAS。只为匹配退出 TID 的普通非PI锁设置 OWNER_DIED、保留 WAITERS

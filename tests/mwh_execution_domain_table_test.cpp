@@ -32,6 +32,11 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_dead
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::context_delay) == 28);
 static_assert(static_cast<unsigned>(xos::execution_domain::event_kind::deadline_wait) == 3);
 static_assert(sizeof(xos::execution_domain::information_deadlines) == 160);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_updates) == 29);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::word_update_wake) == 30);
+static_assert(sizeof(xos::execution_domain::information_updates) == 176);
+static_assert(sizeof(xos::execution_domain::update_seed) == 48);
+static_assert(xos::execution_domain::feature_updates == 128);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {

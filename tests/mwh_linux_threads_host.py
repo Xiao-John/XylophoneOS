@@ -45,6 +45,7 @@ static std::vector<native_wait> waits;
 static std::vector<u64> interrupted_tids;
 static std::vector<u64> completion_values;
 static std::vector<ed::wait_seed> parked_seeds;
+static std::vector<u64> delays;
 static ed::frame_state captured, restored;
 static constexpr u64 stack_base = 0x41000000;
 static u8 user_stack[8192];
@@ -93,6 +94,12 @@ i64 invoke(const request& input, void*) {
     }
     if (input.action == operation::context_start || input.action == operation::context_abort ||
         input.action == operation::context_finish || input.action == operation::thread_pointer) return 0;
+    if (input.action == operation::context_delay) {
+        assert(input.binding == 1 && input.token && !input.value && !input.address && !input.flags);
+        if (input.timeout_ns <= static_cast<u64>(monotonic_time)) return static_cast<i64>(result::timeout);
+        delays.push_back(input.timeout_ns);
+        return 0;
+    }
     if (input.action == operation::context_park) {
         const auto& seed = *reinterpret_cast<const wait_seed*>(input.buffer);
         if (seed.address < 4096 || (seed.address & 3)) return static_cast<i64>(result::address);
@@ -149,6 +156,7 @@ static void reset() {
     interrupted_tids.clear();
     completion_values.clear();
     parked_seeds.clear();
+    delays.clear();
     monotonic_time = 1000000000;
     captured = {};
     captured.rax = saved_rax;
@@ -457,6 +465,75 @@ static void signal_stack_frames() {
     }
     std::puts("MWH_THREAD_HOST altstack_restore_uses_restorer_sp PASS");
 }
+static void sleep_deadlines() {
+    using namespace xos::mwh;
+    reset();
+    configure_linux_signal_frames(true, true);
+    linux_timespec request{1, 123}, output{-7, -9};
+    const auto input = reinterpret_cast<u64>(&request), remaining = reinterpret_cast<u64>(&output);
+    expect_reply(call(101, 35, input, remaining), -38);
+    configure_linux_signal_frames(true, true, true);
+    expect_reply(call(101, 230, 2, 0, input), -22);
+    expect_reply(call(101, 230, 1, 2, input), -22);
+    expect_reply(call(101, 35, 1), -14);
+    request = {18446744073, 709551615};
+    expect_reply(call(101, 35, input), -22);
+    expect_reply(call(101, 230, 1, 1, input), -22);
+    request = {0, 0};
+    expect_reply(call(101, 35, input, 1), 0);
+    expect_reply(call(101, 230, 0, 1, input, 1), 0);
+    assert(delays.empty());
+    request = {3, 123};
+    assert(call(101, 230, 0, 1, input, 1).action == thread_action::consumed);
+    assert(delays.back() == 2000000123 && !threads[1].sleep.remainder);
+    // No deliverable signal remains after capture. Retrying the original
+    // request must not reread the timespec or change the duration.
+    ed::event event{};
+    event.binding = 1; event.token = 201; event.target_tid = 101;
+    monotonic_time += 100000000;
+    request = {-1, 900};
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::consumed);
+    assert(delays.size() == 2 && delays.back() == delays.front());
+    monotonic_time = static_cast<i64>(delays.front());
+    ++event.token;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::consumed);
+    assert(!threads[1].sleep.deadline && completion_values.size() == 1 && !completion_values.back());
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::fatal);
+    std::puts("MWH_THREAD_HOST sleep_validation_and_original_deadline PASS");
+
+    for (bool before_park : {true, false}) {
+        reset();
+        configure_linux_signal_frames(true, true, true);
+        signal_action action{0x40008000, signal_restorer | signal_restart, 0x40009000, 0};
+        expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&action), 0, 8), 0);
+        if (before_park) expect_reply(call(100, 234, 1, 2, 10), 0);
+        request = {3, 123};
+        output = {-7, -9};
+        captured.rax = 35;
+        auto result = call(101, 35, input, remaining);
+        assert(output.seconds == -7 && output.nanoseconds == -9);
+        if (before_park) {
+            expect_reply(result, -4);
+            assert(delays.empty());
+            assert(linux_signal_on_reply(1, event, copy_target, result.value).action == thread_action::consumed);
+        } else {
+            assert(result.action == thread_action::consumed && delays.size() == 1);
+            monotonic_time += 750000000;
+            expect_reply(call(100, 234, 1, 2, 10), 0);
+            assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+                   thread_action::consumed);
+        }
+        assert(output.seconds == (before_park ? 3 : 2) && output.nanoseconds == (before_park ? 123 : 250000123));
+        captured = restored;
+        captured.stack += 8;
+        assert(call(101, 15).action == thread_action::consumed);
+        assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -4);
+    }
+    std::puts("MWH_THREAD_HOST sleep_interruption_before_after_park_never_restarts PASS");
+}
 int main() {
     namespaces();
     robust_pending();
@@ -467,6 +544,7 @@ int main() {
     signal_restart_before_park();
     signal_stack_policy();
     signal_stack_frames();
+    sleep_deadlines();
 }
 '''
 

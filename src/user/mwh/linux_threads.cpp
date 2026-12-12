@@ -20,10 +20,14 @@ struct futex_wait {
     u32 expected;
     bool private_wait;
 };
+struct sleep_wait {
+    u64 deadline, remainder;
+};
 struct linux_thread {
     u64 native_tid, thread_pointer, clear_tid, robust_head, signal_mask;
     u32 tid;
     futex_wait wait;
+    sleep_wait sleep;
     u64 pending_signals;
     signal_stack alternate;
     u32 signal_depth;
@@ -38,6 +42,7 @@ static u64 process_pending_signals;
 static u64 process_signal_targets[64];
 static bool signal_frames_available;
 static bool signal_interrupts_available;
+static bool deadline_waits_available;
 static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
@@ -251,6 +256,14 @@ pending_signal next_signal(linux_thread& thread, u64 mask) {
     }
     return {};
 }
+i64 interrupted_sleep(const sleep_wait& sleep, target_copy copy) {
+    if (!sleep.remainder) return interrupted;
+    const auto now = sdk::syscall(sys_clock_monotonic);
+    if (now < 0) return -5;
+    const u64 left = sleep.deadline > static_cast<u64>(now) ? sleep.deadline - static_cast<u64>(now) : 0;
+    linux_timespec remaining{static_cast<i64>(left / 1000000000), static_cast<i64>(left % 1000000000)};
+    return copy(sleep.remainder, &remaining, sizeof(remaining), true) == sizeof(remaining) ? interrupted : -14;
+}
 bool restartable_futex(const ed::frame_state& state) {
     // Both a syscall trap and a claimed park retain the SYSCALL registers.
     // R10 is the original timeout pointer, including for WAIT_BITSET.
@@ -271,7 +284,11 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
     else {
         if (!signal_state(ed::operation::context_snapshot, binding, event, state))
             return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
-        if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
+        if (syscall_result && *syscall_result == interrupted && thread.sleep.deadline) {
+            // Only a real delivery writes a relative remainder. A discarded
+            // signal retries the original deadline without touching user memory.
+            state.rax = static_cast<u64>(interrupted_sleep(thread.sleep, copy));
+        } else if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
             restartable_futex(state)) {
             // Use the real two-byte x86-64 SYSCALL again after rt_sigreturn.
             // The handler sees the restart point and may edit it.
@@ -391,6 +408,63 @@ thread_result clone_context(u64 binding, const ed::event& event, linux_thread& p
     child->tid = next_tid;
     return reply(next_tid++);
 }
+i64 monotonic_deadline(target_copy copy, u64 input, bool absolute, bool realtime, u64& deadline) {
+    linux_timespec time{};
+    if (copy(input, &time, sizeof(time), false) != sizeof(time)) return -14;
+    u64 requested = 0;
+    if (!timespec_ns(time, requested)) return -22;
+    const auto before = sdk::syscall(sys_clock_monotonic);
+    if (before < 0) return -5;
+    if (absolute && !realtime) {
+        if (requested == ed::deadline_infinite) return -22;
+        deadline = requested;
+        return 0;
+    }
+    auto origin = before;
+    if (absolute) {
+        // Bracket the wall sample with monotonic samples. Using the later
+        // sample avoids an early timeout due to the conversion itself.
+        const auto wall = sdk::syscall(sys_clock_realtime);
+        origin = sdk::syscall(sys_clock_monotonic);
+        if (wall < 0 || origin < before) return -95;
+        if (requested <= static_cast<u64>(wall)) {
+            deadline = 0;
+            return 0;
+        }
+        requested -= static_cast<u64>(wall);
+    }
+    if (requested >= ed::deadline_infinite - static_cast<u64>(origin)) return -22;
+    deadline = static_cast<u64>(origin) + requested;
+    return 0;
+}
+thread_result park_sleep(u64 binding, const ed::event& event, linux_thread& thread, sleep_wait sleep) {
+    auto request = ed::make_request(ed::operation::context_delay, binding, event.token);
+    request.timeout_ns = sleep.deadline;
+    const auto result = ed::invoke(request);
+    if (result == static_cast<i64>(ed::result::timeout)) return reply(0);
+    if (result) return reply(linux_error(result));
+    thread.sleep = sleep;
+    diagnostic("MWH_SLEEP_PARKED ", thread.tid);
+    return {thread_action::consumed, 0};
+}
+thread_result sleep_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    if (!deadline_waits_available) return reply(-38);
+    const bool clock = event.number == 230;
+    const auto* args = event.arguments;
+    if (clock && (args[0] > 1 || args[1] > 1)) return reply(-22);
+    const bool absolute = clock && args[1];
+    sleep_wait sleep{0, absolute ? 0 : args[clock ? 3 : 1]};
+    const auto error = monotonic_deadline(copy, args[clock ? 2 : 0], absolute, clock && !args[0], sleep.deadline);
+    if (error) return reply(error);
+    if (next_signal(thread, thread.signal_mask).number) {
+        const auto now = sdk::syscall(sys_clock_monotonic);
+        if (now < 0) return reply(-5);
+        if (sleep.deadline <= static_cast<u64>(now)) return reply(0);
+        thread.sleep = sleep;
+        return reply(interrupted);
+    }
+    return park_sleep(binding, event, thread, sleep);
+}
 thread_result park_futex(u64 binding, const ed::event& event, linux_thread& thread, futex_wait wait) {
     ed::wait_seed seed{1, sizeof(seed), 0, wait.address, wait.deadline, wait.expected, 0, 0, -110, -14};
     auto request = ed::make_request(ed::operation::context_park, binding, event.token);
@@ -426,32 +500,8 @@ thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thre
     }
     u64 deadline = ed::deadline_infinite;
     if (args[3]) {
-        linux_timespec time{};
-        if (copy(args[3], &time, sizeof(time), false) != sizeof(time)) return reply(-14);
-        u64 requested = 0;
-        if (!timespec_ns(time, requested)) return reply(-22);
-        const auto before = sdk::syscall(sys_clock_monotonic);
-        if (before < 0) return reply(-5);
-        if (operation == 0) {
-            if (requested >= ed::deadline_infinite - static_cast<u64>(before)) return reply(-22);
-            deadline = static_cast<u64>(before) + requested;
-        } else if (!realtime) {
-            if (requested == ed::deadline_infinite) return reply(-22);
-            deadline = requested;
-        } else {
-            // RTC-derived Unix time and monotonic time are distinct domains.
-            // Bracket the real wall sample; using the later monotonic sample
-            // avoids an early timeout by at most the conversion sampling cost.
-            const auto wall = sdk::syscall(sys_clock_realtime);
-            const auto after = sdk::syscall(sys_clock_monotonic);
-            if (wall < 0 || after < before) return reply(-95);
-            if (requested <= static_cast<u64>(wall)) deadline = 0;
-            else {
-                const u64 remaining = requested - static_cast<u64>(wall);
-                if (remaining >= ed::deadline_infinite - static_cast<u64>(after)) return reply(-22);
-                deadline = static_cast<u64>(after) + remaining;
-            }
-        }
+        const auto error = monotonic_deadline(copy, args[3], operation == 9, realtime, deadline);
+        if (error) return reply(error);
     }
     if (signal_frames_available && next_signal(thread, thread.signal_mask).number) {
         const auto current = atomic_word(binding, event.token, args[0], ed::word_load);
@@ -540,9 +590,10 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 }
 } // namespace
 
-void configure_linux_signal_frames(bool available, bool interrupt_available) {
+void configure_linux_signal_frames(bool available, bool interrupt_available, bool deadlines_available) {
     signal_frames_available = available;
     signal_interrupts_available = available && interrupt_available;
+    deadline_waits_available = signal_interrupts_available && deadlines_available;
 }
 
 thread_result linux_signal_on_reply(u64 binding, const ed::event& event, target_copy copy, i64 value) {
@@ -555,15 +606,19 @@ thread_result linux_signal_on_reply(u64 binding, const ed::event& event, target_
 thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::event& event,
                                         execution_domain::event_kind kind, target_copy copy) {
     const bool running = kind == ed::event_kind::running;
-    if (!signal_interrupts_available || (!running && kind != ed::event_kind::word_wait) ||
+    const bool sleeping = deadline_waits_available && kind == ed::event_kind::deadline_wait;
+    if (!signal_interrupts_available || (!running && !sleeping && kind != ed::event_kind::word_wait) ||
         binding != current_binding || event.binding != binding || !event.token || !copy) return fatal();
     auto* thread = find_thread(event.target_tid);
-    if (!thread || (!running && !thread->wait.address)) return fatal();
+    if (!thread || (sleeping && !thread->sleep.deadline) ||
+        (kind == ed::event_kind::word_wait && !thread->wait.address)) return fatal();
     // A capture is either a new run-boundary event or owns the single
     // terminal decision of the former wait. Both release the broker's key.
     const auto wait = thread->wait;
+    const auto sleep = thread->sleep;
     thread->wait = {};
     const auto delivery = deliver_signal(binding, event, *thread, copy, running ? nullptr : &interrupted);
+    thread->sleep = {};
     if (delivery.action == thread_action::fatal) return delivery;
     if (delivery.action == thread_action::unhandled) {
         // A mask or disposition may have changed since the request was made.
@@ -574,13 +629,15 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
                 return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
             complete.value = snapshot.rax;
         } else {
-            const auto retry = park_futex(binding, event, *thread, wait);
+            const auto retry = sleeping ? park_sleep(binding, event, *thread, sleep)
+                                        : park_futex(binding, event, *thread, wait);
             if (retry.action != thread_action::reply) return retry;
             complete.value = static_cast<u64>(retry.value);
         }
         if (ed::invoke(complete)) return fatal();
     }
-    diagnostic(running ? "MWH_SIGNAL_ASYNC_RUNNING " : "MWH_SIGNAL_ASYNC_WAIT ", thread->tid);
+    diagnostic(running ? "MWH_SIGNAL_ASYNC_RUNNING " :
+               sleeping ? "MWH_SIGNAL_ASYNC_SLEEP " : "MWH_SIGNAL_ASYNC_WAIT ", thread->tid);
     return {thread_action::consumed, 0};
 }
 
@@ -597,8 +654,10 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     // A syscall event after a park means a terminal decision already removed
     // its native wait. Until a new event, retain the conservative key claim.
     thread->wait = {};
+    thread->sleep = {};
     const auto* args = event.arguments;
     switch (event.number) {
+    case 35: case 230: return sleep_call(binding, event, *thread, copy);
     case 39: return reply(1);
     case 56: return clone_context(binding, event, *thread);
     case 60: return finish_context(binding, event, *thread, copy);

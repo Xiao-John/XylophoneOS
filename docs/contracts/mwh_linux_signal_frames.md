@@ -22,6 +22,9 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
 - 已可递送的信号可在进入字等待前阻止入睡。参数、值和期限按普通等待检查。
   支持 [F13-C3](mwh_context_interrupts.md) 时，broker 可请求已知且未屏蔽的
   目标线程在调度点递送，或者领取已登记字等待。普通唤醒先胜出时保留其返回值。
+- 支持 [F13-C6 期限等待](mwh_context_deadlines.md) 时，可中断已经登记的
+  nanosleep 与 clock_nanosleep。两者即使设置 SA_RESTART 也在处理函数后返回
+  EINTR。相对休眠在进入信号帧前按需写回剩余时间，写入失败返回 EFAULT。
 
 ## SA_RESTART 与 futex
 

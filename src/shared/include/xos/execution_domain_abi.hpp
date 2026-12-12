@@ -18,7 +18,8 @@ enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
                              query_waits = 16, context_park = 17, context_wake = 18,
                              word_atomic = 19, wait_activity = 20,
                              query_frames = 21, context_snapshot = 22, context_restore = 23,
-                             query_interrupts = 24, context_interrupt = 25, receive_interrupts = 26 };
+                             query_interrupts = 24, context_interrupt = 25, receive_interrupts = 26,
+                             query_deadlines = 27, context_delay = 28 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
@@ -26,8 +27,8 @@ inline constexpr u32 query_extended = 1, feature_controlled_memory = 1u << 1;
 inline constexpr u32 bind_contexts = 1, feature_contexts = 1u << 2, context_limit = 128;
 inline constexpr u32 feature_waits = 1u << 3;
 inline constexpr u32 feature_frames = 1u << 4, frame_mxcsr_mask = 0xffbf;
-inline constexpr u32 feature_interrupts = 1u << 5;
-enum class event_kind : u32 { syscall = 0, running = 1, word_wait = 2 };
+inline constexpr u32 feature_interrupts = 1u << 5, feature_deadlines = 1u << 6;
+enum class event_kind : u32 { syscall = 0, running = 1, word_wait = 2, deadline_wait = 3 };
 inline constexpr u64 frame_rflags_allowed = 0x200cd5ull, frame_rflags_fixed = 0x202ull;
 inline constexpr u32 word_load = 0, word_exchange = 1, word_compare_exchange = 2;
 inline constexpr u64 deadline_infinite = ~u64{0};
@@ -76,6 +77,12 @@ struct alignas(16) information_interrupts {
     u32 event_bytes, interrupts_per_context;
     u64 reserved;
 };
+struct alignas(16) information_deadlines {
+    information_interrupts base;
+    u64 infinite;
+    event_kind deadline_event;
+    u32 reserved;
+};
 // An explicit x86-64 user profile, independent of the kernel interrupt frame.
 // fxsave contains canonical FXSAVE64 bytes, with reserved bytes zeroed.
 struct alignas(16) frame_state {
@@ -92,6 +99,9 @@ static_assert(sizeof(information_frames) == 128 && alignof(information_frames) =
 static_assert(__builtin_offsetof(information_frames, frame_state_bytes) == 112);
 static_assert(sizeof(information_interrupts) == 144 && alignof(information_interrupts) == 16);
 static_assert(__builtin_offsetof(information_interrupts, event_bytes) == 128);
+static_assert(sizeof(information_deadlines) == 160 && alignof(information_deadlines) == 16);
+static_assert(__builtin_offsetof(information_deadlines, infinite) == 144);
+static_assert(__builtin_offsetof(information_deadlines, deadline_event) == 152);
 static_assert(sizeof(frame_state) == 768 && alignof(frame_state) == 16);
 static_assert(__builtin_offsetof(frame_state, binding) == 24);
 static_assert(__builtin_offsetof(frame_state, rax) == 64);

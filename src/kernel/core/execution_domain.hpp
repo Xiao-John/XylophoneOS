@@ -5,10 +5,14 @@
 namespace xos {
 // A parked context has consumed its syscall token. Its wait is independent of
 // the broker's request watchdog and owns a single terminal wake publication.
-struct execution_word_wait {
+struct execution_wait {
     u64 address = 0, physical_page = 0, deadline_ns = 0, order = 0;
     i64 wake_value = 0, timeout_value = 0, invalid_value = 0;
     bool parked = false;
+    execution_domain::event_kind kind = execution_domain::event_kind::word_wait;
+    bool waiting_on_word() const {
+        return parked && kind == execution_domain::event_kind::word_wait;
+    }
     bool claim() {
         if (!parked) return false;
         parked = false;
@@ -25,7 +29,7 @@ struct execution_binding {
 // Stored with its owning thread. A binding owns policy and identities; each
 // admitted context owns a preallocated request and its own copy/deadline state.
 struct execution_request {
-    execution_word_wait word_wait;
+    execution_wait wait;
     u64 binding = 0, token = 0, deadline_ns = 0, copied = 0;
     u64 prepared_from = 0;
     bool trapped = false, delivered = false, borrowed_memory = false;

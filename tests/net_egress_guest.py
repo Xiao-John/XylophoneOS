@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Qualify sealed egress authority separately from fresh DNS results in a guest."""
+"""Qualify sealed socket and resolver egress authority in a guest."""
 import argparse
 import hashlib
 import json
@@ -111,7 +111,8 @@ def validate(system, fixtures):
     receipt = json.loads((fixtures / 'receipt.json').read_text())
     network = json.loads((system / 'net_lwip_inputs.json').read_text())
     profile = network.get('static_profile', {})
-    expected = [{'cidr': '192.0.2.0/24', 'protocol': 'udp', 'ports': [41001, 41001]}]
+    expected = [{'cidr': '10.0.2.2/32', 'protocol': 'udp', 'ports': [53, 53], 'scope': 'resolver'},
+                {'cidr': '192.0.2.0/24', 'protocol': 'udp', 'ports': [41001, 41001]}]
     if network.get('dns_probe') or profile.get('revision') != 2 or profile.get('egress') != expected:
         raise ValueError('guest needs the explicit sealed egress profile')
     if profile.get('resolver') != '10.0.2.2' or profile.get('pci_instance') != 41:
@@ -206,7 +207,7 @@ def main():
         raise
     finally:
         (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print('PASS sealed egress tuples, fresh DNS without implicit authority, epoch invalidation and real UDP')
+    print('PASS sealed socket and resolver tuples, epoch invalidation and real UDP')
 
 
 if __name__ == '__main__':

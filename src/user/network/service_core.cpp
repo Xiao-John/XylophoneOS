@@ -232,6 +232,10 @@ bool service_core::resolve(u32 slot, const message& input, u64 now, message& out
         if (!link_online_ || mode_ == network_mode::disabled || !resolver_address_) { output.result = closed; return true; }
         char name[dns_name_limit + 1]{};
         if (input.object || !normalize_name(input.data, input.length, name)) { output.result = invalid; return true; }
+        if (!dns_egress_permitted(policy_, resolver_address_) ||
+            (secondary_resolver_ && !dns_egress_permitted(policy_, secondary_resolver_))) {
+            output.result = denied; return true;
+        }
         // Count every outstanding ticket, including completed or expired
         // results that have not been consumed or cancelled. Older clients
         // validate the configuration count against their four-session limit.

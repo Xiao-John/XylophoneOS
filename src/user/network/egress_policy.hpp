@@ -8,6 +8,7 @@ struct egress_rule {
     u32 network, prefix;
     net2::protocol transport;
     u16 first_port, last_port;
+    bool resolver_only = false;
 };
 struct ipv6_egress_rule {
     u8 network[16]; u32 prefix; net2::protocol transport; u16 first_port, last_port;
@@ -17,6 +18,9 @@ struct egress_policy {
     u32 count;
     ipv6_egress_rule ipv6_rules[egress_rule_limit]{};
     u32 ipv6_count = 0;
+    // Revision 1 profiles predate explicit egress grants. Keep their resolver
+    // compatibility without making DNS implicit in a sealed policy.
+    bool unrestricted_dns = false;
 };
 inline constexpr bool ipv6_prefix_matches(const u8* address, const u8* network, u32 prefix) {
     if (prefix > 128) return false;
@@ -34,6 +38,8 @@ inline constexpr bool valid_egress_policy(const egress_policy& policy) {
     if (policy.count > egress_rule_limit || policy.ipv6_count > egress_rule_limit) return false;
     for (u32 i = 0; i < policy.count; ++i) {
         const auto& rule = policy.rules[i];
+        if (rule.resolver_only && (rule.prefix != 32 || !net2::unicast_ipv4(rule.network) ||
+            rule.transport != net2::protocol::udp || rule.first_port != 53 || rule.last_port != 53)) return false;
         if (rule.prefix > 32 || (rule.network & ~prefix_mask(rule.prefix)) ||
             (rule.transport != net2::protocol::tcp && rule.transport != net2::protocol::udp) ||
             !rule.first_port || rule.first_port > rule.last_port) return false;
@@ -50,7 +56,7 @@ inline constexpr egress_policy default_egress_policy{{
     {net2::permitted_address, 32, net2::protocol::tcp, 1, 65535},
     {net2::permitted_address, 32, net2::protocol::udp, 1, 65535}}, 2,
     {{{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::tcp, 1, 65535},
-     {{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::udp, 1, 65535}}, 2};
+     {{0xfd, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2}, 128, net2::protocol::udp, 1, 65535}}, 2, true};
 static_assert(valid_egress_policy(default_egress_policy));
 
 // This policy is installation authority, never data received from DNS/DHCP.
@@ -62,7 +68,7 @@ inline constexpr bool egress_permitted(const egress_policy& policy, u32 address,
         (transport == net2::protocol::udp && (port == 67 || port == 68))) return false;
     for (u32 i = 0; i < policy.count; ++i) {
         const auto& rule = policy.rules[i];
-        if (transport == rule.transport && port >= rule.first_port && port <= rule.last_port &&
+        if (!rule.resolver_only && transport == rule.transport && port >= rule.first_port && port <= rule.last_port &&
             (address & prefix_mask(rule.prefix)) == rule.network) return true;
     }
     return false;
@@ -84,6 +90,16 @@ inline constexpr bool egress_permitted(const egress_policy& policy, const net2::
         const auto& rule = policy.ipv6_rules[i];
         if (transport == rule.transport && peer.port >= rule.first_port && peer.port <= rule.last_port &&
             ipv6_prefix_matches(peer.address, rule.network, rule.prefix)) return true;
+    }
+    return false;
+}
+
+inline constexpr bool dns_egress_permitted(const egress_policy& policy, u32 resolver) {
+    if (!valid_egress_policy(policy) || !net2::unicast_ipv4(resolver)) return false;
+    if (policy.unrestricted_dns || egress_permitted(policy, resolver, net2::protocol::udp, 53)) return true;
+    for (u32 i = 0; i < policy.count; ++i) {
+        const auto& rule = policy.rules[i];
+        if (rule.resolver_only && rule.network == resolver) return true;
     }
     return false;
 }

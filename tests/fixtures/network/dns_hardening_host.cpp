@@ -387,11 +387,26 @@ int main(int argc, char** argv) {
     if (!std::strcmp(argv[1], "--list")) {
         for (const char* name : reply_cases) std::puts(name);
         for (const char* name : random_cases) std::puts(name);
-        std::puts("query_capacity"); std::puts("udp_capacity"); return 0;
+        std::puts("query_capacity"); std::puts("udp_capacity");
+        std::puts("egress_policy_denies_dns"); return 0;
     }
     packet_peer peer; lwip_stack stack;
-    check(stack.initialize(peer.callbacks(), local_mac.data()) == 0, "production stack initialize");
+    constexpr egress_policy no_dns{{{server_address, 32, net2::protocol::tcp, 443, 443}}, 1};
+    const bool policy_denial = !std::strcmp(argv[1], "egress_policy_denies_dns");
+    constexpr egress_policy resolver_only{{{server_address, 32, net2::protocol::udp, 53, 53, true}}, 1};
+    const auto& policy = !std::strcmp(argv[1], "valid") ? resolver_only : default_egress_policy;
+    check(stack.initialize(peer.callbacks(), local_mac.data(), policy_denial ? no_dns : policy) == 0,
+          "production stack initialize");
     ip_addr_t server; IP_ADDR4(&server, 10, 0, 2, 2); dns_setserver(0, &server);
+    if (policy_denial) {
+        resolution result{}; ip_addr_t immediate{};
+        check(dns_gethostbyname("leak.attacker.example", &immediate, found, &result) == ERR_INPROGRESS,
+              "resolver accepted pending query");
+        check(stack.poll() == 0 && peer.queries.empty(),
+              "final packet boundary denied ungranted resolver UDP");
+        stack.shutdown();
+        std::printf("DNS_HARDENING_CASE_PASS=%s\n", argv[1]); return 0;
+    }
     bool matched = false;
     for (const char* name : reply_cases) if (!std::strcmp(argv[1], name)) {
         reply_case(name, peer, stack); matched = true; break;

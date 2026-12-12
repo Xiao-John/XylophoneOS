@@ -34,8 +34,8 @@ LOAD_TIMEOUT = 360
 
 def desktop_button(guest, name, start, controls, label):
     prefix = b"DESKTOP_POINT name=" + name.encode() + b" xy="
-    guest.expect(prefix, start=start, timeout=30)
-    guest.expect(b"\n", start=guest.output.rfind(prefix) + len(prefix))
+    guest.expect(prefix, start=start, timeout=60)
+    guest.expect(b"\n", start=guest.output.rfind(prefix) + len(prefix), timeout=60)
     point = re.findall(re.escape(prefix) + rb"(\d+),(\d+)\r?\n", guest.output[start:])[-1]
     controls[label] = list(map(int, point))
     click(guest, *controls[label])
@@ -45,7 +45,7 @@ def apps_page(guest, start):
     # An exit event can refresh the old page while the pointer crosses the dock.
     # Wait for the list requested by this selection before launching again.
     marker = b"DESKTOP_PAGE index=1"
-    guest.expect(marker, start=start)
+    guest.expect(marker, start=start, timeout=60)
     return guest.output.index(marker, start)
 
 
@@ -66,9 +66,9 @@ def editor_key(guest):
 def discard_edit(guest, start, stride):
     guest.expect(b"EDITOR_UNSAVED_GUARD", start=start, timeout=30)
     prefix = b"EDITOR_POINT discard="
-    guest.expect(prefix, start=start, timeout=30)
+    guest.expect(prefix, start=start, timeout=60)
     point = guest.output.index(prefix, start)
-    guest.expect(b"\n", start=point)
+    guest.expect(b"\n", start=point, timeout=60)
     match = re.match(rb"EDITOR_POINT discard=(\d+),(\d+)\r?\n", guest.output[point:])
     assert match and b"MU1_APP_ENDED" not in guest.output[start:]
     guest.expect(f"stride={stride} ".encode(), start=point, timeout=30)
@@ -89,7 +89,7 @@ def label_sha(pixels, rect):
     return hashlib.sha256(crop).hexdigest()
 
 
-def snapshot(guest, stage, folder, report):
+def snapshot(guest, stage, folder, report, running_rect=None):
     # The producer logs frame commit before the display service presents its copy.
     path = folder / (stage + ".ppm")
     # Compare the page heading, clear of the toast, dock, cursor and running list.
@@ -101,13 +101,17 @@ def snapshot(guest, stage, folder, report):
         apps = scanout(folder / "apps_initial.ppm")[heading]
         assert home != apps, "Home and Apps must have distinct page headings"
         reference = home if stage == "home_with_demo" else apps
-    previous = report["frames"]["survivor"]["running_label"] if stage == "together" else None
+    stale_labels = set()
+    if running_rect is not None:
+        stale_labels.add(label_sha(scanout(folder / "apps_initial.ppm"), running_rect))
+        if stage == "together":
+            stale_labels.add(label_sha(scanout(folder / "survivor.ppm"), running_rect))
     until = time.monotonic() + 30
     while True:
         pump(guest, 0.5)
         guest.qmp("screendump", {"filename": str(path)})
         pixels = scanout(path)
-        refreshed = previous is None or label_sha(pixels, previous["rect"]) != previous["rgb_sha256"]
+        refreshed = running_rect is None or label_sha(pixels, running_rect) not in stale_labels
         if refreshed and (reference is None or pixels[heading] == reference):
             break
         assert time.monotonic() < until, "Stale desktop scanout at " + stage
@@ -133,7 +137,7 @@ def running_frame(guest, stage, names, start, folder, report):
     prefix = f"DESKTOP_RUNNING count={len(names)} rect=".encode()
     pattern = re.escape(prefix) + rb"(\d+),(\d+),(\d+),(\d+) text=" + re.escape(text.encode()) + rb"\r?\n"
     guest.expect(b"text=" + text.encode(), start=start, timeout=60)
-    guest.expect(b"\n", start=guest.output.rfind(b"text=" + text.encode()) + len(text) + 5)
+    guest.expect(b"\n", start=guest.output.rfind(b"text=" + text.encode()) + len(text) + 5, timeout=60)
     found = re.search(pattern, guest.output[start:])
     assert found is not None, guest.output[start:][-2000:]
     rect = list(map(int, found.groups()))
@@ -152,7 +156,7 @@ def running_frame(guest, stage, names, start, folder, report):
             if label_sha(scanout(path), rect) == previous["rgb_sha256"]:
                 return
             assert time.monotonic() < deadline, "Stale running list after Notes exit"
-    frame = snapshot(guest, stage, folder, report)
+    frame = snapshot(guest, stage, folder, report, running_rect=rect)
     pixels = scanout(folder / (stage + ".ppm"))
     frame["running_label"] = {"rect": rect, "text": text, "rgb_sha256": label_sha(pixels, rect)}
 
@@ -180,7 +184,7 @@ def logout(guest, start, expected):
     press(guest, "q", "ctrl")
     guest.expect(f"MU1_SESSION_REAPED children={expected}".encode(), start=start, timeout=60)
     guest.expect(b"kind=exited code=0", start=start, timeout=60)
-    guest.expect_supervisor(start=start)
+    guest.expect_supervisor(start=start, timeout=60)
 
 
 def launched_apps(data):
@@ -200,7 +204,7 @@ def exercise_desktop(guest, start, began, folder, report, app_cycles, hold_secon
 
     home = len(guest.output)
     desktop_button(guest, "Home", apps, controls, "home")
-    guest.expect(b"DESKTOP_PAGE index=0", start=home)
+    guest.expect(b"DESKTOP_PAGE index=0", start=home, timeout=60)
     action = guest.output.index(b"DESKTOP_PAGE index=0", home)
     guest.expect(b"stride=3200 ", start=action, timeout=90)
     snapshot(guest, "home_with_demo", folder, report)

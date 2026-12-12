@@ -1,0 +1,3115 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=475c3356556c86d9
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x0000000000236070 vectors=32 double_fault_ist=1
+[pci] resources=immutable ownership=verified
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129858 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x000000000049e000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+AAbad length
+bad pointer
+tx
+bad length
+bad pointer
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+[task] event=reclaimed pid=6 pages=11
+ping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+AAping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+AAping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+AAping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+[files] ready hello.elf bytes=9872
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+Aping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+AAping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+Aping
+bad length
+bad pointer
+tx
+xsh> kAping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+ill 1
+kill: accepted
+xsh> ping
+bad length
+bad pointer
+tx
+kill 2
+kill: accepted
+xsh> ping
+bad length
+bad pointer
+tx
+kill ping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+3
+kill: accepted
+xsh> bad length
+bad pointer
+kilbad length
+bad pointer
+bad length
+bad pointer
+l bad length
+bad pointer
+4
+kill: accepted
+xsh> kill 5
+kill: invalid pid
+xsh> kill 6
+kill: invalid pid
+xsh> trace on
+xsh: trace on
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe 
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004aa000
+[loader] started pid=10 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=10
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x000000000071a000
+[process] event=started pid=12 parent=10
+[process] pid=12 address_space=0x0000000000775000
+[process] event=wait_blocked parent=10 child=12
+[domain] event=trap cpu=0 generation=1
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=12 pages=43
+[process] event=wait_blocked parent=10 child=11
+[task] event=reclaimed pid=11 pages=79
+[process] event=started pid=13 parent=10
+[process] pid=13 address_space=0x000000000071a000
+[process] event=started pid=14 parent=10
+[process] pid=14 address_space=0x0000000000775000
+[process] event=wait_blocked parent=10 child=14
+MWH_ENOSYS_OK
+[task] event=reclaimed pid=14 pages=43
+[task] event=reclaimed pid=13 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=10 pages=79
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/copy_roundtrip normal
+[process] event=started pid=15 parent=7
+[process] pid=15 address_space=0x00000000004aa000
+[loader] started pid=15 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=15
+[process] event=started pid=16 parent=15
+[process] pid=16 address_space=0x000000000071a000
+[process] event=started pid=17 parent=15
+[process] pid=17 address_space=0x0000000000775000
+[process] event=wait_blocked parent=15 child=17
+[task] event=reclaimed pid=17 pages=45
+[task] event=reclaimed pid=16 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=15 pages=79
+[wait] pid=15 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/write_exit quota
+[process] event=started pid=18 parent=7
+[process] pid=18 address_space=0x00000000004aa000
+[loader] started pid=18 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=18
+[process] event=started pid=19 parent=18
+[process] pid=19 address_space=0x000000000071a000
+[process] event=started pid=20 parent=18
+[process] pid=20 address_space=0x0000000000775000
+[process] event=wait_blocked parent=18 child=20
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=20 pages=43
+[task] event=reclaimed pid=19 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=18 pages=79
+[wait] pid=18 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/native_bypass killed
+[process] event=started pid=21 parent=7
+[process] pid=21 address_space=0x00000000004aa000
+[loader] started pid=21 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=21
+[process] event=started pid=22 parent=21
+[process] pid=22 address_space=0x000000000071a000
+[process] event=started pid=23 parent=21
+[process] pid=23 address_space=0x0000000000775000
+[process] event=wait_blocked parent=21 child=23
+[task] event=reclaimed pid=23 pages=43
+[process] event=wait_blocked parent=21 child=22
+[task] event=reclaimed pid=22 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=21 pages=79
+[wait] pid=21 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/bad_stack killed
+[process] event=started pid=24 parent=7
+[process] pid=24 address_space=0x00000000004aa000
+[loader] started pid=24 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=24
+[process] event=started pid=25 parent=24
+[process] pid=25 address_space=0x000000000071a000
+[process] event=started pid=26 parent=24
+[process] pid=26 address_space=0x0000000000775000
+[process] event=wait_blocked parent=24 child=26
+[task] event=reclaimed pid=26 pages=43
+[process] event=wait_blocked parent=24 child=25
+[task] event=reclaimed pid=25 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=24 pages=79
+[wait] pid=24 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/pages_tls pages_tls
+[process] event=started pid=27 parent=7
+[process] pid=27 address_space=0x00000000004aa000
+[loader] started pid=27 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=27
+[process] event=started pid=28 parent=27
+[process] pid=28 address_space=0x000000000071a000
+[process] event=started pid=29 parent=27
+[process] pid=29 address_space=0x0000000000775000
+[process] event=wait_blocked parent=27 child=29
+[task] event=reclaimed pid=29 pages=43
+[task] event=reclaimed pid=28 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=27 pages=79
+[wait] pid=27 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/write_exit timeout
+[process] event=started pid=30 parent=7
+[process] pid=30 address_space=0x00000000004aa000
+[loader] started pid=30 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=30
+[process] event=started pid=31 parent=30
+[process] pid=31 address_space=0x000000000071a000
+[process] event=started pid=32 parent=30
+[process] pid=32 address_space=0x0000000000775000
+[process] event=wait_blocked parent=30 child=32
+[task] event=reclaimed pid=32 pages=43
+[process] event=wait_blocked parent=30 child=31
+[task] event=reclaimed pid=31 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=30 pages=79
+[wait] pid=30 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/write_exit broker_exit
+[process] event=started pid=33 parent=7
+[process] pid=33 address_space=0x00000000004aa000
+[loader] started pid=33 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=33
+[process] event=started pid=34 parent=33
+[process] pid=34 address_space=0x000000000071a000
+[process] event=started pid=35 parent=33
+[process] pid=35 address_space=0x0000000000775000
+[process] event=wait_blocked parent=33 child=35
+[task] event=reclaimed pid=35 pages=43
+[task] event=reclaimed pid=34 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=33 pages=79
+[wait] pid=33 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/write_exit broker_exit_building
+[process] event=started pid=36 parent=7
+[process] pid=36 address_space=0x00000000004aa000
+[loader] started pid=36 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=36
+[process] event=started pid=37 parent=36
+[process] pid=37 address_space=0x000000000071a000
+[task] event=reclaimed pid=38 pages=43
+[task] event=reclaimed pid=37 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=36 pages=79
+[wait] pid=36 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe capacity
+[process] event=started pid=39 parent=7
+[process] pid=39 address_space=0x00000000004aa000
+[loader] started pid=39 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=39
+[process] event=started pid=40 parent=39
+[process] pid=40 address_space=0x0000000000718000
+[task] event=reclaimed pid=49 pages=4
+[process] event=started pid=50 parent=39
+[process] pid=50 address_space=0x00000000007f7000
+[process] event=started pid=51 parent=39
+[process] pid=51 address_space=0x0000000000852000
+[process] event=wait_blocked parent=39 child=51
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=51 pages=43
+[task] event=reclaimed pid=50 pages=79
+[task] event=reclaimed pid=41 pages=4
+[task] event=reclaimed pid=42 pages=4
+[task] event=reclaimed pid=43 pages=4
+[task] event=reclaimed pid=44 pages=4
+[task] event=reclaimed pid=45 pages=4
+[task] event=reclaimed pid=46 pages=4
+[task] event=reclaimed pid=47 pages=4
+[task] event=reclaimed pid=48 pages=4
+[process] event=wait_blocked parent=39 child=40
+[task] event=reclaimed pid=40 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=39 pages=79
+[wait] pid=39 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/write_exit controller_exit
+[process] event=started pid=52 parent=7
+[process] pid=52 address_space=0x00000000004aa000
+[loader] started pid=52 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=52
+[process] event=started pid=53 parent=52
+[process] pid=53 address_space=0x000000000071a000
+[process] event=started pid=54 parent=52
+[process] pid=54 address_space=0x0000000000775000
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=54 pages=43
+[task] event=reclaimed pid=52 pages=79
+[task] event=reclaimed pid=53 pages=79
+[wait] pid=52 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe stress
+[process] event=started pid=55 parent=7
+[process] pid=55 address_space=0x00000000004aa000
+[loader] started pid=55 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=55
+[process] event=started pid=56 parent=55
+[process] pid=56 address_space=0x000000000071a000
+[process] event=started pid=57 parent=55
+[process] pid=57 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=57
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=57 pages=43
+[task] event=reclaimed pid=56 pages=79
+[process] event=started pid=58 parent=55
+[process] pid=58 address_space=0x000000000071a000
+[process] event=started pid=59 parent=55
+[process] pid=59 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=59
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=59 pages=43
+[task] event=reclaimed pid=58 pages=79
+[process] event=started pid=60 parent=55
+[process] pid=60 address_space=0x000000000071a000
+[process] event=started pid=61 parent=55
+[process] pid=61 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=61
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=61 pages=43
+[task] event=reclaimed pid=60 pages=79
+[process] event=started pid=62 parent=55
+[process] pid=62 address_space=0x000000000071a000
+[process] event=started pid=63 parent=55
+[process] pid=63 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=63
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=63 pages=43
+[task] event=reclaimed pid=62 pages=79
+[process] event=started pid=64 parent=55
+[process] pid=64 address_space=0x000000000071a000
+[process] event=started pid=65 parent=55
+[process] pid=65 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=65
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=65 pages=43
+[task] event=reclaimed pid=64 pages=79
+[process] event=started pid=66 parent=55
+[process] pid=66 address_space=0x000000000071a000
+[process] event=started pid=67 parent=55
+[process] pid=67 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=67
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=67 pages=43
+[task] event=reclaimed pid=66 pages=79
+[process] event=started pid=68 parent=55
+[process] pid=68 address_space=0x000000000071a000
+[process] event=started pid=69 parent=55
+[process] pid=69 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=69
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=69 pages=43
+[task] event=reclaimed pid=68 pages=79
+[process] event=started pid=70 parent=55
+[process] pid=70 address_space=0x000000000071a000
+[process] event=started pid=71 parent=55
+[process] pid=71 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=71
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=71 pages=43
+[task] event=reclaimed pid=70 pages=79
+[process] event=started pid=72 parent=55
+[process] pid=72 address_space=0x000000000071a000
+[process] event=started pid=73 parent=55
+[process] pid=73 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=73
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=73 pages=43
+[task] event=reclaimed pid=72 pages=79
+[process] event=started pid=74 parent=55
+[process] pid=74 address_space=0x000000000071a000
+[process] event=started pid=75 parent=55
+[process] pid=75 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=75
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=75 pages=43
+[task] event=reclaimed pid=74 pages=79
+[process] event=started pid=76 parent=55
+[process] pid=76 address_space=0x000000000071a000
+[process] event=started pid=77 parent=55
+[process] pid=77 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=77
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=77 pages=43
+[task] event=reclaimed pid=76 pages=79
+[process] event=started pid=78 parent=55
+[process] pid=78 address_space=0x000000000071a000
+[process] event=started pid=79 parent=55
+[process] pid=79 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=79
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=79 pages=43
+[task] event=reclaimed pid=78 pages=79
+[process] event=started pid=80 parent=55
+[process] pid=80 address_space=0x000000000071a000
+[process] event=started pid=81 parent=55
+[process] pid=81 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=81
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=81 pages=43
+[task] event=reclaimed pid=80 pages=79
+[process] event=started pid=82 parent=55
+[process] pid=82 address_space=0x000000000071a000
+[process] event=started pid=83 parent=55
+[process] pid=83 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=83
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=83 pages=43
+[task] event=reclaimed pid=82 pages=79
+[process] event=started pid=84 parent=55
+[process] pid=84 address_space=0x000000000071a000
+[process] event=started pid=85 parent=55
+[process] pid=85 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=85
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=85 pages=43
+[task] event=reclaimed pid=84 pages=79
+[process] event=started pid=86 parent=55
+[process] pid=86 address_space=0x000000000071a000
+[process] event=started pid=87 parent=55
+[process] pid=87 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=87
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=87 pages=43
+[task] event=reclaimed pid=86 pages=79
+[process] event=started pid=88 parent=55
+[process] pid=88 address_space=0x000000000071a000
+[process] event=started pid=89 parent=55
+[process] pid=89 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=89
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=89 pages=43
+[task] event=reclaimed pid=88 pages=79
+[process] event=started pid=90 parent=55
+[process] pid=90 address_space=0x000000000071a000
+[process] event=started pid=91 parent=55
+[process] pid=91 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=91
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=91 pages=43
+[task] event=reclaimed pid=90 pages=79
+[process] event=started pid=92 parent=55
+[process] pid=92 address_space=0x000000000071a000
+[process] event=started pid=93 parent=55
+[process] pid=93 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=93
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=93 pages=43
+[task] event=reclaimed pid=92 pages=79
+[process] event=started pid=94 parent=55
+[process] pid=94 address_space=0x000000000071a000
+[process] event=started pid=95 parent=55
+[process] pid=95 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=95
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=95 pages=43
+[task] event=reclaimed pid=94 pages=79
+[process] event=started pid=96 parent=55
+[process] pid=96 address_space=0x000000000071a000
+[process] event=started pid=97 parent=55
+[process] pid=97 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=97
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=97 pages=43
+[task] event=reclaimed pid=96 pages=79
+[process] event=started pid=98 parent=55
+[process] pid=98 address_space=0x000000000071a000
+[process] event=started pid=99 parent=55
+[process] pid=99 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=99
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=99 pages=43
+[task] event=reclaimed pid=98 pages=79
+[process] event=started pid=100 parent=55
+[process] pid=100 address_space=0x000000000071a000
+[process] event=started pid=101 parent=55
+[process] pid=101 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=101
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=101 pages=43
+[task] event=reclaimed pid=100 pages=79
+[process] event=started pid=102 parent=55
+[process] pid=102 address_space=0x000000000071a000
+[process] event=started pid=103 parent=55
+[process] pid=103 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=103
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=103 pages=43
+[task] event=reclaimed pid=102 pages=79
+[process] event=started pid=104 parent=55
+[process] pid=104 address_space=0x000000000071a000
+[process] event=started pid=105 parent=55
+[process] pid=105 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=105
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=105 pages=43
+[task] event=reclaimed pid=104 pages=79
+[process] event=started pid=106 parent=55
+[process] pid=106 address_space=0x000000000071a000
+[process] event=started pid=107 parent=55
+[process] pid=107 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=107
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=107 pages=43
+[task] event=reclaimed pid=106 pages=79
+[process] event=started pid=108 parent=55
+[process] pid=108 address_space=0x000000000071a000
+[process] event=started pid=109 parent=55
+[process] pid=109 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=109
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=109 pages=43
+[task] event=reclaimed pid=108 pages=79
+[process] event=started pid=110 parent=55
+[process] pid=110 address_space=0x000000000071a000
+[process] event=started pid=111 parent=55
+[process] pid=111 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=111
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=111 pages=43
+[task] event=reclaimed pid=110 pages=79
+[process] event=started pid=112 parent=55
+[process] pid=112 address_space=0x000000000071a000
+[process] event=started pid=113 parent=55
+[process] pid=113 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=113
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=113 pages=43
+[task] event=reclaimed pid=112 pages=79
+[process] event=started pid=114 parent=55
+[process] pid=114 address_space=0x000000000071a000
+[process] event=started pid=115 parent=55
+[process] pid=115 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=115
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=115 pages=43
+[task] event=reclaimed pid=114 pages=79
+[process] event=started pid=116 parent=55
+[process] pid=116 address_space=0x000000000071a000
+[process] event=started pid=117 parent=55
+[process] pid=117 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=117
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=117 pages=43
+[task] event=reclaimed pid=116 pages=79
+[process] event=started pid=118 parent=55
+[process] pid=118 address_space=0x000000000071a000
+[process] event=started pid=119 parent=55
+[process] pid=119 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=119
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=119 pages=43
+[task] event=reclaimed pid=118 pages=79
+[process] event=started pid=120 parent=55
+[process] pid=120 address_space=0x000000000071a000
+[process] event=started pid=121 parent=55
+[process] pid=121 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=121
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=121 pages=43
+[task] event=reclaimed pid=120 pages=79
+[process] event=started pid=122 parent=55
+[process] pid=122 address_space=0x000000000071a000
+[process] event=started pid=123 parent=55
+[process] pid=123 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=123
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=123 pages=43
+[task] event=reclaimed pid=122 pages=79
+[process] event=started pid=124 parent=55
+[process] pid=124 address_space=0x000000000071a000
+[process] event=started pid=125 parent=55
+[process] pid=125 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=125
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=125 pages=43
+[task] event=reclaimed pid=124 pages=79
+[process] event=started pid=126 parent=55
+[process] pid=126 address_space=0x000000000071a000
+[process] event=started pid=127 parent=55
+[process] pid=127 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=127
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=127 pages=43
+[task] event=reclaimed pid=126 pages=79
+[process] event=started pid=128 parent=55
+[process] pid=128 address_space=0x000000000071a000
+[process] event=started pid=129 parent=55
+[process] pid=129 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=129
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=129 pages=43
+[task] event=reclaimed pid=128 pages=79
+[process] event=started pid=130 parent=55
+[process] pid=130 address_space=0x000000000071a000
+[process] event=started pid=131 parent=55
+[process] pid=131 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=131
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=131 pages=43
+[task] event=reclaimed pid=130 pages=79
+[process] event=started pid=132 parent=55
+[process] pid=132 address_space=0x000000000071a000
+[process] event=started pid=133 parent=55
+[process] pid=133 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=133
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=133 pages=43
+[task] event=reclaimed pid=132 pages=79
+[process] event=started pid=134 parent=55
+[process] pid=134 address_space=0x000000000071a000
+[process] event=started pid=135 parent=55
+[process] pid=135 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=135
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=135 pages=43
+[task] event=reclaimed pid=134 pages=79
+[process] event=started pid=136 parent=55
+[process] pid=136 address_space=0x000000000071a000
+[process] event=started pid=137 parent=55
+[process] pid=137 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=137
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=137 pages=43
+[task] event=reclaimed pid=136 pages=79
+[process] event=started pid=138 parent=55
+[process] pid=138 address_space=0x000000000071a000
+[process] event=started pid=139 parent=55
+[process] pid=139 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=139
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=139 pages=43
+[task] event=reclaimed pid=138 pages=79
+[process] event=started pid=140 parent=55
+[process] pid=140 address_space=0x000000000071a000
+[process] event=started pid=141 parent=55
+[process] pid=141 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=141
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=141 pages=43
+[task] event=reclaimed pid=140 pages=79
+[process] event=started pid=142 parent=55
+[process] pid=142 address_space=0x000000000071a000
+[process] event=started pid=143 parent=55
+[process] pid=143 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=143
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=143 pages=43
+[task] event=reclaimed pid=142 pages=79
+[process] event=started pid=144 parent=55
+[process] pid=144 address_space=0x000000000071a000
+[process] event=started pid=145 parent=55
+[process] pid=145 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=145
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=145 pages=43
+[task] event=reclaimed pid=144 pages=79
+[process] event=started pid=146 parent=55
+[process] pid=146 address_space=0x000000000071a000
+[process] event=started pid=147 parent=55
+[process] pid=147 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=147
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=147 pages=43
+[task] event=reclaimed pid=146 pages=79
+[process] event=started pid=148 parent=55
+[process] pid=148 address_space=0x000000000071a000
+[process] event=started pid=149 parent=55
+[process] pid=149 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=149
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=149 pages=43
+[task] event=reclaimed pid=148 pages=79
+[process] event=started pid=150 parent=55
+[process] pid=150 address_space=0x000000000071a000
+[process] event=started pid=151 parent=55
+[process] pid=151 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=151
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=151 pages=43
+[task] event=reclaimed pid=150 pages=79
+[process] event=started pid=152 parent=55
+[process] pid=152 address_space=0x000000000071a000
+[process] event=started pid=153 parent=55
+[process] pid=153 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=153
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=153 pages=43
+[task] event=reclaimed pid=152 pages=79
+[process] event=started pid=154 parent=55
+[process] pid=154 address_space=0x000000000071a000
+[process] event=started pid=155 parent=55
+[process] pid=155 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=155
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=155 pages=43
+[task] event=reclaimed pid=154 pages=79
+[process] event=started pid=156 parent=55
+[process] pid=156 address_space=0x000000000071a000
+[process] event=started pid=157 parent=55
+[process] pid=157 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=157
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=157 pages=43
+[task] event=reclaimed pid=156 pages=79
+[process] event=started pid=158 parent=55
+[process] pid=158 address_space=0x000000000071a000
+[process] event=started pid=159 parent=55
+[process] pid=159 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=159
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=159 pages=43
+[task] event=reclaimed pid=158 pages=79
+[process] event=started pid=160 parent=55
+[process] pid=160 address_space=0x000000000071a000
+[process] event=started pid=161 parent=55
+[process] pid=161 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=161
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=161 pages=43
+[task] event=reclaimed pid=160 pages=79
+[process] event=started pid=162 parent=55
+[process] pid=162 address_space=0x000000000071a000
+[process] event=started pid=163 parent=55
+[process] pid=163 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=163
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=163 pages=43
+[task] event=reclaimed pid=162 pages=79
+[process] event=started pid=164 parent=55
+[process] pid=164 address_space=0x000000000071a000
+[process] event=started pid=165 parent=55
+[process] pid=165 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=165
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=165 pages=43
+[task] event=reclaimed pid=164 pages=79
+[process] event=started pid=166 parent=55
+[process] pid=166 address_space=0x000000000071a000
+[process] event=started pid=167 parent=55
+[process] pid=167 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=167
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=167 pages=43
+[task] event=reclaimed pid=166 pages=79
+[process] event=started pid=168 parent=55
+[process] pid=168 address_space=0x000000000071a000
+[process] event=started pid=169 parent=55
+[process] pid=169 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=169
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=169 pages=43
+[task] event=reclaimed pid=168 pages=79
+[process] event=started pid=170 parent=55
+[process] pid=170 address_space=0x000000000071a000
+[process] event=started pid=171 parent=55
+[process] pid=171 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=171
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=171 pages=43
+[task] event=reclaimed pid=170 pages=79
+[process] event=started pid=172 parent=55
+[process] pid=172 address_space=0x000000000071a000
+[process] event=started pid=173 parent=55
+[process] pid=173 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=173
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=173 pages=43
+[task] event=reclaimed pid=172 pages=79
+[process] event=started pid=174 parent=55
+[process] pid=174 address_space=0x000000000071a000
+[process] event=started pid=175 parent=55
+[process] pid=175 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=175
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=175 pages=43
+[task] event=reclaimed pid=174 pages=79
+[process] event=started pid=176 parent=55
+[process] pid=176 address_space=0x000000000071a000
+[process] event=started pid=177 parent=55
+[process] pid=177 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=177
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=177 pages=43
+[task] event=reclaimed pid=176 pages=79
+[process] event=started pid=178 parent=55
+[process] pid=178 address_space=0x000000000071a000
+[process] event=started pid=179 parent=55
+[process] pid=179 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=179
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=179 pages=43
+[task] event=reclaimed pid=178 pages=79
+[process] event=started pid=180 parent=55
+[process] pid=180 address_space=0x000000000071a000
+[process] event=started pid=181 parent=55
+[process] pid=181 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=181
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=181 pages=43
+[task] event=reclaimed pid=180 pages=79
+[process] event=started pid=182 parent=55
+[process] pid=182 address_space=0x000000000071a000
+[process] event=started pid=183 parent=55
+[process] pid=183 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=183
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=183 pages=43
+[task] event=reclaimed pid=182 pages=79
+[process] event=started pid=184 parent=55
+[process] pid=184 address_space=0x000000000071a000
+[process] event=started pid=185 parent=55
+[process] pid=185 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=185
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=185 pages=43
+[task] event=reclaimed pid=184 pages=79
+[process] event=started pid=186 parent=55
+[process] pid=186 address_space=0x000000000071a000
+[process] event=started pid=187 parent=55
+[process] pid=187 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=187
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=187 pages=43
+[task] event=reclaimed pid=186 pages=79
+[process] event=started pid=188 parent=55
+[process] pid=188 address_space=0x000000000071a000
+[process] event=started pid=189 parent=55
+[process] pid=189 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=189
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=189 pages=43
+[task] event=reclaimed pid=188 pages=79
+[process] event=started pid=190 parent=55
+[process] pid=190 address_space=0x000000000071a000
+[process] event=started pid=191 parent=55
+[process] pid=191 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=191
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=191 pages=43
+[task] event=reclaimed pid=190 pages=79
+[process] event=started pid=192 parent=55
+[process] pid=192 address_space=0x000000000071a000
+[process] event=started pid=193 parent=55
+[process] pid=193 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=193
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=193 pages=43
+[task] event=reclaimed pid=192 pages=79
+[process] event=started pid=194 parent=55
+[process] pid=194 address_space=0x000000000071a000
+[process] event=started pid=195 parent=55
+[process] pid=195 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=195
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=195 pages=43
+[task] event=reclaimed pid=194 pages=79
+[process] event=started pid=196 parent=55
+[process] pid=196 address_space=0x000000000071a000
+[process] event=started pid=197 parent=55
+[process] pid=197 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=197
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=197 pages=43
+[task] event=reclaimed pid=196 pages=79
+[process] event=started pid=198 parent=55
+[process] pid=198 address_space=0x000000000071a000
+[process] event=started pid=199 parent=55
+[process] pid=199 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=199
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=199 pages=43
+[task] event=reclaimed pid=198 pages=79
+[process] event=started pid=200 parent=55
+[process] pid=200 address_space=0x000000000071a000
+[process] event=started pid=201 parent=55
+[process] pid=201 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=201
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=201 pages=43
+[task] event=reclaimed pid=200 pages=79
+[process] event=started pid=202 parent=55
+[process] pid=202 address_space=0x000000000071a000
+[process] event=started pid=203 parent=55
+[process] pid=203 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=203
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=203 pages=43
+[task] event=reclaimed pid=202 pages=79
+[process] event=started pid=204 parent=55
+[process] pid=204 address_space=0x000000000071a000
+[process] event=started pid=205 parent=55
+[process] pid=205 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=205
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=205 pages=43
+[task] event=reclaimed pid=204 pages=79
+[process] event=started pid=206 parent=55
+[process] pid=206 address_space=0x000000000071a000
+[process] event=started pid=207 parent=55
+[process] pid=207 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=207
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=207 pages=43
+[task] event=reclaimed pid=206 pages=79
+[process] event=started pid=208 parent=55
+[process] pid=208 address_space=0x000000000071a000
+[process] event=started pid=209 parent=55
+[process] pid=209 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=209
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=209 pages=43
+[task] event=reclaimed pid=208 pages=79
+[process] event=started pid=210 parent=55
+[process] pid=210 address_space=0x000000000071a000
+[process] event=started pid=211 parent=55
+[process] pid=211 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=211
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=211 pages=43
+[task] event=reclaimed pid=210 pages=79
+[process] event=started pid=212 parent=55
+[process] pid=212 address_space=0x000000000071a000
+[process] event=started pid=213 parent=55
+[process] pid=213 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=213
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=213 pages=43
+[task] event=reclaimed pid=212 pages=79
+[process] event=started pid=214 parent=55
+[process] pid=214 address_space=0x000000000071a000
+[process] event=started pid=215 parent=55
+[process] pid=215 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=215
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=215 pages=43
+[task] event=reclaimed pid=214 pages=79
+[process] event=started pid=216 parent=55
+[process] pid=216 address_space=0x000000000071a000
+[process] event=started pid=217 parent=55
+[process] pid=217 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=217
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=217 pages=43
+[task] event=reclaimed pid=216 pages=79
+[process] event=started pid=218 parent=55
+[process] pid=218 address_space=0x000000000071a000
+[process] event=started pid=219 parent=55
+[process] pid=219 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=219
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=219 pages=43
+[task] event=reclaimed pid=218 pages=79
+[process] event=started pid=220 parent=55
+[process] pid=220 address_space=0x000000000071a000
+[process] event=started pid=221 parent=55
+[process] pid=221 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=221
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=221 pages=43
+[task] event=reclaimed pid=220 pages=79
+[process] event=started pid=222 parent=55
+[process] pid=222 address_space=0x000000000071a000
+[process] event=started pid=223 parent=55
+[process] pid=223 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=223
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=223 pages=43
+[task] event=reclaimed pid=222 pages=79
+[process] event=started pid=224 parent=55
+[process] pid=224 address_space=0x000000000071a000
+[process] event=started pid=225 parent=55
+[process] pid=225 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=225
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=225 pages=43
+[task] event=reclaimed pid=224 pages=79
+[process] event=started pid=226 parent=55
+[process] pid=226 address_space=0x000000000071a000
+[process] event=started pid=227 parent=55
+[process] pid=227 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=227
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=227 pages=43
+[task] event=reclaimed pid=226 pages=79
+[process] event=started pid=228 parent=55
+[process] pid=228 address_space=0x000000000071a000
+[process] event=started pid=229 parent=55
+[process] pid=229 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=229
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=229 pages=43
+[task] event=reclaimed pid=228 pages=79
+[process] event=started pid=230 parent=55
+[process] pid=230 address_space=0x000000000071a000
+[process] event=started pid=231 parent=55
+[process] pid=231 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=231
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=231 pages=43
+[task] event=reclaimed pid=230 pages=79
+[process] event=started pid=232 parent=55
+[process] pid=232 address_space=0x000000000071a000
+[process] event=started pid=233 parent=55
+[process] pid=233 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=233
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=233 pages=43
+[task] event=reclaimed pid=232 pages=79
+[process] event=started pid=234 parent=55
+[process] pid=234 address_space=0x000000000071a000
+[process] event=started pid=235 parent=55
+[process] pid=235 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=235
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=235 pages=43
+[task] event=reclaimed pid=234 pages=79
+[process] event=started pid=236 parent=55
+[process] pid=236 address_space=0x000000000071a000
+[process] event=started pid=237 parent=55
+[process] pid=237 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=237
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=237 pages=43
+[task] event=reclaimed pid=236 pages=79
+[process] event=started pid=238 parent=55
+[process] pid=238 address_space=0x000000000071a000
+[process] event=started pid=239 parent=55
+[process] pid=239 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=239
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=239 pages=43
+[task] event=reclaimed pid=238 pages=79
+[process] event=started pid=240 parent=55
+[process] pid=240 address_space=0x000000000071a000
+[process] event=started pid=241 parent=55
+[process] pid=241 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=241
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=241 pages=43
+[task] event=reclaimed pid=240 pages=79
+[process] event=started pid=242 parent=55
+[process] pid=242 address_space=0x000000000071a000
+[process] event=started pid=243 parent=55
+[process] pid=243 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=243
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=243 pages=43
+[task] event=reclaimed pid=242 pages=79
+[process] event=started pid=244 parent=55
+[process] pid=244 address_space=0x000000000071a000
+[process] event=started pid=245 parent=55
+[process] pid=245 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=245
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=245 pages=43
+[task] event=reclaimed pid=244 pages=79
+[process] event=started pid=246 parent=55
+[process] pid=246 address_space=0x000000000071a000
+[process] event=started pid=247 parent=55
+[process] pid=247 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=247
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=247 pages=43
+[task] event=reclaimed pid=246 pages=79
+[process] event=started pid=248 parent=55
+[process] pid=248 address_space=0x000000000071a000
+[process] event=started pid=249 parent=55
+[process] pid=249 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=249
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=249 pages=43
+[task] event=reclaimed pid=248 pages=79
+[process] event=started pid=250 parent=55
+[process] pid=250 address_space=0x000000000071a000
+[process] event=started pid=251 parent=55
+[process] pid=251 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=251
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=251 pages=43
+[process] event=wait_blocked parent=55 child=250
+[task] event=reclaimed pid=250 pages=79
+[process] event=started pid=252 parent=55
+[process] pid=252 address_space=0x000000000071a000
+[process] event=started pid=253 parent=55
+[process] pid=253 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=253
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=253 pages=43
+[task] event=reclaimed pid=252 pages=79
+[process] event=started pid=254 parent=55
+[process] pid=254 address_space=0x000000000071a000
+[process] event=started pid=255 parent=55
+[process] pid=255 address_space=0x0000000000775000
+[process] event=wait_blocked parent=55 child=255
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=255 pages=43
+[task] event=reclaimed pid=254 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=55 pages=79
+[wait] pid=55 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe contexts_stress
+[process] event=started pid=256 parent=7
+[process] pid=256 address_space=0x00000000004aa000
+[loader] started pid=256 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=256
+[process] event=started pid=257 parent=256
+[process] pid=257 address_space=0x000000000071a000
+[process] event=started pid=258 parent=256
+[process] pid=258 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=258
+[task] event=reclaimed pid=258 pages=48
+[task] event=reclaimed pid=257 pages=79
+[process] event=started pid=259 parent=256
+[process] pid=259 address_space=0x000000000071a000
+[process] event=started pid=260 parent=256
+[process] pid=260 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=260
+[task] event=reclaimed pid=260 pages=48
+[task] event=reclaimed pid=259 pages=79
+[process] event=started pid=261 parent=256
+[process] pid=261 address_space=0x000000000071a000
+[process] event=started pid=262 parent=256
+[process] pid=262 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=262
+[task] event=reclaimed pid=262 pages=48
+[task] event=reclaimed pid=261 pages=79
+[process] event=started pid=263 parent=256
+[process] pid=263 address_space=0x000000000071a000
+[process] event=started pid=264 parent=256
+[process] pid=264 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=264
+[task] event=reclaimed pid=264 pages=48
+[task] event=reclaimed pid=263 pages=79
+[process] event=started pid=265 parent=256
+[process] pid=265 address_space=0x000000000071a000
+[process] event=started pid=266 parent=256
+[process] pid=266 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=266
+[task] event=reclaimed pid=266 pages=48
+[task] event=reclaimed pid=265 pages=79
+[process] event=started pid=267 parent=256
+[process] pid=267 address_space=0x000000000071a000
+[process] event=started pid=268 parent=256
+[process] pid=268 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=268
+[task] event=reclaimed pid=268 pages=48
+[task] event=reclaimed pid=267 pages=79
+[process] event=started pid=269 parent=256
+[process] pid=269 address_space=0x000000000071a000
+[process] event=started pid=270 parent=256
+[process] pid=270 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=270
+[task] event=reclaimed pid=270 pages=48
+[task] event=reclaimed pid=269 pages=79
+[process] event=started pid=271 parent=256
+[process] pid=271 address_space=0x000000000071a000
+[process] event=started pid=272 parent=256
+[process] pid=272 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=272
+[task] event=reclaimed pid=272 pages=48
+[task] event=reclaimed pid=271 pages=79
+[process] event=started pid=273 parent=256
+[process] pid=273 address_space=0x000000000071a000
+[process] event=started pid=274 parent=256
+[process] pid=274 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=274
+[task] event=reclaimed pid=274 pages=48
+[task] event=reclaimed pid=273 pages=79
+[process] event=started pid=275 parent=256
+[process] pid=275 address_space=0x000000000071a000
+[process] event=started pid=276 parent=256
+[process] pid=276 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=276
+[task] event=reclaimed pid=276 pages=48
+[task] event=reclaimed pid=275 pages=79
+[process] event=started pid=277 parent=256
+[process] pid=277 address_space=0x000000000071a000
+[process] event=started pid=278 parent=256
+[process] pid=278 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=278
+[task] event=reclaimed pid=278 pages=48
+[task] event=reclaimed pid=277 pages=79
+[process] event=started pid=279 parent=256
+[process] pid=279 address_space=0x000000000071a000
+[process] event=started pid=280 parent=256
+[process] pid=280 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=280
+[task] event=reclaimed pid=280 pages=48
+[task] event=reclaimed pid=279 pages=79
+[process] event=started pid=281 parent=256
+[process] pid=281 address_space=0x000000000071a000
+[process] event=started pid=282 parent=256
+[process] pid=282 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=282
+[task] event=reclaimed pid=282 pages=48
+[task] event=reclaimed pid=281 pages=79
+[process] event=started pid=283 parent=256
+[process] pid=283 address_space=0x000000000071a000
+[process] event=started pid=284 parent=256
+[process] pid=284 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=284
+[task] event=reclaimed pid=284 pages=48
+[task] event=reclaimed pid=283 pages=79
+[process] event=started pid=285 parent=256
+[process] pid=285 address_space=0x000000000071a000
+[process] event=started pid=286 parent=256
+[process] pid=286 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=286
+[task] event=reclaimed pid=286 pages=48
+[task] event=reclaimed pid=285 pages=79
+[process] event=started pid=287 parent=256
+[process] pid=287 address_space=0x000000000071a000
+[process] event=started pid=288 parent=256
+[process] pid=288 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=288
+[task] event=reclaimed pid=288 pages=48
+[task] event=reclaimed pid=287 pages=79
+[process] event=started pid=289 parent=256
+[process] pid=289 address_space=0x000000000071a000
+[process] event=started pid=290 parent=256
+[process] pid=290 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=290
+[task] event=reclaimed pid=290 pages=48
+[task] event=reclaimed pid=289 pages=79
+[process] event=started pid=291 parent=256
+[process] pid=291 address_space=0x000000000071a000
+[process] event=started pid=292 parent=256
+[process] pid=292 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=292
+[task] event=reclaimed pid=292 pages=48
+[task] event=reclaimed pid=291 pages=79
+[process] event=started pid=293 parent=256
+[process] pid=293 address_space=0x000000000071a000
+[process] event=started pid=294 parent=256
+[process] pid=294 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=294
+[task] event=reclaimed pid=294 pages=48
+[task] event=reclaimed pid=293 pages=79
+[process] event=started pid=295 parent=256
+[process] pid=295 address_space=0x000000000071a000
+[process] event=started pid=296 parent=256
+[process] pid=296 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=296
+[task] event=reclaimed pid=296 pages=48
+[task] event=reclaimed pid=295 pages=79
+[process] event=started pid=297 parent=256
+[process] pid=297 address_space=0x000000000071a000
+[process] event=started pid=298 parent=256
+[process] pid=298 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=298
+[task] event=reclaimed pid=298 pages=48
+[task] event=reclaimed pid=297 pages=79
+[process] event=started pid=299 parent=256
+[process] pid=299 address_space=0x000000000071a000
+[process] event=started pid=300 parent=256
+[process] pid=300 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=300
+[task] event=reclaimed pid=300 pages=48
+[task] event=reclaimed pid=299 pages=79
+[process] event=started pid=301 parent=256
+[process] pid=301 address_space=0x000000000071a000
+[process] event=started pid=302 parent=256
+[process] pid=302 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=302
+[task] event=reclaimed pid=302 pages=48
+[task] event=reclaimed pid=301 pages=79
+[process] event=started pid=303 parent=256
+[process] pid=303 address_space=0x000000000071a000
+[process] event=started pid=304 parent=256
+[process] pid=304 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=304
+[task] event=reclaimed pid=304 pages=48
+[task] event=reclaimed pid=303 pages=79
+[process] event=started pid=305 parent=256
+[process] pid=305 address_space=0x000000000071a000
+[process] event=started pid=306 parent=256
+[process] pid=306 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=306
+[task] event=reclaimed pid=306 pages=48
+[task] event=reclaimed pid=305 pages=79
+[process] event=started pid=307 parent=256
+[process] pid=307 address_space=0x000000000071a000
+[process] event=started pid=308 parent=256
+[process] pid=308 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=308
+[task] event=reclaimed pid=308 pages=48
+[task] event=reclaimed pid=307 pages=79
+[process] event=started pid=309 parent=256
+[process] pid=309 address_space=0x000000000071a000
+[process] event=started pid=310 parent=256
+[process] pid=310 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=310
+[task] event=reclaimed pid=310 pages=48
+[task] event=reclaimed pid=309 pages=79
+[process] event=started pid=311 parent=256
+[process] pid=311 address_space=0x000000000071a000
+[process] event=started pid=312 parent=256
+[process] pid=312 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=312
+[task] event=reclaimed pid=312 pages=48
+[task] event=reclaimed pid=311 pages=79
+[process] event=started pid=313 parent=256
+[process] pid=313 address_space=0x000000000071a000
+[process] event=started pid=314 parent=256
+[process] pid=314 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=314
+[task] event=reclaimed pid=314 pages=48
+[task] event=reclaimed pid=313 pages=79
+[process] event=started pid=315 parent=256
+[process] pid=315 address_space=0x000000000071a000
+[process] event=started pid=316 parent=256
+[process] pid=316 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=316
+[task] event=reclaimed pid=316 pages=48
+[task] event=reclaimed pid=315 pages=79
+[process] event=started pid=317 parent=256
+[process] pid=317 address_space=0x000000000071a000
+[process] event=started pid=318 parent=256
+[process] pid=318 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=318
+[task] event=reclaimed pid=318 pages=48
+[task] event=reclaimed pid=317 pages=79
+[process] event=started pid=319 parent=256
+[process] pid=319 address_space=0x000000000071a000
+[process] event=started pid=320 parent=256
+[process] pid=320 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=320
+[task] event=reclaimed pid=320 pages=48
+[task] event=reclaimed pid=319 pages=79
+[process] event=started pid=321 parent=256
+[process] pid=321 address_space=0x000000000071a000
+[process] event=started pid=322 parent=256
+[process] pid=322 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=322
+[task] event=reclaimed pid=322 pages=48
+[task] event=reclaimed pid=321 pages=79
+[process] event=started pid=323 parent=256
+[process] pid=323 address_space=0x000000000071a000
+[process] event=started pid=324 parent=256
+[process] pid=324 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=324
+[task] event=reclaimed pid=324 pages=48
+[task] event=reclaimed pid=323 pages=79
+[process] event=started pid=325 parent=256
+[process] pid=325 address_space=0x000000000071a000
+[process] event=started pid=326 parent=256
+[process] pid=326 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=326
+[task] event=reclaimed pid=326 pages=48
+[task] event=reclaimed pid=325 pages=79
+[process] event=started pid=327 parent=256
+[process] pid=327 address_space=0x000000000071a000
+[process] event=started pid=328 parent=256
+[process] pid=328 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=328
+[task] event=reclaimed pid=328 pages=48
+[task] event=reclaimed pid=327 pages=79
+[process] event=started pid=329 parent=256
+[process] pid=329 address_space=0x000000000071a000
+[process] event=started pid=330 parent=256
+[process] pid=330 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=330
+[task] event=reclaimed pid=330 pages=48
+[task] event=reclaimed pid=329 pages=79
+[process] event=started pid=331 parent=256
+[process] pid=331 address_space=0x000000000071a000
+[process] event=started pid=332 parent=256
+[process] pid=332 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=332
+[task] event=reclaimed pid=332 pages=48
+[task] event=reclaimed pid=331 pages=79
+[process] event=started pid=333 parent=256
+[process] pid=333 address_space=0x000000000071a000
+[process] event=started pid=334 parent=256
+[process] pid=334 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=334
+[task] event=reclaimed pid=334 pages=48
+[task] event=reclaimed pid=333 pages=79
+[process] event=started pid=335 parent=256
+[process] pid=335 address_space=0x000000000071a000
+[process] event=started pid=336 parent=256
+[process] pid=336 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=336
+[task] event=reclaimed pid=336 pages=48
+[task] event=reclaimed pid=335 pages=79
+[process] event=started pid=337 parent=256
+[process] pid=337 address_space=0x000000000071a000
+[process] event=started pid=338 parent=256
+[process] pid=338 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=338
+[task] event=reclaimed pid=338 pages=48
+[task] event=reclaimed pid=337 pages=79
+[process] event=started pid=339 parent=256
+[process] pid=339 address_space=0x000000000071a000
+[process] event=started pid=340 parent=256
+[process] pid=340 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=340
+[task] event=reclaimed pid=340 pages=48
+[task] event=reclaimed pid=339 pages=79
+[process] event=started pid=341 parent=256
+[process] pid=341 address_space=0x000000000071a000
+[process] event=started pid=342 parent=256
+[process] pid=342 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=342
+[task] event=reclaimed pid=342 pages=48
+[task] event=reclaimed pid=341 pages=79
+[process] event=started pid=343 parent=256
+[process] pid=343 address_space=0x000000000071a000
+[process] event=started pid=344 parent=256
+[process] pid=344 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=344
+[task] event=reclaimed pid=344 pages=48
+[task] event=reclaimed pid=343 pages=79
+[process] event=started pid=345 parent=256
+[process] pid=345 address_space=0x000000000071a000
+[process] event=started pid=346 parent=256
+[process] pid=346 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=346
+[task] event=reclaimed pid=346 pages=48
+[task] event=reclaimed pid=345 pages=79
+[process] event=started pid=347 parent=256
+[process] pid=347 address_space=0x000000000071a000
+[process] event=started pid=348 parent=256
+[process] pid=348 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=348
+[task] event=reclaimed pid=348 pages=48
+[task] event=reclaimed pid=347 pages=79
+[process] event=started pid=349 parent=256
+[process] pid=349 address_space=0x000000000071a000
+[process] event=started pid=350 parent=256
+[process] pid=350 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=350
+[task] event=reclaimed pid=350 pages=48
+[task] event=reclaimed pid=349 pages=79
+[process] event=started pid=351 parent=256
+[process] pid=351 address_space=0x000000000071a000
+[process] event=started pid=352 parent=256
+[process] pid=352 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=352
+[task] event=reclaimed pid=352 pages=48
+[task] event=reclaimed pid=351 pages=79
+[process] event=started pid=353 parent=256
+[process] pid=353 address_space=0x000000000071a000
+[process] event=started pid=354 parent=256
+[process] pid=354 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=354
+[task] event=reclaimed pid=354 pages=48
+[task] event=reclaimed pid=353 pages=79
+[process] event=started pid=355 parent=256
+[process] pid=355 address_space=0x000000000071a000
+[process] event=started pid=356 parent=256
+[process] pid=356 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=356
+[task] event=reclaimed pid=356 pages=48
+[task] event=reclaimed pid=355 pages=79
+[process] event=started pid=357 parent=256
+[process] pid=357 address_space=0x000000000071a000
+[process] event=started pid=358 parent=256
+[process] pid=358 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=358
+[task] event=reclaimed pid=358 pages=48
+[task] event=reclaimed pid=357 pages=79
+[process] event=started pid=359 parent=256
+[process] pid=359 address_space=0x000000000071a000
+[process] event=started pid=360 parent=256
+[process] pid=360 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=360
+[task] event=reclaimed pid=360 pages=48
+[task] event=reclaimed pid=359 pages=79
+[process] event=started pid=361 parent=256
+[process] pid=361 address_space=0x000000000071a000
+[process] event=started pid=362 parent=256
+[process] pid=362 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=362
+[task] event=reclaimed pid=362 pages=48
+[task] event=reclaimed pid=361 pages=79
+[process] event=started pid=363 parent=256
+[process] pid=363 address_space=0x000000000071a000
+[process] event=started pid=364 parent=256
+[process] pid=364 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=364
+[task] event=reclaimed pid=364 pages=48
+[task] event=reclaimed pid=363 pages=79
+[process] event=started pid=365 parent=256
+[process] pid=365 address_space=0x000000000071a000
+[process] event=started pid=366 parent=256
+[process] pid=366 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=366
+[task] event=reclaimed pid=366 pages=48
+[task] event=reclaimed pid=365 pages=79
+[process] event=started pid=367 parent=256
+[process] pid=367 address_space=0x000000000071a000
+[process] event=started pid=368 parent=256
+[process] pid=368 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=368
+[task] event=reclaimed pid=368 pages=48
+[task] event=reclaimed pid=367 pages=79
+[process] event=started pid=369 parent=256
+[process] pid=369 address_space=0x000000000071a000
+[process] event=started pid=370 parent=256
+[process] pid=370 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=370
+[task] event=reclaimed pid=370 pages=48
+[task] event=reclaimed pid=369 pages=79
+[process] event=started pid=371 parent=256
+[process] pid=371 address_space=0x000000000071a000
+[process] event=started pid=372 parent=256
+[process] pid=372 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=372
+[task] event=reclaimed pid=372 pages=48
+[task] event=reclaimed pid=371 pages=79
+[process] event=started pid=373 parent=256
+[process] pid=373 address_space=0x000000000071a000
+[process] event=started pid=374 parent=256
+[process] pid=374 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=374
+[task] event=reclaimed pid=374 pages=48
+[task] event=reclaimed pid=373 pages=79
+[process] event=started pid=375 parent=256
+[process] pid=375 address_space=0x000000000071a000
+[process] event=started pid=376 parent=256
+[process] pid=376 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=376
+[task] event=reclaimed pid=376 pages=48
+[task] event=reclaimed pid=375 pages=79
+[process] event=started pid=377 parent=256
+[process] pid=377 address_space=0x000000000071a000
+[process] event=started pid=378 parent=256
+[process] pid=378 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=378
+[task] event=reclaimed pid=378 pages=48
+[task] event=reclaimed pid=377 pages=79
+[process] event=started pid=379 parent=256
+[process] pid=379 address_space=0x000000000071a000
+[process] event=started pid=380 parent=256
+[process] pid=380 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=380
+[task] event=reclaimed pid=380 pages=48
+[task] event=reclaimed pid=379 pages=79
+[process] event=started pid=381 parent=256
+[process] pid=381 address_space=0x000000000071a000
+[process] event=started pid=382 parent=256
+[process] pid=382 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=382
+[task] event=reclaimed pid=382 pages=48
+[task] event=reclaimed pid=381 pages=79
+[process] event=started pid=383 parent=256
+[process] pid=383 address_space=0x000000000071a000
+[process] event=started pid=384 parent=256
+[process] pid=384 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=384
+[task] event=reclaimed pid=384 pages=48
+[task] event=reclaimed pid=383 pages=79
+[process] event=started pid=385 parent=256
+[process] pid=385 address_space=0x000000000071a000
+[process] event=started pid=386 parent=256
+[process] pid=386 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=386
+[task] event=reclaimed pid=386 pages=48
+[task] event=reclaimed pid=385 pages=79
+[process] event=started pid=387 parent=256
+[process] pid=387 address_space=0x000000000071a000
+[process] event=started pid=388 parent=256
+[process] pid=388 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=388
+[task] event=reclaimed pid=388 pages=48
+[task] event=reclaimed pid=387 pages=79
+[process] event=started pid=389 parent=256
+[process] pid=389 address_space=0x000000000071a000
+[process] event=started pid=390 parent=256
+[process] pid=390 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=390
+[task] event=reclaimed pid=390 pages=48
+[task] event=reclaimed pid=389 pages=79
+[process] event=started pid=391 parent=256
+[process] pid=391 address_space=0x000000000071a000
+[process] event=started pid=392 parent=256
+[process] pid=392 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=392
+[task] event=reclaimed pid=392 pages=48
+[task] event=reclaimed pid=391 pages=79
+[process] event=started pid=393 parent=256
+[process] pid=393 address_space=0x000000000071a000
+[process] event=started pid=394 parent=256
+[process] pid=394 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=394
+[task] event=reclaimed pid=394 pages=48
+[task] event=reclaimed pid=393 pages=79
+[process] event=started pid=395 parent=256
+[process] pid=395 address_space=0x000000000071a000
+[process] event=started pid=396 parent=256
+[process] pid=396 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=396
+[task] event=reclaimed pid=396 pages=48
+[task] event=reclaimed pid=395 pages=79
+[process] event=started pid=397 parent=256
+[process] pid=397 address_space=0x000000000071a000
+[process] event=started pid=398 parent=256
+[process] pid=398 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=398
+[task] event=reclaimed pid=398 pages=48
+[task] event=reclaimed pid=397 pages=79
+[process] event=started pid=399 parent=256
+[process] pid=399 address_space=0x000000000071a000
+[process] event=started pid=400 parent=256
+[process] pid=400 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=400
+[task] event=reclaimed pid=400 pages=48
+[task] event=reclaimed pid=399 pages=79
+[process] event=started pid=401 parent=256
+[process] pid=401 address_space=0x000000000071a000
+[process] event=started pid=402 parent=256
+[process] pid=402 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=402
+[task] event=reclaimed pid=402 pages=48
+[task] event=reclaimed pid=401 pages=79
+[process] event=started pid=403 parent=256
+[process] pid=403 address_space=0x000000000071a000
+[process] event=started pid=404 parent=256
+[process] pid=404 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=404
+[task] event=reclaimed pid=404 pages=48
+[task] event=reclaimed pid=403 pages=79
+[process] event=started pid=405 parent=256
+[process] pid=405 address_space=0x000000000071a000
+[process] event=started pid=406 parent=256
+[process] pid=406 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=406
+[task] event=reclaimed pid=406 pages=48
+[task] event=reclaimed pid=405 pages=79
+[process] event=started pid=407 parent=256
+[process] pid=407 address_space=0x000000000071a000
+[process] event=started pid=408 parent=256
+[process] pid=408 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=408
+[task] event=reclaimed pid=408 pages=48
+[task] event=reclaimed pid=407 pages=79
+[process] event=started pid=409 parent=256
+[process] pid=409 address_space=0x000000000071a000
+[process] event=started pid=410 parent=256
+[process] pid=410 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=410
+[task] event=reclaimed pid=410 pages=48
+[task] event=reclaimed pid=409 pages=79
+[process] event=started pid=411 parent=256
+[process] pid=411 address_space=0x000000000071a000
+[process] event=started pid=412 parent=256
+[process] pid=412 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=412
+[task] event=reclaimed pid=412 pages=48
+[task] event=reclaimed pid=411 pages=79
+[process] event=started pid=413 parent=256
+[process] pid=413 address_space=0x000000000071a000
+[process] event=started pid=414 parent=256
+[process] pid=414 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=414
+[task] event=reclaimed pid=414 pages=48
+[task] event=reclaimed pid=413 pages=79
+[process] event=started pid=415 parent=256
+[process] pid=415 address_space=0x000000000071a000
+[process] event=started pid=416 parent=256
+[process] pid=416 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=416
+[task] event=reclaimed pid=416 pages=48
+[task] event=reclaimed pid=415 pages=79
+[process] event=started pid=417 parent=256
+[process] pid=417 address_space=0x000000000071a000
+[process] event=started pid=418 parent=256
+[process] pid=418 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=418
+[task] event=reclaimed pid=418 pages=48
+[task] event=reclaimed pid=417 pages=79
+[process] event=started pid=419 parent=256
+[process] pid=419 address_space=0x000000000071a000
+[process] event=started pid=420 parent=256
+[process] pid=420 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=420
+[task] event=reclaimed pid=420 pages=48
+[task] event=reclaimed pid=419 pages=79
+[process] event=started pid=421 parent=256
+[process] pid=421 address_space=0x000000000071a000
+[process] event=started pid=422 parent=256
+[process] pid=422 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=422
+[task] event=reclaimed pid=422 pages=48
+[task] event=reclaimed pid=421 pages=79
+[process] event=started pid=423 parent=256
+[process] pid=423 address_space=0x000000000071a000
+[process] event=started pid=424 parent=256
+[process] pid=424 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=424
+[task] event=reclaimed pid=424 pages=48
+[task] event=reclaimed pid=423 pages=79
+[process] event=started pid=425 parent=256
+[process] pid=425 address_space=0x000000000071a000
+[process] event=started pid=426 parent=256
+[process] pid=426 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=426
+[task] event=reclaimed pid=426 pages=48
+[task] event=reclaimed pid=425 pages=79
+[process] event=started pid=427 parent=256
+[process] pid=427 address_space=0x000000000071a000
+[process] event=started pid=428 parent=256
+[process] pid=428 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=428
+[task] event=reclaimed pid=428 pages=48
+[task] event=reclaimed pid=427 pages=79
+[process] event=started pid=429 parent=256
+[process] pid=429 address_space=0x000000000071a000
+[process] event=started pid=430 parent=256
+[process] pid=430 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=430
+[task] event=reclaimed pid=430 pages=48
+[task] event=reclaimed pid=429 pages=79
+[process] event=started pid=431 parent=256
+[process] pid=431 address_space=0x000000000071a000
+[process] event=started pid=432 parent=256
+[process] pid=432 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=432
+[task] event=reclaimed pid=432 pages=48
+[task] event=reclaimed pid=431 pages=79
+[process] event=started pid=433 parent=256
+[process] pid=433 address_space=0x000000000071a000
+[process] event=started pid=434 parent=256
+[process] pid=434 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=434
+[task] event=reclaimed pid=434 pages=48
+[task] event=reclaimed pid=433 pages=79
+[process] event=started pid=435 parent=256
+[process] pid=435 address_space=0x000000000071a000
+[process] event=started pid=436 parent=256
+[process] pid=436 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=436
+[task] event=reclaimed pid=436 pages=48
+[task] event=reclaimed pid=435 pages=79
+[process] event=started pid=437 parent=256
+[process] pid=437 address_space=0x000000000071a000
+[process] event=started pid=438 parent=256
+[process] pid=438 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=438
+[task] event=reclaimed pid=438 pages=48
+[task] event=reclaimed pid=437 pages=79
+[process] event=started pid=439 parent=256
+[process] pid=439 address_space=0x000000000071a000
+[process] event=started pid=440 parent=256
+[process] pid=440 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=440
+[task] event=reclaimed pid=440 pages=48
+[task] event=reclaimed pid=439 pages=79
+[process] event=started pid=441 parent=256
+[process] pid=441 address_space=0x000000000071a000
+[process] event=started pid=442 parent=256
+[process] pid=442 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=442
+[task] event=reclaimed pid=442 pages=48
+[task] event=reclaimed pid=441 pages=79
+[process] event=started pid=443 parent=256
+[process] pid=443 address_space=0x000000000071a000
+[process] event=started pid=444 parent=256
+[process] pid=444 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=444
+[task] event=reclaimed pid=444 pages=48
+[task] event=reclaimed pid=443 pages=79
+[process] event=started pid=445 parent=256
+[process] pid=445 address_space=0x000000000071a000
+[process] event=started pid=446 parent=256
+[process] pid=446 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=446
+[task] event=reclaimed pid=446 pages=48
+[task] event=reclaimed pid=445 pages=79
+[process] event=started pid=447 parent=256
+[process] pid=447 address_space=0x000000000071a000
+[process] event=started pid=448 parent=256
+[process] pid=448 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=448
+[task] event=reclaimed pid=448 pages=48
+[task] event=reclaimed pid=447 pages=79
+[process] event=started pid=449 parent=256
+[process] pid=449 address_space=0x000000000071a000
+[process] event=started pid=450 parent=256
+[process] pid=450 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=450
+[task] event=reclaimed pid=450 pages=48
+[task] event=reclaimed pid=449 pages=79
+[process] event=started pid=451 parent=256
+[process] pid=451 address_space=0x000000000071a000
+[process] event=started pid=452 parent=256
+[process] pid=452 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=452
+[task] event=reclaimed pid=452 pages=48
+[task] event=reclaimed pid=451 pages=79
+[process] event=started pid=453 parent=256
+[process] pid=453 address_space=0x000000000071a000
+[process] event=started pid=454 parent=256
+[process] pid=454 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=454
+[task] event=reclaimed pid=454 pages=48
+[task] event=reclaimed pid=453 pages=79
+[process] event=started pid=455 parent=256
+[process] pid=455 address_space=0x000000000071a000
+[process] event=started pid=456 parent=256
+[process] pid=456 address_space=0x0000000000775000
+[process] event=wait_blocked parent=256 child=456
+[task] event=reclaimed pid=456 pages=48
+[task] event=reclaimed pid=455 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=256 pages=79
+[wait] pid=256 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts
+[process] event=started pid=457 parent=7
+[process] pid=457 address_space=0x00000000004aa000
+[loader] started pid=457 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=457
+[process] event=started pid=458 parent=457
+[process] pid=458 address_space=0x000000000071a000
+[process] event=started pid=459 parent=457
+[process] pid=459 address_space=0x0000000000775000
+[process] event=wait_blocked parent=457 child=459
+[task] event=reclaimed pid=459 pages=48
+[task] event=reclaimed pid=458 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=457 pages=79
+[wait] pid=457 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_main_first
+[process] event=started pid=460 parent=7
+[process] pid=460 address_space=0x00000000004aa000
+[loader] started pid=460 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=460
+[process] event=started pid=461 parent=460
+[process] pid=461 address_space=0x000000000071a000
+[process] event=started pid=462 parent=460
+[process] pid=462 address_space=0x0000000000775000
+[process] event=wait_blocked parent=460 child=462
+[task] event=reclaimed pid=462 pages=48
+[task] event=reclaimed pid=461 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=460 pages=79
+[wait] pid=460 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_auto_abort
+[process] event=started pid=463 parent=7
+[process] pid=463 address_space=0x00000000004aa000
+[loader] started pid=463 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=463
+[process] event=started pid=464 parent=463
+[process] pid=464 address_space=0x000000000071a000
+[process] event=started pid=465 parent=463
+[process] pid=465 address_space=0x0000000000775000
+[process] event=wait_blocked parent=463 child=465
+[task] event=reclaimed pid=465 pages=48
+[task] event=reclaimed pid=464 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=463 pages=79
+[wait] pid=463 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_broker_exit
+[process] event=started pid=466 parent=7
+[process] pid=466 address_space=0x00000000004aa000
+[loader] started pid=466 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=466
+[process] event=started pid=467 parent=466
+[process] pid=467 address_space=0x000000000071a000
+[process] event=started pid=468 parent=466
+[process] pid=468 address_space=0x0000000000775000
+[process] event=wait_blocked parent=466 child=468
+[task] event=reclaimed pid=468 pages=50
+[task] event=reclaimed pid=467 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=466 pages=79
+[wait] pid=466 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_controller_exit
+[process] event=started pid=469 parent=7
+[process] pid=469 address_space=0x00000000004aa000
+[loader] started pid=469 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=469
+[process] event=started pid=470 parent=469
+[process] pid=470 address_space=0x000000000071a000
+[process] event=started pid=471 parent=469
+[process] pid=471 address_space=0x0000000000775000
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=471 pages=50
+[task] event=reclaimed pid=469 pages=79
+[task] event=reclaimed pid=470 pages=79
+[wait] pid=469 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_timeout
+[process] event=started pid=472 parent=7
+[process] pid=472 address_space=0x00000000004aa000
+[loader] started pid=472 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=472
+[process] event=started pid=473 parent=472
+[process] pid=473 address_space=0x000000000071a000
+[process] event=started pid=474 parent=472
+[process] pid=474 address_space=0x0000000000775000
+[process] event=wait_blocked parent=472 child=474
+[task] event=reclaimed pid=474 pages=50
+[process] event=wait_blocked parent=472 child=473
+[task] event=reclaimed pid=473 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=472 pages=79
+[wait] pid=472 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_revoke
+[process] event=started pid=475 parent=7
+[process] pid=475 address_space=0x00000000004aa000
+[loader] started pid=475 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=475
+[process] event=started pid=476 parent=475
+[process] pid=476 address_space=0x000000000071a000
+[process] event=started pid=477 parent=475
+[process] pid=477 address_space=0x0000000000775000
+[process] event=wait_blocked parent=475 child=477
+[task] event=reclaimed pid=477 pages=50
+[task] event=reclaimed pid=476 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=475 pages=79
+[wait] pid=475 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_group_exit
+[process] event=started pid=478 parent=7
+[process] pid=478 address_space=0x00000000004aa000
+[loader] started pid=478 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=478
+[process] event=started pid=479 parent=478
+[process] pid=479 address_space=0x000000000071a000
+[process] event=started pid=480 parent=478
+[process] pid=480 address_space=0x0000000000775000
+[process] event=wait_blocked parent=478 child=480
+[task] event=reclaimed pid=480 pages=50
+[task] event=reclaimed pid=479 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=478 pages=79
+[wait] pid=478 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/contexts contexts_final_status
+[process] event=started pid=481 parent=7
+[process] pid=481 address_space=0x00000000004aa000
+[loader] started pid=481 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=481
+[process] event=started pid=482 parent=481
+[process] pid=482 address_space=0x000000000071a000
+[process] event=started pid=483 parent=481
+[process] pid=483 address_space=0x0000000000775000
+[process] event=wait_blocked parent=481 child=483
+[task] event=reclaimed pid=483 pages=48
+[task] event=reclaimed pid=482 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=481 pages=79
+[wait] pid=481 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_normal
+[process] event=started pid=484 parent=7
+[process] pid=484 address_space=0x00000000004aa000
+[loader] started pid=484 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=484
+[process] event=started pid=485 parent=484
+[process] pid=485 address_space=0x000000000071a000
+[process] event=started pid=486 parent=484
+[process] pid=486 address_space=0x0000000000775000
+[process] event=wait_blocked parent=484 child=486
+[domain] event=activity_wait cpu=0 generation=1
+[task] event=reclaimed pid=486 pages=47
+[task] event=reclaimed pid=485 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=484 pages=79
+[wait] pid=484 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_timeout
+[process] event=started pid=487 parent=7
+[process] pid=487 address_space=0x00000000004aa000
+[loader] started pid=487 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=487
+[process] event=started pid=488 parent=487
+[process] pid=488 address_space=0x000000000071a000
+[process] event=started pid=489 parent=487
+[process] pid=489 address_space=0x0000000000775000
+[process] event=wait_blocked parent=487 child=489
+[task] event=reclaimed pid=489 pages=47
+[task] event=reclaimed pid=488 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=487 pages=79
+[wait] pid=487 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_unmap
+[process] event=started pid=490 parent=7
+[process] pid=490 address_space=0x00000000004aa000
+[loader] started pid=490 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=490
+[process] event=started pid=491 parent=490
+[process] pid=491 address_space=0x000000000071a000
+[process] event=started pid=492 parent=490
+[process] pid=492 address_space=0x0000000000775000
+[process] event=wait_blocked parent=490 child=492
+[task] event=reclaimed pid=492 pages=47
+[task] event=reclaimed pid=491 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=490 pages=79
+[wait] pid=490 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_protect
+[process] event=started pid=493 parent=7
+[process] pid=493 address_space=0x00000000004aa000
+[loader] started pid=493 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=493
+[process] event=started pid=494 parent=493
+[process] pid=494 address_space=0x000000000071a000
+[process] event=started pid=495 parent=493
+[process] pid=495 address_space=0x0000000000775000
+[process] event=wait_blocked parent=493 child=495
+[task] event=reclaimed pid=495 pages=47
+[task] event=reclaimed pid=494 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=493 pages=79
+[wait] pid=493 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_broker_exit
+[process] event=started pid=496 parent=7
+[process] pid=496 address_space=0x00000000004aa000
+[loader] started pid=496 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=496
+[process] event=started pid=497 parent=496
+[process] pid=497 address_space=0x000000000071a000
+[process] event=started pid=498 parent=496
+[process] pid=498 address_space=0x0000000000775000
+[process] event=wait_blocked parent=496 child=498
+[task] event=reclaimed pid=498 pages=48
+[task] event=reclaimed pid=497 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=496 pages=79
+[wait] pid=496 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_controller_exit
+[process] event=started pid=499 parent=7
+[process] pid=499 address_space=0x00000000004aa000
+[loader] started pid=499 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=499
+[process] event=started pid=500 parent=499
+[process] pid=500 address_space=0x000000000071a000
+[process] event=started pid=501 parent=499
+[process] pid=501 address_space=0x0000000000775000
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=501 pages=48
+[task] event=reclaimed pid=499 pages=79
+[task] event=reclaimed pid=500 pages=79
+[wait] pid=499 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_long
+[process] event=started pid=502 parent=7
+[process] pid=502 address_space=0x00000000004aa000
+[loader] started pid=502 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=502
+[process] event=started pid=503 parent=502
+[process] pid=503 address_space=0x000000000071a000
+[process] event=started pid=504 parent=502
+[process] pid=504 address_space=0x0000000000775000
+[process] event=started pid=505 parent=502
+[process] pid=505 address_space=0x00000000007b6000
+[process] event=started pid=506 parent=502
+[process] pid=506 address_space=0x0000000000811000
+[process] event=wait_blocked parent=502 child=506
+MWH_WRITE_RETURN_OK
+[task] event=reclaimed pid=506 pages=43
+[task] event=reclaimed pid=505 pages=79
+[process] event=wait_blocked parent=502 child=504
+[task] event=reclaimed pid=504 pages=47
+[task] event=reclaimed pid=503 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=502 pages=79
+[wait] pid=502 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_multi
+[process] event=started pid=507 parent=7
+[process] pid=507 address_space=0x00000000004aa000
+[loader] started pid=507 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=507
+[process] event=started pid=508 parent=507
+[process] pid=508 address_space=0x000000000071a000
+[process] event=started pid=509 parent=507
+[process] pid=509 address_space=0x0000000000775000
+[process] event=wait_blocked parent=507 child=509
+[task] event=reclaimed pid=509 pages=48
+[task] event=reclaimed pid=508 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=507 pages=79
+[wait] pid=507 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe word_stress
+[process] event=started pid=510 parent=7
+[process] pid=510 address_space=0x00000000004aa000
+[loader] started pid=510 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=510
+[process] event=started pid=511 parent=510
+[process] pid=511 address_space=0x000000000071a000
+[process] event=started pid=512 parent=510
+[process] pid=512 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=512
+[task] event=reclaimed pid=512 pages=47
+[task] event=reclaimed pid=511 pages=79
+[process] event=started pid=513 parent=510
+[process] pid=513 address_space=0x000000000071a000
+[process] event=started pid=514 parent=510
+[process] pid=514 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=514
+[task] event=reclaimed pid=514 pages=47
+[task] event=reclaimed pid=513 pages=79
+[process] event=started pid=515 parent=510
+[process] pid=515 address_space=0x000000000071a000
+[process] event=started pid=516 parent=510
+[process] pid=516 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=516
+[task] event=reclaimed pid=516 pages=47
+[task] event=reclaimed pid=515 pages=79
+[process] event=started pid=517 parent=510
+[process] pid=517 address_space=0x000000000071a000
+[process] event=started pid=518 parent=510
+[process] pid=518 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=518
+[task] event=reclaimed pid=518 pages=47
+[task] event=reclaimed pid=517 pages=79
+[process] event=started pid=519 parent=510
+[process] pid=519 address_space=0x000000000071a000
+[process] event=started pid=520 parent=510
+[process] pid=520 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=520
+[task] event=reclaimed pid=520 pages=47
+[task] event=reclaimed pid=519 pages=79
+[process] event=started pid=521 parent=510
+[process] pid=521 address_space=0x000000000071a000
+[process] event=started pid=522 parent=510
+[process] pid=522 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=522
+[task] event=reclaimed pid=522 pages=47
+[task] event=reclaimed pid=521 pages=79
+[process] event=started pid=523 parent=510
+[process] pid=523 address_space=0x000000000071a000
+[process] event=started pid=524 parent=510
+[process] pid=524 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=524
+[task] event=reclaimed pid=524 pages=47
+[task] event=reclaimed pid=523 pages=79
+[process] event=started pid=525 parent=510
+[process] pid=525 address_space=0x000000000071a000
+[process] event=started pid=526 parent=510
+[process] pid=526 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=526
+[task] event=reclaimed pid=526 pages=47
+[process] event=wait_blocked parent=510 child=525
+[task] event=reclaimed pid=525 pages=79
+[process] event=started pid=527 parent=510
+[process] pid=527 address_space=0x000000000071a000
+[process] event=started pid=528 parent=510
+[process] pid=528 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=528
+[task] event=reclaimed pid=528 pages=47
+[task] event=reclaimed pid=527 pages=79
+[process] event=started pid=529 parent=510
+[process] pid=529 address_space=0x000000000071a000
+[process] event=started pid=530 parent=510
+[process] pid=530 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=530
+[task] event=reclaimed pid=530 pages=47
+[task] event=reclaimed pid=529 pages=79
+[process] event=started pid=531 parent=510
+[process] pid=531 address_space=0x000000000071a000
+[process] event=started pid=532 parent=510
+[process] pid=532 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=532
+[task] event=reclaimed pid=532 pages=47
+[task] event=reclaimed pid=531 pages=79
+[process] event=started pid=533 parent=510
+[process] pid=533 address_space=0x000000000071a000
+[process] event=started pid=534 parent=510
+[process] pid=534 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=534
+[task] event=reclaimed pid=534 pages=47
+[task] event=reclaimed pid=533 pages=79
+[process] event=started pid=535 parent=510
+[process] pid=535 address_space=0x000000000071a000
+[process] event=started pid=536 parent=510
+[process] pid=536 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=536
+[task] event=reclaimed pid=536 pages=47
+[task] event=reclaimed pid=535 pages=79
+[process] event=started pid=537 parent=510
+[process] pid=537 address_space=0x000000000071a000
+[process] event=started pid=538 parent=510
+[process] pid=538 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=538
+[task] event=reclaimed pid=538 pages=47
+[task] event=reclaimed pid=537 pages=79
+[process] event=started pid=539 parent=510
+[process] pid=539 address_space=0x000000000071a000
+[process] event=started pid=540 parent=510
+[process] pid=540 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=540
+[task] event=reclaimed pid=540 pages=47
+[task] event=reclaimed pid=539 pages=79
+[process] event=started pid=541 parent=510
+[process] pid=541 address_space=0x000000000071a000
+[process] event=started pid=542 parent=510
+[process] pid=542 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=542
+[task] event=reclaimed pid=542 pages=47
+[task] event=reclaimed pid=541 pages=79
+[process] event=started pid=543 parent=510
+[process] pid=543 address_space=0x000000000071a000
+[process] event=started pid=544 parent=510
+[process] pid=544 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=544
+[task] event=reclaimed pid=544 pages=47
+[task] event=reclaimed pid=543 pages=79
+[process] event=started pid=545 parent=510
+[process] pid=545 address_space=0x000000000071a000
+[process] event=started pid=546 parent=510
+[process] pid=546 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=546
+[task] event=reclaimed pid=546 pages=47
+[task] event=reclaimed pid=545 pages=79
+[process] event=started pid=547 parent=510
+[process] pid=547 address_space=0x000000000071a000
+[process] event=started pid=548 parent=510
+[process] pid=548 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=548
+[task] event=reclaimed pid=548 pages=47
+[task] event=reclaimed pid=547 pages=79
+[process] event=started pid=549 parent=510
+[process] pid=549 address_space=0x000000000071a000
+[process] event=started pid=550 parent=510
+[process] pid=550 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=550
+[task] event=reclaimed pid=550 pages=47
+[task] event=reclaimed pid=549 pages=79
+[process] event=started pid=551 parent=510
+[process] pid=551 address_space=0x000000000071a000
+[process] event=started pid=552 parent=510
+[process] pid=552 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=552
+[task] event=reclaimed pid=552 pages=47
+[task] event=reclaimed pid=551 pages=79
+[process] event=started pid=553 parent=510
+[process] pid=553 address_space=0x000000000071a000
+[process] event=started pid=554 parent=510
+[process] pid=554 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=554
+[task] event=reclaimed pid=554 pages=47
+[task] event=reclaimed pid=553 pages=79
+[process] event=started pid=555 parent=510
+[process] pid=555 address_space=0x000000000071a000
+[process] event=started pid=556 parent=510
+[process] pid=556 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=556
+[task] event=reclaimed pid=556 pages=47
+[task] event=reclaimed pid=555 pages=79
+[process] event=started pid=557 parent=510
+[process] pid=557 address_space=0x000000000071a000
+[process] event=started pid=558 parent=510
+[process] pid=558 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=558
+[task] event=reclaimed pid=558 pages=47
+[task] event=reclaimed pid=557 pages=79
+[process] event=started pid=559 parent=510
+[process] pid=559 address_space=0x000000000071a000
+[process] event=started pid=560 parent=510
+[process] pid=560 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=560
+[task] event=reclaimed pid=560 pages=47
+[task] event=reclaimed pid=559 pages=79
+[process] event=started pid=561 parent=510
+[process] pid=561 address_space=0x000000000071a000
+[process] event=started pid=562 parent=510
+[process] pid=562 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=562
+[task] event=reclaimed pid=562 pages=47
+[task] event=reclaimed pid=561 pages=79
+[process] event=started pid=563 parent=510
+[process] pid=563 address_space=0x000000000071a000
+[process] event=started pid=564 parent=510
+[process] pid=564 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=564
+[task] event=reclaimed pid=564 pages=47
+[task] event=reclaimed pid=563 pages=79
+[process] event=started pid=565 parent=510
+[process] pid=565 address_space=0x000000000071a000
+[process] event=started pid=566 parent=510
+[process] pid=566 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=566
+[task] event=reclaimed pid=566 pages=47
+[task] event=reclaimed pid=565 pages=79
+[process] event=started pid=567 parent=510
+[process] pid=567 address_space=0x000000000071a000
+[process] event=started pid=568 parent=510
+[process] pid=568 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=568
+[task] event=reclaimed pid=568 pages=47
+[task] event=reclaimed pid=567 pages=79
+[process] event=started pid=569 parent=510
+[process] pid=569 address_space=0x000000000071a000
+[process] event=started pid=570 parent=510
+[process] pid=570 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=570
+[task] event=reclaimed pid=570 pages=47
+[task] event=reclaimed pid=569 pages=79
+[process] event=started pid=571 parent=510
+[process] pid=571 address_space=0x000000000071a000
+[process] event=started pid=572 parent=510
+[process] pid=572 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=572
+[task] event=reclaimed pid=572 pages=47
+[task] event=reclaimed pid=571 pages=79
+[process] event=started pid=573 parent=510
+[process] pid=573 address_space=0x000000000071a000
+[process] event=started pid=574 parent=510
+[process] pid=574 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=574
+[task] event=reclaimed pid=574 pages=47
+[task] event=reclaimed pid=573 pages=79
+[process] event=started pid=575 parent=510
+[process] pid=575 address_space=0x000000000071a000
+[process] event=started pid=576 parent=510
+[process] pid=576 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=576
+[task] event=reclaimed pid=576 pages=47
+[task] event=reclaimed pid=575 pages=79
+[process] event=started pid=577 parent=510
+[process] pid=577 address_space=0x000000000071a000
+[process] event=started pid=578 parent=510
+[process] pid=578 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=578
+[task] event=reclaimed pid=578 pages=47
+[task] event=reclaimed pid=577 pages=79
+[process] event=started pid=579 parent=510
+[process] pid=579 address_space=0x000000000071a000
+[process] event=started pid=580 parent=510
+[process] pid=580 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=580
+[task] event=reclaimed pid=580 pages=47
+[task] event=reclaimed pid=579 pages=79
+[process] event=started pid=581 parent=510
+[process] pid=581 address_space=0x000000000071a000
+[process] event=started pid=582 parent=510
+[process] pid=582 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=582
+[task] event=reclaimed pid=582 pages=47
+[task] event=reclaimed pid=581 pages=79
+[process] event=started pid=583 parent=510
+[process] pid=583 address_space=0x000000000071a000
+[process] event=started pid=584 parent=510
+[process] pid=584 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=584
+[task] event=reclaimed pid=584 pages=47
+[task] event=reclaimed pid=583 pages=79
+[process] event=started pid=585 parent=510
+[process] pid=585 address_space=0x000000000071a000
+[process] event=started pid=586 parent=510
+[process] pid=586 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=586
+[task] event=reclaimed pid=586 pages=47
+[task] event=reclaimed pid=585 pages=79
+[process] event=started pid=587 parent=510
+[process] pid=587 address_space=0x000000000071a000
+[process] event=started pid=588 parent=510
+[process] pid=588 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=588
+[task] event=reclaimed pid=588 pages=47
+[process] event=wait_blocked parent=510 child=587
+[task] event=reclaimed pid=587 pages=79
+[process] event=started pid=589 parent=510
+[process] pid=589 address_space=0x000000000071a000
+[process] event=started pid=590 parent=510
+[process] pid=590 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=590
+[task] event=reclaimed pid=590 pages=47
+[task] event=reclaimed pid=589 pages=79
+[process] event=started pid=591 parent=510
+[process] pid=591 address_space=0x000000000071a000
+[process] event=started pid=592 parent=510
+[process] pid=592 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=592
+[task] event=reclaimed pid=592 pages=47
+[task] event=reclaimed pid=591 pages=79
+[process] event=started pid=593 parent=510
+[process] pid=593 address_space=0x000000000071a000
+[process] event=started pid=594 parent=510
+[process] pid=594 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=594
+[task] event=reclaimed pid=594 pages=47
+[task] event=reclaimed pid=593 pages=79
+[process] event=started pid=595 parent=510
+[process] pid=595 address_space=0x000000000071a000
+[process] event=started pid=596 parent=510
+[process] pid=596 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=596
+[task] event=reclaimed pid=596 pages=47
+[task] event=reclaimed pid=595 pages=79
+[process] event=started pid=597 parent=510
+[process] pid=597 address_space=0x000000000071a000
+[process] event=started pid=598 parent=510
+[process] pid=598 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=598
+[task] event=reclaimed pid=598 pages=47
+[task] event=reclaimed pid=597 pages=79
+[process] event=started pid=599 parent=510
+[process] pid=599 address_space=0x000000000071a000
+[process] event=started pid=600 parent=510
+[process] pid=600 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=600
+[task] event=reclaimed pid=600 pages=47
+[task] event=reclaimed pid=599 pages=79
+[process] event=started pid=601 parent=510
+[process] pid=601 address_space=0x000000000071a000
+[process] event=started pid=602 parent=510
+[process] pid=602 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=602
+[task] event=reclaimed pid=602 pages=47
+[task] event=reclaimed pid=601 pages=79
+[process] event=started pid=603 parent=510
+[process] pid=603 address_space=0x000000000071a000
+[process] event=started pid=604 parent=510
+[process] pid=604 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=604
+[task] event=reclaimed pid=604 pages=47
+[task] event=reclaimed pid=603 pages=79
+[process] event=started pid=605 parent=510
+[process] pid=605 address_space=0x000000000071a000
+[process] event=started pid=606 parent=510
+[process] pid=606 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=606
+[task] event=reclaimed pid=606 pages=47
+[task] event=reclaimed pid=605 pages=79
+[process] event=started pid=607 parent=510
+[process] pid=607 address_space=0x000000000071a000
+[process] event=started pid=608 parent=510
+[process] pid=608 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=608
+[task] event=reclaimed pid=608 pages=47
+[task] event=reclaimed pid=607 pages=79
+[process] event=started pid=609 parent=510
+[process] pid=609 address_space=0x000000000071a000
+[process] event=started pid=610 parent=510
+[process] pid=610 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=610
+[task] event=reclaimed pid=610 pages=47
+[task] event=reclaimed pid=609 pages=79
+[process] event=started pid=611 parent=510
+[process] pid=611 address_space=0x000000000071a000
+[process] event=started pid=612 parent=510
+[process] pid=612 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=612
+[task] event=reclaimed pid=612 pages=47
+[task] event=reclaimed pid=611 pages=79
+[process] event=started pid=613 parent=510
+[process] pid=613 address_space=0x000000000071a000
+[process] event=started pid=614 parent=510
+[process] pid=614 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=614
+[task] event=reclaimed pid=614 pages=47
+[task] event=reclaimed pid=613 pages=79
+[process] event=started pid=615 parent=510
+[process] pid=615 address_space=0x000000000071a000
+[process] event=started pid=616 parent=510
+[process] pid=616 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=616
+[task] event=reclaimed pid=616 pages=47
+[task] event=reclaimed pid=615 pages=79
+[process] event=started pid=617 parent=510
+[process] pid=617 address_space=0x000000000071a000
+[process] event=started pid=618 parent=510
+[process] pid=618 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=618
+[task] event=reclaimed pid=618 pages=47
+[task] event=reclaimed pid=617 pages=79
+[process] event=started pid=619 parent=510
+[process] pid=619 address_space=0x000000000071a000
+[process] event=started pid=620 parent=510
+[process] pid=620 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=620
+[task] event=reclaimed pid=620 pages=47
+[task] event=reclaimed pid=619 pages=79
+[process] event=started pid=621 parent=510
+[process] pid=621 address_space=0x000000000071a000
+[process] event=started pid=622 parent=510
+[process] pid=622 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=622
+[task] event=reclaimed pid=622 pages=47
+[task] event=reclaimed pid=621 pages=79
+[process] event=started pid=623 parent=510
+[process] pid=623 address_space=0x000000000071a000
+[process] event=started pid=624 parent=510
+[process] pid=624 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=624
+[task] event=reclaimed pid=624 pages=47
+[task] event=reclaimed pid=623 pages=79
+[process] event=started pid=625 parent=510
+[process] pid=625 address_space=0x000000000071a000
+[process] event=started pid=626 parent=510
+[process] pid=626 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=626
+[task] event=reclaimed pid=626 pages=47
+[task] event=reclaimed pid=625 pages=79
+[process] event=started pid=627 parent=510
+[process] pid=627 address_space=0x000000000071a000
+[process] event=started pid=628 parent=510
+[process] pid=628 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=628
+[task] event=reclaimed pid=628 pages=47
+[task] event=reclaimed pid=627 pages=79
+[process] event=started pid=629 parent=510
+[process] pid=629 address_space=0x000000000071a000
+[process] event=started pid=630 parent=510
+[process] pid=630 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=630
+[task] event=reclaimed pid=630 pages=47
+[task] event=reclaimed pid=629 pages=79
+[process] event=started pid=631 parent=510
+[process] pid=631 address_space=0x000000000071a000
+[process] event=started pid=632 parent=510
+[process] pid=632 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=632
+[task] event=reclaimed pid=632 pages=47
+[task] event=reclaimed pid=631 pages=79
+[process] event=started pid=633 parent=510
+[process] pid=633 address_space=0x000000000071a000
+[process] event=started pid=634 parent=510
+[process] pid=634 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=634
+[task] event=reclaimed pid=634 pages=47
+[task] event=reclaimed pid=633 pages=79
+[process] event=started pid=635 parent=510
+[process] pid=635 address_space=0x000000000071a000
+[process] event=started pid=636 parent=510
+[process] pid=636 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=636
+[task] event=reclaimed pid=636 pages=47
+[task] event=reclaimed pid=635 pages=79
+[process] event=started pid=637 parent=510
+[process] pid=637 address_space=0x000000000071a000
+[process] event=started pid=638 parent=510
+[process] pid=638 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=638
+[task] event=reclaimed pid=638 pages=47
+[task] event=reclaimed pid=637 pages=79
+[process] event=started pid=639 parent=510
+[process] pid=639 address_space=0x000000000071a000
+[process] event=started pid=640 parent=510
+[process] pid=640 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=640
+[task] event=reclaimed pid=640 pages=47
+[task] event=reclaimed pid=639 pages=79
+[process] event=started pid=641 parent=510
+[process] pid=641 address_space=0x000000000071a000
+[process] event=started pid=642 parent=510
+[process] pid=642 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=642
+[task] event=reclaimed pid=642 pages=47
+[task] event=reclaimed pid=641 pages=79
+[process] event=started pid=643 parent=510
+[process] pid=643 address_space=0x000000000071a000
+[process] event=started pid=644 parent=510
+[process] pid=644 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=644
+[task] event=reclaimed pid=644 pages=47
+[task] event=reclaimed pid=643 pages=79
+[process] event=started pid=645 parent=510
+[process] pid=645 address_space=0x000000000071a000
+[process] event=started pid=646 parent=510
+[process] pid=646 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=646
+[task] event=reclaimed pid=646 pages=47
+[process] event=wait_blocked parent=510 child=645
+[task] event=reclaimed pid=645 pages=79
+[process] event=started pid=647 parent=510
+[process] pid=647 address_space=0x000000000071a000
+[process] event=started pid=648 parent=510
+[process] pid=648 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=648
+[task] event=reclaimed pid=648 pages=47
+[task] event=reclaimed pid=647 pages=79
+[process] event=started pid=649 parent=510
+[process] pid=649 address_space=0x000000000071a000
+[process] event=started pid=650 parent=510
+[process] pid=650 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=650
+[task] event=reclaimed pid=650 pages=47
+[task] event=reclaimed pid=649 pages=79
+[process] event=started pid=651 parent=510
+[process] pid=651 address_space=0x000000000071a000
+[process] event=started pid=652 parent=510
+[process] pid=652 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=652
+[task] event=reclaimed pid=652 pages=47
+[task] event=reclaimed pid=651 pages=79
+[process] event=started pid=653 parent=510
+[process] pid=653 address_space=0x000000000071a000
+[process] event=started pid=654 parent=510
+[process] pid=654 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=654
+[task] event=reclaimed pid=654 pages=47
+[task] event=reclaimed pid=653 pages=79
+[process] event=started pid=655 parent=510
+[process] pid=655 address_space=0x000000000071a000
+[process] event=started pid=656 parent=510
+[process] pid=656 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=656
+[task] event=reclaimed pid=656 pages=47
+[task] event=reclaimed pid=655 pages=79
+[process] event=started pid=657 parent=510
+[process] pid=657 address_space=0x000000000071a000
+[process] event=started pid=658 parent=510
+[process] pid=658 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=658
+[task] event=reclaimed pid=658 pages=47
+[task] event=reclaimed pid=657 pages=79
+[process] event=started pid=659 parent=510
+[process] pid=659 address_space=0x000000000071a000
+[process] event=started pid=660 parent=510
+[process] pid=660 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=660
+[task] event=reclaimed pid=660 pages=47
+[task] event=reclaimed pid=659 pages=79
+[process] event=started pid=661 parent=510
+[process] pid=661 address_space=0x000000000071a000
+[process] event=started pid=662 parent=510
+[process] pid=662 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=662
+[task] event=reclaimed pid=662 pages=47
+[task] event=reclaimed pid=661 pages=79
+[process] event=started pid=663 parent=510
+[process] pid=663 address_space=0x000000000071a000
+[process] event=started pid=664 parent=510
+[process] pid=664 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=664
+[task] event=reclaimed pid=664 pages=47
+[task] event=reclaimed pid=663 pages=79
+[process] event=started pid=665 parent=510
+[process] pid=665 address_space=0x000000000071a000
+[process] event=started pid=666 parent=510
+[process] pid=666 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=666
+[task] event=reclaimed pid=666 pages=47
+[task] event=reclaimed pid=665 pages=79
+[process] event=started pid=667 parent=510
+[process] pid=667 address_space=0x000000000071a000
+[process] event=started pid=668 parent=510
+[process] pid=668 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=668
+[task] event=reclaimed pid=668 pages=47
+[task] event=reclaimed pid=667 pages=79
+[process] event=started pid=669 parent=510
+[process] pid=669 address_space=0x000000000071a000
+[process] event=started pid=670 parent=510
+[process] pid=670 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=670
+[task] event=reclaimed pid=670 pages=47
+[task] event=reclaimed pid=669 pages=79
+[process] event=started pid=671 parent=510
+[process] pid=671 address_space=0x000000000071a000
+[process] event=started pid=672 parent=510
+[process] pid=672 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=672
+[task] event=reclaimed pid=672 pages=47
+[task] event=reclaimed pid=671 pages=79
+[process] event=started pid=673 parent=510
+[process] pid=673 address_space=0x000000000071a000
+[process] event=started pid=674 parent=510
+[process] pid=674 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=674
+[task] event=reclaimed pid=674 pages=47
+[task] event=reclaimed pid=673 pages=79
+[process] event=started pid=675 parent=510
+[process] pid=675 address_space=0x000000000071a000
+[process] event=started pid=676 parent=510
+[process] pid=676 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=676
+[task] event=reclaimed pid=676 pages=47
+[task] event=reclaimed pid=675 pages=79
+[process] event=started pid=677 parent=510
+[process] pid=677 address_space=0x000000000071a000
+[process] event=started pid=678 parent=510
+[process] pid=678 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=678
+[task] event=reclaimed pid=678 pages=47
+[task] event=reclaimed pid=677 pages=79
+[process] event=started pid=679 parent=510
+[process] pid=679 address_space=0x000000000071a000
+[process] event=started pid=680 parent=510
+[process] pid=680 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=680
+[task] event=reclaimed pid=680 pages=47
+[task] event=reclaimed pid=679 pages=79
+[process] event=started pid=681 parent=510
+[process] pid=681 address_space=0x000000000071a000
+[process] event=started pid=682 parent=510
+[process] pid=682 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=682
+[task] event=reclaimed pid=682 pages=47
+[task] event=reclaimed pid=681 pages=79
+[process] event=started pid=683 parent=510
+[process] pid=683 address_space=0x000000000071a000
+[process] event=started pid=684 parent=510
+[process] pid=684 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=684
+[task] event=reclaimed pid=684 pages=47
+[task] event=reclaimed pid=683 pages=79
+[process] event=started pid=685 parent=510
+[process] pid=685 address_space=0x000000000071a000
+[process] event=started pid=686 parent=510
+[process] pid=686 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=686
+[task] event=reclaimed pid=686 pages=47
+[task] event=reclaimed pid=685 pages=79
+[process] event=started pid=687 parent=510
+[process] pid=687 address_space=0x000000000071a000
+[process] event=started pid=688 parent=510
+[process] pid=688 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=688
+[task] event=reclaimed pid=688 pages=47
+[task] event=reclaimed pid=687 pages=79
+[process] event=started pid=689 parent=510
+[process] pid=689 address_space=0x000000000071a000
+[process] event=started pid=690 parent=510
+[process] pid=690 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=690
+[task] event=reclaimed pid=690 pages=47
+[task] event=reclaimed pid=689 pages=79
+[process] event=started pid=691 parent=510
+[process] pid=691 address_space=0x000000000071a000
+[process] event=started pid=692 parent=510
+[process] pid=692 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=692
+[task] event=reclaimed pid=692 pages=47
+[task] event=reclaimed pid=691 pages=79
+[process] event=started pid=693 parent=510
+[process] pid=693 address_space=0x000000000071a000
+[process] event=started pid=694 parent=510
+[process] pid=694 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=694
+[task] event=reclaimed pid=694 pages=47
+[task] event=reclaimed pid=693 pages=79
+[process] event=started pid=695 parent=510
+[process] pid=695 address_space=0x000000000071a000
+[process] event=started pid=696 parent=510
+[process] pid=696 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=696
+[task] event=reclaimed pid=696 pages=47
+[task] event=reclaimed pid=695 pages=79
+[process] event=started pid=697 parent=510
+[process] pid=697 address_space=0x000000000071a000
+[process] event=started pid=698 parent=510
+[process] pid=698 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=698
+[task] event=reclaimed pid=698 pages=47
+[task] event=reclaimed pid=697 pages=79
+[process] event=started pid=699 parent=510
+[process] pid=699 address_space=0x000000000071a000
+[process] event=started pid=700 parent=510
+[process] pid=700 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=700
+[task] event=reclaimed pid=700 pages=47
+[task] event=reclaimed pid=699 pages=79
+[process] event=started pid=701 parent=510
+[process] pid=701 address_space=0x000000000071a000
+[process] event=started pid=702 parent=510
+[process] pid=702 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=702
+[task] event=reclaimed pid=702 pages=47
+[task] event=reclaimed pid=701 pages=79
+[process] event=started pid=703 parent=510
+[process] pid=703 address_space=0x000000000071a000
+[process] event=started pid=704 parent=510
+[process] pid=704 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=704
+[task] event=reclaimed pid=704 pages=47
+[task] event=reclaimed pid=703 pages=79
+[process] event=started pid=705 parent=510
+[process] pid=705 address_space=0x000000000071a000
+[process] event=started pid=706 parent=510
+[process] pid=706 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=706
+[task] event=reclaimed pid=706 pages=47
+[task] event=reclaimed pid=705 pages=79
+[process] event=started pid=707 parent=510
+[process] pid=707 address_space=0x000000000071a000
+[process] event=started pid=708 parent=510
+[process] pid=708 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=708
+[task] event=reclaimed pid=708 pages=47
+[task] event=reclaimed pid=707 pages=79
+[process] event=started pid=709 parent=510
+[process] pid=709 address_space=0x000000000071a000
+[process] event=started pid=710 parent=510
+[process] pid=710 address_space=0x0000000000775000
+[process] event=wait_blocked parent=510 child=710
+[task] event=reclaimed pid=710 pages=47
+[task] event=reclaimed pid=709 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=510 pages=79
+[wait] pid=510 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/live_vm live_vm
+[process] event=started pid=711 parent=7
+[process] pid=711 address_space=0x00000000004aa000
+[loader] started pid=711 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=711
+[process] event=started pid=712 parent=711
+[process] pid=712 address_space=0x000000000071a000
+[process] event=started pid=713 parent=711
+[process] pid=713 address_space=0x0000000000775000
+[process] event=wait_blocked parent=711 child=713
+F11_LIVE_VM_HEARTBEAT
+F11_LIVE_VM_UPDATES_PASS
+[task] event=reclaimed pid=713 pages=47
+[task] event=reclaimed pid=712 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=711 pages=79
+[wait] pid=711 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/live_vm live_vm_read_fault
+[process] event=started pid=714 parent=7
+[process] pid=714 address_space=0x00000000004aa000
+[loader] started pid=714 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=714
+[process] event=started pid=715 parent=714
+[process] pid=715 address_space=0x000000000071a000
+[process] event=started pid=716 parent=714
+[process] pid=716 address_space=0x0000000000775000
+[process] event=wait_blocked parent=714 child=716
+F11_LIVE_VM_HEARTBEAT
+[task] event=fault pid=716 vector=14 rip=0x000000004000006b cr2=0x0000000052000000 result=killed tid=1153
+[task] event=reclaimed pid=716 pages=50
+[process] event=wait_blocked parent=714 child=715
+[task] event=reclaimed pid=715 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=714 pages=79
+[wait] pid=714 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/live_vm live_vm_none_fault
+[process] event=started pid=717 parent=7
+[process] pid=717 address_space=0x00000000004aa000
+[loader] started pid=717 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=717
+[process] event=started pid=718 parent=717
+[process] pid=718 address_space=0x000000000071a000
+[process] event=started pid=719 parent=717
+[process] pid=719 address_space=0x0000000000775000
+[process] event=wait_blocked parent=717 child=719
+F11_LIVE_VM_HEARTBEAT
+[task] event=fault pid=719 vector=14 rip=0x0000000040000065 cr2=0x0000000052000000 result=killed tid=1157
+[task] event=reclaimed pid=719 pages=50
+[process] event=wait_blocked parent=717 child=718
+[task] event=reclaimed pid=718 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=717 pages=79
+[wait] pid=717 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/live_vm live_vm_unmap_fault
+[process] event=started pid=720 parent=7
+[process] pid=720 address_space=0x00000000004aa000
+[loader] started pid=720 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=720
+[process] event=started pid=721 parent=720
+[process] pid=721 address_space=0x000000000071a000
+[process] event=started pid=722 parent=720
+[process] pid=722 address_space=0x0000000000775000
+[process] event=wait_blocked parent=720 child=722
+F11_LIVE_VM_HEARTBEAT
+[task] event=fault pid=722 vector=14 rip=0x0000000040000065 cr2=0x0000000052000000 result=killed tid=1161
+[task] event=reclaimed pid=722 pages=48
+[process] event=wait_blocked parent=720 child=721
+[task] event=reclaimed pid=721 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=720 pages=79
+[wait] pid=720 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/context_frames context_frames
+[process] event=started pid=723 parent=7
+[process] pid=723 address_space=0x00000000004aa000
+[loader] started pid=723 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=723
+[process] event=started pid=724 parent=723
+[process] pid=724 address_space=0x000000000071a000
+[process] event=started pid=725 parent=723
+[process] pid=725 address_space=0x0000000000775000
+[process] event=wait_blocked parent=723 child=725
+[domain] event=frame_restore cpu=0 owner=0 generation=1
+F13_CONTEXT_FRAMES_HEARTBEAT
+[task] event=reclaimed pid=725 pages=48
+F13_CONTEXT_FRAMES_PASS
+[task] event=reclaimed pid=724 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=723 pages=79
+[wait] pid=723 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_interrupt_first
+[process] event=started pid=726 parent=7
+[process] pid=726 address_space=0x00000000004aa000
+[loader] started pid=726 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=726
+[process] event=started pid=727 parent=726
+[process] pid=727 address_space=0x000000000071a000
+[process] event=started pid=728 parent=726
+[process] pid=728 address_space=0x0000000000775000
+[process] event=wait_blocked parent=726 child=728
+[domain] event=interrupt_capture kind=2 cpu=0 owner=0 tid=1170
+[domain] event=interrupt_capture kind=1 cpu=0 owner=0 tid=1170
+[task] event=reclaimed pid=728 pages=47
+[task] event=reclaimed pid=727 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=726 pages=79
+[wait] pid=726 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_wake_first
+[process] event=started pid=729 parent=7
+[process] pid=729 address_space=0x00000000004aa000
+[loader] started pid=729 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=729
+[process] event=started pid=730 parent=729
+[process] pid=730 address_space=0x000000000071a000
+[process] event=started pid=731 parent=729
+[process] pid=731 address_space=0x0000000000775000
+[process] event=wait_blocked parent=729 child=731
+[domain] event=interrupt_capture kind=1 cpu=0 owner=0 tid=1174
+[task] event=reclaimed pid=731 pages=47
+[task] event=reclaimed pid=730 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=729 pages=79
+[wait] pid=729 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_delay_timeout
+[process] event=started pid=732 parent=7
+[process] pid=732 address_space=0x00000000004aa000
+[loader] started pid=732 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=732
+[process] event=started pid=733 parent=732
+[process] pid=733 address_space=0x000000000071a000
+[process] event=started pid=734 parent=732
+[process] pid=734 address_space=0x0000000000775000
+[process] event=wait_blocked parent=732 child=734
+[task] event=reclaimed pid=734 pages=47
+F13_DEADLINE_PASS
+[task] event=reclaimed pid=733 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=732 pages=79
+[wait] pid=732 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_delay_interrupt
+[process] event=started pid=735 parent=7
+[process] pid=735 address_space=0x00000000004aa000
+[loader] started pid=735 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=735
+[process] event=started pid=736 parent=735
+[process] pid=736 address_space=0x000000000071a000
+[process] event=started pid=737 parent=735
+[process] pid=737 address_space=0x0000000000775000
+[process] event=wait_blocked parent=735 child=737
+[domain] event=interrupt_capture kind=3 cpu=0 owner=0 tid=1182
+[domain] event=interrupt_capture kind=1 cpu=0 owner=0 tid=1182
+[task] event=reclaimed pid=737 pages=47
+F13_DEADLINE_PASS
+[task] event=reclaimed pid=736 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=735 pages=79
+[wait] pid=735 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-driver /bin/domain_probe /bin/word_wait word_delay_broker_exit
+[process] event=started pid=738 parent=7
+[process] pid=738 address_space=0x00000000004aa000
+[loader] started pid=738 file=/bin/domain_probe
+[process] event=wait_blocked parent=7 child=738
+[process] event=started pid=739 parent=738
+[process] pid=739 address_space=0x000000000071a000
+[process] event=started pid=740 parent=738
+[process] pid=740 address_space=0x0000000000775000
+[process] event=wait_blocked parent=738 child=740
+[task] event=reclaimed pid=740 pages=48
+[task] event=reclaimed pid=739 pages=79
+F11_DOMAIN_PASS
+[task] event=reclaimed pid=738 pages=79
+[wait] pid=738 kind=exited code=0
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> exec-file /bin/write_exit
+[process] event=started pid=741 parent=7
+[process] pid=741 address_space=0x00000000004aa000
+[loader] started pid=741 file=/bin/write_exit
+[process] event=wait_blocked parent=7 child=741
+[task] event=reclaimed pid=741 pages=43
+[wait] pid=741 kind=killed code=-9
+xsh> stats
+[resources] free=129328 tasks=3 completions=1
+xsh> 

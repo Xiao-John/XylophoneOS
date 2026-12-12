@@ -31,13 +31,42 @@ pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_J
                    b'MWH_PTHREAD_CONDITION_TIMEOUT_PASS', b'MWH_PTHREAD_SIGNAL_MASK_PASS',
                    b'MWH_PTHREAD_BLOCKING_JOIN_PASS', b'MWH_PTHREAD_ROBUST_OWNER_DEATH_PASS',
                    b'MWH_PTHREAD_PASS')
+signal_marker = b'MWH_SIGNAL_PROBE_PASS'
+async_signal_markers = (b'MWH_ASYNC_SIGNAL_RUNNING_PASS', b'MWH_ASYNC_SIGNAL_WAIT_PASS',
+                        b'MWH_ASYNC_SIGNAL_PROBE_PASS')
+restart_trials = {
+    # result, actual parks, signal deliveries, rewound frames, futex calls including wake
+    'PLAIN': (-4, 1, 1, 0, 1),
+    'REPEAT': (0, 3, 2, 2, 4),
+    'CHANGED': (-11, 1, 1, 1, 2),
+    'RELATIVE': (-4, 1, 1, 0, 1),
+    'ABSOLUTE': (-4, 1, 1, 0, 1),
+    'EDIT': (37, 1, 1, 1, 1),
+    'ALTSTACK': (0, 3, 2, 2, 4),
+}
+restart_markers = tuple(f'MWH_RESTART_{name}_PASS'.encode() for name in restart_trials) + (b'MWH_RESTART_PROBE_PASS',)
+altstack_markers = (b'MWH_ALTSTACK_ISOLATION_PASS', b'MWH_ALTSTACK_NESTED_PASS',
+                    b'MWH_ALTSTACK_AUTODISARM_PASS', b'MWH_ALTSTACK_ACTIVE_EDIT_REFUSED_PASS',
+                    b'MWH_ALTSTACK_EDIT_PASS', b'MWH_ALTSTACK_PROBE_PASS')
+sleep_trials = ('NANOSLEEP', 'REALTIME', 'ABSOLUTE', 'BAD_OUTPUT')
+sleep_markers = ((b'MWH_SLEEP_TIMERS_PASS',) + tuple(f'MWH_SLEEP_{trial}_PASS'.encode() for trial in sleep_trials)
+                 + (b'MWH_SLEEP_PROBE_PASS',))
+suspend_trials = ('PENDING', 'TEMPORARY', 'PAUSE')
+suspend_markers = tuple(f'MWH_SUSPEND_{trial}_PASS'.encode() for trial in suspend_trials) + (b'MWH_SUSPEND_PROBE_PASS',)
 
 
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
+    # A remote resume can be emitted after a returned write and before its
+    # continuation. Match only that complete trace at the write boundary.
+    reply = re.sub(rb'(MWH_RESULT 256\r?\n)'
+                   rb'\[domain\] event=remote_resume cpu=\d+ owner=\d+ generation=\d+\r?\n'
+                   rb'(?=MWH_SYSCALL (?:1|20)\r?\n)', rb'\1', reply)
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
-                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE) -?\d+|'
+                  rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
+                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
+                  rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -64,6 +93,156 @@ def pthread_evidence(reply):
     return evidence
 
 
+def signal_evidence(reply):
+    delivered = [int(value) for value in re.findall(rb'MWH_SIGNAL_DELIVER (\d+)\r?\n', reply)]
+    returned = [int(value) for value in re.findall(rb'MWH_SIGNAL_RETURN (\d+)\r?\n', reply)]
+    assert delivered and sorted(delivered) == sorted(returned), ('unpaired signal frames', delivered, returned)
+    return {'delivered': delivered, 'returned': returned}
+
+
+def async_signal_evidence(reply):
+    application = target_text(reply)
+    assert all(marker in application for marker in async_signal_markers), application[-8000:]
+
+    def app_value(label):
+        matches = re.findall(b'MWH_ASYNC_SIGNAL_' + label + rb' (\d+)\r?\n', application)
+        assert len(matches) == 1, ('missing or repeated async fixture value', label, matches)
+        return int(matches[0])
+
+    running_tid = app_value(b'RUNNING_TID')
+    waiting_tid = app_value(b'WAIT_TID')
+    wait_word = app_value(b'WAIT_ADDRESS')
+    assert running_tid > 1 and waiting_tid > 1 and running_tid != waiting_tid, (running_tid, waiting_tid)
+    running = list(re.finditer(rb'MWH_SIGNAL_ASYNC_RUNNING (\d+)\r?\n', reply))
+    waiting = list(re.finditer(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply))
+    assert [int(match[1]) for match in running] == [running_tid], ('running capture', running_tid, running)
+    assert [int(match[1]) for match in waiting] == [waiting_tid], ('wait capture', waiting_tid, waiting)
+    parks = [match for match in re.finditer(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)
+             if int(match[1]) == wait_word]
+    assert len(parks) == 1 and running[0].start() < parks[0].start() < waiting[0].start(), (
+        'fixture word must already be parked before capture', wait_word, parks)
+
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == [10, 10] and evidence['returned'] == [10, 10], evidence
+    return {**evidence, 'running_tid': running_tid, 'waiting_tid': waiting_tid,
+            'parked_word_address': wait_word, 'park_preceded_wait_interrupt': True}
+
+
+def restart_evidence(reply):
+    application = target_text(reply)
+    observed = {}
+    delivered_tids = []
+    restarted_tids = []
+    for name, (result, parks, deliveries, restarts, calls) in restart_trials.items():
+        matches = re.findall(f'MWH_RESTART_{name}_PASS '.encode() + rb'(\d+) (\d+) (-?\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches, application[-2500:])
+        tid, address, returned = map(int, matches[0])
+        assert tid > 1 and returned == result, (name, tid, returned)
+        park_positions = [item.start() for item in re.finditer(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)
+                          if int(item[1]) == address]
+        capture_positions = [item.start() for item in re.finditer(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply)
+                             if int(item[1]) == tid]
+        assert len(park_positions) == parks and len(capture_positions) == deliveries, (name, parks, capture_positions)
+        for index, position in enumerate(capture_positions):
+            assert park_positions[index] < position, (name, park_positions, capture_positions)
+            if index + 1 < parks:
+                assert position < park_positions[index + 1], (name, park_positions, capture_positions)
+        actual_calls = len(re.findall(f'MWH_FUTEX_ADDRESS {address}'.encode() + rb'\r?\n', reply))
+        assert actual_calls == calls, (name, actual_calls, calls)
+        delivered_tids.extend([tid] * deliveries)
+        restarted_tids.extend([tid] * restarts)
+        observed[name] = {'tid': tid, 'address': address, 'result': returned, 'parks': len(park_positions),
+                          'captures': len(capture_positions), 'futex_calls': actual_calls}
+    assert len({item['tid'] for item in observed.values()}) == len(restart_trials)
+    assert len({item['address'] for item in observed.values()}) == len(restart_trials)
+    assert [int(value) for value in re.findall(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply)] == delivered_tids
+    assert [int(value) for value in re.findall(rb'MWH_SIGNAL_RESTART (\d+)\r?\n', reply)] == restarted_tids
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10] * len(delivered_tids), frames
+    return {**frames, 'trials': observed, 'restarted_tids': restarted_tids}
+
+
+def altstack_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in altstack_markers), application[-2500:]
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == [10, 12, 10, 12, 10, 10, 10, 10, 10], evidence
+    assert evidence['returned'] == [12, 10, 12, 10, 10, 10, 10, 10, 10], evidence
+    evidence['stack_syscalls'] = len(re.findall(rb'MWH_SYSCALL 131\r?\n', reply))
+    assert evidence['stack_syscalls'] >= 20, evidence
+    for name in ('NESTED', 'AUTODISARM'):
+        matches = re.findall(f'MWH_ALTSTACK_{name}_PASS '.encode() + rb'(\d+) (\d+) (\d+) (\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches)
+        address, size, outer, inner = map(int, matches[0])
+        assert address <= inner < outer < address + size and size == 65536, (name, matches)
+        evidence[name.lower()] = {'address': address, 'bytes': size, 'outer': outer, 'inner': inner}
+    return evidence
+
+
+def sleep_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in sleep_markers), application[-2500:]
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == evidence['returned'] == [10] * len(sleep_trials), evidence
+    assert b'MWH_SIGNAL_RESTART ' not in reply and b'MWH_SIGNAL_ASYNC_RUNNING ' not in reply
+    assert b'MWH_SYSCALL 35\n' in reply and b'MWH_SYSCALL 230\n' in reply
+    events = [(label, int(tid)) for label, tid in
+              re.findall(rb'MWH_(SLEEP_PARKED|SIGNAL_ASYNC_SLEEP) (\d+)\r?\n', reply)]
+    main_parks = events.count((b'SLEEP_PARKED', 1))
+    assert 1 <= main_parks <= 3, events
+    expected = [(b'SLEEP_PARKED', 1)] * main_parks
+    trials = {}
+    for name in sleep_trials:
+        matches = re.findall(f'MWH_SLEEP_{name}_PASS '.encode() + rb'(\d+) (\d+) (-?\d+) (-?\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches)
+        tid, error, seconds, nanoseconds = map(int, matches[0])
+        assert tid > 1 and error == (14 if name == 'BAD_OUTPUT' else 4), (name, matches)
+        if name in ('ABSOLUTE', 'BAD_OUTPUT'):
+            assert (seconds, nanoseconds) == (-7, -9), (name, matches)
+        else:
+            assert 0 <= nanoseconds < 10**9 and 0 < seconds * 10**9 + nanoseconds < 60 * 10**9, (name, matches)
+        expected.extend([(b'SLEEP_PARKED', tid), (b'SIGNAL_ASYNC_SLEEP', tid)])
+        trials[name] = {'tid': tid, 'errno': error, 'remainder': [seconds, nanoseconds]}
+    assert events == expected and len({trial['tid'] for trial in trials.values()}) == len(trials), events
+    return {**evidence, 'main_parks': main_parks, 'trials': trials}
+
+
+def suspend_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in suspend_markers), application[-2500:]
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == evidence['returned'] == [10, 10, 12, 12], evidence
+    assert b'MWH_SIGNAL_RESTART ' not in reply and b'MWH_SIGNAL_ASYNC_RUNNING ' not in reply
+    assert len(re.findall(rb'MWH_SYSCALL 130\r?\n', reply)) == 4
+    assert len(re.findall(rb'MWH_SYSCALL 34\r?\n', reply)) == 1
+    events = [(label, int(tid)) for label, tid in
+              re.findall(rb'MWH_(SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) (\d+)\r?\n', reply)]
+    expected = []
+    trials = {}
+    for name in suspend_trials:
+        matches = re.findall(f'MWH_SUSPEND_{name}_PASS '.encode() + rb'(\d+) (\d+) (\d+) (\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches)
+        tid, error, first, deferred = map(int, matches[0])
+        assert tid > 1 and error == 4 and first == 1 and deferred == int(name == 'TEMPORARY'), (name, matches)
+        if name != 'PENDING':
+            expected.extend([(b'SUSPEND_PARKED', tid), (b'SIGNAL_ASYNC_SUSPEND', tid)])
+        trials[name] = {'tid': tid, 'errno': error, 'first': first, 'deferred': deferred}
+    assert events == expected and len({t['tid'] for t in trials.values()}) == len(trials), events
+    return {**evidence, 'trials': trials, 'suspended_tids': [tid for label, tid in events if label == b'SUSPEND_PARKED']}
+
+
+def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
+    control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
+                             capture_output=True, timeout=30, check=False)
+    control_output = control.stdout + control.stderr
+    output.write_bytes(control_output)
+    report.update(status='failed', exit=control.returncode, output_sha256=sha(output),
+                  elf_sha256=sha(executable), loader_sha256=sha(loader), libc_sha256=sha(library / 'libc.so.6'))
+    assert control.returncode == 0, control_output[-8000:]
+    assert all(marker in control_output for marker in markers), control_output[-8000:]
+    report['status'] = 'passed'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -71,14 +250,28 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--thread-inputs', type=Path, help='verified official headers/CRT prepared by prepare_mwh_thread_inputs.py')
-    parser.add_argument('--linux-control', action='store_true', help='run this exact pthread ELF with the locked Linux loader/libc before guest qualification')
+    parser.add_argument('--signals', action='store_true', help='include the glibc signal handler fixture')
+    parser.add_argument('--async-signals', action='store_true', help='include the running and parked pthread signal fixture')
+    parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
         parser.error('--linux-control requires --thread-inputs')
+    if args.signals and not args.thread_inputs:
+        parser.error('--signals requires --thread-inputs')
+    if args.async_signals and not args.signals:
+        parser.error('--async-signals requires --signals')
     system = args.system.resolve(strict=True)
     inputs = args.inputs.resolve(strict=True)
     out = args.output.absolute()
     out.mkdir(parents=True, exist_ok=False)
+    probes = {}
+    if args.async_signals:
+        probes['restart'] = (restart_markers, restart_evidence)
+        probes['sleep'] = (sleep_markers, sleep_evidence)
+        probes['suspend'] = (suspend_markers, suspend_evidence)
+    if args.signals:
+        probes['altstack'] = (altstack_markers, altstack_evidence)
+    probe_elfs = {name: out / f'{name}_fixture/{name}_probe.elf' for name in probes}
     report = {'status': 'failed', 'cpus': args.cpus, 'cases': [],
               'scope': 'single_thread_dynamic_linux_private_read_only_rootfs',
               'not_run': ['wechat', 'threads', 'signals', 'fork_exec', 'desktop', 'network']}
@@ -111,30 +304,55 @@ def main():
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
+            signal_elf = out / 'signal_fixture/signal_probe.elf'
+            if args.signals:
+                report['scope'] = 'dynamic_linux_private_threads_robust_exit_signal_frames_and_altstack'
+                report['signal_build'] = build_probe(thread_inputs, inputs, signal_elf.parent, fixture='signal_probe')
+                report['not_run'].remove('signals')
+                report['not_run'].remove('signals_delivery')
+                report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption', 'realtime_signals']
+                report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
+                if args.async_signals:
+                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_sleep_and_sigsuspend'
+                    report['not_run'].remove('asynchronous_signal_capture')
+                    report['not_run'].remove('parked_signal_interruption')
+                    report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
+            for name, elf in probe_elfs.items():
+                report[name + '_build'] = build_probe(thread_inputs, inputs, elf.parent, fixture=name + '_probe')
+                report[name + '_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             report['linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             if args.linux_control:
                 loader = out / 'locked_ld_linux'
                 shutil.copyfile(inputs / 'rootfs/lib64/ld-linux-x86-64.so.2', loader)
                 library = inputs / 'rootfs/lib/x86_64-linux-gnu'
                 loader.chmod(0o700)
-                control = subprocess.run([str(loader), '--library-path', str(library),
-                                          str(out / 'thread_fixture/pthread_probe.elf')],
-                                         capture_output=True, timeout=30, check=False)
-                control_output = control.stdout + control.stderr
-                (out / 'linux_control.txt').write_bytes(control_output)
-                report['linux_control'] = {'status': 'failed', 'exit': control.returncode,
-                                           'output_sha256': sha(out / 'linux_control.txt'),
-                                           'elf_sha256': report['pthread_build']['elf_sha256'],
-                                           'loader_sha256': sha(loader),
-                                           'libc_sha256': sha(library / 'libc.so.6')}
-                assert control.returncode == 0, control_output[-8000:]
-                assert all(marker in control_output for marker in pthread_markers), control_output[-8000:]
-                report['linux_control']['status'] = 'passed'
+                report['linux_control'] = {}
+                run_linux_control(loader, library, out / 'thread_fixture/pthread_probe.elf',
+                                  out / 'linux_control.txt', pthread_markers, report['linux_control'])
+                if args.signals:
+                    report['signal_linux_control'] = {}
+                    run_linux_control(loader, library, signal_elf, out / 'signal_control.txt',
+                                      (signal_marker,), report['signal_linux_control'])
+                if args.async_signals:
+                    report['async_signal_linux_control'] = {}
+                    run_linux_control(loader, library, signal_elf, out / 'async_signal_control.txt',
+                                      async_signal_markers, report['async_signal_linux_control'], ('async',))
+                for name, elf in probe_elfs.items():
+                    report[name + '_linux_control'] = {}
+                    run_linux_control(loader, library, elf, out / f'{name}_control.txt',
+                                      probes[name][0], report[name + '_linux_control'])
             thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
                               root / 'tests/fixtures/mwh/thread_inputs.json',
                               root / 'tests/fixtures/mwh/pthread_probe.c',
                               root / 'tests/fixtures/mwh/clone_threads.S']
             report['thread_sources'] = {str(path.relative_to(root)): sha(path) for path in thread_sources}
+            if args.signals:
+                for name in ('signal_probe.c', 'signal_wait.h'):
+                    source = 'tests/fixtures/mwh/' + name
+                    report['thread_sources'][source] = sha(root / source)
+            for name in probes:
+                source = f'tests/fixtures/mwh/{name}_probe.c'
+                report['thread_sources'][source] = sha(root / source)
             subprocess.run(['x86_64-elf-as', '--64', str(thread_sources[-1]),
                             '-o', str(out / 'clone_threads.o')], check=True)
             subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
@@ -154,6 +372,10 @@ def main():
             if thread_inputs:
                 transfer(disk, 'import', '/mwh/rootfs/bin/clone_threads', out / 'clone_threads.elf')
                 transfer(disk, 'import', '/mwh/rootfs/bin/pthread_probe', out / 'thread_fixture/pthread_probe.elf')
+            if args.signals:
+                transfer(disk, 'import', '/mwh/rootfs/bin/signal_probe', signal_elf)
+            for name, elf in probe_elfs.items():
+                transfer(disk, 'import', '/mwh/rootfs/bin/' + name + '_probe', elf)
             malformed = out / 'malformed.elf'
             data = bytearray((inputs / 'rootfs/bin/true').read_bytes())
             data[0] = 0
@@ -175,8 +397,19 @@ def main():
                 cases[2:2] = [('/bin/clone_threads', 0, b'MWH_CLONE_THREADS_PASS\n'),
                               ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n'),
                               ('/bin/pthread_probe', 0, b'MWH_PTHREAD_PASS\n')]
+            if args.signals:
+                cases.insert(5, ('/bin/signal_probe', 0, signal_marker + rb'\r?\n'))
+            if args.async_signals:
+                cases.insert(6, ('/bin/signal_probe async', 0, async_signal_markers[-1] + rb'\r?\n'))
+            for name, (markers, _) in probes.items():
+                cases.insert(-1, (f'/bin/{name}_probe', 0, markers[-1] + rb'\r?\n'))
+            if args.signals:
+                cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
+            if args.async_signals:
+                cases.insert(-1, ('/bin/sleep_probe long', 0, rb'MWH_SLEEP_LONG_PASS \d+\r?\n'))
             for arguments, code, marker in cases:
-                reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
+                reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
+                                timeout=150 if arguments == '/bin/sleep_probe long' else 90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert f'kind=exited code={code}'.encode() in status_reply, reply[-8000:]
                 if marker:
@@ -194,6 +427,22 @@ def main():
                 case = {'arguments': arguments, 'exit': code, 'status': 'passed', 'after': after}
                 if arguments == '/bin/pthread_probe':
                     case['pthread_evidence'] = observed
+                if arguments == '/bin/signal_probe':
+                    case['signal_evidence'] = signal_evidence(reply)
+                if arguments == '/bin/signal_probe async':
+                    case['async_signal_evidence'] = async_signal_evidence(reply)
+                for name, (_, collect) in probes.items():
+                    if arguments == f'/bin/{name}_probe':
+                        case[name + '_evidence'] = collect(reply)
+                if arguments == '/bin/altstack_probe readonly':
+                    assert b'MWH_TARGET_CODE 139' in reply and b'MWH_TARGET_OUTCOME 1' in reply, reply[-2500:]
+                    assert b'MWH_SIGNAL_DELIVER ' not in reply and b'MWH_SIGNAL_RETURN ' not in reply
+                if arguments == '/bin/sleep_probe long':
+                    elapsed = re.findall(rb'MWH_SLEEP_LONG_PASS (\d+)\r?\n', target_text(reply))
+                    assert len(elapsed) == 1 and int(elapsed[0]) >= 60 * 10**9, elapsed
+                    assert re.findall(rb'MWH_SLEEP_PARKED (\d+)\r?\n', reply) == [b'1']
+                    assert b'MWH_SIGNAL_ASYNC_SLEEP ' not in reply
+                    case['long_sleep_ns'] = int(elapsed[0])
                 report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)
@@ -207,6 +456,16 @@ def main():
                 assert all(sha(root / name) == digest for name, digest in report['thread_sources'].items())
                 assert sha(out / 'thread_fixture/pthread_probe.elf') == report['pthread_build']['elf_sha256']
                 assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
+            if args.signals:
+                assert sha(signal_elf) == report['signal_build']['elf_sha256']
+                for name, elf in probe_elfs.items():
+                    assert sha(elf) == report[name + '_build']['elf_sha256']
+                    if args.linux_control:
+                        assert report[name + '_linux_control']['elf_sha256'] == report[name + '_build']['elf_sha256']
+                if args.linux_control:
+                    assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
+                    if args.async_signals:
+                        assert report['async_signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

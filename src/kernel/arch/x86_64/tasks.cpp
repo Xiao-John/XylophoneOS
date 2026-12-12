@@ -25,6 +25,7 @@
 #include <xos/format.hpp>
 #include <xos/platform.hpp>
 #include "frame.hpp"
+#include "execution_frame.hpp"
 #include "build_info.hpp"
 #include "cow1_probe.hpp"
 #ifndef XOS_COW_FORK
@@ -110,6 +111,7 @@ struct vm2_release_transaction {
 execution_bindings domains;
 void domain_release(struct process_record*);
 void domain_expire();
+bool domain_capture_scheduled(struct thread_record&, interrupt_frame&);
 
 struct process_record {
     u32 scheduler_cpu = 0;
@@ -2333,9 +2335,13 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
     reap_dead();
     reap_threads();
     if (active_thread() != nullptr && active_thread()->state != thread_state::dead) {
-        if (active_thread()->state == thread_state::running) { active_thread()->state = thread_state::ready; }
-        if (frame != nullptr) { active_thread()->kernel_rsp = reinterpret_cast<u64>(frame); }
-        fpu_save(active_thread()->fpu_state);
+        auto& outgoing = *active_thread();
+        const bool was_running = outgoing.state == thread_state::running;
+        if (was_running) { outgoing.state = thread_state::ready; }
+        if (frame != nullptr) { outgoing.kernel_rsp = reinterpret_cast<u64>(frame); }
+        fpu_save(outgoing.fpu_state);
+        if (was_running && frame && (frame->cs & 3) == 3 && outgoing.domain_request.interrupt_requested)
+            (void)domain_capture_scheduled(outgoing, *frame);
     }
     for (;;) {
         thread_record* next = nullptr;
@@ -2369,6 +2375,8 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
         }
         interrupt_frame* next_frame = next->state == thread_state::fresh
             ? make_initial_frame(next) : reinterpret_cast<interrupt_frame*>(next->kernel_rsp);
+        if (next->domain_request.interrupt_requested && domain_capture_scheduled(*next, *next_frame))
+            continue;
         switch_to(next);
         if (local_accounting().valid) { local_accounting().select(&next->process->cpu, &next->cpu, true, execution_counter()); }
         if (next->wait_kind == thread_wait_kind::file_fault) {

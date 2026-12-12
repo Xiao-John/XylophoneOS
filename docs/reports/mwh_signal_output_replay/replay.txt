@@ -1,0 +1,2 @@
+PASS captured short write and remote resume, actual pthread ranges and join
+PASS missing byte, malformed trace, missing boundary, invalid length and extra byte rejected

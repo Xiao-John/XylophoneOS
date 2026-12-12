@@ -73,7 +73,7 @@ private:
     status read_block(const block_ref& ref, u8* output) const;
     status read_node(const block_ref&, u64 object, u32 level, u64 prefix) const;
     status save_node(block_ref&, u32 level);
-    status load_page(u32 slot, u64 index, u8* output) const;
+    status load_page(u32 slot, u64 index, u8* output, bool consecutive = false) const;
     status set_page(block_ref&, u64 object, u32 level, u64 prefix, u64 index, const block_ref& data);
     status clear_tree(catalog&, const block_ref&, u64 object, u32 level, u64 prefix);
     status trim_tree(block_ref&, u64 object, u32 level, u64 prefix, u64 size, bool preview,

@@ -70,6 +70,7 @@ def main():
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         sources += [root / 'tests/fixtures/mwh/context_frames_broker.hpp']
+        sources += [root / 'tests/fixtures/mwh/word_updates_broker.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
         binary = out / 'domain_probe.elf'
@@ -131,6 +132,9 @@ def main():
             delay_cases = ('/bin/word_wait word_delay_timeout', '/bin/word_wait word_delay_interrupt',
                            '/bin/word_wait word_delay_broker_exit')
             cases.extend(delay_cases)
+            update_cases = ('/bin/word_wait word_update', '/bin/word_wait word_update_same',
+                            '/bin/word_wait word_update_interrupt')
+            cases.extend(update_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -154,11 +158,13 @@ def main():
                 if arguments == '/bin/context_frames context_frames':
                     assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
-                if arguments in async_word_cases:
+                if arguments in update_cases:
+                    assert b'F13_WORD_UPDATE_PASS' in reply, reply
+                if arguments in async_word_cases or arguments in update_cases:
                     captures = [list(map(int, item)) for item in re.findall(
                         rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]
                     word_captures = [item for item in captures if item[0] == 2]
-                    expected = int(arguments == async_word_cases[0])
+                    expected = int(arguments in (async_word_cases[0], update_cases[2]))
                     assert len(word_captures) == expected, (arguments, captures)
                     report.setdefault('word_interrupt_captures', []).append({'case': arguments, 'captures': captures})
                 if arguments in delay_cases:

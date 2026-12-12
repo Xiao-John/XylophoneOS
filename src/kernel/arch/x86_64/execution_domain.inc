@@ -91,12 +91,13 @@ bool domain_shape(domain::request request) {
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
     case domain::operation::query_contexts: case domain::operation::query_waits:
     case domain::operation::query_frames: case domain::operation::query_interrupts:
-    case domain::operation::query_deadlines: break;
+    case domain::operation::query_deadlines: case domain::operation::query_updates: break;
     case domain::operation::context_delay:
         request.binding = request.token = request.timeout_ns = request.value = 0; break;
     case domain::operation::wait_activity:
         request.binding = request.timeout_ns = 0; break;
     case domain::operation::context_prepare: case domain::operation::context_park:
+    case domain::operation::word_update_wake:
     case domain::operation::context_snapshot: case domain::operation::context_restore:
         request.binding = request.token = request.buffer = request.length = 0; break;
     case domain::operation::context_wake:
@@ -164,6 +165,22 @@ u32* domain_word_pointer(process_record* target, u64 address, bool write, u64& p
     if (query_page_in(target->cr3, address & ~(page_size - 1), &physical_page, &permissions) != memory_result::none ||
         !permissions.user || (write && !permissions.writable)) return nullptr;
     return static_cast<u32*>(physical_pointer(physical_page + (address & (page_size - 1))));
+}
+u32 domain_wake_word(process_record* target, u64 binding, u64 address, u64 physical, u32 limit) {
+    u32 count = 0;
+    while (count < limit) {
+        thread_record* oldest = nullptr;
+        for (auto& peer : threads) {
+            const auto& wait = peer.domain_request.wait;
+            if (peer.process == target && peer.domain_request.binding == binding && wait.waiting_on_word() &&
+                wait.address == address && wait.physical_page == physical &&
+                (!oldest || wait.order < oldest->domain_request.wait.order)) oldest = &peer;
+        }
+        if (!oldest) break;
+        domain_finish_wait(*oldest, oldest->domain_request.wait.wake_value);
+        ++count;
+    }
+    return count;
 }
 void domain_abort_context(thread_record& child) {
     if(child.state!=thread_state::reserved || thread_on_cpu(&child)) halt();
@@ -297,7 +314,8 @@ i64 domain_call(interrupt_frame* frame) {
     if (request.action != domain::operation::query && !receiving &&
         request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
         request.action != domain::operation::query_frames && request.action != domain::operation::query_interrupts &&
-        request.action != domain::operation::query_deadlines && frame->rsi)
+        request.action != domain::operation::query_deadlines && request.action != domain::operation::query_updates &&
+        frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -326,7 +344,8 @@ i64 domain_call(interrupt_frame* frame) {
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
     }
-    const bool deadlines = request.action == domain::operation::query_deadlines;
+    const bool updates = request.action == domain::operation::query_updates;
+    const bool deadlines = updates || request.action == domain::operation::query_deadlines;
     if (request.action == domain::operation::query_frames ||
         request.action == domain::operation::query_interrupts || deadlines) {
         domain::information_frames output{{{{4,sizeof(output),0,1,31,
@@ -336,15 +355,18 @@ i64 domain_call(interrupt_frame* frame) {
             sizeof(domain::wait_seed),1,0}, sizeof(domain::frame_state),512,domain::frame_mxcsr_mask,0};
         if (request.action == domain::operation::query_interrupts || deadlines) {
             auto& base = output.base.base.base;
-            base.version = deadlines ? 6 : 5;
-            base.size = deadlines ? sizeof(domain::information_deadlines) : sizeof(domain::information_interrupts);
+            base.version = updates ? 7 : deadlines ? 6 : 5;
+            base.size = updates ? sizeof(domain::information_updates) :
+                        deadlines ? sizeof(domain::information_deadlines) : sizeof(domain::information_interrupts);
             base.features |= domain::feature_interrupts;
             if (deadlines) base.features |= domain::feature_deadlines;
+            if (updates) base.features |= domain::feature_updates;
             const domain::information_interrupts expanded{output, sizeof(domain::interrupt_event), 1, 0};
             if ((frame->rsi & 15) || !user_range_ok(frame->rsi, base.size, true))
                 return static_cast<i64>(result::address);
-            const domain::information_deadlines profile{expanded, domain::deadline_infinite,
-                                                        domain::event_kind::deadline_wait, 0};
+            const domain::information_updates profile{
+                {expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
+                sizeof(domain::update_seed), 2, 0};
             copy_to_user(frame->rsi, &profile, base.size);
             return 0;
         }
@@ -513,6 +535,28 @@ i64 domain_call(interrupt_frame* frame) {
                                   true, domain::event_kind::deadline_wait};
         return static_cast<i64>(domain_park(thread, *saved, wait));
     }
+    if (request.action == domain::operation::word_update_wake) {
+        if (!item->multiple_contexts) return static_cast<i64>(result::state);
+        domain::update_seed seed{};
+        if (request.length != sizeof(seed)) return static_cast<i64>(result::shape);
+        if ((request.buffer & 7) || !user_range_ok(request.buffer, sizeof(seed), false))
+            return static_cast<i64>(result::address);
+        copy_from_user(&seed, request.buffer, sizeof(seed));
+        if (seed.version != 1 || seed.size != sizeof(seed) || seed.reserved)
+            return static_cast<i64>(result::shape);
+        // Resolve both keys before the CAS. The kernel gate excludes mapping
+        // changes and wait claims through the final dequeue. User stores can
+        // race the CAS, so a mismatch leaves both queues intact.
+        u64 first_page = 0, second_page = 0;
+        if (!domain_word_pointer(target, seed.first, false, first_page)) return static_cast<i64>(result::address);
+        auto* word = domain_word_pointer(target, seed.second, true, second_page);
+        if (!word) return static_cast<i64>(result::address);
+        if (!__atomic_compare_exchange_n(word, &seed.expected, seed.desired, false,
+                                         __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+            return static_cast<i64>(result::again);
+        const u32 first = domain_wake_word(target, item->id, seed.first, first_page, seed.first_count);
+        return first + domain_wake_word(target, item->id, seed.second, second_page, seed.second_count);
+    }
     if (request.action == domain::operation::word_atomic || request.action == domain::operation::context_wake ||
         request.action == domain::operation::context_park) {
         const bool park = request.action == domain::operation::context_park;
@@ -551,20 +595,7 @@ i64 domain_call(interrupt_frame* frame) {
                                       true, domain::event_kind::word_wait};
             return static_cast<i64>(domain_park(thread, *saved, wait));
         }
-        u32 count=0;
-        while (count < request.length) {
-            thread_record* oldest=nullptr;
-            for (auto& peer : threads) {
-                const auto& wait=peer.domain_request.wait;
-                if (peer.process==target && peer.domain_request.binding==item->id && wait.waiting_on_word() &&
-                    wait.address==request.address && wait.physical_page==physical &&
-                    (!oldest || wait.order < oldest->domain_request.wait.order)) oldest=&peer;
-            }
-            if (!oldest) break;
-            domain_finish_wait(*oldest,oldest->domain_request.wait.wake_value);
-            ++count;
-        }
-        return count;
+        return domain_wake_word(target, item->id, request.address, physical, static_cast<u32>(request.length));
     }
     if (request.action == domain::operation::context_prepare || request.action == domain::operation::context_start ||
         request.action == domain::operation::context_abort || request.action == domain::operation::context_finish) {

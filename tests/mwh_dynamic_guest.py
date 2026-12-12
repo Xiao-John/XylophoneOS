@@ -53,6 +53,11 @@ sleep_markers = ((b'MWH_SLEEP_TIMERS_PASS',) + tuple(f'MWH_SLEEP_{trial}_PASS'.e
                  + (b'MWH_SLEEP_PROBE_PASS',))
 suspend_trials = ('PENDING', 'TEMPORARY', 'PAUSE')
 suspend_markers = tuple(f'MWH_SUSPEND_{trial}_PASS'.encode() for trial in suspend_trials) + (b'MWH_SUSPEND_PROBE_PASS',)
+wake_op_trials = {'MATCH': (2, 7), 'MISS': (1, 0), 'SAME': (2, 6), 'NEGATIVE': (2, 2),
+                  'FIRST_SHARED': (1, 7), 'SECOND_SHARED': (1, 7)}
+wake_op_markers = ((b'MWH_WAKE_OP_ARITHMETIC_PASS',) +
+                   tuple(f'MWH_WAKE_OP_{trial}_PASS'.encode() for trial in wake_op_trials) +
+                   (b'MWH_WAKE_OP_PROBE_PASS',))
 
 
 def target_text(reply):
@@ -226,6 +231,42 @@ def suspend_evidence(reply):
     return {**evidence, 'trials': trials, 'suspended_tids': [tid for label, tid in events if label == b'SUSPEND_PARKED']}
 
 
+def wake_op_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in wake_op_markers), application[-2500:]
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10], frames
+    parks = [int(address) for address in re.findall(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)]
+    calls = [tuple(map(int, values)) for values in re.findall(
+        rb'MWH_FUTEX_OP 133\r?\nMWH_FUTEX_ADDRESS (\d+)\r?\nMWH_FUTEX_VALUE \d+\r?\nMWH_RESULT (-?\d+)\r?\n', reply)]
+    trials, unique_tids, addresses = {}, set(), set()
+    for name, expected in wake_op_trials.items():
+        rows = re.findall(f'MWH_WAKE_OP_{name}_PASS '.encode() +
+                          rb'(\d+) (\d+) (\d+) (\d+) (\d+) (\d+)\r?\n', application)
+        assert len(rows) == 1, (name, rows)
+        tid, peer, first, second, count, value = map(int, rows[0])
+        assert min(tid, peer) > 1 and (count, value) == expected, (name, rows)
+        assert second == first + (0 if name == 'SAME' else 4) and not ({first, second} & addresses)
+        unique_tids.update([tid, peer])
+        addresses.update([first, second])
+        observed = [address for address in parks if address in (first, second)]
+        expected_parks = [first, second] + ([first] if name == 'MATCH' else [])
+        assert sorted(observed) == sorted(expected_parks), (name, observed)
+        results = [result for address, result in calls if address == first]
+        assert results == ([-14, count] if name == 'MATCH' else [count]), (name, results, calls)
+        trials[name] = {'tids': [tid, peer], 'words': [first, second], 'parked': observed,
+                        'wake_results': results, 'new_value': value}
+    assert len(unique_tids) == 2 * len(trials)
+    restarted = trials['MATCH']['tids'][0]
+    for event in (b'SIGNAL_ASYNC_WAIT', b'SIGNAL_RESTART'):
+        assert re.findall(rb'MWH_' + event + rb' (\d+)\r?\n', reply) == [str(restarted).encode()]
+    first = trials['MATCH']['words'][0]
+    before, after = reply.split(b'MWH_SIGNAL_RESTART ')
+    park = f'MWH_FUTEX_PARKED {first}'.encode() + rb'\r?\n'
+    assert len(re.findall(park, before)) == len(re.findall(park, after)) == 1
+    return {**frames, 'trials': trials, 'restarted_tid': restarted}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -264,6 +305,7 @@ def main():
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
+        probes['wake_op'] = (wake_op_markers, wake_op_evidence)
     if args.signals:
         probes['altstack'] = (altstack_markers, altstack_evidence)
     probe_elfs = {name: out / f'{name}_fixture/{name}_probe.elf' for name in probes}
@@ -308,7 +350,7 @@ def main():
                 report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption', 'realtime_signals']
                 report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
                 if args.async_signals:
-                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_sleep_and_sigsuspend'
+                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_sleep_sigsuspend_and_wake_op'
                     report['not_run'].remove('asynchronous_signal_capture')
                     report['not_run'].remove('parked_signal_interruption')
                     report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}

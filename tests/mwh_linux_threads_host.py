@@ -45,6 +45,8 @@ static std::vector<native_wait> waits;
 static std::vector<u64> interrupted_tids;
 static std::vector<u64> completion_values;
 static std::vector<ed::wait_seed> parked_seeds;
+static std::vector<ed::update_seed> updates;
+static u32 racing_stores;
 static std::vector<u64> delays;
 static bool reject_delay;
 static ed::frame_state captured, restored;
@@ -61,6 +63,28 @@ i64 syscall(u64 number) { return number == sys_clock_realtime ? 2000000000 : mon
 namespace xos::mwh { void diagnostic(const char*, i64) {} }
 namespace xos::execution_domain {
 i64 invoke(const request& input, void*) {
+    if (input.action == operation::word_update_wake) {
+        assert(input.binding == 1 && input.token && input.length == sizeof(update_seed));
+        const auto seed = *reinterpret_cast<const update_seed*>(input.buffer);
+        assert(seed.version == 1 && seed.size == sizeof(seed) && !seed.reserved);
+        updates.push_back(seed);
+        if (seed.first < 4096 || seed.second < 4096 || (seed.first & 3) || (seed.second & 3))
+            return static_cast<i64>(result::address);
+        auto& word = *reinterpret_cast<u32*>(seed.second);
+        if (racing_stores) {
+            --racing_stores;
+            ++word;
+        }
+        if (word != seed.expected) return static_cast<i64>(result::again);
+        word = seed.desired;
+        auto wake = make_request(operation::context_wake, input.binding, input.token);
+        wake.address = seed.first;
+        wake.length = seed.first_count;
+        const auto first = invoke(wake);
+        wake.address = seed.second;
+        wake.length = seed.second_count;
+        return first + invoke(wake);
+    }
     if (input.action == operation::word_atomic) {
         if (input.address < 4096 || (input.address & 3)) return static_cast<i64>(result::address);
         auto* word = reinterpret_cast<u32*>(input.address);
@@ -153,6 +177,9 @@ static void reset() {
     for (auto& target : process_signal_targets) target = 0;
     process_pending_signals = 0;
     configure_linux_signal_frames(false);
+    configure_linux_word_updates(false);
+    updates.clear();
+    racing_stores = 0;
     current_binding = 0; next_tid = 2; next_native_tid = 101;
     waits.clear(); wakes = 0;
     interrupted_tids.clear();
@@ -189,6 +216,65 @@ static void namespaces() {
     word = 1;
     expect_reply(call(100, 202, address, 0, 0), -11);
     std::puts("MWH_THREAD_HOST namespaces opposite_wake_zero mixed_wait_unsupported PASS");
+}
+static void futex_updates() {
+    using namespace xos::mwh;
+    reset();
+    u32 first = 1, second = 0;
+    const auto a = reinterpret_cast<u64>(&first);
+    const auto b = reinterpret_cast<u64>(&second);
+    expect_reply(call(100, 202, a, 133, 1, 1, b, 0), -38);
+    configure_linux_word_updates(true);
+    expect_reply(call(100, 202, a, 133 | 256, 1, 1, b, 0), -38);
+    expect_reply(call(100, 202, a, 133, 1, 1, b + 1, 0), -22);
+    expect_reply(call(100, 202, a, 133, 1, 1, 0, 0), -14);
+    expect_reply(call(100, 202, a, 133, 1, 1, b, 0x50000000), -38);
+    assert(updates.empty());
+    expect_reply(call(100, 202, 0, 133, 1, 1, b, 0x10001000), -14);
+    assert(!second);
+    // Simulate a real user store after the load. Recompute both the ADD
+    // operand result and signed comparison on every CAS retry.
+    assert(call(101, 202, b, 128).action == thread_action::consumed);
+    updates.clear();
+    racing_stores = 1;
+    expect_reply(call(100, 202, a, 133, 1, 2, b, 0x11003000), 1);
+    assert(updates.size() == 2 && updates[0].desired == 3 && !updates[0].second_count &&
+           updates[1].desired == 4 && updates[1].second_count == 2 && second == 4 && wakes == 1);
+    updates.clear();
+    racing_stores = 33;
+    expect_reply(call(100, 202, a, 133, 1, 2, b, 0x10003000), -11);
+    assert(updates.size() == 32 && second == 36 && wakes == 1);
+    std::puts("MWH_THREAD_HOST wake_op_cas_recompute_bounded_contention PASS");
+
+    reset();
+    configure_linux_word_updates(true);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
+    assert(call(101, 202, a, 0, first).action == thread_action::consumed);
+    assert(call(102, 202, b, 128, second).action == thread_action::consumed);
+    expect_reply(call(100, 202, a, 133, 1, 1, b, 0x16003000), -38);
+    assert(second == 39 && !wakes && !updates.back().first_count && !updates.back().second_count);
+    expect_reply(call(100, 202, a, 133, 1, 0x7fffffff, b, 0x21000000), 1);
+    assert(!updates.back().first_count && updates.back().second_count == 0x7fffffff);
+    assert(waits[0].active && !waits[1].active);
+    expect_reply(call(100, 202, a, 5, 0, 1, b, 0x21000000), 1);
+    assert(updates.back().first_count == 1 && !updates.back().second_count);
+    assert(!waits[0].active && wakes == 2);
+    std::puts("MWH_THREAD_HOST wake_op_namespace_per_address_invalid_comparison PASS");
+
+    for (u32 field = 0; field < 4096; ++field) {
+        const i32 value = field < 2048 ? static_cast<i32>(field) : static_cast<i32>(field) - 4096;
+        const linux_wake_op set((field << 12) | field);
+        assert(set.argument == value && static_cast<i32>(set.operand) == value);
+        const linux_wake_op shift(0x80000000u | (field << 12));
+        assert(shift.operand == (1u << (field % 32)));
+        for (i32 old : {-2147483647 - 1, -2048, -1, 0, 2047, 2147483647}) {
+            const bool expected[] = {old == value, old != value, old < value, old >= value,
+                                     old <= value, old > value};
+            for (u32 cmp = 0; cmp < 6; ++cmp)
+                assert(linux_wake_op((cmp << 24) | field).matches(old) == expected[cmp]);
+        }
+    }
+    std::puts("MWH_THREAD_HOST wake_op_all_signed_fields_and_shift_counts PASS");
 }
 static void robust_pending() {
     reset();
@@ -599,6 +685,7 @@ static void signal_suspension() {
 }
 int main() {
     namespaces();
+    futex_updates();
     robust_pending();
     robust_owned();
     signal_pending_before_park();

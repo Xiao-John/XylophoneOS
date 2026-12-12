@@ -27,6 +27,13 @@ SDK 的 `available_deadlines` 校验 sys128 op27 v6/160 字节回执。op28 消�
 先领取时由 op26 交付 kind=3 事件。复用每线程原有等待槽，权限、旧接口
 兼容性和生命周期见[期限等待契约](contracts/mwh_context_deadlines.md)。
 
+## F13-C8 受控字更新与唤醒
+
+SDK 使用 `available_updates` 发现 sys128 op29 的 v7/176 字节回执，
+验证 v6 前缀和新增的 48 字节 update_seed、双队列上限。op30 用一个活跃
+broker token 比较交换第二个字，并在成功后依次领取两个队列。token 继续可用。
+旧操作不依赖该能力。失败保证、权限和兼容性见[字更新契约](contracts/mwh_word_updates.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

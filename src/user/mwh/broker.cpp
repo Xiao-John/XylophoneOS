@@ -463,6 +463,8 @@ int broker_main() {
     ed::information_deadlines deadline_info{};
     configure_linux_signal_frames(signal_frames, async_signals,
                                   async_signals && ed::available_deadlines(deadline_info));
+    ed::information_updates update_info{};
+    configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     for (;;) {
         auto kind = ed::event_kind::syscall;
         i64 got;

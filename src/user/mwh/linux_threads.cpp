@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "linux_threads.hpp"
+#include "linux_futex_op.hpp"
 #include "linux_signal_frame.hpp"
 #include <xos/process_abi.hpp>
 #include <xos/thread_abi.hpp>
@@ -46,6 +47,7 @@ static u64 process_signal_targets[64];
 static bool signal_frames_available;
 static bool signal_interrupts_available;
 static bool deadline_waits_available;
+static bool word_updates_available;
 static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
@@ -508,6 +510,33 @@ thread_result park_futex(u64 binding, const ed::event& event, linux_thread& thre
     diagnostic("MWH_FUTEX_PARKED ", wait.address);
     return {thread_action::consumed, 0};
 }
+thread_result futex_wake_op(u64 binding, const ed::event& event, bool private_wait) {
+    const auto* args = event.arguments;
+    if (!word_updates_available) return reply(-38);
+    if (args[4] & 3) return reply(-22);
+    const linux_wake_op op(static_cast<u32>(args[5]));
+    // Linux decodes the comparison after the update. An unknown comparison
+    // still commits the new value, but wakes no waiters and reports ENOSYS.
+    const bool valid_comparison = op.comparison <= 5;
+    const u32 first = valid_comparison && !opposite_wait(args[0], private_wait) ? linux_wake_count(args[2]) : 0;
+    const u32 second = valid_comparison && !opposite_wait(args[4], private_wait) ? linux_wake_count(args[3]) : 0;
+    ed::update_seed seed{1, sizeof(seed), 0, args[0], args[4], 0, 0, first, 0};
+    auto request = ed::make_request(ed::operation::word_update_wake, binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&seed);
+    request.length = sizeof(seed);
+    for (u32 attempt = 0; attempt < 32; ++attempt) {
+        const auto old = atomic_word(binding, event.token, seed.second, ed::word_load);
+        if (old < 0) return reply(linux_error(old));
+        seed.expected = static_cast<u32>(old);
+        if (!op.update(seed.expected, seed.desired)) return reply(-38);
+        seed.second_count = op.matches(static_cast<i32>(seed.expected)) ? second : 0;
+        const auto result = ed::invoke(request);
+        if (result == static_cast<i64>(ed::result::again)) continue;
+        if (result < 0) return reply(linux_error(result));
+        return reply(valid_comparison ? result : -38);
+    }
+    return reply(-11);
+}
 thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
     const auto* args = event.arguments;
     if (args[0] & 3) return reply(-22);
@@ -515,11 +544,13 @@ thread_result futex_call(u64 binding, const ed::event& event, linux_thread& thre
     const u32 operation = static_cast<u32>(args[1]) & 0x7f;
     const bool private_wait = (args[1] & 0x80) != 0;
     const bool realtime = (args[1] & 0x100) != 0;
-    if (operation == 1) {
+    if (operation == 5) return realtime ? reply(-38) : futex_wake_op(binding, event, private_wait);
+    if (operation == 1 || operation == 10) {
         if (realtime) return reply(-38);
-        if (static_cast<i32>(args[2]) < 0) return reply(-22);
-        return reply(linux_error(wake_futex(binding, event.token, args[0],
-                                           static_cast<u32>(args[2]), private_wait)));
+        // All supported waits currently have MATCH_ANY, so every nonzero
+        // WAKE_BITSET mask intersects every eligible waiter.
+        if (operation == 10 && !static_cast<u32>(args[5])) return reply(-22);
+        return reply(linux_error(wake_futex(binding, event.token, args[0], linux_wake_count(args[2]), private_wait)));
     }
     if (operation != 0 && operation != 9) return reply(-38);
     if (operation == 0 && realtime) return reply(-38);
@@ -621,6 +652,8 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
     return {thread_action::consumed, 0};
 }
 } // namespace
+
+void configure_linux_word_updates(bool available) { word_updates_available = available; }
 
 void configure_linux_signal_frames(bool available, bool interrupt_available, bool deadlines_available) {
     signal_frames_available = available;

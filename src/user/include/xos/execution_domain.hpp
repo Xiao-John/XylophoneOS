@@ -64,16 +64,15 @@ inline bool available_frames(information_frames& output) {
     output = candidate; return true;
 }
 
-inline bool valid_interrupt_profile(const information_interrupts& candidate, bool deadlines) {
+inline bool valid_extended_profile(const information_interrupts& candidate, u32 revision, u32 bytes, u32 extra) {
     const auto& frames = candidate.base;
     const auto& waits = frames.base;
     const auto& contexts = waits.base;
     const auto& base = contexts.base;
     constexpr u32 features = 1 | feature_controlled_memory | feature_contexts |
                              feature_waits | feature_frames | feature_interrupts;
-    if (base.version != (deadlines ? 6u : 5u) ||
-        base.size != (deadlines ? sizeof(information_deadlines) : sizeof(candidate)) ||
-        base.profile != profile_x86_64 || base.features != (deadlines ? features | feature_deadlines : features) ||
+    if (base.version != revision || base.size != bytes ||
+        base.profile != profile_x86_64 || base.features != (features | extra) ||
         base.reserved || base.reserved_tail || contexts.reserved[0] || contexts.reserved[1] ||
         waits.reserved || frames.reserved || candidate.reserved ||
         !contexts.contexts_system || contexts.contexts_per_target != context_limit ||
@@ -83,6 +82,10 @@ inline bool valid_interrupt_profile(const information_interrupts& candidate, boo
         frames.mxcsr_mask != frame_mxcsr_mask || candidate.event_bytes != sizeof(interrupt_event) ||
         candidate.interrupts_per_context != 1) return false;
     return true;
+}
+inline bool valid_interrupt_profile(const information_interrupts& candidate, bool deadlines) {
+    return deadlines ? valid_extended_profile(candidate, 6, sizeof(information_deadlines), feature_deadlines)
+                     : valid_extended_profile(candidate, 5, sizeof(candidate), 0);
 }
 inline bool available_interrupts(information_interrupts& output) {
     information_interrupts candidate{};
@@ -96,6 +99,17 @@ inline bool available_deadlines(information_deadlines& output) {
     if (invoke(make_request(operation::query_deadlines), &candidate) ||
         !valid_interrupt_profile(candidate.base, true) || candidate.infinite != deadline_infinite ||
         candidate.deadline_event != event_kind::deadline_wait || candidate.reserved) return false;
+    output = candidate;
+    return true;
+}
+inline bool available_updates(information_updates& output) {
+    information_updates candidate{};
+    const auto& deadlines = candidate.base;
+    if (invoke(make_request(operation::query_updates), &candidate) ||
+        !valid_extended_profile(deadlines.base, 7, sizeof(candidate), feature_deadlines | feature_updates) ||
+        deadlines.infinite != deadline_infinite || deadlines.deadline_event != event_kind::deadline_wait ||
+        deadlines.reserved || candidate.update_seed_bytes != sizeof(update_seed) ||
+        candidate.queues_per_update != 2 || candidate.reserved) return false;
     output = candidate;
     return true;
 }

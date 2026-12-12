@@ -40,7 +40,12 @@ static u64 fd_read(u32 fd) {
     }
 }
 #include "context_frames_broker.hpp"
+#include "word_updates_broker.hpp"
 static int word_broker(u64 binding,const char* mode) {
+    const bool update = !strncmp(mode, "word_update", 11);
+    const bool update_interrupt = !strcmp(mode, "word_update_interrupt");
+    const bool update_same = !strcmp(mode, "word_update_same");
+    if (update) check_update_profile();
     const bool delay = !strncmp(mode, "word_delay_", 11);
     const bool delay_timeout = !strcmp(mode, "word_delay_timeout");
     const bool delay_interrupt = !strcmp(mode, "word_delay_interrupt");
@@ -63,8 +68,8 @@ static int word_broker(u64 binding,const char* mode) {
     const bool protect=!strcmp(mode,"word_protect");
     const bool broker_exit=!strcmp(mode,"word_broker_exit");
     const bool controller_exit=!strcmp(mode,"word_controller_exit");
-    const bool multiple=!strcmp(mode,"word_multi");
-    const bool interrupt_first=delay_interrupt || !strcmp(mode,"word_interrupt_first");
+    const bool multiple=update || !strcmp(mode,"word_multi");
+    const bool interrupt_first=delay_interrupt || update_interrupt || !strcmp(mode,"word_interrupt_first");
     const bool wake_first=!strcmp(mode,"word_wake_first");
     const bool async=interrupt_first || wake_first;
     bool observed_interrupt=false;
@@ -162,6 +167,11 @@ static int word_broker(u64 binding,const char* mode) {
             protection.address=0x50030000;protection.value=1;
             check(ed::invoke(protection)==0 && atomic(event.token,ed::word_load)==7,"atomic readonly load");
             check(atomic(event.token,ed::word_exchange,9)==static_cast<i64>(ed::result::address),"atomic readonly store rejected");
+            if (update) {
+                ed::update_seed seed{1, sizeof(seed), 0, 0x50030000, 0x50030004, 7, 9, 0, 0};
+                check(ed::invoke(update_request(binding, event.token, seed)) == static_cast<i64>(ed::result::address),
+                      "update requires writable second word even with zero bounds");
+            }
             protection.value=3;check(ed::invoke(protection)==0,"atomic restore writable");
             for(u32 i=0;i<(multiple?2u:1u);++i) {
                 ed::context_seed seed{1,sizeof(seed),0,0x50021000+u64{i}*4096,0x50010000+u64{i}*16,0};
@@ -232,7 +242,9 @@ static int word_broker(u64 binding,const char* mode) {
                 check(ed::invoke(wait)==static_cast<i64>(ed::result::stale),"controller retires broker wait");return 0;
             }
             if(multiple) {
-                check(park(child.token,0x50030000,ed::deadline_infinite,-110)==0,"second waiter same word");
+                const u64 second = update && !update_same ? 0x50030004 : 0x50030000;
+                check(park(child.token,second,ed::deadline_infinite,-110)==0,"second waiter");
+                if (update) check_word_update(binding, second_child.token, event.token, second, update_interrupt);
                 auto resume=ed::make_request(ed::operation::complete,binding,second_child.token);
                 check(ed::invoke(resume)==0,"third context waker resume");
             } else if(timeout || long_wait) {
@@ -253,7 +265,7 @@ static int word_broker(u64 binding,const char* mode) {
                 check(ed::invoke(map)==0,"same address reused");
             }
             check(wake(event.token,0)==0,"zero wake bound");
-            const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):
+            const i64 expected_wake=update?0:multiple?(event.target_tid==second_child.target_tid?1:0):
                 timeout || unmap || protect || async || delay?0:1;
             check(wake(event.token,1)==expected_wake,"word wake count");
             if(!multiple)for(u32 i=0;i<64;++i) {
@@ -267,7 +279,7 @@ static int word_broker(u64 binding,const char* mode) {
             const i64 expected=interrupt_first?-4:wake_first?37:delay_timeout?73:timeout?-110:unmap || protect?-14:0;
             check(static_cast<i64>(event.arguments[0])==expected,"word opaque resume result");
             if(wake_first) observed_interrupt=true; // The normal syscall can beat capture.
-            if(multiple) {
+            if(multiple && !update) {
                 check(wake(event.token,1)==1,"bounded wake leaves second waiter");
                 check(wake(event.token,1)==0,"second waiter wakes once");
             }
@@ -279,6 +291,10 @@ static int word_broker(u64 binding,const char* mode) {
     }
     check(exits==(multiple?3u:2u),"word independent exits");
     if(async) check(observed_interrupt,"word interrupt finished");
+    if (update) {
+        constexpr char marker[] = "F13_WORD_UPDATE_PASS\n";
+        sdk::write(2, marker, sizeof(marker) - 1);
+    }
     if (delay) {
         constexpr char marker[] = "F13_DEADLINE_PASS\n";
         sdk::write(2, marker, sizeof(marker) - 1);
@@ -563,6 +579,8 @@ static int broker(const char* mode) {
         if (!strcmp(mode, "normal") && event.number == 60) {
             auto timer = ed::make_request(ed::operation::context_delay, binding, event.token);
             check(ed::invoke(timer) == static_cast<i64>(ed::result::state), "delay needs a context binding");
+            auto update = ed::make_request(ed::operation::word_update_wake, binding, event.token);
+            check(ed::invoke(update) == static_cast<i64>(ed::result::state), "update needs a context binding");
         }
         if (!strcmp(mode,"broker_exit")) return 0;
         if (!strcmp(mode,"controller_exit")) {
@@ -670,6 +688,10 @@ static i64 bind_target(u64 target,void* context) {
         const ed::operation frame_operations[]={ed::operation::context_snapshot,ed::operation::context_restore};
         for(auto operation:frame_operations)
             check(ed::invoke(ed::make_request(operation,bound,1))==static_cast<i64>(ed::result::denied),"frame foreign controller");
+        if (!strncmp(s.mode, "word_update", 11)) {
+            auto update = ed::make_request(ed::operation::word_update_wake, bound, 1);
+            check(ed::invoke(update) == static_cast<i64>(ed::result::denied), "foreign controller update");
+        }
         if (!strncmp(s.mode, "word_delay_", 11)) {
             auto timer = ed::make_request(ed::operation::context_delay, bound, 1);
             check(ed::invoke(timer) == static_cast<i64>(ed::result::denied), "foreign controller delay");

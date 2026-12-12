@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "5b47e262a7dba44bb460c6bb7b5e647535c535eb9a17dde0dd94f1035f86a344",
+    "ci_dynamic_1.json": "6b3f241df2be225a405a00c7ca9b3a6fdf9011a3e8e6fe529d98df2ec8d1e139",
+    "ci_dynamic_1.serial.txt": "90d111a9fbc50c80408e093574537be14634a137a215435533f0e1a58d6d8a9b",
+    "ci_dynamic_4.json": "0fe02bab6dc8a298969f194f039e6d6722373412200056b50f346fefbb211f87",
+    "ci_dynamic_4.serial.txt": "f1dd796877863bd702bbd041f274739f3a0f5323c5a621fc296967f2b4d8ef3a",
+    "ci_native_1.json": "cfff5316c37495d43555925b85598173e87c2c355080594afc00ac4120537853",
+    "ci_native_1.serial.txt": "c0da939be405de0db91860604f0e3c09c2092caa58e67793812834abd9236f3c",
+    "ci_native_4.json": "ed2f0b8fa0c3bd01a4c2dafa3f2dec54220e22520ce1ec8e6d9edbb2e68dd5b8",
+    "ci_native_4.serial.txt": "b50ebad60ae21e9c2ec9bdd9e1477eaea2191ceb148b0e8775c33bfe8c84b2b1",
+    "ci_wake_op_linux.txt": "29b2f532c16b68341835f1dce72020bb079afc961a212605d6bd2ac593567796",
+    "dynamic_1.json": "ea1c05e1c471f1c144a13430d537b4b215ffad7bf54a87d81ab31d715b03ae94",
+    "dynamic_1.serial.txt": "0fbe3d81f1ef348b09ab12facb25f6571901b10b3206fb0776e103c497322dff",
+    "dynamic_4.json": "4eaddb4f4c9925f4715859d32bbee6066edb19a81e17d6e841037d7de82de088",
+    "dynamic_4.serial.txt": "f2108737c82586526c903b8679cb37d64551d40d5c457df945af914f472bf27c",
+    "host.txt": "2c97f296286f7bc8d61818ff85a77f0e9e227e1a5e55c7ef70406e17c618ac49",
+    "license.txt": "b5fa5b728bf125e85f383985a2a6edf70703385710675df3eaf15ed5789ade11",
+    "local_wake_op_linux.serial.txt": "2d82f8f0cab83e4524e1c467542da067c14c61a09cf8d7e42f89c99a1b02cc80",
+    "native_1.json": "e6ae303df919eac07d3f875a2eb5d18a85eb5f1ac693b575e2090d60c26f92b6",
+    "native_1.serial.txt": "4acb69c502acbd897897ff0a289660edd6beaf87a66fbb12483d08f492f58c5f",
+    "native_4.json": "84d8998a40e12c2718e42b9dd36ff925a43851c334c058ebcb8bac232e8b52fd",
+    "native_4.serial.txt": "0de6623104af8bd88b27e0aafbdd0e09a020b782cee102a2180dd6ad2aa8bab7",
+    "sdk_export.json": "dcf9037dcd71e39f85862ca99573af760a12e90d7d68c8943a76012691f20603"
+  }
+}

@@ -26,6 +26,10 @@ UNIFIED_V2 = "xos-x86_64-glibc-unified-cxx-v2"
 TARGET_RECEIPT = "target_receipt.json"
 
 
+def requires_target_receipt(profile_id):
+    return profile_id == UNIFIED_V2 or (profile_id or "").startswith("xos-x86_64-glibc-host-")
+
+
 def installed_inputs(prefix, host):
     inputs = {module: prefix / "lib" / f"libQt6{module}.a" for module in MODULES}
     return inputs | {name: host / "libexec" / name for name in TOOLS}
@@ -80,6 +84,10 @@ def verify_target_receipt(path, manifest, expected=None):
             and all(receipt.get("native_generators", {}).get(name) == files["qt_inputs"][name]
                     for name in WIDGETS_GENERATORS),
             "Qt Widgets target or SDK inputs differ from the build receipt")
+    if "host_qt_tree_sha256" in receipt:
+        require(receipt.get("host_platform") == "linux-x86_64"
+                and receipt["host_qt_tree_sha256"] == manifest.get("original_host_tree_sha256"),
+                "Widgets target used different standalone host tools")
     return digest
 
 
@@ -95,8 +103,8 @@ def verify_kit(kit, expected, sdk_manifest_sha256, profile_sha256, *, profile_id
             and manifest.get("qtbase_archive_sha256") == lock["sha256"],
             "Widgets kit names a different QtBase release")
     target_receipt = manifest.get("target_receipt_sha256")
-    require(target_receipt is not None or profile_id != UNIFIED_V2,
-            "The unified v2 Widgets kit requires the installed target build receipt")
+    require(target_receipt is not None or not requires_target_receipt(profile_id),
+            "This Widgets profile requires the installed target build receipt")
     require(manifest["files"] == fingerprint(kit, target_receipt=target_receipt is not None),
             "Widgets kit files differ from the manifest")
     if target_receipt is not None:
@@ -126,8 +134,8 @@ def stage(args):
             "Use a new Widgets kit directory outside its inputs")
     profile = load_json(args.sdk_profile)
     binding = verify_profile(profile, "glibc", sdk)
-    require(args.target_receipt is not None or binding["profile_id"] != UNIFIED_V2,
-            "Provide --target-receipt for the unified v2 Widgets build")
+    require(args.target_receipt is not None or not requires_target_receipt(binding["profile_id"]),
+            "Provide --target-receipt for this Widgets profile")
     sdk_digest = profile["sdk_binding"]["sdk_manifest_sha256"]
     profile_digest = sha(args.sdk_profile)
     sdk_manifest, _ = metadata_snapshot(sdk / "manifest.json", sdk_digest)

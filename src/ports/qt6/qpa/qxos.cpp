@@ -401,7 +401,10 @@ public:
         if(requested.width()<=0 || requested.height()<=0 || requested.width()>800 || requested.height()>600)
             return;
         QPlatformWindow::setGeometry(requested);
-        if(connected && client_->configure(id_,requested,visible)!=0)
+        // Qt can resize before the first show. Sending a hidden configure
+        // here would relinquish the activation granted when the window was
+        // created. setVisible sends the latest geometry on every show.
+        if(connected && visible && client_->configure(id_,requested,true)!=0)
             qWarning("XOS QPA: Interactium configure failed");
         WSI::handleGeometryChange(QPlatformWindow::window(),requested);
     }

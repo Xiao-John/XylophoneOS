@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Build private xypm candidate packages for existing Mobius and ClarkE ELFs."""
+"""Build private xypm candidate packages for Mobius, its Qt apps and ClarkE."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -15,6 +15,7 @@ from xypm_sdk_profile import metadata_snapshot
 ROOT = Path(__file__).resolve().parents[1]
 CLARKE = ROOT / 'src/ports/aurora_browser'
 QT = ROOT / 'src/ports/qt6'
+MU1_PACKAGES = {"mobius": "xos.mobius", "notes": "xos.notes", "qt_demo": "friends.qt_demo"}
 FEATURES = ['cxx_runtime', 'file_io', 'heap', 'static_tls', 'stdio', 'threads']
 
 
@@ -72,9 +73,11 @@ def package(root, product, elfs, resources, notices, profile, sdk, revision, des
         shutil.copyfile(path, target)
         register(name, 'data')
     widget_kits = {payload.get('widgets_kit_manifest_sha256') for payload in payloads.values()}
+    if product in ('xos.notes', 'friends.qt_demo'):
+        require(None not in widget_kits, 'MU1 app requires a verified Widgets kit')
     if widget_kits != {None}:
-        require(product == 'xos.mobius' and len(widget_kits) == 1 and None not in widget_kits,
-                'Both Mobius executables must bind the same Widgets kit')
+        require(product in MU1_PACKAGES.values() and len(widget_kits) == 1 and None not in widget_kits,
+                'Product executables must bind one Widgets kit')
         notices = notices | {'QtBase-source-lock.json': QT / 'source_lock.json',
                              'Aurora-artwork-provenance.json': QT / 'aurora/assets/provenance.json'}
         gui = QT / 'licenses/gui'
@@ -105,8 +108,8 @@ def package(root, product, elfs, resources, notices, profile, sdk, revision, des
     receipt = {'status': 'private_candidate', 'elfs': payloads,
                'sdk_tree_sha256': binding['tree_sha256']}
     if True in portable_recipes:
-        require(product == 'xos.mobius' and portable_recipes == {True},
-                'Mobius executables must use the same build receipt format')
+        require(product in MU1_PACKAGES.values() and portable_recipes == {True},
+                'Product executables must use one build receipt format')
         receipt['revision'] = revision
     if profile.get('runtime_family') == 'glibc':
         receipt.update(runtime_family='glibc', sdk_manifest_sha256=binding['sdk_manifest_sha256'],
@@ -127,7 +130,7 @@ def package(root, product, elfs, resources, notices, profile, sdk, revision, des
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('product', choices=('mobius', 'clarke'))
+    parser.add_argument('product', choices=(*MU1_PACKAGES, 'clarke'))
     parser.add_argument('elf', type=Path)
     parser.add_argument('--session', type=Path)
     parser.add_argument('--revision', type=int, default=0)
@@ -157,12 +160,12 @@ def main():
                               for path in sorted((CLARKE / 'licenses').glob('*')) if path.is_file()}
     clarke_data = {f'usr/share/xos.clarke/web/{name}': CLARKE / 'pages' / name for name in
                    ('start.html', 'reading.html', 'garden.html', 'garden.bmp', 'theme.css')}
-    name = 'xos.' + args.product
+    name = MU1_PACKAGES.get(args.product, 'xos.' + args.product)
     elfs = {f'usr/bin/{args.product}.elf': args.elf.resolve(strict=True)}
+    resources, notices = {}, common
     if args.product == 'mobius':
         elfs['usr/bin/mobius-session.elf'] = args.session.resolve(strict=True)
-        resources, notices = {}, common
-    else:
+    elif args.product == 'clarke':
         resources, notices = clarke_data, clarke_notices
     with tempfile.TemporaryDirectory(prefix='xos_desktop_product_') as temporary:
         result = package(Path(temporary), name, elfs, resources, notices, profile, sdk,

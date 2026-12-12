@@ -84,6 +84,9 @@ try:
   else:
    service,compositor=service_start();with_service=resources(g);report['with_service']=with_service
    if a.case=='interactive':
+    b=start('');chord('ctrl','z');stroke('esc');finish(b)
+    assert b'EDITOR_UNSAVED_GUARD' not in g.output[b:] and b'EDITOR_CHANGE' not in g.output[b:]
+    assert resources(g)==with_service;mark('untitled_document_starts_clean_with_empty_undo_history')
     b=start();screenshot('aurora-open');chord('ctrl','end');type_text('hello\nworld');stroke('home');key('shift',True)
     for _ in range(5):stroke('right')
     key('shift',False);g.expect(b'EDITOR_SELECTION',start=b);screenshot('selection');type_text('WORLD');stroke('backspace');key('shift',True);stroke('d');key('shift',False)

@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from xypm_format import canonical, require
 
 DIRECTORY_ROOTS = {"source", "build", "sdk", "widgets"}
+APP_FILES = {"mu1_notes", "mu1_clarke", "mu1_studio", "mu1_demo"}
 FILE_ROOTS = {"profile", "gcc", "g++", "ar", "ranlib"}
 
 
@@ -25,8 +26,13 @@ def packaged_build_binding(receipt, original_digest):
 
     locations = receipt["relocation_paths"]
     require(isinstance(locations, dict) and "widgets_kit_manifest_sha256" in receipt
-            and set(locations) == DIRECTORY_ROOTS | FILE_ROOTS,
+            and set(locations) - APP_FILES == DIRECTORY_ROOTS | FILE_ROOTS,
             "Unexpected Mobius build recipe roots")
+    for name in APP_FILES.intersection(locations):
+        path = locations[name]
+        require(isinstance(path, str) and path in receipt["inputs"] and
+                any(f"-DXOS_{name.upper()}={path}" in command for command in receipt["commands"]),
+                "Unbound Mobius application file")
     roots = [(absolute_path(path), name) for name, path in locations.items()]
     require(len({path for path, _ in roots}) == len(roots), "Overlapping Mobius build recipe roots")
     roots.sort(key=lambda item: len(item[0].parts), reverse=True)

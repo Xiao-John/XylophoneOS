@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_glibc_program import sha, verify_elf
 from glibc_g1_probe import clean_build_environment, tool_identity
-from widgets_kit import MODULES, UNIFIED_V2, installed_build, installed_inputs, kit_paths, verify_kit
+from widgets_kit import MODULES, installed_build, installed_inputs, kit_paths, requires_target_receipt, verify_kit
 from xypm_format import load_json
 from xypm_sdk_profile import metadata_snapshot, verify_profile
 
@@ -27,9 +27,19 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("qt-build", "qt-prefix", "qt-source", "host-qt", "widgets-kit"):
         parser.add_argument(f"--{name}", type=Path)
+    parser.add_argument("--build-mu1-apps", action="store_true",
+                        help="build and pin Notes and the independent Aurora Qt demo from this Widgets kit")
+    app_names = ("notes", "clarke", "studio", "demo")
+    for name in app_names:
+        parser.add_argument(f"--mu1-{name}", type=Path, metavar="ELF",
+                            help=f"bind the installed {name} executable to this MU1 controller")
     parser.add_argument("--widgets-kit-sha256", help="expected manifest SHA-256 of the relocated Widgets kit")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    app_inputs = {name: path.resolve(strict=True) for name in app_names
+                  if (path := getattr(args, f"mu1_{name}")) is not None}
+    if args.build_mu1_apps and ("notes" in app_inputs or "demo" in app_inputs or not args.widgets_kit):
+        parser.error("--build-mu1-apps requires --widgets-kit and builds its own Notes and demo")
     original = (args.qt_build, args.qt_prefix, args.qt_source, args.host_qt)
     if args.widgets_kit is not None:
         if any(path is not None for path in original) or args.widgets_kit_sha256 is None:
@@ -39,8 +49,8 @@ def main():
     sdk_build = args.sdk_build.resolve(strict=True)
     sdk = sdk_build / "sysroot"
     profile = load_json(args.sdk_profile)
-    if profile.get("id") == UNIFIED_V2 and args.widgets_kit is None:
-        parser.error("The unified v2 SDK requires a staged Widgets kit with a target build receipt")
+    if requires_target_receipt(profile.get("id")) and args.widgets_kit is None:
+        parser.error("This SDK requires a staged Widgets kit with a target build receipt")
     output = args.output.resolve()
     if args.jobs < 1 or args.sdk_build.is_symlink() or args.output.is_symlink() or output.exists():
         parser.error("Use a real SDK directory, a fresh output path and a positive job count")
@@ -102,7 +112,11 @@ def main():
                       *sorted((QT / "aurora").glob("*.[ch]*")),
                       *(QT / "aurora/assets" / name for name in ("aurora.bmp", "curvive_wallpaper.bmp"))]
     product_inputs = [PORT / "CMakeLists.txt", PORT / "widgets_kit.py", Path(__file__).resolve(),
-                      PORT.parent / "main.cpp", PORT.parent / "session.cpp"]
+                      PORT.parent / "main.cpp", PORT.parent / "session.cpp", PORT.parent / "session_pins.py",
+                      *sorted(PORT.parent.glob("session_*.hpp")), *app_inputs.values()]
+    if args.build_mu1_apps:
+        product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp", QT / "editor/safe_file.hpp",
+                               QT / "aurora/interactium_showcase.cpp", ROOT / "src/user/ssg/pipe_wire.hpp"])
     xos_headers = [path for directory in (ROOT / "src/shared/include", ROOT / "src/user/include")
                    for path in sorted(directory.rglob("*")) if path.suffix in (".h", ".hpp")]
     paths = [sdk_manifest, args.sdk_profile.resolve(), qt_record, font,
@@ -118,6 +132,9 @@ def main():
                  f"-DXOS_SOURCE_ROOT={ROOT}", f"-DXOS_GLIBC_CXX_INCLUDES={includes}",
                  f"-DXOS_GLIBC_CC={tools['gcc']['path']}", f"-DXOS_GLIBC_CXX={tools['g++']['path']}",
                  f"-DXOS_GLIBC_AR={tools['ar']['path']}", f"-DXOS_GLIBC_RANLIB={tools['ranlib']['path']}"]
+    if args.build_mu1_apps:
+        configure.append("-DXOS_BUILD_MU1_APPS=ON")
+    configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))
     subprocess.run(configure, env=env, check=True)
@@ -138,21 +155,33 @@ def main():
     if kit is not None:
         verify_kit(kit, kit_digest, sha(sdk_manifest), sha(args.sdk_profile), profile_id=binding["profile_id"])
 
-    for name in ("mobius", "mobius_session"):
+    products = ["mobius", "mobius_session"]
+    if args.build_mu1_apps:
+        products.extend(["notes", "qt_demo"])
+    pinned = {"desktop": output / "mobius.elf", **app_inputs}
+    if args.build_mu1_apps:
+        pinned.update(notes=output / "notes.elf", demo=output / "qt_demo.elf")
+    for name in products:
         elf = output / f"{name}.elf"
         receipt = {"elf_sha256": sha(elf), "program_headers": verify_elf(elf),
                    "commands": [configure, build], "inputs": digests,
                    "sdk_manifest_sha256": sha(sdk_manifest), "sdk_tree_sha256": binding["sdk_tree_sha256"],
                    "target_tools": {name: tool["sha256"] for name, tool in tools.items()},
                    "guest_qualification": "not_run"}
+        if name == "mobius_session":
+            receipt["session_image_sha256"] = {app: sha(path) for app, path in pinned.items()}
+            receipt["session_pins_header_sha256"] = sha(output / "mobius_session_pins.hpp")
         if kit_digest is not None:
             receipt["widgets_kit_manifest_sha256"] = kit_digest
-        if binding["profile_id"] == UNIFIED_V2:
+        if requires_target_receipt(binding["profile_id"]):
             receipt["relocation_paths"] = {
                 "source": str(ROOT), "build": str(output), "sdk": str(sdk_build),
                 "profile": str(args.sdk_profile.resolve()), "widgets": str(kit),
                 **{name: tools[name]["path"] for name in ("gcc", "g++", "ar", "ranlib")},
             }
+            for app, path in app_inputs.items():
+                if str(path) not in receipt["relocation_paths"].values():
+                    receipt["relocation_paths"][f"mu1_{app}"] = str(path)
         elf.with_suffix(".receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
         print(elf)
 

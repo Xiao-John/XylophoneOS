@@ -156,8 +156,11 @@ def main():
                         help="enable the private operator enrollment and login entry")
     parser.add_argument("--pumpkin-deployment-realm",
                         help="bind a unique installation realm to the explicit operator login image")
-    parser.add_argument("--pumpkin-mobius-elf", type=Path,
-                        help="bind the selected Mobius ELF into the private desktop login profile")
+    desktop_group = parser.add_mutually_exclusive_group()
+    desktop_group.add_argument("--pumpkin-mu1-session-elf", type=Path,
+                               help="bind the verified MU1 launcher for a resident Pumpkin desktop session")
+    desktop_group.add_argument("--pumpkin-mobius-elf", type=Path,
+                               help="bind the selected Mobius ELF into the private desktop login profile")
     parser.add_argument("--pumpkin-user-resource", action="store_true",
                         help="enable a sealed resource for the private operator login entry")
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
@@ -282,7 +285,8 @@ def main():
             deployment = {"pumpkin_deployment_realm": deployment_realm(args.pumpkin_deployment_realm).hex()}
         except ValueError as error:
             parser.error(str(error))
-    if args.pumpkin_mobius_elf is not None and not args.pumpkin_user_login:
+    desktop_image = args.pumpkin_mu1_session_elf or args.pumpkin_mobius_elf
+    if desktop_image is not None and not args.pumpkin_user_login:
         parser.error("Pumpkin Mobius requires the private operator login profile")
     if args.pumpkin_user_resource and not args.pumpkin_user_login:
         parser.error("operator resource access requires the private Pumpkin login profile")
@@ -361,10 +365,10 @@ def main():
                        if p.suffix in (".asm", ".s", ".sh", ".inc", ".py", ".cpp", ".hpp", ".c", ".h", ".ld", ".json", ".lldb", ".patch"))
     source_hashes = {str(p.relative_to(ROOT)): sha256(p.read_bytes()) for p in sources}
     desktop_metadata = {}
-    if args.pumpkin_mobius_elf is not None:
-        if not args.pumpkin_mobius_elf.is_file():
+    if desktop_image is not None:
+        if not desktop_image.is_file():
             parser.error("select a regular Mobius ELF")
-        with args.pumpkin_mobius_elf.open("rb") as executable:
+        with desktop_image.open("rb") as executable:
             source = os.fstat(executable.fileno())
             if not stat.S_ISREG(source.st_mode) or not 64 <= source.st_size < 2**32:
                 parser.error("select a regular Mobius ELF within the file protocol size")
@@ -376,11 +380,14 @@ def main():
             if (source.st_size, source.st_mtime_ns, source.st_ctime_ns) != (
                     final.st_size, final.st_mtime_ns, final.st_ctime_ns):
                 parser.error("Mobius executable changed during binding")
-        desktop_metadata = {"pumpkin_mobius_executable": {"sha256": digest, "bytes": source.st_size}}
+        resident = args.pumpkin_mu1_session_elf is not None
+        name = "pumpkin_mu1_controller" if resident else "pumpkin_mobius_executable"
+        desktop_metadata = {name: {"sha256": digest, "bytes": source.st_size}}
         code = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(digest))
         (BUILD / "pumpkin_desktop_binding.hpp").write_text(
             f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
-            f"{{{{{code}}}, {source.st_size}u}};\n")
+            f"{{{{{code}}}, {source.st_size}u}};\n"
+            f"inline constexpr bool pumpkin_mu1_session = {str(resident).lower()};\n")
     source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
                                       "resource_capacity": resource_policy,
                                       "capacity_probe_mib": args.capacity_probe_mib,
@@ -435,6 +442,7 @@ def main():
                                  pumpkin_user_login=args.pumpkin_user_login,
                                  pumpkin_deployment_realm=deployment.get("pumpkin_deployment_realm"),
                                  pumpkin_mobius=bool(desktop_metadata),
+                                 pumpkin_mu1_session=args.pumpkin_mu1_session_elf is not None,
                                  pumpkin_user_resource=args.pumpkin_user_resource,
                                  pumpkin_named_resource_store=args.pumpkin_named_resource_store,
                                  pumpkin_provisioning_store=args.pumpkin_provisioning_store,

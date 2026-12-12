@@ -2,7 +2,7 @@
 # Mobius 桌面升级计划
 
 2026-12-09。P 类实施方案；核对基线为主线 `4c5ff4ee`。阶段 MU0 完成本文设计，
-MU1–MU8 均为 planned。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
+MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。MU2–MU8 处于计划阶段。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
 客体回执登记完成情况。本文为产品与实施路线；新增协议在对应专项契约中冻结。
 
 ## 目标与首个可玩里程碑
@@ -20,7 +20,7 @@ Qt 小游戏，移动和切换两个应用窗口，关闭或故障一个应用�
 
 | 面 | 核对结果 | 来源与适用范围 |
 |---|---|---|
-| 正式会话 | `session.cpp` 启动桌面并阻塞等待；桌面以退出码请求启动固定应用，父进程等待应用结束后重建桌面。`main.cpp` 标识 Single-app session | [会话源码](../../src/ports/aurora_desktop/session.cpp)、[桌面源码](../../src/ports/aurora_desktop/main.cpp) |
+| MU0 正式会话基线 | `session.cpp` 启动桌面并阻塞等待；桌面以退出码请求启动固定应用，父进程等待应用结束后重建桌面。`main.cpp` 标识 Single-app session | [兼容入口实现](../../src/ports/aurora_desktop/session_legacy.hpp)、[桌面源码](../../src/ports/aurora_desktop/main.cpp) |
 | 多窗口与准入 | Interactium 已有认证的桌面/应用准入、焦点、按键归属、拖动捕获、移动/缩放、帧提交和退出清理 | [准入契约](../contracts/desktop_admission.md)、[多窗口契约](../contracts/mobius_multiwindow.md)；已有协议消费者资格与正式产品组合资格分别登记 |
 | 容量 | 四个会话槽为桌面一份、应用三份；八个全局 drawable，各槽保留首个 drawable；每会话八条窗口记录；当前尺寸上限 800×600 | 同上；桌面、弹出窗口和应用都须纳入预算，窗口记录与 drawable 分开计算 |
 | 图形数据通路 | 原复制路径可用；F29 可协商 64 KiB 连接级共享上传，服务读取私有快照；begin/commit 已按实际窗口范围复制，并有循环公平性处理 | [F29 契约](../contracts/mobius_multiwindow.md#shared-upload-buffer-f29)；当前 Qt QPA 仍用复制 tile，接入共享上传需新组合证据 |
@@ -76,7 +76,7 @@ MU6 的设置/输入法各自形成可独立审查的 PR。后续工作按此依
 
 ### MU1：常驻桌面和可信会话
 
-MU1 运行时控制面已单独冻结候选契约，见 [会话控制契约](../contracts/mobius_session_control.md)。该文档只冻结设计；常驻实现、双应用客体和资源回收资格仍待独立 PR。
+MU1 运行时控制面已单独冻结候选契约，见 [会话控制契约](../contracts/mobius_session_control.md)。[PR #642](https://github.com/Xiao-John/XylophoneOS/pull/642) 实现常驻入口、受控启动、退出通知和按需运行快照。
 
 控制器维护有界子进程表，区分 starting/running/exited/failed，并把窗口和
 进程生命周期分开。预留桌面槽，准入余量不足时返回明确资源错误。运行时请求
@@ -174,6 +174,6 @@ MU1 首先绑定实际 QEMU 版本、machine、vCPU、内存、磁盘、显示�
 组合交互；更长压力和硬件测试独立登记。结果写编号 work_log，报告使用平铺
 manifest。功能合入主线时由合并者更新全局 state。
 
-下一步执行 MU1：在当时主线重核协议、SDK/profile 和预算，先保存正式会话的
-当前基线，再提交运行时桌面—控制器请求契约、子进程状态机及两个真实 Qt 应用
-常驻组合的实现与验收。MU0 的文档检查只证明计划材料一致性。
+MU1 已实现第一批控制器、桌面入口与测试。复现命令、适用 profile、已跑结果和
+未完成项见[本批交接](../work_log/f0abd09a_mobius_mu1_runtime_implementation.md)。
+原生双入口、控制器与合成器异常回收已验证。Preview 4 的 Qt 6.8.3 Widgets 已完成构建。两种入口均验证 Notes 与独立的 Qt Demo 同时运行、关闭和重开 Notes、注销回收。Notes 保存非空文件及无 VGA 退出仍有缺口，详见[产品验收工作记录](../work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)。

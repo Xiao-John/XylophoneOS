@@ -55,7 +55,7 @@ i64 syscall(u64 number, u64 action, u64 argument, u64) {
     assert(false); return -1;
 }
 }
-static surface_buffer surfaces[surface_capacity];
+static surface_pool surfaces;
 static u8 mapped[2][shared_buffer_bytes], snapshot[shared_buffer_bytes];
 static u32 output[800 * 600];
 struct peer {

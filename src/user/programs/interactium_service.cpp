@@ -12,7 +12,7 @@ namespace {
 using namespace xos;
 using namespace xos::interactium;
 
-surface_buffer surfaces[surface_capacity];
+surface_pool surfaces;
 u32 display_pixels[800 * 600];
 // The event loop is serialized: one private snapshot suffices for all sessions.
 u8 shared_snapshot[shared_buffer_bytes];

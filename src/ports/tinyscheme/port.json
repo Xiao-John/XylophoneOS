@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "id": "tinyscheme",
+  "name": "TinyScheme",
+  "upstream_version": "1.42.svn.2020.06.04",
+  "license": [
+    "BSD-3-Clause",
+    "Apache-2.0"
+  ],
+  "homepage": "https://tinyscheme.sourceforge.net/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_script_status.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.tinyscheme",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "e39eb58d87f6388da8a49bac8cf9c7f0b71488a7ab3d1f26cffe43af57713145"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "packed_guest_not_run",
+  "note": "TinyScheme 1.42 的 SVN r120 命令行解释器，含上游 init.scm 和带参数的递归阶乘示例，采用静态配置关闭动态扩展。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/build_receipts.json"
+  ]
+}

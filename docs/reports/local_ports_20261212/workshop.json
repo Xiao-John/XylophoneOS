@@ -1,0 +1,1083 @@
+{
+  "installation": "offline xypm_image.transact before boot, FAT16",
+  "native_inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1802240,
+        "id": "thirdparty.sqlite",
+        "sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4"
+      },
+      {
+        "bytes": 2775040,
+        "id": "thirdparty.jpeg",
+        "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940"
+      },
+      {
+        "bytes": 1044480,
+        "id": "thirdparty.jp2a",
+        "sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1"
+      },
+      {
+        "bytes": 819200,
+        "id": "thirdparty.tinyxxd",
+        "sha256": "5577a42f6c6106fe7f5cff1fd4955ee3df03f29d2a28d7ff4efcac77792261bd"
+      },
+      {
+        "bytes": 737280,
+        "id": "thirdparty.kudoku",
+        "sha256": "8c8e3f8fe15f36d8d3b979cd3d00bf893b9f35b8c2bdd77d212ce636f6afdf6f"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.befunge",
+        "sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8"
+      },
+      {
+        "bytes": 4280320,
+        "id": "thirdparty.sbase-text",
+        "sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f"
+      },
+      {
+        "bytes": 2723840,
+        "id": "thirdparty.sbase-check",
+        "sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c"
+      }
+    ],
+    "ports": [
+      "sqlite",
+      "jpeg",
+      "jp2a",
+      "tinyxxd",
+      "kudoku",
+      "befunge",
+      "sbase_text",
+      "sbase_check"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "runs": [
+    {
+      "shell_cases": {
+        "dash": [
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /dash/test.db .quit",
+            "markers": [
+              "A4|440\nC5|523\nE5|659"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /dash/test.db .quit",
+            "markers": [
+              "rollback=1622",
+              "ok"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db .tables",
+            "markers": [
+              "notes"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db nonsense",
+            "markers": [
+              "syntax error"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /xsh/test.db .quit",
+            "markers": [
+              "rollback=1622",
+              "ok"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /dash/photo.jpg /dash/photo.ppm",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/round.ppm /dash/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /dash/turn.jpg /dash/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/turn.ppm /dash/turn.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -outfile /dash/badout.jpg /dash/bad.jpg",
+            "markers": [
+              "Unrecognized input file format"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -outfile /dash/err.ppm /dash/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -outfile /dash/err.jpg /dash/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+            "markers": [
+              "7f454c46"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p /dash/bytes.bin /dash/dump.hex",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -r -p /dash/dump.hex /dash/round.bin",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+            "markers": [
+              "missing.bin"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+            "markers": [
+              "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 123",
+            "markers": [
+              "expected 81 cells"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+            "markers": [
+              "no solution"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "2:apple,4\n3:apple,4"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "\n0\n"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/grep lime /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "apple,4\nlime,8\npear,2"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "disorder",
+              "apple,4"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sort /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "apple,4"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear,2\nlime,8"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/uniq /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear\napple\napple\nlime"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "bad list value"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear,2\nplum,4\nplum,4\nlime,8"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "2,raep\n4,elppa\n4,elppa\n8,emil"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/rev /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "differ: byte 7, line 2"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+            "markers": [
+              "/missing.txt"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "alpha\ngamma\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "delta\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+            "markers": [
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+            "markers": [
+              "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+            "markers": [
+              "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum /user.txt",
+            "markers": [
+              "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum /user.txt",
+            "markers": [
+              "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum /missing.txt",
+            "markers": [
+              "open",
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum /missing.txt",
+            "markers": [
+              "open",
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+            "markers": [
+              "3 lines are improperly formatted"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+            "markers": [
+              "3 lines are improperly formatted"
+            ],
+            "status": 1
+          }
+        ],
+        "xsh": [
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /xsh/test.db .quit",
+            "markers": [
+              "A4|440\nC5|523\nE5|659"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch -init /xsh/check.sql /xsh/test.db .quit",
+            "markers": [
+              "rollback=1622",
+              "ok"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db .tables",
+            "markers": [
+              "notes"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db nonsense",
+            "markers": [
+              "syntax error"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /xsh/photo.jpg /xsh/photo.ppm",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/round.ppm /xsh/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /xsh/turn.jpg /xsh/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/turn.ppm /xsh/turn.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -outfile /xsh/badout.jpg /xsh/bad.jpg",
+            "markers": [
+              "Unrecognized input file format"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -outfile /xsh/err.ppm /xsh/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -outfile /xsh/err.jpg /xsh/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+            "markers": [
+              "7f454c46"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p /xsh/bytes.bin /xsh/dump.hex",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -r -p /xsh/dump.hex /xsh/round.bin",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+            "markers": [
+              "missing.bin"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+            "markers": [
+              "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 123",
+            "markers": [
+              "expected 81 cells"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+            "markers": [
+              "no solution"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "2:apple,4\n3:apple,4"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "\n0\n"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/grep lime /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "apple,4\nlime,8\npear,2"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "disorder",
+              "apple,4"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sort /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "apple,4"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear,2\nlime,8"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/uniq /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear\napple\napple\nlime"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "bad list value"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "pear,2\nplum,4\nplum,4\nlime,8"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+            "markers": [
+              "2,raep\n4,elppa\n4,elppa\n8,emil"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/rev /missing.csv",
+            "markers": [
+              "fopen /missing.csv:"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "differ: byte 7, line 2"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+            "markers": [
+              "/missing.txt"
+            ],
+            "status": 2
+          },
+          {
+            "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "alpha\ngamma\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+            "markers": [
+              "delta\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+            "markers": [
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+            "markers": [
+              "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+            "markers": [
+              "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum /user.txt",
+            "markers": [
+              "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum /user.txt",
+            "markers": [
+              "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum /missing.txt",
+            "markers": [
+              "open",
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum /missing.txt",
+            "markers": [
+              "open",
+              "/missing.txt"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+            "markers": [
+              "3 lines are improperly formatted"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+            "markers": [
+              "3 lines are improperly formatted"
+            ],
+            "status": 1
+          }
+        ]
+      },
+      "log": "pilot2",
+      "outputs": {
+        "dash": {
+          "dump.hex": {
+            "bytes": 72147,
+            "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+          },
+          "photo.jpg": {
+            "bytes": 645,
+            "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+          },
+          "round.bin": {
+            "bytes": 35482,
+            "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+          },
+          "round.ppm": {
+            "bytes": 1549,
+            "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+          },
+          "test.db": {
+            "bytes": 12288,
+            "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+          },
+          "test.db-journal": {
+            "absent": true
+          },
+          "turn.jpg": {
+            "bytes": 645,
+            "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+          },
+          "turn.ppm": {
+            "bytes": 1549,
+            "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+          }
+        },
+        "xsh": {
+          "dump.hex": {
+            "bytes": 72147,
+            "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+          },
+          "photo.jpg": {
+            "bytes": 645,
+            "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+          },
+          "round.bin": {
+            "bytes": 35482,
+            "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+          },
+          "round.ppm": {
+            "bytes": 1549,
+            "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+          },
+          "test.db": {
+            "bytes": 12288,
+            "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+          },
+          "test.db-journal": {
+            "absent": true
+          },
+          "turn.jpg": {
+            "bytes": 645,
+            "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+          },
+          "turn.ppm": {
+            "bytes": 1549,
+            "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+          }
+        }
+      },
+      "packages": [
+        {
+          "sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4",
+          "size": 1802240,
+          "xpk": "thirdparty.sqlite-3.54.1.xpk"
+        },
+        {
+          "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940",
+          "size": 2775040,
+          "xpk": "thirdparty.jpeg-10.xpk"
+        },
+        {
+          "sha256": "5577a42f6c6106fe7f5cff1fd4955ee3df03f29d2a28d7ff4efcac77792261bd",
+          "size": 819200,
+          "xpk": "thirdparty.tinyxxd-1.3.17.xpk"
+        },
+        {
+          "sha256": "8c8e3f8fe15f36d8d3b979cd3d00bf893b9f35b8c2bdd77d212ce636f6afdf6f",
+          "size": 737280,
+          "xpk": "thirdparty.kudoku-20180628.xpk"
+        },
+        {
+          "sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f",
+          "size": 4280320,
+          "xpk": "thirdparty.sbase-text-0.1.xpk"
+        },
+        {
+          "sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c",
+          "size": 2723840,
+          "xpk": "thirdparty.sbase-check-0.1.xpk"
+        }
+      ],
+      "ports": [
+        "sqlite",
+        "jpeg",
+        "tinyxxd",
+        "kudoku",
+        "sbase_text",
+        "sbase_check"
+      ]
+    },
+    {
+      "shell_cases": {
+        "dash": [
+          {
+            "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /dash/photo.jpg /dash/photo.ppm",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/round.ppm /dash/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /dash/turn.jpg /dash/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/turn.ppm /dash/turn.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -outfile /dash/badout.jpg /dash/bad.jpg",
+            "markers": [
+              "Unrecognized input file format"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -outfile /dash/err.ppm /dash/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -outfile /dash/err.jpg /dash/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /dash/photo.jpg",
+            "markers": [
+              "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/dash/art.txt /dash/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 /dash/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=0x4 /dash/photo.jpg",
+            "markers": [
+              "Invalid width or height specified"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+            "markers": [
+              "XOS!\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+            "markers": [
+              "42 "
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /missing.bf",
+            "markers": [
+              "couldn't open"
+            ],
+            "status": 1
+          }
+        ],
+        "xsh": [
+          {
+            "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /xsh/photo.jpg /xsh/photo.ppm",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/round.ppm /xsh/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /xsh/turn.jpg /xsh/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/turn.ppm /xsh/turn.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/cjpeg -outfile /xsh/badout.jpg /xsh/bad.jpg",
+            "markers": [
+              "Unrecognized input file format"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/djpeg -outfile /xsh/err.ppm /xsh/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jpegtran -outfile /xsh/err.jpg /xsh/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /xsh/photo.jpg",
+            "markers": [
+              "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/xsh/art.txt /xsh/photo.jpg",
+            "markers": [],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=16x4 /xsh/bad.jpg",
+            "markers": [
+              "Not a JPEG file"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/jp2a --size=0x4 /xsh/photo.jpg",
+            "markers": [
+              "Invalid width or height specified"
+            ],
+            "status": 1
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+            "markers": [
+              "XOS!\n"
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+            "markers": [
+              "42 "
+            ],
+            "status": 0
+          },
+          {
+            "guest_command": "/usr/bin/bef -q /missing.bf",
+            "markers": [
+              "couldn't open"
+            ],
+            "status": 1
+          }
+        ]
+      },
+      "log": "pilot3",
+      "outputs": {
+        "dash": {
+          "art.txt": {
+            "bytes": 114,
+            "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+          },
+          "photo.jpg": {
+            "bytes": 645,
+            "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+          },
+          "round.ppm": {
+            "bytes": 1549,
+            "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+          },
+          "turn.jpg": {
+            "bytes": 645,
+            "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+          },
+          "turn.ppm": {
+            "bytes": 1549,
+            "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+          }
+        },
+        "xsh": {
+          "art.txt": {
+            "bytes": 114,
+            "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+          },
+          "photo.jpg": {
+            "bytes": 645,
+            "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+          },
+          "round.ppm": {
+            "bytes": 1549,
+            "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+          },
+          "turn.jpg": {
+            "bytes": 645,
+            "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+          },
+          "turn.ppm": {
+            "bytes": 1549,
+            "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+          }
+        }
+      },
+      "packages": [
+        {
+          "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940",
+          "size": 2775040,
+          "xpk": "thirdparty.jpeg-10.xpk"
+        },
+        {
+          "sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1",
+          "size": 1044480,
+          "xpk": "thirdparty.jp2a-1.0.9.xpk"
+        },
+        {
+          "sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8",
+          "size": 870400,
+          "xpk": "thirdparty.befunge-2.25.xpk"
+        }
+      ],
+      "ports": [
+        "jpeg",
+        "jp2a",
+        "befunge"
+      ]
+    }
+  ],
+  "separate_native_install": "interrupted at user request after six completed transactions, no acceptance claim"
+}

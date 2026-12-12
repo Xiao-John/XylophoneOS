@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "2.25",
+  "archive": "befunge-2.25.tar.gz",
+  "url": "https://codeload.github.com/catseye/Befunge-93/tar.gz/refs/tags/rel_2_25",
+  "upstream_tag": "rel_2_25",
+  "commit": "8fe4065c0415b6f6fa6f699798fa9b64737aadc1",
+  "sha256": "358e74ea6c0c38cc3e780091834ac450379d5d6ead1a60792e22810c64f173dd",
+  "sha256_scope": "upstream_tag_archive"
+}

@@ -1,0 +1,66 @@
+From b3b86049bad9a56bdf69c640613f1e81c89d1fa7 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sat, 12 Dec 2026 16:36:56 +0900
+Subject: [PATCH] Allow numeric file owner IDs on systems without account
+ lookup
+
+The XOS glibc profile has no pwd.h or grp.h. Let TREE_NUMERIC_IDS
+select the existing numeric fallback when resolving the UID and GID.
+---
+ hash.c | 19 +++++++++++++------
+ tree.h |  3 +++
+ 2 files changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/hash.c b/hash.c
+index ac4b460..93bedd1 100644
+--- a/hash.c
++++ b/hash.c
+@@ -1,2 +1,3 @@
+ /* $Copyright: $
++ * Modified for XOS on 2026-12-12 to make owner name lookup optional.
+  * Copyright (c) 1996 - 2026 by Steve Baker (steve.baker.llc@gmail.com)
+@@ -84,3 +85,2 @@ char *uidtoname(uid_t uid)
+   struct xtable *o, *p, *t;
+-  struct passwd *ent;
+   char ubuf[32];
+@@ -95,4 +95,8 @@ char *uidtoname(uid_t uid)
+   t = xmalloc(sizeof(struct xtable));
+-  if ((ent = getpwuid(uid)) != NULL) t->name = scopy(ent->pw_name);
+-  else {
++#ifndef TREE_NUMERIC_IDS
++  struct passwd *ent = getpwuid(uid);
++  if (ent != NULL) t->name = scopy(ent->pw_name);
++  else
++#endif
++  {
+     snprintf(ubuf,30,"%d",uid);
+@@ -111,3 +115,2 @@ char *gidtoname(gid_t gid)
+   struct xtable *o, *p, *t;
+-  struct group *ent;
+   char gbuf[32];
+@@ -122,4 +125,8 @@ char *gidtoname(gid_t gid)
+   t = xmalloc(sizeof(struct xtable));
+-  if ((ent = getgrgid(gid)) != NULL) t->name = scopy(ent->gr_name);
+-  else {
++#ifndef TREE_NUMERIC_IDS
++  struct group *ent = getgrgid(gid);
++  if (ent != NULL) t->name = scopy(ent->gr_name);
++  else
++#endif
++  {
+     snprintf(gbuf,30,"%d",gid);
+diff --git a/tree.h b/tree.h
+index 53087de..5000860 100644
+--- a/tree.h
++++ b/tree.h
+@@ -1,2 +1,3 @@
+ /* $Copyright: $
++ * Modified for XOS on 2026-12-12 to make owner name lookup optional.
+  * Copyright (c) 1996 - 2026 by Steve Baker (steve.baker.llc@gmail.com)
+@@ -33,4 +34,6 @@
+ #include <limits.h>
++#ifndef TREE_NUMERIC_IDS
+ #include <pwd.h>
+ #include <grp.h>
++#endif
+ #ifdef __EMX__  /* for OS/2 systems */

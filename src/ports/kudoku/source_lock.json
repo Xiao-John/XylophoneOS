@@ -1,0 +1,9 @@
+{
+  "kind": "tarball",
+  "version": "20180628",
+  "archive": "plb-ca35a7df.tar.gz",
+  "url": "https://codeload.github.com/attractivechaos/plb/tar.gz/ca35a7dfb2a235fa00fce58f7d1d426d69c6123a",
+  "commit": "ca35a7dfb2a235fa00fce58f7d1d426d69c6123a",
+  "sha256": "05b5b409753d1bdcb2a55c4855c333f0b2e8dd206d0ac3c2fc24879b6371a10b",
+  "sha256_scope": "upstream_commit_archive"
+}

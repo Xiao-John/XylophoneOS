@@ -1,0 +1,186 @@
+From d9a86e2e9d37183457dc8c1e870c1fdbe771041a Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:59:48 +0900
+Subject: [PATCH] Use available file APIs and propagate errors in the two
+ archive commands
+
+Use the glibc stat and mkdir paths. Keep large member buffers off the main stack. Require relative archive members, preserve dot files and reject unreadable inputs before creating an output archive.
+---
+ contrib/minizip/miniunz.c | 69 ++++++++++++++++++++++++---------------
+ contrib/minizip/minizip.c | 27 +++++++++++----
+ 2 files changed, 63 insertions(+), 33 deletions(-)
+
+diff --git a/contrib/minizip/miniunz.c b/contrib/minizip/miniunz.c
+index cd577ea..29a5b26 100644
+--- a/contrib/minizip/miniunz.c
++++ b/contrib/minizip/miniunz.c
+@@ -1 +1,2 @@
++/* 2026-12-12 XOS port: bounded file names, FAT file I/O and CLI error status. */
+ /*
+@@ -130,3 +131,3 @@ static int mymkdir(const char* dirname) {
+     ret = _mkdir(dirname);
+-#elif defined(__unix__) || defined(__unix) || defined(__APPLE__)
++#elif defined(__unix__) || defined(__unix) || defined(__APPLE__) || defined(__GLIBC__)
+     ret = mkdir (dirname,0775);
+@@ -235,4 +236,6 @@ static int do_list(unzFile uf) {
+     err = unzGetGlobalInfo64(uf,&gi);
+-    if (err!=UNZ_OK)
++    if (err!=UNZ_OK) {
+         printf("error %d with zipfile in unzGetGlobalInfo\n",err);
++        return err;
++    }
+     printf("  Length  Method     Size Ratio   Date    Time   CRC-32     Name\n");
+@@ -241,3 +244,3 @@ static int do_list(unzFile uf) {
+     {
+-        char filename_inzip[65536+1];
++        static char filename_inzip[65536+1];
+         unz_file_info64 file_info;
+@@ -301,3 +304,3 @@ static int do_list(unzFile uf) {
+ 
+-    return 0;
++    return err;
+ }
+@@ -306,3 +309,3 @@ static int do_list(unzFile uf) {
+ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_path, int* popt_overwrite, const char* password) {
+-    char filename_inzip[65536+1];
++    static char filename_inzip[65536+1];
+     char* filename_withoutpath;
+@@ -323,2 +326,18 @@ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_pa
+ 
++    /* A FAT work disk uses relative member names under the selected directory. */
++    if (!file_info.size_filename || file_info.size_filename >= MAXFILENAME ||
++        strlen(filename_inzip) != file_info.size_filename ||
++        filename_inzip[0] == '/' || strpbrk(filename_inzip, "\\:") != NULL) {
++        printf("unsupported archive path\n");
++        return UNZ_BADZIPFILE;
++    }
++    for (const char *part = filename_inzip; *part; ) {
++        size_t length = strcspn(part, "/");
++        if (length == 0 || (length == 2 && !memcmp(part, "..", 2))) {
++            printf("unsupported archive path\n");
++            return UNZ_BADZIPFILE;
++        }
++        part += length;
++        if (*part == '/') part++;
++    }
+     size_buf = WRITEBUFFERSIZE;
+@@ -344,3 +363,4 @@ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_pa
+             printf("creating directory: %s\n",filename_inzip);
+-            mymkdir(filename_inzip);
++            if (mymkdir(filename_inzip) && errno != EEXIST && !makedir(filename_inzip))
++                err = UNZ_ERRNO;
+         }
+@@ -357,16 +377,2 @@ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_pa
+ 
+-        if (write_filename[0]!='\0')
+-        {
+-            const char* relative_check = write_filename;
+-            while (relative_check[1]!='\0')
+-            {
+-                if (relative_check[0]=='.' && relative_check[1]=='.')
+-                    write_filename = relative_check;
+-                relative_check++;
+-            }
+-        }
+-
+-        while (write_filename[0]=='/' || write_filename[0]=='.')
+-            write_filename++;
+-
+         err = unzOpenCurrentFilePassword(uf,password);
+@@ -427,2 +433,3 @@ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_pa
+                 printf("error opening %s\n",write_filename);
++                err = UNZ_ERRNO;
+             }
+@@ -451,4 +458,4 @@ static int do_extract_currentfile(unzFile uf, const int* popt_extract_without_pa
+             while (err>0);
+-            if (fout)
+-                    fclose(fout);
++            if (fclose(fout) != 0)
++                err = UNZ_ERRNO;
+ 
+@@ -567,4 +574,8 @@ int main(int argc, char *argv[]) {
+                     {
++                        if (i+1 >= argc) {
++                            do_help();
++                            return 2;
++                        }
+                         opt_extractdir=1;
+-                        dirname=argv[i+1];
++                        dirname=argv[++i];
+                     }
+@@ -588,3 +599,6 @@ int main(int argc, char *argv[]) {
+ 
+-    if (zipfilename!=NULL)
++    if (zipfilename == NULL || strlen(zipfilename) >= MAXFILENAME) {
++        do_help();
++        return 2;
++    }
+     {
+@@ -597,3 +611,3 @@ int main(int argc, char *argv[]) {
+         /* strncpy doesn't append the trailing NULL, of the string is too long. */
+-        filename_try[ MAXFILENAME ] = '\0';
++        filename_try[MAXFILENAME-1] = '\0';
+ 
+@@ -634,3 +648,4 @@ int main(int argc, char *argv[]) {
+           printf("Error changing into %s, aborting\n", dirname);
+-          exit(-1);
++          unzClose(uf);
++          return 1;
+         }
+@@ -645,3 +660,3 @@ int main(int argc, char *argv[]) {
+ 
+-    return ret_value;
++    return ret_value < 0 ? 1 : ret_value;
+ }
+diff --git a/contrib/minizip/minizip.c b/contrib/minizip/minizip.c
+index f68bea1..5090a05 100644
+--- a/contrib/minizip/minizip.c
++++ b/contrib/minizip/minizip.c
+@@ -1 +1,2 @@
++/* 2026-12-12 XOS port: bounded file names, FAT file I/O and CLI error status. */
+ /*
+@@ -97,3 +98,3 @@ static int filetime(const char *f, tm_zip *tmzip, uLong *dt) {
+ }
+-#elif defined(__unix__) || defined(__unix) || defined(__APPLE__)
++#elif defined(__unix__) || defined(__unix) || defined(__APPLE__) || defined(__GLIBC__)
+ /* f: name of file to get info on, tmzip: return value: access,
+@@ -116,3 +117,3 @@ static int filetime(const char *f, tm_zip *tmzip, uLong *dt) {
+     /* strncpy doesn't append the trailing NULL, of the string is too long. */
+-    name[ MAXFILENAME ] = '\0';
++    name[MAXFILENAME-1] = '\0';
+ 
+@@ -296,2 +297,14 @@ int main(int argc, char *argv[]) {
+ 
++    if (!zipfilenamearg || zipfilenamearg + 1 >= argc ||
++        strlen(argv[zipfilenamearg]) >= MAXFILENAME) {
++        do_help();
++        return 2;
++    }
++    for (i=zipfilenamearg+1; i<argc; i++) {
++        if (!*argv[i] || strlen(argv[i]) >= MAXFILENAME ||
++            !strcmp(argv[i], argv[zipfilenamearg]) || !check_exist_file(argv[i])) {
++            printf("cannot add %s\n",argv[i]);
++            return 1;
++        }
++    }
+     size_buf = WRITEBUFFERSIZE;
+@@ -316,3 +329,3 @@ int main(int argc, char *argv[]) {
+         /* strncpy doesn't append the trailing NULL, of the string is too long. */
+-        filename_try[ MAXFILENAME ] = '\0';
++        filename_try[MAXFILENAME-1] = '\0';
+ 
+@@ -499,5 +512,7 @@ int main(int argc, char *argv[]) {
+         }
+-        errclose = zipClose(zf,NULL);
+-        if (errclose != ZIP_OK)
++        errclose = zf ? zipClose(zf,NULL) : ZIP_ERRNO;
++        if (errclose != ZIP_OK) {
+             printf("error in closing %s\n",filename_try);
++            err = errclose;
++        }
+     }
+@@ -509,3 +524,3 @@ int main(int argc, char *argv[]) {
+     free(buf);
+-    return err;
++    return err == ZIP_OK ? 0 : 1;
+ }

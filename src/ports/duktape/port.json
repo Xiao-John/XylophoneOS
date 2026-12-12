@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "id": "duktape",
+  "name": "Duktape",
+  "upstream_version": "2.7.0",
+  "license": [
+    "MIT"
+  ],
+  "homepage": "https://duktape.org/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.duktape",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "ff0639997e692f0649296c3e222e2e118c4a6d2351daf170dd01f505f76ff80c"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "duk JavaScript 命令行，支持脚本、表达式、print 和 console。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/core.json",
+    "docs/reports/local_ports_20261212/core_serial.json"
+  ]
+}

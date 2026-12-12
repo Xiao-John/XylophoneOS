@@ -1,0 +1,111 @@
+From e8bbc21480d2f61d0c140ea33eced3b1426259b0 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 07:36:57 +0000
+Subject: [PATCH] bzip2: use the XOS file API subset in the CLI
+
+Use unlink for regular files, compare the projected output metadata
+with the input before replacement and skip signal registration and
+timestamp restoration where the SDK declares these unavailable.
+---
+ bzip2.c | 48 ++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 38 insertions(+), 10 deletions(-)
+
+diff --git a/bzip2.c b/bzip2.c
+index d95d280..a99242d 100644
+--- a/bzip2.c
++++ b/bzip2.c
+@@ -20,2 +20,6 @@
+
++/* Modified for the XOS static glibc CLI.  Only regular files are
++   removed.  Preserve the projected permissions or fail before deleting
++   the input.  This target lacks Unix timestamp and signal support. */
++
+ /* Place a 1 beside your platform, and 0 elsewhere.
+@@ -708,3 +712,3 @@ void cleanUpAndFail ( Int32 ec )
+             fclose ( outputHandleJustInCase );
+-         retVal = remove ( outName );
++         retVal = unlink ( outName );
+          if (retVal != 0)
+@@ -1051,3 +1055,3 @@ void applySavedTimeInfoToOutputFile ( Char *dstName )
+ {
+-#  if BZ_UNIX
++#  if BZ_UNIX && !defined(__stub_utime)
+    IntNative      retVal;
+@@ -1066,3 +1070,12 @@ void applySavedFileAttrToOutputFile ( IntNative fd )
+ {
+-#  if BZ_UNIX
++#  if BZ_UNIX && defined(__stub_fchmod)
++   struct MY_STAT output_stat;
++   ERROR_IF_NOT_ZERO ( fstat ( fd, &output_stat ) );
++   if ((output_stat.st_mode & 07777) != (fileMetaInfo.st_mode & 07777) ||
++       output_stat.st_uid != fileMetaInfo.st_uid ||
++       output_stat.st_gid != fileMetaInfo.st_gid) {
++      errno = ENOTSUP;
++      ioError();
++   }
++#  elif BZ_UNIX
+    IntNative retVal;
+@@ -1202,3 +1215,8 @@ void compress ( Char *name )
+       if (forceOverwrite) {
+-	 remove(outName);
++         if (unlink(outName) != 0) {
++            fprintf ( stderr, "%s: Cannot replace %s: %s.\n",
++                      progName, outName, strerror(errno) );
++            setExit(1);
++            return;
++         }
+       } else {
+@@ -1302,3 +1320,3 @@ void compress ( Char *name )
+       if ( !keepInputFiles ) {
+-         IntNative retVal = remove ( inName );
++         IntNative retVal = unlink ( inName );
+          ERROR_IF_NOT_ZERO ( retVal );
+@@ -1388,3 +1406,8 @@ void uncompress ( Char *name )
+       if (forceOverwrite) {
+-	remove(outName);
++        if (unlink(outName) != 0) {
++           fprintf ( stderr, "%s: Cannot replace %s: %s.\n",
++                     progName, outName, strerror(errno) );
++           setExit(1);
++           return;
++        }
+       } else {
+@@ -1480,3 +1503,3 @@ void uncompress ( Char *name )
+          if ( !keepInputFiles ) {
+-            IntNative retVal = remove ( inName );
++            IntNative retVal = unlink ( inName );
+             ERROR_IF_NOT_ZERO ( retVal );
+@@ -1488,3 +1511,3 @@ void uncompress ( Char *name )
+       if ( srcMode == SM_F2F ) {
+-         IntNative retVal = remove ( outName );
++         IntNative retVal = unlink ( outName );
+          ERROR_IF_NOT_ZERO ( retVal );
+@@ -1605,3 +1628,3 @@ void license ( void )
+     "bzip2, a block-sorting file compressor.  "
+-    "Version %s.\n"
++    "Version %s (XOS port).\n"
+     "   \n"
+@@ -1630,5 +1653,6 @@ void usage ( Char *fullProgName )
+       "bzip2, a block-sorting file compressor.  "
+-      "Version %s.\n"
++      "Version %s (XOS port).\n"
+       "\n   usage: %s [flags and input files in any order]\n"
+       "\n"
++      "   XOS checks file permissions and skips timestamp restoration.\n"
+       "   -h --help           print this message\n"
+@@ -1806,2 +1830,3 @@ IntNative main ( IntNative argc, Char *argv[] )
+
++#  ifndef __stub_signal
+    /*-- Set up signal handlers for mem access errors --*/
+@@ -1812,2 +1837,3 @@ IntNative main ( IntNative argc, Char *argv[] )
+ #  endif
++#  endif
+ #  endif
+@@ -1950,2 +1976,3 @@ IntNative main ( IntNative argc, Char *argv[] )
+
++#  ifndef __stub_signal
+    if (srcMode == SM_F2F) {
+@@ -1957,2 +1984,3 @@ IntNative main ( IntNative argc, Char *argv[] )
+    }
++#  endif
+

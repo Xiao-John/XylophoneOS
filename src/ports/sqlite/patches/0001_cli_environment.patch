@@ -1,0 +1,29 @@
+From 374b51c3d4297bb94548502db7867465e07687e1 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:43:58 +0900
+Subject: [PATCH] Allow the CLI to use HOME without a passwd database and omit
+ unavailable signal handlers
+
+
+diff --git a/shell.c b/shell.c
+index d533830..e4b5e6c 100644
+--- a/shell.c
++++ b/shell.c
+@@ -173,3 +173,3 @@ typedef unsigned char u8;
+ # include <signal.h>
+-# if !defined(__RTP__) && !defined(_WRS_KERNEL) && !defined(SQLITE_WASI)
++# if !defined(__RTP__) && !defined(_WRS_KERNEL) && !defined(SQLITE_WASI) && !defined(SQLITE_SHELL_NO_PASSWD)
+ #  include <pwd.h>
+@@ -38615,3 +38615,3 @@ static char *find_home_dir(int clearFlag){
+ #if !defined(_WIN32) && !defined(WIN32) && !defined(_WIN32_WCE) \
+-     && !defined(__RTP__) && !defined(_WRS_KERNEL) && !defined(SQLITE_WASI)
++     && !defined(__RTP__) && !defined(_WRS_KERNEL) && !defined(SQLITE_WASI) && !defined(SQLITE_SHELL_NO_PASSWD)
+   {
+@@ -39088,2 +39088,3 @@ int SQLITE_CDECL main(int argc, char **argv){
+ #endif
++#ifndef __stub_signal
+   /* Register a valid signal handler early, before much else is done. */
+@@ -39102,2 +39103,3 @@ int SQLITE_CDECL main(int argc, char **argv){
+ #endif
++#endif /* __stub_signal */
+ 

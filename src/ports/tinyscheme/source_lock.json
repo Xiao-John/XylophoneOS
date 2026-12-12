@@ -1,0 +1,12 @@
+{
+  "kind": "tarball",
+  "version": "1.42.svn.2020.06.04",
+  "archive": "tinyscheme_1.42.svn.2020.06.04.orig.tar.xz",
+  "url": "https://deb.debian.org/debian/pool/main/t/tinyscheme/tinyscheme_1.42.svn.2020.06.04.orig.tar.xz",
+  "repository": "https://github.com/barak/tinyscheme.git",
+  "upstream_tag": "upstream/1.42.svn.2020.06.04",
+  "commit": "64c9ea481dba4537d0a53e3eec211af4f48247ed",
+  "tree": "b5079aec339ba1b69dfaebef2d18e9bd37e4b97f",
+  "sha256": "95d1a25e4e8427bbd47a737b112a07f472224ea9ba59d682659450b61c476356",
+  "sha256_scope": "git_archive_xz_matching_debian_orig"
+}

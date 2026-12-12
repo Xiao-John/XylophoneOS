@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "0.6.0",
+  "archive": "md4c-0.6.0.tar.gz",
+  "url": "https://codeload.github.com/mity/md4c/tar.gz/refs/tags/v0.6.0",
+  "sha256": "4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70",
+  "upstream_tag": "v0.6.0",
+  "sha256_scope": "upstream_tag_archive",
+  "license": "LICENSE.md"
+}

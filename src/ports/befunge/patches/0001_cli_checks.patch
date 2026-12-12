@@ -1,0 +1,202 @@
+From 30f5e14b5ee1a98c873ebee62baf9b6ef34a1d67 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:43:00 +0900
+Subject: [PATCH] bef: check CLI arguments and propagate I/O failures
+
+Validate operands and paths before running the program. Skip the optional
+legacy off-by-one, undefined input and experimental directive modes.
+Check allocation, arithmetic edges and debugger coordinates.
+---
+ src/bef.c | 100 ++++++++++++++++++++++++++++++++++++++----------------
+ 1 file changed, 71 insertions(+), 29 deletions(-)
+
+diff --git a/src/bef.c b/src/bef.c
+index 0f006e8..1401ef8 100644
+--- a/src/bef.c
++++ b/src/bef.c
+@@ -164,4 +164,5 @@
+ #include <ctype.h>
+ #include <time.h>
++#include <limits.h>
+ #if defined(__TURBOC__) || defined(__BORLANDC__) || defined(__DJGPP__)
+   #define MSDOS 1
+@@ -252,21 +253,34 @@ int main (argc, argv)
+   srand((unsigned)time(0));
+
+-  if (argc < 2)
++  if (argc < 2 || argv[argc - 1][0] == '-')
+   {
+     usage();
+   }
+-  for (i = 1; i < argc; i++)
++  for (i = 1; i < argc - 1; i++)
+   {
+-    if (argv[i][0] == '-') {
+-      if (!strcmp(argv[i], "-o")) { v10err_compat = 1; }
+-      else if (!strcmp(argv[i], "-u")) { undef_input_int = 1; }
+-      else if (!strcmp(argv[i], "-d")) { debug = 1; }
+-      else if (!strcmp(argv[i], "-r")) { infile = 1; ia = i + 1; }
+-      else if (!strcmp(argv[i], "-w")) { outfile = 1; oa = i + 1; }
+-      else if (!strcmp(argv[i], "-s")) { stackfile = 1; sa = i + 1; }
+-      else if (!strcmp(argv[i], "-y")) { deldur = atoi(argv[++i]); }
++    if (argv[i][0] != '-') usage();
++    if (!strcmp(argv[i], "-r") || !strcmp(argv[i], "-w") ||
++        !strcmp(argv[i], "-s") || !strcmp(argv[i], "-y"))
++    {
++      if (i + 2 >= argc) usage();
++      switch (argv[i][1])
++      {
++        case 'r': infile = 1; ia = ++i; break;
++        case 'w': outfile = 1; oa = ++i; break;
++        case 's': stackfile = 1; sa = ++i; break;
++        case 'y':
++        {
++          char *end;
++          long ms = strtol(argv[++i], &end, 10);
++          if (end == argv[i] || *end || ms < 0 || ms > INT_MAX) usage();
++          deldur = (int)ms;
++          break;
++        }
++      }
++    } else
++    {
++      if (!strcmp(argv[i], "-d")) { debug = 1; }
+       else if (!strcmp(argv[i], "-q")) { quiet = 1; }
+       else if (!strcmp(argv[i], "-i")) { ignore_unsupported = 1; }
+-      else if (!strcmp(argv[i], "-=")) { use_b97directives = 1; }
+       else if (!strcmp(argv[i], "-l")) { wrap_long_program_lines = 1; }
+       else if (!strcmp(argv[i], "-t")) { inconsistent_trampoline = 1; }
+@@ -285,5 +299,11 @@ int main (argc, argv)
+   memset(pg, ' ', LINEWIDTH * PAGEHEIGHT);
+
+-  strcpy(filename, argv[argc - 1]);
++  const char *path = argv[argc - 1];
++  if (strlen(path) + (strchr(path, '.') ? 0 : 3) >= sizeof filename)
++  {
++    fprintf(stderr, "Error: source path too long.\n");
++    return 1;
++  }
++  strcpy(filename, path);
+   if (strchr(filename, '.') == NULL)
+   {
+@@ -298,8 +318,8 @@ int main (argc, argv)
+     int accept_pound = 1;
+
+-    while (!feof (f))
++    while (!feof (f) && !ferror(f))
+     {
+       tc = fgetc (f);
+-      if (feof (f))
++      if (feof (f) || ferror(f))
+         break;
+       if (use_b97directives && (x == 0) &&
+@@ -348,5 +368,5 @@ int main (argc, argv)
+               {
+                 tc = fgetc (f);
+-                if (feof(f)) { y = PAGEHEIGHT; break; }
++                if (feof(f) || ferror(f)) { y = PAGEHEIGHT; break; }
+               }
+             }
+@@ -358,9 +378,15 @@ int main (argc, argv)
+       }
+     }
++    if (ferror(f))
++    {
++      fprintf(stderr, "Error: could not read '%s'.\n", filename);
++      fclose(f);
++      return 1;
++    }
+     fclose (f);
+   } else
+   {
+-    printf ("Error: couldn't open '%s' for input.\n", filename);
+-    exit (0);
++    fprintf (stderr, "Error: couldn't open '%s' for input.\n", filename);
++    return 1;
+   }
+
+@@ -369,6 +395,6 @@ int main (argc, argv)
+     if (!(fi = fopen (argv[ia], "r")))
+     {
+-      printf ("Error : couldn't open '%s' for input.\n", argv[ia]);
+-      exit (0);
++      fprintf (stderr, "Error : couldn't open '%s' for input.\n", argv[ia]);
++      return 1;
+     }
+   }
+@@ -378,6 +404,6 @@ int main (argc, argv)
+     if (!(fo = fopen (argv[oa], "w")))
+     {
+-      printf ("Error : couldn't open '%s' for output.\n", argv[oa]);
+-      exit (0);
++      fprintf (stderr, "Error : couldn't open '%s' for output.\n", argv[oa]);
++      return 1;
+     }
+   }
+@@ -387,6 +413,6 @@ int main (argc, argv)
+     if (!(fs = fopen (argv[sa], "w")))
+     {
+-      printf ("Error : couldn't open '%s' for output.\n", argv[sa]);
+-      exit (0);
++      fprintf (stderr, "Error : couldn't open '%s' for output.\n", argv[sa]);
++      return 1;
+     }
+   }
+@@ -544,5 +570,5 @@ int main (argc, argv)
+                } else
+                {
+-                 push (b / a);
++                 push (b == LONG_MIN && a == -1 ? LONG_MIN : b / a);
+                }
+              }
+@@ -552,5 +578,10 @@ int main (argc, argv)
+                signed long a = pop ();
+                signed long b = pop ();
+-               push (b % a);
++               if (a == 0)
++               {
++                 fprintf(stderr, "Error: remainder by zero.\n");
++                 return 1;
++               }
++               push (a == -1 ? 0 : b % a);
+              }
+              break;
+@@ -800,5 +831,5 @@ int main (argc, argv)
+                  pop();
+                }
+-               if ((debug) && (y < SCREENHEIGHT) && (x < SCREENWIDTH))
++               if (debug && y >= 0 && y < SCREENHEIGHT && x >= 0 && x < SCREENWIDTH)
+                {
+ #ifdef CONSOLE
+@@ -864,6 +895,12 @@ the_end:
+   while (head != NULL) { pop(); }
+   if (fi != NULL) fclose (fi);
+-  if (fo != NULL) fclose (fo);
+-  if (fs != NULL) fclose (fs);
++  int failed = ferror(stdout) || fflush(stdout);
++  if (fo != NULL) { failed |= ferror(fo); failed |= fclose(fo); }
++  if (fs != NULL) { failed |= ferror(fs); failed |= fclose(fs); }
++  if (failed)
++  {
++    fprintf(stderr, "Error: write failed.\n");
++    return 1;
++  }
+
+   if (debug)
+@@ -913,4 +950,9 @@ void push (val)
+   struct stack *s;
+   s = (struct stack *) malloc (sizeof (struct stack));
++  if (s == NULL)
++  {
++    fprintf(stderr, "Error: stack allocation failed.\n");
++    exit(1);
++  }
+   s->val = val;
+   s->next = head;
+@@ -939,5 +981,5 @@ signed long pop ()
+ void usage ()
+ {
+-  printf ("USAGE: bef [-d] [-o] [-u] [-q] [-i] [-=] [-l] [-t]\n");
++  printf ("USAGE: bef [-d] [-q] [-i] [-l] [-t]\n");
+   printf ("           [-r input] [-w output] [-s stack] [-y delay] foo.bf\n");
+   exit (1);

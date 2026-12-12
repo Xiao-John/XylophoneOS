@@ -1,0 +1,28 @@
+{
+  "core": [
+    "figlet",
+    "qrencode",
+    "md4c",
+    "tree",
+    "bzip2",
+    "brotli",
+    "one_true_awk",
+    "duktape"
+  ],
+  "workshop": [
+    "sqlite",
+    "jpeg",
+    "jp2a",
+    "tinyxxd",
+    "kudoku",
+    "befunge",
+    "sbase_text",
+    "sbase_check"
+  ],
+  "packed": [
+    "minimp3",
+    "pikchr",
+    "tinyscheme",
+    "minizip"
+  ]
+}

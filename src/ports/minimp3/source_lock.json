@@ -1,0 +1,31 @@
+{
+  "kind": "tarball",
+  "version": "20261211",
+  "archive": "minimp3-601b520ca4cb.tar",
+  "url": "https://github.com/lieff/minimp3/tree/601b520ca4cb72937a11bfb8e257d27d0205d895",
+  "commit": "601b520ca4cb72937a11bfb8e257d27d0205d895",
+  "sha256_scope": "repacked_upstream_files",
+  "files": [
+    {
+      "path": "LICENSE",
+      "size": 6556,
+      "sha256": "6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01"
+    },
+    {
+      "path": "minimp3.h",
+      "size": 81409,
+      "sha256": "329779f0a72c8b2169e020ddbf358567543b20c96b0d7e5a84862dc86708d203"
+    },
+    {
+      "path": "minimp3_ex.h",
+      "size": 54638,
+      "sha256": "69ea568a51df8f488e17f5226953ef699ea698cae4cb63ea870de5a922e4dc2f"
+    },
+    {
+      "path": "minimp3_test.c",
+      "size": 40218,
+      "sha256": "ed3f5f597e9e376cf3ae3ee8d9752b6f2fc375d808338bf6bb626a03e590f6ad"
+    }
+  ],
+  "sha256": "3271fdd03f76c8f31375ace421028a21044db06a180d673d3c666ecd134b4afe"
+}

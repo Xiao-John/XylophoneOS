@@ -1,0 +1,37 @@
+{
+  "bzip2": {
+    "identical": true,
+    "sha256": {
+      "build_receipt.json": "da7f36dbb7be393662f0441c1a4f09d2b9c52f74a00ef8b24377843e46b3cb1d",
+      "thirdparty.bzip2-1.0.8.xpk": "2f730292b5fc6167c7c9146745d848c819f74539b4c8fcf6ec6c176b5cd6d52f"
+    }
+  },
+  "figlet": {
+    "identical": true,
+    "sha256": {
+      "build_receipt.json": "6fe4400dc7bc0ff736d259de84214eb1941d38b202405b02058e6f9c0a9c0933",
+      "thirdparty.figlet-2.2.5.xpk": "9969046de9b7cdf7667e2caae2a89f18ca03152312f78a8281d570b2d9115ce2"
+    }
+  },
+  "md4c": {
+    "identical": true,
+    "sha256": {
+      "build_receipt.json": "59d354fbbc773d3d544e4e6acac5a38b4418db0ec50a3f75a0a4243564a6b5d1",
+      "thirdparty.md4c-0.6.0.xpk": "618ff8363bd8831d21a379406296d54398103b300a29f550602afb20c986bbb9"
+    }
+  },
+  "qrencode": {
+    "identical": true,
+    "sha256": {
+      "build_receipt.json": "8f922b2c3ccd407a6fe13987be4e02b5c04bb5689e06353e1a94346abd7253c1",
+      "thirdparty.qrencode-4.1.1.xpk": "d8a97d711cbfb5a66a6eae899f9d80526a8b21b7410ea678b98275f26650d5db"
+    }
+  },
+  "tree": {
+    "identical": true,
+    "sha256": {
+      "build_receipt.json": "4bed520b42baa6b628be44129dfc25a28ef05adb115f2af8c14ce32363ba8a96",
+      "thirdparty.tree-2.3.2.xpk": "1da458a15d7ca9c735c9cef16d78e052928f16d0dca1a5ff5b7c57a32401d199"
+    }
+  }
+}

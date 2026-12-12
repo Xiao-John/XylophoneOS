@@ -1,0 +1,56 @@
+From b68a0e247e051472b083c990ef884b053a9427a4 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 07:36:57 +0000
+Subject: [PATCH] brotli: omit unavailable metadata copy and CPU timing in the
+ XOS CLI
+
+The glibc SDK marks chmod and clock as stubs. Use the built-in
+no-copy-stat behavior and keep the byte counts in verbose output
+without claiming that every operation consumed zero CPU time.
+---
+ c/tools/brotli.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/c/tools/brotli.c b/c/tools/brotli.c
+index fe088d4..01c433e 100644
+--- a/c/tools/brotli.c
++++ b/c/tools/brotli.c
+@@ -735,3 +735,3 @@ static void PrintHelp(const char* name, BROTLI_BOOL error) {
+ "  -k, --keep                  keep source file(s) (default)\n"
+-"  -n, --no-copy-stat          do not copy source file(s) attributes\n"
++"  -n, --no-copy-stat          skip attributes (default on XOS)\n"
+ "  -o FILE, --output=FILE      output file (only if 1 input file)\n");
+@@ -1041,2 +1041,3 @@ static BROTLI_BOOL CloseFiles(Context* context, BROTLI_BOOL rm_input,
+
++#if !defined(__stub_chmod)
+     /* TOCTOU violation, but otherwise it is impossible to set file times. */
+@@ -1045,2 +1046,3 @@ static BROTLI_BOOL CloseFiles(Context* context, BROTLI_BOOL rm_input,
+     }
++#endif
+   }
+@@ -1075,2 +1077,3 @@ static void InitializeBuffers(Context* context) {
+   context->total_out = 0;
++#if !defined(__stub_clock)
+   if (context->verbosity > 0) {
+@@ -1078,2 +1081,3 @@ static void InitializeBuffers(Context* context) {
+   }
++#endif
+ }
+@@ -1146,3 +1150,5 @@ static void PrintFileProcessingProgress(Context* context) {
+   PrintBytes(context->total_out);
++#if !defined(__stub_clock)
+   fprintf(stderr, " in %1.2f sec", (double)(context->end_time - context->start_time) / CLOCKS_PER_SEC);
++#endif
+ }
+@@ -1283,3 +1289,5 @@ static BROTLI_BOOL DecompressFile(Context* context) {
+         if (context->verbosity > 0) {
++#if !defined(__stub_clock)
+           context->end_time = clock();
++#endif
+           fprintf(stderr, "Decompressed ");
+@@ -1384,3 +1392,5 @@ static BROTLI_BOOL CompressFile(Context* context, BrotliEncoderState* s) {
+       if (context->verbosity > 0) {
++#if !defined(__stub_clock)
+         context->end_time = clock();
++#endif
+         fprintf(stderr, "Compressed ");

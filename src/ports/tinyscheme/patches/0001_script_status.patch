@@ -1,0 +1,58 @@
+From 469fa91b765bb5e729ea6c3b63466255b24f6cc7 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:57:00 +0900
+Subject: [PATCH] tinyscheme: report malformed CLI and stop on script failures
+
+Check -1 and -c operands before dereferencing them. Return a visible
+error for unreadable input or failed output. Stop at the first failed
+script and map negative interpreter statuses to 1.
+---
+ scheme.c | 20 ++++++++++++++++++--
+ 1 file changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/scheme.c b/scheme.c
+index 99ceee6..99166b8 100644
+--- a/scheme.c
++++ b/scheme.c
+@@ -5036,4 +5036,9 @@ int main(int argc, char **argv) {
+     } else if(strcmp(file_name,"-1")==0 || strcmp(file_name,"-c")==0) {
+       pointer args=sc.NIL;
++      if(!*argv) {
++        fprintf(stderr,"Missing argument after %s\n",file_name);
++        sc.retcode=2;
++        break;
++      }
+       isfile=file_name[1]=='1';
+       file_name=*argv++;
+@@ -5055,7 +5060,13 @@ int main(int argc, char **argv) {
+     if(isfile && fin==0) {
+       fprintf(stderr,"Could not open file %s\n",file_name);
++      sc.retcode=1;
++      break;
+     } else {
+       if(isfile) {
+         scheme_load_named_file(&sc,fin,file_name);
++        if(ferror(fin)) {
++          fprintf(stderr,"Could not read file %s\n",file_name);
++          sc.retcode=1;
++        }
+       } else {
+         scheme_load_string(&sc,file_name);
+@@ -5070,10 +5081,15 @@ int main(int argc, char **argv) {
+       }
+     }
++    if(sc.retcode!=0) break;
+     file_name=*argv++;
+   } while(file_name!=0);
+-  if(argc==1) {
++  if(argc==1 && sc.retcode==0) {
+     scheme_load_named_file(&sc,stdin,0);
+   }
+-  retcode=sc.retcode;
++  retcode=sc.retcode < 0 ? 1 : sc.retcode;
++  if(fflush(stdout) || ferror(stdout)) {
++    fprintf(stderr,"Could not write output\n");
++    retcode=1;
++  }
+   scheme_deinit(&sc);
+

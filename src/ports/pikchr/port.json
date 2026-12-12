@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "id": "pikchr",
+  "name": "Pikchr",
+  "upstream_version": "1.0",
+  "license": [
+    "0BSD",
+    "blessing"
+  ],
+  "homepage": "https://pikchr.org/home/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_input_status.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.pikchr",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "68fe5251a4fb693358ce61ec66b15547e52b9d69e3fae08cc06baff649004b16"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "packed_guest_not_run",
+  "note": "来自 Fossil 2.28 的 Pikchr 1.0 原生命令行程序，默认输出嵌入 SVG 的 HTML，--svg-only 输出 SVG。小补丁使文件打开失败时返回 1。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/build_receipts.json"
+  ]
+}

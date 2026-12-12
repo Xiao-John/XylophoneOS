@@ -7,6 +7,8 @@
 #include <xos/file_client.hpp>
 
 namespace {
+static_assert(sizeof(open_record) == 2 * sizeof(u32));
+
 std::string console;
 bool short_console;
 enum class reply_fault { none, status_error, wrong_length, unknown_flags, inconsistent_counts, tail_byte };
@@ -237,7 +239,7 @@ int main(int argc, char** argv) {
         require(close_handle(peer, writer.handle).status_code == 0, "close peer writer");
         const u32 descriptions_before_exit = observe_file_resources(peak).used.descriptions;
         u32 parent_handles = 0;
-        for (const auto& entry : parent.opens) if (entry.used) ++parent_handles;
+        for (const auto& entry : parent.opens) if (entry.occupied()) ++parent_handles;
         drop_session(parent);
         require(observe_file_resources(peak).used.descriptions == descriptions_before_exit - parent_handles + 1,
                 "owner exit retains the aliased description");
@@ -262,6 +264,28 @@ int main(int argc, char** argv) {
             "full pools recover to baseline");
     std::printf("PASS Files handle and description exhaustion handles=%u descriptions=%u objects=%u\n",
                 max_open, max_open_descriptions, max_file_objects);
+
+    // Reusing a slot must never revive the old handle, even at the generation limit.
+    constexpr u32 last = max_sessions - 1;
+    auto& peer = sessions[last];
+    peer.pid = 300;
+    generations[last] = 0xfffffffdu;
+    const auto old = open_root(last);
+    require(old.status_code == 0 && old.handle == 0xfffffffeu &&
+            close_handle(peer, old.handle).status_code == 0, "penultimate handle closed");
+    const auto final_open = open_root(last);
+    require(final_open.status_code == 0 && final_open.handle == 0xffffffffu &&
+            peer.opens[0].handle == final_open.handle, "last generation reuses first slot");
+    require(close_handle(peer, 0).status_code == code(status::bad_handle) &&
+            close_handle(peer, old.handle).status_code == code(status::bad_handle) &&
+            close_handle(peer, final_open.handle).status_code == 0, "only active generation can close");
+    const auto exhausted = open_root(last);
+    sample = observe_file_resources(peak);
+    require(exhausted.status_code == code(status::full) && exhausted.handle == 0 &&
+            !sample.used.handles && !sample.used.descriptions &&
+            rejected(sample, resources::exhaustion::handle_generation) == 1, "no handle wrap");
+    drop_session(peer);
+    std::puts("PASS Files zero, stale and exhausted handles");
 
     parent.pid = 100;
     const response created = call(parent, make_request(op::anonymous));

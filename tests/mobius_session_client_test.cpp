@@ -35,6 +35,29 @@ struct fake_controller {
     }
 } peer;
 
+void late_snapshot() {
+    client desktop;
+    check(!desktop.open(), "snapshot client handshake");
+    response reply{};
+    u64 reconcile = 0;
+    check(desktop.request(operation::list_running) && !desktop.poll(reply, reconcile),
+          "submit snapshot before UI delay");
+    peer.deliver(peer.result(operation::running_snapshot));
+    peer.now += request_ns;
+    check(desktop.poll(reply, reconcile) == i64(error::timeout) && !reconcile && !desktop.busy(),
+          "snapshot expires before queued reply is read");
+    check(desktop.request(operation::list_running), "request fresh snapshot");
+    check(!desktop.poll(reply, reconcile) && desktop.connected() && desktop.busy() && !peer.readable,
+          "expired snapshot is drained without completing the fresh request");
+    const auto fresh = peer.result(operation::running_snapshot);
+    peer.deliver(fresh);
+    check(desktop.poll(reply, reconcile) == 1 && !desktop.busy() && reply.request_id == fresh.request_id,
+          "fresh snapshot completes the pending request");
+    peer.deliver(fresh);
+    check(desktop.poll(reply, reconcile) == i64(error::closed) && !desktop.connected(),
+          "duplicate snapshot before its deadline still disconnects");
+}
+
 void exercise() {
     client desktop;
     check(!desktop.open(), "authenticated startup");
@@ -139,6 +162,8 @@ xos::i64 xos::sdk::syscall(u64 number, u64 first, u64 second, u64 third) {
 
 int main() {
     exercise();
+    peer = {};
+    late_snapshot();
     peer = {};
     peer.bad_hello = true;
     client bad;

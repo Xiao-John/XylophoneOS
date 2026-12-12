@@ -123,7 +123,8 @@ public:
         }
         if (output.request_id < (busy() ? pending_.request_id : next_id_)) {
             const bool stale_reply = output.request_id > 1 && output.deadline_ns <= received_at &&
-                (output.action == operation::launch_result || output.action == operation::request_result);
+                (output.action == operation::launch_result || output.action == operation::request_result ||
+                 output.action == operation::running_snapshot);
             return stale_reply ? 0 : disconnect(reconcile);
         }
         if (!matches_pending(output)) return disconnect(reconcile);

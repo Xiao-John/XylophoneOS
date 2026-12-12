@@ -44,7 +44,13 @@ u64& bitmap_word(u64 begin, u32 index) {
     return metadata_at<u64>(begin + u64{index / 64} * sizeof(u64));
 }
 bool bit_test(u64 begin, u32 index) { return bitmap_word(begin, index) & (u64{1} << (index % 64)); }
-void bit_set(u64 begin, u32 index) { bitmap_word(begin, index) |= u64{1} << (index % 64); }
+bool bit_set(u64 begin, u32 index) {
+    auto& word = bitmap_word(begin, index);
+    const u64 mask = u64{1} << (index % 64);
+    const bool changed = !(word & mask);
+    word |= mask;
+    return changed;
+}
 void bit_clear(u64 begin, u32 index) { bitmap_word(begin, index) &= ~(u64{1} << (index % 64)); }
 u32& user_reference(u32 index) {
     return metadata_at<u32>(2 * bitmap_bytes + u64{index} * sizeof(u32));
@@ -96,8 +102,10 @@ void reserve(u64 begin, u64 end) {
         const u64 bank_end = b.begin + u64{b.pages} * page_size;
         const u64 hi = end < bank_end ? end : bank_end;
         if (lo >= hi) continue;
-        for (u32 p = b.index + static_cast<u32>((lo - b.begin) / page_size);
-             p < b.index + static_cast<u32>((hi - b.begin) / page_size); ++p) bit_set(used_bitmap, p);
+        const u32 after = b.index + static_cast<u32>((hi - b.begin) / page_size);
+        for (u32 p = b.index + static_cast<u32>((lo - b.begin) / page_size); p < after; ++p) {
+            if (bit_set(used_bitmap, p)) --free_page_count;
+        }
     }
 }
 bool intersects(u64 a, u64 end, u64 b, u64 other_end) { return a < other_end && b < end; }
@@ -262,13 +270,14 @@ void memory_init(const boot_info& info, const memory_region* regions) {
         const auto& extent = metadata_extents[i];
         zero_pages(extent.physical, static_cast<u32>(extent.bytes / page_size));
     }
+    // Charge each zero-to-one transition once, even for overlapping boot ranges.
+    free_page_count = managed_pages;
     reserve(kernel.begin, kernel.end);
     reserve(payload.begin, payload.end);
     for (u32 i = 0; i < metadata_extent_count; ++i) {
         const auto& extent = metadata_extents[i];
         reserve(extent.physical, extent.physical + extent.bytes);
     }
-    for (u32 page = 0; page < managed_pages; ++page) if (!bit_test(used_bitmap, page)) ++free_page_count;
     first_allocatable = banks[0].begin;
     managed_high = banks[bank_count - 1].begin + u64{banks[bank_count - 1].pages} * page_size;
 }
@@ -279,10 +288,9 @@ memory_stats memory_status() {
             managed_pages - free_page_count - allocated_page_count, metadata_bytes,
             supported_physical_address_limit()};
 }
-memory_result allocate_page(u64* physical) {
-    return allocate_page_in_range(0, supported_physical_address_limit(), physical);
-}
-memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical) {
+
+namespace {
+memory_result allocate_single(u64 minimum, u64 limit, bool user_page, u64* physical) {
     if (!physical || minimum % page_size || limit % page_size || minimum >= limit ||
         limit > supported_physical_address_limit()) return memory_result::invalid;
     if (!free_page_count || !allocation_budget(1)) return memory_result::out_of_memory;
@@ -296,19 +304,31 @@ memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical) {
     if (page == invalid_index) page = find_page_by_usage(begin, start, false);
     if (page == invalid_index) return memory_result::out_of_memory;
     const u64 address = page_address(page);
-    claim(page, 1, false);
+    claim(page, 1, user_page);
     next_alloc_hint = (page + 1) % managed_pages;
     zero_pages(address, 1);
     *physical = address;
     return memory_result::none;
 }
+// The caller has checked allocation and removed any final user reference.
+void release_claim(u32 index) {
+    bit_clear(bitmap_bytes, index); bit_clear(used_bitmap, index);
+    ++free_page_count; --allocated_page_count;
+    if (index < next_alloc_hint) next_alloc_hint = index;
+}
+}
+
+memory_result allocate_page(u64* physical) {
+    return allocate_single(0, supported_physical_address_limit(), false, physical);
+}
+memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical) {
+    return allocate_single(minimum, limit, false, physical);
+}
 memory_result release_page(u64 physical) {
     const u32 index = page_index(physical);
     if (index == invalid_index || !bit_test(bitmap_bytes, index) || user_reference(index))
         return memory_result::invalid;
-    bit_clear(bitmap_bytes, index); bit_clear(used_bitmap, index);
-    ++free_page_count; --allocated_page_count;
-    if (index < next_alloc_hint) next_alloc_hint = index;
+    release_claim(index);
     return memory_result::none;
 }
 memory_result allocate_kernel_pages(u32 count, u64* physical) {
@@ -329,11 +349,7 @@ void memory_self_test_fail_after(i64 count) { self_test_allocations = count; }
 i64 memory_self_test_remaining() { return self_test_allocations; }
 memory_result allocate_user_page(u64* physical) {
     if (total_user_references == ~u32{0}) return memory_result::out_of_memory;
-    const auto result = allocate_page(physical);
-    if (result != memory_result::none) return result;
-    user_reference(page_index(*physical)) = 1;
-    ++unique_user_pages; ++total_user_references;
-    return memory_result::none;
+    return allocate_single(0, supported_physical_address_limit(), true, physical);
 }
 u32 user_page_references(u64 physical) {
     const u32 index = page_index(physical);
@@ -343,17 +359,24 @@ memory_result allocate_contiguous_user_pages(u32 count, u64 alignment, u64* phys
     return contiguous(count, alignment, dma32_physical_limit, true, physical);
 }
 memory_result retain_user_page(u64 physical) {
-    const auto references = user_page_references(physical);
+    const u32 index = page_index(physical);
+    if (index == invalid_index) return memory_result::invalid;
+    auto& references = user_reference(index);
     if (!references || references == ~u32{0} || total_user_references == ~u32{0}) return memory_result::invalid;
-    ++user_reference(page_index(physical)); ++total_user_references;
+    ++references; ++total_user_references;
     return memory_result::none;
 }
 memory_result release_user_page(u64 physical) {
-    const auto references = user_page_references(physical);
-    if (!references) return memory_result::invalid;
-    --user_reference(page_index(physical)); --total_user_references;
-    if (references != 1) return memory_result::none;
-    --unique_user_pages; return release_page(physical);
+    const u32 index = page_index(physical);
+    if (index == invalid_index) return memory_result::invalid;
+    auto& references = user_reference(index);
+    if (!references || (references == 1 && !bit_test(bitmap_bytes, index))) return memory_result::invalid;
+    --references; --total_user_references;
+    if (!references) {
+        --unique_user_pages;
+        release_claim(index);
+    }
+    return memory_result::none;
 }
 user_page_stats user_pages_status() { return {unique_user_pages, total_user_references}; }
 const char* memory_result_name(memory_result result) {

@@ -39,9 +39,10 @@ constexpr u32 anonymous_collision_limit = 128;
 u32 next_anonymous_serial;
 
 struct open_record {
-    bool used;
-    u32 handle;
+    u32 handle; // Zero denotes a free slot. next_handle never wraps.
     u32 description;
+
+    bool occupied() const { return handle != 0; }
 };
 
 // A FIL is the shared inode's cache and FatFs lock. File offsets and access
@@ -148,7 +149,7 @@ resources::snapshot observe_file_resources(resources::usage& sampled_peak) {
         ++sample.used.sessions;
         u32 handles = 0;
         for (const auto& entry : session.opens) {
-            if (entry.used) { ++handles; }
+            if (entry.occupied()) { ++handles; }
         }
         sample.used.handles += handles;
         if (handles > sample.used.busiest_session) { sample.used.busiest_session = handles; }
@@ -919,6 +920,7 @@ status open_null_object(u32& index) {
 }
 
 bool open_conflicts_with_pin(u32 object, u32 flags) {
+    if ((flags & (open_pin | write_only)) == 0) { return false; }
     for (const auto& description : descriptions) {
         if (!description.used || description.object != object) { continue; }
         if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
@@ -1101,7 +1103,7 @@ void close_session(client_session& session) {
     (void)release_object(session.cwd);
     session.cwd = 0;
     for (auto& item : session.opens) {
-        if (item.used) { release_open(item); }
+        if (item.occupied()) { release_open(item); }
     }
     if (staging_active && staging_owner == session.pid) {
         if (staging_open) { if (f_close(&staging_file) != FR_OK) { recovery_failed = true; } staging_open = false; }
@@ -1355,11 +1357,24 @@ struct open_slots {
     u32 session_slot;
     u32 description_slot;
     u32 handle;
+
+    open_description& publish(client_session& session, u32 object, u32 flags) const {
+        auto& description = descriptions[description_slot];
+        description = open_description{true, 1, object, flags, 0};
+        session.opens[session_slot] = open_record{handle, description_slot + 1};
+        return description;
+    }
 };
 
+u32 free_handle_slot(const client_session& session) {
+    for (u32 i = 0; i < max_open; ++i) {
+        if (!session.opens[i].occupied()) { return i; }
+    }
+    return max_open;
+}
+
 status select_open_slots(const client_session& session, u32 session_index, open_slots& slots) {
-    u32 session_slot = 0;
-    while (session_slot < max_open && session.opens[session_slot].used) { ++session_slot; }
+    const u32 session_slot = free_handle_slot(session);
     if (session_slot == max_open) { return resource_full(resources::exhaustion::handles); }
     u32 description_slot = 0;
     while (description_slot < max_open_descriptions && descriptions[description_slot].used) {
@@ -1377,7 +1392,7 @@ status select_open_slots(const client_session& session, u32 session_index, open_
 open_record* find_open(client_session& session, u32 handle) {
     if (handle == 0) { return nullptr; }
     for (auto& item : session.opens) {
-        if (item.used && item.handle == handle) { return &item; }
+        if (item.handle == handle) { return &item; }
     }
     return nullptr;
 }
@@ -1408,13 +1423,13 @@ status clone_session(client_session& source, u64 child_pid) {
     // session as a side effect of a clone request.
     if (target->pid != 0 && target->pid != child_pid) { return status::would_block; }
     for (const auto& item : target->opens) {
-        if (item.used) { return status::busy; }
+        if (item.occupied()) { return status::busy; }
     }
     u32 additions[max_open_descriptions]{};
     for (auto& item : source.opens) {
-        if (!item.used) { continue; }
+        if (!item.occupied()) { continue; }
         open_description* description = description_for(&item);
-        if (item.handle == 0 || description == nullptr || description->references == 0) {
+        if (description == nullptr || description->references == 0) {
             return status::io;
         }
         ++additions[item.description - 1];
@@ -1433,7 +1448,7 @@ status clone_session(client_session& source, u64 child_pid) {
     target->request_handle = child_info.request_handle;
     target->response_handle = child_info.response_handle;
     for (u32 index = 0; index < max_open; ++index) {
-        if (!source.opens[index].used) { continue; }
+        if (!source.opens[index].occupied()) { continue; }
         target->opens[index] = source.opens[index];
         ++descriptions[source.opens[index].description - 1].references;
     }
@@ -1447,7 +1462,7 @@ status clone_session(client_session& source, u64 child_pid) {
     // On failure, release only references installed in the empty target here.
     if (sdk::syscall(sys_process_fork_files, child_pid, source_pid, 1) != 0) {
         for (auto& item : target->opens) {
-            if (item.used) { release_open(item); }
+            if (item.occupied()) { release_open(item); }
         }
         (void)release_object(target->cwd);
         target->cwd = 0;
@@ -2000,9 +2015,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if ((options & open_exclusive) != 0) { reply(out, in, status::exists); break; }
             const status opened_null = open_null_object(object);
             if (opened_null != status::ok) { reply(out, in, opened_null); break; }
-            open_description& null_description = descriptions[slots.description_slot];
-            null_description = open_description{true, 1, object, flags, 0};
-            session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
+            auto& null_description = slots.publish(session, object, flags);
             reply(out, in, status::ok);
             out.handle = slots.handle;
             out.reserved = object_for(null_description).inode;
@@ -2012,8 +2025,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         const status opened = directory ? directory_from_path(resolved, object)
             : open_file_object(resolved, flags, object);
         if (opened != status::ok) { reply(out, in, opened); break; }
-        open_description& description = descriptions[slots.description_slot];
-        description = open_description{true, 1, object, flags, 0};
+        auto& description = slots.publish(session, object, flags);
         file_object& target = object_for(description);
         if (anonymous) {
             target.anonymous = true;
@@ -2023,7 +2035,6 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!directory && (options & open_append) != 0 && (options & open_truncate) == 0) {
             description.position = static_cast<u32>(f_size(&target.file));
         }
-        session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
         reply(out, in, status::ok);
         out.handle = slots.handle;
         out.value = directory ? 0 : f_size(&target.file);
@@ -2066,8 +2077,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
 
         // Keep the source object and its FIL even if its public name has moved or gone away.
         retain_object(source->object);
-        descriptions[slots.description_slot] = open_description{true, 1, source->object, pin_flags, 0};
-        session.opens[slots.session_slot] = open_record{true, slots.handle, slots.description_slot + 1};
+        slots.publish(session, source->object, pin_flags);
         reply(out, in, status::ok);
         out.handle = slots.handle;
         out.value = size;
@@ -2301,10 +2311,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (target->parent_pid == 0 || target->parent_pid != session.pid) {
             reply(out, in, status::invalid); break;
         }
-        u32 slot = max_open;
-        for (u32 i = 0; i < max_open; ++i) {
-            if (!target->opens[i].used) { slot = i; break; }
-        }
+        const u32 slot = free_handle_slot(*target);
         u32 target_handle = 0;
         if (slot == max_open) {
             reply(out, in, resource_full(resources::exhaustion::handles)); break;
@@ -2313,7 +2320,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (description->references == 0xffffffffu) {
             reply(out, in, resource_full(resources::exhaustion::description_references)); break;
         }
-        target->opens[slot] = open_record{true, target_handle, source->description};
+        target->opens[slot] = open_record{target_handle, source->description};
         ++description->references;
         reply(out, in, status::ok);
         out.handle = target_handle;

@@ -364,6 +364,99 @@ static void signal_restart_before_park() {
     }
     std::puts("MWH_THREAD_HOST restart_before_park_roundtrip PASS");
 }
+static void signal_stack_policy() {
+    using namespace xos::mwh;
+    reset();
+    signal_stack request{stack_base + 1024, 0, 123, 4096}, old{};
+    const auto input = reinterpret_cast<u64>(&request), output = reinterpret_cast<u64>(&old);
+    expect_reply(call(100, 131, input), -38);
+    configure_linux_signal_frames(true, true);
+    expect_reply(call(100, 131), 0);
+    expect_reply(call(100, 131, 1, output), -14);
+    expect_reply(call(100, 131, input, input), 0);
+    assert(request.flags == stack_disabled && !request.size && !request.address && !request.padding);
+    expect_reply(call(100, 131, 0, output), 0);
+    assert(!old.flags && old.address == stack_base + 1024 && old.size == 4096 && !old.padding);
+    expect_reply(call(100, 56, required_clone_flags, 0x1000), 3);
+    expect_reply(call(102, 131, 0, output), 0);
+    assert(old.flags == stack_disabled && !old.size);
+    auto& current = threads[0].alternate;
+    assert(!current.query(current.address).flags);
+    assert(current.query(current.address + 1).flags == stack_onstack);
+    captured.stack = current.address + current.size;
+    expect_reply(call(100, 131, 0, output), 0);
+    assert(old.flags == stack_onstack && !current.query(captured.stack + 1).flags);
+    expect_reply(call(100, 131, input), -1);
+    captured.stack += 8;
+    request = {stack_base, 3, 0, 2048};
+    expect_reply(call(100, 131, input), -22);
+    request = {stack_base, 0, 0, 2047};
+    expect_reply(call(100, 131, input), -12);
+    request = {process_user_end - 2047, 0, 0, 2048};
+    expect_reply(call(100, 131, input), -14);
+    request = {stack_base, 0, 0, ~u64{0}};
+    expect_reply(call(100, 131, input), -14);
+    assert(current.address == stack_base + 1024 && current.size == 4096);
+    request = {stack_base, stack_autodisarm, 0, 2048};
+    expect_reply(call(100, 131, input, 1), -14);
+    assert(current.size == 2048 && current.query(stack_base + 1).flags == stack_autodisarm);
+    request = {stack_base, stack_disabled, 1, 4096};
+    expect_reply(call(100, 131, input, output), 0);
+    assert(old.flags == stack_autodisarm && old.size == 2048);
+    assert(current.flags == stack_disabled && !current.address && !current.size && !current.padding);
+    std::puts("MWH_THREAD_HOST altstack_bounds_errors_and_isolation PASS");
+}
+static void signal_stack_frames() {
+    using namespace xos::mwh;
+    reset();
+    const signal_delivery delivery{0x40008000, 0x40009000, 123, 10, -6, true};
+    const signal_stack area{stack_base + 1001, stack_autodisarm, 0, 4096};
+    std::memset(user_stack, 0xab, sizeof(user_stack));
+    auto state = captured;
+    signal_frame_location outer{}, inner{};
+    assert(write_signal_frame(copy_target, state, delivery, area, disabled_stack, outer));
+    assert(area.contains(outer.base) && outer.base % 64 == 8 &&
+           outer.base + 952 <= area.address + area.size);
+    state.stack -= 64;
+    const auto nested_sp = state.stack;
+    assert(write_signal_frame(copy_target, state, delivery, disabled_stack, outer.bounds, inner));
+    assert(area.contains(inner.base) && inner.base + 952 <= nested_sp - 128);
+    for (u64 offset = nested_sp - 128; offset < outer.base; ++offset)
+        assert(user_stack[offset - stack_base] == 0xab);
+    // Even when autodisarmed, a nested handler cannot cross the old stack's floor.
+    u8 previous[sizeof(user_stack)];
+    std::memcpy(previous, user_stack, sizeof(previous));
+    auto low = state;
+    low.stack = area.address + 1024;
+    signal_frame_location failed{};
+    assert(!write_signal_frame(copy_target, low, delivery, disabled_stack, inner.bounds, failed));
+    assert(!std::memcmp(previous, user_stack, sizeof(previous)) && !failed.base);
+    signal_stack registration = disabled_stack;
+    u64 mask = 0;
+    state.stack += 8;
+    assert(read_signal_frame(copy_target, state, inner, mask, registration));
+    assert(registration.flags == stack_disabled && state.stack == nested_sp);
+    state.stack = outer.base + 8;
+    assert(read_signal_frame(copy_target, state, outer, mask, registration));
+    assert(registration.flags == stack_autodisarm && registration.address == area.address &&
+           registration.size == area.size && mask == 123 && state.stack == captured.stack);
+    std::puts("MWH_THREAD_HOST altstack_nested_red_zone_and_disarmed_overflow PASS");
+    for (bool onstack : {false, true}) {
+        auto test = delivery;
+        test.onstack = onstack;
+        state = captured;
+        registration = {stack_base, 0, 0, 4096};
+        assert(write_signal_frame(copy_target, state, test, registration, disabled_stack, outer));
+        const u64 replacement = stack_base + 4096;
+        // The uc_stack wire starts 16 bytes into the context passed in RDX.
+        std::memcpy(user_stack + (state.rdx - stack_base) + 16, &replacement, sizeof(replacement));
+        state.stack += 8;
+        assert(read_signal_frame(copy_target, state, outer, mask, registration));
+        assert(registration.address == (onstack ? stack_base : replacement));
+        assert(state.stack == captured.stack);
+    }
+    std::puts("MWH_THREAD_HOST altstack_restore_uses_restorer_sp PASS");
+}
 int main() {
     namespaces();
     robust_pending();
@@ -372,6 +465,8 @@ int main() {
     asynchronous_signal_routing();
     asynchronous_signal_passthrough();
     signal_restart_before_park();
+    signal_stack_policy();
+    signal_stack_frames();
 }
 '''
 

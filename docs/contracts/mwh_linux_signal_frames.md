@@ -38,6 +38,30 @@ RIP 与 -EINTR。已完成的操作及纯计算现场保留原值。若等待被
 参考 [Linux futex 等待实现](https://github.com/torvalds/linux/blob/v6.8/kernel/futex/waitwake.c#L653-L681)
 和 [x86 信号现场](https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/signal.c#L218-L235)。
 
+## 备用信号栈
+
+F13-C5 的 Linux x86-64 `sigaltstack` 使用 24 字节 stack_t。登记属于当前线程，
+主线程和共享地址空间的新 pthread 从禁用状态开始。启用的区间需在受控用户地址
+窗口内且大小至少 2048 字节。登记时校验地址算术，写帧时验证实际目标映射。
+线程退出时清除登记，内存生命周期由应用负责。
+
+- 查询使用 op22 获取真实 RSP，普通备用栈按 `(ss_sp, ss_sp + ss_size]` 判断
+  SS_ONSTACK。在栈上修改返回 EPERM，错误标志返回 EINVAL，过小返回 ENOMEM。
+  输入先于旧值输出复制。旧值写回 EFAULT 时保留已生效的新登记。
+- SA_ONSTACK 的首次递送切换到栈顶。已处于该区间时，嵌套帧在当前 RSP
+  以下保留 red zone 和对齐。没有备用栈时沿当前栈递送。若帧越过该栈底部或
+  用户映射不可写，按坏帧终止实例。
+- ucontext 的 uc_stack 保存递送前登记。SS_AUTODISARM 在进入处理函数时
+  解除登记，嵌套帧仍检查活动栈的物理区间。按
+  [Linux v6.12 x86-64 返回顺序](https://github.com/torvalds/linux/blob/v6.12/arch/x86/kernel/signal_64.c#L239-L249)，
+  rt_sigreturn 使用 restorer 的实际 RSP 尝试应用 uc_stack，再恢复 GPR。
+  仍在普通备用栈上时禁止改写登记。在普通线程栈上可应用有效编辑。
+  无效的配置编辑保留当前登记。备用栈选择与
+  SA_RESTART 的恢复点选择相互独立。
+
+参考 [Linux 登记与恢复实现](https://github.com/torvalds/linux/blob/v6.8/kernel/signal.c#L3956-L4039)
+和 [sigaltstack 接口](https://man7.org/linux/man-pages/man2/sigaltstack.2.html)。
+
 ## 帧及返回
 
 帧以 Linux x86-64 内核 ABI 编码，包含 restorer、ucontext、128 字节 siginfo

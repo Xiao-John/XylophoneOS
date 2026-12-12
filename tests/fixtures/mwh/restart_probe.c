@@ -19,7 +19,7 @@ enum behavior { interrupt_wait, repeat_and_wake, change_word, edit_return };
 struct trial {
     const char *name;
     unsigned operation;
-    int restart, timed;
+    int restart, timed, onstack;
     enum behavior behavior;
     long expected_result;
     atomic_uint word, ready, handled, done;
@@ -35,7 +35,9 @@ static struct trial trials[] = {
     {.name = "RELATIVE", .operation = wait_private, .restart = 1, .timed = 1, .expected_result = -EINTR},
     {.name = "ABSOLUTE", .operation = wait_bitset_private, .restart = 1, .timed = 1, .expected_result = -EINTR},
     {.name = "EDIT", .operation = wait_private, .restart = 1, .behavior = edit_return, .expected_result = 37},
+    {.name = "ALTSTACK", .operation = wait_private, .restart = 1, .onstack = 1, .behavior = repeat_and_wake},
 };
+static unsigned char alternate[64 * 1024];
 static _Thread_local struct trial *active;
 extern const char mwh_wait_instruction[], mwh_wait_return[];
 
@@ -44,9 +46,14 @@ static void handle_wait(int number, siginfo_t *info, void *opaque) {
     if (!trial) return;
     ucontext_t *context = opaque;
     greg_t *registers = context->uc_mcontext.gregs;
+    unsigned char local;
+    int onstack = (uintptr_t)&local - (uintptr_t)alternate < sizeof(alternate);
     int restart = trial->restart && !trial->timed;
     uintptr_t expected_rip = (uintptr_t)(restart ? mwh_wait_instruction : mwh_wait_return);
     if (number != SIGUSR1 || info->si_code != SI_TKILL ||
+        onstack != trial->onstack ||
+        (onstack && (context->uc_stack.ss_sp != alternate || context->uc_stack.ss_size != sizeof(alternate) ||
+                     context->uc_stack.ss_flags != 0)) ||
         registers[REG_RAX] != (restart ? linux_futex : -EINTR) ||
         (uintptr_t)registers[REG_RIP] != expected_rip ||
         (uintptr_t)registers[REG_RDI] != (uintptr_t)&trial->word ||
@@ -84,6 +91,8 @@ static __attribute__((noinline, noclone)) long wait_once(struct trial *trial, st
 static void *worker(void *argument) {
     struct trial *trial = argument;
     active = trial;
+    stack_t stack = {.ss_sp = alternate, .ss_size = sizeof(alternate)};
+    if (trial->onstack && sigaltstack(&stack, NULL)) return (void *)(uintptr_t)2;
     trial->tid = gettid();
     struct timespec limit = {0};
     if (trial->timed && trial->operation == wait_bitset_private && clock_gettime(CLOCK_MONOTONIC, &limit))
@@ -98,9 +107,10 @@ static void *worker(void *argument) {
 static int run_trial(struct trial *trial, const pthread_attr_t *attributes) {
     struct sigaction action = {0};
     action.sa_sigaction = handle_wait;
-    action.sa_flags = SA_SIGINFO | (trial->restart ? SA_RESTART : 0);
+    action.sa_flags = SA_SIGINFO | (trial->restart ? SA_RESTART : 0) | (trial->onstack ? SA_ONSTACK : 0);
     if (sigemptyset(&action.sa_mask) || sigaction(SIGUSR1, &action, NULL) ||
-        sigaction(SIGUSR1, NULL, &action) || !!(action.sa_flags & SA_RESTART) != trial->restart)
+        sigaction(SIGUSR1, NULL, &action) || !!(action.sa_flags & SA_RESTART) != trial->restart ||
+        !!(action.sa_flags & SA_ONSTACK) != trial->onstack)
         return 1;
     atomic_store(&trial->word, expected_word);
     pthread_t thread;

@@ -1,0 +1,5 @@
+PASS recorded preflight refusal with 125 live workers and no pass marker
+PASS dynamic_1 source serial replay and 8 rejected mutations 1 join wakes
+PASS dynamic_4 source serial replay and 8 rejected mutations 1 join wakes
+PASS ci_dynamic_1 source serial replay and 8 rejected mutations 1 join wakes
+PASS ci_dynamic_4 source serial replay and 8 rejected mutations 1 join wakes

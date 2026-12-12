@@ -529,6 +529,16 @@ int broker_main() {
             break;
         }
         diagnostic("MWH_RESULT ", result);
+        if (event.number == 56 && result == -11) {
+            // A clone refusal can reflect the whole application tree. Sample
+            // our own inherited budget without changing the target's errno.
+            process_budget_snapshot budget{};
+            if (!sdk::query_process_budget(sdk::pid(), budget) && (budget.flags & process_budget_active)) {
+                diagnostic("MWH_CLONE_TREE_PROCESSES ", budget.usage.processes);
+                diagnostic("MWH_CLONE_TREE_THREADS ", budget.usage.threads);
+                diagnostic("MWH_CLONE_TREE_LIMIT ", budget.limits.threads);
+            }
+        }
         const auto signal = linux_signal_on_reply(identity.binding, event, copy, result);
         if (signal.action == thread_action::consumed)
             continue;

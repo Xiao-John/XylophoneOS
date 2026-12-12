@@ -65,8 +65,8 @@ def validate_egress(rules):
         raise ValueError("egress must be an array of at most 8 rules")
     seen = set()
     for rule in rules:
-        if not isinstance(rule, dict) or set(rule) != {"cidr", "protocol", "ports"}:
-            raise ValueError("Each egress rule needs cidr, protocol and ports")
+        if not isinstance(rule, dict) or set(rule) - {"scope"} != {"cidr", "protocol", "ports"}:
+            raise ValueError("Each egress rule needs cidr, protocol and ports with optional scope")
         if not isinstance(rule["cidr"], str):
             raise ValueError("egress cidr must be canonical IP network notation")
         network = ipaddress.ip_network(rule["cidr"], strict=True)
@@ -79,6 +79,11 @@ def validate_egress(rules):
                 any(type(port) is not int for port in ports) or
                 not 1 <= ports[0] <= ports[1] <= 65535):
             raise ValueError("egress ports must be an inclusive interval in 1..65535")
+        if "scope" in rule:
+            first = int(network.network_address) >> 24
+            if (rule["scope"] != "resolver" or network.version != 4 or network.prefixlen != 32 or
+                    not first or first == 127 or first >= 224 or rule["protocol"] != "udp" or ports != [53, 53]):
+                raise ValueError("Resolver scope requires a unicast IPv4 /32 UDP port 53 rule")
         key = rule["cidr"], rule["protocol"], *ports
         if key in seen:
             raise ValueError("duplicate egress rule")
@@ -93,6 +98,8 @@ def write_egress_header(rules, directory):
         network = ipaddress.ip_network(rule["cidr"])
         tail = f"{network.prefixlen}u, net2::protocol::{rule['protocol']}, {rule['ports'][0]}, {rule['ports'][1]}"
         if network.version == 4:
+            if rule.get("scope") == "resolver":
+                tail += ", true"
             rows.append("    {" + f"{int(network.network_address)}u, " + tail + "}")
         else:
             address = ", ".join(str(value) for value in network.network_address.packed)

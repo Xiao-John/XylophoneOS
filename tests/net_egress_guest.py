@@ -111,7 +111,7 @@ def validate(system, fixtures):
     receipt = json.loads((fixtures / 'receipt.json').read_text())
     network = json.loads((system / 'net_lwip_inputs.json').read_text())
     profile = network.get('static_profile', {})
-    expected = [{'cidr': '10.0.2.2/32', 'protocol': 'udp', 'ports': [53, 53]},
+    expected = [{'cidr': '10.0.2.2/32', 'protocol': 'udp', 'ports': [53, 53], 'scope': 'resolver'},
                 {'cidr': '192.0.2.0/24', 'protocol': 'udp', 'ports': [41001, 41001]}]
     if network.get('dns_probe') or profile.get('revision') != 2 or profile.get('egress') != expected:
         raise ValueError('guest needs the explicit sealed egress profile')

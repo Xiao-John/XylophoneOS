@@ -393,7 +393,9 @@ int main(int argc, char** argv) {
     packet_peer peer; lwip_stack stack;
     constexpr egress_policy no_dns{{{server_address, 32, net2::protocol::tcp, 443, 443}}, 1};
     const bool policy_denial = !std::strcmp(argv[1], "egress_policy_denies_dns");
-    check(stack.initialize(peer.callbacks(), local_mac.data(), policy_denial ? no_dns : default_egress_policy) == 0,
+    constexpr egress_policy resolver_only{{{server_address, 32, net2::protocol::udp, 53, 53, true}}, 1};
+    const auto& policy = !std::strcmp(argv[1], "valid") ? resolver_only : default_egress_policy;
+    check(stack.initialize(peer.callbacks(), local_mac.data(), policy_denial ? no_dns : policy) == 0,
           "production stack initialize");
     ip_addr_t server; IP_ADDR4(&server, 10, 0, 2, 2); dns_setserver(0, &server);
     if (policy_denial) {

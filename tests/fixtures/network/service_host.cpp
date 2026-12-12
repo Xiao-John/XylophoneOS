@@ -398,36 +398,52 @@ void trusted_egress_policy() {
     expect(echoed.result == 0 && bytes(echoed.data, echoed.data + echoed.length) == data,
            "admitted policy tuple receives the real packet echo");
 }
+message start_resolution(environment& env, const char* name) {
+    const auto slot = env.attach();
+    auto input = env.input(slot, operation::resolve_start);
+    input.length = static_cast<u32>(std::strlen(name));
+    std::memcpy(input.data, name, input.length);
+    return env.dispatch(slot, input);
+}
+// Each scenario runs in a fresh process because lwIP has one active stack.
 void resolver_egress_policy() {
-    const auto resolve = [](environment& env, u32 slot, const char* name) {
-        auto input = env.input(slot, operation::resolve_start);
-        input.length = static_cast<u32>(std::strlen(name));
-        std::memcpy(input.data, name, input.length);
-        return env.dispatch(slot, input);
-    };
     constexpr egress_policy https_only{{{0xc0000201, 32, protocol::tcp, 443, 443}}, 1};
     resolver_probe blocked_probe;
     environment blocked(https_only, blocked_probe.api(), permitted_address);
-    const auto blocked_slot = blocked.attach();
-    const auto rejected = resolve(blocked, blocked_slot, "leak.attacker.example");
+    const auto rejected = start_resolution(blocked, "leak.attacker.example");
     expect(rejected.result == denied && !rejected.object && !blocked_probe.started && blocked.peer.output.empty(),
            "TCP-only installation policy denies DNS before resolver or wire output");
-
+}
+void resolver_secondary_denied() {
     constexpr egress_policy primary_only{{{permitted_address, 32, protocol::udp, 53, 53}}, 1};
     resolver_probe pair_probe;
     environment pair(primary_only, pair_probe.api(), permitted_address, 0x0a000203);
-    const auto pair_slot = pair.attach();
-    expect(resolve(pair, pair_slot, "secondary.example").result == denied && !pair_probe.started,
+    const auto rejected = start_resolution(pair, "secondary.example");
+    expect(rejected.result == denied && !rejected.object && !pair_probe.started && pair.peer.output.empty(),
            "every configured resolver needs installation authority");
-
+}
+void resolver_pair_authorized() {
     constexpr egress_policy authorized{{{0x0a000200, 24, protocol::udp, 53, 53}}, 1};
     resolver_probe allowed_probe;
     environment allowed(authorized, allowed_probe.api(), permitted_address, 0x0a000203);
-    const auto allowed_slot = allowed.attach();
-    const auto admitted = resolve(allowed, allowed_slot, "Registry.Example.");
+    const auto admitted = start_resolution(allowed, "Registry.Example.");
     expect(!admitted.result && admitted.object && allowed_probe.started == 1 &&
            !std::strcmp(allowed_probe.name, "registry.example"),
            "explicit resolver UDP grant preserves normalized DNS resolution");
+}
+void resolver_private_grant() {
+    constexpr egress_policy policy{{{permitted_address, 32, protocol::udp, 53, 53, true},
+                                    {permitted_address, 32, protocol::tcp, 443, 443}}, 2};
+    resolver_probe probe;
+    environment env(policy, probe.api(), permitted_address);
+    const auto admitted = start_resolution(env, "registry.example");
+    expect(!admitted.result && admitted.object && probe.started == 1, "service DNS can use a private grant");
+    const auto slot = env.attach(102);
+    auto input = env.input(slot, operation::open);
+    input.address = permitted_address; input.transport = protocol::udp; input.port = 53;
+    const auto rejected = env.dispatch(slot, input);
+    expect(rejected.result == denied && !rejected.object && !env.core.connection_count() && env.peer.output.empty(),
+           "service DNS grant does not open an application socket");
 }
 void invalid_egress_fails_closed() {
     environment env; const u32 slot = env.attach();
@@ -1135,7 +1151,8 @@ const test_case cases[] = {
     {"admission_and_stop", admission_and_stop}, {"framing_and_replay", framing_and_replay},
     {"address_policy", address_policy}, {"object_isolation", object_isolation},
     {"trusted_egress_policy", trusted_egress_policy}, {"resolver_egress_policy", resolver_egress_policy},
-    {"invalid_egress_fails_closed", invalid_egress_fails_closed},
+    {"resolver_secondary_denied", resolver_secondary_denied}, {"resolver_pair_authorized", resolver_pair_authorized},
+    {"resolver_private_grant", resolver_private_grant}, {"invalid_egress_fails_closed", invalid_egress_fails_closed},
     {"connection_quotas", connection_quotas}, {"resource_observation_lifecycle", resource_observation_lifecycle},
     {"revoke_policy", revoke_policy},
     {"deadlines_and_idle", deadlines_and_idle}, {"tcp_echo_and_eof", tcp_echo_and_eof},

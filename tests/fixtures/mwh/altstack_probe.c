@@ -9,10 +9,14 @@
 #include <ucontext.h>
 
 enum { stack_bytes = 64 * 1024, auto_disarm = 1u << 31 };
-enum scenario { conventional, automatic, normal_stack, edit_stack, ignored_edit, disabled };
+enum scenario { conventional, automatic, normal_stack, active_edit, edit_stack, ignored_edit, disabled };
 static unsigned char primary[stack_bytes], secondary[stack_bytes];
 static volatile sig_atomic_t mode, failures, outer_calls, inner_calls;
 static volatile uintptr_t outer_sp, inner_sp;
+
+static int use_altstack(int scenario) {
+    return scenario != normal_stack && scenario != edit_stack && scenario != ignored_edit;
+}
 
 static int within(const void *address, const void *stack) {
     return (uintptr_t)address - (uintptr_t)stack < stack_bytes;
@@ -37,7 +41,7 @@ static void handler(int number, siginfo_t *info, void *opaque) {
     unsigned char local;
     ucontext_t *context = opaque;
     const int inner = number == SIGUSR2;
-    const int on_stack = mode != normal_stack && mode != disabled;
+    const int on_stack = use_altstack(mode) && mode != disabled;
     const int disarmed = mode == automatic && inner;
     const unsigned saved_flags = mode == disabled || disarmed ? SS_DISABLE :
                                  mode == automatic ? auto_disarm : 0;
@@ -67,7 +71,7 @@ static void handler(int number, siginfo_t *info, void *opaque) {
     }
     if (mode == automatic && (install(secondary, 0) || !check_stack(secondary, 0)))
         failures = 7;
-    if (mode == edit_stack) context->uc_stack.ss_sp = secondary;
+    if (mode == edit_stack || mode == active_edit) context->uc_stack.ss_sp = secondary;
     if (mode == ignored_edit) context->uc_stack.ss_size = 1;
     ++outer_calls;
 }
@@ -76,7 +80,7 @@ static int exercise(enum scenario scenario) {
     mode = scenario;
     struct sigaction action = {0};
     action.sa_sigaction = handler;
-    action.sa_flags = SA_SIGINFO | (scenario == normal_stack ? 0 : SA_ONSTACK);
+    action.sa_flags = SA_SIGINFO | (use_altstack(scenario) ? SA_ONSTACK : 0);
     const sig_atomic_t before = outer_calls;
     return !sigemptyset(&action.sa_mask) && !sigaction(SIGUSR1, &action, NULL) &&
            !sigaction(SIGUSR2, &action, NULL) && !raise(SIGUSR1) && before + 1 == outer_calls && !failures;
@@ -126,11 +130,13 @@ int main(int argc, char **argv) {
         !exercise(automatic) || !check_stack(primary, auto_disarm)) return 30 + failures;
     ranges("AUTODISARM");
     if (install(primary, 0) || !exercise(normal_stack) || !check_stack(primary, 0)) return 40 + failures;
-    if (!exercise(ignored_edit) || !check_stack(primary, 0) ||
-        !exercise(edit_stack) || !check_stack(secondary, 0)) return 50 + failures;
+    if (!exercise(active_edit) || !check_stack(primary, 0)) return 50 + failures;
+    puts("MWH_ALTSTACK_ACTIVE_EDIT_REFUSED_PASS");
+    if (!exercise(ignored_edit) || !check_stack(primary, 0)) return 60 + failures;
+    if (!exercise(edit_stack) || !check_stack(secondary, 0)) return 70 + failures;
     puts("MWH_ALTSTACK_EDIT_PASS");
     if (install(NULL, SS_DISABLE) || !exercise(disabled) || !check_stack(NULL, SS_DISABLE) ||
-        inner_calls != 2 || outer_calls != 6) return 60 + failures;
+        inner_calls != 2 || outer_calls != 7) return 80 + failures;
     puts("MWH_ALTSTACK_PROBE_PASS");
     return 0;
 }

@@ -201,6 +201,10 @@ bool read_signal_frame(target_copy copy, ed::frame_state& state,
         !validate_fp(frame.fp))
         return false;
 
+    // Linux x86-64 (v6.12) restores uc_stack before the saved GPRs. While
+    // returning on a conventional alternate stack the EPERM guard still applies.
+    // As in restore_altstack, configuration errors leave the current stack alone.
+    (void)alternate.configure(frame.context.stack, state.stack);
     state.r8 = saved.r8;
     state.r9 = saved.r9;
     state.r10 = saved.r10;
@@ -221,9 +225,6 @@ bool read_signal_frame(target_copy copy, ed::frame_state& state,
     state.rflags = saved.rflags;
     normalize_fp(frame.fp, state.fxsave);
     restored_mask = frame.context.mask;
-    // Linux restore_altstack uses the restored RSP and ignores configuration
-    // errors. Invalid edits leave the thread's current registration intact.
-    (void)alternate.configure(frame.context.stack, state.stack);
     return true;
 }
 

@@ -52,8 +52,11 @@ F13-C5 的 Linux x86-64 `sigaltstack` 使用 24 字节 stack_t。登记属于当
   以下保留 red zone 和对齐。没有备用栈时沿当前栈递送。若帧越过该栈底部或
   用户映射不可写，按坏帧终止实例。
 - ucontext 的 uc_stack 保存递送前登记。SS_AUTODISARM 在进入处理函数时
-  解除登记，嵌套帧仍检查活动栈的物理区间。rt_sigreturn 在恢复的 RSP 上尝试
-  应用 uc_stack，允许应用编辑。无效的配置编辑保留当前登记。备用栈选择与
+  解除登记，嵌套帧仍检查活动栈的物理区间。按
+  [Linux v6.12 x86-64 返回顺序](https://github.com/torvalds/linux/blob/v6.12/arch/x86/kernel/signal_64.c#L239-L249)，
+  rt_sigreturn 使用 restorer 的实际 RSP 尝试应用 uc_stack，再恢复 GPR。
+  仍在普通备用栈上时禁止改写登记。在普通线程栈上可应用有效编辑。
+  无效的配置编辑保留当前登记。备用栈选择与
   SA_RESTART 的恢复点选择相互独立。
 
 参考 [Linux 登记与恢复实现](https://github.com/torvalds/linux/blob/v6.8/kernel/signal.c#L3956-L4039)

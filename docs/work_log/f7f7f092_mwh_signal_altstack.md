@@ -4,3 +4,61 @@
 锁定 glibc 探针、宿主边界测试、动态客体验收、CI 与契约。复用 sys128 现场和
 目标复制操作。验收包括 SA_ONSTACK 与 SA_RESTART 联用、线程隔离、旧栈查询、
 SS_AUTODISARM、嵌套返回和只读栈失败回收。
+
+## 实现与边界
+
+`linux_signal_frame.cpp` 和 `linux_threads.cpp` 以 24 字节栈描述和 op22 的实际 RSP
+处理登记、动态查询、栈上保护和恢复。uc_stack 保存进入前的配置，嵌套物理范围
+另在 broker 的活动帧上保留。使用 SA_ONSTACK 时首次切换到栈顶，嵌套时保留
+red zone 并向下分配。沿用 Linux 传统 FXSAVE 帧和每线程八层限制。备用栈范围
+限制在受控用户窗口，实际帧写入时核对映射。
+
+`altstack_probe.c` 使用锁定 Ubuntu glibc 的 sigaltstack、sigaction、raise 与真实
+pthread。检查隔离、栈上修改、嵌套、SS_AUTODISARM、普通栈回退、有效与无效的
+uc_stack 编辑。额外 XOS 用例在只读映射上触发写帧失败，要求状态 139、处理函数
+尚未开始，以及下一次普通目标正常启动。扩展 `restart_probe.c` 的 ALTSTACK 分项
+同时设置 SA_RESTART 和 SA_ONSTACK，要求处理函数两度在备用栈上执行。
+
+动态运行器与输入脚本为每个增量探针分别校验源码、头和 CRT、编译参数、运行库、
+构建收据、ELF 与 Linux 对照。宿主测试还检查输入/输出重叠、旧值复制失败、
+窗口溢出、嵌套 red zone 及栈底越界零写入。语义依据及与 Linux 的适用范围见
+[信号帧契约](../contracts/mwh_linux_signal_frames.md)。
+
+## 首次执行与 Linux 差异
+
+执行源 `8d2b4128e419b00cdb093e537a11c03824eafa6a`。本地 QEMU 11.1.2、Python 3.12.15、
+GCC 16.2.0、binutils 2.47.20260726、NASM 3.02。系统与 SDK build
+`ede9597e85a056dd`。
+
+```sh
+python3 tests/mwh_linux_threads_host.py --sanitize
+python3 tests/mwh_context_frames_host.py --sanitize
+python3 scripts/build.py --output-dir build/mwh_altstack_v1_system
+for cpus in 1 4; do
+    python3 tests/mwh_dynamic_guest.py --system build/mwh_altstack_v1_system \
+        --output "build/mwh_altstack_v1_dynamic_$cpus" --cpus "$cpus" --signals --async-signals \
+        --inputs build/mwh_signal_snapshot_inputs --thread-inputs build/mwh_signal_snapshot_thread_inputs
+done
+python3 scripts/license_audit.py --build build/mwh_altstack_v1_system
+```
+
+本地单核和四核动态各 15/15，每次退出后资源回到基线。核对系统清单全部 2768 项
+源码和动态回执中的 20 项源码、两份增量探针 ELF、系统 ISO 和 SDK 清单。宿主
+ASan/UBSan 通过。完整许可审计受基线 `tests/f25_wait_handshake_model.py`
+缺失 SPDX 标识阻断。后续推进独立于代理请求 watchdog 的可中断定时等待。
+
+首轮 [CI 48941606760](https://github.com/Xiao-John/XylophoneOS/actions/runs/48941606760)
+运行合并树 `dcad9623b5395c7bc53d2bd7500a7a1129d72d63`。原生用例及 Linux 重启探针通过，
+备用栈对照在编辑 uc_stack 后以 50 退出。该轮 CI 在 XOS 动态用例前中止。
+原始归档 `16602094125` 的 SHA-256 为
+`74b31c0bb266ea4af56b2bde251939952488c0b145a2fa916faa1e6f51cb8608`。原报告和失败的 Linux 输出见
+[失败回执](../reports/mwh_signal_altstack/ci_8d2b4128_failed.json)、
+[探针输出](../reports/mwh_signal_altstack/ci_8d2b4128_altstack_linux.txt)。
+
+在 QEMU TCG 的 Debian 6.12.117+deb13-amd64 上使用本地已构建的同一探针和锁定
+loader、libc 复现 50。拆开编辑路径后看到在普通备用栈内返回保留原地址，从普通
+线程栈返回应用新地址。对照 [v6.12 x86 返回顺序](https://github.com/torvalds/linux/blob/v6.12/arch/x86/kernel/signal_64.c#L239-L249)
+与 [v6.8](https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/signal_64.c#L240-L252)
+后按实际对照环境修正：使用 restorer 的 RSP 校验 uc_stack，再恢复 GPR。
+宿主和真实探针分别强制检查两个场景，另保留无效大小的拒绝。修正后本地 Linux
+复测通过。该排查使用临时 initramfs，仅作定位，正式 Linux 对照绑定 CI 回执。

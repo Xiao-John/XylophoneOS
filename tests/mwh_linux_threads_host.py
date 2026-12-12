@@ -441,6 +441,21 @@ static void signal_stack_frames() {
     assert(registration.flags == stack_autodisarm && registration.address == area.address &&
            registration.size == area.size && mask == 123 && state.stack == captured.stack);
     std::puts("MWH_THREAD_HOST altstack_nested_red_zone_and_disarmed_overflow PASS");
+    for (bool onstack : {false, true}) {
+        auto test = delivery;
+        test.onstack = onstack;
+        state = captured;
+        registration = {stack_base, 0, 0, 4096};
+        assert(write_signal_frame(copy_target, state, test, registration, disabled_stack, outer));
+        const u64 replacement = stack_base + 4096;
+        // The uc_stack wire starts 16 bytes into the context passed in RDX.
+        std::memcpy(user_stack + (state.rdx - stack_base) + 16, &replacement, sizeof(replacement));
+        state.stack += 8;
+        assert(read_signal_frame(copy_target, state, outer, mask, registration));
+        assert(registration.address == (onstack ? stack_base : replacement));
+        assert(state.stack == captured.stack);
+    }
+    std::puts("MWH_THREAD_HOST altstack_restore_uses_restorer_sp PASS");
 }
 int main() {
     namespaces();

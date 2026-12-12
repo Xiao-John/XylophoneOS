@@ -46,7 +46,8 @@ restart_trials = {
 }
 restart_markers = tuple(f'MWH_RESTART_{name}_PASS'.encode() for name in restart_trials) + (b'MWH_RESTART_PROBE_PASS',)
 altstack_markers = (b'MWH_ALTSTACK_ISOLATION_PASS', b'MWH_ALTSTACK_NESTED_PASS',
-                    b'MWH_ALTSTACK_AUTODISARM_PASS', b'MWH_ALTSTACK_EDIT_PASS', b'MWH_ALTSTACK_PROBE_PASS')
+                    b'MWH_ALTSTACK_AUTODISARM_PASS', b'MWH_ALTSTACK_ACTIVE_EDIT_REFUSED_PASS',
+                    b'MWH_ALTSTACK_EDIT_PASS', b'MWH_ALTSTACK_PROBE_PASS')
 
 
 def target_text(reply):
@@ -154,8 +155,8 @@ def altstack_evidence(reply):
     application = target_text(reply)
     assert all(application.count(marker) == 1 for marker in altstack_markers), application[-2500:]
     evidence = signal_evidence(reply)
-    assert evidence['delivered'] == [10, 12, 10, 12, 10, 10, 10, 10], evidence
-    assert evidence['returned'] == [12, 10, 12, 10, 10, 10, 10, 10], evidence
+    assert evidence['delivered'] == [10, 12, 10, 12, 10, 10, 10, 10, 10], evidence
+    assert evidence['returned'] == [12, 10, 12, 10, 10, 10, 10, 10, 10], evidence
     evidence['stack_syscalls'] = len(re.findall(rb'MWH_SYSCALL 131\r?\n', reply))
     assert evidence['stack_syscalls'] >= 20, evidence
     for name in ('NESTED', 'AUTODISARM'):

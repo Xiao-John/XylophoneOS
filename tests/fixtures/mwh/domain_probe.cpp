@@ -41,6 +41,22 @@ static u64 fd_read(u32 fd) {
 }
 #include "context_frames_broker.hpp"
 static int word_broker(u64 binding,const char* mode) {
+    const bool delay = !strncmp(mode, "word_delay_", 11);
+    const bool delay_timeout = !strcmp(mode, "word_delay_timeout");
+    const bool delay_interrupt = !strcmp(mode, "word_delay_interrupt");
+    const bool delay_exit = !strcmp(mode, "word_delay_broker_exit");
+    constexpr u64 delay_ns = 250000000;
+    if (delay) {
+        ed::information_deadlines information{};
+        check(ed::available_deadlines(information), "deadline ABI");
+        auto query = ed::make_request(ed::operation::query_deadlines);
+        check(ed::invoke(query, reinterpret_cast<u8*>(&information) + 1) ==
+              static_cast<i64>(ed::result::address), "deadline query alignment");
+        query.flags = 1;
+        check(ed::invoke(query, &information) == static_cast<i64>(ed::result::shape), "deadline query flags");
+        ed::information_interrupts previous{};
+        check(ed::available_interrupts(previous), "previous interrupt ABI preserved");
+    }
     const bool timeout=!strcmp(mode,"word_timeout");
     const bool long_wait=!strcmp(mode,"word_long");
     const bool unmap=!strcmp(mode,"word_unmap");
@@ -48,7 +64,7 @@ static int word_broker(u64 binding,const char* mode) {
     const bool broker_exit=!strcmp(mode,"word_broker_exit");
     const bool controller_exit=!strcmp(mode,"word_controller_exit");
     const bool multiple=!strcmp(mode,"word_multi");
-    const bool interrupt_first=!strcmp(mode,"word_interrupt_first");
+    const bool interrupt_first=delay_interrupt || !strcmp(mode,"word_interrupt_first");
     const bool wake_first=!strcmp(mode,"word_wake_first");
     const bool async=interrupt_first || wake_first;
     bool observed_interrupt=false;
@@ -100,7 +116,8 @@ static int word_broker(u64 binding,const char* mode) {
             check(async && !observed_running && event.target_tid==parent.target_tid && !event.number,
                   "word interrupt identity");
             for(const auto argument:event.arguments) check(!argument,"word interrupt has no syscall arguments");
-            check(extended.kind==(first_wait_interrupt?ed::event_kind::word_wait:ed::event_kind::running),
+            const auto previous_wait = delay ? ed::event_kind::deadline_wait : ed::event_kind::word_wait;
+            check(extended.kind==(first_wait_interrupt?previous_wait:ed::event_kind::running),
                   "word capture kind reflects winner");
             ed::frame_state snapshot{};
             auto get=ed::make_request(ed::operation::context_snapshot,binding,event.token);
@@ -177,7 +194,21 @@ static int word_broker(u64 binding,const char* mode) {
             check(park(event.token,0x50030000,0,-110)==static_cast<i64>(ed::result::timeout),"park elapsed deadline");
             check(park(event.token,0x50030001,ed::deadline_infinite,-110)==static_cast<i64>(ed::result::address),"park alignment");
             parked_at=now();
-            check(park(event.token,0x50030000,timeout?parked_at+50000000ull:ed::deadline_infinite,-110)==0,"parent park");
+            if (delay) {
+                auto timer = ed::make_request(ed::operation::context_delay, binding, event.token);
+                timer.address = 0x50030000;
+                check(ed::invoke(timer) == static_cast<i64>(ed::result::shape), "deadline excludes word");
+                timer.address = 0;
+                check(ed::invoke(timer) == static_cast<i64>(ed::result::timeout), "expired delay keeps token");
+                timer.timeout_ns = delay_timeout ? parked_at + delay_ns : ed::deadline_infinite;
+                timer.value = 73;
+                check(ed::invoke(timer) == 0, "deadline accepted");
+                check(ed::invoke(timer) == static_cast<i64>(ed::result::stale), "deadline token consumed");
+                check(wake(child.token, 1) == 0, "word wake excludes deadline wait");
+                if (delay_exit) return 0;
+            } else {
+                check(park(event.token,0x50030000,timeout?parked_at+50000000ull:ed::deadline_infinite,-110)==0,"parent park");
+            }
             check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"park consumes token");
             if(async) {
                 auto interrupt=ed::make_request(ed::operation::context_interrupt,binding);
@@ -223,7 +254,7 @@ static int word_broker(u64 binding,const char* mode) {
             }
             check(wake(event.token,0)==0,"zero wake bound");
             const i64 expected_wake=multiple?(event.target_tid==second_child.target_tid?1:0):
-                timeout || unmap || protect || async?0:1;
+                timeout || unmap || protect || async || delay?0:1;
             check(wake(event.token,1)==expected_wake,"word wake count");
             if(!multiple)for(u32 i=0;i<64;++i) {
                 check_value(wake(event.token,0),0,"wake while peer executes");sdk::syscall(3);
@@ -232,7 +263,8 @@ static int word_broker(u64 binding,const char* mode) {
             check(ed::invoke(complete)==0,"word waker resume");continue;
         }
         if(event.number==203) {
-            const i64 expected=interrupt_first?-4:wake_first?37:timeout?-110:unmap || protect?-14:0;
+            if (delay_timeout) check(now() - parked_at >= delay_ns, "deadline did not complete early");
+            const i64 expected=interrupt_first?-4:wake_first?37:delay_timeout?73:timeout?-110:unmap || protect?-14:0;
             check(static_cast<i64>(event.arguments[0])==expected,"word opaque resume result");
             if(wake_first) observed_interrupt=true; // The normal syscall can beat capture.
             if(multiple) {
@@ -247,6 +279,10 @@ static int word_broker(u64 binding,const char* mode) {
     }
     check(exits==(multiple?3u:2u),"word independent exits");
     if(async) check(observed_interrupt,"word interrupt finished");
+    if (delay) {
+        constexpr char marker[] = "F13_DEADLINE_PASS\n";
+        sdk::write(2, marker, sizeof(marker) - 1);
+    }
     return 0;
 }
 // The parent runs only userspace instructions between its initial clone trap
@@ -524,6 +560,10 @@ static int broker(const char* mode) {
         check(result==static_cast<i64>(ed::result::address),"receive bad output");
         check(ed::invoke(request,&event)==0,"receive preserved");
         check(ed::invoke(request,&event)==static_cast<i64>(ed::result::state),"receive once");
+        if (!strcmp(mode, "normal") && event.number == 60) {
+            auto timer = ed::make_request(ed::operation::context_delay, binding, event.token);
+            check(ed::invoke(timer) == static_cast<i64>(ed::result::state), "delay needs a context binding");
+        }
         if (!strcmp(mode,"broker_exit")) return 0;
         if (!strcmp(mode,"controller_exit")) {
             const u64 trapped=2;check(sdk::write(1,&trapped,8)==8,"trapped ack");
@@ -630,6 +670,10 @@ static i64 bind_target(u64 target,void* context) {
         const ed::operation frame_operations[]={ed::operation::context_snapshot,ed::operation::context_restore};
         for(auto operation:frame_operations)
             check(ed::invoke(ed::make_request(operation,bound,1))==static_cast<i64>(ed::result::denied),"frame foreign controller");
+        if (!strncmp(s.mode, "word_delay_", 11)) {
+            auto timer = ed::make_request(ed::operation::context_delay, bound, 1);
+            check(ed::invoke(timer) == static_cast<i64>(ed::result::denied), "foreign controller delay");
+        }
         if(!strcmp(s.mode,"word_interrupt_first") || !strcmp(s.mode,"word_wake_first")) {
             auto interrupt=ed::make_request(ed::operation::context_interrupt,bound);
             interrupt.value=1;
@@ -653,6 +697,7 @@ static void run_one(const char* path,const char* mode) {
     // Broker exit may invalidate the building target before start completes.
     if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit") || !strcmp(mode,"word_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit") || !strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
+    if (!strcmp(mode, "word_delay_broker_exit")) expect_kill = true;
     const bool expect_fault=!strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     const i64 expected_code=!strcmp(mode,"contexts_group_exit")?23:!strcmp(mode,"contexts_final_status")?-17:0;
     if (!expect_kill || expect_fault) check(target>0,"start target");

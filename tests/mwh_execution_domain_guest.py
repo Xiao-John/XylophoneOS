@@ -128,6 +128,9 @@ def main():
                          '/bin/live_vm live_vm_unmap_fault', '/bin/context_frames context_frames']
             async_word_cases = ('/bin/word_wait word_interrupt_first', '/bin/word_wait word_wake_first')
             cases.extend(async_word_cases)
+            delay_cases = ('/bin/word_wait word_delay_timeout', '/bin/word_wait word_delay_interrupt',
+                           '/bin/word_wait word_delay_broker_exit')
+            cases.extend(delay_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -158,6 +161,13 @@ def main():
                     expected = int(arguments == async_word_cases[0])
                     assert len(word_captures) == expected, (arguments, captures)
                     report.setdefault('word_interrupt_captures', []).append({'case': arguments, 'captures': captures})
+                if arguments in delay_cases:
+                    if arguments != delay_cases[2]:
+                        assert b'F13_DEADLINE_PASS' in reply, reply
+                    captures = [list(map(int, item)) for item in re.findall(
+                        rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]
+                    assert [kind for kind, *_ in captures if kind != 1] == ([3] if arguments == delay_cases[1] else [])
+                    report.setdefault('deadline_captures', []).append({'case': arguments, 'captures': captures})
                 if 'live_vm' in arguments:
                     assert b'F11_LIVE_VM_HEARTBEAT' in reply, 'no actual computing parent heartbeat'
                     if arguments.endswith('_fault'):

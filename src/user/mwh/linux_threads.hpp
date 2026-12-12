@@ -8,7 +8,8 @@ enum class thread_action { unhandled, reply, consumed, fatal };
 struct thread_result { thread_action action; i64 value; };
 thread_result linux_thread_call(u64 binding, const execution_domain::event& event,
                                 target_copy copy);
-void configure_linux_signal_frames(bool available, bool interrupt_available = false);
+void configure_linux_signal_frames(bool available, bool interrupt_available = false,
+                                   bool deadlines_available = false);
 thread_result linux_signal_on_reply(u64 binding, const execution_domain::event& event,
                                     target_copy copy, i64 value);
 thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::event& event,

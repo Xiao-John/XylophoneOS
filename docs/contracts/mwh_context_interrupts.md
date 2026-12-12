@@ -17,6 +17,7 @@ sys128 保持 request96 以及 op0–23。未列出的请求字段和 RDX 为零
 
 新事件的前 128 字节沿用 event 字段顺序，头为 version=2、size=144。
 offset128 为 u32 kind，0 是 syscall，1 是可运行用户现场，2 是被领取的字等待。
+使用 [F13-C6](mwh_context_deadlines.md) op28 后，3 表示被领取的无地址期限等待。
 offset132/136 的 u32/u64 保留字段为零。异步事件的 number 与 arguments 为零，
 现场从 op22 读取。op3 只接收普通 syscall 的 v1 事件。op26 统一消费所有类型，
 按既有 token 顺序选择，输出失败保留待接收状态。op20 观察两种接收方式的待处理

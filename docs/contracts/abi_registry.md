@@ -709,4 +709,12 @@ feature bit4；op22/23使用v1/768字节、16字节对齐的显式x86-64用户�
 sys128 operations **24–26** 认领为 query_interrupts、context_interrupt、
 receive_interrupts。查询使用独立 v5/144 字节回执，新增 feature bit5。
 接收使用独立 v2/144 字节事件，区分 syscall、运行现场和被中断的字等待。
-已有查询、事件及请求保留原格式。见[异步捕获契约](mwh_context_interrupts.md)。op27以上未分配。
+已有查询、事件及请求保留原格式。见[异步捕获契约](mwh_context_interrupts.md)。
+
+## F13-C6 受控上下文的可中断期限等待
+
+sys128 operations **27–28** 认领为 query_deadlines 和 context_delay。
+查询增加独立 v6/160 字节回执和 feature bit6。op28 以现有 request96
+提交绝对单调期限和到期返回值，op26 为这类等待增加 kind=3 的捕获。
+原查询与既有操作长度、编号保持。见[期限等待契约](mwh_context_deadlines.md)。
+op29 以上未分配。

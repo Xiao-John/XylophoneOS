@@ -48,6 +48,9 @@ restart_markers = tuple(f'MWH_RESTART_{name}_PASS'.encode() for name in restart_
 altstack_markers = (b'MWH_ALTSTACK_ISOLATION_PASS', b'MWH_ALTSTACK_NESTED_PASS',
                     b'MWH_ALTSTACK_AUTODISARM_PASS', b'MWH_ALTSTACK_ACTIVE_EDIT_REFUSED_PASS',
                     b'MWH_ALTSTACK_EDIT_PASS', b'MWH_ALTSTACK_PROBE_PASS')
+sleep_trials = ('NANOSLEEP', 'REALTIME', 'ABSOLUTE', 'BAD_OUTPUT')
+sleep_markers = ((b'MWH_SLEEP_TIMERS_PASS',) + tuple(f'MWH_SLEEP_{trial}_PASS'.encode() for trial in sleep_trials)
+                 + (b'MWH_SLEEP_PROBE_PASS',))
 
 
 def target_text(reply):
@@ -55,7 +58,7 @@ def target_text(reply):
     # Reassemble its text for marker matching; keep the raw stream for evidence.
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
-                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART) -?\d+|'
+                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -168,6 +171,34 @@ def altstack_evidence(reply):
     return evidence
 
 
+def sleep_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in sleep_markers), application[-2500:]
+    evidence = signal_evidence(reply)
+    assert evidence['delivered'] == evidence['returned'] == [10] * len(sleep_trials), evidence
+    assert b'MWH_SIGNAL_RESTART ' not in reply and b'MWH_SIGNAL_ASYNC_RUNNING ' not in reply
+    assert b'MWH_SYSCALL 35\n' in reply and b'MWH_SYSCALL 230\n' in reply
+    events = [(label, int(tid)) for label, tid in
+              re.findall(rb'MWH_(SLEEP_PARKED|SIGNAL_ASYNC_SLEEP) (\d+)\r?\n', reply)]
+    main_parks = events.count((b'SLEEP_PARKED', 1))
+    assert 1 <= main_parks <= 3, events
+    expected = [(b'SLEEP_PARKED', 1)] * main_parks
+    trials = {}
+    for name in sleep_trials:
+        matches = re.findall(f'MWH_SLEEP_{name}_PASS '.encode() + rb'(\d+) (\d+) (-?\d+) (-?\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches)
+        tid, error, seconds, nanoseconds = map(int, matches[0])
+        assert tid > 1 and error == (14 if name == 'BAD_OUTPUT' else 4), (name, matches)
+        if name in ('ABSOLUTE', 'BAD_OUTPUT'):
+            assert (seconds, nanoseconds) == (-7, -9), (name, matches)
+        else:
+            assert 0 <= nanoseconds < 10**9 and 0 < seconds * 10**9 + nanoseconds < 60 * 10**9, (name, matches)
+        expected.extend([(b'SLEEP_PARKED', tid), (b'SIGNAL_ASYNC_SLEEP', tid)])
+        trials[name] = {'tid': tid, 'errno': error, 'remainder': [seconds, nanoseconds]}
+    assert events == expected and len({trial['tid'] for trial in trials.values()}) == len(trials), events
+    return {**evidence, 'main_parks': main_parks, 'trials': trials}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -204,6 +235,7 @@ def main():
     probes = {}
     if args.async_signals:
         probes['restart'] = (restart_markers, restart_evidence)
+        probes['sleep'] = (sleep_markers, sleep_evidence)
     if args.signals:
         probes['altstack'] = (altstack_markers, altstack_evidence)
     probe_elfs = {name: out / f'{name}_fixture/{name}_probe.elf' for name in probes}
@@ -248,7 +280,7 @@ def main():
                 report['not_run'] += ['asynchronous_signal_capture', 'parked_signal_interruption', 'realtime_signals']
                 report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
                 if args.async_signals:
-                    report['scope'] = 'dynamic_linux_threads_async_signals_futex_restart_and_altstack'
+                    report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_and_interruptible_sleep'
                     report['not_run'].remove('asynchronous_signal_capture')
                     report['not_run'].remove('parked_signal_interruption')
                     report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
@@ -340,8 +372,11 @@ def main():
                 cases.insert(-1, (f'/bin/{name}_probe', 0, markers[-1] + rb'\r?\n'))
             if args.signals:
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
+            if args.async_signals:
+                cases.insert(-1, ('/bin/sleep_probe long', 0, rb'MWH_SLEEP_LONG_PASS \d+\r?\n'))
             for arguments, code, marker in cases:
-                reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
+                reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
+                                timeout=150 if arguments == '/bin/sleep_probe long' else 90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert f'kind=exited code={code}'.encode() in status_reply, reply[-8000:]
                 if marker:
@@ -369,6 +404,12 @@ def main():
                 if arguments == '/bin/altstack_probe readonly':
                     assert b'MWH_TARGET_CODE 139' in reply and b'MWH_TARGET_OUTCOME 1' in reply, reply[-2500:]
                     assert b'MWH_SIGNAL_DELIVER ' not in reply and b'MWH_SIGNAL_RETURN ' not in reply
+                if arguments == '/bin/sleep_probe long':
+                    elapsed = re.findall(rb'MWH_SLEEP_LONG_PASS (\d+)\r?\n', target_text(reply))
+                    assert len(elapsed) == 1 and int(elapsed[0]) >= 60 * 10**9, elapsed
+                    assert re.findall(rb'MWH_SLEEP_PARKED (\d+)\r?\n', reply) == [b'1']
+                    assert b'MWH_SIGNAL_ASYNC_SLEEP ' not in reply
+                    case['long_sleep_ns'] = int(elapsed[0])
                 report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)

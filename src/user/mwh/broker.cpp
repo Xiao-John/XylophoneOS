@@ -460,7 +460,9 @@ int broker_main() {
     ed::information_interrupts interrupt_info{};
     const bool signal_frames = ed::available_frames(frame_info);
     const bool async_signals = signal_frames && ed::available_interrupts(interrupt_info);
-    configure_linux_signal_frames(signal_frames, async_signals);
+    ed::information_deadlines deadline_info{};
+    configure_linux_signal_frames(signal_frames, async_signals,
+                                  async_signals && ed::available_deadlines(deadline_info));
     for (;;) {
         auto kind = ed::event_kind::syscall;
         i64 got;

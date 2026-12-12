@@ -31,14 +31,6 @@ struct linux_user_context {
     u64 mask;
 };
 
-struct linux_signal_info {
-    i32 signal, error, code;
-    u32 alignment_padding;
-    i32 sender_pid;
-    u32 sender_uid;
-    u8 unused[104];
-};
-
 struct linux_signal_frame {
     u64 restorer;
     linux_user_context context;
@@ -53,9 +45,6 @@ static_assert(sizeof(linux_user_context) == 304);
 static_assert(__builtin_offsetof(linux_user_context, stack) == 16);
 static_assert(__builtin_offsetof(linux_user_context, registers) == 40);
 static_assert(__builtin_offsetof(linux_user_context, mask) == 296);
-static_assert(sizeof(linux_signal_info) == 128);
-static_assert(__builtin_offsetof(linux_signal_info, sender_pid) == 16);
-static_assert(__builtin_offsetof(linux_signal_info, sender_uid) == 20);
 static_assert(__builtin_offsetof(linux_signal_frame, context) == 8);
 static_assert(__builtin_offsetof(linux_signal_frame, info) == 312);
 constexpr u64 frame_fp_offset = __builtin_offsetof(linux_signal_frame, fp);
@@ -164,10 +153,7 @@ bool write_signal_frame(target_copy copy, ed::frame_state& state,
         state.stack, state.instruction, state.rflags, linux_segments, 0, 0, delivery.old_mask, 0,
         base + frame_fp_offset, {}
     };
-    frame.info.signal = static_cast<i32>(delivery.number);
-    frame.info.code = delivery.code;
-    frame.info.sender_pid = 1;
-    frame.info.sender_uid = 1000;
+    frame.info = make_signal_info(delivery.number, delivery.code);
     memcpy(frame.fp, state.fxsave, sizeof(frame.fp));
     if (copy(base, &frame, sizeof(frame), true) != sizeof(frame)) return false;
 

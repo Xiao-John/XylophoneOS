@@ -59,6 +59,8 @@ wake_op_markers = ((b'MWH_WAKE_OP_ARITHMETIC_PASS',) +
                    tuple(f'MWH_WAKE_OP_{trial}_PASS'.encode() for trial in wake_op_trials) +
                    (b'MWH_WAKE_OP_PROBE_PASS',))
 capacity_markers = (b'MWH_CAPACITY_PEAK', b'MWH_CAPACITY_RELEASE', b'MWH_CAPACITY_PROBE_PASS')
+sigwait_markers = (b'MWH_SIGWAIT_PENDING_PASS', b'MWH_SIGWAIT_TARGET_PASS', b'MWH_SIGWAIT_SHARED_PASS',
+                   b'MWH_SIGWAIT_TIMEOUT_PASS', b'MWH_SIGWAIT_OTHER_PASS', b'MWH_SIGWAIT_PROBE_PASS')
 
 
 def target_text(reply):
@@ -72,6 +74,7 @@ def target_text(reply):
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
+                  rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -329,6 +332,43 @@ def capacity_evidence(reply):
             'reparked': retry, 'combined_wake': count, 'new_tid_after_joins': next_tid}
 
 
+def sigwait_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in sigwait_markers), application[-2400:]
+    assert re.search(rb'MWH_SIGWAIT_TARGET_PASS 2 10\r?\n', application)
+    assert re.search(rb'MWH_SIGWAIT_SHARED_PASS 3 4\r?\n', application)
+    elapsed = re.findall(rb'MWH_SIGWAIT_TIMEOUT_PASS 5 11 (\d+)\r?\n', application)
+    assert len(elapsed) == 1 and int(elapsed[0]) >= 80000000
+    assert re.search(rb'MWH_SIGWAIT_OTHER_PASS 6 4\r?\n', application)
+
+    def events(name):
+        return [int(value) for value in re.findall(rb'MWH_' + name + rb' (\d+)\r?\n', reply)]
+
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [12]
+    assert b'MWH_SIGNAL_RESTART ' not in reply
+    assert len(re.findall(rb'MWH_SYSCALL 128\r?\n', reply)) == 16
+    parked = events(b'SIGWAIT_PARKED')
+    captured = events(b'SIGWAIT_INTERRUPT')
+    taken = events(b'SIGWAIT_DEQUEUE')
+    assert sorted(parked) == [2, 3, 4, 5, 5, 6], parked
+    assert sorted(captured) == [2, 3, 4, 6], captured
+    running = events(b'SIGNAL_ASYNC_RUNNING')
+    assert running == [5], running
+    assert taken == [10] * 7, taken
+    # Private and shared pending items, then the consumed item whose info
+    # output failed. Only the first park and later calls may block.
+    before = reply.split(b'MWH_SIGWAIT_PARKED ')[0]
+    results = re.findall(rb'MWH_SYSCALL 128\r?\n(?:MWH_SIGWAIT_DEQUEUE 10\r?\n)?MWH_RESULT (-?\d+)\r?\n', before)
+    assert [int(value) for value in results] == [-22, -14, -14, -22, 10, 10, -11, -14, -11], results
+    assert re.search(rb'MWH_SIGWAIT_PARKED 5\r?\n.*MWH_SIGWAIT_PARKED 5\r?\n.*'
+                     rb'MWH_SIGNAL_ASYNC_RUNNING 5\r?\n.*'
+                     rb'MWH_SYSCALL 128\r?\nMWH_SIGWAIT_DEQUEUE 10\r?\nMWH_RESULT 10\r?\n', reply, re.S)
+    return {**frames, 'parked_tids': parked, 'interrupted_tids': captured,
+            'running_after_timeout': running, 'dequeued': taken,
+            'initial_results': [int(value) for value in results], 'timeout_ns': int(elapsed[0])}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -372,6 +412,7 @@ def main():
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
         probes['wake_op'] = (wake_op_markers, wake_op_evidence)
+        probes['sigwait'] = (sigwait_markers, sigwait_evidence)
     if args.thread_capacity:
         probes['capacity'] = (capacity_markers, capacity_evidence)
     if args.signals:

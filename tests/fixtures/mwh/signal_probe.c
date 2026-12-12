@@ -9,6 +9,7 @@
 #include <time.h>
 #include <ucontext.h>
 #include <unistd.h>
+#include "signal_wait.h"
 
 static volatile sig_atomic_t failures, user_calls, nested_calls, plain_calls;
 static volatile sig_atomic_t mode, sender_pid;
@@ -200,41 +201,11 @@ static void *async_worker(void *argument) {
         ? NULL : (void *)(uintptr_t)3;
 }
 
-static uint64_t monotonic_ns(void) {
-    struct timespec time;
-    if (clock_gettime(CLOCK_MONOTONIC, &time)) return 0;
-    return (uint64_t)time.tv_sec * 1000000000 + time.tv_nsec;
-}
-
-static int wait_for_worker(const struct async_worker_state *state) {
-    const uint64_t start = monotonic_ns();
-    if (!start) return 0;
-    for (;;) {
-        unsigned phase = atomic_load_explicit(&state->ready, memory_order_acquire);
-        if (phase) return phase == 1;
-        const uint64_t now = monotonic_ns();
-        if (!now || now - start >= 3000000000ULL) return 0;
-    }
-}
-
-static int allow_worker_to_park(void) {
-    const uint64_t start = monotonic_ns();
-    if (!start) return 0;
-    for (;;) {
-        /* The guest runner independently requires a successful park on the
-           exact fixture word before it accepts the interruption. */
-        for (unsigned spin = 0; spin < 32768; ++spin) __asm__ volatile("pause");
-        const uint64_t now = monotonic_ns();
-        if (!now) return 0;
-        if (now - start >= 150000000ULL) return 1;
-    }
-}
-
 static int async_phase(const pthread_attr_t *attributes, int wait) {
     struct async_worker_state state = { .wait = wait };
     pthread_t thread;
     if (pthread_create(&thread, attributes, async_worker, &state)) return 1;
-    int signalled = wait_for_worker(&state) && (!wait || allow_worker_to_park()) &&
+    int signalled = wait_for_value(&state.ready, 1) && (!wait || allow_worker_to_park()) &&
                     pthread_kill(thread, SIGUSR1) == 0;
     void *result = NULL;
     if (pthread_join(thread, &result) || !signalled || result ||

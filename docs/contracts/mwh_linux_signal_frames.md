@@ -19,11 +19,24 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
   SA_NODEFER 和 SA_RESETHAND。每线程可同时保留八层帧，更深的处理函数
   递送待退栈后再试。此档要求处理函数经 rt_sigreturn 成对退栈，siglongjmp
   等非局部退出会保留原栈槽直到线程结束。
-- 已可递送的信号可在进入字等待前阻止入睡。参数、值和期限有效时返回 EINTR
-  并进入处理函数。支持 [F13-C3](mwh_context_interrupts.md) 时，broker 可请求
-  已知且未屏蔽的目标线程在调度点递送，或者领取已登记字等待并以 EINTR 恢复。
-  普通唤醒先胜出时保留其返回值。SA_RESTART 可通过 sigaction 保存、查询，
-  此档没有 broker 自动重启。备用信号栈、同步异常翻译和线程取消独立推进。
+- 已可递送的信号可在进入字等待前阻止入睡。参数、值和期限按普通等待检查。
+  支持 [F13-C3](mwh_context_interrupts.md) 时，broker 可请求已知且未屏蔽的
+  目标线程在调度点递送，或者领取已登记字等待。普通唤醒先胜出时保留其返回值。
+
+## SA_RESTART 与 futex
+
+F13-C4 在实际选中的信号动作带有 SA_RESTART 且等待未指定超时时，对
+FUTEX_WAIT 和 FUTEX_WAIT_BITSET 的已支持形式重启。入队前和入队后的中断共用
+同一判据。构造处理函数帧前将 x86-64 保存的 RIP 回退至两字节 SYSCALL，
+保留原调用号和参数。处理函数能在 ucontext 中修改这一现场。rt_sigreturn
+按最终现场恢复，重新执行的调用以新 token 再次检查地址、期望值和队列。
+处理期间若字值改变，原调用可得到 EAGAIN。
+
+未设 SA_RESTART 或显式指定了相对、绝对超时时，处理函数看到系统调用后的
+RIP 与 -EINTR。已完成的操作及纯计算现场保留原值。若等待被领取后对应动作已改为
+忽略，broker 使用原期望值、地址和原单调期限再次比较入队，真实返回竞争或过期结果。
+参考 [Linux futex 等待实现](https://github.com/torvalds/linux/blob/v6.8/kernel/futex/waitwake.c#L653-L681)
+和 [x86 信号现场](https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/signal.c#L218-L235)。
 
 ## 帧及返回
 

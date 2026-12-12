@@ -34,6 +34,16 @@ pthread_markers = (b'MWH_PTHREAD_MUTEX_TLS_JOIN_PASS', b'MWH_PTHREAD_CONDITION_J
 signal_marker = b'MWH_SIGNAL_PROBE_PASS'
 async_signal_markers = (b'MWH_ASYNC_SIGNAL_RUNNING_PASS', b'MWH_ASYNC_SIGNAL_WAIT_PASS',
                         b'MWH_ASYNC_SIGNAL_PROBE_PASS')
+restart_trials = {
+    # result, actual parks, signal deliveries, rewound frames, futex calls including wake
+    'PLAIN': (-4, 1, 1, 0, 1),
+    'REPEAT': (0, 3, 2, 2, 4),
+    'CHANGED': (-11, 1, 1, 1, 2),
+    'RELATIVE': (-4, 1, 1, 0, 1),
+    'ABSOLUTE': (-4, 1, 1, 0, 1),
+    'EDIT': (37, 1, 1, 1, 1),
+}
+restart_markers = tuple(f'MWH_RESTART_{name}_PASS'.encode() for name in restart_trials) + (b'MWH_RESTART_PROBE_PASS',)
 
 
 def target_text(reply):
@@ -41,7 +51,7 @@ def target_text(reply):
     # Reassemble its text for marker matching; keep the raw stream for evidence.
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
-                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT) -?\d+|'
+                  rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
 
@@ -101,6 +111,40 @@ def async_signal_evidence(reply):
     assert evidence['delivered'] == [10, 10] and evidence['returned'] == [10, 10], evidence
     return {**evidence, 'running_tid': running_tid, 'waiting_tid': waiting_tid,
             'parked_word_address': wait_word, 'park_preceded_wait_interrupt': True}
+
+
+def restart_evidence(reply):
+    application = target_text(reply)
+    observed = {}
+    delivered_tids = []
+    restarted_tids = []
+    for name, (result, parks, deliveries, restarts, calls) in restart_trials.items():
+        matches = re.findall(f'MWH_RESTART_{name}_PASS '.encode() + rb'(\d+) (\d+) (-?\d+)\r?\n', application)
+        assert len(matches) == 1, (name, matches, application[-2500:])
+        tid, address, returned = map(int, matches[0])
+        assert tid > 1 and returned == result, (name, tid, returned)
+        park_positions = [item.start() for item in re.finditer(rb'MWH_FUTEX_PARKED (\d+)\r?\n', reply)
+                          if int(item[1]) == address]
+        capture_positions = [item.start() for item in re.finditer(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply)
+                             if int(item[1]) == tid]
+        assert len(park_positions) == parks and len(capture_positions) == deliveries, (name, parks, capture_positions)
+        for index, position in enumerate(capture_positions):
+            assert park_positions[index] < position, (name, park_positions, capture_positions)
+            if index + 1 < parks:
+                assert position < park_positions[index + 1], (name, park_positions, capture_positions)
+        actual_calls = len(re.findall(f'MWH_FUTEX_ADDRESS {address}'.encode() + rb'\r?\n', reply))
+        assert actual_calls == calls, (name, actual_calls, calls)
+        delivered_tids.extend([tid] * deliveries)
+        restarted_tids.extend([tid] * restarts)
+        observed[name] = {'tid': tid, 'address': address, 'result': returned, 'parks': len(park_positions),
+                          'captures': len(capture_positions), 'futex_calls': actual_calls}
+    assert len({item['tid'] for item in observed.values()}) == len(restart_trials)
+    assert len({item['address'] for item in observed.values()}) == len(restart_trials)
+    assert [int(value) for value in re.findall(rb'MWH_SIGNAL_ASYNC_WAIT (\d+)\r?\n', reply)] == delivered_tids
+    assert [int(value) for value in re.findall(rb'MWH_SIGNAL_RESTART (\d+)\r?\n', reply)] == restarted_tids
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10] * len(delivered_tids), frames
+    return {**frames, 'trials': observed, 'restarted_tids': restarted_tids}
 
 
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
@@ -178,10 +222,13 @@ def main():
                                       'alternate_signal_stack', 'realtime_signals']
                 report['signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
                 if args.async_signals:
-                    report['scope'] = 'dynamic_linux_threads_and_async_signals_with_park_interruption'
+                    report['scope'] = 'dynamic_linux_threads_and_async_signals_with_futex_restart'
                     report['not_run'].remove('asynchronous_signal_capture')
                     report['not_run'].remove('parked_signal_interruption')
                     report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
+                    restart_elf = out / 'restart_fixture/restart_probe.elf'
+                    report['restart_build'] = build_probe(thread_inputs, inputs, restart_elf.parent, fixture='restart_probe')
+                    report['restart_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             report['linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             if args.linux_control:
                 loader = out / 'locked_ld_linux'
@@ -199,14 +246,21 @@ def main():
                     report['async_signal_linux_control'] = {}
                     run_linux_control(loader, library, signal_elf, out / 'async_signal_control.txt',
                                       async_signal_markers, report['async_signal_linux_control'], ('async',))
+                    report['restart_linux_control'] = {}
+                    run_linux_control(loader, library, restart_elf, out / 'restart_control.txt',
+                                      restart_markers, report['restart_linux_control'])
             thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
                               root / 'tests/fixtures/mwh/thread_inputs.json',
                               root / 'tests/fixtures/mwh/pthread_probe.c',
                               root / 'tests/fixtures/mwh/clone_threads.S']
             report['thread_sources'] = {str(path.relative_to(root)): sha(path) for path in thread_sources}
             if args.signals:
-                signal_source = root / 'tests/fixtures/mwh/signal_probe.c'
-                report['thread_sources'][str(signal_source.relative_to(root))] = sha(signal_source)
+                for name in ('signal_probe.c', 'signal_wait.h'):
+                    source = 'tests/fixtures/mwh/' + name
+                    report['thread_sources'][source] = sha(root / source)
+            if args.async_signals:
+                source = 'tests/fixtures/mwh/restart_probe.c'
+                report['thread_sources'][source] = sha(root / source)
             subprocess.run(['x86_64-elf-as', '--64', str(thread_sources[-1]),
                             '-o', str(out / 'clone_threads.o')], check=True)
             subprocess.run(['x86_64-elf-ld', '-pie', '--dynamic-linker', '/lib64/ld-linux-x86-64.so.2',
@@ -228,6 +282,8 @@ def main():
                 transfer(disk, 'import', '/mwh/rootfs/bin/pthread_probe', out / 'thread_fixture/pthread_probe.elf')
             if args.signals:
                 transfer(disk, 'import', '/mwh/rootfs/bin/signal_probe', signal_elf)
+            if args.async_signals:
+                transfer(disk, 'import', '/mwh/rootfs/bin/restart_probe', restart_elf)
             malformed = out / 'malformed.elf'
             data = bytearray((inputs / 'rootfs/bin/true').read_bytes())
             data[0] = 0
@@ -253,6 +309,7 @@ def main():
                 cases.insert(5, ('/bin/signal_probe', 0, signal_marker + rb'\r?\n'))
             if args.async_signals:
                 cases.insert(6, ('/bin/signal_probe async', 0, async_signal_markers[-1] + rb'\r?\n'))
+                cases.insert(7, ('/bin/restart_probe', 0, restart_markers[-1] + rb'\r?\n'))
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ', timeout=90)
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
@@ -276,6 +333,8 @@ def main():
                     case['signal_evidence'] = signal_evidence(reply)
                 if arguments == '/bin/signal_probe async':
                     case['async_signal_evidence'] = async_signal_evidence(reply)
+                if arguments == '/bin/restart_probe':
+                    case['restart_evidence'] = restart_evidence(reply)
                 report['cases'].append(case)
                 print('PASS', arguments, flush=True)
             verify_system_identity(system, identity)
@@ -291,10 +350,13 @@ def main():
                 assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
             if args.signals:
                 assert sha(signal_elf) == report['signal_build']['elf_sha256']
+                if args.async_signals:
+                    assert sha(restart_elf) == report['restart_build']['elf_sha256']
                 if args.linux_control:
                     assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
                     if args.async_signals:
                         assert report['async_signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
+                        assert report['restart_linux_control']['elf_sha256'] == report['restart_build']['elf_sha256']
             report['status'] = 'passed_subset'
     except Exception as error:
         report['error'] = str(error)

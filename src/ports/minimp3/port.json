@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "id": "minimp3",
+  "name": "minimp3",
+  "upstream_version": "20261211",
+  "license": [
+    "CC0-1.0"
+  ],
+  "homepage": "https://github.com/lieff/minimp3",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_output.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.minimp3",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "d66b8beb0380ee665905e502037003fcb9fa9fa4b5b8645392a261943f80f7b6"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "packed_guest_not_run",
+  "note": "上游 minimp3 文件解码命令，检测 MP3 或将音频解码为 16 位 WAV 和裸 PCM。版本取上游快照日期。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/build_receipts.json"
+  ]
+}

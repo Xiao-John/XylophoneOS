@@ -1,0 +1,13 @@
+{
+  "kind": "tarball",
+  "version": "1.0.9",
+  "archive": "jp2a_1.0.9.orig.tar.gz",
+  "url": "https://codeload.github.com/Talinx/jp2a/tar.gz/refs/tags/v1.0.9",
+  "release_page": "https://github.com/Talinx/jp2a/tree/v1.0.9",
+  "sha256": "180790d4dae5dc5ac4b028531dc3905a1b1aa39a6a83ce145420026223d37b88",
+  "sha256_scope": "upstream_tag_archive",
+  "license_sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c",
+  "jpeg_archive": "jpegsrc.v10.tar.gz",
+  "jpeg_sha256": "8b9eaa13242690ebd03e1728ab1edf97a81a78ed6e83624d493655f31ac95ab5",
+  "jpeg_lock_sha256": "5f5ab007ce47eb2803348e8bda81ae98d92c0d39ab45b524697ab4532faeb373"
+}

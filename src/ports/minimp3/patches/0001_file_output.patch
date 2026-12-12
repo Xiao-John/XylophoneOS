@@ -1,0 +1,125 @@
+From afe8fee46ed15868dcc464ce548782a85aef32b7 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:56:31 +0900
+Subject: [PATCH] minimp3: validate decoded audio before creating the CLI
+ output
+
+Keep the upstream input, reference and output positions. Make a dash
+explicitly skip the PCM comparison, report missing references and only
+create a new file after a successful decode. Write the final WAV header
+directly from the sample count, checking writes and close.
+---
+ minimp3_test.c | 68 +++++++++++++++++++++++++++++++++-----------------
+ 1 file changed, 45 insertions(+), 23 deletions(-)
+
+diff --git a/minimp3_test.c b/minimp3_test.c
+index 2bd4481..a688720 100644
+--- a/minimp3_test.c
++++ b/minimp3_test.c
+@@ -180,3 +180,3 @@ static int progress_cb(void *user_data, size_t file_size, uint64_t offset, mp3de
+
+-static void decode_file(const char *input_file_name, const unsigned char *buf_ref, int ref_size, FILE *file_out)
++static void decode_file(const char *input_file_name, const unsigned char *buf_ref, int ref_size, const char *output_file_name)
+ {
+@@ -389,3 +389,3 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+     }
+-    if (res && MP3D_E_DECODE != res)
++    if (res)
+     {
+@@ -394,2 +394,12 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+     }
++    if (!info.samples || !info.hz || !info.channels)
++    {
++        puts("error: no audio samples");
++        exit(1);
++    }
++    if (info.samples > (INT32_MAX - 36) / sizeof(int16_t))
++    {
++        puts("error: audio too large");
++        exit(1);
++    }
+ #ifdef MINIMP3_FLOAT_OUTPUT
+@@ -401,6 +411,2 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+     buffer = info.buffer;
+-#endif
+-#ifndef MINIMP3_NO_WAV
+-    if (wave_out && file_out)
+-        fwrite(wav_header(0, 0, 0, 0), 1, 44, file_out);
+ #endif
+@@ -428,7 +434,2 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+     }
+-    if (file_out)
+-        fwrite(buffer, info.samples, sizeof(int16_t), file_out);
+-    if (buffer)
+-        free(buffer);
+-
+ #ifndef LIBFUZZER
+@@ -439,3 +440,6 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+         psnr = 10.0*log10(((double)0x7fff*0x7fff)/MSE);
+-    printf("rate=%d samples=%d max_diff=%d PSNR=%f\n", info.hz, total_samples, maxdiff, psnr);
++    if (buf_ref)
++        printf("rate=%d samples=%d max_diff=%d PSNR=%f\n", info.hz, total_samples, maxdiff, psnr);
++    else
++        printf("rate=%d samples=%d\n", info.hz, total_samples);
+     if (psnr < 96)
+@@ -446,10 +450,25 @@ static void decode_file(const char *input_file_name, const unsigned char *buf_re
+ #endif
+-#ifndef MINIMP3_NO_WAV
+-    if (wave_out && file_out)
++    if (output_file_name)
+     {
+-        data_bytes = ftell(file_out) - 44;
+-        rewind(file_out);
+-        fwrite(wav_header(info.hz, info.channels, 16, data_bytes), 1, 44, file_out);
+-    }
++        FILE *file_out = fopen(output_file_name, "wbx");
++        int ok = 1;
++        if (!file_out)
++        {
++            perror(output_file_name);
++            exit(1);
++        }
++#ifndef MINIMP3_NO_WAV
++        data_bytes = (int)(info.samples * sizeof(int16_t));
++        if (wave_out)
++            ok = fwrite(wav_header(info.hz, info.channels, 16, data_bytes), 1, 44, file_out) == 44;
+ #endif
++        if (ok)
++            ok = fwrite(buffer, sizeof(int16_t), info.samples, file_out) == info.samples;
++        if (fclose(file_out) || !ok)
++        {
++            puts("error: audio write failed");
++            exit(1);
++        }
++    }
++    free(buffer);
+ }
+@@ -968,3 +987,2 @@ int main(int argc, char *argv[])
+     char *input_file_name;
+-    FILE *file_out = NULL;
+     FILE *file_ref;
+@@ -998,3 +1016,2 @@ int main(int argc, char *argv[])
+     {
+-        file_out = fopen(output_file_name, "wb");
+ #ifndef MINIMP3_NO_WAV
+@@ -1005,3 +1022,10 @@ int main(int argc, char *argv[])
+     }
++    if (ref_file_name && !strcmp(ref_file_name, "-"))
++        ref_file_name = NULL;
+     file_ref = ref_file_name ? fopen(ref_file_name, "rb") : NULL;
++    if (ref_file_name && !file_ref)
++    {
++        perror(ref_file_name);
++        return 1;
++    }
+     buf_ref = preload(file_ref, &ref_size);
+@@ -1021,3 +1045,3 @@ int main(int argc, char *argv[])
+         return self_test(input_file_name);
+-    decode_file(input_file_name, buf_ref, ref_size, file_out);
++    decode_file(input_file_name, buf_ref, ref_size, output_file_name);
+ #ifdef __AFL_HAVE_MANUAL_CONTROL
+@@ -1027,4 +1051,2 @@ int main(int argc, char *argv[])
+         free(buf_ref);
+-    if (file_out)
+-        fclose(file_out);
+     return 0;

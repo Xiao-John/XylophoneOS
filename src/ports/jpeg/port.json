@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "jpeg",
+  "name": "Independent JPEG Group software",
+  "upstream_version": "10",
+  "license": [
+    "IJG",
+    "HPND-Pbmplus"
+  ],
+  "homepage": "https://www.ijg.org/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.jpeg",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "IJG 10 原版 cjpeg、djpeg 和 jpegtran，使用 jmemnobs 进行内存内处理，支持 PPM 与 JPEG 互转及 JPEG 系数变换。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

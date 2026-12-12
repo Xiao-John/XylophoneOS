@@ -1,0 +1,12 @@
+{
+  "version": "3.54.1",
+  "archive": "sqlite-autoconf-3540100.tar.gz",
+  "sha256": "926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e",
+  "sha3_256": "b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4",
+  "license_sha256": "3a487aaf2da3a06e58adba55c6e507a927cda568bc20d822bf62c36bdeb33d14",
+  "kind": "tarball",
+  "url": "https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz",
+  "mirror": "https://mirrors.nju.edu.cn/buildroot/sqlite/sqlite-autoconf-3540100.tar.gz",
+  "sha256_scope": "pinned_archive_and_sha3",
+  "vfs_sha256": "87e7788346192b17914ff98a3240444dfed5d0a5512e968b284f5d826765b844"
+}

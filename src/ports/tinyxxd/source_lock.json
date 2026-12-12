@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "1.3.17",
+  "archive": "tinyxxd-1.3.17.tar.gz",
+  "url": "https://codeload.github.com/xyproto/tinyxxd/tar.gz/refs/tags/v1.3.17",
+  "upstream_tag": "v1.3.17",
+  "commit": "90fb3cd7616ec1908925a824d03030d10b5157cd",
+  "sha256": "d91cc4240c90cce4ada2b3f3d410cd916b6489495451a70a572908458180f955",
+  "sha256_scope": "upstream_tag_archive"
+}

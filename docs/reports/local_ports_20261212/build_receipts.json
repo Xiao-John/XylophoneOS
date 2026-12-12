@@ -1,0 +1,863 @@
+{
+  "befunge": {
+    "binaries": [
+      {
+        "path": "usr/bin/bef",
+        "sha256": "88122e4cebd83e8e96111190507956d03c5f2b49f0f3c56567f074958d746222",
+        "size": 731976
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "befunge-2.25.tar.gz",
+      "sha256": "358e74ea6c0c38cc3e780091834ac450379d5d6ead1a60792e22810c64f173dd",
+      "url": "https://codeload.github.com/catseye/Befunge-93/tar.gz/refs/tags/rel_2_25"
+    },
+    "license": [
+      "BSD-3-Clause",
+      "Apache-2.0"
+    ],
+    "lock_sha256": "1748d11e26f19e928131c7f8a3ba782fadcc61aa1f0aa3bcf9278ec48965123c",
+    "outputs": {
+      "sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8",
+      "size": 870400,
+      "xpk": "thirdparty.befunge-2.25.xpk"
+    },
+    "package_id": "thirdparty.befunge",
+    "patches": {
+      "patches/0001_cli_checks.patch": "7606f2ab55ad4d17c9a80f66df449a7fccab47bef74f5ca5af758083d2644bc5"
+    },
+    "recipe_sha256": "39fbb5045e1ee0f76acb23be226bfe461dd39060fbb2a9777324b4fc4305ba25",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.25"
+  },
+  "brotli": {
+    "binaries": [
+      {
+        "path": "usr/bin/brotli",
+        "sha256": "cc5782455031d4f962b2067b5c95c5e8ff8adfc24613585691aa2384d852daff",
+        "size": 1473640
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "brotli-1.2.1.tar.gz",
+      "sha256": "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f",
+      "url": "https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.2.1"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "6b5d8fd12180ccc0c9a616e6d433f326f925741bc8ec29f7c280a569170cd0d4",
+    "outputs": {
+      "sha256": "45f55ea802d8fd1f7b36dbc9d881bab7248ad7fa91f4d3113eb6649bcb168b08",
+      "size": 1597440,
+      "xpk": "thirdparty.brotli-1.2.1.xpk"
+    },
+    "package_id": "thirdparty.brotli",
+    "patches": {
+      "patches/0001_xos_cli.patch": "2797d93195e863b414f6989bbee45b34cd7cd51fec86ee802e313b640fe13413"
+    },
+    "recipe_sha256": "812625daaabc687718905684a73954334d2f3cbc1f8c4005e469d85c28ffd424",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.2.1"
+  },
+  "bzip2": {
+    "binaries": [
+      {
+        "path": "usr/bin/bzip2",
+        "sha256": "3afeda56dd61945345137ac3af80d7756b6e89e2463812cd4b00a8e4f2361484",
+        "size": 730792
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bzip2-1.0.8.tar.gz",
+      "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz"
+    },
+    "license": [
+      "bzip2-1.0.6"
+    ],
+    "lock_sha256": "7e11fcfaafdbeaf2d5326028b7f3f70d717e23be2cf4bd26f63a5ef9f332f42d",
+    "outputs": {
+      "sha256": "2f730292b5fc6167c7c9146745d848c819f74539b4c8fcf6ec6c176b5cd6d52f",
+      "size": 870400,
+      "xpk": "thirdparty.bzip2-1.0.8.xpk"
+    },
+    "package_id": "thirdparty.bzip2",
+    "patches": {
+      "patches/0001_xos_cli.patch": "c5a1c400fccae9341756e63b8f2c4df0cc3cb39c695b778e96502eb7cfc01c9a"
+    },
+    "recipe_sha256": "5dffe92317826881fb379a84f2c1d46d715ec050147f712258d9c27559226153",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.0.8"
+  },
+  "duktape": {
+    "binaries": [
+      {
+        "path": "usr/bin/duk",
+        "sha256": "7857bd4a63360530cb03641815f75f95640249ea98ed2f5108386be900d6860a",
+        "size": 1088104
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "duktape-2.7.0.tar.xz",
+      "sha256": "90f8d2fa8b5567c6899830ddef2c03f3c27960b11aca222fa17aa7ac613c2890",
+      "url": "https://duktape.org/duktape-2.7.0.tar.xz"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "c4bacea8ddd2ddd84533f8fe1b7fcc3d76216c10434dfa63c7c5cb4a9450069c",
+    "outputs": {
+      "sha256": "ff0639997e692f0649296c3e222e2e118c4a6d2351daf170dd01f505f76ff80c",
+      "size": 1218560,
+      "xpk": "thirdparty.duktape-2.7.0.xpk"
+    },
+    "package_id": "thirdparty.duktape",
+    "patches": {},
+    "recipe_sha256": "a54699088f2bddd0a3088f028245d7164c11228e2eb5d3ea08eb17e11c763314",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.7.0"
+  },
+  "figlet": {
+    "binaries": [
+      {
+        "path": "usr/bin/figlet",
+        "sha256": "8150b1bdce53943978b88db0bb5c778f18b4d7f3eee6e6a4b77b0adf4575fc13",
+        "size": 801448
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "figlet-2.2.5.tar.gz",
+      "sha256": "4d366c4a618ecdd6fdb81cde90edc54dbff9764efb635b3be47a929473f13930",
+      "url": "https://github.com/cmatsuoka/figlet/archive/refs/tags/2.2.5.tar.gz"
+    },
+    "license": [
+      "BSD-3-Clause",
+      "HPND"
+    ],
+    "lock_sha256": "06644425961316ff5d2d4c491d49c1f9cb16d936cd2e8e20356023753d7a2a04",
+    "outputs": {
+      "sha256": "9969046de9b7cdf7667e2caae2a89f18ca03152312f78a8281d570b2d9115ce2",
+      "size": 993280,
+      "xpk": "thirdparty.figlet-2.2.5.xpk"
+    },
+    "package_id": "thirdparty.figlet",
+    "patches": {},
+    "recipe_sha256": "fcf3ccd235f09c8e78298a5c324b6023c7facc23248d2584c3dabb7f3cacfe40",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.2.5"
+  },
+  "jp2a": {
+    "binaries": [
+      {
+        "path": "usr/bin/jp2a",
+        "sha256": "cc68462db0569e81966efa0356eae8d96a9ef6dc4564e1556df6c528e7f75c61",
+        "size": 867304
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "jp2a_1.0.9.orig.tar.gz",
+      "sha256": "180790d4dae5dc5ac4b028531dc3905a1b1aa39a6a83ce145420026223d37b88",
+      "url": "https://codeload.github.com/Talinx/jp2a/tar.gz/refs/tags/v1.0.9"
+    },
+    "jpeg_input": {
+      "archive": "jpegsrc.v10.tar.gz",
+      "sha256": "8b9eaa13242690ebd03e1728ab1edf97a81a78ed6e83624d493655f31ac95ab5",
+      "url": "https://mirror.nju.edu.cn/buildroot/libjpeg/jpegsrc.v10.tar.gz",
+      "version": "10"
+    },
+    "license": [
+      "GPL-2.0-only",
+      "IJG"
+    ],
+    "lock_sha256": "0af0947300b712909f3e6af12b31a293cfae3f31170b9d127359a54d02df6051",
+    "outputs": {
+      "sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1",
+      "size": 1044480,
+      "xpk": "thirdparty.jp2a-1.0.9.xpk"
+    },
+    "package_id": "thirdparty.jp2a",
+    "patches": {
+      "patches/0001_ascii_output.patch": "95d7b980ee42f66f7e11d61d2710c203aa15be1896171f5f5eef223406054bf0"
+    },
+    "recipe_sha256": "2ba9ca3acd5854d6090c030fb692811a384f8ce15c5b77f6a5d45060459841b7",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.0.9"
+  },
+  "jpeg": {
+    "binaries": [
+      {
+        "path": "usr/bin/cjpeg",
+        "sha256": "106774d32a224eca7a238fe0a4421a3aeac3b5bc030687b9681a69147b48b799",
+        "size": 854632
+      },
+      {
+        "path": "usr/bin/djpeg",
+        "sha256": "4a1ba538a8271cd6ab8e29a09cfb323dda1994aa7daa55ad6509ad9004416a88",
+        "size": 871016
+      },
+      {
+        "path": "usr/bin/jpegtran",
+        "sha256": "7640db027bfec3658769593b7c9b614ed35e79d5f8e6a58efbd46b345d91b76b",
+        "size": 858728
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "jpegsrc.v10.tar.gz",
+      "sha256": "8b9eaa13242690ebd03e1728ab1edf97a81a78ed6e83624d493655f31ac95ab5",
+      "url": "https://mirror.nju.edu.cn/buildroot/libjpeg/jpegsrc.v10.tar.gz"
+    },
+    "license": [
+      "IJG",
+      "HPND-Pbmplus"
+    ],
+    "lock_sha256": "5f5ab007ce47eb2803348e8bda81ae98d92c0d39ab45b524697ab4532faeb373",
+    "outputs": {
+      "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940",
+      "size": 2775040,
+      "xpk": "thirdparty.jpeg-10.xpk"
+    },
+    "package_id": "thirdparty.jpeg",
+    "patches": {},
+    "recipe_sha256": "b81a4044f3b625c4eb4f5843311de02a690eeb17da239a7ffad0dfb720773d23",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "10"
+  },
+  "kudoku": {
+    "binaries": [
+      {
+        "path": "usr/bin/kudoku",
+        "sha256": "ff8b244e25acd1f774d17119dcb58d47d68fee9a8770c6c0a6732b01da4c02c5",
+        "size": 608904
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "plb-ca35a7df.tar.gz",
+      "sha256": "05b5b409753d1bdcb2a55c4855c333f0b2e8dd206d0ac3c2fc24879b6371a10b",
+      "url": "https://codeload.github.com/attractivechaos/plb/tar.gz/ca35a7dfb2a235fa00fce58f7d1d426d69c6123a"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "956048ad1177a792e9b6e1a9b327901809503149e5d2012ce30caa53f64fcd2e",
+    "outputs": {
+      "sha256": "8c8e3f8fe15f36d8d3b979cd3d00bf893b9f35b8c2bdd77d212ce636f6afdf6f",
+      "size": 737280,
+      "xpk": "thirdparty.kudoku-20180628.xpk"
+    },
+    "package_id": "thirdparty.kudoku",
+    "patches": {
+      "patches/0001_puzzle_argument.patch": "b21af38ac14e844e20b7245fe439f91cbc34ecba5b3c2f262070b3a967ad47e1"
+    },
+    "recipe_sha256": "10abb9066ceefca33e92ec14a5c73afdedd20b5ba01624f6f607afd96397d963",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "20180628"
+  },
+  "md4c": {
+    "binaries": [
+      {
+        "path": "usr/bin/md2html",
+        "sha256": "14a05ccb6aaabfb163e029085a570300c4cafa4028792bdef238af2e8207a142",
+        "size": 752264
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "md4c-0.6.0.tar.gz",
+      "sha256": "4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70",
+      "url": "https://codeload.github.com/mity/md4c/tar.gz/refs/tags/v0.6.0"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "bd69abc05cc0448492da5bb26a2c22e6aee7fa27808b61c0a08af9ca88f7e7dc",
+    "outputs": {
+      "sha256": "618ff8363bd8831d21a379406296d54398103b300a29f550602afb20c986bbb9",
+      "size": 880640,
+      "xpk": "thirdparty.md4c-0.6.0.xpk"
+    },
+    "package_id": "thirdparty.md4c",
+    "patches": {},
+    "recipe_sha256": "a832ccc26a3a6873566979bccfaee230803e40cdb9528eb8120a67dbc0944a5b",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.6.0"
+  },
+  "minimp3": {
+    "binaries": [
+      {
+        "path": "usr/bin/minimp3",
+        "sha256": "c89552f15c415230f5b07c90317d11375b7173e23b05f16ca690e33897bfcf98",
+        "size": 703336
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "minimp3-601b520ca4cb.tar",
+      "commit": "601b520ca4cb72937a11bfb8e257d27d0205d895",
+      "sha256": "3271fdd03f76c8f31375ace421028a21044db06a180d673d3c666ecd134b4afe",
+      "url": "https://github.com/lieff/minimp3/tree/601b520ca4cb72937a11bfb8e257d27d0205d895"
+    },
+    "license": [
+      "CC0-1.0"
+    ],
+    "lock_sha256": "c7cac81f391b739cb99e2ea0f55169331697eb4ba6632a84f12495a0c225ce1b",
+    "outputs": {
+      "sha256": "d66b8beb0380ee665905e502037003fcb9fa9fa4b5b8645392a261943f80f7b6",
+      "size": 839680,
+      "xpk": "thirdparty.minimp3-20261211.xpk"
+    },
+    "package_id": "thirdparty.minimp3",
+    "patches": {
+      "patches/0001_file_output.patch": "c1d0c392f1cbdba86aa1501267e2aacbf9dd59a188226b76e8ee726195421126"
+    },
+    "recipe_sha256": "3850f93ff75ee7f2e95abc526e362475e1f927d0dc3f271a736a7fbe9becbf2e",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "20261211"
+  },
+  "minizip": {
+    "binaries": [
+      {
+        "path": "usr/bin/minizip",
+        "sha256": "d0fa2de243767204641c1569bc29539016cf16c750f2ecd05cac3382d8613cfd",
+        "size": 789320
+      },
+      {
+        "path": "usr/bin/miniunz",
+        "sha256": "c0d07f39d8453294135122b816365006bef208f44829f135cd547ce7094bb3e7",
+        "size": 760424
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "zlib-1.3.2-minizip.tar",
+      "sha256": "461e730b95009a0fe34ec2ae2ba47905fc1ff29b2a64321f904bd7ebe6a14148",
+      "url": "https://github.com/madler/zlib/tree/da607da739fa6047df13e66a2af6b8bec7c2a498"
+    },
+    "license": [
+      "Zlib",
+      "Info-ZIP"
+    ],
+    "lock_sha256": "787d2306ab5e12502f17df1dd75a55d323616b6f21c1f1bad452e65995d1e686",
+    "outputs": {
+      "sha256": "566952c271a8d35b3dcd077b83aa82ddf42d70c6f6f2972839653cd2accba691",
+      "size": 1689600,
+      "xpk": "thirdparty.minizip-1.3.2.xpk"
+    },
+    "package_id": "thirdparty.minizip",
+    "patches": {
+      "patches/0001_file_cli.patch": "0087a2e5b72372cd35d1b08df0bcea2ad5f14c0a2bbe245baa1593daad0488b6"
+    },
+    "recipe_sha256": "e1acbd066a5335f4ffff0903bcbb44f1b8cccc3ae8e3ea564b95337655b1a6e6",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.3.2"
+  },
+  "one_true_awk": {
+    "binaries": [
+      {
+        "path": "usr/bin/awk",
+        "sha256": "eadae937157249b3f9a12cd9a046a72dd0f70802c166529931384a93f959eefe",
+        "size": 848016
+      }
+    ],
+    "bison": "bison (GNU Bison) 3.8.2",
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "awk-20250116.tar.gz",
+      "sha256": "e031b1e1d2b230f276f975bffb923f0ea15f798c839d15a3f26a1a39448e32d7",
+      "url": "https://codeload.github.com/onetrueawk/awk/tar.gz/refs/tags/20250116"
+    },
+    "license": [
+      "LicenseRef-Lucent-Awk"
+    ],
+    "lock_sha256": "130a07a3db67782cf8867ab3bb16f6427da653818016e847865ea67838556548",
+    "outputs": {
+      "sha256": "3300ae44e96d5929b69cc65808fb1c3e3c44edde2db4a24cda872517db794ee5",
+      "size": 993280,
+      "xpk": "thirdparty.awk-20250116.xpk"
+    },
+    "package_id": "thirdparty.awk",
+    "patches": {},
+    "recipe_sha256": "827e01a2fa25179910f106947e80694916fa5a025e71a57d3627cf56200a0194",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "20250116"
+  },
+  "pikchr": {
+    "binaries": [
+      {
+        "path": "usr/bin/pikchr",
+        "sha256": "c593eb46439f7c70e477d71e5ae6d35623c90969577d2fea3530e88aa25cc935",
+        "size": 756328
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "pikchr-1.0-8a43b02014.tar",
+      "sha256": "266754acc4d3e1995f52376724d8f95248177bf5e744e47cf2a805cc3adea072",
+      "url": "https://github.com/drhsqlite/fossil-mirror/blob/1573b8e66e402f7d3f5cf70d37036a4ba2966edd/extsrc/pikchr.c"
+    },
+    "license": [
+      "0BSD",
+      "blessing"
+    ],
+    "lock_sha256": "db167e49dd4a9437d0d6ba701d7bfcf88b61d1d6f2d38176fb38eb0e0b0c13df",
+    "outputs": {
+      "sha256": "68fe5251a4fb693358ce61ec66b15547e52b9d69e3fae08cc06baff649004b16",
+      "size": 880640,
+      "xpk": "thirdparty.pikchr-1.0.xpk"
+    },
+    "package_id": "thirdparty.pikchr",
+    "patches": {
+      "patches/0001_input_status.patch": "17a3cefaa5f2d309da427e307fbbbe4521a6138531f56003bece911f09f251b6"
+    },
+    "recipe_sha256": "e974d05030c4df7f22443566609e7585667f458e938f7ed2b31410b888161ccd",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.0"
+  },
+  "qrencode": {
+    "binaries": [
+      {
+        "path": "usr/bin/qrencode",
+        "sha256": "90461334bd60f1368cf04ec7d706f87671f815eeb740e0cda60d43be79d5dbb8",
+        "size": 821896
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "libqrencode-4.1.1.tar.gz",
+      "sha256": "5385bc1b8c2f20f3b91d258bf8ccc8cf62023935df2d2676b5b67049f31a049c",
+      "url": "https://github.com/fukuchi/libqrencode/archive/refs/tags/v4.1.1.tar.gz"
+    },
+    "license": [
+      "LGPL-2.1-or-later"
+    ],
+    "lock_sha256": "01cda5481dfece219a718751a4ed52b85317695dfa1eb7e4bd747fd9a0d5d5e8",
+    "outputs": {
+      "sha256": "d8a97d711cbfb5a66a6eae899f9d80526a8b21b7410ea678b98275f26650d5db",
+      "size": 983040,
+      "xpk": "thirdparty.qrencode-4.1.1.xpk"
+    },
+    "package_id": "thirdparty.qrencode",
+    "patches": {
+      "patches/0001_text_output.patch": "d970c3e1052667ca31e5855c387c738222ba4bc051181150d7c6540b65478bd8"
+    },
+    "recipe_sha256": "cdd398c044b921a80098b421c16fe103dc52ecd0958d6fe6a0e90cd87086899e",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "4.1.1"
+  },
+  "sbase_check": {
+    "binaries": [
+      {
+        "path": "usr/bin/cmp",
+        "sha256": "19191de3e63ad3df9831894304f45e81282aaae599ac50ce7599b36ee0d96eca",
+        "size": 641640
+      },
+      {
+        "path": "usr/bin/comm",
+        "sha256": "af178e8ca1b58b0ec30e9bbece0e49a4a3c3f6e8c3c7213c8e114c49d28e3aa3",
+        "size": 641672
+      },
+      {
+        "path": "usr/bin/sha256sum",
+        "sha256": "81ef4ba827124e8f1a1d0fa66b5b9c71cf537c77a6cec30356892b2c76297ca9",
+        "size": 645768
+      },
+      {
+        "path": "usr/bin/sha512sum",
+        "sha256": "76543a1fd76d4ddd00c7b9dd68e00d32d979564973040b1155daded6c222968e",
+        "size": 649864
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "LicenseRef-Public-Domain"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c",
+      "size": 2723840,
+      "xpk": "thirdparty.sbase-check-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-check",
+    "patches": {},
+    "recipe_sha256": "a0f26db0d9ca6b74a7dc403b28c969f1bc9092b6656e964c0997900abf0a0621",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "sbase_text": {
+    "binaries": [
+      {
+        "path": "usr/bin/grep",
+        "sha256": "eca41f1e317b60d2accd60a8008d61dc83603374ff9084950f1c5f1c5e6a54cd",
+        "size": 739952
+      },
+      {
+        "path": "usr/bin/sort",
+        "sha256": "77d78296b2f1139629c6e5484a0ab6733a63ed97c873ccf30c1d580cce82c653",
+        "size": 686736
+      },
+      {
+        "path": "usr/bin/uniq",
+        "sha256": "9ea6c3335865835ba2958b4a68ea4ce4c4d8fa81f31158453bc43ef090fbd64d",
+        "size": 641680
+      },
+      {
+        "path": "usr/bin/cut",
+        "sha256": "a6d2bb6ef61554f11c27a9024516c52b294be1c80e5bc8b309d4a8a8eb9022fe",
+        "size": 645776
+      },
+      {
+        "path": "usr/bin/sed",
+        "sha256": "3b89756dd1c5a9127df5fe284964aee3b834e13307e426a29016f32f27665ae3",
+        "size": 756368
+      },
+      {
+        "path": "usr/bin/rev",
+        "sha256": "2d7d3e3c5fc556eda9366bd47fcf4022bf5cfcd36a524062c7f6032b893c2d3f",
+        "size": 641648
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "BSD-3-Clause",
+      "ISC"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f",
+      "size": 4280320,
+      "xpk": "thirdparty.sbase-text-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-text",
+    "patches": {},
+    "recipe_sha256": "0aeabace237002ccb5fbf020ac82f7b6a24e59f0cba5747df22e961b8639adf6",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "sqlite": {
+    "binaries": [
+      {
+        "path": "usr/bin/sqlite3",
+        "sha256": "c3c64792d5e4aae6d782b42f57ab1972a04d9863ba33e13f021d94e7aa0e68f0",
+        "size": 1670216
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sqlite-autoconf-3540100.tar.gz",
+      "sha256": "926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e",
+      "url": "https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz"
+    },
+    "license": [
+      "blessing",
+      "Apache-2.0"
+    ],
+    "lock_sha256": "e0afe366cb07dce56e9ea498d9275532c01281ebd059ba4a57f7b292feb1f089",
+    "outputs": {
+      "sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4",
+      "size": 1802240,
+      "xpk": "thirdparty.sqlite-3.54.1.xpk"
+    },
+    "package_id": "thirdparty.sqlite",
+    "patches": {
+      "patches/0001_cli_environment.patch": "eb43ad37fc9beb3f4a4929baa2d32385225a1e7aca1661c2473ef2c99519714a"
+    },
+    "recipe_sha256": "f7ab5c02412e62d7ef41090ffd982bb9ad59f3e2b1373a909ffbe53cc72d64ad",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "3.54.1"
+  },
+  "tinyscheme": {
+    "binaries": [
+      {
+        "path": "usr/bin/tinyscheme",
+        "sha256": "8e053ea29c4cb7074f08c6d98c1eff49241d3ee9fc07004f84b5afddf56f1f53",
+        "size": 876808
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "tinyscheme_1.42.svn.2020.06.04.orig.tar.xz",
+      "sha256": "95d1a25e4e8427bbd47a737b112a07f472224ea9ba59d682659450b61c476356",
+      "url": "https://deb.debian.org/debian/pool/main/t/tinyscheme/tinyscheme_1.42.svn.2020.06.04.orig.tar.xz"
+    },
+    "license": [
+      "BSD-3-Clause",
+      "Apache-2.0"
+    ],
+    "lock_sha256": "c197acc07af9b7bfd950b257b1b4f80f4abc5cbe870832538d4f7c107a8d76b0",
+    "outputs": {
+      "sha256": "e39eb58d87f6388da8a49bac8cf9c7f0b71488a7ab3d1f26cffe43af57713145",
+      "size": 1034240,
+      "xpk": "thirdparty.tinyscheme-1.42.svn.2020.06.04.xpk"
+    },
+    "package_id": "thirdparty.tinyscheme",
+    "patches": {
+      "patches/0001_script_status.patch": "6eea6bc3626ab783bdef68a969f63c756f903707e579454797cba838b2e3767f"
+    },
+    "recipe_sha256": "6e9c87460f654c02efde09bd005a4c42006a44ac8a2a36f96348d3ee28af5238",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.42.svn.2020.06.04"
+  },
+  "tinyxxd": {
+    "binaries": [
+      {
+        "path": "usr/bin/tinyxxd",
+        "sha256": "f377c82b072b49418a62ca22565f57002925467fc976f92db130c9eba194e5a7",
+        "size": 670312
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "tinyxxd-1.3.17.tar.gz",
+      "sha256": "d91cc4240c90cce4ada2b3f3d410cd916b6489495451a70a572908458180f955",
+      "url": "https://codeload.github.com/xyproto/tinyxxd/tar.gz/refs/tags/v1.3.17"
+    },
+    "license": [
+      "MIT",
+      "GPL-2.0-only"
+    ],
+    "lock_sha256": "71a4652757108cb4c815d413610f25e7fc5229b0c19ffb40c9019cb846790a79",
+    "outputs": {
+      "sha256": "5577a42f6c6106fe7f5cff1fd4955ee3df03f29d2a28d7ff4efcac77792261bd",
+      "size": 819200,
+      "xpk": "thirdparty.tinyxxd-1.3.17.xpk"
+    },
+    "package_id": "thirdparty.tinyxxd",
+    "patches": {
+      "patches/0001_input_buffer.patch": "dd71baea9f0495732ea71914735507f46515f9d42000448d09f8c58c857a075d"
+    },
+    "recipe_sha256": "358979064cb1e05491ccdd5a1a83049ffbd5fbc496c0d28f60995583e156d546",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.3.17"
+  },
+  "tree": {
+    "binaries": [
+      {
+        "path": "usr/bin/tree",
+        "sha256": "6ced40a37c0f97a3a6e46be2319d7ce5b4a8f2d7f1669a547aca91675039536f",
+        "size": 835736
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "tree-2.3.2.tgz",
+      "sha256": "6b941dd6cbecfb4d3250700e4d08d8e0c251488981dd4868b90d744234300e21",
+      "url": "https://oldmanprogrammer.net/tar/tree/tree-2.3.2.tgz"
+    },
+    "license": [
+      "GPL-2.0-or-later"
+    ],
+    "lock_sha256": "b7db17d6c645b27cb8b15e7b695b4282aed10f0716baf27c08ad68ccba48b645",
+    "outputs": {
+      "sha256": "1da458a15d7ca9c735c9cef16d78e052928f16d0dca1a5ff5b7c57a32401d199",
+      "size": 1013760,
+      "xpk": "thirdparty.tree-2.3.2.xpk"
+    },
+    "package_id": "thirdparty.tree",
+    "patches": {
+      "patches/0001_numeric_ids.patch": "868d28f67644169e0410036bebea097403eabe134c69beffbb2521cfeb03c6a5"
+    },
+    "recipe_sha256": "153be696e8a2eebd04055cf2f39674779f9d8a428b9786e3dcdfa599d38930af",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.3.2"
+  }
+}

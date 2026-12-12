@@ -1,0 +1,22 @@
+From b0c1723a55f88d7fa04ce7450c48a6a077f1f80d Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sat, 12 Dec 2026 16:57:51 +0900
+Subject: [PATCH] Fail the shell command when an input cannot be opened
+
+The upstream shell prints an error and skips an unreadable file but otherwise returns success. Record the failure and keep processing later files.
+---
+ pikchr.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/pikchr.c b/pikchr.c
+index 6d236ff..5878b3a 100644
+--- a/pikchr.c
++++ b/pikchr.c
+@@ -8229,3 +8229,6 @@ int main(int argc, char **argv){
+     zIn = readFile(argv[i]);
+-    if( zIn==0 ) continue;
++    if( zIn==0 ){
++      exitCode = 1;
++      continue;
++    }
+     zOut = pikchr(zIn, "pikchr", mFlags, &w, &h);

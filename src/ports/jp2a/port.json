@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "jp2a",
+  "name": "jp2a",
+  "upstream_version": "1.0.9",
+  "license": [
+    "GPL-2.0-only",
+    "IJG"
+  ],
+  "homepage": "https://github.com/Talinx/jp2a",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_ascii_output.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.jp2a",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "jp2a 1.0.9 静态链接 IJG 10 解码器，将本地 JPEG 转为终端字符画，可指定尺寸、字符和输出文件。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

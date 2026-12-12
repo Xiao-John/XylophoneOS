@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "sbase_check",
+  "name": "sbase file comparison and checksums",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "LicenseRef-Public-Domain"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.sbase-check",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "sbase 0.1 的 cmp、comm、sha256sum 和 sha512sum，支持按字节比对、已排序文本的集合比较、文件摘要和清单校验。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

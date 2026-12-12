@@ -1,0 +1,61 @@
+# 本地用户态移植包
+
+本轮 20 个 XPK 提供 31 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
+[验证记录](../../../docs/reports/local_ports_20261212/README.md) 区分客体实测和仅完成打包的程序。
+本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
+
+| Port | 版本 | /usr/bin 下的命令 | 验证范围 |
+| --- | --- | --- | --- |
+| [figlet](../figlet/README.md) | 2.2.5 | `figlet` | 客体安装与卸载、双 Shell |
+| [qrencode](../qrencode/README.md) | 4.1.1 | `qrencode` | 客体安装与卸载、双 Shell |
+| [md4c](../md4c/README.md) | 0.6.0 | `md2html` | 客体安装与卸载、双 Shell |
+| [tree](../tree/README.md) | 2.3.2 | `tree` | 客体安装与卸载、双 Shell |
+| [bzip2](../bzip2/README.md) | 1.0.8 | `bzip2` | 客体安装与卸载、双 Shell |
+| [brotli](../brotli/README.md) | 1.2.1 | `brotli` | 客体安装与卸载、双 Shell |
+| [one_true_awk](../one_true_awk/README.md) | 20250116 | `awk` | 客体安装与卸载、双 Shell |
+| [duktape](../duktape/README.md) | 2.7.0 | `duk` | 客体安装与卸载、双 Shell |
+| [sqlite](../sqlite/README.md) | 3.54.1 | `sqlite3` | 离线装盘、客体双 Shell |
+| [jpeg](../jpeg/README.md) | 10 | `cjpeg`、`djpeg`、`jpegtran` | 离线装盘、客体双 Shell |
+| [jp2a](../jp2a/README.md) | 1.0.9 | `jp2a` | 离线装盘、客体双 Shell |
+| [tinyxxd](../tinyxxd/README.md) | 1.3.17 | `tinyxxd` | 离线装盘、客体双 Shell |
+| [kudoku](../kudoku/README.md) | 20180628 | `kudoku` | 离线装盘、客体双 Shell |
+| [befunge](../befunge/README.md) | 2.25 | `bef` | 离线装盘、客体双 Shell |
+| [sbase_text](../sbase_text/README.md) | 0.1 | `grep`、`sort`、`uniq`、`cut`、`sed`、`rev` | 离线装盘、客体双 Shell |
+| [sbase_check](../sbase_check/README.md) | 0.1 | `cmp`、`comm`、`sha256sum`、`sha512sum` | 离线装盘、客体双 Shell |
+| [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 已打包 |
+| [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 已打包 |
+| [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 已打包 |
+| [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 已打包 |
+
+## 使用
+
+在仓库根目录运行。先核对包，再按需选取 port。安装命令通过现有 xypm 在离线工作盘副本上逐包操作。
+输出路径应为新文件。已有盘用 --image 原盘路径 替换 --blank。省略名称时选择整组本地包。
+
+~~~sh
+python3 src/ports/_local/batch.py list
+python3 src/ports/_local/batch.py verify
+python3 src/ports/_local/batch.py install --blank --output-image build/notes.img sqlite one_true_awk
+~~~
+
+可在 xsh 中运行包内示例，在 dash 中省略 exec-file。
+
+~~~text
+exec-file /usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /demo.db .quit
+exec-file /usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.csv
+~~~
+
+## 离线构建
+
+XOS_SDK 指向已经匹配 profile 的 glibc 2.44 SDK 根目录，内含 manifest.json 和 sysroot。
+使用 Python 3.12、Git、x86_64-elf GCC 16.2.0 和配套 binutils，awk 另需宿主 cc 和 GNU Bison 3.8.2。
+缓存位于 .cache/xos_seed/local_ports。源锁、命令用法及限制见各 port 的 README。
+指定新的构建目录即可复现并核对摘要。
+
+~~~sh
+python3 src/ports/_local/batch.py build --packages build/rebuilt_ports figlet duktape
+~~~
+
+本地检查复用 scripts/ports.py 的 check_port，额外读取随包 profile。仓库全局 profile 表尚未登记该 ID，
+直接运行全仓 ports.py check 会报告缺失。SDK 候选生成器要求该 ID 可用，故将副本随本地配方保管。
+批量安装流程尚未在整组包上实测。各包单独的 xypm 安装命令见上表链接。

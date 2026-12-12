@@ -1,0 +1,672 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 993280,
+        "id": "thirdparty.figlet",
+        "sha256": "9969046de9b7cdf7667e2caae2a89f18ca03152312f78a8281d570b2d9115ce2"
+      },
+      {
+        "bytes": 983040,
+        "id": "thirdparty.qrencode",
+        "sha256": "d8a97d711cbfb5a66a6eae899f9d80526a8b21b7410ea678b98275f26650d5db"
+      },
+      {
+        "bytes": 880640,
+        "id": "thirdparty.md4c",
+        "sha256": "618ff8363bd8831d21a379406296d54398103b300a29f550602afb20c986bbb9"
+      },
+      {
+        "bytes": 1013760,
+        "id": "thirdparty.tree",
+        "sha256": "1da458a15d7ca9c735c9cef16d78e052928f16d0dca1a5ff5b7c57a32401d199"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.bzip2",
+        "sha256": "2f730292b5fc6167c7c9146745d848c819f74539b4c8fcf6ec6c176b5cd6d52f"
+      },
+      {
+        "bytes": 1597440,
+        "id": "thirdparty.brotli",
+        "sha256": "45f55ea802d8fd1f7b36dbc9d881bab7248ad7fa91f4d3113eb6649bcb168b08"
+      },
+      {
+        "bytes": 993280,
+        "id": "thirdparty.awk",
+        "sha256": "3300ae44e96d5929b69cc65808fb1c3e3c44edde2db4a24cda872517db794ee5"
+      },
+      {
+        "bytes": 1218560,
+        "id": "thirdparty.duktape",
+        "sha256": "ff0639997e692f0649296c3e222e2e118c4a6d2351daf170dd01f505f76ff80c"
+      }
+    ],
+    "ports": [
+      "figlet",
+      "qrencode",
+      "md4c",
+      "tree",
+      "bzip2",
+      "brotli",
+      "one_true_awk",
+      "duktape"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "absent": {
+      "checks": 8,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/figlet XOS",
+          "markers": [
+            "__  _____  ____",
+            "|_| |___) |"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f digital XOS",
+          "markers": [
+            "+-+-+-+\n|X|O|S|\n+-+-+-+"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f nonexistent XOS",
+          "markers": [
+            "nonexistent: Unable to open font file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode XOS",
+          "markers": [
+            "##############  ##########  ##############"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t SVG --svg-path --rle -o /dash/qr.svg XOS",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t ASCII -l Z XOS",
+          "markers": [
+            "Invalid level: Z"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t PNG -o /dash/qr.png XOS",
+          "markers": [
+            "PNG output is disabled"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github /usr/share/md4c/demo.md",
+          "markers": [
+            "<h1>XylophoneOS</h1>\n<p><strong>notes</strong> &amp; <del>draft</del> with <code>a &lt; b</code>.</p>\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github -o /dash/demo.html /usr/share/md4c/demo.md",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html /missing.md",
+          "markers": [
+            "Cannot open /missing.md."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree -J -n /usr/share/tree/doc",
+          "markers": [
+            "\"name\":\"tree.1\"",
+            "\"name\":\"xml.dtd\"",
+            "\"directories\":1,\"files\":2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tree -L 0",
+          "markers": [
+            "Invalid level, must be greater than 0."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree /missingdir",
+          "markers": [
+            "error opening dir"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1kv /dash/bz.dat",
+          "markers": [
+            "saved"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -tv /dash/bz.dat.bz2",
+          "markers": [
+            ": ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1k /dash/bz.dat",
+          "markers": [
+            "already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dkfv /dash/bz.dat.bz2",
+          "markers": [
+            ": done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -t /dash/bad.bz2",
+          "markers": [
+            "bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dk /dash/bad.bz2",
+          "markers": [
+            "is not a bzip2 file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/brotli -nv -q 3 -o /dash/out.br /dash/br.dat",
+          "markers": [
+            "Compressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -tv /dash/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -nv -o /dash/br.out /dash/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -n -q 3 -o /dash/out.br /dash/br.dat",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -t /dash/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -o /dash/invalid /dash/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.csv",
+          "markers": [
+            "mallets, pair: 24\nstand: 18\n2 items, total 42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /dash/group.awk /dash/marks.txt",
+          "markers": [
+            "red 14 blue 5"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /missing.awk",
+          "markers": [
+            "can't open file /missing.awk"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/duk /usr/share/duktape/notes.js",
+          "markers": [
+            "C4=262 D4=294 E4=330 F4=349 G4=392 A4=440 B4=494 C5=523 Hz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /dash/test.js",
+          "markers": [
+            "answer=42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /dash/bad.js",
+          "markers": [
+            "SyntaxError: empty expression"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/duk /missing.js",
+          "markers": [
+            "failed to open source file: /missing.js"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "bad": {
+          "absent": true
+        },
+        "br.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "br.out": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat.bz2": {
+          "bytes": 881,
+          "sha256": "1cde481ac070212f5c9b5759907e611e6abee667ba48d52004dc51c0f6405b97"
+        },
+        "demo.html": {
+          "bytes": 102,
+          "sha256": "3d3c6186958d7ce36be668e01faa187f9d1d2787de66b98714945a65dd1efdfc"
+        },
+        "invalid": {
+          "absent": true
+        },
+        "out.br": {
+          "bytes": 296,
+          "sha256": "9e7b8d7909b71528b51610e5192334584d372ebbb0a8280286987ad7c0600ad2"
+        },
+        "qr.png": {
+          "absent": true
+        },
+        "qr.svg": {
+          "bytes": 1270,
+          "sha256": "b3770d7e6af31b8c36960bceb63a63a38e70b7054c72f64fb79382d50868c428"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 96
+    },
+    "install": {
+      "checks": 8,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 96
+    },
+    "remove": {
+      "checks": 8,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/figlet XOS",
+          "markers": [
+            "__  _____  ____",
+            "|_| |___) |"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f digital XOS",
+          "markers": [
+            "+-+-+-+\n|X|O|S|\n+-+-+-+"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f nonexistent XOS",
+          "markers": [
+            "nonexistent: Unable to open font file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode XOS",
+          "markers": [
+            "##############  ##########  ##############"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t SVG --svg-path --rle -o /xsh/qr.svg XOS",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t ASCII -l Z XOS",
+          "markers": [
+            "Invalid level: Z"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t PNG -o /xsh/qr.png XOS",
+          "markers": [
+            "PNG output is disabled"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github /usr/share/md4c/demo.md",
+          "markers": [
+            "<h1>XylophoneOS</h1>\n<p><strong>notes</strong> &amp; <del>draft</del> with <code>a &lt; b</code>.</p>\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github -o /xsh/demo.html /usr/share/md4c/demo.md",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html /missing.md",
+          "markers": [
+            "Cannot open /missing.md."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree -J -n /usr/share/tree/doc",
+          "markers": [
+            "\"name\":\"tree.1\"",
+            "\"name\":\"xml.dtd\"",
+            "\"directories\":1,\"files\":2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tree -L 0",
+          "markers": [
+            "Invalid level, must be greater than 0."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree /missingdir",
+          "markers": [
+            "error opening dir"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1kv /xsh/bz.dat",
+          "markers": [
+            "saved"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -tv /xsh/bz.dat.bz2",
+          "markers": [
+            ": ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1k /xsh/bz.dat",
+          "markers": [
+            "already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dkfv /xsh/bz.dat.bz2",
+          "markers": [
+            ": done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -t /xsh/bad.bz2",
+          "markers": [
+            "bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dk /xsh/bad.bz2",
+          "markers": [
+            "is not a bzip2 file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/brotli -nv -q 3 -o /xsh/out.br /xsh/br.dat",
+          "markers": [
+            "Compressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -tv /xsh/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -nv -o /xsh/br.out /xsh/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -n -q 3 -o /xsh/out.br /xsh/br.dat",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -t /xsh/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -o /xsh/invalid /xsh/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.csv",
+          "markers": [
+            "mallets, pair: 24\nstand: 18\n2 items, total 42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /xsh/group.awk /xsh/marks.txt",
+          "markers": [
+            "red 14 blue 5"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /missing.awk",
+          "markers": [
+            "can't open file /missing.awk"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/duk /usr/share/duktape/notes.js",
+          "markers": [
+            "C4=262 D4=294 E4=330 F4=349 G4=392 A4=440 B4=494 C5=523 Hz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /xsh/test.js",
+          "markers": [
+            "answer=42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /xsh/bad.js",
+          "markers": [
+            "SyntaxError: empty expression"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/duk /missing.js",
+          "markers": [
+            "failed to open source file: /missing.js"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "bad": {
+          "absent": true
+        },
+        "br.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "br.out": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat.bz2": {
+          "bytes": 881,
+          "sha256": "1cde481ac070212f5c9b5759907e611e6abee667ba48d52004dc51c0f6405b97"
+        },
+        "demo.html": {
+          "bytes": 102,
+          "sha256": "3d3c6186958d7ce36be668e01faa187f9d1d2787de66b98714945a65dd1efdfc"
+        },
+        "invalid": {
+          "absent": true
+        },
+        "out.br": {
+          "bytes": 296,
+          "sha256": "9e7b8d7909b71528b51610e5192334584d372ebbb0a8280286987ad7c0600ad2"
+        },
+        "qr.png": {
+          "absent": true
+        },
+        "qr.svg": {
+          "bytes": 1270,
+          "sha256": "b3770d7e6af31b8c36960bceb63a63a38e70b7054c72f64fb79382d50868c428"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 96
+    }
+  }
+}

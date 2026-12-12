@@ -1,0 +1,7 @@
+# Keep the exact unified diff prefixes on upstream blank lines and tab indentation.
+bzip2/patches/0001_xos_cli.patch whitespace=-blank-at-eof
+jp2a/patches/0001_ascii_output.patch whitespace=-space-before-tab
+kudoku/patches/0001_puzzle_argument.patch whitespace=-space-before-tab
+minizip/patches/0001_file_cli.patch whitespace=-blank-at-eol
+sqlite/patches/0001_cli_environment.patch whitespace=-blank-at-eol,-blank-at-eof
+tinyscheme/patches/0001_script_status.patch whitespace=-blank-at-eof

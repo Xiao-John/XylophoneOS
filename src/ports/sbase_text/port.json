@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "sbase_text",
+  "name": "sbase text utilities",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "BSD-3-Clause",
+    "ISC"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.sbase-text",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "从 sbase 0.1 的原始 C 实现构建独立的 grep、sort、uniq、cut、sed 和 rev 命令，附 CSV 示例与上游手册。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

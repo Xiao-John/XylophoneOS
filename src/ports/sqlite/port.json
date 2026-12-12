@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "sqlite",
+  "name": "SQLite command-line shell",
+  "upstream_version": "3.54.1",
+  "license": [
+    "blessing",
+    "Apache-2.0"
+  ],
+  "homepage": "https://sqlite.org/cli.html",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_cli_environment.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sqlite",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "上游 sqlite3 CLI 与已有 XOS SQLite VFS。限单进程、内存临时表、回滚日志，不支持 WAL、加载扩展和外部命令。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

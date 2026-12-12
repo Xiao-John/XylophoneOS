@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "befunge",
+  "name": "Befunge-93",
+  "upstream_version": "2.25",
+  "license": [
+    "BSD-3-Clause",
+    "Apache-2.0"
+  ],
+  "homepage": "https://github.com/catseye/Befunge-93",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_cli_checks.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.befunge",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "Befunge-93 二维编程语言参考解释器 bef，附两个自写的栈运算与转向示例。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json"
+  ]
+}

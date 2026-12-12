@@ -2,7 +2,7 @@
 # Mobius 桌面升级计划
 
 2026-12-09。P 类实施方案；核对基线为主线 `4c5ff4ee`。阶段 MU0 完成本文设计，
-MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已构建 Qt Widgets 和三个 XPK。MU2–MU8 处于计划阶段。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
+MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。MU2–MU8 处于计划阶段。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
 客体回执登记完成情况。本文为产品与实施路线；新增协议在对应专项契约中冻结。
 
 ## 目标与首个可玩里程碑
@@ -176,4 +176,4 @@ manifest。功能合入主线时由合并者更新全局 state。
 
 MU1 已实现第一批控制器、桌面入口与测试。复现命令、适用 profile、已跑结果和
 未完成项见[本批交接](../work_log/f0abd09a_mobius_mu1_runtime_implementation.md)。
-原生双入口、控制器与合成器异常回收已验证。Preview 4 的 Qt 6.8.3 Widgets 已完成构建。三个 XPK 的安装回读与双入口 Qt 测试详见[产品验收工作记录](../work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)。
+原生双入口、控制器与合成器异常回收已验证。Preview 4 的 Qt 6.8.3 Widgets 已完成构建。两种入口均验证 Notes 与独立的 Qt Demo 同时运行、关闭和重开 Notes、注销回收。Notes 保存非空文件及无 VGA 退出仍有缺口，详见[产品验收工作记录](../work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)。

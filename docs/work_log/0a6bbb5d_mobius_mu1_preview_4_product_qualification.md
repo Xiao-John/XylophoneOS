@@ -134,3 +134,89 @@ truncate 和 usleep 为失败存根，get_nprocs 固定返回 1。下列产品�
 Widgets 生产配方 28 项、四份接收回执各 128 项仓库输入、Pumpkin 系统清单 2,777 项。
 xsh 使用已发行的 Preview 4 镜像。Pumpkin 使用上表的专用登录镜像，构建时固定同一个
 控制器的大小和摘要。两套系统单独登记，使用相同的公共 FAT32 内容。
+
+## Preview 4 xsh 产品会话
+
+QEMU 11.1.2，`pc-i440fx-10.0`，TCG，`qemu64,+rdrand`、1 vCPU、512 MiB、
+ATA 工作盘和 800×600 VGA。每次使用安装盘的独立副本。按产品说明运行短测时
+增加 `--check-unsaved`。Apps 页启动独立 Qt Demo 的两个窗口，返回 Home 后启动
+窗口化 Notes。串口和八幅 QMP 画面共同确认以下过程。
+
+- 桌面 PID 13 只发出一次 `DESKTOP_READY`。Qt Demo 为 PID 14，Notes 首次为 15。
+  首次方向键到达编辑区，输入一个字符后按 Escape，见到未保存提示并实际点击
+  Discard。Notes 以 0 退出，桌面收到通知。Apps 页只列出 PID 14 的 Qt Demo。
+- 从 Apps 重开 Notes 得到 PID 16。运行快照将同代的 Qt Demo 与新的 Notes 同时
+  列出，画面显示 `Running apps: Qt Demo, Notes`。两个编辑窗口均在无鼠标聚焦的
+  情况下收到首个方向键。注销时控制器确认回收两个存活的应用。
+- 按空闲页、任务、完成记录顺序，注销后恢复到图形服务基线 121289 / 4 / 2。
+  停止图形服务后恢复到启动前的 129411 / 2 / 0。
+
+### 五次冷启动
+
+每次重新启动 QEMU 和一份独立工作盘，在进入 xsh 并拉起图形服务后开始计时。
+以发送 `interactium-session` 命令前的宿主单调时钟为零点。多个 TCG 客体在同一
+宿主并行运行。首帧取 QPA 提交日志，首次操作取 Ctrl+L 后进入 Apps 的回调；
+显示设备完成扫描的时点未测。
+
+| 相对时间（秒） | 第 1 次 | 第 2 次 | 第 3 次 | 第 4 次 | 第 5 次 | 中位数 | 最大值 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 首帧 | 82.712 | 89.116 | 72.176 | 61.698 | 62.582 | 72.176 | 89.116 |
+| 桌面就绪 | 85.366 | 92.108 | 74.316 | 63.727 | 64.887 | 74.316 | 92.108 |
+| 首次操作 | 85.490 | 92.227 | 74.462 | 63.830 | 65.027 | 74.462 | 92.227 |
+
+## Pumpkin 认证产品会话
+
+在新的安装和独立临时账户上运行 [Pumpkin 产品测试](../../tests/pumpkin_mu1_qt_guest.py)。
+核对镜像内控制器、完整 XPK 安装记录、公共盘字节与 xsh 首轮参考画面后，执行
+开户、认证和图形操作。标准会话的八个场景与管理员撤销会话的六个场景均通过。
+
+普通页面抽样检查相对上个参考页面发生变化的颜色点，匹配比例至少 92%。
+运行列表则核对 (64, 268) 开始的 672×18 RGB 区域全部像素。
+关闭空白 Notes 后只剩 Qt Demo，重开后两项同时可见；认证入口通过注销、
+资源恢复与同账户再次登录。第二次在双应用存活时请求管理员撤销，收到回收完成
+结果，授权代际前进一次，后续登录被拒。Pumpkin 以图形输出与登录协议确认，
+PID 和具体按键的回执取自 xsh。
+
+| 双入口证据 | SHA-256 |
+|---|---|
+| xsh 短测报告 | `e033d4bda424105ad3e962474e157eb4e9fb088daf580ebbc8baec411943be7f` |
+| xsh 首轮参考回执 | `3f7e8c0c861db4032cf5166df33638551a4913fd5b28e5e83ea79fc6065d9cb8` |
+| Pumpkin 两个场景的报告 | `4b67ee35f30eab693a97c3591c3d798f9d3cd835a2f4b2282873055f8035dffb` |
+| `Running apps: Qt Demo` | `ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43` |
+| `Running apps: Qt Demo, Notes` | `58829ebc9a60adae6ed6ade56ad3861164c0e5684da28cc0a7f0caae249a1f6d` |
+
+## Notes 独立回归与已知缺口
+
+用同一个 Notes ELF 在 Preview 4 发行 ISO 上另跑
+[`qt6_widgets_acceptance.py`](../../tests/qt6_widgets_acceptance.py)。从 Linux 接收目录
+搬移输入时，派生回执仅转换路径并保留原回执摘要，141 项输入的内容摘要逐一相符。
+原始 XPK、控制器与双入口回执仍引用原始构建回执。
+
+```sh
+for scenario in interactive lifecycle no-vga; do
+  XOS_QMP_TRANSPORT=pipe python3 -B tests/qt6_widgets_acceptance.py \
+    --case "$scenario" --image "$SYSTEM/xos-install.iso" \
+    --payload "$LOCAL_RECEIVER/notes.elf" --output "$G05_OUTPUT/$scenario"
+done
+```
+
+- `interactive` 的新建空白文档、Ctrl+Z、Escape 和资源恢复通过。随后打开
+  `/note.txt`，多行输入和选区替换后 Ctrl+S 报 `Cannot stage save (-7)`，
+  整套交互测试失败。后续文件读回和换行样例未运行。
+- [Files 服务](../../src/user/services/files.cpp#L2330)在操作 9、10、11 成功后
+  分别返回总长度、累计写入量、提交字节数。Preview 4 的
+  [glibc 回执校验](../../src/ports/glibc/sysdeps/xos/xos_file_session.c#L134)
+  对这三个操作走 `value == 0` 分支。使用 `XOS_GLIBC_FILE_TEST` 和生产
+  `__xos_file_session_call_until`，逐个新会话模拟合法成功回复，零计数通过，
+  非零计数触发 EIO，通道进入失败状态。
+  [原生错误映射](../../src/ports/glibc/sysdeps/xos/xos_file_runtime.c#L1613)
+  将其返回为 −7。后续需单独修正三种回复的长度约束，并用新 SDK 重建、重跑
+  实际保存和读回；当前候选只对已测的会话操作给出结论。
+- `no-vga` 观测到 `Interactium connect/hello failed (-2)`，随后
+  [QPA](../../src/ports/qt6/qpa/qxos.cpp#L497) 进入 `qFatal`。用该 ELF 的
+  `x86_64-elf-addr2line` 和 `x86_64-elf-objdump` 定位到 glibc
+  `abort+0x60` 的 `hlt`（`0x40ef433a`）。任务被回收并返回 xsh，实际终态为
+  `faulted vector=13`，与测试要求的 `exited` 不符。
+- `lifecycle` 四项通过。三次创建和正常关闭后均精确恢复资源；主动终止编辑器后
+  回收输入、窗口及内存；显示服务退出后编辑器按约定返回 72，串口仍可操作；
+  重启显示服务后新编辑器可以再次运行并正常退出。

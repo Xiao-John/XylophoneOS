@@ -1,0 +1,10 @@
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+PASS compile src/kernel/core/boot_info.cpp
+PASS compile src/kernel/core/clock.cpp
+PASS compile src/kernel/core/console.cpp
+PASS compile src/kernel/core/cow1_self_check.cpp
+PASS compile src/kernel/core/kernel_main.cpp
+PASS compile src/kernel/core/memory.cpp
+PASS compile src/kernel/core/panic.cpp
+PASS compile src/kernel/core/self_check.cpp
+PASS AArch64 compile only 8

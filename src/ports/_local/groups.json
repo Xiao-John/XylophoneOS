@@ -10,10 +10,8 @@
     "duktape"
   ],
   "workshop": [
-    "sqlite",
     "jpeg",
     "jp2a",
-    "tinyxxd",
     "kudoku",
     "befunge",
     "sbase_text",
@@ -40,5 +38,9 @@
     "mujs",
     "pngcheck",
     "yajl"
+  ],
+  "paired": [
+    "sqlite",
+    "tinyxxd"
   ]
 }

@@ -40,3 +40,13 @@ python3 src/ports/_local/guest.py --image "$XOS_ISO" --xypm "$XOS_XYPM" --dash "
 ~~~
 
 minimp3 的客体输入由宿主 LAME 生成。每个端口的 guest_cases.py 提供命令、样本及文件检查。
+
+## 首批双包补验
+
+复用首批归档中经离线装盘验证的原始 XPK。每行用独立工作盘，按列出的顺序在客体内完成两个包的安装、双 Shell 验证与卸载，
+冷启动复查受管文件和包记录清空、用户文件保留。复现时将上文命令的最后一个端口名换为同一行的两个端口名，顺序保持一致。
+其中 jp2a 使用同盘 cjpeg 刚生成的 JPEG，SQLite 在 dash 冷启动后重开 xsh 写入的数据库。
+
+| 包与记录 | xsh | dash | 安装文件 | 日志 |
+| --- | ---: | ---: | ---: | --- |
+| [sqlite · tinyxxd](pair_records.json) | 8 | 9 | 23 | [原始串口](pair_records_serial.json.gz) |

@@ -29,9 +29,11 @@
     "bootstrap_images": [],
     "iso_members": []
   },
-  "status": "packed_guest_not_run",
+  "status": "guest_verified",
   "note": "来自 Fossil 2.28 的 Pikchr 1.0 原生命令行程序，默认输出嵌入 SVG 的 HTML，--svg-only 输出 SVG。小补丁使文件打开失败时返回 1。",
   "evidence": [
-    "docs/reports/local_ports_20261212/build_receipts.json"
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/pikchr.json",
+    "docs/reports/local_ports_20261213/pikchr_serial.json.gz"
   ]
 }

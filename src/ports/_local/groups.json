@@ -21,8 +21,10 @@
   ],
   "packed": [
     "minimp3",
-    "pikchr",
     "tinyscheme",
     "minizip"
+  ],
+  "rechecked": [
+    "pikchr"
   ]
 }

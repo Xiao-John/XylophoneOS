@@ -1,7 +1,7 @@
 # 本地用户态移植包
 
-本轮 20 个 XPK 提供 31 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
-[验证记录](../../../docs/reports/local_ports_20261212/README.md) 区分客体实测和仅完成打包的程序。
+共 20 个 XPK，提供 31 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
+[首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留对应的构建和客体结果。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
 | Port | 版本 | /usr/bin 下的命令 | 验证范围 |
@@ -23,7 +23,7 @@
 | [sbase_text](../sbase_text/README.md) | 0.1 | `grep`、`sort`、`uniq`、`cut`、`sed`、`rev` | 离线装盘、客体双 Shell |
 | [sbase_check](../sbase_check/README.md) | 0.1 | `cmp`、`comm`、`sha256sum`、`sha512sum` | 离线装盘、客体双 Shell |
 | [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 已打包 |
-| [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 已打包 |
+| [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 客体安装与卸载、双 Shell |
 | [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 已打包 |
 | [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 已打包 |
 

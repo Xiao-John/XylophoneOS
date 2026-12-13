@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Real CLI cases. xsh runs one command at a time, dash reports each child's status."""
 import bz2
+from functools import cache
+import importlib.util
 from hashlib import sha256, sha512
 from pathlib import Path
 import re
@@ -19,7 +21,23 @@ puzzle = "5300700006001950000980000608000600034008030017000200060600002800004190
 solution = "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
 
 
+@cache
+def port_cases(port):
+    """Use a port's optional test file for its commands, inputs and output checks."""
+    require(re.fullmatch("[a-z][a-z0-9_]*", port), "invalid port id")
+    source = Path(__file__).resolve().parents[1] / port / "guest_cases.py"
+    if not source.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location(port + "_guest_cases", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def cases(port, folder):
+    module = port_cases(port)
+    if module:
+        return module.cases(folder)
     a, b = ("/usr/share/sbase_check/" + name + ".txt" for name in ("left", "right"))
     check = f"{a}: OK\n{b}: OK\n"
     note = b"local ports: user file\n"
@@ -180,6 +198,9 @@ PRAGMA integrity_check;
         fat.command("mkdir", folder)
         for port in ports:
             files = dict(inputs.get(port, {}))
+            module = port_cases(port)
+            if hasattr(module, "fixtures"):
+                files.update(module.fixtures(folder))
             if phase == "dash":
                 lines = []
                 for index, (line, *_) in enumerate(cases(port, folder)):
@@ -227,6 +248,10 @@ def check_files(phase, disk, ports):
             require(fat.info("/" + phase + "/" + name) is None, "unexpected file: " + name)
             results[name] = {"absent": True}
 
+        for port in ports:
+            module = port_cases(port)
+            if hasattr(module, "check_files"):
+                module.check_files(phase, read, absent)
         if "qrencode" in ports:
             require(sha256(read("qr.svg")).hexdigest() ==
                     "b3770d7e6af31b8c36960bceb63a63a38e70b7054c72f64fb79382d50868c428", "SVG mismatch")

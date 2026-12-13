@@ -1,0 +1,25 @@
+# 用户态移植与复验 · 2026-12-13
+
+采用原静态 glibc SDK 和既有系统 6b494fa976ac5b28。在单 vCPU、512 MiB、无网络的 QEMU TCG 中逐包验证。
+新增包由两个独立构建目录生成并逐字节比较 XPK 与回执。补验包使用[首批归档](../local_ports_20261212/README.md)中的原始 XPK。
+表中两个 Shell 的数字表示实际执行并核对退出状态与输出标记的命令数，文件数来自安装后独立读盘验证。
+
+| 端口与记录 | 类型 | 命令 | xsh | dash | 文件 | 日志 |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| [pikchr](pikchr.json) | 补验 | `pikchr` | 5 | 5 | 12 | [原始串口](pikchr_serial.json.gz) |
+
+每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
+每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。
+启动演示进程的故障发生在应用测试前。记录中的 guest_command 从客体根目录解析，xsh 加 exec-file，
+dash 通过独立脚本逐项输出状态。构建回执保留打包时的原始状态，实测结果见 phases。
+日志为 gzip 压缩的 JSON，键为阶段名，值为保留换行符的完整串口文本。
+
+将 XOS_ISO 指向自带同目录 manifest.json 的安装镜像，XOS_XYPM 和 XOS_DASH 指向记录中对应的客体 ELF，
+PACKAGES 指向含各端口子目录的本地包目录，PORT 取上表端口名。以新的输出目录复验单个端口。
+
+~~~sh
+python3 src/ports/_local/guest.py --image "$XOS_ISO" --xypm "$XOS_XYPM" --dash "$XOS_DASH" \
+  --packages "$PACKAGES" --output "$NEW_DIR" "$PORT"
+~~~
+
+minimp3 的客体输入由宿主 LAME 生成。每个端口的 guest_cases.py 提供命令、样本及文件检查。

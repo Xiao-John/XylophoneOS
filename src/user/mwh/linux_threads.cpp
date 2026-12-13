@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "linux_threads.hpp"
 #include "linux_descriptors.hpp"
+#include "linux_poll.hpp"
 #include "linux_futex_op.hpp"
 #include "linux_signal_frame.hpp"
 #include <xos/process_abi.hpp>
@@ -28,7 +29,7 @@ struct eventfd_wait {
     bool write;
     bool ready() const { return write ? description->writable(data) : description->readable(); }
 };
-enum class delay_kind { sleep, suspend, signal_wait, eventfd };
+enum class delay_kind { sleep, suspend, signal_wait, eventfd, poll };
 struct deadline_wait {
     u64 deadline, remainder;
     u64 saved_mask = 0;
@@ -53,6 +54,9 @@ struct signal_action { u64 handler, flags, restorer, mask; };
 struct linux_timespec { i64 seconds, nanoseconds; };
 static_assert(sizeof(signal_action) == 32 && sizeof(linux_timespec) == 16);
 static linux_thread threads[ed::context_limit];
+// Separate static storage keeps a 256-entry poll array off the broker stack.
+static linux_poll_wait polls[ed::context_limit];
+linux_poll_wait& poll_for(const linux_thread& thread) { return polls[&thread - threads]; }
 static signal_action signal_actions[64];
 static u64 process_pending_signals;
 static u64 process_signal_targets[64];
@@ -501,10 +505,38 @@ thread_result park_deadline(u64 binding, const ed::event& event, linux_thread& t
     thread.delay = wait;
     const char* marker = wait.suspended() ? "MWH_SUSPEND_PARKED " : "MWH_SLEEP_PARKED ";
     if (wait.collecting()) marker = "MWH_SIGWAIT_PARKED ";
+    if (wait.kind == delay_kind::poll) marker = "MWH_POLL_PARKED ";
     if (wait.kind == delay_kind::eventfd)
         marker = thread.io.write ? "MWH_EVENTFD_WRITE_PARKED " : "MWH_EVENTFD_READ_PARKED ";
     diagnostic(marker, thread.tid);
     return {thread_action::consumed, 0};
+}
+thread_result poll_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+    if (!io_descriptors) return reply(-38);
+    const auto* args = event.arguments;
+    const auto timeout = static_cast<i32>(args[2]);
+    u64 deadline = ed::deadline_infinite;
+    if (timeout > 0) {
+        const auto start = sdk::syscall(sys_clock_monotonic);
+        if (start < 0) return reply(-5);
+        const auto duration = static_cast<u64>(timeout) * 1000000;
+        if (duration >= ed::deadline_infinite - static_cast<u64>(start)) return reply(-22);
+        deadline = static_cast<u64>(start) + duration;
+    }
+    auto& poll = poll_for(thread);
+    const auto error = poll.load(*io_descriptors, args[0], static_cast<u32>(args[1]), copy);
+    if (error) return reply(error);
+    // A kernel timeout returns directly to the target. Publish zero revents
+    // before parking, and keep only the original interests and FD identities.
+    const auto ready = poll.publish(*io_descriptors, copy);
+    thread_result result = reply(ready);
+    if (!ready && timeout) {
+        if (!deadline_waits_available) result = reply(-38);
+        else if (next_signal(thread, thread.signal_mask).number) result = reply(interrupted);
+        else result = park_deadline(binding, event, thread, {deadline, 0, 0, delay_kind::poll});
+    }
+    if (result.action != thread_action::consumed) poll.clear();
+    return result;
 }
 bool drop_eventfd_wait(linux_thread& thread) {
     auto* description = thread.io.description;
@@ -522,6 +554,7 @@ thread_result transfer_eventfd(u64 binding, const linux_thread& current, const e
         if (&peer == &current || peer.io.description != &description || !peer.io.ready()) continue;
         if (request_signal_interrupt(binding, peer.native_tid)) return fatal();
     }
+    if (!notify_linux_pollers(binding)) return fatal();
     if (!io.write && copy(io.data, &value, sizeof(value), true) != sizeof(value)) return reply(-14);
     return reply(result);
 }
@@ -767,9 +800,22 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 
 void configure_linux_word_updates(bool available) { word_updates_available = available; }
 void configure_linux_descriptors(linux_descriptors* table) { io_descriptors = table; }
+bool notify_linux_pollers(u64 binding) {
+    if (!io_descriptors || binding != current_binding) return false;
+    for (const auto& peer : threads) {
+        if (!peer.native_tid || peer.delay.kind != delay_kind::poll || !poll_for(peer).ready(*io_descriptors))
+            continue;
+        if (request_signal_interrupt(binding, peer.native_tid)) return false;
+    }
+    return true;
+}
 bool release_linux_io_waits() {
     bool released = true;
     for (auto& thread : threads) {
+        if (thread.delay.kind == delay_kind::poll) {
+            poll_for(thread).clear();
+            thread.delay = {};
+        }
         if (!thread.io.description) continue;
         thread.delay = {};
         if (!drop_eventfd_wait(thread)) released = false;
@@ -806,6 +852,14 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     const auto delay = thread->delay;
     thread->wait = {};
     i64 taken = 0;
+    const bool polling = delay.kind == delay_kind::poll;
+    if (polling) {
+        if (!io_descriptors || (!running && !sleeping)) return fatal();
+        // Only an interrupted park owns the caller's output array. A running
+        // capture after timeout must leave both that array and RAX alone.
+        if (sleeping && poll_for(*thread).ready(*io_descriptors))
+            taken = poll_for(*thread).publish(*io_descriptors, copy);
+    }
     const bool io_wait = delay.kind == delay_kind::eventfd;
     if (io_wait) {
         // Infinite I/O waits have no independent timeout result. A captured
@@ -854,13 +908,18 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     const char* marker = running ? "MWH_SIGNAL_ASYNC_RUNNING " : "MWH_SIGNAL_ASYNC_WAIT ";
     if (sleeping) marker = delay.suspended() ? "MWH_SIGNAL_ASYNC_SUSPEND " : "MWH_SIGNAL_ASYNC_SLEEP ";
     if (sleeping && delay.collecting()) marker = "MWH_SIGWAIT_INTERRUPT ";
+    if (polling) {
+        poll_for(*thread).clear();
+        if (sleeping)
+            marker = taken ? "MWH_POLL_WAKE " : "MWH_POLL_INTERRUPT ";
+    }
     if (io_wait) {
         if (!drop_eventfd_wait(*thread)) return fatal();
         marker = taken ? "MWH_EVENTFD_WAKE " : "MWH_EVENTFD_INTERRUPT ";
     }
     // A losing waiter can hit its deadline when the rearm runs. That
     // completes the original call without delivering a signal.
-    if (sleeping && !taken && delivery.action == thread_action::unhandled && (io_wait))
+    if (sleeping && !taken && delivery.action == thread_action::unhandled && (polling || io_wait))
         marker = "MWH_IO_REARM_RESULT ";
     diagnostic(marker, thread->tid);
     return {thread_action::consumed, 0};
@@ -880,11 +939,13 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     // its native wait. Until a new event, retain the conservative key claim.
     thread->wait = {};
     const bool expired_wait = thread->delay.collecting();
+    if (thread->delay.kind == delay_kind::poll) poll_for(*thread).clear();
     thread->delay = {};
     if (expired_wait) reconsider_process_signal_targets(binding, thread->native_tid, thread);
     const auto* args = event.arguments;
     switch (event.number) {
     case 0: case 1: return eventfd_call(binding, event, *thread, copy);
+    case 7: return poll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);
     case 35: case 230: return sleep_call(binding, event, *thread, copy);
     case 39: return reply(1);

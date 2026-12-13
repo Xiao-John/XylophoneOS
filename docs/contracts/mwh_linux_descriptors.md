@@ -46,3 +46,16 @@ eventfd 和 eventfd2 支持初值、NONBLOCK、CLOEXEC 和 SEMAPHORE。
 EINTR。SA_RESTART 将原始 syscall 号与指令重启点写入可编辑信号帧，处理函数
 返回后按当时的 FD 表重新进入。超时及信号细节见
 [信号帧契约](mwh_linux_signal_frames.md)。
+
+## poll
+
+每个线程最多 256 项。停驻前复制 fd 和 events、记录槽位代次并清零 revents，
+只回写 revents。负数 FD 忽略，无效或已复用槽报告 POLLNVAL。普通文件可读写
+就绪，具体操作仍检查访问模式。stdout 和 stderr 报可写，私有输入通道报
+POLLERR。eventfd 的读写就绪由计数决定。重复条目逐项计数。
+
+timeout 是有符号毫秒。零直接查询，正值换算为绝对单调时限，负值无限等待。
+op28 先到期会直接向目标返回零，随后收到的运行中捕获不再访问旧数组。
+无就绪项时的用户处理函数返回 EINTR，包括 SA_RESTART。等待期间并发修改
+数组或关闭同一 FD 属于本 profile 固定的快照行为，不推定所有平台相同。
+参见 [poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)。

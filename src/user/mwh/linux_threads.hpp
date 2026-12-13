@@ -13,6 +13,7 @@ void configure_linux_signal_frames(bool available, bool interrupt_available = fa
 void configure_linux_word_updates(bool available);
 class linux_descriptors;
 void configure_linux_descriptors(linux_descriptors* table);
+bool notify_linux_pollers(u64 binding);
 bool release_linux_io_waits();
 thread_result linux_signal_on_reply(u64 binding, const execution_domain::event& event,
                                     target_copy copy, i64 value);

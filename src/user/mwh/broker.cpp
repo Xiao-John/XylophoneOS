@@ -547,6 +547,11 @@ int broker_main() {
         if (handled.action == thread_action::consumed)
             continue;
         const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
+        if ((event.number == 3 || event.number == 33 || event.number == 292) &&
+            !notify_linux_pollers(identity.binding)) {
+            status = 125;
+            break;
+        }
         if (result == -4096) {
             status = 125;
             break;

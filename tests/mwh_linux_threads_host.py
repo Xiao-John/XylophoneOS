@@ -1004,6 +1004,154 @@ static void eventfd_rearm_and_cleanup() {
     assert(table.close_all() == 0);
     std::puts("MWH_THREAD_HOST eventfd_failed_park_and_instance_exit_release PASS");
 }
+struct host_poll_fd { i32 fd; u16 events, revents; };
+static_assert(sizeof(host_poll_fd) == 8 && __builtin_offsetof(host_poll_fd, revents) == 6);
+static void capture_poll(u64 tid, ed::event_kind kind = ed::event_kind::deadline_wait) {
+    using namespace xos::mwh;
+    // The native backend merges repeated requests for the same target.
+    bool requested = false;
+    for (auto& recipient : interrupted_tids) {
+        if (recipient != tid) continue;
+        recipient = 0;
+        requested = true;
+    }
+    assert(requested);
+    static u64 token = 600;
+    ed::event event{};
+    event.binding = 1; event.token = ++token; event.target_tid = tid;
+    assert(linux_signal_on_interrupt(1, event, kind, copy_target).action == thread_action::consumed);
+}
+static void poll_immediate() {
+    using namespace xos::mwh;
+    reset();
+    configure_linux_signal_frames(true, true, true);
+    linux_descriptors table{};
+    table.init([](u32 handle) -> i64 { return handle == 41 ? 0 : -5; });
+    configure_linux_descriptors(&table);
+    assert(table.eventfd(0, 0) == 3 && table.open(41, 0, 0) == 4);
+    expect_reply(call(101, 7, 1, 0, 0), 0);
+    expect_reply(call(101, 7, 1, 257, 0), -22);
+    expect_reply(call(101, 7, 1, 1, 0), -14);
+    expect_reply(call(101, 7, ~u64{3}, 1, 0), -14);
+    host_poll_fd set[] = {{-1, 0xffff, 9}, {256, 0, 9}, {0, 0, 9}, {1, 0x145, 9},
+                         {3, 1, 9}, {3, 5, 9}, {4, 0x145, 9}};
+    const u16 expected[] = {0, 0x20, 8, 0x104, 0, 4, 0x145};
+    expect_reply(call(101, 7, reinterpret_cast<u64>(set), 7, 0), 5);
+    for (u32 i = 0; i < 7; ++i) assert(set[i].revents == expected[i]);
+    host_poll_fd full[256]{};
+    for (auto& row : full) row = {1, 4, 0};
+    expect_reply(call(101, 7, reinterpret_cast<u64>(full), 256, ~u64{0}), 256);
+    for (const auto& row : full) assert(row.revents == 4);
+
+    // Permit the input copy but fail the exact two-byte output field.
+    static host_poll_fd guarded{1, 4, 9};
+    ed::event event{};
+    event.binding = 1; event.token = 599; event.target_tid = 101; event.number = 7;
+    event.arguments[0] = reinterpret_cast<u64>(&guarded); event.arguments[1] = 1;
+    auto read_only = [](u64 address, void* buffer, u64 length, bool write) -> i64 {
+        if (!write) return copy_target(address, buffer, length, false);
+        assert(address == reinterpret_cast<u64>(&guarded.revents) && length == sizeof(u16));
+        return -3;
+    };
+    expect_reply(linux_thread_call(1, event, read_only), -14);
+    assert(guarded.revents == 9 && delays.empty());
+    assert(release_linux_io_waits() && table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST poll_immediate_masks_limits_and_output_fault PASS");
+}
+static void poll_competing_waiters() {
+    using namespace xos::mwh;
+    linux_descriptors table{};
+    start_eventfd(table);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
+    host_poll_fd first{3, 1, 9}, second{3, 1, 9};
+    assert(call(101, 7, reinterpret_cast<u64>(&first), 1, 25).action == thread_action::consumed);
+    assert(call(102, 7, reinterpret_cast<u64>(&second), 1, 75).action == thread_action::consumed);
+    assert(delays.size() == 2 && delays[0] == 1025000000 && delays[1] == 1075000000);
+    assert(!first.revents && !second.revents);
+    u64 data = 9, drained = 0;
+    monotonic_time += 10000000;
+    expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&data), 8), 8);
+    capture_poll(101);
+    assert(first.revents == 1 && completion_values.size() == 1 && completion_values.back() == 1);
+    // The first observer consumes readiness before the second capture is received.
+    expect_reply(call(101, 0, 3, reinterpret_cast<u64>(&drained), 8), 8);
+    assert(drained == data);
+    capture_poll(102);
+    assert(!second.revents && completion_values.size() == 1);
+    assert(delays.size() == 3 && delays.back() == delays[1]);
+    interrupted_tids.clear();
+    expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&data), 8), 8);
+    capture_poll(102);
+    assert(second.revents == 1 && completion_values.size() == 2 && completion_values.back() == 1);
+    assert(release_linux_io_waits() && table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST poll_competing_waiters_rearm_original_deadline PASS");
+}
+static void poll_interruption() {
+    using namespace xos::mwh;
+    for (const bool ready : {false, true}) {
+        linux_descriptors table{};
+        start_eventfd(table, true); // SA_RESTART
+        host_poll_fd row{3, 1, 0};
+        captured.rax = 7; captured.rdi = reinterpret_cast<u64>(&row);
+        captured.rsi = 1; captured.rdx = ~u64{0};
+        assert(call(101, 7, captured.rdi, 1, captured.rdx).action == thread_action::consumed);
+        assert(delays.size() == 1 && delays.back() == ed::deadline_infinite);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        u64 value = 1;
+        if (ready) expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&value), 8), 8);
+        capture_poll(101);
+        assert(restored.instruction == 0x40008000 && completion_values.empty());
+        captured = restored;
+        captured.stack += sizeof(u64);
+        assert(call(101, 15).action == thread_action::consumed);
+        assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == (ready ? 1 : -4));
+        assert(row.revents == (ready ? 1 : 0) && delays.size() == 1);
+        assert(release_linux_io_waits() && table.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST poll_readiness_wins_and_signal_never_restarts PASS");
+}
+static void poll_timeout_and_reuse() {
+    using namespace xos::mwh;
+    linux_descriptors table{};
+    start_eventfd(table);
+    host_poll_fd row{3, 1, 9};
+    const auto address = reinterpret_cast<u64>(&row);
+    assert(call(101, 7, address, 1, 5).action == thread_action::consumed);
+    assert(delays.size() == 1 && delays.back() == 1005000000 && !row.revents);
+    monotonic_time += 6000000;
+    // A native timeout returned zero. The old pollfd storage now belongs to the caller.
+    row.revents = 42;
+    captured.rax = saved_rax;
+    u64 data = 1;
+    expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&data), 8), 8);
+    capture_poll(101, ed::event_kind::running);
+    assert(row.revents == 42 && completion_values.size() == 1 && completion_values.back() == saved_rax);
+    interrupted_tids.clear();
+    assert(notify_linux_pollers(1) && interrupted_tids.empty());
+    expect_reply(call(101, 7, address, 1, 0), 1);
+    assert(row.revents == 1);
+    assert(release_linux_io_waits() && table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST poll_timeout_running_capture_preserves_user_storage PASS");
+
+    for (const bool same_object : {false, true}) {
+        linux_descriptors replacement{};
+        start_eventfd(replacement);
+        assert(replacement.dup(3) == 4);
+        row = {3, 1, 0};
+        assert(call(101, 7, address, 1, 100).action == thread_action::consumed);
+        // Only revents is output. The copied request still watches the old generation.
+        row.fd = -1; row.events = 4;
+        assert(replacement.close(3) == 0 && notify_linux_pollers(1));
+        if (same_object) assert(replacement.dup2(4, 3) == 3);
+        else assert(replacement.eventfd(11, 0) == 3);
+        assert(notify_linux_pollers(1));
+        capture_poll(101);
+        assert(completion_values.size() == 1 && completion_values.back() == 1);
+        assert(row.fd == -1 && row.events == 4 && row.revents == 0x20);
+        assert(release_linux_io_waits() && replacement.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST poll_reused_generation_only_writes_revents PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -1021,6 +1169,10 @@ int main() {
     signal_wait_shared_routing();
     eventfd_signal_races();
     eventfd_rearm_and_cleanup();
+    poll_immediate();
+    poll_competing_waiters();
+    poll_interruption();
+    poll_timeout_and_reuse();
 }
 '''
 

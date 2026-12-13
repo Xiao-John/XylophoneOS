@@ -77,6 +77,7 @@ def target_text(reply):
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
                   rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
                   rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
+                  rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -466,6 +467,39 @@ def eventfd_evidence(reply):
     return {**frames, **observed, 'trials': trials, 'eventfd2_results': results[290]}
 
 
+poll_markers = tuple(b'MWH_POLL_' + name + b'_PASS' for name in (
+    b'MIXED', b'COUNTER', b'TIMEOUT', b'READ', b'WRITE', b'EINTR', b'PROBE'))
+
+
+def poll_evidence(reply):
+    application = descriptor_text(reply, poll_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10]
+    assert b'MWH_SIGNAL_RESTART ' not in reply
+    assert re.search(rb'MWH_POLL_READ_PASS 2 2\r?\n', application)
+    assert re.search(rb'MWH_POLL_WRITE_PASS 3 1\r?\n', application)
+    assert re.search(rb'MWH_POLL_EINTR_PASS 4 -4\r?\n', application)
+    times = re.findall(rb'MWH_POLL_TIMEOUT_PASS (\d+) (\d+)\r?\n', application)
+    assert len(times) == 1
+    elapsed, empty = map(int, times[0])
+    assert elapsed >= 80000000 and empty >= 40000000
+    observed = {}
+    for event, expected in [('PARKED', [1, 1, 2, 3, 4]), ('WAKE', [2, 3]), ('INTERRUPT', [4])]:
+        tids = [int(x) for x in re.findall(b'MWH_POLL_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    order = re.findall(rb'MWH_POLL_(PARKED|WAKE|INTERRUPT) (\d+)\r?\n', reply)
+    assert order == [(b'PARKED', b'1'), (b'PARKED', b'1'), (b'PARKED', b'2'), (b'WAKE', b'2'),
+                     (b'PARKED', b'3'), (b'WAKE', b'3'), (b'PARKED', b'4'), (b'INTERRUPT', b'4')], order
+    assert len(re.findall(rb'MWH_SYSCALL 7\r?\n', reply)) == 11
+    results = syscall_results(reply)
+    assert results[7] == [3, 4, 3, 2, 0, 0], results[7]
+    assert results[56] == [2, 3, 4] and results[290] == [3] * 4
+    assert results[32] == [4, 6, 4, 4, 4]
+    return {**frames, **observed, 'timeout_ns': elapsed, 'empty_timeout_ns': empty,
+            'immediate_results': results[7]}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -510,6 +544,7 @@ def main():
         probes['fd'] = (fd_markers, fd_evidence)
     if args.async_signals:
         probes['eventfd'] = (eventfd_markers, eventfd_evidence)
+        probes['poll'] = (poll_markers, poll_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -550,7 +585,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd')]
+            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

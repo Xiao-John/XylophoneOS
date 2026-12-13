@@ -6,6 +6,7 @@
 
 | 端口与记录 | 类型 | 命令 | xsh | dash | 文件 | 日志 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
+| [minimp3](minimp3.json) | 补验 | `minimp3` | 8 | 8 | 10 | [原始串口](minimp3_serial.json.gz) |
 | [pikchr](pikchr.json) | 补验 | `pikchr` | 5 | 5 | 12 | [原始串口](pikchr_serial.json.gz) |
 | [tinyscheme](tinyscheme.json) | 补验 | `tinyscheme` | 6 | 6 | 12 | [原始串口](tinyscheme_serial.json.gz) |
 | [minizip](minizip.json) | 补验 | `minizip`、`miniunz` | 6 | 6 | 15 | [原始串口](minizip_serial.json.gz) |

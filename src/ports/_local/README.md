@@ -22,7 +22,7 @@
 | [befunge](../befunge/README.md) | 2.25 | `bef` | 离线装盘、客体双 Shell |
 | [sbase_text](../sbase_text/README.md) | 0.1 | `grep`、`sort`、`uniq`、`cut`、`sed`、`rev` | 离线装盘、客体双 Shell |
 | [sbase_check](../sbase_check/README.md) | 0.1 | `cmp`、`comm`、`sha256sum`、`sha512sum` | 离线装盘、客体双 Shell |
-| [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 已打包 |
+| [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 客体安装与卸载、双 Shell |
 | [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 客体安装与卸载、双 Shell |
 | [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 客体安装与卸载、双 Shell |
 | [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 客体安装与卸载、双 Shell |

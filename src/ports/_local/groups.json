@@ -19,12 +19,10 @@
     "sbase_text",
     "sbase_check"
   ],
-  "packed": [
-    "minimp3"
-  ],
   "rechecked": [
     "pikchr",
     "tinyscheme",
-    "minizip"
+    "minizip",
+    "minimp3"
   ]
 }

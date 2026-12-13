@@ -1,7 +1,9 @@
 {
   "version": 1,
   "files": {
-    "README.md": "67e96bda6d97473823461912c1bbdc54820659b24b42f20a0973a4a32343f366",
+    "README.md": "62ec23d046f274b8e41db15e3e1c48b5c493ed14cab20b8c73430f3899e3428b",
+    "minimp3.json": "7689348a82c214ae2149585632befd8469fbbd1069c2894a058ac76f42ad10f5",
+    "minimp3_serial.json.gz": "29ecb9893e5373b77fdfd4fc7bc8d600e2a3c4599ced846a2698e969e9ef6781",
     "minizip.json": "9dc795528c91d94e4da04be263e92354e293184d4d17feb23b336b4d81315c4a",
     "minizip_serial.json.gz": "556f186e09215bd88eb5d790023b8e52fae03f07a1bd74c81526ed4b43628b40",
     "pikchr.json": "feccff8bebd15eab682109af90b888cc4fc5fa0cfa9e50e61ba045e3cb5e978a",

@@ -28,9 +28,11 @@
     "bootstrap_images": [],
     "iso_members": []
   },
-  "status": "packed_guest_not_run",
+  "status": "guest_verified",
   "note": "上游 minimp3 文件解码命令，检测 MP3 或将音频解码为 16 位 WAV 和裸 PCM。版本取上游快照日期。",
   "evidence": [
-    "docs/reports/local_ports_20261212/build_receipts.json"
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/minimp3.json",
+    "docs/reports/local_ports_20261213/minimp3_serial.json.gz"
   ]
 }

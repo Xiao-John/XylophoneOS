@@ -41,6 +41,20 @@ python3 src/ports/_local/guest.py --image "$XOS_ISO" --xypm "$XOS_XYPM" --dash "
 
 minimp3 的客体输入由宿主 LAME 生成。每个端口的 guest_cases.py 提供命令、样本及文件检查。
 
+## 独立构建
+
+[完整对照表](rebuild.json) 覆盖 34 个包。每个包都核对 XPK 与外部 build_receipt.json 的完整字节。
+[首批 5 项](../local_ports_20261212/rebuild.json) 沿用上轮字节比对结果，并重新核对当前归档。
+另 15 个首批包以原 SDK 和源码分别构建，与首批成品比较。14 个新包各从锁定输入构建两次。
+两份产物的 SHA-256 都记录在表内。以独立空目录复建时，每个包都应与表中两项摘要一致。
+
+~~~sh
+python3 src/ports/_local/batch.py build --archives "$ARCHIVES" --packages "$NEW_PACKAGES"
+~~~
+
+ARCHIVES 为全部锁定源码所在的目录，NEW_PACKAGES 为新的输出根目录，SDK 和宿主依赖见[端口说明](../../../src/ports/_local/README.md)。
+命令还将检查 SDK 绑定和内嵌回执。编译器的链接诊断及复现见 [SDK 记录](sdk_notes.md)。
+
 ## 首批双包补验
 
 复用首批归档中经离线装盘验证的原始 XPK。每行用独立工作盘，按列出的顺序在客体内完成两个包的安装、双 Shell 验证与卸载，

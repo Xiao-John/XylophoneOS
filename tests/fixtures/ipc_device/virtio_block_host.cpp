@@ -28,7 +28,7 @@ struct model {
     u32 low_features = (1u << 9) | (1u << 6), high_features = 1;
     u32 feature_select = 0, accepted_select = 0, accepted[2]{};
     u16 maximum_queue = 16, completions = 0;
-    u64 time = 1000, physical = 0x400000;
+    u64 time = 1000, physical = 0x400000, allocation_bytes = 0;
     unsigned claims = 0, allocations = 0, closes = 0, resets = 0, quarantines = 0, requests = 0, flushes = 0;
     bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
@@ -152,7 +152,7 @@ struct model {
             require(bytes == sizeof(request) && request.length == vb::dma_bytes && request.alignment == 4096 &&
                     request.direction == device_dma_direction::bidirectional, "bounded bidirectional DMA request");
             require(m.resets && m.get(20, 1) == 0, "observed reset zero precedes DMA activation and negotiation");
-            ++m.allocations; m.reset_seen_before_dma = true;
+            ++m.allocations; m.allocation_bytes = request.length; m.reset_seen_before_dma = true;
             out->address = reinterpret_cast<u64>(m.memory); out->length = vb::dma_bytes;
             out->offset = m.physical + (m.malformed_dma ? 1 : 0); return 0;
         }
@@ -196,8 +196,16 @@ void success_paths() {
     model m; vb::driver driver; u8 buffer[4096]{};
     m.put(20, 1, 15); m.put(28, 2, 1); // Firmware's old enabled queue.
     require(driver.open(m.transport()) == 0 && driver.sectors() == 128 && !driver.read_only(), "modern open");
+    std::printf("VIRTIO_BLOCK_DMA bytes=%llu allocations=%u\n",
+                static_cast<unsigned long long>(m.allocation_bytes), m.allocations);
+    require(m.allocations == 1 && m.allocation_bytes == 8192, "one two-page DMA allocation");
     require(driver.open(m.transport()) == device_busy, "duplicate open rejected");
     require(driver.read(3, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 3 * 512, sizeof(buffer)), "read through real ring");
+    const auto* descriptors = reinterpret_cast<const vb::descriptor*>(m.memory);
+    require(descriptors[0].address == m.physical + vb::header_offset &&
+            descriptors[2].address == m.physical + vb::status_offset &&
+            descriptors[1].address == m.physical + 4096 && descriptors[1].length == 4096,
+            "request metadata in first page and full read in second page");
     std::memset(buffer, 0xa5, sizeof(buffer));
     require(driver.write(7, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 7 * 512, sizeof(buffer)), "write through real ring");
     require(driver.flush() == 0 && m.flushes == 1, "real flush completion");

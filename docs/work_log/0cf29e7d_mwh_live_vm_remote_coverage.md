@@ -24,3 +24,13 @@ F14 打开文件描述和 broker 的补丁，交接见 beb494b7。
 kill(1, sig) 却丢信号。按被寻址线程的屏蔽字判断并增加反向用例。
 共享挂起项允许别的线程在已超时的唤醒目标被捕获前领取一次，旧现场和
 128 字节输出保持原样。宿主 ASan/UBSan、动态输出重放及 ABI 文档检查通过。
+
+## 验收
+
+本地和 [CI](https://github.com/Xiao-John/XylophoneOS/actions/runs/49115167229)
+均完成单核原生 45 项、四核原生 38 项，两种配置动态各 21 项。
+各自的 Linux 对照使用同一份探针。完整运行身份、旧 CI 跨核记录不足、
+重复测试前三轮通过及后两轮移除返回 -3 的现场见
+[验收记录](../reports/mwh_live_vm_remote_coverage/README.md)。
+另以 4744d49f 跟进失效应答与错误分类。全库许可检查在既有
+`tests/f25_wait_handshake_model.py` 缺少 SPDX 处停止。

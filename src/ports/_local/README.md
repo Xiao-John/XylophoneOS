@@ -25,7 +25,7 @@
 | [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 已打包 |
 | [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 客体安装与卸载、双 Shell |
 | [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 客体安装与卸载、双 Shell |
-| [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 已打包 |
+| [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 客体安装与卸载、双 Shell |
 
 ## 使用
 

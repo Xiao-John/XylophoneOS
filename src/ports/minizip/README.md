@@ -3,7 +3,7 @@
 ## 状态
 
 [thirdparty.minizip](port.json) 来自 [zlib 1.3.2 的 contrib/minizip](https://github.com/madler/zlib/tree/v1.3.2/contrib/minizip)，
-包含 MiniZip 1.1 的两个上游命令。完成交叉编译和 XPK 校验，客体未运行。
+包含 MiniZip 1.1 的两个上游命令。已验证客体安装、双 Shell 打包和解压、卸载及重启复查。
 
 ## 构建
 

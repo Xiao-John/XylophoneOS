@@ -12,6 +12,7 @@ import webkit_icu_input_test as fixture
 
 sys.path.insert(0, str(fixture.webkit))
 import target_inputs as inputs
+from fontconfig.build_target import verify_archive
 from xypm_format import canonical, load_json, sha_file
 
 
@@ -100,6 +101,20 @@ class target_inputs_tests(unittest.TestCase):
         self.manifest.write_bytes(canonical(self.reference))
         with self.assertRaisesRegex(ValueError, 'invalid FreeType'):
             self.validate()
+
+    def test_fontconfig_rejects_nested_dependencies(self):
+        library = self.library.with_name('libfontconfig.a')
+        base = fixture.archive('fccfg')
+        library.write_bytes(base + fixture.archive('fcxml')[8:])
+        self.assertEqual(verify_archive(library), 2)
+        payload = self.library.read_bytes()
+        member = f'{"libfreetype.a/":<16}{0:<12}{0:<6}{0:<6}{"644":<8}{len(payload):<10}`\n'
+        library.write_bytes(base + member.encode() + payload)
+        with self.assertRaisesRegex(ValueError, 'Fontconfig: libfreetype.a'):
+            verify_archive(library)
+        library.write_bytes(base + fixture.archive('other', machine=183)[8:])
+        with self.assertRaisesRegex(ValueError, 'target mismatch'):
+            verify_archive(library)
 
     def test_library_is_a_bound_elf64_target_archive(self):
         self.library.write_bytes(fixture.archive('other', machine=183))

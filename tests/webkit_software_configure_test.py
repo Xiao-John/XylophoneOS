@@ -81,6 +81,8 @@ endforeach()
             self.args.thin = thin
             self.args.optimize_size = thin
             options = setup.cmake_options(self.args, self.tools, {}, [])
+            for external in ('ENABLE_XSLT', 'USE_LCMS', 'USE_WOFF2'):
+                self.assertEqual(options[external], 'OFF')
             setup.configure_graph(self.args, self.source, self.tools, env, options, self.record)
             flags = self.record['cxx_flags_release'].split()
             self.assertEqual(flags[0], '-Os' if thin else '-O0')

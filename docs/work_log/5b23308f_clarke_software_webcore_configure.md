@@ -71,5 +71,27 @@ SHA-256 为 `6d68106d21d0508e0b143142b995b8a010ef8d702a4460aab04cd3b0dd1d896b`�
 同版 `FindHarfBuzz.cmake`、`FindWebP.cmake`，在无宿主 pkg-config 时找到了指定的
 小型示例库和真实 SQLite 3.54.1。CMake 提示 XOS 缺少平台模块，配置退出 0。
 
-本组未运行完整 WPE 配置、五库构建、页面链接和客体。下一步在同一 kit 的全部目标
-依赖就绪后执行上述配置命令，检查生成图，再单独构建、记录和验证归档。
+## 真实 WPE 图
+
+以 `--optimize-size` 和上述 9 项构建输入运行配置器。初次验证在 Fontconfig 内
+遇到嵌套归档，[重建后](c139c5f5_clarke_webcore_target_inputs.md) 18 个依赖库的
+2384 个 ELF 成员均通过。CMake 随后报告缺少 `LibXslt::LibXslt` 与
+`LCMS2::LCMS2`。这套 18 库没有 XSLT、LCMS2 和 WOFF2 解码器。显式关闭对应选项，
+逐项核对缓存和生成的 `cmakeconfig.h`。CMake 仍提示未知 XOS 平台，交叉编译
+配置、Ninja 生成和图检查退出 0。记录了 74 个原生 C/C++ 头。
+
+| 输入或输出 | SHA-256 |
+| --- | --- |
+| SDK 树 | `b7085d6ae6f563bf38c5145746030fb4d2463b15f9af13569a5de1abee3c904d` |
+| 软件源锁 | `b608fb1d398b55556744ddbeabc7d3239ee2e3f8a21579362e6413da7869b8e3` |
+| 准备清单 | `c74788e3595a86beaaa269f01f97cb21d5909f81ffdd241d41a371f3aae897c3` |
+| CMake 缓存 | `073a1aba9509ffbdd28d7b1e67cf13dc02294641a41340053c2973c8d395b774` |
+| 编译数据库 | `559d5dcbbb47ee83b9f6e6de6ba8203b3f9fd74298c05655392adbf64cac5661` |
+| Ninja 图 | `6f4f5ea5c76f110a838da0b677ed4b9fc7364b8388192787ec836e195303fbfe` |
+| 生成配置头 | `96af6b0fd860509ed8f691b229c775d66518134b77d872d150d023b85275aef9` |
+| 配置回执 | `0e67f92aec082b7c49a33c89546e0735a76dfa93f5258b5d29aba1cdd59c989e` |
+
+实测取自集成中的软件图，包含对主题、ICU、网络句柄、键值、系统字体、PAL、
+键盘、资源类型及屏幕属性的九个补丁，回执状态为 `software_webcore_configured`。
+图中 WebCore 2221、PAL 15、JavaScriptCore 649、WTF 173、bmalloc 168 个目标对象。
+编译、链接与客体各有独立验收。

@@ -100,6 +100,10 @@
     {
       "path": "page/local_accessibility.patch",
       "sha256": "8a6845ed19913de29e334f5ebb005cff85a7e22d853c631a5f973ab7e0d1eec8"
+    },
+    {
+      "path": "page/image_resources.patch",
+      "sha256": "19b4d3eb4a4ab8f975cd1ded5b3b403d415660734bbdc706a5702ac5e1636ebf"
     }
   ]
 }

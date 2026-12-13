@@ -72,6 +72,10 @@
     {
       "path": "page/generic_keyed_coding.patch",
       "sha256": "95cb8798136638f133197409f510e5604ad9be4de43b0cc9252bbe6afc1cfd79"
+    },
+    {
+      "path": "page/software_system_fonts.patch",
+      "sha256": "681bcb6eeaa91faee536138b39b99e7c78f20afe6b8ecab5c130426c759bc14f"
     }
   ]
 }

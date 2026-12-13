@@ -28,6 +28,7 @@
   "added": [
     "qoi",
     "sbase_layout",
-    "sbase_math"
+    "sbase_math",
+    "bsd_numbers"
   ]
 }

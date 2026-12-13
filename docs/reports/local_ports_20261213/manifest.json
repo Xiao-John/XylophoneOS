@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "7aba2bf665f1dc0313b14270d0c3506bf72f85f22a9247afbe6341235a96ab8c",
+    "README.md": "73886e2430f5c0b8916761e1ed28b606e9b4efbfbbe68e566137ce8e270600e5",
     "brainfuck.json": "a0b94e5f3b67a03606c1b783a904bdc317d938610211b65a87aea9fd65d32d95",
     "brainfuck_serial.json.gz": "b9a2baa26381c754ae112490e0a1296813e3e7ac2745dd4a434a28ba78b7951d",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
@@ -36,6 +36,8 @@
     "sbase_tables_serial.json.gz": "7badb4749f76f6d4f302fe6d721edd7ecb8748fe324beb1bbadcd80f37f4c16f",
     "sdk_notes.md": "44afec3e29befff4776c7dfced97e40464682a54e9382cd8b038029345e362b1",
     "tinyscheme.json": "2ee361a8a853cd9afa83af2c0d115cd2ad3f749f2f3862e543a55d3afee55239",
-    "tinyscheme_serial.json.gz": "34e4534124faff8a5ced953d1a6ce47d30fb3cbcba279320915860b8eb5882b7"
+    "tinyscheme_serial.json.gz": "34e4534124faff8a5ced953d1a6ce47d30fb3cbcba279320915860b8eb5882b7",
+    "yajl.json": "d5a68f56446e7136ef6278cb0e67e257390584c9ebd40b441e0ddde3e7fcb334",
+    "yajl_serial.json.gz": "a4b5ba3e2ec6fbc816ea1170de2cfd5cf7fa97da9e08ff9a65512300529a8489"
   }
 }

@@ -1,0 +1,134 @@
+From 3c910d3339a64d828f3a01bfab5594b2195b1f0d Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:28:07 +0900
+Subject: [PATCH] Read optional input files and flush the final JSON token
+
+---
+ reformatter/json_reformat.c | 45 ++++++++++++++++++++++++++++---------
+ verify/json_verify.c        | 22 ++++++++++++++----
+ 2 files changed, 53 insertions(+), 14 deletions(-)
+
+diff --git a/reformatter/json_reformat.c b/reformatter/json_reformat.c
+index 2ed4f39..d05d0c7 100644
+--- a/reformatter/json_reformat.c
++++ b/reformatter/json_reformat.c
+@@ -109,4 +109,4 @@ usage(const char * progname)
+ {
+-    fprintf(stderr, "%s: reformat json from stdin\n"
+-            "usage:  json_reformat [options]\n"
++    fprintf(stderr, "%s: reformat json from stdin or file\n"
++            "usage:  json_reformat [options] [-i file]\n"
+             "    -e escape any forward slashes (for embedding in HTML)\n"
+@@ -119,2 +119,13 @@ usage(const char * progname)
+ 
++static int
++write_output(yajl_gen g)
++{
++    const unsigned char *buf;
++    size_t len;
++    if (yajl_gen_get_buf(g, &buf, &len) != yajl_gen_status_ok) return 1;
++    if (len && fwrite(buf, 1, len, stdout) != len) return 1;
++    yajl_gen_clear(g);
++    return 0;
++}
++
+ int
+@@ -130,2 +141,4 @@ main(int argc, char ** argv)
+     int a = 1;
++    const char *path = NULL;
++    FILE *input = stdin;
+ 
+@@ -143,2 +156,7 @@ main(int argc, char ** argv)
+         unsigned int i;
++        if (strcmp(argv[a], "-i") == 0) {
++            if (path || ++a >= argc) usage(argv[0]);
++            path = argv[a++];
++            continue;
++        }
+         for ( i=1; i < strlen(argv[a]); i++) {
+@@ -171,7 +189,12 @@ main(int argc, char ** argv)
+ 
++    if (path && !(input = fopen(path, "rb"))) {
++        perror(path);
++        retval = 1;
++        goto done;
++    }
+     for (;;) {
+-        rd = fread((void *) fileData, 1, sizeof(fileData) - 1, stdin);
++        rd = fread((void *) fileData, 1, sizeof(fileData) - 1, input);
+ 
+         if (rd == 0) {
+-            if (!feof(stdin)) {
++            if (ferror(input)) {
+                 fprintf(stderr, "error on file read.\n");
+@@ -187,8 +210,5 @@ main(int argc, char ** argv)
+ 
+-        {
+-            const unsigned char * buf;
+-            size_t len;
+-            yajl_gen_get_buf(g, &buf, &len);
+-            fwrite(buf, 1, len, stdout);
+-            yajl_gen_clear(g);
++        if (write_output(g)) {
++            retval = 1;
++            break;
+         }
+@@ -196,2 +216,3 @@ main(int argc, char ** argv)
+ 
++    if (input != stdin && fclose(input) != 0) retval = 1;
+     stat = yajl_complete_parse(hand);
+@@ -205,2 +226,6 @@ main(int argc, char ** argv)
+ 
++    /* A top-level number without a delimiter is delivered at EOF. */
++    if (!retval && (write_output(g) || fflush(stdout))) retval = 1;
++
++done:
+     yajl_gen_free(g);
+diff --git a/verify/json_verify.c b/verify/json_verify.c
+index 01849e0..cc7d82e 100644
+--- a/verify/json_verify.c
++++ b/verify/json_verify.c
+@@ -25,4 +25,4 @@ usage(const char * progname)
+ {
+-    fprintf(stderr, "%s: validate json from stdin\n"
+-                    "usage: json_verify [options]\n"
++    fprintf(stderr, "%s: validate json from stdin or file\n"
++                    "usage: json_verify [options] [-i file]\n"
+                     "    -c allow comments\n"
+@@ -45,2 +45,4 @@ main(int argc, char ** argv)
+     int a = 1;
++    const char *path = NULL;
++    FILE *input = stdin;
+ 
+@@ -52,2 +54,7 @@ main(int argc, char ** argv)
+         unsigned int i;
++        if (strcmp(argv[a], "-i") == 0) {
++            if (path || ++a >= argc) usage(argv[0]);
++            path = argv[a++];
++            continue;
++        }
+         for ( i=1; i < strlen(argv[a]); i++) {
+@@ -77,4 +84,9 @@ main(int argc, char ** argv)
+ 
++    if (path && !(input = fopen(path, "rb"))) {
++        perror(path);
++        retval = 1;
++        goto done;
++    }
+     for (;;) {
+-        rd = fread((void *) fileData, 1, sizeof(fileData) - 1, stdin);
++        rd = fread((void *) fileData, 1, sizeof(fileData) - 1, input);
+ 
+@@ -83,3 +95,3 @@ main(int argc, char ** argv)
+         if (rd == 0) {
+-            if (!feof(stdin)) {
++            if (ferror(input)) {
+                 if (!quiet) {
+@@ -100,2 +112,3 @@ main(int argc, char ** argv)
+     /* parse any remaining buffered data */
++    if (input != stdin && fclose(input) != 0) retval = 1;
+     stat = yajl_complete_parse(hand);
+@@ -112,2 +125,3 @@ main(int argc, char ** argv)
+ 
++done:
+     yajl_free(hand);

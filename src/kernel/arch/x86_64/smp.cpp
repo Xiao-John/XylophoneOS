@@ -24,6 +24,25 @@ u32 gate_owner = no_owner;
 u64 lapic_physical;
 bool lapic_ready, runtime_ready, released;
 constinit tlb::mailboxes<cpu_capacity> shootdowns;
+// The gate serializes initiators. Keep the first failure for diagnostics
+// without printing while the page-table entry is temporarily detached.
+struct tlb_failure {
+    u64 targets, missing, identity, generation, elapsed_ns, limit_ns;
+    u32 initiator;
+    bool pending;
+} first_tlb_failure{};
+void report_tlb_failure() {
+    auto& failure = first_tlb_failure;
+    failure.pending = false;
+    format::text("[smp] event=tlb_wait_failed cpu="); format::decimal(failure.initiator);
+    format::text(" targets="); format::decimal(failure.targets);
+    format::text(" missing="); format::decimal(failure.missing);
+    format::text(" identity="); format::decimal(failure.identity);
+    format::text(" generation="); format::decimal(failure.generation);
+    format::text(" elapsed_ns="); format::decimal(failure.elapsed_ns);
+    format::text(" limit_ns="); format::decimal(failure.limit_ns);
+    format::text("\r\n");
+}
 constinit io_permissions::mailboxes<cpu_capacity> io_revocations;
 u64 next_io_revocation_generation = 2;
 extern "C" const u8 ap_trampoline_begin[], ap_trampoline_end[];
@@ -228,6 +247,7 @@ void kernel_gate_leave() {
     if (!__atomic_load_n(&runtime_ready, __ATOMIC_ACQUIRE)) return;
     auto& cpu = cpus[current_cpu_id()];
     if (!cpu.gate_held) halt();
+    if (first_tlb_failure.pending) report_tlb_failure();
     cpu.gate_held = false;
     __atomic_store_n(&gate_owner, no_owner, __ATOMIC_RELEASE);
 }
@@ -315,19 +335,9 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns) {
             sampled_ns = execution_time_ns(execution_counter() - start);
             return sampled_ns >= timeout_ns;
         }, pause, &missing)) return true;
-    // One bounded diagnostic per boot, outside the acknowledgement loop.
-    static bool reported = false;
-    if (!reported) {
-        reported = true;
-        format::text("[smp] event=tlb_wait_failed cpu="); format::decimal(local);
-        format::text(" targets="); format::decimal(targets);
-        format::text(" missing="); format::decimal(missing);
-        format::text(" identity="); format::decimal(request.identity);
-        format::text(" generation="); format::decimal(request.generation);
-        format::text(" elapsed_ns="); format::decimal(sampled_ns);
-        format::text(" limit_ns="); format::decimal(timeout_ns);
-        format::text("\r\n");
-    }
+    if (!first_tlb_failure.targets)
+        first_tlb_failure = {targets, missing, request.identity, request.generation,
+                             sampled_ns, timeout_ns, local, true};
     return false;
 }
 }

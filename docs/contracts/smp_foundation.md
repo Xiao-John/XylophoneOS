@@ -530,3 +530,13 @@ exit and munmap all completed with exact free-page/task/completion recovery.
 `tests/smp_vm_recovery_guest.py` binds these probes to the source manifest and
 system/SDK artifacts. This adds that focused VM lifetime evidence, not the
 remaining mixed-load or nonresponding-CPU qualification.
+
+For single-page removal, the x86-64 adapter can detach the PT at its parent
+when all 511 sibling entries are exactly zero. This includes checking for
+hidden entries that still own backing. One full-context acknowledgement
+then covers both the final leaf and that PT. Until the decision, the detached
+PT retains the original leaf and its allocation. A failed flush restores
+the parent without publishing an output page. Detach-only calls retain their
+table as before. Pruning upper levels still uses separate invalidations.
+The 10 ms bound applies to each wait after IPI dispatch. A first missing-ACK
+sample is printed on leaving the kernel gate after page-table rollback.

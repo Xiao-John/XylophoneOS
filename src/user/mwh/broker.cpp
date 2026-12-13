@@ -2,6 +2,7 @@
 #include "runtime.hpp"
 #include "page_update.hpp"
 #include "linux_descriptors.hpp"
+#include "linux_identity.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
@@ -135,7 +136,8 @@ static i64 stat_file(u32 fd, u64 address) {
         return -9;
     linux_stat s{};
     s.nlink = 1;
-    s.uid = s.gid = 1000;
+    s.uid = instance_credentials.uid;
+    s.gid = instance_credentials.gid;
     s.blksize = 4096;
     if (description->is_socket()) {
         s.mode = 0140777;

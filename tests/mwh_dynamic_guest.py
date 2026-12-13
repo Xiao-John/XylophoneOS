@@ -614,6 +614,64 @@ def socket_evidence(reply):
             'syscall_results': {number: results[number] for number in expected}}
 
 
+rights_markers = tuple(b'MWH_RIGHTS_' + name + b'_PASS' for name in (
+    b'PEER', b'PEEK', b'SHARED', b'BATCH', b'DISCARD', b'WAIT', b'PROBE'))
+
+
+def rights_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_RIGHTS_' in line]
+    assert len(lines) == len(rights_markers), lines
+    peer = re.fullmatch(rb'MWH_RIGHTS_PEER_PASS ([1-9]\d*) (\d+) (\d+)', lines[0])
+    assert peer and tuple(lines[1:4]) == rights_markers[1:4], lines
+    assert lines[4] == b'MWH_RIGHTS_DISCARD_PASS 36' and lines[6] == rights_markers[-1], lines
+    worker = re.fullmatch(rb'MWH_RIGHTS_WAIT_PASS ([1-9]\d*) 4', lines[5])
+    assert worker and worker[1] != peer[1], lines
+    return {'peer': list(map(int, peer.groups())), 'worker_tid': int(worker[1]),
+            'discarded_batches': 36, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def rights_evidence(reply):
+    observed = rights_output(descriptor_text(reply, rights_markers))
+    assert observed['peer'] == [1, 1000, 1000] and observed['worker_tid'] == 2, observed
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    expected = {
+        53: [0], 55: [0], 102: [1000], 104: [1000], 257: [5], 32: [7, 8, 5],
+        290: [6, 5, 6] + [5] * 11, 72: [1, 1, 0, 0] + [1] * 9, 8: [2, 4], 7: [0, 3, 0],
+        46: [-9, 6] + [8] * 37 + [4], 47: [-11, 3, 4, 2, -11] + [8] * 19 + [-11],
+        0: [1] * 4 + [8] * 23, 1: [8, 8, observed['output_bytes']], 3: [0] * 33, 56: [2],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert syscall_results(body[:syscall_start(body, 257)])[39] == [1]
+
+    # Keep the closes before slot reuse and the order of all four queued
+    # batches in each round. Plain reads alternate with truncated receives.
+    worker = syscall_start(body, 56)
+    calls = [int(value) for value in re.findall(rb'MWH_SYSCALL (0|3|46|47|290)\r?\n', body[:worker])]
+    shared = [290, 0, 46, 47, 46, 3, 3, 290, 290, 47, 0, 47, 47, 47] + [0] * 5 + [3] * 8
+    batch = [290, 46, 3, 47, 0] + [3] * 8
+    discard = [290, 46, 46, 46, 46, 3, 0, 47, 0, 47]
+    assert calls == shared + batch + discard * 9 + [47, 3, 290], calls
+
+    # The worker may receive its reference before or after the sender closes
+    # the original. Both operations must finish before the final eventfd read.
+    assert re.findall(rb'MWH_SOCKET_([^\r\n]*)', reply) == [b'PARK 2', b'WAKE 2']
+    assert b'MWH_SIGNAL_' not in reply
+    tail = body[worker:]
+    order = re.findall(rb'^MWH_(SYSCALL (?:0|1|46|47|56|60|72|231)|SOCKET_\w+ \d+|TARGET_\w+ \d+)\r?$',
+                       tail, re.M)
+    assert order == [b'SYSCALL 56', b'SYSCALL 47', b'SOCKET_PARK 2', b'SYSCALL 46', b'SOCKET_WAKE 2',
+                     b'SYSCALL 72', b'SYSCALL 60', b'SYSCALL 0', b'SYSCALL 1', b'SYSCALL 231',
+                     b'TARGET_OUTCOME 1', b'TARGET_CODE 0'], order
+    before_wake = syscall_results(tail.split(b'MWH_SOCKET_WAKE 2', 1)[0])
+    assert before_wake.get(46) == [4] and 47 not in before_wake, before_wake
+    assert syscall_start(tail, 46) < syscall_start(tail, 3) < syscall_start(tail, 0)
+    assert syscall_results(tail[syscall_start(tail, 0):])[3] == [0, 0, 0]
+    return {**observed, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -625,6 +683,8 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
     assert all(marker in control_output for marker in markers), control_output[-8000:]
     if markers == socket_markers:
         report['worker_tids'] = socket_workers(control_output)
+    if markers == rights_markers:
+        report.update(rights_output(control_output))
     report['status'] = 'passed'
 
 
@@ -663,6 +723,7 @@ def main():
         probes['poll'] = (poll_markers, poll_evidence)
         probes['epoll'] = (epoll_markers, epoll_evidence)
         probes['socket'] = (socket_markers, socket_evidence)
+        probes['rights'] = (rights_markers, rights_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -703,7 +764,8 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket')]
+            report['descriptor_probes'] = [name for name in probes
+                                           if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'
@@ -747,7 +809,7 @@ def main():
                     report[name + '_linux_control'] = {}
                     run_linux_control(loader, library, elf, out / f'{name}_control.txt',
                                       probes[name][0], report[name + '_linux_control'],
-                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll') else ())
+                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll', 'rights') else ())
                     if name == 'capacity':
                         text = (out / 'capacity_control.txt').read_bytes()
                         assert re.search(rb'MWH_CAPACITY_PEAK 125 0 \d+ \d+\r?\n', text), text[-500:]

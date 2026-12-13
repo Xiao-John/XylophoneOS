@@ -1440,6 +1440,91 @@ static void socket_rearm_and_exit() {
     assert(release_linux_io_waits() && !held->references && byte == 31 && completion_values.empty());
     std::puts("MWH_THREAD_HOST socket_failed_park_rearm_and_exit_releases_pin PASS");
 }
+
+// Independent x86-64 msghdr, single iovec and CMSG_SPACE(sizeof(int)).
+struct host_rights_message {
+    u8 byte = 87;
+    struct { u64 length; i32 level, type, fd, pad; } control{20, 1, 1, 5, 0};
+    u64 vector[2]{reinterpret_cast<u64>(&byte), 1};
+    u64 header[7]{0, 0, reinterpret_cast<u64>(vector), 1, reinterpret_cast<u64>(&control), 24, 0};
+    u64 address() { return reinterpret_cast<u64>(header); }
+};
+
+static void message_park_and_reuse() {
+    using namespace xos::mwh;
+    socket_scenario s;
+    auto& t = s.table;
+    assert(t.eventfd(19, 0) == 5);
+    auto* original = t.get(5);
+    u8 bytes[2048]{};
+    const auto buffer = reinterpret_cast<u64>(bytes);
+    expect_reply(call(100, 1, 3, buffer, sizeof(bytes)), 2048);
+    host_rights_message send, receive;
+    expect_reply(call(101, 46, 3, send.address(), 0x40), -11);
+    reject_delay = true;
+    expect_reply(call(101, 46, 3, send.address(), 0), -11);
+    reject_delay = false;
+    assert(original->references == 1 && !t.get(3)->pins && delays.empty());
+    s.park(46, send.address(), 0x4000);
+    assert(original->references == 2 && !t.close(5) && t.eventfd(37, 0) == 5);
+    assert(notify_linux_pollers(1) && interrupted_tids.empty());
+    send.control.fd = -1;
+    expect_reply(call(100, 0, 4, buffer, sizeof(bytes)), 2048);
+    capture_poll(101);
+    assert(completion_values.size() == 1 && completion_values.back() == 1 && !t.get(3)->pins);
+    receive.byte = 0;
+    expect_reply(call(100, 47, 4, receive.address(), 0x40000000), 1);
+    assert(receive.byte == 87 && receive.control.fd == 6 && t.fcntl(6, 1, 0) == 1);
+    assert(t.get(6) == original && original->references == 1 && original->counter == 19 && t.get(5)->counter == 37);
+    std::puts("MWH_THREAD_HOST sendmsg_failed_park_and_blocked_sender_keeps_original_rights PASS");
+
+    host_rights_message view;
+    view.byte = 0;
+    s.park(47, view.address(), 0x40000002); // PEEK | CMSG_CLOEXEC
+    view.vector[0] = 1;
+    send.control.fd = 5;
+    expect_reply(call(100, 46, 4, send.address(), 0), 1);
+    capture_poll(101);
+    assert(completion_values.size() == 2 && completion_values.back() == 1 && !t.get(3)->pins);
+    assert(view.byte == 87 && view.control.fd == 7 && t.fcntl(7, 1, 0) == 1 && t.get(7) == t.get(5));
+    assert(t.get(5)->references == 3);
+    expect_reply(call(101, 0, 3, buffer, 1), 1);
+    assert(bytes[0] == 87 && t.get(5)->references == 2);
+    std::puts("MWH_THREAD_HOST recvmsg_blocked_peek_immutable_vector_and_read_discard PASS");
+}
+
+static void message_sender_cancellation() {
+    using namespace xos::mwh;
+    for (const bool restart : {false, true}) {
+        socket_scenario s(restart);
+        auto& t = s.table;
+        assert(t.eventfd(7, 0) == 5);
+        auto* original = t.get(5);
+        u8 bytes[2048]{};
+        const auto buffer = reinterpret_cast<u64>(bytes);
+        expect_reply(call(100, 1, 3, buffer, sizeof(bytes)), 2048);
+        host_rights_message send, receive;
+        s.park(46, send.address(), 0x4000);
+        assert(!t.close(5) && t.eventfd(11, 0) == 5 && original->references == 1);
+        assert(notify_linux_pollers(1));
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        capture_poll(101);
+        assert(!original->references && !t.get(3)->pins && t.get(5)->references == 1);
+        return_from_io_handler();
+        expect_reply(call(100, 0, 4, buffer, sizeof(bytes)), 2048);
+        if (restart) {
+            assert(restored.instruction == 0x40001000 && restored.rax == 46 && restored.rdx == 0x4000);
+            expect_reply(call(101, restored.rax, restored.rdi, restored.rsi, restored.rdx), 1);
+            expect_reply(call(100, 47, 4, receive.address(), 0x40), 1);
+            assert(receive.control.fd == 6 && t.get(6) == t.get(5) && t.get(6)->counter == 11);
+        } else {
+            assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -4);
+            expect_reply(call(100, 47, 4, receive.address(), 0x40), -11);
+            assert(!t.get(6));
+        }
+    }
+    std::puts("MWH_THREAD_HOST sendmsg_cancel_drops_rights_restart_resolves_new_fd PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -1469,6 +1554,8 @@ int main() {
     socket_sigpipe();
     socket_rearm_and_exit();
     socket_terminated_waiter();
+    message_park_and_reuse();
+    message_sender_cancellation();
 }
 '''
 

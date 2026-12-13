@@ -31,6 +31,22 @@ struct linux_description {
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy) {
         return socket ? socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false) : -88;
     }
+    i64 socket_writable(u64 count, bool attached) const {
+        return socket ? socket->incoming_[socket_side ^ 1].writable(count, attached) : -88;
+    }
+    i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy, linux_rights& held) {
+        if (!socket) return -88;
+        if (held.count > linux_rights::limit) return -90;
+        if (held.count && held.owner != socket->table_) return -22;
+        return socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false, &held);
+    }
+    i64 socket_peek(u64 count, const linux_rights*& attached) const {
+        attached = nullptr;
+        return socket ? socket->incoming_[socket_side].preview(count, attached) : -88;
+    }
+    i64 socket_consume(u32 amount) {
+        return socket ? socket->incoming_[socket_side].consume(amount) : -88;
+    }
     i64 shutdown(u32 how) { return socket ? socket->shutdown(socket_side, how) : -88; }
 
     // The single broker serializes each check and update. UINT64_MAX is
@@ -110,6 +126,74 @@ public:
         return -22;
     }
 
+    // In-flight descriptors hold their own references, separate from blocked
+    // I/O pins. Excluding sockets and queues keeps the ownership graph acyclic.
+    i64 hold_rights(const i32* fds, u32 count, linux_rights& held) {
+        if (count > linux_rights::limit) return -90;
+        if (held.count || (count && !fds)) return -22;
+        if (!count) return 0;
+        if (count > rights_limit - rights_count_) return -105;
+        for (u32 i = 0; i < count; ++i) {
+            const auto* description = get(static_cast<u32>(fds[i]));
+            if (!description) return -9;
+            if (description->console || description->is_socket() || description->is_epoll()) return -95;
+        }
+        for (u32 i = 0; i < count; ++i) {
+            held.entries[i] = get(static_cast<u32>(fds[i]));
+            ++held.entries[i]->references;
+        }
+        held.count = count;
+        held.owner = this;
+        rights_count_ += count;
+        return 0;
+    }
+    i64 drop_rights(linux_rights& held) {
+        if (!held.count) return 0;
+        if (held.owner != this || held.count > linux_rights::limit || held.count > rights_count_)
+            return -22;
+        i64 error = 0;
+        for (u32 i = 0; i < held.count; ++i) {
+            const auto result = release(*held.entries[i]);
+            held.entries[i] = nullptr;
+            if (!error) error = result;
+        }
+        rights_count_ -= held.count;
+        held.count = 0;
+        held.owner = nullptr;
+        // A completed byte transfer cannot be replayed to report a Files
+        // close error. Preserve it for the broker's final close_all.
+        if (error && !discarded_close_error_) discarded_close_error_ = error;
+        return error;
+    }
+    i64 plan_rights(const linux_rights& held, u32 count, i32* fds) const {
+        if (count > linux_rights::limit) return -90;
+        if (count != held.count || (count && (!fds || held.owner != this))) return -22;
+        u32 first = 0;
+        for (u32 i = 0; i < count; ++i) {
+            // vacant also excludes slots whose generation cannot advance.
+            const auto fd = vacant(first);
+            if (fd < 0) return fd;
+            fds[i] = static_cast<i32>(fd);
+            first = static_cast<u32>(fd) + 1;
+        }
+        return 0;
+    }
+    // All target outputs have been copied. The broker serializes the plan
+    // and commit. PEEK installs equally independent aliases without dequeue.
+    i64 install_rights(const linux_rights& held, u32 count, const i32* fds, bool cloexec) {
+        i32 expected[linux_rights::limit]{};
+        const auto result = plan_rights(held, count, expected);
+        if (result) return result;
+        for (u32 i = 0; i < count; ++i)
+            if (!fds || fds[i] != expected[i]) return -22;
+        for (u32 i = 0; i < count; ++i) {
+            auto& entry = slots_[static_cast<u32>(expected[i])];
+            ++held.entries[i]->references;
+            entry = {held.entries[i], entry.generation + 1, cloexec};
+        }
+        return 0;
+    }
+
     // Check the table before asking Files to pin a new object. The broker
     // serializes calls. A failed installation leaves the handle with its caller.
     i64 check_open(u32 flags) const {
@@ -177,7 +261,7 @@ public:
             if (!copy || !address || address > ~u64{0} - sizeof(fds) ||
                 copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
                 return -14;
-            pair.open();
+            pair.open(this);
             for (u32 side = 0; side < 2; ++side) {
                 linux_description description{};
                 description.flags = 2u | (type & nonblock);
@@ -208,6 +292,8 @@ public:
             if (!first_error)
                 first_error = result;
         }
+        if (!first_error) first_error = discarded_close_error_;
+        discarded_close_error_ = 0;
         return first_error;
     }
 
@@ -287,6 +373,12 @@ public:
     }
 
 private:
+    // Every socket direction can queue four batches. Each of the 128 broker
+    // contexts can also retain one batch while waiting to send.
+    static constexpr u32 rights_limit =
+        (socket_limit * 2 * linux_socket_pair::batch_limit + 128) * linux_rights::limit;
+    u32 rights_count_ = 0;
+    i64 discarded_close_error_ = 0;
     static constexpr u32 open_cloexec = 0x80000, nonblock = 0x800, largefile = 0x8000, event_semaphore = 1;
     struct slot {
         linux_description* description;
@@ -344,9 +436,13 @@ private:
         const bool file = !description.console && !description.is_eventfd() && !description.is_epoll() &&
                           !description.is_socket();
         if (description.socket)
-            description.socket->release();
+            description.socket->release(description.socket_side);
         description = {};
         return file ? close_file_(handle) : 0;
     }
 };
+
+inline void linux_rights::discard() {
+    if (owner) (void)owner->drop_rights(*this);
+}
 }

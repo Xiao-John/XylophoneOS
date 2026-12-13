@@ -107,3 +107,26 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 [send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
 [Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
 本阶段只覆盖同一实例内的已连接端点。
+
+## 消息、身份与 SCM_RIGHTS
+
+sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
+总负载至多 4096 字节，实际传输仍受队列剩余空间约束。发送控制区上限为
+4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
+普通文件或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
+流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
+SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
+启动辅助向量和 getuid 等调用取自同一份配置。
+
+- 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。
+  中断、重新进入、复制失败、接收端关闭及退出都按当前归属释放。
+- 流式接收最多读到第一批附件对应发送的末尾。消费该批首字节即取走全部附件。
+  普通 read 或 recvfrom 消费相应字节时丢弃附件。MSG_PEEK 分配新的别名并保留队列。
+- 接收时先计算完整 FD 列表，完成用户复制后再安装并消费。MSG_CMSG_CLOEXEC
+  只设置新 FD。用户输出故障或 FD 不足返回 EFAULT 或 EMFILE，未消费的消息可重试。
+  该有界实现采用整批交付。控制区过小时设置 MSG_CTRUNC，正常消费会丢弃整批，
+  这点与 Linux 允许的部分交付有差异。
+
+接口参照 [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)、
+[sendmsg(2)](https://man7.org/linux/man-pages/man2/sendmsg.2.html) 和
+[recvmsg(2)](https://man7.org/linux/man-pages/man2/recvmsg.2.html)。

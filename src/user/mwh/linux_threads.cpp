@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "linux_threads.hpp"
 #include "linux_descriptors.hpp"
+#include "linux_identity.hpp"
+#include "linux_message.hpp"
 #include "linux_epoll.hpp"
 #include "linux_poll.hpp"
 #include "linux_futex_op.hpp"
@@ -30,6 +32,7 @@ struct pending_io {
     u64 size, number;
     u32 flags;
     bool write;
+    bool vectored() const { return number == 46 || number == 47; }
     bool ready() const {
         if (description->is_socket()) return (description->socket_ready() & (write ? 4u : 1u)) != 0;
         return write ? description->writable(data) : description->readable();
@@ -70,6 +73,8 @@ static linux_thread threads[ed::context_limit];
 // Separate static storage keeps a 256-entry poll array off the broker stack.
 static linux_poll_wait polls[ed::context_limit];
 linux_poll_wait& poll_for(const linux_thread& thread) { return polls[&thread - threads]; }
+static linux_message messages[ed::context_limit];
+linux_message& message_for(const linux_thread& thread) { return messages[&thread - threads]; }
 static signal_action signal_actions[64];
 static u64 process_pending_signals;
 static u64 process_signal_targets[64];
@@ -605,6 +610,7 @@ thread_result poll_call(u64 binding, const ed::event& event, linux_thread& threa
 }
 bool drop_io_wait(linux_thread& thread, u64 binding = 0) {
     auto* description = thread.io.description;
+    if (thread.io.vectored() && io_descriptors) message_for(thread).clear(*io_descriptors);
     thread.io = {};
     if (!description) return true;
     const bool last_endpoint = description->is_socket() && description->references == 1;
@@ -616,7 +622,8 @@ bool drop_io_wait(linux_thread& thread, u64 binding = 0) {
 thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& io, target_copy copy) {
     auto& description = *io.description;
     if (description.is_socket()) {
-        const i64 result = io.write ? description.socket_write(io.data, io.size, io.flags, copy)
+        const i64 result = io.vectored() ? message_for(current).transfer(*io_descriptors, description, copy)
+                         : io.write ? description.socket_write(io.data, io.size, io.flags, copy)
                                     : description.socket_read(io.data, io.size, io.flags, copy);
         if (result == -32 && !(io.flags & 0x4000) && signal_frames_available) {
             // No SIGPIPE for MSG_NOSIGNAL. An ordinary pending bit keeps the
@@ -652,30 +659,47 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     const auto* args = event.arguments;
     const auto fd = static_cast<u32>(args[0]);
     auto* description = io_descriptors ? io_descriptors->get(fd) : nullptr;
-    const bool message = event.number == 44 || event.number == 45;
-    if (message) {
+    const bool addressed = event.number == 44 || event.number == 45;
+    const bool vectored = event.number == 46 || event.number == 47;
+    if (addressed || vectored) {
         if (!description) return reply(-9);
         if (!description->is_socket()) return reply(-88);
-        if (args[4] || args[5]) return reply(-95);
+        if (addressed && (args[4] || args[5])) return reply(-95);
     } else if (!description || (!description->is_eventfd() && !description->is_socket())) {
         return {thread_action::unhandled, 0};
     }
-    pending_io io{description, args[1], args[2], event.number, message ? static_cast<u32>(args[3]) : 0u,
-                  event.number == 1 || event.number == 44};
+    const u32 flags = static_cast<u32>(vectored ? args[2] : addressed ? args[3] : 0);
+    pending_io io{description, args[1], args[2], event.number, flags,
+                  event.number == 1 || event.number == 44 || event.number == 46};
+    if (vectored) {
+        const auto error = message_for(thread).load(*io_descriptors, args[1], io.write, io.flags, copy);
+        if (error) {
+            message_for(thread).clear(*io_descriptors);
+            return reply(error);
+        }
+    }
     if (description->is_eventfd()) {
         if (args[2] < 8 || (io.write && args[2] != 8)) return reply(-22);
         if (io.write && copy(args[1], &io.data, 8, false) != 8) return reply(-14);
     }
     const auto result = transfer_io(binding, thread, io, copy);
-    if (result.action != thread_action::reply || result.value != -11 ||
-        (description->flags & 0x800) || (io.flags & 0x40))
+    const bool block = result.action == thread_action::reply && result.value == -11 &&
+                       !(description->flags & 0x800) && !(io.flags & 0x40);
+    // A parked sender keeps its attachment references until transfer or
+    // cancellation. On restart the syscall takes a new message snapshot.
+    const bool signal = block && deadline_waits_available && next_signal(thread, thread.signal_mask).number;
+    if (vectored && (!block || !deadline_waits_available || signal)) message_for(thread).clear(*io_descriptors);
+    if (!block)
         return result;
     if (!deadline_waits_available) return reply(-38);
-    if (next_signal(thread, thread.signal_mask).number)
+    if (signal)
         return deliver_signal(binding, event, thread, copy, &interrupted, nullptr, 0, &io);
     // Checking readiness, retaining the description and submitting the park
     // are serialized by this broker. No peer can change readiness between them.
-    if (!io_descriptors->pin(fd)) return reply(-23);
+    if (!io_descriptors->pin(fd)) {
+        if (vectored) message_for(thread).clear(*io_descriptors);
+        return reply(-23);
+    }
     thread.io = io;
     const auto parked = park_deadline(binding, event, thread, {ed::deadline_infinite, 0, 0, delay_kind::io});
     if (parked.action != thread_action::consumed && !drop_io_wait(thread, binding)) return fatal();
@@ -1088,7 +1112,8 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     if (expired_wait) reconsider_process_signal_targets(binding, thread->native_tid, thread);
     const auto* args = event.arguments;
     switch (event.number) {
-    case 0: case 1: case 44: case 45: return io_call(binding, event, *thread, copy);
+    case 0: case 1: case 44: case 45: case 46: case 47:
+        return io_call(binding, event, *thread, copy);
     case 48: {
         auto* endpoint = io_descriptors ? io_descriptors->get(static_cast<u32>(args[0])) : nullptr;
         if (!endpoint) return reply(-9);
@@ -1104,7 +1129,22 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     case 213: case 232: case 233: case 281: case 291: return epoll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);
     case 35: case 230: return sleep_call(binding, event, *thread, copy);
-    case 39: return reply(1);
+    case 39: return reply(instance_credentials.pid);
+    case 102: case 107: return reply(instance_credentials.uid);
+    case 104: case 108: return reply(instance_credentials.gid);
+    case 55: { // getsockopt(SOL_SOCKET, SO_PEERCRED)
+        const auto* endpoint = io_descriptors ? io_descriptors->get(static_cast<u32>(args[0])) : nullptr;
+        if (!endpoint) return reply(-9);
+        if (!endpoint->is_socket()) return reply(-88);
+        if (static_cast<u32>(args[1]) != 1 || static_cast<u32>(args[2]) != 17) return reply(-92);
+        i32 length = 0;
+        if (!args[4] || copy(args[4], &length, sizeof(length), false) != sizeof(length)) return reply(-14);
+        if (length < 0) return reply(-22);
+        auto peer = instance_credentials;
+        if (length > static_cast<i32>(sizeof(peer))) length = static_cast<i32>(sizeof(peer));
+        if (length && (!args[3] || copy(args[3], &peer, static_cast<u32>(length), true) != length)) return reply(-14);
+        return reply(copy(args[4], &length, sizeof(length), true) == sizeof(length) ? 0 : -14);
+    }
     case 56: return clone_context(binding, event, *thread);
     case 60: return finish_context(binding, event, *thread, copy);
     case 62: case 200: case 234: return signal_send(binding, event, *thread);

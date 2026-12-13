@@ -77,18 +77,31 @@ An explicit glibc developer build can additionally load HTTPS at one configured
 DNS origin. The build binds that origin to one IPv4 destination and DER trust
 anchor. Mbed TLS validates the certificate chain and URL hostname before any
 HTTP bytes are sent. A complete response also requires TLS close notification.
-The shared parser accepts fully framed 2xx responses. DNS resolution, public
-trust roots, JavaScript, chunked or compressed bodies and redirects remain
-outside this profile.
+The shared parser accepts fully framed responses. The static route uses the
+configured IPv4 address. Controlled Net2 resolution is available in the explicit
+profile below. Public trust roots, JavaScript and chunked or compressed bodies
+remain outside this profile.
+
+Main-document GETs can follow at most five 301, 302, 303, 307 or 308 responses.
+Each Location resolves against the current hop and must retain the original
+scheme, host and effective port. The browser rejects missing or empty locations,
+unchanged request targets, oversized URLs and changes of origin before issuing
+the next request. HTTPS repeats certificate and hostname checks on each hop.
+Only the final 2xx body reaches the HTML parser. A successful load commits its
+final URL to the address bar and history and uses it as the base for relative
+links, CSS and images. Reload and history traversal update the selected entry
+only after the new view loads successfully.
 
 Remote CSS/BMP resources, including their callback base, must share the document
-scheme, host and port. Remote resources cannot read local files. Local documents
+scheme, host and port. They reject redirects, including same-origin redirects.
+Remote resources cannot read local files. Local documents
 retain local resources. Explicit navigation, Home, history and bookmarks can
 switch modes.
 
 Each navigation shares a three-second absolute monotonic deadline starting at
 its first network request, at most 17 requests, and a 2 MiB response-read budget.
-Failed requests consume their reserved budget; successful reads refund unused
+Every redirect response counts toward these limits, including its headers and
+body. A failed transport consumes its reservation. Complete reads refund unused
 capacity. Existing per-resource and layout limits still apply. The provider
 closes IPC after initial parsing/layout on success and failure; repaint/resize
 cannot fetch new remote resources. Failed candidate loads preserve the old page.
@@ -140,10 +153,14 @@ same system source digests.
 
 The runner verifies inputs and actual GET/Host/close, checks the SHA-256 of
 fresh HTML, CSS and BMP bodies, and verifies stylesheet text/background and BMP
-pixels on the guest scanout. It checks resource recovery after three successful
-loads, denied cross-origin and local-file stylesheets, HTTP 404 and truncated
-responses, then stops the service. The same browser ELF passed the local
-interactive, failure rollback, lifecycle and no-display suites.
+pixels on the guest scanout. It checks resource recovery after three direct
+loads, a two-hop relative redirect, denied cross-origin document and stylesheet
+loads, a redirected stylesheet, a local-file stylesheet, HTTP 404 and truncated
+responses. The redirect case requires the final URL and both relative resources
+in the destination directory. The original direct-load ELF also passed the
+local interactive, failure rollback, lifecycle and no-display suites.
+See [the redirect handoff](../work_log/95ed5c5e_clarke_same_origin_navigation.md)
+for the checks run against the updated provider.
 Remote history/tab/reload, in-process budget resets, forced network service
 death and GUI responsiveness during I/O still require separate qualification.
 See the [implementation and qualification log](../work_log/70ac29fe_browser_native_http_provider.md).

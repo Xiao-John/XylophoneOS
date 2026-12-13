@@ -32,9 +32,11 @@ struct pending_io {
     u64 size, number;
     u32 flags;
     bool write;
+    bool attached = false;
     bool vectored() const { return number == 46 || number == 47; }
     bool ready() const {
-        if (description->is_socket()) return (description->socket_ready() & (write ? 4u : 1u)) != 0;
+        if (description->is_socket())
+            return write ? description->socket_write_ready(size, attached) : (description->socket_ready() & 1) != 0;
         return write ? description->writable(data) : description->readable();
     }
 };
@@ -622,6 +624,8 @@ bool drop_io_wait(linux_thread& thread, u64 binding = 0) {
 thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& io, target_copy copy) {
     auto& description = *io.description;
     if (description.is_socket()) {
+        // A zero-byte record changes readiness. EOF has no record to consume.
+        const bool packet = description.is_seqpacket() && (io.write || description.socket_has_packet());
         const i64 result = io.vectored() ? message_for(current).transfer(*io_descriptors, description, copy)
                          : io.write ? description.socket_write(io.data, io.size, io.flags, copy)
                                     : description.socket_read(io.data, io.size, io.flags, copy);
@@ -635,7 +639,7 @@ thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& 
                 current.pipe_from_io = true;
             }
         }
-        if (result > 0 && !(io.flags & 2)) {
+        if ((result > 0 || (!result && packet)) && !(io.flags & 2)) {
             subscriptions.socket_changed(description, io.write);
             if (!notify_linux_pollers(binding, current.native_tid)) return fatal();
         }
@@ -677,6 +681,12 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
             message_for(thread).clear(*io_descriptors);
             return reply(error);
         }
+        io.size = message_for(thread).length();
+        io.attached = message_for(thread).has_rights();
+    } else if (description->is_seqpacket() && !io.size && event.number == 0) {
+        // read(0) leaves the next record queued. recv(0) consumes it,
+        // and write(0) sends an empty record just like send(0).
+        return reply(0);
     }
     if (description->is_eventfd()) {
         if (args[2] < 8 || (io.write && args[2] != 8)) return reply(-22);

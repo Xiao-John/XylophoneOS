@@ -21,6 +21,13 @@ struct linux_description {
 
     bool is_epoll() const { return event_queue; }
     bool is_socket() const { return socket != nullptr; }
+    bool is_seqpacket() const { return socket && socket->incoming_[socket_side].sequenced; }
+    bool socket_has_packet() const { return socket && socket->incoming_[socket_side].packet_count != 0; }
+    u32 socket_packet_size() const {
+        if (!socket_has_packet()) return 0;
+        const auto& rx = socket->incoming_[socket_side];
+        return rx.packets[rx.first_packet].size;
+    }
     bool socket_peer(const linux_description& other) const {
         return socket && socket == other.socket && socket_side != other.socket_side;
     }
@@ -33,6 +40,10 @@ struct linux_description {
     }
     i64 socket_writable(u64 count, bool attached) const {
         return socket ? socket->incoming_[socket_side ^ 1].writable(count, attached) : -88;
+    }
+    bool socket_write_ready(u64 amount, bool attached = false) const {
+        // Pending sends also need a completion when the peer has shut down.
+        return socket && socket_writable(amount, attached) != -11;
     }
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy, linux_rights& held) {
         if (!socket) return -88;
@@ -226,7 +237,8 @@ public:
             return -22;
         if (family != 1)
             return -97;
-        if ((type & 0xfu) != 1)
+        const bool sequenced = (type & 0xfu) == 5;
+        if (!sequenced && (type & 0xfu) != 1)
             return -94;
         if (protocol)
             return -93;
@@ -261,7 +273,7 @@ public:
             if (!copy || !address || address > ~u64{0} - sizeof(fds) ||
                 copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
                 return -14;
-            pair.open(this);
+            pair.open(this, sequenced);
             for (u32 side = 0; side < 2; ++side) {
                 linux_description description{};
                 description.flags = 2u | (type & nonblock);

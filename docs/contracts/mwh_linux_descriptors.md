@@ -130,3 +130,15 @@ SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000�
 接口参照 [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)、
 [sendmsg(2)](https://man7.org/linux/man-pages/man2/sendmsg.2.html) 和
 [recvmsg(2)](https://man7.org/linux/man-pages/man2/recvmsg.2.html)。
+
+## 本地有序分组
+
+SOCK_SEQPACKET 与流端点共用实例额度。每向至多 16 条记录、2048 字节和 4 批
+附件。单包超过 2048 字节返回 EMSGSIZE。每次写需要完整包空间，普通可写事件
+只表示还有记录槽和字节空间，阻塞发送会按实际长度重查。附权的空包也占记录槽。
+
+一次接收只取一条记录。短读丢弃余下负载，recvmsg 报 MSG_TRUNC，调用方传入
+MSG_TRUNC 时返回原始长度。MSG_PEEK 保留记录。空包与 EOF 的返回值都可为零，
+通过队列和半关闭状态区分。零长度 write 会入队空包，零长度 read 保留队首，
+容量为零的 recv 可以消费记录。未提供 MSG_EOR。
+参照 [Linux 6.12 本地分组接收](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L2263-L2378)。

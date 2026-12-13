@@ -1244,14 +1244,14 @@ static void epoll_timeout_and_delivery() {
 }
 struct socket_scenario {
     xos::mwh::linux_descriptors table{};
-    explicit socket_scenario(bool restart = true) {
+    explicit socket_scenario(bool restart = true, u32 type = 1) {
         start_io(table, restart);
-        pair(3, 4);
+        pair(3, 4, type);
     }
     ~socket_scenario() { assert(xos::mwh::release_linux_io_waits() && !table.close_all()); }
-    void pair(u32 first, u32 second) {
+    void pair(u32 first, u32 second, u32 type = 1) {
         u32 fds[2]{};
-        expect_reply(call(100, 53, 1, 1, 0, reinterpret_cast<u64>(&fds)), 0);
+        expect_reply(call(100, 53, 1, type, 0, reinterpret_cast<u64>(&fds)), 0);
         assert(fds[0] == first && fds[1] == second);
     }
     void park(u64 number, u64 address, u64 count, u64 flags = 0) {
@@ -1525,6 +1525,72 @@ static void message_sender_cancellation() {
     }
     std::puts("MWH_THREAD_HOST sendmsg_cancel_drops_rights_restart_resolves_new_fd PASS");
 }
+static void packet_sender_admission() {
+    for (const bool exhaust_rights : {false, true}) {
+        socket_scenario s(true, 5);
+        auto& t = s.table;
+        assert(t.eventfd(17, 0) == 5);
+        host_rights_message small, send, receive;
+        u8 bytes[2048]{};
+        const auto buffer = reinterpret_cast<u64>(bytes);
+        if (exhaust_rights) {
+            for (u32 i = 0; i < 3; ++i) expect_reply(call(100, 46, 3, small.address()), 1);
+            expect_reply(call(100, 1, 3, buffer, 2044), 2044);
+        } else {
+            expect_reply(call(100, 1, 3, buffer, 1), 1);
+            expect_reply(call(100, 1, 3, buffer, 2047), 2047);
+        }
+        u64 value = 0x123456789abcdef0ULL, received = 0;
+        send.vector[0] = reinterpret_cast<u64>(&value);
+        send.vector[1] = sizeof(value);
+        s.park(46, send.address(), 0);
+        if (exhaust_rights) {
+            // The fourth batch fits in the last byte. The blocked fifth
+            // sender now has a terminal ENOBUFS even though no bytes fit.
+            expect_reply(call(100, 46, 3, small.address()), 1);
+            capture_poll(101);
+            assert(completion_values.size() == 1 && static_cast<i64>(completion_values.back()) == -105);
+            assert(!t.get(3)->pins && t.get(5)->references == 5);
+            assert(!t.close(4) && t.get(5)->references == 1);
+        } else {
+            expect_reply(call(100, 0, 4, buffer, sizeof(bytes)), 1);
+            assert((t.get(3)->socket_ready() & 4) && interrupted_tids.empty() && t.get(5)->references == 2);
+            expect_reply(call(100, 0, 4, buffer, sizeof(bytes)), 2047);
+            capture_poll(101);
+            assert(completion_values.size() == 1 && completion_values.back() == 8 && !t.get(3)->pins);
+            receive.vector[0] = reinterpret_cast<u64>(&received);
+            receive.vector[1] = sizeof(received);
+            expect_reply(call(100, 47, 4, receive.address(), 0x40), 8);
+            assert(received == value && receive.control.fd == 6 && t.get(6) == t.get(5));
+        }
+    }
+    std::puts("MWH_THREAD_HOST seqpacket_whole_record_wake_and_rights_limit PASS");
+}
+
+static void packet_empty_notifications() {
+    socket_scenario s(true, 5);
+    u8 byte = 93;
+    const auto buffer = reinterpret_cast<u64>(&byte);
+    s.park(0, buffer, 1);
+    expect_reply(call(100, 1, 4, 0, 0), 0);
+    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
+    expect_reply(call(100, 0, 3, 0, 0), 0); // A zero-count read leaves this record queued.
+    assert(s.table.get(3)->socket_has_packet() && interrupted_tids.size() == 1);
+    capture_poll(101);
+    assert(completion_values.size() == 1 && !completion_values.back() && byte == 93);
+    expect_reply(call(101, 45, 3, buffer, 1, 0x40), -11);
+
+    for (u32 i = 0; i < 16; ++i) expect_reply(call(100, 1, 3, 0, 0), 0);
+    interrupted_tids.clear();
+    s.park(1, 0, 0);
+    expect_reply(call(100, 0, 4, 0, 0), 0);
+    assert(interrupted_tids.empty());
+    expect_reply(call(100, 0, 4, buffer, 1), 0);
+    capture_poll(101);
+    assert(completion_values.size() == 2 && !completion_values.back() && !s.table.get(3)->pins);
+    expect_reply(call(100, 44, 3, 0, 0, 0x40), -11);
+    std::puts("MWH_THREAD_HOST seqpacket_empty_write_read_and_record_slot_notifications PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -1556,6 +1622,8 @@ int main() {
     socket_terminated_waiter();
     message_park_and_reuse();
     message_sender_cancellation();
+    packet_sender_admission();
+    packet_empty_notifications();
 }
 '''
 

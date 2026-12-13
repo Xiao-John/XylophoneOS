@@ -8,7 +8,7 @@ using socket_copy = i64 (*)(u64, void*, u64, bool);
 class linux_descriptors;
 struct linux_description;
 
-// Ownership passes from a pending send to one stream batch. A peek borrows
+// Ownership passes from a pending send to one queued batch. A peek borrows
 // the batch only for the current serialized broker operation.
 struct linux_rights {
     static constexpr u32 limit = 8;
@@ -37,21 +37,25 @@ private:
     }
 };
 
-// Each stream belongs to its reader. SHUT_RD and the other endpoint's
+// Each direction belongs to its reader. SHUT_RD and the other endpoint's
 // SHUT_WR close the same direction, leaving already queued bytes readable.
 class linux_socket_pair {
     friend struct linux_description;
     friend class linux_descriptors;
     static constexpr u32 capacity = 2048;
-    static constexpr u32 batch_limit = 4;
-    static constexpr u32 peek = 0x2, dontwait = 0x40, nosignal = 0x4000;
+    static constexpr u32 batch_limit = 4, packet_limit = 16;
+    static constexpr u32 peek = 0x2, trunc = 0x20, dontwait = 0x40, nosignal = 0x4000;
     struct stream {
         u8 bytes[capacity];
         u32 head, used;
-        bool closed;
+        bool closed, sequenced;
+        // Packets use a separate FIFO so zero-byte records can carry rights.
+        // Only attached records advance the shared rights queue.
+        struct packet { u16 size; bool attached; };
+        packet packets[packet_limit]{};
+        u32 first_packet = 0, packet_count = 0;
         struct batch {
-            // Half-open offsets relative to the next unread byte, independent
-            // of the physical wrap point of the data ring.
+            // STREAM only. Half-open offsets relative to the next unread byte.
             u32 begin, end;
             linux_rights rights;
         };
@@ -59,15 +63,26 @@ class linux_socket_pair {
         u32 front = 0, pending = 0;
 
         i64 writable(u64 count, bool attached) const {
-            if (!count) return attached ? -22 : 0;
+            if (!sequenced && !count) return attached ? -22 : 0;
             if (closed) return -32;
+            if (sequenced && count > capacity) return -90;
             if (attached && pending == batch_limit) return -105;
-            if (used == capacity) return -11;
             const u32 available = capacity - used;
+            if (sequenced) {
+                if (packet_count == packet_limit || count > available) return -11;
+                return static_cast<i64>(count);
+            }
+            if (!available) return -11;
             return count < available ? static_cast<i64>(count) : available;
         }
         i64 preview(u64 count, const linux_rights*& attached) const {
             attached = nullptr;
+            if (sequenced) {
+                if (!packet_count) return closed ? 0 : -11;
+                const auto& record = packets[first_packet];
+                if (record.attached) attached = &batches[front].rights;
+                return count < record.size ? static_cast<i64>(count) : record.size;
+            }
             if (!count) return 0;
             if (!used) return closed ? 0 : -11;
             const u32 end = pending ? batches[front].end : used;
@@ -82,16 +97,25 @@ class linux_socket_pair {
             --pending;
         }
         i64 consume(u32 amount) {
-            if (amount > used || (pending && amount > batches[front].end))
-                return -22;
-            // Consuming even one byte of an attached send consumes its
-            // ancillary data. Unread payload remains ordinary stream data.
-            if (pending && amount > batches[front].begin)
-                discard_front();
-            for (u32 i = 0; i < pending; ++i) {
-                auto& item = batches[(front + i) % batch_limit];
-                item.begin -= amount;
-                item.end -= amount;
+            if (sequenced) {
+                const auto& record = packets[first_packet];
+                if (!packet_count || amount > record.size) return -22;
+                if (record.attached) discard_front();
+                amount = record.size; // Short receives discard the tail.
+                first_packet = (first_packet + 1) % packet_limit;
+                --packet_count;
+            } else {
+                if (amount > used || (pending && amount > batches[front].end))
+                    return -22;
+                // Consuming even one byte of an attached send consumes its
+                // ancillary data. Unread payload remains ordinary stream data.
+                if (pending && amount > batches[front].begin)
+                    discard_front();
+                for (u32 i = 0; i < pending; ++i) {
+                    auto& item = batches[(front + i) % batch_limit];
+                    item.begin -= amount;
+                    item.end -= amount;
+                }
             }
             head = (head + amount) % capacity;
             used -= amount;
@@ -100,36 +124,43 @@ class linux_socket_pair {
 
         i64 transfer(u64 address, u64 count, u32 flags, socket_copy copy, bool to_user,
                      linux_rights* held = nullptr) {
-            if (flags & ~(dontwait | (to_user ? peek : nosignal)))
+            const u32 read_flags = peek | (sequenced ? trunc : 0);
+            if (flags & ~(dontwait | (to_user ? read_flags : nosignal)))
                 return -95;
             const linux_rights* attached = nullptr;
-            const auto available = to_user ? preview(count, attached) : writable(count, held && held->count);
-            if (available <= 0)
+            const bool with_rights = held && held->count;
+            const auto available = to_user ? preview(count, attached) : writable(count, with_rights);
+            if (available < 0 || (!available && (!sequenced || (to_user && !packet_count))))
                 return available;
             const u32 amount = static_cast<u32>(available);
-            if (!copy || !address || address > ~u64{0} - amount)
+            const u32 result = (flags & trunc) ? packets[first_packet].size : amount;
+            if (amount && (!copy || !address || address > ~u64{0} - amount))
                 return -14;
             const u32 start = to_user ? head : (head + used) % capacity;
             const u32 first = amount < capacity - start ? amount : capacity - start;
             const u32 second = amount - first;
-            if (copy(address, bytes + start, first, to_user) != first ||
+            if ((first && copy(address, bytes + start, first, to_user) != first) ||
                 (second && copy(address + first, bytes, second, to_user) != second))
                 return -14;
             // Writes only touched free storage. Commit either direction once
             // both segments succeeded, preserving the queue on a copy fault.
             if (!to_user) {
-                if (held && held->count) {
+                if (with_rights) {
                     auto& item = batches[(front + pending) % batch_limit];
                     item.begin = used;
                     item.end = used + amount;
                     item.rights.take(*held);
                     ++pending;
                 }
+                if (sequenced) {
+                    packets[(first_packet + packet_count) % packet_limit] = {static_cast<u16>(amount), with_rights};
+                    ++packet_count;
+                }
                 used += amount;
             } else if (!(flags & peek)) {
                 (void)consume(amount);
             }
-            return amount;
+            return result;
         }
     };
 
@@ -137,11 +168,13 @@ class linux_socket_pair {
     u32 endpoints_ = 0;
     linux_descriptors* table_ = nullptr;
 
-    void open(linux_descriptors* table) {
+    void open(linux_descriptors* table, bool sequenced) {
         // Reset metadata only. No byte is exposed until a write commits.
         for (auto& direction : incoming_) {
             direction.head = direction.used = 0;
             direction.front = direction.pending = 0;
+            direction.first_packet = direction.packet_count = 0;
+            direction.sequenced = sequenced;
             direction.closed = false;
         }
         table_ = table;
@@ -168,11 +201,11 @@ class linux_socket_pair {
         const auto& rx = incoming_[side];
         const auto& tx = incoming_[side ^ 1];
         u32 mask = 0;
-        if (rx.used || rx.closed)
+        if (rx.used || rx.packet_count || rx.closed)
             mask |= 0x041; // IN | RDNORM
         if (rx.closed)
             mask |= 0x2000; // RDHUP
-        if (tx.used < capacity || tx.closed)
+        if ((tx.used < capacity && tx.packet_count < packet_limit) || tx.closed)
             mask |= 0x304; // OUT | WRNORM | WRBAND, including immediate EPIPE
         if (rx.closed && tx.closed)
             mask |= 0x010; // HUP

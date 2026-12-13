@@ -557,6 +557,18 @@ def socket_workers(application):
     return workers
 
 
+def socket_stdout(body, output_bytes):
+    # Buffered markers flush after the last socket close. Check each actual
+    # short write without assuming where libc split the application lines.
+    tail = re.split(rb'MWH_SYSCALL 3\r?\n', body)[-1]
+    chunks = re.findall(rb'MWH_SYSCALL 1\r?\n(.*?)MWH_RESULT (\d+)\r?\n', tail, re.S)
+    sizes = [int(size) for _, size in chunks]
+    assert sum(sizes) == output_bytes and all(sizes), sizes
+    for data, size in chunks:
+        assert len(data.replace(b'\r\n', b'\n')) == int(size), (data, size)
+    return sizes
+
+
 def socket_evidence(reply):
     application = descriptor_text(reply, socket_markers)
     workers = socket_workers(application)
@@ -572,11 +584,12 @@ def socket_evidence(reply):
     body = reply[syscall_start(reply, 53):]
     results = syscall_results(body)
     output_bytes = sum(len(line) + 1 for line in application.splitlines() if line.startswith(b'MWH_SOCKET_'))
+    stdout = socket_stdout(body, output_bytes)
     expected = {
         53: [0] * 4, 32: [5], 72: [1, 1, 0, 2050, 0, 2, 2050, 2], 3: [0] * 11,
         44: [4, -32], 45: [-11, 3, 4, 1], 48: [0], 290: [3], 291: [6],
         7: [0, 2, 0, 1], 233: [0, 0], 232: [0, 2, 1, 0], 56: workers, 234: [0, 0],
-        0: [-11, 2, 2, 8, 3, 4, 0], 1: [4, 3, 8, 4, 1, -32, 4, 4, output_bytes],
+        0: [-11, 2, 2, 8, 3, 4, 0], 1: [4, 3, 8, 4, 1, -32, 4, 4, *stdout],
     }
     for number, values in expected.items():
         assert results.get(number) == values, (number, results.get(number))
@@ -587,7 +600,7 @@ def socket_evidence(reply):
     # Ignore scheduling traces and unrelated libc bookkeeping between them.
     tracked = False
     order = []
-    for line in body[syscall_start(body, 48):].splitlines():
+    for line in re.split(rb'\r?\n|(?=MWH_RESULT )', body[syscall_start(body, 48):]):
         if line.startswith(b'MWH_SYSCALL '):
             tracked = line.removeprefix(b'MWH_SYSCALL ') in (b'0', b'1', b'15', b'44', b'45', b'53', b'56', b'234')
         if line.startswith((b'MWH_SYSCALL ', b'MWH_RESULT ')):
@@ -608,8 +621,8 @@ def socket_evidence(reply):
         b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 4', b'SYSCALL 0', b'SOCKET_PARK 4',
         b'SYSCALL 234', b'RESULT 0', b'SIGNAL_RESTART 4', b'SIGNAL_DELIVER 10', b'SOCKET_INTERRUPT 4',
         b'SYSCALL 15', b'SIGNAL_RETURN 10', b'SYSCALL 0', b'SOCKET_PARK 4',
-        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 4', b'SYSCALL 1', f'RESULT {output_bytes}'.encode(),
-    ], order
+        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 4',
+    ] + [event for size in stdout for event in (b'SYSCALL 1', f'RESULT {size}'.encode())], order
     return {**frames, **observed, 'worker_tids': workers, 'order': [event.decode() for event in order],
             'syscall_results': {number: results[number] for number in expected}}
 
@@ -635,11 +648,12 @@ def rights_evidence(reply):
     assert observed['peer'] == [1, 1000, 1000] and observed['worker_tid'] == 2, observed
     body = reply[syscall_start(reply, 53):]
     results = syscall_results(body)
+    stdout = socket_stdout(body, observed['output_bytes'])
     expected = {
         53: [0], 55: [0], 102: [1000], 104: [1000], 257: [5], 32: [7, 8, 5],
         290: [6, 5, 6] + [5] * 11, 72: [1, 1, 0, 0] + [1] * 9, 8: [2, 4], 7: [0, 3, 0],
         46: [-9, 6] + [8] * 37 + [4], 47: [-11, 3, 4, 2, -11] + [8] * 19 + [-11],
-        0: [1] * 4 + [8] * 23, 1: [8, 8, observed['output_bytes']], 3: [0] * 33, 56: [2],
+        0: [1] * 4 + [8] * 23, 1: [8, 8, *stdout], 3: [0] * 33, 56: [2],
     }
     for number, values in expected.items():
         assert results.get(number) == values, (number, results.get(number))
@@ -662,12 +676,66 @@ def rights_evidence(reply):
     order = re.findall(rb'^MWH_(SYSCALL (?:0|1|46|47|56|60|72|231)|SOCKET_\w+ \d+|TARGET_\w+ \d+)\r?$',
                        tail, re.M)
     assert order == [b'SYSCALL 56', b'SYSCALL 47', b'SOCKET_PARK 2', b'SYSCALL 46', b'SOCKET_WAKE 2',
-                     b'SYSCALL 72', b'SYSCALL 60', b'SYSCALL 0', b'SYSCALL 1', b'SYSCALL 231',
+                     b'SYSCALL 72', b'SYSCALL 60', b'SYSCALL 0', *([b'SYSCALL 1'] * len(stdout)), b'SYSCALL 231',
                      b'TARGET_OUTCOME 1', b'TARGET_CODE 0'], order
     before_wake = syscall_results(tail.split(b'MWH_SOCKET_WAKE 2', 1)[0])
     assert before_wake.get(46) == [4] and 47 not in before_wake, before_wake
     assert syscall_start(tail, 46) < syscall_start(tail, 3) < syscall_start(tail, 0)
     assert syscall_results(tail[syscall_start(tail, 0):])[3] == [0, 0, 0]
+    return {**observed, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
+seqpacket_markers = tuple(b'MWH_SEQPACKET_' + name + b'_PASS' for name in (
+    b'RECORD', b'TRUNC', b'RIGHTS', b'ZERO', b'WAIT', b'EOF', b'PROBE'))
+
+
+def seqpacket_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_SEQPACKET_' in line]
+    assert len(lines) == len(seqpacket_markers), lines
+    assert tuple(lines[:4]) == seqpacket_markers[:4] and tuple(lines[5:]) == seqpacket_markers[5:], lines
+    worker = re.fullmatch(rb'MWH_SEQPACKET_WAIT_PASS ([1-9]\d*) 4', lines[4])
+    assert worker, lines
+    return {'worker_tid': int(worker[1]), 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def seqpacket_evidence(reply):
+    observed = seqpacket_output(descriptor_text(reply, seqpacket_markers))
+    assert observed['worker_tid'] == 2, observed
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    stdout = socket_stdout(body, observed['output_bytes'])
+    expected = {
+        53: [0], 44: [0, 4], 45: [-11, 2, 5, -11, -11, 0, 0, -11] + [0, -11] * 2 + [-11, 4, 0],
+        46: [6], 47: [3, 6, 4], 48: [0], 72: [1, 0], 290: [5, 5, 5], 291: [6],
+        7: [0, 2, 1, 0] + [1, 1, 0] * 2, 233: [0, 0], 232: [0, 2, 1, 0], 56: [2], 3: [0] * 8,
+        0: [3, 8, 8, 8, 0, 0, 0], 1: [2, 5, 4, 8, 8, 0, 1, 4, *stdout],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+
+    # Distinguish separate records, the peeked attachment and its successor,
+    # and the queued empty packet followed by EAGAIN while the peer is open.
+    calls = [int(value) for value in re.findall(rb'MWH_SYSCALL (\d+)\r?\n', body) if int(value) in expected]
+    records = [53, 45, 1, 1, 45, 45, 0, 45]
+    rights = [290, 46, 3, 290, 1, 47, 72, 47, 72, 1, 0, 0, 47, 45, 3, 3, 3]
+    zero = [290, 291, 233, 233, 7, 232, 44, 1, 7, 232, 0, 45, 7, 232, 45, 45, 7, 232, 3, 3]
+    zero += [1, 7, 0, 7, 45, 7, 45] * 2
+    assert calls == records + rights + zero + [56, 0, 1, 45, 44, 48, 45, 0, 45, 3, 3] + [1] * len(stdout), calls
+
+    # The read must park before the only wakeup write. After the worker exits,
+    # drain a packet queued before SHUT_WR, then observe EOF twice.
+    assert re.findall(rb'MWH_SOCKET_([^\r\n]*)', reply) == [b'PARK 2', b'WAKE 2']
+    assert b'MWH_SIGNAL_' not in reply
+    tail = body[syscall_start(body, 56):]
+    order = re.findall(rb'^MWH_(SYSCALL (?:0|1|3|44|45|48|56|60|231)|SOCKET_\w+ \d+|TARGET_\w+ \d+)\r?$',
+                       tail, re.M)
+    assert order == [b'SYSCALL 56', b'SYSCALL 0', b'SOCKET_PARK 2', b'SYSCALL 1', b'SOCKET_WAKE 2',
+                     b'SYSCALL 60', b'SYSCALL 45', b'SYSCALL 44', b'SYSCALL 48', b'SYSCALL 45',
+                     b'SYSCALL 0', b'SYSCALL 45', b'SYSCALL 3', b'SYSCALL 3', *([b'SYSCALL 1'] * len(stdout)),
+                     b'SYSCALL 231', b'TARGET_OUTCOME 1', b'TARGET_CODE 0'], order
+    before_wake = syscall_results(tail.split(b'MWH_SOCKET_WAKE 2', 1)[0])
+    assert 0 not in before_wake and before_wake.get(1) == [4], before_wake
     return {**observed, 'order': [event.decode() for event in order],
             'syscall_results': {number: results[number] for number in expected}}
 
@@ -685,6 +753,8 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
         report['worker_tids'] = socket_workers(control_output)
     if markers == rights_markers:
         report.update(rights_output(control_output))
+    if markers == seqpacket_markers:
+        report.update(seqpacket_output(control_output))
     report['status'] = 'passed'
 
 
@@ -724,6 +794,7 @@ def main():
         probes['epoll'] = (epoll_markers, epoll_evidence)
         probes['socket'] = (socket_markers, socket_evidence)
         probes['rights'] = (rights_markers, rights_evidence)
+        probes['seqpacket'] = (seqpacket_markers, seqpacket_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -765,7 +836,7 @@ def main():
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['descriptor_probes'] = [name for name in probes
-                                           if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights')]
+                                           if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights', 'seqpacket')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

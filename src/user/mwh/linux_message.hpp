@@ -8,7 +8,8 @@ namespace xos::mwh {
 // a blocked call. Payload bytes are copied when the stream can make progress.
 class linux_message {
     static constexpr u32 iov_limit = 8, copy_limit = 4096;
-    static constexpr u32 peek = 2, truncated = 8, dontwait = 0x40, nosignal = 0x4000, cloexec = 0x40000000;
+    static constexpr u32 peek = 2, control_truncated = 8, truncated = 0x20, dontwait = 0x40;
+    static constexpr u32 nosignal = 0x4000, cloexec = 0x40000000;
     struct message_header {
         u64 name;
         i32 name_length;
@@ -66,7 +67,6 @@ class linux_message {
             address += next;
             bytes -= next;
         }
-        if (!length_) return -22;
         return table.hold_rights(fds, count, held_);
     }
 
@@ -94,18 +94,24 @@ class linux_message {
     }
 
     i64 receive(linux_descriptors& table, linux_description& socket, u64 capacity, socket_copy copy) {
+        if ((flags_ & truncated) && !socket.is_seqpacket()) return -95;
         const linux_rights* rights = nullptr;
         const i64 result = socket.socket_peek(capacity, rights);
         if (result < 0) return result;
         const auto amount = static_cast<u32>(result);
+        // A present zero-length record can carry rights. A zero-capacity
+        // receive can also discard a whole nonempty record without a copy.
+        const bool packet = socket.is_seqpacket() && socket.socket_has_packet();
+        const u32 full = packet ? socket.socket_packet_size() : amount;
         u32 flags = flags_ & cloexec;
+        if (amount < full) flags |= truncated;
         u64 used = 0;
         control_record control{};
         if (rights) {
             const u64 length = sizeof(control.header) + rights->count * sizeof(i32);
             if (!header_.control || header_.control_length < length) {
                 // This bounded profile never installs a prefix of a batch.
-                flags |= truncated;
+                flags |= control_truncated;
             } else {
                 const auto planned = table.plan_rights(*rights, rights->count, control.fds);
                 if (planned) return planned;
@@ -128,11 +134,11 @@ class linux_message {
             const auto installed = table.install_rights(*rights, rights->count, control.fds, (flags & cloexec) != 0);
             if (installed) return installed;
         }
-        if (amount && !(flags_ & peek)) {
+        if ((amount || packet) && !(flags_ & peek)) {
             const auto consumed = socket.socket_consume(amount);
             if (consumed) return consumed;
         }
-        return result;
+        return (flags_ & truncated) ? static_cast<i64>(full) : result;
     }
 
 public:
@@ -140,13 +146,16 @@ public:
     linux_message(const linux_message&) = delete;
     linux_message& operator=(const linux_message&) = delete;
 
+    u64 length() const { return length_; }
+    bool has_rights() const { return held_.count != 0; }
+
     void clear(linux_descriptors& table) {
         if (held_.count) (void)table.drop_rights(held_);
         address_ = length_ = 0;
     }
     i64 load(linux_descriptors& table, u64 address, bool write, u32 flags, socket_copy copy) {
         clear(table);
-        if (flags & ~(dontwait | (write ? nosignal : (peek | cloexec)))) return -95;
+        if (flags & ~(dontwait | (write ? nosignal : (peek | truncated | cloexec)))) return -95;
         if (!copy || !exact(copy, address, &header_, sizeof(header_), false)) return -14;
         if (write && header_.name && header_.name_length) return -95;
         if (header_.count > iov_limit) return -90;
@@ -169,10 +178,12 @@ public:
     i64 transfer(linux_descriptors& table, linux_description& socket, socket_copy copy) {
         if (!address_ || !copy) return -22;
         if (!socket.is_socket()) return -88;
-        const u64 capacity = length_ < sizeof(staging_) ? length_ : sizeof(staging_);
-        if (!write_) return receive(table, socket, capacity, copy);
-        const auto amount = socket.socket_writable(capacity, held_.count != 0);
-        if (amount <= 0) return amount;
+        if (!write_) return receive(table, socket, length_, copy);
+        // Admission uses the entire record size. The socket chooses short
+        // writes for streams and reserves complete records for SEQPACKET.
+        const auto amount = socket.socket_writable(length_, has_rights());
+        if (amount < 0) return amount;
+        if (static_cast<u64>(amount) > sizeof(staging_)) return -90;
         if (!payload(static_cast<u64>(amount), copy)) return -14;
         return socket.socket_write(reinterpret_cast<u64>(staging_), static_cast<u64>(amount), flags_, local_copy, held_);
     }

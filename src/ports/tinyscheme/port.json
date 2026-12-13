@@ -29,9 +29,11 @@
     "bootstrap_images": [],
     "iso_members": []
   },
-  "status": "packed_guest_not_run",
+  "status": "guest_verified",
   "note": "TinyScheme 1.42 的 SVN r120 命令行解释器，含上游 init.scm 和带参数的递归阶乘示例，采用静态配置关闭动态扩展。",
   "evidence": [
-    "docs/reports/local_ports_20261212/build_receipts.json"
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/tinyscheme.json",
+    "docs/reports/local_ports_20261213/tinyscheme_serial.json.gz"
   ]
 }

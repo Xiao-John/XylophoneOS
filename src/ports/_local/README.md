@@ -24,7 +24,7 @@
 | [sbase_check](../sbase_check/README.md) | 0.1 | `cmp`、`comm`、`sha256sum`、`sha512sum` | 离线装盘、客体双 Shell |
 | [minimp3](../minimp3/README.md) | 20261211 | `minimp3` | 已打包 |
 | [pikchr](../pikchr/README.md) | 1.0 | `pikchr` | 客体安装与卸载、双 Shell |
-| [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 已打包 |
+| [tinyscheme](../tinyscheme/README.md) | 1.42.svn.2020.06.04 | `tinyscheme` | 客体安装与卸载、双 Shell |
 | [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 已打包 |
 
 ## 使用

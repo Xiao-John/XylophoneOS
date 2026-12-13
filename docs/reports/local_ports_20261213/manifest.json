@@ -1,8 +1,10 @@
 {
   "version": 1,
   "files": {
-    "README.md": "506136c7b7aed99a63a5af4966c6ea39a2ff3d73445a3fcdf9a13e7b00780f25",
+    "README.md": "518402d3e5b739ec1de6a4c55346e0b5d31b5898a226c791d95117a31a73df27",
     "pikchr.json": "feccff8bebd15eab682109af90b888cc4fc5fa0cfa9e50e61ba045e3cb5e978a",
-    "pikchr_serial.json.gz": "9b1483d193d9e34c910e45a39b94cb4c9ea0e3b9b0ca0ced92fb7f0f916e26c6"
+    "pikchr_serial.json.gz": "9b1483d193d9e34c910e45a39b94cb4c9ea0e3b9b0ca0ced92fb7f0f916e26c6",
+    "tinyscheme.json": "2ee361a8a853cd9afa83af2c0d115cd2ad3f749f2f3862e543a55d3afee55239",
+    "tinyscheme_serial.json.gz": "34e4534124faff8a5ced953d1a6ce47d30fb3cbcba279320915860b8eb5882b7"
   }
 }

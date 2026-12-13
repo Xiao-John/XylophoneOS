@@ -7,6 +7,7 @@
 | 端口与记录 | 类型 | 命令 | xsh | dash | 文件 | 日志 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | [pikchr](pikchr.json) | 补验 | `pikchr` | 5 | 5 | 12 | [原始串口](pikchr_serial.json.gz) |
+| [tinyscheme](tinyscheme.json) | 补验 | `tinyscheme` | 6 | 6 | 12 | [原始串口](tinyscheme_serial.json.gz) |
 
 每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
 每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。

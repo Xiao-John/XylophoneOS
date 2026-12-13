@@ -128,8 +128,10 @@ class page_link_tests(unittest.TestCase):
         for name in ('local_page.cpp', 'TestPage.cpp'):
             (self.work / name).write_text('#include "page header.h"\nint value() {return result;}\n')
         output = 'Source/WebCore/CMakeFiles/WebCore.dir/selected.cpp.obj'
-        unit = {'directory': str(self.work), 'output': output, 'file': 'selected.cpp',
+        unit = {'directory': str(self.work), 'output': str(self.work / output), 'file': 'selected.cpp',
                 'command': 'cxx -DPAGE_VALUE=42 -MD -MF stale.d -o ' + output + ' -c selected.cpp'}
+        with self.assertRaisesRegex(ValueError, 'output path'):
+            link.compile_flags([{**unit, 'output': output + '.other'}], self.work)
         (self.work / 'compile_commands.json').write_text(json.dumps([unit]))
         inputs = link.input_set()
         receipt = {}

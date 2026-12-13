@@ -181,7 +181,7 @@ def compile_flags(commands, build):
         for option in values:
             if option in ('-o', '-MF', '-MT', '-MQ'):
                 value = next(values, None)
-                if value is None or (option == '-o' and value != str(output)):
+                if value is None or (option == '-o' and (build / value).resolve() != (build / output).resolve()):
                     raise ValueError('Unexpected WebCore compiler output path')
             elif option not in ('-c', '-MD', '-MMD', '-MP', unit['file']):
                 if option.startswith(('@', '-MF', '-MT', '-MQ', '-o')):

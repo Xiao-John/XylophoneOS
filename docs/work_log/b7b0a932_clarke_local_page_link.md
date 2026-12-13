@@ -52,3 +52,7 @@ GNU patch 2.8.1 全部零 fuzz 通过。生成的准备清单 SHA-256 为
 实际文件、链接器和编译驱动、归档回执、夹具与 SDK 身份。
 `python3 -B -W error tests/webkit_local_page_receipt_test.py -v` 通过三项，
 覆盖缺字段、字节变化、失败回执和源文件偏离；没有启动 QEMU。
+
+CMake 4.4.4 与 Ninja 还会把数据库中的绝对 `output` 配上相对的 `-o`。
+按同一编译目录解析两者后核对，9 项工具测试中的实编译用例已覆盖等价路径
+与不同输出拒绝。启动前的三项测试一并复验。

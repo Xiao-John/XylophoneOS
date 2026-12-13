@@ -10,8 +10,6 @@
     "duktape"
   ],
   "workshop": [
-    "kudoku",
-    "befunge",
     "sbase_text",
     "sbase_check"
   ],
@@ -41,6 +39,8 @@
     "sqlite",
     "jpeg",
     "jp2a",
-    "tinyxxd"
+    "tinyxxd",
+    "kudoku",
+    "befunge"
   ]
 }

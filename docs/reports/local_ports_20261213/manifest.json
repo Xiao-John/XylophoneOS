@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "894d23deb3038de80d0f1848a120692889ba67896821703e28fe2a3a1bccac04",
+    "README.md": "9cb67f61bfeed2b02f0b12aa3aa1480ef88e321c55233b9b68233c1430f942fb",
     "brainfuck.json": "a0b94e5f3b67a03606c1b783a904bdc317d938610211b65a87aea9fd65d32d95",
     "brainfuck_serial.json.gz": "b9a2baa26381c754ae112490e0a1296813e3e7ac2745dd4a434a28ba78b7951d",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
@@ -18,6 +18,8 @@
     "minizip_serial.json.gz": "556f186e09215bd88eb5d790023b8e52fae03f07a1bd74c81526ed4b43628b40",
     "mujs.json": "e2d5106a1329c0b7832f5840a5cd15cb49c3df0441be54a668586f6dc7f84acc",
     "mujs_serial.json.gz": "16518b37ce162e02d610434a3149f133b4b2e964c4ce7c6e7d06079f1a2828ab",
+    "pair_games.json": "c89d5e3f7b79d1a7219c3c7b1ed39c1be5548cf58edf4525b330b7417eb4c19a",
+    "pair_games_serial.json.gz": "0159881a263203f58feab8378eabdb4bdd7e80867ad979a5905698f1fedc57b2",
     "pair_pictures.json": "cd2fb63489115fc7f002b8a03b25a2323bff8bba32a38a95ef4f88c2d63ffb54",
     "pair_pictures_serial.json.gz": "9d7e672a3b6ca6a7bf70ca45a78fde967e86602a9582e5c8a7f05c23c48c00b2",
     "pair_records.json": "8537f01dcfc4cdf714e7f470529bf1df677105e4dd1b11a6748c04e219936a80",

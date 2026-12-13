@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "bsd_games",
+  "name": "BSD Games text toys",
+  "upstream_version": "2.17",
+  "license": [
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://packages.debian.org/source/trixie/bsdgames",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_arguments.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bsd-games",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "f45ebab2a14505c23fb5cba367ef245144244ff9e278e6d95da45dddb101bd00"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "BSD Games 的 morse 摩斯码、ppt 穿孔纸带、bcd 穿孔卡和 pig 猪拉丁语转换器，附短文和纸带样例。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/bsd_games.json",
+    "docs/reports/local_ports_20261213/bsd_games_serial.json.gz"
+  ]
+}

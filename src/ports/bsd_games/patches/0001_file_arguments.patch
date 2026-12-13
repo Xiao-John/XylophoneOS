@@ -1,0 +1,196 @@
+From 91b9e76735bd2aa93c906c854449c0ddf0c6382d Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:18:00 +0900
+Subject: [PATCH] Support unprivileged terminals and file-backed word games
+
+Keep stdin handling and accept individual files for pig, bcd -f and
+ppt -d. Preserve final tokens without a newline, bound the Pig Latin
+rotation and paper tape offsets, and report stream failures.
+---
+ bcd/bcd.c     | 19 ++++++++++++++++++-
+ morse/morse.c | 13 ++++++++++++-
+ pig/pig.c     | 26 +++++++++++++++++++++-----
+ ppt/ppt.c     | 29 +++++++++++++++++++----------
+ 4 files changed, 70 insertions(+), 17 deletions(-)
+
+diff --git a/bcd/bcd.c b/bcd/bcd.c
+index b5b6b93..7792617 100644
+--- a/bcd/bcd.c
++++ b/bcd/bcd.c
+@@ -80,2 +80,3 @@ __RCSID("$NetBSD: bcd.c,v 1.13 2004/01/27 20:30:29 jsm Exp $");
+
++#include <err.h>
+ #include <stdio.h>
+@@ -135,5 +136,8 @@ main(argc, argv)
+ 	char cardline[80];
++	FILE *input = stdin;
+
+ 	/* revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -144,2 +148,9 @@ main(argc, argv)
+
++	if (argc > 1 && !strcmp(argv[1], "-f")) {
++		if (argc != 3)
++			errx(1, "usage: bcd -f file");
++		if ((input = fopen(argv[2], "r")) == NULL)
++			err(1, "%s", argv[2]);
++		argc = 1;
++	}
+ 	if (argc > 1) {
+@@ -148,4 +159,10 @@ main(argc, argv)
+ 	} else
+-		while (fgets(cardline, sizeof(cardline), stdin))
++		while (fgets(cardline, sizeof(cardline), input))
+ 			printcard((unsigned char *)cardline);
++	if (ferror(input))
++		err(1, "input");
++	if (input != stdin)
++		fclose(input);
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	exit(0);
+diff --git a/morse/morse.c b/morse/morse.c
+index ba29d50..37e2e42 100644
+--- a/morse/morse.c
++++ b/morse/morse.c
+@@ -46,2 +46,3 @@ __RCSID("$NetBSD: morse.c,v 1.13 2004/02/13 23:16:11 jsm Exp $");
+ #include <ctype.h>
++#include <err.h>
+ #include <stdio.h>
+@@ -129,3 +130,5 @@ main(argc, argv)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -185,2 +188,6 @@ main(argc, argv)
+ 			}
++			if (i) {
++				foo[i] = '\0';
++				decode(foo);
++			}
+ 		}
+@@ -191,3 +198,3 @@ main(argc, argv)
+ 				for (p = *argv; *p; ++p)
+-					morse((int)*p);
++					morse((unsigned char)*p);
+ 				show("");
+@@ -199,2 +206,6 @@ main(argc, argv)
+ 	
++	if (ferror(stdin))
++		err(1, "stdin");
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	return 0;
+diff --git a/pig/pig.c b/pig/pig.c
+index 2b41edd..cd10007 100644
+--- a/pig/pig.c
++++ b/pig/pig.c
+@@ -65,6 +65,9 @@ main(argc, argv)
+ 	int ch;
+-	char buf[1024];
++	char buf[2 * 1024]; /* pigout appends the leading consonants */
++	FILE *input = stdin;
+
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -79,5 +82,10 @@ main(argc, argv)
+
+-	for (len = 0; (ch = getchar()) != EOF;) {
++	if (argc > 1)
++		usage();
++	if (argc == 1 && (input = fopen(argv[0], "r")) == NULL)
++		err(1, "%s", argv[0]);
++
++	for (len = 0; (ch = getc(input)) != EOF;) {
+ 		if (isalpha(ch)) {
+-			if ((size_t)len >= sizeof(buf))
++			if ((size_t)len >= sizeof(buf) / 2)
+ 				errx(1, "ate too much!");
+@@ -92,2 +100,10 @@ main(argc, argv)
+ 	}
++	if (ferror(input))
++		err(1, "input");
++	if (len)
++		pigout(buf, len);
++	if (input != stdin)
++		fclose(input);
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	exit(0);
+@@ -125,3 +141,3 @@ pigout(buf, len)
+ 	for (start = 0, olen = len;
+-	    !strchr("aeiouyAEIOUY", buf[start]) && start < olen;) {
++	    start < olen && !strchr("aeiouyAEIOUY", buf[start]);) {
+ 		ch = buf[len++] = buf[start++];
+@@ -139,3 +155,3 @@ usage()
+ {
+-	(void)fprintf(stderr, "usage: pig\n");
++	(void)fprintf(stderr, "usage: pig [file]\n");
+ 	exit(1);
+diff --git a/ppt/ppt.c b/ppt/ppt.c
+index 4657e9c..6e80261 100644
+--- a/ppt/ppt.c
++++ b/ppt/ppt.c
+@@ -61,4 +61,3 @@ usage(void)
+ {
+-	extern char *__progname;
+-	fprintf(stderr, "usage: %s [-d] [string ...]\n", __progname);
++	fprintf(stderr, "usage: ppt [string ...] | ppt -d [file]\n");
+ 	exit(1);
+@@ -75,3 +74,5 @@ main(argc, argv)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -92,4 +93,7 @@ main(argc, argv)
+ 	if (dflag) {
+-		if (argc > 0)
++		FILE *input = stdin;
++		if (argc > 1)
+ 			usage();
++		if (argc == 1 && (input = fopen(argv[0], "r")) == NULL)
++			err(1, "%s", argv[0]);
+
+@@ -97,3 +101,3 @@ main(argc, argv)
+ 		neednl = 0;
+-		while (fgets(buf, sizeof(buf), stdin) != NULL) {
++		while (fgets(buf, sizeof(buf), input) != NULL) {
+ 			c = getppt(buf);
+@@ -101,6 +105,3 @@ main(argc, argv)
+ 				if (start) {
+-					/* lost sync? */
+-					if (neednl)
+-						putchar('\n');
+-					exit(0);
++					break;
+ 				} else
+@@ -112,4 +113,8 @@ main(argc, argv)
+ 		}
+-		if (!feof(stdin))
++		if (ferror(input))
+ 			err(1, "fgets");
++		if (input != stdin)
++			fclose(input);
++		if (!start)
++			errx(1, "no paper tape data");
+ 		if (neednl)
+@@ -129,2 +134,6 @@ main(argc, argv)
+ 	}
++	if (ferror(stdin))
++		err(1, "stdin");
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	exit(0);
+@@ -157,3 +166,3 @@ getppt(const char *buf)
+
+-	if (p == NULL)
++	if (p == NULL || p - buf < 5 || strlen(p) < 4)
+ 		return (-1);

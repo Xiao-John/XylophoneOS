@@ -31,6 +31,7 @@
     "sbase_math",
     "bsd_numbers",
     "sbase_tables",
-    "sbase_bytes"
+    "sbase_bytes",
+    "bsd_games"
   ]
 }

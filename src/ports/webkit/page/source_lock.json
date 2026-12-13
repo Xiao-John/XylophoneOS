@@ -56,6 +56,10 @@
     {
       "path": "page/custom_function_registry_include.patch",
       "sha256": "91a7c085e13f259d459fb4adfcee364ad566740f5ff9a2b9effd8d0d5da50724"
+    },
+    {
+      "path": "page/software_theme.patch",
+      "sha256": "07cc45c145a1c92600344b72f7cf5d098aea9b3a61a012689c229c197d8bcddf"
     }
   ]
 }

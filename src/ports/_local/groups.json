@@ -40,5 +40,8 @@
     "mujs",
     "yajl",
     "pngcheck"
+  ],
+  "round_three": [
+    "bsd_banner"
   ]
 }

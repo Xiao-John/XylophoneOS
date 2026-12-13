@@ -1,0 +1,85 @@
+From 8ca55c2fb91ce96e2347475143107762691e0b4f Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 23:59:00 +0900
+Subject: [PATCH] Check banner columns, text length and debug table bounds
+
+Accept a complete line even when stdin lacks the last newline.
+Keep original glyphs and rendering. Allow builds without setgid
+installation to omit the corresponding privilege drop.
+---
+ banner/banner.c | 41 +++++++++++++++++++++++++++--------------
+ 1 file changed, 27 insertions(+), 14 deletions(-)
+
+diff --git a/banner/banner.c b/banner/banner.c
+index 4d2103c..068688d 100644
+--- a/banner/banner.c
++++ b/banner/banner.c
+@@ -1036,5 +1036,9 @@ main(argc, argv)
+ 	int ch;
++	char *end;
++	long columns;
+
+ 	/* revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -1049,5 +1053,6 @@ main(argc, argv)
+ 		case 'w':
+-			width = atoi(optarg);
+-			if (width <= 0)
+-				errx(1, "illegal argument for -w option");
++			columns = strtol(optarg, &end, 10);
++			if (*end || columns < 1 || columns > DWIDTH)
++				errx(1, "width must be between 1 and %d", DWIDTH);
++			width = (int)columns;
+ 			break;
+@@ -1062,3 +1067,3 @@ main(argc, argv)
+ 	for (i = 0; i < width; i++) {
+-		j = i * 132 / width;
++		j = i * DWIDTH / width;
+ 		print[j] = 1;
+@@ -1068,8 +1073,11 @@ main(argc, argv)
+ 	if (*argv) {
+-		strcpy(message, *argv);
+-		while (*++argv) {
+-			strcat(message, " ");
+-			strcat(message, *argv);
++		for (; *argv; ++argv) {
++			size_t len = strlen(*argv);
++			if (len + (nchars != 0) >= sizeof(message) - nchars)
++				errx(1, "message too long");
++			if (nchars)
++				message[nchars++] = ' ';
++			memcpy(message + nchars, *argv, len + 1);
++			nchars += len;
+ 		}
+-		nchars = strlen(message);
+ 	} else {
+@@ -1077,5 +1085,8 @@ main(argc, argv)
+ 			fprintf(stderr,"Message: ");
+-		(void)fgets(message, sizeof(message), stdin);
+-		nchars = strlen(message);
+-		message[nchars--] = '\0';	/* get rid of newline */
++		if (!fgets(message, sizeof(message), stdin))
++			errx(1, "missing message");
++		nchars = strcspn(message, "\r\n");
++		if (!message[nchars] && (ch = getchar()) != EOF && ch != '\n')
++			errx(1, "message too long");
++		message[nchars] = '\0';
+ 	}
+@@ -1096,3 +1107,3 @@ main(argc, argv)
+ 			printf("/* %4d */  ",i);
+-			for (j = i; j < i+10; j++) { 
++			for (j = i; j < i+10 && j < NBYTES; j++) {
+ 				x = data_table[j] & 0377;
+@@ -1130,3 +1141,3 @@ main(argc, argv)
+ 		while (!term) {
+-			if (pc < 0 || pc > NBYTES) {
++			if (pc < 0 || pc >= NBYTES) {
+ 				printf("bad pc: %d\n",pc);
+@@ -1167,2 +1178,4 @@ main(argc, argv)
+
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	exit(0);

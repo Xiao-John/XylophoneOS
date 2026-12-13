@@ -1,7 +1,7 @@
 # 本地用户态移植包
 
-共 34 个 XPK，提供 66 个命令。默认包目录为 build/local_ports/packages。每个端口子目录包含一个包和构建回执。
-[首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留对应的构建和客体结果。
+共 35 个 XPK，提供 67 个命令。默认包目录为 build/local_ports/packages。每个端口子目录包含一个包和构建回执。
+[首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留前两轮的结果。第三轮详见[追加验收](../../../docs/reports/local_ports_20261214/README.md)。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
 | Port | 版本 | /usr/bin 下的命令 | 验证范围 |
@@ -40,6 +40,7 @@
 | [mujs](../mujs/README.md) | 1.3.11 | `mujs`、`mujs-pp` | 客体安装与卸载、双 Shell |
 | [pngcheck](../pngcheck/README.md) | 4.0.1 | `pngcheck` | 客体安装与卸载、双 Shell |
 | [yajl](../yajl/README.md) | 2.1.0 | `json_verify`、`json_reformat` | 客体安装与卸载、双 Shell |
+| [bsd_banner](../bsd_banner/README.md) | 2.17 | `banner` | 客体安装与卸载、双 Shell |
 
 ## 使用
 
@@ -75,6 +76,6 @@ python3 src/ports/_local/batch.py build --archives "$ARCHIVES" --packages build/
 
 ## 验收范围
 
-34 个包已通过[同盘离线安装与双 Shell 测试](../../../docs/reports/local_ports_20261213/README.md#同盘验证)，
+前两轮 34 个包已通过[同盘离线安装与双 Shell 测试](../../../docs/reports/local_ports_20261213/README.md#同盘验证)，
 安装后核对 481 个文件。上表的客体安装和卸载结果按组取得。每组在卸载后冷启动确认包记录和受管文件消失，用户文件保留。
 逐包安装命令见各自的说明。JPEG 和 jp2a 组合复验时，先运行 JPEG 生成输入图像。

@@ -1152,6 +1152,89 @@ static void poll_timeout_and_reuse() {
     }
     std::puts("MWH_THREAD_HOST poll_reused_generation_only_writes_revents PASS");
 }
+struct host_epoll_event { u32 events, low, high; };
+static_assert(sizeof(host_epoll_event) == 12);
+static void epoll_wait_lifetime() {
+    using namespace xos::mwh;
+    linux_descriptors table{};
+    start_eventfd(table);
+    expect_reply(call(100, 291, 0), 4);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
+    host_epoll_event interest{0x40000001, 7, 91}, first{}, second{};
+    const auto address = reinterpret_cast<u64>(&interest);
+    expect_reply(call(101, 281, 4, reinterpret_cast<u64>(&first), 1, 0, 1, 8), -95);
+    assert(call(101, 232, 4, reinterpret_cast<u64>(&first), 1, 125).action == thread_action::consumed);
+    assert(call(102, 232, 4, reinterpret_cast<u64>(&second), 1, 250).action == thread_action::consumed);
+    auto* queue = table.get(4);
+    assert(queue->pins == 2);
+    u64 value = 23;
+    expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&value), 8), 8);
+    assert(interrupted_tids.empty());
+    // ADD to an empty sleeping queue. Only one waiter gets the one-shot.
+    expect_reply(call(100, 233, 4, 1, 3, address), 0);
+    capture_poll(101);
+    assert(first.events == 1 && first.low == 7 && first.high == 91 && queue->pins == 1);
+    capture_poll(102);
+    assert(!second.events && delays.size() == 3 && delays[1] == delays.back());
+    // A second notification after MOD belongs to the pinned queue even if
+    // its descriptor number is recycled before we receive the capture.
+    interest.high = 92;
+    expect_reply(call(100, 233, 4, 3, 3, address), 0);
+    assert(table.close(4) == 0 && table.epoll(0) == 4 && table.get(4) != queue);
+    capture_poll(102);
+    assert(second.high == 92 && !queue->references);
+    assert(completion_values.size() == 2 && completion_values[0] == 1 && completion_values[1] == 1);
+    expect_reply(call(100, 281, 4, reinterpret_cast<u64>(&first), 1, 0, 0, 8), 0);
+    assert(release_linux_io_waits() && table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST epoll_ctl_wakes_and_oneshot_waiters_keep_queue_identity PASS");
+}
+static void epoll_timeout_and_delivery() {
+    using namespace xos::mwh;
+    for (const bool expired : {true, false}) {
+        linux_descriptors table{};
+        start_eventfd(table);
+        expect_reply(call(100, 213, 1), 4);
+        host_epoll_event interest{0x80000001, 13, 15}, output{};
+        expect_reply(call(100, 233, 4, 1, 3, reinterpret_cast<u64>(&interest)), 0);
+        const auto address = reinterpret_cast<u64>(&output);
+        captured.rax = 232; captured.rdi = 4; captured.rsi = address; captured.rdx = 1;
+        assert(call(101, 232, 4, address, 1, 20).action == thread_action::consumed);
+        if (expired) {
+            monotonic_time += 30000000;
+            output.high = 78;
+            captured.rax = saved_rax;
+            u64 value = 9;
+            expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&value), 8), 8);
+            capture_poll(101, ed::event_kind::running);
+            assert(output.high == 78 && completion_values.back() == saved_rax);
+            expect_reply(call(101, 232, 4, address, 1, 0), 1);
+            assert(output.events == 1 && output.high == 15);
+        } else {
+            expect_reply(call(100, 234, 1, 2, 10), 0);
+            capture_poll(101);
+            assert(restored.instruction == 0x40008000 && !output.events);
+            captured = restored;
+            captured.stack += sizeof(u64);
+            assert(call(101, 15).action == thread_action::consumed);
+            assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -4);
+        }
+        assert(!table.get(4)->pins);
+        assert(release_linux_io_waits() && table.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST epoll_expired_capture_keeps_edge_and_signal_returns_eintr PASS");
+    linux_descriptors table{};
+    start_eventfd(table);
+    expect_reply(call(100, 291), 4);
+    host_epoll_event output{0, 0, 56};
+    auto* queue = table.get(4);
+    assert(call(101, 232, 4, reinterpret_cast<u64>(&output), 1, 20).action == thread_action::consumed);
+    monotonic_time += 30000000;
+    assert(table.close(4) == 0 && notify_linux_pollers(1) && queue->pins == 1);
+    capture_poll(101, ed::event_kind::running);
+    assert(!queue->references && output.high == 56 && completion_values.back() == saved_rax);
+    assert(release_linux_io_waits() && table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST epoll_closed_queue_retired_by_running_capture PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -1173,6 +1256,8 @@ int main() {
     poll_competing_waiters();
     poll_interruption();
     poll_timeout_and_reuse();
+    epoll_wait_lifetime();
+    epoll_timeout_and_delivery();
 }
 '''
 

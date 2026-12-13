@@ -133,3 +133,5 @@ RIP/RSP、RFLAGS、x87/SSE 与信号掩码，FS 沿当前线程值。
 eventfd 的阻塞读写在等待前和停驻后使用同一信号重启规则。只有捕获到实际
 处理函数、未发生数据转移且原始 syscall 号匹配时，SA_RESTART 才能回退指令。
 返回后重新查找原 FD。具体生命周期见[文件描述符契约](mwh_linux_descriptors.md)。
+
+poll、epoll_wait 和空掩码 epoll_pwait 在无就绪结果时由处理函数打断，返回 EINTR。

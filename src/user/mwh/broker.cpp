@@ -98,6 +98,8 @@ static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positiona
     // authorize reads from that channel.
     if (!description || description->console)
         return -9;
+    if (description->is_epoll())
+        return positional ? -29 : -22;
     if (description->is_eventfd())
         return -29;
     auto &d = *description;
@@ -135,7 +137,7 @@ static i64 stat_file(u32 fd, u64 address) {
     s.nlink = 1;
     s.uid = s.gid = 1000;
     s.blksize = 4096;
-    if (description->is_eventfd()) {
+    if (description->is_eventfd() || description->is_epoll()) {
         s.mode = 0600;
         s.ino = u64{4} + description->identity;
     } else if (description->console) {
@@ -210,7 +212,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
     const auto* description = anonymous ? nullptr : descriptors.get(fd);
     if (!anonymous && (!description || description->console))
         return -9;
-    if (description && description->is_eventfd())
+    if (description && (description->is_eventfd() || description->is_epoll()))
         return -19;
     length = (length + 4095) & ~u64{4095};
     u64 address = fixed ? hint : next_map;
@@ -286,6 +288,8 @@ static i64 dispatch() {
         return read_file(fd, a[1], a[2], 0, false);
     case 1: {
         const auto* stream = descriptors.get(fd);
+        if (stream && stream->is_epoll())
+            return -22;
         if (!stream || !stream->console || !stream->handle)
             return -9;
         // Native console writes accept at most 256 bytes. Returning a real
@@ -347,6 +351,8 @@ static i64 dispatch() {
         return read_file(fd, a[1], a[2], a[3], true);
     case 20: {
         const auto* stream = descriptors.get(fd);
+        if (stream && stream->is_epoll())
+            return -22;
         if (stream && stream->is_eventfd())
             return -95;
         if (!stream || !stream->console || !stream->handle)
@@ -547,7 +553,8 @@ int broker_main() {
         if (handled.action == thread_action::consumed)
             continue;
         const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
-        if ((event.number == 3 || event.number == 33 || event.number == 292) &&
+        if ((event.number == 3 || event.number == 33 || event.number == 292 ||
+             result == -23 || result == -28) &&
             !notify_linux_pollers(identity.binding)) {
             status = 125;
             break;

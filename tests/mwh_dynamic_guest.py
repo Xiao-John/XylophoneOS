@@ -78,6 +78,7 @@ def target_text(reply):
                   rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
                   rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
                   rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
+                  rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -500,6 +501,43 @@ def poll_evidence(reply):
             'immediate_results': results[7]}
 
 
+epoll_markers = tuple(b'MWH_EPOLL_' + name + b'_PASS' for name in (
+    b'LEVEL', b'EDGE', b'ONESHOT', b'TIMEOUT', b'WAKE', b'REUSE', b'EINTR', b'RACE', b'PROBE'))
+
+
+def epoll_evidence(reply):
+    application = descriptor_text(reply, epoll_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10]
+    assert b'MWH_SIGNAL_RESTART ' not in reply
+    assert re.search(rb'MWH_EPOLL_WAKE_PASS 2 1\r?\n', application)
+    assert re.search(rb'MWH_EPOLL_EINTR_PASS 3 -4\r?\n', application)
+    winner, loser = map(int, re.search(rb'MWH_EPOLL_RACE_PASS (\d+) (\d+)\r?\n', application).groups())
+    assert {winner, loser} == {4, 5}
+    times = re.findall(rb'MWH_EPOLL_TIMEOUT_PASS (\d+)\r?\n', application)
+    assert len(times) == 1 and int(times[0]) >= 80000000
+    observed = {}
+    for event, expected in [('WAKE', [2, winner, loser]), ('INTERRUPT', [3])]:
+        tids = [int(x) for x in re.findall(b'MWH_EPOLL_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    parks = [int(x) for x in re.findall(rb'MWH_EPOLL_PARKED (\d+)\r?\n', reply)]
+    assert parks[:3] == [1, 2, 3] and sorted(parks[3:5]) == [4, 5] and parks[5:] == [loser], parks
+    order = re.findall(rb'MWH_EPOLL_(PARKED|WAKE|INTERRUPT) \d+\r?\n', reply)
+    assert order == [b'PARKED', b'PARKED', b'WAKE', b'PARKED', b'INTERRUPT',
+                     b'PARKED', b'PARKED', b'WAKE', b'PARKED', b'WAKE'], order
+    observed['parked'] = parks
+    results = syscall_results(reply)
+    assert len(re.findall(rb'MWH_SYSCALL 232\r?\n', reply)) == 25
+    assert results[213] == [-22, 3] and results[291] == [-22, 3]
+    assert results[290] == [4, 5, 4, 4, 4] and results[56] == [2, 3, 4, 5]
+    assert results[233] == [-2, -2, 0, -17] + [0] * 11 + [-2, 0, 0, 0, 0], results[233]
+    assert results[232] == [1, 1, 2, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1], results[232]
+    assert results[7] == [0, 1, 1, 0, 0, 0], results[7]
+    return {**frames, **observed, 'timeout_ns': int(times[0]), 'control_results': results[233],
+            'immediate_results': results[232], 'poll_results': results[7]}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -545,6 +583,7 @@ def main():
     if args.async_signals:
         probes['eventfd'] = (eventfd_markers, eventfd_evidence)
         probes['poll'] = (poll_markers, poll_evidence)
+        probes['epoll'] = (epoll_markers, epoll_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -585,7 +624,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll')]
+            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

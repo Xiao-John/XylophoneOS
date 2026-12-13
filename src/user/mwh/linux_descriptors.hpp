@@ -11,9 +11,12 @@ struct linux_description {
     u32 handle, size, identity, flags, references;
     u64 offset;
     bool console;
-    bool event_counter = false, semaphore = false;
+    bool event_counter = false, semaphore = false, event_queue = false;
     u32 pins = 0;
     u64 counter = 0;
+    u32 epoll_cursor = 0;
+
+    bool is_epoll() const { return event_queue; }
 
     // The single broker serializes each check and update. UINT64_MAX is
     // reserved. A zero increment is valid even at the maximum user count.
@@ -109,6 +112,15 @@ public:
         description.counter = initial;
         return install(description, flags);
     }
+    i64 epoll(u32 flags) {
+        if (flags & ~open_cloexec)
+            return -22;
+        linux_description description{};
+        description.flags = 2;
+        description.references = 1;
+        description.event_queue = true;
+        return install(description, flags);
+    }
 
     i64 close(u32 fd) {
         auto* description = get(fd);
@@ -191,7 +203,7 @@ public:
         auto* description = get(fd);
         if (!description)
             return -9;
-        if (description->console)
+        if (description->console || description->is_epoll())
             return -29;
         if (description->is_eventfd())
             return 0;
@@ -256,7 +268,7 @@ private:
         if (--description.references)
             return 0;
         const auto handle = description.handle;
-        const bool file = !description.console && !description.is_eventfd();
+        const bool file = !description.console && !description.is_eventfd() && !description.is_epoll();
         description = {};
         return file ? close_file_(handle) : 0;
     }

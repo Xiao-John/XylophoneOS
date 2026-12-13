@@ -2,6 +2,7 @@
 #pragma once
 #include "linux_descriptors.hpp"
 #include "linux_threads.hpp"
+#include "linux_epoll.hpp"
 
 namespace xos::mwh {
 
@@ -22,7 +23,7 @@ class linux_poll_wait {
     u64 address_ = 0;
     u32 count_ = 0;
 
-    u16 revents(const linux_descriptors& table, u32 index) const {
+    u16 revents(const linux_descriptors& table, const linux_epoll& queues, u32 index) const {
         const auto& entry = entries_[index];
         if (entry.fd < 0)
             return 0;
@@ -36,6 +37,9 @@ class linux_poll_wait {
                 available |= input;
             if (description->writable())
                 available |= output;
+        } else if (description->is_epoll()) {
+            if (queues.ready(*description))
+                available = input | read_normal;
         } else if (description->console) {
             // Native stdin belongs to the launcher. This profile reports
             // POLLERR for it and its aliases, regardless of requested events.
@@ -71,16 +75,16 @@ public:
         count_ = count;
         return 0;
     }
-    bool ready(const linux_descriptors& table) const {
+    bool ready(const linux_descriptors& table, const linux_epoll& queues) const {
         for (u32 i = 0; i < count_; ++i)
-            if (revents(table, i))
+            if (revents(table, queues, i))
                 return true;
         return false;
     }
-    i64 publish(const linux_descriptors& table, target_copy copy) const {
+    i64 publish(const linux_descriptors& table, const linux_epoll& queues, target_copy copy) const {
         i64 ready_count = 0;
         for (u32 i = 0; i < count_; ++i) {
-            u16 value = revents(table, i);
+            u16 value = revents(table, queues, i);
             const u64 destination = address_ + sizeof(poll_entry) * i + __builtin_offsetof(poll_entry, revents);
             if (!copy || copy(destination, &value, sizeof(value), true) != static_cast<i64>(sizeof(value)))
                 return -14;

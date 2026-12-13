@@ -59,3 +59,27 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 无就绪项时的用户处理函数返回 EINTR，包括 SA_RESTART。等待期间并发修改
 数组或关闭同一 FD 属于本 profile 固定的快照行为，不推定所有平台相同。
 参见 [poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)。
+
+## epoll
+
+epoll_create、epoll_create1、epoll_ctl、epoll_wait 和空信号掩码的
+epoll_pwait 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
+耗尽返回 ENOSPC。此阶段监听 eventfd，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+普通文件拒绝登记，嵌套 epoll 及非空临时掩码返回 EOPNOTSUPP。
+poll 也可等待已有就绪项的队列。
+
+登记键包含队列身份、目标打开文件描述身份和登记时 FD。订阅本身不持有目标。
+当别名仍存活时，复用同一数字的另一描述可独立登记。最后引用释放使旧项失效。
+同一队列对就绪登记项轮转。计数写入通知读方，读取通知写方；ET 合并尚未
+消费的通知，ONESHOT 只在成功写出完整事件后停用，MOD 可重新启用。
+后续事件复制失败时返回已成功写出的个数。首项失败保留待取事件。
+
+等待者保留队列描述。ADD、MOD 或目标就绪会触发复查。竞争者中一人消费后，
+其他人按原时限重新停驻。被捕获的有效信号与超时遵循 poll 的规则。
+内核直接返回超时后，broker 在该线程下一次陷入或运行中捕获时释放旧引用。
+最后别名已关闭的到期队列还会在就绪通知或资源压力时请求捕获，期间可能短暂占用
+描述或登记额度。轮转针对登记项，线程之间没有严格公平保证。
+
+接口参考 [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html)、
+[epoll_ctl(2)](https://man7.org/linux/man-pages/man2/epoll_ctl.2.html)
+和 [epoll_wait(2)](https://man7.org/linux/man-pages/man2/epoll_wait.2.html)。

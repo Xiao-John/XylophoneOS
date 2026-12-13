@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 13:24:27 +0000
+Subject: [PATCH] giflib: select named GIF output and report write failures
+
+Allow gifbuild -o to use EGifOpenFileName when assembling a text
+description. Preserve stdout when no name is given. Use exclusive
+creation for named outputs and check completion on GIF and RGB writes.
+---
+diff --git a/gifbuild.c b/gifbuild.c
+index e8b9b0c..68c8499 100644
+--- a/gifbuild.c
++++ b/gifbuild.c
+@@ -23,3 +23,3 @@ static char *VersionStr = PROGRAM_NAME VERSION_COOKIE
+ static char *CtrlStr =
+-    PROGRAM_NAME " v%- d%- t%-Characters!s h%- GifFile(s)!*s";
++    PROGRAM_NAME " v%- d%- t%-Characters!s o%-Output!s h%- GifFile(s)!*s";
+
+@@ -29,3 +29,3 @@ static char KeyLetters[] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO"
+
+-static void Icon2Gif(char *FileName, FILE *txtin, bool, int fdout);
++static void Icon2Gif(char *FileName, FILE *txtin, bool, const char *output);
+ static void Gif2Icon(char *FileName, int fdin, int fdout, char NameTable[]);
+@@ -41,6 +41,8 @@ int main(int argc, char **argv) {
+ 	char **FileNames = NULL;
+-	char *TextLines[1];
++	char *TextLines[1], *output = NULL;
++	bool output_flag = false;
+
+ 	if ((Error = GAGetArgs(argc, argv, CtrlStr, &GifNoisyPrint, &DisasmFlag,
+-	                       &TextLineFlag, &TextLines[0], &HelpFlag,
++	                       &TextLineFlag, &TextLines[0], &output_flag,
++	                       &output, &HelpFlag,
+ 	                       &NumFiles, &FileNames)) != false) {
+@@ -57,2 +59,7 @@ int main(int argc, char **argv) {
+
++	if (DisasmFlag && output_flag) {
++		GIF_MESSAGE("-o requires text input without -d.");
++		exit(EXIT_FAILURE);
++	}
++
+ 	if (!DisasmFlag && NumFiles > 1) {
+@@ -76,3 +83,3 @@ int main(int argc, char **argv) {
+ 		else
+-			Icon2Gif("Stdin", stdin, GifNoisyPrint, 1);
++			Icon2Gif("Stdin", stdin, GifNoisyPrint, output);
+ 	} else {
+@@ -95,3 +102,3 @@ int main(int argc, char **argv) {
+ 			} else {
+-				Icon2Gif(FileNames[i], fp, GifNoisyPrint, 1);
++				Icon2Gif(FileNames[i], fp, GifNoisyPrint, output);
+ 			}
+@@ -112,3 +119,3 @@ int main(int argc, char **argv) {
+ static void Icon2Gif(char *FileName, FILE *txtin, bool GifNoisyPrint,
+-                     int fdout) {
++                     const char *output) {
+ 	unsigned int ColorMapSize = 0;
+@@ -128,3 +135,5 @@ static void Icon2Gif(char *FileName, FILE *txtin, bool GifNoisyPrint,
+
+-	if ((GifFileOut = EGifOpenFileHandle(fdout, &ErrorCode)) == NULL) {
++	GifFileOut = output ? EGifOpenFileName(output, true, &ErrorCode)
++	                    : EGifOpenFileHandle(1, &ErrorCode);
++	if (!GifFileOut) {
+ 		PrintGifError(ErrorCode);
+@@ -684,3 +693,6 @@ static void Icon2Gif(char *FileName, FILE *txtin, bool GifNoisyPrint,
+
+-	EGifSpew(GifFileOut);
++	if (EGifSpew(GifFileOut) == GIF_ERROR) {
++		GIF_MESSAGE("Failed to write GIF.");
++		exit(EXIT_FAILURE);
++	}
+ }
+diff --git a/gif2rgb.c b/gif2rgb.c
+index d51226d..f058e38 100644
+--- a/gif2rgb.c
++++ b/gif2rgb.c
+@@ -87,7 +87,6 @@ static void LoadRGB(char *FileName, int OneFileFlag, GifByteType **RedBuffer,
+ 			for (i = 0; i < 3; i++) {
+-				strncpy(OneFileName, FileName,
+-				        sizeof(OneFileName) - 1);
+-				strncat(OneFileName, Postfixes[i],
+-				        sizeof(OneFileName) - 1 -
+-				            strlen(OneFileName));
++				if (strlen(FileName) + 3 > sizeof(OneFileName))
++					GIF_EXIT("File name too long.");
++				strcpy(OneFileName, FileName);
++				strcat(OneFileName, Postfixes[i]);
+
+@@ -250,4 +249,4 @@ static void DumpScreen2RGB(char *FileName, int OneFileFlag,
+ 		if (OneFileFlag) {
+-			if ((rgbfp[0] = fopen(FileName, "wb")) == NULL) {
+-				GIF_EXIT("Can't open input file name.");
++			if ((rgbfp[0] = fopen(FileName, "wbx")) == NULL) {
++				GIF_EXIT("Cannot create output file.");
+ 			}
+@@ -258,11 +257,10 @@ static void DumpScreen2RGB(char *FileName, int OneFileFlag,
+ 			for (i = 0; i < 3; i++) {
+-				strncpy(OneFileName, FileName,
+-				        sizeof(OneFileName) - 1);
+-				strncat(OneFileName, Postfixes[i],
+-				        sizeof(OneFileName) - 1 -
+-				            strlen(OneFileName));
++				if (strlen(FileName) + 3 > sizeof(OneFileName))
++					GIF_EXIT("File name too long.");
++				strcpy(OneFileName, FileName);
++				strcat(OneFileName, Postfixes[i]);
+
+-				if ((rgbfp[i] = fopen(OneFileName, "wb")) ==
++				if ((rgbfp[i] = fopen(OneFileName, "wbx")) ==
+ 				    NULL) {
+-					GIF_EXIT("Can't open input file name.");
++					GIF_EXIT("Cannot create output file.");
+ 				}
+@@ -313,3 +311,3 @@ static void DumpScreen2RGB(char *FileName, int OneFileFlag,
+ 		free((char *)Buffer);
+-		fclose(rgbfp[0]);
++		if (fclose(rgbfp[0]) != 0) GIF_EXIT("Write to file(s) failed.");
+ 	} else {
+@@ -346,5 +344,5 @@ static void DumpScreen2RGB(char *FileName, int OneFileFlag,
+ 		free((char *)Buffers[2]);
+-		fclose(rgbfp[0]);
+-		fclose(rgbfp[1]);
+-		fclose(rgbfp[2]);
++		if (fclose(rgbfp[0]) != 0) GIF_EXIT("Write to file(s) failed.");
++		if (fclose(rgbfp[1]) != 0) GIF_EXIT("Write to file(s) failed.");
++		if (fclose(rgbfp[2]) != 0) GIF_EXIT("Write to file(s) failed.");
+ 	}

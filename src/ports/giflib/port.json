@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "giflib",
+  "name": "GIFLIB",
+  "upstream_version": "5.2.2",
+  "license": [
+    "MIT"
+  ],
+  "homepage": "https://giflib.sourceforge.net/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_output.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.giflib",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "f2aaf33e640b6d7bf8e301d1a24dc33b4265b2425f26a3e53df9a965b985f6a3"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "GIFLIB 三个命令可从文本画出 GIF，转回可读的像素表，查看文件信息和调色板，或导出 RGB。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/giflib.json",
+    "docs/reports/local_ports_20261213/giflib_serial.json.gz"
+  ]
+}

@@ -1,13 +1,15 @@
 {
   "version": 1,
   "files": {
-    "README.md": "0f551ad7efed8e98a35fa5e439e55dbb721d986a730c4e764db27d850dca939e",
+    "README.md": "283dff0a0383835b1c167df91c1dc912a8d5bb71e2b7f3bff91963b464a05878",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
     "bsd_games_serial.json.gz": "87ca0dcbe32f494d8ba67b3a7cdc6f0208cfb9125dc5196a3d35b346b2f1bb16",
     "bsd_numbers.json": "897a0adf2158fdea94276bb597c7620b4717954acccb4b0eb5647b2f11a82b21",
     "bsd_numbers_serial.json.gz": "f223514f96e0169729498816b6cc54e8db3b371708975367ad811a4bf2934824",
     "bsd_puzzles.json": "c4f563c709ca7b30782c42a21291540bde68ba3fd79ab4093adce38be3ae121d",
     "bsd_puzzles_serial.json.gz": "c07920b81df61e98c79a3000514631ef6d7e68dc9be14a1ca39e18925e2cc4a7",
+    "giflib.json": "a10121c1d045f659ee3a92574d9000938f9117992df71162387390d6b60c9453",
+    "giflib_serial.json.gz": "7a7efd447542572e3bddffd8ff6d203901f1d5a850505e9251df9a1507ee28cf",
     "minimp3.json": "7689348a82c214ae2149585632befd8469fbbd1069c2894a058ac76f42ad10f5",
     "minimp3_serial.json.gz": "29ecb9893e5373b77fdfd4fc7bc8d600e2a3c4599ced846a2698e969e9ef6781",
     "minizip.json": "9dc795528c91d94e4da04be263e92354e293184d4d17feb23b336b4d81315c4a",

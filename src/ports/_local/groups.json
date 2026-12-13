@@ -33,6 +33,7 @@
     "sbase_tables",
     "sbase_bytes",
     "bsd_games",
-    "bsd_puzzles"
+    "bsd_puzzles",
+    "giflib"
   ]
 }

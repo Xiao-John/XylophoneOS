@@ -1,0 +1,118 @@
+--- a/Source/WebCore/platform/network/ResourceHandle.cpp
++++ b/Source/WebCore/platform/network/ResourceHandle.cpp
+@@ -27,6 +27,11 @@
+ #include "ResourceHandle.h"
+ #include "ResourceHandleInternal.h"
+
++#if OS(XOS)
++#include "DataURLDecoder.h"
++#include "ResourceError.h"
++#include "ResourceResponse.h"
++#endif
+ #include "DNS.h"
+ #include "Logging.h"
+ #include "NetworkingContext.h"
+@@ -114,6 +119,10 @@
+ void ResourceHandle::scheduleFailure(FailureType type)
+ {
+     d->m_scheduledFailureType = type;
++#if OS(XOS)
++    if (d->m_defersLoading)
++        return;
++#endif
+     d->m_failureTimer.startOneShot(0_s);
+ }
+
+@@ -306,11 +315,89 @@
+         d->m_failureTimer.startOneShot(0_s);
+     }
+
++#if !OS(XOS)
+     platformSetDefersLoading(defers);
+-}
+-
+-#if USE(SOUP) || USE(CURL)
++#endif
++}
++
++#if OS(XOS)
+ ResourceHandleInternal::~ResourceHandleInternal() = default;
++ResourceHandle::~ResourceHandle() = default;
++
++bool ResourceHandle::start()
++{
++    // Registered protocols have already been dispatched by create(). The only
++    // outstanding work here is the deferred, cancellable failure notification.
++    scheduleFailure(BlockedFailure);
++    return true;
++}
++
++void ResourceHandle::cancel()
++{
++    d->m_failureTimer.stop();
++    d->m_scheduledFailureType = NoFailure;
++    clearAuthentication();
++}
++
++void ResourceHandle::platformLoadResourceSynchronously(NetworkingContext*, const ResourceRequest& request, StoredCredentialsPolicy, SecurityOrigin*, ResourceError& error, ResourceResponse& response, Vector<uint8_t>& data)
++{
++    response = { };
++    data.clear();
++    const auto& url = request.url();
++    if (url.protocolIsData() && request.httpMethod() == "GET"_s) {
++        if (auto decoded = DataURLDecoder::decode(url)) {
++            error = { };
++            response = ResourceResponse::dataURLResponse(url, *decoded);
++            data = WTF::move(decoded->data);
++            return;
++        }
++        error = { "ClarkEOffline"_s, 2, url, "Malformed data URL"_s };
++        return;
++    }
++    error = { "ClarkEOffline"_s, 1, url, "External resources are disabled"_s, ResourceError::Type::AccessControl };
++}
++
++bool ResourceHandle::shouldUseCredentialStorage()
++{
++    return false;
++}
++
++void ResourceHandle::didReceiveAuthenticationChallenge(const AuthenticationChallenge& challenge)
++{
++    d->m_currentWebChallenge = challenge;
++    receivedChallengeRejection(challenge);
++}
++
++void ResourceHandle::receivedCredential(const AuthenticationChallenge& challenge, const Credential&)
++{
++    receivedChallengeRejection(challenge);
++}
++
++void ResourceHandle::receivedRequestToContinueWithoutCredential(const AuthenticationChallenge& challenge)
++{
++    receivedChallengeRejection(challenge);
++}
++
++void ResourceHandle::receivedCancellation(const AuthenticationChallenge& challenge)
++{
++    receivedChallengeRejection(challenge);
++}
++
++void ResourceHandle::receivedRequestToPerformDefaultHandling(const AuthenticationChallenge& challenge)
++{
++    receivedChallengeRejection(challenge);
++}
++
++void ResourceHandle::receivedChallengeRejection(const AuthenticationChallenge& challenge)
++{
++    if (!hasAuthenticationChallenge() || !AuthenticationChallenge::equalForWebKitLegacyChallengeComparison(d->m_currentWebChallenge, challenge))
++        return;
++    clearAuthentication();
++    if (client() && d->m_scheduledFailureType == NoFailure)
++        scheduleFailure(BlockedFailure);
++}
++#elif USE(SOUP) || USE(CURL)
++ResourceHandleInternal::~ResourceHandleInternal() = default;
+
+ ResourceHandle::~ResourceHandle()
+ {

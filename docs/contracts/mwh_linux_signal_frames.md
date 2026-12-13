@@ -134,4 +134,6 @@ eventfd 和本地套接字的阻塞读写在等待前和停驻后使用同一信
 处理函数、未发生数据转移且原始 syscall 号匹配时，SA_RESTART 才能回退指令。
 返回后重新查找原 FD。具体生命周期见[文件描述符契约](mwh_linux_descriptors.md)。
 
-poll、epoll_wait 和空掩码 epoll_pwait 在无就绪结果时由处理函数打断，返回 EINTR。
+poll、ppoll、epoll_wait、epoll_pwait 和 epoll_pwait2 在无就绪且未超时的等待中被处理函数打断时返回 EINTR。
+临时掩码在就绪和超时返回前恢复。被信号打断时，处理函数沿用临时掩码叠加处置，
+可编辑的帧保存原掩码。具体时限及竞争顺序见[文件描述符契约](mwh_linux_descriptors.md)。

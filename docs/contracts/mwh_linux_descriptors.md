@@ -62,10 +62,10 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 
 ## epoll
 
-epoll_create、epoll_create1、epoll_ctl、epoll_wait 和空信号掩码的
-epoll_pwait 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
+epoll_create、epoll_create1、epoll_ctl、epoll_wait、epoll_pwait 和
+epoll_pwait2 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
 耗尽返回 ENOSPC。可监听 eventfd 和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
-普通文件拒绝登记，嵌套 epoll 及非空临时掩码返回 EOPNOTSUPP。
+普通文件拒绝登记，嵌套 epoll 返回 EOPNOTSUPP。
 poll 也可等待已有就绪项的队列。
 
 登记键包含队列身份、目标打开文件描述身份和登记时 FD。订阅本身不持有目标。
@@ -142,3 +142,25 @@ MSG_TRUNC 时返回原始长度。MSG_PEEK 保留记录。空包与 EOF 的返�
 通过队列和半关闭状态区分。零长度 write 会入队空包，零长度 read 保留队首，
 容量为零的 recv 可以消费记录。未提供 MSG_EOR。
 参照 [Linux 6.12 本地分组接收](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L2263-L2378)。
+
+## 带临时信号掩码的就绪等待
+
+ppoll 和 epoll_pwait2 接受相对 timespec，空指针无限等待，零时限直接查询。
+epoll_pwait 沿用有符号毫秒。三者的非空临时信号掩码均为 8 字节，忽略
+SIGKILL 与 SIGSTOP 位。掩码指针为空时忽略大小。只在需要等待时启用临时掩码，
+同一个代理串行检查就绪、待处理信号和停驻。信号帧深度耗尽且需要带掩码无限
+等待时返回 EAGAIN。已就绪和零时限查询仍可完成。
+
+带临时掩码的等待及需回写剩余时间的 ppoll 以无限 op28 停驻。代理每轮
+检查最早的单调截止，空闲时使用 op20 等到该时间，到期时用 op25 请求捕获。
+处理 op26 事件时重查就绪，再判定截止，最后检查临时掩码下的信号。
+被其他线程抢先消费或信号已忽略时沿用原绝对时限重挂。就绪、错误和超时
+在恢复原掩码后再递送信号。等待中被处理函数打断返回 EINTR，SA_RESTART
+不会重启这类操作。处理函数进入时使用临时掩码叠加处置，帧保留等待前的掩码。
+
+原始 ppoll 尝试写回剩余时间。输出不可写时保留原调用结果。epoll_pwait2
+不改写 timespec。这里接受纳秒单位，真实唤醒精度取决于调度和时钟。
+
+实现参照 [ppoll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)、
+[Linux 6.12 剩余时间回写](https://github.com/torvalds/linux/blob/v6.12/fs/select.c#L275-L341) 和
+[epoll_pwait2](https://github.com/torvalds/linux/blob/v6.12/fs/eventpoll.c#L2326-L2371)。

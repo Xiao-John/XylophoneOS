@@ -36,6 +36,7 @@ FIXTURE = r'''
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <vector>
 #include "linux_descriptors.hpp"
 #include "linux_threads.cpp"
@@ -1161,6 +1162,213 @@ static void poll_timeout_and_reuse() {
 }
 struct host_epoll_event { u32 events, low, high; };
 static_assert(sizeof(host_epoll_event) == 12);
+// Each table contains 64 full-duplex packet buffers. Keep the fixtures off
+// the test stack when the sanitizer compiler inlines several scenarios.
+struct host_descriptors {
+    std::unique_ptr<xos::mwh::linux_descriptors> owner = std::make_unique<xos::mwh::linux_descriptors>();
+    xos::mwh::linux_descriptors& table = *owner;
+};
+struct pwait_scenario : host_descriptors {
+    host_poll_fd row{3, 1, 77};
+    host_epoll_event output{};
+    xos::mwh::linux_timespec timeout{0, 250000123};
+    u64 mask = xos::mwh::signal_bit(12) | xos::mwh::unblockable_signals;
+    pwait_scenario() {
+        start_eventfd(table); // Handler for SIGUSR1 has SA_RESTART.
+        expect_reply(call(100, 291), 4);
+        host_epoll_event watch{1, 23, 41};
+        expect_reply(call(100, 233, 4, 1, 3, reinterpret_cast<u64>(&watch)), 0);
+    }
+    ~pwait_scenario() { assert(xos::mwh::release_linux_io_waits() && !table.close_all()); }
+    xos::mwh::thread_result wait(u64 nr, u64 tid = 101, u64 size = 8) {
+        const auto time = reinterpret_cast<u64>(&timeout), set = reinterpret_cast<u64>(&mask);
+        if (nr == 271) return call(tid, nr, reinterpret_cast<u64>(&row), 1, time, set, size);
+        return call(tid, nr, 4, reinterpret_cast<u64>(&output), 1, nr == 281 ? 250 : time, set, size);
+    }
+    u64 next() const {
+        u64 deadline = ed::deadline_infinite;
+        assert(xos::mwh::service_linux_deadlines(1, deadline));
+        return deadline;
+    }
+};
+
+static void pwait_validation() {
+    using namespace xos::mwh;
+    pwait_scenario s;
+    auto& child = threads[1];
+    const auto original = child.signal_mask = signal_bit(15);
+    for (const u64 nr : {271u, 281u, 441u}) {
+        expect_reply(s.wait(nr, 101, 16), -22);
+        reject_delay = true;
+        expect_reply(s.wait(nr), -11);
+        reject_delay = false;
+        assert(child.signal_mask == original && !s.table.get(4)->pins && delays.empty());
+    }
+    expect_reply(call(101, 271, 0, 0, 1), -14);
+    expect_reply(call(101, 271, 0, 0, 0, 1, 8), -14);
+    expect_reply(call(101, 441, 4, reinterpret_cast<u64>(&s.output), 1, 1, 0, 8), -14);
+    s.timeout = {0, 1000000000};
+    expect_reply(s.wait(271), -22);
+    expect_reply(s.wait(441), -22);
+    s.timeout = {18446744073, 709551615};
+    expect_reply(s.wait(271), -22);
+    expect_reply(s.wait(441), -22);
+    s.timeout = {0, 0};
+    expect_reply(call(101, 271, 0, 0, reinterpret_cast<u64>(&s.timeout), 0, 1), 0);
+    const auto set = reinterpret_cast<u64>(&s.mask);
+    child.signal_depth = signal_depth_limit;
+    expect_reply(call(101, 271, 0, 0, 0, set, 8), -11);
+    expect_reply(call(101, 281, 4, reinterpret_cast<u64>(&s.output), 1, ~u64{0}, set, 8), -11);
+    expect_reply(s.wait(441), 0);
+    s.row.events = 4;
+    expect_reply(call(101, 271, reinterpret_cast<u64>(&s.row), 1, 0, set, 8), 1);
+    child.signal_depth = 0;
+    assert(child.signal_mask == original && s.next() == ed::deadline_infinite && delays.empty());
+
+    // Linux raw ppoll attempts to update the timeout even on early readiness.
+    // A read-only timeout does not change the successful poll result.
+    static u64 readonly, attempts;
+    readonly = reinterpret_cast<u64>(&s.timeout);
+    attempts = 0;
+    auto copy = [](u64 address, void* bytes, u64 length, bool write) -> i64 {
+        if (write && address == readonly) { ++attempts; return -3; }
+        return copy_target(address, bytes, length, write);
+    };
+    s.timeout = {1, 17};
+    ed::event event{};
+    event.binding = 1; event.target_tid = 101; event.token = 906; event.number = 271;
+    event.arguments[0] = reinterpret_cast<u64>(&s.row);
+    event.arguments[1] = 1;
+    event.arguments[2] = readonly;
+    expect_reply(linux_thread_call(1, event, copy), 1);
+    assert(s.row.revents == 4 && attempts == 1 && s.timeout.seconds == 1 && s.timeout.nanoseconds == 17);
+    std::puts("MWH_THREAD_HOST pwait_shape_park_rollback_and_readonly_ppoll PASS");
+}
+
+static void pwait_signal_frames() {
+    using namespace xos::mwh;
+    for (const u64 nr : {271u, 281u, 441u}) {
+        pwait_scenario s;
+        auto& child = threads[1];
+        const auto original = child.signal_mask = signal_bit(10) | signal_bit(15);
+        captured.rax = nr;
+        if (nr == 281) {
+            // A directed signal pending before the temporary unblock must
+            // claim the syscall without first publishing a native wait.
+            expect_reply(call(100, 234, 1, 2, 10), 0);
+            const auto result = s.wait(nr);
+            if (result.action == thread_action::reply) {
+                expect_reply(result, -4);
+                ed::event event{};
+                event.binding = 1; event.target_tid = 101; event.token = 102; event.number = nr;
+                assert(linux_signal_on_reply(1, event, copy_target, result.value).action == thread_action::consumed);
+            } else assert(result.action == thread_action::consumed);
+            assert(delays.empty());
+        } else {
+            assert(s.wait(nr).action == thread_action::consumed);
+            assert(delays.size() == 1 && delays.back() == ed::deadline_infinite && s.next() == 1250000123);
+            assert(child.signal_mask == signal_bit(12));
+            s.mask = original; // The active mask is a snapshot.
+            monotonic_time += 125000000;
+            expect_reply(call(100, 234, 1, 2, 10), 0);
+            capture_poll(101);
+            assert(!s.timeout.seconds && s.timeout.nanoseconds == (nr == 271 ? 125000123 : 250000123));
+        }
+        assert(child.signal_mask == (signal_bit(12) | signal_bit(10)) && restored.rdi == 10);
+        assert(!s.table.get(4)->pins && s.next() == ed::deadline_infinite);
+        // Linux x86-64 ucontext in RDX, with uc_sigmask at byte 296.
+        u64 saved = 0;
+        assert(copy_target(restored.rdx + 296, &saved, 8, false) == 8 && saved == original);
+        if (nr == 441) {
+            saved |= signal_bit(14);
+            assert(copy_target(restored.rdx + 296, &saved, 8, true) == 8);
+        }
+        return_from_io_handler();
+        assert(child.signal_mask == saved && static_cast<i64>(restored.rax) == -4 && restored.instruction == 0x40001002);
+    }
+    std::puts("MWH_THREAD_HOST pwait_pending_and_parked_eintr_handler_and_editable_mask PASS");
+}
+
+static void pwait_capture_priority() {
+    using namespace xos::mwh;
+    for (const bool ready : {false, true}) {
+        pwait_scenario s;
+        auto& child = threads[1];
+        const auto original = child.signal_mask = signal_bit(10);
+        assert(s.wait(271).action == thread_action::consumed && s.next() == 1250000123);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        s.timeout = {7, 1};
+        monotonic_time = 1250000123;
+        if (ready) {
+            u64 one = 1;
+            expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&one), 8), 8);
+        }
+        // Both the signal request and expiry can converge on one capture.
+        s.next();
+        capture_poll(101);
+        assert(completion_values.size() == 1 && completion_values.back() == (ready ? 1u : 0u));
+        assert(s.row.revents == (ready ? 1 : 0) && !s.timeout.seconds && !s.timeout.nanoseconds);
+        assert(child.signal_mask == original && child.pending_signals == original && !child.signal_depth);
+        assert(s.next() == ed::deadline_infinite && delays.size() == 1);
+    }
+    // Reverse the mask. A pending signal blocked only by epoll_pwait2
+    // becomes deliverable when readiness restores the original mask.
+    pwait_scenario s;
+    const auto original = threads[1].signal_mask = signal_bit(15);
+    s.mask |= signal_bit(10);
+    captured.rax = 441;
+    assert(s.wait(441).action == thread_action::consumed);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    assert(interrupted_tids.empty());
+    u64 one = 1;
+    expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&one), 8), 8);
+    capture_poll(101);
+    assert(s.output.events == 1 && s.output.low == 23 && s.output.high == 41);
+    assert(threads[1].signal_mask == (original | signal_bit(10)) && !s.table.get(4)->pins);
+    return_from_io_handler();
+    assert(restored.rax == 1 && threads[1].signal_mask == original && !threads[1].pending_signals);
+    std::puts("MWH_THREAD_HOST pwait_ready_before_timeout_before_signal_restores_original_mask PASS");
+}
+
+static void pwait_deadline_order() {
+    using namespace xos::mwh;
+    pwait_scenario s;
+    auto* queue = s.table.get(4);
+    const auto original = threads[1].signal_mask = signal_bit(15);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
+    assert(s.wait(281).action == thread_action::consumed && queue->pins == 1 && s.next() == 1250000000);
+    // Even an unmasked ppoll needs the broker to write back its raw timeout.
+    s.timeout = {0, 125000123};
+    assert(call(102, 271, 0, 0, reinterpret_cast<u64>(&s.timeout)).action == thread_action::consumed);
+    assert(s.next() == 1125000123 && delays.size() == 2 && delays[0] == ed::deadline_infinite &&
+           delays[1] == ed::deadline_infinite);
+    monotonic_time += 75000000;
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    signal_action ignore{1, 0, 0, 0};
+    expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&ignore), 0, 8), 0);
+    s.mask = 0;
+    capture_poll(101);
+    assert(delays.size() == 3 && delays.back() == ed::deadline_infinite && completion_values.empty());
+    assert(threads[1].signal_mask == signal_bit(12) && queue->pins == 1);
+    interrupted_tids.clear();
+    assert(!s.table.close(4) && s.table.epoll(0) == 4 && notify_linux_pollers(1));
+    monotonic_time = 1125000122;
+    assert(s.next() == 1125000123 && interrupted_tids.empty());
+    ++monotonic_time;
+    s.next();
+    s.next();
+    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 102);
+    capture_poll(102);
+    assert(!s.timeout.seconds && !s.timeout.nanoseconds && s.next() == 1250000000);
+    monotonic_time = 1250000000;
+    s.next();
+    capture_poll(101);
+    assert(!queue->references && !s.table.get(4)->pins && threads[1].signal_mask == original);
+    assert(completion_values.size() == 2 && !completion_values[0] && !completion_values[1]);
+    assert(s.next() == ed::deadline_infinite);
+    std::puts("MWH_THREAD_HOST pwait_discard_rearm_next_deadline_and_closed_queue_release PASS");
+}
+
 static void epoll_wait_lifetime() {
     using namespace xos::mwh;
     linux_descriptors table{};
@@ -1169,7 +1377,7 @@ static void epoll_wait_lifetime() {
     expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
     host_epoll_event interest{0x40000001, 7, 91}, first{}, second{};
     const auto address = reinterpret_cast<u64>(&interest);
-    expect_reply(call(101, 281, 4, reinterpret_cast<u64>(&first), 1, 0, 1, 8), -95);
+    expect_reply(call(101, 281, 4, reinterpret_cast<u64>(&first), 1, 0, 1, 8), -14);
     assert(call(101, 232, 4, reinterpret_cast<u64>(&first), 1, 125).action == thread_action::consumed);
     assert(call(102, 232, 4, reinterpret_cast<u64>(&second), 1, 250).action == thread_action::consumed);
     auto* queue = table.get(4);
@@ -1242,8 +1450,7 @@ static void epoll_timeout_and_delivery() {
     assert(release_linux_io_waits() && table.close_all() == 0);
     std::puts("MWH_THREAD_HOST epoll_closed_queue_retired_by_running_capture PASS");
 }
-struct socket_scenario {
-    xos::mwh::linux_descriptors table{};
+struct socket_scenario : host_descriptors {
     explicit socket_scenario(bool restart = true, u32 type = 1) {
         start_io(table, restart);
         pair(3, 4, type);
@@ -1612,6 +1819,10 @@ int main() {
     poll_competing_waiters();
     poll_interruption();
     poll_timeout_and_reuse();
+    pwait_validation();
+    pwait_signal_frames();
+    pwait_capture_priority();
+    pwait_deadline_order();
     epoll_wait_lifetime();
     epoll_timeout_and_delivery();
     socket_wait_identity();

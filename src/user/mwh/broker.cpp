@@ -500,6 +500,12 @@ int broker_main() {
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     configure_linux_descriptors(&descriptors);
     for (;;) {
+        // Also service timers while another thread keeps the broker busy.
+        u64 next_deadline = ed::deadline_infinite;
+        if (!service_linux_deadlines(identity.binding, next_deadline)) {
+            status = 125;
+            break;
+        }
         auto kind = ed::event_kind::syscall;
         i64 got;
         if (async_signals) {
@@ -523,9 +529,10 @@ int broker_main() {
         if (got == static_cast<i64>(ed::result::again)) {
             if (blocking_activity) {
                 auto wait = ed::make_request(ed::operation::wait_activity,identity.binding);
-                wait.timeout_ns = ed::deadline_infinite;
+                wait.timeout_ns = next_deadline;
                 const auto result = ed::invoke(wait);
                 if (result == static_cast<i64>(ed::result::stale)) break;
+                if (result == static_cast<i64>(ed::result::timeout)) continue;
                 if (result) { status = 125; break; }
             } else sdk::syscall(3);
             continue;
@@ -542,6 +549,10 @@ int broker_main() {
             continue;
         }
         diagnostic("MWH_SYSCALL ", event.number);
+        if (event.number == 271 && event.arguments[3])
+            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[4]);
+        if ((event.number == 281 || event.number == 441) && event.arguments[4])
+            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[5]);
         if (event.number == 202) {
             diagnostic("MWH_FUTEX_OP ", event.arguments[1]);
             diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);

@@ -51,8 +51,12 @@ struct deadline_wait {
     u64 saved_mask = 0;
     delay_kind kind = delay_kind::sleep;
     u64 wanted = 0, info = 0;
+    bool temporary_mask = false, expiry_requested = false;
     bool suspended() const { return kind == delay_kind::suspend; }
     bool collecting() const { return kind == delay_kind::signal_wait; }
+    bool broker_timeout() const {
+        return (kind == delay_kind::poll || kind == delay_kind::epoll) && (temporary_mask || remainder);
+    }
     i64 timeout_result() const { return collecting() ? -11 : 0; }
 };
 struct linux_thread {
@@ -335,13 +339,12 @@ i64 take_waited_signal(linux_thread& thread, const deadline_wait& wait, target_c
     }
     return pending.number;
 }
-i64 interrupted_sleep(const deadline_wait& sleep, target_copy copy) {
-    if (!sleep.remainder) return interrupted;
+i64 copy_remaining(const deadline_wait& sleep, target_copy copy) {
     const auto now = sdk::syscall(sys_clock_monotonic);
     if (now < 0) return -5;
     const u64 left = sleep.deadline > static_cast<u64>(now) ? sleep.deadline - static_cast<u64>(now) : 0;
     linux_timespec remaining{static_cast<i64>(left / 1000000000), static_cast<i64>(left % 1000000000)};
-    return copy(sleep.remainder, &remaining, sizeof(remaining), true) == sizeof(remaining) ? interrupted : -14;
+    return copy(sleep.remainder, &remaining, sizeof(remaining), true) == sizeof(remaining) ? 0 : -14;
 }
 bool restartable_futex(const ed::frame_state& state) {
     // Both a syscall trap and a claimed park retain the SYSCALL registers.
@@ -363,10 +366,12 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
     else {
         if (!signal_state(ed::operation::context_snapshot, binding, event, state))
             return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
-        if (syscall_result && *syscall_result == interrupted && thread.delay.remainder) {
+        if (syscall_result && *syscall_result == interrupted && thread.delay.kind == delay_kind::sleep &&
+            thread.delay.remainder) {
             // Only a real delivery writes a relative remainder. A discarded
             // signal retries the original deadline without touching user memory.
-            state.rax = static_cast<u64>(interrupted_sleep(thread.delay, copy));
+            const auto error = copy_remaining(thread.delay, copy);
+            state.rax = static_cast<u64>(error ? error : interrupted);
         } else if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
             (restartable_futex(state) || (io && state.rax == io->number))) {
             // Use the real two-byte x86-64 SYSCALL again after rt_sigreturn.
@@ -381,8 +386,9 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
     }
     signal_frame_location location{};
     // The handler runs under the temporary mask. The editable user frame
-    // holds the mask from before rt_sigsuspend for the eventual sigreturn.
-    const u64 saved_mask = thread.delay.suspended() ? thread.delay.saved_mask : thread.signal_mask;
+    // holds the mask from before the wait for the eventual sigreturn.
+    const bool temporary = thread.delay.suspended() || thread.delay.temporary_mask;
+    const u64 saved_mask = temporary ? thread.delay.saved_mask : thread.signal_mask;
     const signal_delivery delivery{action.handler, action.restorer, saved_mask, pending.number,
                                    pending.code, (action.flags & signal_onstack) != 0};
     const auto& bounds = thread.signal_depth ? thread.signals[thread.signal_depth - 1].location.bounds
@@ -490,11 +496,16 @@ thread_result clone_context(u64 binding, const ed::event& event, linux_thread& p
     child->tid = next_tid;
     return reply(next_tid++);
 }
-i64 monotonic_deadline(target_copy copy, u64 input, bool absolute, bool realtime, u64& deadline) {
+i64 monotonic_deadline(target_copy copy, u64 input, bool absolute, bool realtime, u64& deadline,
+                       bool zero_poll = false) {
     linux_timespec time{};
     if (copy(input, &time, sizeof(time), false) != sizeof(time)) return -14;
     u64 requested = 0;
     if (!timespec_ns(time, requested)) return -22;
+    if (!requested && zero_poll) {
+        deadline = 0;
+        return 0;
+    }
     const auto before = sdk::syscall(sys_clock_monotonic);
     if (before < 0) return -5;
     if (absolute && !realtime) {
@@ -521,7 +532,9 @@ i64 monotonic_deadline(target_copy copy, u64 input, bool absolute, bool realtime
 }
 thread_result park_deadline(u64 binding, const ed::event& event, linux_thread& thread, deadline_wait wait) {
     auto request = ed::make_request(ed::operation::context_delay, binding, event.token);
-    request.timeout_ns = wait.deadline;
+    // A native timeout resumes the target directly. Mask restoration and
+    // ppoll writeback must happen first, under an exclusive event token.
+    request.timeout_ns = wait.broker_timeout() ? ed::deadline_infinite : wait.deadline;
     request.value = static_cast<u64>(wait.timeout_result());
     const auto result = ed::invoke(request);
     if (result == static_cast<i64>(ed::result::timeout)) return reply(wait.timeout_result());
@@ -538,7 +551,7 @@ thread_result park_deadline(u64 binding, const ed::event& event, linux_thread& t
     return {thread_action::consumed, 0};
 }
 i64 poll_deadline(i32 timeout, u64& deadline) {
-    deadline = ed::deadline_infinite;
+    deadline = timeout ? ed::deadline_infinite : 0;
     if (timeout > 0) {
         const auto start = sdk::syscall(sys_clock_monotonic);
         if (start < 0) return -5;
@@ -556,6 +569,75 @@ bool drop_epoll_wait(linux_thread& thread) {
     subscriptions.prune();
     return true;
 }
+// Poll and epoll share the signal transition. The broker serializes signal
+// generation, interest snapshots and park, so we can check readiness under
+// the original mask and install a temporary one only when we would sleep.
+i64 readiness_options(const ed::event& event, const linux_thread& thread, target_copy copy,
+                      deadline_wait& wait, u64& mask) {
+    const bool poll = event.number == 7 || event.number == 271;
+    wait.kind = poll ? delay_kind::poll : delay_kind::epoll;
+    const auto* args = event.arguments;
+    const u64 timeout = args[poll ? 2 : 3];
+    if (event.number == 271 || event.number == 441) {
+        wait.deadline = ed::deadline_infinite;
+        if (timeout) {
+            const auto error = monotonic_deadline(copy, timeout, false, false, wait.deadline, true);
+            if (error) return error;
+            if (poll && wait.deadline) wait.remainder = timeout;
+        }
+    } else {
+        const auto error = poll_deadline(static_cast<i32>(timeout), wait.deadline);
+        if (error) return error;
+    }
+    mask = thread.signal_mask;
+    if (event.number == 7 || event.number == 232) return 0;
+    const u64 address = args[poll ? 3 : 4];
+    if (!address) return 0;
+    if (args[poll ? 4 : 5] != sizeof(mask)) return -22;
+    if (copy(address, &mask, sizeof(mask), false) != sizeof(mask)) return -14;
+    mask &= ~unblockable_signals;
+    wait.temporary_mask = true;
+    wait.saved_mask = thread.signal_mask;
+    return 0;
+}
+thread_result wait_for_readiness(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy,
+                                 deadline_wait wait, u64 mask, i64 ready) {
+    thread_result result = reply(ready);
+    if (!ready && wait.deadline) {
+        if (!deadline_waits_available) {
+            result = reply(-38);
+        } else if (wait.temporary_mask && wait.deadline == ed::deadline_infinite &&
+                   thread.signal_depth == signal_depth_limit) {
+            // As for sigsuspend, an unbounded wait must have room for
+            // the signal frame that can end it.
+            result = reply(-11);
+        } else if (next_signal(thread, mask).number) {
+            // linux_signal_on_reply builds the handler with the new mask,
+            // and saves the original one in the editable user frame.
+            thread.signal_mask = mask;
+            thread.delay = wait;
+            result = reply(interrupted);
+        } else {
+            if (wait.kind == delay_kind::epoll) {
+                auto* queue = io_descriptors->pin(static_cast<u32>(event.arguments[0]));
+                if (!queue) return reply(-23);
+                thread.epoll = {queue, event.arguments[1], static_cast<u32>(event.arguments[2])};
+            }
+            result = park_deadline(binding, event, thread, wait);
+            if (result.action == thread_action::consumed) {
+                if (wait.temporary_mask) {
+                    thread.signal_mask = mask;
+                    reconsider_process_signal_targets(binding, thread.native_tid, &thread);
+                }
+                return result;
+            }
+            if (wait.kind == delay_kind::epoll && !drop_epoll_wait(thread)) return fatal();
+        }
+    }
+    // Linux preserves the poll result even if the optional update fails.
+    if (wait.remainder) (void)copy_remaining(wait, copy);
+    return result;
+}
 thread_result epoll_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
     if (!io_descriptors) return reply(-38);
     const auto* args = event.arguments;
@@ -569,44 +651,30 @@ thread_result epoll_call(u64 binding, const ed::event& event, linux_thread& thre
         if (!result && !notify_linux_pollers(binding)) return fatal();
         return reply(result);
     }
-    if (event.number == 281 && args[4]) return reply(-95);
+    deadline_wait wait{};
+    u64 mask;
+    const auto error = readiness_options(event, thread, copy, wait, mask);
+    if (error) return reply(error);
     auto* queue = io_descriptors->get(fd);
     if (!queue) return reply(-9);
     if (!queue->is_epoll()) return reply(-22);
-    const auto timeout = static_cast<i32>(args[3]);
     const auto maximum = static_cast<u32>(args[2]);
-    u64 deadline;
-    const auto error = poll_deadline(timeout, deadline);
-    if (error) return reply(error);
     const auto result = subscriptions.collect(*queue, args[1], maximum, copy);
-    if (result || !timeout) return reply(result);
-    if (!deadline_waits_available) return reply(-38);
-    if (next_signal(thread, thread.signal_mask).number) return reply(interrupted);
-    if (!io_descriptors->pin(fd)) return reply(-23);
-    thread.epoll = {queue, args[1], maximum};
-    const auto parked = park_deadline(binding, event, thread, {deadline, 0, 0, delay_kind::epoll});
-    if (parked.action != thread_action::consumed && !drop_epoll_wait(thread)) return fatal();
-    return parked;
+    return wait_for_readiness(binding, event, thread, copy, wait, mask, result);
 }
 thread_result poll_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
     if (!io_descriptors) return reply(-38);
     const auto* args = event.arguments;
-    const auto timeout = static_cast<i32>(args[2]);
-    u64 deadline;
-    const auto clock_error = poll_deadline(timeout, deadline);
-    if (clock_error) return reply(clock_error);
+    deadline_wait wait{};
+    u64 mask;
+    const auto options = readiness_options(event, thread, copy, wait, mask);
+    if (options) return reply(options);
     auto& poll = poll_for(thread);
     const auto error = poll.load(*io_descriptors, args[0], static_cast<u32>(args[1]), copy);
-    if (error) return reply(error);
     // A kernel timeout returns directly to the target. Publish zero revents
     // before parking, and keep only the original interests and FD identities.
-    const auto ready = poll.publish(*io_descriptors, subscriptions, copy);
-    thread_result result = reply(ready);
-    if (!ready && timeout) {
-        if (!deadline_waits_available) result = reply(-38);
-        else if (next_signal(thread, thread.signal_mask).number) result = reply(interrupted);
-        else result = park_deadline(binding, event, thread, {deadline, 0, 0, delay_kind::poll});
-    }
+    const auto ready = error ? error : poll.publish(*io_descriptors, subscriptions, copy);
+    const auto result = wait_for_readiness(binding, event, thread, copy, wait, mask, ready);
     if (result.action != thread_action::consumed) poll.clear();
     return result;
 }
@@ -935,6 +1003,31 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 
 void configure_linux_word_updates(bool available) { word_updates_available = available; }
 void configure_linux_descriptors(linux_descriptors* table) { io_descriptors = table; }
+bool service_linux_deadlines(u64 binding, u64& next_deadline) {
+    next_deadline = ed::deadline_infinite;
+    if (!current_binding) return true;
+    if (binding != current_binding) return false;
+    i64 now = -1;
+    for (auto& thread : threads) {
+        auto& wait = thread.delay;
+        if (!wait.broker_timeout() || wait.expiry_requested || wait.deadline == ed::deadline_infinite)
+            continue;
+        if (now < 0) {
+            now = sdk::syscall(sys_clock_monotonic);
+            if (now < 0) return false;
+        }
+        if (wait.deadline > static_cast<u64>(now)) {
+            if (wait.deadline < next_deadline) next_deadline = wait.deadline;
+            continue;
+        }
+        // Readiness or a signal may already own this capture. Only the
+        // interrupt event decides the result and writes target memory.
+        const auto result = request_signal_interrupt(binding, thread.native_tid);
+        if (result && result != static_cast<i64>(ed::result::stale)) return false;
+        wait.expiry_requested = true;
+    }
+    return true;
+}
 bool notify_linux_pollers(u64 binding, u64 except_tid) {
     if (!io_descriptors || binding != current_binding) return false;
     subscriptions.prune();
@@ -1043,7 +1136,31 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
         if (sleeping) taken = take_waited_signal(*thread, delay, copy);
         if (running || taken) reconsider_process_signal_targets(binding, thread->native_tid, thread);
     }
-    const bool complete_wait = io_complete || taken != 0;
+    bool timed_out = false;
+    if (delay.broker_timeout()) {
+        // The kernel never directly resumes a managed deadline. Data that
+        // is available at capture wins, then expiry, then a caught signal.
+        if (!sleeping) return fatal();
+        if (!taken && delay.deadline != ed::deadline_infinite) {
+            const auto now = sdk::syscall(sys_clock_monotonic);
+            if (now < 0) return fatal();
+            timed_out = static_cast<u64>(now) >= delay.deadline;
+        }
+        if (!taken && !timed_out && !next_signal(*thread, thread->signal_mask).number) {
+            // A signal was ignored or a competing waiter already consumed
+            // the event. Leave the mask and output snapshot in force.
+            const auto retry = park_deadline(binding, event, *thread, delay);
+            if (retry.action != thread_action::reply) return retry;
+            taken = retry.value;
+        }
+        if (delay.temporary_mask && (taken || timed_out)) {
+            thread->signal_mask = delay.saved_mask;
+            thread->delay = {};
+            reconsider_process_signal_targets(binding, thread->native_tid, thread);
+        }
+        if (delay.remainder) (void)copy_remaining(delay, copy);
+    }
+    const bool complete_wait = io_complete || taken != 0 || timed_out;
     const i64 result = complete_wait ? taken : interrupted;
     const auto delivery = deliver_signal(binding, event, *thread, copy, running ? nullptr : &result,
                                          nullptr, 0, io_wait ? &thread->io : nullptr);
@@ -1098,6 +1215,7 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     // completes the original call without delivering a signal.
     if (sleeping && !complete_wait && delivery.action == thread_action::unhandled && (polling || epolling || io_wait))
         marker = "MWH_IO_REARM_RESULT ";
+    if (timed_out) marker = "MWH_PWAIT_TIMEOUT ";
     diagnostic(marker, thread->tid);
     return {thread_action::consumed, 0, delivery.retired};
 }
@@ -1135,8 +1253,8 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         if (!io_descriptors) return reply(-38);
         return reply(io_descriptors->socketpair(static_cast<u32>(args[0]), static_cast<u32>(args[1]),
                                                 static_cast<u32>(args[2]), args[3], copy));
-    case 7: return poll_call(binding, event, *thread, copy);
-    case 213: case 232: case 233: case 281: case 291: return epoll_call(binding, event, *thread, copy);
+    case 7: case 271: return poll_call(binding, event, *thread, copy);
+    case 213: case 232: case 233: case 281: case 291: case 441: return epoll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);
     case 35: case 230: return sleep_call(binding, event, *thread, copy);
     case 39: return reply(instance_credentials.pid);

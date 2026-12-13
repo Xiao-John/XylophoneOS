@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 import re
 from mwh_dynamic_guest import (fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence,
-                               socket_evidence, rights_evidence, seqpacket_evidence, target_text)
+                               socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence, target_text)
 
 
 def reject(collect, reply, changed):
@@ -88,7 +88,13 @@ def main():
     reject(seqpacket_evidence, packet, re.sub(rb'(MWH_SYSCALL 1\r?\nMWH_RESULT )0(?=\r?\n)',
                                              rb'\g<1>1', packet, count=1))
     reject(seqpacket_evidence, packet, re.sub(rb'MWH_SYSCALL 0\r?\nMWH_RESULT 0\r?\n', b'', packet, count=1))
-    print('PASS seven descriptor replies and rejection of damaged markers, calls, results and wait ordering')
+    pwait, _ = replay('pwait', pwait_evidence)
+    reject(pwait_evidence, pwait, pwait.replace(b'MWH_PWAIT_SIGSETSIZE 8', b'MWH_PWAIT_SIGSETSIZE 16', 1))
+    reject(pwait_evidence, pwait, pwait.replace(b'MWH_PWAIT_TIMEOUT 1', b'', 1))
+    reject(pwait_evidence, pwait, swap(pwait, b'MWH_POLL_PARKED 2', b'MWH_POLL_WAKE 2'))
+    prefix, park, tail = pwait.partition(b'MWH_EPOLL_PARKED 4')
+    reject(pwait_evidence, pwait, prefix + park + swap(tail, b'MWH_SIGNAL_DELIVER 10', b'MWH_PWAIT_TIMEOUT 4'))
+    print('PASS eight descriptor replies and rejection of damaged markers, calls, results and wait ordering')
 
 
 if __name__ == '__main__':

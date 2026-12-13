@@ -88,25 +88,36 @@ handler:
     syscall
     ud2
 worker:
+    xor %r13d,%r13d
+worker_round:
+    mov %r13,%rdi
     mov $213,%eax
     syscall
     observe 1
-    mov observation(%rip),%rax
-    movabs $0x800000000000005a,%rbx
-    cmp %rbx,%rax
+    movabs $0x800000000000005a,%rax
+    add %r13,%rax
+    cmp %rax,observation(%rip)
     jne bad
-    cmp $0x77,%r12
+    lea 0x77(%r13),%rax
+    cmp %rax,%r12
     jne bad
     movq %xmm15,%rbx
-    cmp $0x66,%rbx
+    lea 0x66(%r13),%rax
+    cmp %rax,%rbx
     jne bad
-    movabs $0x50010000,%rbx
-    cmp %rbx,%fs:0
+    mov %r13,%rax
+    shl $4,%rax
+    add $0x50010010,%rax
+    cmp %rax,%fs:0
     jne bad
+    mov %r13,%rdi
     mov $214,%eax
     syscall
     test %rax,%rax
     jne bad
+    inc %r13
+    cmp $8,%r13
+    jb worker_round
     mov $60,%eax
     xor %edi,%edi
     syscall

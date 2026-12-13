@@ -1,0 +1,26 @@
+{
+  "status": "built_unverified",
+  "build_id": "01d5bc6e6a9ec819",
+  "source_sha256": "01d5bc6e6a9ec8194de4210d319be14c182b7b9baaadf06fb07f939ba2b2556e",
+  "system_manifest_sha256": "cf04ab574c3709c7269d4ff64183add9d1e1235b11c257c38664883d7e6e9617",
+  "iso_sha256": "1ddc05e7d4419ac4fc894ef869d21c29c1586e817c090e0a60d1168fb0fcc186",
+  "sdk_manifest_sha256": "c9d0656e3fcdaa33eaecad56ac75ef077879e4e93a48d62136d5f40a7817531d",
+  "elf_sha256": "8864cf201482fd8c2d24a613b34821b2d4a15468cbcb9b9f799b633697f6511b",
+  "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+  "libgcc_sha256": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+  "sources": {
+    "scripts/build_mwh.py": "74d77b084598995453f0aabcdb8ff29837daebc31d4a4bd4aa8671d0e4e4c626",
+    "src/user/mwh/linux_elf.hpp": "a0650088b1fae0d26f01b7321a1c01af6ac645a11c1d2e83905389976f0976fd",
+    "src/user/mwh/runtime.hpp": "5f7264916a607a585c7ba163bc6e2b3a1880ac569f9c8ff2a41e56e82ed9f428",
+    "src/user/mwh/linux_signal_frame.hpp": "ea5eb65ea5cd02d931ca8fd5a6c2b23dcdcc04393f3e3b8cf0fa80b676e8bea9",
+    "src/user/mwh/linux_threads.cpp": "e966cc1ae9e34522cb2fcee314b5e8c139802b92a522d53012c0b2e422a954fc",
+    "src/user/mwh/linux_futex_op.hpp": "1ce7748f2de847e6be7e2b8ec93851d7f1009785c12a6e4b393021bf73b60a89",
+    "src/user/mwh/root_path.hpp": "efa2d0f1974c00c235bed76adfe8a12be34c0d9ae37a5f9765d8af17c84f43de",
+    "src/user/mwh/root_path.cpp": "422d26e4d7709c6117f744882e383d0c84740eea90e592fc81e22bffa7c99dfa",
+    "src/user/mwh/broker.cpp": "d2edeb37e44b7a242415f2ba39ec2965e5d053b6f62a85e3d9c9082283303bf2",
+    "src/user/mwh/linux_elf.cpp": "996de708cbb9a6fd5dc9b4b414d6ef647b689f8dcce4445fc68fa085e75bbb76",
+    "src/user/mwh/linux_signal_frame.cpp": "d150f6f2cdce6e293a5518f47aeed464aef2ff39cdb1786698f16e70f0960835",
+    "src/user/mwh/linux_threads.hpp": "3419843d61d10f6791486f104bfeaef4e6f709c0dd111a7d86a396b946ff64bf",
+    "src/user/mwh/launcher.cpp": "e6cbeeccc02ff8da1cbce2e6ef55c0540b63278063dea54a534bd33483ea29cb"
+  }
+}

@@ -19,6 +19,23 @@ struct signal_stack {
 static_assert(sizeof(signal_stack) == 24 && __builtin_offsetof(signal_stack, size) == 16);
 inline constexpr signal_stack disabled_stack{0, stack_disabled, 0, 0};
 
+// Common x86-64 siginfo layout for ordinary signals, delivered either to
+// the handler frame or directly to an rt_sigtimedwait caller.
+struct linux_signal_info {
+    i32 signal, error, code;
+    u32 alignment_padding;
+    i32 sender_pid;
+    u32 sender_uid;
+    u8 unused[104];
+};
+static_assert(sizeof(linux_signal_info) == 128);
+static_assert(__builtin_offsetof(linux_signal_info, sender_pid) == 16);
+static_assert(__builtin_offsetof(linux_signal_info, sender_uid) == 20);
+
+inline linux_signal_info make_signal_info(u32 number, i32 code) {
+    return {static_cast<i32>(number), 0, code, 0, 1, 1000, {}};
+}
+
 struct signal_delivery {
     u64 handler, restorer, old_mask;
     u32 number;

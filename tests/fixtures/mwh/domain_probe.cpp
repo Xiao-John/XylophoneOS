@@ -3,6 +3,7 @@
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include <string.h>
+#include "../../../src/user/mwh/page_update.hpp"
 using namespace xos;
 namespace ed = execution_domain;
 static void check(bool ok, const char* what) {
@@ -301,6 +302,23 @@ static int word_broker(u64 binding,const char* mode) {
     }
     return 0;
 }
+// Keep each record in one console write, even with concurrent kernel traces.
+template<usize n, usize count>
+static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
+    char line[n+21*count];
+    usize length=n-1;
+    memcpy(line,label,length);
+    for(i64 value:fields) {
+        line[length++]=' ';
+        if(value<0)line[length++]='-';
+        u64 magnitude=value<0?u64{0}-static_cast<u64>(value):static_cast<u64>(value);
+        char digits[20];u32 size=0;
+        do {digits[size++]=static_cast<char>('0'+magnitude%10);magnitude/=10;}while(magnitude);
+        while(size)line[length++]=digits[--size];
+    }
+    line[length++]='\n';
+    check_value(sdk::write(2,line,length),static_cast<i64>(length),"live VM record");
+}
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -312,6 +330,7 @@ static int live_vm_broker(u64 binding,const char* mode) {
     const u64 deadline=now()+8000000000ull;
     ed::event parent{},worker{};
     u32 exits=0;
+    u32 step=0,rejections=0,old_protection=0,expected_word=0;
     auto word=[&](u64 token,u64 offset,u32 kind,u32 value=0) {
         auto request=ed::make_request(ed::operation::word_atomic,binding,token);
         request.address=control+offset;request.flags=kind;request.value=value;
@@ -336,18 +355,43 @@ static int live_vm_broker(u64 binding,const char* mode) {
             check(word(token,20,ed::word_load)==0,"live VM parent command data");sdk::syscall(3);
         }
         check_value(word(token,16,ed::word_load),expected,"live VM parent observed page contents");
+        expected_word=expected;
     };
-    auto page=[&](u64 token,ed::operation operation,u64 protection=0,u32 initial=0) {
+    auto page=[&](u64 token,ed::operation operation,u32 protection=0,u32 initial=0) {
         progress(token);
+        ++step;
         auto request=ed::make_request(operation,binding,token);
         request.address=probe;request.value=protection;
         if(operation==ed::operation::page_map) {
             request.buffer=reinterpret_cast<u64>(&initial);request.length=sizeof(initial);
         }
-        check_value(ed::invoke(request),0,operation==ed::operation::page_map?"live VM map with computing peer":
+        i64 submitted=0,observed=0;
+        bool retried=false;
+        const auto action=static_cast<i64>(operation);
+        const auto outcome=mwh::update_page(request,[&](const ed::request& next) {
+            submitted=ed::invoke(next);
+            return submitted;
+        },[&]() {
+            retried=true;
+            ++rejections;
+            live_vm_record("F11_LIVE_VM_REJECT",{step,action,old_protection,protection,expected_word,submitted});
+            sdk::yield();
+            progress(token);
+            auto load=ed::make_request(ed::operation::word_atomic,binding,token);
+            load.address=probe;load.flags=ed::word_load;
+            observed=ed::invoke(load);
+            check_value(observed,old_protection?static_cast<i64>(expected_word):static_cast<i64>(ed::result::address),
+                        "live VM restored mapping");
+            check(now()<deadline,"live VM recovery deadline");
+            return true;
+        });
+        check_value(outcome,0,operation==ed::operation::page_map?"live VM map with computing peer":
                     operation==ed::operation::page_protect?"live VM protect with computing peer":
                     "live VM remove with computing peer");
         progress(token);
+        if(retried)live_vm_record("F11_LIVE_VM_RECOVERED",{step,action,old_protection,protection,observed,outcome});
+        old_protection=protection;
+        if(operation==ed::operation::page_map)expected_word=initial;
     };
     for(;;) {
         ed::event event{};
@@ -381,6 +425,10 @@ static int live_vm_broker(u64 binding,const char* mode) {
             check_value(ed::invoke(resume),0,"live VM parent compute resume");
             progress(worker.token);
             sdk::write(2,"F11_LIVE_VM_HEARTBEAT\n",22);
+            auto finish_updates=[&](u32 number) {
+                live_vm_record("F11_LIVE_VM_COUNTS",{step,rejections});
+                word(worker.token,4,ed::word_exchange,number);
+            };
             auto map_and_write=[&](u32 initial,u32 updated) {
                 page(worker.token,ed::operation::page_map,1,initial);
                 command(worker.token,1,initial);
@@ -397,15 +445,15 @@ static int live_vm_broker(u64 binding,const char* mode) {
             }
             map_and_write(0x13579bdf,0x2468ace0);
             page(worker.token,ed::operation::page_protect,1);
-            if(read_fault) { word(worker.token,4,ed::word_exchange,7);continue; }
+            if(read_fault) { finish_updates(7);continue; }
             page(worker.token,ed::operation::page_protect,0);
-            if(none_fault) { word(worker.token,4,ed::word_exchange,6);continue; }
+            if(none_fault) { finish_updates(6);continue; }
             page(worker.token,ed::operation::page_protect,5);
             command(worker.token,3,0x2468ace0);
             page(worker.token,ed::operation::page_protect,3);
             command(worker.token,4,0xa55a1234);
             page(worker.token,ed::operation::page_remove);
-            if(unmap_fault) { word(worker.token,4,ed::word_exchange,6);continue; }
+            if(unmap_fault) { finish_updates(6);continue; }
             page(worker.token,ed::operation::page_map,1,0x76543210);
             command(worker.token,8,0x76543210);
             page(worker.token,ed::operation::page_protect,3);
@@ -419,7 +467,7 @@ static int live_vm_broker(u64 binding,const char* mode) {
                 page(worker.token,ed::operation::page_remove);
             }
             sdk::write(2,"F11_LIVE_VM_UPDATES_PASS\n",25);
-            word(worker.token,4,ed::word_exchange,5);continue;
+            finish_updates(5);continue;
         }
         check(event.number==60 && event.arguments[0]==0,"live VM target exit");
         auto finish=ed::make_request(ed::operation::context_finish,binding,event.token);

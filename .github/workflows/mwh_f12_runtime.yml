@@ -17,6 +17,9 @@ on:
       - "tests/mwh_dynamic_guest.py"
       - "tests/mwh_dynamic_output_test.py"
       - "tests/mwh_linux_threads_host.py"
+      - "tests/mwh_page_update_host.py"
+      - "tests/tlb_rendezvous_host_test.cpp"
+      - "src/kernel/core/tlb_mailbox.hpp"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
       - "tests/mwh_linux_elf_test.cpp"
@@ -85,6 +88,7 @@ jobs:
             tests/mwh_execution_domain_table_test.cpp -o "$RUNNER_TEMP/mwh_context_test"
           "$RUNNER_TEMP/mwh_context_test"
           python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
+          python3 tests/mwh_page_update_host.py --sanitize
           python3 tests/mwh_linux_threads_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs

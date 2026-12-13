@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "runtime.hpp"
+#include "page_update.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
@@ -42,7 +43,17 @@ static i64 page_action(ed::operation action, u64 address, u64 protection = 0, co
     r.value = protection;
     r.buffer = reinterpret_cast<u64>(data);
     r.length = length;
-    return ed::invoke(r);
+    bool retried = false;
+    const i64 result = update_page(r, [](const ed::request& request) { return ed::invoke(request); }, [&]() {
+        // op8/op9 returned resources with the old page in place. Give the
+        // peer a scheduling turn before asking for a fresh invalidation.
+        diagnostic("MWH_PAGE_RESOURCE ", static_cast<i64>(action));
+        retried = true;
+        sdk::yield();
+        return true;
+    });
+    if (retried) diagnostic("MWH_PAGE_RETRY_RESULT ", result);
+    return result;
 }
 static bool string(u64 address, char *value, u32 capacity) {
     // Never read past the first NUL or across an unchecked target page.

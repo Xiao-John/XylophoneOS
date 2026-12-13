@@ -448,6 +448,13 @@ root, identity and generation to a non-wrapping sequence. A failed flush or late
 ACK for an overwritten request cannot authorize the new request. Consumption
 is independent of the kernel gate and performs an actual local CR3 reload.
 
+If an acknowledgement scan finds pending targets and the next clock sample
+detects expiry, the initiator samples the same mailbox sequences once more.
+This covers a target flushing while its initiator is descheduled. Only a
+complete set of matching acknowledgements permits publication. The final
+scan has no additional wait or retransmission. It observes completion at
+the decision point and does not timestamp individual acknowledgements.
+
 No removed data/page-table page is released before ACK. On invalidation timeout,
 the paging operation restores the previous PTE, leaves its output parameter
 unchanged and reports the existing resource failure. All old backing and table

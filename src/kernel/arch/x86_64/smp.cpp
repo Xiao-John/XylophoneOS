@@ -309,13 +309,25 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout_ns) {
         else if (!send_ipi(i, shootdown_vector)) return false;
     }
     const u64 start = execution_counter();
-    for (;;) {
-        bool complete = true;
-        for (u32 i = 0; i < cpu_capacity; ++i)
-            if (sequences[i] && !shootdowns.complete(i, sequences[i])) complete = false;
-        if (complete) return true;
-        if (!execution_clock_ready() || elapsed(start, timeout_ns)) return false;
-        pause();
+    u64 missing = 0, sampled_ns = 0;
+    if (shootdowns.wait(sequences, [&]() {
+            if (!execution_clock_ready()) return true;
+            sampled_ns = execution_time_ns(execution_counter() - start);
+            return sampled_ns >= timeout_ns;
+        }, pause, &missing)) return true;
+    // One bounded diagnostic per boot, outside the acknowledgement loop.
+    static bool reported = false;
+    if (!reported) {
+        reported = true;
+        format::text("[smp] event=tlb_wait_failed cpu="); format::decimal(local);
+        format::text(" targets="); format::decimal(targets);
+        format::text(" missing="); format::decimal(missing);
+        format::text(" identity="); format::decimal(request.identity);
+        format::text(" generation="); format::decimal(request.generation);
+        format::text(" elapsed_ns="); format::decimal(sampled_ns);
+        format::text(" limit_ns="); format::decimal(timeout_ns);
+        format::text("\r\n");
     }
+    return false;
 }
 }

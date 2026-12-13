@@ -26,7 +26,7 @@ namespace xos::arch {
 u32 current_cpu_id() { return 0; }
 u32 online_cpu_count() { return 2; }
 bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
-    assert(request.root && request.identity && request.generation && timeout);
+    assert(request.root && request.identity && request.generation && timeout == 10000000);
     host_shootdown_targets = targets;
     ++host_shootdown_calls;
     if (request.root == host_observe_root && host_observe_address) {
@@ -241,6 +241,49 @@ int main() {
     assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
     assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
     std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
+
+    const auto no_clock = []() -> bool { std::abort(); };
+    const auto no_relax = [] { std::abort(); };
+    const auto flush = [](tlb::ticket) { return true; };
+    u64 sequences[2]{0, new_sequence};
+    u64 missing = ~u64{0};
+    assert(inbox.wait(sequences, no_clock, no_relax, &missing) && !missing); // Already acknowledged.
+
+    // The initial scan misses the ACK. The peer flushes while the initiator
+    // samples the clock, so the deadline check must re-read this exact ticket.
+    sequences[1] = inbox.publish(1, {4096, 2, 2});
+    u32 samples = 0;
+    assert(inbox.wait(sequences, [&] {
+        ++samples;
+        assert(!inbox.complete(1, sequences[1]));
+        assert(inbox.consume(1, flush));
+        return true;
+    }, no_relax, &missing));
+    assert(samples == 1 && !missing && inbox.complete(1, sequences[1]));
+
+    const auto deadline = [&] { ++samples; return true; };
+    sequences[1] = inbox.publish(1, {4096, 2, 3});
+    assert(!inbox.wait(sequences, deadline, no_relax));
+    assert(samples == 2 && !inbox.complete(1, sequences[1]));
+    const u64 late_sequence = sequences[1];
+    assert(inbox.consume(1, flush));
+    sequences[1] = inbox.publish(1, {4096, 2, 4});
+    assert(inbox.complete(1, late_sequence) && !inbox.complete(1, sequences[1]));
+    assert(!inbox.wait(sequences, deadline, no_relax)); // Late ACK belongs to generation 3.
+
+    sequences[0] = inbox.publish(0, {4096, 2, 4});
+    assert(!inbox.wait(sequences, [&] {
+        assert(inbox.consume(0, flush));
+        return true;
+    }, no_relax, &missing));
+    assert(missing == 2 && inbox.complete(0, sequences[0]) && !inbox.complete(1, sequences[1]));
+    u32 polls = 0, pauses = 0;
+    assert(inbox.wait(sequences, [&] { return ++polls > 1; }, [&] {
+        ++pauses;
+        assert(inbox.consume(1, flush));
+    }, &missing));
+    assert(!missing && polls == 1 && pauses == 1 && inbox.complete(1, sequences[1]));
+    std::puts("PASS TLB wait rechecks ACK at deadline, rejects stale or partial ACKs and resumes after relax");
 
     io_permissions::mailboxes<2> io_inbox;
     const io_permissions::snapshot com1_and_speaker{0x3f8, 8, true};

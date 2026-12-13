@@ -154,7 +154,13 @@ def main():
                 # Other CPUs may emit a complete reclaim record inside the wait line.
                 # Strip only that structured diagnostic; still require the actual exit status.
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
-                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
+                if b'F11_DOMAIN_PASS' not in reply or b'kind=exited code=0' not in status_reply or b'F11_FAIL' in reply:
+                    report['failed_command'] = line
+                    try:
+                        report['resources_after_failure'] = resources(guest)
+                    except Exception as observation:
+                        report['failure_observation_error'] = str(observation)
+                    raise AssertionError(reply)
                 if arguments == '/bin/context_frames context_frames':
                     assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'

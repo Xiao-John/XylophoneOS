@@ -1,8 +1,18 @@
 # 用户态移植与复验 · 2026-12-13
 
-采用原静态 glibc SDK 和既有系统 6b494fa976ac5b28。在单 vCPU、512 MiB、无网络的 QEMU TCG 中逐包验证。
+累计 34 个本地 XPK，66 条命令，481 个受管文件，包合计 54,579,200 字节。
+新增 14 个包、35 条命令。[端口索引](../../../src/ports/_local/README.md) 列出所有命令和使用说明。
+
+- [同盘验证](combined.json) 记录全部 34 包共存时的命令、状态、输出文件与资源计数。
+- 客体 xypm 的安装和卸载按组验证。首批 [8 个核心包](../local_ports_20261212/core.json) 沿用原记录。
+  下面分别给出 18 个单包和 4 组双包的输入及完整日志。
+- [独立构建](rebuild.json) 对照每个 XPK 和构建回执的摘要。
+
+## 单包验证
+
+采用原静态 glibc SDK 和既有系统 6b494fa976ac5b28。在单 vCPU、512 MiB、无网络的 QEMU TCG 中测试。
 新增包由两个独立构建目录生成并逐字节比较 XPK 与回执。补验包使用[首批归档](../local_ports_20261212/README.md)中的原始 XPK。
-表中两个 Shell 的数字表示实际执行并核对退出状态与输出标记的命令数，文件数来自安装后独立读盘验证。
+下表中两个 Shell 的数字表示实际执行并核对退出状态与输出标记的命令数，文件数来自安装后独立读盘验证。
 
 | 端口与记录 | 类型 | 命令 | xsh | dash | 文件 | 日志 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -25,7 +35,7 @@
 | [pngcheck](pngcheck.json) | 新增 | `pngcheck` | 6 | 6 | 12 | [原始串口](pngcheck_serial.json.gz) |
 | [yajl](yajl.json) | 新增 | `json_verify`、`json_reformat` | 12 | 12 | 12 | [原始串口](yajl_serial.json.gz) |
 
-每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
+上表中每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
 每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。
 启动演示进程的故障发生在应用测试前。记录中的 guest_command 从客体根目录解析，xsh 加 exec-file，
 dash 通过独立脚本逐项输出状态。构建回执保留打包时的原始状态，实测结果见 phases。
@@ -39,7 +49,7 @@ python3 src/ports/_local/guest.py --image "$XOS_ISO" --xypm "$XOS_XYPM" --dash "
   --packages "$PACKAGES" --output "$NEW_DIR" "$PORT"
 ~~~
 
-minimp3 的客体输入由宿主 LAME 生成。每个端口的 guest_cases.py 提供命令、样本及文件检查。
+minimp3 的客体输入由宿主 LAME 生成。上表各端口的 guest_cases.py 提供命令、样本及文件检查。
 
 ## 独立构建
 
@@ -67,3 +77,24 @@ ARCHIVES 为全部锁定源码所在的目录，NEW_PACKAGES 为新的输出根�
 | [sbase_text · sbase_check](pair_lines.json) | 29 | 29 | 45 | [原始串口](pair_lines_serial.json.gz) |
 | [jpeg · jp2a](pair_pictures.json) | 11 | 11 | 27 | [原始串口](pair_pictures_serial.json.gz) |
 | [sqlite · tinyxxd](pair_records.json) | 8 | 9 | 23 | [原始串口](pair_records_serial.json.gz) |
+
+## 同盘验证
+
+宿主 xypm 在一块 512 MiB 空白 FAT32 工作盘的连续副本中逐个安装 34 个包。每次事务使用前次结果。
+先独立核对包 ID、XPK 摘要、文件数与内容，再为测试导入同一套 xypm、dash 和用户文件。
+在同盘上分别冷启动 xsh 与 dash，覆盖 66 个命令。xsh 执行 230 次，dash 执行 231 次。
+多出的一项在 dash 下重开 xsh 生成的 SQLite 数据库，检查回滚结果和完整性。
+每阶段对照退出码、输出标记、文件及测试前后的资源计数，结束后重新核验全部 481 个受管文件。
+以 Shell 分别比较同盘记录与分组记录，命令、期望状态和输出标记逐条一致。两种 Shell 各核对 36 项文件内容摘要
+和 12 项预期不存在的路径，同盘结果与分组结果全部相符。
+
+[输入和结果](combined.json) · [xsh 和 dash 原始串口](combined_serial.json.gz)
+
+在仓库根目录设置前述镜像、客体程序、包目录及新的结果目录。客体测试还使用宿主 brotli 和 lame。
+以下命令会创建临时盘。34 包同盘测试的范围为离线安装和双 Shell 运行，客体卸载证据见分组记录。
+
+~~~sh
+python3 src/ports/_local/guest.py --phase offline --image "$XOS_ISO" \
+  --xypm "$XOS_XYPM" --dash "$XOS_DASH" --packages "$PACKAGES" --output "$NEW_DIR" \
+  $(python3 src/ports/_local/batch.py list | cut -d ' ' -f 1)
+~~~

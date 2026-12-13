@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "262ea13d462f961b5ad02aef18d34a3bc916c755b69f82ac083ca20bc6c8abb5",
+    "README.md": "5d0c0853b5720658dc51eab36d43431845f4b19267b5c0a1d3e585fc79602053",
     "brainfuck.json": "a0b94e5f3b67a03606c1b783a904bdc317d938610211b65a87aea9fd65d32d95",
     "brainfuck_serial.json.gz": "b9a2baa26381c754ae112490e0a1296813e3e7ac2745dd4a434a28ba78b7951d",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
@@ -10,6 +10,8 @@
     "bsd_numbers_serial.json.gz": "f223514f96e0169729498816b6cc54e8db3b371708975367ad811a4bf2934824",
     "bsd_puzzles.json": "c4f563c709ca7b30782c42a21291540bde68ba3fd79ab4093adce38be3ae121d",
     "bsd_puzzles_serial.json.gz": "c07920b81df61e98c79a3000514631ef6d7e68dc9be14a1ca39e18925e2cc4a7",
+    "combined.json": "1fe5872d54c84eacea6886a7d5903f585a0e39f948f377107824dbe4ab84aed8",
+    "combined_serial.json.gz": "e4ad2af05ff7cf8d60e53fc5b6d3a160bbdd77a3c22bdc3ca29c021b6c4742d7",
     "giflib.json": "a10121c1d045f659ee3a92574d9000938f9117992df71162387390d6b60c9453",
     "giflib_serial.json.gz": "7a7efd447542572e3bddffd8ff6d203901f1d5a850505e9251df9a1507ee28cf",
     "minimp3.json": "7689348a82c214ae2149585632befd8469fbbd1069c2894a058ac76f42ad10f5",

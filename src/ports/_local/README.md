@@ -1,6 +1,6 @@
 # 本地用户态移植包
 
-共 34 个 XPK，提供 66 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
+共 34 个 XPK，提供 66 个命令。默认包目录为 build/local_ports/packages。每个端口子目录包含一个包和构建回执。
 [首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留对应的构建和客体结果。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
@@ -43,13 +43,13 @@
 
 ## 使用
 
-在仓库根目录运行。先核对包，再按需选取 port。安装命令通过现有 xypm 在离线工作盘副本上逐包操作。
+在仓库根目录运行。将 PACKAGES 设为成品包的根目录，先核对包，再按需选取 port。安装命令通过现有 xypm 在离线工作盘副本上逐包操作。
 输出路径应为新文件。已有盘用 --image 原盘路径 替换 --blank。省略名称时选择整组本地包。
 
 ~~~sh
 python3 src/ports/_local/batch.py list
-python3 src/ports/_local/batch.py verify
-python3 src/ports/_local/batch.py install --blank --output-image build/notes.img sqlite one_true_awk
+python3 src/ports/_local/batch.py verify --packages "$PACKAGES"
+python3 src/ports/_local/batch.py install --packages "$PACKAGES" --blank --output-image build/notes.img sqlite one_true_awk
 ~~~
 
 可在 xsh 中运行包内示例，在 dash 中省略 exec-file。
@@ -63,13 +63,18 @@ exec-file /usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.cs
 
 XOS_SDK 指向已经匹配 profile 的 glibc 2.44 SDK 根目录，内含 manifest.json 和 sysroot。
 使用 Python 3.12、Git、x86_64-elf GCC 16.2.0 和配套 binutils，awk 另需宿主 cc 和 GNU Bison 3.8.2。
-缓存位于 .cache/xos_seed/local_ports。源锁、命令用法及限制见各 port 的 README。
+源码归档目录默认为 .cache/xos_seed/local_ports。将 ARCHIVES 指向本地归档目录。源锁、命令用法及限制见各 port 的 README。
 指定新的构建目录即可复现并核对摘要。
 
 ~~~sh
-python3 src/ports/_local/batch.py build --packages build/rebuilt_ports figlet duktape
+python3 src/ports/_local/batch.py build --archives "$ARCHIVES" --packages build/rebuilt_ports figlet duktape
 ~~~
 
 本地检查复用 scripts/ports.py 的 check_port，额外读取随包 profile。仓库全局 profile 表尚未登记该 ID，
 直接运行全仓 ports.py check 会报告缺失。SDK 候选生成器要求该 ID 可用，故将副本随本地配方保管。
-批量安装流程尚未在整组包上实测。各包单独的 xypm 安装命令见上表链接。
+
+## 验收范围
+
+34 个包已通过[同盘离线安装与双 Shell 测试](../../../docs/reports/local_ports_20261213/README.md#同盘验证)，
+安装后核对 481 个文件。上表的客体安装和卸载结果按组取得。每组在卸载后冷启动确认包记录和受管文件消失，用户文件保留。
+逐包安装命令见各自的说明。JPEG 和 jp2a 组合复验时，先运行 JPEG 生成输入图像。

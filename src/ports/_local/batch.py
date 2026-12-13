@@ -114,6 +114,7 @@ def install(args, rows):
             current = Path(tmp) / "blank.img"
             create_fat32(current, 512)
         for index, (package, record) in enumerate(rows):
+            print(f"Installing {index + 1}/{len(rows)} {record['manifest']['id']}", flush=True)
             candidate = Path(tmp) / f"step_{index}.img"
             transact(current, candidate, profile, "install", package, expected_sha256=record["sha256"])
             if current != args.image:

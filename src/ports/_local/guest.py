@@ -29,16 +29,20 @@ def save(path, data):
     path.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
 
 
+def import_test_files(fat, args, tmp):
+    for tool in ("xypm", "dash"):
+        fat.command("import", "/usr/bin/" + tool, getattr(args, tool))
+    source = Path(tmp) / "note"
+    source.write_bytes(sentinel)
+    fat.command("import", "/user.txt", source)
+
+
 def prepare(disk, args, packages):
     create_fat32(disk, 512)
     with tempfile.TemporaryDirectory() as tmp, Disk(disk, tmp) as fat:
         for path in ("/usr", "/usr/bin", "/packages"):
             fat.command("mkdir", path)
-        for tool in ("xypm", "dash"):
-            fat.command("import", "/usr/bin/" + tool, getattr(args, tool))
-        source = Path(tmp) / "note"
-        source.write_bytes(sentinel)
-        fat.command("import", "/user.txt", source)
+        import_test_files(fat, args, tmp)
         for index, package in enumerate(packages):
             fat.command("import", f"/packages/p{index}.xpk", package)
         fat.command("sync")
@@ -104,6 +108,8 @@ def run(phase, args, packages, archives, identity, disk):
     else:
         require(load_json(folder / "inputs.json") == identity, "test inputs changed")
         previous = phases[phases.index(phase) - 1]
+        if phase == "xsh" and args.phase == "offline":
+            previous = "offline"
         require(load_json(folder / (previous + ".json"))["status"] == "passed",
                 "prior phase incomplete")
         verify_disk(disk, archives, phase != "absent")
@@ -145,11 +151,34 @@ def run(phase, args, packages, archives, identity, disk):
     print("passed", phase, result["verified_files"], "files", flush=True)
 
 
+def offline(args, packages, archives, identity):
+    """Install a complete selection with host xypm, then exercise that disk in both shells."""
+    from batch import install
+
+    folder = args.output
+    folder.mkdir(parents=True, exist_ok=False)
+    save(folder / "inputs.json", identity)
+    with tempfile.TemporaryDirectory(prefix="local_ports_") as tmp:
+        disk = Path(tmp) / "work.img"
+        install(argparse.Namespace(image=None, output_image=disk), list(zip(packages, archives)))
+        with Disk(disk, tmp) as fat:
+            for path in ("/user.txt", "/usr/bin/xypm", "/usr/bin/dash"):
+                require(fat.info(path) is None, "test file would replace package contents: " + path)
+            import_test_files(fat, args, tmp)
+            fat.command("sync")
+        count = verify_disk(disk, archives, True)
+        save(folder / "offline.json", {"phase": "offline", "status": "passed",
+                                       "verified_files": count, "packages": len(archives)})
+        for phase in ("xsh", "dash"):
+            run(phase, args, packages, archives, identity, disk)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("image", "xypm", "dash", "packages", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--phase", choices=phases + ("all",), default="all")
+    parser.add_argument("--phase", choices=phases + ("all", "offline"), default="all",
+                        help="offline uses host xypm then cold-boots xsh and dash on the same disk")
     parser.add_argument("ports", nargs="+")
     args = parser.parse_args()
     require(len(set(args.ports)) == len(args.ports), "duplicate port")
@@ -177,7 +206,9 @@ def main():
                 "ports": args.ports, "packages": [
                     {"id": a["manifest"]["id"], "sha256": a["sha256"], "bytes": a["archive_size"]}
                     for a in archives]}
-    if args.phase == "all":
+    if args.phase == "offline":
+        offline(args, packages, archives, identity)
+    elif args.phase == "all":
         # Only serial transcripts and small JSON records survive a complete run.
         with tempfile.TemporaryDirectory(prefix="local_ports_") as tmp:
             for phase in phases:

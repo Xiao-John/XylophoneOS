@@ -38,7 +38,7 @@
     "sbase_armor",
     "brainfuck",
     "mujs",
-    "pngcheck",
-    "yajl"
+    "yajl",
+    "pngcheck"
   ]
 }

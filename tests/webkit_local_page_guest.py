@@ -20,13 +20,46 @@ from webkit_software_recording_guest import digest
 from work_disk import transfer
 
 FIXTURES = ROOT / 'tests/fixtures/webkit'
+PORT = ROOT / 'src/ports/webkit'
+ARCHIVE_RECEIPT = ROOT / 'docs/reports/clarke_webcore_full_archive_20261127/archive.json'
 MARKER = b'XOS_WEBCORE_LOCAL_PAGE_PASS 120x90 DOM CSS red blue white'
+
+
+def verify_link(target, probe, sdk_kit, archive_receipt):
+    if target.get('status') != 'linked' or target.get('link_exit') != 0:
+        raise ValueError('Local page link did not complete')
+    inputs = {
+        'elf_sha256': digest(probe),
+        'fixture_sha256': digest(FIXTURES / 'local_page.cpp'),
+        'html_sha256': digest(FIXTURES / 'local_page.html'),
+        'sdk_manifest_sha256': digest(sdk_kit / 'sdk/manifest.json'),
+        'sdk_profile_sha256': digest(sdk_kit / 'profile.json'),
+        'source_lock_sha256': digest(PORT / 'source_lock.json'),
+        'software_lock_sha256': digest(PORT / 'page/source_lock.json'),
+        'builder_sha256': digest(PORT / 'page/link_local_page.py'),
+        'compiler_wrapper_sha256': digest(PORT / 'icu/xos-compiler'),
+        'archive_receipt_sha256': digest(archive_receipt),
+    }
+    for name, expected in inputs.items():
+        if target.get(name) != expected:
+            raise ValueError(f'Local page link receipt differs for {name}')
+    software = json.loads((PORT / 'page/source_lock.json').read_bytes())
+    upstream = json.loads((PORT / 'source_lock.json').read_bytes())
+    if software['base_lock_sha256'] != inputs['source_lock_sha256']:
+        raise ValueError('WebCore base lock changed')
+    locked_files = list(upstream['patches'].items()) + list(upstream['platform_sources'].items())
+    locked_files.extend((entry['path'], entry['sha256']) for entry in software['patches'])
+    for name, expected in locked_files:
+        if digest(PORT / name) != expected:
+            raise ValueError(f'WebCore source input changed: {name}')
+    return inputs
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ('system', 'target', 'sdk-kit', 'output'):
         parser.add_argument('--' + flag, type=Path, required=True)
+    parser.add_argument('--archive-receipt', type=Path, default=ARCHIVE_RECEIPT)
     args = parser.parse_args()
 
     system_path = args.system / 'manifest.json'
@@ -36,20 +69,7 @@ def main():
     image = args.system / 'xos-install.iso'
     probe = args.target / 'local_page.elf'
     html = FIXTURES / 'local_page.html'
-    port = ROOT / 'src/ports/webkit'
-    inputs = {
-        'elf_sha256': digest(probe),
-        'fixture_sha256': digest(FIXTURES / 'local_page.cpp'),
-        'html_sha256': digest(html),
-        'sdk_manifest_sha256': digest(args.sdk_kit / 'sdk/manifest.json'),
-        'sdk_profile_sha256': digest(args.sdk_kit / 'profile.json'),
-        'source_lock_sha256': digest(port / 'source_lock.json'),
-        'software_context_sha256': digest(port / 'page/software_context.patch'),
-        'software_buffers_sha256': digest(port / 'page/software_buffers.patch'),
-        'software_graph_sha256': digest(port / 'page/software_graph.patch'),
-    }
-    if any(target[key] != value for key, value in inputs.items()):
-        raise ValueError('Local page inputs differ from the link receipt')
+    inputs = verify_link(target, probe, args.sdk_kit, args.archive_receipt)
     iso_sha256 = digest(image)
     if iso_sha256 != system['artifacts'][image.name]['sha256']:
         raise ValueError('System ISO differs from its build manifest')

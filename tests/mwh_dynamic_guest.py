@@ -60,7 +60,8 @@ wake_op_markers = ((b'MWH_WAKE_OP_ARITHMETIC_PASS',) +
                    (b'MWH_WAKE_OP_PROBE_PASS',))
 capacity_markers = (b'MWH_CAPACITY_PEAK', b'MWH_CAPACITY_RELEASE', b'MWH_CAPACITY_PROBE_PASS')
 sigwait_markers = (b'MWH_SIGWAIT_PENDING_PASS', b'MWH_SIGWAIT_TARGET_PASS', b'MWH_SIGWAIT_SHARED_PASS',
-                   b'MWH_SIGWAIT_TIMEOUT_PASS', b'MWH_SIGWAIT_OTHER_PASS', b'MWH_SIGWAIT_PROBE_PASS')
+                   b'MWH_SIGWAIT_TIMEOUT_PASS', b'MWH_SIGWAIT_OTHER_PASS', b'MWH_SIGWAIT_IGNORED_PASS',
+                   b'MWH_SIGWAIT_PROBE_PASS')
 
 
 def target_text(reply):
@@ -340,6 +341,7 @@ def sigwait_evidence(reply):
     elapsed = re.findall(rb'MWH_SIGWAIT_TIMEOUT_PASS 5 11 (\d+)\r?\n', application)
     assert len(elapsed) == 1 and int(elapsed[0]) >= 80000000
     assert re.search(rb'MWH_SIGWAIT_OTHER_PASS 6 4\r?\n', application)
+    assert re.search(rb'MWH_SIGWAIT_IGNORED_PASS 7 10\r?\n', application)
 
     def events(name):
         return [int(value) for value in re.findall(rb'MWH_' + name + rb' (\d+)\r?\n', reply)]
@@ -347,15 +349,18 @@ def sigwait_evidence(reply):
     frames = signal_evidence(reply)
     assert frames['delivered'] == frames['returned'] == [12]
     assert b'MWH_SIGNAL_RESTART ' not in reply
-    assert len(re.findall(rb'MWH_SYSCALL 128\r?\n', reply)) == 16
+    assert len(re.findall(rb'MWH_SYSCALL 128\r?\n', reply)) == 18
     parked = events(b'SIGWAIT_PARKED')
     captured = events(b'SIGWAIT_INTERRUPT')
     taken = events(b'SIGWAIT_DEQUEUE')
-    assert sorted(parked) == [2, 3, 4, 5, 5, 6], parked
-    assert sorted(captured) == [2, 3, 4, 6], captured
+    assert sorted(parked) == [1, 2, 3, 4, 5, 5, 6], parked
+    assert sorted(captured) == [1, 2, 3, 4, 6], captured
     running = events(b'SIGNAL_ASYNC_RUNNING')
     assert running == [5], running
-    assert taken == [10] * 7, taken
+    assert taken == [10] * 8, taken
+    assert re.search(rb'MWH_SIGWAIT_PARKED 1\r?\n.*MWH_SYSCALL 62\r?\n.*'
+                     rb'MWH_SIGWAIT_DEQUEUE 10\r?\n.*MWH_SIGWAIT_INTERRUPT 1\r?\n.*'
+                     rb'MWH_SYSCALL 128\r?\nMWH_RESULT -11\r?\n', reply, re.S)
     # Private and shared pending items, then the consumed item whose info
     # output failed. Only the first park and later calls may block.
     before = reply.split(b'MWH_SIGWAIT_PARKED ')[0]

@@ -190,10 +190,21 @@ thread_result signal_send(u64 binding, const ed::event& event, const linux_threa
 
     const u64 bit = signal_bit(number);
     if (signal_ignored(number, action)) {
-        if (target && !(target->signal_mask & bit)) return reply(0);
-        if (!target) {
-            for (const auto& candidate : threads)
-                if (candidate.native_tid && !(candidate.signal_mask & bit)) return reply(0);
+        // kill(pid, ...) checks the addressed leader's real mask before
+        // choosing a recipient. An unblocked sender must not discard an
+        // ignored signal being synchronously collected by the leader.
+        const linux_thread* addressed = target;
+        if (!addressed) {
+            for (const auto& peer : threads)
+                if (peer.native_tid && peer.tid == 1) { addressed = &peer; break; }
+        }
+        if (addressed) {
+            if (!(addressed->signal_mask & bit)) return reply(0);
+        } else {
+            // The virtual leader has exited. Preserve blocked signals if
+            // every surviving thread masks them.
+            for (const auto& peer : threads)
+                if (peer.native_tid && !(peer.signal_mask & bit)) return reply(0);
         }
     }
     // Broker policy is single threaded. A peer may be captured as soon as the
@@ -258,7 +269,9 @@ pending_signal next_signal(linux_thread& thread, u64 mask, bool collecting = fal
             ready &= ~bit;
             const auto& action = signal_actions[number - 1];
             const auto designated = queue == &process_pending_signals ? process_signal_targets[number - 1] : 0;
-            if (designated && designated != thread.native_tid) continue;
+            // The interrupt picks whom to wake, not who owns a shared
+            // pending signal. A synchronous poll can claim it first.
+            if (!collecting && designated && designated != thread.native_tid) continue;
             if (collecting || (!signal_ignored(number, action) && (action.handler || !signal_job_control(number)))) {
                 if (!collecting && action.handler && thread.signal_depth == signal_depth_limit) continue;
                 return {queue, number, queue == &thread.pending_signals ? -6 : 0};

@@ -797,6 +797,79 @@ static void signal_waiting() {
     assert(info.signal == 10 && !process_pending_signals);
     std::puts("MWH_THREAD_HOST sigwait_timeout_wins_preserves_running_state_and_late_signal PASS");
 }
+static void signal_wait_shared_routing() {
+    using namespace xos::mwh;
+    u64 mask = signal_bit(10);
+    const auto input = reinterpret_cast<u64>(&mask);
+    signal_action ignore{1, 0, 0, 0};
+    linux_timespec zero{};
+    const auto poll = reinterpret_cast<u64>(&zero);
+    ed::event event{};
+    event.binding = 1; event.token = 401;
+    for (const bool leader_waits : {true, false}) {
+        reset();
+        configure_linux_signal_frames(true, true, true);
+        expected_delay_result = -11;
+        expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&ignore), 0, 8), 0);
+        auto& waiter = threads[leader_waits ? 0 : 1];
+        const u64 sender = leader_waits ? 101 : 100;
+        waiter.signal_mask = mask;
+        event.target_tid = waiter.native_tid;
+        linux_signal_info info{};
+        const auto output = reinterpret_cast<u64>(&info);
+        assert(call(waiter.native_tid, 128, input, output, 0, 8).action == thread_action::consumed);
+        // kill(pid) checks the addressed leader's original mask even when
+        // another thread has the opposite mask and a waiter is parked.
+        expect_reply(call(sender, 62, 1, 10), 0);
+        if (leader_waits) {
+            assert(process_pending_signals == mask && process_signal_targets[9] == waiter.native_tid);
+        } else {
+            assert(!process_pending_signals && !process_signal_targets[9] && interrupted_tids.empty());
+            // A directed send still reaches the blocked child.
+            expect_reply(call(sender, 234, 1, waiter.tid, 10), 0);
+        }
+        assert(interrupted_tids.size() == 1 && interrupted_tids.back() == waiter.native_tid);
+        assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+               thread_action::consumed);
+        assert(completion_values.size() == 1 && completion_values.back() == 10);
+        assert(info.signal == 10 && info.code == (leader_waits ? 0 : -6) && info.sender_pid == 1);
+        assert(waiter.signal_mask == mask && !waiter.signal_depth && !waiter.delay.deadline);
+        assert(!waiter.pending_signals && !process_pending_signals && !process_signal_targets[9]);
+        expect_reply(call(waiter.native_tid, 128, input, 0, poll, 8), -11);
+    }
+    std::puts("MWH_THREAD_HOST sigwait_ignored_process_signal_mixed_masks PASS");
+
+    reset();
+    configure_linux_signal_frames(true, true, true);
+    expected_delay_result = -11;
+    threads[0].signal_mask = threads[1].signal_mask = mask;
+    linux_timespec timeout{0, 100};
+    linux_signal_info old_info{}, fresh_info{};
+    old_info.signal = 42;
+    const auto before = old_info;
+    assert(call(101, 128, input, reinterpret_cast<u64>(&old_info), reinterpret_cast<u64>(&timeout), 8).action ==
+           thread_action::consumed);
+    monotonic_time += 200;
+    expect_reply(call(100, 62, 1, 10), 0);
+    assert(process_signal_targets[9] == 101 && interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
+    // The running capture is still outstanding. A zero-time poll may
+    // dequeue the shared signal immediately after observing it pending.
+    u64 pending = 0;
+    expect_reply(call(100, 127, reinterpret_cast<u64>(&pending), 8), 0);
+    assert(pending == mask);
+    expect_reply(call(100, 128, input, reinterpret_cast<u64>(&fresh_info), poll, 8), 10);
+    assert(fresh_info.signal == 10 && fresh_info.code == 0 && fresh_info.sender_pid == 1);
+    assert(!process_pending_signals && !process_signal_targets[9]);
+    event.target_tid = 101;
+    ++event.token;
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::running, copy_target).action ==
+           thread_action::consumed);
+    assert(completion_values.size() == 1 && completion_values.back() == saved_rax);
+    assert(!std::memcmp(&old_info, &before, sizeof(old_info)) && !threads[1].delay.deadline);
+    assert(threads[1].signal_mask == mask && !threads[1].signal_depth && !threads[1].pending_signals);
+    expect_reply(call(100, 128, input, 0, poll, 8), -11);
+    std::puts("MWH_THREAD_HOST sigwait_shared_poll_before_late_capture PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -811,6 +884,7 @@ int main() {
     sleep_deadlines();
     signal_suspension();
     signal_waiting();
+    signal_wait_shared_routing();
 }
 '''
 

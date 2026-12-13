@@ -381,10 +381,21 @@ static int live_vm_broker(u64 binding,const char* mode) {
             check_value(ed::invoke(resume),0,"live VM parent compute resume");
             progress(worker.token);
             sdk::write(2,"F11_LIVE_VM_HEARTBEAT\n",22);
-            page(worker.token,ed::operation::page_map,1,0x13579bdf);
-            command(worker.token,1,0x13579bdf);
-            page(worker.token,ed::operation::page_protect,3);
-            command(worker.token,2,0x2468ace0); // Populate a real writable TLB entry.
+            auto map_and_write=[&](u32 initial,u32 updated) {
+                page(worker.token,ed::operation::page_map,1,initial);
+                command(worker.token,1,initial);
+                page(worker.token,ed::operation::page_protect,3);
+                command(worker.token,2,updated); // Populate a real writable TLB entry.
+            };
+            // A heartbeat can precede preemption. Exercise same-address reuse
+            // before each terminal fault so remote coverage spans several maps.
+            if(fault) {
+                for(u32 cycle=1;cycle<=3;++cycle) {
+                    map_and_write(0x13579bdfu+cycle,0x2468ace0u+cycle);
+                    page(worker.token,ed::operation::page_remove);
+                }
+            }
+            map_and_write(0x13579bdf,0x2468ace0);
             page(worker.token,ed::operation::page_protect,1);
             if(read_fault) { word(worker.token,4,ed::word_exchange,7);continue; }
             page(worker.token,ed::operation::page_protect,0);

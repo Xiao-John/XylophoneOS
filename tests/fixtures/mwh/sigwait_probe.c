@@ -104,6 +104,17 @@ static int joined(struct trial *trial) {
     return !pthread_join(trial->thread, &status) && !status;
 }
 
+static void *ignored_sender(void *argument) {
+    struct trial *sender = argument;
+    sigset_t mask;
+    sender->tid = gettid();
+    if (!original_mask() || !wait_for_value(&sender->ready, 1) ||
+        pthread_sigmask(SIG_UNBLOCK, &wanted, NULL) || pthread_sigmask(SIG_SETMASK, NULL, &mask) ||
+        sigismember(&mask, SIGUSR1) != 0 || !allow_worker_to_park() || kill(getpid(), SIGUSR1))
+        return (void *)(uintptr_t)1;
+    return NULL;
+}
+
 int main(void) {
     struct sigaction action = {0};
     action.sa_handler = handle;
@@ -135,9 +146,23 @@ int main(void) {
     printf("MWH_SIGWAIT_TIMEOUT_PASS %d %d %llu\n", timer.tid, timer.error, (unsigned long long)timer.elapsed);
 
     if (!launch(&other, &attributes) || !allow_worker_to_park() || pthread_kill(other.thread, SIGUSR2) ||
-        !wait_for_value(&done, 5) || !joined(&other) || handled != 1 || !original_mask() ||
-        pthread_attr_destroy(&attributes)) return 25;
+        !wait_for_value(&done, 5) || !joined(&other) || handled != 1 || !original_mask()) return 25;
     printf("MWH_SIGWAIT_OTHER_PASS %d %d\n", other.tid, other.error);
+
+    struct sigaction ignored = {.sa_handler = SIG_IGN}, previous;
+    struct trial sender = {0};
+    const struct timespec timeout = {3, 0};
+    siginfo_t info = {0};
+    if (sigemptyset(&ignored.sa_mask) || sigaction(SIGUSR1, &ignored, &previous) ||
+        pthread_create(&sender.thread, &attributes, ignored_sender, &sender)) return 26;
+    // Let the group leader enter its wait before the unblocked peer sends.
+    atomic_store_explicit(&sender.ready, 1, memory_order_release);
+    const int received = sigtimedwait(&wanted, &info, &timeout);
+    const int collected = joined(&sender) && received == SIGUSR1 && info.si_signo == SIGUSR1 &&
+                          !info.si_errno && info.si_code == SI_USER && info.si_pid == getpid() &&
+                          original_mask() && raw_poll(NULL) == -1 && errno == EAGAIN;
+    if (sigaction(SIGUSR1, &previous, NULL) || pthread_attr_destroy(&attributes) || !collected) return 27;
+    printf("MWH_SIGWAIT_IGNORED_PASS %d %d\n", sender.tid, received);
     puts("MWH_SIGWAIT_PROBE_PASS");
     return 0;
 }

@@ -24,18 +24,23 @@ struct futex_wait {
     u32 expected;
     bool private_wait;
 };
-struct eventfd_wait {
+struct pending_io {
     linux_description* description;
-    u64 data; // Snapshot of a write value, or the original read destination.
+    u64 data; // Snapshot of an eventfd write, otherwise the original address.
+    u64 size, number;
+    u32 flags;
     bool write;
-    bool ready() const { return write ? description->writable(data) : description->readable(); }
+    bool ready() const {
+        if (description->is_socket()) return (description->socket_ready() & (write ? 4u : 1u)) != 0;
+        return write ? description->writable(data) : description->readable();
+    }
 };
 struct epoll_wait {
     linux_description* queue;
     u64 output;
     u32 maximum;
 };
-enum class delay_kind { sleep, suspend, signal_wait, eventfd, poll, epoll };
+enum class delay_kind { sleep, suspend, signal_wait, io, poll, epoll };
 struct deadline_wait {
     u64 deadline, remainder;
     u64 saved_mask = 0;
@@ -50,9 +55,10 @@ struct linux_thread {
     u32 tid;
     futex_wait wait;
     deadline_wait delay;
-    eventfd_wait io;
+    pending_io io;
     epoll_wait epoll;
     u64 pending_signals;
+    bool pipe_from_io;
     signal_stack alternate;
     u32 signal_depth;
     active_signal signals[signal_depth_limit];
@@ -80,7 +86,7 @@ constexpr u64 signal_restorer = 0x04000000, signal_onstack = 0x08000000, signal_
               signal_nodefer = 0x40000000, signal_resethand = 0x80000000;
 constexpr u64 linux_futex = 202;
 constexpr i64 interrupted = -4;
-constexpr u32 signal_segv = 11, signal_stop = 19;
+constexpr u32 signal_segv = 11, signal_pipe = 13, signal_stop = 19;
 constexpr u64 clone_vm = 0x100, clone_fs = 0x200, clone_files = 0x400;
 constexpr u64 clone_sighand = 0x800, clone_thread = 0x10000, clone_sysvsem = 0x40000;
 constexpr u64 clone_settls = 0x80000, clone_parent_settid = 0x100000;
@@ -236,6 +242,7 @@ thread_result signal_send(u64 binding, const ed::event& event, const linux_threa
             const auto status = request_signal_interrupt(binding, target->native_tid);
             if (status) return reply(status == static_cast<i64>(ed::result::stale) ? -3 : linux_error(status));
         }
+        if (number == signal_pipe && !(target->pending_signals & bit)) target->pipe_from_io = false;
         target->pending_signals |= bit;
     } else {
         const auto status = select_process_signal_target(binding, number, &sender);
@@ -250,7 +257,7 @@ thread_result signal_terminate(u64 binding, const ed::event& event, u32 number, 
     request.value = 128 + number;
     if (ed::invoke(request)) return fatal();
     diagnostic(reason, number);
-    return {thread_action::consumed, 0};
+    return {thread_action::consumed, 0, true};
 }
 bool signal_state(ed::operation operation, u64 binding, const ed::event& event, ed::frame_state& state) {
     auto request = ed::make_request(operation, binding, event.token);
@@ -295,7 +302,9 @@ pending_signal next_signal(linux_thread& thread, u64 mask, bool collecting = fal
             if (!collecting && designated && designated != thread.native_tid) continue;
             if (collecting || (!signal_ignored(number, action) && (action.handler || !signal_job_control(number)))) {
                 if (!collecting && action.handler && thread.signal_depth == signal_depth_limit) continue;
-                return {queue, number, queue == &thread.pending_signals ? -6 : 0};
+                const bool directed = queue == &thread.pending_signals;
+                const bool broken_pipe = number == signal_pipe && thread.pipe_from_io;
+                return {queue, number, directed && !broken_pipe ? -6 : 0};
             }
             *queue &= ~bit;
             if (queue == &process_pending_signals) process_signal_targets[number - 1] = 0;
@@ -335,7 +344,7 @@ bool restartable_futex(const ed::frame_state& state) {
 }
 thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& thread,
                              target_copy copy, const i64* syscall_result, const ed::frame_state* resume = nullptr,
-                             u32 returning_number = 0, const eventfd_wait* io = nullptr) {
+                             u32 returning_number = 0, const pending_io* io = nullptr) {
     const auto pending = next_signal(thread, thread.signal_mask);
     if (!pending.number) return {thread_action::unhandled, 0};
     auto& action = signal_actions[pending.number - 1];
@@ -352,7 +361,7 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
             // signal retries the original deadline without touching user memory.
             state.rax = static_cast<u64>(interrupted_sleep(thread.delay, copy));
         } else if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
-            (restartable_futex(state) || (io && state.rax == (io->write ? 1u : 0u)))) {
+            (restartable_futex(state) || (io && state.rax == io->number))) {
             // Use the real two-byte x86-64 SYSCALL again after rt_sigreturn.
             // The handler sees the restart point and may edit it.
             if (state.instruction < process_user_begin + 2)
@@ -515,8 +524,9 @@ thread_result park_deadline(u64 binding, const ed::event& event, linux_thread& t
     if (wait.collecting()) marker = "MWH_SIGWAIT_PARKED ";
     if (wait.kind == delay_kind::poll) marker = "MWH_POLL_PARKED ";
     if (wait.kind == delay_kind::epoll) marker = "MWH_EPOLL_PARKED ";
-    if (wait.kind == delay_kind::eventfd)
-        marker = thread.io.write ? "MWH_EVENTFD_WRITE_PARKED " : "MWH_EVENTFD_READ_PARKED ";
+    if (wait.kind == delay_kind::io)
+        marker = thread.io.description->is_socket() ? "MWH_SOCKET_PARK " :
+                 thread.io.write ? "MWH_EVENTFD_WRITE_PARKED " : "MWH_EVENTFD_READ_PARKED ";
     diagnostic(marker, thread.tid);
     return {thread_action::consumed, 0};
 }
@@ -593,16 +603,37 @@ thread_result poll_call(u64 binding, const ed::event& event, linux_thread& threa
     if (result.action != thread_action::consumed) poll.clear();
     return result;
 }
-bool drop_eventfd_wait(linux_thread& thread) {
+bool drop_io_wait(linux_thread& thread, u64 binding = 0) {
     auto* description = thread.io.description;
     thread.io = {};
     if (!description) return true;
+    const bool last_endpoint = description->is_socket() && description->references == 1;
     if (!io_descriptors || io_descriptors->unpin(*description)) return false;
+    if (binding && last_endpoint) return notify_linux_pollers(binding, thread.native_tid);
     subscriptions.prune();
     return true;
 }
-thread_result transfer_eventfd(u64 binding, const linux_thread& current, const eventfd_wait& io, target_copy copy) {
+thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& io, target_copy copy) {
     auto& description = *io.description;
+    if (description.is_socket()) {
+        const i64 result = io.write ? description.socket_write(io.data, io.size, io.flags, copy)
+                                    : description.socket_read(io.data, io.size, io.flags, copy);
+        if (result == -32 && !(io.flags & 0x4000) && signal_frames_available) {
+            // No SIGPIPE for MSG_NOSIGNAL. An ordinary pending bit keeps the
+            // first sender's siginfo until this writing thread consumes it.
+            const u64 bit = signal_bit(signal_pipe);
+            if (!(current.pending_signals & bit) &&
+                ((current.signal_mask & bit) || !signal_ignored(signal_pipe, signal_actions[signal_pipe - 1]))) {
+                current.pending_signals |= bit;
+                current.pipe_from_io = true;
+            }
+        }
+        if (result > 0 && !(io.flags & 2)) {
+            subscriptions.socket_changed(description, io.write);
+            if (!notify_linux_pollers(binding, current.native_tid)) return fatal();
+        }
+        return reply(result);
+    }
     u64 value = 0;
     const auto result = io.write ? description.counter_write(io.data) : description.counter_read(value);
     if (result < 0) return reply(result);
@@ -617,26 +648,37 @@ thread_result transfer_eventfd(u64 binding, const linux_thread& current, const e
     if (!io.write && copy(io.data, &value, sizeof(value), true) != sizeof(value)) return reply(-14);
     return reply(result);
 }
-thread_result eventfd_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
+thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
     const auto* args = event.arguments;
     const auto fd = static_cast<u32>(args[0]);
     auto* description = io_descriptors ? io_descriptors->get(fd) : nullptr;
-    if (!description || !description->is_eventfd()) return {thread_action::unhandled, 0};
-    eventfd_wait io{description, args[1], event.number == 1};
-    if (args[2] < 8 || (io.write && args[2] != 8)) return reply(-22);
-    if (io.write && copy(args[1], &io.data, 8, false) != 8) return reply(-14);
-    const auto result = transfer_eventfd(binding, thread, io, copy);
-    if (result.action != thread_action::reply || result.value != -11 || (description->flags & 0x800))
+    const bool message = event.number == 44 || event.number == 45;
+    if (message) {
+        if (!description) return reply(-9);
+        if (!description->is_socket()) return reply(-88);
+        if (args[4] || args[5]) return reply(-95);
+    } else if (!description || (!description->is_eventfd() && !description->is_socket())) {
+        return {thread_action::unhandled, 0};
+    }
+    pending_io io{description, args[1], args[2], event.number, message ? static_cast<u32>(args[3]) : 0u,
+                  event.number == 1 || event.number == 44};
+    if (description->is_eventfd()) {
+        if (args[2] < 8 || (io.write && args[2] != 8)) return reply(-22);
+        if (io.write && copy(args[1], &io.data, 8, false) != 8) return reply(-14);
+    }
+    const auto result = transfer_io(binding, thread, io, copy);
+    if (result.action != thread_action::reply || result.value != -11 ||
+        (description->flags & 0x800) || (io.flags & 0x40))
         return result;
     if (!deadline_waits_available) return reply(-38);
     if (next_signal(thread, thread.signal_mask).number)
         return deliver_signal(binding, event, thread, copy, &interrupted, nullptr, 0, &io);
     // Checking readiness, retaining the description and submitting the park
-    // are serialized by this broker. No peer can change the counter between them.
+    // are serialized by this broker. No peer can change readiness between them.
     if (!io_descriptors->pin(fd)) return reply(-23);
     thread.io = io;
-    const auto parked = park_deadline(binding, event, thread, {ed::deadline_infinite, 0, 0, delay_kind::eventfd});
-    if (parked.action != thread_action::consumed && !drop_eventfd_wait(thread)) return fatal();
+    const auto parked = park_deadline(binding, event, thread, {ed::deadline_infinite, 0, 0, delay_kind::io});
+    if (parked.action != thread_action::consumed && !drop_io_wait(thread, binding)) return fatal();
     return parked;
 }
 thread_result signal_wait_call(u64 binding, const ed::event& event, linux_thread& thread, target_copy copy) {
@@ -859,12 +901,14 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 
 void configure_linux_word_updates(bool available) { word_updates_available = available; }
 void configure_linux_descriptors(linux_descriptors* table) { io_descriptors = table; }
-bool notify_linux_pollers(u64 binding) {
+bool notify_linux_pollers(u64 binding, u64 except_tid) {
     if (!io_descriptors || binding != current_binding) return false;
     subscriptions.prune();
     for (const auto& peer : threads) {
-        if (!peer.native_tid) continue;
-        if (peer.delay.kind == delay_kind::poll) {
+        if (!peer.native_tid || peer.native_tid == except_tid) continue;
+        if (peer.delay.kind == delay_kind::io) {
+            if (!peer.io.description || !peer.io.description->is_socket() || !peer.io.ready()) continue;
+        } else if (peer.delay.kind == delay_kind::poll) {
             if (!poll_for(peer).ready(*io_descriptors, subscriptions)) continue;
         } else if (peer.delay.kind == delay_kind::epoll) {
             const auto* queue = peer.epoll.queue;
@@ -897,7 +941,7 @@ bool release_linux_io_waits() {
         }
         if (!thread.io.description) continue;
         thread.delay = {};
-        if (!drop_eventfd_wait(thread)) released = false;
+        if (!drop_io_wait(thread)) released = false;
     }
     subscriptions.clear();
     io_descriptors = nullptr;
@@ -946,14 +990,17 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
         if (!operation.queue || (!running && !sleeping)) return fatal();
         if (sleeping) taken = subscriptions.collect(*operation.queue, operation.output, operation.maximum, copy);
     }
-    const bool io_wait = delay.kind == delay_kind::eventfd;
+    const bool io_wait = delay.kind == delay_kind::io;
+    bool io_complete = false;
     if (io_wait) {
         // Infinite I/O waits have no independent timeout result. A captured
         // operation keeps the original description even after FD reuse.
         if (!sleeping || !thread->io.description) return fatal();
-        const auto transfer = transfer_eventfd(binding, *thread, thread->io, copy);
+        const auto transfer = transfer_io(binding, *thread, thread->io, copy);
         if (transfer.action != thread_action::reply) return fatal();
-        if (transfer.value != -11) taken = transfer.value;
+        // Zero is a successful EOF, including when a signal arrives with it.
+        io_complete = transfer.value != -11;
+        if (io_complete) taken = transfer.value;
     }
     if (delay.collecting()) {
         thread->delay = {};
@@ -962,7 +1009,8 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
         if (sleeping) taken = take_waited_signal(*thread, delay, copy);
         if (running || taken) reconsider_process_signal_targets(binding, thread->native_tid, thread);
     }
-    const i64 result = taken ? taken : interrupted;
+    const bool complete_wait = io_complete || taken != 0;
+    const i64 result = complete_wait ? taken : interrupted;
     const auto delivery = deliver_signal(binding, event, *thread, copy, running ? nullptr : &result,
                                          nullptr, 0, io_wait ? &thread->io : nullptr);
     thread->delay = {};
@@ -975,7 +1023,7 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
             if (!signal_state(ed::operation::context_snapshot, binding, event, snapshot))
                 return signal_terminate(binding, event, signal_segv, "MWH_SIGNAL_BAD_FRAME ");
             complete.value = snapshot.rax;
-        } else if (taken) {
+        } else if (complete_wait) {
             complete.value = static_cast<u64>(taken);
         } else {
             const auto retry = sleeping ? park_deadline(binding, event, *thread, delay)
@@ -1005,15 +1053,19 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
             marker = taken ? "MWH_EPOLL_WAKE " : "MWH_EPOLL_INTERRUPT ";
     }
     if (io_wait) {
-        if (!drop_eventfd_wait(*thread)) return fatal();
-        marker = taken ? "MWH_EVENTFD_WAKE " : "MWH_EVENTFD_INTERRUPT ";
+        const bool socket = thread->io.description->is_socket();
+        // A last unpin can close a socket. Once complete_exit succeeded
+        // there is no live binding on which to interrupt the peer.
+        if (!drop_io_wait(*thread, delivery.retired ? 0 : binding)) return fatal();
+        if (socket) marker = io_complete ? "MWH_SOCKET_WAKE " : "MWH_SOCKET_INTERRUPT ";
+        else marker = io_complete ? "MWH_EVENTFD_WAKE " : "MWH_EVENTFD_INTERRUPT ";
     }
     // A losing waiter can hit its deadline when the rearm runs. That
     // completes the original call without delivering a signal.
-    if (sleeping && !taken && delivery.action == thread_action::unhandled && (polling || epolling || io_wait))
+    if (sleeping && !complete_wait && delivery.action == thread_action::unhandled && (polling || epolling || io_wait))
         marker = "MWH_IO_REARM_RESULT ";
     diagnostic(marker, thread->tid);
-    return {thread_action::consumed, 0};
+    return {thread_action::consumed, 0, delivery.retired};
 }
 
 thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy) {
@@ -1036,7 +1088,18 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     if (expired_wait) reconsider_process_signal_targets(binding, thread->native_tid, thread);
     const auto* args = event.arguments;
     switch (event.number) {
-    case 0: case 1: return eventfd_call(binding, event, *thread, copy);
+    case 0: case 1: case 44: case 45: return io_call(binding, event, *thread, copy);
+    case 48: {
+        auto* endpoint = io_descriptors ? io_descriptors->get(static_cast<u32>(args[0])) : nullptr;
+        if (!endpoint) return reply(-9);
+        const auto result = endpoint->shutdown(static_cast<u32>(args[1]));
+        if (!result && !notify_linux_pollers(binding, thread->native_tid)) return fatal();
+        return reply(result);
+    }
+    case 53:
+        if (!io_descriptors) return reply(-38);
+        return reply(io_descriptors->socketpair(static_cast<u32>(args[0]), static_cast<u32>(args[1]),
+                                                static_cast<u32>(args[2]), args[3], copy));
     case 7: return poll_call(binding, event, *thread, copy);
     case 213: case 232: case 233: case 281: case 291: return epoll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);

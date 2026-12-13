@@ -100,7 +100,7 @@ static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positiona
         return -9;
     if (description->is_epoll())
         return positional ? -29 : -22;
-    if (description->is_eventfd())
+    if (description->is_eventfd() || description->is_socket())
         return -29;
     auto &d = *description;
     if (!positional)
@@ -137,7 +137,10 @@ static i64 stat_file(u32 fd, u64 address) {
     s.nlink = 1;
     s.uid = s.gid = 1000;
     s.blksize = 4096;
-    if (description->is_eventfd() || description->is_epoll()) {
+    if (description->is_socket()) {
+        s.mode = 0140777;
+        s.ino = u64{4} + description->identity;
+    } else if (description->is_eventfd() || description->is_epoll()) {
         s.mode = 0600;
         s.ino = u64{4} + description->identity;
     } else if (description->console) {
@@ -212,7 +215,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
     const auto* description = anonymous ? nullptr : descriptors.get(fd);
     if (!anonymous && (!description || description->console))
         return -9;
-    if (description && (description->is_eventfd() || description->is_epoll()))
+    if (description && (description->is_eventfd() || description->is_epoll() || description->is_socket()))
         return -19;
     length = (length + 4095) & ~u64{4095};
     u64 address = fixed ? hint : next_map;
@@ -353,7 +356,7 @@ static i64 dispatch() {
         const auto* stream = descriptors.get(fd);
         if (stream && stream->is_epoll())
             return -22;
-        if (stream && stream->is_eventfd())
+        if (stream && (stream->is_eventfd() || stream->is_socket()))
             return -95;
         if (!stream || !stream->console || !stream->handle)
             return -9;

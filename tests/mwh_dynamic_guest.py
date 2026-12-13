@@ -79,6 +79,7 @@ def target_text(reply):
                   rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
                   rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
                   rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|'
+                  rb'SOCKET_PARK|SOCKET_INTERRUPT|SOCKET_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -538,6 +539,81 @@ def epoll_evidence(reply):
             'immediate_results': results[232], 'poll_results': results[7]}
 
 
+socket_markers = tuple(b'MWH_SOCKET_' + name + b'_PASS' for name in (
+    b'STREAM', b'READY', b'SHUTDOWN', b'READ', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def socket_workers(application):
+    # Linux assigns its own TIDs. Both runs must print exactly the same trials
+    # and return values, in order, with no extra fields or duplicate lines.
+    lines = [line for line in application.splitlines() if b'MWH_SOCKET_' in line]
+    assert len(lines) == len(socket_markers), lines
+    assert tuple(lines[:3]) == socket_markers[:3] and lines[-1] == socket_markers[-1], lines
+    workers = []
+    for marker, result, line in zip(socket_markers[3:6], (4, -4, 4), lines[3:6]):
+        match = re.fullmatch(marker + rb' ([1-9]\d*) ' + str(result).encode(), line)
+        assert match, (marker, result, line)
+        workers.append(int(match[1]))
+    return workers
+
+
+def socket_evidence(reply):
+    application = descriptor_text(reply, socket_markers)
+    workers = socket_workers(application)
+    assert workers == [2, 3, 4], workers
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [13, 10, 10], frames
+    observed = {}
+    for event, expected_tids in [('SOCKET_PARK', [2, 3, 4, 4]), ('SOCKET_WAKE', [2, 4]),
+                                 ('SOCKET_INTERRUPT', [3, 4]), ('SIGNAL_RESTART', [4])]:
+        tids = [int(x) for x in re.findall(b'MWH_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected_tids, (event, tids)
+        observed[event.lower()] = tids
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    output_bytes = sum(len(line) + 1 for line in application.splitlines() if line.startswith(b'MWH_SOCKET_'))
+    expected = {
+        53: [0] * 4, 32: [5], 72: [1, 1, 0, 2050, 0, 2, 2050, 2], 3: [0] * 11,
+        44: [4, -32], 45: [-11, 3, 4, 1], 48: [0], 290: [3], 291: [6],
+        7: [0, 2, 0, 1], 233: [0, 0], 232: [0, 2, 1, 0], 56: workers, 234: [0, 0],
+        0: [-11, 2, 2, 8, 3, 4, 0], 1: [4, 3, 8, 4, 1, -32, 4, 4, output_bytes],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert len(re.findall(rb'MWH_SYSCALL 0\r?\n', body)) == 11
+
+    # Follow the broker's serialized input and replies across sibling syscalls.
+    # Keep the inline result of each trigger and the absence of one on parks.
+    # Ignore scheduling traces and unrelated libc bookkeeping between them.
+    tracked = False
+    order = []
+    for line in body[syscall_start(body, 48):].splitlines():
+        if line.startswith(b'MWH_SYSCALL '):
+            tracked = line.removeprefix(b'MWH_SYSCALL ') in (b'0', b'1', b'15', b'44', b'45', b'53', b'56', b'234')
+        if line.startswith((b'MWH_SYSCALL ', b'MWH_RESULT ')):
+            if tracked:
+                order.append(line[4:])
+        elif line.startswith((b'MWH_SOCKET_PARK ', b'MWH_SOCKET_INTERRUPT ', b'MWH_SOCKET_WAKE ',
+                              b'MWH_SIGNAL_RESTART ', b'MWH_SIGNAL_DELIVER ', b'MWH_SIGNAL_RETURN ')):
+            order.append(line[4:])
+    assert order == [
+        b'SYSCALL 0', b'RESULT 4', b'SYSCALL 0', b'RESULT 0', b'SYSCALL 1', b'RESULT 1',
+        b'SYSCALL 45', b'RESULT 1', b'SYSCALL 44', b'RESULT -32', b'SYSCALL 1', b'RESULT -32',
+        b'SIGNAL_DELIVER 13', b'SYSCALL 15', b'SIGNAL_RETURN 13',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 2', b'SYSCALL 0', b'SOCKET_PARK 2',
+        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 2',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 3', b'SYSCALL 0', b'SOCKET_PARK 3',
+        b'SYSCALL 234', b'RESULT 0', b'SIGNAL_DELIVER 10', b'SOCKET_INTERRUPT 3',
+        b'SYSCALL 15', b'SIGNAL_RETURN 10',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 4', b'SYSCALL 0', b'SOCKET_PARK 4',
+        b'SYSCALL 234', b'RESULT 0', b'SIGNAL_RESTART 4', b'SIGNAL_DELIVER 10', b'SOCKET_INTERRUPT 4',
+        b'SYSCALL 15', b'SIGNAL_RETURN 10', b'SYSCALL 0', b'SOCKET_PARK 4',
+        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 4', b'SYSCALL 1', f'RESULT {output_bytes}'.encode(),
+    ], order
+    return {**frames, **observed, 'worker_tids': workers, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -547,6 +623,8 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
                   elf_sha256=sha(executable), loader_sha256=sha(loader), libc_sha256=sha(library / 'libc.so.6'))
     assert control.returncode == 0, control_output[-8000:]
     assert all(marker in control_output for marker in markers), control_output[-8000:]
+    if markers == socket_markers:
+        report['worker_tids'] = socket_workers(control_output)
     report['status'] = 'passed'
 
 
@@ -584,6 +662,7 @@ def main():
         probes['eventfd'] = (eventfd_markers, eventfd_evidence)
         probes['poll'] = (poll_markers, poll_evidence)
         probes['epoll'] = (epoll_markers, epoll_evidence)
+        probes['socket'] = (socket_markers, socket_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -624,7 +703,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll')]
+            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

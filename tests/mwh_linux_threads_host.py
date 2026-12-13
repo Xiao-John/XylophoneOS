@@ -45,6 +45,7 @@ struct native_wait { u64 tid, address; bool active; };
 static std::vector<native_wait> waits;
 static std::vector<u64> interrupted_tids;
 static std::vector<u64> completion_values;
+static u64 retired_binding;
 static std::vector<ed::wait_seed> parked_seeds;
 static std::vector<ed::update_seed> updates;
 static u32 racing_stores;
@@ -100,6 +101,7 @@ i64 invoke(const request& input, void*) {
     if (input.action == operation::context_interrupt) {
         assert(input.binding == 1 && !input.token && input.value);
         interrupted_tids.push_back(input.value);
+        if (input.binding == retired_binding) return static_cast<i64>(result::stale);
         if (input.value == stale_interrupt_tid) return static_cast<i64>(result::stale);
         if (input.value == exhausted_interrupt_tid) return static_cast<i64>(result::resources);
         return 0;
@@ -116,6 +118,7 @@ i64 invoke(const request& input, void*) {
         return 0;
     }
     if (input.action == operation::complete) {
+        if (input.flags & complete_exit) retired_binding = input.binding;
         completion_values.push_back(input.value);
         return 0;
     }
@@ -187,6 +190,7 @@ static void reset() {
     waits.clear(); wakes = 0;
     interrupted_tids.clear();
     completion_values.clear();
+    retired_binding = 0;
     parked_seeds.clear();
     delays.clear();
     expected_delay_result = 0;
@@ -871,15 +875,18 @@ static void signal_wait_shared_routing() {
     expect_reply(call(100, 128, input, 0, poll, 8), -11);
     std::puts("MWH_THREAD_HOST sigwait_shared_poll_before_late_capture PASS");
 }
-static void start_eventfd(xos::mwh::linux_descriptors& table, bool restart = true) {
+static void start_io(xos::mwh::linux_descriptors& table, bool restart) {
     using namespace xos::mwh;
     reset();
     configure_linux_signal_frames(true, true, true);
     table.init([](u32) -> i64 { return -5; });
     configure_linux_descriptors(&table);
-    assert(table.eventfd(0, 0) == 3);
     signal_action action{0x40008000, signal_restorer | (restart ? signal_restart : 0), 0x40009000, 0};
     expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&action), 0, 8), 0);
+}
+static void start_eventfd(xos::mwh::linux_descriptors& table, bool restart = true) {
+    start_io(table, restart);
+    assert(table.eventfd(0, 0) == 3);
 }
 static void park_eventfd(xos::mwh::linux_description* description, bool write, u64& word) {
     using namespace xos::mwh;
@@ -1235,6 +1242,204 @@ static void epoll_timeout_and_delivery() {
     assert(release_linux_io_waits() && table.close_all() == 0);
     std::puts("MWH_THREAD_HOST epoll_closed_queue_retired_by_running_capture PASS");
 }
+struct socket_scenario {
+    xos::mwh::linux_descriptors table{};
+    explicit socket_scenario(bool restart = true) {
+        start_io(table, restart);
+        pair(3, 4);
+    }
+    ~socket_scenario() { assert(xos::mwh::release_linux_io_waits() && !table.close_all()); }
+    void pair(u32 first, u32 second) {
+        u32 fds[2]{};
+        expect_reply(call(100, 53, 1, 1, 0, reinterpret_cast<u64>(&fds)), 0);
+        assert(fds[0] == first && fds[1] == second);
+    }
+    void park(u64 number, u64 address, u64 count, u64 flags = 0) {
+        captured.rax = number; captured.rdi = 3; captured.rsi = address;
+        captured.rdx = count; captured.r10 = flags;
+        const auto previous = delays.size();
+        assert(call(101, number, 3, address, count, flags).action == xos::mwh::thread_action::consumed);
+        assert(delays.size() == previous + 1 && delays.back() == ed::deadline_infinite && table.get(3)->pins == 1);
+    }
+};
+
+static void socket_wait_identity() {
+    using namespace xos::mwh;
+    socket_scenario s;
+    auto& t = s.table;
+    u8 byte = 0, incoming = 19;
+    const auto input = reinterpret_cast<u64>(&incoming), output = reinterpret_cast<u64>(&byte);
+    auto* original = t.get(3);
+    assert(t.dup(3) == 5);
+    expect_reply(call(101, 45, 3, output, 1, 0x40), -11);
+    assert(!original->pins && delays.empty());
+    s.park(45, output, 1, 2); // MSG_PEEK
+    assert(!t.close(3) && notify_linux_pollers(1));
+    s.pair(3, 6);
+    expect_reply(call(100, 44, 6, input, 1), 1);
+    assert(interrupted_tids.empty() && original->pins == 1);
+    incoming = 42;
+    expect_reply(call(100, 1, 4, input, 1), 1);
+    capture_poll(101);
+    assert(completion_values.size() == 1 && completion_values.back() == 1 && !original->pins && byte == 42);
+    byte = 0;
+    expect_reply(call(101, 0, 5, output, 1), 1);
+    assert(byte == 42);
+    expect_reply(call(101, 0, 3, output, 1), 1);
+    assert(byte == 19);
+    s.park(0, output, 1);
+    assert(!t.close(6) && notify_linux_pollers(1));
+    capture_poll(101);
+    assert(completion_values.size() == 2 && !completion_values.back() && byte == 19 && !t.get(3)->pins);
+    std::puts("MWH_THREAD_HOST socket_peek_pin_reused_fd_and_close_eof PASS");
+}
+
+static void socket_backpressure() {
+    using namespace xos::mwh;
+    for (const bool shutdown : {false, true}) {
+        socket_scenario s;
+        u8 bytes[2048]{}, incoming[2]{7, 8};
+        const auto buffer = reinterpret_cast<u64>(bytes), input = reinterpret_cast<u64>(incoming);
+        expect_reply(call(100, 1, 3, buffer, sizeof(bytes)), 2048);
+        expect_reply(call(101, 44, 3, input, 2, 0x40), -11);
+        s.park(44, input, 2, 0x4000); // MSG_NOSIGNAL survives the blocked send.
+        if (shutdown) expect_reply(call(100, 48, 4, 0), 0);
+        else expect_reply(call(100, 0, 4, buffer, 1), 1);
+        capture_poll(101);
+        assert(completion_values.size() == 1 && static_cast<i64>(completion_values.back()) == (shutdown ? -32 : 1));
+        assert(!s.table.get(3)->pins && !threads[1].pending_signals);
+        expect_reply(call(100, 0, 4, buffer, sizeof(bytes)), 2048);
+        assert(bytes[2047] == (shutdown ? 0 : 7));
+    }
+    std::puts("MWH_THREAD_HOST socket_blocked_writer_short_wake_and_shutdown_epipe PASS");
+}
+
+static void socket_signal_races() {
+    using namespace xos::mwh;
+    for (const bool restart : {false, true}) {
+        socket_scenario s(restart);
+        u8 byte = 0, incoming = 91;
+        const auto output = reinterpret_cast<u64>(&byte);
+        s.park(45, output, 1, 2);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        capture_poll(101);
+        assert(!s.table.get(3)->pins && !byte);
+        // A restarted recvfrom resolves the FD afresh and retains MSG_PEEK in R10.
+        assert(!s.table.close(3) && notify_linux_pollers(1));
+        s.pair(3, 5);
+        expect_reply(call(100, 1, 5, reinterpret_cast<u64>(&incoming), 1), 1);
+        return_from_io_handler();
+        if (restart) {
+            assert(restored.instruction == 0x40001000 && restored.rax == 45 && restored.r10 == 2);
+            expect_reply(call(101, restored.rax, restored.rdi, restored.rsi, restored.rdx, restored.r10), 1);
+            assert(byte == 91);
+        } else {
+            assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -4 && !byte);
+        }
+        byte = 0;
+        expect_reply(call(101, 0, 3, output, 1), 1);
+        assert(byte == 91);
+    }
+    std::puts("MWH_THREAD_HOST socket_recvfrom_eintr_restart_peek_and_reuse PASS");
+
+    socket_scenario s;
+    u8 byte = 87;
+    s.park(0, reinterpret_cast<u64>(&byte), 1);
+    expect_reply(call(100, 234, 1, 2, 10), 0);
+    expect_reply(call(100, 48, 4, 1), 0);
+    capture_poll(101);
+    return_from_io_handler();
+    assert(restored.instruction == 0x40001002 && !restored.rax && byte == 87);
+    assert(!s.table.get(3)->pins && delays.size() == 1);
+    std::puts("MWH_THREAD_HOST socket_eof_wins_coalesced_signal_without_restart PASS");
+}
+
+static void socket_sigpipe() {
+    using namespace xos::mwh;
+    for (const bool blocked : {false, true}) {
+        socket_scenario s;
+        signal_action handler{0x40008000, signal_restorer | signal_restart, 0x40009000, 0};
+        expect_reply(call(100, 13, 13, reinterpret_cast<u64>(&handler), 0, 8), 0);
+        expect_reply(call(100, 48, 4, 0), 0);
+        u64 mask = signal_bit(13), pending = 0;
+        const auto input = reinterpret_cast<u64>(&mask), output = reinterpret_cast<u64>(&pending);
+        if (blocked) expect_reply(call(101, 14, 0, input, 0, 8), 0);
+        ed::event event{};
+        event.binding = 1; event.token = 820; event.target_tid = 101;
+        auto trap = [&](u64 number, u64 fd, u64 count, u64 flags, i64 expected) {
+            ++event.token;
+            event.number = captured.rax = number;
+            event.arguments[0] = captured.rdi = fd;
+            event.arguments[1] = captured.rsi = input;
+            event.arguments[2] = captured.rdx = count;
+            event.arguments[3] = captured.r10 = flags;
+            const auto result = linux_thread_call(1, event, copy_target);
+            expect_reply(result, expected);
+            return linux_signal_on_reply(1, event, copy_target, result.value).action;
+        };
+        assert(trap(44, 3, 1, 0x4000, -32) == thread_action::unhandled);
+        assert(!threads[1].pending_signals);
+        const auto action = trap(1, 3, 1, 0, -32);
+        if (blocked) {
+            assert(action == thread_action::unhandled);
+            expect_reply(call(101, 127, output, 8), 0);
+            assert(pending == mask && !threads[0].pending_signals && !process_pending_signals);
+            assert(trap(14, 1, 0, 8, 0) == thread_action::consumed);
+        } else {
+            assert(action == thread_action::consumed);
+        }
+        assert(restored.rdi == 13 && !threads[1].pending_signals);
+        return_from_io_handler();
+        assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == (blocked ? 0 : -32));
+    }
+    std::puts("MWH_THREAD_HOST socket_sigpipe_nosignal_thread_mask_and_delivery PASS");
+}
+
+static void socket_terminated_waiter() {
+    using namespace xos::mwh;
+    socket_scenario s;
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 3);
+    u8 a = 37, b = 58;
+    auto* held = s.table.get(3);
+    auto* peer = s.table.get(4);
+    s.park(0, reinterpret_cast<u64>(&a), 1);
+    assert(call(102, 0, 4, reinterpret_cast<u64>(&b), 1).action == thread_action::consumed);
+    assert(!s.table.close(3) && notify_linux_pollers(1));
+    assert(held->references == 1 && peer->pins == 1 && interrupted_tids.empty());
+    expect_reply(call(100, 234, 1, 2, 15), 0); // Default SIGTERM disposition.
+    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
+    interrupted_tids.clear();
+    ed::event event{};
+    event.binding = 1; event.token = 865; event.target_tid = 101;
+    const auto result = linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target);
+    // Dropping the final reference makes B readable, but complete_exit has
+    // already retired the binding. Even a failed op25 would be a stale request.
+    assert(retired_binding == 1 && completion_values.size() == 1 && completion_values.back() == 143);
+    assert(interrupted_tids.empty() && result.action == thread_action::consumed);
+    assert(!held->references && (peer->socket_ready() & 1));
+    assert(release_linux_io_waits() && !peer->pins && interrupted_tids.empty() && a == 37 && b == 58);
+    std::puts("MWH_THREAD_HOST socket_termination_last_pin_skips_retired_binding PASS");
+}
+static void socket_rearm_and_exit() {
+    using namespace xos::mwh;
+    socket_scenario s;
+    auto& t = s.table;
+    u8 byte = 31, other = 17;
+    const auto output = reinterpret_cast<u64>(&byte), input = reinterpret_cast<u64>(&other);
+    reject_delay = true;
+    expect_reply(call(101, 0, 3, output, 1), -11);
+    assert(!t.get(3)->pins && delays.empty());
+    reject_delay = false;
+    s.park(0, output, 1);
+    expect_reply(call(100, 1, 4, input, 1), 1);
+    expect_reply(call(100, 0, 3, input, 1), 1); // Another reader wins the byte.
+    capture_poll(101);
+    assert(delays.size() == 2 && delays.back() == ed::deadline_infinite && completion_values.empty());
+    auto* held = t.get(3);
+    assert(held->pins == 1 && !t.close_all() && held->references == 1);
+    assert(release_linux_io_waits() && !held->references && byte == 31 && completion_values.empty());
+    std::puts("MWH_THREAD_HOST socket_failed_park_rearm_and_exit_releases_pin PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -1258,6 +1463,12 @@ int main() {
     poll_timeout_and_reuse();
     epoll_wait_lifetime();
     epoll_timeout_and_delivery();
+    socket_wait_identity();
+    socket_backpressure();
+    socket_signal_races();
+    socket_sigpipe();
+    socket_rearm_and_exit();
+    socket_terminated_waiter();
 }
 '''
 

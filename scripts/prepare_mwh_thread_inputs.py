@@ -92,7 +92,7 @@ def prepare(output):
 def build_probe(inputs, runtime, output, fixture='pthread_probe'):
     if fixture not in ('pthread_probe', 'signal_probe', 'restart_probe', 'altstack_probe',
                        'sleep_probe', 'suspend_probe', 'wake_op_probe', 'capacity_probe', 'sigwait_probe',
-                       'fd_probe', 'eventfd_probe', 'poll_probe', 'epoll_probe'):
+                       'fd_probe', 'eventfd_probe', 'poll_probe', 'epoll_probe', 'socket_probe'):
         raise ValueError('unknown MWH glibc fixture: ' + fixture)
     receipt = verify(inputs)
     runtime_lock = json.loads((root / 'tests/fixtures/mwh/dynamic_inputs.json').read_text())

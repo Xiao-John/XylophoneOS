@@ -64,7 +64,7 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 
 epoll_create、epoll_create1、epoll_ctl、epoll_wait 和空信号掩码的
 epoll_pwait 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
-耗尽返回 ENOSPC。此阶段监听 eventfd，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+耗尽返回 ENOSPC。可监听 eventfd 和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
 普通文件拒绝登记，嵌套 epoll 及非空临时掩码返回 EOPNOTSUPP。
 poll 也可等待已有就绪项的队列。
 
@@ -83,3 +83,27 @@ poll 也可等待已有就绪项的队列。
 接口参考 [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html)、
 [epoll_ctl(2)](https://man7.org/linux/man-pages/man2/epoll_ctl.2.html)
 和 [epoll_wait(2)](https://man7.org/linux/man-pages/man2/epoll_wait.2.html)。
+
+## 本地流与半关闭
+
+每实例最多 64 对 AF_UNIX、SOCK_STREAM、protocol 0 的已连接端点。创建可附
+SOCK_NONBLOCK 和 SOCK_CLOEXEC。先预留两个描述和 FD，成功写回两项后一起发布。
+每向独立 2048 字节队列，按实际容量短读写。支持 read、write、地址参数为空的
+sendto、recvfrom，调用级 DONTWAIT、发送 NOSIGNAL 及接收 PEEK。跨环边界的
+两段都复制成功才推进队列。若第二段复制失败，先前写到用户缓冲的字节仍可能可见。
+
+shutdown 可关闭任一方向。已入队数据可读完，之后读返回零。对端不再接收时，
+非空写返回 EPIPE，并按线程掩码、处置与 MSG_NOSIGNAL 决定 SIGPIPE。
+最后一个别名和阻塞引用都释放时才关闭该端点。同一描述的在途读写持有独立引用。
+实际进展和 EOF 均可完成被捕获的调用。无进展且处理函数允许重启时，沿用
+eventfd 的信号帧规则。阻塞期间保留用户地址，发生传输时才复制负载。
+
+poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或已关闭时报 IN，
+读方向关闭时报 RDHUP，双向关闭时报 HUP。写可立即完成或返回 EPIPE 时报 OUT。
+还提供 RDNORM、WRNORM 和 WRBAND。通知后重查每个等待者自己的条件。
+
+接口参照 [socketpair(2)](https://man7.org/linux/man-pages/man2/socketpair.2.html)、
+[shutdown(2)](https://man7.org/linux/man-pages/man2/shutdown.2.html)、
+[send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
+[Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
+本阶段只覆盖同一实例内的已连接端点。

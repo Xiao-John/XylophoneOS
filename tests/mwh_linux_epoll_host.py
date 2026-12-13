@@ -15,6 +15,7 @@ fixture = r'''
 #include <cstdio>
 #include <cstring>
 #include "linux_epoll.hpp"
+#include "linux_poll.hpp"
 using namespace xos;
 using mwh::linux_description;
 
@@ -169,12 +170,131 @@ static void capacity() {
     std::puts("MWH_EPOLL_HOST global_watch_limit_and_recovery PASS");
 }
 
+static i64 copy_bytes(u64 address, void* buffer, u64 length, bool write) {
+    auto* user = reinterpret_cast<void*>(address);
+    if (write) std::memcpy(user, buffer, length);
+    else std::memcpy(buffer, user, length);
+    return length;
+}
+
+struct socket_scenario : scenario {
+    socket_scenario() {
+        u32 fds[2]{};
+        assert(!table.socketpair(1, 1, 0, reinterpret_cast<u64>(fds), copy_bytes));
+        assert(fds[0] == 5 && fds[1] == 6);
+    }
+    void transfer(u32 fd, bool write, u32 length = 1, bool peek = false) {
+        u8 bytes[2048]{};
+        auto& endpoint = *table.get(fd);
+        const auto address = reinterpret_cast<u64>(bytes);
+        const auto result = write ? endpoint.socket_write(address, length, 0, copy_bytes)
+                                  : endpoint.socket_read(address, length, peek ? 2 : 0, copy_bytes);
+        assert(result == length && result > 0);
+        if (!peek) ep.socket_changed(endpoint, write);
+        ep.prune();
+    }
+};
+
+constexpr u32 read_bits = 0x041, write_bits = 0x304, read_hangup = 0x2000, hangup = 0x10;
+static void mixed_poll_and_rotation() {
+    socket_scenario s;
+    assert(s.ctl(add, 4, read_hangup) == -22 && s.ctl(add, 5, 2) == -22);
+    assert(!s.ctl(add, 4, input) && !s.ctl(add, 5, input, second));
+    struct row { i32 fd; u16 events, revents; };
+    static_assert(sizeof(row) == 8);
+    row fds[] = {{5, read_bits | write_bits, 0}, {5, read_hangup, 0}, {5, 0, 0}, {4, input, 0}, {3, read_bits, 0}};
+    mwh::linux_poll_wait poll{};
+    assert(!poll.load(s.table, reinterpret_cast<u64>(fds), 5, copy_bytes));
+    auto publish = [&] { return poll.publish(s.table, s.ep, copy_bytes); };
+    assert(poll.ready(s.table, s.ep) && publish() == 1 && fds[0].revents == write_bits);
+    s.transfer(6, true);
+    s.write_counter(4, 1);
+    assert(publish() == 3 && fds[0].revents == (read_bits | write_bits));
+    assert(fds[3].revents == input && fds[4].revents == read_bits);
+    u64 previous = 0;
+    for (u32 i = 0; i < 4; ++i) {
+        assert(s.take() == 1 && records[0].mask == input && records[0].data() != previous);
+        previous = records[0].data();
+        assert(previous == first || previous == second);
+    }
+    assert(!s.table.get(6)->shutdown(1));
+    s.ep.prune();
+    assert(publish() == 4 && fds[0].revents == (read_bits | write_bits));
+    assert(fds[1].revents == read_hangup && !fds[2].revents);
+    assert(!s.table.close(6));
+    s.ep.prune();
+    assert(publish() == 5 && fds[0].revents == (read_bits | write_bits | hangup));
+    assert(fds[1].revents == (read_hangup | hangup) && fds[2].revents == hangup);
+    assert(!s.table.close(5) && s.table.eventfd(0, 0) == 5);
+    s.ep.prune();
+    assert(publish() == 5 && fds[0].revents == 0x20 && fds[1].revents == 0x20 && fds[2].revents == 0x20);
+    std::puts("MWH_EPOLL_HOST mixed_socket_eventfd_poll_and_level_rotation PASS");
+}
+
+static void stream_edges_and_rearm() {
+    socket_scenario s;
+    assert(!s.ctl(add, 5, edge | read_bits) && !s.ctl(add, 6, edge | write_bits, second));
+    auto take_one = [&](u64 tag, u32 mask) {
+        assert(s.take(2) == 1 && records[0].mask == mask && records[0].data() == tag);
+        s.ep.prune();
+        assert(!s.ep.ready(*s.table.get(3)) && !s.take());
+    };
+    take_one(second, write_bits);
+    s.transfer(6, true);
+    take_one(first, read_bits);
+    s.transfer(6, true); // A second arrival while unread is another notification.
+    take_one(first, read_bits);
+    s.transfer(5, false, 1, true);
+    assert(!s.take());
+    s.transfer(5, false); // Reading one byte notifies the writer alone.
+    take_one(second, write_bits);
+    s.transfer(6, true, 2047);
+    take_one(first, read_bits);
+    s.transfer(5, false, 2048);
+    take_one(second, write_bits);
+
+    assert(!s.ctl(modify, 5, edge | once | input));
+    s.transfer(6, true);
+    assert(s.take(1, 0) == -14);
+    s.ep.prune();
+    take_one(first, input);
+    s.transfer(6, true);
+    assert(!s.take() && !s.ctl(modify, 5, edge | once | input, second));
+    take_one(second, input);
+    std::puts("MWH_EPOLL_HOST socket_peer_edges_peek_backpressure_and_rearm PASS");
+}
+
+static void socket_shutdown_aliases() {
+    socket_scenario s;
+    auto* peer = s.table.pin(6);
+    assert(peer && s.table.dup(5) == 7 && s.table.dup(6) == 8);
+    assert(!s.ctl(add, 5, edge | read_hangup) && !s.ctl(add, 7, edge, second) && !s.take());
+    assert(!peer->shutdown(1));
+    s.ep.prune();
+    assert(s.take(2) == 1 && records[0].data() == first && records[0].mask == read_hangup);
+    assert(!s.table.close(6) && s.table.eventfd(0, 0) == 6);
+    s.ep.prune();
+    assert(!s.take() && !s.table.close(8));
+    s.ep.prune();
+    assert(!s.take() && !s.table.unpin(*peer));
+    s.ep.prune();
+    assert(s.take(2) == 2 && records[0].data() != records[1].data());
+    for (const auto& event : records)
+        assert(event.mask == (event.data() == first ? read_hangup | hangup : hangup));
+    s.ep.prune();
+    assert(!s.take());
+    std::puts("MWH_EPOLL_HOST socket_half_close_last_alias_pin_and_unconditional_hup PASS");
+}
+
 int main() {
     control_and_rotation();
     edge_and_rearm();
     copy_failures();
     identity_and_pins();
     capacity();
+    mixed_poll_and_rotation();
+    stream_edges_and_rearm();
+    socket_shutdown_aliases();
 }
 '''
 

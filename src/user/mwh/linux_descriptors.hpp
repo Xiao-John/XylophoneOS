@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
+#include "linux_socket.hpp"
 #include <xos/abi_types.hpp>
 
 namespace xos::mwh {
@@ -15,8 +16,22 @@ struct linux_description {
     u32 pins = 0;
     u64 counter = 0;
     u32 epoll_cursor = 0;
+    u32 socket_side = 0;
+    linux_socket_pair* socket = nullptr;
 
     bool is_epoll() const { return event_queue; }
+    bool is_socket() const { return socket != nullptr; }
+    bool socket_peer(const linux_description& other) const {
+        return socket && socket == other.socket && socket_side != other.socket_side;
+    }
+    u32 socket_ready() const { return socket ? socket->ready(socket_side) : 0; }
+    i64 socket_read(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        return socket ? socket->incoming_[socket_side].transfer(address, count, flags_in, copy, true) : -88;
+    }
+    i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        return socket ? socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false) : -88;
+    }
+    i64 shutdown(u32 how) { return socket ? socket->shutdown(socket_side, how) : -88; }
 
     // The single broker serializes each check and update. UINT64_MAX is
     // reserved. A zero increment is valid even at the maximum user count.
@@ -46,6 +61,7 @@ struct linux_description {
 class linux_descriptors {
 public:
     static constexpr u32 limit = 256;
+    static constexpr u32 socket_limit = 64;
     using close_function = i64 (*)(u32);
 
     linux_descriptors() = default;
@@ -120,6 +136,59 @@ public:
         description.references = 1;
         description.event_queue = true;
         return install(description, flags);
+    }
+    i64 socketpair(u32 family, u32 type, u32 protocol, u64 address, socket_copy copy) {
+        if (type & ~(0xfu | nonblock | open_cloexec))
+            return -22;
+        if (family != 1)
+            return -97;
+        if ((type & 0xfu) != 1)
+            return -94;
+        if (protocol)
+            return -93;
+        if (!close_file_)
+            return -5;
+        if (!next_identity_ || next_identity_ == ~u32{0})
+            return -75;
+
+        // Reserve both destinations under the single broker. No externally
+        // visible table mutation occurs until the complete vector copies out.
+        i32 fds[2]{};
+        u32 indices[2]{};
+        u32 first_fd = 0;
+        for (u32 side = 0; side < 2; ++side) {
+            const auto fd = vacant(first_fd);
+            if (fd < 0)
+                return fd;
+            fds[side] = static_cast<i32>(fd);
+            first_fd = static_cast<u32>(fd) + 1;
+        }
+        u32 index = 0;
+        for (u32 side = 0; side < 2; ++side) {
+            while (index < limit && descriptions_[index].references)
+                ++index;
+            if (index == limit)
+                return -23;
+            indices[side] = index++;
+        }
+        for (auto& pair : sockets_) {
+            if (pair.endpoints_)
+                continue;
+            if (!copy || !address || address > ~u64{0} - sizeof(fds) ||
+                copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
+                return -14;
+            pair.open();
+            for (u32 side = 0; side < 2; ++side) {
+                linux_description description{};
+                description.flags = 2u | (type & nonblock);
+                description.references = 1;
+                description.socket = &pair;
+                description.socket_side = side;
+                commit(static_cast<u32>(fds[side]), indices[side], description, type);
+            }
+            return 0;
+        }
+        return -23;
     }
 
     i64 close(u32 fd) {
@@ -203,7 +272,7 @@ public:
         auto* description = get(fd);
         if (!description)
             return -9;
-        if (description->console || description->is_epoll())
+        if (description->console || description->is_epoll() || description->is_socket())
             return -29;
         if (description->is_eventfd())
             return 0;
@@ -226,6 +295,7 @@ private:
     };
     slot slots_[limit]{};
     linux_description descriptions_[limit]{};
+    linux_socket_pair sockets_[socket_limit]{};
     close_function close_file_ = nullptr;
     u32 next_identity_ = 0;
     u32 pin_count_ = 0;
@@ -258,17 +328,23 @@ private:
         const i64 fd = destination(flags, description.is_eventfd(), index);
         if (fd < 0)
             return fd;
+        commit(static_cast<u32>(fd), index, description, flags);
+        return fd;
+    }
+    void commit(u32 fd, u32 index, linux_description description, u32 flags) {
         description.identity = next_identity_++;
         descriptions_[index] = description;
-        auto& entry = slots_[static_cast<u32>(fd)];
+        auto& entry = slots_[fd];
         entry = {&descriptions_[index], entry.generation + 1, (flags & open_cloexec) != 0};
-        return fd;
     }
     i64 release(linux_description& description) {
         if (--description.references)
             return 0;
         const auto handle = description.handle;
-        const bool file = !description.console && !description.is_eventfd() && !description.is_epoll();
+        const bool file = !description.console && !description.is_eventfd() && !description.is_epoll() &&
+                          !description.is_socket();
+        if (description.socket)
+            description.socket->release();
         description = {};
         return file ? close_file_(handle) : 0;
     }

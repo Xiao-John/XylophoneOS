@@ -13,6 +13,8 @@ class linux_epoll {
     };
     static_assert(sizeof(wire_event) == 12 && __builtin_offsetof(wire_event, data_low) == 4);
     static constexpr u32 input = 0x001, output = 0x004, error = 0x008, hangup = 0x010;
+    static constexpr u32 read_normal = 0x040, write_normal = 0x100, write_band = 0x200, read_hangup = 0x2000;
+    static constexpr u32 socket_events = read_normal | write_normal | write_band | read_hangup;
     static constexpr u32 oneshot = 1u << 30, edge = 1u << 31;
     static constexpr u32 add = 1, remove = 2, modify = 3;
 
@@ -20,17 +22,20 @@ class linux_epoll {
     // reference. A last close can recycle either cell, but never its identity.
     struct watch {
         const linux_description* queue;
-        const linux_description* counter;
-        u32 queue_identity, counter_identity, fd;
+        const linux_description* target;
+        u32 queue_identity, target_identity, fd;
         wire_event event;
         bool disabled, pending;
+        u32 observed;
 
         bool live() const {
             return queue && queue->identity == queue_identity && queue->is_epoll() &&
-                   counter->identity == counter_identity && counter->is_eventfd();
+                   target->identity == target_identity && (target->is_eventfd() || target->is_socket());
         }
         u32 levels() const {
-            return event.events & ((counter->readable() ? input : 0) | (counter->writable() ? output : 0));
+            if (target->is_socket())
+                return (event.events | error | hangup) & target->socket_ready();
+            return event.events & ((target->readable() ? input : 0) | (target->writable() ? output : 0));
         }
         u32 available(const linux_description& owner) const {
             if (queue != &owner || disabled || ((event.events & edge) && !pending) || !live())
@@ -40,7 +45,18 @@ class linux_epoll {
         void arm(wire_event request) {
             event = request;
             disabled = false;
-            pending = levels() != 0;
+            observed = levels();
+            pending = observed != 0;
+        }
+        // A scan discovers only newly ready bits. Actual peer I/O can also
+        // notify an already ready stream, even if a prior edge was consumed.
+        void refresh_socket(u32 notified = 0) {
+            const u32 current = levels();
+            if (!current)
+                pending = false;
+            else if (current & (~observed | notified))
+                pending = true;
+            observed = current;
         }
     };
 
@@ -54,9 +70,14 @@ public:
     }
 
     void prune() {
-        for (auto& item : watches_)
-            if (item.queue && !item.live())
+        for (auto& item : watches_) {
+            if (!item.queue)
+                continue;
+            if (!item.live())
                 item = {};
+            else if (item.target->is_socket() && !item.disabled && (item.event.events & edge))
+                item.refresh_socket();
+        }
     }
 
     i64 control(linux_descriptors& table, u32 epfd, u32 op, u32 fd, u64 event_address, target_copy copy) {
@@ -67,26 +88,28 @@ public:
             if (!copy || !event_address || event_address > ~u64{0} - sizeof(request) ||
                 copy(event_address, &request, sizeof(request), false) != static_cast<i64>(sizeof(request)))
                 return -14;
-            if (request.events & ~(input | output | error | hangup | edge | oneshot))
+            if (request.events & ~(input | output | error | hangup | edge | oneshot | socket_events))
                 return -22;
         }
         const auto* queue = table.get(epfd);
-        const auto* counter = table.get(fd);
-        if (!queue || !counter)
+        const auto* target = table.get(fd);
+        if (!queue || !target)
             return -9;
-        if (!queue->is_epoll() || counter == queue)
+        if (!queue->is_epoll() || target == queue)
             return -22;
-        if (counter->is_epoll())
+        if (target->is_epoll())
             return -95;
-        if (!counter->is_eventfd())
+        if (!target->is_eventfd() && !target->is_socket())
             return -1;
+        if (!target->is_socket() && (request.events & socket_events))
+            return -22;
 
         prune();
         watch* vacant = nullptr;
         for (auto& item : watches_) {
             if (!item.queue && !vacant)
                 vacant = &item;
-            if (item.queue != queue || item.counter != counter || item.fd != fd)
+            if (item.queue != queue || item.target != target || item.fd != fd)
                 continue;
             if (op == add)
                 return -17;
@@ -100,7 +123,7 @@ public:
             return -2;
         if (!vacant)
             return -28;
-        *vacant = {queue, counter, queue->identity, counter->identity, fd, {}, false, false};
+        *vacant = {queue, target, queue->identity, target->identity, fd, {}, false, false, 0};
         vacant->arm(request);
         return 0;
     }
@@ -110,13 +133,25 @@ public:
     void changed(linux_description& counter, bool write) {
         const u32 notified = write ? input : output;
         for (auto& item : watches_) {
-            if (item.counter != &counter || item.disabled || !(item.event.events & edge) || !item.live())
+            if (item.target != &counter || item.disabled || !(item.event.events & edge) || !item.live())
                 continue;
             const u32 current = item.levels();
             if (!current)
                 item.pending = false;
             else if (current & notified)
                 item.pending = true;
+        }
+    }
+
+    void socket_changed(const linux_description& endpoint, bool write) {
+        const u32 notified = write ? (input | read_normal) : (output | write_normal | write_band);
+        for (auto& item : watches_) {
+            if (!item.queue || item.disabled || !(item.event.events & edge) || !item.live())
+                continue;
+            if (endpoint.socket_peer(*item.target))
+                item.refresh_socket(notified);
+            else if (item.target == &endpoint)
+                item.refresh_socket();
         }
     }
 

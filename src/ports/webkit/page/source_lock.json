@@ -80,6 +80,10 @@
     {
       "path": "page/upstream_pal_services.patch",
       "sha256": "bcf8373a813d9201b92ac1ae65a03aa6f13c72f800a5ddb551e6278528cffd74"
+    },
+    {
+      "path": "page/keyboard_events.patch",
+      "sha256": "5eb1eff9672a37e65663b9ccfd6176a76f27e09ef24772af92516792d6e380a8"
     }
   ]
 }

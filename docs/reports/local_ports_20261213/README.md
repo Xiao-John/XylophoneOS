@@ -64,5 +64,6 @@ ARCHIVES 为全部锁定源码所在的目录，NEW_PACKAGES 为新的输出根�
 | 包与记录 | xsh | dash | 安装文件 | 日志 |
 | --- | ---: | ---: | ---: | --- |
 | [kudoku · befunge](pair_games.json) | 6 | 6 | 22 | [原始串口](pair_games_serial.json.gz) |
+| [sbase_text · sbase_check](pair_lines.json) | 29 | 29 | 45 | [原始串口](pair_lines_serial.json.gz) |
 | [jpeg · jp2a](pair_pictures.json) | 11 | 11 | 27 | [原始串口](pair_pictures_serial.json.gz) |
 | [sqlite · tinyxxd](pair_records.json) | 8 | 9 | 23 | [原始串口](pair_records_serial.json.gz) |

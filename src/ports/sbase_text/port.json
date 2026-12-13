@@ -34,6 +34,9 @@
     "docs/reports/local_ports_20261212/README.md",
     "docs/reports/local_ports_20261212/build_receipts.json",
     "docs/reports/local_ports_20261212/workshop.json",
-    "docs/reports/local_ports_20261212/workshop_serial.json"
+    "docs/reports/local_ports_20261212/workshop_serial.json",
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/pair_lines.json",
+    "docs/reports/local_ports_20261213/pair_lines_serial.json.gz"
   ]
 }

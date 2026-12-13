@@ -1,0 +1,525 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 4280320,
+        "id": "thirdparty.sbase-text",
+        "sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f"
+      },
+      {
+        "bytes": 2723840,
+        "id": "thirdparty.sbase-check",
+        "sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c"
+      }
+    ],
+    "ports": [
+      "sbase_text",
+      "sbase_check"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 2,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 45
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2:apple,4\n3:apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep lime /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4\nlime,8\npear,2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "disorder",
+            "apple,4"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sort /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear\napple\napple\nlime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "bad list value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nplum,4\nplum,4\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2,raep\n4,elppa\n4,elppa\n8,emil"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/rev /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "differ: byte 7, line 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "alpha\ngamma\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "delta\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /user.txt",
+          "markers": [
+            "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /user.txt",
+          "markers": [
+            "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 45
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2:apple,4\n3:apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep lime /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4\nlime,8\npear,2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "disorder",
+            "apple,4"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sort /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear\napple\napple\nlime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "bad list value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nplum,4\nplum,4\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2,raep\n4,elppa\n4,elppa\n8,emil"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/rev /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "differ: byte 7, line 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "alpha\ngamma\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "delta\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /user.txt",
+          "markers": [
+            "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /user.txt",
+          "markers": [
+            "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 45
+    },
+    "remove": {
+      "checks": 2,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 2,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "test_sources": {
+    "src/ports/_local/cases.py": "1594c4061f742382ce8157c94ac0ff1bca7aed6c24468a919fc70f685ff96d0b"
+  }
+}

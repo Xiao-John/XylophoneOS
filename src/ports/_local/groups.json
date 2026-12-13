@@ -9,7 +9,13 @@
     "one_true_awk",
     "duktape"
   ],
-  "workshop": [
+  "paired": [
+    "sqlite",
+    "jpeg",
+    "jp2a",
+    "tinyxxd",
+    "kudoku",
+    "befunge",
     "sbase_text",
     "sbase_check"
   ],
@@ -34,13 +40,5 @@
     "mujs",
     "pngcheck",
     "yajl"
-  ],
-  "paired": [
-    "sqlite",
-    "jpeg",
-    "jp2a",
-    "tinyxxd",
-    "kudoku",
-    "befunge"
   ]
 }

@@ -88,6 +88,10 @@
     {
       "path": "page/mime_registry.patch",
       "sha256": "cef8a8b40b9f7385c7aa9d4600d3fa09596ee1f25948cb8bc05cc35076839337"
+    },
+    {
+      "path": "page/screen_properties.patch",
+      "sha256": "3ee9467c249098ab73445d605c314afbbbc7b7bd03cc185bf270773628b2c15a"
     }
   ]
 }

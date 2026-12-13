@@ -1,8 +1,10 @@
 {
   "version": 1,
   "files": {
-    "README.md": "ea6abfda40905ececd696af04f847f5038febe1c9883f6189e46ab781bfd3a28",
+    "README.md": "faf18a936bf57c30c692eb03fc5beea1bdfab55f0f38724187a5cda160ccd4f3",
     "bsd_banner.json": "57d204a4b382c0ae78e2936e39b1886c2f5ca2c5ea3ee0413b410a1bedfd5f05",
-    "bsd_banner_serial.json.gz": "a84f97d68da95ad8cd22d86fd46acb9048a88632c91a4c40f614b1e8132330f5"
+    "bsd_banner_serial.json.gz": "a84f97d68da95ad8cd22d86fd46acb9048a88632c91a4c40f614b1e8132330f5",
+    "unifdef.json": "318cadf5caa9fc41043147c9383eec9bda000b17e7d55a6b8998c139ad03ad66",
+    "unifdef_serial.json.gz": "74d4fd1515158508dbee8dfc1b4166e15b58564d86bc47158fda96c82171c1fa"
   }
 }

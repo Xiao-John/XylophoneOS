@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "2.12",
+  "archive": "unifdef-2.12.tar.gz",
+  "url": "https://dotat.at/prog/unifdef/unifdef-2.12.tar.gz",
+  "sha256": "fba564a24db7b97ebe9329713ac970627b902e5e9e8b14e19e024eb6e278d10b",
+  "sha256_scope": "upstream_release",
+  "checksums": "https://deb.debian.org/debian/pool/main/u/unifdef/unifdef_2.12-1.1.dsc",
+  "license": "COPYING"
+}

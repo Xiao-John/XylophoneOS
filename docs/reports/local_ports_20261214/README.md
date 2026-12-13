@@ -7,6 +7,7 @@
 | 端口与记录 | 命令 | xsh 用例 | dash 用例 | 安装文件 | 日志 |
 | --- | --- | ---: | ---: | ---: | --- |
 | [bsd_banner](bsd_banner.json) | `banner` | 5 | 5 | 12 | [原始串口](bsd_banner_serial.json.gz) |
+| [unifdef](unifdef.json) | `unifdef` | 7 | 7 | 12 | [原始串口](unifdef_serial.json.gz) |
 
 记录含系统与工具摘要、两次构建的对照值、命令、退出码、输出标记和文件核验结果。构建回执中的状态为打包时点，客体结果见 phases。
 日志为 gzip 压缩的 JSON，键为启动阶段，值保留完整串口文本和原始换行。启动演示进程的故障早于应用测试。

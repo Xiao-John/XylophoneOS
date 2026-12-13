@@ -42,6 +42,7 @@
     "pngcheck"
   ],
   "round_three": [
-    "bsd_banner"
+    "bsd_banner",
+    "unifdef"
   ]
 }

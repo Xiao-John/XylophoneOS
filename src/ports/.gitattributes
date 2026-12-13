@@ -19,3 +19,4 @@ brainfuck/patches/0001_portable_io.patch -text whitespace=-blank-at-eol,cr-at-eo
 mujs/patches/0001_exit_status.patch whitespace=-blank-at-eol,-space-before-tab
 yajl/patches/0001_file_input.patch whitespace=-blank-at-eol
 bsd_banner/patches/0001_banner_limits.patch whitespace=-space-before-tab,-blank-at-eol
+unifdef/patches/0001_new_files_only.patch whitespace=-space-before-tab

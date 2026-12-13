@@ -27,6 +27,7 @@
   ],
   "added": [
     "qoi",
-    "sbase_layout"
+    "sbase_layout",
+    "sbase_math"
   ]
 }

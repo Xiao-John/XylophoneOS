@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "463b68db8ca820c7ced59bc27a072d5ecce0f9c238bddf7eadd3da087190977f",
+    "README.md": "e782ee5978210f95d52c3a105782e6203e9d5ac63082f42ffbb5c58e327a4f18",
     "minimp3.json": "7689348a82c214ae2149585632befd8469fbbd1069c2894a058ac76f42ad10f5",
     "minimp3_serial.json.gz": "29ecb9893e5373b77fdfd4fc7bc8d600e2a3c4599ced846a2698e969e9ef6781",
     "minizip.json": "9dc795528c91d94e4da04be263e92354e293184d4d17feb23b336b4d81315c4a",
@@ -12,6 +12,8 @@
     "qoi_serial.json.gz": "3a9e24497335493bf246cedf9f1ab4e34b06d0a292538bbec91aeafbd14fc3ab",
     "sbase_layout.json": "055a89ec052fd2ba06d2fbfb6123eff1ec07582db4e2fd87e892ed06278bc248",
     "sbase_layout_serial.json.gz": "78d657c9b6047b1cb442b57bfa051865e2e0071a931d9c1ef29d706a932638c4",
+    "sbase_math.json": "07fc9292224259dd140c4f4addab3fd63e13b2145a8e2b89bb79264036380d57",
+    "sbase_math_serial.json.gz": "e63c493618284d4ea0fd22bb86ab180eea4041fcca79fd1b2582e6e7ea21e3be",
     "tinyscheme.json": "2ee361a8a853cd9afa83af2c0d115cd2ad3f749f2f3862e543a55d3afee55239",
     "tinyscheme_serial.json.gz": "34e4534124faff8a5ced953d1a6ce47d30fb3cbcba279320915860b8eb5882b7"
   }

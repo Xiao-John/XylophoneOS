@@ -12,6 +12,7 @@
 | [minizip](minizip.json) | 补验 | `minizip`、`miniunz` | 6 | 6 | 15 | [原始串口](minizip_serial.json.gz) |
 | [qoi](qoi.json) | 新增 | `qoiconv` | 6 | 6 | 12 | [原始串口](qoi_serial.json.gz) |
 | [sbase_layout](sbase_layout.json) | 新增 | `fold`、`expand`、`unexpand`、`nl` | 9 | 9 | 21 | [原始串口](sbase_layout_serial.json.gz) |
+| [sbase_math](sbase_math.json) | 新增 | `cal`、`expr`、`seq` | 12 | 12 | 16 | [原始串口](sbase_math_serial.json.gz) |
 
 每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
 每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。

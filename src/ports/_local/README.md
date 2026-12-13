@@ -1,6 +1,6 @@
 # 本地用户态移植包
 
-共 22 个 XPK，提供 36 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
+共 23 个 XPK，提供 39 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
 [首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留对应的构建和客体结果。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
@@ -28,6 +28,7 @@
 | [minizip](../minizip/README.md) | 1.3.2 | `minizip`、`miniunz` | 客体安装与卸载、双 Shell |
 | [qoi](../qoi/README.md) | 20260927 | `qoiconv` | 客体安装与卸载、双 Shell |
 | [sbase_layout](../sbase_layout/README.md) | 0.1 | `fold`、`expand`、`unexpand`、`nl` | 客体安装与卸载、双 Shell |
+| [sbase_math](../sbase_math/README.md) | 0.1 | `cal`、`expr`、`seq` | 客体安装与卸载、双 Shell |
 
 ## 使用
 

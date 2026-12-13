@@ -108,7 +108,8 @@ def build(args):
     notice = source / lock['license_member']
     if digest(notice) != lock['license_sha256']:
         raise ValueError('Fontconfig notice differs from the upstream source lock')
-    build_host = subprocess.check_output([source / 'config.guess'], env=env, text=True).strip()
+    # The release script names /usr/bin/sh, which macOS does not provide.
+    build_host = subprocess.check_output(['sh', source / 'config.guess'], env=env, text=True).strip()
     run('configure', [source / 'configure', '--build=' + build_host, '--host=x86_64-elf',
                       '--prefix=/usr', '--sysconfdir=/etc', '--localstatedir=/var',
                       '--disable-shared', '--enable-static',

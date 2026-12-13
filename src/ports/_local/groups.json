@@ -30,6 +30,7 @@
     "sbase_layout",
     "sbase_math",
     "bsd_numbers",
-    "sbase_tables"
+    "sbase_tables",
+    "sbase_bytes"
   ]
 }

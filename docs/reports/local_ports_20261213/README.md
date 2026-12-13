@@ -15,6 +15,7 @@
 | [sbase_math](sbase_math.json) | 新增 | `cal`、`expr`、`seq` | 12 | 12 | 16 | [原始串口](sbase_math_serial.json.gz) |
 | [bsd_numbers](bsd_numbers.json) | 新增 | `factor`、`primes`、`number` | 6 | 6 | 16 | [原始串口](bsd_numbers_serial.json.gz) |
 | [sbase_tables](sbase_tables.json) | 新增 | `paste`、`join`、`tsort` | 9 | 9 | 20 | [原始串口](sbase_tables_serial.json.gz) |
+| [sbase_bytes](sbase_bytes.json) | 新增 | `od`、`strings`、`cksum`、`split` | 11 | 11 | 19 | [原始串口](sbase_bytes_serial.json.gz) |
 
 每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
 每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。

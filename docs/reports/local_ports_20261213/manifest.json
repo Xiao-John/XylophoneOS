@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "d097a2e523490c03ee667fa29a735e3f7f8c3562e4adb1afc86cba4a0ee77085",
+    "README.md": "07041c52357832efde61ebe10003aced6cd75c84d4cef0aa59345cbdaf38e322",
     "bsd_numbers.json": "897a0adf2158fdea94276bb597c7620b4717954acccb4b0eb5647b2f11a82b21",
     "bsd_numbers_serial.json.gz": "f223514f96e0169729498816b6cc54e8db3b371708975367ad811a4bf2934824",
     "minimp3.json": "7689348a82c214ae2149585632befd8469fbbd1069c2894a058ac76f42ad10f5",
@@ -12,6 +12,8 @@
     "pikchr_serial.json.gz": "9b1483d193d9e34c910e45a39b94cb4c9ea0e3b9b0ca0ced92fb7f0f916e26c6",
     "qoi.json": "e7f2689fa4880d56ab3761b70db27e8f8cf675bda8caec2f667604a6e99efffb",
     "qoi_serial.json.gz": "3a9e24497335493bf246cedf9f1ab4e34b06d0a292538bbec91aeafbd14fc3ab",
+    "sbase_bytes.json": "ff83229006ad8d8db8c2ca74af8ded5e5a3a8440c444f9c2ca5826fc4b908d08",
+    "sbase_bytes_serial.json.gz": "748566e9a9d5a80d698cad5c225eaee923139b97b741e97cf1bbbbe7e2bac3e6",
     "sbase_layout.json": "055a89ec052fd2ba06d2fbfb6123eff1ec07582db4e2fd87e892ed06278bc248",
     "sbase_layout_serial.json.gz": "78d657c9b6047b1cb442b57bfa051865e2e0071a931d9c1ef29d706a932638c4",
     "sbase_math.json": "07fc9292224259dd140c4f4addab3fd63e13b2145a8e2b89bb79264036380d57",

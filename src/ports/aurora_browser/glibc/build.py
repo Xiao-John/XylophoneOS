@@ -27,7 +27,8 @@ from xypm_sdk_profile import metadata_snapshot, verify_profile
 
 MODULES = ("Core", "Gui", "Widgets", "BundledFreetype", "BundledHarfbuzz", "BundledPcre2", "BundledZLIB")
 NETWORK = {"service_wire_version": 2, "service_pid_required": True, "protocol": "HTTP numeric IPv4",
-           "same_origin_resources": True, "redirect_limit": 0, "navigation_timeout_ns": 3000000000,
+           "same_origin_resources": True, "same_origin_redirects": True, "redirect_limit": 5,
+           "resource_redirect_limit": 0, "navigation_timeout_ns": 3000000000,
            "navigation_request_limit": 17, "navigation_byte_limit": 2097152}
 
 

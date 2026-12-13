@@ -11,6 +11,7 @@
 #include <QtGui/QFontMetrics>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QKeyEvent>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
 #include <QtCore/QMap>
 #include <QtCore/QJsonDocument>
@@ -69,7 +70,7 @@ public:
         struct load_guard { content_source& source; ~load_guard(){source.finish();} } guard{source_};
         QString resolved=path;QByteArray bytes;
         try{
-        if(!source_.load(resolved,bytes,32768,error)||!html_allowed(bytes,error))return false;
+        if(!source_.load(resolved,bytes,32768,error,load_kind::document)||!html_allowed(bytes,error))return false;
 #ifdef XOS_SSG_TEST_ORACLE
         oracle_input_sha256=QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex();
 #endif
@@ -84,7 +85,7 @@ public:
             else error="Engine allocation or resource budget failed";
             return false;}
         if(!doc){error="Engine did not create document";return false;}
-        if(titleChanged)titleChanged(caption.isEmpty()?path.section('/',-1):caption);
+        if(titleChanged)titleChanged(caption.isEmpty()?page.section('/',-1):caption);
         std::printf("BROWSER_LOADED path=%s bytes=%d candidate_width=%d candidate_height=%d fonts=%d images=%lld imports=%d\n",page.toUtf8().constData(),int(bytes.size()),doc->width(),doc->height(),fonts,(long long)images.size(),imports);log_anchor_point();viewport()->update();return true;}
     void log_anchor_point(){
         if(!doc)return;auto anchor=doc->root()->select_one("a");if(!anchor)return;

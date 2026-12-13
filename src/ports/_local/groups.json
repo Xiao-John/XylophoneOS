@@ -29,6 +29,7 @@
     "qoi",
     "sbase_layout",
     "sbase_math",
-    "bsd_numbers"
+    "bsd_numbers",
+    "sbase_tables"
   ]
 }

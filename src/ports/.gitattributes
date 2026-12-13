@@ -9,3 +9,4 @@ qoi/patches/0001_file_io.patch whitespace=-space-before-tab
 sbase_layout/patches/0001_wrap_tabs.patch whitespace=-space-before-tab
 sbase_math/patches/0001_finite_progress.patch whitespace=-space-before-tab
 bsd_numbers/patches/0001_numeric_limits.patch whitespace=-space-before-tab
+sbase_tables/patches/0001_table_edges.patch whitespace=-space-before-tab

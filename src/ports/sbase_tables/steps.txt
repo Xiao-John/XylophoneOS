@@ -1,0 +1,3 @@
+compile link
+link test
+test ship

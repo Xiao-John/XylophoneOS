@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "brainfuck",
+  "name": "bf",
+  "upstream_version": "1.1.1",
+  "license": [
+    "MIT",
+    "Apache-2.0"
+  ],
+  "homepage": "https://github.com/chen-qingyu/bf",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_portable_io.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.brainfuck",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "82de667c005f893706ef571e31160c07133400652640dda3ed4b62d4909c5ed1"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "Chen QingYu 的 bf 解释器。支持运行 Brainfuck 文件、行注释、内存调试，附上游示例和 XOS 循环示例。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/brainfuck.json",
+    "docs/reports/local_ports_20261213/brainfuck_serial.json.gz"
+  ]
+}

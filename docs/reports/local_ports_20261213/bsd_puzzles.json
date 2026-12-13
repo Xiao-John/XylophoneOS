@@ -1,0 +1,252 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1607680,
+        "id": "thirdparty.bsd-puzzles",
+        "sha256": "8adc059b9275285d556bb2e8bd5718d80f8fea8cbe0a5c4df57f83fe8144f5df"
+      }
+    ],
+    "ports": [
+      "bsd_puzzles"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pom 1998011217",
+          "markers": [
+            "1998 Jan 12 17:00:00",
+            "The Moon",
+            "Full\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003010220",
+          "markers": [
+            "2003 Jan",
+            "The Moon",
+            "New\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003023100",
+          "markers": [
+            "illegal time format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Hello XOS",
+          "markers": [
+            "Uryyb KBF"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Uryyb KBF",
+          "markers": [
+            "Hello XOS"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar bad XOS",
+          "markers": [
+            "bad rotation value"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pom 1998011217",
+          "markers": [
+            "1998 Jan 12 17:00:00",
+            "The Moon",
+            "Full\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003010220",
+          "markers": [
+            "2003 Jan",
+            "The Moon",
+            "New\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003023100",
+          "markers": [
+            "illegal time format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Hello XOS",
+          "markers": [
+            "Uryyb KBF"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Uryyb KBF",
+          "markers": [
+            "Hello XOS"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar bad XOS",
+          "markers": [
+            "bad rotation value"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/pom",
+        "sha256": "3d0aafdfb898628630cbbd049c643fabf291c7f43d809e35739f62515a23a5ec",
+        "size": 801416
+      },
+      {
+        "path": "usr/bin/caesar",
+        "sha256": "f0849dae7030c47546b2045129035c1fe9049cdfde8ab46edb26cee3eb41b535",
+        "size": 645960
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bsdgames_2.17.orig.tar.gz",
+      "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+      "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+    },
+    "license": [
+      "BSD-3-Clause"
+    ],
+    "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+    "outputs": {
+      "sha256": "8adc059b9275285d556bb2e8bd5718d80f8fea8cbe0a5c4df57f83fe8144f5df",
+      "size": 1607680,
+      "xpk": "thirdparty.bsd-puzzles-2.17.xpk"
+    },
+    "package_id": "thirdparty.bsd-puzzles",
+    "patches": {
+      "patches/0001_console_arguments.patch": "92be447da5f5885fd8a6bcf59a079eafed7c88afc57b5c7660554f9f88648997"
+    },
+    "recipe_sha256": "b8d9839cc1bc6899a5c85944f008c57998f0ba6ceca9ba783588ba41d6512128",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.17"
+  },
+  "case_source": "src/ports/bsd_puzzles/guest_cases.py",
+  "case_sha256": "07810ccf123d5e08ff00301471bd56834ceab3f31cc8d07037884558cbe46ae7",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "8adc059b9275285d556bb2e8bd5718d80f8fea8cbe0a5c4df57f83fe8144f5df",
+    "receipt_sha256": "a235cfe58b0daf855de4f014787718cb3e37a21c2ebf1b0c307d362c67602258"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "unifdef",
+  "name": "unifdef",
+  "upstream_version": "2.12",
+  "license": [
+    "BSD-2-Clause",
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://dotat.at/prog/unifdef/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_new_files_only.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.unifdef",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "1ba697df1c4b492b1cd83bb264609af3bd8450270db750a2a3cd113a85a6d017"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "按已知宏和条件裁剪 C 代码，支持列出控制宏和输出到新文件。此 SDK 缺少 fchmod，保留原始文件。",
+  "evidence": [
+    "docs/reports/local_ports_20261214/README.md",
+    "docs/reports/local_ports_20261214/unifdef.json",
+    "docs/reports/local_ports_20261214/unifdef_serial.json.gz"
+  ]
+}

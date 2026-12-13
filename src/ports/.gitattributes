@@ -1,0 +1,22 @@
+# Keep the exact unified diff prefixes on upstream blank lines and tab indentation.
+bzip2/patches/0001_xos_cli.patch whitespace=-blank-at-eof
+jp2a/patches/0001_ascii_output.patch whitespace=-space-before-tab
+kudoku/patches/0001_puzzle_argument.patch whitespace=-space-before-tab
+minizip/patches/0001_file_cli.patch whitespace=-blank-at-eol
+sqlite/patches/0001_cli_environment.patch whitespace=-blank-at-eol,-blank-at-eof
+tinyscheme/patches/0001_script_status.patch whitespace=-blank-at-eof
+qoi/patches/0001_file_io.patch whitespace=-space-before-tab
+sbase_layout/patches/0001_wrap_tabs.patch whitespace=-space-before-tab
+sbase_math/patches/0001_finite_progress.patch whitespace=-space-before-tab
+bsd_numbers/patches/0001_numeric_limits.patch whitespace=-space-before-tab
+sbase_tables/patches/0001_table_edges.patch whitespace=-space-before-tab
+sbase_bytes/patches/0001_byte_boundaries.patch whitespace=-space-before-tab
+bsd_games/patches/0001_file_arguments.patch whitespace=-blank-at-eol,-space-before-tab
+bsd_puzzles/patches/0001_console_arguments.patch whitespace=-space-before-tab
+giflib/patches/0001_file_output.patch whitespace=-space-before-tab
+sbase_armor/patches/0001_explicit_output.patch whitespace=-space-before-tab
+brainfuck/patches/0001_portable_io.patch -text whitespace=-blank-at-eol,cr-at-eol
+mujs/patches/0001_exit_status.patch whitespace=-blank-at-eol,-space-before-tab
+yajl/patches/0001_file_input.patch whitespace=-blank-at-eol
+bsd_banner/patches/0001_banner_limits.patch whitespace=-space-before-tab,-blank-at-eol
+unifdef/patches/0001_new_files_only.patch whitespace=-space-before-tab

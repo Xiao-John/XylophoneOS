@@ -1,0 +1,235 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1034240,
+        "id": "thirdparty.tinyscheme",
+        "sha256": "e39eb58d87f6388da8a49bac8cf9c7f0b71488a7ab3d1f26cffe43af57713145"
+      }
+    ],
+    "ports": [
+      "tinyscheme"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 6",
+          "markers": [
+            "factorial(6) = 720"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 10",
+          "markers": [
+            "factorial(10) = 3628800"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /xsh/list.scm",
+          "markers": [
+            "(4 9 16 25)"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 21",
+          "markers": [
+            "expected an integer from 0 to 20"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /missing.scm",
+          "markers": [
+            "Could not open file /missing.scm"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1",
+          "markers": [
+            "Missing argument after -1"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 6",
+          "markers": [
+            "factorial(6) = 720"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 10",
+          "markers": [
+            "factorial(10) = 3628800"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /dash/list.scm",
+          "markers": [
+            "(4 9 16 25)"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 21",
+          "markers": [
+            "expected an integer from 0 to 20"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /missing.scm",
+          "markers": [
+            "Could not open file /missing.scm"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1",
+          "markers": [
+            "Missing argument after -1"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/tinyscheme",
+        "sha256": "8e053ea29c4cb7074f08c6d98c1eff49241d3ee9fc07004f84b5afddf56f1f53",
+        "size": 876808
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "tinyscheme_1.42.svn.2020.06.04.orig.tar.xz",
+      "sha256": "95d1a25e4e8427bbd47a737b112a07f472224ea9ba59d682659450b61c476356",
+      "url": "https://deb.debian.org/debian/pool/main/t/tinyscheme/tinyscheme_1.42.svn.2020.06.04.orig.tar.xz"
+    },
+    "license": [
+      "BSD-3-Clause",
+      "Apache-2.0"
+    ],
+    "lock_sha256": "c197acc07af9b7bfd950b257b1b4f80f4abc5cbe870832538d4f7c107a8d76b0",
+    "outputs": {
+      "sha256": "e39eb58d87f6388da8a49bac8cf9c7f0b71488a7ab3d1f26cffe43af57713145",
+      "size": 1034240,
+      "xpk": "thirdparty.tinyscheme-1.42.svn.2020.06.04.xpk"
+    },
+    "package_id": "thirdparty.tinyscheme",
+    "patches": {
+      "patches/0001_script_status.patch": "6eea6bc3626ab783bdef68a969f63c756f903707e579454797cba838b2e3767f"
+    },
+    "recipe_sha256": "6e9c87460f654c02efde09bd005a4c42006a44ac8a2a36f96348d3ee28af5238",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.42.svn.2020.06.04"
+  },
+  "case_source": "src/ports/tinyscheme/guest_cases.py",
+  "case_sha256": "3e98563ad0d1f10b5b350e520363f1a5d161ae6c8cea09995fa89d9b291f6880"
+}

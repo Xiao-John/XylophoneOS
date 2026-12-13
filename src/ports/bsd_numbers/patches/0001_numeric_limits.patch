@@ -1,0 +1,129 @@
+From b6a086e3cd072dd4aebed00a3e4370538ad84a76 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:18:00 +0900
+Subject: [PATCH] Keep native factorization and prime sieving within table
+ bounds
+
+Allow ordinary installations to omit the setgid drop. With OpenSSL
+disabled, use the documented 32-bit range even on LP64. Stop at the
+end of the trial-prime table, keep sieve offsets in range, and report
+invalid arguments with a failing status.
+---
+ factor/factor.c | 19 ++++++++++++-------
+ number/number.c |  6 ++++++
+ primes/primes.c | 20 ++++++++++++--------
+ 3 files changed, 30 insertions(+), 15 deletions(-)
+
+diff --git a/factor/factor.c b/factor/factor.c
+index ec2dd77..82ad978 100644
+--- a/factor/factor.c
++++ b/factor/factor.c
+@@ -126,6 +126,9 @@ BN_dec2bn(BIGNUM **a, const char *str)
+ 	errno = 0;
+-	**a = strtoul(str, &p, 10);
++	unsigned long n = strtoul(str, &p, 10);
+ 	if (errno)
+ 		err(1, "%s", str);
+-	return (*p == '\n' || *p == '\0');
++	if (n > UINT_MAX)
++		errx(1, "maximum value is %u.", UINT_MAX);
++	**a = (long)n;
++	return (p != str && (*p == '\n' || *p == '\0'));
+ }
+@@ -148,3 +151,5 @@ main(int argc, char *argv[])
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -173,3 +178,3 @@ main(int argc, char *argv[])
+ 			if (BN_dec2bn(&val, buf) == 0)
+-				errx(1, "%s: illegal numeric format.", argv[0]);
++				errx(1, "%s: illegal numeric format.", p);
+ 			pr_fact(val);
+@@ -241,3 +246,3 @@ pr_fact(BIGNUM *val)
+ #else
+-			printf(" %s", BN_bn2dec(val));
++			printf(" %ld", *val);
+ #endif
+@@ -268,4 +273,4 @@ BN_print_dec_fp(FILE *fp, const BIGNUM *num)
+ 	if (buf == NULL)
+-		return;	/* XXX do anything here? */
+-	fprintf(fp, buf);
++		err(1, "BN_bn2dec");
++	fputs(buf, fp);
+ 	free(buf);
+@@ -277,3 +282,3 @@ usage(void)
+ 	fprintf(stderr, "usage: factor [value ...]\n");
+-	exit (0);
++	exit(1);
+ }
+diff --git a/number/number.c b/number/number.c
+index c7559e1..bd2f0ba 100644
+--- a/number/number.c
++++ b/number/number.c
+@@ -96,3 +96,5 @@ main(argc, argv)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -126,2 +128,4 @@ main(argc, argv)
+ 		}
++	if (ferror(stdin))
++		err(1, "stdin");
+ 	exit(0);
+@@ -166,2 +170,4 @@ badnum:			errx(1, "illegal number: %s", line);
+
++	if ((!*line || !strcmp(line, "-")) && (!fraction || !*fraction))
++		goto badnum;
+ 	if ((len = strlen(line)) > MAXNUM ||
+diff --git a/primes/primes.c b/primes/primes.c
+index 2d93594..d4357b8 100644
+--- a/primes/primes.c
++++ b/primes/primes.c
+@@ -121,3 +121,5 @@ main(argc, argv)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -133,3 +135,3 @@ main(argc, argv)
+ 	start = 0;
+-	stop = BIG;
++	stop = UINT_MAX;
+
+@@ -151,3 +153,3 @@ main(argc, argv)
+ 			err(1, "%s", argv[0]);
+-		if (*p != '\0')
++		if (p == argv[0] || *p != '\0')
+ 			errx(1, "%s: illegal numeric format.", argv[0]);
+@@ -158,3 +160,3 @@ main(argc, argv)
+ 			err(1, "%s", argv[1]);
+-		if (*p != '\0')
++		if (p == argv[1] || *p != '\0')
+ 			errx(1, "%s: illegal numeric format.", argv[1]);
+@@ -170,3 +172,3 @@ main(argc, argv)
+ 			err(1, "%s", argv[0]);
+-		if (*p != '\0')
++		if (p == argv[0] || *p != '\0')
+ 			errx(1, "%s: illegal numeric format.", argv[0]);
+@@ -180,2 +182,4 @@ main(argc, argv)
+
++	if (start > UINT_MAX || stop > UINT_MAX)
++		errx(1, "maximum value is %u.", UINT_MAX);
+ 	if (start > stop)
+@@ -262,4 +266,4 @@ primes(start, stop)
+ 		/* skip primes up to the start value */
+-		for (p = &prime[0], factor = prime[0];
+-		    factor < stop && p <= pr_limit; factor = *(++p)) {
++		for (p = prime; p <= pr_limit && *p < stop; ++p) {
++			factor = *p;
+ 			if (factor >= start) {
+@@ -318,4 +322,4 @@ primes(start, stop)
+ 			/* sive for our current factor */
+-			for ( ; q < tab_lim; q += factor) {
+-				*q = '\0'; /* sieve out a spot */
++			for (ubig i = q - table; i < (ubig)(tab_lim - table); i += factor) {
++				table[i] = '\0';
+ 			}

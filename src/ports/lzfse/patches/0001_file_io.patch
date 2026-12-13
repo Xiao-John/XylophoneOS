@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 15:00:09 +0000
+Subject: [PATCH] lzfse: handle empty files and report decode failures
+
+Use the bundled decoder state to distinguish an empty stream from a
+failed decode. Leave room for EOF when reading regular files. Avoid
+overwriting a destination and check for a delayed write error.
+---
+diff --git a/src/lzfse_main.c b/src/lzfse_main.c
+--- a/src/lzfse_main.c
++++ b/src/lzfse_main.c
+@@ -41,2 +41,3 @@
+ #include "lzfse.h"
++#include "lzfse_internal.h"
+ #include <fcntl.h>
+@@ -182,3 +183,3 @@
+     }
+-    if (st.st_size > SIZE_MAX) {
++    if (st.st_size < 0 || (uintmax_t)st.st_size >= SIZE_MAX) {
+       fprintf(stderr, "File is too large\n");
+@@ -186,3 +187,3 @@
+     }
+-    in_allocated = (size_t)st.st_size;
++    in_allocated = (size_t)st.st_size + 1;
+   } else {
+@@ -243,2 +244,3 @@
+   size_t out_allocated = (op == LZFSE_ENCODE) ? in_size : (4 * in_size);
++  if (out_allocated < 64) out_allocated = 64;
+   size_t out_size = 0;
+@@ -264,2 +266,10 @@
+
++    // Zero is also the size of a successfully decoded empty stream.
++    if (op == LZFSE_DECODE && out_size == 0) {
++      if (((const lzfse_decoder_state *)aux)->end_of_stream)
++        break;
++      fprintf(stderr, "Invalid or truncated LZFSE stream\n");
++      exit(1);
++    }
++
+     // If output buffer was too small, grow and retry.
+@@ -268,2 +278,6 @@
+         fprintf(stderr, "Output buffer was too small, increasing size...\n");
++      if (out_allocated > SIZE_MAX / 2) {
++        fprintf(stderr, "Output is too large\n");
++        exit(1);
++      }
+       out_allocated <<= 1;
+@@ -287,5 +301,7 @@
+             (double)raw_size / (double)compressed_size);
+-    double ns_per_byte = 1.0e9 * (c1 - c0) / (double)raw_size;
+-    double mb_per_s = (double)raw_size / 1024.0 / 1024.0 / (c1 - c0);
+-    fprintf(stderr, "Speed: %.2f ns/B, %.2f MB/s\n",ns_per_byte,mb_per_s);
++    if (raw_size > 0 && c1 > c0) {
++      double ns_per_byte = 1.0e9 * (c1 - c0) / (double)raw_size;
++      double mb_per_s = (double)raw_size / 1024.0 / 1024.0 / (c1 - c0);
++      fprintf(stderr, "Speed: %.2f ns/B, %.2f MB/s\n",ns_per_byte,mb_per_s);
++    }
+   }
+@@ -299,3 +315,3 @@
+ #else
+-    out_fd = open(out_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
++    out_fd = open(out_file, O_WRONLY | O_CREAT | O_EXCL, 0644);
+ #endif
+@@ -327,3 +343,6 @@
+   if (out_file != 0) {
+-    close(out_fd);
++    if (close(out_fd) != 0) {
++      perror(out_file);
++      exit(1);
++    }
+     out_fd = -1;

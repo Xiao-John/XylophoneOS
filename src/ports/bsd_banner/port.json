@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "bsd_banner",
+  "name": "BSD banner",
+  "upstream_version": "2.17",
+  "license": [
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://packages.debian.org/source/trixie/bsdgames",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_banner_limits.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bsd-banner",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "1bec45e3fbe4d8018a123e4c5e12e5bf194f20b2a35806064b3ed7057800e5d7"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "BSD Games 的 banner 按打印纸方向输出大号点阵横幅，可指定 1 到 132 列宽度。",
+  "evidence": [
+    "docs/reports/local_ports_20261214/README.md",
+    "docs/reports/local_ports_20261214/bsd_banner.json",
+    "docs/reports/local_ports_20261214/bsd_banner_serial.json.gz"
+  ]
+}

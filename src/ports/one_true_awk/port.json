@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "id": "one_true_awk",
+  "name": "One True Awk",
+  "upstream_version": "20250116",
+  "license": [
+    "LicenseRef-Lucent-Awk"
+  ],
+  "homepage": "https://github.com/onetrueawk/awk",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.awk",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "3300ae44e96d5929b69cc65808fb1c3e3c44edde2db4a24cda872517db794ee5"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "上游 awk 的文本、CSV 和脚本处理。外部进程、信号和管道不在本次适配范围。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/core.json",
+    "docs/reports/local_ports_20261212/core_serial.json"
+  ]
+}

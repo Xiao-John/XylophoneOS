@@ -1,0 +1,24 @@
+From 0668bfcab3db2d6e8a4ccf6ddb953efea82f7330 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:43:00 +0900
+Subject: [PATCH] Use a smaller input buffer on a 128 KiB main stack
+
+The input buffer lives in the automatic Config object. Limit it to
+16 KiB so that main and library calls have room. Preserve the
+upstream MIT or GPL-2.0-only terms.
+---
+ main.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/main.c b/main.c
+index 0dbb65c..ca464cd 100644
+--- a/main.c
++++ b/main.c
+@@ -26,5 +26,6 @@ enum { LLENP1 = 39 // addr: ⌈log10(ULONG_MAX)⌉ if "-d" flag given. We assume
+ };
+
+-enum { INPUT_BUFFER_SIZE = 131072 }; // 128 KiB, measured to give good performance
++// 2026-12-12: Allow room for libc and the rest of the CLI on a 128 KiB stack.
++enum { INPUT_BUFFER_SIZE = 16384 };
+
+ typedef struct {

@@ -1,0 +1,297 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2826240,
+        "id": "thirdparty.sbase-layout",
+        "sha256": "03513d155a296265488d1af1586bc9c7e7e78abe6846251eb525c0f81e6a3ee7"
+      }
+    ],
+    "ports": [
+      "sbase_layout"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 21
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/fold -w 4 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "Rain\nfall\n\nSuns\nhine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 0 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "red 12\nblue    7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4,2 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "red\t12\nblue\t7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4,2 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl -b a -n rz -w 2 -s : /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "01:Rainfall\n02:\n03:Sunshine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/nl -n bad /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "bad: bad format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 21
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/fold -w 4 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "Rain\nfall\n\nSuns\nhine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 0 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "red 12\nblue    7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4,2 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "red\t12\nblue\t7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4,2 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl -b a -n rz -w 2 -s : /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "01:Rainfall\n02:\n03:Sunshine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/nl -n bad /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "bad: bad format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 21
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/fold",
+        "sha256": "5a7bb6b556d618d93eebca1c709dabef94e8bc546df899981ac9208c5f15d8e5",
+        "size": 645776
+      },
+      {
+        "path": "usr/bin/expand",
+        "sha256": "25def9ee3ec92362d04eec39cbcbb1ff0e846371149143b2d51ca2b89fb61c1f",
+        "size": 645744
+      },
+      {
+        "path": "usr/bin/unexpand",
+        "sha256": "c10c2b258d67a00f0070f997151e2aac801ef488edfa1ca34837e7732533c584",
+        "size": 645776
+      },
+      {
+        "path": "usr/bin/nl",
+        "sha256": "f505f2397c9e0035c07cdc544ba09ba805e0f7dab93ef5fab2b3a48d6b73be3c",
+        "size": 731856
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "ISC"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "03513d155a296265488d1af1586bc9c7e7e78abe6846251eb525c0f81e6a3ee7",
+      "size": 2826240,
+      "xpk": "thirdparty.sbase-layout-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-layout",
+    "patches": {
+      "patches/0001_wrap_tabs.patch": "8803ce9595a3255303e9f4d055cd9f01706b6eb02f9db5017dbfcc0c744dbb41"
+    },
+    "recipe_sha256": "dd5233c0d8c4a04cfd3863ce9993c95e964ec75f8715097975a133e8e1017c66",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "case_source": "src/ports/sbase_layout/guest_cases.py",
+  "case_sha256": "7a910f9c268bbf00bfdd00b9d1d0d009dfb1cddcf542a3905c0fc1a1e286706d",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "03513d155a296265488d1af1586bc9c7e7e78abe6846251eb525c0f81e6a3ee7",
+    "receipt_sha256": "bddd0dc4c58f6973f73eff17dc3772bb4ec5275fc51a2802f1ad2e6afa1701d0"
+  }
+}

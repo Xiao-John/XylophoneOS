@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "1.0",
+  "archive": "lzfse-1.0.tar.gz",
+  "url": "https://codeload.github.com/lzfse/lzfse/tar.gz/refs/tags/lzfse-1.0",
+  "sha256": "cf85f373f09e9177c0b21dbfbb427efaedc02d035d2aade65eb58a3cbf9ad267",
+  "sha256_scope": "upstream_tag_archive",
+  "commit": "88e2d2788b4021d0b2eb9fe2d97352ae9190f128",
+  "license_sha256": "2a20082c2219edbbdb2e862a0566ba4f762a564ade7c04b09250ae4464bc4b32"
+}

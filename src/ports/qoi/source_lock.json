@@ -1,0 +1,48 @@
+{
+  "kind": "tarball",
+  "version": "20260927",
+  "archive": "qoi-ffb2d2cb-stb-21866938.tar",
+  "url": "https://github.com/phoboslab/qoi/tree/ffb2d2cb74a1de60819b21b939f7209aa53e91c1",
+  "commit": "ffb2d2cb74a1de60819b21b939f7209aa53e91c1",
+  "stb_commit": "21866938dc8288aec83f31bb02e655a0d3847cd7",
+  "sha256_scope": "repacked_upstream_files",
+  "files": [
+    {
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/phoboslab/qoi/ffb2d2cb74a1de60819b21b939f7209aa53e91c1/LICENSE",
+      "size": 1075,
+      "sha256": "0caf25d92ae0e7e12107e144a86782ccaad37ddaa3ee51e86e193c7db9ed1487"
+    },
+    {
+      "path": "qoi.h",
+      "url": "https://raw.githubusercontent.com/phoboslab/qoi/ffb2d2cb74a1de60819b21b939f7209aa53e91c1/qoi.h",
+      "size": 18326,
+      "sha256": "7de6fca1a285b1c20d38f2723dec8b774eb9f144edb9710800a95feeea09375a"
+    },
+    {
+      "path": "qoiconv.c",
+      "url": "https://raw.githubusercontent.com/phoboslab/qoi/ffb2d2cb74a1de60819b21b939f7209aa53e91c1/qoiconv.c",
+      "size": 1981,
+      "sha256": "6abba2e650d93429c32b55ff5cc27ba18c56607385f5dfd4aed5d5bd017132ed"
+    },
+    {
+      "path": "stb/LICENSE",
+      "url": "https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/LICENSE",
+      "size": 2588,
+      "sha256": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
+    },
+    {
+      "path": "stb/stb_image.h",
+      "url": "https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_image.h",
+      "size": 278442,
+      "sha256": "dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020"
+    },
+    {
+      "path": "stb/stb_image_write.h",
+      "url": "https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_image_write.h",
+      "size": 80947,
+      "sha256": "5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b"
+    }
+  ],
+  "sha256": "78b4f5b339191ec4d57f55bd65834593ec4e80a4ceab08ca0969941b55eb66ca"
+}

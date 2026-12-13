@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "qrencode",
+  "name": "qrencode",
+  "upstream_version": "4.1.1",
+  "license": [
+    "LGPL-2.1-or-later"
+  ],
+  "homepage": "https://fukuchi.org/works/qrencode/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_text_output.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.qrencode",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "d8a97d711cbfb5a66a6eae899f9d80526a8b21b7410ea678b98275f26650d5db"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "二维码命令行工具。单线程静态构建默认输出 ASCII，支持 SVG 文件，显式请求 PNG 或 PNG32 返回 1。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/core.json",
+    "docs/reports/local_ports_20261212/core_serial.json"
+  ]
+}

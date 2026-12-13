@@ -1,0 +1,229 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 880640,
+        "id": "thirdparty.pikchr",
+        "sha256": "68fe5251a4fb693358ce61ec66b15547e52b9d69e3fae08cc06baff649004b16"
+      }
+    ],
+    "ports": [
+      "pikchr"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pikchr --version",
+          "markers": [
+            "pikchr 1.0 20250319161943"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "viewBox=\"0 0 270.72 76.32\"",
+            ">XOS</text>",
+            ">SVG</text>",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only --dark-mode /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "stroke:rgb(255,255,255)",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/broken.pikchr",
+          "markers": [
+            "ERROR: syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /missing.pikchr",
+          "markers": [
+            "cannot open \"/missing.pikchr\" for reading"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pikchr --version",
+          "markers": [
+            "pikchr 1.0 20250319161943"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "viewBox=\"0 0 270.72 76.32\"",
+            ">XOS</text>",
+            ">SVG</text>",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only --dark-mode /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "stroke:rgb(255,255,255)",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/broken.pikchr",
+          "markers": [
+            "ERROR: syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /missing.pikchr",
+          "markers": [
+            "cannot open \"/missing.pikchr\" for reading"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/pikchr",
+        "sha256": "c593eb46439f7c70e477d71e5ae6d35623c90969577d2fea3530e88aa25cc935",
+        "size": 756328
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "pikchr-1.0-8a43b02014.tar",
+      "sha256": "266754acc4d3e1995f52376724d8f95248177bf5e744e47cf2a805cc3adea072",
+      "url": "https://github.com/drhsqlite/fossil-mirror/blob/1573b8e66e402f7d3f5cf70d37036a4ba2966edd/extsrc/pikchr.c"
+    },
+    "license": [
+      "0BSD",
+      "blessing"
+    ],
+    "lock_sha256": "db167e49dd4a9437d0d6ba701d7bfcf88b61d1d6f2d38176fb38eb0e0b0c13df",
+    "outputs": {
+      "sha256": "68fe5251a4fb693358ce61ec66b15547e52b9d69e3fae08cc06baff649004b16",
+      "size": 880640,
+      "xpk": "thirdparty.pikchr-1.0.xpk"
+    },
+    "package_id": "thirdparty.pikchr",
+    "patches": {
+      "patches/0001_input_status.patch": "17a3cefaa5f2d309da427e307fbbbe4521a6138531f56003bece911f09f251b6"
+    },
+    "recipe_sha256": "e974d05030c4df7f22443566609e7585667f458e938f7ed2b31410b888161ccd",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.0"
+  },
+  "case_source": "src/ports/pikchr/guest_cases.py",
+  "case_sha256": "fc94972e9c8a8ea60ea84960c16685ec3833934e9c018ff5c7543fb584148e0b"
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "tarball",
+  "version": "1.1.1",
+  "archive": "bf-1.1.1.tar.gz",
+  "url": "https://codeload.github.com/chen-qingyu/bf/tar.gz/refs/tags/v1.1.1",
+  "upstream_tag": "v1.1.1",
+  "commit": "b0185a177baf60ab41837de2ffad60d51d8f52a3",
+  "sha256": "8eb31684f3b27c4bc3ab79bd11395cf71cb30873cc9c01d3b16f122d6e735e92",
+  "sha256_scope": "upstream_tag_archive",
+  "license": "license"
+}

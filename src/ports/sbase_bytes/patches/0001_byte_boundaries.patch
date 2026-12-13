@@ -1,0 +1,85 @@
+From 076c0edc4a77ddcb21b021e5b567b704f9e26887 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sun, 13 Dec 2026 22:21:15 +0900
+Subject: [PATCH] Keep byte offsets, word widths and split errors accurate
+
+Track the initial byte of each printable run and terminate it at EOF or malformed input. Keep od inside its type string and unsigned accumulator width. Handle a failed part close and avoid adding unbounded suffix lengths.
+---
+ od.c      | 11 ++++++++---
+ split.c   |  4 ++--
+ strings.c | 15 +++++++++------
+ 3 files changed, 19 insertions(+), 11 deletions(-)
+
+diff --git a/od.c b/od.c
+index 0b1c5c6..2790944 100644
+--- a/od.c
++++ b/od.c
+@@ -41,3 +41,3 @@ printchunk(const unsigned char *s, unsigned char format, size_t len)
+ {
+-	long long res, basefac;
++	unsigned long long res, basefac;
+ 	size_t i;
+@@ -217,3 +217,4 @@ main(int argc, char *argv[])
+
+-	big_endian = (*(uint16_t *)"\0\xff" == 0xff);
++	uint16_t one = 1;
++	big_endian = !*(unsigned char *)&one;
+
+@@ -283,3 +284,7 @@ main(int argc, char *argv[])
+ 				}
+-				addtype(*s++, len);
++				if (len > sizeof(unsigned long long))
++					usage();
++				addtype(*s, len);
++				if (s[1] && strchr("123456789CSIL", s[1]))
++					s++;
+ 				break;
+diff --git a/split.c b/split.c
+index 7033a28..57cba97 100644
+--- a/split.c
++++ b/split.c
+@@ -29,3 +29,3 @@ nextfile(FILE *f, char *buf, int plen, int slen)
+ 	if (f)
+-		fshut(f, "<file>");
++		efshut(f, "<file>");
+ 	if (itostr(buf + plen, filecount++, slen) < 0)
+@@ -85,3 +85,3 @@ main(int argc, char *argv[])
+ 	plen = strlen(prefix);
+-	if (plen + slen > NAME_MAX)
++	if (slen > NAME_MAX - plen)
+ 		eprintf("names cannot exceed %d bytes\n", NAME_MAX);
+diff --git a/strings.c b/strings.c
+index 8f5a154..81c47b3 100644
+--- a/strings.c
++++ b/strings.c
+@@ -16,3 +16,3 @@ strings(FILE *fp, const char *fname, size_t min)
+ 	size_t i, bread;
+-	off_t off;
++	off_t off, start = 0;
+
+@@ -20,7 +20,6 @@ strings(FILE *fp, const char *fname, size_t min)
+
+-	for (off = 0, i = 0; (bread = efgetrune(&r, fp, fname)); ) {
++	for (off = 0, i = 0, r = Runeerror;
++	     (bread = efgetrune(&r, fp, fname)); r = Runeerror) {
+ 		off += bread;
+-		if (r == Runeerror)
+-			continue;
+-		if (!isprintrune(r)) {
++		if (r == Runeerror || !isprintrune(r)) {
+ 			if (i == min)
+@@ -34,2 +33,4 @@ strings(FILE *fp, const char *fname, size_t min)
+ 		}
++		if (i == 0)
++			start = off - bread;
+ 		rbuf[i++] = r;
+@@ -37,3 +38,3 @@ strings(FILE *fp, const char *fname, size_t min)
+ 			continue;
+-		printf(format, (long)off - i);
++		printf(format, (long)start);
+ 		for (i = 0; i < min; i++)
+@@ -41,2 +42,4 @@ strings(FILE *fp, const char *fname, size_t min)
+ 	}
++	if (i == min)
++		putchar('\n');
+ 	free(rbuf);

@@ -1,0 +1,26 @@
+From 73f148ff514878269e871df105a4fbb611f7f7f9 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Mon, 14 Dec 2026 00:00:03 +0900
+Subject: [PATCH] Require a new destination on profiles without fchmod
+
+Writing via the existing replacement path would lose the input mode. Retain stdout and exclusive -o file creation on the static SDK.
+---
+ unifdef.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/unifdef.c b/unifdef.c
+index dc145a2..76dc97c 100644
+--- a/unifdef.c
++++ b/unifdef.c
+@@ -402,3 +402,3 @@ processinout(const char *ifn, const char *ofn)
+ 	if (stat(ofn, &st) < 0) {
+-		output = fopen(ofn, "wb");
++		output = fopen(ofn, "wbx");
+ 		if (output == NULL)
+@@ -409,2 +409,6 @@ processinout(const char *ifn, const char *ofn)
+
++#ifdef UNIFDEF_NEW_FILES_ONLY
++	/* The target lacks fchmod for preserving replacement file modes. */
++	errx(2, "cannot replace existing file %s", ofn);
++#endif
+ 	tempname = astrcat(ofn, ".XXXXXX");

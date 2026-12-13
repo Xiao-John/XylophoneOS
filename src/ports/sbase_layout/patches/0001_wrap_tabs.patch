@@ -1,0 +1,42 @@
+From 5cc8a23e8ac44e0a7af14eaa02b8dab26e8ac868 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sun, 13 Dec 2026 22:17:52 +0900
+Subject: [PATCH] Keep narrow folds moving and bound explicit tab stops
+
+Revisit a tab or multi-byte rune only when the current line already contains another character. Pass an unsigned byte to iscntrl. After the final explicit tab stop, match expand by advancing one column.
+---
+ fold.c     | 6 +++---
+ unexpand.c | 4 ++--
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/fold.c b/fold.c
+index 6c7b9e7..eef8d5f 100644
+--- a/fold.c
++++ b/fold.c
+@@ -23,3 +23,3 @@ foldline(struct line *l, const char *fname) {
+ 		if (col >= width && ((l->data[i] != '\r' && l->data[i] != '\b') || bflag)) {
+-			if (bflag && col > width)
++			if (bflag && col > width && i - last > (size_t)runelen)
+ 				i -= runelen;	/* never split a character */
+@@ -41,3 +41,3 @@ foldline(struct line *l, const char *fname) {
+ 			spacesect = i + runelen;
+-		if (!bflag && iscntrl(l->data[i])) {
++		if (!bflag && iscntrl((unsigned char)l->data[i])) {
+ 			switch(l->data[i]) {
+@@ -51,3 +51,3 @@ foldline(struct line *l, const char *fname) {
+ 				col += (8 - (col % 8));
+-				if (col >= width)
++				if (col > width && i > last)
+ 					i--;
+diff --git a/unexpand.c b/unexpand.c
+index 1818691..020d0c4 100644
+--- a/unexpand.c
++++ b/unexpand.c
+@@ -92,5 +92,5 @@ unexpand(const char *file, FILE *fp)
+ 						break;
++				col = i < tablistlen ? tablist[i] : col + 1;
+ 				if (!bol && !aflag)
+-					last = tablist[i];
+-				col = tablist[i];
++					last = col;
+ 			}

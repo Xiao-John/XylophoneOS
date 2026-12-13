@@ -250,7 +250,10 @@ def main():
                         report['failure_observation_error'] = str(observation)
                     raise AssertionError(reply)
                 if arguments == '/bin/context_frames context_frames':
-                    assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
+                    assert reply.splitlines().count(b'F13_CONTEXT_FRAMES_PASS') == 1, reply
+                    rounds = re.findall(rb'^F13_CONTEXT_FRAMES_ROUNDS_PASS (\d+)\r?$', reply, re.M)
+                    assert rounds == [b'8'], ('incomplete worker restores', rounds)
+                    report['frame_worker_rounds'] = int(rounds[0])
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if arguments in update_cases:
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply

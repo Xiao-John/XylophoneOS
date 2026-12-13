@@ -24,6 +24,8 @@ from glibc_g1_probe import clean_build_environment, tool_identity
 from xypm_sdk_profile import metadata_snapshot, target_object, verify_profile
 
 engine_names = ('libWebCore.a', 'libPAL.a', 'libJavaScriptCore.a', 'libWTF.a', 'libbmalloc.a')
+graph_files = {'compile_commands.json': 'compile_commands_sha256',
+               'CMakeCache.txt': 'cmake_cache_sha256', 'build.ninja': 'build_ninja_sha256'}
 dependencies = {f'lib{name}.a' for name in (
     'icudata', 'icuuc', 'icui18n', 'skia_raster', 'skia_fontconfig', 'harfbuzz', 'harfbuzz-icu',
     'fontconfig', 'freetype', 'xml2', 'sqlite3', 'z', 'png', 'jpeg', 'webp', 'webpdemux',
@@ -63,8 +65,8 @@ def check_configuration(record):
         raise ValueError('Expected the XOS software WebCore configuration')
 
 
-def bind_graph(args, record, inputs, receipt):
-    check_configuration(record)
+def bind_graph_inputs(args, record, inputs, receipt):
+    """Bind a prepared tree and compiler database independently of the chosen fixture."""
     software = json.loads((page / 'source_lock.json').read_bytes())
     receipt['software_lock_sha256'] = inputs.bind(page / 'source_lock.json', record['software_source_lock_sha256'])
     receipt['source_lock_sha256'] = inputs.bind(webkit / 'source_lock.json', software['base_lock_sha256'])
@@ -86,10 +88,15 @@ def bind_graph(args, record, inputs, receipt):
         inputs.bind(webkit / name, checksum)
     for name in ('software_context', 'software_buffers', 'software_graph'):
         receipt[name + '_sha256'] = inputs.bind(page / (name + '.patch'))
-    for name, key in (('compile_commands.json', 'compile_commands_sha256'),
-                      ('CMakeCache.txt', 'cmake_cache_sha256'), ('build.ninja', 'build_ninja_sha256')):
+    for name, key in graph_files.items():
         receipt[key] = inputs.bind(args.build / name, record[key])
-    test_page = args.prepared / manifest['source'] / 'Source/WebCore/testing/TestPage.cpp'
+    return args.prepared / manifest['source']
+
+
+def bind_graph(args, record, inputs, receipt):
+    check_configuration(record)
+    source = bind_graph_inputs(args, record, inputs, receipt)
+    test_page = source / 'Source/WebCore/testing/TestPage.cpp'
     receipt['test_page_sha256'] = inputs.bind(test_page)
     receipt['fixture_sha256'] = inputs.bind(fixtures / 'local_page.cpp')
     receipt['page_owner_sha256'] = inputs.bind(webkit / 'threading/page_owner.hpp')
@@ -195,7 +202,8 @@ def compile_flags(commands, build):
     raise ValueError('Missing C++ WebCore target in compile_commands.json')
 
 
-def compile_page(build, sdk, binding, tools, test_page, temporary, output, inputs, receipt, env):
+def compile_page(build, sdk, binding, tools, test_page, temporary, output, inputs, receipt, env,
+                 *, program='local_page'):
     flags = compile_flags(json.loads((build / 'compile_commands.json').read_bytes()), build)
     driver = webkit / 'icu/xos-compiler'
     receipt['compiler_wrapper_sha256'] = inputs.bind(driver)
@@ -205,14 +213,18 @@ def compile_page(build, sdk, binding, tools, test_page, temporary, output, input
     cxx = temporary / 'cxx'
     cxx.symlink_to(driver)
     env.update(COMPILER_PATH=str(temporary), XOS_ICU_CXX=str(tools['g++']),
-               XOS_ICU_CXX_INCLUDES=str(includes), XOS_ICU_SDK=str(sdk))
+               XOS_ICU_CXX_INCLUDES=str(includes), XOS_ICU_SDK=str(sdk),
+               PATH=str(temporary) + os.pathsep + env['PATH'])
     objects = []
     receipt['objects'] = {}
-    for source in (fixtures / 'local_page.cpp', test_page):
+    sources = [fixtures / (program + '.cpp')]
+    if test_page is not None:
+        sources.append(test_page)
+        flags.extend(['-I', test_page.parent])
+    for source in sources:
         obj = temporary / (source.name + '.o')
         depfile = obj.with_suffix('.d')
-        command = [cxx, *flags, '-I', test_page.parent, '-MD', '-MF', depfile, '-MT', 'page_object',
-                   '-c', source, '-o', obj]
+        command = [cxx, *flags, '-MD', '-MF', depfile, '-MT', 'page_object', '-c', source, '-o', obj]
         log = output / (source.name + '.log')
         info = run_logged(command, env, log, cwd=build)
         receipt['objects'][obj.name] = info
@@ -301,23 +313,18 @@ def run_link(command, nm, files, log, receipt, env):
         raise RuntimeError(f"GNU ld exited with {info['exit']}, see {log}")
 
 
-def build_page(args, receipt):
-    inputs = input_set()
-    receipt['builder_sha256'] = inputs.bind(Path(__file__))
-    receipt['archive_receipt_sha256'] = inputs.bind(args.archive_receipt)
-    record = json.loads(args.archive_receipt.read_bytes())
-    test_page = bind_graph(args, record, inputs, receipt)
-    binding, tools = bind_sdk(args.sdk_kit, record, inputs, receipt)
+def link_inputs(args, record, inputs, receipt, binding, tools, libraries, expected):
     sdk = args.sdk_kit / 'sdk/sysroot'
     lib = sdk / 'usr/lib'
-    archives = [args.build / 'lib' / name for name in engine_names] + args.archive
+    archives = [args.build / 'lib' / name for name in engine_names] + libraries
     names = {path.name for path in archives}
     missing = dependencies - names
     if missing:
         raise ValueError('Missing target dependencies: ' + ', '.join(sorted(missing)))
     if len(names) != len(archives) or names.intersection(runtime_names):
         raise ValueError('Duplicate or SDK-owned link archive')
-    receipt['archives'] = {path.name: archive_info(path, tools['ar'], inputs, record['archives'].get(path.name))
+    expected = {**(expected or {}), **record['archives']}
+    receipt['archives'] = {path.name: archive_info(path, tools['ar'], inputs, expected.get(path.name))
                            for path in archives}
     runtime = [lib / name for name in runtime_names if 'usr/lib/' + name in binding['link_artifacts']]
     startup = [lib / name for name in ('xos_start.o', 'crti.o', 'crtbegin.o', 'xos_start_c.o')]
@@ -325,16 +332,30 @@ def build_page(args, receipt):
     script = sdk / 'user.ld'
     receipt['sdk_link_artifacts'] = {str(path.relative_to(sdk)): inputs.bind(
         path, binding['link_artifacts'][str(path.relative_to(sdk))]) for path in [script, *startup, *runtime, *finish]}
+    return script, startup, archives + runtime, finish
+
+
+def build_probe(args, record, inputs, receipt, program, test_page, libraries, *, expected=None, compile_only=False):
+    binding, tools = bind_sdk(args.sdk_kit, record, inputs, receipt)
+    if 'sdk_tree_sha256' in record and record['sdk_tree_sha256'] != receipt['sdk_tree_sha256']:
+        raise ValueError('Configured SDK tree differs from the selected kit')
+    if not compile_only:
+        script, startup, group, finish = link_inputs(args, record, inputs, receipt, binding, tools, libraries, expected)
     env, _ = clean_build_environment(os.environ)
     env['LC_ALL'] = 'C'
     with TemporaryDirectory(dir=args.output) as name:
         temporary = Path(name)
         receipt['status'] = 'compile_failed'
-        objects = compile_page(args.build, sdk, binding, tools, test_page, temporary, args.output, inputs, receipt, env)
+        objects = compile_page(args.build, args.sdk_kit / 'sdk/sysroot', binding, tools, test_page, temporary,
+                               args.output, inputs, receipt, env, program=program)
+        if compile_only:
+            receipt['status'] = 'verification_failed'
+            inputs.recheck()
+            receipt['status'] = 'compiled_only'
+            return
         receipt['status'] = 'link_failed'
-        linked = temporary / 'local_page.elf'
+        linked = temporary / (program + '.elf')
         before = startup + objects
-        group = archives + runtime
         command = link_command(tools['ld'], script, before, group, finish, linked)
         try:
             run_link(command, tools['nm'], before + group + finish, args.output / 'link.log', receipt, env)
@@ -348,7 +369,16 @@ def build_page(args, receipt):
         receipt['program_headers'] = verify_elf(linked)
         receipt['elf_sha256'] = sha(linked)
         linked.rename(args.output / linked.name)
-        receipt['status'] = 'linked'
+        receipt['status'] = 'linked' if program == 'local_page' else 'component_linked'
+
+
+def build_page(args, receipt):
+    inputs = input_set()
+    receipt['builder_sha256'] = inputs.bind(Path(__file__))
+    receipt['archive_receipt_sha256'] = inputs.bind(args.archive_receipt)
+    record = json.loads(args.archive_receipt.read_bytes())
+    test_page = bind_graph(args, record, inputs, receipt)
+    build_probe(args, record, inputs, receipt, 'local_page', test_page, args.archive)
 
 
 def main():

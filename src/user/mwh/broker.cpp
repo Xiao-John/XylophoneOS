@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "runtime.hpp"
 #include "page_update.hpp"
+#include "linux_descriptors.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
@@ -10,12 +11,7 @@ static file::client files;
 static launch_message identity;
 static ed::event event;
 static u8 buffer[4096];
-struct descriptor {
-    u32 handle, size, identity;
-    u64 offset;
-    bool used;
-};
-static descriptor descriptors[256];
+static linux_descriptors descriptors;
 struct mapped_page {
     u64 address;
     u32 identity;
@@ -24,10 +20,9 @@ struct mapped_page {
     bool anonymous;
 };
 static mapped_page pages[process_max_pages];
-static u32 page_count, next_identity = 1;
+static u32 page_count;
 static u8 previous_protection[process_max_pages];
 static u64 next_map = 0x48000000, heap_end = 0x44000000;
-static bool console_open[3] = {true, true, true};
 static i64 copy(u64 address, void *bytes, u64 length, bool write) {
     auto r = ed::make_request(ed::operation::copy, identity.binding, event.token);
     r.address = address;
@@ -74,33 +69,44 @@ static i64 file_error(i64 code) {
         return -24;
     return -5;
 }
-static i64 open_file(u64 name, u64 flags) {
-    if (flags & ~(u64{0x80000} | 0x800))
-        return -30;
+static i64 close_file(u32 handle) {
+    const i64 result = files.close(handle);
+    return result ? file_error(result) : 0;
+}
+static i64 open_file(u64 name, u32 flags) {
+    const i64 available = descriptors.check_open(flags);
+    if (available < 0)
+        return available;
     // private rootfs is read-only
     char path[256], native[256];
     if (!string(name, path, sizeof(path)))
         return -14;
     if (!root_name(path, native, sizeof(native)))
         return -13;
-    u32 fd = 3;
-    while (fd < 256 && descriptors[fd].used)
-        ++fd;
-    if (fd == 256)
-        return -24;
     u32 h = 0, n = 0, v = 0;
     i64 result = files.open(native, file::read_only | file::open_pin, h, n, v);
     if (result)
         return file_error(result);
-    descriptors[fd] = {h, n, next_identity++, 0, true};
+    const i64 fd = descriptors.open(h, n, flags);
+    if (fd < 0 && close_file(h))
+        return -5;
     return fd;
 }
-static i64 read_file(u64 fd, u64 address, u64 length, u64 offset, bool positional) {
-    if (fd >= 256 || !descriptors[fd].used)
+static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positional) {
+    auto* description = descriptors.get(fd);
+    // Native stdin is the private launcher channel. Linux aliases never
+    // authorize reads from that channel.
+    if (!description || description->console)
         return -9;
-    auto &d = descriptors[fd];
+    if (description->is_epoll())
+        return positional ? -29 : -22;
+    if (description->is_eventfd())
+        return -29;
+    auto &d = *description;
     if (!positional)
         offset = d.offset;
+    else if (static_cast<i64>(offset) < 0)
+        return -22;
     u32 amount = static_cast<u32>(length > 4096 ? 4096 : length);
     if (offset > d.size)
         amount = 0;
@@ -123,21 +129,26 @@ struct linux_stat {
     i64 atime, atime_ns, mtime, mtime_ns, ctime, ctime_ns, unused[3];
 };
 static_assert(sizeof(linux_stat) == 144);
-static i64 stat_file(u64 fd, u64 address) {
+static i64 stat_file(u32 fd, u64 address) {
+    const auto* description = descriptors.get(fd);
+    if (!description)
+        return -9;
     linux_stat s{};
     s.nlink = 1;
     s.uid = s.gid = 1000;
     s.blksize = 4096;
-    if (fd < 3 && console_open[fd]) {
+    if (description->is_eventfd() || description->is_epoll()) {
+        s.mode = 0600;
+        s.ino = u64{4} + description->identity;
+    } else if (description->console) {
         s.mode = 0010600;
-        s.ino = fd + 1;
-    } else if (fd < 256 && descriptors[fd].used) {
+        s.ino = description->identity;
+    } else {
         s.mode = 0100444;
-        s.size = descriptors[fd].size;
-        s.ino = descriptors[fd].identity + 4;
+        s.size = description->size;
+        s.ino = u64{4} + description->identity;
         s.blocks = (s.size + 511) / 512;
-    } else
-        return -9;
+    }
     return copy(address, &s, sizeof(s), true) == sizeof(s) ? 0 : -14;
 }
 static mapped_page *mapped(u64 address) {
@@ -190,7 +201,7 @@ static i64 protect(u64 address, u64 length, u64 protection) {
     }
     return 0;
 }
-static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u64 offset) {
+static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u64 offset) {
     // Linux MAP_STACK is a mapping hint with no additional x86-64 semantics.
     // glibc supplies it for its explicitly allocated pthread stack mappings.
     if (!length || length > 256ull * 1024 * 1024 || (offset & 4095) ||
@@ -198,8 +209,11 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u
         (flags & ~(u64{2} | 0x10 | 0x20 | 0x800 | 0x1000 | 0x20000)) || !(flags & 2))
         return -22;
     const bool anonymous = (flags & 0x20) != 0, fixed = (flags & 0x10) != 0;
-    if (!anonymous && (fd >= 256 || !descriptors[fd].used))
+    const auto* description = anonymous ? nullptr : descriptors.get(fd);
+    if (!anonymous && (!description || description->console))
         return -9;
+    if (description && (description->is_eventfd() || description->is_epoll()))
+        return -19;
     length = (length + 4095) & ~u64{4095};
     u64 address = fixed ? hint : next_map;
     if (!valid_range(address, length) || (!fixed && (address >= 0x50000000 || length > 0x50000000 - address)))
@@ -222,8 +236,8 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u
         auto *old = mapped(at);
         memset(buffer, 0, sizeof(buffer));
         u32 bytes = 0;
-        if (!anonymous) {
-            const auto &d = descriptors[fd];
+        if (description) {
+            const auto &d = *description;
             u64 position = offset + made;
             if (position < d.size) {
                 bytes = static_cast<u32>(d.size - position > 4096 ? 4096 : d.size - position);
@@ -237,7 +251,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u
         u64 actual = protection ? protection : 1;
         if (page_action(ed::operation::page_map, at, actual, bytes ? buffer : nullptr, bytes))
             break;
-        pages[page_count++] = {at, anonymous ? 0 : descriptors[fd].identity, offset + made,
+        pages[page_count++] = {at, description ? description->identity : 0, offset + made,
                                static_cast<u8>(actual), anonymous};
         // A wholly beyond-EOF file page cannot be accessed until replaced.
         if (!protection || (!anonymous && !bytes)) {
@@ -266,50 +280,36 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u64 fd, u
 }
 static i64 dispatch() {
     const auto *a = event.arguments;
+    // Linux x86-64 passes int/unsigned int arguments in 64-bit registers.
+    // Only narrow the arguments that have those types.
+    const u32 fd = static_cast<u32>(a[0]);
     switch (event.number) {
     case 0:
-        return read_file(a[0], a[1], a[2], 0, false);
+        return read_file(fd, a[1], a[2], 0, false);
     case 1: {
-        if (a[0] > 2 || !console_open[a[0]] || !a[0])
+        const auto* stream = descriptors.get(fd);
+        if (stream && stream->is_epoll())
+            return -22;
+        if (!stream || !stream->console || !stream->handle)
             return -9;
-        // Native console writes accept at most256 bytes. Returning a real
+        // Native console writes accept at most 256 bytes. Returning a real
         // short write lets Linux stdio retry the rest of its buffered output.
         u64 n = a[2] > 256 ? 256 : a[2];
         if (!n)
             return 0;
         if (copy(a[1], buffer, n, false) != static_cast<i64>(n))
             return -14;
-        return sdk::write(static_cast<u32>(a[0]), buffer, n);
+        const auto result = sdk::write(stream->handle, buffer, n);
+        return result < 0 ? -5 : result;
     }
     case 3:
-        if (a[0] < 3 && console_open[a[0]]) {
-            console_open[a[0]] = false;
-            return 0;
-        }
-        if (a[0] >= 256 || !descriptors[a[0]].used)
-            return -9;
-        {
-            auto &d = descriptors[a[0]];
-            i64 r = files.close(d.handle);
-            d = {};
-            return r ? file_error(r) : 0;
-        }
+        return descriptors.close(fd);
     case 5:
-        return stat_file(a[0], a[1]);
-    case 8: {
-        if (a[0] >= 256 || !descriptors[a[0]].used)
-            return -9;
-        auto &d = descriptors[a[0]];
-        i64 base = a[2] == 0 ? 0 : a[2] == 1 ? static_cast<i64>(d.offset) : a[2] == 2 ? d.size : -1;
-        i64 delta = static_cast<i64>(a[1]);
-        if (base < 0 || (delta < 0 && delta < -base) ||
-            (delta >= 0 && static_cast<u64>(delta) > 0xffffffffull - base))
-            return -22;
-        d.offset = static_cast<u64>(base + delta);
-        return static_cast<i64>(d.offset);
-    }
+        return stat_file(fd, a[1]);
+    case 8:
+        return descriptors.seek(fd, static_cast<i64>(a[1]), static_cast<u32>(a[2]));
     case 9:
-        return map_memory(a[0], a[1], a[2], a[3], a[4], a[5]);
+        return map_memory(a[0], a[1], a[2], a[3], static_cast<u32>(a[4]), a[5]);
     case 10:
         return protect(a[0], a[1], a[2]);
     case 11:
@@ -346,11 +346,16 @@ static i64 dispatch() {
         return heap_end;
     }
     case 16:
-        return -25;
+        return descriptors.get(fd) ? -25 : -9;
     case 17:
-        return read_file(a[0], a[1], a[2], a[3], true);
+        return read_file(fd, a[1], a[2], a[3], true);
     case 20: {
-        if (a[0] < 1 || a[0] > 2 || !console_open[a[0]])
+        const auto* stream = descriptors.get(fd);
+        if (stream && stream->is_epoll())
+            return -22;
+        if (stream && stream->is_eventfd())
+            return -95;
+        if (!stream || !stream->console || !stream->handle)
             return -9;
         if (a[2] > 16)
             return -22;
@@ -367,7 +372,7 @@ static i64 dispatch() {
                 continue;
             if (copy(vectors[i].address, buffer, n, false) != static_cast<i64>(n))
                 return written ? written : -14;
-            i64 result = sdk::write(static_cast<u32>(a[0]), buffer, n);
+            i64 result = sdk::write(stream->handle, buffer, n);
             if (result < 0)
                 return written ? written : -5;
             written += result;
@@ -376,6 +381,17 @@ static i64 dispatch() {
         }
         return written;
     }
+    case 32:
+        return descriptors.dup(fd);
+    case 33:
+        return descriptors.dup2(fd, static_cast<u32>(a[1]));
+    case 72:
+        return descriptors.fcntl(fd, static_cast<u32>(a[1]), a[2]);
+    case 284:
+    case 290:
+        return descriptors.eventfd(static_cast<u32>(a[0]), event.number == 290 ? static_cast<u32>(a[1]) : 0);
+    case 292:
+        return descriptors.dup3(fd, static_cast<u32>(a[1]), static_cast<u32>(a[2]));
     case 63: {
         char fields[6][65]{};
         memcpy(fields[0], "Linux", 6);
@@ -399,13 +415,13 @@ static i64 dispatch() {
     case 257:
         if (static_cast<i32>(a[0]) != -100)
             return -95;
-        return open_file(a[1], a[2]);
+        return open_file(a[1], static_cast<u32>(a[2]));
     case 262: {
         char path[256];
         if (!string(a[1], path, sizeof(path)))
             return -14;
-        if (!path[0] && a[3] == 0x1000)
-            return stat_file(a[0], a[2]);
+        if (!path[0] && static_cast<u32>(a[3]) == 0x1000)
+            return stat_file(fd, a[2]);
         return -95;
     }
     case 302: {
@@ -417,7 +433,7 @@ static i64 dispatch() {
         if (a[1] == 3)
             limit[0] = limit[1] = process_stack_pages * 4096;
         else if (a[1] == 7)
-            limit[0] = limit[1] = 256;
+            limit[0] = limit[1] = linux_descriptors::limit;
         else if (a[1] == 9)
             limit[0] = limit[1] = process_max_pages * 4096ull;
         else
@@ -442,6 +458,7 @@ static i64 dispatch() {
 int broker_main() {
     if (!files.init())
         return 125;
+    descriptors.init(close_file);
     u64 deadline = static_cast<u64>(sdk::syscall(sys_clock_monotonic)) + 5000000000ull;
     while (sdk::read(0, &identity, sizeof(identity)) != sizeof(identity)) {
         if (static_cast<u64>(sdk::syscall(sys_clock_monotonic)) >= deadline)
@@ -476,6 +493,7 @@ int broker_main() {
                                   async_signals && ed::available_deadlines(deadline_info));
     ed::information_updates update_info{};
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
+    configure_linux_descriptors(&descriptors);
     for (;;) {
         auto kind = ed::event_kind::syscall;
         i64 got;
@@ -535,6 +553,12 @@ int broker_main() {
         if (handled.action == thread_action::consumed)
             continue;
         const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
+        if ((event.number == 3 || event.number == 33 || event.number == 292 ||
+             result == -23 || result == -28) &&
+            !notify_linux_pollers(identity.binding)) {
+            status = 125;
+            break;
+        }
         if (result == -4096) {
             status = 125;
             break;
@@ -563,12 +587,10 @@ int broker_main() {
             break;
         }
     }
-    for (auto &d : descriptors)
-        if (d.used) {
-            if (files.close(d.handle))
-                status = 125;
-            d = {};
-        }
+    if (!release_linux_io_waits())
+        status = 125;
+    if (descriptors.close_all())
+        status = 125;
     if (status)
         ed::invoke(ed::make_request(ed::operation::revoke, identity.binding));
     return status;

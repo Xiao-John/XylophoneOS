@@ -1,0 +1,85 @@
+# MWH 的 Linux 文件描述符与就绪等待
+
+适用于当前 x86-64 动态实例。Linux 文件描述符表、等待者与订阅由同一个
+用户态 broker 串行维护。底层文件访问仍使用该实例的 Files 会话，控制台使用
+继承的原生输出流。内核接口沿用 sys128。实现入口为
+[broker.cpp](../../src/user/mwh/broker.cpp)、
+[linux_descriptors.hpp](../../src/user/mwh/linux_descriptors.hpp) 和
+[linux_threads.cpp](../../src/user/mwh/linux_threads.cpp)。
+
+## 槽位与打开文件描述
+
+每实例 256 个槽位和 256 个打开文件描述。关闭释放槽位，复用递增 64 位
+generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕。槽位耗尽
+返回 EMFILE，有空槽但描述池已满返回 ENFILE。所有别名共享打开文件描述中的
+偏移和 O_NONBLOCK，各自保留 FD_CLOEXEC。用于 fstat 的身份是实例内合成值，
+同一路径重新打开可得到不同值。仍须独立考虑原生服务的句柄上限。
+
+| Linux 调用 | 本组行为 |
+| --- | --- |
+| dup、dup2、dup3 | 最低空槽或指定位置。dup2 同槽先检查源，dup3 同槽拒绝。替换先保留源再释放旧描述 |
+| fcntl | F_DUPFD、F_DUPFD_CLOEXEC、F_GETFD、F_SETFD、F_GETFL、F_SETFL。后者只允许变更 O_NONBLOCK |
+| openat、read、pread64、lseek | 私有根内只读文件，偏移 0 至 2³²−1，read 按实际成功字节推进，pread64 独立定位 |
+| close、fstat、newfstatat、mmap | 按打开文件描述识别。最后引用释放其唯一 Files 引用。私有映射仍按建立时拷贝 |
+| write、writev | stdout/stderr 别名指向原生流。遵守原生 256 字节短写，内部启动通道不作为 Linux 输入暴露 |
+
+约定参照 [dup(2)](https://man7.org/linux/man-pages/man2/dup.2.html)
+与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
+这里验证同一进程内的多个线程。fork 继承、exec 关闭及持久化目录仍待验收。
+
+## eventfd 与阻塞 I/O
+
+eventfd 和 eventfd2 支持初值、NONBLOCK、CLOEXEC 和 SEMAPHORE。
+计数上限为 2⁶⁴−2，写入全一值返回 EINVAL。允许写零。写缓冲长度要求为 8，
+读缓冲至少 8，成功传递 8 字节。普通读取清零，信号量读取减一。
+计数已被成功读取后若目标复制失败，返回 EFAULT，计数仍已扣除。
+参见 [eventfd(2)](https://man7.org/linux/man-pages/man2/eventfd.2.html)
+及 [Linux 6.12 计数实现](https://github.com/torvalds/linux/blob/v6.12/fs/eventfd.c)。
+
+阻塞操作在 op28 停驻前保留描述，实例最多 256 个阻塞引用。线程同时至多
+一项调用。等待中的写使用提交时的计数，读保留原目标地址。对端操作改变计数
+后利用 op25/26 捕获目标并复查条件。多个等待者竞争同一结果时，未取得结果的
+等待者继续停驻。关闭或复用最初的 FD 不会改写已经等待的对象。结束或组退出
+释放独立引用，最后一个别名关闭后仍须等待在途引用结束。
+
+就绪与信号合流时，成功转移的数据优先。无转移且捕获有效处理函数时通常返回
+EINTR。SA_RESTART 将原始 syscall 号与指令重启点写入可编辑信号帧，处理函数
+返回后按当时的 FD 表重新进入。超时及信号细节见
+[信号帧契约](mwh_linux_signal_frames.md)。
+
+## poll
+
+每个线程最多 256 项。停驻前复制 fd 和 events、记录槽位代次并清零 revents，
+只回写 revents。负数 FD 忽略，无效或已复用槽报告 POLLNVAL。普通文件可读写
+就绪，具体操作仍检查访问模式。stdout 和 stderr 报可写，私有输入通道报
+POLLERR。eventfd 的读写就绪由计数决定。重复条目逐项计数。
+
+timeout 是有符号毫秒。零直接查询，正值换算为绝对单调时限，负值无限等待。
+op28 先到期会直接向目标返回零，随后收到的运行中捕获不再访问旧数组。
+无就绪项时的用户处理函数返回 EINTR，包括 SA_RESTART。等待期间并发修改
+数组或关闭同一 FD 属于本 profile 固定的快照行为，不推定所有平台相同。
+参见 [poll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)。
+
+## epoll
+
+epoll_create、epoll_create1、epoll_ctl、epoll_wait 和空信号掩码的
+epoll_pwait 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
+耗尽返回 ENOSPC。此阶段监听 eventfd，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+普通文件拒绝登记，嵌套 epoll 及非空临时掩码返回 EOPNOTSUPP。
+poll 也可等待已有就绪项的队列。
+
+登记键包含队列身份、目标打开文件描述身份和登记时 FD。订阅本身不持有目标。
+当别名仍存活时，复用同一数字的另一描述可独立登记。最后引用释放使旧项失效。
+同一队列对就绪登记项轮转。计数写入通知读方，读取通知写方；ET 合并尚未
+消费的通知，ONESHOT 只在成功写出完整事件后停用，MOD 可重新启用。
+后续事件复制失败时返回已成功写出的个数。首项失败保留待取事件。
+
+等待者保留队列描述。ADD、MOD 或目标就绪会触发复查。竞争者中一人消费后，
+其他人按原时限重新停驻。被捕获的有效信号与超时遵循 poll 的规则。
+内核直接返回超时后，broker 在该线程下一次陷入或运行中捕获时释放旧引用。
+最后别名已关闭的到期队列还会在就绪通知或资源压力时请求捕获，期间可能短暂占用
+描述或登记额度。轮转针对登记项，线程之间没有严格公平保证。
+
+接口参考 [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html)、
+[epoll_ctl(2)](https://man7.org/linux/man-pages/man2/epoll_ctl.2.html)
+和 [epoll_wait(2)](https://man7.org/linux/man-pages/man2/epoll_wait.2.html)。

@@ -16,10 +16,14 @@ on:
       - "tests/mwh_execution_domain_guest.py"
       - "tests/mwh_dynamic_guest.py"
       - "tests/mwh_dynamic_output_test.py"
+      - "tests/mwh_descriptor_output_test.py"
       - "tests/mwh_linux_threads_host.py"
       - "tests/mwh_page_update_host.py"
       - "tests/tlb_rendezvous_host_test.cpp"
       - "src/kernel/core/tlb_mailbox.hpp"
+      - "tests/mwh_linux_descriptors_host.py"
+      - "tests/mwh_linux_eventfd_host.py"
+      - "tests/mwh_linux_epoll_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
       - "tests/mwh_linux_elf_test.cpp"
@@ -90,6 +94,9 @@ jobs:
           python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
           python3 tests/mwh_page_update_host.py --sanitize
           python3 tests/mwh_linux_threads_host.py --sanitize
+          python3 tests/mwh_linux_descriptors_host.py --sanitize
+          python3 tests/mwh_linux_eventfd_host.py --sanitize
+          python3 tests/mwh_linux_epoll_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           python3 scripts/prepare_mwh_thread_inputs.py --output build/mwh_thread_inputs
@@ -121,9 +128,11 @@ jobs:
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
               --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --thread-capacity --linux-control \
               --output /work/build/mwh-dynamic-1cpu --cpus 1
+            python3 tests/mwh_descriptor_output_test.py /work/build/mwh-dynamic-1cpu/serial.txt
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
               --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --thread-capacity \
               --output /work/build/mwh-dynamic-4cpu --cpus 4
+            python3 tests/mwh_descriptor_output_test.py /work/build/mwh-dynamic-4cpu/serial.txt
           '
       - name: Preserve guest qualification reports
         if: always()

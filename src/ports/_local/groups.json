@@ -10,8 +10,6 @@
     "duktape"
   ],
   "workshop": [
-    "jpeg",
-    "jp2a",
     "kudoku",
     "befunge",
     "sbase_text",
@@ -41,6 +39,8 @@
   ],
   "paired": [
     "sqlite",
+    "jpeg",
+    "jp2a",
     "tinyxxd"
   ]
 }

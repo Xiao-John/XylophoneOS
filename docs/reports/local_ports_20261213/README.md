@@ -49,4 +49,5 @@ minimp3 的客体输入由宿主 LAME 生成。每个端口的 guest_cases.py �
 
 | 包与记录 | xsh | dash | 安装文件 | 日志 |
 | --- | ---: | ---: | ---: | --- |
+| [jpeg · jp2a](pair_pictures.json) | 11 | 11 | 27 | [原始串口](pair_pictures_serial.json.gz) |
 | [sqlite · tinyxxd](pair_records.json) | 8 | 9 | 23 | [原始串口](pair_records_serial.json.gz) |

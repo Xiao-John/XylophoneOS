@@ -374,6 +374,62 @@ def sigwait_evidence(reply):
             'initial_results': [int(value) for value in results], 'timeout_ns': int(elapsed[0])}
 
 
+fd_markers = (b'MWH_FD_OFFSET_PASS', b'MWH_FD_FLAGS_PASS', b'MWH_FD_REPLACE_PASS',
+              b'MWH_FD_THREAD_PASS', b'MWH_FD_MAP_PASS', b'MWH_FD_WRITEV_PASS', b'MWH_FD_PROBE_PASS')
+
+
+def descriptor_text(reply, markers):
+    application = target_text(reply)
+    lines = application.splitlines()
+    for marker in markers:
+        assert application.count(marker) == 1, (marker, application[-1600:])
+        assert any(re.fullmatch(marker + rb'(?: -?\d+)*', line) for line in lines), marker
+    return application
+
+
+def syscall_start(reply, number):
+    match = re.search(rb'MWH_SYSCALL ' + str(number).encode() + rb'\r?\n', reply)
+    assert match, number
+    return match.start()
+
+
+def syscall_results(reply):
+    # A parked call has no inline result. Keep its boundary even when the
+    # next syscall from a sibling completes immediately.
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply)
+    results = {}
+    for number, body in zip(calls[1::2], calls[2::2]):
+        returned = re.findall(rb'MWH_RESULT (-?\d+)\r?\n', body)
+        assert len(returned) <= 1, (number, returned)
+        if returned:
+            results.setdefault(int(number), []).append(int(returned[0]))
+    return results
+
+
+def fd_evidence(reply):
+    application = descriptor_text(reply, fd_markers)
+    assert re.search(rb'MWH_FD_THREAD_PASS 2\r?\n', application)
+    # The loader also reads the rootfs. Isolate the test after its two opens.
+    start = syscall_start(reply, 32)
+    opens = syscall_results(reply[:start])[257]
+    assert opens[-2:] == [3, 4], opens
+    results = syscall_results(reply[start:])
+    expected = {
+        32: [5, 3, 3], 33: [5, -9, 4], 292: [-22, -22, 16],
+        8: [3, 1, 4, 2, -22, 4, 5, 1, 4, 4], 17: [4], 56: [2], 20: [19],
+        72: [1, 0, 0, 0, 1, 0, 32768, 0, 34816, 32768, 0, 32768, 16, 17, 0, 1,
+             -22, 1, 0, 1, 0, -9, 0, 34816],
+        0: [1, 2, 2, 3, 1, 1, 1, 2],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert results[3][-2:] == [-9, 0]
+    assert results.get(5, []) + results.get(262, []) == [0, 0]
+    assert re.search(rb'MWH_MMAP_FLAGS 2\r?\n', reply[start:]) and results[11][-1] == 0
+    assert re.search(rb'MWH_SYSCALL 20\r?\nMWH_FD_WRITEV_PASS\r?\nMWH_RESULT 19\r?\n', reply)
+    return {'opened': opens[-2:], 'worker_tid': 2, 'syscall_results': results}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -398,6 +454,8 @@ def main():
     parser.add_argument('--thread-capacity', action='store_true',
                         help='exercise the 128-thread application budget, interrupted waits, refusal and reuse')
     parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
+    parser.add_argument('--case', action='append', default=[],
+                        help='only run the specified guest argument string, repeatable')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
         parser.error('--linux-control requires --thread-inputs')
@@ -412,6 +470,8 @@ def main():
     out = args.output.absolute()
     out.mkdir(parents=True, exist_ok=False)
     probes = {}
+    if args.thread_inputs:
+        probes['fd'] = (fd_markers, fd_evidence)
     if args.async_signals:
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
@@ -453,6 +513,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
+            report['descriptor_probes'] = [name for name in probes if name in ('fd',)]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'
@@ -495,7 +556,8 @@ def main():
                 for name, elf in probe_elfs.items():
                     report[name + '_linux_control'] = {}
                     run_linux_control(loader, library, elf, out / f'{name}_control.txt',
-                                      probes[name][0], report[name + '_linux_control'])
+                                      probes[name][0], report[name + '_linux_control'],
+                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll') else ())
                     if name == 'capacity':
                         text = (out / 'capacity_control.txt').read_bytes()
                         assert re.search(rb'MWH_CAPACITY_PEAK 125 0 \d+ \d+\r?\n', text), text[-500:]
@@ -567,6 +629,16 @@ def main():
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
             if args.async_signals:
                 cases.insert(-1, ('/bin/sleep_probe long', 0, rb'MWH_SLEEP_LONG_PASS \d+\r?\n'))
+            if args.case:
+                requested = set(args.case)
+                report['selected_cases'] = [case for case, _, _ in cases if case in requested]
+                report['omitted_cases'] = [case for case, _, _ in cases if case not in requested]
+                unknown = requested - set(report['selected_cases'])
+                if unknown:
+                    raise ValueError(f'unknown MWH arguments: {sorted(unknown)}')
+                report['scope'] = 'selected_dynamic_linux_cases'
+                report['not_run'].append('full_default_matrix')
+                cases = [item for item in cases if item[0] in requested]
             timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360}
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
@@ -617,12 +689,12 @@ def main():
                 assert all(sha(root / name) == digest for name, digest in report['thread_sources'].items())
                 assert sha(out / 'thread_fixture/pthread_probe.elf') == report['pthread_build']['elf_sha256']
                 assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
-            if args.signals:
-                assert sha(signal_elf) == report['signal_build']['elf_sha256']
                 for name, elf in probe_elfs.items():
                     assert sha(elf) == report[name + '_build']['elf_sha256']
                     if args.linux_control:
                         assert report[name + '_linux_control']['elf_sha256'] == report[name + '_build']['elf_sha256']
+            if args.signals:
+                assert sha(signal_elf) == report['signal_build']['elf_sha256']
                 if args.linux_control:
                     assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
                     if args.async_signals:

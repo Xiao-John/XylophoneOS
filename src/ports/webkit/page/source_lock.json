@@ -92,6 +92,10 @@
     {
       "path": "page/screen_properties.patch",
       "sha256": "3ee9467c249098ab73445d605c314afbbbc7b7bd03cc185bf270773628b2c15a"
+    },
+    {
+      "path": "page/text_hyphenation.patch",
+      "sha256": "5dd3d0061bb5d327a01c3991a69b69ee3025d390da19dee42c37dc3920bc81ac"
     }
   ]
 }

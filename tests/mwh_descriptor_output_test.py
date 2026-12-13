@@ -24,6 +24,13 @@ def swap(reply, first, second):
     return before + right + between + left + after
 
 
+def echoed(reply, command):
+    # The shell echoes individual characters. A complete migration trace
+    # may split that echo. Only command lookup uses this normalized view.
+    echo = re.sub(rb'\[sched\] event=migrate pid=\d+ from=\d+ to=\d+\r?\n', b'', reply)
+    return command in echo.splitlines()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('serial', type=Path)
@@ -31,7 +38,7 @@ def main():
 
     def replay(name, collect):
         command = f'exec-driver /bin/mwh /bin/{name}_probe'.encode()
-        matches = [reply for reply in replies if command in reply.splitlines()]
+        matches = [reply for reply in replies if echoed(reply, command)]
         assert len(matches) == 1, (name, len(matches))
         reply = matches[0]
         status = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
@@ -43,6 +50,9 @@ def main():
         return reply, observed
 
     fd, _ = replay('fd', fd_evidence)
+    command = b'exec-driver /bin/mwh /bin/fd_probe'
+    split = b'exec-driver[sched] event=migrate pid=9 from=2 to=0\r\n /bin/mwh /bin/fd_probe\n'
+    assert echoed(split, command) and not echoed(split.replace(b'to=0', b'to=x'), command)
     reject(fd_evidence, fd, fd.replace(b'MWH_SYSCALL 292', b'MWH_SYSCALL 293', 1))
     reject(fd_evidence, fd, re.sub(rb'(MWH_FD_WRITEV_PASS\r?\nMWH_RESULT )19(?=\r?\n)', rb'\g<1>18', fd))
     event, _ = replay('eventfd', eventfd_evidence)

@@ -60,6 +60,10 @@
     {
       "path": "page/software_theme.patch",
       "sha256": "07cc45c145a1c92600344b72f7cf5d098aea9b3a61a012689c229c197d8bcddf"
+    },
+    {
+      "path": "page/icu_locale.patch",
+      "sha256": "d766d837d6e057de9859a6421791163d33aab48ab314cb1f45d37c35ff514246"
     }
   ]
 }

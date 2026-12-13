@@ -11,7 +11,9 @@ static int frame_broker(u64 binding) {
     ed::frame_state original{}, replacement{}, worker_state{};
     ed::event parent{}, worker_event{};
     u64 metadata[3]{}, aborted_tid=0;
-    u32 exits=0, phase=0;
+    constexpr u32 worker_rounds=8;
+    constexpr u64 tls_base=0x50010000;
+    u32 exits=0, phase=0, rounds=0;
     const u64 deadline=now()+10000000000ull;
     auto transfer=[&](u64 token,u64 address,void* output,u64 length) {
         auto request=ed::make_request(ed::operation::copy,binding,token);
@@ -37,7 +39,7 @@ static int frame_broker(u64 binding) {
         transfer(event.token,metadata[2],&actual,sizeof(actual));
         check(!memcmp(actual.registers,reinterpret_cast<const u8*>(&expected)+64,sizeof(actual.registers)),"frame all GPR restored");
         check(actual.stack==expected.stack && actual.rflags==expected.rflags,"frame stack and flags restored");
-        check(actual.fs_word==(with_fs?0x50010000ull:0),"frame FS restored");
+        check(actual.fs_word==(with_fs?expected.thread_pointer:0),"frame FS restored");
         for(u32 i=0;i<512;++i) {
             const bool meaningful=i<5 || (i>=6 && i<28) ||
                 (i>=32 && i<160 && (i-32)%16<10) || (i>=160 && i<416);
@@ -122,11 +124,12 @@ static int frame_broker(u64 binding) {
             check(ed::invoke(request)==static_cast<i64>(ed::result::address),"frame bad restore input");
             request.buffer=reinterpret_cast<u64>(&original)+8;
             check(ed::invoke(request)==static_cast<i64>(ed::result::address),"frame unaligned restore input");
-            alignas(16) const u64 tls[2]={0x50010000,0x55};
-            const u64 mapping_addresses[]={0x50010000,0x50021000,0x50030000};
+            alignas(16) u64 tls[worker_rounds+1][2]{};
+            for(u32 i=0;i<=worker_rounds;++i)tls[i][0]=tls_base+16*i;
+            const u64 mapping_addresses[]={tls_base,0x50021000,0x50030000};
             for(u64 address:mapping_addresses) {
                 auto map=ed::make_request(ed::operation::page_map,binding,event.token);map.address=address;map.value=3;
-                if(address==0x50010000) {map.buffer=reinterpret_cast<u64>(tls);map.length=sizeof(tls);}
+                if(address==tls_base) {map.buffer=reinterpret_cast<u64>(tls);map.length=sizeof(tls);}
                 check(ed::invoke(map)==0,"frame fixture mapping");
             }
             ed::context_seed seed{1,sizeof(seed),0,0x50022000,0x50010000,0};
@@ -168,25 +171,50 @@ static int frame_broker(u64 binding) {
             check(ed::invoke(start)==0,"frame worker start");continue;
         }
         if(event.number==213) {
-            check(phase++==3 && event.target_tid!=parent.target_tid,"frame independent worker token");
-            auto complete=ed::make_request(ed::operation::complete,binding,parent.token);complete.value=1;
-            check(ed::invoke(complete)==0,"frame independent parent token remains valid");
+            check(phase==3 && rounds<worker_rounds && event.arguments[0]==rounds &&
+                event.target_tid!=parent.target_tid && event.token!=parent.token,"frame independent worker token");
+            if(!rounds) {
+                auto complete=ed::make_request(ed::operation::complete,binding,parent.token);complete.value=1;
+                check(ed::invoke(complete)==0,"frame independent parent token remains valid");
+            } else {
+                check(event.target_tid==worker_state.target_tid && event.token!=worker_event.token &&
+                    event.token!=worker_state.token,"frame fresh worker request");
+            }
             progress(event.token);
-            static const char heartbeat_marker[]="F13_CONTEXT_FRAMES_HEARTBEAT\n";
-            sdk::write(2,heartbeat_marker,sizeof(heartbeat_marker)-1);
+            if(!rounds) {
+                static const char heartbeat_marker[]="F13_CONTEXT_FRAMES_HEARTBEAT\n";
+                sdk::write(2,heartbeat_marker,sizeof(heartbeat_marker)-1);
+            }
             check(state_call(ed::operation::context_snapshot,event.token,worker_state)==0 &&
-                worker_state.thread_pointer==0x50010000,"frame worker TLS snapshot with computing peer");
-            worker_state.rax=0x800000000000005aull;worker_state.r12=0x77;worker_state.rflags=0x246;
-            memset(worker_state.fxsave+400,0,16);worker_state.fxsave[400]=0x66;
-            worker_state.fxsave[1]=0x0b; // Round x87 toward positive infinity.
-            worker_state.fxsave[24]=0x80;worker_state.fxsave[25]=0x5f; // Match MXCSR rounding.
-            check(state_call(ed::operation::context_restore,event.token,worker_state)==0,"frame selected worker restore with computing peer");continue;
+                worker_state.token==event.token && worker_state.target_tid==event.target_tid &&
+                worker_state.rax==213 && worker_state.r13==rounds && worker_state.thread_pointer==tls_base+16*rounds,
+                "frame worker TLS and GPR snapshot with computing peer");
+            worker_state.thread_pointer+=16;
+            worker_state.rax=0x800000000000005aull+rounds;
+            worker_state.r12=0x77+rounds;worker_state.rflags=0x246;
+            memset(worker_state.fxsave+400,0,16);worker_state.fxsave[400]=static_cast<u8>(0x66+rounds);
+            // Alternate x87 and MXCSR rounding together between up and down.
+            worker_state.fxsave[1]=(rounds&1)?0x07:0x0b;
+            worker_state.fxsave[24]=0x80;worker_state.fxsave[25]=(rounds&1)?0x3f:0x5f;
+            check(state_call(ed::operation::context_restore,event.token,worker_state)==0,"frame selected worker restore with computing peer");
+            phase=4;continue;
         }
         if(event.number==214) {
-            check(phase++==4 && event.target_tid==worker_state.target_tid,"frame restored worker confirmation");
+            check(phase==4 && event.arguments[0]==rounds && event.target_tid==worker_state.target_tid &&
+                event.token!=worker_state.token,"frame restored worker confirmation");
+            check(state_call(ed::operation::context_restore,worker_state.token,worker_state)==static_cast<i64>(ed::result::stale),
+                "frame consumed worker token rejected");
+            check(state_call(ed::operation::context_restore,event.token,worker_state)==static_cast<i64>(ed::result::stale),
+                "frame old worker state rejected on fresh token");
             observe(event,worker_state,true);
             progress(event.token);
             worker_event=event;
+            if(++rounds<worker_rounds) {
+                auto complete=ed::make_request(ed::operation::complete,binding,event.token);
+                check(ed::invoke(complete)==0,"frame worker next round");
+                phase=3;continue;
+            }
+            phase=5;
             const u32 stop=1;
             auto request=ed::make_request(ed::operation::copy,binding,event.token);
             request.address=0x50030004;request.buffer=reinterpret_cast<u64>(&stop);
@@ -202,7 +230,7 @@ static int frame_broker(u64 binding) {
             check(ed::invoke(complete)==0,"frame worker finish after computing parent");
         }
     }
-    check(phase==5 && exits==2,"frame complete lifecycle");
-    static const char marker[]="F13_CONTEXT_FRAMES_PASS\n";
+    check(phase==5 && rounds==worker_rounds && exits==2,"frame complete lifecycle");
+    static const char marker[]="F13_CONTEXT_FRAMES_ROUNDS_PASS 8\nF13_CONTEXT_FRAMES_PASS\n";
     sdk::write(2,marker,sizeof(marker)-1);return 0;
 }

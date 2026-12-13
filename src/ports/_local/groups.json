@@ -36,6 +36,7 @@
     "bsd_puzzles",
     "giflib",
     "sbase_armor",
-    "brainfuck"
+    "brainfuck",
+    "mujs"
   ]
 }

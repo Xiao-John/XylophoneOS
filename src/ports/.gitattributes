@@ -16,3 +16,4 @@ bsd_puzzles/patches/0001_console_arguments.patch whitespace=-space-before-tab
 giflib/patches/0001_file_output.patch whitespace=-space-before-tab
 sbase_armor/patches/0001_explicit_output.patch whitespace=-space-before-tab
 brainfuck/patches/0001_portable_io.patch -text whitespace=-blank-at-eol,cr-at-eol
+mujs/patches/0001_exit_status.patch whitespace=-blank-at-eol,-space-before-tab

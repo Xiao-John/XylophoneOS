@@ -2,6 +2,7 @@
 #include "runtime.hpp"
 #include "page_update.hpp"
 #include "linux_descriptors.hpp"
+#include "linux_identity.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
@@ -100,7 +101,7 @@ static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positiona
         return -9;
     if (description->is_epoll())
         return positional ? -29 : -22;
-    if (description->is_eventfd())
+    if (description->is_eventfd() || description->is_socket())
         return -29;
     auto &d = *description;
     if (!positional)
@@ -135,9 +136,13 @@ static i64 stat_file(u32 fd, u64 address) {
         return -9;
     linux_stat s{};
     s.nlink = 1;
-    s.uid = s.gid = 1000;
+    s.uid = instance_credentials.uid;
+    s.gid = instance_credentials.gid;
     s.blksize = 4096;
-    if (description->is_eventfd() || description->is_epoll()) {
+    if (description->is_socket()) {
+        s.mode = 0140777;
+        s.ino = u64{4} + description->identity;
+    } else if (description->is_eventfd() || description->is_epoll()) {
         s.mode = 0600;
         s.ino = u64{4} + description->identity;
     } else if (description->console) {
@@ -212,7 +217,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
     const auto* description = anonymous ? nullptr : descriptors.get(fd);
     if (!anonymous && (!description || description->console))
         return -9;
-    if (description && (description->is_eventfd() || description->is_epoll()))
+    if (description && (description->is_eventfd() || description->is_epoll() || description->is_socket()))
         return -19;
     length = (length + 4095) & ~u64{4095};
     u64 address = fixed ? hint : next_map;
@@ -353,7 +358,7 @@ static i64 dispatch() {
         const auto* stream = descriptors.get(fd);
         if (stream && stream->is_epoll())
             return -22;
-        if (stream && stream->is_eventfd())
+        if (stream && (stream->is_eventfd() || stream->is_socket()))
             return -95;
         if (!stream || !stream->console || !stream->handle)
             return -9;
@@ -495,6 +500,12 @@ int broker_main() {
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     configure_linux_descriptors(&descriptors);
     for (;;) {
+        // Also service timers while another thread keeps the broker busy.
+        u64 next_deadline = ed::deadline_infinite;
+        if (!service_linux_deadlines(identity.binding, next_deadline)) {
+            status = 125;
+            break;
+        }
         auto kind = ed::event_kind::syscall;
         i64 got;
         if (async_signals) {
@@ -518,9 +529,10 @@ int broker_main() {
         if (got == static_cast<i64>(ed::result::again)) {
             if (blocking_activity) {
                 auto wait = ed::make_request(ed::operation::wait_activity,identity.binding);
-                wait.timeout_ns = ed::deadline_infinite;
+                wait.timeout_ns = next_deadline;
                 const auto result = ed::invoke(wait);
                 if (result == static_cast<i64>(ed::result::stale)) break;
+                if (result == static_cast<i64>(ed::result::timeout)) continue;
                 if (result) { status = 125; break; }
             } else sdk::syscall(3);
             continue;
@@ -537,6 +549,10 @@ int broker_main() {
             continue;
         }
         diagnostic("MWH_SYSCALL ", event.number);
+        if (event.number == 271 && event.arguments[3])
+            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[4]);
+        if ((event.number == 281 || event.number == 441) && event.arguments[4])
+            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[5]);
         if (event.number == 202) {
             diagnostic("MWH_FUTEX_OP ", event.arguments[1]);
             diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);

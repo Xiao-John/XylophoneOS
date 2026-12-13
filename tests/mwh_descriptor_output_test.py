@@ -4,7 +4,8 @@
 import argparse
 from pathlib import Path
 import re
-from mwh_dynamic_guest import fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence
+from mwh_dynamic_guest import (fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence,
+                               socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence, target_text)
 
 
 def reject(collect, reply, changed):
@@ -34,7 +35,9 @@ def echoed(reply, command):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('serial', type=Path)
-    replies = parser.parse_args().serial.read_bytes().split(b'xsh> ')[:-1]
+    parser.add_argument('--prefix-only', action='store_true', help='check only fd through epoll')
+    args = parser.parse_args()
+    replies = args.serial.read_bytes().split(b'xsh> ')[:-1]
 
     def replay(name, collect):
         command = f'exec-driver /bin/mwh /bin/{name}_probe'.encode()
@@ -46,7 +49,10 @@ def main():
         assert b'MWH_TARGET_CODE 0' in status and b'MWH_TARGET_OUTCOME 1' in status
         observed = collect(reply)
         marker = f'MWH_{name.upper()}_PROBE_PASS'.encode()
-        reject(collect, reply, reply.replace(marker, marker + b'_BAD', 1))
+        # Locate the final marker byte even when a short write splits it.
+        end, = [m.end() for m in re.finditer(rb'S(?=\r?\n|MWH_RESULT )', reply)
+                if target_text(reply[:m.end()]).endswith(marker)]
+        reject(collect, reply, reply[:end] + b'_BAD' + reply[end:])
         return reply, observed
 
     fd, _ = replay('fd', fd_evidence)
@@ -67,7 +73,28 @@ def main():
     reject(epoll_evidence, epoll, swap(epoll, f'MWH_EPOLL_WAKE {winner}'.encode(), repark))
     before, _, after = epoll.rpartition(repark)
     reject(epoll_evidence, epoll, before + after)
-    print('PASS four descriptor replies and rejection of damaged markers, calls, results and wait ordering')
+    if args.prefix_only:
+        print('PASS first four descriptor replies and rejection of damaged evidence')
+        return
+
+    socket, _ = replay('socket', socket_evidence)
+    reject(socket_evidence, socket, swap(socket, b'MWH_SIGNAL_RESTART 4', b'MWH_SIGNAL_RETURN 10'))
+    reject(socket_evidence, socket, socket.replace(b'MWH_SIGNAL_DELIVER 13', b'', 1))
+    rights, _ = replay('rights', rights_evidence)
+    reject(rights_evidence, rights, swap(rights, b'MWH_SOCKET_PARK 2', b'MWH_SOCKET_WAKE 2'))
+    reject(rights_evidence, rights, rights.replace(b'MWH_SYSCALL 47', b'MWH_SYSCALL 46', 1))
+    packet, _ = replay('seqpacket', seqpacket_evidence)
+    reject(seqpacket_evidence, packet, swap(packet, b'MWH_SOCKET_PARK 2', b'MWH_SOCKET_WAKE 2'))
+    reject(seqpacket_evidence, packet, re.sub(rb'(MWH_SYSCALL 1\r?\nMWH_RESULT )0(?=\r?\n)',
+                                             rb'\g<1>1', packet, count=1))
+    reject(seqpacket_evidence, packet, re.sub(rb'MWH_SYSCALL 0\r?\nMWH_RESULT 0\r?\n', b'', packet, count=1))
+    pwait, _ = replay('pwait', pwait_evidence)
+    reject(pwait_evidence, pwait, pwait.replace(b'MWH_PWAIT_SIGSETSIZE 8', b'MWH_PWAIT_SIGSETSIZE 16', 1))
+    reject(pwait_evidence, pwait, pwait.replace(b'MWH_PWAIT_TIMEOUT 1', b'', 1))
+    reject(pwait_evidence, pwait, swap(pwait, b'MWH_POLL_PARKED 2', b'MWH_POLL_WAKE 2'))
+    prefix, park, tail = pwait.partition(b'MWH_EPOLL_PARKED 4')
+    reject(pwait_evidence, pwait, prefix + park + swap(tail, b'MWH_SIGNAL_DELIVER 10', b'MWH_PWAIT_TIMEOUT 4'))
+    print('PASS eight descriptor replies and rejection of damaged markers, calls, results and wait ordering')
 
 
 if __name__ == '__main__':

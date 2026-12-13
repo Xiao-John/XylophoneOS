@@ -62,10 +62,10 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 
 ## epoll
 
-epoll_create、epoll_create1、epoll_ctl、epoll_wait 和空信号掩码的
-epoll_pwait 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
-耗尽返回 ENOSPC。此阶段监听 eventfd，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
-普通文件拒绝登记，嵌套 epoll 及非空临时掩码返回 EOPNOTSUPP。
+epoll_create、epoll_create1、epoll_ctl、epoll_wait、epoll_pwait 和
+epoll_pwait2 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
+耗尽返回 ENOSPC。可监听 eventfd 和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+普通文件拒绝登记，嵌套 epoll 返回 EOPNOTSUPP。
 poll 也可等待已有就绪项的队列。
 
 登记键包含队列身份、目标打开文件描述身份和登记时 FD。订阅本身不持有目标。
@@ -83,3 +83,84 @@ poll 也可等待已有就绪项的队列。
 接口参考 [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html)、
 [epoll_ctl(2)](https://man7.org/linux/man-pages/man2/epoll_ctl.2.html)
 和 [epoll_wait(2)](https://man7.org/linux/man-pages/man2/epoll_wait.2.html)。
+
+## 本地流与半关闭
+
+每实例最多 64 对 AF_UNIX、SOCK_STREAM、protocol 0 的已连接端点。创建可附
+SOCK_NONBLOCK 和 SOCK_CLOEXEC。先预留两个描述和 FD，成功写回两项后一起发布。
+每向独立 2048 字节队列，按实际容量短读写。支持 read、write、地址参数为空的
+sendto、recvfrom，调用级 DONTWAIT、发送 NOSIGNAL 及接收 PEEK。跨环边界的
+两段都复制成功才推进队列。若第二段复制失败，先前写到用户缓冲的字节仍可能可见。
+
+shutdown 可关闭任一方向。已入队数据可读完，之后读返回零。对端不再接收时，
+非空写返回 EPIPE，并按线程掩码、处置与 MSG_NOSIGNAL 决定 SIGPIPE。
+最后一个别名和阻塞引用都释放时才关闭该端点。同一描述的在途读写持有独立引用。
+实际进展和 EOF 均可完成被捕获的调用。无进展且处理函数允许重启时，沿用
+eventfd 的信号帧规则。阻塞期间保留用户地址，发生传输时才复制负载。
+
+poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或已关闭时报 IN，
+读方向关闭时报 RDHUP，双向关闭时报 HUP。写可立即完成或返回 EPIPE 时报 OUT。
+还提供 RDNORM、WRNORM 和 WRBAND。通知后重查每个等待者自己的条件。
+
+接口参照 [socketpair(2)](https://man7.org/linux/man-pages/man2/socketpair.2.html)、
+[shutdown(2)](https://man7.org/linux/man-pages/man2/shutdown.2.html)、
+[send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
+[Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
+本阶段只覆盖同一实例内的已连接端点。
+
+## 消息、身份与 SCM_RIGHTS
+
+sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
+总负载至多 4096 字节，实际传输仍受队列剩余空间约束。发送控制区上限为
+4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
+普通文件或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
+流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
+SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
+启动辅助向量和 getuid 等调用取自同一份配置。
+
+- 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。
+  中断、重新进入、复制失败、接收端关闭及退出都按当前归属释放。
+- 流式接收最多读到第一批附件对应发送的末尾。消费该批首字节即取走全部附件。
+  普通 read 或 recvfrom 消费相应字节时丢弃附件。MSG_PEEK 分配新的别名并保留队列。
+- 接收时先计算完整 FD 列表，完成用户复制后再安装并消费。MSG_CMSG_CLOEXEC
+  只设置新 FD。用户输出故障或 FD 不足返回 EFAULT 或 EMFILE，未消费的消息可重试。
+  该有界实现采用整批交付。控制区过小时设置 MSG_CTRUNC，正常消费会丢弃整批，
+  这点与 Linux 允许的部分交付有差异。
+
+接口参照 [unix(7)](https://man7.org/linux/man-pages/man7/unix.7.html)、
+[sendmsg(2)](https://man7.org/linux/man-pages/man2/sendmsg.2.html) 和
+[recvmsg(2)](https://man7.org/linux/man-pages/man2/recvmsg.2.html)。
+
+## 本地有序分组
+
+SOCK_SEQPACKET 与流端点共用实例额度。每向至多 16 条记录、2048 字节和 4 批
+附件。单包超过 2048 字节返回 EMSGSIZE。每次写需要完整包空间，普通可写事件
+只表示还有记录槽和字节空间，阻塞发送会按实际长度重查。附权的空包也占记录槽。
+
+一次接收只取一条记录。短读丢弃余下负载，recvmsg 报 MSG_TRUNC，调用方传入
+MSG_TRUNC 时返回原始长度。MSG_PEEK 保留记录。空包与 EOF 的返回值都可为零，
+通过队列和半关闭状态区分。零长度 write 会入队空包，零长度 read 保留队首，
+容量为零的 recv 可以消费记录。未提供 MSG_EOR。
+参照 [Linux 6.12 本地分组接收](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L2263-L2378)。
+
+## 带临时信号掩码的就绪等待
+
+ppoll 和 epoll_pwait2 接受相对 timespec，空指针无限等待，零时限直接查询。
+epoll_pwait 沿用有符号毫秒。三者的非空临时信号掩码均为 8 字节，忽略
+SIGKILL 与 SIGSTOP 位。掩码指针为空时忽略大小。只在需要等待时启用临时掩码，
+同一个代理串行检查就绪、待处理信号和停驻。信号帧深度耗尽且需要带掩码无限
+等待时返回 EAGAIN。已就绪和零时限查询仍可完成。
+
+带临时掩码的等待及需回写剩余时间的 ppoll 以无限 op28 停驻。代理每轮
+检查最早的单调截止，空闲时使用 op20 等到该时间，到期时用 op25 请求捕获。
+处理 op26 事件时重查就绪，再判定截止，最后检查临时掩码下的信号。
+被其他线程抢先消费或信号已忽略时沿用原绝对时限重挂。就绪、错误和超时
+在恢复原掩码后再递送信号。等待中被处理函数打断返回 EINTR，SA_RESTART
+不会重启这类操作。处理函数进入时使用临时掩码叠加处置，帧保留等待前的掩码。
+
+原始 ppoll 尝试写回剩余时间。输出不可写时保留原调用结果。epoll_pwait2
+不改写 timespec。这里接受纳秒单位，真实唤醒精度取决于调度和时钟。
+
+实现参照 [ppoll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)、
+[Linux 6.12 剩余时间回写](https://github.com/torvalds/linux/blob/v6.12/fs/select.c#L275-L341) 和
+[epoll_pwait2](https://github.com/torvalds/linux/blob/v6.12/fs/eventpoll.c#L2326-L2371)。

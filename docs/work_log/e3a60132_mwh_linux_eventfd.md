@@ -11,3 +11,7 @@ signal_semantics 继续独占暂存 tests/mwh_linux_threads_host.py，覆盖阻�
 实例持有计数和阻塞引用。普通及信号量读取、溢出等待、关闭复用和信号重启按真实陷入验证。
 
 实现边界见[文件描述符契约](../contracts/mwh_linux_descriptors.md)。
+
+eventfd 探针校验 8 个标志。TID 5 返回 EINTR，TID 6 执行重启并再次停驻，成功读回 19。
+执行源码 `71c15b8d`。本地单核与四核各 25 项动态测试通过，CI 含两类客体共 133 项通过。
+[同轮 Linux 对照、门禁与许可证扫描结果](../reports/mwh_linux_descriptors/README.md)。

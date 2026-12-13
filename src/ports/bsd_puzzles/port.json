@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "bsd_puzzles",
+  "name": "BSD Games moon phases and word puzzles",
+  "upstream_version": "2.17",
+  "license": [
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://packages.debian.org/source/trixie/bsdgames",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_console_arguments.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bsd-puzzles",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "8adc059b9275285d556bb2e8bd5718d80f8fea8cbe0a5c4df57f83fe8144f5df"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "BSD Games 月相估算器 pom 和英文字母轮转游戏 caesar。支持指定日期、偏移量和文本参数。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/bsd_puzzles.json",
+    "docs/reports/local_ports_20261213/bsd_puzzles_serial.json.gz"
+  ]
+}

@@ -64,6 +64,10 @@
     {
       "path": "page/icu_locale.patch",
       "sha256": "d766d837d6e057de9859a6421791163d33aab48ab314cb1f45d37c35ff514246"
+    },
+    {
+      "path": "page/offline_resource_handle.patch",
+      "sha256": "5dff41273976f10dc11cc6f68e455020f4217ec9e329030d224e05629dee51b5"
     }
   ]
 }

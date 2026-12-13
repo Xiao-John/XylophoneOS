@@ -6,3 +6,4 @@ minizip/patches/0001_file_cli.patch whitespace=-blank-at-eol
 sqlite/patches/0001_cli_environment.patch whitespace=-blank-at-eol,-blank-at-eof
 tinyscheme/patches/0001_script_status.patch whitespace=-blank-at-eof
 qoi/patches/0001_file_io.patch whitespace=-space-before-tab
+sbase_layout/patches/0001_wrap_tabs.patch whitespace=-space-before-tab

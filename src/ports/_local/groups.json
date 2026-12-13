@@ -26,6 +26,7 @@
     "minimp3"
   ],
   "added": [
-    "qoi"
+    "qoi",
+    "sbase_layout"
   ]
 }

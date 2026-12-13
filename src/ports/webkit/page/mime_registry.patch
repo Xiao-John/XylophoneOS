@@ -1,0 +1,149 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -26,6 +26,7 @@
+     include(platform/OpenSSL.cmake)
+     include(platform/ImageDecoders.cmake)
+     include(platform/Adwaita.cmake)
++    list(APPEND WebCore_SOURCES platform/xos/mime_registry.cpp)
+     list(APPEND WebCore_LIBRARIES OpenSSL::Crypto)
+     list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES "${WEBCORE_DIR}/crypto/openssl")
+     list(REMOVE_ITEM WebCore_UNIFIED_SOURCE_LIST_FILES "platform/SourcesSkia.txt")
+--- /dev/null
++++ b/Source/WebCore/platform/xos/mime_registry.cpp
+@@ -0,0 +1,136 @@
++// SPDX-License-Identifier: Apache-2.0
++#include "config.h"
++#include "MIMETypeRegistry.h"
++
++#include <array>
++#include <wtf/text/StringView.h>
++
++namespace WebCore {
++namespace {
++
++struct resource_type {
++    ASCIILiteral mime;
++    std::array<ASCIILiteral, 4> extensions;
++    std::array<ASCIILiteral, 3> aliases { };
++};
++
++// One canonical type per suffix. Aliases share the same ordered suffixes.
++// Recognition is independent of the available decoders and media backends.
++constexpr auto resource_types = WTF::toArray<resource_type>({
++    { "text/html"_s, { "html"_s, "htm"_s } },
++    { "application/xhtml+xml"_s, { "xhtml"_s, "xht"_s } },
++    { "text/css"_s, { "css"_s } },
++    { "text/javascript"_s, { "js"_s, "mjs"_s }, { "application/javascript"_s, "application/x-javascript"_s, "text/ecmascript"_s } },
++    { "application/wasm"_s, { "wasm"_s } },
++    { "application/json"_s, { "json"_s, "map"_s }, { "text/json"_s } },
++    { "application/ld+json"_s, { "jsonld"_s } },
++    { "application/manifest+json"_s, { "webmanifest"_s } },
++    { "application/xml"_s, { "xml"_s }, { "text/xml"_s } },
++    { "application/xslt+xml"_s, { "xsl"_s, "xslt"_s }, { "text/xsl"_s } },
++    { "application/atom+xml"_s, { "atom"_s } },
++    { "application/rss+xml"_s, { "rss"_s } },
++    { "text/plain"_s, { "txt"_s, "text"_s } },
++    { "text/csv"_s, { "csv"_s } },
++    { "text/markdown"_s, { "md"_s, "markdown"_s } },
++    { "application/pdf"_s, { "pdf"_s } },
++
++    { "image/jpeg"_s, { "jpg"_s, "jpeg"_s, "jpe"_s, "jfif"_s }, { "image/jpg"_s, "image/pjpeg"_s } },
++    { "image/png"_s, { "png"_s }, { "image/x-png"_s } },
++    { "image/apng"_s, { "apng"_s } },
++    { "image/gif"_s, { "gif"_s } },
++    { "image/webp"_s, { "webp"_s } },
++    { "image/avif"_s, { "avif"_s } },
++    { "image/bmp"_s, { "bmp"_s }, { "image/x-ms-bmp"_s } },
++    { "image/tiff"_s, { "tiff"_s, "tif"_s } },
++    { "image/x-icon"_s, { "ico"_s }, { "image/vnd.microsoft.icon"_s } },
++    { "image/svg+xml"_s, { "svg"_s, "svgz"_s } },
++    { "font/woff"_s, { "woff"_s }, { "application/font-woff"_s, "application/x-font-woff"_s } },
++    { "font/woff2"_s, { "woff2"_s } },
++    { "font/ttf"_s, { "ttf"_s }, { "application/x-font-ttf"_s } },
++    { "font/otf"_s, { "otf"_s }, { "application/x-font-opentype"_s } },
++    { "font/collection"_s, { "ttc"_s, "otc"_s } },
++    { "application/vnd.ms-fontobject"_s, { "eot"_s } },
++
++    { "audio/mpeg"_s, { "mp3"_s }, { "audio/mp3"_s, "audio/x-mp3"_s, "audio/x-mpeg"_s } },
++    { "audio/mp4"_s, { "m4a"_s }, { "audio/x-m4a"_s } },
++    { "audio/aac"_s, { "aac"_s, "adts"_s } },
++    { "audio/flac"_s, { "flac"_s } },
++    { "audio/ogg"_s, { "ogg"_s, "oga"_s, "opus"_s } },
++    { "audio/wav"_s, { "wav"_s }, { "audio/x-wav"_s, "audio/vnd.wave"_s } },
++    { "audio/webm"_s, { "weba"_s } },
++    { "video/webm"_s, { "webm"_s } },
++    { "video/ogg"_s, { "ogv"_s } },
++    { "video/mp4"_s, { "mp4"_s, "m4v"_s }, { "video/x-m4v"_s } },
++    { "video/mpeg"_s, { "mpeg"_s, "mpg"_s } },
++    { "video/quicktime"_s, { "mov"_s, "qt"_s } },
++    { "application/vnd.apple.mpegurl"_s, { "m3u8"_s }, { "application/mpegurl"_s, "application/x-mpegurl"_s } },
++    { "text/vtt"_s, { "vtt"_s } },
++
++    { "application/gzip"_s, { "gz"_s }, { "application/x-gzip"_s } },
++    { "application/x-tar"_s, { "tar"_s } },
++    { "application/zip"_s, { "zip"_s }, { "application/x-zip-compressed"_s } },
++});
++
++const resource_type* find_type(const String& mime)
++{
++    if (mime.isEmpty())
++        return nullptr;
++    for (auto& entry : resource_types) {
++        if (equalIgnoringASCIICase(mime, entry.mime))
++            return &entry;
++        for (auto alias : entry.aliases) {
++            if (alias.isNull())
++                break;
++            if (equalIgnoringASCIICase(mime, alias))
++                return &entry;
++        }
++    }
++    return nullptr;
++}
++
++} // namespace
++
++String MIMETypeRegistry::mimeTypeForExtension(StringView extension)
++{
++    if (extension.isEmpty())
++        return { };
++    for (auto& entry : resource_types) {
++        for (auto suffix : entry.extensions) {
++            if (suffix.isNull())
++                break;
++            if (equalIgnoringASCIICase(extension, suffix))
++                return entry.mime;
++        }
++    }
++    return { };
++}
++
++String MIMETypeRegistry::preferredExtensionForMIMEType(const String& mime)
++{
++    // Match WPE's policy of leaving extensionless plain-text names alone.
++    auto* entry = find_type(mime);
++    if (!entry || entry->mime == "text/plain"_s)
++        return { };
++    return entry->extensions.front();
++}
++
++Vector<String> MIMETypeRegistry::extensionsForMIMEType(const String& mime)
++{
++    Vector<String> result;
++    if (auto* entry = find_type(mime)) {
++        for (auto suffix : entry->extensions) {
++            if (suffix.isNull())
++                break;
++            result.append(suffix);
++        }
++    }
++    return result;
++}
++
++bool MIMETypeRegistry::isApplicationPluginMIMEType(const String&)
++{
++    // The XOS desktop exposes no built-in browser plugins.
++    return false;
++}
++
++} // namespace WebCore

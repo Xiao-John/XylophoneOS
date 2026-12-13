@@ -68,6 +68,10 @@
     {
       "path": "page/offline_resource_handle.patch",
       "sha256": "5dff41273976f10dc11cc6f68e455020f4217ec9e329030d224e05629dee51b5"
+    },
+    {
+      "path": "page/generic_keyed_coding.patch",
+      "sha256": "95cb8798136638f133197409f510e5604ad9be4de43b0cc9252bbe6afc1cfd79"
     }
   ]
 }

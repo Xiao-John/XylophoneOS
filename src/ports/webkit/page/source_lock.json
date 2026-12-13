@@ -84,6 +84,10 @@
     {
       "path": "page/keyboard_events.patch",
       "sha256": "5eb1eff9672a37e65663b9ccfd6176a76f27e09ef24772af92516792d6e380a8"
+    },
+    {
+      "path": "page/mime_registry.patch",
+      "sha256": "cef8a8b40b9f7385c7aa9d4600d3fa09596ee1f25948cb8bc05cc35076839337"
     }
   ]
 }

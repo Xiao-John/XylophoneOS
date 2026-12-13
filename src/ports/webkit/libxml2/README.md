@@ -17,3 +17,8 @@ python3 tests/webkit_xml_guest.py --target "$LIBXML2_OUT" --system "$SYSTEM" --o
 CMake 发现测试只使用目标前缀。在客体测量 WebCore XML 路径调用的 SAX2 push 接口，
 覆盖命名空间、属性、跨块文本、合法实体、错误结束标签和资源恢复。WPE 全部依赖、
 WebCore HTML/DOM、样式、布局与页面像素各自验收。
+
+使用[本机编译的 ICU](../icu/README.md) 时，在构建命令中加
+`--icu-target "$ICU_OUT"`。该目录包含 `manifest.json` 和 `install/`。
+LibXml2 使用同一 SDK 与工具链，构建前后复核对应清单。省略此参数时，
+仍要求 WebKit 基础锁所指定的原始 SDK 树。XML 本身的 ICU 功能开关独立于这项选择。

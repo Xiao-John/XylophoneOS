@@ -15,10 +15,15 @@ python3 tests/webkit_fontconfig_guest.py --system "$SYSTEM" \
 ```
 
 The target installs the static archive, public headers and upstream COPYING in
-its output prefix. The guest gate parses explicit XML aliases, reads fonts from a
+its output prefix. Libtool receives the FreeType and XML search flags separately.
+The builder verifies every installed archive member as an x86-64 relocatable
+object and reports the member count. Both the probe and WebCore link FreeType
+and XML explicitly. The guest gate parses explicit XML aliases, reads fonts from a
 FAT directory using the real file service, selects a font for a Unicode character,
 and checks the empty-directory case and resource counts. It uses an application
 configuration and supplies no global font configuration or persistent cache.
 
-The WebCore font backend still needs to link and run against the archive. Page
-layout, software painting and Qt viewport delivery each have their own guest gate.
+The [Skia font manager](../raster/README.md) consumes the installed archive.
+Pass its build directory to the same guest runner to exercise font selection,
+glyph rendering and resource recovery through Skia. Page layout, painting and
+Qt viewport delivery each have their own guest gate.

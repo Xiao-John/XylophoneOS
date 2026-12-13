@@ -2,6 +2,7 @@
 # Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 """Create/format the explicit XOS work disk (FAT32, 2 GiB; legacy test FAT16 supported). Never implicit."""
 import argparse
+import errno
 import os
 import struct
 import sys
@@ -53,6 +54,48 @@ def make_image(size=16 * 1024 * 1024):
         offset = (RESERVED + index * FAT_SECTORS) * SECTOR
         image[offset:offset + len(fat)] = fat
     return image
+
+
+def copy_sparse(source, output, offset, size):
+    """Copy a private formatted image into a new, zero-filled output range."""
+    zeros = bytes(1 << 20)
+    with source.open('rb', buffering=0) as inp:
+        fd = inp.fileno()
+        if os.fstat(fd).st_size != size:
+            raise ValueError('formatted image has unexpected size')
+        sparse = hasattr(os, 'SEEK_DATA') and hasattr(os, 'SEEK_HOLE')
+        cursor = 0
+        while cursor < size:
+            start, end = None, size
+            if sparse:
+                try:
+                    start = os.lseek(fd, cursor, os.SEEK_DATA)
+                    end = min(size, os.lseek(fd, start, os.SEEK_HOLE))
+                except OSError as error:
+                    if error.errno == errno.ENXIO and start is None:
+                        break  # SEEK_DATA reached a trailing hole.
+                    if error.errno not in (errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENXIO):
+                        raise
+                    # Unsupported extent queries: copy the remainder linearly.
+                    start = cursor
+            else:
+                start = cursor
+            if not cursor <= start < end <= size:
+                raise OSError('invalid formatted image extent')
+            inp.seek(start)
+            output.seek(offset + start)
+            while start < end:
+                data = inp.read(min(len(zeros), end - start))
+                if not data:
+                    raise OSError('short formatted image read')
+                if zeros.startswith(data):
+                    output.seek(len(data), os.SEEK_CUR)
+                else:
+                    output.write(data)
+                start += len(data)
+            cursor = end
+        if os.fstat(fd).st_size != size:
+            raise OSError('formatted image changed size')
 
 
 def create_fat32(path, size_mib=2048):

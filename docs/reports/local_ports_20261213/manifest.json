@@ -1,7 +1,9 @@
 {
   "version": 1,
   "files": {
-    "README.md": "a2e5372c6c84f4113b13118929034cffad544be84f58b034a43ab04501173d26",
+    "README.md": "9a52261c65f6df19c87ea929766294092a3edf758341c6a00386dbe28bd2400d",
+    "brainfuck.json": "a0b94e5f3b67a03606c1b783a904bdc317d938610211b65a87aea9fd65d32d95",
+    "brainfuck_serial.json.gz": "b9a2baa26381c754ae112490e0a1296813e3e7ac2745dd4a434a28ba78b7951d",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
     "bsd_games_serial.json.gz": "87ca0dcbe32f494d8ba67b3a7cdc6f0208cfb9125dc5196a3d35b346b2f1bb16",
     "bsd_numbers.json": "897a0adf2158fdea94276bb597c7620b4717954acccb4b0eb5647b2f11a82b21",

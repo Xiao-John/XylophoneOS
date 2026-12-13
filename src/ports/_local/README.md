@@ -1,6 +1,6 @@
 # 本地用户态移植包
 
-共 30 个 XPK，提供 60 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
+共 31 个 XPK，提供 61 个命令。包位于 build/local_ports/packages，每个子目录包含一个包和构建回执。
 [首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留对应的构建和客体结果。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
@@ -36,6 +36,7 @@
 | [bsd_puzzles](../bsd_puzzles/README.md) | 2.17 | `pom`、`caesar` | 客体安装与卸载、双 Shell |
 | [giflib](../giflib/README.md) | 5.2.2 | `gifbuild`、`giftext`、`gif2rgb` | 客体安装与卸载、双 Shell |
 | [sbase_armor](../sbase_armor/README.md) | 0.1 | `uuencode`、`uudecode` | 客体安装与卸载、双 Shell |
+| [brainfuck](../brainfuck/README.md) | 1.1.1 | `bf` | 客体安装与卸载、双 Shell |
 
 ## 使用
 

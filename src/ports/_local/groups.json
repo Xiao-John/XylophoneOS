@@ -35,6 +35,7 @@
     "bsd_games",
     "bsd_puzzles",
     "giflib",
-    "sbase_armor"
+    "sbase_armor",
+    "brainfuck"
   ]
 }

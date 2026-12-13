@@ -37,6 +37,7 @@
     "giflib",
     "sbase_armor",
     "brainfuck",
-    "mujs"
+    "mujs",
+    "pngcheck"
   ]
 }

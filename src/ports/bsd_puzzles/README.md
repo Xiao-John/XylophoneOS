@@ -56,6 +56,8 @@ exec-file /usr/bin/caesar bad XOS
 
 ## 已知限制
 
+本包按普通用户安装。NO_SETGID 跳过上游入口的组切换，见 [PL-0022](../../../docs/ports_ledger.md)。
+
 `pom` 的完整时间参数为本地年月日小时 `YYYYMMDDHH`，基于上游近似算法。
 输出里的过去或未来时态取决于当前系统时钟。`caesar` 仅轮转英文字母，
 例子里的 13 是 26 的一半，因此轮转两次可以复原。

@@ -60,5 +60,7 @@ exec-file /usr/bin/pig /usr/share/bsd_games/words.txt
 
 ## 已知限制
 
+本包按普通用户安装。NO_SETGID 跳过上游入口的组切换，见 [PL-0022](../../../docs/ports_ledger.md)。
+
 这些命令面向 ASCII。穿孔卡每张显示前 48 列，`pig` 接受的单词最长 1024 字母。
 `morse` 编码结尾附带上游的结束信号 `...-.-`，未知点划组合解码为小写 `x`。

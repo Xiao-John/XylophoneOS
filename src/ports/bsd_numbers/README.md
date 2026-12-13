@@ -59,6 +59,8 @@ exec-file /usr/bin/number abc
 
 ## 已知限制
 
+本包按普通用户安装。NO_SETGID 跳过上游入口的组切换，见 [PL-0022](../../../docs/ports_ledger.md)。
+
 `factor`、`primes` 的最大输入为 4294967295。按上游习惯，`factor` 遇到 0 即结束，
 `primes` 包含起点、排除终点，省略终点时将一直筛到最大值。
 `number -l -- -0.1` 可读负小数，输入使用十进制记法。

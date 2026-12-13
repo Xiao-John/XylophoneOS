@@ -43,5 +43,6 @@ exec-file /usr/bin/mujs-pp -m /usr/share/mujs/transpose.js
 
 ## 已知限制
 
+- 原始归档按 [Debian 源码包描述](https://deb.debian.org/debian/pool/main/m/mujs/mujs_1.3.11-1.dsc) 中的长度和 SHA-256 核对。
 - 以 MuJS 支持的 ECMAScript 语言子集和内置函数为准。宿主系统的模块、浏览器 DOM 和 Node.js API 均不在包内。
 - 客体验证覆盖文件模式。交互式行编辑和实时日期取值另需终端与时钟支持。

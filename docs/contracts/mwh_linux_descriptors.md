@@ -26,3 +26,23 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 约定参照 [dup(2)](https://man7.org/linux/man-pages/man2/dup.2.html)
 与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
 这里验证同一进程内的多个线程。fork 继承、exec 关闭及持久化目录仍待验收。
+
+## eventfd 与阻塞 I/O
+
+eventfd 和 eventfd2 支持初值、NONBLOCK、CLOEXEC 和 SEMAPHORE。
+计数上限为 2⁶⁴−2，写入全一值返回 EINVAL。允许写零。写缓冲长度要求为 8，
+读缓冲至少 8，成功传递 8 字节。普通读取清零，信号量读取减一。
+计数已被成功读取后若目标复制失败，返回 EFAULT，计数仍已扣除。
+参见 [eventfd(2)](https://man7.org/linux/man-pages/man2/eventfd.2.html)
+及 [Linux 6.12 计数实现](https://github.com/torvalds/linux/blob/v6.12/fs/eventfd.c)。
+
+阻塞操作在 op28 停驻前保留描述，实例最多 256 个阻塞引用。线程同时至多
+一项调用。等待中的写使用提交时的计数，读保留原目标地址。对端操作改变计数
+后利用 op25/26 捕获目标并复查条件。多个等待者竞争同一结果时，未取得结果的
+等待者继续停驻。关闭或复用最初的 FD 不会改写已经等待的对象。结束或组退出
+释放独立引用，最后一个别名关闭后仍须等待在途引用结束。
+
+就绪与信号合流时，成功转移的数据优先。无转移且捕获有效处理函数时通常返回
+EINTR。SA_RESTART 将原始 syscall 号与指令重启点写入可编辑信号帧，处理函数
+返回后按当时的 FD 表重新进入。超时及信号细节见
+[信号帧契约](mwh_linux_signal_frames.md)。

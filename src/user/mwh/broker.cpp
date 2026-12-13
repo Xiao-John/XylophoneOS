@@ -98,6 +98,8 @@ static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positiona
     // authorize reads from that channel.
     if (!description || description->console)
         return -9;
+    if (description->is_eventfd())
+        return -29;
     auto &d = *description;
     if (!positional)
         offset = d.offset;
@@ -133,7 +135,10 @@ static i64 stat_file(u32 fd, u64 address) {
     s.nlink = 1;
     s.uid = s.gid = 1000;
     s.blksize = 4096;
-    if (description->console) {
+    if (description->is_eventfd()) {
+        s.mode = 0600;
+        s.ino = u64{4} + description->identity;
+    } else if (description->console) {
         s.mode = 0010600;
         s.ino = description->identity;
     } else {
@@ -205,6 +210,8 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
     const auto* description = anonymous ? nullptr : descriptors.get(fd);
     if (!anonymous && (!description || description->console))
         return -9;
+    if (description && description->is_eventfd())
+        return -19;
     length = (length + 4095) & ~u64{4095};
     u64 address = fixed ? hint : next_map;
     if (!valid_range(address, length) || (!fixed && (address >= 0x50000000 || length > 0x50000000 - address)))
@@ -340,6 +347,8 @@ static i64 dispatch() {
         return read_file(fd, a[1], a[2], a[3], true);
     case 20: {
         const auto* stream = descriptors.get(fd);
+        if (stream && stream->is_eventfd())
+            return -95;
         if (!stream || !stream->console || !stream->handle)
             return -9;
         if (a[2] > 16)
@@ -372,6 +381,9 @@ static i64 dispatch() {
         return descriptors.dup2(fd, static_cast<u32>(a[1]));
     case 72:
         return descriptors.fcntl(fd, static_cast<u32>(a[1]), a[2]);
+    case 284:
+    case 290:
+        return descriptors.eventfd(static_cast<u32>(a[0]), event.number == 290 ? static_cast<u32>(a[1]) : 0);
     case 292:
         return descriptors.dup3(fd, static_cast<u32>(a[1]), static_cast<u32>(a[2]));
     case 63: {
@@ -475,6 +487,7 @@ int broker_main() {
                                   async_signals && ed::available_deadlines(deadline_info));
     ed::information_updates update_info{};
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
+    configure_linux_descriptors(&descriptors);
     for (;;) {
         auto kind = ed::event_kind::syscall;
         i64 got;
@@ -562,6 +575,8 @@ int broker_main() {
             break;
         }
     }
+    if (!release_linux_io_waits())
+        status = 125;
     if (descriptors.close_all())
         status = 125;
     if (status)

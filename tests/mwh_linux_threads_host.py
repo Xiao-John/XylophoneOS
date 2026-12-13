@@ -37,6 +37,7 @@ FIXTURE = r'''
 #include <cstring>
 #include <map>
 #include <vector>
+#include "linux_descriptors.hpp"
 #include "linux_threads.cpp"
 using namespace xos;
 namespace ed = xos::execution_domain;
@@ -870,6 +871,139 @@ static void signal_wait_shared_routing() {
     expect_reply(call(100, 128, input, 0, poll, 8), -11);
     std::puts("MWH_THREAD_HOST sigwait_shared_poll_before_late_capture PASS");
 }
+static void start_eventfd(xos::mwh::linux_descriptors& table, bool restart = true) {
+    using namespace xos::mwh;
+    reset();
+    configure_linux_signal_frames(true, true, true);
+    table.init([](u32) -> i64 { return -5; });
+    configure_linux_descriptors(&table);
+    assert(table.eventfd(0, 0) == 3);
+    signal_action action{0x40008000, signal_restorer | (restart ? signal_restart : 0), 0x40009000, 0};
+    expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&action), 0, 8), 0);
+}
+static void park_eventfd(xos::mwh::linux_description* description, bool write, u64& word) {
+    using namespace xos::mwh;
+    captured.rax = write ? 1 : 0;
+    captured.rdi = 3;
+    captured.rsi = reinterpret_cast<u64>(&word);
+    captured.rdx = sizeof(word);
+    assert(call(101, captured.rax, 3, captured.rsi, sizeof(word)).action == thread_action::consumed);
+    const auto& child = threads[1];
+    assert(child.io.description == description && description->pins == 1 && child.io.write == write);
+    assert(child.io.data == (write ? word : captured.rsi) && child.delay.deadline == ed::deadline_infinite);
+    assert(delays.size() == 1 && delays.back() == ed::deadline_infinite);
+}
+static void capture_eventfd() {
+    using namespace xos::mwh;
+    static u64 token = 500;
+    ed::event event{};
+    event.binding = 1; event.token = ++token; event.target_tid = 101;
+    assert(!interrupted_tids.empty() && interrupted_tids.back() == event.target_tid);
+    interrupted_tids.clear();
+    assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
+           thread_action::consumed);
+}
+static void return_from_io_handler() {
+    using namespace xos::mwh;
+    assert(threads[1].signal_depth == 1 && restored.instruction == 0x40008000);
+    assert(!threads[1].io.description && !threads[1].delay.deadline && completion_values.empty());
+    captured = restored;
+    captured.stack += sizeof(u64);
+    assert(call(101, 15).action == thread_action::consumed && !threads[1].signal_depth);
+}
+static void eventfd_signal_races() {
+    using namespace xos::mwh;
+    for (const bool signal_first : {false, true}) {
+        linux_descriptors table{};
+        start_eventfd(table);
+        u64 data = 0, incoming = 17;
+        park_eventfd(table.get(3), false, data);
+        // An op25 wake and a signal can coalesce into one kind 3 event.
+        if (signal_first) expect_reply(call(100, 234, 1, 2, 10), 0);
+        expect_reply(call(100, 1, 3, reinterpret_cast<u64>(&incoming), 8), 8);
+        if (!signal_first) expect_reply(call(100, 234, 1, 2, 10), 0);
+        capture_eventfd();
+        assert(data == incoming && !table.get(3)->counter && !table.get(3)->pins);
+        return_from_io_handler();
+        assert(restored.rax == 8 && restored.instruction == 0x40001002 && delays.size() == 1);
+        assert(release_linux_io_waits() && table.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST eventfd_ready_and_signal_single_completion PASS");
+
+    for (const bool restart : {false, true}) {
+        linux_descriptors table{};
+        start_eventfd(table, restart);
+        auto* original = table.get(3);
+        assert(original->counter_write(~u64{1}) == 8 && table.dup(3) == 4);
+        u64 data = 7;
+        park_eventfd(original, true, data);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        capture_eventfd();
+        assert(!original->pins && original->counter == ~u64{1});
+        // A real handler can replace the FD and edit the input before sigreturn.
+        assert(table.close(3) == 0 && table.eventfd(13, 0) == 3);
+        data = 9;
+        return_from_io_handler();
+        assert(restored.rdi == 3 && restored.rsi == reinterpret_cast<u64>(&data) && restored.rdx == 8);
+        if (restart) {
+            assert(restored.rax == 1 && restored.instruction == 0x40001000);
+            expect_reply(call(101, restored.rax, restored.rdi, restored.rsi, restored.rdx), 8);
+        } else {
+            assert(static_cast<i64>(restored.rax) == -4 && restored.instruction == 0x40001002);
+        }
+        assert(table.get(3)->counter == (restart ? 22u : 13u) && original->counter == ~u64{1});
+        assert(release_linux_io_waits() && table.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST eventfd_writer_eintr_and_restart_with_reused_fd PASS");
+}
+static void eventfd_rearm_and_cleanup() {
+    using namespace xos::mwh;
+    for (const bool reject_retry : {false, true}) {
+        linux_descriptors table{};
+        start_eventfd(table);
+        auto* original = table.get(3);
+        assert(original->counter_write(~u64{1}) == 8 && table.dup(3) == 4);
+        u64 data = 7, drained = 0;
+        park_eventfd(original, true, data);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        signal_action ignore{1, 0, 0, 0};
+        expect_reply(call(100, 13, 10, reinterpret_cast<u64>(&ignore), 0, 8), 0);
+        assert(table.close(3) == 0 && table.eventfd(13, 0) == 3 && table.fcntl(4, 4, 0x800) == 0);
+        data = 9;
+        reject_delay = reject_retry;
+        capture_eventfd();
+        if (!reject_retry) {
+            // A discarded signal continues the same I/O using the original copy and pin.
+            assert(completion_values.empty() && delays.size() == 2 && delays.back() == ed::deadline_infinite);
+            assert(threads[1].io.description == original && threads[1].io.data == 7 && original->pins == 1);
+            expect_reply(call(100, 0, 4, reinterpret_cast<u64>(&drained), 8), 8);
+            assert(drained == ~u64{1});
+            capture_eventfd();
+        }
+        assert(completion_values.size() == 1 && static_cast<i64>(completion_values.back()) == (reject_retry ? -11 : 8));
+        assert(original->counter == (reject_retry ? ~u64{1} : 7) && table.get(3)->counter == 13);
+        assert(!original->pins && !threads[1].io.description && !threads[1].delay.deadline && !threads[1].signal_depth);
+        assert(release_linux_io_waits() && table.close_all() == 0);
+    }
+    std::puts("MWH_THREAD_HOST eventfd_discard_rearm_original_pin_and_failure PASS");
+
+    linux_descriptors table{};
+    start_eventfd(table);
+    auto* original = table.get(3);
+    u64 data = 42;
+    reject_delay = true;
+    expect_reply(call(101, 0, 3, reinterpret_cast<u64>(&data), 8), -11);
+    assert(!original->pins && !threads[1].io.description && !threads[1].delay.deadline);
+    reject_delay = false;
+    park_eventfd(original, false, data);
+    assert(call(100, 0, 3, reinterpret_cast<u64>(&data), 8).action == thread_action::consumed);
+    assert(table.close_all() == 0 && original->pins == 2 && original->references == 2);
+    assert(release_linux_io_waits() && !threads[0].io.description && !threads[1].io.description);
+    assert(data == 42 && completion_values.empty());
+    for (u32 fd = 0; fd < linux_descriptors::limit; ++fd) assert(table.eventfd(0, 0) == fd);
+    assert(table.close_all() == 0);
+    std::puts("MWH_THREAD_HOST eventfd_failed_park_and_instance_exit_release PASS");
+}
 int main() {
     namespaces();
     futex_updates();
@@ -885,6 +1019,8 @@ int main() {
     signal_suspension();
     signal_waiting();
     signal_wait_shared_routing();
+    eventfd_signal_races();
+    eventfd_rearm_and_cleanup();
 }
 '''
 

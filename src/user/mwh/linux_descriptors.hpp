@@ -11,6 +11,33 @@ struct linux_description {
     u32 handle, size, identity, flags, references;
     u64 offset;
     bool console;
+    bool event_counter = false, semaphore = false;
+    u32 pins = 0;
+    u64 counter = 0;
+
+    // The single broker serializes each check and update. UINT64_MAX is
+    // reserved. A zero increment is valid even at the maximum user count.
+    bool is_eventfd() const { return event_counter; }
+    bool readable() const { return is_eventfd() && counter != 0; }
+    bool writable(u64 amount = 1) const { return is_eventfd() && amount < ~u64{0} - counter; }
+
+    i64 counter_read(u64& value) {
+        if (!is_eventfd())
+            return -22;
+        if (!readable())
+            return -11;
+        value = semaphore ? 1 : counter;
+        counter -= value;
+        return 8;
+    }
+    i64 counter_write(u64 value) {
+        if (!is_eventfd() || value == ~u64{0})
+            return -22;
+        if (!writable(value))
+            return -11;
+        counter += value;
+        return 8;
+    }
 };
 
 class linux_descriptors {
@@ -40,30 +67,47 @@ public:
         return get(fd) ? slots_[fd].generation : 0;
     }
 
+    // A blocked operation owns its reference independently of every slot.
+    // Closing or replacing its original FD cannot redirect the operation.
+    linux_description* pin(u32 fd) {
+        auto* description = get(fd);
+        if (!description || pin_count_ == limit)
+            return nullptr;
+        ++pin_count_;
+        ++description->pins;
+        ++description->references;
+        return description;
+    }
+    i64 unpin(linux_description& description) {
+        for (auto& owned : descriptions_) {
+            if (&owned != &description)
+                continue;
+            if (!owned.pins)
+                return -22;
+            --pin_count_;
+            --owned.pins;
+            return release(owned);
+        }
+        return -22;
+    }
+
     // Check the table before asking Files to pin a new object. The broker
     // serializes calls. A failed installation leaves the handle with its caller.
     i64 check_open(u32 flags) const {
-        if (flags & ~(open_cloexec | nonblock | largefile))
-            return -30;
-        if (!close_file_)
-            return -5;
-        if (!next_identity_)
-            return -75;
-        return vacant(0);
+        u32 index = 0;
+        return destination(flags, false, index);
     }
     i64 open(u32 handle, u32 size, u32 flags) {
-        const auto fd = check_open(flags);
-        if (fd < 0)
-            return fd;
-        for (auto& description : descriptions_) {
-            if (description.references)
-                continue;
-            description = {handle, size, next_identity_++, largefile | (flags & nonblock), 1, 0, false};
-            auto& entry = slots_[static_cast<u32>(fd)];
-            entry = {&description, entry.generation + 1, (flags & open_cloexec) != 0};
-            return fd;
-        }
-        return -23;
+        return install({handle, size, 0, largefile | (flags & nonblock), 1, 0, false}, flags);
+    }
+    i64 eventfd(u32 initial, u32 flags) {
+        linux_description description{};
+        description.flags = 2u | (flags & nonblock);
+        description.references = 1;
+        description.event_counter = true;
+        description.semaphore = (flags & event_semaphore) != 0;
+        description.counter = initial;
+        return install(description, flags);
     }
 
     i64 close(u32 fd) {
@@ -149,6 +193,8 @@ public:
             return -9;
         if (description->console)
             return -29;
+        if (description->is_eventfd())
+            return 0;
         if (origin > 2)
             return -22;
         const i64 base = origin == 0 ? 0 : origin == 1 ? static_cast<i64>(description->offset)
@@ -160,7 +206,7 @@ public:
     }
 
 private:
-    static constexpr u32 open_cloexec = 0x80000, nonblock = 0x800, largefile = 0x8000;
+    static constexpr u32 open_cloexec = 0x80000, nonblock = 0x800, largefile = 0x8000, event_semaphore = 1;
     struct slot {
         linux_description* description;
         u64 generation;
@@ -170,6 +216,7 @@ private:
     linux_description descriptions_[limit]{};
     close_function close_file_ = nullptr;
     u32 next_identity_ = 0;
+    u32 pin_count_ = 0;
 
     i64 vacant(u32 first) const {
         for (u32 fd = first; fd < limit; ++fd)
@@ -177,13 +224,41 @@ private:
                 return fd;
         return -24;
     }
+    i64 destination(u32 flags, bool event_counter, u32& index) const {
+        const u32 allowed = open_cloexec | nonblock | (event_counter ? event_semaphore : largefile);
+        if (flags & ~allowed)
+            return event_counter ? -22 : -30;
+        if (!close_file_)
+            return -5;
+        if (!next_identity_)
+            return -75;
+        const i64 fd = vacant(0);
+        if (fd < 0)
+            return fd;
+        for (index = 0; index < limit; ++index)
+            if (!descriptions_[index].references)
+                return fd;
+        // All descriptions are live even though the FD table has a hole.
+        return -23;
+    }
+    i64 install(linux_description description, u32 flags) {
+        u32 index = 0;
+        const i64 fd = destination(flags, description.is_eventfd(), index);
+        if (fd < 0)
+            return fd;
+        description.identity = next_identity_++;
+        descriptions_[index] = description;
+        auto& entry = slots_[static_cast<u32>(fd)];
+        entry = {&descriptions_[index], entry.generation + 1, (flags & open_cloexec) != 0};
+        return fd;
+    }
     i64 release(linux_description& description) {
         if (--description.references)
             return 0;
         const auto handle = description.handle;
-        const bool console = description.console;
+        const bool file = !description.console && !description.is_eventfd();
         description = {};
-        return console ? 0 : close_file_(handle);
+        return file ? close_file_(handle) : 0;
     }
 };
 }

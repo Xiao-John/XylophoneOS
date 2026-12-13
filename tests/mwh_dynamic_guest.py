@@ -76,6 +76,7 @@ def target_text(reply):
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
                   rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
+                  rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -430,6 +431,41 @@ def fd_evidence(reply):
     return {'opened': opens[-2:], 'worker_tid': 2, 'syscall_results': results}
 
 
+eventfd_markers = tuple(b'MWH_EVENTFD_' + name + b'_PASS' for name in (
+    b'COUNTER', b'SEMAPHORE', b'READ', b'WRITE', b'REUSE', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def eventfd_evidence(reply):
+    application = descriptor_text(reply, eventfd_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10, 10]
+    trials = {}
+    for tid, (name, value) in enumerate((('READ', 11), ('WRITE', 13), ('REUSE', 17),
+                                        ('EINTR', 0), ('RESTART', 19)), 2):
+        result = -4 if name == 'EINTR' else 8
+        marker = f'MWH_EVENTFD_{name}_PASS {tid} {result} {value}'.encode()
+        assert re.search(marker + rb'\r?\n', application), marker
+        trials[name] = {'tid': tid, 'result': result, 'value': value}
+    observed = {}
+    for event, expected in [('EVENTFD_READ_PARKED', [2, 4, 5, 6, 6]), ('EVENTFD_WRITE_PARKED', [3]),
+                            ('EVENTFD_WAKE', [2, 3, 4, 6]), ('EVENTFD_INTERRUPT', [5, 6]),
+                            ('SIGNAL_RESTART', [6])]:
+        tids = [int(x) for x in re.findall(b'MWH_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    assert re.search(rb'MWH_EVENTFD_READ_PARKED 6\r?\n.*MWH_SIGNAL_RESTART 6\r?\n.*'
+                     rb'MWH_SIGNAL_RETURN 10\r?\n.*MWH_SYSCALL 0\r?\n'
+                     rb'MWH_EVENTFD_READ_PARKED 6\r?\n.*MWH_EVENTFD_WAKE 6\r?\n', reply, re.S)
+    order = re.findall(rb'MWH_EVENTFD_(READ_PARKED|WRITE_PARKED|WAKE|INTERRUPT) \d+\r?\n', reply)
+    assert order == [b'READ_PARKED', b'WAKE', b'WRITE_PARKED', b'WAKE', b'READ_PARKED', b'WAKE',
+                     b'READ_PARKED', b'INTERRUPT', b'READ_PARKED', b'INTERRUPT', b'READ_PARKED', b'WAKE'], order
+    results = syscall_results(reply[syscall_start(reply, 284):])
+    for number, values in [(284, [3]), (290, [-22] + [3] * 8), (32, [4] * 6),
+                           (72, [1, 0, 2050] + [0] * 5), (56, [2, 3, 4, 5, 6])]:
+        assert results.get(number) == values, (number, results.get(number))
+    return {**frames, **observed, 'trials': trials, 'eventfd2_results': results[290]}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -473,6 +509,7 @@ def main():
     if args.thread_inputs:
         probes['fd'] = (fd_markers, fd_evidence)
     if args.async_signals:
+        probes['eventfd'] = (eventfd_markers, eventfd_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -513,7 +550,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd',)]
+            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

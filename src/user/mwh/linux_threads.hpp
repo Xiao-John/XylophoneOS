@@ -11,6 +11,9 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
 void configure_linux_signal_frames(bool available, bool interrupt_available = false,
                                    bool deadlines_available = false);
 void configure_linux_word_updates(bool available);
+class linux_descriptors;
+void configure_linux_descriptors(linux_descriptors* table);
+bool release_linux_io_waits();
 thread_result linux_signal_on_reply(u64 binding, const execution_domain::event& event,
                                     target_copy copy, i64 value);
 thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::event& event,

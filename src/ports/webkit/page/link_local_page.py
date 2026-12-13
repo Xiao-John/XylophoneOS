@@ -93,6 +93,7 @@ def bind_graph(args, record, inputs, receipt):
     receipt['test_page_sha256'] = inputs.bind(test_page)
     receipt['fixture_sha256'] = inputs.bind(fixtures / 'local_page.cpp')
     receipt['page_owner_sha256'] = inputs.bind(webkit / 'threading/page_owner.hpp')
+    receipt['offline_page_strategy_sha256'] = inputs.bind(webkit / 'page/offline_page_strategy.hpp')
     receipt['html_sha256'] = inputs.bind(fixtures / 'local_page.html')
     return test_page
 

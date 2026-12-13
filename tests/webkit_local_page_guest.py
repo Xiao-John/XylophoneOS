@@ -32,6 +32,7 @@ def verify_link(target, probe, sdk_kit, archive_receipt):
         'elf_sha256': digest(probe),
         'fixture_sha256': digest(FIXTURES / 'local_page.cpp'),
         'page_owner_sha256': digest(PORT / 'threading/page_owner.hpp'),
+        'offline_page_strategy_sha256': digest(PORT / 'page/offline_page_strategy.hpp'),
         'html_sha256': digest(FIXTURES / 'local_page.html'),
         'sdk_manifest_sha256': digest(sdk_kit / 'sdk/manifest.json'),
         'sdk_profile_sha256': digest(sdk_kit / 'profile.json'),

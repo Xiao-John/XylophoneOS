@@ -2,12 +2,14 @@
 #include "config.h"
 #include "DOMRect.h"
 #include "Document.h"
+#include "DocumentView.h"
 #include "Element.h"
 #include "GraphicsContextSkia.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "Page.h"
 #include "TestPage.h"
+#include "../../../src/ports/webkit/page/offline_page_strategy.hpp"
 #include "../../../src/ports/webkit/threading/page_owner.hpp"
 
 #include <JavaScriptCore/InitializeThreading.h>
@@ -34,6 +36,8 @@ static int page_main(int argc, char** argv)
         return 4;
     JSC::initialize();
     WTF::initializeMainThread();
+    if (!clarke::install_offline_page_strategy())
+        return 15;
     const auto html = String::fromUTF8(std::span<const char>(bytes, count));
     if (html.isNull())
         return 5;

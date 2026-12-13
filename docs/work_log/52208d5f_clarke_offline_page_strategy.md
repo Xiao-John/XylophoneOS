@@ -43,3 +43,22 @@ ClarkE 导航线负责 `src/ports/webkit/page/offline_page_strategy.hpp` 与独�
 本地页在页面所有者线程完成 WTF 初始化后安装离线策略。若进程已有其他策略，
 直接返回 15。链接和客体启动都要求 `offline_page_strategy.hpp` 的实际字节摘要匹配。
 在 `bb8caaae` 上重跑链接及客体回执测试，覆盖新绑定缺失及摘要变化。
+
+## 真实目标编译
+
+在 40 补丁的 XOS 交叉配置上，GCC 16.2.0 首次编译发现
+`WTF::Vector` 的移除接口为 `removeAt`，两个夹具均在待调度队列处失败。
+按当前 Vector 接口在移交持有者后移除相同索引，保留后续元素的相对顺序。
+同时显式引入定义 `LocalFrame::view()` 的 `DocumentView.h`。复跑使用同一套
+Ninja 生成的头与 WebCore C++ 编译参数，`-Os`，无 JIT。软件源锁
+`b608fb1d398b55556744ddbeabc7d3239ee2e3f8a21579362e6413da7869b8e3`，
+SDK 清单 `fb3abc452ccf54f7ec0c0d4b0a247fde17c2614f1f6634e5b0c73cd9c718f29a`。
+通过整页链接器的公共编译函数分别生成两个夹具和真实的上游测试页对象。
+检查四份目标对象及编译器依赖，两个入口重复生成的 TestPage 对象逐字节相同，
+四份编译日志均为空。以下是编译结果，待完整静态库链接和客体回调验证。
+
+| 单元 | 依赖计数 | 目标对象 SHA-256 |
+| --- | --- | --- |
+| offline_page_strategy.cpp | 1070 | `c2c4291f1d6aa1cf918ce98a8429ad9aced82dc64b6bfd1c6efecdc0db715545` |
+| local_page.cpp | 1144 | `a86b8a32faec342caddbca7b739f7c38bddd8bdbc89d339d6fbb23e65471961c` |
+| TestPage.cpp | 1163 | `8163aa0cbf6b9b8bfc521b75c4af56fd01eb744fd0f788a1fba104861d8b6e69` |

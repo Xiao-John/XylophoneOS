@@ -217,7 +217,7 @@ public:
             if (index == WTF::notFound)
                 return;
             auto loader = WTF::move(pending_[index]);
-            pending_.remove(index);
+            pending_.removeAt(index);
             if (loader->reachedTerminalState())
                 continue;
             // FrameLoader may have rewritten the request, or the blob may have

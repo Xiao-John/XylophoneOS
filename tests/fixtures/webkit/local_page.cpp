@@ -2,6 +2,7 @@
 #include "config.h"
 #include "DOMRect.h"
 #include "Document.h"
+#include "DocumentView.h"
 #include "Element.h"
 #include "GraphicsContextSkia.h"
 #include "LocalFrame.h"

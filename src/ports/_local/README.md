@@ -1,6 +1,6 @@
 # 本地用户态移植包
 
-共 36 个 XPK，提供 68 个命令。默认包目录为 build/local_ports/packages。每个端口子目录包含一个包和构建回执。
+共 37 个 XPK，提供 69 个命令。默认包目录为 build/local_ports/packages。每个端口子目录包含一个包和构建回执。
 [首批记录](../../../docs/reports/local_ports_20261212/README.md) 与[后续验证](../../../docs/reports/local_ports_20261213/README.md) 分别保留前两轮的结果。第三轮详见[追加验收](../../../docs/reports/local_ports_20261214/README.md)。
 本地使用与既有安装器相同的 [glibc profile](profile.json)，目标为 xos-x86_64-glibc-four-ports-v1。
 
@@ -42,6 +42,7 @@
 | [yajl](../yajl/README.md) | 2.1.0 | `json_verify`、`json_reformat` | 客体安装与卸载、双 Shell |
 | [bsd_banner](../bsd_banner/README.md) | 2.17 | `banner` | 客体安装与卸载、双 Shell |
 | [unifdef](../unifdef/README.md) | 2.12 | `unifdef` | 客体安装与卸载、双 Shell |
+| [lzfse](../lzfse/README.md) | 1.0 | `lzfse` | 客体安装与卸载、双 Shell |
 
 ## 使用
 

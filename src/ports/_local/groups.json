@@ -43,6 +43,7 @@
   ],
   "round_three": [
     "bsd_banner",
-    "unifdef"
+    "unifdef",
+    "lzfse"
   ]
 }

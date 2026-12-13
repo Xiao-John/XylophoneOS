@@ -26,6 +26,7 @@ class receipt_tests(unittest.TestCase):
             'link_exit': 0,
             'elf_sha256': guest.digest(self.probe),
             'fixture_sha256': guest.digest(guest.FIXTURES / 'local_page.cpp'),
+            'page_owner_sha256': guest.digest(guest.PORT / 'threading/page_owner.hpp'),
             'html_sha256': guest.digest(guest.FIXTURES / 'local_page.html'),
             'sdk_manifest_sha256': guest.digest(self.kit / 'sdk/manifest.json'),
             'sdk_profile_sha256': guest.digest(self.kit / 'profile.json'),

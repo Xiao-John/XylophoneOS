@@ -24,5 +24,8 @@
     "tinyscheme",
     "minizip",
     "minimp3"
+  ],
+  "added": [
+    "qoi"
   ]
 }

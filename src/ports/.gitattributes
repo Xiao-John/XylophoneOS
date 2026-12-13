@@ -14,3 +14,4 @@ sbase_bytes/patches/0001_byte_boundaries.patch whitespace=-space-before-tab
 bsd_games/patches/0001_file_arguments.patch whitespace=-blank-at-eol,-space-before-tab
 bsd_puzzles/patches/0001_console_arguments.patch whitespace=-space-before-tab
 giflib/patches/0001_file_output.patch whitespace=-space-before-tab
+sbase_armor/patches/0001_explicit_output.patch whitespace=-space-before-tab

@@ -1,0 +1,298 @@
+From 913f0fa3d029fe72f7a22bb4fb1c1462bf9c85f6 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sun, 13 Dec 2026 22:26:06 +0900
+Subject: [PATCH] Make file destinations explicit and check encoded boundaries
+
+Use stdout by default and create named files exclusively with -o in either command. Preserve the encoded metadata without setting filesystem modes. Check short UU lines, unsigned input bytes and all Base64 padding and footer bytes.
+---
+ uudecode.1 | 32 +++++++++-----------------------
+ uudecode.c | 29 +++++++++++++++--------------
+ uuencode.1 |  7 ++++++-
+ uuencode.c | 53 ++++++++++++++++++++++++++++-------------------------
+ 4 files changed, 58 insertions(+), 63 deletions(-)
+
+diff --git a/uudecode.1 b/uudecode.1
+index 9a76271..f3e2011 100644
+--- a/uudecode.1
++++ b/uudecode.1
+@@ -14,9 +14,6 @@
+ reads
+ .Ar file
+-and writes a decoded version to the file specified in the uuencoded header.
+-In case the file already exists, it is truncated.
+-Otherwise a new file is created.
+-The permissions of the created/accessed file are changed to reflect the
+-mode in the header.
++and sends the decoded bytes to stdout by default.
++The name and mode in the header are metadata only.
+ If no
+ .Ar file
+@@ -27,24 +24,13 @@ reads from stdin.
+ .Bl -tag -width Ds
+ .It Fl m
+-Use Base64 for decoding.
++Accepted for compatibility. The header selects the encoding.
+ .It Fl o Ar output
+-Write to
+-.Ar output
+-rather than the file specified in the header.
++Create a new output file, or use
++.Sq -
++for stdout. Existing files are rejected.
+ .El
+-.Sh IMPLEMENTATION NOTES
+-For safety uudecode operates on regular files and stdout only.
+-Trying to uudecode to a link, directory, or special file
+-yields an error.
+ .Sh SEE ALSO
+ .Xr uuencode 1
+-.Sh STANDARDS
+-The
+-.Nm
+-utility is compliant with the
+-.St -p1003.1-2013
+-specification.
+-.Pp
+-The
+-.Op Fl m
+-flag is an extension to that specification.
++.Sh IMPLEMENTATION NOTES
++The XOS port only writes a file when its path is given explicitly.
++It does not restore permissions from the header.
+diff --git a/uudecode.c b/uudecode.c
+index 1d0bf72..b92c93d 100644
+--- a/uudecode.c
++++ b/uudecode.c
+@@ -10,5 +10,4 @@
+
+ static int mflag = 0;
+-static int oflag = 0;
+
+ static FILE *
+@@ -33,5 +32,5 @@ parsefile(const char *fname)
+ 	}
+ tropen:
+-	return fopen(fname, "w");
++	return fopen(fname, "wbx");
+ }
+
+@@ -91,5 +90,5 @@ uudecodeb64(FILE *fp, FILE *outfp)
+ 	char out[45], *po;
+ 	size_t n;
+-	int b = 0, e, t = -1, l = 1;
++	int b = 0, e, t = 0, l = 1;
+ 	unsigned char b24[3] = {0, 0, 0};
+
+@@ -104,5 +103,7 @@ uudecodeb64(FILE *fp, FILE *outfp)
+ 					/* expected '=' remaining
+ 					 * including footer */
+-					if (--t) {
++					if (t == 0)
++						t = 4;
++					if (--t == 0) {
+ 						fwrite(out, 1,
+ 						       (po - out),
+@@ -123,8 +124,8 @@ uudecodeb64(FILE *fp, FILE *outfp)
+ 					*po++ = b24[1];
+ 					b = 0;
+-					t = 6; /* expect 6 '=' */
++					t = 4; /* expect the footer */
+ 					continue;
+ 				}
+-			} else if ((e = b64dt[(int)*pb]) == -1)
++			} else if ((e = b64dt[(unsigned char)*pb]) == -1)
+ 				eprintf("%d: invalid byte \"%c\"\n", l, *pb);
+ 			else if (e == -2) /* whitespace */
+@@ -175,6 +176,10 @@ uudecode(FILE *fp, FILE *outfp)
+
+ 		/* check for last line */
++		if (!IS_DEC(*p))
++			eprintf("invalid line length\n");
+ 		if ((i = DEC(*p)) <= 0)
+ 			break;
++		if (len - 2 < (i * 4 + 2) / 3)
++			eprintf("short encoded line\n");
+ 		for (++p; i > 0; p += 4, i -= 3) {
+ 			if (i >= 3) {
+@@ -230,5 +235,5 @@ main(int argc, char *argv[])
+ 	mode_t mode = 0;
+ 	int ret = 0;
+-	char *fname, *header, *ifname, *ofname = NULL;
++	char *fname, *header, *ifname, *ofname = "-";
+ 	void (*d) (FILE *, FILE *) = NULL;
+
+@@ -238,5 +243,4 @@ main(int argc, char *argv[])
+ 		break;
+ 	case 'o':
+-		oflag = 1;
+ 		ofname = EARGF(usage());
+ 		break;
+@@ -264,8 +268,8 @@ main(int argc, char *argv[])
+ 		d = uudecodeb64;
+ 	else
+-		eprintf("unknown header %s:", header);
++		eprintf("unknown header %s\n", header);
+
+-	if (oflag)
+-		fname = ofname;
++	/* A header describes the data, never the output destination. */
++	fname = ofname;
+ 	if (!(nfp = parsefile(fname)))
+ 		eprintf("fopen %s:", fname);
+@@ -273,7 +277,4 @@ main(int argc, char *argv[])
+ 	d(fp, nfp);
+
+-	if (nfp != stdout && chmod(fname, mode) < 0)
+-		eprintf("chmod %s:", fname);
+-
+ 	ret |= fshut(fp, (fp == stdin) ? "<stdin>" : argv[0]);
+ 	ret |= fshut(nfp, (nfp == stdout) ? "<stdout>" : fname);
+diff --git a/uuencode.1 b/uuencode.1
+index 9a776db..23a2ee0 100644
+--- a/uuencode.1
++++ b/uuencode.1
+@@ -8,4 +8,5 @@
+ .Nm
+ .Op Fl m
++.Op Fl o Ar output
+ .Op Ar file
+ .Ar name
+@@ -20,5 +21,5 @@ includes the mode of the file and the operand
+ for use by uudecode.
+ If no
+-.Ar name
++.Ar file
+ is given
+ .Nm
+@@ -28,4 +29,8 @@ reads from stdin.
+ .It Fl m
+ Use Base64 for encoding.
++.It Fl o Ar output
++Create a new encoded file, or use
++.Sq -
++for stdout.
+ .El
+ .Sh SEE ALSO
+diff --git a/uuencode.c b/uuencode.c
+index b531720..e5eed63 100644
+--- a/uuencode.c
++++ b/uuencode.c
+@@ -3,4 +3,5 @@
+
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+
+@@ -22,5 +23,5 @@ b64e(unsigned char *b)
+
+ static void
+-uuencodeb64(FILE *fp, const char *name, const char *s)
++uuencodeb64(FILE *fp, FILE *outfp, const char *name, const char *s)
+ {
+ 	struct stat st;
+@@ -31,5 +32,5 @@ uuencodeb64(FILE *fp, const char *name, const char *s)
+ 	if (fstat(fileno(fp), &st) < 0)
+ 		eprintf("fstat %s:", s);
+-	printf("begin-base64 %o %s\n", st.st_mode & 0777, name);
++	fprintf(outfp, "begin-base64 %o %s\n", st.st_mode & 0777, name);
+ 	/* write line by line */
+ 	while ((n = fread(buf, 1, sizeof(buf), fp))) {
+@@ -48,13 +49,13 @@ uuencodeb64(FILE *fp, const char *name, const char *s)
+ 		}
+ 		*po++ = '\n';
+-		fwrite(out, 1, (po - out) * sizeof(unsigned int) - 3, stdout);
++		fwrite(out, 1, (po - out) * sizeof(unsigned int) - 3, outfp);
+ 	}
+ 	if (ferror(fp))
+ 		eprintf("'%s' read error:", s);
+-	puts("====");
++	fputs("====\n", outfp);
+ }
+
+ static void
+-uuencode(FILE *fp, const char *name, const char *s)
++uuencode(FILE *fp, FILE *outfp, const char *name, const char *s)
+ {
+ 	struct stat st;
+@@ -65,8 +66,8 @@ uuencode(FILE *fp, const char *name, const char *s)
+ 	if (fstat(fileno(fp), &st) < 0)
+ 		eprintf("fstat %s:", s);
+-	printf("begin %o %s\n", st.st_mode & 0777, name);
++	fprintf(outfp, "begin %o %s\n", st.st_mode & 0777, name);
+ 	while ((n = fread(buf, 1, sizeof(buf), fp))) {
+ 		ch = ' ' + (n & 0x3f);
+-		putchar(ch == ' ' ? '`' : ch);
++		fputc(ch == ' ' ? '`' : ch, outfp);
+ 		for (p = buf; n > 0; n -= 3, p += 3) {
+ 			if (n < 3) {
+@@ -76,17 +77,17 @@ uuencode(FILE *fp, const char *name, const char *s)
+ 			}
+ 			ch = ' ' + ((p[0] >> 2) & 0x3f);
+-			putchar(ch == ' ' ? '`' : ch);
++			fputc(ch == ' ' ? '`' : ch, outfp);
+ 			ch = ' ' + (((p[0] << 4) | ((p[1] >> 4) & 0xf)) & 0x3f);
+-			putchar(ch == ' ' ? '`' : ch);
++			fputc(ch == ' ' ? '`' : ch, outfp);
+ 			ch = ' ' + (((p[1] << 2) | ((p[2] >> 6) & 0x3)) & 0x3f);
+-			putchar(ch == ' ' ? '`' : ch);
++			fputc(ch == ' ' ? '`' : ch, outfp);
+ 			ch = ' ' + (p[2] & 0x3f);
+-			putchar(ch == ' ' ? '`' : ch);
++			fputc(ch == ' ' ? '`' : ch, outfp);
+ 		}
+-		putchar('\n');
++		fputc('\n', outfp);
+ 	}
+ 	if (ferror(fp))
+ 		eprintf("'%s' read error:", s);
+-	printf("%c\nend\n", '`');
++	fprintf(outfp, "%c\nend\n", '`');
+ }
+
+@@ -94,5 +95,5 @@ static void
+ usage(void)
+ {
+-	eprintf("usage: %s [-m] [file] name\n", argv0);
++	eprintf("usage: %s [-m] [-o output] [file] name\n", argv0);
+ }
+
+@@ -100,6 +101,7 @@ int
+ main(int argc, char *argv[])
+ {
+-	FILE *fp = NULL;
+-	void (*uuencode_f)(FILE *, const char *, const char *) = uuencode;
++	FILE *fp = stdin, *outfp = stdout;
++	char *output = "-";
++	void (*uuencode_f)(FILE *, FILE *, const char *, const char *) = uuencode;
+ 	int ret = 0;
+
+@@ -108,4 +110,7 @@ main(int argc, char *argv[])
+ 		uuencode_f = uuencodeb64;
+ 		break;
++	case 'o':
++		output = EARGF(usage());
++		break;
+ 	default:
+ 		usage();
+@@ -115,14 +120,12 @@ main(int argc, char *argv[])
+ 		usage();
+
+-	if (argc == 1 || !strcmp(argv[0], "-")) {
+-		uuencode_f(stdin, argv[0], "<stdin>");
+-	} else {
+-		if (!(fp = fopen(argv[0], "r")))
+-			eprintf("fopen %s:", argv[0]);
+-		uuencode_f(fp, argv[1], argv[0]);
+-	}
++	if (argc == 2 && strcmp(argv[0], "-") && !(fp = fopen(argv[0], "rb")))
++		eprintf("fopen %s:", argv[0]);
++	if (strcmp(output, "-") && !(outfp = fopen(output, "wbx")))
++		eprintf("fopen %s:", output);
++	uuencode_f(fp, outfp, argv[argc - 1], fp == stdin ? "<stdin>" : argv[0]);
+
+-	ret |= fp && fshut(fp, argv[0]);
+-	ret |= fshut(stdin, "<stdin>") | fshut(stdout, "<stdout>");
++	ret |= fshut(fp, fp == stdin ? "<stdin>" : argv[0]);
++	ret |= fshut(outfp, outfp == stdout ? "<stdout>" : output);
+
+ 	return ret;

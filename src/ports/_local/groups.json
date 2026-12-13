@@ -34,6 +34,7 @@
     "sbase_bytes",
     "bsd_games",
     "bsd_puzzles",
-    "giflib"
+    "giflib",
+    "sbase_armor"
   ]
 }

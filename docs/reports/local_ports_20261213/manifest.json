@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "README.md": "283dff0a0383835b1c167df91c1dc912a8d5bb71e2b7f3bff91963b464a05878",
+    "README.md": "a2e5372c6c84f4113b13118929034cffad544be84f58b034a43ab04501173d26",
     "bsd_games.json": "9759bf3e0f9b45bb44dc1037342f97061d9a019532962fb8f6c8a1d0a47bb908",
     "bsd_games_serial.json.gz": "87ca0dcbe32f494d8ba67b3a7cdc6f0208cfb9125dc5196a3d35b346b2f1bb16",
     "bsd_numbers.json": "897a0adf2158fdea94276bb597c7620b4717954acccb4b0eb5647b2f11a82b21",
@@ -18,6 +18,8 @@
     "pikchr_serial.json.gz": "9b1483d193d9e34c910e45a39b94cb4c9ea0e3b9b0ca0ced92fb7f0f916e26c6",
     "qoi.json": "e7f2689fa4880d56ab3761b70db27e8f8cf675bda8caec2f667604a6e99efffb",
     "qoi_serial.json.gz": "3a9e24497335493bf246cedf9f1ab4e34b06d0a292538bbec91aeafbd14fc3ab",
+    "sbase_armor.json": "181a20c0e62fd81a7703c5d9c18bfca42a40abd88b1bb57191c41ac75f8f549c",
+    "sbase_armor_serial.json.gz": "2d515c10cc5a2b0ea6544d0f6a4c52f850a0e3dbd7a1a07e30a552a60e1dea26",
     "sbase_bytes.json": "ff83229006ad8d8db8c2ca74af8ded5e5a3a8440c444f9c2ca5826fc4b908d08",
     "sbase_bytes_serial.json.gz": "748566e9a9d5a80d698cad5c225eaee923139b97b741e97cf1bbbbe7e2bac3e6",
     "sbase_layout.json": "055a89ec052fd2ba06d2fbfb6123eff1ec07582db4e2fd87e892ed06278bc248",

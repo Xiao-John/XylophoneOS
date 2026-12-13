@@ -19,6 +19,7 @@
 | [bsd_games](bsd_games.json) | 新增 | `morse`、`ppt`、`bcd`、`pig` | 10 | 10 | 18 | [原始串口](bsd_games_serial.json.gz) |
 | [bsd_puzzles](bsd_puzzles.json) | 新增 | `pom`、`caesar` | 6 | 6 | 14 | [原始串口](bsd_puzzles_serial.json.gz) |
 | [giflib](giflib.json) | 新增 | `gifbuild`、`giftext`、`gif2rgb` | 8 | 8 | 16 | [原始串口](giflib_serial.json.gz) |
+| [sbase_armor](sbase_armor.json) | 新增 | `uuencode`、`uudecode` | 10 | 10 | 15 | [原始串口](sbase_armor_serial.json.gz) |
 
 每个模块使用独立的临时 FAT32 工作盘，顺次启动五次，执行客体 xypm 安装、xsh、dash、查询与卸载、重启复查。
 每个阶段结束核对资源计数与工作盘上的包记录、文件摘要。最后检查卸载后保留用户文件和测试结果。

@@ -3,6 +3,8 @@
 """Check DOM, CSS geometry and rendered pixels using a full WebCore page in XOS."""
 
 import argparse
+from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -16,6 +18,7 @@ from boot_smoke import Guest
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from task_smoke import send_bytes
+import webkit_guest_disk as guest_disk
 from webkit_software_recording_guest import digest
 from work_disk import transfer
 
@@ -62,7 +65,11 @@ def main():
     for flag in ('system', 'target', 'sdk-kit', 'output'):
         parser.add_argument('--' + flag, type=Path, required=True)
     parser.add_argument('--archive-receipt', type=Path, default=ARCHIVE_RECEIPT)
+    parser.add_argument('--timeout', type=int, default=120,
+                        help='seconds per exec-file, including loading (120 to 600, default 120)')
     args = parser.parse_args()
+    if not 120 <= args.timeout <= 600:
+        parser.error('--timeout must be between 120 and 600 seconds')
 
     system_path = args.system / 'manifest.json'
     target_path = args.target / 'local_page_link.json'
@@ -88,51 +95,53 @@ def main():
         'system_manifest_sha256': digest(system_path),
         'target_manifest_sha256': digest(target_path),
         'runner_sha256': digest(Path(__file__)),
+        'disk_reader_sha256': digest(Path(guest_disk.__file__)),
+        'timeout_seconds': args.timeout,
         'inputs': inputs,
         'checks': [],
     }
     guest = None
     try:
-        with tempfile.TemporaryDirectory(prefix='xos_webcore_page_') as temporary:
+        with tempfile.TemporaryDirectory(prefix='xos_webcore_page_', dir=args.output) as temporary:
             work = Path(temporary)
             disk = work / 'page.img'
             bad = work / 'wrong.html'
-            bad.write_bytes(data.replace(old, b'background: yellow;'))
+            negative = data.replace(old, b'background: yellow;')
+            bad.write_bytes(negative)
             create_fat32(disk, 512)
-            readback_hashes = {}
-            for path, local in (('/page.elf', probe), ('/page.html', html), ('/wrong.html', bad)):
-                readback = work / (Path(path).name + '.readback')
+            program, positive_path, negative_path = guest_disk.page_paths
+            expected = {
+                program: (probe.stat().st_size, inputs['elf_sha256']),
+                positive_path: (len(data), inputs['html_sha256']),
+                negative_path: (len(negative), sha256(negative).hexdigest()),
+            }
+            for path, local in ((program, probe), (positive_path, html), (negative_path, bad)):
                 transfer(disk, 'import', path, local)
-                transfer(disk, 'export', path, readback)
-                readback_hashes[path] = digest(readback)
-                if readback_hashes[path] != digest(local):
-                    raise ValueError(f'FAT changed {path}')
-            report['fat_readback_sha256'] = readback_hashes
+            report['fat_readback_sha256'] = guest_disk.fat_readback(disk, expected)
 
-            guest = Guest(image, 'webkit_local_page', work_disk=disk, log_dir=args.output)
-            report['qemu_version'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
-            guest.expect(b'xos64> ', timeout=30)
-            send_bytes(guest, b'run\r')
-            guest.expect_supervisor(trace=True, timeout=30)
-            command(guest, 'demo quiet', b'demo tasks')
-            baseline = resources(guest)
-            report['resources_before'] = baseline
+            with closing(Guest(image, 'webkit_local_page', work_disk=disk, log_dir=args.output)) as guest:
+                report['qemu_version'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
+                guest.expect(b'xos64> ', timeout=30)
+                send_bytes(guest, b'run\r')
+                guest.expect_supervisor(trace=True, timeout=30)
+                command(guest, 'demo quiet', b'demo tasks')
+                baseline = resources(guest)
+                report['resources_before'] = baseline
 
-            for fixture, expected_exit, expected_markers in (('/page.html', 0, 1), ('/wrong.html', 11, 0)):
-                output = command(guest, f'exec-file /page.elf {fixture}', b'[wait] pid=', timeout=120)
-                exits = [int(code) for code in re.findall(rb'\[wait\] pid=\d+ kind=exited code=(\d+)', output)]
-                markers = len(re.findall(re.escape(MARKER) + rb'\r?\n', output))
-                after = resources(guest)
-                report['checks'].append({
-                    'fixture': fixture, 'exit_codes': exits, 'marker_count': markers, 'resources_after': after,
-                })
-                if exits != [expected_exit] or markers != expected_markers or after != baseline:
-                    raise AssertionError(f'Unexpected WebCore page result: {output[-1600:]!r}')
+                for fixture, expected_exit, expected_markers in ((positive_path, 0, 1), (negative_path, 11, 0)):
+                    output = command(guest, f'exec-file {program} {fixture}', b'[wait] pid=', timeout=args.timeout)
+                    exits = [int(code) for code in re.findall(rb'\[wait\] pid=\d+ kind=exited code=(\d+)', output)]
+                    markers = len(re.findall(re.escape(MARKER) + rb'\r?\n', output))
+                    after = resources(guest)
+                    report['checks'].append({
+                        'fixture': fixture, 'exit_codes': exits, 'marker_count': markers, 'resources_after': after,
+                    })
+                    if exits != [expected_exit] or markers != expected_markers or after != baseline:
+                        raise AssertionError(f'Unexpected WebCore page result: {output[-1600:]!r}')
 
             report['status'] = 'passed_subset'
     finally:
         if guest:
-            guest.close()
             (args.output / 'guest.serial.log').write_bytes(guest.output)
         (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     print(report['status'])

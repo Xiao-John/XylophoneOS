@@ -10,7 +10,10 @@ CMake Ninja 图，沿用既有用户态 ABI 和静态 glibc C/C++ kit。
 将锁定的 WPE 源码和构建目录放在大小写敏感卷。依赖的 target 参数指各自
 `manifest.json` 所在的构建目录。OpenSSL 取 `scripts/build_openssl_target.py`
 的安装目录及上层 `report.json`，SQLite 取 `src/ports/webkit/sqlite/build_target.py`
-的安装目录及上层清单。原生头目录含 `xos/*.hpp`。
+的安装目录及上层清单。原生头目录合并同一系统源的 `src/shared/include/xos` 与
+`src/user/include/xos` 下的 `.h`、`.hpp`。真实 GCC 16.2.0 预处理七个直接引用的
+原生头时，只有 C++ 头的输入在 `process_abi.hpp` 第 5 行找不到 `xos/pipe_capacity.h`。
+补齐共享 C 头后预处理退出 0，配置回执也记录两种头的摘要。
 
 ```sh
 python3 -B src/ports/webkit/page/configure_software.py \
@@ -32,7 +35,10 @@ python3 -B src/ports/webkit/page/record_archive.py --prepared "$PREPARED" \
   搜索根，隔离宿主 pkg-config。使用 JSCOnly、静态 JSC 和软件 Skia，关闭 JIT、
   WebAssembly、采样、WebGL、WebGPU、视频和 Web Audio。
 - 沿用[历史静态归档](../reports/clarke_webcore_full_archive_20261127/archive.json)
-  的 Release C++ 参数与每批两个源文件的设置。默认 thin archive 和无预编译头，
+  的默认 Release C++ 参数及普通源合并成本上限 2。上游 JSBindings 的独立上限为 64。
+  可传 `--optimize-size` 将 C++ 的 `-O0` 切换到 `-Os`，同时去掉
+  `RELEASE_WITHOUT_OPTIMIZATIONS`，核对 WebCore 实际编译行并记录缓存参数。
+  默认 thin archive 和无预编译头，
   降低构建目录占用。可用 `--no-thin` 选择普通归档。复用已有目录时核对来源和 kit。
 - `$BUILD/xos/configure.json` 区分预检、CMake、生成图验证和配置成功。运行日志每份
   最多保留 4 MiB。成功后生成 `environment.sh` 和逐行列出链接器 `--archive` 输入的

@@ -23,7 +23,7 @@ class software_configure_tests(unittest.TestCase):
         temporary = TemporaryDirectory(prefix='software_test_')
         self.addCleanup(temporary.cleanup)
         self.work = Path(temporary.name).resolve()
-        self.args = Namespace(**{key.replace('-', '_'): self.work / key for key in setup.arguments}, thin=True)
+        self.args = Namespace(**{key.replace('-', '_'): self.work / key for key in setup.arguments}, thin=True, optimize_size=False)
         self.args.openssl_prefix /= 'prefix/usr'
         self.args.sqlite_prefix /= 'prefix'
         self.source = self.work / 'miniature'
@@ -79,8 +79,12 @@ endforeach()
         script.write_text(shell)
         for thin in (True, False):
             self.args.thin = thin
+            self.args.optimize_size = thin
             options = setup.cmake_options(self.args, self.tools, {}, [])
             setup.configure_graph(self.args, self.source, self.tools, env, options, self.record)
+            flags = self.record['cxx_flags_release'].split()
+            self.assertEqual(flags[0], '-Os' if thin else '-O0')
+            self.assertEqual('-DRELEASE_WITHOUT_OPTIMIZATIONS' in flags, not thin)
             self.assertEqual(self.record['ninja_objects'], dict.fromkeys(setup.link.engine_names, 2))
             subprocess.run(['sh', '-c', '. "$1"; "$2" -j1 WebCore', 'test', script, self.tools['ninja']],
                            cwd=self.args.build, env=dict(os.environ, CPATH='/host'), check=True, capture_output=True)
@@ -219,7 +223,8 @@ endforeach()
                 'codecs/jpeg/lib/libjpeg.a codecs/jpeg/include/jpeglib.h codecs/jpeg/include/jconfig.h '
                 'codecs/jpeg/include/jerror.h codecs/jpeg/include/jmorecfg.h')
         install(args.font_backend, 'libskia_fontconfig.a')
-        install(args.native_include / 'xos', 'sdk.hpp thread_abi.hpp process_abi.hpp vm_abi.hpp ipc_v1.hpp net_transport.hpp')
+        install(args.native_include / 'xos', 'sdk.hpp thread_abi.hpp process_abi.hpp vm_abi.hpp ipc_v1.hpp '
+                'net_transport.hpp thread_core.hpp pipe_capacity.h resource_capacity.h resource_limits.h resource_profile.h')
 
         def paths():
             return setup.dependency_paths(args, self.source, receipts, setup.link.input_set(), self.record, self.tools['ar'])
@@ -228,6 +233,12 @@ endforeach()
         self.assertEqual({path.name for path in archives}, setup.link.dependencies)
         self.assertIn(args.openssl_prefix, prefixes)
         self.assertEqual(options['SQLite3_LIBRARY'], args.sqlite_prefix / 'lib/libsqlite3.a')
+        c_header = args.native_include / 'xos/pipe_capacity.h'
+        self.assertEqual(self.record['native_headers'][c_header.name], setup.link.sha(c_header))
+        c_header.unlink()
+        with self.assertRaisesRegex(FileNotFoundError, 'pipe_capacity.h'):
+            paths()
+        c_header.write_text('// restored\n')
         injected = args.xml_target / 'prefix/include/foreign.h'
         injected.touch()
         with self.assertRaisesRegex(ValueError, 'Installed headers'):

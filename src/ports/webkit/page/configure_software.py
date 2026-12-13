@@ -30,7 +30,7 @@ disabled = ('ENABLE_JIT', 'ENABLE_DFG_JIT', 'ENABLE_FTL_JIT', 'ENABLE_C_LOOP', '
             'ENABLE_WEBASSEMBLY_BBQJIT', 'ENABLE_WEBASSEMBLY_OMGJIT', 'ENABLE_WEBGL', 'ENABLE_WEBGPU',
             'ENABLE_SAMPLING_PROFILER', 'ENABLE_VIDEO', 'ENABLE_WEB_AUDIO', 'ENABLE_MEDIA_STREAM',
             'ENABLE_WEB_RTC', 'USE_SKIA_ENCODERS', 'USE_AVIF', 'USE_JPEGXL', 'USE_LIBBACKTRACE')
-release_flags = ('-O0 -g0 -DNDEBUG -DRELEASE_WITHOUT_OPTIMIZATIONS -Wno-sfinae-incomplete '
+release_flags = ('-g0 -DNDEBUG -Wno-sfinae-incomplete '
                  '--param=ggc-min-expand=10 --param=ggc-min-heapsize=8192')
 blocked = BUILD_ENV_BLOCKLIST | {'CMAKE_PREFIX_PATH', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_GENERATOR',
                                 'CMAKE_INCLUDE_PATH', 'CMAKE_LIBRARY_PATH', 'PKG_CONFIG',
@@ -171,9 +171,14 @@ def dependency_paths(args, source, receipts, inputs, record, ar):
     inputs.bind(webp / 'include/webp/demux.h')
     for name in ('openssl/opensslv.h', 'openssl/evp.h'):
         inputs.bind(ssl / 'include' / name)
-    for name in ('sdk', 'thread_abi', 'process_abi', 'vm_abi', 'ipc_v1', 'net_transport'):
-        inputs.bind(args.native_include / 'xos' / (name + '.hpp'))
-    record['native_headers'] = {p.name: inputs.bind(p) for p in sorted((args.native_include / 'xos').glob('*.hpp'))}
+    native = args.native_include / 'xos'
+    # The native process and thread ABI headers include C capacity definitions.
+    for name in ('sdk.hpp', 'thread_abi.hpp', 'thread_core.hpp', 'process_abi.hpp', 'vm_abi.hpp',
+                 'ipc_v1.hpp', 'net_transport.hpp', 'pipe_capacity.h', 'resource_capacity.h',
+                 'resource_limits.h', 'resource_profile.h'):
+        inputs.bind(native / name)
+    record['native_headers'] = {p.name: inputs.bind(p) for p in sorted(native.iterdir())
+                                if p.suffix in ('.h', '.hpp')}
     prefixes = [icu, xml, fonts, config, webp, zlib, png, jpeg, ssl, sqlite]
     paths = {**libraries, **{key: pair[0] for key, pair in headers.items()}, 'OPENSSL_ROOT_DIR': ssl,
              'XOS_SKIA_INCLUDE_DIRECTORY': source / 'Source/ThirdParty/skia',
@@ -241,9 +246,10 @@ def host_unifdef(source, drivers, record):
 def cmake_options(args, tools, paths, prefixes):
     sdk = args.sdk_kit / 'sdk/sysroot'
     drivers = args.build / 'xos'
+    optimization = '-Os' if args.optimize_size else '-O0 -DRELEASE_WITHOUT_OPTIMIZATIONS'
     return {
         'PORT': 'JSCOnly', 'CMAKE_SYSTEM_NAME': 'XOS', 'CMAKE_SYSTEM_PROCESSOR': 'x86_64',
-        'CMAKE_BUILD_TYPE': 'Release', 'CMAKE_CXX_FLAGS_RELEASE': release_flags,
+        'CMAKE_BUILD_TYPE': 'Release', 'CMAKE_CXX_FLAGS_RELEASE': optimization + ' ' + release_flags,
         'CMAKE_TRY_COMPILE_TARGET_TYPE': 'STATIC_LIBRARY', 'CMAKE_SYSROOT': sdk,
         'CMAKE_C_COMPILER': drivers / 'cc', 'CMAKE_CXX_COMPILER': drivers / 'cxx',
         'CMAKE_AR': tools['ar'], 'CMAKE_RANLIB': tools['ranlib'], 'CMAKE_LINKER': tools['ld'],
@@ -272,7 +278,7 @@ def configure_graph(args, source, tools, env, options, record):
         if isinstance(value, Path):
             if Path(cache[name]).resolve(strict=True) != value.resolve(strict=True):
                 raise ValueError(f'CMake selected a different {name}')
-        elif name in enabled + disabled + ('USE_THIN_ARCHIVES',) and cache[name] != value:
+        elif name in enabled + disabled + ('USE_THIN_ARCHIVES', 'CMAKE_CXX_FLAGS_RELEASE') and cache[name] != value:
             raise ValueError(f'CMake did not retain {name}={value}')
     # WebKit may disable a cache option while resolving feature dependencies.
     # Check the generated configuration that is consumed by the build, too.
@@ -281,7 +287,10 @@ def configure_graph(args, source, tools, env, options, record):
         if name.startswith(('ENABLE_', 'USE_')) and f'#define {name} {int(name in enabled)}' not in definitions:
             raise ValueError(f'Unexpected generated WebKit setting: {name}')
     commands = json.loads((build / 'compile_commands.json').read_bytes())
-    link.compile_flags(commands, build)
+    flags = link.compile_flags(commands, build)
+    if [flag for flag in flags if flag.startswith('-O')][-1:] != [options['CMAKE_CXX_FLAGS_RELEASE'].split()[0]]:
+        raise ValueError('Unexpected effective WebCore optimization')
+    record['cxx_flags_release'] = cache['CMAKE_CXX_FLAGS_RELEASE']
     record['ninja_objects'] = {name: len(record_archive.archive_objects(tools['ninja'], build, env, name))
                                for name in link.engine_names}
     record['graph'] = {name: link.sha(build / name) for name in
@@ -339,9 +348,11 @@ def main():
         parser.add_argument('--' + name, required=True, type=lambda path: Path(path).absolute())
     parser.add_argument('--thin', action=argparse.BooleanOptionalAction, default=True,
                         help='use thin archives to share Ninja objects (default on)')
+    parser.add_argument('--optimize-size', action='store_true',
+                        help='use GCC -Os for smaller objects and guest executables')
     args = parser.parse_args()
     for key, value in vars(args).items():
-        if key not in ('build', 'thin') and args.build.resolve().is_relative_to(value.resolve()):
+        if isinstance(value, Path) and key != 'build' and args.build.resolve().is_relative_to(value.resolve()):
             parser.error('Use a separate WebCore build directory')
     drivers = args.build / 'xos'
     drivers.mkdir(parents=True, exist_ok=True)

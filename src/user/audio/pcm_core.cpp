@@ -2,6 +2,14 @@
 #include "pcm_core.hpp"
 
 namespace xos::pcm {
+namespace {
+// Both reads and writes can wrap at most once within a bounded transfer.
+u32 contiguous_bytes(u32 start, u32 count) {
+    const u32 remaining = queue_frames - start;
+    return (count < remaining ? count : remaining) * frame_bytes;
+}
+}
+
 u32 service_core::session_count() const {
     u32 count = 0;
     for (u32 i = 0; i < max_sessions; ++i) if (sessions_[i].peer) ++count;
@@ -105,12 +113,15 @@ bool service_core::dispatch(u32 slot, const message& input, u32 bytes, u64 now, 
         const u32 count = input.frames < space ? input.frames : space;
         if (!count && input.frames) { output.result = would_block; return true; }
         if (item.accepted > ~u64{0} - count) { output.result = resources; return true; }
-        for (u32 frame = 0; frame < count; ++frame) {
-            const u32 offset = (item.head + item.count + frame) % queue_frames * frame_bytes;
-            for (u32 byte = 0; byte < frame_bytes; ++byte) frames_[slot][offset + byte] = input.data[frame * frame_bytes + byte];
+        if (count) {
+            const u32 tail = (item.head + item.count) % queue_frames;
+            const u32 first = contiguous_bytes(tail, count);
+            __builtin_memcpy(frames_[slot] + tail * frame_bytes, input.data, first);
+            if (first < count * frame_bytes)
+                __builtin_memcpy(frames_[slot], input.data + first, count * frame_bytes - first);
+            item.active = true;
         }
         item.count += count; item.accepted += count;
-        if (count) item.active = true;
         output.result = count;
     } else if (input.action == operation::drain) {
         if (item.count || item.submitted != item.consumed) output.result = would_block;
@@ -132,29 +143,49 @@ bool service_core::render(u8* output, u32 frames, u64 device_end) {
     for (u32 i = 0; i < max_sessions; ++i) active |= sessions_[i].peer && sessions_[i].active;
     if (!active) return false;
     auto& period = periods_[(period_head_ + period_count_) % 2]; period = {}; period.end = device_end;
+    u32 sources[max_sessions], source_count = 0;
     for (u32 i = 0; i < max_sessions; ++i) {
         auto& item = sessions_[i];
         if (!item.peer || !item.active) continue;
         period.generations[i] = item.generation;
         period.frames[i] = item.count < frames ? item.count : frames;
+        if (period.frames[i]) sources[source_count++] = i;
         if (period.frames[i] < frames && item.underruns != ~u64{0}) ++item.underruns;
     }
-    for (u32 frame = 0; frame < frames; ++frame) {
-        for (u32 channel = 0; channel < channels; ++channel) {
-            i32 sum = 0;
-            for (u32 i = 0; i < max_sessions; ++i) {
+    // A single S16LE stream already has the output encoding and range.
+    if (source_count <= 1) {
+        u32 copied = 0;
+        if (source_count) {
+            const u32 slot = sources[0], head = sessions_[slot].head;
+            const u32 first = contiguous_bytes(head, period.frames[slot]);
+            copied = period.frames[slot] * frame_bytes;
+            __builtin_memcpy(output, frames_[slot] + head * frame_bytes, first);
+            if (first < copied) __builtin_memcpy(output + first, frames_[slot], copied - first);
+        }
+        if (copied < frames * frame_bytes)
+            __builtin_memset(output + copied, 0, frames * frame_bytes - copied);
+    } else {
+        for (u32 frame = 0; frame < frames; ++frame) {
+            i32 sums[channels]{};
+            for (u32 source = 0; source < source_count; ++source) {
+                const u32 i = sources[source];
                 if (frame >= period.frames[i]) continue;
-                const auto& item = sessions_[i];
-                const u32 offset = ((item.head + frame) % queue_frames) * frame_bytes + channel * 2;
-                i32 sample = i32(frames_[i][offset]) | (i32(frames_[i][offset + 1]) << 8);
-                if (sample >= 32768) sample -= 65536;
-                sum += sample;
+                const u32 base = ((sessions_[i].head + frame) % queue_frames) * frame_bytes;
+                for (u32 channel = 0; channel < channels; ++channel) {
+                    const u32 offset = base + channel * 2;
+                    i32 sample = i32(frames_[i][offset]) | (i32(frames_[i][offset + 1]) << 8);
+                    if (sample >= 32768) sample -= 65536;
+                    sums[channel] += sample;
+                }
             }
-            if (sum > 32767) sum = 32767;
-            if (sum < -32768) sum = -32768;
-            const u16 sample = static_cast<u16>(sum);
-            output[frame * frame_bytes + channel * 2] = u8(sample);
-            output[frame * frame_bytes + channel * 2 + 1] = u8(sample >> 8);
+            for (u32 channel = 0; channel < channels; ++channel) {
+                i32 sum = sums[channel];
+                if (sum > 32767) sum = 32767;
+                if (sum < -32768) sum = -32768;
+                const u16 sample = static_cast<u16>(sum);
+                output[frame * frame_bytes + channel * 2] = u8(sample);
+                output[frame * frame_bytes + channel * 2 + 1] = u8(sample >> 8);
+            }
         }
     }
     for (u32 i = 0; i < max_sessions; ++i) {

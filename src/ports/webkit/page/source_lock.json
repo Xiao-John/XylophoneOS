@@ -76,6 +76,10 @@
     {
       "path": "page/software_system_fonts.patch",
       "sha256": "681bcb6eeaa91faee536138b39b99e7c78f20afe6b8ecab5c130426c759bc14f"
+    },
+    {
+      "path": "page/upstream_pal_services.patch",
+      "sha256": "bcf8373a813d9201b92ac1ae65a03aa6f13c72f800a5ddb551e6278528cffd74"
     }
   ]
 }

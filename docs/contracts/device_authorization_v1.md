@@ -238,8 +238,9 @@ DMA_RELEASE 先遮罩 IRQ、撤销该对象的 CPU 映射，再核对停止证�
 显式 `--dma-remapping-required` 构建另外在分配器启动前启用 Intel VT-d
 default-deny，并把受支持根总线 NVMe 的 DMA 对象映射进独立 requester domain。
 该 profile 的回收还必须确认 CPU/TLB 撤销、IOMMU context/IOTLB 失效和读写
-drain；任一条件失败保留页与窗口。默认构建不因此取得硬件隔离资格。受限硬件
-范围、Virtio 的明确拒绝及真实执行入口见 [DMA 隔离契约](dma_isolation.md)。
+drain；任一条件失败保留页与窗口。默认构建拒绝 DMA 和 PCI BME；原有未重映射
+行为仅由 `--trusted-dma-without-remapping` 恢复，且不在恶意设备安全边界内。
+受限硬件范围、Virtio 的明确拒绝及真实执行入口见 [DMA 隔离契约](dma_isolation.md)。
 
 IRQ 只接受平台实际独占、未被其他 PCI function 使用的 3/5/7/9/10/11 路由；保留
 timer、PS/2、COM1、RTC、ATA 路由。一次到达屏蔽路由并发布单调序号；屏蔽期间同一

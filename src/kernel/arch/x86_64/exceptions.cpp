@@ -262,10 +262,13 @@ static void* dispatch_interrupt(void* raw_frame) {
 extern "C" void* interrupt_dispatch(void* raw_frame) {
     using namespace xos::arch;
     auto* frame = static_cast<interrupt_frame*>(raw_frame);
+    const bool interrupted_user = (frame->cs & 3) == 3;
     if (frame->vector == shootdown_vector) {
-        poll_remote_enforcement(); local_apic_acknowledge(); return frame;
+        poll_remote_enforcement();
+        local_apic_acknowledge();
+        if (!interrupted_user) return frame;
     }
-    if (frame->vector == spurious_vector) return frame; // no in-service bit to EOI
+    if (frame->vector == spurious_vector && !interrupted_user) return frame; // no in-service bit to EOI
     if (frame->vector < 32 && (frame->cs & 3) == 0) return dispatch_interrupt(frame);
     if (frame->vector == reschedule_vector || frame->vector == local_timer_vector)
         local_apic_acknowledge();
@@ -279,6 +282,8 @@ extern "C" void* interrupt_dispatch(void* raw_frame) {
             ? reschedule_entry(frame) : dispatch_interrupt(frame));
     if ((returned->cs & 3) == 3 && !cpu_dispatch_allowed())
         returned = static_cast<interrupt_frame*>(reschedule_entry(returned));
+    if (interrupted_user)
+        returned = static_cast<interrupt_frame*>(validate_user_return(returned));
     xos::arch::cpu_interrupt_leave(returned);
     kernel_gate_leave();
     return returned;

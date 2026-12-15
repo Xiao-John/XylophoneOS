@@ -70,12 +70,15 @@ void domain_expire() {
     }
 }
 bool domain_return_valid(process_record* target, const interrupt_frame& frame) {
-    u64 physical = 0; page_permissions permissions{};
-    return frame.cs == user_code_selector && frame.ss == user_data_selector &&
+    // The execution domain additionally requires resident low-window RX code
+    // and writable stack space for the saved or broker-provided context.
+    u64 physical = 0;
+    page_permissions permissions{};
+    return valid_user_return(target, frame) &&
         space_range_ok(target->cr3, frame.rip, 1, false) &&
-        query_page_in(target->cr3, frame.rip & ~(page_size-1), &physical, &permissions) == memory_result::none &&
+        query_page_in(target->cr3, frame.rip & ~(page_size - 1), &physical, &permissions) == memory_result::none &&
         permissions.executable && !permissions.writable && frame.rsp >= process_user_begin + 8 &&
-        space_range_ok(target->cr3, frame.rsp-8, 8, true);
+        space_range_ok(target->cr3, frame.rsp - 8, 8, true);
 }
 bool domain_shape(domain::request request) {
     if (request.version != 1 || request.size != sizeof(request) || request.reserved) return false;

@@ -35,13 +35,12 @@ def main():
                 expected[first:last + 1] = bytes([0 if name == 'combining' else 2]) * (last - first + 1)
                 previous = last
     expected[0] = 0
-    source = '''#include <cstdio>\n#include <xos/text.hpp>\nint main() { for (unsigned c = 0; c <= 0x10ffff; ++c)\n  std::putchar(xos::text::width(c)); }\n'''
+    source = ROOT / 'tests/fixtures/utf8/text_host.cpp'
     with tempfile.TemporaryDirectory(prefix='xos-width-') as folder:
-        cpp, exe = Path(folder) / 'probe.cpp', Path(folder) / 'probe'
-        cpp.write_text(source)
+        exe = Path(folder) / 'probe'
         subprocess.run(['c++', '-std=c++17', '-O2', '-I', str(ROOT / 'src/user/include'),
-                        '-I', str(ROOT / 'src/shared/include'), str(cpp), '-o', str(exe)], check=True)
-        actual = subprocess.check_output([str(exe)])
+                        '-I', str(ROOT / 'src/shared/include'), str(source), '-o', str(exe)], check=True)
+        actual = subprocess.check_output([str(exe), '--dump-widths'])
     for cp in list(range(0, 1)) + list(range(0x20, 0x7f)) + list(range(0xa0, 0xd800)) + list(range(0xe000, 0x110000)):
         if actual[cp] != expected[cp]:
             raise SystemExit(f'width mismatch at U+{cp:04X}: {actual[cp]} != {expected[cp]}')

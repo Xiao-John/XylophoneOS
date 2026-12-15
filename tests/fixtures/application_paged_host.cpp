@@ -32,6 +32,7 @@ struct disk {
     u64 blocks;
     std::map<u64, block> live, durable;
     std::set<u64> protected_blocks;
+    u32 reads = 0;
     u64 writes = 0, flushes = 0, fail_write = 0, fail_flush = 0, fail_read_block = ~u64{0};
     bool persist_failure = false;
     explicit disk(u64 count) : blocks(count) {}
@@ -39,6 +40,7 @@ struct disk {
         return {this, blocks,
             [](void* context, u64 index, u8* output) {
                 auto& self = *static_cast<disk*>(context);
+                ++self.reads;
                 if (index >= self.blocks || index == self.fail_read_block) return false;
                 const auto found = self.live.find(index);
                 if (found == self.live.end()) std::memset(output, 0, av::block_bytes);
@@ -133,8 +135,23 @@ void capacity_and_reclamation() {
         need(test.volume.current()->snapshot_bytes < 4096, "multi-MiB data is not embedded in the checkpoint snapshot");
         test.device.crash();
         need(test.files->recover() == av::status::ok, "reopen and validate full tree and allocation bitmap");
+        const u32 before = test.device.reads;
         need(test.files->read(id, owner, 0, output.data(), bytes, actual) == av::status::ok &&
              actual == bytes && output == data, "every byte of committed multi-MiB content survives recovery");
+        const u32 full_reads = test.device.reads - before;
+        auto crossing_reads = [&](u32 boundary) {
+            u8 pair[2]{};
+            const u32 start = test.device.reads;
+            need(test.files->read(id, owner, boundary - 1, pair, 2, actual) == av::status::ok &&
+                 actual == 2 && !std::memcmp(pair, data.data() + boundary - 1, 2), "unaligned two-page read");
+            return test.device.reads - start;
+        };
+        const u32 same_leaf = crossing_reads(av::block_bytes);
+        const u32 next_leaf = crossing_reads(64 * av::block_bytes);
+        std::fprintf(stderr, "APPLICATION_PAGED_READS full_3mib=%u same_leaf=%u next_leaf=%u\n",
+                     full_reads, same_leaf, next_leaf);
+        need(full_reads == allocated, "one read per allocated index and data block for the whole file");
+        need(same_leaf == 11 && next_leaf == 12, "adjacent pages revalidate only newly entered index nodes");
     }
     const u64 far = (u64{1} << 40) + av::block_bytes - 2;
     const u8 sparse[]{4, 5, 6, 7}; test.protect();
@@ -169,6 +186,24 @@ void capacity_and_reclamation() {
          "freed physical capacity accepts a new large file");
     need(sizeof(av::file_store) < 256 * 1024, "working metadata memory does not scale with stored file bytes");
     std::puts("APPLICATION_PAGED_CAPACITY_PASS bytes=3145728 rewrites=3 sparse=1TiB pool=8MiB");
+}
+
+void sparse_read_path() {
+    fixture test; const u64 id = test.create("sparse");
+    constexpr u64 boundary = u64{1} << 40;
+    constexpr u32 gap = 64 * av::block_bytes;
+    std::vector<u8> expected(gap + 2), output(gap + 2, 0xff);
+    expected.front() = 1; expected.back() = 2;
+    need(test.files->write(id, owner, boundary - 1, &expected.front(), 1, test.transaction()) == av::status::ok &&
+         test.files->write(id, owner, boundary + gap, &expected.back(), 1, test.transaction()) == av::status::ok,
+         "write on both sides of a missing leaf at a high radix boundary");
+    const u64 root = get(test.snapshot().data() + 64 + 112);
+    u32 actual = 0;
+    need(test.files->read(id, owner, boundary - 1, output.data(), gap + 2, actual) == av::status::ok &&
+         actual == gap + 2 && output == expected, "skip a missing subtree and resume at the next leaf");
+    test.device.live.at(root)[64] ^= 1;
+    need(test.files->read(id, owner, boundary + gap, output.data(), 1, actual) == av::status::corrupt &&
+         actual == 0, "new request rechecks index integrity even within the previous leaf");
 }
 
 void failure_boundaries() {
@@ -259,6 +294,6 @@ void legacy_export() {
 }
 }
 int main() {
-    capacity_and_reclamation(); failure_boundaries(); corruption_and_geometry(); legacy_export();
+    capacity_and_reclamation(); sparse_read_path(); failure_boundaries(); corruption_and_geometry(); legacy_export();
     std::printf("APPLICATION_PAGED_HOST_PASS checks=%u\n", checks);
 }

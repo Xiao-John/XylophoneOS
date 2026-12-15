@@ -34,9 +34,10 @@ the unreserved remainder: one isolated session can own five drawables, and each
 other session can still open its first. Freed extra slots can be borrowed by
 another session; accepted windows are never evicted to rebalance. Exhaustion
 returns a resource failure. Window-record and drawable-pool limits remain
-separate. The service has two 800×600 buffers
-per drawable surface and one 800×600 scanout buffer: 32,640,000 pixel-storage
-bytes in total. Smaller windows use that bounded pool. Legacy copied tiles use
+separate. The service has one 800×600 front buffer per drawable, one private
+800×600 staging buffer per session and one 800×600 scanout buffer. These
+thirteen buffers use 24,960,000 bytes of pixel storage in total. Smaller windows
+use that bounded pool. Legacy copied tiles use
 no shared mapping. The optional F29 upload mapping is connection-scoped and
 never the accepted front buffer. No GPU queue, screen capture, clipboard or
 cross-application readback is provided.
@@ -51,17 +52,20 @@ display-v1 ABI or relabel its old single-surface evidence as multiwindow evidenc
 
 `begin_frame` requires the current window dimensions, a whole-pixel stride,
 bounded bytes and a frame serial newer than the last accepted serial. There is
-one pending frame per session. The service first copies its accepted private
-front buffer to staging, so a submitted tile may update only part of a frame.
+one pending frame per session. The service binds staging to the selected
+window and resets the row markers for its current height.
 Unsubmitted pixels retain their accepted values. A tile's complete bounds,
 source offset, length and premultiplied channels are validated before any pixel
 in that tile changes. Each channel must be no greater than alpha.
 
-The front/staging copies for begin and commit cover only the current window's
-width and height, using the fixed surface stride. A small window does not copy
-the unused portion of an 800×600 surface on every frame. Resize still erases
-discarded pixels before they can become visible again; this does not change the
-allocated surface pool. The service loop processes at most one request from
+On the first partial write to a row, the service copies that row's current
+window width from the front buffer. A first write covering the whole row
+initializes it directly. Later tiles on the same row preserve earlier writes.
+Commit copies only initialized rows back to the bound front buffer, using
+the fixed surface stride. Reusing staging after cancellation, a window change
+or disconnection follows the same initialization rules. Resize still erases
+discarded pixels before they can become visible again.
+The service loop processes at most one request from
 each active session, one display input and one composition pass per iteration.
 Shared upload snapshots are bounded to 64 KiB per request. Reclamation retries
 perform one attempt per occupied upload slot per iteration, so a pinned retiring
@@ -183,7 +187,7 @@ any cleanup still awaiting its next sweep.
 | Desktop and application grants | Occupied role-specific rows and their limits. Attached grants include a bound peer awaiting hello or draining disconnect while its grant remains valid. |
 | Sessions | Window-protocol sessions that completed hello, with the session table limit. |
 | Windows | Active window records, the record-table limit and the per-session quota. Hidden windows still count. |
-| Drawable surfaces | Occupied pixel-buffer pairs and their pool limit. A service instance without a drawable pool has zero drawable capacity. |
+| Drawable surfaces | Occupied window front buffers and their pool limit. A service instance without a drawable pool has zero drawable capacity. |
 | Input | Ring entries including queued resyncs, the ring limit, and accumulated input loss still awaiting a resync. Loss already represented in a queued resync falls outside the pending value. |
 
 Pressure counters saturate and have the lifetime of their producer instance.

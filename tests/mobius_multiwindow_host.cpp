@@ -7,7 +7,7 @@
 using namespace xos;
 using namespace xos::interactium;
 
-static surface_buffer surfaces[surface_capacity];
+static surface_pool surfaces;
 static u32 full[800 * 600], damaged[800 * 600];
 static unsigned checks;
 static void check(bool ok) { assert(ok); ++checks; }
@@ -67,6 +67,57 @@ static void compare(service& model) {
         check(model.compose_region(damaged, 800, 600, 0xff273342, region));
     check(model.compose(full, 800, 600, 0xff273342));
     check(std::memcmp(full, damaged, sizeof(full)) == 0);
+}
+
+static void check_session_staging() {
+    service model(surfaces);
+    peer a(model, 100), b(model, 200);
+    const u64 first = a.create(0, 0, 8, 3), second = a.create(10, 0, 6, 2);
+    const u64 other = b.create(20, 0, 8, 3);
+    const u32 red = 0xffd02010, blue = 0xff1020d0, green = 0xff20d010;
+    const u32 background = 0x00101820;
+    // Both sessions stage the same row independently. No copy of row zero.
+    surfaces.staging[0].pixels[0] = red;
+    check(a.begin(first, 1, 8, 3) == 0);
+    check(a.begin(second, 1, 6, 2) == -1);
+    check(a.tile(first, 1, 8, {0, 1, 2, 1}, red) == 0);
+    check(b.begin(other, 1, 8, 3) == 0);
+    check(b.tile(other, 1, 8, {0, 1, 8, 1}, blue) == 0);
+    check(a.tile(first, 1, 8, {6, 1, 2, 1}, green) == 0);
+    check(b.commit(other, 1) == 0);
+    check(model.compose(full, 800, 600, 0));
+    check(full[800] == background && full[820] == (blue & 0xffffff));
+    check(a.commit(first, 1) == 0);
+    check(surfaces.staging[0].pixels[0] == red);
+    check(model.compose(full, 800, 600, 0));
+    check(full[0] == background && full[800] == (red & 0xffffff) &&
+          full[803] == background && full[807] == (green & 0xffffff));
+
+    // A cancelled row must not leak into a smaller sibling or a later empty frame.
+    check(a.begin(first, 2, 8, 3) == 0);
+    check(a.tile(first, 2, 8, {0, 1, 8, 2}, blue) == 0);
+    check(a.call(message_type::cancel_frame, first) == 0);
+    check(a.begin(second, 1, 6, 2) == 0);
+    check(a.tile(second, 1, 6, {3, 1, 1, 1}, red) == 0);
+    check(a.commit(second, 1) == 0);
+    check(a.begin(first, 3, 8, 3) == 0 && a.commit(first, 3) == 0);
+    check(model.compose(full, 800, 600, 0));
+    check(full[810] == background && full[813] == (red & 0xffffff));
+    check(full[800] == (red & 0xffffff) && full[1600] == background);
+
+    // Reusing a disconnected slot cannot expose the abandoned staging data.
+    check(a.begin(first, 4, 8, 3) == 0);
+    check(a.tile(first, 4, 8, {0, 0, 8, 3}, green) == 0);
+    a.dispatcher.transport_closed();
+    peer next(model, 300);
+    const auto replacement = next.create(0, 0, 8, 3);
+    check(next.begin(replacement, 1, 8, 3) == 0);
+    check(next.tile(replacement, 1, 8, {7, 2, 1, 1}, blue) == 0);
+    check(next.commit(replacement, 1) == 0);
+    check(model.compose(full, 800, 600, 0));
+    check(full[0] == background && full[1600] == background && full[1607] == (blue & 0xffffff));
+    next.dispatcher.transport_closed();
+    b.dispatcher.transport_closed();
 }
 
 static void check_resource_observation() {
@@ -153,6 +204,7 @@ static void check_resource_observation() {
 }
 
 int main() {
+    check_session_staging();
     check_resource_observation();
     service model(surfaces);
     model.invalidate(0, 0, 800, 600);

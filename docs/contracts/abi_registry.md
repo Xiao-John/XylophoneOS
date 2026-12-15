@@ -308,6 +308,14 @@ SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方�
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
 
+## Mobius desktop session control v1（MU1 xsh 与 Pumpkin 预览）
+
+Mobius 会话控制器与指定桌面在 sys81 两条定向 channel 上使用私有 v1 协议。
+帧为 128 字节请求、448 字节响应，操作 1–5 为请求，6–10 为结果或事件，
+sys90 绑定两端映像代际。版本、保留位、容量和错误语义见
+[会话契约](mobius_session_control.md#9-xsh-预览实现)。
+独立于 Interactium 的 owner/launcher 准入和窗口协议。
+
 ## Mobius / Interactium copied multiwindow v1
 
 P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte

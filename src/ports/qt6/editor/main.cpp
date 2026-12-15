@@ -142,7 +142,13 @@ public:
         saveButton=save;exitButton=quit;top->addWidget(path,1);top->addWidget(open);top->addWidget(save);top->addWidget(quit);column->addWidget(toolbar);
         auto *paper=new aurora::panel(this,28,true);auto *body=new QVBoxLayout(paper);body->setContentsMargins(22,20,18,15);body->setSpacing(12);column->addWidget(paper,1);
         fileTitle=new QLabel("NEW DOCUMENT");fileTitle->setTextFormat(Qt::PlainText);fileTitle->setStyleSheet("color: #94a8c7; font-size: 10px; letter-spacing: 1px;");body->addWidget(fileTitle);
-        text=new QPlainTextEdit; text->setObjectName("document");text->setContextMenuPolicy(Qt::NoContextMenu);text->setFrameShape(QFrame::NoFrame);text->setCursorWidth(1);text->setLineWrapMode(QPlainTextEdit::NoWrap);text->document()->setDocumentMargin(0);new note_highlight(text->document());body->addWidget(text,1);
+        text=new QPlainTextEdit; text->setObjectName("document");text->setContextMenuPolicy(Qt::NoContextMenu);text->setFrameShape(QFrame::NoFrame);text->setCursorWidth(1);text->setLineWrapMode(QPlainTextEdit::NoWrap);
+        // Qt records the root frame's margin change as an undoable edit.
+        // Establish the empty document baseline before loading any user data.
+        text->document()->setDocumentMargin(0);
+        text->document()->clearUndoRedoStacks();
+        text->document()->setModified(false);
+        new note_highlight(text->document());body->addWidget(text,1);
         connect(current,&QPushButton::clicked,text,[this]{text->setFocus();});
         confirmation=new QWidget(this);auto *confirm=new QHBoxLayout(confirmation);confirm->setContentsMargins(0,0,0,0);confirm->setSpacing(6);
         auto *keep=new aurora::button("Save and continue",true);auto *discard=new aurora::button("Discard");auto *cancel=new aurora::button("Cancel");
@@ -170,7 +176,9 @@ public:
         connect(text,&QPlainTextEdit::selectionChanged,this,[this]{std::printf("EDITOR_SELECTION start=%d end=%d\n",text->textCursor().selectionStart(),text->textCursor().selectionEnd());});
         if(ssg_probe){scene=std::make_unique<aurora::qt_scene>(this);scene->host_allow_observation(true);
             shortcut(QKeySequence(Qt::CTRL|Qt::Key_I),[this]{dump_scene();});}
-        setGeometry(QApplication::primaryScreen()->geometry());
+        const auto screen = QApplication::primaryScreen()->geometry();
+        const bool windowed = qApp->arguments().contains("--windowed");
+        setGeometry(windowed ? screen.adjusted(screen.width()/7, 20, -12, -screen.height()/6) : screen);
         // Explicit session-only observation can keep this real document and
         // widget tree alive without taking the single exclusive surface.
         bool hidden_session=!pipe_instance.isEmpty() && qApp->arguments().contains("--ssg-session-hidden");
@@ -180,8 +188,9 @@ public:
         // qualification; it receives no display input in that mode.
         hidden_session=hidden_session || (!pipe_instance.isEmpty() && qApp->arguments().contains("--ssg-hidden-test"));
 #endif
-        if(!hidden_session)showFullScreen();
-        else std::printf("SSG_NOTES_SESSION_HIDDEN no_surface=1 no_input=1\n");
+        if(hidden_session) std::printf("SSG_NOTES_SESSION_HIDDEN no_surface=1 no_input=1\n");
+        else if(windowed) show();
+        else showFullScreen();
         if(!initial.isEmpty()) openFile();text->setFocus();
         if(!pipe_instance.isEmpty()){
             if(!scene)scene=std::make_unique<aurora::qt_scene>(this);

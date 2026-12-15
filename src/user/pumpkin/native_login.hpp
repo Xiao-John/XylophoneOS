@@ -15,6 +15,8 @@ enum class result : u8 {
     passed = 1, holder_start = 23, holder_discovery, holder_pair, enrollment, delivery_receipt, enrollment_readback,
     resource_access, revocation, holder_exit,
     broker_launch, broker_bootstrap, broker_grant, broker_cleanup, desktop_failed,
+    desktop_display, desktop_compositor, desktop_admission, desktop_controller_start, desktop_controller_exit,
+    desktop_identity, desktop_controller_reap,
 };
 
 // Provision one account over the authenticated registrar, deliver its initial
@@ -40,6 +42,7 @@ struct desktop_session {
     u32 display_image;
     u32 compositor_image;
     execution::image_receipt executable;
+    bool resident;
     bool managed = false;
 };
 #endif

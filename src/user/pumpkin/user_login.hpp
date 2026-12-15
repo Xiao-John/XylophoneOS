@@ -62,8 +62,8 @@ inline bool poll_desktop_admin(const anchor_guest::pair& proxy, u64 sequence, bo
     desktop_admin_poll request{}, reply{};
     request.sequence = sequence;
     const auto end = anchor_guest::deadline();
-    if (end == 0 || sdk::channel_send_wait(proxy.transmit, &request, sizeof(request), end) != 0 ||
-        sdk::channel_receive_wait(proxy.receive, &reply, sizeof(reply), end) != sizeof(reply) ||
+    if (end == 0 || anchor_guest::control_send_wait(proxy.transmit, &request, sizeof(request), end) != 0 ||
+        anchor_guest::control_receive_wait(proxy.receive, &reply, sizeof(reply), end) != sizeof(reply) ||
         !header(reply, request.op, sequence)) return false;
     revoke = reply.revoke == 1;
     return true;
@@ -100,15 +100,15 @@ inline bool reserve_credential_destination(const anchor_guest::pair& proxy) {
     request.op = anchor_guest::scenario::user_enroll;
     request.sequence = 2;
     const auto end = anchor_guest::deadline();
-    return end != 0 && sdk::channel_send_wait(proxy.transmit, &request, sizeof(request), end) == 0 &&
-        sdk::channel_receive_wait(proxy.receive, &reply, sizeof(reply), end) == sizeof(reply) &&
+    return end != 0 && anchor_guest::control_send_wait(proxy.transmit, &request, sizeof(request), end) == 0 &&
+        anchor_guest::control_receive_wait(proxy.receive, &reply, sizeof(reply), end) == sizeof(reply) &&
         enrollment_ready(reply);
 }
 
 inline bool exchange_with_operator(const anchor_guest::pair& proxy, const packet& request, packet& reply) {
     const auto end = anchor_guest::deadline();
-    if (end == 0 || sdk::channel_send_wait(proxy.transmit, &request, sizeof(request), end) != 0 ||
-        sdk::channel_receive_wait(proxy.receive, &reply, sizeof(reply), end) != sizeof(reply) ||
+    if (end == 0 || anchor_guest::control_send_wait(proxy.transmit, &request, sizeof(request), end) != 0 ||
+        anchor_guest::control_receive_wait(proxy.receive, &reply, sizeof(reply), end) != sizeof(reply) ||
         !header(reply, request.op, request.sequence) || !same_identity(reply.identity, request.identity)) return false;
     // Clear both kernel mail slots after the private exchange. The proxy does
     // not forward this second, secret-free round trip to the operator.
@@ -116,8 +116,8 @@ inline bool exchange_with_operator(const anchor_guest::pair& proxy, const packet
     clear.op = request.op;
     clear.sequence = 2;
     clear.identity = request.identity;
-    return sdk::channel_send_wait(proxy.transmit, &clear, sizeof(clear), end) == 0 &&
-        sdk::channel_receive_wait(proxy.receive, &ack, sizeof(ack), end) == sizeof(ack) &&
+    return anchor_guest::control_send_wait(proxy.transmit, &clear, sizeof(clear), end) == 0 &&
+        anchor_guest::control_receive_wait(proxy.receive, &ack, sizeof(ack), end) == sizeof(ack) &&
         header(ack, clear.op, clear.sequence) && same_identity(ack.identity, clear.identity) &&
         !has_bytes(ack.key.bytes, secret_bytes);
 }

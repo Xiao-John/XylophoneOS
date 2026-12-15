@@ -20,7 +20,8 @@ struct frame_io {
 };
 class lwip_stack {
 public:
-    i64 initialize(const frame_io& io, const u8* mac);
+    i64 initialize(const frame_io& io, const u8* mac,
+                   const egress_policy& policy = default_egress_policy);
     void shutdown();
     i64 poll();
     stack_api api();
@@ -59,6 +60,7 @@ private:
     tcp_pcb* retiring_[net2::connection_limit]{};
     bool pending_close(u32 slot);
     frame_io io_{};
+    egress_policy policy_{};
     netif interface_{};
     i64 failure_ = 0;
     u32 dropped_ = 0;

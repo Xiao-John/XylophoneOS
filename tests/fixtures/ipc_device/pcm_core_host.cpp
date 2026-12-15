@@ -83,16 +83,20 @@ struct fixture {
             generations[i] = output.object;
         }
     }
-    i64 send(u32 slot, operation action, u32 count = 0, i32 sample = 0) {
+    i64 send(u32 slot, operation action, u32 count = 0, i32 sample = 0, const u8* samples = nullptr) {
         input = {}; input.revision = version; input.action = action;
         input.sequence = ++sequences[slot]; input.deadline = 1000000000;
         input.object = generations[slot];
         if (action == operation::write) {
             input.frames = count; input.rate = sample_rate; input.channel_count = channels; input.format = format_s16le;
-            for (u32 frame = 0; frame < count; ++frame) for (u32 channel = 0; channel < channels; ++channel) {
-                const u16 encoded = u16(sample);
-                input.data[frame * frame_bytes + channel * 2] = u8(encoded);
-                input.data[frame * frame_bytes + channel * 2 + 1] = u8(encoded >> 8);
+            assert(count <= payload_bytes / frame_bytes);
+            if (samples) {
+                std::memcpy(input.data, samples, count * frame_bytes);
+            } else {
+                for (u32 offset = 0; offset < count * frame_bytes; offset += 2) {
+                    input.data[offset] = u8(sample);
+                    input.data[offset + 1] = u8(u16(sample) >> 8);
+                }
             }
         }
         assert(core.dispatch(slot, input, header_bytes + count * frame_bytes, 1, output));
@@ -103,9 +107,60 @@ struct fixture {
         snapshot value{}; std::memcpy(&value, output.data, sizeof(value)); return value;
     }
 };
+
+void wrapped_playback() {
+    fixture f;
+    u8 output[480 * frame_bytes], pattern[payload_bytes];
+    for (u32 i = 0; i < sizeof(pattern); ++i) pattern[i] = u8(i * 97 + i / 256);
+    assert(f.send(2, operation::write, 960, 1000) == 960);
+    assert(f.send(2, operation::write, 960, 1000) == 960);
+    const u8 left_and_right[]{0x18, 0xfc, 0xff, 0x7f}; // -1000 and 32767.
+    assert(f.send(1, operation::write, 1, 0, left_and_right) == 1);
+    assert(f.core.render(output, 480, 480));
+    assert(output[0] == 0 && output[1] == 0 && output[2] == 0xff && output[3] == 0x7f);
+    assert(output[4] == 0xe8 && output[5] == 3 && output[6] == 0xe8 && output[7] == 3);
+    f.core.complete(480);
+
+    // The short write straddles the ring boundary (128 frames, then 480).
+    // Slot one stays active but contributes silence for the remaining periods.
+    assert(f.send(2, operation::write, 960, 0, pattern) == 608);
+    assert(f.send(2, operation::write, 1) == would_block);
+    for (u32 end = 960; end <= 1920; end += 480) {
+        assert(f.core.render(output, 480, end));
+        for (u32 i = 0; i < sizeof(output); i += 2)
+            assert(output[i] == 0xe8 && output[i + 1] == 3);
+        f.core.complete(end);
+    }
+    assert(f.core.render(output, 480, 2400));
+    assert(!std::memcmp(output, pattern, sizeof(output)));
+    assert(f.core.render(output, 480, 2880));
+    assert(!std::memcmp(output, pattern + sizeof(output), 128 * frame_bytes));
+    for (u32 i = 128 * frame_bytes; i < sizeof(output); ++i) assert(output[i] == 0);
+    assert(f.status(2).consumed == 1920 && f.send(2, operation::drain) == would_block);
+    f.core.complete(2880);
+    std::memset(output, 0xff, sizeof(output));
+    assert(f.core.render(output, 480, 3360));
+    for (u8 byte : output) assert(byte == 0);
+    f.core.complete(3360);
+    const auto status = f.status(2);
+    assert(status.accepted == 2528 && status.submitted == 2528 && status.consumed == 2528);
+    assert(status.underruns == 2 && f.status(1).underruns == 7);
+    assert(f.send(2, operation::drain) == 0 && f.send(1, operation::cancel) == 0);
+    assert(!f.core.render(output, 480, 3840));
+
+    // Sum every contributor before clipping, even with all slots occupied.
+    for (u32 slot = 0; slot < max_sessions; ++slot)
+        assert(f.send(slot, operation::write, 480, slot < 2 ? 30000 : -30000) == 480);
+    std::memset(output, 0xff, sizeof(output));
+    assert(f.core.render(output, 480, 3840));
+    for (u8 byte : output) assert(byte == 0);
+    f.core.complete(3840);
+    for (u32 slot = 0; slot < max_sessions; ++slot) assert(f.send(slot, operation::drain) == 0);
+}
 }
 int main() {
     admission_lifecycle();
+    wrapped_playback();
     fixture f;
     assert(f.send(0, operation::write, 960, 1000) == 960);
     assert(f.send(0, operation::write, 960, 1000) == 960);

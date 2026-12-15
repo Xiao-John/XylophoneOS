@@ -200,6 +200,22 @@ void corruption_and_io() {
 void put64(block& header, u32 offset, u64 value) {
     for (u32 i = 0; i < 8; ++i) header[offset + i] = u8(value >> (8 * i));
 }
+void block_checksum() {
+    // hashlib.sha256(bytes(range(256)) * 16).hexdigest()
+    constexpr char expected[] = "c8f5d0341d54d951a71b136e6e2afcb14d11ed8489a7ae126a8fee0df6ecf193";
+    alignas(8) u8 input[av::block_bytes + 1];
+    for (u32 i = 0; i < av::block_bytes; ++i) input[i + 1] = static_cast<u8>(i);
+    for (u32 split : {0u, 1u, 55u, 56u, 63u, 64u, 65u, 4095u, 4096u}) {
+        sha256 checksum;
+        checksum.update(input + 1, split);
+        checksum.update(input + 1 + split, av::block_bytes - split);
+        u8 digest[32];
+        char text[65];
+        checksum.finish(digest);
+        hex_digest(digest, text);
+        require(std::strcmp(text, expected) == 0, "unaligned and split block SHA-256");
+    }
+}
 void rehash(block& header) {
     sha256 checksum;
     checksum.update(header.data(), av::block_bytes - 32);
@@ -271,6 +287,7 @@ void reuse_and_wrap_failures() {
 }
 }
 int main() {
+    block_checksum();
     identity_and_admission(); persistence_failures(); corruption_and_io(); wide_offsets(); reuse_and_wrap_failures();
     std::printf("APPLICATION_VOLUME_HOST_PASS checks=%u\n", checks);
 }

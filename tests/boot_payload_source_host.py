@@ -18,7 +18,7 @@ def main():
     output = args.out.resolve() / 'reader'
     command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g',
                '-Wall', '-Wextra', '-Wconversion', '-Wshadow', '-Werror',
-               '-I', str(ROOT), '-I', str(ROOT / 'src/shared/include'),
+               '-iquote', str(ROOT), '-I', str(ROOT / 'src/shared/include'),
                '-I', str(ROOT / 'src/user/include')]
     if args.sanitize:
         command += ['-fsanitize=undefined', '-fno-sanitize-recover=all']

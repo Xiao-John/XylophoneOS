@@ -86,10 +86,15 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
              "-ffile-prefix-map=" + str(build) + "=./build", "-c", str(source), "-o", str(obj)])
         return str(obj)
 
-    sdk_objects = [compile_source(root / name) for name in (
+    # The boot catalog embeds each linked ELF in kernel rodata. Let the
+    # linker retain only the native SDK functions and data each module uses.
+    def compile_native_member(source):
+        return compile_source(source, ("-ffunction-sections", "-fdata-sections"))
+
+    sdk_objects = [compile_native_member(root / name) for name in (
         "src/user/sdk/text.cpp", "src/user/sdk/file_client.cpp", "src/user/sdk/terminal_client.cpp",
         "src/user/sdk/launch_control.cpp", "src/user/sdk/mixed_wait.cpp", "src/user/arch/x86_64/syscall.cpp", "src/shared/runtime/memory.cpp")]
-    sdk_objects.extend(compile_source(source) for source in sorted((root / "src/user/observation").glob("*.cpp")))
+    sdk_objects.extend(compile_native_member(source) for source in sorted((root / "src/user/observation").glob("*.cpp")))
     sdk_objects.extend(compile_source(source, ("-w", "-ffunction-sections", "-fdata-sections")
                                       if source.name == "newlib_syscalls.cpp" else ("-w",))
                        for source in sorted((root / "src/user/libc").glob("*.cpp")))
@@ -201,14 +206,14 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     if archive.exists():
         archive.unlink()
     run([tool("ar"), "rcsD", str(archive), *sdk_objects])
-    loader_objects = [compile_source(root / "src/user/loader" / name)
+    loader_objects = [compile_native_member(root / "src/user/loader" / name)
                       for name in ("elf.cpp", "load.cpp", "elf_cases.cpp", "command.cpp",
                                    "glibc_d1/image_mapping.cpp", "glibc_d1/entry_stack.cpp",
                                    "glibc_d1/interpreter_entry.cpp", "dynamic/identity.cpp",
                                    "dynamic/generation.cpp", "dynamic/elf.cpp", "dynamic/closure.cpp",
                                    "dynamic/startup.cpp", "dynamic/authority.cpp", "dynamic/spawn.cpp")]
-    loader_objects.append(compile_source(root / "src/user/sdk/file_page_cache.cpp"))
-    loader_objects.append(compile_source(root / "src/user/arch/x86_64/tls.cpp"))
+    loader_objects.append(compile_native_member(root / "src/user/sdk/file_page_cache.cpp"))
+    loader_objects.append(compile_native_member(root / "src/user/arch/x86_64/tls.cpp"))
     loader_archive = sdk / "lib/libxos_loader.a"
     run([tool("ar"), "rcsD", str(loader_archive), *loader_objects])
     archive_manifests = {}
@@ -327,7 +332,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                                      ("anchored_files_store.cpp", "snapshot_publication.cpp", "generation_guest.cpp"))
         run([tool("g++"), *X86_FLAGS, "-nostdlib", "-static", "-no-pie",
              "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
-             *(["-Wl,--gc-sections"] if name in ("libc_hello", "net_service", "pcm_service", "pcm_probe") or durable_link or proxy_secrets else []),
+             *(["-Wl,--gc-sections"] if name not in disk_programs or durable_link else []),
              "-T", str(sdk / "user.ld"), str(sdk / ("crt0_posix.o" if name in ("runtime_probe", "cpp_runtime_probe", "tls_exit_probe") else "crt0_libc.o" if name in libc_programs else "crt0.o")), main,
              *([str(loader_archive)] if name in ("supervisor", "xos_diag", "files") else []), *fault_objects,
              *([str(core_archive), str(loader_archive)] if name in ("threading_core_probe", "gfxdemo", "terminal") else []),

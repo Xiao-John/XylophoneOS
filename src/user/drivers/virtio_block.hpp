@@ -19,12 +19,22 @@ transport native_transport();
 // Virtio capacity and request sector fields always use 512-byte units, even
 // when the negotiated logical block is 4096 bytes.
 inline constexpr u32 sector_bytes = 512, max_sectors = 8;
-inline constexpr u32 queue_size = 8, dma_bytes = 16384;
+// The split queue and the single in-flight request's metadata share page 0.
+// Page 1 holds the entire maximum transfer.
+inline constexpr u32 queue_size = 8, dma_bytes = 2 * 4096;
 inline constexpr u32 available_offset = 128, used_offset = 256;
-inline constexpr u32 header_offset = 4096, data_offset = 8192, status_offset = 12288;
+inline constexpr u32 header_offset = 512, status_offset = 576, data_offset = 4096;
 struct descriptor { u64 address; u32 length; u16 flags, next; };
 struct used_element { u32 id, length; };
 static_assert(sizeof(descriptor) == 16 && sizeof(used_element) == 8);
+static_assert(queue_size * sizeof(descriptor) <= available_offset && available_offset % alignof(u16) == 0);
+// Both rings reserve flags, index and the trailing event word.
+static_assert(available_offset + (queue_size + 3) * sizeof(u16) <= used_offset);
+static_assert(used_offset % alignof(used_element) == 0 &&
+              used_offset + 3 * sizeof(u16) + queue_size * sizeof(used_element) <= header_offset);
+static_assert(header_offset % alignof(u64) == 0 && header_offset + 16 <= status_offset);
+static_assert(status_offset + 1 <= data_offset && data_offset % 4096 == 0);
+static_assert(data_offset + max_sectors * sector_bytes <= dma_bytes);
 
 class driver {
 public:

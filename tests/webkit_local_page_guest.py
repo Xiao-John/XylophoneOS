@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check DOM, CSS geometry and rendered pixels using a full WebCore page in XOS."""
 
 import argparse

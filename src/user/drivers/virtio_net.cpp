@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Modern PCI transport and split rings, VirtIO 1.2 §§2.6, 4.1, 5.1.
 // Device protocol, reset writes and frames stay entirely in user mode.
 #include "virtio_net.hpp"

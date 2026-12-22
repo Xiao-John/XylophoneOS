@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Expected: callback runs, stuck flush reaches kernel deadline, status 127.
    The harness must enforce a timeout and check process resources recover. */
 #define _GNU_SOURCE 1

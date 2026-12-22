@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify native P2-to-P3 xypm upgrade, disk profile refusal and cold recovery."""
 import argparse
 from contextlib import contextmanager

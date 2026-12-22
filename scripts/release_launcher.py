@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Launch an extracted XylophoneOS Revival disk bundle in QEMU."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # 客体 Python 开发（边界与用法）
 
 XOS 发行盘自带 **静态 CPython 3.14**（`/usr/bin/python3`）。定位是

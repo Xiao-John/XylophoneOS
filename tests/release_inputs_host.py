@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host regressions for confined historical release notice admission."""
 import json
 import os
@@ -12,6 +12,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import package_release
+import package_glibc_sdk
 import release_inputs
 
 
@@ -61,6 +62,36 @@ class release_input_cases(unittest.TestCase):
         for relative, content in expected.items():
             with self.subTest(relative=relative):
                 self.assertEqual((self.destination / relative).read_text(), content)
+
+    def test_glibc_kit_carries_and_binds_project_materials(self):
+        self.license_fixture()
+        for name in package_glibc_sdk.XOS_LICENSE_MATERIALS[2:]:
+            (self.source / name).write_text(name + "\n")
+        (self.source / 'scripts').mkdir()
+        for name in package_glibc_sdk.APP_TOOLS:
+            (self.source / 'scripts' / name).write_text(name)
+        build = self.root / 'build'
+        (build / 'sysroot').mkdir(parents=True)
+        (build / 'manifest.json').write_text('{}')
+        profile = self.root / 'profile.json'
+        profile.write_text('{}')
+        import hashlib
+        digest = hashlib.sha256(profile.read_bytes()).hexdigest()
+        metadata = {'sdk_binding': {'source_authentication': {'verification_files': []}, 'cxx_runtime': None}}
+        output = self.root / 'kit'
+        with mock.patch.object(package_glibc_sdk, 'ROOT', self.source), \
+             mock.patch.object(package_glibc_sdk, 'metadata_snapshot', return_value=(metadata, digest)), \
+             mock.patch.object(package_glibc_sdk, 'verify_profile', return_value={}):
+            result = package_glibc_sdk.package_sdk(build, profile, output)
+            for name in package_glibc_sdk.XOS_LICENSE_MATERIALS:
+                self.assertEqual((output / name).read_bytes(), (self.source / name).read_bytes())
+            self.assertEqual(result['kit_tree_sha256'], package_glibc_sdk.tree_receipt(output)[0])
+            (output / 'LICENSE').write_text('tampered')
+            self.assertNotEqual(result['kit_tree_sha256'], package_glibc_sdk.tree_receipt(output)[0])
+            (self.source / 'licenses/mitnc_exceptions.json').unlink()
+            with self.assertRaises(release_inputs.UnsafeReleaseInput):
+                package_glibc_sdk.package_sdk(build, profile, self.root / 'missing-kit')
+            self.assertFalse((self.root / 'missing-kit').exists())
 
     def test_final_and_intermediate_links_are_rejected(self):
         outside = self.root / 'outside'

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Receipt consistency and a second-ISA compile check; no host runtime substitute."""
 import hashlib
 import json

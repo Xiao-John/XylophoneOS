@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Public declarations must work with the ordinary POSIX feature selection. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>

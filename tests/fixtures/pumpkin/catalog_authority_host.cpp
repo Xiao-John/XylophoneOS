@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production reader/admission with modeled kernel transport. Native IPC is
 // separately exercised by the guest gate; this model cannot attest peer UIDs.
 #include "../../../src/user/loader/dynamic/authority.hpp"

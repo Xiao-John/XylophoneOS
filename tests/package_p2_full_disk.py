@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise guest upgrade on a nearly full FAT disk and verify recovery."""
 import argparse, copy, hashlib, json, shutil, sys, tarfile, tempfile
 from pathlib import Path

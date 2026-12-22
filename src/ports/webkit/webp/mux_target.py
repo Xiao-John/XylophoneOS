@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind WebP with its optional mux library to an XOS glibc C/C++ SDK."""
 
 from hashlib import sha256

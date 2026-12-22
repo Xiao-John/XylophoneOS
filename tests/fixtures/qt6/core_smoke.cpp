@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Target-side G03 fixture; a successful build is not a guest qualification.
 #include <QByteArray>
 #include <QCoreApplication>

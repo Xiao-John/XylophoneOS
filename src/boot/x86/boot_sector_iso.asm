@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 bits 16
 org 0x7c00
 %include "layout.inc"

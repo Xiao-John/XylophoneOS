@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Canonicalize already translated 24-byte memory_region records before any
 ; kernel/module destination is admitted. DS=ES=0, real mode; preserves GPRs.
 ; Scratch 0x5000..0x55ff is dead before the ELF/display readers reuse low RAM.

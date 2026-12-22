@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 PATH=/usr/bin:/bin:/
 CC=/usr/bin/x86_64-elf-gcc
 CXX=/usr/bin/x86_64-elf-g++

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """E08-6 edit/build/run/reboot integration gate; guest work requires --run-guest."""
 
 from __future__ import annotations

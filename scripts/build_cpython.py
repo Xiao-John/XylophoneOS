@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build CPython with the stock XOS SDK or an explicit static glibc profile."""
 
 import argparse

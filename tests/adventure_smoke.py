@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build Open Adventure inside XOS (yaml + gcc) and run a Chinese-output gate."""
 
 import argparse

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/dynamic_abi.hpp>
 #ifndef FIXTURE_ROLE
 #error FIXTURE_ROLE is required

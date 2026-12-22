@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the real Adventure readline shim against host pipes, including EOF."""
 import argparse
 import os

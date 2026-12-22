@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check both aggregate samples, independent DOMs and Notes transaction history."""
 import argparse
 import hashlib

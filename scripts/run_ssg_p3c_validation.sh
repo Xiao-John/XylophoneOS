@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Run the synthetic two-provider watch cases on a matched image and build.
 set -u
 if [ "$#" -ne 3 ]; then

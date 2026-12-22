@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P1 candidate-image transactions: ownership, dependencies, failure/source preservation."""
 import argparse
 import fcntl

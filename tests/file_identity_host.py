@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real file service/FatFs and libc/SDK integration over a private memory disk."""
 from pathlib import Path
 import argparse

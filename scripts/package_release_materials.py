@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Collect version-bound source, original dependency inputs and correspondence evidence."""
 import hashlib
 import json

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P1 offline candidate install -> identical read-only xypm under xsh and dash B2."""
 import argparse
 import json

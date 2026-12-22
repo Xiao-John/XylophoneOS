@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the actual service wait path with a simulated in-process UART and
 // wait-word implementation. This does not model the XOS kernel or hardware.
 #include <atomic>

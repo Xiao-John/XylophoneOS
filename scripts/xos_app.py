@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build independent XOS applications and deterministic XPKs; no system rebuild."""
 import argparse
 import hashlib
@@ -342,7 +342,7 @@ def init_project(destination, name, language, profile):
         source = 'src/main.' + ('c' if language == 'c' else 'cpp')
         body = ('#include <stdio.h>\nint main(void) { puts("Hello from XOS package: ' + name + '"); return 0; }\n'
                 if language == 'c' else '#include <cstdio>\n#include <string>\nint main() { std::string message("Hello from XOS package: ' + name + '"); std::puts(message.c_str()); return 0; }\n')
-        (destination / source).write_text('// SPDX-License-Identifier: Apache-2.0\n' + body)
+        (destination / source).write_text('// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n' + body)
         shutil.copyfile(ROOT / 'LICENSE', destination / 'LICENSE')
         value = {'format_version': 1, 'id': name, 'upstream_version': '0.1.0', 'revision': 0,
                  'target_profile': profile['id'], 'language': language, 'sources': [source],

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Boot Mobius, ClarkE, and the external Qt Quick example from one XOS work disk."""
 
 import argparse

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Freeze actual receipts/logs and hashes without publishing private source or binaries."""
 import argparse,gzip,hashlib,json,shutil,subprocess
 from pathlib import Path

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inventory one ncurses target archive against its pinned source and compile log.
 
 This is provenance and notice screening, not a legal opinion or a transitive

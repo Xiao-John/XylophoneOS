@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a minimal BIOS El Torito ISO whose boot image contains boot+loader+kernel."""
 
 import argparse

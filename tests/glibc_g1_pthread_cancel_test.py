@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check unsupported pthread cancellation returns an error without side effects."""
 from pathlib import Path
 import subprocess

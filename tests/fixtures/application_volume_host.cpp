@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Sparse volatile/durable device around the production application-volume core.
 #include "storage/application_volume.hpp"
 #include <xos/fault_sha256.hpp>

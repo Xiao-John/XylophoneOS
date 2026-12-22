@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Small real 1/2/4-vCPU startup, process lifetime and recovery probe."""
 import argparse
 import hashlib

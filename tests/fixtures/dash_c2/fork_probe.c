@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* C2 is qualified only by running this probe in a real XOS guest. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>

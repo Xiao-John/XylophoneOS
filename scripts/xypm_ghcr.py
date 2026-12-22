@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fetch a digest-pinned public XPK artifact through the host HTTPS stack."""
 import hashlib
 from http.client import HTTPException

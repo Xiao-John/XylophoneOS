@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/display_client.hpp>
 extern "C" int xos_user_main(const xos::startup_info* startup) {
     using namespace xos;using namespace xos::sdk;

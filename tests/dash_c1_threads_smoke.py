@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest C1 pipe wait/close races using the mechanism-only thread core, no newlib."""
 import argparse
 import hashlib

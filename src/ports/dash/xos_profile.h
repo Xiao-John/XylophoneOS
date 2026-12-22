@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #pragma once
 #ifndef DASH_BUILTINS_ONLY
 #include <sys/types.h>

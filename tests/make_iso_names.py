@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inspect real ISO output and reject duplicate or unencodable file names."""
 import struct
 import subprocess

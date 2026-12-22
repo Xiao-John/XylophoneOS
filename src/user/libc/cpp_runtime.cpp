@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/libc_runtime.hpp>
 #ifdef XOS_THREADED_RUNTIME
 #include <xos/thread_core.hpp>

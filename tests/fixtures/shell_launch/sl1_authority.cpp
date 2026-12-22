@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // SL1 probe: identity-carried create authority vs legacy spawn_depth.
 // Run via exec-driver (grants depth=1 and, after SL1, can_create).
 #include <xos/sdk.hpp>

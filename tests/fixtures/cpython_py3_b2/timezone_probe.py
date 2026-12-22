@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise real wall time, libc TZ parsing, and the IANA fallback database."""
 
 from datetime import datetime, timezone

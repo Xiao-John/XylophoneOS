@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate the imported Skia encoder selection for XOS consumers."""
 
 from pathlib import Path

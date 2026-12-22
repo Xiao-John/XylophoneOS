@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the released and relinked Dash from the same installer-created FAT32 disk."""
 
 import argparse

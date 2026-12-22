@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cold-boot Xsh/dash and explicit demo behavior on paired system builds."""
 import argparse
 import json

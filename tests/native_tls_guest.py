@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Controlled native TLS 1.3 and X.509 acceptance in the real XOS guest."""
 import argparse
 from datetime import datetime, timedelta, timezone

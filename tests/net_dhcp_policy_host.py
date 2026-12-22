@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test the production bounded DHCP policy/lease helper; no lwIP or guest claim."""
 import argparse
 import hashlib

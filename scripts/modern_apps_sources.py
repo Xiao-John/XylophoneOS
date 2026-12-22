@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fetch bounded, immutable upstream source excerpts for compatibility probes."""
 import base64
 import concurrent.futures

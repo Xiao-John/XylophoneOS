@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise release input refusal and private transaction cleanup using actual XPKs."""
 import argparse
 from pathlib import Path

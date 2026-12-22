@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production files.cpp/FatFs behind the real SDK's IPC requests. The sole
 // substituted boundary is kernel IPC transport and its authenticated PID.
 #define xos_file_fixture_external_syscall

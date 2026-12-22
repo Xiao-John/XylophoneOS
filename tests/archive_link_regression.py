@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Target only the recorded E08-3 S2 failure, using a copy of its saved image."""
 import argparse
 import hashlib

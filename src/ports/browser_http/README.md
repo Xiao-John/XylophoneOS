@@ -1,6 +1,7 @@
 # Bounded HTTP parsing and native transport
 
-This original Apache-2.0 component provides an allocation-free URL/HTTP parser
+This original component uses LicenseRef-MITNC-1.0; historical Apache-2.0 grants
+remain effective. It provides an allocation-free URL/HTTP parser
 and controlled HTTP and HTTPS clients over the authenticated `net2` user service. The
 parser remains independent of Qt, devices and networking. `transport.cpp` uses
 `<xos/net_transport.hpp>` and requires a connected client whose service PID came

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the production service core with deterministic stack/resolver ports.
 #include "network/service_core.hpp"
 #include <cassert>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise and time file growth through the public libc and native Files paths.
 #include <errno.h>
 #include <fcntl.h>

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A1: read KERNEL.BIN and DASH.ELF from an ISO9660 root directory via ATAPI."""
 
 import argparse

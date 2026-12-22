@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # Mobius 桌面升级计划
 
 2026-12-09。P 类实施方案；核对基线为主线 `4c5ff4ee`。阶段 MU0 完成本文设计，

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real Files pins, large ELF closure admission, mapping and protection faults.
 
 The fixture interpreter is a linked PIC function, not GNU rtld. This gate does

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Minimal oniguruma self-test shipped with the package. */
 #include <oniguruma.h>
 #include <stdio.h>

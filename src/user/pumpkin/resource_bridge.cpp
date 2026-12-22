@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "resource_bridge.hpp"
 #if XOS_PUMPKIN_NAMED_RESOURCE_STORE
 #include "named_resource_rpc.hpp"

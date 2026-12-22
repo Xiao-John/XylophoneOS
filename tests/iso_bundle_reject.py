@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """XOSBND1 reject gate: host parse must reject four bad containers, and a
 bad-sha container booted as DASH.ELF must not install as /usr/bin/dash."""
 import argparse

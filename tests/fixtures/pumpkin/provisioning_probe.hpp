@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included inside the existing trusted anchored supervisor fixture. All state
 // mutations below cross the production daemon's authenticated IPC transport.
 bool provisioning_expect(ipc_client& client, provisioning_request& request, provisioning_reply& reply, status expected) {

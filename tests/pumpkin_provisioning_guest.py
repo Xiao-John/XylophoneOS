@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise application/catalog atomic publication through real Files and Pumpkin guest IPC.
 
 Faults are injected at the independent authority's CAS/ACK boundary. This is

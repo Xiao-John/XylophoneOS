@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Device-side model around the production driver. DMA addresses deliberately
 // differ from host pointers; incorrect physical-pointer dereferences fail.
 #include "drivers/virtio_block.hpp"

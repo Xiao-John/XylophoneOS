@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <cstddef>
 #include <xos/process_abi.hpp>
 #include "xos_cpu_time.h"

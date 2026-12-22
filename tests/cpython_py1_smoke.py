@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY1: verify scripts, argv/cwd/env, imports and selected stdlib on XOS."""
 
 import argparse

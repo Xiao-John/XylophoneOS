@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest check: read() on the console blocks until a key and maps CR to NL."""
 import json
 import shutil

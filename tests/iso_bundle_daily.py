@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """DU4: boot an XOSBND1 ISO with daily (type3) and idna (type4) members on an empty disk."""
 import argparse
 import hashlib

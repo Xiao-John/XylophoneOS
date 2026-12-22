@@ -146,7 +146,70 @@ static int shared(int fd) {
     return 0;
 }
 
-int main(void) {
+// Avoid allocating a stdio buffer while the VMA table is full.
+static int report(const char *line) {
+    size_t length = strlen(line);
+    return write(STDOUT_FILENO, line, length) == (ssize_t)length;
+}
+
+// XOS-only. Each non-fixed mmap leaves a guard gap, so the aliases
+// consume separate VMAs even though they all share the same source page.
+static int pressure(void) {
+    enum { release = 3, max_areas = 4096 };
+    int fd = memfd_create("pressure", mfd_cloexec);
+    if (fd < 0 || ftruncate(fd, 3 * page)) return 30;
+    volatile unsigned char *view = mmap(NULL, 3 * page, rw, MAP_SHARED, fd, 0);
+    if (view == MAP_FAILED) return 31;
+    view[0] = 17;
+    view[page] = 29;
+    view[2 * page] = 43;
+    void *early[release];
+    volatile unsigned char *last = NULL;
+    int count = 0;
+    for (;;) {
+        void *alias = mmap(NULL, page, rw, MAP_SHARED, fd, 0);
+        if (alias == MAP_FAILED) break;
+        if (count >= max_areas) return 32;
+        if (count < release) early[count] = alias;
+        last = alias;
+        if (last[0] != 17) return 33;
+        ++count;
+    }
+    char line[64];
+    if (errno != ENOMEM || count <= release ||
+        snprintf(line, sizeof(line), "MWH_MEMFD_PRESSURE_FULL_PASS %d\n", count) < 0 || !report(line)) return 34;
+
+    void *middle = (void *)(view + page);
+    if (mprotect(middle, page, PROT_READ) != -1 || errno != ENOMEM || view[page] != 29) return 35;
+    view[page] = 31;
+    if (view[page] != 31 || munmap(middle, page) != -1 || errno != ENOMEM || view[page] != 31) return 36;
+    view[page] = 37;
+    if (view[0] != 17 || view[page] != 37 || view[2 * page] != 43 ||
+        !report("MWH_MEMFD_PRESSURE_ROLLBACK_PASS\n")) return 37;
+
+    for (int i = 0; i < release; ++i)
+        if (munmap(early[i], page)) return 38;
+    // A kernel copy into the read-only page must fail. Restore RW to
+    // merge the three fragments before testing the same middle removal.
+    if (mprotect(middle, page, PROT_READ) || pread(fd, middle, 1, 0) != -1 || errno != EFAULT ||
+        view[page] != 37 || mprotect(middle, page, rw)) return 39;
+    view[page] = 41;
+    if (munmap(middle, page) || view[0] != 17 || view[2 * page] != 43) return 40;
+    const unsigned char expected[] = {17, 41, 43};
+    unsigned char byte;
+    for (int i = 0; i < 3; ++i)
+        if (pread(fd, &byte, 1, i * page) != 1 || byte != expected[i]) return 41;
+    if (close(fd) || last[0] != 17 || !report("MWH_MEMFD_PRESSURE_RECOVER_PASS\n")) return 42;
+    // Leave the remaining views for native process retirement.
+    last[0] = 47;
+    view[2 * page] = 53;
+    if (view[0] != 47 || view[2 * page] != 53 || !report("MWH_MEMFD_PRESSURE_PASS\n")) return 43;
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "pressure")) return pressure();
+    if (argc != 1) return 44;
     int result = flags();
     if (result) return result;
     int fd = memfd_create("shared", mfd_allow_sealing), received;

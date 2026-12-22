@@ -217,3 +217,11 @@ pipe 与 pipe2 创建一读一写两个打开文件描述，按对发布。每�
 [pipe(2)](https://man7.org/linux/man-pages/man2/pipe.2.html)、
 [pipe(7)](https://man7.org/linux/man-pages/man7/pipe.7.html) 与
 [Linux 6.12 管道实现](https://github.com/torvalds/linux/blob/v6.12/fs/pipe.c)。
+
+## 映射记录耗尽
+
+mprotect 预检整个范围，按页提交并在失败时恢复先前权限。
+munmap 在首个实际移除前遭到资源拒绝会返回 ENOMEM，原视图仍然有效。
+已移除部分页后再失败则终止实例，避免把部分完成的操作作为可恢复错误交付。
+验收在同一个实例内重复建立别名直至拒绝，核对中页拆分被拒、释放记录、
+重新保护与移除、原内容保持及退出时回收。

@@ -85,7 +85,7 @@ def target_text(reply):
                   rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
                   rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|PWAIT_TIMEOUT|PWAIT_SIGSETSIZE|'
                   rb'SOCKET_PARK|SOCKET_INTERRUPT|SOCKET_WAKE|'
-                  rb'MEMFD_SHARE|MEMFD_UNMAP|'
+                  rb'MEMFD_SHARE|MEMFD_UNMAP|PAGE_RESOURCE|PAGE_RETRY_RESULT|'
                   rb'PIPE_PARK|PIPE_INTERRUPT|PIPE_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
@@ -899,6 +899,67 @@ def memfd_evidence(reply):
     return {**observed, 'shared_addresses': addresses, 'private_address': private[0], 'order': order}
 
 
+pressure_case = '/bin/memfd_probe pressure'
+pressure_markers = (b'MWH_MEMFD_PRESSURE_FULL_PASS', b'MWH_MEMFD_PRESSURE_ROLLBACK_PASS',
+                    b'MWH_MEMFD_PRESSURE_RECOVER_PASS', b'MWH_MEMFD_PRESSURE_PASS')
+
+
+def memfd_pressure_evidence(reply):
+    application = descriptor_text(reply, pressure_markers)
+    lines = [line for line in application.splitlines() if b'MWH_MEMFD_' in line]
+    assert len(lines) == 4 and tuple(lines[1:]) == pressure_markers[1:], lines
+    full = re.fullmatch(pressure_markers[0] + rb' ([1-9]\d*)', lines[0])
+    assert full and 3 < int(full[1]) <= 4096, lines[0]
+    count = int(full[1])
+    parts = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 319):])
+    calls = zip(parts[1::2], parts[2::2])
+
+    def expect(number, result, *records):
+        actual, block = next(calls, (None, b''))
+        assert actual == str(number).encode(), (number, actual, block)
+        found = re.findall(rb'MWH_[^\r\n]+', block)
+        if number == 231:
+            assert found == [b'MWH_TARGET_OUTCOME 1', b'MWH_TARGET_CODE 0'], found
+            return
+        assert found and found[:-1] == list(records), (number, records, found)
+        returned = re.fullmatch(rb'MWH_RESULT (-?\d+)', found[-1])
+        assert returned and (result is None or int(returned[1]) == result), (number, result, block)
+        if number == 1:  # Each marker is one explicit short write.
+            assert block.replace(b'\r\n', b'\n').startswith(records[0] + b'\n'), block
+        return int(returned[1])
+
+    expect(319, 3)
+    expect(77, 0)
+    shared, zero = b'MWH_MMAP_FLAGS 1', b'MWH_MEMFD_SHARE 0'
+    base = expect(9, None, shared, zero, b'MWH_MEMFD_SHARE 1', b'MWH_MEMFD_SHARE 2')
+    # Each successful non-fixed mmap leaves a one-page gap. The refusal
+    # must occur while there is still space in the guest address window.
+    next_alias = base + 4 * 4096
+    assert base >= 0x48000000 and base % 4096 == 0 and next_alias + count * 8192 < 0x50000000, base
+    for index in range(count):
+        expect(9, next_alias + index * 8192, shared, zero)
+    expect(9, -12, shared)
+    expect(1, len(lines[0]) + 1, lines[0])
+    expect(10, -12, b'MWH_PAGE_RESOURCE 8', b'MWH_PAGE_RETRY_RESULT -7')
+    expect(11, -12, b'MWH_PAGE_RESOURCE 9', b'MWH_PAGE_RETRY_RESULT -7')
+    expect(1, len(lines[1]) + 1, lines[1])
+    for _ in range(3):
+        expect(11, 0, b'MWH_MEMFD_UNMAP 0')
+    expect(10, 0)
+    expect(17, -14)  # copy into the now read-only middle page
+    expect(10, 0)
+    expect(11, 0, b'MWH_MEMFD_UNMAP 1')
+    for _ in range(3):
+        expect(17, 1)
+    expect(3, 0)
+    for line in lines[2:]:
+        expect(1, len(line) + 1, line)
+    expect(231, None)
+    assert next(calls, None) is None
+    return {'base_address': base, 'aliases': count, 'shared_pages': count + 3,
+            'unmapped_pages': 4, 'views_at_exit': count - 1, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
 pipe_markers = tuple(b'MWH_PIPE_' + name + b'_PASS' for name in (
     b'FLAGS', b'READY', b'EOF', b'ATOMIC', b'SIGPIPE', b'READ', b'WRITE', b'EINTR', b'RESTART', b'PROBE'))
 
@@ -1254,6 +1315,8 @@ def main():
                 cases.insert(6, ('/bin/signal_probe async', 0, async_signal_markers[-1] + rb'\r?\n'))
             for name, (markers, _) in probes.items():
                 cases.insert(-1, (f'/bin/{name}_probe', 0, markers[-1] + rb'\r?\n'))
+                if name == 'memfd':  # Only XOS uses this VMA budget and retry protocol.
+                    cases.insert(-1, (pressure_case, 0, pressure_markers[-1] + rb'\r?\n'))
             if args.signals:
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
             if args.async_signals:
@@ -1268,7 +1331,7 @@ def main():
                 report['scope'] = 'selected_dynamic_linux_cases'
                 report['not_run'].append('full_default_matrix')
                 cases = [item for item in cases if item[0] in requested]
-            timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360}
+            timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360, pressure_case: 180}
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
                                 timeout=timeouts.get(arguments, 90))
@@ -1293,6 +1356,8 @@ def main():
                     case['signal_evidence'] = signal_evidence(reply)
                 if arguments == '/bin/signal_probe async':
                     case['async_signal_evidence'] = async_signal_evidence(reply)
+                if arguments == pressure_case:
+                    case['memfd_pressure_evidence'] = memfd_pressure_evidence(reply)
                 for name, (_, collect) in probes.items():
                     if arguments == f'/bin/{name}_probe':
                         case[name + '_evidence'] = collect(reply)

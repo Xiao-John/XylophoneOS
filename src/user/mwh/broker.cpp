@@ -232,17 +232,17 @@ static bool drop_view(const mapped_page& page) {
     auto* file = descriptors.memory_file(page.memory_slot);
     return file && !file->release_view(page.may_write);
 }
-static bool remove_page(u64 address) {
-    if (page_action(ed::operation::page_remove, address))
-        return false;
-    for (u32 i = 0; i < page_count; ++i)
-        if (pages[i].address == address) {
-            if (pages[i].memory_slot) diagnostic("MWH_MEMFD_UNMAP ", pages[i].offset / 4096);
-            if (!drop_view(pages[i])) return false;
-            pages[i] = pages[--page_count];
-            break;
-        }
-    return true;
+static i64 remove_page(u64 address) {
+    auto* page = mapped(address);
+    if (!page) return -4096;
+    const auto result = page_action(ed::operation::page_remove, address);
+    // A refused split or invalidation leaves this whole page in place.
+    if (result == static_cast<i64>(ed::result::resources)) return -12;
+    if (result) return -4096;
+    if (page->memory_slot) diagnostic("MWH_MEMFD_UNMAP ", page->offset / 4096);
+    if (!drop_view(*page)) return -4096;
+    *page = pages[--page_count];
+    return 0;
 }
 static i64 protect(u64 address, u64 length, u64 protection) {
     if ((protection != 0 && protection != 1 && protection != 3 && protection != 5) ||
@@ -270,7 +270,8 @@ static i64 protect(u64 address, u64 length, u64 protection) {
                     return -4096;
                 mapped(address + offset)->protection = old;
             }
-            return result == static_cast<i64>(ed::result::address) ? -12 : -5;
+            return result == static_cast<i64>(ed::result::address) ||
+                   result == static_cast<i64>(ed::result::resources) ? -12 : -5;
         }
         mapped(address + offset)->protection = static_cast<u8>(protection);
     }
@@ -351,7 +352,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
             }
         }
         // Read replacement bytes before changing an existing page.
-        if (old && !remove_page(at))
+        if (old && remove_page(at))
             break;
         // Populate inaccessible pages in their final state. With the v8
         // profile this never installs a transient readable translation.
@@ -364,7 +365,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
         // Older profiles require a separate downgrade.
         if (hidden && actual) {
             if (page_action(ed::operation::page_protect, at, 0)) {
-                if (!remove_page(at)) return -4096;
+                if (remove_page(at)) return -4096;
                 break;
             }
             mapped(at)->protection = 0;
@@ -377,7 +378,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
             return -4096;
         while (made) {
             made -= 4096;
-            if (!remove_page(address + made))
+            if (remove_page(address + made))
                 return -4096;
         }
         return -12;
@@ -421,13 +422,20 @@ static i64 dispatch() {
         return map_memory(a[0], a[1], a[2], a[3], static_cast<u32>(a[4]), a[5]);
     case 10:
         return protect(a[0], a[1], a[2]);
-    case 11:
+    case 11: {
         if (!valid_range(a[0], a[1]))
             return -22;
-        for (u64 d = 0; d < ((a[1] + 4095) & ~u64{4095}); d += 4096)
-            if (mapped(a[0] + d) && !remove_page(a[0] + d))
-                return -4096;
+        bool removed = false;
+        for (u64 d = 0; d < ((a[1] + 4095) & ~u64{4095}); d += 4096) {
+            if (!mapped(a[0] + d)) continue;
+            const auto error = remove_page(a[0] + d);
+            // Prior removals are irreversible. Only an unchanged range
+            // can report a recoverable allocation failure to the caller.
+            if (error) return removed ? -4096 : error;
+            removed = true;
+        }
         return 0;
+    }
     case 12: {
         if (!a[0])
             return heap_end;
@@ -443,13 +451,13 @@ static i64 dispatch() {
         if (cursor < end) {
             while (cursor > old) {
                 cursor -= 4096;
-                if (!remove_page(cursor))
+                if (remove_page(cursor))
                     return -4096;
             }
             return heap_end;
         }
         for (cursor = end; cursor < old; cursor += 4096)
-            if (!remove_page(cursor))
+            if (remove_page(cursor))
                 return -4096;
         heap_end = a[0];
         return heap_end;

@@ -32,6 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bubblewrap zstd
           python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --port vim --source-commit "$GITHUB_SHA"
+          python3 tests/vim_wait_deadline_host.py --archive ghcr-build/inputs/vim-source.tar.gz
       - name: Build the matching glibc SDK, Vim and installer
         run: |
           set -euo pipefail

@@ -1,0 +1,16 @@
+{
+  "status": "passed_subset",
+  "checks": [
+    "guest_install_and_transaction_cleanup",
+    "modification_notice_in_version_and_intro",
+    "packaged_vim_and_terminfo_interactive_edit_save",
+    "cold_boot_database_runtime_and_saved_text",
+    "all_payload_and_saved_text_offline_hash_readback"
+  ],
+  "package_sha256": "968150a6f66c156a75fd834b1118913052097b3e84b5fe230a1149253376bbe4",
+  "system_sha256": "df4fe35a11f8b7e5f069e8f48866a4a70e46eef22b5634abb97932213afe4fe6",
+  "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+  "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+  "test_sha256": "24616eba747bc57cc2f47bbe7aa9657706f4b133d3bd071804b5b78a21d17c1d",
+  "file_count": 2461
+}

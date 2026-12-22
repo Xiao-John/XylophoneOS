@@ -75,38 +75,45 @@ def main():
                         help='also qualify each candidate on its own install/recover/remove disk')
     parser.add_argument('--offline-lifecycle-only', action='store_true',
                         help='read-only PR gate; no registry access and never a promotion qualification')
-    args = parser.parse_args()
+    run_guest(parser.parse_args())
+
+
+def run_guest(args, *, identity=input_identity, loopback_fixture=False):
+    if loopback_fixture:
+        require(args.package == ['vim'] and not args.full_lifecycle and
+                not args.offline_lifecycle_only, 'fixture requires a separate Vim-only run')
     if args.offline_lifecycle_only:
         if not args.full_lifecycle or args.catalog or args.expected:
-            parser.error('offline-only gate requires --full-lifecycle and no catalog')
+            raise ValueError('offline-only gate requires --full-lifecycle and no catalog')
     elif args.catalog is None:
-        parser.error('--catalog is required for named installation')
+        raise ValueError('--catalog is required for named installation')
     catalog = load_catalog(args.catalog) if args.catalog else None
     expected = load_catalog(args.expected) if args.expected else catalog
     names = args.package or (list(catalog['packages']) if catalog else ['jq', 'lua', 'lz4', 'zstd'])
     if not names or len(names) != len(set(names)):
-        parser.error('package selection must be nonempty and unique')
+        raise ValueError('package selection must be nonempty and unique')
     if 'vim' in names and args.package != ['vim']:
-        parser.error('Vim requires an explicit --package vim and a separate candidate')
+        raise ValueError('Vim requires an explicit --package vim and a separate candidate')
     if args.full_lifecycle and set(names) != {'jq', 'lua', 'lz4', 'zstd'}:
-        parser.error('full lifecycle qualification requires all four packages')
+        raise ValueError('full lifecycle qualification requires all four packages')
     for name in names:
         if catalog is None:
             continue
         if name not in catalog['packages'] or name not in expected['packages']:
-            parser.error('package absent from catalogs')
+            raise ValueError('package absent from catalogs')
         if catalog['packages'][name]['repository'] != expected['packages'][name]['repository']:
-            parser.error('package repository differs')
+            raise ValueError('package repository differs')
     profile = json.loads(args.profile.read_bytes())
     if profile['id'] != PROFILE or (catalog and sha(args.ca) != catalog['ca_sha256']):
-        parser.error('profile or CA does not match the acceptance configuration')
+        raise ValueError('profile or CA does not match the acceptance configuration')
     args.output.mkdir(parents=True, exist_ok=False)
     report = {'status': 'failed', 'image_sha256': sha(args.image),
               'catalog_sha256': sha(args.catalog) if catalog else None,
               'profile': profile['id'], 'profile_sha256': sha(args.profile),
               'xypm_sha256': sha(args.xypm), 'ca_sha256': sha(args.ca), 'packages': {},
               'full_lifecycle': args.full_lifecycle, 'lifecycle': {},
-              'qualification_scope': ('offline_lifecycle_only' if args.offline_lifecycle_only else
+              'qualification_scope': ('vim_loopback_fixture' if loopback_fixture else
+                                      'offline_lifecycle_only' if args.offline_lifecycle_only else
                                       'full_lifecycle_and_named_install' if args.full_lifecycle else
                                       'named_install_and_cold_read')}
 
@@ -116,7 +123,7 @@ def main():
             raise AssertionError(output)
 
     try:
-        report['inputs_before'] = input_identity(args)
+        report['inputs_before'] = identity(args)
         if args.full_lifecycle:
             from types import SimpleNamespace
             lifecycle = args.output / 'lifecycle'
@@ -126,7 +133,7 @@ def main():
                 run_port(settings, name, args.bundle / (name + '.xpk'))
                 report['lifecycle'][name] = load_json(lifecycle / name / 'report.json')
         if args.offline_lifecycle_only:
-            report['inputs_after'] = input_identity(args)
+            report['inputs_after'] = identity(args)
             require(report['inputs_after'] == report['inputs_before'], 'offline qualification inputs changed')
             report['status'] = 'passed_offline_lifecycle_subset'
             return
@@ -205,9 +212,9 @@ def main():
                 record = state['packages']['thirdparty.' + name]
                 if record['sha256'] != item['xpk_sha256'] or record['manifest']['id'] != 'thirdparty.' + name:
                     raise AssertionError(f'{name}: installed database identity differs')
-        report['inputs_after'] = input_identity(args)
+        report['inputs_after'] = identity(args)
         require(report['inputs_after'] == report['inputs_before'], 'qualification inputs changed during guest execution')
-        report['status'] = 'passed'
+        report['status'] = 'passed_loopback_fixture' if loopback_fixture else 'passed'
     finally:
         (args.output / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
 

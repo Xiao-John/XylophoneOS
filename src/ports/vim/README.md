@@ -35,6 +35,14 @@ runtime expansion, while actual plugin paths still use Vim's own globbing.
 The recipe produces an exploratory ELF, the complete upstream runtime tree and a build receipt.
 The swap block reader also handles short successful reads from the XOS file service.
 
+Patch `0007_nonblocking_wait.patch` keeps the first input check nonblocking
+when a clock tick exhausts its timeout. Vim still checks for available bytes
+once and can enter its normal indefinite wait after `updatetime` expires.
+Run `python3 tests/vim_wait_deadline_host.py --archive VIM_ARCHIVE` to compare
+the pinned and patched `inchar_loop` with a controlled clock. The earlier
+guest run stopped after the background colour query. Its serial log alone
+cannot identify which wait the guest entered.
+
 ## Extended guest checks
 
 The following guest cases cover vimrc and plugin loading, temporary file

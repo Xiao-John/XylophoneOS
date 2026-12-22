@@ -1,0 +1,22 @@
+{
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "status": "failed",
+  "runs": [
+    {
+      "name": "vma",
+      "argv": [
+        "${XOS_PYTHON}",
+        "-u",
+        "tests/foundation_vma_capacity_guest.py",
+        "--system",
+        "build/final_system_extended_v2",
+        "--output",
+        "build/final_vma_capacity_guest_v2"
+      ],
+      "runner_sha256": "3e52e4aa0ba4348fd7042928e0d4a52c0fb11bc9e8a3bece2a6ffc7c38b4efbf",
+      "started_utc": "2026-11-29T16:25:33.383558+00:00",
+      "returncode": 1,
+      "finished_utc": "2026-11-29T16:25:37.710685+00:00"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+PASS production CR3 switch, retiring-root admission and reclaim-after-flush
+PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims
+PASS break-before-make exposes no new rights before ACK; failed R/NONE to RW restores old rights; fresh install needs no ACK
+PASS pending/timeout preserves real page tables and backing; failed flush cannot ACK; late flush reconciles
+PASS root reuse rejects old identity/ACK; only matching platform offline proof retires target
+PASS bounded admission, expired start, exactly-once reclaim and stale retired generation
+PASS production mailbox failed flush, superseded request, reused root and late ACK identity
+PASS I/O bitmap mailbox preserves remaining grants and rejects stale acknowledgements
+PASS nested local lease, blocked foreign entry/mutation/reclaim, stale generation and proof-bound offline cancellation

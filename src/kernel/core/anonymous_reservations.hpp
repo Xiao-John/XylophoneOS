@@ -12,6 +12,7 @@ constexpr u64 max_alignment = 1ull << 40;
 constexpr u64 max_reservation = 4ull << 40;
 constexpr u64 max_total = 8ull << 40;
 constexpr u32 max_fragments = vma::anonymous_limit;
+constexpr u32 max_page_batch = 4096;
 constexpr i64 invalid = -1, resources = -4, collision = -7, closing = -8;
 using request = xos::vm_request;
 struct region { u64 begin, end; };
@@ -35,6 +36,29 @@ public:
     const vma::map& areas() const { return areas_; }
     u32 count() const { return areas_.count(vma::kind::anonymous); }
     u64 bytes() const { return areas_.bytes(vma::kind::anonymous); }
+    vm_capacity_info capacity_info(u32 demand_zero_resident = 0) const {
+        vm_capacity_info result{};
+        result.version=vm_abi_version; result.size=sizeof(result);
+        result.anonymous_limit=vma::anonymous_limit; result.other_limit=vma::other_limit;
+        result.page_size=page; result.arena_begin=arena_begin; result.arena_end=arena_end;
+        result.maximum_reservation=max_reservation; result.maximum_reserved=max_total;
+        result.maximum_alignment=max_alignment; result.maximum_page_batch=max_page_batch;
+        result.map_storage_bytes=sizeof(vma::map);
+        result.anonymous_committed_bytes = u64{demand_zero_resident} * page;
+        for(u32 i=0;i<areas_.size();++i) {
+            const auto a=areas_.at(i);
+            const u64 length=a.end-a.begin;
+            if(a.type==vma::kind::anonymous) {
+                ++result.anonymous_used; result.anonymous_reserved_bytes+=length;
+                if(a.committed)result.anonymous_committed_bytes+=length;
+            } else {
+                ++result.other_used; result.other_reserved_bytes+=length;
+                if (a.type == vma::kind::pager) result.other_committed_bytes += u64{a.pager_resident} * page;
+                else if(a.committed)result.other_committed_bytes+=length;
+            }
+        }
+        return result;
+    }
     region at(u32 index) const {
         for(u32 i=0;i<areas_.size();++i) {const auto a=areas_.at(i);if(a.type==vma::kind::anonymous) {if(!index)return {a.begin,a.end};--index;}}
         return {};
@@ -46,27 +70,11 @@ public:
     }
     bool can_unmap(u64 begin,u64 length) const { return interval(begin,length) && areas_.can_erase(begin,length,vma::kind::anonymous); }
     void clear() { areas_.clear(); }
-    i64 publish_anonymous(const reservations& staged) { return areas_.replace_kind_from(staged.areas_, vma::kind::anonymous); }
     void swap(reservations& other) { areas_.swap(other.areas_); }
     i64 reserve(u64 hint,u64 length,u64 alignment,bool exact) {
         if(!valid_reserve(hint,length,alignment,exact))return invalid;
-        u64 begin=hint;
-        if(!exact && begin) {
-            if(begin>arena_end-(alignment-1))begin=0;
-            else begin=(begin+alignment-1)&~(alignment-1);
-            if(!begin || !interval(begin,length) || areas_.overlaps(begin,begin+length))begin=0;
-        }
-        if(!begin) {
-            begin=arena_begin;
-            for(u32 i=0;i<areas_.size();++i) {
-                const auto a=areas_.at(i);
-                if(a.end<=begin)continue;
-                if(begin<=a.begin && length<=a.begin-begin)break;
-                if(a.end>arena_end-(alignment-1))return resources;
-                begin=(a.end+alignment-1)&~(alignment-1);
-            }
-            if(!interval(begin,length))return resources;
-        }
+        const u64 begin=exact?hint:areas_.find_gap(arena_begin,arena_end,length,alignment,hint);
+        if(!begin)return resources;
         if(areas_.overlaps(begin,begin+length))return exact?collision:resources;
         if(bytes()>max_total-length)return resources;
         const auto result=areas_.insert({begin,begin+length,0,vma::kind::anonymous,0,false});
@@ -75,12 +83,24 @@ public:
     i64 unmap(u64 begin,u64 length) {
         return interval(begin,length)?areas_.erase(begin,length,vma::kind::anonymous):invalid;
     }
+    i64 enable_demand_zero(u64 begin, u64 length, u32 protection) {
+        if (!interval(begin, length) || (protection != 1 && protection != 3)) return invalid;
+        return areas_.change(begin, length, vma::kind::anonymous, 0, static_cast<u8>(protection),
+                            false, false, vma::demand_zero_update::enable);
+    }
+    i64 check_pages(u64 begin, u64 length, u32 operation, u32 protection) const {
+        if (!interval(begin, length) || operation < 2 || operation > 4) return invalid;
+        return areas_.check_change(begin, length, vma::kind::anonymous, 0, static_cast<u8>(protection),
+            operation != 4, operation == 3 && protection == 0,
+            operation == 3 ? vma::demand_zero_update::preserve : vma::demand_zero_update::clear);
+    }
     i64 stage_pages(u64 begin,u64 length,u32 operation,u32 protection) {
         if(!interval(begin,length))return invalid;
         if(operation==5)return unmap(begin,length);
         if(operation<2 || operation>4)return invalid;
         return areas_.change(begin,length,vma::kind::anonymous,0,static_cast<u8>(protection),
-            operation!=4,operation==3 && protection==0);
+            operation!=4,operation==3 && protection==0,
+            operation==3 ? vma::demand_zero_update::preserve : vma::demand_zero_update::clear);
     }
     i64 apply(const request& r,bool process_closing) {
         if(r.version!=1 || r.size!=sizeof(request) || r.reserved0 || r.reserved1 || r.reserved2)return invalid;

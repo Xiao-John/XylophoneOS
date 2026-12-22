@@ -1,0 +1,30 @@
+{
+  "candidate_source_commit": "0e72edc0897c042cea74dd1e96e6f70d36fbf460",
+  "candidate_source_parent": "601a1b6cb5a892881fb9b05a8417c1d8e9ccc6bb",
+  "control_derivation": "reverse the production zero-fill hunk from d2196399f5e5e0156ec67ec7386e0ecf5a1e34a9",
+  "sdk_preview_archive_sha256": "60df6913fe2a56517e645c93673ebd9590ba3dd90acc56030c80c3738955cac9",
+  "source_manifest_files": 2595,
+  "changed_source_hashes": {
+    "src/user/services/files.cpp": {
+      "control": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+      "candidate": "14caf494003d6bdd2b598a888641f01560b80cf28f77df0f738bd67294b86927"
+    }
+  },
+  "boot_order": [
+    "control_1",
+    "candidate_1",
+    "candidate_2",
+    "control_2"
+  ],
+  "samples_per_profile_per_mode": 14,
+  "pooled_median_ns": {
+    "control": {
+      "ftruncate": 605000000,
+      "hole_write": 620000000
+    },
+    "candidate": {
+      "ftruncate": 490000000,
+      "hole_write": 485000000
+    }
+  }
+}

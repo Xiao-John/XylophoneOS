@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -27,11 +28,19 @@ def main():
                '-Wconversion', '-Wshadow', '-ffunction-sections', '-fdata-sections',
                '-I', str(ROOT / 'src/shared/include'), '-I', str(ROOT / 'src/user/include'),
                *map(str, paths), '-Wl,--gc-sections', '-o', str(out / 'test')]
+    if args.sanitize:
+        command += ['-g', '-fsanitize=undefined', '-fno-sanitize-recover=all']
     with (out / 'compile.log').open('w') as stream:
         subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
     results = []
     for case in ('ordinary', 'expired', 'ready', 'timeout', 'legacy_timeout', 'at_deadline',
-                 'send_failure', 'closed', 'bad_magic', 'bad_sequence', 'bad_size', 'bad_status', 'bad_length'):
+                 'send_failure', 'closed', 'bad_magic', 'bad_sequence', 'bad_size', 'bad_status', 'bad_length',
+                 'unbounded_immediate', 'unbounded_ready', 'unbounded_delayed_commit', 'unbounded_legacy_commit',
+                 'unbounded_service_would_block', 'unbounded_closed', 'unbounded_recv_zero', 'unbounded_recv_unknown',
+                 'unbounded_wait_denied', 'unbounded_wait_broken', 'unbounded_wait_timeout',
+                 'unbounded_wait_unknown', 'unbounded_wait_positive', 'unbounded_bad_magic',
+                 'unbounded_bad_version', 'unbounded_bad_sequence', 'unbounded_bad_size', 'unbounded_oversized_reply',
+                 'unbounded_bad_status', 'unbounded_positive_status', 'unbounded_bad_length', 'unbounded_bad_name'):
         run = subprocess.run([str(out / 'test'), case], capture_output=True, text=True, timeout=5)
         (out / (case + '.log')).write_text(run.stdout + run.stderr)
         results.append({'case': case, 'returncode': run.returncode})
@@ -39,7 +48,8 @@ def main():
             raise RuntimeError(case + ' failed')
         print(run.stdout.strip())
     (out / 'report.json').write_text(json.dumps({'status': 'passed', 'scope': 'native client with kernel trap injection',
-        'guest': 'not_run', 'command': command, 'inputs': inputs, 'results': results}, indent=2) + '\n')
+        'guest': 'not_run', 'sanitizers': ['undefined'] if args.sanitize else [],
+        'command': command, 'inputs': inputs, 'results': results}, indent=2) + '\n')
 
 
 if __name__ == '__main__':

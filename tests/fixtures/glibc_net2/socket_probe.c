@@ -466,7 +466,8 @@ main (int argc, char **argv)
   else
     {
       CHECK (socket (AF_INET6, SOCK_STREAM, 0) == -1 && errno == EAFNOSUPPORT);
-      CHECK (socket (AF_INET, SOCK_DGRAM, 0) == -1 && errno == EOPNOTSUPP);
+      int datagram = socket (AF_INET, SOCK_DGRAM, 0);
+      CHECK (datagram >= 0 && close (datagram) == 0);
       int nonblocking = socket (AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
       CHECK (nonblocking >= 0 && (fcntl (nonblocking, F_GETFL) & O_NONBLOCK));
       CHECK (close (nonblocking) == 0);

@@ -9,6 +9,7 @@ inline constexpr u64 sys_ipc_v1 = 88;
 inline constexpr u32 ipc_v1_version = 1;
 inline constexpr u32 ipc_v1_max_message_bytes = 256;
 inline constexpr u32 ipc_v1_max_handles_per_process = 8;
+inline constexpr u32 ipc_v1_extended_handles_per_process = 16;
 inline constexpr u32 ipc_v1_max_endpoints_system = 32;
 inline constexpr u32 ipc_v1_max_pending_calls = 32;
 inline constexpr u32 ipc_v1_max_queue_per_endpoint = 8;
@@ -18,6 +19,8 @@ inline constexpr u64 ipc_v1_deadline_infinite = ~u64{0};
 inline constexpr u64 ipc_v1_query_flag_direct_switch_count = 1ull << 0;
 inline constexpr u64 ipc_v1_query_flag_grant_release = 1ull << 1;
 inline constexpr u64 ipc_v1_query_flag_delegation_consent = 1ull << 2;
+inline constexpr u32 ipc_v1_endpoint_flag_page_fault = 1u << 0;
+inline constexpr u64 ipc_v1_page_fault_label = 1;
 
 enum class ipc_v1_action : u64 {
     query_features = 0,
@@ -46,7 +49,12 @@ enum class ipc_v1_action : u64 {
     grant_close = 23,
     grant_release = 24,
     delegation_authorize = 25,
-    handle_release = 26
+    handle_release = 26,
+    resource_snapshot = 27,
+    pager_supply = 28,
+    pager_supply_grant = 29,
+    handle_profile = 30,
+    grant_reference_snapshot = 31
 };
 
 inline constexpr u32 ipc_v1_max_notifications_system = 32;
@@ -133,6 +141,39 @@ struct ipc_v1_header {
     u64 reserved;
 };
 
+struct ipc_v1_page_fault_message {
+    u32 version, size;
+    u64 backing_cookie, page_index, deadline_ns;
+};
+static_assert(sizeof(ipc_v1_page_fault_message) == 32 && alignof(ipc_v1_page_fault_message) == 8);
+
+struct ipc_v1_pager_supply {
+    ipc_v1_header header;
+    u64 token, source;
+    u32 disposition, reserved0;
+    u64 reserved1;
+};
+static_assert(sizeof(ipc_v1_pager_supply) == 48 && alignof(ipc_v1_pager_supply) == 8);
+
+struct ipc_v1_pager_supply_grant {
+    ipc_v1_header header;
+    u64 token, grant_handle;
+    u32 page_index, reserved0;
+    u64 reserved1;
+};
+static_assert(sizeof(ipc_v1_pager_supply_grant) == 48 && alignof(ipc_v1_pager_supply_grant) == 8);
+
+// Only the header is populated on input. The caller must be the bootstrap supervisor.
+struct ipc_v1_resource_snapshot {
+    struct occupancy { u32 used, capacity; };
+    ipc_v1_header header;
+    u64 sampled_at_ns;
+    occupancy endpoints, notifications, wait_sets, grants, grant_mappings, pending_calls;
+    u64 reserved;
+    u32 queued_calls, delivered_calls, grant_backing_pages, mapped_pages;
+};
+static_assert(sizeof(ipc_v1_resource_snapshot) == 96);
+
 struct ipc_v1_delegation_authorize {
     ipc_v1_header header;
     u64 source_pid;
@@ -194,6 +235,14 @@ struct ipc_v1_grant_map {
 struct ipc_v1_grant_unmap {
     ipc_v1_header header; u64 handle; u64 map_id; u64 reserved[2];
 };
+// Input: header and an existing caller-owned handle; other fields are zero.
+// Counts cover the whole grant, including the caller's references/mappings.
+struct ipc_v1_grant_reference_snapshot {
+    ipc_v1_header header;
+    u64 handle;
+    u32 holders, mappings;
+    u64 reserved;
+};
 
 struct ipc_v1_feature_query {
     ipc_v1_header header;
@@ -207,6 +256,13 @@ struct ipc_v1_feature_query {
     u32 max_reply_tokens_per_process;
     // Keep the former reserved word zero unless the query explicitly opts in.
     u64 direct_switch_count;
+    u64 reserved;
+};
+
+// Input-only, per-image monotonic selection. The default is eight handles.
+struct ipc_v1_handle_profile {
+    ipc_v1_header header;
+    u32 limit, reserved32;
     u64 reserved;
 };
 
@@ -301,7 +357,9 @@ static_assert(__builtin_offsetof(ipc_v1_delegation_authorize, authorization_id) 
 static_assert(__builtin_offsetof(ipc_v1_handle_release, object_kind) == 24);
 static_assert(sizeof(ipc_v1_grant_create) == 72 && sizeof(ipc_v1_grant_map) == 72);
 static_assert(sizeof(ipc_v1_grant_unmap) == 48);
+static_assert(sizeof(ipc_v1_grant_reference_snapshot) == 40 && alignof(ipc_v1_grant_reference_snapshot) == 8);
 static_assert(sizeof(ipc_v1_feature_query) == 72);
+static_assert(sizeof(ipc_v1_handle_profile) == 32);
 static_assert(sizeof(ipc_v1_endpoint_create) == 48);
 static_assert(sizeof(ipc_v1_endpoint_delegate) == 72);
 static_assert(sizeof(ipc_v1_endpoint_close) == 40);

@@ -11,6 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -52,13 +53,15 @@ def main():
     parser.add_argument("--system", type=Path, required=True)
     parser.add_argument("--backend", choices=("ata", "virtio", "virtio-transitional"), default="virtio")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--partitioned", action="store_true",
+                        help="exercise FatFs first-MBR-partition discovery on the raw backend")
     args = parser.parse_args()
     system = args.system.resolve()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError('use a fresh block acceptance output directory')
-    report = {"status": "failed", "backend": args.backend, "checks": [],
+    report = {"status": "failed", "backend": args.backend, "partitioned": args.partitioned, "checks": [],
               "not_run": ["physical_cloud_host", "nvme", "legacy_virtio_io_port_transport",
                           "power_loss_atomicity", "untrusted_dma_isolation", "hotplug", "smp"]}
     guest = None
@@ -83,11 +86,25 @@ def main():
         with tempfile.TemporaryDirectory(prefix="xos_block_guest_") as temporary:
             folder = Path(temporary)
             disk = folder / "work.img"
-            disk.write_bytes(make_image())
+            if args.partitioned:
+                # The backend still sees raw whole-device LBAs. FatFs alone
+                # adds the partition offset, preventing a double translation.
+                offset = 2048
+                volume = make_image()
+                struct.pack_into('<I', volume, 28, offset)
+                mbr = bytearray(offset * 512)
+                struct.pack_into('<B3sB3sII', mbr, 446, 0x80, b'\xfe\xff\xff',
+                                 0x06, b'\xfe\xff\xff', offset, len(volume) // 512)
+                mbr[510:512] = b'\x55\xaa'
+                disk.write_bytes(mbr + volume)
+            else:
+                disk.write_bytes(make_image())
             transfer(disk, "import", "/blkprobe.elf", probe)
-            for phase in ("write", "verify"):
+            phases = ("write", "verify") if args.backend == 'ata' else ("write", "verify", "readonly")
+            for phase in phases:
+                before_readonly = sha(disk) if phase == 'readonly' else None
                 guest = Guest(image, phase, work_disk=disk, iso=True, log_dir=output,
-                              work_disk_backend=args.backend)
+                              work_disk_backend=args.backend, work_disk_read_only=phase == 'readonly')
                 executable = Path(guest.command[0]).resolve()
                 bindings.setdefault('qemu', {})[phase] = {'executable_sha256': sha(executable)}
                 report.setdefault('qemu_versions', {})[phase] = subprocess.check_output(
@@ -101,7 +118,9 @@ def main():
                 for pid in (1, 3, 4):
                     command(guest, f"kill {pid}", b"kill: accepted")
                 result = command(guest, f"exec-file /blkprobe.elf {phase}", b"kind=exited code=0", timeout=90)
-                marker = b"BLOCK_BACKEND_WRITE_PASS" if phase == "write" else b"BLOCK_BACKEND_REBOOT_READ_PASS"
+                marker = (b"BLOCK_BACKEND_WRITE_PASS" if phase == "write" else
+                          b"BLOCK_BACKEND_READONLY_PASS unchanged_bytes real_flush" if phase == 'readonly' else
+                          b"BLOCK_BACKEND_REBOOT_READ_PASS")
                 if marker not in result or b"BLOCK_BACKEND_AUTHORITY_PASS" not in result:
                     raise AssertionError(f"missing guest proof for {phase}: {result[-1000:]!r}")
                 no_guest_faults(bytes(guest.output))
@@ -109,6 +128,10 @@ def main():
                 guest.close()
                 (output / f"{phase}.serial.log").write_bytes(guest.output)
                 guest = None
+                if before_readonly is not None:
+                    if sha(disk) != before_readonly:
+                        raise ValueError('read-only guest changed disk bytes')
+                    report['checks'].append('readonly_whole_disk_hash_unchanged')
             exported = output / "payload_readback.bin"
             transfer(disk, "export", "/blkproof.bin", exported)
             expected_payload = bytes((index * 29 + index // 509 + 7) & 255 for index in range(8193))

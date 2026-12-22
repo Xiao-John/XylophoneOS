@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "1cpu_report.json": "cb1888dbb38d2635d10ce87ddc179aa8efa5e3ddcc3ce632321e98208e97ca2d",
+    "1cpu_serial.txt": "60beb4a95afd682231ea70058b2d96da6c74c767c55ae47e909cf30aae8d3940",
+    "4cpu_report.json": "39495a6a4054b43754d1c42ca211cb4655b5381a53b8954365e53505f5e255a2",
+    "4cpu_serial.txt": "406ad9e3a244141326c49a47e61f3c541dbebc22667a365f9b6b154bd08d27a9",
+    "README.md": "dd7f74d0188dbc13b51558a5379191f60bad756832a9a8c4c6dfc73a5f5b393d"
+  }
+}

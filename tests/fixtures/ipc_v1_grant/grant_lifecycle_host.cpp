@@ -9,6 +9,7 @@
 #include <xos/process_budget_abi.hpp>
 #include "core/anonymous_reservations.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
 #include "core/device_grants.hpp"
 #include "core/object_table.hpp"
 #include "core/thread_lifecycle.hpp"
@@ -17,13 +18,21 @@
 #include "core/vm_pin.hpp"
 #include "arch/x86_64/frame.hpp"
 
+// Fork is deliberately stopped at files-service admission, before a VM lease.
+namespace xos {
+memory_result begin_local_vm_update(u64, local_vm_update&) { std::abort(); }
+bool end_local_vm_update(local_vm_update&) { std::abort(); }
+}
 namespace xos::arch {
+[[noreturn]] void halt() { std::abort(); }
 namespace {
 #include "grant_records.inc"
 process_record tasks[8];
 thread_record threads[thread_max_total];
 process_record* current;
 thread_record* current_thread;
+process_record*& active_process() { return current; }
+thread_record*& active_thread() { return current_thread; }
 endpoint_record endpoints[max_endpoints];
 u64 next_endpoint_handle = 1;
 fork_copy_transaction fork_copies[8];

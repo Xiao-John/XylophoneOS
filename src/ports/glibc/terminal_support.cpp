@@ -10,6 +10,11 @@
 namespace {
 xos::terminal::client terminal_session{}; // Constant initialization, before init_array.
 xos_u32 terminal_lock;
+// Epoch is published before an attempted send. A wait starting afterwards
+// must not treat that query's eventual negative reply as a fresh observation.
+// Keep the monotonic counter outside the client, whose close/fork resets state.
+xos_u64 readiness_epoch, pending_epoch, cached_epoch;
+long cached_readiness;
 struct terminal_marker { xos_u64 magic; xos_u32 version, size; };
 __attribute__((used, section(".xos.tty")))
 const terminal_marker marker{xos::terminal_image_abi_magic, 1, sizeof(terminal_marker)};
@@ -48,10 +53,17 @@ long result_errno(xos::i64 result) {
     default: return -EIO;
     }
 }
+long settle_readiness(xos_u64 deadline) {
+    cached_epoch = 0; // Ordinary operations can change input or terminal mode.
+    const long result = result_errno(xos::terminal::settle_readiness(terminal_session, deadline));
+    if (!terminal_session.readiness_sequence) pending_epoch = 0;
+    return result;
+}
 template<class function> long exchange(function invoke, xos_u64 deadline = xos::thread_deadline_infinite) {
     const long locked = lock_terminal(deadline);
     if (locked < 0) return locked;
-    const long result = result_errno(invoke());
+    const long settled = settle_readiness(deadline);
+    const long result = settled ? settled : result_errno(invoke());
     unlock_terminal();
     return result;
 }
@@ -65,6 +77,7 @@ extern "C" long __xos_terminal_close() {
     const long locked = lock_terminal();
     if (locked < 0) return locked;
     xos::terminal::close(terminal_session);
+    pending_epoch = cached_epoch = 0;
     unlock_terminal();
     return 0;
 }
@@ -80,6 +93,7 @@ extern "C" void __xos_terminal_fork_child() {
     const auto controller = terminal_session.controller_pid;
     const auto service = terminal_session.service_pid;
     terminal_session = {};
+    pending_epoch = cached_epoch = 0;
     // Tokens belong to the parent. Reconnect to the child's registered pair.
     // A service loss after commit leaves later terminal I/O unavailable.
     (void)xos::terminal::connect(terminal_session, controller, service);
@@ -87,6 +101,8 @@ extern "C" void __xos_terminal_fork_child() {
 extern "C" long __xos_terminal_exec_begin(xos_u32 channels[2], xos_u64* sequence, xos_u64 deadline) {
     const long locked = lock_terminal(deadline);
     if (locked < 0) return locked;
+    const long settled = settle_readiness(deadline);
+    if (settled) { unlock_terminal(); return settled; }
     if (!terminal_session.send_handle || !terminal_session.receive_handle || !terminal_session.next_sequence) {
         unlock_terminal();
         return -EIO;
@@ -132,7 +148,44 @@ extern "C" long __xos_terminal_wait_readable(xos_u64 deadline) {
     // unbounded read, so it cannot hold up a readiness probe or yield a false
     // timeout. A busy session returns an error without sending a request.
     if (__atomic_exchange_n(&terminal_lock, 1, __ATOMIC_ACQUIRE) != 0) return -EBUSY;
+    cached_epoch = 0;
     const long result = result_errno(xos::terminal::wait_readable(terminal_session, deadline));
+    if (!terminal_session.readiness_sequence) pending_epoch = 0;
+    unlock_terminal();
+    return result;
+}
+extern "C" xos_u64 __xos_terminal_readiness_epoch() {
+    return __atomic_load_n(&readiness_epoch, __ATOMIC_ACQUIRE);
+}
+extern "C" long __xos_terminal_poll_readable(xos_u64 floor, xos_u64* seen) {
+    if (!seen) return -EFAULT;
+    if (__atomic_exchange_n(&terminal_lock, 1, __ATOMIC_ACQUIRE) != 0) return -EAGAIN;
+    long result = -EAGAIN;
+    if (cached_epoch > floor && cached_epoch != *seen) {
+        *seen = cached_epoch; result = cached_readiness;
+    } else for (unsigned attempt = 0; attempt != 2; ++attempt) {
+        if (!terminal_session.readiness_sequence) {
+            const xos_u64 epoch = __xos_terminal_readiness_epoch();
+            if (epoch == ~xos_u64{0}) { result = -EOVERFLOW; break; }
+            pending_epoch = epoch + 1;
+            __atomic_store_n(&readiness_epoch, pending_epoch, __ATOMIC_RELEASE);
+        }
+        xos::i64 ready = 0;
+        const auto progress = xos::terminal::probe_readable(terminal_session, ready);
+        if (progress) {
+            result = result_errno(progress);
+            if (!terminal_session.readiness_sequence) pending_epoch = 0;
+            if (progress != xos::process_error_would_block) cached_epoch = 0;
+            break;
+        }
+        cached_epoch = pending_epoch; pending_epoch = 0;
+        cached_readiness = ready == xos::thread_error_timeout ? 0 : result_errno(ready);
+        if (cached_epoch > floor && cached_epoch != *seen) {
+            *seen = cached_epoch; result = cached_readiness; break;
+        }
+        // Drain an older wait's reply, then try one new query. This bounded
+        // pass never waits for a channel and never issues two pending queries.
+    }
     unlock_terminal();
     return result;
 }

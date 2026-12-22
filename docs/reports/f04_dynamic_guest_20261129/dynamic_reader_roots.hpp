@@ -1,0 +1,1 @@
+inline constexpr xos::dynamic::launch_policy dynamic_reader_approved{1,0,1,0,0,{0xb1},{{{101,{225,179,214,202,73,63,227,151,39,146,177,36,113,193,46,255,215,126,217,176,6,29,46,215,207,74,44,150,125,165,237,135}},"/generations/one.bin"}}};

@@ -33,6 +33,20 @@ Xsh 返回提示符后，调用者可使用现有 `wait <pid>` 消费完成记�
 终端会话能力。实际后台动态 GNU/TLS、无创建权拒绝及资源回收证据随
 [安装组合](installed_dhcp_tls_composition.md) 的绑定报告记录。
 
+## F28：普通应用根的累计预算
+
+supervisor 在普通应用首次 runnable 前使用既有 sys87 mode 4 安装根预算。统一
+覆盖 `launch_file` 的裸命令、后台、诊断、exec-file/spawn-file、exec-driver/exd、
+tty/desktop 各模式，以及旧 `exec`/`spawn` boot image 和桌面内置 image。原
+copy-create/grant/delegate 权限差异保持；设置预算不授予创建、桌面或设备权限。
+后代 fork/spawn/exec 继承根，另建子域不能抹去祖先或取得新的网络根额度。
+
+默认16进程、128线程、262144累计页、32 IPC对象、2名称和16管道，小系统 profile
+裁至既有相关上限；每进程和全局实际资源约束继续执行。预算回调包裹原准备钩子，
+然后组合桌面 admission。预算失败（包括旧内核/域槽耗尽）直接结束启动，loader
+销毁 building 子进程；不能无预算重试。专用 service/device bootstrap 与维护
+入口维持独立。具体生命周期和资格见[累计预算契约](process_tree_budget.md#trusted-launcher-application-roots)。
+
 ## 1. 范围与非目标
 
 **范围**：xsh 与 dash 普通命令的启动授权、spawn/fork/exec 继承与削减、失败回收、

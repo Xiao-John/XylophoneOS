@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "status": "passed",
+  "scope": "single_BIOS_disk_Files_and_u64_kernel_sources",
+  "system_manifest_sha256": "95ae1b1e7e100c9139adb3062ed0a38c49764fc1a00e347dd4b105a8972ec020",
+  "system_build_id": "873bcdcae8996aa9",
+  "negative_only": false,
+  "checks": [
+    {
+      "name": "no_optical_and_only_128_byte_boot_reference",
+      "passed": true,
+      "payload_bytes": 41943373,
+      "boot_module_bytes": 128,
+      "physical": "0x38c000"
+    },
+    {
+      "name": "streamed_install_exact_hash_and_execution",
+      "passed": true,
+      "installed_sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "boot_prefix_sha256": "ba2c4ffef06b3594885b3c6bbba5c0d7d1cf8808ebcce3da47e601c2395edc8d"
+    },
+    {
+      "name": "cold_boot_persisted_execution",
+      "passed": true,
+      "installed_sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "boot_prefix_sha256": "ba2c4ffef06b3594885b3c6bbba5c0d7d1cf8808ebcce3da47e601c2395edc8d"
+    },
+    {
+      "name": "hash_mismatch_rejected_before_any_install_write",
+      "passed": true
+    },
+    {
+      "name": "real_ELF_headers_and_segments_above_4GiB_from_disk_above_2TiB",
+      "passed": true,
+      "logical_image_bytes": 3302830880768,
+      "source_offset": 3298534883328,
+      "kernel_source_bytes": 4295997272,
+      "program_header_offset": 4294967360,
+      "original_kernel_sha256": "902c369c0ee974aef5ba1344b4309074f73a31ea072e11dfd1b3e2a967d1d53a",
+      "shifted_extent_sha256": "cfe4ec65394b7c6ca26361a41dfc48145de915d3ef9f4f7dc430d5846b5d1167",
+      "low_header_sha256": "ed602aa94f525cc3009181828ed300847603a619d3b3809fc5c965523ebd178d",
+      "loader_sha256": "674698d2c9f5a4fe7164271cc8913f6a769d8fe83b6f29e44ce5245c2cfab50d",
+      "source_header_sha256": "cb4118795bc0167f79c4488410eff896b90db550e413be4045cb2b592de66cd1",
+      "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+    },
+    {
+      "name": "u64_segment_out_of_bounds_rejected_before_kernel_entry",
+      "passed": true
+    }
+  ],
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "kernel_relocation",
+    "private_Pumpkin_storage",
+    "FAT32_files_above_4GiB",
+    "Virtio_Files_profile"
+  ],
+  "image_receipt": {
+    "version": 1,
+    "status": "built_unverified",
+    "profile": "bios_edd_xosboot1",
+    "system_build_id": "873bcdcae8996aa9",
+    "system_manifest_sha256": "95ae1b1e7e100c9139adb3062ed0a38c49764fc1a00e347dd4b105a8972ec020",
+    "image": {
+      "bytes": 538968064,
+      "sha256": "d900fdac1befaa5aaa8332e8a2cf6309d94de6bd147be228bda513b964b71b02"
+    },
+    "kernel": {
+      "offset": 1048576,
+      "bytes": 1029976,
+      "sha256": "902c369c0ee974aef5ba1344b4309074f73a31ea072e11dfd1b3e2a967d1d53a"
+    },
+    "payload": {
+      "offset": 0,
+      "bytes": 41943373,
+      "sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "file_backed": true,
+      "path": "/boot/xos-install.payload"
+    },
+    "data_partition": {
+      "offset": 2097152,
+      "bytes": 536870912
+    },
+    "header_sha256": "12e8dbda680643d2fa029ffc5260d149b7498f3a7dff7c039aa22ac45c42b6d3",
+    "not_run": [
+      "guest_boot",
+      "files_persistence",
+      "cloud_instance",
+      "uefi"
+    ]
+  },
+  "sparse_fixture": {
+    "logical_image_bytes": 3302830880768,
+    "source_offset": 3298534883328,
+    "kernel_source_bytes": 4295997272,
+    "program_header_offset": 4294967360,
+    "original_kernel_sha256": "902c369c0ee974aef5ba1344b4309074f73a31ea072e11dfd1b3e2a967d1d53a",
+    "shifted_extent_sha256": "cfe4ec65394b7c6ca26361a41dfc48145de915d3ef9f4f7dc430d5846b5d1167",
+    "low_header_sha256": "ed602aa94f525cc3009181828ed300847603a619d3b3809fc5c965523ebd178d",
+    "loader_sha256": "674698d2c9f5a4fe7164271cc8913f6a769d8fe83b6f29e44ce5245c2cfab50d",
+    "source_header_sha256": "cb4118795bc0167f79c4488410eff896b90db550e413be4045cb2b592de66cd1",
+    "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+  }
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/sdk.hpp>
-#include <xos/file_abi.hpp>
+#include <xos/file_client.hpp>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -30,6 +30,7 @@ extern "C" int audit_rmdir(const char*);
 extern "C" int audit_chdir(const char*);
 extern "C" int audit_fchdir(int);
 extern "C" char* audit_getcwd(char*, size_t);
+extern "C" char* audit_realpath(const char*, char*);
 extern "C" DIR* audit_opendir(const char*);
 extern "C" struct dirent* audit_readdir(DIR*);
 extern "C" int audit_closedir(DIR*);
@@ -37,11 +38,14 @@ extern "C" int audit_dirfd(DIR*);
 extern "C" void identity_service_mount(const char*);
 extern "C" void identity_service_request(const xos::file::request*, xos::file::response*);
 extern "C" void identity_service_finished();
+extern int read_fault_after;
 
 namespace {
 int saved_errno;
 unsigned cases;
 xos::file::response response;
+xos::u32 positioned_reads;
+xos::u32 fail_positioned_read;
 void require(bool value, const char* label) {
     if (!value) { printf("FAIL %s errno=%d\n", label, saved_errno); exit(1); }
 }
@@ -63,6 +67,47 @@ bool listed(DIR* directory, const char* name) {
     }
     return false;
 }
+
+void retained_page_fault() {
+    using namespace xos;
+    constexpr u32 page_bytes = 4096;
+    static_assert(file::response_data_size < page_bytes && 2 * file::response_data_size >= page_bytes);
+    unsigned char data[page_bytes];
+    for (u32 index = 0; index < page_bytes; ++index) {
+        data[index] = static_cast<unsigned char>(index * 43u + index / 11u + 1u);
+    }
+    file::client files;
+    require(files.init(), "retained-page host client");
+    u32 handle = 0, size = 0, version = 0;
+    constexpr char path[] = "/page_fault.data";
+    require(files.open(path, file::read_write | file::open_create | file::open_exclusive,
+                       handle, size, version) == 0 &&
+            files.write(handle, data, file::request_data_size) == file::request_data_size &&
+            files.write(handle, data + file::request_data_size, page_bytes - file::request_data_size) ==
+                page_bytes - file::request_data_size &&
+            files.close(handle) == 0, "seed one full file page");
+    require(files.open(path, file::read_only, handle, size, version) == 0 && size == page_bytes,
+            "open file page source");
+    file::retained_page_source pages(files);
+    require(pages.retain(handle) == 0 && files.close(handle) == 0, "pin file page");
+
+    unsigned char output[page_bytes];
+    memset(output, 0xcc, sizeof(output));
+    const u32 before = positioned_reads;
+    fail_positioned_read = before + 2;
+    require(pages.read_page(0, output) == static_cast<i64>(file::status::io) &&
+            positioned_reads == before + 2 &&
+            read_fault_after == -1, "real FatFs failure in the second page transfer");
+    for (const auto value : output) require(value == 0xcc, "failed second transfer preserves destination");
+
+    require(pages.read_page(0, output) == page_bytes && positioned_reads == before + 4 &&
+            memcmp(output, data, sizeof(output)) == 0,
+            "full page retries with two positioned transfers");
+    require(pages.read_page(page_bytes, output) == 0 && positioned_reads == before + 4 &&
+            memcmp(output, data, sizeof(output)) == 0, "exact aligned EOF sends no request and preserves output");
+    require(pages.close() == 0, "close file page source after fault");
+    checked("retained_page_second_transfer_atomic_failure");
+}
 }
 
 static bool fail_capacity_allocation;
@@ -73,6 +118,7 @@ struct native_capacity_runtime {
     static long checked(long result) { return result < 0 ? -saved_errno : result; }
     static long open(const char* p, int f) { return checked(audit_open(p, f, 0666)); }
     static long close(int fd) { return checked(audit_close(fd)); }
+    static long remove(const char* path) { return checked(audit_unlink(path)); }
     static long write(int fd, const void* p, size_t n) { return checked(audit_write(fd, p, n)); }
     static long read(int fd, void* p, size_t n) { return checked(audit_read(fd, p, n)); }
     static long seek(int fd, off_t n) { return checked(audit_lseek(fd, n, SEEK_SET)); }
@@ -94,7 +140,12 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     }
     if (number == 4) {
         if (first != 100 || third != sizeof(file::request)) { return -1; }
-        identity_service_request(reinterpret_cast<const file::request*>(second), &response);
+        const auto* request = reinterpret_cast<const file::request*>(second);
+        if (request->operation == static_cast<u16>(file::op::read_at)) {
+            ++positioned_reads;
+            if (positioned_reads == fail_positioned_read) { read_fault_after = 0; }
+        }
+        identity_service_request(request, &response);
         return 0;
     }
     if (number == 5) {
@@ -122,6 +173,7 @@ int main(int argc, char** argv) {
     checked("startup_cwd_protocol");
     descriptor_capacity_cases<native_capacity_runtime>();
     checked("descriptor_capacity_real_service");
+    retained_page_fault();
 
     create("/data", "abc");
     const int writer = audit_open("/data", O_RDWR);
@@ -154,6 +206,20 @@ int main(int argc, char** argv) {
             saved_errno == ENOENT, "libc relative request uses server cwd");
     checked("cwd_rename_and_relative_open");
 
+    char canonical[256];
+    require(audit_realpath(".././child//relative", canonical) == canonical &&
+            strcmp(canonical, "/moved/child/relative") == 0, "realpath uses renamed cwd and canonical components");
+    char* allocated_path = audit_realpath(".", nullptr);
+    require(allocated_path != nullptr && strcmp(allocated_path, "/moved/child") == 0, "allocated realpath");
+    free(allocated_path);
+    require(audit_realpath("/", canonical) == canonical && strcmp(canonical, "/") == 0, "realpath root");
+    require(audit_realpath("relative/", canonical) == nullptr && saved_errno == ENOTDIR,
+            "realpath rejects trailing slash on a file");
+    require(audit_realpath("missing/../relative", canonical) == nullptr && saved_errno == ENOENT &&
+            audit_realpath("missing", canonical) == nullptr && saved_errno == ENOENT,
+            "realpath requires intermediate and final entries");
+    checked("realpath_canonical_name_and_existing_entry");
+
     DIR* directory = audit_opendir(".");
     require(directory != nullptr, "libc opendir");
     const int directory_fd = audit_dirfd(directory);
@@ -174,6 +240,7 @@ int main(int argc, char** argv) {
     require(audit_rmdir("/empty") == 0 && audit_mkdir("/empty", 0777) == 0, "rmdir cwd and replace name");
     char cwd_buffer[256];
     require(audit_getcwd(cwd_buffer, sizeof(cwd_buffer)) == nullptr && saved_errno == ENOENT, "deleted cwd getcwd fails");
+    require(audit_realpath(".", cwd_buffer) == nullptr && saved_errno == ENOENT, "realpath rejects a detached cwd");
     require(audit_open("new", O_CREAT | O_WRONLY, 0666) < 0 && saved_errno == ENOENT, "deleted cwd create cannot be hijacked");
     require(audit_fchdir(root_fd) == 0 && audit_close(root_fd) == 0, "fchdir escapes deleted cwd");
     expect_cwd("/");

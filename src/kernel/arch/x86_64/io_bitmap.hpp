@@ -23,7 +23,9 @@ struct io_bitmap {
         return true;
     }
     bool allow_pc_speaker() {
-        return set_range(0x42, 2, true) && set_range(0x61, 1, true);
+        // The PIT command port (0x43) also selects kernel-owned channels 0
+        // and 1, so only expose the channel-2 data and speaker-gate ports.
+        return set_range(0x42, 1, true) && set_range(0x61, 1, true);
     }
     bool allowed(u32 port) const {
         return port < port_count && (data[port / 8] & static_cast<u8>(1u << (port % 8))) == 0;

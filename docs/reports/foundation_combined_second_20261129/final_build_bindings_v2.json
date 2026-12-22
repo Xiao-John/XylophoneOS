@@ -1,0 +1,223 @@
+{
+  "status": "passed",
+  "phase": "after_H2_builds_before_guest_acceptance",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "verified_at_utc": "2026-11-29T16:22:50.536259+00:00",
+  "systems": {
+    "final_system_extended_v2": {
+      "build_id": "b218acc64b144a0d",
+      "source_sha256": "b218acc64b144a0d81301f2b7580ae85d9f4878f3d51d7fde3fbbfab3f6030e7",
+      "system_manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+      "iso_sha256": "2a6a1ce116163501556864be1953b16f21d1576163ee9c7640802a77dd2d14d5",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "vm1_probe": false,
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "native_sdk_manifest_sha256": "6e1a48231b214e668f00c748fc10399f4a517b7961a6b1109783576fd94c6675",
+      "native_sdk_files": 258,
+      "native_sdk_tree_sha256": "665e88fa35a6794c9a12725ec82f6134257a97669c333bf69a0e68d3d13a8d24"
+    },
+    "final_system_vmprobe_v2": {
+      "build_id": "5410f427fa26a61d",
+      "source_sha256": "5410f427fa26a61d3858f11f35144ac3a7400f89d30f6714fb2cc151375e6feb",
+      "system_manifest_sha256": "a1f27c4f9ae5fb5ad371081efa188c8c2df6a7a2034c72fa122dae18e67ec11b",
+      "iso_sha256": "35096eadd0abf6805631e1fbdc8fa7f9a977321e14ebbec94d08e7388274e0ee",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 256,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 256,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 256,
+          "other_fragments": 512,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "vm1_probe": true,
+      "storage_backend": {
+        "backend": "ata_primary_master",
+        "pci_instance": 0,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "legacy_files_block_access"
+      },
+      "native_sdk_manifest_sha256": "4528830767af30efc37675fe694fd2b22c01e2983396dba272753241ad23a4e5",
+      "native_sdk_files": 258,
+      "native_sdk_tree_sha256": "058ed2dc304ea9f86afe2f5422e9606c98cecfd12e96de35a8b4e76f7808b6ab"
+    },
+    "final_system_virtio49_v2": {
+      "build_id": "1d2903453b891a0a",
+      "source_sha256": "1d2903453b891a0a7bce0a50dc658671b9736e23ef4b0278035cabb48fa8a218",
+      "system_manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+      "iso_sha256": "caa8bb52c7043150a4dde8b4082dc27f8a1ba156fd06aa9c569ac824ed4b1322",
+      "verified_source_files": 2524,
+      "verified_artifact_files": 328,
+      "resource_capacity": {
+        "version": 1,
+        "processes": 64,
+        "kernel_limits_query": {
+          "syscall": 21,
+          "mode": 1,
+          "version": 1,
+          "bytes": 64,
+          "scope": "system_ceilings_and_caller_owned_usage",
+          "authority_or_reservation": false
+        },
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "extended_thread_profile": {
+          "syscall": 52,
+          "configure_mode": 2,
+          "request_bytes": 24,
+          "maximum": 128,
+          "arena_begin": "0x220000000000",
+          "slot_bytes": 4194304,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "virtual_memory": {
+          "syscall": 67,
+          "capacity_operation": 6,
+          "query_bytes": 128,
+          "anonymous_fragments": 512,
+          "other_fragments": 1024,
+          "anonymous_reserved_bytes": 8796093022208,
+          "reservation_bytes": 4398046511104,
+          "page_batch": 4096,
+          "guest_qualification": "not_run"
+        },
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "vm1_probe": false,
+      "storage_backend": {
+        "backend": "virtio_blk_modern",
+        "pci_instance": 49,
+        "sector_bytes": 512,
+        "max_transfer_sectors": 8,
+        "authority": "initial_files_sealed_device"
+      },
+      "native_sdk_manifest_sha256": "a0bd809d7ad993c221e8ecc64514cf6b82726a7f475f5c949c0c06d1f416a86f",
+      "native_sdk_files": 258,
+      "native_sdk_tree_sha256": "4ca9bb8d3fe8617185c55a6c5e3252254c31a9ab8113f71c595cae2576b5d155"
+    }
+  },
+  "matching_expanded_profile_headers": {
+    "build/final_system_extended_v2/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_extended_v2/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v2/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v2/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended/sysroot/usr/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended/terminal_support/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc"
+  },
+  "gnu_sdk_reuse_receipt_sha256": "309e2169f1e80a77de9442b53f91c4b9f9c77871c185254727ce2855dce2fed8",
+  "gnu_sdk_manifest_sha256": "d8694147008e3fac9c6682ae17a223682254a7e2281cb79820aeb11688869587"
+}

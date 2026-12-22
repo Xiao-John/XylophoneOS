@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "status": "PASS_IDENTITY_AND_AVAILABLE_RETENTION_CHECKS",
+  "audit_kind": "source_identity_and_evidence_retention_only",
+  "recorded_utc": "2026-11-29T16:30:37.649436+00:00",
+  "runtime_qualification": "not_assessed; target results belong to the individual runners",
+  "source_identity": {
+    "H1_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+    "H2_execution_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+    "H2_execution_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+    "reviewed_window_commit": "2113b9c002022c6f354788bf1269f24cbc85c02d",
+    "local_publication_commit": "3c72ae9dcb58c9b38bd350aed7365a3f55fbd79b",
+    "local_publication_tree": "85fc24e65c3140c4325ff4d6d2fcc1fe545b6200",
+    "public_api_commit": "b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+    "public_api_tree": "85fc24e65c3140c4325ff4d6d2fcc1fe545b6200",
+    "public_metadata_verified_by": "Independent GitHub connector GET of the Git commit object during this audit",
+    "public_metadata_url": "https://api.github.com/repos/Xiao-John/XylophoneOS/git/commits/b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+    "public_commit_url": "https://github.com/Xiao-John/XylophoneOS/commit/b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+    "matching_source_subtrees": {
+      "src": "b44022ea119b021ea39a0fc1fac155b748100d41",
+      "scripts": "e745e8e8fd3d43340dbb8572b99897f667ac6ebe",
+      "tests": "191d0fc7abffde6f0c5f488ea9785abd3347924b",
+      "licenses": "a87eaf33da800ddb227d20478aef09995c945214"
+    }
+  },
+  "narrow_delta": {
+    "status": "PASS",
+    "whole_commit_changed_paths": [
+      {
+        "path": "src/user/services/boot_payload_source.hpp",
+        "before_blob": "e44b00268220a26930e9691487297191a745c725",
+        "after_blob": "2df30e5142ec0089a4357e4decf895f5c63fd530",
+        "before_sha256": "c832aeb085a975fb41623285e213538bd2a67967da19d48895ca580773e09c74",
+        "after_sha256": "2f8e31928222cf4a3c76ae7b7c5fc1b5556e0d4a83de72a4e1f8d7c49a227883",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "matches_reviewed_patch_and_publication": true
+      },
+      {
+        "path": "src/user/services/file_ui.cpp",
+        "before_blob": "8dffc187817ea0226752b8df2699b1f477f0a85a",
+        "after_blob": "beeaa46cbde72ba480d83500f0e842d962e4a0a0",
+        "before_sha256": "49db159d22bbd18258791e9ce02d474401e30a8bc882cb4fc05630a3738e6404",
+        "after_sha256": "b2be7cd13c36800480c61bac4df27c902ed5ba34d5683ab297e603535b7a418d",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "matches_reviewed_patch_and_publication": true
+      },
+      {
+        "path": "tests/fixtures/boot_payload_source.cpp",
+        "before_blob": "b8457d08c3c40811185e6acf488135a8e1e4582b",
+        "after_blob": "733e1f44af2092d90d20cb58f2de0de62ffc95c2",
+        "before_sha256": "d29ad4050a046b8c682e00c622cad63e8ca47771692dc4d88896ce5c7357cd11",
+        "after_sha256": "bdeeeda363e6931c3c36f537c56d6d2ec2bce2302eb3d69b1b8de88e935bfde2",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "matches_reviewed_patch_and_publication": true
+      }
+    ],
+    "only_three_reviewed_paths_changed": true,
+    "before_and_after_blobs_and_modes_match_reviewed_patch": true,
+    "guest_runners_timeout_workload_and_F09_sources_changed": false
+  },
+  "new_system_source_manifests": [
+    {
+      "manifest": "build/final_system_extended_v2/manifest.json",
+      "build_id": "b218acc64b144a0d",
+      "manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+      "source_files_checked": 2524,
+      "source_bytes_matched": 2524,
+      "git_modes_matched": 2524,
+      "checkout_modes_matched": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "source_and_git_mode_status": "PASS",
+      "mismatches": []
+    },
+    {
+      "manifest": "build/final_system_vmprobe_v2/manifest.json",
+      "build_id": "5410f427fa26a61d",
+      "manifest_sha256": "a1f27c4f9ae5fb5ad371081efa188c8c2df6a7a2034c72fa122dae18e67ec11b",
+      "source_files_checked": 2524,
+      "source_bytes_matched": 2524,
+      "git_modes_matched": 2524,
+      "checkout_modes_matched": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "source_and_git_mode_status": "PASS",
+      "mismatches": []
+    },
+    {
+      "manifest": "build/final_system_virtio49_v2/manifest.json",
+      "build_id": "1d2903453b891a0a",
+      "manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+      "source_files_checked": 2524,
+      "source_bytes_matched": 2524,
+      "git_modes_matched": 2524,
+      "checkout_modes_matched": 2524,
+      "source_inventory_sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+      "source_and_git_mode_status": "PASS",
+      "mismatches": []
+    }
+  ],
+  "shared_source_inventory": {
+    "entries": 2524,
+    "sha256": "0108bff116b245b0d3b445e3d7a221b1b891fc0c5ad2d7334f6272d229008a2a",
+    "git_mode_inventory_sha256": "ea62d0cd3c69d4e2da1e6fe20d2773fa635384432c3db1cc8bf9b1b8a7794fac",
+    "encoding": "UTF-8 JSON object, sorted keys, separators comma and colon without spaces",
+    "mode_counts": {
+      "100644": 2517,
+      "100755": 7
+    },
+    "all_three_manifests_have_identical_source_maps": true
+  },
+  "original_round_frozen_reports": {
+    "directories": [
+      {
+        "directory": "f01_firmware_map_20261129",
+        "git_tree": "5c9a29fbfdd45f3f025a58630bef4a740fdb13df",
+        "indexed_leaves": 13,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f01_memory_integration_20261129",
+        "git_tree": "806f13f1087d5d2354b494d96240e3fa85c1dd24",
+        "indexed_leaves": 11,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f02_bios_edd_20261129",
+        "git_tree": "8fd2613b52ab0cdb61db6bfee223dc0f76dff91b",
+        "indexed_leaves": 26,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f02_image_identity_20261129",
+        "git_tree": "a4165878de446acf2276d4424625f23f66bd3f21",
+        "indexed_leaves": 2,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f02_ordinary_20261129",
+        "git_tree": "134704856c9927ad0a86c221e90033aa47a8d75e",
+        "indexed_leaves": 6,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f03_streamed_disk_20261129",
+        "git_tree": "f218f7b5659dd4b19818aa09c7533c08638325cd",
+        "indexed_leaves": 48,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f04_dynamic_guest_20261129",
+        "git_tree": "3f1bebaa55ea5a13271bb567ebaad621cc56f341",
+        "indexed_leaves": 11,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f05_capacity_guest_20261129",
+        "git_tree": "b7730a4c5114a46df8b2d1cef5638c27e250c14f",
+        "indexed_leaves": 7,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f05_capacity_host_20261129",
+        "git_tree": "37155ae3d79f2b756f69b5b5dc235cbd6a14dc86",
+        "indexed_leaves": 4,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f06_extended_threads_host_20261129",
+        "git_tree": "4fd832021e291586cc0ea66f314e1cdfdc683097",
+        "indexed_leaves": 8,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f06_native_first_attempt_20261129",
+        "git_tree": "5e26cae009c64c4479ac7693b361b2c0dd9b6023",
+        "indexed_leaves": 6,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f06_native_threads_20261129",
+        "git_tree": "95330037335eadd0cfe664e9b86305447feddf5a",
+        "indexed_leaves": 9,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f06_pthread_threads_20261129",
+        "git_tree": "4e69ae1fc8b16590199c149a5a52c11d08503bef",
+        "indexed_leaves": 15,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f06_thread_reclaim_host_20261129",
+        "git_tree": "ac9cd5ff6c41f09538fa357dc6a60a57cabd58d3",
+        "indexed_leaves": 5,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f07_integration_host_20261129",
+        "git_tree": "3a7558cb0aa94a3f790342ffb29a8cc39372e779",
+        "indexed_leaves": 38,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f07_vma_capacity_20261129",
+        "git_tree": "1639276bf177719e4bc0b77dc66ab92ba49d5850",
+        "indexed_leaves": 48,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f08_descriptor_capacity_20261129",
+        "git_tree": "057029afdfaefe7ef2945e4585adfe19f3050f9a",
+        "indexed_leaves": 29,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f08_profile_integration_host_20261129",
+        "git_tree": "99d8424208bdc79b7395b99f1332b42055b86105",
+        "indexed_leaves": 32,
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "f09_block_lifecycle_20261129",
+        "git_tree": "6edcfae647854193ff198cd5f10f110a633a7cbe",
+        "indexed_leaves": 34,
+        "status": "IDENTICAL_GIT_TREE"
+      }
+    ],
+    "directory_count": 19,
+    "indexed_leaves": 352,
+    "H1_H2_and_publication_git_trees_identical": true
+  },
+  "historical_format_failures": {
+    "count": 19,
+    "distinct_directories": 12,
+    "directory_trees": [
+      {
+        "directory": "glibc_v2_cpython_material_delivery_20261127",
+        "git_tree": "9bd1a220b07b5f1305684436021b8c08e90724d4",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "glibc_v2_current_release_20261127",
+        "git_tree": "b076d15e4686bb1cfdb9dfab4859421b164b55a8",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "glibc_v2_daily_material_delivery_20261127",
+        "git_tree": "4d7895fbc82d85dfcc0281eb8da453abcad75ddc",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "glibc_v2_dash_material_delivery_20261127",
+        "git_tree": "20b9e6d16711b94b7cb20419bd367c5f89d35c1c",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "glibc_v2_gnu_make_material_delivery_20261127",
+        "git_tree": "8791a7dfb93cac9619728e4d633880132905841e",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "glibc_v2_release_upstream_source_20261127",
+        "git_tree": "7308755d9677e6ec9d7e076d8e523b90d44d3203",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "mobius_qt_v2_replacement_20261127",
+        "git_tree": "06728e0b969ac725a4f21e7c782572c2c27c44ce",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "mobius_widgets_v2_20261127",
+        "git_tree": "46a63f744f125c2707c5633740e71f7987dea06a",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "mobius_widgets_v2_guest_20261127",
+        "git_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "mobius_widgets_v2_reproducible_20261127",
+        "git_tree": "7bf247d608e1dca503fb36ca870065b03a34b14e",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "p1d_authenticated_distribution",
+        "git_tree": "7e8180d438a4e44a53a405545332b10028ddfaf2",
+        "status": "IDENTICAL_GIT_TREE"
+      },
+      {
+        "directory": "p1d_main_integration",
+        "git_tree": "77d0011a98e6d24ad1297ac7833c8ab55b522783",
+        "status": "IDENTICAL_GIT_TREE"
+      }
+    ],
+    "modified": false,
+    "checker_rerun": false,
+    "scope": "Preserved exact directory trees from the prior audit; historical schema errors remain errors and are not repaired or relabeled."
+  },
+  "H1_sibling_evidence": [
+    {
+      "directory": "foundation_source_audit_20261129",
+      "current_integrity": "PASS",
+      "indexed_leaves": 22,
+      "matched_leaves": 22,
+      "current_manifest_sha256": "068f0efbdd4c7aa6b71ec946b247696f18240384b30fa570e734ed1504a10e6b",
+      "independent_pre_H2_public_manifest_digest": null,
+      "manifest_anchor_limit": "No independent pre-H2 digest of this uncommitted public root manifest was retained; current integrity is not presented as an external historical seal.",
+      "original_bundle_link": {
+        "original_manifest_sha256": "f1c7276b5bcd938a3f7dd71e32011024b4a1e8d4c2d7c785b38f77b9b7cc890c",
+        "original_indexed_leaves_compared_byte_for_byte": 18,
+        "status": "PASS"
+      }
+    },
+    {
+      "directory": "foundation_memory_combined_20261129",
+      "current_integrity": "PASS",
+      "indexed_leaves": 11,
+      "matched_leaves": 11,
+      "current_manifest_sha256": "7506863ad1d9fab62ae948ffc29826dc2a9e8bf2e55286cb1d32dca9287e2a9c",
+      "independent_pre_H2_public_manifest_digest": null,
+      "manifest_anchor_limit": "No independent pre-H2 digest of this uncommitted public root manifest was retained; current integrity is not presented as an external historical seal.",
+      "original_output_crosscheck": {
+        "original_manifest_sha256": "ad3efcbb28be625ba29bc76f2d980d540445476eda4d8fce5c877e8514caaf9d",
+        "raw_or_losslessly_recovered_files": 9,
+        "status": "PASS"
+      }
+    },
+    {
+      "directory": "foundation_vm_combined_20261129",
+      "current_integrity": "PASS",
+      "indexed_leaves": 22,
+      "matched_leaves": 22,
+      "current_manifest_sha256": "953e51eaef90116452cfe7608e8b71885fca6d8c0c524a0cdb9780e47a7c1d01",
+      "independent_pre_H2_public_manifest_digest": null,
+      "manifest_anchor_limit": "No independent pre-H2 digest of this uncommitted public root manifest was retained; current integrity is not presented as an external historical seal.",
+      "original_output_crosscheck": {
+        "original_input_digests_verified": 6,
+        "runner_reports_equal_except_declared_qemu_command_paths": 4,
+        "raw_log_copies_equal": 12,
+        "execution_and_summary_copies_equal": 2,
+        "status": "PASS"
+      }
+    },
+    {
+      "directory": "foundation_block_combined_20261129",
+      "current_integrity": "PASS",
+      "indexed_leaves": 39,
+      "matched_leaves": 39,
+      "current_manifest_sha256": "2df02df26048774fc361fffa56019a324eceef6b3eef88fcda960b0d7207adad",
+      "independent_pre_H2_public_manifest_digest": null,
+      "manifest_anchor_limit": "No independent pre-H2 digest of this uncommitted public root manifest was retained; current integrity is not presented as an external historical seal.",
+      "original_output_crosscheck": {
+        "byte_preserved_copies": 33,
+        "original_run_manifests": 3,
+        "original_indexed_files": 33,
+        "status": "PASS"
+      }
+    },
+    {
+      "directory": "foundation_combined_first_20261129",
+      "current_integrity": "PASS",
+      "indexed_leaves": 181,
+      "matched_leaves": 181,
+      "current_manifest_sha256": "9703613fdeebc0eb7c2bdde00f63eaf1d0bc6fe6164889c3e9653df03d560860",
+      "independent_pre_H2_public_manifest_digest": null,
+      "manifest_anchor_limit": "No independent pre-H2 digest of this uncommitted public root manifest was retained; current integrity is not presented as an external historical seal.",
+      "original_output_crosscheck": {
+        "ledger_pairs_checked": 174,
+        "transformation_counts": {
+          "byte-preserved": 147,
+          "host path parameters only": 19,
+          "deterministic gzip; host path parameters only": 5,
+          "deterministic gzip; byte-preserved": 3
+        },
+        "run_manifests_checked": 5,
+        "original_run_files_checked": 64,
+        "streamed_report_status_retained": "failed",
+        "status": "PASS",
+        "limits": "Raw and published digests are rechecked; declared host-path transformations are not re-executed by this audit."
+      },
+      "rename_operation_receipt": {
+        "reported_action": "The owning agent captured SHA-256 for all 182 files including manifest before rename, renamed the directory, captured after, and asserted dictionary equality.",
+        "observed_tool_output_reported_by_owner": "Moved original package byte-for-byte: 182 files including unchanged manifest",
+        "pre_move_hash_map_persisted": false,
+        "independent_replay_limit": "No persisted pre-move snapshot/receipt exists. This audit verifies the current 181 indexed leaves and original-output links; it does not manufacture an independently anchored pre-move root digest."
+      }
+    }
+  ],
+  "new_window_host_evidence": {
+    "directory": "f03_stream_window_20261129",
+    "current_integrity": "PASS",
+    "indexed_leaves": 5,
+    "matched_leaves": 5,
+    "current_manifest_sha256": "30dca012618f9817a6233c0e9a36156eb10ebec020dd1a7cc84e32db01cb295f",
+    "documentation_commit": "679c0724299fb68314c46604e2d351e72531fd70",
+    "reviewed_production_commit": "2113b9c002022c6f354788bf1269f24cbc85c02d",
+    "git_tree": "21fb5a19b50d49494ee9487d274e0a4fef44352e",
+    "published_git_tree_matches_documentation_commit": true,
+    "current_files_bytes_and_modes_match_publication": 6,
+    "qualification_scope": "Five recorded host-qualification leaves; no new target pass inferred."
+  },
+  "limitations": [
+    "No new host acceptance or QEMU run was performed by this audit.",
+    "No target success follows from source equality or evidence integrity.",
+    "Uncommitted H1 public root manifests have no separately retained independent pre-H2 digest; only the explicit available original-output links and current indexed integrity are asserted.",
+    "The first-package rename equality was an in-memory operation assertion reported by its owner, not a persisted before/after cryptographic receipt."
+  ]
+}

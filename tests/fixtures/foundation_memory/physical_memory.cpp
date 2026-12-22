@@ -5,11 +5,15 @@
 #include <sys/mman.h>
 #include <vector>
 using namespace xos;
-namespace { unsigned char* window; u64 test_limit = max_managed_phys; }
+namespace { unsigned char* window; u64 test_limit = max_managed_phys; u64 physical_accesses; }
 namespace xos {
 u64 supported_physical_address_limit() { return test_limit; }
-void* physical_pointer(u64 address) { assert(address < test_limit); return window + address; }
-u64 physical_address(const void* pointer) { return static_cast<const unsigned char*>(pointer) - window; }
+void* physical_pointer(u64 address) {
+    assert(address < test_limit);
+    ++physical_accesses;
+    return window + address;
+}
+u64 physical_address(const void* pointer) { return static_cast<u64>(static_cast<const unsigned char*>(pointer) - window); }
 }
 static boot_info info() {
     boot_info b{}; b.reserved_low_end=0x100000; b.kernel_start=0x100000; b.kernel_end=0x180000;
@@ -19,9 +23,92 @@ static void init(boot_info b, const std::vector<memory_region>& regions) {
     b.region_count=static_cast<u32>(regions.size()); memory_init(b,regions.data());
 }
 static memory_region ram(u64 begin,u64 bytes) { return {begin,bytes,memory_kind::usable,1}; }
+
+static void check_ranged_search() {
+    constexpr u64 high = dma32_physical_limit;
+    constexpr u32 occupied = 128;
+    constexpr u64 low_end = (4ull << 20) + 3 * page_size;
+    init(info(), {ram(0, low_end), ram(high, (occupied + 2) * page_size)});
+    const auto before = memory_status();
+    u64 page = 0;
+    assert(allocate_page_in_range(high + 5 * page_size, high + 70 * page_size, &page) == memory_result::none);
+    assert(page == high + 5 * page_size);
+    // The next hint is beyond this range. Wrap without choosing a page outside it.
+    assert(allocate_page_in_range(high + 3 * page_size, high + 5 * page_size, &page) == memory_result::none);
+    assert(page == high + 3 * page_size);
+    assert(release_page(page) == memory_result::none);
+    assert(release_page(high + 5 * page_size) == memory_result::none);
+
+    for (u32 i = 0; i < occupied; ++i) {
+        assert(allocate_page_in_range(high, high + occupied * page_size, &page) == memory_result::none);
+        assert(page >= high && page < high + occupied * page_size);
+    }
+    // Move the hint beyond the occupied range. Free pages on either side
+    // cannot satisfy the request, including in the same bitmap word.
+    assert(allocate_page_in_range(high + occupied * page_size, high + (occupied + 2) * page_size, &page)
+           == memory_result::none);
+    assert(page == high + occupied * page_size);
+    const u64 sentinel = page;
+    physical_accesses = 0;
+    assert(allocate_page_in_range(high, high + occupied * page_size, &page) == memory_result::out_of_memory);
+    const u64 full_range_reads = physical_accesses;
+    assert(page == sentinel && memory_status().allocated_pages == occupied + 1);
+    physical_accesses = 0;
+    assert(allocate_page_in_range(low_end, high, &page) == memory_result::out_of_memory);
+    const u64 hole_reads = physical_accesses;
+    assert(page == sentinel && memory_status().allocated_pages == occupied + 1);
+    std::fprintf(stderr, "Range search bitmap reads: occupied span=%llu, firmware hole=%llu\n",
+                 static_cast<unsigned long long>(full_range_reads), static_cast<unsigned long long>(hole_reads));
+    assert(full_range_reads <= 3 && hole_reads == 0);
+    for (u32 i = 0; i <= occupied; ++i)
+        assert(release_page(high + i * page_size) == memory_result::none);
+    assert(memory_status().free_pages == before.free_pages);
+}
+
+static void check_contiguous_search() {
+    constexpr u64 low_end = 8ull << 20;
+    constexpr u64 high = dma32_physical_limit;
+    auto b = info();
+    // The kernel and two metadata pages consume the complete DMA32 bank.
+    b.kernel_end = low_end - 2 * page_size;
+    init(b, {ram(0, low_end), ram(high, 128 * page_size)});
+    assert(memory_status().free_pages == 128);
+    u64 block = 99;
+    physical_accesses = 0;
+    assert(allocate_contiguous_user_pages(4, page_size, &block) == memory_result::out_of_memory);
+    const u64 dma32_reads = physical_accesses;
+    assert(block == 99 && memory_status().free_pages == 128 && !user_pages_status().references);
+    std::fprintf(stderr, "Contiguous search bitmap reads: exhausted DMA32 bank=%llu\n",
+                 static_cast<unsigned long long>(dma32_reads));
+    assert(dma32_reads <= 30);
+
+    // Reserve less kernel RAM. The first free pages are unaligned, followed
+    // by two possible aligned blocks. The allocator chooses the first one.
+    b.kernel_end = low_end - 12 * page_size;
+    init(b, {ram(0, low_end), ram(high, 128 * page_size)});
+    const auto before = memory_status();
+    assert(allocate_contiguous_user_pages(4, 4 * page_size, &block) == memory_result::none);
+    assert(block == low_end - 8 * page_size);
+    for (u32 i = 0; i < 4; ++i) {
+        assert(user_page_references(block + i * page_size) == 1);
+        assert(release_user_page(block + i * page_size) == memory_result::none);
+    }
+    const u64 obstruction = low_end - 6 * page_size;
+    assert(allocate_page_in_range(obstruction, obstruction + page_size, &block) == memory_result::none);
+    assert(block == obstruction);
+    assert(allocate_contiguous_user_pages(4, 4 * page_size, &block) == memory_result::none);
+    assert(block == low_end - 4 * page_size);
+    for (u32 i = 0; i < 4; ++i)
+        assert(release_user_page(block + i * page_size) == memory_result::none);
+    assert(release_page(obstruction) == memory_result::none);
+    assert(memory_status().free_pages == before.free_pages && !user_pages_status().references);
+}
+
 int main() {
     window=static_cast<unsigned char*>(mmap(nullptr,max_managed_phys,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0)); assert(window!=MAP_FAILED);
+    check_ranged_search();
+    check_contiguous_search();
     auto b=info();
     // A high bank consumes metadata for its pages, not the 4 GiB hole below it.
     init(b,{ram(0,4ull<<20), {4ull<<20,(1ull<<32)-(4ull<<20),memory_kind::reserved,1},
@@ -73,6 +160,60 @@ int main() {
     assert(memory_status().free_pages==before.free_pages);
     assert(allocate_kernel_pages(2,&block)==memory_result::none && block>=1ull<<32);
     assert(release_kernel_pages(block,2)==memory_result::none);
+    // The kernel and payload consume the two large banks. Four isolated
+    // pages remain, with no two-page run for the dense 4928-byte metadata.
+    constexpr u64 high_ram = dma32_physical_limit;
+    constexpr u64 payload_bytes = 4ull << 20;
+    constexpr u64 low_gap = 2ull << 20;
+    constexpr u64 high_gap = high_ram + payload_bytes + page_size;
+    constexpr u64 canary = 0x4d45544144415441ull;
+    auto write_page = [](u64 address, u64 value) {
+        *static_cast<u64*>(physical_pointer(address)) = value;
+    };
+    auto read_page = [](u64 address) {
+        return *static_cast<u64*>(physical_pointer(address));
+    };
+    b = info();
+    boot_payload_descriptor payload{};
+    payload.address = high_ram;
+    payload.size = payload_bytes;
+    b.reserved = reinterpret_cast<u64>(&payload);
+    write_page(b.kernel_start, canary);
+    write_page(high_ram, canary);
+    write_page(low_gap, canary);
+    std::vector<memory_region> fragments{
+        ram(high_gap + 4 * page_size, page_size), ram(low_gap, page_size),
+        ram(high_ram, payload_bytes), ram(high_gap, page_size),
+        ram(b.kernel_start, b.kernel_end - b.kernel_start),
+        ram(high_gap + 2 * page_size, page_size),
+    };
+    // Plan failure must not write an extent before discovering the shortfall.
+    auto insufficient = fragments;
+    insufficient.erase(insufficient.begin());
+    insufficient.erase(insufficient.begin() + 2);
+    insufficient.pop_back();
+    init(b, insufficient);
+    assert(memory_status().total_pages == 0 && memory_status().metadata_bytes == 0);
+    assert(allocate_page(&physical) == memory_result::out_of_memory);
+    assert(read_page(low_gap) == canary && read_page(b.kernel_start) == canary && read_page(high_ram) == canary);
+    init(b, fragments);
+    before = memory_status();
+    assert(before.total_pages == 1156 && before.metadata_bytes == 2 * page_size);
+    assert(before.reserved_pages == 1154 && before.free_pages == 2 && !before.allocated_pages);
+    assert(read_page(b.kernel_start) == canary && read_page(high_ram) == canary);
+    assert(release_page(high_gap) == memory_result::invalid);
+    assert(release_page(high_gap + 2 * page_size) == memory_result::invalid);
+    assert(allocate_contiguous_user_pages(1, page_size, &block) == memory_result::none && block == low_gap);
+    assert(read_page(block) == 0 && user_page_references(block) == 1);
+    assert(allocate_user_page(&physical) == memory_result::none && physical == high_gap + 4 * page_size);
+    assert(read_page(physical) == 0 && user_page_references(physical) == 1);
+    assert(allocate_page(&physical) == memory_result::out_of_memory && physical == high_gap + 4 * page_size);
+    assert(retain_user_page(physical) == memory_result::none && user_page_references(physical) == 2);
+    assert(release_user_page(physical) == memory_result::none && release_user_page(physical) == memory_result::none);
+    assert(release_user_page(block) == memory_result::none);
+    assert(memory_status().reserved_pages == before.reserved_pages &&
+           memory_status().free_pages == before.free_pages && !user_pages_status().references);
+
     // CPU/profile clipping, overflowing/overlapping firmware input and metadata
     // exhaustion fail closed without publishing allocatable pages.
     test_limit=1ull<<32; init(info(),{ram(0,4ull<<20),ram(1ull<<32,4ull<<20)});
@@ -83,5 +224,5 @@ int main() {
     b=info();b.kernel_end=0x101000;init(b,{ram(0x100000,page_size)});
     assert(!memory_status().free_pages);
     munmap(window,max_managed_phys);
-    std::puts("PASS physical RAM: sparse high banks, holes, metadata, references, DMA32, rollback, limits");
+    std::puts("PASS physical RAM: sparse high banks, holes, fragmented metadata, references, DMA32, rollback, limits");
 }

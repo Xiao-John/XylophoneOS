@@ -30,7 +30,8 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
     if (output.known_features != expected ||
         (output.supported_features & ~output.known_features) != 0 ||
         output.max_message_bytes != ipc_v1_max_message_bytes ||
-        output.max_handles_per_process != ipc_v1_max_handles_per_process ||
+        (output.max_handles_per_process != ipc_v1_max_handles_per_process &&
+         output.max_handles_per_process != ipc_v1_extended_handles_per_process) ||
         output.max_endpoints_system != ipc_v1_max_endpoints_system ||
         output.max_pending_calls != ipc_v1_max_pending_calls ||
         output.max_queue_per_endpoint != ipc_v1_max_queue_per_endpoint ||
@@ -39,6 +40,38 @@ inline i64 query_features(ipc_v1_feature_query& output, bool include_direct_swit
         output = {};
         return static_cast<i64>(ipc_v1_error::state);
     }
+    return 0;
+}
+
+// Explicitly increase only this process image's shared IPC handle quota.
+// Older kernels return unsupported; callers may continue at the default limit.
+inline i64 configure_handle_profile(u32 limit) {
+    ipc_v1_handle_profile request{};
+    request.limit = limit;
+    return invoke(ipc_v1_action::handle_profile, request);
+}
+
+// Failure preserves the caller's output, including on an older kernel.
+inline i64 query_resource_snapshot(ipc_v1_resource_snapshot& output) {
+    ipc_v1_resource_snapshot sample{};
+    const auto result = invoke(ipc_v1_action::resource_snapshot, sample);
+    if (result != 0) return result;
+    const auto valid = [](ipc_v1_resource_snapshot::occupancy pool, u32 expected) {
+        return pool.capacity == expected && pool.used <= pool.capacity;
+    };
+    if (sample.header.version != ipc_v1_version || sample.header.size != sizeof(sample) ||
+        sample.header.reserved || sample.reserved ||
+        !valid(sample.endpoints, ipc_v1_max_endpoints_system) ||
+        !valid(sample.notifications, ipc_v1_max_notifications_system) ||
+        !valid(sample.wait_sets, ipc_v1_max_wait_sets_system) ||
+        !valid(sample.grants, ipc_v1_max_grants_system) ||
+        !valid(sample.grant_mappings, ipc_v1_max_grant_mappings_system) ||
+        !valid(sample.pending_calls, ipc_v1_max_pending_calls) ||
+        u64{sample.queued_calls} + sample.delivered_calls > sample.pending_calls.used ||
+        sample.grant_backing_pages > sample.grants.used * ipc_v1_max_grant_pages ||
+        sample.mapped_pages > sample.grant_mappings.used * ipc_v1_max_grant_pages)
+        return static_cast<i64>(ipc_v1_error::state);
+    output = sample;
     return 0;
 }
 
@@ -76,12 +109,23 @@ inline i64 handle_release(u64 handle, ipc_v1_object_kind kind) {
     return invoke(ipc_v1_action::handle_release, request);
 }
 
-inline i64 endpoint_create(u32 rights, u64& handle) {
+namespace detail {
+inline i64 endpoint_create(u32 rights, u32 flags, u64& handle) {
     ipc_v1_endpoint_create request{};
     request.rights = rights;
+    request.flags = flags;
     const i64 result = invoke(ipc_v1_action::endpoint_create, request);
     handle = result == 0 ? request.handle_out : 0;
     return result;
+}
+}
+
+inline i64 endpoint_create(u32 rights, u64& handle) {
+    return detail::endpoint_create(rights, 0, handle);
+}
+
+inline i64 pager_endpoint_create(u64& handle) {
+    return detail::endpoint_create(ipc_v1_right_all, ipc_v1_endpoint_flag_page_fault, handle);
 }
 
 inline i64 endpoint_delegate(u64 handle, u64 target_pid, u64 badge, u32 rights,
@@ -129,6 +173,20 @@ inline i64 grant_close(u64 handle) {
 inline i64 grant_release(u64 handle) {
     ipc_v1_object_close request{}; request.handle=handle;
     return invoke(ipc_v1_action::grant_release, request);
+}
+// Read-only observation through an existing holder reference. No manage right
+// is needed, and failure (including an older kernel) preserves caller output.
+inline i64 query_grant_references(u64 handle, ipc_v1_grant_reference_snapshot& output) {
+    ipc_v1_grant_reference_snapshot sample{}; sample.handle = handle;
+    const i64 result = invoke(ipc_v1_action::grant_reference_snapshot, sample);
+    if (result) return result;
+    if (sample.header.version != ipc_v1_version || sample.header.size != sizeof(sample) ||
+        sample.header.reserved || sample.reserved || sample.handle != handle || !sample.holders ||
+        sample.holders > ipc_v1_max_grants_system * ipc_v1_max_handles_per_process ||
+        sample.mappings > ipc_v1_max_grant_mappings_system)
+        return static_cast<i64>(ipc_v1_error::state);
+    output = sample;
+    return 0;
 }
 
 // One serialized receive operation. Keep this object alive until finish and
@@ -247,6 +305,52 @@ inline i64 reply_receive(ipc_v1_reply_receive& request) {
     request.reply_consumed_out = request.receive_length_out = 0;
     request.label_out = request.badge_out = request.next_reply_token_out = 0;
     return invoke(ipc_v1_action::reply_receive, request);
+}
+
+// Use the provider's dedicated endpoint. Publish outputs only after a complete
+// page fault delivery with a reply token.
+inline i64 pager_receive(u64 endpoint, ipc_v1_page_fault_message& fault, u64& token, u64& badge,
+                         u64 deadline_ns = ipc_v1_deadline_infinite) {
+    ipc_v1_page_fault_message message{};
+    ipc_v1_receive request{};
+    request.handle = endpoint;
+    request.deadline_ns = deadline_ns;
+    request.buffer = reinterpret_cast<u64>(&message);
+    request.capacity = sizeof(message);
+    const i64 result = receive(request);
+    if (result != 0) return result;
+    if (request.label_out != ipc_v1_page_fault_label || request.message_length_out != sizeof(message) ||
+        !request.reply_token_out || message.version != ipc_v1_version || message.size != sizeof(message) ||
+        !message.backing_cookie || !message.deadline_ns) {
+        return static_cast<i64>(ipc_v1_error::state);
+    }
+    fault = message;
+    token = request.reply_token_out;
+    badge = request.badge_out;
+    return 0;
+}
+
+// The source is a page-aligned address in the provider's resident private RAM.
+inline i64 pager_supply(u64 token, u64 source) {
+    ipc_v1_pager_supply request{};
+    request.token = token;
+    request.source = source;
+    return invoke(ipc_v1_action::pager_supply, request);
+}
+
+inline i64 pager_supply_grant(u64 token, u64 grant_handle, u32 page_index) {
+    ipc_v1_pager_supply_grant request{};
+    request.token = token;
+    request.grant_handle = grant_handle;
+    request.page_index = page_index;
+    return invoke(ipc_v1_action::pager_supply_grant, request);
+}
+
+inline i64 pager_fail(u64 token) {
+    ipc_v1_pager_supply request{};
+    request.token = token;
+    request.disposition = 1;
+    return invoke(ipc_v1_action::pager_supply, request);
 }
 
 inline bool supports(ipc_v1_feature feature, const ipc_v1_feature_query& query) {

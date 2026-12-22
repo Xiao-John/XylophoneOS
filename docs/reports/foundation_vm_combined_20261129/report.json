@@ -1,0 +1,275 @@
+{
+  "status": "passed",
+  "source_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "source_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "build_id": "e659f8d729c504e5",
+  "profile": {
+    "vm1_probe": true,
+    "cow_fork": true,
+    "descriptors": 256,
+    "anonymous_fragments": 256,
+    "other_fragments": 512
+  },
+  "suites": {
+    "vm2_pages": {
+      "status": "passed",
+      "checks": [
+        "guest_sparse_4t_fragment_split_and_reuse_0",
+        "user_fault_readwriteexec",
+        "user_fault_readwrite",
+        "user_fault_rxwrite",
+        "user_fault_noneread",
+        "user_fault_nonewrite",
+        "user_fault_noneexec",
+        "kill_during_staging_reclaims",
+        "kill_during_publishing_reclaims"
+      ],
+      "check_count": 9,
+      "baseline": [
+        129455,
+        4,
+        1
+      ],
+      "observed_resource_samples": [
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ]
+      ],
+      "report": "vm2_pages_report.json",
+      "serial": "vm2_pages_serial.log"
+    },
+    "vm2_foundation": {
+      "status": "passed",
+      "checks": [
+        "thread_wait_word_pin_and_release",
+        "ready_process_wait_pin_covers_both_pages_until_copyout",
+        "kill_process_with_pinned_anonymous_wait_word",
+        "same_process_peer_frozen_and_concurrent_vm_transactions",
+        "bounded_completion_monotonic_clock_and_reclamation",
+        "injected_staging_failure_rolls_back",
+        "cancel_preparing_other_process_runs_and_reclaims",
+        "cancel_publishing_other_process_runs_and_reclaims",
+        "parent_cancel_propagates_to_child_before_rollback",
+        "no_other_runnable_process_clock_and_reclamation"
+      ],
+      "check_count": 10,
+      "baseline": [
+        129455,
+        4,
+        1
+      ],
+      "observed_resource_samples": [
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129477,
+          3,
+          1
+        ],
+        [
+          129477,
+          3,
+          1
+        ]
+      ],
+      "report": "vm2_foundation_report.json",
+      "serial": "vm2_foundation_serial.log"
+    },
+    "vm3_lifecycle": {
+      "status": "passed",
+      "checks": [
+        "lifecycle_fork_oom_exec_0",
+        "lifecycle_fork_oom_exec_1",
+        "cancel_large_fork_and_reclaim"
+      ],
+      "check_count": 3,
+      "baseline": [
+        129455,
+        4,
+        1
+      ],
+      "observed_resource_samples": [
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ]
+      ],
+      "report": "vm3_lifecycle_report.json",
+      "serial": "vm3_lifecycle_serial.log"
+    },
+    "vm3_libc": {
+      "status": "passed",
+      "checks": [
+        "xsh_libc_fork_mapping",
+        "xsh_libc_fork_mapping",
+        "actual_user_fault_none",
+        "actual_user_fault_readonly",
+        "actual_user_fault_rwexec"
+      ],
+      "check_count": 5,
+      "baseline": [
+        129455,
+        4,
+        1
+      ],
+      "observed_resource_samples": [
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ],
+        [
+          129455,
+          4,
+          1
+        ]
+      ],
+      "report": "vm3_libc_report.json",
+      "serial": "vm3_libc_serial.log"
+    }
+  },
+  "checks_passed": 27,
+  "limits": [
+    "VM2 full 4096-position allocation sweep not run",
+    "icount accelerated sweep not run",
+    "optional dash path not run",
+    "VM3 separate threading SDK not run",
+    "GNU libc not tested by this native/newlib libc fixture",
+    "Qt VM3 acceptance not run",
+    "SMP not run",
+    "physical hardware not run",
+    "long-term stress not run",
+    "full V1-V7 VM qualification not claimed"
+  ]
+}

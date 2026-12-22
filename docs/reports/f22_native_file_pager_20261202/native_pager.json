@@ -1,0 +1,1160 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "mode": "basic",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 10,
+      "client_pid": 11,
+      "process_owned_before": 46,
+      "bound_before_fault": {
+        "guest": [
+          129416,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "waiting_for_pager": {
+        "guest": [
+          129416,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          1,
+          32
+        ],
+        "ipc_details": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "after_bad_source": {
+        "guest": [
+          129416,
+          4,
+          2
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          1,
+          32
+        ],
+        "ipc_details": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            3,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [
+        0,
+        2
+      ],
+      "supplied_bytes": [
+        4096,
+        37
+      ],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "cold_unmap",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 12,
+      "client_pid": 13,
+      "process_owned_before": 46,
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "after_provider": {
+        "guest": [
+          129482,
+          3,
+          1
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "warm_death",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 14,
+      "client_pid": 15,
+      "process_owned_before": 46,
+      "service_exit": {
+        "kind": "killed",
+        "code": -9
+      },
+      "after_provider": {
+        "guest": [
+          129478,
+          3,
+          1
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "client_exit": {
+        "kind": "faulted",
+        "code": 0
+      },
+      "pending_pages": [
+        0
+      ],
+      "supplied_bytes": [
+        4096
+      ],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "write",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 16,
+      "client_pid": 17,
+      "process_owned_before": 46,
+      "client_exit": {
+        "kind": "faulted",
+        "code": 0
+      },
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "execute",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 18,
+      "client_pid": 19,
+      "process_owned_before": 46,
+      "client_exit": {
+        "kind": "faulted",
+        "code": 0
+      },
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "timeout",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 20,
+      "client_pid": 21,
+      "process_owned_before": 46,
+      "client_exit": {
+        "kind": "faulted",
+        "code": 0
+      },
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [
+        0
+      ],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 1,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "kill_client",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 22,
+      "client_pid": 23,
+      "process_owned_before": 46,
+      "client_exit": {
+        "kind": "killed",
+        "code": -9
+      },
+      "service_exit": {
+        "kind": "exited",
+        "code": 0
+      },
+      "pending_pages": [
+        0
+      ],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 1,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "kill_pager",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "service_pid": 24,
+      "client_pid": 25,
+      "process_owned_before": 46,
+      "client_exit": {
+        "kind": "faulted",
+        "code": 0
+      },
+      "service_exit": {
+        "kind": "killed",
+        "code": -9
+      },
+      "pending_pages": [
+        0
+      ],
+      "supplied_bytes": [],
+      "rejected_late_supplies": 0,
+      "after": {
+        "guest": [
+          129546,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    }
+  ],
+  "inputs": {
+    "build_id": "15fc83eb9ca3e47a",
+    "system_manifest_sha256": "df8a320965fd8b85a976b5bc8dbe94136309d8810af3788f42e6b608d8c13da5",
+    "sdk_manifest_sha256": "fc1e20e4a24c1cccff2d2258c1c2ce6e234a47e20228834ff9a2bbbacbb51482",
+    "iso_sha256": "1838fdc5d57f15f05e455b83f0c0bd748cd98b981215049bda828fc0a37e8bde",
+    "fixtures": {
+      "tests/fixtures/vm2/file_pager_client.cpp": "2e9b2bf38cbb0ab7d0b3ee939fa49c3351675ab6cc2c3a067b33c510d7f7e80f",
+      "tests/fixtures/vm2/file_pager_service.cpp": "2c547c360658d97b731787d3061a6d2775a5b7965cfb8f9c3c1cea9c662c659d",
+      "tests/fixtures/vm2/file_pager_fixture.hpp": "137e32f56557c11e401d06698d852b1795c86640b89140f70b97b5b8a501841c",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca"
+    },
+    "binaries": {
+      "file_pager_client.elf": "f05ad1ec05d09f00cf711c3d214e5d2d3214222271ecac7b867a8bd26f99f3a1",
+      "file_pager_service.elf": "1ac50f6f9d5ba42c52f3d2cb1c33e79ac2dc03d288bc3e501326f7eb48d58f72"
+    },
+    "file_sha256": "3aeb0098889752656e38fb332dbef87aa3b2cdfd8c50ac88828f901c0f511e39"
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "status": "passed_with_recorded_limits",
+  "source_commit": "4f8415a13e0647c5d3d538b140665d1b2f30bc11",
+  "linux_host_ci": "https://github.com/Xiao-John/XylophoneOS/actions/runs/48014078760",
+  "linux_host_log_sha256": "c56e90f57255b8d6fb856fa413efbf4dfc3c82c354bd03c84b6acfcacbfde086",
+  "local_tools": {
+    "python": "3.12.15",
+    "host_cxx": "Apple clang 21.0.0",
+    "guest_qemu": "11.1.2",
+    "cross_gcc": "16.2.0"
+  },
+  "local_host": {
+    "release_version_cases": 5,
+    "release_input_cases": 7,
+    "ghcr_handoff_cases": 67,
+    "ghcr_handoff_skipped": 1,
+    "catalog_binding_cases": 9,
+    "provenance_cases": 15,
+    "dhcp_policy_scenarios": 14,
+    "dhcp_stack_scenarios": 21,
+    "file_semantics_cases": 28,
+    "dma_model_checks": 2000609,
+    "pcm_core": "passed ASan/UBSan",
+    "pumpkin_loop": "passed ASan/UBSan",
+    "docs_consistency": "passed, 2945 links and 80 syscalls",
+    "abi_consistency": "passed"
+  },
+  "guest_build_id": "97773f87b33c14a1",
+  "guest_iso_sha256": "6a59c3c80c16e35462152d0e2b807987eed704717a47bda2a652c03162435705",
+  "failures_and_limits": [
+    "Initial release-version test failed on macOS /var alias; fixed with resolved path.",
+    "Initial notice publication rejected valid rename ctime changes; fixed by retaining and comparing the open output descriptor.",
+    "Linux-only device fixtures failed to compile on macOS; all passed in linked Linux CI.",
+    "Local glibc release tests require Linux renameat2 (2 errors, 1 unavailable SDK skip); Linux run passed with the recorded optional skip.",
+    "Application service/recovery host linkage on macOS lacks weak xos_file_request_id; not counted as passed.",
+    "Network-enabled system link failed on unresolved upstream atoi; DHCP host stack passed, DHCP guest not run.",
+    "Existing SMP demo probe expects startup v1 and exited 91; replacement hello/slow/fault four-CPU cleanup run passed.",
+    "PR 614 default DMA image 6e42f734c0e015c2 rejected pcm-start 57 with start error=-3; retained for integration follow-up.",
+    "PR 631 remained an active draft and was not merged.",
+    "No physical hardware, power-loss, new release or full application qualification.",
+    "One review-only CI checkout used an abbreviated SHA and failed before tests; rerun with the full 40-character SHA passed the DMA profile host job."
+  ],
+  "dma_profile_host_ci": "https://github.com/Xiao-John/XylophoneOS/actions/runs/48032405501/job/147360493955",
+  "dma_profile_review_commit": "910d0c16c9d706c5108fb329f97dc43c6f3af490",
+  "dma_profile_host_status": "passed: device grants, immutable PCI/default denial, DMA isolation"
+}

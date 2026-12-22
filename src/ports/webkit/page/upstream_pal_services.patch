@@ -1,0 +1,121 @@
+--- a/Source/WebCore/PAL/pal/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PAL/pal/PlatformJSCOnly.cmake
+@@ -1,4 +1,8 @@
+ if (XOS_WEBCORE_SOFTWARE)
+-    list(APPEND PAL_SOURCES crypto/openssl/CryptoDigestOpenSSL.cpp)
++    list(APPEND PAL_SOURCES
++        crypto/openssl/CryptoDigestOpenSSL.cpp
++        system/ClockGeneric.cpp
++        system/Sound.cpp
++        text/KillRing.cpp)
+     list(APPEND PAL_LIBRARIES OpenSSL::Crypto)
+ endif ()
+--- a/Source/WebCore/PAL/pal/text/KillRing.h
++++ b/Source/WebCore/PAL/pal/text/KillRing.h
+@@ -28,6 +28,10 @@
+ #include <wtf/TZoneMalloc.h>
+ #include <wtf/text/WTFString.h>
+
++#if OS(XOS)
++#include <wtf/Deque.h>
++#endif
++
+ namespace PAL {
+
+ class KillRing {
+@@ -38,6 +42,17 @@
+     PAL_EXPORT String yank();
+     PAL_EXPORT void startNewSequence();
+     PAL_EXPORT void setToYankedState();
++
++#if OS(XOS)
++private:
++    enum class sequence_state : uint8_t { collecting, replace_on_delete, discarded };
++    bool prepare_deletion(const String&);
++
++    // One slot in the power-of-two deque is reserved for the end iterator.
++    static constexpr size_t maximum_code_units = 65535;
++    WTF::Deque<char16_t> m_text;
++    sequence_state m_state { sequence_state::collecting };
++#endif
+ };
+
+ } // namespace PAL
+--- a/Source/WebCore/PAL/pal/text/KillRing.cpp
++++ b/Source/WebCore/PAL/pal/text/KillRing.cpp
+@@ -33,6 +33,66 @@
+
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(KillRing);
+
++#if OS(XOS)
++
++bool KillRing::prepare_deletion(const String& text)
++{
++    if (text.isEmpty() || m_state == sequence_state::discarded)
++        return false;
++    if (m_state == sequence_state::replace_on_delete) {
++        m_text.clear();
++        m_state = sequence_state::collecting;
++    }
++    if (text.length() <= maximum_code_units - m_text.size())
++        return true;
++
++    // Never return a fragment of a deletion sequence or split a surrogate pair.
++    m_text.clear();
++    m_state = sequence_state::discarded;
++    return false;
++}
++
++void KillRing::append(const String& text)
++{
++    if (!prepare_deletion(text))
++        return;
++    for (unsigned i = 0; i < text.length(); ++i)
++        m_text.append(text[i]);
++}
++
++void KillRing::prepend(const String& text)
++{
++    if (!prepare_deletion(text))
++        return;
++    for (unsigned i = text.length(); i; --i)
++        m_text.prepend(text[i - 1]);
++}
++
++String KillRing::yank()
++{
++    if (m_text.isEmpty())
++        return { };
++    std::span<char16_t> output;
++    auto result = String::createUninitialized(static_cast<unsigned>(m_text.size()), output);
++    size_t index = 0;
++    for (auto unit : m_text)
++        output[index++] = unit;
++    return result;
++}
++
++void KillRing::startNewSequence()
++{
++    // Keep the last completed deletion available until new text is deleted.
++    m_state = sequence_state::replace_on_delete;
++}
++
++void KillRing::setToYankedState()
++{
++    startNewSequence();
++}
++
++#else
++
+ void KillRing::append(const String&)
+ {
+ }
+@@ -54,6 +114,8 @@
+ {
+ }
+
++#endif // OS(XOS)
++
+ } // namespace PAL
+
+ #endif // !PLATFORM(MAC)

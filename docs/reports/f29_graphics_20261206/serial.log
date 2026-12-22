@@ -1,0 +1,294 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=4b8cf98237493d89
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x000000000021af90 vectors=32 double_fault_ist=1
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129962 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x0000000000436000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+Abad length
+bad pointer
+tx
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+[task] event=reclaimed pid=6 pages=11
+Abad length
+bad pointer
+Aping
+Abad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+Aping
+[files] ready hello.elf bytes=9872
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+Abad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+xsh> tArace on
+xsh: trace on
+xsh> Aping
+bad length
+bad pointer
+tx
+demo quietAping
+bad length
+bad pointer
+tx
+
+[task] event=killed_by_supervisor pid=1
+[task] event=reclaimed pid=1 pages=11
+[task] event=killed_by_supervisor pid=2
+[task] event=reclaimed pid=2 pages=11
+[task] event=killed_by_supervisor pid=3
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[task] event=reclaimed pid=4 pages=11
+[sup] demo tasks stopped
+xsh> audio stop
+[task] event=reclaimed pid=9 pages=69
+audio: service stopped
+xsh> stats
+[resources] free=129523 tasks=2 completions=0
+xsh> interactium-start
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x0000000000442000
+[display-start] pid=10 result=0
+[display-service] ready file=denied block=denied spawn=denied
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x000000000047a000
+[interactium-start] pid=11 display=10
+[interactium-service] ready display=800x600
+xsh> stats
+[resources] free=121401 tasks=4 completions=2
+xsh> interactium-run /bin/mobwin.elf shared-lifecycle 11
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000025b2000
+[loader] started pid=12 file=/bin/mobwin.elf
+[process] event=wait_blocked parent=7 child=12
+MOBIUS_SHARED_LIFECYCLE_PASS role=shared-lifecycle cycles=24 retained_revoke=1
+[task] event=reclaimed pid=12 pages=63
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=121401 tasks=4 completions=2
+xsh> interactium-run --background /bin/mobwin.elf saturate 11 shared
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000025b2000
+[loader] started pid=13 file=/bin/mobwin.elf
+xsh> MOBIUS_SHARED_READY role=saturate bytes=65536
+MOBIUS_SATURATED role=saturate windows=5
+interactium-run --background /bin/mobwin.elf left 11 shared
+[process] event=started pid=14 parent=7
+[process] pid=14 address_space=0x0000000002613000
+[loader] started pid=14 file=/bin/mobwin.elf
+xsh> MOBIUS_SHARED_READY role=left bytes=65536
+MOBIUS_READY role=left pid=14 window=8
+interactium-run --background /bin/mobwin.elf right 11 shared
+[process] event=started pid=15 parent=7
+[process] pid=15 address_space=0x0000000002671000
+[loader] started pid=15 file=/bin/mobwin.elf
+xsh> MOBIUS_SHARED_READY role=right bytes=65536
+MOBIUS_READY role=right pid=15 window=9
+interactium-resources
+[mobius-resources] sampled_at_ns=2680000000 grants=3/4 attached=3/4 sessions=3/4 windows=7/32 drawables=7/8 pending_inputs=0/64
+xsh> kill 13
+[task] event=killed_by_supervisor pid=13
+[task] event=reclaimed pid=13 pages=63
+kill: accepted
+xsh> wait 13
+[wait] pid=13 kind=killed code=-9
+xsh> interactium-resources
+[mobius-resources] sampled_at_ns=3060000000 grants=3/4 attached=2/4 sessions=2/4 windows=2/32 drawables=2/8 pending_inputs=0/64
+xsh> spawn-command /usr/bin/x86_64-elf-gcc -B/usr/bin/ -O2 -c /src/f29/background.c -o /out/f29/background.o
+[process] event=started pid=16 parent=7
+[process] pid=16 address_space=0x00000000025b2000
+[loader] started pid=16 file=/usr/bin/x86_64-elf-gcc
+xsh> pcm-start 57
+[process] event=started pid=17 parent=7
+[process] pid=17 address_space=0x000000000296e000
+[pcm-start] pid=17
+xsh> [pcm] ready rate=48000 channels=2 format=s16le sessions=4
+spawn pcm_probe 17 5000
+[process] event=started pid=19 parent=7
+[process] pid=19 address_space=0x00000000029f7000
+[loader] started pid=19 image=pcm_probe
+xsh> MOBIUS_POINTER role=left buttons=1
+MOBIUS_KEY role=left code=30
+MOBIUS_DAMAGE role=left
+MOBIUS_RELEASE role=left code=30
+ps
+pid=10 name=display state=r ticks=4
+pid=11 name=interactium state=W ticks=10
+pid=16 name=/usr/bin/x8 state=r ticks=22
+pid=14 name=/bin/mobwin state=W ticks=0
+pid=15 name=/bin/mobwin state=W ticks=0
+pid=17 name=pcm_service state=W ticks=0
+pid=7 name=supervisor state=R ticks=72
+pid=8 name=files state=r ticks=419
+pid=18 name=/usr/libexe state=B ticks=0
+pid=19 name=pcm_probe state=W ticks=0
+xsh> MOBIUS_KEY role=left code=31
+MOBIUS_STAGED role=left
+MOBIUS_RELEASE role=left code=31
+MOBIUS_KEY role=left code=46
+MOBIUS_CANCELLED role=left
+MOBIUS_RELEASE role=left code=46
+MOBIUS_KEY role=left code=31
+MOBIUS_STAGED role=left
+MOBIUS_RELEASE role=left code=31
+MOBIUS_KEY role=left code=25
+MOBIUS_COMMITTED role=left
+MOBIUS_RELEASE role=left code=25
+PCM_PROBE_PASS frames=240000 underruns=272
+[task] event=reclaimed pid=19 pages=44
+wait 19
+[wait] pid=19 kind=exited code=0
+xsh> pcm-stop
+[pcm] stopped result=0
+[task] event=reclaimed pid=17 pages=62
+[pcm-stop] exited
+xsh> wait 16
+[process] event=wait_blocked parent=7 child=16
+[process] event=started pid=18 parent=16
+[process] pid=18 address_space=0x00000000029c8000
+[process] event=wait_blocked parent=16 child=18
+[task] event=reclaimed pid=18 pages=26382
+[process] event=started pid=20 parent=16
+[process] pid=20 address_space=0x000000000296e000
+[process] event=wait_blocked parent=16 child=20
+[task] event=reclaimed pid=20 pages=1045
+[task] event=reclaimed pid=16 pages=753
+[wait] pid=16 kind=exited code=0
+xsh> MOBIUS_POINTER role=right buttons=1
+MOBIUS_KEY role=right code=31
+MOBIUS_STAGED role=right
+MOBIUS_RELEASE role=right code=31
+MOBIUS_KEY role=right code=45
+MOBIUS_CRASH role=right
+[task] event=fault pid=15 vector=6 rip=0x0000000040001382 result=killed tid=15
+[task] event=reclaimed pid=15 pages=63
+wait 15
+[wait] pid=15 kind=faulted code=0 vector=6 address=0
+xsh> interactium-resources
+[mobius-resources] sampled_at_ns=108840000000 grants=3/4 attached=1/4 sessions=1/4 windows=1/32 drawables=1/8 pending_inputs=0/64
+xsh> MOBIUS_POINTER role=left buttons=1
+MOBIUS_KEY role=left code=30
+MOBIUS_DAMAGE role=left
+MOBIUS_RELEASE role=left code=30
+interactium-run --background /bin/mobwin.elf right 11 shared
+[process] event=started pid=21 parent=7
+[process] pid=21 address_space=0x00000000025b2000
+[loader] started pid=21 file=/bin/mobwin.elf
+xsh> MOBIUS_SHARED_READY role=right bytes=65536
+MOBIUS_READY role=right pid=21 window=10
+MOBIUS_POINTER role=right buttons=1
+MOBIUS_KEY role=right code=16
+MOBIUS_CLOSED role=right
+[task] event=reclaimed pid=21 pages=63
+wait 21
+[wait] pid=21 kind=exited code=0
+xsh> MOBIUS_POINTER role=left buttons=1
+MOBIUS_KEY role=left code=16
+MOBIUS_CLOSED role=left
+[task] event=reclaimed pid=14 pages=63
+wait 14
+[wait] pid=14 kind=exited code=0
+xsh> stats
+[resources] free=121401 tasks=4 completions=2
+xsh> interactium-run --background /bin/mobwin.elf left 11 shared
+[process] event=started pid=22 parent=7
+[process] pid=22 address_space=0x00000000025b2000
+[loader] started pid=22 file=/bin/mobwin.elf
+xsh> MOBIUS_SHARED_READY role=left bytes=65536
+MOBIUS_READY role=left pid=22 window=11
+kill 11
+[task] event=killed_by_supervisor pid=11
+[task] event=reclaimed pid=11 pages=8054
+kill: accepted
+xsh> MOBIUS_SERVICE_LOST role=left
+[task] event=reclaimed pid=22 pages=63
+wait 11
+[wait] pid=11 kind=killed code=-9
+xsh> wait 22
+[wait] pid=22 kind=exited code=0
+xsh> kill 10
+[task] event=killed_by_supervisor pid=10
+[task] event=reclaimed pid=10 pages=44
+kill: accepted
+xsh> wait 10
+[wait] pid=10 kind=killed code=-9
+xsh> stats
+[resources] free=129523 tasks=2 completions=0
+xsh> sync
+[files] sync=ok
+xsh> 

@@ -82,17 +82,33 @@ CMakeCache 时，将 `ENABLE_WEBGL` 和 `ENABLE_WEBGPU` 两项设为 `OFF`。
 
 ## 本地整页研究
 
-使用该配置生成的 WebCore 命令编译 `tests/fixtures/webkit/local_page.cpp` 和锁定
-源包的 `Source/WebCore/testing/TestPage.cpp`，补上后者所在目录的头文件搜索路径。
-将两个对象与完整 WebCore、同配置的 JavaScriptCore/WTF、PAL 和软件 Skia 等目标
-归档链接成普通 XOS 应用 `local_page.elf`。链接回执 `local_page_link.json` 保存 ELF、
-C++ 夹具、HTML、SDK manifest、SDK profile、源锁及三个软件补丁的 SHA-256。
-字段名见客体运行器的 `inputs`。
+使用同一份已准备源码、静态 glibc C/C++ kit 和保留了编译数据库的 Ninja 构建目录。
+默认归档回执来自 [2026-11-27 的静态构建](../../../../docs/reports/clarke_webcore_full_archive_20261127/archive.json)。
+新构建需给两个命令传入同一份匹配的 `--archive-receipt`，其中包含五个引擎归档、工具生成的
+编译数据库、CMake 缓存、Ninja 图、源清单、SDK 和配置的实际记录。保留原构建路径和 thin
+归档的所有成员对象。把同一 SDK 生成的外部依赖的绝对路径各写一行放入
+`$DEPENDENCY_LIST`。需要 ICU 的 data、uc、i18n，Skia 的 raster、fontconfig，
+HarfBuzz 及 ICU 桥、Fontconfig、FreeType、LibXml2、SQLite3、zlib、PNG、JPEG、
+WebP、WebP demux、SharpYUV 和 OpenSSL Crypto。库名见 `link_local_page.py` 的
+`dependencies`。引擎和 SDK 库由工具按清单选入。
 
 ```sh
+set --
+while IFS= read -r library; do
+    set -- "$@" --archive "$library"
+done < "$DEPENDENCY_LIST"
+python3 src/ports/webkit/page/link_local_page.py --prepared "$PREPARED_OUT" \
+  --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" --output "$PAGE_OUT" "$@"
 python3 tests/webkit_local_page_guest.py --target "$PAGE_OUT" --sdk-kit "$XOS_SDK_KIT" \
   --system "$SYSTEM_OUT" --output "$GUEST_OUT"
 ```
+
+链接器从真实 WebCore 编译行构建 `local_page.cpp` 与上游 `TestPage.cpp`，用 GNU ld
+分组重扫归档，保留 XOS 分段 CRT。查看 `local_page_link.json` 可区分输入、编译、链接
+和产物验证各阶段。失败时核对 `link_exit`、实际观察到的未定义符号和输入成员的引用及
+定义。链接器中途退出时，符号计数只是已观察的下限。各私有诊断文件最多 4 MiB。
+只有成功的静态链接产生 `local_page.elf`。启动前还会核对回执、夹具、SDK、构建脚本、
+两层源锁、锁定补丁和平台文件。
 
 夹具通过 WebCore 的测试页加载本地 HTML，检查两个 DOM 元素的 CSS 边界并调用
 `LocalFrameView::paintContents` 绘制到 CPU 位图。客体分别读回原 HTML 和只改

@@ -10,6 +10,13 @@ struct admission_ticket {
     explicit operator bool() const { return value != 0; }
 };
 
+struct admission_resource_observation {
+    u32 desktop_grants = 0, desktop_limit = 0;
+    u32 application_grants = 0, application_limit = 0;
+    u32 attached_grants = 0;
+    u64 desktop_capacity_denials = 0, application_capacity_denials = 0;
+};
+
 // Only the authenticated private controller invokes authorize/revoke. Admission
 // is tied to one exact process image; a PID alone never grants a window session.
 class admission_table {
@@ -18,21 +25,40 @@ class admission_table {
         bool attached = false, activation = false;
     };
     grant grants_[control_wire::admission_capacity]{};
+    static constexpr u32 desktop_slots = 1;
     u64 next_ = 1;
+    u64 desktop_capacity_denials_ = 0;
+    u64 application_capacity_denials_ = 0;
 public:
+    admission_resource_observation observe_resources() const {
+        admission_resource_observation observation{
+            0, desktop_slots, 0, control_wire::admission_capacity - desktop_slots, 0,
+            desktop_capacity_denials_, application_capacity_denials_,
+        };
+        for (u32 i = 0; i < control_wire::admission_capacity; ++i) {
+            if (!grants_[i].pid) continue;
+            if (i < desktop_slots) ++observation.desktop_grants;
+            else ++observation.application_grants;
+            if (grants_[i].attached) ++observation.attached_grants;
+        }
+        return observation;
+    }
     i64 authorize(u64 issuer, u64 pid, u64 generation, control_wire::client_role role, u32 flags) {
         using namespace control_wire;
         if (!issuer || !pid || !generation || (flags & ~launch_activation) ||
             (role != client_role::application && role != client_role::desktop)) return process_error_invalid;
         for (const auto& item : grants_) if (item.pid == pid) return process_error_busy;
-        const u32 begin = role == client_role::desktop ? 0 : 1;
-        const u32 end = role == client_role::desktop ? 1 : admission_capacity;
+        const bool desktop = role == client_role::desktop;
+        const u32 begin = desktop ? 0 : desktop_slots;
+        const u32 end = desktop ? desktop_slots : admission_capacity;
         if (!next_) return process_error_resources;
         for (u32 i = begin; i < end; ++i) {
             if (grants_[i].pid) continue;
             grants_[i] = {issuer, pid, generation, next_++, false, (flags & launch_activation) != 0};
             return 0;
         }
+        auto& denials = desktop ? desktop_capacity_denials_ : application_capacity_denials_;
+        if (denials != ~u64{0}) ++denials;
         return process_error_resources;
     }
     i64 revoke(u64 issuer, u64 pid, u64 generation) {

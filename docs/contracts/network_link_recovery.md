@@ -1,4 +1,4 @@
-# DHCP recovery after a link transition (P1-I2)
+# Network recovery after a link transition (P1-I2 / F28)
 
 The existing user-space VirtIO-net service now observes the negotiated VirtIO
 network link status. A link transition retires the old DHCP application epoch
@@ -19,7 +19,8 @@ A device without the status feature retains VirtIO's compatibility behavior:
 the link is treated as up. Such a device cannot qualify automatic link-loss
 detection through this interface. This interpretation follows the official
 [VirtIO 1.2 network-device specification](https://docs.oasis-open.org/virtio/virtio/v1.2/virtio-v1.2.html).
-There is no new public syscall, MMIO grant right or Net2 wire operation.
+The driver signal adds no public syscall or MMIO grant right. The static F28
+profile exposes its recovery state through the read-only Net2 operation below.
 
 ## Loss and re-acquisition
 
@@ -46,9 +47,51 @@ new-epoch neighbor state under the ordinary stack rules; it cannot restore
 the retired old packet queue. Applications must authenticate a current session
 and open new connections. DNS success still grants no egress authority.
 
-The static-address profile fails closed on an observed link loss. Automatic
-static recovery is not claimed because that path has no qualified fresh ACD
-and lease authority transition.
+## Static IPv4/IPv6 recovery (F28)
+
+The fixed dual-stack profile keeps the service and controller alive across a
+link loss. It retires every application session, connection, DNS subscription,
+ARP/ND queue and old IPv4/IPv6 address state before publishing `down`. It drains
+retained input and allows no application traffic while down. Link-up publishes
+`probing` and runs fresh IPv4 ACD plus IPv6 link-local/ULA DAD. Only address
+control traffic can leave the interface during probing. Successful checks
+restore the installed IPv4 tuple and publish `ready` in a new epoch. A detected
+address conflict publishes `conflict`, keeps the application gate closed, and
+requires another link transition before a new attempt.
+
+New sessions may observe recovery while probing; OPEN returns `would_block`.
+Publishing `ready` retires those sessions too, so applications authenticate a
+fresh session and explicitly open new connections. Old handles, queued UDP,
+pending TCP SYNs and old snapshots never regain validity. No application
+request or payload is automatically replayed.
+
+Net2 operation **22** `link_status` accepts no object, flags, transport, address,
+port or payload. It returns a 32-byte `link_snapshot`: `u32 revision=1`, `u32
+state` (`down=0`, `probing=1`, `ready=2`, `conflict=3`), `u64 epoch`, `u64
+changed_at` (monotonic nanoseconds), `u32 conflicts`, `u32 reserved=0`. Epochs
+increase on each published transition and do not wrap. The existing installed
+configuration remains a configuration record, not proof the link is ready.
+The native clients validate the exact snapshot and preserve output on error.
+Old servers and the DHCP profile return `unsupported`; clients explicitly
+probe this operation, and DHCP callers retain `lease_status` operation 18.
+Existing capability flags/revisions and operation layouts do not change.
+
+### Retained readiness pages
+
+A retired session's read-only readiness page is marked permanently invalid
+but remains safely mapped until its client releases it. The service keeps its
+owner handle, mapping and original inherited-domain charge. Reconnecting,
+forking into a narrower domain, or cycling the physical link does not erase
+that charge. Each ancestor domain permits at most four active plus retired
+pages, within the twelve-page service pool; unbudgeted peers share the same
+conservative group. Other roots retain their separate allowance.
+
+The service uses sys88 `grant_reference_snapshot` only to observe references.
+It releases an old page only when there is exactly its own handle and its own
+mapping, and then only after actual `grant_release` succeeds. Extra mappings,
+unknown results and busy release retain the page and quota. It does not revoke
+a client mapping asynchronously while libc may be reading it. Kernels without
+the new query disable optional readiness pages and keep the bounded RPC path.
 
 ## Device disappearance is a separate boundary
 
@@ -93,6 +136,12 @@ The production DHCP/lwIP host suite exercises an initially down link, prolonged
 down time, invalidation, a new address, fresh ACD, and retirement of queued UDP
 and TCP work. Existing VirtIO queue tests and ordinary stack/service scenarios
 remain separate regressions.
+
+The static production stack fixture also exercises real ACD/DAD packets,
+old-epoch retirement, late ARP replies, fresh UDP progress and conflict denial.
+The readiness-pool fixture executes the production retention policy against
+explicit holder/mapping/release outcomes. These host tests are not guest
+qualification; the stage guest records real endpoint, grant and driver behavior.
 
 `tests/net_link_guest.py` binds a freshly built system, its native SDK and caller,
 the sealed `link_profile.json`, serial output and Ethernet capture. Its QMP link

@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/socket.h>
 #include "xos_file_runtime.h"
 #include "xos_file_limits.h"
 #include "xos_net2_socket.h"
@@ -649,7 +650,7 @@ free_object (int minimum)
 }
 
 long
-__xos_file_socket (int flags)
+__xos_file_socket_family (int flags, int family, int type)
 {
   int error = lock_session ();
   if (error) return error;
@@ -662,7 +663,7 @@ __xos_file_socket (int flags)
   long result = fd < 0 ? fd : index < 0 ? index : -EMFILE;
   if (fd >= 0 && index >= 0)
     {
-      result = __xos_net2_alloc ();
+      result = __xos_net2_alloc_family (family, type);
       if (result >= 0)
         {
           (*object_at ((int) index)) = (struct open_object) { kind_socket, (unsigned int) result, O_RDWR | ((unsigned int) flags & O_NONBLOCK), 1 };
@@ -673,6 +674,14 @@ __xos_file_socket (int flags)
   unlock_session ();
   return result;
 }
+
+long
+__xos_file_socket_type (int flags, int type)
+{ return __xos_file_socket_family (flags, AF_INET, type); }
+
+long
+__xos_file_socket (int flags)
+{ return __xos_file_socket_type (flags, SOCK_STREAM); }
 
 static long
 open_file (const char *path, int flags, unsigned int operation)
@@ -894,8 +903,9 @@ __xos_file_spawn_end (struct xos_spawn_stdio *stdio)
   unlock_runtime (&spawn_cwd_lock);
 }
 
-long
-__xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
+static long
+capture_startup_descriptors (struct xos_exec_descriptors *snapshot, xos_u64 deadline,
+                             int replace_image)
 {
   if (snapshot == NULL || deadline == 0 || deadline > LONG_MAX) return -EINVAL;
   memset (snapshot, 0, sizeof (*snapshot));
@@ -922,7 +932,9 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
     {
       const struct open_object *object = &(*object_at ((int) index));
       if (object->kind == kind_socket && object->references) { error = -ENOTSUP; break; }
-      if (object->kind == kind_none || kept[index] || object->kind == kind_terminal) continue;
+      /* Only same-PID exec must close old descriptions in the new image.
+         These records would consume spawn's receiver rows without being sent. */
+      if (!replace_image || object->kind == kind_none || kept[index] || object->kind == kind_terminal) continue;
       if (snapshot->count == fd_limit) { error = -EMFILE; break; }
       snapshot->items[snapshot->count++] = (struct xos_file_startup_descriptor) {
         ~(xos_u32) 0, (xos_u32) index, object->kind, object->handle,
@@ -931,8 +943,9 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
     }
   if (error == 0)
     for (int index = 0; index < object_capacity; ++index)
-      if ((*object_at ((int) index)).kind != kind_none && (*object_at ((int) index)).references)
-        { ++(*object_at ((int) index)).references; snapshot->retained[index] = 1; }
+      if ((replace_image || kept[index]) && (*object_at (index)).kind != kind_none &&
+          (*object_at (index)).references)
+        { ++(*object_at (index)).references; snapshot->retained[index] = 1; }
   unlock_session ();
   if (error != 0) { unlock_runtime (&spawn_cwd_lock); return error; }
   if (terminal)
@@ -943,6 +956,18 @@ __xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
       else __xos_file_exec_end (snapshot, deadline);
     }
   return error;
+}
+
+long
+__xos_file_spawn_descriptors_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
+{
+  return capture_startup_descriptors (snapshot, deadline, 0);
+}
+
+long
+__xos_file_exec_begin (struct xos_exec_descriptors *snapshot, xos_u64 deadline)
+{
+  return capture_startup_descriptors (snapshot, deadline, 1);
 }
 
 void

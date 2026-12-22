@@ -23,7 +23,7 @@ from task_smoke import send_bytes
 from work_disk import transfer
 from xypm_sdk_profile import inspect_sdk
 
-CASES = ('dependencies', 'namespaces', 'tls', 'lazy_tls', 'pthread_exit', 'last_worker',
+CASES = ('dependencies', 'sparse_bss', 'namespaces', 'tls', 'lazy_tls', 'pthread_exit', 'last_worker',
          'concurrent', 'pin_replacement', 'rejections', 'cycles')
 
 

@@ -18,8 +18,9 @@ i64 play(u32 frequency_hz) {
         return process_error_invalid;
     const u32 divisor = (pit_input_hz + frequency_hz / 2) / frequency_hz;
     if (divisor == 0 || divisor > 0xffff) return process_error_invalid;
-    // Channel 2, low/high divisor, mode 3, binary counting.
-    write_port(0x43, 0xb6);
+    const i64 prepared = sdk::pio_grant(pio_grant_action::speaker_prepare, 0,
+                                        pio_resource_pc_speaker);
+    if (prepared != 0) return prepared;
     write_port(0x42, static_cast<u8>(divisor));
     write_port(0x42, static_cast<u8>(divisor >> 8));
     // Preserve refresh and other board-specific bits at 0x61.

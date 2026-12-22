@@ -1,0 +1,9 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -46,5 +46,6 @@
+ if (XOS_WEBCORE_SOFTWARE)
+     list(APPEND WebCore_SOURCES
++        platform/text/LocaleICU.cpp
+         platform/network/xos/CertificateInfoXOS.cpp
+         platform/xos/SharedMemoryXOS.cpp
+         platform/network/xos/DNSResolveQueueXOS.cpp)

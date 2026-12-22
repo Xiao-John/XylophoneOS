@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "build_id": "b113fc820475f878",
+  "iso_sha256": "7755cfdb149832305845f421b52ab7451745b4810874bf773b442870e609883a",
+  "sdk_tree_sha256": "fba56106462c100ceb723397689b7fbbc136c08f66e39d260113119e324a68ee",
+  "fixture_elf_sha256": "8a116b75508bbbfa1a413f6a276288c5ac443a42fd63ace28f836e1cbad6f019",
+  "system_test_source_deltas": {},
+  "checks": [
+    {
+      "case": "retained_readiness_pages",
+      "result": "passed",
+      "retained_grants": 4,
+      "retained_mappings": 8,
+      "next_bind_denied": true,
+      "other_tree_progress": true,
+      "baseline_restored": true
+    },
+    {
+      "case": "inherited_tree_quotas",
+      "result": "passed",
+      "children_with_narrower_domains": 4,
+      "shared_root_sessions": 4,
+      "shared_root_connections": 8,
+      "fifth_child_denied": true,
+      "other_tree_progress": true,
+      "baseline_restored": true
+    },
+    {
+      "case": "concurrent_link_recovery",
+      "result": "passed",
+      "independent_roots": 2,
+      "link_down_up_cycles": 1,
+      "old_epoch": 1,
+      "new_epoch": 4,
+      "both_roots_reconnected_and_exchanged_data": true,
+      "baseline_restored": true
+    },
+    {
+      "case": "service_stop",
+      "result": "passed",
+      "page_task_completion_baseline_restored": true,
+      "ipc_objects_mappings_and_backing_pages_restored": true
+    }
+  ],
+  "resource_tuple_fields": [
+    "free_pages",
+    "tasks",
+    "completions"
+  ],
+  "before_service": [
+    129470,
+    2,
+    0
+  ],
+  "service_baseline": [
+    129169,
+    3,
+    1
+  ],
+  "after_service_stop": [
+    129470,
+    2,
+    0
+  ],
+  "host_results": {
+    "lwip_core_passed": 41,
+    "production_loop_passed": 2,
+    "dhcp_acd_passed": 21,
+    "readiness_retention_asan_ubsan": "passed"
+  },
+  "earlier_failures": [
+    {
+      "cause": "The denied test child exited before its parent consumed its status notification.",
+      "fix": "The fixture waits for parent channel close after consumption."
+    },
+    {
+      "cause": "The native profile configured a finite ARP pool but left ARP_QUEUEING disabled, replacing the first concurrent queued datagram.",
+      "fix_pr": 590
+    }
+  ],
+  "publication_scope": "Minimal result summary only. Raw logs, packet captures and full build manifests remain local and are not included in this PR."
+}

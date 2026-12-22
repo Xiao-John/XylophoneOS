@@ -77,8 +77,6 @@ def main():
         strip = [tool('objcopy'), '--strip-debug', str(binary)]
         report['commands'].append(strip)
         subprocess.run(strip, check=True)
-        if binary.stat().st_size > 131072:
-            raise ValueError('fixture exceeds ordinary native loader bound')
         validate()
         if sha(output / 'dynamic_roots.hpp') != binding['artifacts']['dynamic_roots.hpp']:
             raise ValueError('copied approved root header changed')

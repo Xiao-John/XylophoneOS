@@ -28,7 +28,8 @@ class service_loop {
 public:
     service_loop(service& service, session_transport& transport)
         : dispatcher_(service, transport.authenticated_owner()), service_(&service), transport_(&transport) {}
-    explicit service_loop(service& service) : dispatcher_(service, 0), service_(&service) {}
+    explicit service_loop(service& service, shared_buffer_backend* shared = nullptr)
+        : dispatcher_(service, 0, shared), service_(&service) {}
 
     void bind(session_transport& transport, bool launch_activation = true) {
         dispatcher_.bind(*service_, transport.authenticated_owner(), launch_activation);

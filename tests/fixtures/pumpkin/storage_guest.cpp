@@ -124,7 +124,8 @@ void check_private_region_policy(bool first) {
     u32 length = 0;
     require(files.read_all(public_path, observed, sizeof(observed), length) == 0 &&
             length == sizeof(observed) && sdk::equal(observed, public_marker), "ordinary-path-roundtrip");
-    require(files.block_bench(8 * 1024 * 1024) == 8 * 1024 * 1024, "public-block-bench");
+    require(files.block_bench(8 * 1024 * 1024) == static_cast<i64>(file::status::access_denied),
+            "ordinary-block-bench-denied");
     require(files.sync() == 0, "public-sync");
     marker(first ? "private-band-public-create" : "private-band-public-retained");
 }

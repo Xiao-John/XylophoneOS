@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <xos/dynamic.hpp>
+#include <xos/file_abi.hpp>
 #include <xos/fault_sha256.hpp>
 
 namespace xos::dynamic {
@@ -159,7 +160,8 @@ error verify_object(elf::read_exact_fn read, void* context, const generation_obj
     if (!read || expected.file_bytes < 64 || expected.file_bytes > generation_file_limit
         || zero(expected.sha256, 32)) return error::bounds;
     sha256 hash;
-    u8 buffer[256], digest[32];
+    // Stream whole-file authentication in one Files response at a time.
+    u8 buffer[file::response_data_size], digest[32];
     for (u64 offset = 0; offset < expected.file_bytes;) {
         const u32 length = expected.file_bytes - offset > sizeof(buffer) ? sizeof(buffer)
             : static_cast<u32>(expected.file_bytes - offset);

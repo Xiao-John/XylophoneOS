@@ -28,7 +28,7 @@ template<class F> void budget_visit_ipc(F visitor) {
 process_budget_vector budget_attributed(const process_record& task, bool objects = true) {
     process_budget_vector result{};
     result.processes = task.replacement_pending ? 0 : 1;
-    result.pages = u64{task.user_pages} + task.budget_reserved_pages;
+    result.pages = u64{task.user_pages} + task.budget_reserved_pages + device_store.unmapped_dma_pages(task.pid);
     if (!task.replacement_pending) {
         for (const auto& thread : threads)
             if (thread.process == &task && thread.state != thread_state::free) ++result.threads;
@@ -67,12 +67,14 @@ process_budget_vector budget_usage(u64 bit) {
         if (grant.used && (grant.budget_mask & bit)) result.pages += grant.page_count;
     return result;
 }
-bool budget_admit(const process_record& owner, process_budget_vector addition) {
+bool budget_admit(const process_record& owner, process_budget_vector addition, u64* rejected_domain = nullptr) {
     for (u32 i = 0; i < 32; ++i) {
         if (!(owner.budget_mask & (u64{1} << i))) continue;
         if (!process_budgets[i].id ||
-            !budget_within(budget_add(budget_usage(u64{1} << i), addition), process_budgets[i].limits))
+            !budget_within(budget_add(budget_usage(u64{1} << i), addition), process_budgets[i].limits)) {
+            if (rejected_domain) *rejected_domain = process_budgets[i].id;
             return false;
+        }
     }
     return true;
 }
@@ -101,7 +103,7 @@ i64 budget_set(process_record& target, u64 address) {
         !budget_within(request.limits, system_bounds)) return process_error_invalid;
     if (target.budget_domain_id || target.replacement_pending || target.closing ||
         target.continuation.active()) return process_error_state;
-    if (&target != current && (target.parent != current->pid || target.state != task_state::building))
+    if (&target != active_process() && (target.parent != active_process()->pid || target.state != task_state::building))
         return process_error_denied;
     // Self-restriction is allowed before descendants exist. Restricting an
     // existing subtree without accounting its inherited aliases is forbidden.

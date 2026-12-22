@@ -12,7 +12,7 @@ class client_gate {
     u64 closing_deadline_ = 0;
     bool established_ = false;
 public:
-    explicit client_gate(service& manager) : loop_(manager) {}
+    explicit client_gate(service& manager, shared_buffer_backend* shared = nullptr) : loop_(manager, shared) {}
     bool active() const { return bool(ticket_); }
     bool connected() const { return active() && loop_.connected(); }
     bool bind(session_transport& transport, admission_table& admission,

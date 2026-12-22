@@ -15,7 +15,14 @@ inline constexpr u32 thread_abi_version = 1, thread_max_per_process = 4, thread_
 // chooses a larger per-process budget without expanding an old ELF's arena.
 inline constexpr u64 thread_profile_configure = 1;
 inline constexpr u32 thread_configurable_max = XOS_CONFIGURABLE_THREAD_CAPACITY;
+inline constexpr u64 thread_profile_extended = 2;
+inline constexpr u32 thread_extended_max = XOS_EXTENDED_THREAD_CAPACITY;
+// Outside the image, anonymous VM, dynamic-loader heap and device windows.
+// The new arena is opt-in; no legacy ELF gains or loses address reservations.
+inline constexpr u64 thread_extended_arena_begin = 0x220000000000ull;
 inline constexpr u64 thread_arena_begin = 0x70000000, thread_slot_bytes = 0x400000;
+inline constexpr u64 thread_extended_arena_end = thread_extended_arena_begin + u64{thread_extended_max} * thread_slot_bytes;
+static_assert(thread_extended_arena_end < (u64{1} << 47));
 inline constexpr u64 thread_arena_end = thread_arena_begin + thread_max_per_process * thread_slot_bytes;
 inline constexpr u64 thread_stack_default = 256 * 1024, thread_stack_min = 64 * 1024;
 inline constexpr u64 thread_stack_max = 2 * 1024 * 1024, thread_tls_max = 0x120000;

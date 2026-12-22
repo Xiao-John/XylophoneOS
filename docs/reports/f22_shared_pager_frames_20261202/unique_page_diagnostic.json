@@ -1,0 +1,825 @@
+{
+  "status": "passed",
+  "entry": "ordinary native Xsh spawn-file",
+  "cases": [
+    {
+      "mode": "shared",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129543,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "exits": {
+        "first": {
+          "outcome": "exited",
+          "code": 0
+        },
+        "second": {
+          "outcome": "exited",
+          "code": 0
+        },
+        "provider": {
+          "outcome": "exited",
+          "code": 0
+        }
+      },
+      "provider_pid": 10,
+      "consumer_pids": [
+        11,
+        12
+      ],
+      "mapped": {
+        "guest": [
+          129340,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "warm": {
+        "guest": [
+          129339,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          2,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "grant_released": {
+        "guest": [
+          129339,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "first_unmapped": {
+        "guest": [
+          129339,
+          5,
+          3
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "second_unmapped": {
+        "guest": [
+          129340,
+          5,
+          3
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "private_unique_user_pages": [
+        {
+          "phase": "base",
+          "unique_user_pages": 544,
+          "delta": 0
+        },
+        {
+          "phase": "backing",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "a",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "b",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "grant_released",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "a_unmapped",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "b_unmapped",
+          "unique_user_pages": 544,
+          "delta": 0
+        }
+      ],
+      "after": {
+        "guest": [
+          129543,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    {
+      "mode": "legacy",
+      "status": "passed",
+      "before": {
+        "guest": [
+          129543,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "exits": {
+        "first": {
+          "outcome": "exited",
+          "code": 0
+        },
+        "second": {
+          "outcome": "exited",
+          "code": 0
+        },
+        "provider": {
+          "outcome": "exited",
+          "code": 0
+        }
+      },
+      "provider_pid": 13,
+      "consumer_pids": [
+        14,
+        15
+      ],
+      "mapped": {
+        "guest": [
+          129340,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "warm": {
+        "guest": [
+          129337,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          2,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "grant_released": {
+        "guest": [
+          129338,
+          5,
+          3
+        ],
+        "ipc": [
+          2,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "first_unmapped": {
+        "guest": [
+          129339,
+          5,
+          3
+        ],
+        "ipc": [
+          1,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "second_unmapped": {
+        "guest": [
+          129340,
+          5,
+          3
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          1,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "files": {
+          "used": [
+            4,
+            1,
+            1,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "private_unique_user_pages": [
+        {
+          "phase": "base",
+          "unique_user_pages": 544,
+          "delta": 0
+        },
+        {
+          "phase": "backing",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "a",
+          "unique_user_pages": 546,
+          "delta": 2
+        },
+        {
+          "phase": "b",
+          "unique_user_pages": 547,
+          "delta": 3
+        },
+        {
+          "phase": "grant_released",
+          "unique_user_pages": 546,
+          "delta": 2
+        },
+        {
+          "phase": "a_unmapped",
+          "unique_user_pages": 545,
+          "delta": 1
+        },
+        {
+          "phase": "b_unmapped",
+          "unique_user_pages": 544,
+          "delta": 0
+        }
+      ],
+      "after": {
+        "guest": [
+          129543,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    }
+  ],
+  "physical_observation": "private_aggregate",
+  "inputs": {
+    "system_manifest_sha256": "082cbf067b7a81a78e0444eb2f004290c8f9c0494ee3dbd507f05cdcea50e6e0",
+    "build_id": "69618ce7c14e5f48",
+    "sdk_manifest_sha256": "0d29bf635bafb69f28ab7b3eefe77b46fabd39f645fb44655a5cd64a3aa81753",
+    "fixtures": {
+      "tests/fixtures/vm2/shared_pager_client.cpp": "6e5f0bc4b8581cd9abbdab85c5b24c1a9d5b45a1c16bf105db05524b9bebd82e",
+      "tests/fixtures/vm2/shared_pager_service.cpp": "20dfd5bb640db39a65e648d074edd1ffefe5afae26117e04d96a8ca23e93c62c",
+      "tests/fixtures/vm2/shared_pager_fixture.hpp": "d2cace63bce59525e46ec316b8f68d2121cc66df504df32e029d38b5b97d3558",
+      "tests/fixtures/vm2/file_pager_fixture.hpp": "137e32f56557c11e401d06698d852b1795c86640b89140f70b97b5b8a501841c",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/f20_files_resource_observation_guest.py": "c603478dff6262a5787f0169a7a3a8e1e00ed31618bea3ca113b988f533ecc08",
+      "tests/f20_ipc_resource_guest.py": "4bccc53ca168df3f0129bcb91d60f4f8017e23cf28c26a19610b5f404b8fac61",
+      "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+      "tests/kernel_smoke.py": "b801f55b268e7f0260c95d6576a89960517403b29cdabbc8d43a15c315587e75",
+      "tests/task_smoke.py": "38ff9083d0afa4f9a77778a1bf8a689bbdba1b4307bb3d25fe9403f580a3d824",
+      "tests/process_smoke.py": "38e41d54222a2734b32000f30fe1677d10056454362f6d47e3b6259861721ee6",
+      "tests/shell_launch_support.py": "6a4b7d2555db36025633008fdb50ce66a0c323804985b7a37b36858edc5b7544",
+      "scripts/seed_preflight.py": "0f009ac2962e22f57920befe7c7907e0b631cd40b2bb73f7339c027892067afa",
+      "scripts/toolchain.py": "cdb3658dfacb14fdb0da85a553f81f7d5bd508447fc484535abf6f155020d1c1",
+      "config/toolchain.json": "ffe76c474e3a49804e75b0a5d60a64d200c50df9fe9b4edd6d5165526f37224c",
+      "scripts/run_qemu.py": "db095a05fc11ae7ba135bbae43c2f71cbd867d74176da40b973c01c5c9aec2f0",
+      "scripts/make_work_disk.py": "253258bc57e2c3ca69bfe6499688661e6d040b305157efd06628ab67405bfb71",
+      "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05",
+      "scripts/work_disk_host.cpp": "936d17065ab4b8f1b1fe4ed8fa4b3fcc6c60cc8eb4bb661a4dbb0e195de3de44",
+      "tests/f22_shared_pager_guest.py": "93fbd6e0c11ffdc53579b391ab428de9010f97183b6af0fd7e72a70ce7f26f42"
+    },
+    "iso_sha256": "26095cbe01dc6bdefec43179e07f1d09a19630ead7062b88128b8a529d153f11",
+    "binaries": {
+      "shared_pager_client.elf": "06538d11a88f1433f5bd98423d40fff0c81e1d8ba4c665fee1584bbe337edfc3",
+      "shared_pager_service.elf": "51d3a96139fe46c2bdd3eb92c82ee04008aea88a3a5df3b88c9e2578e4ac3f29"
+    },
+    "file_sha256": "3aeb0098889752656e38fb332dbef87aa3b2cdfd8c50ac88828f901c0f511e39",
+    "initial_work_disk_sha256": "79d212c41bc13ed4827e9d99a5c5adef98a57b50761c12f96c580b093581d813"
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${GUEST_SCRATCH}/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ]
+}

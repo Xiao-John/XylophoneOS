@@ -2,6 +2,7 @@
 #pragma once
 #include <xos/interactium_control.hpp>
 #include "admission.hpp"
+#include "service.hpp"
 
 namespace xos::interactium {
 class control_server {
@@ -9,9 +10,10 @@ class control_server {
         u64 pid = 0, generation = 0, issuer = 0, sequence = 0, deadline = 0;
         u32 incoming = 0, outgoing = 0;
         bool initialized = false, pending = false;
-        control_wire::response reply{};
+        control_wire::resource_response reply{};
     } owner_{}, launcher_{};
     admission_table& admission_;
+    const service& manager_;
     u64 service_pid_ = 0, next_issuer_ = 2;
     bool open_ = false;
 
@@ -36,16 +38,44 @@ class control_server {
         if (now >= context.deadline) return false;
         const auto ready = sdk::channel_wait(context.outgoing, 0);
         if (ready == process_error_would_block) return true;
-        if (ready != 0 || sdk::ipc_send(context.outgoing, &context.reply, sizeof(context.reply)) != 0) return false;
+        if (ready != 0 ||
+            sdk::ipc_send(context.outgoing, &context.reply, context.reply.header.size) != 0) return false;
         context.pending = false;
         return true;
     }
-    bool reply(controller& context, u64 sequence, i64 result, u64 now) {
+    bool queue_reply(controller& context, const control_wire::resource_response& value, u64 now) {
         if (context.pending || now >= ~u64{0} - control_wire::control_ns) return false;
-        context.reply = {control_wire::version, sizeof(control_wire::response), sequence, result, 0};
+        context.reply = value;
         context.pending = true;
         context.deadline = now + control_wire::control_ns;
         return flush(context, now);
+    }
+    bool reply(controller& context, u64 sequence, i64 result, u64 now) {
+        control_wire::resource_response value{};
+        value.header = {control_wire::version, sizeof(control_wire::response), sequence, result, 0};
+        return queue_reply(context, value, now);
+    }
+    bool reply_resources(controller& context, const control_wire::request& request, u64 now) {
+        using namespace control_wire;
+        if (&context != &owner_) return reply(context, request.sequence, process_error_denied, now);
+        if (request.flags || request.pid || request.image_generation || request.role != client_role::none ||
+            request.incoming || request.outgoing) return reply(context, request.sequence, process_error_invalid, now);
+        const i64 sampled_at = sdk::syscall(sys_clock_monotonic);
+        if (sampled_at < 0) return reply(context, request.sequence, process_error_state, now);
+
+        const auto grants = admission_.observe_resources();
+        const auto resources = manager_.observe_resources();
+        const u32 grant_capacity = grants.desktop_limit + grants.application_limit;
+        const resource_response value{
+            {version, sizeof(resource_response), request.sequence, 0, 0}, static_cast<u64>(sampled_at),
+            {grants.desktop_grants + grants.application_grants, grant_capacity},
+            {grants.attached_grants, grant_capacity},
+            {resources.sessions.used, resources.sessions.limit},
+            {resources.windows.used, resources.windows.limit},
+            {resources.drawable_surfaces.used, resources.drawable_surfaces.limit},
+            {resources.input_queue.used, resources.input_queue.limit}, 0,
+        };
+        return queue_reply(context, value, now);
     }
     i64 apply(controller& context, const control_wire::request& request, u64 now) {
         using namespace control_wire;
@@ -105,13 +135,18 @@ class control_server {
         // image cannot continue the old controller's authorization sequence.
         if (!authenticated(context)) return false;
         const bool was_initialized = context.initialized;
+        if (was_initialized && request.action == control_wire::operation::resource_snapshot) {
+            context.sequence = request.sequence;
+            return reply_resources(context, request, now);
+        }
         const auto result = apply(context, request, now);
         if (!was_initialized && result != 0) return false;
         context.sequence = request.sequence;
         return reply(context, request.sequence, result, now);
     }
 public:
-    explicit control_server(admission_table& admission) : admission_(admission) {}
+    control_server(admission_table& admission, const service& manager)
+        : admission_(admission), manager_(manager) {}
     ~control_server() { close(); }
     bool open() {
         if (open_) return false;

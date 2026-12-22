@@ -52,22 +52,27 @@ template<class Runtime> void descriptor_capacity_cases() {
 
     // Populate genuinely different inodes and open descriptions, crossing both
     // the old local object table and the old FatFs lock budget of 32.
-    int independent[48]{};
-    for (int i = 0; i < 48; ++i) {
+    constexpr int independent_count = XOS_DESCRIPTOR_CAPACITY == 512 ? 508 : 48;
+    int independent[independent_count]{};
+    for (int i = 0; i < independent_count; ++i) {
         char path[24]; std::snprintf(path, sizeof(path), "/cap%02d", i);
         independent[i] = static_cast<int>(Runtime::open(path, O_CREAT | O_TRUNC | O_RDWR | O_CLOEXEC));
         capacity_check(independent[i] >= 0 && independent[i] != seed);
         const char value = static_cast<char>('A' + i % 26);
         capacity_check(Runtime::write(independent[i], &value, 1) == 1);
     }
-    for (int i = 0; i < 48; ++i) {
+    for (int i = 0; i < independent_count; ++i) {
         char value = 0;
         capacity_check(Runtime::seek(independent[i], 0) == 0);
         capacity_check(Runtime::read(independent[i], &value, 1) == 1 && value == 'A' + i % 26);
         capacity_check(Runtime::flags(independent[i], F_GETFD, 0) == FD_CLOEXEC);
         capacity_check(Runtime::close(independent[i]) == 0);
+        // The historical host fixture uses a FAT16 root with 512 directory
+        // entries. Release these test names before unrelated lifecycle cases.
+        char path[24]; std::snprintf(path, sizeof(path), "/cap%02d", i);
+        capacity_check(Runtime::remove(path) == 0);
     }
-    std::puts("PASS capacity 48_distinct_open_descriptions_read_write_close");
+    std::printf("PASS capacity %d_distinct_open_descriptions_read_write_close\n", independent_count);
 
     int aliases[XOS_DESCRIPTOR_CAPACITY]{};
     int count = 0;

@@ -26,5 +26,19 @@ def ipc_v1_manifest_entry():
             "delegation_consent_v1": "not_run",
         },
         "delegation_policy": "receiver_one_shot_consent",
+        "resource_snapshot": {
+            "action": 27, "version": 1, "bytes": 96,
+            "authority": "bootstrap_supervisor", "guest_qualification": "not_run",
+        },
+        "handle_profile": {
+            "action": 30, "version": 1, "bytes": 32,
+            "default": 8, "extended": 16, "guest_qualification": "not_run",
+        },
+        "grant_reference_snapshot": {
+            "action": 31, "version": 1, "bytes": 40,
+            "authority": "existing_grant_holder", "mutation": False,
+            "counts": ["all_live_handle_references", "all_live_mapping_records"],
+            "guest_qualification": "not_run",
+        },
         "qualification_scope": "previously_qualified records predate the receiver-consent policy; current guest qualification is separate",
     }

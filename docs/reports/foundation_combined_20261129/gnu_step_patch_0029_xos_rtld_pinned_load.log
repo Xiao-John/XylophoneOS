@@ -1,0 +1,15 @@
+patching file elf/dl-load.h
+patching file elf/dl-load.c
+Hunk #10 succeeded at 1604 (offset -2 lines).
+Hunk #11 succeeded at 1617 (offset -2 lines).
+Hunk #12 succeeded at 1625 (offset -2 lines).
+Hunk #13 succeeded at 1639 (offset -2 lines).
+Hunk #14 succeeded at 1661 (offset -2 lines).
+Hunk #15 succeeded at 1699 (offset -2 lines).
+Hunk #16 succeeded at 1739 (offset -2 lines).
+Hunk #17 succeeded at 1768 (offset -3 lines).
+Hunk #18 succeeded at 1887 (offset -3 lines).
+Hunk #19 succeeded at 1909 (offset -3 lines).
+Hunk #20 succeeded at 1947 (offset -3 lines).
+Hunk #21 succeeded at 2006 (offset -3 lines).
+Hunk #22 succeeded at 2221 (offset -3 lines).

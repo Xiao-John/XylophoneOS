@@ -1,0 +1,385 @@
+{
+  "status": "PASS_WITH_UNCHANGED_HISTORICAL_FORMAT_FAILURES",
+  "baseline": "de159d25f28235011c002fcd040b34cdc173ed52",
+  "final": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "checker_sha256": "3cee8a5c8224c811b55c8748c81da913ddacab806d9bac3116cc7a99fe5a2cfa",
+  "checker_method": "Unmodified report_manifest_check.check_reports over immutable Git tree path adapters; legacy tar contents read from Git blobs.",
+  "symlinked_evidence_entries": 0,
+  "baseline_report_directories": 384,
+  "final_report_directories": 398,
+  "baseline_compliant": 312,
+  "final_compliant": 326,
+  "baseline_grandfathered": 60,
+  "final_grandfathered": 60,
+  "historical_failure_count": 19,
+  "historical_failing_directory_count": 12,
+  "historical_legacy_schema_failures": 8,
+  "historical_legacy_entry_format_failures": 11,
+  "failure_lists_equal": true,
+  "changed_existing_report_directories": [],
+  "new_report_directories": [
+    "f02_bios_edd_20261129",
+    "f02_image_identity_20261129",
+    "f02_ordinary_20261129",
+    "f03_streamed_disk_20261129",
+    "f06_extended_threads_host_20261129",
+    "f06_native_first_attempt_20261129",
+    "f06_native_threads_20261129",
+    "f06_pthread_threads_20261129",
+    "f06_thread_reclaim_host_20261129",
+    "f07_integration_host_20261129",
+    "f07_vma_capacity_20261129",
+    "f08_descriptor_capacity_20261129",
+    "f08_profile_integration_host_20261129",
+    "f09_block_lifecycle_20261129"
+  ],
+  "round_directory_count": 19,
+  "round_indexed_leaf_files": 352,
+  "round_directories": [
+    {
+      "module": "F01",
+      "directory": "f01_firmware_map_20261129",
+      "tree": "5c9a29fbfdd45f3f025a58630bef4a740fdb13df",
+      "leaf_files": 13,
+      "status": "PASS",
+      "baseline_present": true,
+      "unchanged_from_baseline": true,
+      "manifest_sha256": "e4dac5a320ebb7ff3422f978c8be6b6e6ff05cf95f41882fb208a4c10a3b12a3"
+    },
+    {
+      "module": "F01",
+      "directory": "f01_memory_integration_20261129",
+      "tree": "806f13f1087d5d2354b494d96240e3fa85c1dd24",
+      "leaf_files": 11,
+      "status": "PASS",
+      "baseline_present": true,
+      "unchanged_from_baseline": true,
+      "manifest_sha256": "05d93db09331a0c00ffee4a51f9a071d14b2a4cbc2c3d817403845806968fe45"
+    },
+    {
+      "module": "F02",
+      "directory": "f02_bios_edd_20261129",
+      "tree": "8fd2613b52ab0cdb61db6bfee223dc0f76dff91b",
+      "leaf_files": 26,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "0954cdbf67284299b41c3b37d539071226bb21b43891e3e9230aca1a36cf1ff8"
+    },
+    {
+      "module": "F02",
+      "directory": "f02_image_identity_20261129",
+      "tree": "a4165878de446acf2276d4424625f23f66bd3f21",
+      "leaf_files": 2,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "dd7db88a8066044f86d7bb5b2fa9d1fed893077f7ed44773f52dffab81f539fa"
+    },
+    {
+      "module": "F02",
+      "directory": "f02_ordinary_20261129",
+      "tree": "134704856c9927ad0a86c221e90033aa47a8d75e",
+      "leaf_files": 6,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "8b28061fa8ee4f6a1785ca4e9a54581c9010e26e5f1a6d9961e3e44b32bb487c"
+    },
+    {
+      "module": "F03",
+      "directory": "f03_streamed_disk_20261129",
+      "tree": "f218f7b5659dd4b19818aa09c7533c08638325cd",
+      "leaf_files": 48,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "e8976972c76753e5fd39065b7c91ffefc198bbc7f1eca0e6df217347bf00d24e"
+    },
+    {
+      "module": "F04",
+      "directory": "f04_dynamic_guest_20261129",
+      "tree": "3f1bebaa55ea5a13271bb567ebaad621cc56f341",
+      "leaf_files": 11,
+      "status": "PASS",
+      "baseline_present": true,
+      "unchanged_from_baseline": true,
+      "manifest_sha256": "650df9f634dd069869dcb6869bca3053954ac1efb72af2fbfec21425c7049c54"
+    },
+    {
+      "module": "F05",
+      "directory": "f05_capacity_guest_20261129",
+      "tree": "b7730a4c5114a46df8b2d1cef5638c27e250c14f",
+      "leaf_files": 7,
+      "status": "PASS",
+      "baseline_present": true,
+      "unchanged_from_baseline": true,
+      "manifest_sha256": "63d0fa6e26fe35d11ffb12cbc0705b5611d1dd768cab57979c0a05481bd18adf"
+    },
+    {
+      "module": "F05",
+      "directory": "f05_capacity_host_20261129",
+      "tree": "37155ae3d79f2b756f69b5b5dc235cbd6a14dc86",
+      "leaf_files": 4,
+      "status": "PASS",
+      "baseline_present": true,
+      "unchanged_from_baseline": true,
+      "manifest_sha256": "1bbe2d970d633dbd612c69a1a0fac1e24ad1f6be92fb77f08b9f311ee03fdf6e"
+    },
+    {
+      "module": "F06",
+      "directory": "f06_extended_threads_host_20261129",
+      "tree": "4fd832021e291586cc0ea66f314e1cdfdc683097",
+      "leaf_files": 8,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "001c1cee877a8219358181aa1039469c3a48219d4d5b7ad10e96f39e53e8d9ed"
+    },
+    {
+      "module": "F06",
+      "directory": "f06_native_first_attempt_20261129",
+      "tree": "5e26cae009c64c4479ac7693b361b2c0dd9b6023",
+      "leaf_files": 6,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "0bb10d3db601786ee2f33ede289e102f718887f3cdc2fbd4e2609dcd402af237"
+    },
+    {
+      "module": "F06",
+      "directory": "f06_native_threads_20261129",
+      "tree": "95330037335eadd0cfe664e9b86305447feddf5a",
+      "leaf_files": 9,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "1ae4c66334337df61c0c0df052d65a726ba846aacbe54796facf86e711117b4d"
+    },
+    {
+      "module": "F06",
+      "directory": "f06_pthread_threads_20261129",
+      "tree": "4e69ae1fc8b16590199c149a5a52c11d08503bef",
+      "leaf_files": 15,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "0426d7f58730a39bbea88be2998a29840d16791329249e13d5251516255dd6e2"
+    },
+    {
+      "module": "F06",
+      "directory": "f06_thread_reclaim_host_20261129",
+      "tree": "ac9cd5ff6c41f09538fa357dc6a60a57cabd58d3",
+      "leaf_files": 5,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "77176e679e0ea2a6335f13cc0b5ed86997daf6b03f4df190651b8286eb43500f"
+    },
+    {
+      "module": "F07",
+      "directory": "f07_integration_host_20261129",
+      "tree": "3a7558cb0aa94a3f790342ffb29a8cc39372e779",
+      "leaf_files": 38,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "2673d9e6d522c06fe38692a379c28725f3174dfe8f6be658ca178f6b114bef49"
+    },
+    {
+      "module": "F07",
+      "directory": "f07_vma_capacity_20261129",
+      "tree": "1639276bf177719e4bc0b77dc66ab92ba49d5850",
+      "leaf_files": 48,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "38c4c0ca4c678c1e10ad8e4d629c6a1cd00352e26d6160a554e6f66a2872153d"
+    },
+    {
+      "module": "F08",
+      "directory": "f08_descriptor_capacity_20261129",
+      "tree": "057029afdfaefe7ef2945e4585adfe19f3050f9a",
+      "leaf_files": 29,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "b7507c9113833cdf6969690a16f5265142252062255a6fe891836e9ac17d0bda"
+    },
+    {
+      "module": "F08",
+      "directory": "f08_profile_integration_host_20261129",
+      "tree": "99d8424208bdc79b7395b99f1332b42055b86105",
+      "leaf_files": 32,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "10b54c3c7495be1eb35acb100b492061a196e561593cb9c0dabf7f65200ded67"
+    },
+    {
+      "module": "F09",
+      "directory": "f09_block_lifecycle_20261129",
+      "tree": "6edcfae647854193ff198cd5f10f110a633a7cbe",
+      "leaf_files": 34,
+      "status": "PASS",
+      "baseline_present": false,
+      "unchanged_from_baseline": false,
+      "manifest_sha256": "bcd40a4ffeb6e823197c847521468948dd1b416614f064af7977b411fb52cbd2"
+    }
+  ],
+  "historical_failures": [
+    {
+      "directory": "glibc_v2_cpython_material_delivery_20261127",
+      "failure": "glibc_v2_cpython_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "9bd1a220b07b5f1305684436021b8c08e90724d4",
+      "final_tree": "9bd1a220b07b5f1305684436021b8c08e90724d4",
+      "unchanged": true,
+      "tracked_leaf_files": 6
+    },
+    {
+      "directory": "glibc_v2_current_release_20261127",
+      "failure": "glibc_v2_current_release_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "b076d15e4686bb1cfdb9dfab4859421b164b55a8",
+      "final_tree": "b076d15e4686bb1cfdb9dfab4859421b164b55a8",
+      "unchanged": true,
+      "tracked_leaf_files": 31
+    },
+    {
+      "directory": "glibc_v2_daily_material_delivery_20261127",
+      "failure": "glibc_v2_daily_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "4d7895fbc82d85dfcc0281eb8da453abcad75ddc",
+      "final_tree": "4d7895fbc82d85dfcc0281eb8da453abcad75ddc",
+      "unchanged": true,
+      "tracked_leaf_files": 5
+    },
+    {
+      "directory": "glibc_v2_dash_material_delivery_20261127",
+      "failure": "glibc_v2_dash_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "20b9e6d16711b94b7cb20419bd367c5f89d35c1c",
+      "final_tree": "20b9e6d16711b94b7cb20419bd367c5f89d35c1c",
+      "unchanged": true,
+      "tracked_leaf_files": 5
+    },
+    {
+      "directory": "glibc_v2_gnu_make_material_delivery_20261127",
+      "failure": "glibc_v2_gnu_make_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "8791a7dfb93cac9619728e4d633880132905841e",
+      "final_tree": "8791a7dfb93cac9619728e4d633880132905841e",
+      "unchanged": true,
+      "tracked_leaf_files": 10
+    },
+    {
+      "directory": "glibc_v2_release_upstream_source_20261127",
+      "failure": "glibc_v2_release_upstream_source_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "7308755d9677e6ec9d7e076d8e523b90d44d3203",
+      "final_tree": "7308755d9677e6ec9d7e076d8e523b90d44d3203",
+      "unchanged": true,
+      "tracked_leaf_files": 6
+    },
+    {
+      "directory": "mobius_qt_v2_replacement_20261127",
+      "failure": "mobius_qt_v2_replacement_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "06728e0b969ac725a4f21e7c782572c2c27c44ce",
+      "final_tree": "06728e0b969ac725a4f21e7c782572c2c27c44ce",
+      "unchanged": true,
+      "tracked_leaf_files": 2
+    },
+    {
+      "directory": "mobius_widgets_v2_20261127",
+      "failure": "mobius_widgets_v2_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "46a63f744f125c2707c5633740e71f7987dea06a",
+      "final_tree": "46a63f744f125c2707c5633740e71f7987dea06a",
+      "unchanged": true,
+      "tracked_leaf_files": 2
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "failure": "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "final_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    },
+    {
+      "directory": "mobius_widgets_v2_reproducible_20261127",
+      "failure": "mobius_widgets_v2_reproducible_20261127: unsafe path or invalid hash in manifest",
+      "baseline_tree": "7bf247d608e1dca503fb36ca870065b03a34b14e",
+      "final_tree": "7bf247d608e1dca503fb36ca870065b03a34b14e",
+      "unchanged": true,
+      "tracked_leaf_files": 2
+    },
+    {
+      "directory": "p1d_authenticated_distribution",
+      "failure": "p1d_authenticated_distribution: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "7e8180d438a4e44a53a405545332b10028ddfaf2",
+      "final_tree": "7e8180d438a4e44a53a405545332b10028ddfaf2",
+      "unchanged": true,
+      "tracked_leaf_files": 69
+    },
+    {
+      "directory": "p1d_main_integration",
+      "failure": "p1d_main_integration: manifest must be {\"version\": 1, \"files\": {...}}",
+      "baseline_tree": "77d0011a98e6d24ad1297ac7833c8ab55b522783",
+      "final_tree": "77d0011a98e6d24ad1297ac7833c8ab55b522783",
+      "unchanged": true,
+      "tracked_leaf_files": 9
+    }
+  ],
+  "qualification_scope": "Evidence integrity and retained identities only; this audit does not rerun guest tests or transfer historical qualifications to the combined source."
+}

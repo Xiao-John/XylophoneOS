@@ -185,12 +185,13 @@ extern "C" bool xos_dynamic_spawn_hook(const char* path, xos::u32 argc, const ch
         for (u32 i = 1; i < capsule.selected.header.object_count; ++i)
             selected.pins[i].handle = capsule.pins[i].handle;
     }
-    const i64 closed = release(selected);
-    if (result >= 0 && closed < 0) result = closed;
     if (result < 0) {
+        (void)release(selected);
         if (pending.magic) (void)launch::cancel_exec(pending, capsule.prefix.artifact);
         if (registered) (void)launch::close_control(prepared_child);
     } else {
+        // prepare() releases the parent pins before the child is started.
+        // Report a started child only after it acknowledges startup.
         launch::diagnostic readiness{};
         const i64 ready = launch::await_ready(static_cast<u64>(result), readiness);
         if (ready != 0) {

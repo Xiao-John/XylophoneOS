@@ -3,6 +3,7 @@ bits 64
 default rel
 
 extern interrupt_dispatch
+extern scheduler_idle_entry
 
 section .text
 
@@ -97,11 +98,72 @@ device_irq_stub 13
 device_irq_stub 14
 device_irq_stub 15
 
+; Per-CPU LSTAR entry. Fixed RIP-relative slots provide trusted stack state
+; without clobbering a user GPR or trusting user GS/FS. NMI/DF use per-CPU IST.
+extern execution_kernel_rsp
+extern execution_user_rsp
+%macro execution_syscall_entry 1
+execution_syscall_stub_%1:
+    mov [rel execution_user_rsp + %1 * 8], rsp
+    mov rsp, [rel execution_kernel_rsp + %1 * 8]
+    push qword 0x33
+    push qword [rel execution_user_rsp + %1 * 8]
+    push r11
+    push qword 0x2b
+    push rcx
+    push qword 0
+    push qword 129
+    jmp interrupt_common
+%endmacro
+execution_syscall_entry 0
+execution_syscall_entry 1
+execution_syscall_entry 2
+execution_syscall_entry 3
+
+section .rodata
+align 8
+global execution_syscall_stub_table
+execution_syscall_stub_table:
+    dq execution_syscall_stub_0, execution_syscall_stub_1
+    dq execution_syscall_stub_2, execution_syscall_stub_3
+section .text
+
 global syscall_stub
 syscall_stub:
     push qword 0
     push qword 128
     jmp interrupt_common
+
+global reschedule_stub
+reschedule_stub:
+    push qword 0
+    push qword 240
+    jmp interrupt_common
+global shootdown_stub
+shootdown_stub:
+    push qword 0
+    push qword 241
+    jmp interrupt_common
+global spurious_stub
+spurious_stub:
+    push qword 0
+    push qword 255
+    jmp interrupt_common
+global local_timer_stub
+local_timer_stub:
+    push qword 0
+    push qword 242
+    jmp interrupt_common
+
+; Discard the completed scheduler invocation before permitting its previous
+; thread's kernel stack to be reclaimed on another CPU.
+global enter_scheduler_idle
+enter_scheduler_idle:
+    mov rsp, rdi
+    and rsp, -16
+    xor ebp, ebp
+    call scheduler_idle_entry
+    ud2
 
 global interrupt_common
 interrupt_common:
@@ -148,6 +210,9 @@ interrupt_common:
 ; Enter a ring3 frame that is already laid out like interrupt_common's stack.
 global enter_frame
 enter_frame:
+    mov ax, 0x33
+    mov ds, ax
+    mov es, ax
     mov rsp, rdi
     pop r15
     pop r14
@@ -165,12 +230,6 @@ enter_frame:
     pop rbx
     pop rax
     add rsp, 16
-    mov ax, 0x33
-    mov ds, ax
-    mov es, ax
-    xor eax, eax
-    mov fs, ax
-    mov gs, ax
     iretq
 
 ; rdi points at { u16 limit; u64 base; }.

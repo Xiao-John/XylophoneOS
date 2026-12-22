@@ -76,6 +76,7 @@ extern "C" void* xos_capacity_test_calloc(size_t count, size_t size) {
 struct glibc_capacity_runtime {
     static long open(const char* p, int f) { return __xos_file_open(p, f); }
     static long close(int fd) { return __xos_file_close(fd); }
+    static long remove(const char* path) { return __xos_file_path_op(path, static_cast<int>(xos::file::op::remove)); }
     static long write(int fd, const void* p, size_t n) { return __xos_file_write(fd, p, n); }
     static long read(int fd, void* p, size_t n) { return __xos_file_read(fd, p, n); }
     static long seek(int fd, long n) { return __xos_file_seek(fd, n, SEEK_SET); }
@@ -149,18 +150,17 @@ int main(int argc, char** argv) {
         xos_file_request input{}; xos_file_response output{};
         input.operation = 17; input.length = length;
         const unsigned int before = block_reads;
-        assert(__xos_file_exchange(&input, &output) == 0);
-        assert(output.value == length && output.length == 0);
-        assert(block_reads - before == (length + 4095U) / 4096U);
+        assert(__xos_file_exchange(&input, &output) == -EACCES);
+        assert(block_reads == before);
     }
-    checked("block_bench_actual_service_and_media");
+    checked("ordinary_block_bench_denied_without_media_reads");
     for (unsigned int length : {0U, xos::file::max_block_bench_bytes + 1}) {
         xos_file_request input{}; xos_file_response output{};
         input.operation = 17; input.length = length;
         const unsigned int before = block_reads;
-        assert(__xos_file_exchange(&input, &output) == -EINVAL && block_reads == before);
+        assert(__xos_file_exchange(&input, &output) == -EACCES && block_reads == before);
     }
-    checked("block_bench_invalid_requests_preserve_session");
+    checked("ordinary_block_bench_authority_precedes_validation");
     int first = open_file("/g3", O_CREAT | O_EXCL | O_RDWR);
     assert(__xos_file_write(first, "abcdef", 6) == 6);
     int second = open_file("/g3", O_RDONLY);
@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
     char data[32]{};
     assert(__xos_file_read(second, data, 2) == 2 && !std::memcmp(data, "ab", 2));
     assert(__xos_file_seek(first, 0, SEEK_CUR) == 6);
-    checked("independent_open_metadata_after_block_bench");
+    checked("ordinary_files_work_after_block_bench_denial");
 
     int duplicate = static_cast<int>(__xos_file_dup(second, 0, 0, 0));
     assert(duplicate >= 0 && __xos_file_read(duplicate, data, 2) == 2 && !std::memcmp(data, "cd", 2));

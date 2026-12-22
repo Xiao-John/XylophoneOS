@@ -69,7 +69,7 @@ struct user_page_stats { u32 unique_pages; u32 references; };
 user_page_stats user_pages_status();
 
 // Current kernel address space only. Intermediate tables are allocated on
-// demand and never reclaimed; unmap_page frees neither tables nor physical RAM.
+// demand; generic unmap_page frees neither tables nor physical RAM.
 memory_result map_page(u64 virtual_address, u64 physical, page_permissions permissions);
 memory_result unmap_page(u64 virtual_address);
 memory_result query_page(u64 virtual_address, u64* physical, page_permissions* permissions);
@@ -78,6 +78,12 @@ memory_result query_logical_write_in(u64 address_space, u64 virtual_address, boo
 // The mapping token is architecture-private. Inspect/stage do not publish;
 // all tokens must still match before the first publication in a write set.
 struct user_write_page { u64 address, mapping, replacement; };
+// Internal identity-bound ownership for a batch prepared before side effects.
+// Admission fails if another CPU may execute the root. A live lease prevents
+// foreign CPU entry/mutation until the owner has published or rolled back.
+struct local_vm_update { u64 root = 0, identity = 0, generation = 0; u32 cpu = 0; };
+memory_result begin_local_vm_update(u64 space, local_vm_update& update);
+bool end_local_vm_update(local_vm_update& update);
 memory_result inspect_user_write_in(u64 space, u64 address, user_write_page& page);
 memory_result stage_user_write(user_write_page& page);
 bool user_write_unchanged_in(u64 space, const user_write_page& page);
@@ -86,6 +92,9 @@ void publish_user_write_in(u64 space, user_write_page& page);
 memory_result map_device_page(u64 virtual_address, u64 physical);
 // Separate kernel-only PCI UC aperture; not an extension of the VBE mapping.
 memory_result map_pci_device_page(u64 virtual_address, u64 physical);
+// Renewable PCI observers also release their empty shared leaf table. Callers
+// serialize mapping changes; enclosing shared kernel directories remain live.
+memory_result unmap_pci_device_page(u64 virtual_address);
 memory_result map_device_page_in(u64 space, u64 address, u64 physical, bool writable);
 
 // Kernel boot self-check only; -1 disables deterministic allocation failure.
@@ -105,11 +114,17 @@ memory_result query_page_in(u64 address_space, u64 virtual_address, u64* physica
 // VM2 internal page-table primitives. A hidden committed page owns its user
 // page reference but has no present user mapping. Callers own serialization.
 enum class vm_page_protection : u8 { none = 0, read = 1, read_write = 3, read_execute = 5 };
-memory_result vm_prepare_page_in(u64 space, u64 address);
+// Optional sample captures free pages at an allocator failure before page-table rollback.
+memory_result vm_prepare_page_in(u64 space, u64 address, u32* free_pages_on_failure = nullptr);
+// Check a zero leaf, optionally requiring the entire ordinary user table path.
+bool vm_empty_user_leaf_in(u64 space, u64 address, bool require_tables);
 memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_protection* protection);
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
+// Revoke and ACK a leaf while retaining its empty page tables. The caller
+// keeps the data reference until a larger transaction commits or restores it.
+memory_result vm_detach_page_in(u64 space, u64 address, u64* physical);
 // Prunes empty user tables across all VMA arenas; never the shared kernel map.
 void vm_prune_empty_page_tables_in(u64 space, u64 address);
 // Advance over one sparse page-table entry; found is a committed page.
@@ -128,6 +143,14 @@ memory_result release_user_pages_batch(u64 space, u64* cursor, u32* released_pag
 
 namespace xos::arch {
 u64 create_address_space();
+// Actual CR3 flush and lifetime publication are one serialized transition.
+// A retiring/quarantined root cannot be entered again.
+bool activate_address_space(u64 address_space);
+// Nonblocking retirement: false retains all pages and the owning CR3. Retries
+// keep the first absolute monotonic deadline and can reconcile late ACKs.
+bool address_space_reclaim_ready(u64 address_space, u64 now, u64 deadline);
+// Requires prior successful retirement for runnable roots. Never-run roots
+// retire immediately; an unsafe direct teardown is a kernel invariant failure.
 u64 destroy_address_space(u64 address_space);
 void paging_init(const boot_info& info, const memory_region* regions);
 }

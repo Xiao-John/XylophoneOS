@@ -18,7 +18,7 @@ from process_smoke import command, resources
 from task_smoke import send_bytes
 from work_disk import transfer
 from xos_app import tree_receipt
-CASES = ('renew', 'expire', 'nak_config_change', 'rebind_new_issuer', 'malformed',
+CASES = ('renew', 'expire', 'nak_resistance', 'rebind_new_issuer', 'malformed',
          'acd_conflict', 'conflict_backoff_recover', 'service_restart')
 
 
@@ -144,13 +144,15 @@ def main():
                     dns_pid, dns_start = launch(dns_mode, service, nonce)
                     finish(dns_pid, dns_start, dns_mode, timeout=10)
                     item = peer.finish_scenario()
-                    if case == 'nak_config_change' and [value['source'] for value in item['dns_answers']] != ['10.0.2.15', '10.0.2.16']:
-                        raise AssertionError('DNS cache was not retired with the changed lease epoch')
+                    if case == 'nak_resistance' and any(value['source'] != '10.0.2.15' for value in item['dns_answers']):
+                        raise AssertionError('rejected NAK changed the active DNS source address')
                     for value in item['udp']:
                         if ('DHCP_GUEST_CHALLENGE data=' + value['challenge']).encode() not in text:
                             raise AssertionError('guest omitted independent fresh UDP challenge')
-                    if case in ('expire', 'nak_config_change') and b'DHCP_GUEST_OLD_RESOURCES_CLOSED' not in text:
+                    if case == 'expire' and b'DHCP_GUEST_OLD_RESOURCES_CLOSED' not in text:
                         raise AssertionError('old socket/DNS ticket retirement not verified')
+                    if case == 'nak_resistance' and (len(item['udp']) < 2 or b'DHCP_GUEST_OLD_RESOURCES_CLOSED' in text):
+                        raise AssertionError('rejected NAK did not preserve the active application transport')
                     item['native_snapshots'] = [line.decode() for line in text.splitlines() if line.startswith((b'DHCP_GUEST_BOUND ', b'DHCP_GUEST_FINAL '))]
                 command(guest, 'net-stop', b'kind=exited code=0', timeout=60)
                 item['resources_after'] = resources(guest)

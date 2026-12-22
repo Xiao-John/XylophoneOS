@@ -11,7 +11,8 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import release_xypm_ghcr as release
 import build_xypm_ghcr_candidate as candidate
-from build_xypm_ghcr_candidate import vim_build_environment
+import xypm_vim_candidate as vim
+from xypm_vim_candidate import vim_build_environment
 from xypm_format import PackageError, canonical, load_json, sha_file
 
 
@@ -25,22 +26,23 @@ class ReleaseTests(unittest.TestCase):
                 raise RuntimeError('fixture signature rejected')
 
         with tempfile.TemporaryDirectory() as directory:
-            with patch.object(candidate, 'run', side_effect=run), \
-                    patch.object(candidate.shutil, 'copyfile'), \
-                    patch.object(candidate.subprocess, 'check_output', return_value='16.2.0\n'):
+            root = Path(directory)
+            with patch.object(vim.subprocess, 'check_output', return_value='16.2.0\n'):
                 with self.assertRaisesRegex(RuntimeError, 'signature rejected'):
-                    candidate.inside(Path(directory), 1, ('vim',))
+                    vim.build_vim(root, root / 'sdk', root / 'profile.json', root / 'inputs',
+                                  root / 'candidate', run)
             self.assertFalse(any('src/ports/vim/package.py' in command for command in calls))
             self.assertFalse((Path(directory) / 'candidate/vim.xpk').exists())
 
     def test_vim_source_bundle_prepares_locked_gcc_and_signature(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch.object(candidate, 'require_committed_source'), \
+            with patch.object(candidate.subprocess, 'check_output', side_effect=['1' * 40, b'']), \
+                    patch.object(candidate, 'repository_inputs', return_value={}), \
                     patch.object(candidate.subprocess, 'run'), \
                     patch.object(candidate.tarfile, 'open', return_value=MagicMock()), \
                     patch.object(candidate, 'download') as download, \
                     patch.object(candidate.shutil, 'copyfile'):
-                candidate.prepare(Path(directory) / 'inputs', ('vim',))
+                candidate.prepare(Path(directory) / 'inputs', '1' * 40, vim_only=True)
             requested = {(call.args[1].name, call.args[2]) for call in download.call_args_list}
             gcc = load_json(Path('src/ports/gcc/source_lock.json'))
             auth = load_json(Path('src/ports/gcc/shared_source_auth.json'))
@@ -51,16 +53,41 @@ class ReleaseTests(unittest.TestCase):
     def test_source_capture_rejects_uncommitted_inputs_before_download(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'candidate'
-            with patch.object(candidate.subprocess, 'check_output', return_value=b'?? src/ports/vim/new.py\n'), \
-                    patch.object(candidate, 'download') as download:
-                with self.assertRaisesRegex(ValueError, 'sources differ from HEAD'):
-                    candidate.prepare(output, ('vim',))
+            with patch.object(candidate.subprocess, 'check_output', side_effect=['1' * 40, b'src/ports/vim/new.py']) as status, \
+                    patch.object(candidate, 'run') as run, patch.object(candidate, 'download') as download:
+                with self.assertRaisesRegex(ValueError, 'untracked source inputs'):
+                    candidate.prepare(output, '1' * 40, vim_only=True)
                 download.assert_not_called()
                 self.assertFalse(output.exists())
-        with patch.object(candidate.subprocess, 'check_output', return_value=b'') as status:
-            candidate.require_committed_source()
-            self.assertIn('--untracked-files=all', status.call_args.args[0])
-            self.assertIn('licenses', status.call_args.args[0])
+            self.assertIn('--others', status.call_args.args[0])
+            for folder in ('licenses', 'scripts', 'src', 'tests', '.github'):
+                self.assertIn(folder, status.call_args.args[0])
+                self.assertIn(folder, run.call_args.args)
+
+    def test_manual_candidate_is_separate_from_the_four_port_handoff(self):
+        self.assertEqual(candidate.BUNDLE_MEMBERS - candidate.COMMON_MEMBERS,
+                         {name + suffix for name in release.PORTS for suffix in ('.xpk', '-receipt.json')})
+        self.assertEqual(candidate.VIM_MEMBERS - candidate.COMMON_MEMBERS, vim.MEMBERS)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in candidate.VIM_MEMBERS:
+                (root / name).touch()
+            with self.assertRaisesRegex(PackageError, 'member set differs'):
+                candidate.verify_bundle(root, '1' * 40)
+            with self.assertRaisesRegex(PackageError, 'checksum set differs'):
+                candidate.verify_bundle(root, '1' * 40, vim_only=True)
+            (root / 'handoff.json').touch()
+            with self.assertRaisesRegex(PackageError, 'member set differs'):
+                candidate.verify_bundle(root, '1' * 40, vim_only=True)
+
+    def test_build_rejects_different_candidate_selection_before_sdk(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'prepared-source.json').write_bytes(canonical({'source_commit': '1' * 40, 'inputs': {}}))
+            with patch.object(candidate, 'repository_inputs', return_value={}), patch.object(candidate, 'run') as run:
+                with self.assertRaisesRegex(PackageError, 'candidate selection'):
+                    candidate.inside(root, 1, '1' * 40, vim_only=True)
+                run.assert_not_called()
 
     def test_vim_candidate_clears_inherited_build_selectors(self):
         inherited = {'PATH': '/fixture/bin', 'XOS_RELEASE_REVISION': '6', 'CFLAGS': '-wrong',
@@ -81,8 +108,9 @@ class ReleaseTests(unittest.TestCase):
     def test_port_selection_preserves_existing_release_and_rejects_duplicates(self):
         self.assertEqual(release.selected_ports(argparse.Namespace(port=None)), ('jq', 'lua', 'lz4', 'zstd'))
         self.assertEqual(release.selected_ports(argparse.Namespace(port=['vim'])), ('vim',))
-        with self.assertRaises(PackageError):
-            release.selected_ports(argparse.Namespace(port=['vim', 'vim']))
+        for names in (['vim', 'vim'], ['vim', 'jq'], ['jq']):
+            with self.subTest(names=names), self.assertRaises(PackageError):
+                release.selected_ports(argparse.Namespace(port=names))
 
     def test_open_vim_distribution_review_blocks_stage_before_network(self):
         with tempfile.TemporaryDirectory() as directory:

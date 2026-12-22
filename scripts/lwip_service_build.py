@@ -11,7 +11,8 @@ import tarfile
 
 core_sources = ["init.c", "def.c", "inet_chksum.c", "ip.c", "mem.c", "memp.c", "netif.c",
                 "pbuf.c", "raw.c", "stats.c", "sys.c", "tcp.c", "tcp_in.c", "tcp_out.c",
-                "timeouts.c", "udp.c"]
+                "timeouts.c", "udp.c", "ipv6/ethip6.c", "ipv6/icmp6.c", "ipv6/inet6.c",
+                "ipv6/ip6.c", "ipv6/ip6_addr.c", "ipv6/ip6_frag.c", "ipv6/mld6.c", "ipv6/nd6.c", "ipv4/acd.c"]
 ipv4_sources = ["etharp.c", "icmp.c", "ip4.c", "ip4_addr.c", "ip4_frag.c"]
 
 
@@ -67,9 +68,9 @@ def validate_egress(rules):
         if not isinstance(rule, dict) or set(rule) != {"cidr", "protocol", "ports"}:
             raise ValueError("Each egress rule needs cidr, protocol and ports")
         if not isinstance(rule["cidr"], str):
-            raise ValueError("egress cidr must be canonical IPv4 network notation")
-        network = ipaddress.IPv4Network(rule["cidr"], strict=True)
-        if str(network) != rule["cidr"]:
+            raise ValueError("egress cidr must be canonical IP network notation")
+        network = ipaddress.ip_network(rule["cidr"], strict=True)
+        if str(network) != rule["cidr"] or "%" in rule["cidr"]:
             raise ValueError("egress cidr must include its canonical prefix")
         if rule["protocol"] not in ("tcp", "udp"):
             raise ValueError("egress protocol must be tcp or udp")
@@ -87,17 +88,21 @@ def validate_egress(rules):
 def write_egress_header(rules, directory):
     validate_egress(rules)
     directory.mkdir(parents=True, exist_ok=True)
-    rows = []
+    rows, ipv6_rows = [], []
     for rule in rules:
-        network = ipaddress.IPv4Network(rule["cidr"])
-        rows.append("    {" + f"{int(network.network_address)}u, {network.prefixlen}u, " +
-                    f"net2::protocol::{rule['protocol']}, {rule['ports'][0]}, {rule['ports'][1]}" + "}")
-    body = ",\n".join(rows)
+        network = ipaddress.ip_network(rule["cidr"])
+        tail = f"{network.prefixlen}u, net2::protocol::{rule['protocol']}, {rule['ports'][0]}, {rule['ports'][1]}"
+        if network.version == 4:
+            rows.append("    {" + f"{int(network.network_address)}u, " + tail + "}")
+        else:
+            address = ", ".join(str(value) for value in network.network_address.packed)
+            ipv6_rows.append("    {{" + address + "}, " + tail + "}")
     (directory / "xos_net_egress_profile.hpp").write_text(
         "// Generated from the trusted installation profile.\n#pragma once\n"
         "namespace xos::user::network {\n"
-        "inline constexpr egress_policy installed_egress_policy{{\n" + body +
-        "\n}, " + str(len(rows)) + "};\n"
+        "inline constexpr egress_policy installed_egress_policy{{\n" + ",\n".join(rows) +
+        "\n}, " + str(len(rows)) + ", {\n" + ",\n".join(ipv6_rows) +
+        "\n}, " + str(len(ipv6_rows)) + "};\n"
         "static_assert(valid_egress_policy(installed_egress_policy));\n}\n")
 
 
@@ -219,7 +224,7 @@ def build(root, output, sdk, run, tool, isa_flags, dns_probe=False, static_profi
         sources.append(source / "src/core/dns.c")
     sources += [source / "src/core/ipv4" / name for name in ipv4_sources]
     if dhcp_profile:
-        sources += [source / "src/core/ipv4" / name for name in ("dhcp.c", "acd.c")]
+        sources += [source / "src/core/ipv4" / name for name in ("dhcp.c",)]
     sources += [source / "src/netif/ethernet.c"]
     objects = []
     for item in sources:

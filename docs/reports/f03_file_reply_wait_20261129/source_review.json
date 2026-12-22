@@ -1,0 +1,118 @@
+{
+  "source_commit": "72b27329eb98411c511d843544207fc7f70683f6",
+  "source_tree": "3373de06bab007efb4e1228e666c5724eb678910",
+  "base": "679c0724299fb68314c46604e2d351e72531fd70",
+  "scope": "source and host regression tests only; no target build or guest qualification",
+  "test_binding": "Tests ran against the pre-commit working tree. Recorded source hashes match the frozen commit bytes; original reports and logs are retained.",
+  "files": {
+    "src/user/sdk/file_client.cpp": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b",
+    "tests/fixtures/dynamic_admission/file_deadline.cpp": "880744f5e51f4c14a9f82957f419c9466dcff909b83acf2afe9e384e7c50cc16",
+    "tests/fixtures/fb0/file_client_failure.cpp": "356c3225e51f233cb58e05e18d8ed341b14748ecb327798cc5feb87ec94c25a4",
+    "tests/kernel_process_wait_race_test.cpp": "c5311bdbd03c8063676efb95da5cb96646ac4a754e3db5d390981be82379402d",
+    "tests/native_file_deadline_host.py": "67fca7ace204cb10c3355cfae8958e0cca315b5d6beb620bd84a6c1155171a6f"
+  },
+  "runs": [
+    {
+      "report": "build/f03_wait_native_ordinary/report.json",
+      "sha256": "989b6ce65c21b2ff5cb4b33b0e0f0a81a972c1dfeae1c4d19bf874b81f42944b",
+      "status": "passed",
+      "cases": 35,
+      "sanitizers": [],
+      "guest": "not_run",
+      "source_inputs_verified_after_commit": 57
+    },
+    {
+      "report": "build/f03_wait_native_ubsan/report.json",
+      "sha256": "c1ede0a0a4a7ce284ec5682088e6f610712eb4658c104be94cef721824e617c4",
+      "status": "passed",
+      "cases": 35,
+      "sanitizers": [
+        "undefined"
+      ],
+      "guest": "not_run",
+      "source_inputs_verified_after_commit": 57
+    },
+    {
+      "report": "build/f03_wait_g3_ordinary/report.json",
+      "sha256": "22ab92ec585fe14261fc3848d942abb036d4aa86612e9e34dad15353369ce06b",
+      "status": "passed",
+      "cases": 63,
+      "sanitizers": [],
+      "guest": "not_run",
+      "real_files_fatfs": {
+        "status": "pass",
+        "groups": 16,
+        "kernel_transport": "simulated"
+      },
+      "source_inputs_verified_after_commit": 95
+    },
+    {
+      "report": "build/f03_wait_g3_sanitized/report.json",
+      "sha256": "ca0e274f83aa867e4c601ca0d517f19142229e2ad6f3687638972f0f8d9ca103",
+      "status": "passed",
+      "cases": 63,
+      "sanitizers": [
+        "address",
+        "undefined"
+      ],
+      "guest": "not_run",
+      "real_files_fatfs": {
+        "status": "pass",
+        "groups": 16,
+        "kernel_transport": "simulated"
+      },
+      "source_inputs_verified_after_commit": 95
+    },
+    {
+      "report": "build/f03_wait_kernel_ordinary/report.json",
+      "sha256": "89f2e23df3d8638dba68fb87f7ad15969961f7e15e25e5f9a1837e43ed5d095f",
+      "status": "pass",
+      "cases": 18,
+      "sanitizers": [],
+      "guest": "not_run",
+      "source_inputs_verified_after_commit": 48,
+      "kernel_source_sha256": "4f6cf874f31021765de90e1dfb1911f6e12432f72fbde5ae80d7d84687939846"
+    },
+    {
+      "report": "build/f03_wait_kernel_sanitized/report.json",
+      "sha256": "eee3868f1798d4834c6fc16c4373444e52c3aef78b1df81f48ec83ec7765f1ce",
+      "status": "pass",
+      "cases": 18,
+      "sanitizers": [
+        "address",
+        "undefined"
+      ],
+      "guest": "not_run",
+      "source_inputs_verified_after_commit": 48,
+      "kernel_source_sha256": "4f6cf874f31021765de90e1dfb1911f6e12432f72fbde5ae80d7d84687939846"
+    }
+  ],
+  "fb0": [
+    {
+      "log": "build/f03_wait_review/fb0_failure.log",
+      "sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "binary_sha256": "5253adadb04d8fac23984d43cfe09a091b6b9ee0c069c592082a3ebbaee23ce8",
+      "status": "pass",
+      "sanitizers": []
+    },
+    {
+      "log": "build/f03_wait_review/fb0_failure_ubsan.log",
+      "sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "binary_sha256": "a5180805aff0071d73a962f1b76e689ba7dbdd5501007866520aaa7d3cdf19db",
+      "status": "pass",
+      "sanitizers": [
+        "undefined"
+      ]
+    }
+  ],
+  "public_scan": {
+    "status": "PUBLIC_READY",
+    "source": "index",
+    "base": "679c0724299fb68314c46604e2d351e72531fd70",
+    "files_selected": 5,
+    "files_scanned": 5,
+    "findings": []
+  },
+  "diff_check": "passed",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0"
+}

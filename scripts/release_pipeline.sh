@@ -7,8 +7,6 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-V="$(tr -d '[:space:]' < VERSION)"
-R="build/releases/$V"
 PYTHON="${PYTHON:-python3}"
 
 # Keep the historical recipe available only through an explicit family choice.
@@ -19,6 +17,8 @@ else
   [[ "${1:-}" != --glibc ]] || shift
   exec "$PYTHON" scripts/glibc_release_pipeline.py "$@"
 fi
+V="$("$PYTHON" scripts/release_version.py)"
+R="build/releases/$V"
 
 stage_build() {
   make build
@@ -72,7 +72,7 @@ stage_smoke() {
     return
   fi
   "$PYTHON" scripts/release_smoke.py
-  "$PYTHON" -c "import json;d=json.load(open('$R/package_smoke_report.json'));assert d['status']=='passed',d.get('error');print('smoke',len(d['checks']),'checks OK')"
+  "$PYTHON" -c 'import json,sys;d=json.load(open(sys.argv[1]));assert d["status"]=="passed",d.get("error");print("smoke",len(d["checks"]),"checks OK")' "$R/package_smoke_report.json"
 }
 
 stage_materials() {
@@ -92,7 +92,7 @@ stage_checksums() {
 stage_status() {
   echo "version=$V release_dir=$R"
   ls -la "$R"/*.tar.gz "$R"/sources/*.tar.gz 2>/dev/null | awk '{printf "%.1f MB  %s\n",$5/1024/1024,$9}' || true
-  [[ -f "$R/package_smoke_report.json" ]] && "$PYTHON" -c "import json;d=json.load(open('$R/package_smoke_report.json'));print('smoke:',d['status'],d.get('checks'))"
+  [[ -f "$R/package_smoke_report.json" ]] && "$PYTHON" -c 'import json,sys;d=json.load(open(sys.argv[1]));print("smoke:",d["status"],d.get("checks"))' "$R/package_smoke_report.json"
   git log --oneline -1
 }
 

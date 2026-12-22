@@ -2,6 +2,7 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
 #include <xos/file_abi.hpp>
+#include <xos/application_file_abi.hpp>
 
 namespace xos::file {
 // Local transport result, never a files-v2 service status. A deadline which
@@ -24,7 +25,17 @@ public:
         deadline_ = absolute_ns;
         return true;
     }
+    u64 deadline() const { return deadline_; }
     i64 ping();
+    // Returns the aggregate only on an authenticated bootstrap Files session.
+    // Service, transport, and malformed-reply failures leave output unchanged.
+    i64 query_resources(resource_snapshot& output);
+    i64 application_exchange(const application_file::request& input, application_file::response& output);
+    // Same bootstrap authority; sampling does not operate or reopen a device.
+    i64 query_storage(storage_snapshot& output);
+    // Explicit administrative recovery. Every prior handle becomes invalid,
+    // including when reset, reopen or filesystem recovery subsequently fails.
+    i64 recover_storage();
     i64 list(entry* entries, u32 capacity, u32& count);
     i64 list(const char* path, entry* entries, u32 capacity, u32& count, u32& cursor);
     i64 list(u32 directory_handle, entry* entries, u32 capacity, u32& count, u32& cursor);
@@ -41,6 +52,8 @@ public:
     i64 anonymous(u32& handle);
     i64 seal_anonymous(u32 handle);
     i64 open(const char* path, u32 flags, u32& handle, u32& size, u32& version);
+    // Retain immutable contents of the owned file with an independent offset.
+    i64 retain_pin(u32 source_handle, u32& handle, u32& size, u32& inode);
     i64 fstat(u32 handle, u32& size, u32& attributes);
     i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity);
     i64 fstat(u32 handle, u32& size, u32& attributes, u32& identity, u64& mtime);
@@ -76,6 +89,7 @@ public:
     i64 abort_replace();
 
 private:
+    friend class retained_page_source;
     u64 deadline_ = 0;
     i64 decode_metadata(u64& mtime, u32& mode);
     u8 metadata_format_ = 0;
@@ -89,5 +103,41 @@ private:
     u64 owner_pid_;
     request request_;
     response response_;
+};
+
+// A single, process-bound immutable file lease. Keep the client alive until
+// destruction. Profiles without a Files session lock require caller serialization.
+class retained_page_source {
+public:
+    static constexpr u32 page_bytes = 4096;
+
+    explicit retained_page_source(client& source) : client_(source) {}
+    ~retained_page_source();
+    retained_page_source(const retained_page_source&) = delete;
+    retained_page_source& operator=(const retained_page_source&) = delete;
+
+    i64 retain(u32 source_handle);
+    // Offset must be page-aligned. Positive results give the valid byte count
+    // and write a full, zero-padded page. EOF and errors leave output untouched.
+    i64 read_page(u64 offset, void* output);
+    // A lock failure leaves the lease active. Once close starts it disables
+    // reads, even if Files cannot confirm it. Retry or destruction uses the
+    // same session for any pending close.
+    i64 close();
+    u32 size() const { return __atomic_load_n(&size_, __ATOMIC_RELAXED); }
+    u32 inode() const { return __atomic_load_n(&inode_, __ATOMIC_RELAXED); }
+
+private:
+    bool owns_session() const;
+
+    client& client_;
+    u64 owner_pid_ = 0;
+    u32 send_handle_ = 0;
+    u32 receive_handle_ = 0;
+    u32 handle_ = 0;
+    u32 size_ = 0;
+    u32 inode_ = 0;
+    bool retired_ = false;
+    u8 scratch_[page_bytes];
 };
 }

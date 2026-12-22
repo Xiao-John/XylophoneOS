@@ -1,0 +1,2 @@
+${BINUTILS}/x86_64-elf-ld: cannot find ${SOURCE_ROOT}/build/f08/system512_v2/sdk/cpp/lib/libgcc.a: No such file or directory
+collect2: error: ld returned 1 exit status

@@ -24,10 +24,11 @@
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
 | 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
-| 128 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
+| 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
+| 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
 
 责任是模块角色，不代表已派出agent或允许同时改公共文件。预留不生成头文件常量、假函数、
-成功桩或能力声明，也不保证未来一个需求一定需要新syscall。128以上未分配，不暗示ABI只允许16位。
+成功桩或能力声明，也不保证未来一个需求一定需要新syscall。129以上未分配，不暗示ABI只允许16位。
 
 ## syscall逐项登记
 
@@ -153,12 +154,99 @@ sys20 第三参数 bit0 为非阻塞，bit1 与第一参数为零共同选择显
 | 89 | `sys_process_cpu_time` | `src/shared/include/xos/process_abi.hpp` |
 | 90 | `sys_observe` | `src/shared/include/xos/observation_abi.hpp` |
 | 112 | `sys_device` | `src/shared/include/xos/device_abi.hpp` |
+| 128 | `sys_execution_domain` | `src/shared/include/xos/execution_domain_abi.hpp` |
 | 84 | `sys_ipc_endpoint` | `src/shared/include/xos/process_abi.hpp` |
 | 85 | `sys_ipc_wait` | `src/shared/include/xos/process_abi.hpp` |
 | 86 | `sys_ipc_name` | `src/shared/include/xos/process_abi.hpp` |
 
+F28 为 sys84 分配 action **4** `query_peer_budget`，状态 **allocated**；沿用既有
+generic endpoint 的真实双方权限。共享 `ipc_peer_budget_abi.hpp` 定义 version 1、
+288-byte snapshot：version/size、peer PID/image_generation、count/reserved、32 个
+升序累计预算域 ID。输入除 version/size 全零；失败不写输出，旧内核返回 invalid。
+包括全部祖先域，零域不虚构根身份；该机制不设置服务额度或授予新权限。原 action
+0–3 保留。完整语义见[端点预算身份契约](ipc_endpoint_lifecycle.md#对端累计预算身份)，
+host 与 native probe 编译证据见 [a9cad531](../work_log/a9cad531_f28_ipc_peer_budget_identity.md)。
+
 sys52 mode 0 保持每进程 4 个线程；mode 1 的 24-byte v1 request 显式选择
-4–32，首次成功预留后固定，详见[容量契约](resource_capacity.md)。
+4–32；mode 2 复用该请求显式选择 4–128 与 `0x220000000000` 高地址 arena。
+首次成功预留后 limit 与 arena 同时固定，详见[容量契约](resource_capacity.md)。
+sys21 mode 1 的原 64-byte `resource_limits` 布局不变，flags 位 8 表示 mode 2。
+
+sys67 operation 6 为显式 VMA capacity 查询；64-byte v1 request 保持，address 指向
+128-byte、8-byte 对齐的 v1 `vm_capacity_info`，length=128，其余操作字段和保留位全零。
+返回实际分类限额、片段用量及逻辑保留/提交字节；旧 op0 仍返回0，旧内核拒绝 op6。
+native `vm_capacity` / glibc `<xos/vm.h>` 使用同一布局与原生错误域。完整权限、COW
+输出原子性与字段表见 [VMA 契约](virtual_memory_areas.md#explicit-capacity-query-sys67-operation-6)。
+F22 扩大 operation 5 `unmap` 的一次释放范围，沿用现有请求、错误和授权。
+`maximum_page_batch` 仍为 commit、protect 与 decommit 的范围页数上限。
+unmap 按单进程页上限处理映射叶项，仍执行 grant、pin、所有权及片段预检。
+
+F22 分配 sys67 operation 7 `demand_zero`。64 字节 v1 请求以 address、length
+指定当前进程自身未提交的匿名保留区，protection 为 R 或 RW。其他字段沿用
+保留零值。成功返回 0，首次 CPU 访问和内核输出按实际驻留计费。
+普通 native QEMU 通过首次访问、跨页输出回滚、等待 pin 与 fork 的定向验收。
+
+F22 分配 sys67 operation 8 `map_pager`、operation 9 `unmap_pager`，
+sys88 action 28 `pager_supply`，以及 IPC v1 `endpoint_create.flags` bit 0
+`page_fault`。请求、资格与权限见[用户态只读页提供者](file_pager_v1.md)。
+
+F23 沿用 sys67 已登记 pager map 和 sys88 action4。具有在线绑定的映像按实际消费者
+线程预留现有待处理调用槽，首次映射及后续 thread prepare 原子准入，最多 8 个线程；
+线程 reap 或最后一个在线绑定关闭时归还对应预留。F22 多线程消费者继续使用同一
+故障与供页记录，同页首次成功供页完成相符的全部等待，其他已交付 token 失效。
+调用池上限、查询布局、普通端点队列上限和错误号沿用原分配。
+保持旧 VM 操作、IPC 查询掩码和 Files wire 布局。
+
+## F23 IPC handle profile 认领
+
+F23 IPC handle 线分配 sys88 action **30** `handle_profile`，状态 **allocated**；
+客体验收状态见专项工作记录。该操作使用独立 32 字节请求，
+依次为 IPC v1 header（16 字节）、u32 limit、u32 reserved0、u64 reserved1；
+请求地址须 8 字节对齐，所有保留字段和 arg3 必须为零。只选择当前进程映像的 IPC v1 handle 准入上限；
+默认 8，可显式单调提升到 16，重复选择当前额度幂等，不支持降额。查询是只读的，
+`query_features.max_handles_per_process` 始终报告当前映像的实际限额。未选择的旧
+应用保持 8；已显式选择扩容的进程若调用旧版 SDK 查询包装器，旧包装器会因其
+固定等值校验拒绝 16，故扩容进程及其组件必须使用支持该 profile 的 SDK。旧内核
+返回 unsupported，调用者可保留默认 8；未知参数、地址、版本与保留字段沿用 IPC
+现有错误和无部分修改规则。各类型 handle 共享限额，delegate 使用目标映像限额；
+成功 exec 与新建子进程恢复默认，失败 exec 不改变限额。全局资源池、已有操作和
+资源快照布局及值不变；额度不预留全局资源。实现分支与 pipe 线分别修改 IPC
+和 pipe 段；跨线整合、生命周期和真实客体证据随实现 PR 交付。
+
+## F28 grant 引用只读观察认领
+
+sys88 action **31** `grant_reference_snapshot` 状态 **allocated**，由 F28 通用
+IPC 机制线负责。已有 action27 仅为 supervisor 查询全局池，不能表达普通 holder
+所需的单对象退役状态；action24 仅释放自身，action23 会撤销其他 reader 映射。
+因此新增只读观察，不扩展回收、授权或异步撤销机制。
+
+请求/响应固定40字节、8字节对齐：IPC v1 header16、u64 handle、u32 holders、
+u32 mappings、u64 reserved。version1、size40、arg3及所有保留字段为零；输入
+两个 count 为零。仅凭调用者当前持有的真实 grant handle 查询，不需要 manage。
+输出含自身的全对象 handle 引用数和 mapping 记录数，不返回身份、地址或页内容。
+重复 handle 分别计数，不按 PID 去重。未知版本、非法形状/地址/handle 与 closing
+调用者沿用现有错误，失败不写输出，不改归属或额度。旧内核返回 unsupported；
+现有 feature mask/query flag 不变。SDK `query_grant_references` 同步提供。
+布局、快照并发边界与退役条件见[grant 契约](ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
+该模块定向 host 生命周期已验证，当前组合 guest 资格另记，不继承历史报告。
+
+F22 共享只读页认领 sys67 operation **10** `map_pager_shared` 和 sys88 action
+**29** `pager_supply_grant`，状态为 `allocated`。op10 使用 op8 的 64 字节请求和
+字段约束。action 29 使用对齐的 48 字节请求，IPC v1 头后依次为 u64 故障 token、
+u64 grant handle、u32 grant 内页号、u32 reserved0、u64 reserved1，arg3 和保留域
+为零。当前提供者可用自己创建的不可变、可读 grant 完成已交付的 op10 缺页；发布
+R+NX 页，按消费者计逻辑驻留与预算。只授予只读别名的可写 grant 保持不可用。
+op8 默认复制，op10 可用 action 28 复制或终止，两者使用 op9 完整解除。
+旧内核对 op10、action 29 返回现有 `invalid` 和 `unsupported`，既有查询掩码不变。
+[共享页契约](file_pager_shared_v1.md) · [客体验收](../work_log/0b144d90_f22_shared_pager_guest.md)
+
+F22 文件页私有 COW 认领 sys67 operation **11** `map_pager_private`，状态为
+`allocated`。沿用 op8 的 64 字节请求、授权和整段 op9 解除。映射逻辑可写且 NX，
+只有用户 CPU 读、写冷页可触发供页。现有 action 28 可复制或结束，action 29 可用
+不可变 grant；共享 backing 的硬件叶项先只读，首次写入走现有私有 COW。
+准备用户输出和共享引用按现有额度与回滚契约计费。旧内核返回 VM `invalid`，
+op8、op10 的只读权限、IPC 查询与 Files 布局保持。
+[客体验收](../work_log/3cc93051_f22_private_pager_guest.md)
 
 sys85 mode 4 为调用者当前 Files 回复端点的绝对期限等待。
 [端点生命周期契约](ipc_endpoint_lifecycle.md#文件回复等待)
@@ -189,11 +277,13 @@ claimed必须位于对应reserved段，不能与现有接口或其他认领重�
 
 | 命名空间 | 当前分配/版本 | 下一项登记责任 |
 |---|---|---|
-| files op | wire v2、op1–32；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；下一操作从33协调登记 |
+| files op | wire v2、op1–36、44；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；34 retain_pin；35 storage_snapshot；36 application_volume；44 storage_recover；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)、[op35](block_backend.md#f27-生产块设备观测)、[op36](application_files_service.md)；37–43 保留供在途 F26 协调，下一未分配操作从45协调登记 |
+| application volume payload | Files op36 内层 v1；request3760/response3760，metadata104；actions1–17，read/write64位offset，data3600；状态0–16，17仅SDK本地transport_error | F26；父子认证会话授权、持久UUID/对象/代次、打开引用和恢复失效见[应用卷服务](application_files_service.md)；旧服务拒绝未支持操作，原Files v2外层不变 |
 | display action / operation | v1控制action0–9、request operation1–6 | 显示负责人；Qt通过用户态display_client接入，不另造同名内核接口 |
 | startup/exec | startup1/2/3、.xos.exec/v3身份标记；试行 startup2 flag bit16 与 reserved 承载 terminal send handle，仅限只读 `.xos.tty` v1 opt-in | loader/SDK负责人，升级须说明旧二进制准入/拒绝与迁移；glibc 终端接收 v2/v3 的受限客体资格见 [e6b8c410](../work_log/e6b8c410_glibc_terminal.md)，出站继承单独推进 |
 | glibc terminal | 既有 startup kind5 正式命名为 terminal；CRT capability bit1；libc 本地 TCGETS/TCSETS/TCSETSW/TCSETSF=0x5401–0x5404，FIONCLEX/FIOCLEX=0x5450/0x5451 | [glibc_terminal_v1](glibc_terminal_v1.md)；复用 native terminal v2，glibc termios 逐字段转换，实际资格按独立工作日志 |
-| boot_info | v1 64字节；显示扩展v2 112字节；payload descriptor独立 | 引导/内核共同登记，不借用对方字段 |
+| GNU spawn FD receiver | 保留 startup v3 和 `.xos.exec`。预分配只读 PT_LOAD 中的 ELF `.xos.fd` v1 记录 32 字节，按小端依次为 u64 magic `0x3150434446534f58`，u32 version=1、size=32、最大行数、FD 槽上限、对象槽上限、reserved=0。各额度为 32..512 的 32 倍数。 | F23 GNU spawn 分支。新发送端在同一已打开映像上检查接收端容量，构造前拒绝超额或坏声明。只声明文件描述符接收能力，原授权、startup 字节布局、16 KiB 总额与 syscall 保持。无声明的 v3 对象可接收至多 32 行，FD 与对象索引均须在 0..31，原生 exec 与旧调用者沿用各自兼容入口。 |
+| boot_info | v1 64字节；显示扩展v2 112字节；平台扩展v3 176字节；payload descriptor独立 | v3保留前112字节，112处48字节CPU拓扑、160处16字节DMA remapping；只传规范化事实，原始ACPI留在loader。v1/v2继续准入；旧内核拒绝v3。详见[启动契约](../architecture_and_boot.md#平台扩展-v3) |
 | dynamic identity / generation | ELF note `XOS\0`/`0x584f5301`，identity v1 128字节；generation v1 header128/object512，最多12对象 | [准入组件](dynamic_admission_v1.md)；[公共 GNU 启动](public_dynamic_runtime_v1.md)；文件格式独立于 syscall，具体组合按对应产物验收 |
 | Pumpkin catalog / dynamic capsule | capsule v3 增加64字节 authority binding；PCQ1/version1 request40/reply784；PPR1保留1592/1560字节，新增op12/13 | [持久 catalog authority](pumpkin_catalog_authority.md)；旧操作编号不变，旧动态组合须重建并核对 native ABI；不新增 syscall |
 | xypm publisher bootstrap | XYPMSUP1 magic，96字节消息，offer/broker/connected/delegated四阶段 | 冻结 distribution_startup.hpp 先随C foundation交付；真实parent/broker核验与PPR12 role proof不可省略，D发行实现另行验收 |
@@ -224,7 +314,10 @@ P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte
 headers and at most 4096 copied bytes over sys84–86. Authenticated peer PID,
 session and owned window tokens delimit create/configure/focus/frame/input/close.
 Four sessions, eight window records per session and eight drawable surfaces
-**globally** are bounded. Multiple application surfaces are composed into the
+**globally** are bounded. F29 reserves one first drawable per session slot;
+extras borrow only the unreserved remainder, so an isolated client can use five
+of the eight slots without preventing another session's first window. This
+admission rule changes no wire layout or physical pool capacity. Multiple application surfaces are composed into the
 existing exclusive display-v1 scanout; `display_extensions.surface_count=1`
 continues to describe that final scanout, not the application count.
 
@@ -235,6 +328,19 @@ of returning a false success; it does not terminate the app. No reserved field,
 wire operation or syscall is repurposed. Independent ordinary/threading SDK
 [guest qualifications](../reports/p1_g_multiwindow_20261128/README.md) preserve
 previous single-surface reports as separate evidence.
+
+F29 explicitly negotiates hello capability bit0 `shared_tiles` within wire v1.
+New user-space operations 15 `acquire_shared_buffer`, 16 `write_shared_tile`, and
+17 `release_shared_buffer` are allocated to Mobius shared uploads. The binding is
+16 bytes (`grant_handle:u64`, `bytes:u32`, `reserved:u32`); the shared tile is
+56 bytes (unchanged 40-byte tile, `buffer_token:u64`, `buffer_offset:u32`,
+`reserved:u32`). Release uses the binding with bytes/reserved zero. No existing
+reserved field or message is repurposed. Zero-capability clients retain copied
+tiles. The client receives only rights 3 of one 64 KiB service-managed sys88
+grant, after explicit delegation consent; lifetime and validation are defined
+in the [shared upload contract](mobius_multiwindow.md#shared-upload-buffer-f29).
+Kernel numbers and syscall layouts are unchanged; matching guest qualification
+must accompany the new source/SDK/image, not the historical P1-G report.
 
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
@@ -299,7 +405,7 @@ READY/ACK 对须分别验证；没有变更 sys56 cancel 或增加 terminal wire
 真实 terminal I/O 与动态 exec/fork 组合证据，再更新资格状态。
 
 pipe transfer 不复制对象或扩充 authority；token 仍由 PID membership 限权，同一对象
-的别名保留。16 个 native pipe references（含 stdio）与 8 个全局 pipe objects 上限保持，
+的别名保留。16 个 native pipe references（含 stdio）保持；F23 将全局 pipe objects 上限扩大为 64，
 不承诺 32 个独立对象。预检、COW 输出准备和批量 retain/copyout 之间不得出现部分成功；
 失败不改输出或引用数。原对象的 owner/budget_mask 不变，新增引用不凭空返还树预算，
 最后引用关闭才按原规则归还对象 credit。loader 后续失败通过 abort 回收整批。
@@ -456,3 +562,165 @@ bit0 仍独立控制直切计数。新 SDK 第四参数 opt-in 默认为 false�
 
 当前登记已随 PR #5 合入 main；PR #8 复用现有 ABI，没有新增分配。原始编号/迁移证据见history/delivery_audit.md与
 history/boot_display.md。没有预先给Qt保留专属syscall或通用内核对象类型。
+
+## F05 资源容量查询扩展
+
+sys21 mode 0 保持原 16 字节 supervisor 统计；显式 mode 1 使用
+`src/shared/include/xos/resource_limits.h` 的 64 字节版本化系统上限与调用者
+资源快照。无新 syscall 编号、无他人进程查询权限。见
+[资源容量契约](resource_capacity.md)。
+
+## F20 服务端资源观测认领（2026-12-01）
+
+默认状态为 **claimed**，已分配接口在表中单独标记。三条实现分别交付，旧接口和
+权限保持。Net2 首批复用已有 operation 1，暂不认领新操作。每份快照只说明本
+提供者自己的采样时刻，不能合并为跨服务的原子读或容量预留。
+
+| 接口 | 责任与传输 | 授权及兼容 |
+|---|---|---|
+| Files wire v2 operation **33** `resource_snapshot` | **allocated**。Files 服务及原生 file client。标准 4096-byte request / response、原 request ID，成功时 `length=80`，快照位于 `response.data`。 | 仅 Files 启动时内核已绑定的 bootstrap 请求／响应对，按现有私有 Files broker 的双端点匹配方式核验。普通 Files 客户端、派生会话和自报 PID 不授权。旧服务返回现有 `invalid`。 |
+| sys88 action **27** `resource_snapshot`（allocated） | IPC v1 内核和原生 IPC SDK。arg2 为对齐的 96-byte in/out，arg3 为零。 | 仅内核认证的 bootstrap supervisor。先检查主体，再接触缓冲区。旧内核返回 `unsupported`，不复用 feature 位或 query flag。 |
+| Mobius owner control operation **6** `resource_snapshot` （allocated） | Mobius 窗口控制服务和 owner client。保留 56-byte request；成功为独立 96-byte response，拒绝仍为旧 32-byte response。 | 仅经 sys81 配对与 sys90 映像代次验证的 owner，launcher 和窗口应用无权。旧服务返回现有 `invalid`；老操作的响应始终为 32 字节。 |
+
+每个 `used/capacity` 对为两个 u32，按实际生产表的计数及额度定义。
+字段按下述顺序排列。版本 1 的保留字段、未使用请求字段均为零。
+
+- **Files 80 字节**。u32 version/size、u64 采样单调纳秒。依次为已识别 Files
+  会话、会话句柄总数、open descriptions、FAT file objects 四组计数。随后
+  u32 关闭待回收的 descriptions 数、u32 有 pin 的 file objects 数、u32 状态
+  flags、u32 保留，再跟 u64 卷总字节及 u64 卷可用字节。flags bit0 表示两项卷
+  值有效，bit1 已挂载，bit2 处于恢复失败。卷数据只能用已有可用观测，缺失时
+  bit0 清零且两值为零，不扫描整卷来答复。请求仅使用 header 和 request ID，
+  其它字段与载荷清零。响应不含路径、客户端 PID 或句柄值。
+- **IPC 96 字节**。既有 16-byte IPC header，u64 采样单调纳秒，依次为 endpoint、
+  notification、wait-set、grant、grant mapping 和 pending-call 六组计数。
+  随后为保留 u64，末尾四个 u32 分别为已排队调用、已递送待回复调用、grant backing pages 和
+  mapping pages（按映射计数）。仅输入 header，其余必须为零。普通查询权限
+  不可满足该新动作。扫描在现有 IPC 串行边界内执行，准备完整 copyout 后才
+  写入。该查询需要内核提供现有用户态查询缺失的全局池占用，且只传聚合数字，
+  无用户态遍历其他进程对象或后台日志副作用。
+- **Mobius 96 字节**。以原 32-byte owner control response 字段开头，成功时 size
+  为 96、result 和 reserved 清零，随后 u64 采样单调纳秒、依次为 admission grants、
+  attached grants、established sessions、windows、drawables、pending inputs 六组
+  计数，末尾 u64 保留。请求中仅 version、size、operation、sequence 非零。
+  新 owner 在建立响应方向 sys81 channel 时显式选择至少 96-byte message capacity，
+  原请求方向仍可保持 56 字节。复用通道既有容量字段，旧服务在较大通道上仍可
+  返回 32-byte 响应。保留原 reply deadline、序号和失败关闭语义；未获授权的
+  launcher 无成功载荷。
+
+各实现须对缺失提供者、权限拒绝和真实零占用作出区分，保留旧 ABI 测试；
+至少验收容量触顶时的观察和释放后的恢复。全机使用量与进程树配额仍独立。
+
+## F23 Net2 普通会话容量认领（2026-12-02）
+
+本线沿用 Net2 v2 operation、wire 和认证通道，计划把普通会话目录扩至 8，保留
+1 个 controller 槽、每会话 2 个连接及全局 8 个连接。v1 readiness page 仍是
+128 字节、两个 record，不新增 operation、syscall、能力位或内核 ABI。旧 C++
+客户端要求 configuration 中的未退休 DNS ticket 计数不超过 4；服务端必须
+将真实未退休 ticket（含已完成或超时但尚未消费者）准入限制为 4，不能截断
+计数。新增会话和 page 仍受现有 IPC handle、grant、映射与 endpoint 全局配额
+约束，失败使用原有 resources 错误。该条为本线认领，不声明实现或资格；与
+IPC handle profile 线独立，能力不足时不依赖它的新 action。
+
+## F23 Files 全局对象容量配置认领（2026-12-02）
+
+本线复用已有资源 profile 宏 `XOS_FILE_OBJECT_CAPACITY`、manifest 的
+`file_objects_system` 和 FatFs `FF_FS_LOCK`，拟允许构建时独立选择该全局额度。
+默认与省略选择时的历史 FD 派生行为保持不变；显式验收档为 FD256、Files
+每会话句柄288、全局对象与 FatFs 锁512。双 SDK 使用同一 Files 服务时须核验
+各自 manifest 和生成头，并对服务句柄及全局对象额度达成一致。无新 syscall、
+operation、wire 字段、能力位或内核 ABI。该记录为范围认领，不声明实现或验收。
+
+## F23 Files 全局打开描述配置（2026-12-06）
+
+`XOS_FILE_DESCRIPTION_CAPACITY` / `--files-description-capacity` 仅选择服务构建预算，
+范围32–2048，默认继续FD×4。沿用 manifest 的 `file_descriptions_system`、Files v2
+已有打开描述索引、引用生命周期、`full` 错误和 op33 观测布局；不增加 syscall、
+operation、wire 字段或能力位。系统、SDK生成头和共享服务配置须绑定一致。
+四/五宏旧profile只在字节匹配且描述额度仍为历史FD×4时兼容。新1280配置的生产
+服务host和目标对象编译不代表guest资格，见[容量契约](resource_capacity.md)。
+
+## F28 Net2 static link status（2026-12-06）
+
+Net2 operation **22** `link_status` 已分配，复用 v2 认证会话、sequence 与绝对
+deadline。请求无 payload/object/flags/address/port/transport；成功 payload 为
+32 字节：u32 revision=1/state，u64 epoch/changed_at，u32 conflicts/reserved=0。
+state 为 down=0/probing=1/ready=2/conflict=3。该查询无副作用，不授予连接或
+设备权限；旧服务与 DHCP profile 返回现有 unsupported。capabilities 原有
+flags=0/1/2 和 revision1/2/3 均保持。详见[契约](network_link_recovery.md)。
+
+## F11 通用执行域 v1（2026-12-06）
+
+sys128 `sys_execution_domain` 已分配；布局 #556 先行合入，实现随后交付。
+request96、information64、event128 bytes；operations 0..6 为query/bind/confirm/
+receive/copy/complete/revoke。绑定直接拥有的单线程building子目标与活代理；
+内核只捕获寄存器、受限复制与恢复，不解释Linux号码。
+[执行域契约](mwh_execution_domain.md)与[运行记录](../work_log/c827e49a_mwh_f11_runtime.md)
+区分实际静态探针资格、旧内核拒绝及后续完整Linux运行环境。
+129–65535继续未分配。
+
+## F29 PCM output service v1（2026-12-06）
+
+用户态服务 `xos-pcm` 使用已有 endpoint IPC 与设备授权，不新增 syscall。
+冻结 64-byte header、3840-byte payload、72-byte snapshot；operation 1–7 为
+information/write/status/drain/cancel/close/stop，错误 -301..-308 见
+[PCM 契约](pcm_service_v1.md)。服务端与客户端双向核验 endpoint peer，连接代际
+由服务产生；4 个普通客户端各有 2048-frame ring，另保留 controller slot。
+48 kHz stereo S16LE 固定格式；取消只撤回尚未提交的数据，设备消费独立记账，
+不自动重放未知完成状态的写入。旧 `xos-audio` wire 与 PC Speaker 能力不变。
+
+## F12 执行域受控内存扩展认领
+
+sys128 query flags=1（features bit1）及operations 7 page_map、8 page_protect、
+9 page_remove、10 thread_pointer已由MWH F12实现并经#613/#628限定客体验收。
+原query flags=0、操作0..6和全部wire尺寸保持；仅暂停目标的指定broker和有效token可用。
+详见[受控页契约](mwh_runtime_memory.md)及其动态消费者资格边界。
+
+## F13-A 执行域多上下文认领
+
+sys128 operations **11–15**由MWH F13-A认领：query_contexts/context_prepare/
+context_start/context_abort/context_finish；bind flags=1显式选择多上下文额度，length为
+包括主线程的1..128上限。状态implemented，限定资格见#631及其工作记录。原query0/flags1与
+operations0–10、96-byte request和128-byte event保持；新op11输出独立96-byte
+information_contexts v2，feature bit2；context_seed为40-byte v1。权限、逐线程槽、
+回滚、SMP与验收见[契约](mwh_execution_contexts.md)。
+
+## F13-B 受控上下文字等待认领
+
+sys128 operations **16–20**由MWH F13-B认领：query_waits/context_park/context_wake/
+word_atomic/wait_activity。状态implemented，op16独立查询发布feature bit3；限定证据
+见#634及其[运行记录](../work_log/9ad81e72_mwh_context_wait_runtime.md)。op16独立
+输出v3/112字节information_waits，op17读取v1/64字节wait_seed；旧query与op11的
+长度/features及request96/event128保持。word_atomic为通用u32 load/exchange/CAS，
+park使用不透明恢复值及独立绝对期限；Linux futex/clone/robust策略由用户态实现。
+权限、等待与VM身份、撤销/回收及验收见[契约](mwh_context_waits.md)。
+
+## F13-C1 受控上下文现场认领
+
+sys128 operations **21–23**由MWH F13-C1认领：query_frames/context_snapshot/
+context_restore。状态implemented，限定资格见#637及
+[运行回执](../reports/mwh_context_frames/README.md)；独立op21输出v4/128字节information_frames，
+feature bit4；op22/23使用v1/768字节、16字节对齐的显式x86-64用户现场，
+包含身份、通用寄存器/FS与规范化FXSAVE64。旧query/op11/op16严格布局和features
+保持。主体、验证、单次恢复与回滚见[契约](mwh_context_frames.md)。
+
+## F13-C3 受控上下文异步捕获认领
+
+sys128 operations **24–26** 认领为 query_interrupts、context_interrupt、
+receive_interrupts。查询使用独立 v5/144 字节回执，新增 feature bit5。
+接收使用独立 v2/144 字节事件，区分 syscall、运行现场和被中断的字等待。
+已有查询、事件及请求保留原格式。见[异步捕获契约](mwh_context_interrupts.md)。
+
+## F13-C6 受控上下文的可中断期限等待
+
+sys128 operations **27–28** 认领为 query_deadlines 和 context_delay。
+查询增加独立 v6/160 字节回执和 feature bit6。op28 以现有 request96
+提交绝对单调期限和到期返回值，op26 为这类等待增加 kind=3 的捕获。
+原查询与既有操作长度、编号保持。见[期限等待契约](mwh_context_deadlines.md)。
+
+## F13-C8 受控字更新与双队列唤醒
+
+sys128 operations **29–30** 认领为 query_updates 和 word_update_wake。
+op29 独立返回 v7/176 字节回执，新增 feature bit7。op30 以 request96 指向
+v1/48 字节 update_seed，在一次比较交换成功后按序唤醒至多两个受控队列。
+权限、错误与兼容方案见[契约](mwh_word_updates.md)。op31 以上未分配。

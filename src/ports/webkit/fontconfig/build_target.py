@@ -15,13 +15,24 @@ import sys
 port = Path(__file__).resolve().parent
 root = port.parents[3]
 sys.path.insert(0, str(root / 'scripts'))
+from archive_member_map import read_archive
 from build_glibc_program import verify_elf
+from xypm_sdk_profile import target_object
 from glibc_g1_probe import clean_build_environment, tool_identity
 
 
 def digest(path):
     with path.open('rb') as stream:
         return file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_archive(archive):
+    with read_archive(archive) as members:
+        if not members:
+            raise ValueError('Empty Fontconfig archive')
+        for name in members:
+            target_object(members.prefix(name, 64), 'Fontconfig: ' + name)
+        return len(members)
 
 
 def dependency(target, status, library, headers):
@@ -88,13 +99,15 @@ def build(args):
     freetype = args.font_target / 'prefix'
     xml = args.xml_target / 'prefix'
     env, _ = clean_build_environment(os.environ)
+    # Libtool can package absolute .a paths as nested members. Pass search
+    # flags here and link the verified archives explicitly in the probe below.
     env.update(LC_ALL='C', CONFIG_SITE='/dev/null', PKG_CONFIG_LIBDIR=str(work),
                COMPILER_PATH=str(binutils), XOS_ICU_SDK=str(sdk), XOS_ICU_CC=tools['gcc']['path'],
                CC=str(cc), AR=tools['ar']['path'], RANLIB=tools['ranlib']['path'],
                FREETYPE_CFLAGS='-I' + shlex.quote(str(freetype / 'include/freetype2')),
-               FREETYPE_LIBS=shlex.quote(str(freetype / 'lib/libfreetype.a')),
+               FREETYPE_LIBS='-L' + shlex.quote(str(freetype / 'lib')) + ' -lfreetype',
                LIBXML2_CFLAGS='-I' + shlex.quote(str(xml / 'include/libxml2')),
-               LIBXML2_LIBS=shlex.quote(str(xml / 'lib/libxml2.a')))
+               LIBXML2_LIBS='-L' + shlex.quote(str(xml / 'lib')) + ' -lxml2')
 
     def run(stage, command):
         log = output / (stage + '.log')
@@ -108,7 +121,8 @@ def build(args):
     notice = source / lock['license_member']
     if digest(notice) != lock['license_sha256']:
         raise ValueError('Fontconfig notice differs from the upstream source lock')
-    build_host = subprocess.check_output([source / 'config.guess'], env=env, text=True).strip()
+    # The release script names /usr/bin/sh, which macOS does not provide.
+    build_host = subprocess.check_output(['sh', source / 'config.guess'], env=env, text=True).strip()
     run('configure', [source / 'configure', '--build=' + build_host, '--host=x86_64-elf',
                       '--prefix=/usr', '--sysconfdir=/etc', '--localstatedir=/var',
                       '--disable-shared', '--enable-static',
@@ -117,6 +131,7 @@ def build(args):
     run('compile', ['make', '-j' + str(args.jobs), '-C', 'src'])
     archive = lib / 'libfontconfig.a'
     shutil.copyfile(work / 'src/.libs/libfontconfig.a', archive)
+    count = verify_archive(archive)
     for header in ('fontconfig.h', 'fcfreetype.h', 'fcprivate.h'):
         shutil.copyfile(source / 'fontconfig' / header, headers / header)
     installed_notice = output / 'prefix/share/licenses/fontconfig/COPYING'
@@ -128,7 +143,7 @@ def build(args):
     verify_elf(elf)
     verify_inputs()
     artifacts = [elf, *(path for path in sorted((output / 'prefix').rglob('*')) if path.is_file())]
-    receipt = {'status': 'target_fontconfig_linked', 'archive_sha256': lock['sha256'],
+    receipt = {'status': 'target_fontconfig_linked', 'archive_members': count, 'archive_sha256': lock['sha256'],
                'source_lock_sha256': inputs[lock_path], 'sdk_manifest_sha256': inputs[sdk_manifest],
                'sdk_libc_sha256': inputs[sdk / 'usr/lib/libc.a'],
                'fixture_sha256': inputs[fixture], 'license_sha256': lock['license_sha256'],

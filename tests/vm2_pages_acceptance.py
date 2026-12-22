@@ -29,9 +29,11 @@ def main():
  for name,digest in manifest['sources'].items(): assert sha(root/name)==digest,name
  for name,item in manifest['artifacts'].items(): assert sha(system/name)==item['sha256'],name
  sdk=system/'sdk';obj=out/'probe.o';binary=out/'probe.elf'
- subprocess.run([tool('g++'),*COMMON_FLAGS,*X86_FLAGS,'-I',str(sdk/'include'),'-c',str(root/'tests/fixtures/vm2/pages_probe.cpp'),'-o',str(obj)],check=True)
+ fixture=root/'tests/fixtures/vm2/pages_probe.cpp'
+ test_sources={str(path.relative_to(root)):sha(path) for path in (Path(__file__).resolve(),fixture)}
+ subprocess.run([tool('g++'),*COMMON_FLAGS,*X86_FLAGS,'-I',str(sdk/'include'),'-c',str(fixture),'-o',str(obj)],check=True)
  subprocess.run([tool('g++'),*X86_FLAGS,'-nostdlib','-static','-no-pie','-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096','-T',str(sdk/'user.ld'),str(sdk/'crt0.o'),str(obj),str(sdk/'lib/libxos.a'),'-o',str(binary)],check=True)
- result={'status':'failed','build_id':manifest['build_id'],'image_sha256':sha(system/'xos-install.iso'),'probe_sha256':sha(binary),'checks':[]};guest=None
+ result={'status':'failed','build_id':manifest['build_id'],'image_sha256':sha(system/'xos-install.iso'),'probe_sha256':sha(binary),'test_sources':test_sources,'checks':[]};guest=None
  try:
   with tempfile.TemporaryDirectory(prefix='xos_vm1_') as temp:
    disk=Path(temp)/'work.img';create_fat32(disk,512);transfer(disk,'mkdir','/bin');transfer(disk,'import','/bin/vm1.elf',binary)
@@ -64,7 +66,9 @@ def main():
      output=command(guest,'exec-file /bin/vm1.elf',b'kind=exited code=0',timeout=90)
      assert b'VM2_PAGES_PASS' in output and b'VM2_CROSS_IN_OK' in output and b'VM2_PAGES_FAIL' not in output,output[-1500:]
      assert resources(guest)==baseline
+     assert b'VM2_LARGE_UNMAP_PASS pages=4097' in output,output[-1500:]
      result['checks'].append(('guest_disabled_' if a.expect_disabled else 'guest_sparse_4t_fragment_split_and_reuse_')+str(i))
+     result['checks'].append('large_unmap_reclaims_and_preserves_other_operation_limits')
     for mode, marker in [('readwriteexec','RW_EXEC'),('readwrite','R_WRITE'),('rxwrite','RX_WRITE'),('noneread','NONE_READ'),('nonewrite','NONE_WRITE'),('noneexec','NONE_EXEC')]:
      fault=command(guest,'exec-file /bin/vm1.elf '+mode,b'kind=faulted',timeout=120)
      assert ('VM2_FAULT_'+marker).encode() in fault and b'vector=14' in fault, fault[-1500:]
@@ -80,6 +84,7 @@ def main():
      command(guest,'wait '+str(pid),b'kind=killed',timeout=120)
      assert resources(guest)==baseline
      result['checks'].append('kill_during_'+phase+'_reclaims')
+   for name,digest in test_sources.items(): assert sha(root/name)==digest,name
    result['status']='passed'
  finally:
   if guest:(out/'guest.serial.log').write_bytes(guest.output);guest.close()

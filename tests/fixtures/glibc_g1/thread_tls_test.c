@@ -13,6 +13,15 @@ static struct xos_thread_reservation kernel_reservation;
 static int starts, aborts, expected_releases;
 static dtv_t *reserved_dtv;
 static int reject_static_modules;
+#if defined SHARED && defined XOS_ONLINE_CLOSURE
+static unsigned retired_releases, retired_seen[XOS_WORKER_DTV_RETIRE_SLOTS];
+void __xos_dl_release_worker_dtv (void *pointer)
+{
+  uintptr_t index = (uintptr_t) pointer - 1;
+  assert (index < XOS_WORKER_DTV_RETIRE_SLOTS && retired_seen[index]++ == 0);
+  ++retired_releases;
+}
+#endif
 void *__xos_dl_init_reserved_tls (void *tcb, dtv_t *dtv)
 {
   if (reject_static_modules)
@@ -107,6 +116,7 @@ int main (void)
   fail_allocate = 1;
   assert (__xos_thread_launch (65536, 4096, 0, setup, rollback, &context, &result) == -2);
   assert (release_calls == 2 && starts == 1 && aborts == 2 && context.pd == NULL && result.tid == 0);
+#ifndef SHARED
   assert (__xos_thread_static_tls_initialize (&r, &out) == 0);
   assert ((uintptr_t) reserved_dtv >= (uintptr_t) out + sizeof (*out));
   assert ((uintptr_t) reserved_dtv % _Alignof (dtv_t) == 0);
@@ -117,4 +127,29 @@ int main (void)
   reject_static_modules = 1;
   struct pthread *previous = out;
   assert (__xos_thread_static_tls_initialize (&r, &out) == -2 && out == previous);
+#else
+  int slots[XOS_WORKER_DTV_RETIRE_SLOTS];
+  assert (XOS_WORKER_DTV_RETIRE_SLOTS == 128);
+  for (unsigned i = 0; i < XOS_WORKER_DTV_RETIRE_SLOTS; ++i)
+    {
+      slots[i] = __xos_thread_tls_reserve ();
+      assert (slots[i] == (int) i);
+    }
+  assert (__xos_thread_tls_reserve () == -1);
+  __xos_thread_tls_cancel (slots[17]);
+  assert (__xos_thread_tls_reserve () == slots[17]);
+  assert (__xos_thread_tls_reserve () == -1);
+  for (unsigned i = 0; i < XOS_WORKER_DTV_RETIRE_SLOTS; ++i)
+    __xos_thread_tls_retire (slots[i], (void *) (uintptr_t) (i + 1));
+  assert (retired_releases == 0);
+  __xos_thread_tls_drain ();
+  assert (retired_releases == XOS_WORKER_DTV_RETIRE_SLOTS);
+  __xos_thread_tls_drain ();
+  assert (retired_releases == XOS_WORKER_DTV_RETIRE_SLOTS);
+  for (unsigned i = 0; i < XOS_WORKER_DTV_RETIRE_SLOTS; ++i)
+    assert (__xos_thread_tls_reserve () == (int) i);
+  assert (__xos_thread_tls_reserve () == -1);
+  for (unsigned i = 0; i < XOS_WORKER_DTV_RETIRE_SLOTS; ++i)
+    __xos_thread_tls_cancel (slots[i]);
+#endif
 }

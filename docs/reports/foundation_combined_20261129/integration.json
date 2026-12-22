@@ -1,0 +1,104 @@
+{
+  "status": "passed",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "main_base": "de159d25",
+  "resource_policy": {
+    "descriptors": 512,
+    "file_objects": 512,
+    "anonymous_vmas": 512,
+    "other_vmas": 1024
+  },
+  "systems": {
+    "expanded": "8619656f7f2d1091",
+    "default_vm_probe": "bea924f488e8396d",
+    "virtio49": "49749d3cc927b568"
+  },
+  "cases": {
+    "vma": {
+      "status": "passed",
+      "original_report": "build/final_vma_capacity_guest_v3/report.json"
+    },
+    "fd": {
+      "status": "passed",
+      "original_report": "build/final_fd_capacity_guest_v3/report.json"
+    },
+    "threads": {
+      "status": "passed",
+      "original_report": "build/final_extended_threads_guest_v3/report.json"
+    },
+    "dynamic_host": {
+      "status": "passed",
+      "original_report": "build/final_dynamic_closure_host_v3/report.json"
+    },
+    "dynamic_guest": {
+      "status": "passed",
+      "original_report": "build/final_dynamic_reader_guest_v3/report.json"
+    },
+    "streamed": {
+      "status": "passed",
+      "original_report": "build/final_streamed_virtio_guest_v3_retry/report.json"
+    },
+    "memory": {
+      "status": "passed",
+      "report": "memory_report.json",
+      "report_sha256": "ad9422d1438206022ad7ff442157da5bca217d74c8234b35fb081142b981a01d",
+      "profile_count": 2
+    },
+    "vm": {
+      "status": "passed",
+      "report": "vm_report.json",
+      "report_sha256": "a332db0636325d2173237cbd04ab952b29fdb2b7e2a8b513bfb87ca91a209069",
+      "checks_passed": 27
+    },
+    "block": {
+      "status": "passed",
+      "report": "block_report.json",
+      "report_sha256": "93cdf51e3d5a8b1cc4b682edeecce2ce2b4206cdf2d26d68621cceb23dc0f166",
+      "checks_passed": 13,
+      "independent_qemu_boots": 8
+    }
+  },
+  "preserved_attempts": {
+    "streamed_interrupted": {
+      "status": "interrupted_execution_session_unavailable",
+      "runner_report_available": false,
+      "interruption_receipt": "final_streamed_virtio_guest_v3_interruption.json"
+    }
+  },
+  "related_reports": [
+    "memory_README.md",
+    "vm_README.md",
+    "block_README.md"
+  ],
+  "prior_candidates": {
+    "../foundation_combined_first_20261129": "incomplete_streamed_install_timeout",
+    "../foundation_combined_second_20261129": "incomplete_streamed_reply_wait_failure"
+  },
+  "gnu_sdk": "fresh SDK built from H3: old GNU and terminal input identities changed and are not reused",
+  "not_run": [
+    "physical_hardware",
+    "real_cloud_instance",
+    "UEFI",
+    "SMP",
+    "long_term_stress",
+    "GNU_shared_online_128_threads",
+    "fresh_threading_C++_SDK",
+    "Qt_VM3_guest",
+    "VM2_full_4096_failure_position_sweep",
+    "combined_64_process_exhaustion_repetition",
+    "COW2_parent_exit_before_child_write",
+    "NVMe",
+    "IOMMU_untrusted_DMA",
+    "power_loss_atomicity",
+    "hotplug",
+    "online_resize"
+  ],
+  "streamed_completion": {
+    "checks_passed": 6,
+    "observed_exit_code": 0,
+    "execution_receipt": "h3_streamed_retry_execution.json",
+    "after_run_binding_receipt": "final_binding_verification.json",
+    "original_output_directory": "build/final_streamed_virtio_guest_v3_retry"
+  }
+}

@@ -14,12 +14,13 @@ flags=(-B"$XOS_GCC_TOOLS/" --sysroot="$XOS_C_SYSROOT" -nostdinc
        -mno-red-zone -Wa,--noexecstack -Werror=trampolines)
 shared=no
 shared_probe=no
+# Bash 3.2 treats an empty array as unset with nounset enabled.
 for arg; do
     case "$arg" in
         -shared) shared=yes ;;
         -lgcc_s) shared_probe=yes ;;
         -[cSEM]|-MM|-fsyntax-only|-dump*|-print*|--version)
-            exec "$compiler" "${flags[@]}" "${language[@]}" "$@" ;;
+            exec "$compiler" "${flags[@]}" ${language[@]+"${language[@]}"} "$@" ;;
     esac
 done
 
@@ -33,20 +34,20 @@ if [[ $shared == yes ]]; then
     if [[ -n ${XOS_NATIVE_DYNAMIC_NOTE:-} ]]; then
         before+=("$XOS_NATIVE_DYNAMIC_NOTE")
     fi
-    exec "$compiler" "${flags[@]}" "${language[@]}" -nostdlib \
+    exec "$compiler" "${flags[@]}" ${language[@]+"${language[@]}"} -nostdlib \
         -Wl,-shared,--hash-style=both,--build-id=none,-z,noexecstack,-z,now,-z,relro,-z,max-page-size=8192,-z,separate-code,--eh-frame-hdr,-z,defs \
-        -L"$XOS_GCC_LINK" -Wl,-rpath-link,"$XOS_GCC_LINK" "${before[@]}" "$@" "${after[@]}"
+        -L"$XOS_GCC_LINK" -Wl,-rpath-link,"$XOS_GCC_LINK" ${before[@]+"${before[@]}"} "$@" ${after[@]+"${after[@]}"}
 fi
 if [[ $shared_probe == yes ]]; then
     # configure only links this probe. The pinned XOS interpreter is absent
     # on the host and the build must never attempt to run the probe.
-    exec "$compiler" "${flags[@]}" "${language[@]}" -nostdlib -Wl,-pie,-e,_start,--no-dynamic-linker \
+    exec "$compiler" "${flags[@]}" ${language[@]+"${language[@]}"} -nostdlib -Wl,-pie,-e,_start,--no-dynamic-linker \
         -L"$XOS_GCC_LINK" -Wl,-rpath-link,"$XOS_GCC_LINK" "$XOS_SHARED_GLIBC/csu/Scrt1.o" "$@" -lc
 fi
 if [[ $# == 1 && $1 == -v ]]; then
-    exec "$compiler" "${flags[@]}" "${language[@]}" "$@"
+    exec "$compiler" "${flags[@]}" ${language[@]+"${language[@]}"} "$@"
 fi
-exec "$compiler" "${flags[@]}" "${language[@]}" -static -no-pie -nostdlib \
+exec "$compiler" "${flags[@]}" ${language[@]+"${language[@]}"} -static -no-pie -nostdlib \
     -Wl,--build-id=none,-z,noexecstack,-z,max-page-size=4096 "-T$XOS_C_SYSROOT/user.ld" \
     "$lib/xos_start.o" "$lib/crti.o" "$lib/crtbegin.o" "$lib/xos_start_c.o" "$@" \
     -Wl,--start-group "$lib/libc.a" "$lib/libm.a" "$lib/libxos_terminal.a" "$lib/libgcc.a" \

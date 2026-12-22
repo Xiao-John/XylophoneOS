@@ -18,7 +18,9 @@ root = port.parents[3]
 sys.path.insert(0, str(root / 'scripts'))
 from build_glibc_program import verify_elf
 from glibc_g1_probe import clean_build_environment, tool_identity
-from xypm_sdk_profile import metadata_snapshot, verify_profile
+from xypm_sdk_profile import metadata_snapshot
+sys.path.insert(0, str(port.parent))
+from target_inputs import sdk_inputs, select_binutils, verify_sdk_inputs, font_manifest
 
 
 def digest(path):
@@ -103,10 +105,7 @@ def build(args):
     archives = {'webkit': args.webkit_archive, 'qtbase': args.qtbase_archive, 'zlib': args.zlib_archive}
     for name, path in archives.items():
         require_digest(path, locks[name]['sha256'])
-    profile = json.loads(args.sdk_profile.read_bytes())
-    binding = verify_profile(profile, 'glibc', args.sdk_build)
-    if 'cxx_runtime' not in profile['features'] or binding['sdk_tree_sha256'] != locks['webkit']['llint_icu']['sdk_tree_sha256']:
-        raise ValueError('The probe requires the glibc C/C++ SDK used by ClarkE')
+    profile, binding, selected = sdk_inputs(args, locks['webkit']['llint_icu']['sdk_tree_sha256'])
     sdk_manifest, sdk_hash = metadata_snapshot(args.sdk_build / 'manifest.json',
                                               profile['sdk_binding']['sdk_manifest_sha256'])
     tools = {}
@@ -117,21 +116,13 @@ def build(args):
             raise ValueError(f'{name} differs from the SDK build')
         tools[suffix] = identity
 
-    font_manifest = args.font_target / 'manifest.json'
-    qualified = root / 'docs/reports/clarke_webcore_font_stack_20261126/target_inputs.json'
-    require_digest(font_manifest, digest(qualified))
-    fonts = json.loads(font_manifest.read_bytes())
-    if fonts['profile_binding']['sdk_tree_sha256'] != binding['sdk_tree_sha256']:
-        raise ValueError('The FreeType prefix requires the same exact glibc SDK')
-    for name, expected in fonts['artifacts'].items():
-        if name.startswith('prefix/include/freetype2/') or name == 'prefix/lib/libfreetype.a':
-            require_digest(args.font_target / name, expected)
+    font_hash = font_manifest(args.font_target, binding, selected)
     ft = args.font_target / 'prefix'
 
     output = args.output
     output.mkdir(parents=True, exist_ok=False)
     source, logs, drivers, project = (output / name for name in ('source', 'logs', 'drivers', 'project'))
-    for directory in (source, logs, drivers / 'binutils', project):
+    for directory in (source, logs, drivers, project):
         directory.mkdir(parents=True)
     fixture = project / 'raster_probe.cpp'
     fixture.write_bytes((root / 'tests/fixtures/webkit/skia_raster.cpp').read_bytes())
@@ -144,13 +135,12 @@ def build(args):
     project_inputs = {path: digest(path) for path in (fixture, stream_fixture, stream_patch, recipe)}
     for key in ('cc', 'cxx'):
         (drivers / key).symlink_to(port.parent / 'icu/xos-compiler')
-    for key in ('as', 'ld'):
-        (drivers / 'binutils' / key).symlink_to(tools[key]['path'])
     includes = drivers / 'includes.txt'
     includes.write_text('\n'.join(profile['sdk_binding']['cxx_runtime']['include_directories']) + '\n')
     sdk = args.sdk_build / 'sysroot'
     env, _ = clean_build_environment(os.environ)
-    env.update(LC_ALL='C', COMPILER_PATH=str(drivers / 'binutils'), XOS_ICU_SDK=str(sdk),
+    select_binutils(env, drivers, tools['as']['path'], tools['ld']['path'])
+    env.update(LC_ALL='C', XOS_ICU_SDK=str(sdk),
                XOS_ICU_CXX_INCLUDES=str(includes), XOS_ICU_CC=tools['gcc']['path'], XOS_ICU_CXX=tools['g++']['path'])
 
     def run(stage, command):
@@ -229,13 +219,17 @@ def build(args):
         require_digest(path, expected)
     for name, archive in archives.items():
         require_digest(archive, locks[name]['sha256'])
+    verify_sdk_inputs(args, binding, selected)
+    if font_manifest(args.font_target, binding, selected) != font_hash:
+        raise ValueError('FreeType build changed during raster compilation')
     exported = [probe, stream_probe, cmake / 'libskia_raster.a', png / 'lib/libpng.a', jpeg / 'lib/libjpeg.a',
                 zlib / 'lib/libz.a', *project_inputs, sources, *(p for p in sorted(notices.iterdir()) if p.is_file())]
     receipt = {'status': 'target_skia_raster_linked', 'builder_sha256': digest(Path(__file__)),
                'source_locks': {k: digest(v) for k, v in source_locks.items()},
                'source_archives': {k: v['sha256'] for k, v in locks.items()},
-               'sdk_manifest_sha256': sdk_hash, 'profile_binding': binding,
-               'freetype_target_manifest_sha256': digest(font_manifest), 'notice_lock_sha256': digest(notices_path),
+               'sdk_manifest_sha256': sdk_hash, 'profile_binding': binding, **selected,
+               'input_verifier_sha256': digest(port.parent / 'target_inputs.py'),
+               'freetype_target_manifest_sha256': font_hash, 'notice_lock_sha256': digest(notices_path),
                'target_tools': {key: value['sha256'] for key, value in tools.items()}, 'skia_source_count': count,
                'skia_file_stream_source_sha256': stream_source_hash,
                'artifacts': {path.relative_to(output).as_posix(): digest(path) for path in exported}}
@@ -246,5 +240,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('webkit-archive', 'qtbase-archive', 'zlib-archive', 'font-target', 'sdk-build', 'sdk-profile', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument('--icu-target', type=lambda value: Path(value).absolute(),
+                        help='use a verified ICU installation built with this SDK')
     parser.add_argument('--jobs', type=int, choices=(1, 2), default=2)
     build(parser.parse_args())

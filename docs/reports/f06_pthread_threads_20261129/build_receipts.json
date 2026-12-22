@@ -1,0 +1,362 @@
+{
+  "projection": "compiler location and worktree namespace replaced by XOS_CC/XOS_REPO; observations, exit codes, source/artifact/tool hashes and argument ordering retained",
+  "programs": {
+    "extended_threads": {
+      "raw_receipt_sha256": "4079d18b618275b16ba061b045e68433c4c34a752f548d68b0f521d64d3e7317",
+      "portable_receipt": {
+        "status": "static_program_linked",
+        "diagnostic": false,
+        "language": "c",
+        "builder_sha256": "6f3faf6207a11e051850befbb66d89b36737f089dcbed317bbc6b08466617e14",
+        "sdk_manifest_sha256": "17959bef239d777b9d134d678e5eb6ec2a2586928677e2623b2e429b2f1c2709",
+        "compiler": {
+          "available": true,
+          "path": "${XOS_CC}",
+          "sha256": "9e7bfa60f3bb71cb815130641221cda183be6738c9aeff1558730bb994b2babf",
+          "version_exit_code": 0,
+          "version": "x86_64-elf-gcc (GCC) 16.2.0"
+        },
+        "sanitized_environment": [],
+        "sources": {
+          "${XOS_REPO}/tests/fixtures/glibc_g3/extended_threads.c": "d9554a05c4f204080aec09c0dcb808aad382fedf7d282ced9455735bce9bab6f"
+        },
+        "steps": [
+          {
+            "name": "compile-0",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-O2",
+              "-g",
+              "-mno-red-zone",
+              "-fno-pie",
+              "-fno-omit-frame-pointer",
+              "-ftls-model=local-exec",
+              "-nostdinc",
+              "-std=gnu11",
+              "-fno-builtin",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/include",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/compiler-include",
+              "-c",
+              "${XOS_REPO}/tests/fixtures/glibc_g3/extended_threads.c",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/extended_threads.elf.build/program_0.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "name": "link",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-static",
+              "-no-pie",
+              "-nostdlib",
+              "-Wl,--build-id=none",
+              "-Wl,-z,noexecstack",
+              "-Wl,-z,max-page-size=4096",
+              "-T",
+              "${XOS_REPO}/build/f06_glibc/sysroot/user.ld",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/extended_threads.elf.build/program.elf",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crti.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtbegin.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start_c.o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/extended_threads.elf.build/program_0.o",
+              "-Wl,--start-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libc.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libm.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libxos_terminal.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libgcc.a",
+              "-Wl,--end-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtend.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtn.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0"
+          }
+        ],
+        "link_archives": {},
+        "gc_sections": false,
+        "guest_qualification": "not_run",
+        "program_headers": [
+          {
+            "type": 1,
+            "flags": 5,
+            "virtual_address": 1073741824,
+            "file_size": 437414,
+            "memory_size": 437414,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 4,
+            "virtual_address": 1074180096,
+            "file_size": 178657,
+            "memory_size": 178657,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 6,
+            "virtual_address": 1074360320,
+            "file_size": 14056,
+            "memory_size": 50584,
+            "alignment": 4096
+          },
+          {
+            "type": 7,
+            "flags": 4,
+            "virtual_address": 1074374312,
+            "file_size": 64,
+            "memory_size": 88,
+            "alignment": 8
+          }
+        ],
+        "elf_sha256": "de93aa639dc545d528ade621ee4d1afe6245093e56a71a15c6e250120187721a"
+      }
+    },
+    "legacy_threads": {
+      "raw_receipt_sha256": "43ead4e8d6465a3d5e2c36baa2cee53a5c13833d28cc47294dd05585466d7ac1",
+      "portable_receipt": {
+        "status": "static_program_linked",
+        "diagnostic": false,
+        "language": "c",
+        "builder_sha256": "6f3faf6207a11e051850befbb66d89b36737f089dcbed317bbc6b08466617e14",
+        "sdk_manifest_sha256": "17959bef239d777b9d134d678e5eb6ec2a2586928677e2623b2e429b2f1c2709",
+        "compiler": {
+          "available": true,
+          "path": "${XOS_CC}",
+          "sha256": "9e7bfa60f3bb71cb815130641221cda183be6738c9aeff1558730bb994b2babf",
+          "version_exit_code": 0,
+          "version": "x86_64-elf-gcc (GCC) 16.2.0"
+        },
+        "sanitized_environment": [],
+        "sources": {
+          "${XOS_REPO}/tests/fixtures/glibc_g3/threads.c": "f8e225dec8251c329aea9d491418030781b84766b367485178f83376191c507e"
+        },
+        "steps": [
+          {
+            "name": "compile-0",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-O2",
+              "-g",
+              "-mno-red-zone",
+              "-fno-pie",
+              "-fno-omit-frame-pointer",
+              "-ftls-model=local-exec",
+              "-nostdinc",
+              "-std=gnu11",
+              "-fno-builtin",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/include",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/compiler-include",
+              "-c",
+              "${XOS_REPO}/tests/fixtures/glibc_g3/threads.c",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_threads.elf.build/program_0.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "name": "link",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-static",
+              "-no-pie",
+              "-nostdlib",
+              "-Wl,--build-id=none",
+              "-Wl,-z,noexecstack",
+              "-Wl,-z,max-page-size=4096",
+              "-T",
+              "${XOS_REPO}/build/f06_glibc/sysroot/user.ld",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_threads.elf.build/program.elf",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crti.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtbegin.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start_c.o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_threads.elf.build/program_0.o",
+              "-Wl,--start-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libc.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libm.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libxos_terminal.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libgcc.a",
+              "-Wl,--end-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtend.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtn.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0"
+          }
+        ],
+        "link_archives": {},
+        "gc_sections": false,
+        "guest_qualification": "not_run",
+        "program_headers": [
+          {
+            "type": 1,
+            "flags": 5,
+            "virtual_address": 1073741824,
+            "file_size": 446054,
+            "memory_size": 446054,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 4,
+            "virtual_address": 1074188288,
+            "file_size": 181185,
+            "memory_size": 181185,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 6,
+            "virtual_address": 1074372608,
+            "file_size": 14088,
+            "memory_size": 43672,
+            "alignment": 4096
+          },
+          {
+            "type": 7,
+            "flags": 4,
+            "virtual_address": 1074386632,
+            "file_size": 64,
+            "memory_size": 88,
+            "alignment": 8
+          }
+        ],
+        "elf_sha256": "94e2e8b81d77403947d7189342d8b0c95978b5153d227474b4392e4912469bfd"
+      }
+    },
+    "legacy_detached": {
+      "raw_receipt_sha256": "421112b2a7190d56df1ae7311aa89d1eb1d5df881658b5ac5d13abea6d92fd55",
+      "portable_receipt": {
+        "status": "static_program_linked",
+        "diagnostic": false,
+        "language": "c",
+        "builder_sha256": "6f3faf6207a11e051850befbb66d89b36737f089dcbed317bbc6b08466617e14",
+        "sdk_manifest_sha256": "17959bef239d777b9d134d678e5eb6ec2a2586928677e2623b2e429b2f1c2709",
+        "compiler": {
+          "available": true,
+          "path": "${XOS_CC}",
+          "sha256": "9e7bfa60f3bb71cb815130641221cda183be6738c9aeff1558730bb994b2babf",
+          "version_exit_code": 0,
+          "version": "x86_64-elf-gcc (GCC) 16.2.0"
+        },
+        "sanitized_environment": [],
+        "sources": {
+          "${XOS_REPO}/tests/fixtures/glibc_g3/detached_threads.c": "da1cb0844ac52cabc922d2815a9b26721457198d6d2f73076bc73e4978afc816"
+        },
+        "steps": [
+          {
+            "name": "compile-0",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-O2",
+              "-g",
+              "-mno-red-zone",
+              "-fno-pie",
+              "-fno-omit-frame-pointer",
+              "-ftls-model=local-exec",
+              "-nostdinc",
+              "-std=gnu11",
+              "-fno-builtin",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/include",
+              "-isystem",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/compiler-include",
+              "-c",
+              "${XOS_REPO}/tests/fixtures/glibc_g3/detached_threads.c",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_detached.elf.build/program_0.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "name": "link",
+            "command": [
+              "${XOS_CC}",
+              "--sysroot=${XOS_REPO}/build/f06_glibc/sysroot",
+              "-static",
+              "-no-pie",
+              "-nostdlib",
+              "-Wl,--build-id=none",
+              "-Wl,-z,noexecstack",
+              "-Wl,-z,max-page-size=4096",
+              "-T",
+              "${XOS_REPO}/build/f06_glibc/sysroot/user.ld",
+              "-o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_detached.elf.build/program.elf",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crti.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtbegin.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/xos_start_c.o",
+              "${XOS_REPO}/build/f06_pthread_guest_20261129/legacy_detached.elf.build/program_0.o",
+              "-Wl,--start-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libc.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libm.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libxos_terminal.a",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/libgcc.a",
+              "-Wl,--end-group",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtend.o",
+              "${XOS_REPO}/build/f06_glibc/sysroot/usr/lib/crtn.o"
+            ],
+            "exit_code": 0,
+            "log_sha256": "9368735d444aabd4847e5ada321bdcb931ca6980ee5956ae5e7cdc6089efdea0"
+          }
+        ],
+        "link_archives": {},
+        "gc_sections": false,
+        "guest_qualification": "not_run",
+        "program_headers": [
+          {
+            "type": 1,
+            "flags": 5,
+            "virtual_address": 1073741824,
+            "file_size": 431462,
+            "memory_size": 431462,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 4,
+            "virtual_address": 1074176000,
+            "file_size": 177609,
+            "memory_size": 177609,
+            "alignment": 4096
+          },
+          {
+            "type": 1,
+            "flags": 6,
+            "virtual_address": 1074356224,
+            "file_size": 14056,
+            "memory_size": 43384,
+            "alignment": 4096
+          },
+          {
+            "type": 7,
+            "flags": 4,
+            "virtual_address": 1074370216,
+            "file_size": 64,
+            "memory_size": 88,
+            "alignment": 8
+          }
+        ],
+        "elf_sha256": "24f411b31472ea9f1cbdb58b1fb14a33eff2638d9b07f592d16248511ace6b4e"
+      }
+    }
+  }
+}

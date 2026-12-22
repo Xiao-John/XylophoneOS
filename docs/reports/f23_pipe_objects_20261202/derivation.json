@@ -1,0 +1,14 @@
+{
+  "final_serial.log.gz": {
+    "source_sha256": "29d01ab0e0a68cf9297fa13e4248fd27135e8d88e61f3d0767859b9952f03505",
+    "method": "gzip mtime=0"
+  },
+  "entry_failure_serial.log.gz": {
+    "source_sha256": "d1a4decc9cd8e2dca84659a227a31fbca967519f4de3e104cb769dd107b1d849",
+    "method": "gzip mtime=0"
+  },
+  "console_race_serial.log.gz": {
+    "source_sha256": "ef43efd8d87aec9a252ddbe6ebdfe5f79a73a23ff3fb80303f64789bea3dab53",
+    "method": "gzip mtime=0"
+  }
+}

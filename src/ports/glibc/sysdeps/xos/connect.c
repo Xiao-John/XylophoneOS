@@ -14,6 +14,16 @@ __connect (int fd, __CONST_SOCKADDR_ARG peer, socklen_t length)
 #endif
   struct sockaddr_in target;
   if (!address) return xos_file_result (-EFAULT);
+  if (length < sizeof (sa_family_t)) return xos_file_result (-EINVAL);
+  sa_family_t family; memcpy (&family, address, sizeof (family));
+  if (family == AF_INET6)
+    {
+      struct sockaddr_in6 target6;
+      if (length < sizeof (target6)) return xos_file_result (-EINVAL);
+      memcpy (&target6, address, sizeof (target6));
+      if (!target6.sin6_port || target6.sin6_scope_id || target6.sin6_flowinfo) return xos_file_result (-EINVAL);
+      return xos_file_result (__xos_net2_connect_ipv6_fd (fd, target6.sin6_addr.s6_addr, ntohs (target6.sin6_port)));
+    }
   if (length < sizeof (target)) return xos_file_result (-EINVAL);
   memcpy (&target, address, sizeof (target));
   if (target.sin_family != AF_INET) return xos_file_result (-EAFNOSUPPORT);

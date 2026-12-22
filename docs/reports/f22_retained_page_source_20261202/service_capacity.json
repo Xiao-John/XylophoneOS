@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "system_build_id": "f65acb903cc54057",
+  "inputs": {
+    "tests/f20_files_resource_observation_guest.py": "c603478dff6262a5787f0169a7a3a8e1e00ed31618bea3ca113b988f533ecc08",
+    "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+    "src/user/services/files.cpp": "145c51c4db8d999082a7c4704f1a4cfa0bba8928dffe7d568a85f3575e770081",
+    "src/user/services/files_resource_observation.hpp": "fd3ca6a6cd7c5f965cbf706827cc72a3a325bebe78f0671e9d2e3972dfd39531",
+    "src/user/sdk/file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+    "src/shared/include/xos/file_abi.hpp": "c0cc9f17f53f83d018c856943143e377568d97692e11c2bf86d5f06582b6bf1b",
+    "src/user/programs/supervisor.cpp": "2f19e22a78bb9a32fb86e25840bde2cbf295bb8fe2a32e11d589bc64414f1037"
+  },
+  "diagnostic_console_enabled": false,
+  "system_manifest_sha256": "bc6fd8a310cb48ed385b422cb7344cad09d8b5fc71860fa108cc44baccf4d604",
+  "sdk_manifest_sha256": "277de5f6318b6ccc9ffa1f2d7f04586c957d8f0148c814413f9b21eb246ea26c",
+  "iso_sha256": "a5eead23b5825c1e306ee3d04df70931dff265c02ebbe06c647babff8dcd56f4",
+  "elf_sha256": "27a2f0f1bca007e28f4aab72cda470d990d5c73d2f93e3a1d1bc36eeee87c1bc",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "before": {
+    "observed_ns": 1510000000,
+    "used": [
+      2,
+      0,
+      0,
+      0
+    ],
+    "limits": [
+      64,
+      16384,
+      1024,
+      256
+    ],
+    "closing": 0,
+    "pinned": 0,
+    "mounted": 1,
+    "recovery_failed": 0,
+    "volume_bytes": "535502848/535805952"
+  },
+  "saturated": {
+    "observed_ns": 2130000000,
+    "used": [
+      3,
+      256,
+      256,
+      0
+    ],
+    "limits": [
+      64,
+      16384,
+      1024,
+      256
+    ],
+    "closing": 0,
+    "pinned": 0,
+    "mounted": 1,
+    "recovery_failed": 0,
+    "volume_bytes": "535502848/535805952"
+  },
+  "reclaimed": {
+    "observed_ns": 3120000000,
+    "used": [
+      2,
+      0,
+      0,
+      0
+    ],
+    "limits": [
+      64,
+      16384,
+      1024,
+      256
+    ],
+    "closing": 0,
+    "pinned": 0,
+    "mounted": 1,
+    "recovery_failed": 0,
+    "volume_bytes": "535498752/535805952"
+  }
+}

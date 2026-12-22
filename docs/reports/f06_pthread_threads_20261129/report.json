@@ -1,0 +1,196 @@
+{
+  "suite": "f06_extended_pthreads",
+  "status": "passed",
+  "runs": [
+    {
+      "program": "extended_threads",
+      "repetition": 1,
+      "status": "passed",
+      "markers": [
+        "F06_PTHREAD_PASS round=0 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS round=1 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS round=2 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS join detach interruptible_sleep pthread_cancel_explicit_enotsup complete"
+      ],
+      "resources": [
+        129482,
+        3,
+        1
+      ]
+    },
+    {
+      "program": "extended_threads",
+      "repetition": 2,
+      "status": "passed",
+      "markers": [
+        "F06_PTHREAD_PASS round=0 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS round=1 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS round=2 threads=128 overflow_atomic tls_tsd_names_guard stale_tid exact_reclaim",
+        "F06_PTHREAD_PASS join detach interruptible_sleep pthread_cancel_explicit_enotsup complete"
+      ],
+      "resources": [
+        129482,
+        3,
+        1
+      ]
+    },
+    {
+      "program": "legacy_threads",
+      "repetition": 1,
+      "status": "passed",
+      "markers": [
+        "G3-T PASS complete"
+      ],
+      "resources": [
+        129482,
+        3,
+        1
+      ]
+    },
+    {
+      "program": "legacy_detached",
+      "repetition": 1,
+      "status": "passed",
+      "markers": [
+        "G3-T PASS detached creation detach TSD slots kernel-stack recovery rounds=16"
+      ],
+      "resources": [
+        129482,
+        3,
+        1
+      ]
+    }
+  ],
+  "programs": {
+    "extended_threads": {
+      "source": "tests/fixtures/glibc_g3/extended_threads.c",
+      "source_sha256": "d9554a05c4f204080aec09c0dcb808aad382fedf7d282ced9455735bce9bab6f",
+      "elf_sha256": "de93aa639dc545d528ade621ee4d1afe6245093e56a71a15c6e250120187721a",
+      "build_command": [
+        "/usr/bin/python3",
+        "/work/f06_threads/scripts/build_glibc_program.py",
+        "--sdk",
+        "/work/f06_threads/build/f06_glibc/sysroot",
+        "--source",
+        "/work/f06_threads/tests/fixtures/glibc_g3/extended_threads.c",
+        "--output",
+        "/work/f06_threads/build/f06_pthread_guest_20261129/extended_threads.elf"
+      ]
+    },
+    "legacy_threads": {
+      "source": "tests/fixtures/glibc_g3/threads.c",
+      "source_sha256": "f8e225dec8251c329aea9d491418030781b84766b367485178f83376191c507e",
+      "elf_sha256": "94e2e8b81d77403947d7189342d8b0c95978b5153d227474b4392e4912469bfd",
+      "build_command": [
+        "/usr/bin/python3",
+        "/work/f06_threads/scripts/build_glibc_program.py",
+        "--sdk",
+        "/work/f06_threads/build/f06_glibc/sysroot",
+        "--source",
+        "/work/f06_threads/tests/fixtures/glibc_g3/threads.c",
+        "--output",
+        "/work/f06_threads/build/f06_pthread_guest_20261129/legacy_threads.elf"
+      ]
+    },
+    "legacy_detached": {
+      "source": "tests/fixtures/glibc_g3/detached_threads.c",
+      "source_sha256": "da1cb0844ac52cabc922d2815a9b26721457198d6d2f73076bc73e4978afc816",
+      "elf_sha256": "24f411b31472ea9f1cbdb58b1fb14a33eff2638d9b07f592d16248511ace6b4e",
+      "build_command": [
+        "/usr/bin/python3",
+        "/work/f06_threads/scripts/build_glibc_program.py",
+        "--sdk",
+        "/work/f06_threads/build/f06_glibc/sysroot",
+        "--source",
+        "/work/f06_threads/tests/fixtures/glibc_g3/detached_threads.c",
+        "--output",
+        "/work/f06_threads/build/f06_pthread_guest_20261129/legacy_detached.elf"
+      ]
+    }
+  },
+  "not_run": [
+    "shared_online_128_thread_guest",
+    "SMP",
+    "long_term_stress",
+    "physical_hardware"
+  ],
+  "pthread_cancel": "explicit_ENOTSUP; sleep interruption and native process cancellation are separate operations",
+  "resource_capacity": {
+    "version": 1,
+    "processes": 64,
+    "kernel_limits_query": {
+      "syscall": 21,
+      "mode": 1,
+      "version": 1,
+      "bytes": 64,
+      "scope": "system_ceilings_and_caller_owned_usage",
+      "authority_or_reservation": false
+    },
+    "system_threads": 256,
+    "thread_profile": {
+      "syscall": 52,
+      "configure_mode": 1,
+      "request_bytes": 24,
+      "legacy_limit": 4,
+      "maximum": 32,
+      "fixed_after": "first_successful_reservation"
+    },
+    "extended_thread_profile": {
+      "syscall": 52,
+      "configure_mode": 2,
+      "request_bytes": 24,
+      "maximum": 128,
+      "arena_begin": "0x220000000000",
+      "slot_bytes": 4194304,
+      "fixed_after": "first_successful_reservation"
+    },
+    "descriptors": 256,
+    "open_descriptions_per_process": 256,
+    "file_handles_per_session": 256,
+    "file_sessions": 64,
+    "file_descriptions_system": 1024,
+    "file_objects_system": 256,
+    "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+    "guest_qualification": "not_run"
+  },
+  "source_binding_before": "passed",
+  "git_commit": "0298e2b16f3f53494ca1dc788e98916e9af8e552",
+  "qemu_command_recipe": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "baseline": [
+    129482,
+    3,
+    1
+  ],
+  "source_binding_after": "passed"
+}

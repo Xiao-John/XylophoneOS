@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 93, in <module>
+    main()
+    ~~~~^^
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 68, in main
+    check_result(result, 0, (b'F07_VM_CAPACITY_OK',))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/tests/shell_launch_support.py", line 185, in check_result
+    raise AssertionError("missing complete result line: " + repr(output[-3000:]))
+AssertionError: missing complete result line: b'exec-file /bin/vma_capacity.elf\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x0000000000432000\r\n[loader] started pid=10 file=/bin/vma_capacity.elf\n[process] event=wait_blocked parent=7 child=10\r\nF07_VM_CAPACITY_OK anon=512 other=1024 query=strict copyout=atomic fragments=exact hidden=preserved reclaim=ok\n[task] event=reclaimed pid=10 pages=45\r\n[wait] pid=10 kind=exited code=0\nxsh> '

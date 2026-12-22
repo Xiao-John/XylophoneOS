@@ -8,6 +8,14 @@
 namespace xos::net2 {
 inline constexpr char service_pid_variable[] = "XOS_NET_SERVICE_PID";
 
+// A read-only aggregate for this service incarnation on an authenticated
+// session. Capacity counts describe admission ceilings, not reservations.
+struct resource_snapshot {
+    u32 sessions_used, session_capacity, application_session_capacity;
+    u32 connections_used, connection_capacity, per_session_connection_capacity;
+    u32 payload_capacity_bytes, receive_drops;
+};
+
 class session_client {
 public:
     session_client() = default;
@@ -51,7 +59,7 @@ public:
             close_transport(); return timeout;
         }
         input.version = version; input.sequence = next_sequence_++;
-        const bool assigns_object = input.action == operation::open || input.action == operation::resolve_start;
+        const bool assigns_object = input.action == operation::open || input.action == operation::open_endpoint || input.action == operation::resolve_start;
         bool sent = false;
         for (;;) {
             const i64 clock = sdk::syscall(sys_clock_monotonic);
@@ -88,11 +96,29 @@ public:
             if (sdk::syscall(sys_sleep_until, next)) { close_transport(); return io; }
         }
     }
+    i64 query_resources(u64 deadline, resource_snapshot& snapshot) {
+        message input{}, reply{};
+        input.action = operation::information; input.deadline = deadline;
+        const i64 result = request(input, reply);
+        if (result) return result;
+        information info{};
+        __builtin_memcpy(&info, reply.data, sizeof(info));
+        snapshot = {info.sessions, info.max_sessions + controller_session_capacity,
+                    info.max_sessions, info.connections, info.max_connections,
+                    info.max_per_session, info.max_payload, info.udp_dropped};
+        return 0;
+    }
     i64 configuration(u64 deadline, config_snapshot& snapshot) {
         message input{}, reply{};
         input.action = operation::configuration; input.deadline = deadline;
         const i64 result = request(input, reply);
         snapshot = {};
+        if (!result) __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
+        return result;
+    }
+    i64 link_status(u64 deadline, link_snapshot& snapshot) {
+        message input{}, reply{}; input.action = operation::link_status; input.deadline = deadline;
+        const auto result = request(input, reply);
         if (!result) __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
         return result;
     }
@@ -199,6 +225,7 @@ public:
         return request(input, reply);
     }
 private:
+    static constexpr u32 controller_session_capacity = session_limit - client_sessions;
     void close_transport() {
         if (channel_.send) (void)sdk::ipc_channel_close(channel_.send);
         if (channel_.receive) (void)sdk::ipc_channel_close(channel_.receive);
@@ -208,16 +235,27 @@ private:
         if (reply.result < 0) {
             const bool n4 = input.action >= operation::configuration && input.action <= operation::resolve_cancel;
             if (reply.result < (n4 ? dns_expired : reset) || reply.result > invalid) return false;
-            if (input.action == operation::open || input.action == operation::status)
+            if (input.action == operation::open || input.action == operation::open_endpoint || input.action == operation::status)
                 return !reply.flags || reply.flags == failed;
             if (input.action == operation::receive && reply.result == buffer_too_small)
                 return reply.flags > input.flags && reply.flags <= payload_bytes;
             return !reply.flags;
         }
         switch (input.action) {
-        case operation::information:
-            return !reply.result && reply.length == sizeof(information) && !reply.flags;
+        case operation::information: {
+            if (reply.result || reply.length != sizeof(information) || reply.flags) return false;
+            information info{};
+            __builtin_memcpy(&info, reply.data, sizeof(info));
+            // v2 counts the controller in sessions but excludes its reserved
+            // slot from max_sessions. Keep those wire semantics intact.
+            return !info.reserved && info.max_sessions && info.max_sessions <= ~u32{0} - controller_session_capacity &&
+                info.sessions && info.sessions <= info.max_sessions + controller_session_capacity &&
+                info.max_connections && info.max_per_session && info.max_payload && info.max_payload <= payload_bytes &&
+                info.connections <= info.max_connections &&
+                info.connections <= static_cast<u64>(info.sessions) * info.max_per_session;
+        }
         case operation::open:
+        case operation::open_endpoint:
         case operation::status:
             return !reply.result && !reply.length &&
                 (reply.flags == connecting || reply.flags == connected || reply.flags == (connected | eof));
@@ -238,9 +276,11 @@ private:
             if (reply.result || reply.length != sizeof(capability_snapshot) || reply.flags) return false;
             capability_snapshot snapshot{};
             __builtin_memcpy(&snapshot, reply.data, sizeof(snapshot));
+            const bool addresses = input.flags == capabilities_addresses;
             const bool extended = input.flags == capabilities_extended;
-            return snapshot.revision == (extended ? socket_extension_revision_2 : socket_extension_revision) &&
-                !snapshot.reserved && !(snapshot.flags & ~(extended ? 15u : 3u));
+            return snapshot.revision == (addresses ? socket_extension_revision_3 :
+                extended ? socket_extension_revision_2 : socket_extension_revision) &&
+                !snapshot.reserved && !(snapshot.flags & ~(addresses ? 31u : extended ? 15u : 3u));
         }
         case operation::readiness_bind: {
             if (reply.result || reply.length != sizeof(readiness_binding) || reply.flags) return false;
@@ -267,13 +307,19 @@ private:
             config_snapshot config{};
             __builtin_memcpy(&config, reply.data, sizeof(config));
             return config.revision == configuration_revision && config.epoch && !config.reserved &&
-                config.capabilities == resolve_in_a && config.tickets <= client_sessions &&
+                config.capabilities == resolve_in_a && config.tickets <= dns_ticket_capacity &&
                 ((config.mode == network_mode::dhcp &&
                   (config.address ? valid_lease_configuration(config.address, config.mask, config.gateway, config.resolver) :
                    (!config.mask && !config.gateway && !config.resolver))) ||
                  (config.address == static_address && config.mask == static_mask && config.gateway == permitted_address &&
                   ((config.mode == network_mode::disabled && !config.resolver) ||
                    (config.mode == network_mode::static_direct && valid_static_resolver(config.resolver)))));
+        }
+        case operation::link_status: {
+            if (reply.result || reply.length != sizeof(link_snapshot) || reply.flags) return false;
+            link_snapshot value{}; __builtin_memcpy(&value, reply.data, sizeof(value));
+            return value.revision == link_revision && !value.reserved && value.epoch &&
+                value.state >= link_state::down && value.state <= link_state::conflict;
         }
         case operation::lease_status: {
             if (reply.result || reply.length != sizeof(lease_snapshot) || reply.flags) return false;

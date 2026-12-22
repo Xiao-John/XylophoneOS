@@ -47,3 +47,12 @@ python3 tests/webkit_fontconfig_guest.py --target "$FONT_BACKEND" \
 
 客体验证通用字体族、按语言查找、真实希腊字形栅格、缺失码点和空 FAT 字体目录，
 并比较程序退出前后的资源。整页布局和 Qt 视口各自验收。
+
+## 使用重新构建的 glibc C++ SDK
+
+先用相同 SDK 和配置构建 [ICU](../icu/README.md)，接着在
+[字形库](../fonts/README.md)、[LibXml2](../libxml2/README.md) 和本页的
+`build_target.py` 命令中统一使用 `--icu-target "$ICU_OUT"`。该目录同时包含
+ICU 的 `install/` 和 `manifest.json`。栅格构建器复核三库与头文件、字体构建输入、
+FreeType 归档目标架构及 QtBase 6.8.3 的完整 FreeType 头文件树。
+省略该参数时仍逐字节比对原有 SDK 树摘要和已验收的字体清单。

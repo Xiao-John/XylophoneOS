@@ -1,0 +1,10 @@
+exec-driver /bin/legacy_detached
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x0000000000420000
+[loader] started pid=13 file=/bin/legacy_detached
+[process] event=wait_blocked parent=7 child=13
+G3-T BEGIN detached lifecycle
+G3-T PASS detached creation detach TSD slots kernel-stack recovery rounds=16
+[task] event=reclaimed pid=13 pages=240
+[wait] pid=13 kind=exited code=0
+xsh> 

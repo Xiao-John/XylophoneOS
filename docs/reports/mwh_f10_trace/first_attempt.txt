@@ -1,0 +1,13 @@
+Running as unit: mwh-f10-trace.service
+  7890 708764 /var/lib/mwh_f10_trace/syscalls.log
+4780  1796545607.174652 execve("/usr/bin/wechat", [...], 0x7ffc722f4b88 /* 13 vars */) = 0 <0.000195>
+4780  1796545607.175021 brk(NULL)       = 0x55bebe348000 <0.000024>
+4780  1796545607.175149 arch_prctl(0x3001 /* ARCH_??? */, 0x7fff21ae5750) = -1 EINVAL (Invalid argument) <0.000024>
+ExecMainStatus=153
+ActiveState=failed
+SubState=failed
+Started /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /usr/bin/strace -f -ttt -T -s 0 -o /var/lib/mwh_f10_trace/syscalls.log /usr/bin/wechat.
+[1206/162647.489276:ERROR:scoped_ptrace_attach.cc(27)] ptrace: Operation not permitted (1)
+File size limit exceeded (core dumped)
+mwh-f10-trace.service: Main process exited, code=exited, status=153/n/a
+mwh-f10-trace.service: Failed with result 'exit-code'.

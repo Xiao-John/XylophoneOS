@@ -33,6 +33,12 @@ long __xos_terminal_set_mode (const struct xos_terminal_mode *, unsigned int)
   __attribute__ ((visibility ("hidden")));
 long __xos_terminal_wait_readable (xos_u64)
   __attribute__ ((visibility ("hidden")));
+/* Nonblocking mixed-wait bridge; no channel wait and no input consumption.
+   Each source snapshots epoch at start and consumes a newer observation once. */
+xos_u64 __xos_terminal_readiness_epoch (void)
+  __attribute__ ((visibility ("hidden")));
+long __xos_terminal_poll_readable (xos_u64, xos_u64 *)
+  __attribute__ ((visibility ("hidden")));
 long __xos_terminal_drain (void) __attribute__ ((visibility ("hidden")));
 long __xos_terminal_flush_input (void) __attribute__ ((visibility ("hidden")));
 

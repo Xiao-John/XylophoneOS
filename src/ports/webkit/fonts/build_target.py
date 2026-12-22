@@ -16,8 +16,10 @@ port = Path(__file__).resolve().parent
 webkit = port.parent
 root = webkit.parents[2]
 sys.path.insert(0, str(root / "scripts"))
+sys.path.insert(0, str(webkit / "icu"))
 from build_glibc_program import verify_elf
 from glibc_g1_probe import clean_build_environment, tool_identity
+from icu_target import load_icu_target, select_binutils, verify_icu_target
 from xypm_format import load_json
 from xypm_sdk_profile import metadata_snapshot, verify_profile
 
@@ -32,6 +34,21 @@ def match(path, expected):
         raise ValueError(f"input digest mismatch: {path.name}")
 
 
+def icu_inputs(args, lock):
+    if (args.icu_archive is None) == (args.icu_target is None):
+        raise ValueError("select exactly one ICU input")
+    if args.icu_target is not None:
+        target = load_icu_target(args.icu_target, args.sdk_build, args.sdk_profile)
+        profile, _ = metadata_snapshot(args.sdk_profile, target["sdk_profile_sha256"])
+        return profile, target["profile_binding"], {"icu_target": target}
+    match(args.icu_archive, lock["archive_sha256"])
+    profile = load_json(args.sdk_profile)
+    binding = verify_profile(profile, "glibc", args.sdk_build)
+    if "cxx_runtime" not in profile["features"] or binding["sdk_tree_sha256"] != lock["sdk_tree_sha256"]:
+        raise ValueError("the font build requires the glibc C/C++ SDK used to build ICU")
+    return profile, binding, {"icu_archive_sha256": lock["archive_sha256"]}
+
+
 def build(args):
     qt_lock = root / "src/ports/qt6/source_lock.json"
     webkit_lock = webkit / "source_lock.json"
@@ -44,11 +61,7 @@ def build(args):
     fixture_hash = digest(fixture)
     lock_hashes = {str(path.relative_to(root)): digest(path) for path in (qt_lock, webkit_lock)}
     match(args.qtbase_archive, qt["sha256"])
-    match(args.icu_archive, icu_lock["archive_sha256"])
-    profile = load_json(args.sdk_profile)
-    binding = verify_profile(profile, "glibc", args.sdk_build)
-    if "cxx_runtime" not in profile["features"] or binding["sdk_tree_sha256"] != icu_lock["sdk_tree_sha256"]:
-        raise ValueError("the font build requires the glibc C/C++ SDK used to build ICU")
+    profile, binding, icu_record = icu_inputs(args, icu_lock)
     manifest, sdk_hash = metadata_snapshot(args.sdk_build / "manifest.json",
                                           profile["sdk_binding"]["sdk_manifest_sha256"])
     tools = {}
@@ -71,22 +84,27 @@ def build(args):
         if result.returncode:
             raise RuntimeError(f"{stage} failed; see {log}")
 
-    source, icu, drivers, objects, prefix = (output / name for name in
-                                             ("source", "icu", "drivers", "objects", "prefix"))
-    for directory in (source, icu, drivers, objects, prefix / "include", prefix / "lib"):
+    source, drivers, objects, prefix = (output / name for name in ("source", "drivers", "objects", "prefix"))
+    for directory in (source, drivers, objects, prefix / "include", prefix / "lib"):
         directory.mkdir(parents=True)
     archive_root = "qtbase-everywhere-src-" + qt["version"]
     vendor = archive_root + "/src/3rdparty/"
     run("unpack_qt", ["tar", "-xJf", args.qtbase_archive, "-C", source,
                       vendor + "freetype", vendor + "harfbuzz-ng",
                       vendor + "wasm/DejaVuSans.ttf", vendor + "wasm/DEJAVU-LICENSE"])
-    run("unpack_icu", ["tar", "--zstd", "-xf", args.icu_archive, "-C", icu])
-    for name, checksum in icu_lock["artifacts"].items():
-        match(icu / name, checksum)
+    if args.icu_target is not None:
+        icu = args.icu_target / "install"
+    else:
+        icu = output / "icu"
+        icu.mkdir()
+        run("unpack_icu", ["tar", "--zstd", "-xf", args.icu_archive, "-C", icu])
+        for name, checksum in icu_lock["artifacts"].items():
+            match(icu / name, checksum)
     for driver in ("cc", "cxx"):
         (drivers / driver).symlink_to(driver_source)
     for name in ("as", "ld"):
         (drivers / f"x86_64-elf-{name}").symlink_to(tools[name]["path"])
+    select_binutils(env, drivers, tools["as"]["path"], tools["ld"]["path"])
     includes = drivers / "cxx-includes.txt"
     includes.write_text("\n".join(profile["sdk_binding"]["cxx_runtime"]["include_directories"]) + "\n")
     env.update(XOS_ICU_SDK=str(args.sdk_build / "sysroot"), XOS_ICU_CXX_INCLUDES=str(includes),
@@ -142,8 +160,14 @@ def build(args):
             shutil.copyfile(directory / name, destination)
 
     match(args.qtbase_archive, qt["sha256"])
-    match(args.icu_archive, icu_lock["archive_sha256"])
-    verify_profile(profile, "glibc", args.sdk_build)
+    if args.icu_target is not None:
+        verify_icu_target(args.icu_target, args.sdk_build, args.sdk_profile, icu_record["icu_target"])
+    else:
+        match(args.icu_archive, icu_lock["archive_sha256"])
+        for name, checksum in icu_lock["artifacts"].items():
+            match(icu / name, checksum)
+        if verify_profile(load_json(args.sdk_profile), "glibc", args.sdk_build) != binding:
+            raise ValueError("SDK binding changed during the font build")
     for name, checksum in lock_hashes.items():
         match(root / name, checksum)
     match(Path(__file__), recipe)
@@ -153,7 +177,7 @@ def build(args):
         match(Path(tool["path"]), tool["sha256"])
     artifacts = sorted(path for path in prefix.rglob("*") if path.is_file()) + [probe, output / "sample.ttf"]
     receipt = {"status": "target_font_stack_linked", "source_locks": lock_hashes, "recipe_sha256": recipe,
-               "qtbase_archive_sha256": qt["sha256"], "icu_archive_sha256": icu_lock["archive_sha256"],
+               "qtbase_archive_sha256": qt["sha256"], **icu_record,
                "sdk_manifest_sha256": sdk_hash, "profile_binding": binding, "fixture_sha256": fixture_hash,
                "driver_sha256": driver_hash,
                "target_tools": {name: item["sha256"] for name, item in tools.items()},
@@ -161,8 +185,17 @@ def build(args):
     (output / "manifest.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("qtbase-archive", "icu-archive", "sdk-build", "sdk-profile", "output"):
+    for name in ("qtbase-archive", "sdk-build", "sdk-profile", "output"):
         parser.add_argument("--" + name, required=True, type=lambda path: Path(path).resolve())
-    build(parser.parse_args())
+    icu = parser.add_mutually_exclusive_group(required=True)
+    icu.add_argument("--icu-archive", type=lambda path: Path(path).resolve(),
+                     help="locked LLInt static ICU archive")
+    icu.add_argument("--icu-target", type=lambda path: Path(path).absolute(),
+                     help="ICU build root containing manifest.json and install/")
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    build(parse_args())

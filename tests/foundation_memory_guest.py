@@ -216,8 +216,10 @@ def display_check(guest, output, prefix):
 
 
 def command_recipe(arguments, system, disk, guest):
-    substitutions = [(str(system), '${SYSTEM}'), (str(disk), '${WORK_DISK}'),
-                     (guest.qmp_path, '${QMP_ENDPOINT}')]
+    # QEMU doubles commas in drive filenames. Match the encoded filename
+    # before the system directory in case the work disk is kept under it.
+    substitutions = [(str(disk).replace(',', ',,'), '${WORK_DISK}'),
+                     (guest.qmp_path, '${QMP_ENDPOINT}'), (str(system), '${SYSTEM}')]
     result = ['${QEMU}']
     for argument in arguments[1:]:
         for old, new in substitutions:

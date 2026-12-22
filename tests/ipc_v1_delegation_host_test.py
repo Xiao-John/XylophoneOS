@@ -26,8 +26,13 @@ def sources(source):
     records += source[start:source.index("constinit device_grants::store", start)]
     names = (
         "process_record* task_by_pid(u64 pid) {",
+        "vma::map& process_areas(process_record* process) {",
+        "bool owns_pager_endpoint(const process_record& owner) {",
+        "bool has_pager_mapping(const process_record& owner) {",
+        "bool pager_process_live(const process_record* process) {",
+        "bool pager_provider_live(const process_record* process) {",
+        "void pager_release_thread(thread_record& thread) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
-        "void copy_from_user(void* destination, u64 source, u64 length) {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool ipc_v1_header_valid(const ipc_v1_header& header, u32 expected) {",
         "u32 ipc_v1_endpoint_handle_index_position(u64 value) {",
@@ -36,6 +41,7 @@ def sources(source):
         "void ipc_v1_clear_endpoint_handle(u32 slot) {",
         "ipc_v1_handle_record* ipc_v1_handle_for(u64 value, u64 holder) {",
         "u32 ipc_v1_handle_count(u64 pid) {",
+        "u32 ipc_v1_handle_limit(u64 pid) {",
         "u32 ipc_v1_object_right_mask(u32 kind) {",
         "bool ipc_v1_delegation_allowed(u64 target_pid, ipc_v1_object_kind kind,",
         "void ipc_v1_consume_delegation(u64 target_pid, u64 received_handle) {",
@@ -44,25 +50,32 @@ def sources(source):
         "ipc_v1_wait_set_handle_record* ipc_v1_wait_set_handle_for(u64 value, u64 holder) {",
         "ipc_v1_grant_handle_record* ipc_v1_grant_handle_for(u64 value, u64 holder) {",
         "u32 ipc_v1_allocate_grant_handle(u32 object_slot, u64 holder, u32 rights, u64 delegated_value = 0) {",
-        "void ipc_v1_destroy_grant(u32 slot) {",
+        "i64 ipc_v1_destroy_grant(u32 slot) {",
         "u32 ipc_v1_allocate_wait_set_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {",
         "u32 ipc_v1_allocate_notification_handle(u32 object_slot, u64 holder, u32 rights, u64 badge) {",
         "u32 ipc_v1_free_handle_slot() {",
         "u32 ipc_v1_allocate_handle(u32 endpoint_slot, u64 holder, u32 rights, u64 badge) {",
+        "bool pager_endpoint_bound_to(const ipc_v1_endpoint_record& endpoint, const process_record& client) {",
+        "bool pager_client_has_binding(u64 pid, u64 generation) {",
+        "thread_record* pager_fault_waiter(const ipc_v1_call_record& call, u32 slot) {",
         "void ipc_v1_wake_call(u32 slot, i64 result) {",
         "void ipc_v1_close_endpoint(u32 endpoint_slot, i64 result) {",
+        "void pager_close_client_endpoints(const process_record& owner) {",
         "void ipc_v1_close_notification(u32 slot) {",
         "void ipc_v1_close_wait_set(u32 slot) {",
         "void ipc_v1_wake_released_handle(u64 value, thread_wait_kind kind) {",
         "i64 ipc_v1_release_handle(u64 value, ipc_v1_object_kind kind) {",
-        "void ipc_v1_revoke_process(u64 pid) {",
+        "bool ipc_v1_revoke_grants(u64 pid) {",
+        "bool ipc_v1_revoke_process(u64 pid) {",
+        "bool page_fault_offer_allowed(const ipc_v1_endpoint_record& endpoint, const process_record* target, u32 rights) {",
+        "bool can_create_pager_endpoint(const process_record& owner) {",
     )
     implementation = "\n".join(definition(source, signature) for signature in names)
     start = source.index("void* ipc_v1_syscall(interrupt_frame* frame) {")
     branch = "if (action == static_cast<u64>(ipc_v1_action::query_features)) {"
     implementation += source[start:source.index(branch, start)]
     actions = (
-        "query_features", "delegation_authorize", "handle_release", "endpoint_create",
+        "query_features", "handle_profile", "delegation_authorize", "handle_release", "endpoint_create",
         "endpoint_delegate", "endpoint_close", "grant_delegate", "notification_create",
         "notification_delegate", "notification_close", "wait_set_close",
     )
@@ -85,10 +98,10 @@ def main():
              ROOT / 'src/shared/include/xos/ipc_v1_abi.hpp', ROOT / 'tests/fixtures/ipc_v1/delegation_host.cpp')
     snapshot = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
     if args.negative_control:
-        old = 'if (!current) return false;\n    if (target_pid == current->pid) return true;'
+        old = 'if (!active_process()) return false;\n    if (target_pid == active_process()->pid) return true;'
         if implementation.count(old) != 1:
             raise AssertionError('consent gate signature changed')
-        implementation = implementation.replace(old, 'if (!current) return false;\n    if (current) return true;')
+        implementation = implementation.replace(old, 'if (!active_process()) return false;\n    if (active_process()) return true;')
     with tempfile.TemporaryDirectory(prefix="xos_delegation_") as temporary:
         directory = args.output or Path(temporary)
         if args.output:

@@ -3,16 +3,28 @@
 #include <xos/thread_abi.hpp>
 
 namespace xos::user::uart {
+#ifdef XOS_UART_TEST
+extern "C" u8 xos_uart_test_read_port(u16);
+extern "C" void xos_uart_test_write_port(u16, u8);
+#endif
 namespace {
 constexpr u16 base = 0x3f8;
 constexpr u8 ready = 0x01, overrun = 0x02, parity = 0x04, framing = 0x08, broken = 0x10, tx_ready = 0x20;
 u8 read_port(u16 port) {
+#ifdef XOS_UART_TEST
+    return xos_uart_test_read_port(port);
+#else
     u8 result;
     __asm__ volatile("inb %1, %0" : "=a"(result) : "Nd"(port));
     return result;
+#endif
 }
 void write_port(u16 port, u8 value) {
+#ifdef XOS_UART_TEST
+    xos_uart_test_write_port(port, value);
+#else
     __asm__ volatile("outb %0, %1" : : "a"(value), "Nd"(port));
+#endif
 }
 void count(u64& value) { if (value != ~u64{0}) ++value; }
 }

@@ -1,0 +1,2068 @@
+{
+  "version": 1,
+  "original_root": "${XOS_REPO_ROOT}",
+  "note": "Original build artifacts remain unchanged. Original digests bind retained private build bytes; published digests bind this public copy. No binary test executable is published.",
+  "files": [
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/at_deadline.log",
+      "original_bytes": 38,
+      "original_sha256": "17aef22aadf405fd8086ab1e01e4e6bd6eb02a46c73125924dbe14d3542b4669",
+      "published_file": "native_ordinary_at_deadline.log",
+      "published_bytes": 38,
+      "published_sha256": "17aef22aadf405fd8086ab1e01e4e6bd6eb02a46c73125924dbe14d3542b4669",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/bad_length.log",
+      "original_bytes": 37,
+      "original_sha256": "4e425a751c6638d06c08734d923524912ac283784b26fd7a0da264e4750819b2",
+      "published_file": "native_ordinary_bad_length.log",
+      "published_bytes": 37,
+      "published_sha256": "4e425a751c6638d06c08734d923524912ac283784b26fd7a0da264e4750819b2",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/bad_magic.log",
+      "original_bytes": 36,
+      "original_sha256": "35db6584fd37a688bf88a197041461c57ece160fb55368c029475cc57df3aa26",
+      "published_file": "native_ordinary_bad_magic.log",
+      "published_bytes": 36,
+      "published_sha256": "35db6584fd37a688bf88a197041461c57ece160fb55368c029475cc57df3aa26",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/bad_sequence.log",
+      "original_bytes": 39,
+      "original_sha256": "142e6e8f4acf07506ac0de57fcfdafd6d17ae00dad0294856223d1f4c75cdcf4",
+      "published_file": "native_ordinary_bad_sequence.log",
+      "published_bytes": 39,
+      "published_sha256": "142e6e8f4acf07506ac0de57fcfdafd6d17ae00dad0294856223d1f4c75cdcf4",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/bad_size.log",
+      "original_bytes": 35,
+      "original_sha256": "4fe6c18f25bbc029e5bc98490851b9b182c4331a5d321c0fcee693cd7e6969ba",
+      "published_file": "native_ordinary_bad_size.log",
+      "published_bytes": 35,
+      "published_sha256": "4fe6c18f25bbc029e5bc98490851b9b182c4331a5d321c0fcee693cd7e6969ba",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/bad_status.log",
+      "original_bytes": 37,
+      "original_sha256": "aec3cb4cbe056961fbb904f4e8fb00ef82f2208e6c9bf9029764f997613d7a61",
+      "published_file": "native_ordinary_bad_status.log",
+      "published_bytes": 37,
+      "published_sha256": "aec3cb4cbe056961fbb904f4e8fb00ef82f2208e6c9bf9029764f997613d7a61",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/closed.log",
+      "original_bytes": 33,
+      "original_sha256": "be5bc43b0552c804eea5bab6dcc77f8906e5bd582cede421893047045bc0f757",
+      "published_file": "native_ordinary_closed.log",
+      "published_bytes": 33,
+      "published_sha256": "be5bc43b0552c804eea5bab6dcc77f8906e5bd582cede421893047045bc0f757",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/compile.log",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_file": "native_ordinary_compile.log",
+      "published_bytes": 0,
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/expired.log",
+      "original_bytes": 34,
+      "original_sha256": "47d60c49e604e7b4dc2cf8347abc1b5453c843f113d1005869f5b2fdf899b085",
+      "published_file": "native_ordinary_expired.log",
+      "published_bytes": 34,
+      "published_sha256": "47d60c49e604e7b4dc2cf8347abc1b5453c843f113d1005869f5b2fdf899b085",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/legacy_timeout.log",
+      "original_bytes": 41,
+      "original_sha256": "26932812572f267dd2593494ae433af47b575f10a4d15f8d61a428af6b0d71f0",
+      "published_file": "native_ordinary_legacy_timeout.log",
+      "published_bytes": 41,
+      "published_sha256": "26932812572f267dd2593494ae433af47b575f10a4d15f8d61a428af6b0d71f0",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/ordinary.log",
+      "original_bytes": 35,
+      "original_sha256": "49b3804db7886200c67e9eeb6d0f13cdde51d5fbf3149f3061f77eeaea652089",
+      "published_file": "native_ordinary_ordinary.log",
+      "published_bytes": 35,
+      "published_sha256": "49b3804db7886200c67e9eeb6d0f13cdde51d5fbf3149f3061f77eeaea652089",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/ready.log",
+      "original_bytes": 32,
+      "original_sha256": "ff4dbe681a16be050aab9b1f31279dba81f30c93229f9c204a469146549c89ed",
+      "published_file": "native_ordinary_ready.log",
+      "published_bytes": 32,
+      "published_sha256": "ff4dbe681a16be050aab9b1f31279dba81f30c93229f9c204a469146549c89ed",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/send_failure.log",
+      "original_bytes": 39,
+      "original_sha256": "ca12376ece46307a6fe52f00c91ed97e3e2f89f840b94aa9011095f615671bb9",
+      "published_file": "native_ordinary_send_failure.log",
+      "published_bytes": 39,
+      "published_sha256": "ca12376ece46307a6fe52f00c91ed97e3e2f89f840b94aa9011095f615671bb9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/timeout.log",
+      "original_bytes": 34,
+      "original_sha256": "88ff532499db80a3e3b893126f5486eb6794e96ce32615fbea709b9925f8c358",
+      "published_file": "native_ordinary_timeout.log",
+      "published_bytes": 34,
+      "published_sha256": "88ff532499db80a3e3b893126f5486eb6794e96ce32615fbea709b9925f8c358",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_length.log",
+      "original_bytes": 102,
+      "original_sha256": "9a14457068fee597d20eddf0a54bb48d79b1e3d8822f6829097bddd31337f347",
+      "published_file": "native_ordinary_unbounded_bad_length.log",
+      "published_bytes": 102,
+      "published_sha256": "9a14457068fee597d20eddf0a54bb48d79b1e3d8822f6829097bddd31337f347",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_magic.log",
+      "original_bytes": 101,
+      "original_sha256": "fa1806548387b3ce93eba243833c9bd619356f0931e87a86f450527107c8014d",
+      "published_file": "native_ordinary_unbounded_bad_magic.log",
+      "published_bytes": 101,
+      "published_sha256": "fa1806548387b3ce93eba243833c9bd619356f0931e87a86f450527107c8014d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_name.log",
+      "original_bytes": 100,
+      "original_sha256": "5e48792d53494b3960f346835ac66f11ccd435be4cf18d04621f072f4a191180",
+      "published_file": "native_ordinary_unbounded_bad_name.log",
+      "published_bytes": 100,
+      "published_sha256": "5e48792d53494b3960f346835ac66f11ccd435be4cf18d04621f072f4a191180",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_sequence.log",
+      "original_bytes": 104,
+      "original_sha256": "43ff29e35ed6faec6345855f31747072be25777e7228c3bea258395f5de21b47",
+      "published_file": "native_ordinary_unbounded_bad_sequence.log",
+      "published_bytes": 104,
+      "published_sha256": "43ff29e35ed6faec6345855f31747072be25777e7228c3bea258395f5de21b47",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_size.log",
+      "original_bytes": 100,
+      "original_sha256": "db2a2a8354cfba569afb50884501ca5bb5f6e7a4a5952d45a39f18d080ac7d99",
+      "published_file": "native_ordinary_unbounded_bad_size.log",
+      "published_bytes": 100,
+      "published_sha256": "db2a2a8354cfba569afb50884501ca5bb5f6e7a4a5952d45a39f18d080ac7d99",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_status.log",
+      "original_bytes": 102,
+      "original_sha256": "fea00c8585002062cc513c453b8063127e0a1338a6c700fea3406441d677a549",
+      "published_file": "native_ordinary_unbounded_bad_status.log",
+      "published_bytes": 102,
+      "published_sha256": "fea00c8585002062cc513c453b8063127e0a1338a6c700fea3406441d677a549",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_bad_version.log",
+      "original_bytes": 103,
+      "original_sha256": "da5d1d086690cf444e4df2fc458e56261ec567dfda6610cac4f442311be4406b",
+      "published_file": "native_ordinary_unbounded_bad_version.log",
+      "published_bytes": 103,
+      "published_sha256": "da5d1d086690cf444e4df2fc458e56261ec567dfda6610cac4f442311be4406b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_closed.log",
+      "original_bytes": 98,
+      "original_sha256": "00e0fd4f8d808e89f91be0bfe6848ea3d66c8d4acfe6587c66f188d70ecd1b7e",
+      "published_file": "native_ordinary_unbounded_closed.log",
+      "published_bytes": 98,
+      "published_sha256": "00e0fd4f8d808e89f91be0bfe6848ea3d66c8d4acfe6587c66f188d70ecd1b7e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_delayed_commit.log",
+      "original_bytes": 112,
+      "original_sha256": "db42c7cf052fa3ecc931c5602098a942b7f4a38bc391bae5de292bec6bd202f9",
+      "published_file": "native_ordinary_unbounded_delayed_commit.log",
+      "published_bytes": 112,
+      "published_sha256": "db42c7cf052fa3ecc931c5602098a942b7f4a38bc391bae5de292bec6bd202f9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_immediate.log",
+      "original_bytes": 101,
+      "original_sha256": "40f87be5c7480fcd3b7446be1878654ed6f0818715f73f4bfabc104d48e07a37",
+      "published_file": "native_ordinary_unbounded_immediate.log",
+      "published_bytes": 101,
+      "published_sha256": "40f87be5c7480fcd3b7446be1878654ed6f0818715f73f4bfabc104d48e07a37",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_legacy_commit.log",
+      "original_bytes": 114,
+      "original_sha256": "fbb02c3274fd2df9f85ae91b759084578e3cd0385e6d1ba67c16e2988c1ec3ec",
+      "published_file": "native_ordinary_unbounded_legacy_commit.log",
+      "published_bytes": 114,
+      "published_sha256": "fbb02c3274fd2df9f85ae91b759084578e3cd0385e6d1ba67c16e2988c1ec3ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_oversized_reply.log",
+      "original_bytes": 107,
+      "original_sha256": "ad9ded4278564684cf96c36499a950c087b022184a03210220e2252926920cfe",
+      "published_file": "native_ordinary_unbounded_oversized_reply.log",
+      "published_bytes": 107,
+      "published_sha256": "ad9ded4278564684cf96c36499a950c087b022184a03210220e2252926920cfe",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_positive_status.log",
+      "original_bytes": 107,
+      "original_sha256": "ee1aff555ffdeab897aec3584367d7b65ce27c2ca51611c2657df28107c8c634",
+      "published_file": "native_ordinary_unbounded_positive_status.log",
+      "published_bytes": 107,
+      "published_sha256": "ee1aff555ffdeab897aec3584367d7b65ce27c2ca51611c2657df28107c8c634",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_ready.log",
+      "original_bytes": 97,
+      "original_sha256": "431f339e113d44625d2d6159df13c3f7d938f69c798a29c4c337cdb9f2326f59",
+      "published_file": "native_ordinary_unbounded_ready.log",
+      "published_bytes": 97,
+      "published_sha256": "431f339e113d44625d2d6159df13c3f7d938f69c798a29c4c337cdb9f2326f59",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_recv_unknown.log",
+      "original_bytes": 104,
+      "original_sha256": "847ff264bbd9395bbea9357e5f5d44507ebfd4736144e17f5614af1759e91f89",
+      "published_file": "native_ordinary_unbounded_recv_unknown.log",
+      "published_bytes": 104,
+      "published_sha256": "847ff264bbd9395bbea9357e5f5d44507ebfd4736144e17f5614af1759e91f89",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_recv_zero.log",
+      "original_bytes": 101,
+      "original_sha256": "3beaea4fda466e4ef310dd3bc7fb7fd42a59dc2cec0038761825d441240cbc52",
+      "published_file": "native_ordinary_unbounded_recv_zero.log",
+      "published_bytes": 101,
+      "published_sha256": "3beaea4fda466e4ef310dd3bc7fb7fd42a59dc2cec0038761825d441240cbc52",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_service_would_block.log",
+      "original_bytes": 111,
+      "original_sha256": "8c7c15e63ebd7dff0fe17f6679b144f692525f0ed8c5d16d484099386f0c7150",
+      "published_file": "native_ordinary_unbounded_service_would_block.log",
+      "published_bytes": 111,
+      "published_sha256": "8c7c15e63ebd7dff0fe17f6679b144f692525f0ed8c5d16d484099386f0c7150",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_wait_broken.log",
+      "original_bytes": 103,
+      "original_sha256": "a6f7ebdd4d1d5e43ac393240776612acc0bb96dc0c1daa45e45da002bfbe9c4e",
+      "published_file": "native_ordinary_unbounded_wait_broken.log",
+      "published_bytes": 103,
+      "published_sha256": "a6f7ebdd4d1d5e43ac393240776612acc0bb96dc0c1daa45e45da002bfbe9c4e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_wait_denied.log",
+      "original_bytes": 103,
+      "original_sha256": "be7ebb232bfb32bbaf94c6ffccee7b76bbdcec1a52724b594fd07ecffc6f457b",
+      "published_file": "native_ordinary_unbounded_wait_denied.log",
+      "published_bytes": 103,
+      "published_sha256": "be7ebb232bfb32bbaf94c6ffccee7b76bbdcec1a52724b594fd07ecffc6f457b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_wait_positive.log",
+      "original_bytes": 105,
+      "original_sha256": "09c9666f1756bc8a5a20ce905b379c95a32c7c406a8b43480d10bed837cf5f32",
+      "published_file": "native_ordinary_unbounded_wait_positive.log",
+      "published_bytes": 105,
+      "published_sha256": "09c9666f1756bc8a5a20ce905b379c95a32c7c406a8b43480d10bed837cf5f32",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_wait_timeout.log",
+      "original_bytes": 104,
+      "original_sha256": "d2b4583e309569de8b966725dc2ab0c86f77c666e9656a4d079541133f095b82",
+      "published_file": "native_ordinary_unbounded_wait_timeout.log",
+      "published_bytes": 104,
+      "published_sha256": "d2b4583e309569de8b966725dc2ab0c86f77c666e9656a4d079541133f095b82",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/unbounded_wait_unknown.log",
+      "original_bytes": 104,
+      "original_sha256": "286a2e55b98d733f5a11eb4ecbe284bbb8d3f39ac353fc1d005c9171214d23c1",
+      "published_file": "native_ordinary_unbounded_wait_unknown.log",
+      "published_bytes": 104,
+      "published_sha256": "286a2e55b98d733f5a11eb4ecbe284bbb8d3f39ac353fc1d005c9171214d23c1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ordinary/report.json",
+      "original_bytes": 9763,
+      "original_sha256": "989b6ce65c21b2ff5cb4b33b0e0f0a81a972c1dfeae1c4d19bf874b81f42944b",
+      "published_file": "native_ordinary_report.json",
+      "published_bytes": 9595,
+      "published_sha256": "5b3ca04b32f94a1584c21478096c2775114108e9a53717d4142b703234def8e3",
+      "derivation": "repository_prefix_parameterized",
+      "changed_fields": [
+        "command[11]",
+        "command[13]",
+        "command[14]",
+        "command[15]",
+        "command[16]",
+        "command[19]"
+      ],
+      "replacement": "${XOS_REPO_ROOT}"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/at_deadline.log",
+      "original_bytes": 38,
+      "original_sha256": "17aef22aadf405fd8086ab1e01e4e6bd6eb02a46c73125924dbe14d3542b4669",
+      "published_file": "native_ubsan_at_deadline.log",
+      "published_bytes": 38,
+      "published_sha256": "17aef22aadf405fd8086ab1e01e4e6bd6eb02a46c73125924dbe14d3542b4669",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/bad_length.log",
+      "original_bytes": 37,
+      "original_sha256": "4e425a751c6638d06c08734d923524912ac283784b26fd7a0da264e4750819b2",
+      "published_file": "native_ubsan_bad_length.log",
+      "published_bytes": 37,
+      "published_sha256": "4e425a751c6638d06c08734d923524912ac283784b26fd7a0da264e4750819b2",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/bad_magic.log",
+      "original_bytes": 36,
+      "original_sha256": "35db6584fd37a688bf88a197041461c57ece160fb55368c029475cc57df3aa26",
+      "published_file": "native_ubsan_bad_magic.log",
+      "published_bytes": 36,
+      "published_sha256": "35db6584fd37a688bf88a197041461c57ece160fb55368c029475cc57df3aa26",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/bad_sequence.log",
+      "original_bytes": 39,
+      "original_sha256": "142e6e8f4acf07506ac0de57fcfdafd6d17ae00dad0294856223d1f4c75cdcf4",
+      "published_file": "native_ubsan_bad_sequence.log",
+      "published_bytes": 39,
+      "published_sha256": "142e6e8f4acf07506ac0de57fcfdafd6d17ae00dad0294856223d1f4c75cdcf4",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/bad_size.log",
+      "original_bytes": 35,
+      "original_sha256": "4fe6c18f25bbc029e5bc98490851b9b182c4331a5d321c0fcee693cd7e6969ba",
+      "published_file": "native_ubsan_bad_size.log",
+      "published_bytes": 35,
+      "published_sha256": "4fe6c18f25bbc029e5bc98490851b9b182c4331a5d321c0fcee693cd7e6969ba",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/bad_status.log",
+      "original_bytes": 37,
+      "original_sha256": "aec3cb4cbe056961fbb904f4e8fb00ef82f2208e6c9bf9029764f997613d7a61",
+      "published_file": "native_ubsan_bad_status.log",
+      "published_bytes": 37,
+      "published_sha256": "aec3cb4cbe056961fbb904f4e8fb00ef82f2208e6c9bf9029764f997613d7a61",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/closed.log",
+      "original_bytes": 33,
+      "original_sha256": "be5bc43b0552c804eea5bab6dcc77f8906e5bd582cede421893047045bc0f757",
+      "published_file": "native_ubsan_closed.log",
+      "published_bytes": 33,
+      "published_sha256": "be5bc43b0552c804eea5bab6dcc77f8906e5bd582cede421893047045bc0f757",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/compile.log",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_file": "native_ubsan_compile.log",
+      "published_bytes": 0,
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/expired.log",
+      "original_bytes": 34,
+      "original_sha256": "47d60c49e604e7b4dc2cf8347abc1b5453c843f113d1005869f5b2fdf899b085",
+      "published_file": "native_ubsan_expired.log",
+      "published_bytes": 34,
+      "published_sha256": "47d60c49e604e7b4dc2cf8347abc1b5453c843f113d1005869f5b2fdf899b085",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/legacy_timeout.log",
+      "original_bytes": 41,
+      "original_sha256": "26932812572f267dd2593494ae433af47b575f10a4d15f8d61a428af6b0d71f0",
+      "published_file": "native_ubsan_legacy_timeout.log",
+      "published_bytes": 41,
+      "published_sha256": "26932812572f267dd2593494ae433af47b575f10a4d15f8d61a428af6b0d71f0",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/ordinary.log",
+      "original_bytes": 35,
+      "original_sha256": "49b3804db7886200c67e9eeb6d0f13cdde51d5fbf3149f3061f77eeaea652089",
+      "published_file": "native_ubsan_ordinary.log",
+      "published_bytes": 35,
+      "published_sha256": "49b3804db7886200c67e9eeb6d0f13cdde51d5fbf3149f3061f77eeaea652089",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/ready.log",
+      "original_bytes": 32,
+      "original_sha256": "ff4dbe681a16be050aab9b1f31279dba81f30c93229f9c204a469146549c89ed",
+      "published_file": "native_ubsan_ready.log",
+      "published_bytes": 32,
+      "published_sha256": "ff4dbe681a16be050aab9b1f31279dba81f30c93229f9c204a469146549c89ed",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/send_failure.log",
+      "original_bytes": 39,
+      "original_sha256": "ca12376ece46307a6fe52f00c91ed97e3e2f89f840b94aa9011095f615671bb9",
+      "published_file": "native_ubsan_send_failure.log",
+      "published_bytes": 39,
+      "published_sha256": "ca12376ece46307a6fe52f00c91ed97e3e2f89f840b94aa9011095f615671bb9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/timeout.log",
+      "original_bytes": 34,
+      "original_sha256": "88ff532499db80a3e3b893126f5486eb6794e96ce32615fbea709b9925f8c358",
+      "published_file": "native_ubsan_timeout.log",
+      "published_bytes": 34,
+      "published_sha256": "88ff532499db80a3e3b893126f5486eb6794e96ce32615fbea709b9925f8c358",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_length.log",
+      "original_bytes": 102,
+      "original_sha256": "9a14457068fee597d20eddf0a54bb48d79b1e3d8822f6829097bddd31337f347",
+      "published_file": "native_ubsan_unbounded_bad_length.log",
+      "published_bytes": 102,
+      "published_sha256": "9a14457068fee597d20eddf0a54bb48d79b1e3d8822f6829097bddd31337f347",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_magic.log",
+      "original_bytes": 101,
+      "original_sha256": "fa1806548387b3ce93eba243833c9bd619356f0931e87a86f450527107c8014d",
+      "published_file": "native_ubsan_unbounded_bad_magic.log",
+      "published_bytes": 101,
+      "published_sha256": "fa1806548387b3ce93eba243833c9bd619356f0931e87a86f450527107c8014d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_name.log",
+      "original_bytes": 100,
+      "original_sha256": "5e48792d53494b3960f346835ac66f11ccd435be4cf18d04621f072f4a191180",
+      "published_file": "native_ubsan_unbounded_bad_name.log",
+      "published_bytes": 100,
+      "published_sha256": "5e48792d53494b3960f346835ac66f11ccd435be4cf18d04621f072f4a191180",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_sequence.log",
+      "original_bytes": 104,
+      "original_sha256": "43ff29e35ed6faec6345855f31747072be25777e7228c3bea258395f5de21b47",
+      "published_file": "native_ubsan_unbounded_bad_sequence.log",
+      "published_bytes": 104,
+      "published_sha256": "43ff29e35ed6faec6345855f31747072be25777e7228c3bea258395f5de21b47",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_size.log",
+      "original_bytes": 100,
+      "original_sha256": "db2a2a8354cfba569afb50884501ca5bb5f6e7a4a5952d45a39f18d080ac7d99",
+      "published_file": "native_ubsan_unbounded_bad_size.log",
+      "published_bytes": 100,
+      "published_sha256": "db2a2a8354cfba569afb50884501ca5bb5f6e7a4a5952d45a39f18d080ac7d99",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_status.log",
+      "original_bytes": 102,
+      "original_sha256": "fea00c8585002062cc513c453b8063127e0a1338a6c700fea3406441d677a549",
+      "published_file": "native_ubsan_unbounded_bad_status.log",
+      "published_bytes": 102,
+      "published_sha256": "fea00c8585002062cc513c453b8063127e0a1338a6c700fea3406441d677a549",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_bad_version.log",
+      "original_bytes": 103,
+      "original_sha256": "da5d1d086690cf444e4df2fc458e56261ec567dfda6610cac4f442311be4406b",
+      "published_file": "native_ubsan_unbounded_bad_version.log",
+      "published_bytes": 103,
+      "published_sha256": "da5d1d086690cf444e4df2fc458e56261ec567dfda6610cac4f442311be4406b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_closed.log",
+      "original_bytes": 98,
+      "original_sha256": "00e0fd4f8d808e89f91be0bfe6848ea3d66c8d4acfe6587c66f188d70ecd1b7e",
+      "published_file": "native_ubsan_unbounded_closed.log",
+      "published_bytes": 98,
+      "published_sha256": "00e0fd4f8d808e89f91be0bfe6848ea3d66c8d4acfe6587c66f188d70ecd1b7e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_delayed_commit.log",
+      "original_bytes": 112,
+      "original_sha256": "db42c7cf052fa3ecc931c5602098a942b7f4a38bc391bae5de292bec6bd202f9",
+      "published_file": "native_ubsan_unbounded_delayed_commit.log",
+      "published_bytes": 112,
+      "published_sha256": "db42c7cf052fa3ecc931c5602098a942b7f4a38bc391bae5de292bec6bd202f9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_immediate.log",
+      "original_bytes": 101,
+      "original_sha256": "40f87be5c7480fcd3b7446be1878654ed6f0818715f73f4bfabc104d48e07a37",
+      "published_file": "native_ubsan_unbounded_immediate.log",
+      "published_bytes": 101,
+      "published_sha256": "40f87be5c7480fcd3b7446be1878654ed6f0818715f73f4bfabc104d48e07a37",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_legacy_commit.log",
+      "original_bytes": 114,
+      "original_sha256": "fbb02c3274fd2df9f85ae91b759084578e3cd0385e6d1ba67c16e2988c1ec3ec",
+      "published_file": "native_ubsan_unbounded_legacy_commit.log",
+      "published_bytes": 114,
+      "published_sha256": "fbb02c3274fd2df9f85ae91b759084578e3cd0385e6d1ba67c16e2988c1ec3ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_oversized_reply.log",
+      "original_bytes": 107,
+      "original_sha256": "ad9ded4278564684cf96c36499a950c087b022184a03210220e2252926920cfe",
+      "published_file": "native_ubsan_unbounded_oversized_reply.log",
+      "published_bytes": 107,
+      "published_sha256": "ad9ded4278564684cf96c36499a950c087b022184a03210220e2252926920cfe",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_positive_status.log",
+      "original_bytes": 107,
+      "original_sha256": "ee1aff555ffdeab897aec3584367d7b65ce27c2ca51611c2657df28107c8c634",
+      "published_file": "native_ubsan_unbounded_positive_status.log",
+      "published_bytes": 107,
+      "published_sha256": "ee1aff555ffdeab897aec3584367d7b65ce27c2ca51611c2657df28107c8c634",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_ready.log",
+      "original_bytes": 97,
+      "original_sha256": "431f339e113d44625d2d6159df13c3f7d938f69c798a29c4c337cdb9f2326f59",
+      "published_file": "native_ubsan_unbounded_ready.log",
+      "published_bytes": 97,
+      "published_sha256": "431f339e113d44625d2d6159df13c3f7d938f69c798a29c4c337cdb9f2326f59",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_recv_unknown.log",
+      "original_bytes": 104,
+      "original_sha256": "847ff264bbd9395bbea9357e5f5d44507ebfd4736144e17f5614af1759e91f89",
+      "published_file": "native_ubsan_unbounded_recv_unknown.log",
+      "published_bytes": 104,
+      "published_sha256": "847ff264bbd9395bbea9357e5f5d44507ebfd4736144e17f5614af1759e91f89",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_recv_zero.log",
+      "original_bytes": 101,
+      "original_sha256": "3beaea4fda466e4ef310dd3bc7fb7fd42a59dc2cec0038761825d441240cbc52",
+      "published_file": "native_ubsan_unbounded_recv_zero.log",
+      "published_bytes": 101,
+      "published_sha256": "3beaea4fda466e4ef310dd3bc7fb7fd42a59dc2cec0038761825d441240cbc52",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_service_would_block.log",
+      "original_bytes": 111,
+      "original_sha256": "8c7c15e63ebd7dff0fe17f6679b144f692525f0ed8c5d16d484099386f0c7150",
+      "published_file": "native_ubsan_unbounded_service_would_block.log",
+      "published_bytes": 111,
+      "published_sha256": "8c7c15e63ebd7dff0fe17f6679b144f692525f0ed8c5d16d484099386f0c7150",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_wait_broken.log",
+      "original_bytes": 103,
+      "original_sha256": "a6f7ebdd4d1d5e43ac393240776612acc0bb96dc0c1daa45e45da002bfbe9c4e",
+      "published_file": "native_ubsan_unbounded_wait_broken.log",
+      "published_bytes": 103,
+      "published_sha256": "a6f7ebdd4d1d5e43ac393240776612acc0bb96dc0c1daa45e45da002bfbe9c4e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_wait_denied.log",
+      "original_bytes": 103,
+      "original_sha256": "be7ebb232bfb32bbaf94c6ffccee7b76bbdcec1a52724b594fd07ecffc6f457b",
+      "published_file": "native_ubsan_unbounded_wait_denied.log",
+      "published_bytes": 103,
+      "published_sha256": "be7ebb232bfb32bbaf94c6ffccee7b76bbdcec1a52724b594fd07ecffc6f457b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_wait_positive.log",
+      "original_bytes": 105,
+      "original_sha256": "09c9666f1756bc8a5a20ce905b379c95a32c7c406a8b43480d10bed837cf5f32",
+      "published_file": "native_ubsan_unbounded_wait_positive.log",
+      "published_bytes": 105,
+      "published_sha256": "09c9666f1756bc8a5a20ce905b379c95a32c7c406a8b43480d10bed837cf5f32",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_wait_timeout.log",
+      "original_bytes": 104,
+      "original_sha256": "d2b4583e309569de8b966725dc2ab0c86f77c666e9656a4d079541133f095b82",
+      "published_file": "native_ubsan_unbounded_wait_timeout.log",
+      "published_bytes": 104,
+      "published_sha256": "d2b4583e309569de8b966725dc2ab0c86f77c666e9656a4d079541133f095b82",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/unbounded_wait_unknown.log",
+      "original_bytes": 104,
+      "original_sha256": "286a2e55b98d733f5a11eb4ecbe284bbb8d3f39ac353fc1d005c9171214d23c1",
+      "published_file": "native_ubsan_unbounded_wait_unknown.log",
+      "published_bytes": 104,
+      "published_sha256": "286a2e55b98d733f5a11eb4ecbe284bbb8d3f39ac353fc1d005c9171214d23c1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_native_ubsan/report.json",
+      "original_bytes": 9850,
+      "original_sha256": "c1ede0a0a4a7ce284ec5682088e6f610712eb4658c104be94cef721824e617c4",
+      "published_file": "native_ubsan_report.json",
+      "published_bytes": 9682,
+      "published_sha256": "0800b87a098144b73ea81288ef71607d82890c230fdb1ae846c7242b479ed9af",
+      "derivation": "repository_prefix_parameterized",
+      "changed_fields": [
+        "command[11]",
+        "command[13]",
+        "command[14]",
+        "command[15]",
+        "command[16]",
+        "command[19]"
+      ],
+      "replacement": "${XOS_REPO_ROOT}"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/access_legacy_stat.log",
+      "original_bytes": 24,
+      "original_sha256": "8f28938001771b7b26a4604944355e5df9b65b028fcfb01ef1c687a11e2048bd",
+      "published_file": "g3_ordinary_access_legacy_stat.log",
+      "published_bytes": 24,
+      "published_sha256": "8f28938001771b7b26a4604944355e5df9b65b028fcfb01ef1c687a11e2048bd",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_bad_flags.log",
+      "original_bytes": 25,
+      "original_sha256": "82db91adee6ba6d6ea050ff3b7f70183a99ef503a056cae6db6fad0ca59b423f",
+      "published_file": "g3_ordinary_anonymous_bad_flags.log",
+      "published_bytes": 25,
+      "published_sha256": "82db91adee6ba6d6ea050ff3b7f70183a99ef503a056cae6db6fad0ca59b423f",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_bad_handle.log",
+      "original_bytes": 26,
+      "original_sha256": "1a5812d1e2fcea220225dc15b86e71d564a9971ab34d35f950b63f52be85938b",
+      "published_file": "g3_ordinary_anonymous_bad_handle.log",
+      "published_bytes": 26,
+      "published_sha256": "1a5812d1e2fcea220225dc15b86e71d564a9971ab34d35f950b63f52be85938b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_bad_inode.log",
+      "original_bytes": 25,
+      "original_sha256": "83711be60a378c25d3e6a17c7e6cb10f2d53e75d77396bb10bc60358f3e4d0a6",
+      "published_file": "g3_ordinary_anonymous_bad_inode.log",
+      "published_bytes": 25,
+      "published_sha256": "83711be60a378c25d3e6a17c7e6cb10f2d53e75d77396bb10bc60358f3e4d0a6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_bad_payload.log",
+      "original_bytes": 27,
+      "original_sha256": "9ad7a42c0f9f7e81f6747fdad38d04943d1232cf99f8367a6294fe5a53bb8ef3",
+      "published_file": "g3_ordinary_anonymous_bad_payload.log",
+      "published_bytes": 27,
+      "published_sha256": "9ad7a42c0f9f7e81f6747fdad38d04943d1232cf99f8367a6294fe5a53bb8ef3",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_bad_size.log",
+      "original_bytes": 24,
+      "original_sha256": "171a0570a0dc0631c649a55e46244f48be2dcdbf0343116189621b942ace1780",
+      "published_file": "g3_ordinary_anonymous_bad_size.log",
+      "published_bytes": 24,
+      "published_sha256": "171a0570a0dc0631c649a55e46244f48be2dcdbf0343116189621b942ace1780",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/anonymous_valid.log",
+      "original_bytes": 21,
+      "original_sha256": "03a5760e88783531c0f8fbc75c30369e600c507463a5ded7e2da32bfb39259ed",
+      "published_file": "g3_ordinary_anonymous_valid.log",
+      "published_bytes": 21,
+      "published_sha256": "03a5760e88783531c0f8fbc75c30369e600c507463a5ded7e2da32bfb39259ed",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/bad_magic.log",
+      "original_bytes": 15,
+      "original_sha256": "0a8bc06666cc23ddba81a177a8643770f32891d716e70d6c1158a4be40125e95",
+      "published_file": "g3_ordinary_bad_magic.log",
+      "published_bytes": 15,
+      "published_sha256": "0a8bc06666cc23ddba81a177a8643770f32891d716e70d6c1158a4be40125e95",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/bad_version.log",
+      "original_bytes": 17,
+      "original_sha256": "ba73aeadb93995af059cc82b7060c4862c5fd60f97b997752071cd4f4a5d262b",
+      "published_file": "g3_ordinary_bad_version.log",
+      "published_bytes": 17,
+      "published_sha256": "ba73aeadb93995af059cc82b7060c4862c5fd60f97b997752071cd4f4a5d262b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/basic.log",
+      "original_bytes": 11,
+      "original_sha256": "71289ab63593c916297d2627da7767fe9e81f7e9da1f2c6a488cc73daad8d3f7",
+      "published_file": "g3_ordinary_basic.log",
+      "published_bytes": 11,
+      "published_sha256": "71289ab63593c916297d2627da7767fe9e81f7e9da1f2c6a488cc73daad8d3f7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/block_bad_payload.log",
+      "original_bytes": 23,
+      "original_sha256": "b679ff9a2a0cc6dd109e6cd0275a28c081befd29834cc1f81512ceab59a1f66d",
+      "published_file": "g3_ordinary_block_bad_payload.log",
+      "published_bytes": 23,
+      "published_sha256": "b679ff9a2a0cc6dd109e6cd0275a28c081befd29834cc1f81512ceab59a1f66d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/block_bad_value.log",
+      "original_bytes": 21,
+      "original_sha256": "e5798f4280480b07e4f4bf67949718ae284b7f8d5ac7e8a68f5b6e85d488addc",
+      "published_file": "g3_ordinary_block_bad_value.log",
+      "published_bytes": 21,
+      "published_sha256": "e5798f4280480b07e4f4bf67949718ae284b7f8d5ac7e8a68f5b6e85d488addc",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/block_large_success.log",
+      "original_bytes": 25,
+      "original_sha256": "530155bc2bd7a14c0a56b8cdd43e1414dfb00c3dcce4cd4459b48b331be29a06",
+      "published_file": "g3_ordinary_block_large_success.log",
+      "published_bytes": 25,
+      "published_sha256": "530155bc2bd7a14c0a56b8cdd43e1414dfb00c3dcce4cd4459b48b331be29a06",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/block_valid.log",
+      "original_bytes": 17,
+      "original_sha256": "b1062435697f6c2d9ae1b21e38bf159de1a0dcf4950f6706cf7e61e802dd66be",
+      "published_file": "g3_ordinary_block_valid.log",
+      "published_bytes": 17,
+      "published_sha256": "b1062435697f6c2d9ae1b21e38bf159de1a0dcf4950f6706cf7e61e802dd66be",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/block_zero_success.log",
+      "original_bytes": 24,
+      "original_sha256": "a941e3685468a99d69b843bca7a32676e5bedf30f03e0d49932633d54bde3e56",
+      "published_file": "g3_ordinary_block_zero_success.log",
+      "published_bytes": 24,
+      "published_sha256": "a941e3685468a99d69b843bca7a32676e5bedf30f03e0d49932633d54bde3e56",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/bounds.log",
+      "original_bytes": 12,
+      "original_sha256": "4f4bc03fecae0f6c2a2f509cbcb19e9b687c4220904d39f3ac01a1aa18bcfabc",
+      "published_file": "g3_ordinary_bounds.log",
+      "published_bytes": 12,
+      "published_sha256": "4f4bc03fecae0f6c2a2f509cbcb19e9b687c4220904d39f3ac01a1aa18bcfabc",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/clock_failure.log",
+      "original_bytes": 19,
+      "original_sha256": "ddf2bf67ae1b968c12ad52030bd9b3dc7ea015969eca2cb9504d64547a9b9e77",
+      "published_file": "g3_ordinary_clock_failure.log",
+      "published_bytes": 19,
+      "published_sha256": "ddf2bf67ae1b968c12ad52030bd9b3dc7ea015969eca2cb9504d64547a9b9e77",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/concurrent.log",
+      "original_bytes": 16,
+      "original_sha256": "48df1c9732495243a9e44d56e85410620db75735c61e9e50ed0295d6960381c6",
+      "published_file": "g3_ordinary_concurrent.log",
+      "published_bytes": 16,
+      "published_sha256": "48df1c9732495243a9e44d56e85410620db75735c61e9e50ed0295d6960381c6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_bad_count.log",
+      "original_bytes": 25,
+      "original_sha256": "1d16a51c2195e49c8e3db5014adce6ddd210aca17b7ae3795d156ea58cf9f219",
+      "published_file": "g3_ordinary_directory_bad_count.log",
+      "published_bytes": 25,
+      "published_sha256": "1d16a51c2195e49c8e3db5014adce6ddd210aca17b7ae3795d156ea58cf9f219",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_bad_cursor.log",
+      "original_bytes": 26,
+      "original_sha256": "bf9d3d7b0f1f159ce1b0f22c021270e02a842f1d67ca1cae666e21b43b8668bb",
+      "published_file": "g3_ordinary_directory_bad_cursor.log",
+      "published_bytes": 26,
+      "published_sha256": "bf9d3d7b0f1f159ce1b0f22c021270e02a842f1d67ca1cae666e21b43b8668bb",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_bad_identity.log",
+      "original_bytes": 28,
+      "original_sha256": "f927bd5a0ef870f5d7d6ee3ad085ce1f653e45e9c0013c399b64c7d21cae8c13",
+      "published_file": "g3_ordinary_directory_bad_identity.log",
+      "published_bytes": 28,
+      "published_sha256": "f927bd5a0ef870f5d7d6ee3ad085ce1f653e45e9c0013c399b64c7d21cae8c13",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_bad_utf8.log",
+      "original_bytes": 24,
+      "original_sha256": "65eb3da8aabd94afaaff78bb7376f65b58a50ffa473ee6410808f978748c78cb",
+      "published_file": "g3_ordinary_directory_bad_utf8.log",
+      "published_bytes": 24,
+      "published_sha256": "65eb3da8aabd94afaaff78bb7376f65b58a50ffa473ee6410808f978748c78cb",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_default_limit.log",
+      "original_bytes": 29,
+      "original_sha256": "28b5aac817dc50e340e3ce2dcbbe24c31a86e510158a8da17c216738edcace07",
+      "published_file": "g3_ordinary_directory_default_limit.log",
+      "published_bytes": 29,
+      "published_sha256": "28b5aac817dc50e340e3ce2dcbbe24c31a86e510158a8da17c216738edcace07",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_empty_progress.log",
+      "original_bytes": 30,
+      "original_sha256": "8d150ce023965e2d06c304748bb89c2ba05ffc0a083db72c066c97aa1c642b56",
+      "published_file": "g3_ordinary_directory_empty_progress.log",
+      "published_bytes": 30,
+      "published_sha256": "8d150ce023965e2d06c304748bb89c2ba05ffc0a083db72c066c97aa1c642b56",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_identity.log",
+      "original_bytes": 24,
+      "original_sha256": "3ae9bfd297aca6565be473b000df29d0e7d0502cfac876234efabcb5f519eb7e",
+      "published_file": "g3_ordinary_directory_identity.log",
+      "published_bytes": 24,
+      "published_sha256": "3ae9bfd297aca6565be473b000df29d0e7d0502cfac876234efabcb5f519eb7e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_legacy.log",
+      "original_bytes": 22,
+      "original_sha256": "803cdd219296814bf85c4f06ff45287e66ad51776cb5393b7ff820e587123fbe",
+      "published_file": "g3_ordinary_directory_legacy.log",
+      "published_bytes": 22,
+      "published_sha256": "803cdd219296814bf85c4f06ff45287e66ad51776cb5393b7ff820e587123fbe",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/directory_truncated.log",
+      "original_bytes": 25,
+      "original_sha256": "d15c24071f95eeda7ddb8ee07b8e01187d5fa1ce2f97e5391a08d8238a194256",
+      "published_file": "g3_ordinary_directory_truncated.log",
+      "published_bytes": 25,
+      "published_sha256": "d15c24071f95eeda7ddb8ee07b8e01187d5fa1ce2f97e5391a08d8238a194256",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/duplicate_cleanup.log",
+      "original_bytes": 23,
+      "original_sha256": "dc478f2e83eeabfc4f8cce3d773afb9c12f5dc73f0c0c8393f3fc8b63355f443",
+      "published_file": "g3_ordinary_duplicate_cleanup.log",
+      "published_bytes": 23,
+      "published_sha256": "dc478f2e83eeabfc4f8cce3d773afb9c12f5dc73f0c0c8393f3fc8b63355f443",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/duplicate_v2_handle.log",
+      "original_bytes": 25,
+      "original_sha256": "e25867e24ff1357e19932b48eca2cf0822f8c38fa64bda360e19b99f6b77ff2f",
+      "published_file": "g3_ordinary_duplicate_v2_handle.log",
+      "published_bytes": 25,
+      "published_sha256": "e25867e24ff1357e19932b48eca2cf0822f8c38fa64bda360e19b99f6b77ff2f",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/inheritance.log",
+      "original_bytes": 17,
+      "original_sha256": "003bdc014a0af6b7d1cf973fa4d6d6c1e1b96f0eb484204f00e80bda498dac14",
+      "published_file": "g3_ordinary_inheritance.log",
+      "published_bytes": 17,
+      "published_sha256": "003bdc014a0af6b7d1cf973fa4d6d6c1e1b96f0eb484204f00e80bda498dac14",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/inheritance_v2.log",
+      "original_bytes": 20,
+      "original_sha256": "0dd8a4f3756e801b8e89d29d467b0076f60059ddf7dc9cd346a50af0393f47b9",
+      "published_file": "g3_ordinary_inheritance_v2.log",
+      "published_bytes": 20,
+      "published_sha256": "0dd8a4f3756e801b8e89d29d467b0076f60059ddf7dc9cd346a50af0393f47b9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/inheritance_word_aligned.log",
+      "original_bytes": 30,
+      "original_sha256": "61e4576831405c282522898c5faf318d2b0e962f4e310c189e795d078f83746d",
+      "published_file": "g3_ordinary_inheritance_word_aligned.log",
+      "published_bytes": 30,
+      "published_sha256": "61e4576831405c282522898c5faf318d2b0e962f4e310c189e795d078f83746d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/invalid_inheritance.log",
+      "original_bytes": 25,
+      "original_sha256": "f1239f21ddc1482c5192c9bbecd2d9cf2b01944789921f7adeb4ab1b75bbf067",
+      "published_file": "g3_ordinary_invalid_inheritance.log",
+      "published_bytes": 25,
+      "published_sha256": "f1239f21ddc1482c5192c9bbecd2d9cf2b01944789921f7adeb4ab1b75bbf067",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/late_reply.log",
+      "original_bytes": 16,
+      "original_sha256": "017d3173900de62f48b1d0ba68fd573c52ee07694dc9f058b8d2ff6f531cb230",
+      "published_file": "g3_ordinary_late_reply.log",
+      "published_bytes": 16,
+      "published_sha256": "017d3173900de62f48b1d0ba68fd573c52ee07694dc9f058b8d2ff6f531cb230",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/metadata.log",
+      "original_bytes": 14,
+      "original_sha256": "4eea7a9171fac44561ba0b507c052143de50866bfa0b5d121c56b5402b4b90a7",
+      "published_file": "g3_ordinary_metadata.log",
+      "published_bytes": 14,
+      "published_sha256": "4eea7a9171fac44561ba0b507c052143de50866bfa0b5d121c56b5402b4b90a7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/native_deadline_expired.log",
+      "original_bytes": 29,
+      "original_sha256": "6c404f63479624dea11de8788c91c52303adfee654597314f7f39054a17cd5ec",
+      "published_file": "g3_ordinary_native_deadline_expired.log",
+      "published_bytes": 29,
+      "published_sha256": "6c404f63479624dea11de8788c91c52303adfee654597314f7f39054a17cd5ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/native_deadline_lock.log",
+      "original_bytes": 26,
+      "original_sha256": "61ca7cff8957db0f7ee81e2a6c431abf063666370fb00871b7e0b93b2ebd1c99",
+      "published_file": "g3_ordinary_native_deadline_lock.log",
+      "published_bytes": 26,
+      "published_sha256": "61ca7cff8957db0f7ee81e2a6c431abf063666370fb00871b7e0b93b2ebd1c99",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/native_deadline_reply.log",
+      "original_bytes": 27,
+      "original_sha256": "17a2cd517fad38f9e76bb48638910e00d3662f003f2ba5e55853c666e593d386",
+      "published_file": "g3_ordinary_native_deadline_reply.log",
+      "published_bytes": 27,
+      "published_sha256": "17a2cd517fad38f9e76bb48638910e00d3662f003f2ba5e55853c666e593d386",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/native_deadline_timeout.log",
+      "original_bytes": 29,
+      "original_sha256": "829c69321c30ed504502fba4ec8d85f5d4801f1201f8d39846c20748d91a306e",
+      "published_file": "g3_ordinary_native_deadline_timeout.log",
+      "published_bytes": 29,
+      "published_sha256": "829c69321c30ed504502fba4ec8d85f5d4801f1201f8d39846c20748d91a306e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/native_read_capacity.log",
+      "original_bytes": 26,
+      "original_sha256": "1f9361c15633fc74c9bedc211f3a653d67863f1eb0995e311a82744ea68306d1",
+      "published_file": "g3_ordinary_native_read_capacity.log",
+      "published_bytes": 26,
+      "published_sha256": "1f9361c15633fc74c9bedc211f3a653d67863f1eb0995e311a82744ea68306d1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/no_session.log",
+      "original_bytes": 16,
+      "original_sha256": "452ab690807d67e83572350f1f2f5cffe1eec10967e895d3a4b2dce2e81fd406",
+      "published_file": "g3_ordinary_no_session.log",
+      "published_bytes": 16,
+      "published_sha256": "452ab690807d67e83572350f1f2f5cffe1eec10967e895d3a4b2dce2e81fd406",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/overread.log",
+      "original_bytes": 14,
+      "original_sha256": "6373d52733053de733ae7ebf9e92b2a6c6261dd921b01c491adffac6fceace38",
+      "published_file": "g3_ordinary_overread.log",
+      "published_bytes": 14,
+      "published_sha256": "6373d52733053de733ae7ebf9e92b2a6c6261dd921b01c491adffac6fceace38",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/overwrite.log",
+      "original_bytes": 15,
+      "original_sha256": "ad1300a2c83593ff88b139752f0feb3d4887d92f8cec48656536a68d2aeec297",
+      "published_file": "g3_ordinary_overwrite.log",
+      "published_bytes": 15,
+      "published_sha256": "ad1300a2c83593ff88b139752f0feb3d4887d92f8cec48656536a68d2aeec297",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/path_v2_redirection.log",
+      "original_bytes": 25,
+      "original_sha256": "b65ae52497ff1c949e078b930e35c35146f5c860f5c6b519a5b967015af1dee4",
+      "published_file": "g3_ordinary_path_v2_redirection.log",
+      "published_bytes": 25,
+      "published_sha256": "b65ae52497ff1c949e078b930e35c35146f5c860f5c6b519a5b967015af1dee4",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/pipe_lease.log",
+      "original_bytes": 16,
+      "original_sha256": "93f47483ccad65c0947cece7eac8567a5c7ea23c9007456141b87f20cadd6d7a",
+      "published_file": "g3_ordinary_pipe_lease.log",
+      "published_bytes": 16,
+      "published_sha256": "93f47483ccad65c0947cece7eac8567a5c7ea23c9007456141b87f20cadd6d7a",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/pipe_writev.log",
+      "original_bytes": 17,
+      "original_sha256": "adf1350c055e450166e30e885707d0c6b0b6c680d86d6b6a0d33e5cb661901cf",
+      "published_file": "g3_ordinary_pipe_writev.log",
+      "published_bytes": 17,
+      "published_sha256": "adf1350c055e450166e30e885707d0c6b0b6c680d86d6b6a0d33e5cb661901cf",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/poll_deferred_lease.log",
+      "original_bytes": 25,
+      "original_sha256": "53ad14820851bed6a9747d3a7dda3f150524702750946a214937ba9fb117ebec",
+      "published_file": "g3_ordinary_poll_deferred_lease.log",
+      "published_bytes": 25,
+      "published_sha256": "53ad14820851bed6a9747d3a7dda3f150524702750946a214937ba9fb117ebec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/public_lease.log",
+      "original_bytes": 18,
+      "original_sha256": "a3656142959a763cca9c2449f58758a92208e38157a0e59c3e5c193d758c5772",
+      "published_file": "g3_ordinary_public_lease.log",
+      "published_bytes": 18,
+      "published_sha256": "a3656142959a763cca9c2449f58758a92208e38157a0e59c3e5c193d758c5772",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/real_service.log",
+      "original_bytes": 1115,
+      "original_sha256": "3ee023f9fda73c853156d77131077f0e142cde2affa1365f3e07a3dbaf8faab9",
+      "published_file": "g3_ordinary_real_service.log",
+      "published_bytes": 1115,
+      "published_sha256": "3ee023f9fda73c853156d77131077f0e142cde2affa1365f3e07a3dbaf8faab9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/send_failure.log",
+      "original_bytes": 18,
+      "original_sha256": "349fc4555251aaf7254fee21b93e7196ea3887ec005ffdcdea680c428921b8a5",
+      "published_file": "g3_ordinary_send_failure.log",
+      "published_bytes": 18,
+      "published_sha256": "349fc4555251aaf7254fee21b93e7196ea3887ec005ffdcdea680c428921b8a5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/service_death.log",
+      "original_bytes": 19,
+      "original_sha256": "96f3c4ff0220ba03643a4f960ec7de0e67f03e7fdc1a504001c8a52b15f290ae",
+      "published_file": "g3_ordinary_service_death.log",
+      "published_bytes": 19,
+      "published_sha256": "96f3c4ff0220ba03643a4f960ec7de0e67f03e7fdc1a504001c8a52b15f290ae",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/short_reply.log",
+      "original_bytes": 17,
+      "original_sha256": "8bf5d4cd400b54f679a5e4dd95d65613a0cda0673b39afda4e4641283edb14de",
+      "published_file": "g3_ordinary_short_reply.log",
+      "published_bytes": 17,
+      "published_sha256": "8bf5d4cd400b54f679a5e4dd95d65613a0cda0673b39afda4e4641283edb14de",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/spawn_cwd_serialization.log",
+      "original_bytes": 29,
+      "original_sha256": "1c948580a5731dfa3855cf5e79a0b10ee858ed64144518931b7dc91ca669bc83",
+      "published_file": "g3_ordinary_spawn_cwd_serialization.log",
+      "published_bytes": 29,
+      "published_sha256": "1c948580a5731dfa3855cf5e79a0b10ee858ed64144518931b7dc91ca669bc83",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/timeout.log",
+      "original_bytes": 13,
+      "original_sha256": "e4aae5e919d48b0df2d9d4f70bea8ae1c4726136c2f35ebb2e4cc4ab125d6dd2",
+      "published_file": "g3_ordinary_timeout.log",
+      "published_bytes": 13,
+      "published_sha256": "e4aae5e919d48b0df2d9d4f70bea8ae1c4726136c2f35ebb2e4cc4ab125d6dd2",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/unknown_status.log",
+      "original_bytes": 20,
+      "original_sha256": "f73a71da54ca289f8c7180bcaf1daaaf728709e3e685637a56e99eb807e72c78",
+      "published_file": "g3_ordinary_unknown_status.log",
+      "published_bytes": 20,
+      "published_sha256": "f73a71da54ca289f8c7180bcaf1daaaf728709e3e685637a56e99eb807e72c78",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_at_deadline.log",
+      "original_bytes": 22,
+      "original_sha256": "89d9ff69070881dc337b3d7d2dac97acbec5e5cc7c841dbed571292061cb79ae",
+      "published_file": "g3_ordinary_wait_at_deadline.log",
+      "published_bytes": 22,
+      "published_sha256": "89d9ff69070881dc337b3d7d2dac97acbec5e5cc7c841dbed571292061cb79ae",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_death.log",
+      "original_bytes": 16,
+      "original_sha256": "5167f9517a1dbed6dd3803b388a31ae4e1ed4d160eabbafd6a8350a57390c280",
+      "published_file": "g3_ordinary_wait_death.log",
+      "published_bytes": 16,
+      "published_sha256": "5167f9517a1dbed6dd3803b388a31ae4e1ed4d160eabbafd6a8350a57390c280",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_duplicate.log",
+      "original_bytes": 20,
+      "original_sha256": "3e857ec36851fbeb82583a1307e42a57b041c3a8e5bcbbbbb344d2c6427d4ff5",
+      "published_file": "g3_ordinary_wait_duplicate.log",
+      "published_bytes": 20,
+      "published_sha256": "3e857ec36851fbeb82583a1307e42a57b041c3a8e5bcbbbbb344d2c6427d4ff5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_interrupted.log",
+      "original_bytes": 22,
+      "original_sha256": "0a3f7601e55c027c264c2cfa31a1a39f7473360c3c50316d1b746337d564af80",
+      "published_file": "g3_ordinary_wait_interrupted.log",
+      "published_bytes": 22,
+      "published_sha256": "0a3f7601e55c027c264c2cfa31a1a39f7473360c3c50316d1b746337d564af80",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_legacy.log",
+      "original_bytes": 17,
+      "original_sha256": "0cb1836526e3c721ee77e69c5585d3f06bd340e9dad5f8770adf8ea841811027",
+      "published_file": "g3_ordinary_wait_legacy.log",
+      "published_bytes": 17,
+      "published_sha256": "0cb1836526e3c721ee77e69c5585d3f06bd340e9dad5f8770adf8ea841811027",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_ready.log",
+      "original_bytes": 16,
+      "original_sha256": "5735aa97a9ab78cf44f88bfd7bb515bdecd9824b776492d8fd51b2b2fb72ca74",
+      "published_file": "g3_ordinary_wait_ready.log",
+      "published_bytes": 16,
+      "published_sha256": "5735aa97a9ab78cf44f88bfd7bb515bdecd9824b776492d8fd51b2b2fb72ca74",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_spurious.log",
+      "original_bytes": 19,
+      "original_sha256": "fb277b0521956d3486c589c7d58b2a14f399ee0a0a48588e2e2ec335e17f7842",
+      "published_file": "g3_ordinary_wait_spurious.log",
+      "published_bytes": 19,
+      "published_sha256": "fb277b0521956d3486c589c7d58b2a14f399ee0a0a48588e2e2ec335e17f7842",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wait_timeout.log",
+      "original_bytes": 18,
+      "original_sha256": "93b42855a7fe502fea13e7ad721dadd38534da8ad19133d2bd424b8994022da7",
+      "published_file": "g3_ordinary_wait_timeout.log",
+      "published_bytes": 18,
+      "published_sha256": "93b42855a7fe502fea13e7ad721dadd38534da8ad19133d2bd424b8994022da7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/wrong_sequence.log",
+      "original_bytes": 20,
+      "original_sha256": "9ff32ceafabc098534c74882fd7518033440f45f52a1846e0def3c0126d657ec",
+      "published_file": "g3_ordinary_wrong_sequence.log",
+      "published_bytes": 20,
+      "published_sha256": "9ff32ceafabc098534c74882fd7518033440f45f52a1846e0def3c0126d657ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/report.json",
+      "original_bytes": 18592,
+      "original_sha256": "22ab92ec585fe14261fc3848d942abb036d4aa86612e9e34dad15353369ce06b",
+      "published_file": "g3_ordinary_report.json",
+      "published_bytes": 18592,
+      "published_sha256": "22ab92ec585fe14261fc3848d942abb036d4aa86612e9e34dad15353369ce06b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_ordinary/include/xos/resource_profile.h",
+      "original_bytes": 905,
+      "original_sha256": "96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6",
+      "published_file": "g3_ordinary_resource_profile.h",
+      "published_bytes": 905,
+      "published_sha256": "96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/access_legacy_stat.log",
+      "original_bytes": 24,
+      "original_sha256": "8f28938001771b7b26a4604944355e5df9b65b028fcfb01ef1c687a11e2048bd",
+      "published_file": "g3_sanitized_access_legacy_stat.log",
+      "published_bytes": 24,
+      "published_sha256": "8f28938001771b7b26a4604944355e5df9b65b028fcfb01ef1c687a11e2048bd",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_bad_flags.log",
+      "original_bytes": 25,
+      "original_sha256": "82db91adee6ba6d6ea050ff3b7f70183a99ef503a056cae6db6fad0ca59b423f",
+      "published_file": "g3_sanitized_anonymous_bad_flags.log",
+      "published_bytes": 25,
+      "published_sha256": "82db91adee6ba6d6ea050ff3b7f70183a99ef503a056cae6db6fad0ca59b423f",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_bad_handle.log",
+      "original_bytes": 26,
+      "original_sha256": "1a5812d1e2fcea220225dc15b86e71d564a9971ab34d35f950b63f52be85938b",
+      "published_file": "g3_sanitized_anonymous_bad_handle.log",
+      "published_bytes": 26,
+      "published_sha256": "1a5812d1e2fcea220225dc15b86e71d564a9971ab34d35f950b63f52be85938b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_bad_inode.log",
+      "original_bytes": 25,
+      "original_sha256": "83711be60a378c25d3e6a17c7e6cb10f2d53e75d77396bb10bc60358f3e4d0a6",
+      "published_file": "g3_sanitized_anonymous_bad_inode.log",
+      "published_bytes": 25,
+      "published_sha256": "83711be60a378c25d3e6a17c7e6cb10f2d53e75d77396bb10bc60358f3e4d0a6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_bad_payload.log",
+      "original_bytes": 27,
+      "original_sha256": "9ad7a42c0f9f7e81f6747fdad38d04943d1232cf99f8367a6294fe5a53bb8ef3",
+      "published_file": "g3_sanitized_anonymous_bad_payload.log",
+      "published_bytes": 27,
+      "published_sha256": "9ad7a42c0f9f7e81f6747fdad38d04943d1232cf99f8367a6294fe5a53bb8ef3",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_bad_size.log",
+      "original_bytes": 24,
+      "original_sha256": "171a0570a0dc0631c649a55e46244f48be2dcdbf0343116189621b942ace1780",
+      "published_file": "g3_sanitized_anonymous_bad_size.log",
+      "published_bytes": 24,
+      "published_sha256": "171a0570a0dc0631c649a55e46244f48be2dcdbf0343116189621b942ace1780",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/anonymous_valid.log",
+      "original_bytes": 21,
+      "original_sha256": "03a5760e88783531c0f8fbc75c30369e600c507463a5ded7e2da32bfb39259ed",
+      "published_file": "g3_sanitized_anonymous_valid.log",
+      "published_bytes": 21,
+      "published_sha256": "03a5760e88783531c0f8fbc75c30369e600c507463a5ded7e2da32bfb39259ed",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/bad_magic.log",
+      "original_bytes": 15,
+      "original_sha256": "0a8bc06666cc23ddba81a177a8643770f32891d716e70d6c1158a4be40125e95",
+      "published_file": "g3_sanitized_bad_magic.log",
+      "published_bytes": 15,
+      "published_sha256": "0a8bc06666cc23ddba81a177a8643770f32891d716e70d6c1158a4be40125e95",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/bad_version.log",
+      "original_bytes": 17,
+      "original_sha256": "ba73aeadb93995af059cc82b7060c4862c5fd60f97b997752071cd4f4a5d262b",
+      "published_file": "g3_sanitized_bad_version.log",
+      "published_bytes": 17,
+      "published_sha256": "ba73aeadb93995af059cc82b7060c4862c5fd60f97b997752071cd4f4a5d262b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/basic.log",
+      "original_bytes": 11,
+      "original_sha256": "71289ab63593c916297d2627da7767fe9e81f7e9da1f2c6a488cc73daad8d3f7",
+      "published_file": "g3_sanitized_basic.log",
+      "published_bytes": 11,
+      "published_sha256": "71289ab63593c916297d2627da7767fe9e81f7e9da1f2c6a488cc73daad8d3f7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/block_bad_payload.log",
+      "original_bytes": 23,
+      "original_sha256": "b679ff9a2a0cc6dd109e6cd0275a28c081befd29834cc1f81512ceab59a1f66d",
+      "published_file": "g3_sanitized_block_bad_payload.log",
+      "published_bytes": 23,
+      "published_sha256": "b679ff9a2a0cc6dd109e6cd0275a28c081befd29834cc1f81512ceab59a1f66d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/block_bad_value.log",
+      "original_bytes": 21,
+      "original_sha256": "e5798f4280480b07e4f4bf67949718ae284b7f8d5ac7e8a68f5b6e85d488addc",
+      "published_file": "g3_sanitized_block_bad_value.log",
+      "published_bytes": 21,
+      "published_sha256": "e5798f4280480b07e4f4bf67949718ae284b7f8d5ac7e8a68f5b6e85d488addc",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/block_large_success.log",
+      "original_bytes": 25,
+      "original_sha256": "530155bc2bd7a14c0a56b8cdd43e1414dfb00c3dcce4cd4459b48b331be29a06",
+      "published_file": "g3_sanitized_block_large_success.log",
+      "published_bytes": 25,
+      "published_sha256": "530155bc2bd7a14c0a56b8cdd43e1414dfb00c3dcce4cd4459b48b331be29a06",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/block_valid.log",
+      "original_bytes": 17,
+      "original_sha256": "b1062435697f6c2d9ae1b21e38bf159de1a0dcf4950f6706cf7e61e802dd66be",
+      "published_file": "g3_sanitized_block_valid.log",
+      "published_bytes": 17,
+      "published_sha256": "b1062435697f6c2d9ae1b21e38bf159de1a0dcf4950f6706cf7e61e802dd66be",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/block_zero_success.log",
+      "original_bytes": 24,
+      "original_sha256": "a941e3685468a99d69b843bca7a32676e5bedf30f03e0d49932633d54bde3e56",
+      "published_file": "g3_sanitized_block_zero_success.log",
+      "published_bytes": 24,
+      "published_sha256": "a941e3685468a99d69b843bca7a32676e5bedf30f03e0d49932633d54bde3e56",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/bounds.log",
+      "original_bytes": 12,
+      "original_sha256": "4f4bc03fecae0f6c2a2f509cbcb19e9b687c4220904d39f3ac01a1aa18bcfabc",
+      "published_file": "g3_sanitized_bounds.log",
+      "published_bytes": 12,
+      "published_sha256": "4f4bc03fecae0f6c2a2f509cbcb19e9b687c4220904d39f3ac01a1aa18bcfabc",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/clock_failure.log",
+      "original_bytes": 19,
+      "original_sha256": "ddf2bf67ae1b968c12ad52030bd9b3dc7ea015969eca2cb9504d64547a9b9e77",
+      "published_file": "g3_sanitized_clock_failure.log",
+      "published_bytes": 19,
+      "published_sha256": "ddf2bf67ae1b968c12ad52030bd9b3dc7ea015969eca2cb9504d64547a9b9e77",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/concurrent.log",
+      "original_bytes": 16,
+      "original_sha256": "48df1c9732495243a9e44d56e85410620db75735c61e9e50ed0295d6960381c6",
+      "published_file": "g3_sanitized_concurrent.log",
+      "published_bytes": 16,
+      "published_sha256": "48df1c9732495243a9e44d56e85410620db75735c61e9e50ed0295d6960381c6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_bad_count.log",
+      "original_bytes": 25,
+      "original_sha256": "1d16a51c2195e49c8e3db5014adce6ddd210aca17b7ae3795d156ea58cf9f219",
+      "published_file": "g3_sanitized_directory_bad_count.log",
+      "published_bytes": 25,
+      "published_sha256": "1d16a51c2195e49c8e3db5014adce6ddd210aca17b7ae3795d156ea58cf9f219",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_bad_cursor.log",
+      "original_bytes": 26,
+      "original_sha256": "bf9d3d7b0f1f159ce1b0f22c021270e02a842f1d67ca1cae666e21b43b8668bb",
+      "published_file": "g3_sanitized_directory_bad_cursor.log",
+      "published_bytes": 26,
+      "published_sha256": "bf9d3d7b0f1f159ce1b0f22c021270e02a842f1d67ca1cae666e21b43b8668bb",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_bad_identity.log",
+      "original_bytes": 28,
+      "original_sha256": "f927bd5a0ef870f5d7d6ee3ad085ce1f653e45e9c0013c399b64c7d21cae8c13",
+      "published_file": "g3_sanitized_directory_bad_identity.log",
+      "published_bytes": 28,
+      "published_sha256": "f927bd5a0ef870f5d7d6ee3ad085ce1f653e45e9c0013c399b64c7d21cae8c13",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_bad_utf8.log",
+      "original_bytes": 24,
+      "original_sha256": "65eb3da8aabd94afaaff78bb7376f65b58a50ffa473ee6410808f978748c78cb",
+      "published_file": "g3_sanitized_directory_bad_utf8.log",
+      "published_bytes": 24,
+      "published_sha256": "65eb3da8aabd94afaaff78bb7376f65b58a50ffa473ee6410808f978748c78cb",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_default_limit.log",
+      "original_bytes": 29,
+      "original_sha256": "28b5aac817dc50e340e3ce2dcbbe24c31a86e510158a8da17c216738edcace07",
+      "published_file": "g3_sanitized_directory_default_limit.log",
+      "published_bytes": 29,
+      "published_sha256": "28b5aac817dc50e340e3ce2dcbbe24c31a86e510158a8da17c216738edcace07",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_empty_progress.log",
+      "original_bytes": 30,
+      "original_sha256": "8d150ce023965e2d06c304748bb89c2ba05ffc0a083db72c066c97aa1c642b56",
+      "published_file": "g3_sanitized_directory_empty_progress.log",
+      "published_bytes": 30,
+      "published_sha256": "8d150ce023965e2d06c304748bb89c2ba05ffc0a083db72c066c97aa1c642b56",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_identity.log",
+      "original_bytes": 24,
+      "original_sha256": "3ae9bfd297aca6565be473b000df29d0e7d0502cfac876234efabcb5f519eb7e",
+      "published_file": "g3_sanitized_directory_identity.log",
+      "published_bytes": 24,
+      "published_sha256": "3ae9bfd297aca6565be473b000df29d0e7d0502cfac876234efabcb5f519eb7e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_legacy.log",
+      "original_bytes": 22,
+      "original_sha256": "803cdd219296814bf85c4f06ff45287e66ad51776cb5393b7ff820e587123fbe",
+      "published_file": "g3_sanitized_directory_legacy.log",
+      "published_bytes": 22,
+      "published_sha256": "803cdd219296814bf85c4f06ff45287e66ad51776cb5393b7ff820e587123fbe",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/directory_truncated.log",
+      "original_bytes": 25,
+      "original_sha256": "d15c24071f95eeda7ddb8ee07b8e01187d5fa1ce2f97e5391a08d8238a194256",
+      "published_file": "g3_sanitized_directory_truncated.log",
+      "published_bytes": 25,
+      "published_sha256": "d15c24071f95eeda7ddb8ee07b8e01187d5fa1ce2f97e5391a08d8238a194256",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/duplicate_cleanup.log",
+      "original_bytes": 23,
+      "original_sha256": "dc478f2e83eeabfc4f8cce3d773afb9c12f5dc73f0c0c8393f3fc8b63355f443",
+      "published_file": "g3_sanitized_duplicate_cleanup.log",
+      "published_bytes": 23,
+      "published_sha256": "dc478f2e83eeabfc4f8cce3d773afb9c12f5dc73f0c0c8393f3fc8b63355f443",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/duplicate_v2_handle.log",
+      "original_bytes": 25,
+      "original_sha256": "e25867e24ff1357e19932b48eca2cf0822f8c38fa64bda360e19b99f6b77ff2f",
+      "published_file": "g3_sanitized_duplicate_v2_handle.log",
+      "published_bytes": 25,
+      "published_sha256": "e25867e24ff1357e19932b48eca2cf0822f8c38fa64bda360e19b99f6b77ff2f",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/inheritance.log",
+      "original_bytes": 17,
+      "original_sha256": "003bdc014a0af6b7d1cf973fa4d6d6c1e1b96f0eb484204f00e80bda498dac14",
+      "published_file": "g3_sanitized_inheritance.log",
+      "published_bytes": 17,
+      "published_sha256": "003bdc014a0af6b7d1cf973fa4d6d6c1e1b96f0eb484204f00e80bda498dac14",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/inheritance_v2.log",
+      "original_bytes": 20,
+      "original_sha256": "0dd8a4f3756e801b8e89d29d467b0076f60059ddf7dc9cd346a50af0393f47b9",
+      "published_file": "g3_sanitized_inheritance_v2.log",
+      "published_bytes": 20,
+      "published_sha256": "0dd8a4f3756e801b8e89d29d467b0076f60059ddf7dc9cd346a50af0393f47b9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/inheritance_word_aligned.log",
+      "original_bytes": 30,
+      "original_sha256": "61e4576831405c282522898c5faf318d2b0e962f4e310c189e795d078f83746d",
+      "published_file": "g3_sanitized_inheritance_word_aligned.log",
+      "published_bytes": 30,
+      "published_sha256": "61e4576831405c282522898c5faf318d2b0e962f4e310c189e795d078f83746d",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/invalid_inheritance.log",
+      "original_bytes": 25,
+      "original_sha256": "f1239f21ddc1482c5192c9bbecd2d9cf2b01944789921f7adeb4ab1b75bbf067",
+      "published_file": "g3_sanitized_invalid_inheritance.log",
+      "published_bytes": 25,
+      "published_sha256": "f1239f21ddc1482c5192c9bbecd2d9cf2b01944789921f7adeb4ab1b75bbf067",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/late_reply.log",
+      "original_bytes": 16,
+      "original_sha256": "017d3173900de62f48b1d0ba68fd573c52ee07694dc9f058b8d2ff6f531cb230",
+      "published_file": "g3_sanitized_late_reply.log",
+      "published_bytes": 16,
+      "published_sha256": "017d3173900de62f48b1d0ba68fd573c52ee07694dc9f058b8d2ff6f531cb230",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/metadata.log",
+      "original_bytes": 14,
+      "original_sha256": "4eea7a9171fac44561ba0b507c052143de50866bfa0b5d121c56b5402b4b90a7",
+      "published_file": "g3_sanitized_metadata.log",
+      "published_bytes": 14,
+      "published_sha256": "4eea7a9171fac44561ba0b507c052143de50866bfa0b5d121c56b5402b4b90a7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/native_deadline_expired.log",
+      "original_bytes": 29,
+      "original_sha256": "6c404f63479624dea11de8788c91c52303adfee654597314f7f39054a17cd5ec",
+      "published_file": "g3_sanitized_native_deadline_expired.log",
+      "published_bytes": 29,
+      "published_sha256": "6c404f63479624dea11de8788c91c52303adfee654597314f7f39054a17cd5ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/native_deadline_lock.log",
+      "original_bytes": 26,
+      "original_sha256": "61ca7cff8957db0f7ee81e2a6c431abf063666370fb00871b7e0b93b2ebd1c99",
+      "published_file": "g3_sanitized_native_deadline_lock.log",
+      "published_bytes": 26,
+      "published_sha256": "61ca7cff8957db0f7ee81e2a6c431abf063666370fb00871b7e0b93b2ebd1c99",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/native_deadline_reply.log",
+      "original_bytes": 27,
+      "original_sha256": "17a2cd517fad38f9e76bb48638910e00d3662f003f2ba5e55853c666e593d386",
+      "published_file": "g3_sanitized_native_deadline_reply.log",
+      "published_bytes": 27,
+      "published_sha256": "17a2cd517fad38f9e76bb48638910e00d3662f003f2ba5e55853c666e593d386",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/native_deadline_timeout.log",
+      "original_bytes": 29,
+      "original_sha256": "829c69321c30ed504502fba4ec8d85f5d4801f1201f8d39846c20748d91a306e",
+      "published_file": "g3_sanitized_native_deadline_timeout.log",
+      "published_bytes": 29,
+      "published_sha256": "829c69321c30ed504502fba4ec8d85f5d4801f1201f8d39846c20748d91a306e",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/native_read_capacity.log",
+      "original_bytes": 26,
+      "original_sha256": "1f9361c15633fc74c9bedc211f3a653d67863f1eb0995e311a82744ea68306d1",
+      "published_file": "g3_sanitized_native_read_capacity.log",
+      "published_bytes": 26,
+      "published_sha256": "1f9361c15633fc74c9bedc211f3a653d67863f1eb0995e311a82744ea68306d1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/no_session.log",
+      "original_bytes": 16,
+      "original_sha256": "452ab690807d67e83572350f1f2f5cffe1eec10967e895d3a4b2dce2e81fd406",
+      "published_file": "g3_sanitized_no_session.log",
+      "published_bytes": 16,
+      "published_sha256": "452ab690807d67e83572350f1f2f5cffe1eec10967e895d3a4b2dce2e81fd406",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/overread.log",
+      "original_bytes": 14,
+      "original_sha256": "6373d52733053de733ae7ebf9e92b2a6c6261dd921b01c491adffac6fceace38",
+      "published_file": "g3_sanitized_overread.log",
+      "published_bytes": 14,
+      "published_sha256": "6373d52733053de733ae7ebf9e92b2a6c6261dd921b01c491adffac6fceace38",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/overwrite.log",
+      "original_bytes": 15,
+      "original_sha256": "ad1300a2c83593ff88b139752f0feb3d4887d92f8cec48656536a68d2aeec297",
+      "published_file": "g3_sanitized_overwrite.log",
+      "published_bytes": 15,
+      "published_sha256": "ad1300a2c83593ff88b139752f0feb3d4887d92f8cec48656536a68d2aeec297",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/path_v2_redirection.log",
+      "original_bytes": 25,
+      "original_sha256": "b65ae52497ff1c949e078b930e35c35146f5c860f5c6b519a5b967015af1dee4",
+      "published_file": "g3_sanitized_path_v2_redirection.log",
+      "published_bytes": 25,
+      "published_sha256": "b65ae52497ff1c949e078b930e35c35146f5c860f5c6b519a5b967015af1dee4",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/pipe_lease.log",
+      "original_bytes": 16,
+      "original_sha256": "93f47483ccad65c0947cece7eac8567a5c7ea23c9007456141b87f20cadd6d7a",
+      "published_file": "g3_sanitized_pipe_lease.log",
+      "published_bytes": 16,
+      "published_sha256": "93f47483ccad65c0947cece7eac8567a5c7ea23c9007456141b87f20cadd6d7a",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/pipe_writev.log",
+      "original_bytes": 17,
+      "original_sha256": "adf1350c055e450166e30e885707d0c6b0b6c680d86d6b6a0d33e5cb661901cf",
+      "published_file": "g3_sanitized_pipe_writev.log",
+      "published_bytes": 17,
+      "published_sha256": "adf1350c055e450166e30e885707d0c6b0b6c680d86d6b6a0d33e5cb661901cf",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/poll_deferred_lease.log",
+      "original_bytes": 25,
+      "original_sha256": "53ad14820851bed6a9747d3a7dda3f150524702750946a214937ba9fb117ebec",
+      "published_file": "g3_sanitized_poll_deferred_lease.log",
+      "published_bytes": 25,
+      "published_sha256": "53ad14820851bed6a9747d3a7dda3f150524702750946a214937ba9fb117ebec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/public_lease.log",
+      "original_bytes": 18,
+      "original_sha256": "a3656142959a763cca9c2449f58758a92208e38157a0e59c3e5c193d758c5772",
+      "published_file": "g3_sanitized_public_lease.log",
+      "published_bytes": 18,
+      "published_sha256": "a3656142959a763cca9c2449f58758a92208e38157a0e59c3e5c193d758c5772",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/real_service.log",
+      "original_bytes": 1115,
+      "original_sha256": "3ee023f9fda73c853156d77131077f0e142cde2affa1365f3e07a3dbaf8faab9",
+      "published_file": "g3_sanitized_real_service.log",
+      "published_bytes": 1115,
+      "published_sha256": "3ee023f9fda73c853156d77131077f0e142cde2affa1365f3e07a3dbaf8faab9",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/send_failure.log",
+      "original_bytes": 18,
+      "original_sha256": "349fc4555251aaf7254fee21b93e7196ea3887ec005ffdcdea680c428921b8a5",
+      "published_file": "g3_sanitized_send_failure.log",
+      "published_bytes": 18,
+      "published_sha256": "349fc4555251aaf7254fee21b93e7196ea3887ec005ffdcdea680c428921b8a5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/service_death.log",
+      "original_bytes": 19,
+      "original_sha256": "96f3c4ff0220ba03643a4f960ec7de0e67f03e7fdc1a504001c8a52b15f290ae",
+      "published_file": "g3_sanitized_service_death.log",
+      "published_bytes": 19,
+      "published_sha256": "96f3c4ff0220ba03643a4f960ec7de0e67f03e7fdc1a504001c8a52b15f290ae",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/short_reply.log",
+      "original_bytes": 17,
+      "original_sha256": "8bf5d4cd400b54f679a5e4dd95d65613a0cda0673b39afda4e4641283edb14de",
+      "published_file": "g3_sanitized_short_reply.log",
+      "published_bytes": 17,
+      "published_sha256": "8bf5d4cd400b54f679a5e4dd95d65613a0cda0673b39afda4e4641283edb14de",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/spawn_cwd_serialization.log",
+      "original_bytes": 29,
+      "original_sha256": "1c948580a5731dfa3855cf5e79a0b10ee858ed64144518931b7dc91ca669bc83",
+      "published_file": "g3_sanitized_spawn_cwd_serialization.log",
+      "published_bytes": 29,
+      "published_sha256": "1c948580a5731dfa3855cf5e79a0b10ee858ed64144518931b7dc91ca669bc83",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/timeout.log",
+      "original_bytes": 13,
+      "original_sha256": "e4aae5e919d48b0df2d9d4f70bea8ae1c4726136c2f35ebb2e4cc4ab125d6dd2",
+      "published_file": "g3_sanitized_timeout.log",
+      "published_bytes": 13,
+      "published_sha256": "e4aae5e919d48b0df2d9d4f70bea8ae1c4726136c2f35ebb2e4cc4ab125d6dd2",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/unknown_status.log",
+      "original_bytes": 20,
+      "original_sha256": "f73a71da54ca289f8c7180bcaf1daaaf728709e3e685637a56e99eb807e72c78",
+      "published_file": "g3_sanitized_unknown_status.log",
+      "published_bytes": 20,
+      "published_sha256": "f73a71da54ca289f8c7180bcaf1daaaf728709e3e685637a56e99eb807e72c78",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_at_deadline.log",
+      "original_bytes": 22,
+      "original_sha256": "89d9ff69070881dc337b3d7d2dac97acbec5e5cc7c841dbed571292061cb79ae",
+      "published_file": "g3_sanitized_wait_at_deadline.log",
+      "published_bytes": 22,
+      "published_sha256": "89d9ff69070881dc337b3d7d2dac97acbec5e5cc7c841dbed571292061cb79ae",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_death.log",
+      "original_bytes": 16,
+      "original_sha256": "5167f9517a1dbed6dd3803b388a31ae4e1ed4d160eabbafd6a8350a57390c280",
+      "published_file": "g3_sanitized_wait_death.log",
+      "published_bytes": 16,
+      "published_sha256": "5167f9517a1dbed6dd3803b388a31ae4e1ed4d160eabbafd6a8350a57390c280",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_duplicate.log",
+      "original_bytes": 20,
+      "original_sha256": "3e857ec36851fbeb82583a1307e42a57b041c3a8e5bcbbbbb344d2c6427d4ff5",
+      "published_file": "g3_sanitized_wait_duplicate.log",
+      "published_bytes": 20,
+      "published_sha256": "3e857ec36851fbeb82583a1307e42a57b041c3a8e5bcbbbbb344d2c6427d4ff5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_interrupted.log",
+      "original_bytes": 22,
+      "original_sha256": "0a3f7601e55c027c264c2cfa31a1a39f7473360c3c50316d1b746337d564af80",
+      "published_file": "g3_sanitized_wait_interrupted.log",
+      "published_bytes": 22,
+      "published_sha256": "0a3f7601e55c027c264c2cfa31a1a39f7473360c3c50316d1b746337d564af80",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_legacy.log",
+      "original_bytes": 17,
+      "original_sha256": "0cb1836526e3c721ee77e69c5585d3f06bd340e9dad5f8770adf8ea841811027",
+      "published_file": "g3_sanitized_wait_legacy.log",
+      "published_bytes": 17,
+      "published_sha256": "0cb1836526e3c721ee77e69c5585d3f06bd340e9dad5f8770adf8ea841811027",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_ready.log",
+      "original_bytes": 16,
+      "original_sha256": "5735aa97a9ab78cf44f88bfd7bb515bdecd9824b776492d8fd51b2b2fb72ca74",
+      "published_file": "g3_sanitized_wait_ready.log",
+      "published_bytes": 16,
+      "published_sha256": "5735aa97a9ab78cf44f88bfd7bb515bdecd9824b776492d8fd51b2b2fb72ca74",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_spurious.log",
+      "original_bytes": 19,
+      "original_sha256": "fb277b0521956d3486c589c7d58b2a14f399ee0a0a48588e2e2ec335e17f7842",
+      "published_file": "g3_sanitized_wait_spurious.log",
+      "published_bytes": 19,
+      "published_sha256": "fb277b0521956d3486c589c7d58b2a14f399ee0a0a48588e2e2ec335e17f7842",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wait_timeout.log",
+      "original_bytes": 18,
+      "original_sha256": "93b42855a7fe502fea13e7ad721dadd38534da8ad19133d2bd424b8994022da7",
+      "published_file": "g3_sanitized_wait_timeout.log",
+      "published_bytes": 18,
+      "published_sha256": "93b42855a7fe502fea13e7ad721dadd38534da8ad19133d2bd424b8994022da7",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/wrong_sequence.log",
+      "original_bytes": 20,
+      "original_sha256": "9ff32ceafabc098534c74882fd7518033440f45f52a1846e0def3c0126d657ec",
+      "published_file": "g3_sanitized_wrong_sequence.log",
+      "published_bytes": 20,
+      "published_sha256": "9ff32ceafabc098534c74882fd7518033440f45f52a1846e0def3c0126d657ec",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/report.json",
+      "original_bytes": 18620,
+      "original_sha256": "ca0e274f83aa867e4c601ca0d517f19142229e2ad6f3687638972f0f8d9ca103",
+      "published_file": "g3_sanitized_report.json",
+      "published_bytes": 18620,
+      "published_sha256": "ca0e274f83aa867e4c601ca0d517f19142229e2ad6f3687638972f0f8d9ca103",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_g3_sanitized/include/xos/resource_profile.h",
+      "original_bytes": 905,
+      "original_sha256": "96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6",
+      "published_file": "g3_sanitized_resource_profile.h",
+      "published_bytes": 905,
+      "published_sha256": "96ca4eaa804e036c1a48e04181af1cc245d8d5dd4b039cb469a624c4c4ac8cf6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_ordinary/compile.log",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_file": "kernel_ordinary_compile.log",
+      "published_bytes": 0,
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_ordinary/host.log",
+      "original_bytes": 1641,
+      "original_sha256": "107da3440a82f53836c24cf9797f67b837acd0bcc36c32b9ba4b09870983d79c",
+      "published_file": "kernel_ordinary_host.log",
+      "published_bytes": 1641,
+      "published_sha256": "107da3440a82f53836c24cf9797f67b837acd0bcc36c32b9ba4b09870983d79c",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_ordinary/report.json",
+      "original_bytes": 8252,
+      "original_sha256": "89f2e23df3d8638dba68fb87f7ad15969961f7e15e25e5f9a1837e43ed5d095f",
+      "published_file": "kernel_ordinary_report.json",
+      "published_bytes": 8084,
+      "published_sha256": "7d473ca7544a53f7410ad256447780b013c5e26c9c518b72f4bde62e5ad26040",
+      "derivation": "repository_prefix_parameterized",
+      "changed_fields": [
+        "command[7]",
+        "command[9]",
+        "command[14]",
+        "command[16]",
+        "command[17]",
+        "command[19]"
+      ],
+      "replacement": "${XOS_REPO_ROOT}"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_ordinary/kernel_wait_implementation.inc",
+      "original_bytes": 27475,
+      "original_sha256": "8ff9d5a98faf889425e1f2456a00a213e6c11a9885ea623de32f97ec23025ef1",
+      "published_file": "kernel_ordinary_kernel_wait_implementation.inc",
+      "published_bytes": 27475,
+      "published_sha256": "8ff9d5a98faf889425e1f2456a00a213e6c11a9885ea623de32f97ec23025ef1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_ordinary/kernel_wait_records.inc",
+      "original_bytes": 6432,
+      "original_sha256": "3cc4d22d8eefffbe37d6e2618dda59c769907293e13d36224cc351ab087acd49",
+      "published_file": "kernel_ordinary_kernel_wait_records.inc",
+      "published_bytes": 6432,
+      "published_sha256": "3cc4d22d8eefffbe37d6e2618dda59c769907293e13d36224cc351ab087acd49",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_sanitized/compile.log",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "published_file": "kernel_sanitized_compile.log",
+      "published_bytes": 0,
+      "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_sanitized/host.log",
+      "original_bytes": 1641,
+      "original_sha256": "107da3440a82f53836c24cf9797f67b837acd0bcc36c32b9ba4b09870983d79c",
+      "published_file": "kernel_sanitized_host.log",
+      "published_bytes": 1641,
+      "published_sha256": "107da3440a82f53836c24cf9797f67b837acd0bcc36c32b9ba4b09870983d79c",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_sanitized/report.json",
+      "original_bytes": 8409,
+      "original_sha256": "eee3868f1798d4834c6fc16c4373444e52c3aef78b1df81f48ec83ec7765f1ce",
+      "published_file": "kernel_sanitized_report.json",
+      "published_bytes": 8241,
+      "published_sha256": "ddb0f5a00d291e8be5dbefb454df68a897ac2224e0e4f1eb06c2baac64663da9",
+      "derivation": "repository_prefix_parameterized",
+      "changed_fields": [
+        "command[12]",
+        "command[14]",
+        "command[19]",
+        "command[21]",
+        "command[22]",
+        "command[24]"
+      ],
+      "replacement": "${XOS_REPO_ROOT}"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_sanitized/kernel_wait_implementation.inc",
+      "original_bytes": 27475,
+      "original_sha256": "8ff9d5a98faf889425e1f2456a00a213e6c11a9885ea623de32f97ec23025ef1",
+      "published_file": "kernel_sanitized_kernel_wait_implementation.inc",
+      "published_bytes": 27475,
+      "published_sha256": "8ff9d5a98faf889425e1f2456a00a213e6c11a9885ea623de32f97ec23025ef1",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_kernel_sanitized/kernel_wait_records.inc",
+      "original_bytes": 6432,
+      "original_sha256": "3cc4d22d8eefffbe37d6e2618dda59c769907293e13d36224cc351ab087acd49",
+      "published_file": "kernel_sanitized_kernel_wait_records.inc",
+      "published_bytes": 6432,
+      "published_sha256": "3cc4d22d8eefffbe37d6e2618dda59c769907293e13d36224cc351ab087acd49",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/fb0_failure.log",
+      "original_bytes": 71,
+      "original_sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "published_file": "runner_fb0_failure.log",
+      "published_bytes": 71,
+      "published_sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/fb0_failure_ubsan.log",
+      "original_bytes": 71,
+      "original_sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "published_file": "runner_fb0_failure_ubsan.log",
+      "published_bytes": 71,
+      "published_sha256": "ab8897058c7b8926e9f2348d721e47a87b2135d6273339c41813e6aa58fec8e6",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/g3_ordinary.log",
+      "original_bytes": 2489,
+      "original_sha256": "4f209959919c1ee338e4bc4781a9b951ef0018b7539bfc1fae565386f88d0bda",
+      "published_file": "runner_g3_ordinary.log",
+      "published_bytes": 2489,
+      "published_sha256": "4f209959919c1ee338e4bc4781a9b951ef0018b7539bfc1fae565386f88d0bda",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/g3_sanitized.log",
+      "original_bytes": 2489,
+      "original_sha256": "4f209959919c1ee338e4bc4781a9b951ef0018b7539bfc1fae565386f88d0bda",
+      "published_file": "runner_g3_sanitized.log",
+      "published_bytes": 2489,
+      "published_sha256": "4f209959919c1ee338e4bc4781a9b951ef0018b7539bfc1fae565386f88d0bda",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/native_ordinary.log",
+      "original_bytes": 2753,
+      "original_sha256": "27e60f6ddeb0d261d51f5ec1818875005e903f6d0140117bf058df755530bfda",
+      "published_file": "runner_native_ordinary.log",
+      "published_bytes": 2753,
+      "published_sha256": "27e60f6ddeb0d261d51f5ec1818875005e903f6d0140117bf058df755530bfda",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/native_ubsan.log",
+      "original_bytes": 2753,
+      "original_sha256": "27e60f6ddeb0d261d51f5ec1818875005e903f6d0140117bf058df755530bfda",
+      "published_file": "runner_native_ubsan.log",
+      "published_bytes": 2753,
+      "published_sha256": "27e60f6ddeb0d261d51f5ec1818875005e903f6d0140117bf058df755530bfda",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/source_review.json",
+      "original_bytes": 4305,
+      "original_sha256": "3789aeb996b886ff7ce8e2169deaa8c9d8e82cb7e0a436910aeece88a43dac2b",
+      "published_file": "source_review.json",
+      "published_bytes": 4305,
+      "published_sha256": "3789aeb996b886ff7ce8e2169deaa8c9d8e82cb7e0a436910aeece88a43dac2b",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/source_public_scan.json",
+      "original_bytes": 169,
+      "original_sha256": "42b02c750ab17d5c4391c87baa20c1444db130f52dffe5cac03b4129cf4812fc",
+      "published_file": "source_public_scan.json",
+      "published_bytes": 169,
+      "published_sha256": "42b02c750ab17d5c4391c87baa20c1444db130f52dffe5cac03b4129cf4812fc",
+      "derivation": "verbatim"
+    },
+    {
+      "original_relative_path": "build/f03_wait_review/report_manifest_check.json",
+      "original_bytes": 15736,
+      "original_sha256": "30d137af5f844fde206536698c9d0c6d7cf3198a43c9093042532f56e10959aa",
+      "published_file": "repository_manifest_check.json",
+      "published_bytes": 15736,
+      "published_sha256": "30d137af5f844fde206536698c9d0c6d7cf3198a43c9093042532f56e10959aa",
+      "derivation": "verbatim"
+    }
+  ]
+}

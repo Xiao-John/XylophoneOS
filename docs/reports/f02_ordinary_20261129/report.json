@@ -1,0 +1,16 @@
+{
+  "build_id": "7d35d57b36b1e13c",
+  "checks": [
+    {
+      "name": "kernel-from-file",
+      "passed": true
+    },
+    {
+      "name": "files-service",
+      "passed": true
+    }
+  ],
+  "gate": "A2 file-backed kernel",
+  "iso_sha256": "0539fac257a77f0434b30b1978f6a4e5c5c7161acda2cd33e79f336208e46920",
+  "status": "passed"
+}

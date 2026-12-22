@@ -1,0 +1,11 @@
+{
+  "table": "passed: 16 slots, per-broker 8, reuse, ID/token exhaustion",
+  "aarch64": "common header compile only; not boot",
+  "binding_bytes": 104,
+  "table_bytes": 1680,
+  "copy_buffer_bytes": 4096,
+  "copyout_workspace_bytes": 1592,
+  "entry_stack_pointer_bytes": 16,
+  "fixed_total_bytes": 7384,
+  "public_path_check": "PUBLIC_READY; no findings before report export"
+}

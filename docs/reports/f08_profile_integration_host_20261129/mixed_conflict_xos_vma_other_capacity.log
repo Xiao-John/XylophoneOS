@@ -1,0 +1,5 @@
+In file included from ${XOS_SOURCE_ROOT}/src/shared/include/xos/resource_capacity.h:4,
+                 from ${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/profile.c:1:
+${XOS_SOURCE_ROOT}/build/f08_mixed_integration_host/native_include/xos/resource_profile.h:23:2: error: #error "conflicting XOS resource profile"
+   23 | #error "conflicting XOS resource profile"
+      |  ^~~~~

@@ -4,8 +4,11 @@ This profile extends ordinary child construction with an explicit, atomic grant
 of existing private pipe references. It does not allocate a new pipe object or
 add a syscall. The registered extension uses `sys_process_stdio` (34), with
 arg1 naming an owned building child, arg2 equal to `1ULL << 63`, and arg3 pointing
-to a writable v1 `process_pipe_transfer` request. Fixed stdio modes 0–2 keep their
-existing behavior.
+to a writable v1 `process_pipe_transfer` request. Fixed stdio modes 0–2 use the
+same child reference limit. Rebinding a pipe-backed route replaces its
+reference without increasing the child's count. Rebinding a closed or console
+route to a pipe needs a free reference slot. Failed validation preserves the
+existing route.
 
 ## Request and authority
 
@@ -39,8 +42,8 @@ the completed request. The current kernel syscall critical section is not
 preemptible; no fallible allocation remains after the first reference mutation.
 
 The child can hold at most **16 native pipe references**, counting both fixed
-stdio routes and private tokens. The system still contains at most **8 pipe
-objects**. A batch changes neither the object's `owner_pid` nor its `budget_mask`;
+stdio routes and private tokens. The system contains at most **64 pipe
+objects**, allocated on demand. A batch changes neither the object's `owner_pid` nor its `budget_mask`;
 retaining an existing object does not consume a second object credit or return
 the original credit early. The original budget domain remains charged after the
 creator closes its references or exits, until the last holder releases the
@@ -67,8 +70,8 @@ The matching glibc `posix_spawn` bridge enables the option for its validated
 inherited descriptor snapshot. `FD_CLOEXEC` entries are excluded, shared status
 flags are preserved within each alias group, and the existing **32-FD snapshot**
 bound includes ordinary Files descriptors, kernel stdio and aliases. It does not
-promise 32 independent pipe objects. The actual bound of 8 objects / 16 endpoints
-can coexist with 13 extra aliases and the three console descriptors, totaling 32
+promise 32 independent pipe objects. The per-process limit permits 8 pipes with
+both endpoints held; these 8 objects / 16 endpoints can coexist with 13 extra aliases and the three console descriptors, totaling 32
 FDs.
 
 Same-PID exec retains its existing pipe handles and uses its existing CLOEXEC
@@ -88,6 +91,12 @@ one writable and one read-only page, pending fork/exec rejection, the combined
 failure after mapping. A real child checks its native direction and rejects a
 known ungranted token. GNU probes cover routed compatibility, independent pipe
 aliases, shared flags, CLOEXEC, EOF before child exit, EPIPE, failed/successful
-same-PID exec, and the complete 32-FD / 8-object boundary through both shells.
+same-PID exec, and the 32-FD / 8-object boundary through both shells on the
+then-current system. These historical tests do not qualify a newer build.
+The F23 guest runner includes a `stdio_replacement` case that observes all 16
+references in a building child. It checks that a seventeenth reference and a
+wrong-direction replacement fail while the original writer stays live. It then
+replaces stdout at capacity and checks EOF, object credits and the guest resource
+baseline after cleanup.
 Results are bound separately to the exact system, packaged SDK and programs;
 producer manifests are not rewritten as guest observations.

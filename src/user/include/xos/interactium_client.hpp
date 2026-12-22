@@ -3,6 +3,8 @@
 #include <xos/sdk.hpp>
 #include <xos/interactium_abi.hpp>
 #include <xos/thread_abi.hpp>
+#include <xos/ipc_v1.hpp>
+#include <xos/vm_abi.hpp>
 
 namespace xos::interactium {
 
@@ -11,6 +13,9 @@ namespace xos::interactium {
 class client {
     ipc_channel channel_{};
     u64 service_pid_ = 0, session_ = 0, sequence_ = 0;
+    u32 capabilities_ = 0;
+    u64 shared_grant_ = 0, shared_token_ = 0, shared_address_ = 0;
+    ipc_v1::grant_receive_state shared_receive_{};
 
     static void copy(void* out, const void* in, u32 size) {
         auto* destination = static_cast<u8*>(out);
@@ -32,9 +37,27 @@ public:
     ~client() { close(); }
     u64 session() const { return session_; }
     u64 service_pid() const { return service_pid_; }
+    u32 capabilities() const { return capabilities_; }
+    u64 shared_buffer_handle() const { return shared_grant_; }
+    u32 tile_capacity() const { return shared_grant_ ? shared_buffer_bytes : 4000; }
+    // A transient pin/output failure retains the handle or authorization so a
+    // later explicit retry can finish cleanup. No process-wide query/steal.
+    i64 recover_shared_buffer() {
+        const i64 pending = shared_receive_.discard();
+        if (pending) return pending;
+        if (shared_grant_) {
+            const i64 released = ipc_v1::grant_release(shared_grant_);
+            if (released && released != static_cast<i64>(ipc_v1_error::invalid_handle)) return released;
+            shared_grant_ = shared_address_ = 0;
+        }
+        return 0;
+    }
     void close() {
         if (channel_.send != 0) (void)sdk::ipc_channel_close(channel_.send);
         channel_ = {}; service_pid_ = session_ = sequence_ = 0;
+        capabilities_ = 0;
+        shared_token_ = 0;
+        (void)recover_shared_buffer();
     }
 
     i64 exchange(message_type type, u64 object, const void* payload, u32 size,
@@ -73,22 +96,71 @@ public:
         return 0;
     }
 
-    i64 open(u64 expected_service_pid, u64 deadline) {
+    i64 open(u64 expected_service_pid, u64 deadline, u32 capabilities = 0) {
         if (channel_.send != 0 || expected_service_pid == 0) return process_error_invalid;
+        if (capabilities & ~capability_shared_tiles) return process_error_invalid;
+        const i64 cleanup = recover_shared_buffer();
+        if (cleanup) return cleanup;
         i64 result = sdk::ipc_name_connect("interactium", channel_);
         if (result != 0) return result;
         service_pid_ = expected_service_pid;
-        const hello_payload hello{protocol_version, 0, 800, 600};
+        const hello_payload hello{protocol_version, capabilities, 800, 600};
         hello_reply_payload body{}; wire_header reply{}; u32 bytes = 0;
         result = exchange(message_type::hello, 0, &hello, sizeof(hello), nullptr, 0,
                           reply, &body, sizeof(body), bytes, deadline);
         if (result != 0) return result;
         if (reply.type != message_type::hello_reply || bytes != sizeof(body) ||
-            body.server_version != protocol_version || body.capabilities != 0 || body.reserved != 0 ||
+            body.server_version != protocol_version || (body.capabilities & ~capabilities) != 0 || body.reserved != 0 ||
             body.screen_width != 800 || body.screen_height != 600 || reply.session == 0 ||
             body.session_epoch != reply.session) return fail(process_error_invalid);
         session_ = reply.session;
+        capabilities_ = body.capabilities;
         return 0;
+    }
+
+    i64 acquire_shared_buffer(u64 address, u64 deadline) {
+        if (!(capabilities_ & capability_shared_tiles)) return -4;
+        if (shared_token_ || shared_grant_ || shared_receive_.pending()) return -3;
+        if (address < vm_arena_begin || address % vm_page_size ||
+            address > vm_arena_end - shared_buffer_bytes || !peer_matches()) return process_error_invalid;
+        ipc_v1_feature_query features{};
+        const u64 needed = static_cast<u64>(ipc_v1_feature::bulk_grant) |
+            static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
+        if (ipc_v1::query_features(features, false, true, true) ||
+            (features.supported_features & needed) != needed) return -4;
+        i64 result = shared_receive_.authorize(service_pid_, 3);
+        if (result) return result;
+        wire_header reply{}; shared_buffer_payload binding{}; u32 bytes = 0;
+        result = exchange(message_type::acquire_shared_buffer, 0, nullptr, 0, nullptr, 0,
+                          reply, &binding, sizeof(binding), bytes, deadline);
+        const i64 finished = shared_receive_.finish();
+        if (result || finished) return fail(result ? result : finished);
+        if (reply.type == message_type::ack && bytes == sizeof(status_payload)) {
+            status_payload status{}; copy(&status, &binding, sizeof(status));
+            const i64 cleanup = shared_receive_.discard();
+            if (cleanup) return fail(cleanup);
+            return status.result ? status.result : fail(process_error_invalid);
+        }
+        if (reply.type != message_type::acquire_shared_buffer || bytes != sizeof(binding) ||
+            binding.bytes != shared_buffer_bytes || binding.reserved || !binding.grant_handle ||
+            shared_receive_.received_handle() != binding.grant_handle) return fail(process_error_invalid);
+        u64 map = 0, length = 0;
+        result = ipc_v1::grant_map(binding.grant_handle, address, ipc_v1_grant_access::read_write, map, length);
+        if (result || length != shared_buffer_bytes) return fail(result ? result : process_error_state);
+        shared_grant_ = shared_receive_.take_handle();
+        shared_token_ = binding.grant_handle;
+        shared_address_ = address;
+        return 0;
+    }
+
+    i64 release_shared_buffer(u64 deadline) {
+        if (!shared_token_) return recover_shared_buffer();
+        const i64 cleanup = recover_shared_buffer();
+        if (cleanup) return cleanup;
+        const shared_buffer_payload binding{shared_token_, 0, 0};
+        const i64 result = status(message_type::release_shared_buffer, 0, &binding, sizeof(binding), deadline);
+        if (!result) shared_token_ = 0;
+        return result;
     }
 
     i64 status(message_type type, u64 object, const void* payload, u32 size, u64 deadline,
@@ -115,6 +187,19 @@ public:
         return status(message_type::begin_frame, object, &request, sizeof(request), deadline);
     }
     i64 tile(u64 object, const tile_payload& request, const void* pixels, u32 size, u64 deadline) {
+        if (shared_grant_) {
+            if (!pixels || !size || size != request.source_length || size > shared_buffer_bytes ||
+                !peer_matches()) return fail(process_error_invalid);
+            const i64 sampled = sdk::syscall(sys_clock_monotonic);
+            if (sampled < 0 || static_cast<u64>(sampled) >= deadline) return fail(thread_error_timeout);
+            // This upload mapping is connection-scoped, not a durable shared
+            // allocation. A failed transport closes it and stops future writes.
+            auto* destination = reinterpret_cast<volatile u8*>(shared_address_);
+            const auto* source = static_cast<const u8*>(pixels);
+            for (u32 i = 0; i < size; ++i) destination[i] = source[i];
+            const shared_tile_payload upload{request, shared_token_, 0, 0};
+            return status(message_type::write_shared_tile, object, &upload, sizeof(upload), deadline);
+        }
         return status(message_type::write_tile, object, &request, sizeof(request), deadline, pixels, size);
     }
     i64 commit(u64 object, u64 serial, u64 deadline) {

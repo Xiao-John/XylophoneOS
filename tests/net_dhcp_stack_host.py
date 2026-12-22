@@ -35,7 +35,7 @@ def main():
     flags = ['-O1', '-g', '-DXOS_NET_DHCP_PROFILE=1', *sanitizer, *includes]
     cc, cxx = os.environ.get('CC', 'cc'), os.environ.get('CXX', 'c++')
     upstream = [source / 'src/core' / name for name in [*core_sources, 'dns.c']]
-    upstream += [source / 'src/core/ipv4' / name for name in [*ipv4_sources, 'dhcp.c', 'acd.c']]
+    upstream += [source / 'src/core/ipv4' / name for name in [*ipv4_sources, 'dhcp.c']]
     upstream += [source / 'src/netif/ethernet.c']
     objects = []
     for path in upstream:

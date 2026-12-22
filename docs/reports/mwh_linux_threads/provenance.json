@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "copies": [
+    {
+      "source_run": "mwh_threads_first_1",
+      "source_file": "report.json",
+      "public_file": "first_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_first_1",
+      "source_file": "serial.txt",
+      "public_file": "first_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_fixed_1",
+      "source_file": "report.json",
+      "public_file": "map_stack_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_fixed_1",
+      "source_file": "serial.txt",
+      "public_file": "map_stack_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_final_1",
+      "source_file": "report.json",
+      "public_file": "short_write_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_final_1",
+      "source_file": "serial.txt",
+      "public_file": "short_write_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_qualified_1",
+      "source_file": "report.json",
+      "public_file": "dynamic_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_qualified_1",
+      "source_file": "serial.txt",
+      "public_file": "dynamic_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_qualified_4",
+      "source_file": "report.json",
+      "public_file": "dynamic_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_threads_qualified_4",
+      "source_file": "serial.txt",
+      "public_file": "dynamic_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "f12-guest-1cpu",
+      "source_file": "report.json",
+      "public_file": "ci_static_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "f12-guest-1cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_static_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "f12-guest-4cpu",
+      "source_file": "report.json",
+      "public_file": "ci_static_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "f12-guest-4cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_static_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh-dynamic-1cpu",
+      "source_file": "report.json",
+      "public_file": "ci_dynamic_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh-dynamic-1cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_dynamic_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh-dynamic-4cpu",
+      "source_file": "report.json",
+      "public_file": "ci_dynamic_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh-dynamic-4cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_dynamic_4.serial.txt",
+      "transformation": "byte_for_byte"
+    }
+  ]
+}

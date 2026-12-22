@@ -1,0 +1,20 @@
+{
+  "producer_source_commit": "a938505865115840ec80e79f9ceaa09449bf1ee1",
+  "guest_fixture_commit": "08f65b4354f3f2a88cac14778f4743055af8eaf9",
+  "native_manifest_sha256": "a05b1932b03b19aae015d5e3974b59a7e523e2d5bb70376a2a481c8fb4110252",
+  "gnu_sdk_manifest_sha256": "eecdb29a685f88d3ed8cf84cff978bd7b9a391936471100b3506fc8c43ed27d1",
+  "gnu_runtime_manifest_sha256": "d1259642b1156f0818015d3179705a7f70e91969f5960886c63c5d932f9d3a98",
+  "eager_manifest_sha256": "952e09abae200be9ade1ffe199a208cf63f16bef98e6834590e987264cf9de50",
+  "paged_manifest_sha256": "25f1c08302b1376ab8467f1f5203678da22bb58faa8aba189a7981ac2083b1d8",
+  "eager_launcher_receipt_sha256": "98d1d9fdef8ee095579bca1f174846d8cf96d1a65d316c96a867d006b297ebd0",
+  "paged_launcher_receipt_sha256": "8732cbd21d62426005a021abe80fdf99129598e66aa425bd13160c558e7cc3da",
+  "same_main_sha256": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+  "page_plan": {
+    "address": 20480,
+    "offset": 20480,
+    "bytes": 12587008,
+    "main_sha256": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+    "helper_sha256": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+    "helper_bytes": 46784
+  }
+}

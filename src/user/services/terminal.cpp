@@ -3,6 +3,8 @@
 #include <xos/channel_io.hpp>
 #include <xos/thread_core.hpp>
 #include <xos/terminal_abi.hpp>
+#include <xos/mixed_wait.hpp>
+#include <xos/ipc_v1_abi.hpp>
 #include "../drivers/uart_16550.hpp"
 
 namespace {
@@ -10,7 +12,8 @@ using namespace xos;
 user::uart::driver device;
 u32 lock_word, stopping, input_ready, request_pending;
 i64 worker_error;
-u64 device_irq_token;
+mixed_wait::context receive_wait;
+u64 receive_wait_id, receive_irq_registration;
 u32 control_incoming, control_outgoing;
 terminal::request pending_request;
 struct application_session { u32 incoming, outgoing; u64 peer; };
@@ -48,20 +51,47 @@ void unlock() {
     (void)thread::wake(&lock_word, 1);
 }
 u64 receive_worker(void*) {
-    while (__atomic_load_n(&stopping, __ATOMIC_ACQUIRE) == 0) {
-        const i64 event = sdk::irq_event(irq_event_action::wait, device_irq_token, thread_deadline_infinite);
-        if (event <= 0) {
-            if (__atomic_load_n(&stopping, __ATOMIC_ACQUIRE) == 0) fail_worker(event);
+    for (;;) {
+        // Stop and publication of a fresh wait ID share this lock. Shutdown
+        // either sees this ID, or prevents us starting another infinite wait.
+        lock();
+        if (__atomic_load_n(&stopping, __ATOMIC_ACQUIRE) != 0) { unlock(); return 0; }
+        u64 id = 0;
+        const i64 started = receive_wait.start(mixed_wait::infinite, id);
+        if (!started) receive_wait_id = id;
+        unlock();
+        if (started) { fail_worker(process_error_state); return 0; }
+        mixed_wait::event event{};
+        const auto waited = receive_wait.wait(id, &event, 1);
+        lock();
+        receive_wait_id = 0;
+        if (__atomic_load_n(&stopping, __ATOMIC_ACQUIRE) != 0) { unlock(); return 0; }
+        if (waited.state != mixed_wait::outcome::ready || waited.count != 1 ||
+            event.registration != receive_irq_registration || event.kind != mixed_wait::event_kind::irq_event) {
+            unlock();
+            fail_worker(waited.error < 0 && waited.domain == mixed_wait::error_domain::process
+                ? waited.error : process_error_state);
             return 0;
         }
-        lock();
-        const i64 result = device.service_irq(static_cast<u64>(event));
+        const i64 result = device.service_irq(event.value);
         __atomic_store_n(&input_ready, 1u, __ATOMIC_RELEASE);
         unlock();
         (void)thread::wake(&input_ready, 1);
         if (result != 0) { fail_worker(result); return 0; }
     }
     return 0;
+}
+
+i64 stop_receive_worker() {
+    __atomic_store_n(&stopping, 1u, __ATOMIC_RELEASE);
+    lock();
+    const i64 cancelled = receive_wait_id ? receive_wait.cancel(receive_wait_id) : 0;
+    // The worker may have committed readiness just before taking our service
+    // lock; state then means it will observe stopping before servicing the IRQ.
+    const bool finished = cancelled == static_cast<i64>(ipc_v1_error::state);
+    if (cancelled && !finished) (void)device.close(); // Failed wake still unblocks through token retirement.
+    unlock();
+    return finished ? 0 : cancelled;
 }
 
 i64 read_until(u8* output, u32 length, u64 deadline) {
@@ -425,14 +455,18 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     if (!find_control_channels(static_cast<u64>(controller), incoming, outgoing)) return 2;
     control_incoming = incoming; control_outgoing = outgoing;
     if (device.start() != 0) return 3;
-    device_irq_token = device.token();
+    if (receive_wait.open() != 0 || receive_wait.add_irq_event(device.token(), receive_irq_registration) != 0) {
+        (void)receive_wait.close(); (void)device.close(); return 4;
+    }
     u64 worker = 0;
-    if (thread::create(worker, receive_worker, nullptr) != 0) { (void)device.close(); return 4; }
+    if (thread::create(worker, receive_worker, nullptr) != 0) {
+        (void)receive_wait.close(); (void)device.close(); return 4;
+    }
     u64 control_thread = 0;
     if (thread::create(control_thread, control_worker, nullptr) != 0) {
-        __atomic_store_n(&stopping, 1u, __ATOMIC_RELEASE);
-        lock(); (void)device.close(); unlock();
-        u64 result = 0; (void)thread::join(worker, result); return 4;
+        (void)stop_receive_worker();
+        u64 result = 0; (void)thread::join(worker, result);
+        (void)receive_wait.close(); (void)device.close(); return 4;
     }
     bool done = false;
     while (!done) {
@@ -559,16 +593,17 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             break;
         }
     }
-    __atomic_store_n(&stopping, 1u, __ATOMIC_RELEASE);
+    const i64 irq_cancel = stop_receive_worker();
     (void)sdk::channel_close(incoming);
     const bool app_closed = close_app();
     lock();
     __atomic_store_n(&request_pending, 0u, __ATOMIC_RELEASE);
-    (void)device.close();
     unlock();
     (void)thread::wake(&request_pending, 1);
     u64 result = 0, control_result = 0;
     const i64 irq_join = thread::join(worker, result);
+    const i64 wait_closed = receive_wait.close();
+    lock(); (void)device.close(); unlock();
     const i64 control_join = thread::join(control_thread, control_result);
-    return irq_join == 0 && control_join == 0 && app_closed && done ? 0 : 5;
+    return irq_cancel == 0 && irq_join == 0 && wait_closed == 0 && control_join == 0 && app_closed && done ? 0 : 5;
 }

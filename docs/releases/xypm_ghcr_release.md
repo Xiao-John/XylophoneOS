@@ -4,16 +4,14 @@
 ## 安装
 
 在已部署 GHCR 目录的 Xsh 中运行 `xypm --install zstd`。目录为每个短名称
-固定独立仓库与 profile 频道 `stable-glibc-four-ports-v1`。部署时配套提供
-xypm、`/etc/xypm-ca.bin`、CA 摘要及 GHCR IPv4 出站配置。首次启用频道需要
-部署支持发现的镜像，之后同一镜像每次安装都会重新查询频道。
+固定独立仓库、OCI 清单摘要与 XPK 摘要。部署时配套提供 xypm、
+`/etc/xypm-ca.bin`、CA 摘要及 GHCR IPv4 出站配置。更新软件需要部署含新摘要的
+已审查目录镜像；设备不会用可变频道替换目录中的授权摘要。
 
-客体使用匿名 HTTPS 读取频道，计算 OCI 清单摘要，再按该不可变摘要重新读取。
-它校验 XPK 的 SHA-256、包 ID 与 profile，通过专用管道把已验摘要交给 Xsh。
-Xsh 停止网络，单写者维护事务按同一摘要重新验包并提交。冷启动后用
-`xypm info thirdparty.zstd` 回读。频道指针的发布者是所配置 GHCR 仓库的写入者，
-通过 TLS 和预设 CA 认证。独立发布签名及防回滚未纳入这个频道。原有固定摘要入口
-仍可用于不跟踪频道的部署。
+客体使用匿名 HTTPS 按目录中的 OCI 摘要读取清单，并校验清单、OCI 层及独立 XPK
+摘要。Xsh 停止网络后，把目录中的同一 XPK 摘要交给单写者维护事务重新验包并提交。
+冷启动后用 `xypm info thirdparty.zstd` 回读。发布流程仍可维护
+`stable-glibc-four-ports-v1` 标签供发布读回，但该标签不参与设备安装授权。
 
 ## 首次登记
 
@@ -22,8 +20,20 @@ jq、Lua、lz4 和 zstd 使用各自的 `xypm-*` 包。日常发版沿用这些�
 
 ## 发布新版本
 
-在已审查的提交上创建新的 `xypm-release-r<N>` Git 标签并推送。每次发版增加
-revision，同一 revision 不覆盖。GitHub Actions 自动执行以下步骤。
+确认默认分支 HEAD 是已审查的发版提交，在该精确提交上创建新的
+`xypm-release-r<N>` Git 标签并推送。每次发版增加 revision，同一 revision 不覆盖。
+tag push 本身不取得包写权限；仓库 owner 核对 tag 后独立发送默认分支 dispatch：
+
+```sh
+gh api --method POST repos/Xiao-John/XylophoneOS/dispatches \
+  -f event_type=xypm-ghcr-release \
+  -f 'client_payload[tag]=xypm-release-r<N>'
+```
+
+workflow 先核 dispatch actor 和 rerun actor 都是仓库 owner，并核 tag 仍精确指向
+承载本次可信 workflow 的默认分支 commit。普通 write collaborator 的 dispatch 或
+rerun、已移动 tag、非当前默认分支 commit 都在任何包写 job 前失败。授权通过后 GitHub Actions 自动
+执行以下步骤。
 
 1. 验证锁定的上游输入与 Linux 构建工具链，构建同一 glibc SDK/profile 的四个
    XPK、xypm 和对应源码归档。此作业没有包写权限。
@@ -31,8 +41,8 @@ revision，同一 revision 不覆盖。GitHub Actions 自动执行以下步骤�
 3. 通过真实 QEMU 逐个执行 `xypm --install <包名>`，核对包摘要，断网冷启动后
    回读数据库并再次运行工具。
 4. 确认目标版本标签不存在或已指向同一摘要后，发布正式版本标签及 profile 频道。
-5. 用频道提升前构建的同一 ISO 执行 `xypm --install zstd`，核对发现的 OCI 摘要、
-   XPK 摘要及冷启动记录。核对 ISO 的 SHA-256 未变。检查 Actions 附件中的
+5. 用提升前构建的同一固定摘要 ISO 执行 `xypm --install zstd`，核对目录中的 OCI
+   摘要、XPK 摘要及冷启动记录。核对 ISO 的 SHA-256 未变。检查 Actions 附件中的
    `stable-evidence/report.json`、`deployed-iso.sha256` 和候选回执。
 
 GHCR 标签按仓库更新。如果正式标签提升中途失败，使用同一候选输入恢复，先核对
@@ -44,27 +54,19 @@ GHCR 标签按仓库更新。如果正式标签提升中途失败，使用同一
 zstd `1.5.7-r5`。已部署频道镜像通过 `xypm --install zstd` 安装新版本，断网冷启动
 后回读 revision 和包摘要。[发版回执与串口摘录](../reports/xypm_ghcr_ci_release_20261129/README.md)
 
-## Vim 候选接入
+## Vim 手工候选
 
-工作区候选用 `xypm-vim-release-r<N>` 标签复用相同构建和发布流程，XPK 为 `thirdparty.vim`，
-包含 Vim ELF、完整 runtime、xterm terminfo、上游声明和本地修改材料。构建按
-发布标签 revision 生成包；Vim、ncurses 和 terminfo 构建前清理继承的编译、
-configure 缓存和宿主 terminfo 选择变量，候选构建阶段逐文件比较完整 runtime
-与锁定的上游归档。Vim 编译时间固定为锁定源码归档的时间以支持重复构建，
-它不是实际构建时刻；该新的构建路径仍需在实际发版环境完整复验。
-候选源码归档取自当前 `HEAD`，准备阶段会检查归档范围内的已跟踪和未跟踪
-改动；存在未提交输入时在下载或归档前拒绝，以免源码包和构建工作树不一致。
-Vim 候选还收集同版本 GCC 的锁定源码、签名和 GNU keyring，检查编译器版本并
-验证签名；这不单独证明工具链二进制与该上游源码逐字节对应。该新增流程尚未
-在实际发版环境运行，最终工具链来源和成员义务仍需审查。
-实际发布仍须先提供独立的 Public `xypm-vim` 仓库及 Actions 写权限，且必须通过
-原来的候选验收和频道提升门。当前许可开放项未关闭，发布阶段会在任何远端写入前拒绝候选。许可审查闭合时，登记的
-`qualified_xpk_sha256`、`qualified_sources_sha256` 和 `qualified_bundle_sha256`
-必须分别与实际候选包、源码归档及 `SHA256SUMS` 一致，且清单中的所有文件
-都须匹配；更换任一文件需重新审查。Vim 标签运行先保存候选构建产物；
-审查闭合后可从包含该登记的 ref 手动运行同一工作流，指定原候选运行 ID，
-复用原工件并重新检查摘要，再完成客体验收和提升。SDK 签名回执包含实际时间，
-不能通过重新构建假定与已审查工件同摘要。此复用流程尚未在 Actions 实测。
-带终端程序的版本还需
-包含内置 terminal 映像与支持括号路径恢复的系统。此段描述候选实现，不代表
-Vim 已发布或已在公开 GHCR 验收。
+使用 [Vim 候选工作流](../../.github/workflows/xypm_vim_ghcr_release.yml)的
+workflow_dispatch 入口并显式给出 revision。权限限于读取仓库。
+prepare、build 和离线核验使用同一提交，显式指定 `--port vim`。
+默认四包的来源、SDK、目录和发布回执仍按上节核对。
+
+`thirdparty.vim` 包含 Vim ELF、完整 runtime、xterm terminfo、上游声明和修改材料。
+构建前清除宿主配置选择，按锁定归档核对 runtime，验证同版本 GCC 源码签名。
+编译时间取自锁定上游输入。签名证明针对源码，工具链二进制来源另行核对。
+安装候选需要带内置 terminal 映像和括号路径恢复能力的系统。
+本地安装、交互和冷启动用 [Vim 客体探针](../../tests/vim_release_guest.py)复核。
+
+该工作流仅构建并验证候选。runtime、ncurses 及工具链材料的发布审查见
+[开放项](../../licenses/open_items.json)。发布前需重新核对 XPK、源码和完整
+SHA256SUMS 三份摘要，接入受约束的正式交付流程。候选检查不授予写入凭据。

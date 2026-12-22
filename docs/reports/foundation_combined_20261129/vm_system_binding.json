@@ -1,0 +1,107 @@
+{
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "source_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+  "build_id": "bea924f488e8396d",
+  "resource_capacity": {
+    "version": 1,
+    "processes": 64,
+    "kernel_limits_query": {
+      "syscall": 21,
+      "mode": 1,
+      "version": 1,
+      "bytes": 64,
+      "scope": "system_ceilings_and_caller_owned_usage",
+      "authority_or_reservation": false
+    },
+    "system_threads": 256,
+    "thread_profile": {
+      "syscall": 52,
+      "configure_mode": 1,
+      "request_bytes": 24,
+      "legacy_limit": 4,
+      "maximum": 32,
+      "fixed_after": "first_successful_reservation"
+    },
+    "extended_thread_profile": {
+      "syscall": 52,
+      "configure_mode": 2,
+      "request_bytes": 24,
+      "maximum": 128,
+      "arena_begin": "0x220000000000",
+      "slot_bytes": 4194304,
+      "fixed_after": "first_successful_reservation"
+    },
+    "descriptors": 256,
+    "open_descriptions_per_process": 256,
+    "file_handles_per_session": 256,
+    "file_sessions": 64,
+    "file_descriptions_system": 1024,
+    "file_objects_system": 256,
+    "virtual_memory": {
+      "syscall": 67,
+      "capacity_operation": 6,
+      "query_bytes": 128,
+      "anonymous_fragments": 256,
+      "other_fragments": 512,
+      "anonymous_reserved_bytes": 8796093022208,
+      "reservation_bytes": 4398046511104,
+      "page_batch": 4096,
+      "guest_qualification": "not_run"
+    },
+    "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+    "guest_qualification": "not_run"
+  },
+  "configuration": {
+    "architecture": "x86_64",
+    "platform": "pc",
+    "firmware": "bios",
+    "kernel_base": 1048576,
+    "kernel_virtual_limit": 1073741824,
+    "iso_file_max_bytes": 4294965248,
+    "iso_loader_slot_bytes": 16384,
+    "easter_eggs": true
+  },
+  "storage_backend": {
+    "backend": "ata_primary_master",
+    "pci_instance": 0,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "legacy_files_block_access"
+  },
+  "vm1_probe": true,
+  "cow1_probe": false,
+  "cow_fork": true,
+  "toolchain": {
+    "target": "x86_64-elf",
+    "gcc": "16.2.0",
+    "binutils_release": "2.47",
+    "binutils": "2.47.20260726",
+    "nasm": "3.02",
+    "qemu": "11.1.3",
+    "cpp_standard": "c++20"
+  },
+  "actual_tools": {
+    "x86_64-elf-gcc": "x86_64-elf-gcc (GCC) 16.2.0",
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "source_entries_verified_before_and_after": 2524,
+  "artifact_entries_verified_before_and_after": 328,
+  "native_sdk_artifacts_in_system_inventory": 258,
+  "complete_sdk_inventory_binding_before_and_after": {
+    "build_id": "bea924f488e8396d",
+    "source_sha256": "bea924f488e8396d0d0ee7e78f0bc39bd59d38d00e28464a694e7dc7373b27d5",
+    "system_manifest_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+    "iso_sha256": "43b1d3708935db77c13d5dea328c0b54acc860f0f78aefefe86f4735a983cb64",
+    "verified_source_files": 2524,
+    "verified_artifact_files": 328,
+    "native_sdk_files_verified": 258,
+    "native_sdk_manifest_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+    "native_sdk_inventory_sha256": "ae372ce0f80c21b84732c0dde41702b8a2dd4c6876398deeb86bf717b43d0006"
+  },
+  "build_command": "python3 scripts/build.py --output-dir build/final_system_vmprobe_v3 --vm1-probe",
+  "build_time_qualification_fields": "Original not_run fields retained; separate execution and suite reports describe later guest qualification.",
+  "original_build_manifest": "build/final_system_vmprobe_v3/manifest.json",
+  "sdk_runtime": "Matching native/newlib SDK from this system; no GNU SDK or separate threaded SDK used."
+}

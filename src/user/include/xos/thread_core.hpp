@@ -36,6 +36,12 @@ inline i64 configure(u32 limit) {
     thread_capacity_request request{{thread_abi_version, sizeof(request), 0}, limit, 0};
     return sdk::syscall(sys_thread_profile, reinterpret_cast<u64>(&request), thread_profile_configure);
 }
+// Explicit 4..128-thread profile with a high-address worker arena. Old kernels
+// reject mode 2; callers must propagate that error instead of claiming success.
+inline i64 configure_extended(u32 limit) {
+    thread_capacity_request request{{thread_abi_version, sizeof(request), 0}, limit, 0};
+    return sdk::syscall(sys_thread_profile, reinterpret_cast<u64>(&request), thread_profile_extended);
+}
 inline i64 join(u64 tid, u64& value) { return sdk::syscall(sys_thread_join, tid, reinterpret_cast<u64>(&value)); }
 inline i64 join_until(u64 tid, u64& value, u64 deadline, bool nonblocking = false) {
     thread_join_options options{{thread_abi_version, sizeof(options), 0}, deadline,

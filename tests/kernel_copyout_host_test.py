@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Exercise real kernel copyout consumers against real COW page tables.
+"""Exercise real kernel copies with COW and demand-zero user pages.
 
 CR3/TLB operations map a private host memfd into the selected user VA; the
 direct-map conversion uses that fixture's identity-mapped physical window. The real
@@ -28,15 +28,26 @@ def main():
         "char state_label(const process_record& task) {",
         "u32 tasklist_line(char (&buffer)[128], const process_record& task) {",
         "void copy_bytes(void* destination, const void* source, u64 length) {",
+        "vma::area demand_zero_area(const process_record& owner, u64 address) {",
+        "bool demand_zero_access(const process_record& owner, u64 address, bool write) {",
+        "bool demand_zero_writable(void* context, u64 address) {",
+        "bool reserve_demand_zero_page(void* context) {",
+        "void settle_demand_zero_pages(void* context, u32 count, bool publish) {",
         "void copy_from_user(void* destination, u64 source, u64 length) {",
+        "void arm_thread_wait(thread_record& thread) {",
         "void commit_user_output() {",
         "void copy_to_user(u64 destination, const void* source, u64 length) {",
         "bool user_range_ok(u64 address, u64 length, bool write) {",
+        "i64 query_vm_capacity(",
+        "void decommit_area_page(process_record* process, u64 address) {",
+        "bool release_thread_range(thread_record& thread, u64 begin, u64 end) {",
+        "void release_thread_areas(thread_record& thread) {",
         "bool rdrand_supported() {", "bool rdrand_word(u64& value) {",
         "i64 random_bytes(u64 destination, u64 length) {",
         "endpoint_record* endpoint_for(u64 handle) {",
         "i64 ipc_recv(u64 handle, u64 address, u64 length) {",
         "i64 pipe_read_from(u32 pipe_index, u64 address, u64 length) {",
+        "i64 pipe_write_to(u32 pipe_index, u64 address, u64 length, bool atomic = false) {",
         "i64 stdio_read(process_record* task, u32 fd, u64 address, u64 length,\n"
         "               bool console_empty_is_error) {",
         "void* syscall_entry(interrupt_frame* frame) {",

@@ -21,7 +21,7 @@ void __xos_thread_tls_release (struct pthread *);
    only the independent GNU heap DTV, then free it from a non-leaving thread.
    Private slots cover the largest explicit native thread profile.  Each worker
    reserves one before launch; a full table is an explicit resource error. */
-enum { XOS_WORKER_DTV_RETIRE_SLOTS = XOS_CONFIGURABLE_THREAD_CAPACITY };
+enum { XOS_WORKER_DTV_RETIRE_SLOTS = XOS_EXTENDED_THREAD_CAPACITY };
 __attribute__ ((visibility ("hidden")))
 int __xos_thread_tls_reserve (void);
 __attribute__ ((visibility ("hidden")))

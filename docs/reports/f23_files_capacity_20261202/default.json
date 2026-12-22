@@ -1,0 +1,592 @@
+{
+  "status": "passed",
+  "scope": "ordinary native Files and Xsh with native newlib launch",
+  "cases": [
+    {
+      "mode": "clean",
+      "status": "passed",
+      "before": {
+        "observed_ns": 1530000000,
+        "used": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15405056/16740352"
+      },
+      "guest_resources_before": [
+        129545,
+        2,
+        0
+      ],
+      "saturated": {
+        "observed_ns": 2190000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15405056/16740352"
+      },
+      "denied_without_publication": {
+        "observed_ns": 2680000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15400960/16740352"
+      },
+      "first_refused_raw_open": 257,
+      "independent_session": {
+        "pid": 11,
+        "verified_victim_bytes": 27,
+        "still_full": {
+          "observed_ns": 3120000000,
+          "used": [
+            2,
+            256,
+            256,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0,
+          "volume_bytes": "15400960/16740352"
+        }
+      },
+      "one_slot_released": {
+        "observed_ns": 3280000000,
+        "used": [
+          2,
+          255,
+          255,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15396864/16740352"
+      },
+      "refilled_with_retained_handle": {
+        "observed_ns": 3410000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15392768/16740352"
+      },
+      "only_retained_pin": {
+        "observed_ns": 3800000000,
+        "used": [
+          2,
+          1,
+          1,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15388672/16740352"
+      },
+      "reclaimed": {
+        "files": {
+          "observed_ns": 3980000000,
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0,
+          "volume_bytes": "15384576/16740352"
+        },
+        "resources": [
+          129545,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "mode": "exit",
+      "status": "passed",
+      "before": {
+        "observed_ns": 4440000000,
+        "used": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15384576/16740352"
+      },
+      "guest_resources_before": [
+        129545,
+        2,
+        0
+      ],
+      "saturated": {
+        "observed_ns": 5100000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15384576/16740352"
+      },
+      "denied_without_publication": {
+        "observed_ns": 5240000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15380480/16740352"
+      },
+      "first_refused_raw_open": 257,
+      "independent_session": {
+        "pid": 13,
+        "verified_victim_bytes": 27,
+        "still_full": {
+          "observed_ns": 5740000000,
+          "used": [
+            2,
+            256,
+            256,
+            1
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 1,
+          "mounted": 1,
+          "recovery_failed": 0,
+          "volume_bytes": "15380480/16740352"
+        }
+      },
+      "one_slot_released": {
+        "observed_ns": 5880000000,
+        "used": [
+          2,
+          255,
+          255,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15376384/16740352"
+      },
+      "refilled_with_retained_handle": {
+        "observed_ns": 6030000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 1,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15372288/16740352"
+      },
+      "reclaimed": {
+        "files": {
+          "observed_ns": 6200000000,
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0,
+          "volume_bytes": "15368192/16740352"
+        },
+        "resources": [
+          129545,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "mode": "launch",
+      "status": "passed",
+      "before": {
+        "observed_ns": 6310000000,
+        "used": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15368192/16740352"
+      },
+      "guest_resources_before": [
+        129545,
+        2,
+        0
+      ],
+      "held": {
+        "observed_ns": 7060000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15368192/16740352"
+      },
+      "launch_outcome": "files_limit_reached",
+      "after_launch_while_held": {
+        "observed_ns": 7210000000,
+        "used": [
+          2,
+          256,
+          256,
+          1
+        ],
+        "limits": [
+          64,
+          16384,
+          1024,
+          256
+        ],
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "15364096/16740352"
+      },
+      "reclaimed": {
+        "files": {
+          "observed_ns": 7580000000,
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0,
+          "volume_bytes": "15360000/16740352"
+        },
+        "resources": [
+          129545,
+          2,
+          0
+        ]
+      }
+    }
+  ],
+  "expected_fd_capacity": 256,
+  "expected_files_handles": 256,
+  "inputs": {
+    "build_id": "2ffeea5942843a4d",
+    "configuration": {
+      "version": 1,
+      "processes": 64,
+      "kernel_limits_query": {
+        "syscall": 21,
+        "mode": 1,
+        "version": 1,
+        "bytes": 64,
+        "scope": "system_ceilings_and_caller_owned_usage",
+        "authority_or_reservation": false
+      },
+      "system_threads": 256,
+      "thread_profile": {
+        "syscall": 52,
+        "configure_mode": 1,
+        "request_bytes": 24,
+        "legacy_limit": 4,
+        "maximum": 32,
+        "fixed_after": "first_successful_reservation"
+      },
+      "extended_thread_profile": {
+        "syscall": 52,
+        "configure_mode": 2,
+        "request_bytes": 24,
+        "maximum": 128,
+        "arena_begin": "0x220000000000",
+        "slot_bytes": 4194304,
+        "fixed_after": "first_successful_reservation"
+      },
+      "descriptors": 256,
+      "open_descriptions_per_process": 256,
+      "file_handles_per_session": 256,
+      "file_sessions": 64,
+      "file_descriptions_system": 1024,
+      "file_objects_system": 256,
+      "virtual_memory": {
+        "syscall": 67,
+        "capacity_operation": 6,
+        "query_bytes": 128,
+        "anonymous_fragments": 256,
+        "other_fragments": 512,
+        "anonymous_reserved_bytes": 8796093022208,
+        "reservation_bytes": 4398046511104,
+        "page_batch": 4096,
+        "guest_qualification": "not_run"
+      },
+      "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+      "guest_qualification": "not_run"
+    },
+    "system_manifest_sha256": "d00d67dcd719d5f3e3a7801f783d86ba8053286f99a9f375367dd7127258c313",
+    "sdk_manifest_sha256": "6ae7091b0f4f71c97f7efd40155eae22e1e9fb972b574188b82394ffa88700c9",
+    "iso_sha256": "722b87eb7f475bd61ec5db21cc4cd92a89136a5adb37e2761189696c62bc1ec4",
+    "fixtures": {
+      "tests/fixtures/file_semantics/files_capacity_fixture.hpp": "9fa8a48b7bb1aee385b0cefb270b3d116f901ffa5acc3207540c34734f2b4703",
+      "tests/fixtures/file_semantics/files_capacity_worker.cpp": "38beb454e091dc671760399c0c51f8fec9dcf893fccf27b73360c03299def0f8",
+      "tests/fixtures/file_semantics/files_capacity_launch.cpp": "b09b2f0b7b61de595ffbe811d5b6b80eff76d63afdc4adbc1e743de725f0e39f",
+      "tests/f20_files_resource_observation_guest.py": "c603478dff6262a5787f0169a7a3a8e1e00ed31618bea3ca113b988f533ecc08",
+      "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+      "tests/kernel_smoke.py": "b801f55b268e7f0260c95d6576a89960517403b29cdabbc8d43a15c315587e75",
+      "tests/task_smoke.py": "38ff9083d0afa4f9a77778a1bf8a689bbdba1b4307bb3d25fe9403f580a3d824",
+      "tests/process_smoke.py": "38e41d54222a2734b32000f30fe1677d10056454362f6d47e3b6259861721ee6",
+      "tests/shell_launch_support.py": "6a4b7d2555db36025633008fdb50ce66a0c323804985b7a37b36858edc5b7544",
+      "scripts/seed_preflight.py": "0f009ac2962e22f57920befe7c7907e0b631cd40b2bb73f7339c027892067afa",
+      "scripts/toolchain.py": "cdb3658dfacb14fdb0da85a553f81f7d5bd508447fc484535abf6f155020d1c1",
+      "config/toolchain.json": "ffe76c474e3a49804e75b0a5d60a64d200c50df9fe9b4edd6d5165526f37224c",
+      "scripts/make_work_disk.py": "253258bc57e2c3ca69bfe6499688661e6d040b305157efd06628ab67405bfb71",
+      "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05",
+      "scripts/work_disk_host.cpp": "936d17065ab4b8f1b1fe4ed8fa4b3fcc6c60cc8eb4bb661a4dbb0e195de3de44",
+      "scripts/run_qemu.py": "db095a05fc11ae7ba135bbae43c2f71cbd867d74176da40b973c01c5c9aec2f0",
+      "tests/f23_files_capacity_guest.py": "68b3a4aab66b7a8136379e872559ffee779fea2659af6f7f7211f4684f34e19e"
+    },
+    "compiler_sha256": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+    "binaries": {
+      "files_capacity_worker.elf": "d4a5de5a732262d374bd5a48f8830724caeadeef9358a7b1a428caec51623e97",
+      "files_capacity_launch.elf": "de679e4f74aefeaf33a7bd9fffd553d36b9ff76e0ff12859432bdae4511d29c0"
+    },
+    "compiler_version": "x86_64-elf-g++ (GCC) 16.2.0",
+    "seeds": {
+      "retained.bin": "32bb05fba02d6506f4d5e4722f05e94cf788364bb15f4a48b575fd09afbfb763",
+      "replacement.bin": "4de079c56e5ae5dd7a6c09ead29b8f26af2c57784797c5dc7418d785e25ddebc",
+      "victim.bin": "ea726d91e19325e939f908e9b983f9c41f56871f7588f508e0638ac8e411ddc6"
+    },
+    "initial_work_disk_sha256": "ef4245d03a808e2af31732f7a6f2a4a9a3481231896612c3757d0312e6a9184b"
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${GUEST_SCRATCH}/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "initial_files_limits": {
+    "observed_ns": 1450000000,
+    "used": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "limits": [
+      64,
+      16384,
+      1024,
+      256
+    ],
+    "closing": 0,
+    "pinned": 0,
+    "mounted": 1,
+    "recovery_failed": 0,
+    "volume_bytes": "15405056/16740352"
+  },
+  "offline_file_contents": {
+    "retained.bin": "32bb05fba02d6506f4d5e4722f05e94cf788364bb15f4a48b575fd09afbfb763",
+    "replacement.bin": "4de079c56e5ae5dd7a6c09ead29b8f26af2c57784797c5dc7418d785e25ddebc",
+    "victim.bin": "ea726d91e19325e939f908e9b983f9c41f56871f7588f508e0638ac8e411ddc6"
+  }
+}

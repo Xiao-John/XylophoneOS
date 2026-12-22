@@ -6,6 +6,8 @@
   "archive_root": "icu",
   "archive_bytes": 28162455,
   "archive_sha256": "06fa63ecb521048f8082f12ad988f6b678d90cbd88aafce24cbc94902b191d99",
+  "header_count": 205,
+  "headers_sha256": "b8fade9ac4be994662790f7722f5c34b28c08e3e701d8510c4ff95948b6f4e56",
   "signature_sha256": "f0377e8def38c8b717ba54a072b4e64fe18a7f9cbf15171a98f5d01b778524b6",
   "keys_revision": "ddc6b66926bfac6036144ca9902992a0d6d50af9",
   "keys_sha256": "17e95e9720e30c4e6ddee9967ef293c8c3c7647923ea89f94f1eee590c4c9670",

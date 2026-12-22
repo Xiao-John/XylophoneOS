@@ -24,12 +24,12 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def build_probe(source, output, sdk):
+def build_probe(source, output, sdk, *, extra_flags=()):
     compiler = shutil.which('x86_64-elf-gcc') or 'x86_64-elf-gcc'
     libgcc = subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True).strip()
     subprocess.run([
         compiler, '-B'+str(ROOT/'build/target_tools')+'/', '-O2', '-mno-red-zone', '-fno-pie', '-fno-pic', '-fno-stack-protector',
-        '-idirafter', str(sdk/'include'), '-nostdlib', '-static', '-no-pie',
+        *extra_flags, '-idirafter', str(sdk/'include'), '-nostdlib', '-static', '-no-pie',
         '-Wl,--build-id=none,-z,noexecstack,-z,max-page-size=4096',
         '-T', str(sdk/'user.ld'), str(sdk/'crt0_posix.o'), str(source),
         '-Wl,--start-group', str(sdk/'lib/libxos.a'), str(sdk/'lib/libxos_loader.a'),

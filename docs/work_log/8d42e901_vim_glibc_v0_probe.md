@@ -333,5 +333,4 @@ SDK 签名验证回执包含实际时间并进入 profile 和 XPK，故不同 CI
 当时尚待本地网络复验。
 标准 GHCR 流程已接入候选，runtime 和 ncurses
 许可审查未闭合，发布门禁按包摘要绑定审查结果。完整 Vim 特性矩阵与真实
-GHCR 发版未验。[候选与范围](../reports/vim_release_candidate_20261129/README.md) ·
-[工作记录](8d42e901_vim_glibc_v0_probe.md)
+GHCR 发版未验。[候选与范围](../reports/vim_release_candidate_20261129/README.md)

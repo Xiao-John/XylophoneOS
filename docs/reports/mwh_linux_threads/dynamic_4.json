@@ -1,0 +1,438 @@
+{
+  "status": "passed_subset",
+  "cpus": 4,
+  "cases": [
+    {
+      "arguments": "/bin/true",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/dynamic_vm",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/clone_threads",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/pthread_probe",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ],
+      "pthread_evidence": {
+        "parked_addresses": [
+          1073755424,
+          1210505488,
+          1073755400,
+          1210505488,
+          1210505488,
+          1073755400,
+          1210505488
+        ],
+        "mutex": {
+          "address": 1073755424,
+          "bytes": 40,
+          "parked_addresses": [
+            1073755424
+          ]
+        },
+        "condition": {
+          "address": 1073755360,
+          "bytes": 48,
+          "parked_addresses": [
+            1073755400,
+            1073755400
+          ]
+        },
+        "join_parked_addresses": [
+          1210505488
+        ],
+        "clear_tid_wakes": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "arguments": "/bin/pthread_probe",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ],
+      "pthread_evidence": {
+        "parked_addresses": [
+          1073755424,
+          1210505488,
+          1210505488,
+          1073755400,
+          1210505488,
+          1073755400,
+          1210505488
+        ],
+        "mutex": {
+          "address": 1073755424,
+          "bytes": 40,
+          "parked_addresses": [
+            1073755424
+          ]
+        },
+        "condition": {
+          "address": 1073755360,
+          "bytes": 48,
+          "parked_addresses": [
+            1073755400,
+            1073755400
+          ]
+        },
+        "join_parked_addresses": [
+          1210505488
+        ],
+        "clear_tid_wakes": [
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "arguments": "/bin/echo MWH_DYNAMIC_ECHO_OK",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/malformed",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/missing",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/../bin/true",
+      "exit": 125,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "arguments": "/bin/true",
+      "exit": 0,
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    }
+  ],
+  "scope": "dynamic_linux_private_threads_and_normal_robust_exit",
+  "not_run": [
+    "wechat",
+    "signals",
+    "fork_exec",
+    "desktop",
+    "network",
+    "signals_delivery",
+    "pthread_cancellation",
+    "process_shared_futex",
+    "pi_futex",
+    "same_process_parallel_smp",
+    "wechat_thread_capacity"
+  ],
+  "build_id": "382b412d8728337a",
+  "source_sha256": "382b412d8728337a19fb0e9ebbc081a569e5ce325b2a0040f2c810f39beb8c0b",
+  "system_manifest_sha256": "05e17b91a63f3bcb4a6f7bd810560ae6ca5bec9bd8b7aa6a52c0455832fa1aca",
+  "iso_sha256": "466b76952ad5ab3b57ae443b08958e77c55a3613c8735945fc157f67f151c8ad",
+  "sdk_manifest_sha256": "d2637b7d8123b4ddded896a36b2d0050bf0290ffc64282a61c3bd35a3616505f",
+  "source_commit": "8377545d9c1ff50af61d644cad073cb53bd434e1",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "input_lock_sha256": "3d542f8dba6e85a6ffc1846df28e90ebafcc60223f920ad58e449c08fd217088",
+  "inputs": {
+    "lib64/ld-linux-x86-64.so.2": {
+      "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "bytes": 240936
+    },
+    "lib/x86_64-linux-gnu/libc.so.6": {
+      "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+      "bytes": 2220400
+    },
+    "bin/echo": {
+      "sha256": "9a5f1677e19094e8bf7f1a5942deb913f3f42dd16208aaccf6416a8f6267ae2b",
+      "bytes": 35128
+    },
+    "bin/true": {
+      "sha256": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "bytes": 26936
+    }
+  },
+  "native_build": {
+    "status": "built_unverified",
+    "build_id": "382b412d8728337a",
+    "source_sha256": "382b412d8728337a19fb0e9ebbc081a569e5ce325b2a0040f2c810f39beb8c0b",
+    "system_manifest_sha256": "05e17b91a63f3bcb4a6f7bd810560ae6ca5bec9bd8b7aa6a52c0455832fa1aca",
+    "iso_sha256": "466b76952ad5ab3b57ae443b08958e77c55a3613c8735945fc157f67f151c8ad",
+    "sdk_manifest_sha256": "d2637b7d8123b4ddded896a36b2d0050bf0290ffc64282a61c3bd35a3616505f",
+    "elf_sha256": "e84581959cfe5a338a6fc7fbc064691cf2adb28a927801533f5b3010da818987",
+    "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+    "libgcc_sha256": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+    "sources": {
+      "scripts/build_mwh.py": "476b4c3d30814c6abb6dc872df07a2baa54a7f4ffe6342b2211d0648e05014be",
+      "src/user/mwh/linux_elf.hpp": "a0650088b1fae0d26f01b7321a1c01af6ac645a11c1d2e83905389976f0976fd",
+      "src/user/mwh/runtime.hpp": "5f7264916a607a585c7ba163bc6e2b3a1880ac569f9c8ff2a41e56e82ed9f428",
+      "src/user/mwh/linux_threads.cpp": "9c70c2d803afa35f46846a21875c9a193fbab6b4675663c7475248ae2801b1cf",
+      "src/user/mwh/root_path.hpp": "efa2d0f1974c00c235bed76adfe8a12be34c0d9ae37a5f9765d8af17c84f43de",
+      "src/user/mwh/root_path.cpp": "422d26e4d7709c6117f744882e383d0c84740eea90e592fc81e22bffa7c99dfa",
+      "src/user/mwh/broker.cpp": "49e729a33cf198f2159f1b3a07552287367cd483f9ed9a32c79efa4bf3650305",
+      "src/user/mwh/linux_elf.cpp": "996de708cbb9a6fd5dc9b4b414d6ef647b689f8dcce4445fc68fa085e75bbb76",
+      "src/user/mwh/linux_threads.hpp": "812f696540b363b9dc2a0da6329fccb46802a64bdc1f14750b5cc3df8308a87a",
+      "src/user/mwh/launcher.cpp": "d45fb3b441e2b23a2b1011efbeb822631e49c5947637bc4c4af4efdff979c6f7"
+    }
+  },
+  "vm_fixture_sha256": "bd72ce3fc4fbc499b4247e6d3aa992c3a242bba0c0a8555b2cace65eb06cc58a",
+  "vm_elf_sha256": "6b3620e0ef98104fe75383b7797e603ab3b0f5ff48d37fa04fc02cbeca409c6a",
+  "thread_input_receipt_sha256": "6c51874e641386e738b4f3304cdfbd9f471a86d8a9e8a5ec91141b58304e72e3",
+  "pthread_build": {
+    "status": "built_not_run",
+    "source_sha256": "8bf1a80740dfd09808a14af8c4197fd2dfca1e64eef803821b3ffcadd5e5a20c",
+    "input_receipt_sha256": "6c51874e641386e738b4f3304cdfbd9f471a86d8a9e8a5ec91141b58304e72e3",
+    "builder_sha256": "b6a1f5128604de830fa5aa65ad901e2a3aefd90ec742d7aa270a3ff336c92a9f",
+    "dependency_sha256": {
+      "$SOURCE/tests/fixtures/mwh/pthread_probe.c": "8bf1a80740dfd09808a14af8c4197fd2dfca1e64eef803821b3ffcadd5e5a20c",
+      "$THREAD_INPUTS/sysroot/usr/include/pthread.h": "e54517e7ee53dc85fbe051da9897014f40fc358c8ba5bbdcbbbc1f9286752b9b",
+      "$THREAD_INPUTS/sysroot/usr/include/features.h": "dcd1855804e2c64d528adb4c9c36f1567c67472a47654d4302d61b32eacd294b",
+      "$THREAD_INPUTS/sysroot/usr/include/features-time64.h": "f204758482abaeaf9a9c49f0054c1ac19c5804c82b6d4d249ae0329ec293c973",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/wordsize.h": "716d8459074e2a082d65a28192b32eddbfd7587348372395b1c283a723ae4c18",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/timesize.h": "b675674807d56aa8b0c97ce136e70bfc27bf49c72ec49f4de9f273202604c0ef",
+      "$THREAD_INPUTS/sysroot/usr/include/stdc-predef.h": "cb08cd5d4cc059a90833ac48a284d25016e8d56ded8ad4cd98d8ac59cc5053f3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/sys/cdefs.h": "8a068582a598badb96c25adb724c7d33769fa7e456ad7e3b996699716544538b",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/long-double.h": "de8ef43fbb73a2525346914ce91fd9e72bb5c1040ae2ac739569001220e2da8d",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/gnu/stubs.h": "ef444295a0a9e8f5c40918399a00cc91ba0bd79774110cdf6e652baa6cfadb2e",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/gnu/stubs-64.h": "0b6ab3e2ed3ba79b30fe6ba81a68fc41f57965b8d56662763633431b703c9289",
+      "$THREAD_INPUTS/sysroot/usr/include/sched.h": "c61636209796fdca0aa5330af947a828deac93e8d9f89a5a25bbe4fff68bd6c4",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types.h": "cd152b6a5b70db5ff301e428b13e7a02d64dde93c4ae0a7879378dc04fd4fbcd",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/typesizes.h": "5663fc72923363ef9bffe3fbbafa3ca9b94da2d5aadae781dd6f6da5e435a9c6",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/time64.h": "5f423dcbb2c2969085506456ff16788d8d7d0a430d994fc18fec4780e68dba39",
+      "$COMPILER_INCLUDE/stddef.h": "868352506950054491b9c76a4e2814f4f3601d227d3dea62a3e75875f327f2c1",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/time_t.h": "721a557cff3ed308c69719a44ba8f7cd9536f6c602fb8f1b1eea8ed6749ee37d",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_timespec.h": "8e7e964087b9c7638be2b5fb0fa01ceab43e4af8393b805b54ac2bd8642a1b98",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/endian.h": "5d71d0f214a8c1e97e062746d5ecebc941940852d8fda981cb0fc0df1e1137de",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/endianness.h": "659a7060004eda113671a38852c4d1e9cb97a35932bcd1d8540f98c09c180747",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sched.h": "1a2e9817abd10e007e7171eff48a89782b3a7b79c9c9d572c8a725ec9ab1bac5",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_sched_param.h": "6ae1d4cea4d93184a32f1f73da02e80c50129d36478545ada68dc2a1815b1ee3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/cpu-set.h": "d8e66ef983cdc543bd89054602baa01dbc6ac929291e14deef19f8ea8b6eb4b8",
+      "$THREAD_INPUTS/sysroot/usr/include/time.h": "a858b225b72e51b709b675ad0d934dfdbe8433417af303bbc36ef2e3038629d9",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/time.h": "e92f48b8008563fdc2c872e16754099160d83d81fc9adfe6414e06ffbf8288cc",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/timex.h": "eeb1abaeea6f63b6029eaaf820145b5b1632b70e0dd030e89a0d13f2df88ed2f",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_timeval.h": "d2fbcbcb4cc072a11380c826e3c8d58ca08df21e8a2436a3fd9a64ad8b4acd0c",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/clock_t.h": "81e60e8a8d99b28bc723c14b156d7f7fc8ff663d98a857a3f5aea90431f577e3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_tm.h": "e7bdda3f42eb0633850ed150fef0a0cf6193cbba8fa740e7505925424a595566",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/clockid_t.h": "dcd64d184855b245e5c7acf21910a0aaca590f1faf094e400da5d30551d11eb0",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/timer_t.h": "d96a2452da0d933941273d11d1048ea525f033306892835b0a7a0999b13853aa",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_itimerspec.h": "d6299fbc46fc57e7d14635cd5cf69125710ed021ab7305586c84644a03a39f8e",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/locale_t.h": "59fddb68b7159ea419f3d02c46919ead67366ef6fa4b3cf17ecaea260e3fe99f",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__locale_t.h": "1676792ec98d138a17d4dfd730bf5956c4a8fe1b14ffd8b852b8dbe766ffe994",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/pthreadtypes.h": "fff61342a6113237a009b613f4b43febb36379969f4b52e73fb8c27386f8bb86",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/thread-shared-types.h": "4e23c9bd52829222b95e7fab409a29c5feeb223d3f68d8f825019bab4966fa7b",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h": "6ae238f55f44735ac9620fd12bde9b24819070fb24c152ac2a2780d4127382af",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/atomic_wide_counter.h": "9173b7b0871d897f23be423601da3f5390340cb973825e229ec5e1969014d28a",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/struct_mutex.h": "ebabd2655346965420fd6c57af3cefe3628585d031755316b34f8cf6221d61e7",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/struct_rwlock.h": "51f077162f9e4d207efa0d5f930f3a1a31d3e27d08dec2ca65ddc147b11c87d2",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/setjmp.h": "78cf693dc231fb7747a393f827b5b9dada8c102feb1920a4c32e3ab2df04875e",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__sigset_t.h": "05291a7d38bb1d0da1ed01c09fe85fa2b1f4d5bc708e06bb930efec672db08d5",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct___jmp_buf_tag.h": "3de39c60924cd6ea6568ee9573254882a8e4047589b70c60066a19cba959b325",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/pthread_stack_min-dynamic.h": "a3ad1fe86b237d2ffd3859f7f843d9e3c537e58a5b850ea81f76d5474a775108",
+      "$COMPILER_INCLUDE/stdatomic.h": "7e359ce3ebff2f69dd863cf73637e3d70a20486509eba285d659574805c17885",
+      "$THREAD_INPUTS/sysroot/usr/include/stdint.h": "a567a56d54e996630104afc1716d853a76230cb7e113f2b0548f6488f31777c9",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/libc-header-start.h": "2f1c081f8d5940640addc9daaf9552f65e38f86eac744e6d7c76bddb0f7969f2",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/wchar.h": "4cfde8b3acac291351db57b9ef5ad7a624b58d45c8b31c9dc7ebc36ab6a7dfe0",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/stdint-intn.h": "00bbb23940989e9914d221eb95444b22aeda733bd5c484a4a776369a3794f47e",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/stdint-uintn.h": "5fe89b4abead871f23aa69fc36313bdb3f5ff0cb22002a6dd76396dbbc76ddd0",
+      "$THREAD_INPUTS/sysroot/usr/include/stdio.h": "3740b475b7236024022927f9f3097a4bf6effc46a8e47ef03b1ee1e0b4f3cdfa",
+      "$COMPILER_INCLUDE/stdarg.h": "173a81bfbe88a2da5ed5d238e14e0eaca61b090ee6d7b12b5f9614daeea21600",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h": "603e58ab31ed75b7e0ab09a2ca94e99955f7fbc63310466321ce27c906227eb4",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__mbstate_t.h": "c561df72d5b987ccbd022059fdb1bcb6899c3e94b403997a0576ef3e1afb0f94",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__fpos64_t.h": "8afae3abf006beb39fd9d4d4bae38745cdf08a91e6217ddf25833c8d4b04751b",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__FILE.h": "26c909942e8a6bc82725e9c402f393aed9e32d94190257ddf71e1b5f819b4e5e",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/FILE.h": "37515f78be386f2edad4746f2947c928f480728c56d9a94e25302ebbdaef3c96",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_FILE.h": "c746e2ecb48cc2a1b7b4c63ff30e471569ad5bde1464a72c4aa1cadddb4dc113",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/cookie_io_functions_t.h": "bddefb943b8df971543911e624ea19f16ea8a2e6e1aa2ae70961fee613a64958",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/stdio_lim.h": "31afdb7f07448d50082123a6a4c6bdf104d841b48038a79fbf85507476466acf",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/floatn.h": "c13c6ab4b497636b1c810b93ffd176f2ef1b24bade870aff154350da251c0b47",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/floatn-common.h": "b1771979c423d48dcee05c003f4129eac327519147bc1bda4cd5b9f5510d9d13",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/stdio.h": "c44a0a54387001b123e6e2dbe8172fda2a217ab06094a99eeaa6f54b511dae2c",
+      "$THREAD_INPUTS/sysroot/usr/include/errno.h": "c46073c84e5396855c6861272a8b02e352bb20d658bbfc12690e483a4be73053",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/errno.h": "082689a9803a076e0829a09499695ae7f1a2589a3a9c2a7872bdb675dbc47736",
+      "$THREAD_INPUTS/sysroot/usr/include/linux/errno.h": "a47fb2f49bce0546a1e88805cec954338abb1b2ac87de042166e8e3a74b23261",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/asm/errno.h": "4ee384515a4325315992e61dd957f0fa91f3858fe7c079de59f56edded51de86",
+      "$THREAD_INPUTS/sysroot/usr/include/asm-generic/errno.h": "fb7b5a504015f3a9074c641e7371b250d867d751d90e4a22a8ac17fced3d50af",
+      "$THREAD_INPUTS/sysroot/usr/include/asm-generic/errno-base.h": "2c148e92b8318deeb767fabd60822113e575ee664ff09a1873aed8f7a495793c",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/error_t.h": "95fa7ff9d3df03793029a77da051f7eca598da5cdbd152c3d2fac9eae35d1d01",
+      "$THREAD_INPUTS/sysroot/usr/include/string.h": "dd76895ede21008bd7e70743c72007c75cd883bc2c3df91be5672e172e9721c4",
+      "$THREAD_INPUTS/sysroot/usr/include/strings.h": "7e70ac995c1325b9693f59c1429a2d14f58326acc78070c1675ff87d3f644759",
+      "$THREAD_INPUTS/sysroot/usr/include/signal.h": "b3192bbf63b429913c573418396b97955b0adfbecd53171bd5e6bcec0d0f3b2f",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/signum-generic.h": "22c20cf7e6b316d2fdc66dcf18ed4205f9a432d656d92e680bca01ade4133e52",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/signum-arch.h": "cc0bc9cac64e123031315478f8bbec694aa7e9658dca1bae850be647e9de4258",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/sig_atomic_t.h": "8c44b91c2eb6e509905e1becec6b98f8ac006709bfa5d85d86e34a46eb9013cc",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/sigset_t.h": "3db5ded9d98a694e8c7196a06690b2e816ec6bb82689940d281f6504533f37e1",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/siginfo_t.h": "88b1392b88af3a08d908866f4e9c5650c5cddb0c8e021b0a3f8293cef6616feb",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/__sigval_t.h": "6bcf91ac027ee6b9627bc1c1a2c63b69083a42fb1983a5ac1c8e9fe12c050428",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/siginfo-arch.h": "0839bdc7af291182ff9822a7b6419659fb26a49af5e4264857a71af4ccb12213",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/siginfo-consts.h": "67657225ae8ea8b6797a5b59b6e6266b66458877501fd0d84ed8f4032900eace",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/siginfo-consts-arch.h": "56e019330b859cc4e28af30854df4d29be120ec4bff74849301bb3c40c9f19ca",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/sigval_t.h": "7d94a894bed0b9490967e8dbcd53725c0f2af9559e58d4b19bd14d3707974ee3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/sigevent_t.h": "7125083b8096dd146e6498a61f38bf3bc7215c1c9237e92469550bb355545bab",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigevent-consts.h": "d6ee919dafdb0c527a8a77ef77e03dcc021cccf7a0a58c7c66f47598e12423a0",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigaction.h": "052ee91f10d4243f8d5474f668e4194fd1b6ecc7f5e12e23f1fc1dff60cdbeb7",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigcontext.h": "401e467a14f917233ef9aeab80ef6d5c3df2b565fc27d14e1524a1db2949abdf",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/stack_t.h": "daf4c2843f3411f12c2f66c0ae3bd567bb9ff41604744af339c3178c0cc0f485",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/sys/ucontext.h": "3dd32d404e724db27964d99412f23b97830340a0a6aa68cf9b2af2c2c3090d3c",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigstack.h": "e5f50278f2419b926b4a1ddb1a38d371ec50fd7ebd757fdaaa9962a2b34306dc",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigstksz.h": "5e4f5e31a0285306fbbe37e574b20a1645c6b7f124c1a6ccd194124bad41c904",
+      "$THREAD_INPUTS/sysroot/usr/include/unistd.h": "99eb4050035a1a816090762770f0843c728666745d7e727e64dc347d8a99ac28",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/posix_opt.h": "02a14a03f287ea64ca842f8563f132dfc9540cf119b8c6698ae5caf22d32b716",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/environments.h": "249abc392c28bd688725232e5b43bde89b9c0910b1331361083ec2225f056da5",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/confname.h": "0068cb27071eabd3c685b1d1a376ea15fb1019fbc8696b4b4daa5dbd9f0739a3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/getopt_posix.h": "aa9422018c9f6eedb4a55253dd58e3c765ffa341b661680987c55bcf1c0cbb5c",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/getopt_core.h": "f4a2574f7eff03ecfe11c93b2bb4c158aa8becad327af9e78410c18e94c744a3",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/unistd_ext.h": "92b8da4b1c6300b92a0299c8ed2fc8e25abc2ab84e49d059e7300ceac3c637aa",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/ss_flags.h": "605a6f90774ecd4f0888b971ae5095ed5555a83cbc2083d48bbebabd8ef63a32",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/types/struct_sigstack.h": "0a80dcd76b4b0b43d31aa815ec3308e9e2bc8c1b5cb5e77a737e519ef2d8fd80",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/sigthread.h": "0b1ca8f7397838f73222c127947e3039a6211ba6d021d41cf0966b2b647fa7f5",
+      "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu/bits/signal_ext.h": "38e6a3c6c1e0418f37bfdcefdb679dc146b298784967486845ca951c8f228b7f"
+    },
+    "compiler_sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+    "linker_sha256": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+    "command_roots": {
+      "$THREAD_INPUTS": "prepared official sysroot directory",
+      "$MWH_INPUTS": "verified dynamic input directory",
+      "$OUTPUT": "this fixture build directory",
+      "$SOURCE": "repository root",
+      "$COMPILER_INCLUDE": "compiler intrinsic include directory",
+      "$LIBGCC": "compiler runtime archive"
+    },
+    "input_lock_sha256": "549325c445e1ee4362fa8717e4343b6310f38d442403c546ebad58f6f9caf0df",
+    "elf_sha256": "df5e31d6bed06e8615bb3e3c5b1b55d846f1e505c0e2c6ac5621a486b2905f5d",
+    "runtime": {
+      "lib/x86_64-linux-gnu/libc.so.6": {
+        "sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e",
+        "bytes": 2220400
+      },
+      "lib64/ld-linux-x86-64.so.2": {
+        "sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+        "bytes": 240936
+      }
+    },
+    "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+    "compiler_target": "x86_64-elf",
+    "libgcc_sha256": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+    "commands": [
+      [
+        "x86_64-elf-gcc",
+        "-std=c11",
+        "-O2",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-D_GNU_SOURCE",
+        "-fPIE",
+        "-fno-stack-protector",
+        "-nostdinc",
+        "-isystem",
+        "$THREAD_INPUTS/sysroot/usr/include",
+        "-isystem",
+        "$THREAD_INPUTS/sysroot/usr/include/x86_64-linux-gnu",
+        "-isystem",
+        "$COMPILER_INCLUDE",
+        "-MD",
+        "-MF",
+        "$OUTPUT/dependencies.d",
+        "-c",
+        "$SOURCE/tests/fixtures/mwh/pthread_probe.c",
+        "-o",
+        "$OUTPUT/pthread_probe.o"
+      ],
+      [
+        "x86_64-elf-gcc",
+        "-nostdlib",
+        "-pie",
+        "-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+        "-Wl,--dynamic-linker,/lib64/ld-linux-x86-64.so.2",
+        "-Wl,-rpath-link,$MWH_INPUTS/rootfs/lib64",
+        "$THREAD_INPUTS/sysroot/usr/lib/x86_64-linux-gnu/Scrt1.o",
+        "$THREAD_INPUTS/sysroot/usr/lib/x86_64-linux-gnu/crti.o",
+        "$OUTPUT/pthread_probe.o",
+        "$MWH_INPUTS/rootfs/lib/x86_64-linux-gnu/libc.so.6",
+        "$THREAD_INPUTS/sysroot/usr/lib/x86_64-linux-gnu/libc_nonshared.a",
+        "$LIBGCC",
+        "$THREAD_INPUTS/sysroot/usr/lib/x86_64-linux-gnu/crtn.o",
+        "-o",
+        "$OUTPUT/pthread_probe.elf"
+      ]
+    ]
+  },
+  "linux_control": {
+    "status": "not_run",
+    "reason": "--linux-control not selected"
+  },
+  "thread_sources": {
+    "scripts/prepare_mwh_thread_inputs.py": "b6a1f5128604de830fa5aa65ad901e2a3aefd90ec742d7aa270a3ff336c92a9f",
+    "tests/fixtures/mwh/thread_inputs.json": "549325c445e1ee4362fa8717e4343b6310f38d442403c546ebad58f6f9caf0df",
+    "tests/fixtures/mwh/pthread_probe.c": "8bf1a80740dfd09808a14af8c4197fd2dfca1e64eef803821b3ffcadd5e5a20c",
+    "tests/fixtures/mwh/clone_threads.S": "7ca017cdf052a36ccfda21c874ae4d9c3330c968c68a1da0952b40a80f8f902a"
+  },
+  "clone_elf_sha256": "71f477da54879957b53b7fffe56c56d31a521a8e6e6b074c93cc10817e5ad958",
+  "baseline": [
+    129328,
+    3,
+    1
+  ]
+}

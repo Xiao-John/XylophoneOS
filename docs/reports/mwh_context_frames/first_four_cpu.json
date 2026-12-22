@@ -1,0 +1,769 @@
+{
+  "status": "failed",
+  "cases": [
+    {
+      "command": "exec-driver /bin/domain_probe ",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_main_first",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_auto_abort",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_broker_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_controller_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_timeout",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_revoke",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_group_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_final_status",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_normal",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_timeout",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_unmap",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_protect",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_broker_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_controller_exit",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_multi",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_read_fault",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_none_fault",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_unmap_fault",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/context_frames context_frames",
+      "status": "passed",
+      "after": [
+        129328,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-file /bin/write_exit",
+      "status": "passed_unbound_syscall_refused"
+    }
+  ],
+  "cpus": 4,
+  "scope": "controlled_contexts_mainline_integration",
+  "not_run": [
+    "dynamic_loader",
+    "wechat",
+    "signals",
+    "linux_clone_futex",
+    "exec",
+    "shared_cow_pager",
+    "same_process_parallel_smp",
+    "128_live_contexts",
+    "physical_allocation_failure_injection",
+    "100_cycle_stress",
+    "binding_capacity",
+    "copy_quota"
+  ],
+  "build_id": "7d79848fac9f3756",
+  "source_sha256": "7d79848fac9f3756429509d4c4dde394b9074a89e6e2057dea453d93ece6f0f7",
+  "system_manifest_sha256": "aa21013937162b28475cab0475393e68e30230074d270040c9c0b1d10e5bf4d1",
+  "iso_sha256": "bb4fc628230097b72a55b1e18f04943c8345ff9e17d1dec02785e4486303bf4f",
+  "sdk_manifest_sha256": "e2b72d0557b911194482bef6831ab27d2e3cc8ce22a2c9076675c623f0c75309",
+  "source_commit": "27a75c9db2c8bbff81f68f506e6b0605e9203be5",
+  "sanitized_environment": [],
+  "tools": {
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.2"
+  },
+  "link_inputs": {
+    "libxos.a": "6ee40f91d472582abb5a0934d71acb783f7964e93ea50721dee523bb1bc0a347",
+    "libxos_loader.a": "ab8f4a1f97ecc418053f0c44f77783ed521bb89c3c77e46e453cd92449c0bb6b",
+    "libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+    "libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+    "libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+    "crt0.o": "c34791ba05d1ee1a8a970593c0d793675d7dea78cdd3ea64303b20c366e3c138",
+    "user.ld": "b8b57be81f11d8f181ba6221f2c51db906b5d282ef8e436c2f0f9bcff068a1de"
+  },
+  "sources": {
+    "tests/mwh_execution_domain_guest.py": "b79677bb93fda2544bf1ff544fa46f4ef4341e6c11e086b3ea9024789436fae0",
+    "tests/fixtures/mwh/domain_probe.cpp": "d6d5f39a4d3d6292320d2fbf7c090faf5a7a218e28b3d9ec7adabe63ef912708",
+    "tests/fixtures/mwh/linux_probe.ld": "5ea25ab1337f92375471838ab3a67b03dc2bb1b12f1a4d43bee685c1fe4f1e21",
+    "tests/fixtures/mwh/write_exit.S": "93ea7f0319a721e775becdf0cedef52d61f2fc5840de4e4b89a7e57c2381480b",
+    "tests/fixtures/mwh/unknown_call.S": "cfac94c8bd5aa4e7f09878fe95fd1ff5edae9fa2d5b5de044109c4fdbe69dae4",
+    "tests/fixtures/mwh/copy_roundtrip.S": "6de2122249108255b7013733992b9070693a5011f8b04a73070748c59ebcad89",
+    "tests/fixtures/mwh/native_bypass.S": "3244ae769753f9861ca43d12c77b74b255661bbe82011569abf76e3cbf3b819d",
+    "tests/fixtures/mwh/bad_stack.S": "0be20c396a1947ff3f7be27f5339069ecd99d5f5cc3e7bffd0cfa1dd11561969",
+    "tests/fixtures/mwh/pages_tls.S": "0186fe08daf6cc7a424acf2b64d36d09244248ee31b4069e2e3e61cad3b316f6",
+    "tests/fixtures/mwh/contexts.S": "ae181d37581cc7b4eda6d89c89744a60e7bfae522af599b560a906e78f68e218",
+    "tests/fixtures/mwh/word_wait.S": "8b37ab8e9fb21cfe4b914a03ed9d60833f1851191db6a3bc7246613c93a9297f",
+    "tests/fixtures/mwh/live_vm.S": "f46b34841af84ff7243f65f791684a214baebc14876732c345679f20429f3478",
+    "tests/fixtures/mwh/context_frames.S": "96c605f06caea762e208dcd34751dfd7b4330c12267bf67b2866ef684b6bb35a",
+    "tests/fixtures/mwh/context_frames_broker.hpp": "9b7952b992446d6559da451c9c2b7adf77c6983ad0d38f80469333d9543d59c3"
+  },
+  "elfs": {
+    "domain_probe.elf": "a509ac56e5406ec7e249bcd80c7500551afda49c32f5512add95082428d411af",
+    "write_exit.elf": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1",
+    "unknown_call.elf": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+    "copy_roundtrip.elf": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+    "native_bypass.elf": "d5ea75c45cc90b871516b33802357c3c8ae4ae6f74d94599b53652a5dc70c455",
+    "bad_stack.elf": "08499caca8f6948c6b31022518e868952ffbe9166bb66216ac025921f4a8be8d",
+    "pages_tls.elf": "94b9ecd786cb50e30084fe3e5d2347b1ff18bc9191b30ba06ba8d7d966d7dc1b",
+    "contexts.elf": "c56f8367f8cef4dd99b5f26c730bab0545a217ca83850ad0167f516e8b97a228",
+    "word_wait.elf": "f9ce8cd0261f6e2a9c24e49f98434ecdc7cef9643b1e42bb70c80284c2f0908a",
+    "live_vm.elf": "6b578c24daa7a438d86e94bb6e535ecb760b29e7792a2870fdb72a821053c687",
+    "context_frames.elf": "32ad00bb8f19f69cb83487046936fbeb42fa197c94dd37ed77c293a5910bec7d"
+  },
+  "baseline_free_pages_tasks_completions": [
+    129328,
+    3,
+    1
+  ],
+  "live_vm_page_updates": [
+    {
+      "case": "/bin/live_vm live_vm",
+      "updates": [
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          2,
+          3,
+          9,
+          1375731712,
+          0
+        ]
+      ]
+    },
+    {
+      "case": "/bin/live_vm live_vm_read_fault",
+      "updates": [
+        [
+          0,
+          3,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          0,
+          3,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          0,
+          3,
+          8,
+          1375731712,
+          0
+        ]
+      ]
+    },
+    {
+      "case": "/bin/live_vm live_vm_none_fault",
+      "updates": [
+        [
+          3,
+          0,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          0,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          0,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          0,
+          8,
+          1375731712,
+          0
+        ]
+      ]
+    },
+    {
+      "case": "/bin/live_vm live_vm_unmap_fault",
+      "updates": [
+        [
+          3,
+          2,
+          7,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          8,
+          1375731712,
+          0
+        ],
+        [
+          3,
+          2,
+          9,
+          1375731712,
+          0
+        ]
+      ]
+    }
+  ],
+  "activity_wait_cpus": [
+    0,
+    2,
+    3
+  ],
+  "frame_restores": [
+    [
+      2,
+      2,
+      1
+    ]
+  ],
+  "error": "('no observed remote-owner context restore', [[2, 2, 1]])"
+}

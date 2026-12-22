@@ -52,7 +52,8 @@ class window_manager {
     void refocus_top();
 
 public:
-    window_id create(u64 owner, const create_window_payload& request);
+    window_id create(u64 owner, const create_window_payload& request,
+                     bool* capacity_exhausted = nullptr);
     bool destroy(window_id id, u64 owner);
     bool configure(window_id id, u64 owner, const configure_payload& request);
     bool set_visible(window_id id, u64 owner, bool visible);

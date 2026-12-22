@@ -3,6 +3,7 @@
 #pragma once
 #include <xos/process_abi.hpp>
 #include <xos/process_budget_abi.hpp>
+#include <xos/ipc_peer_budget_abi.hpp>
 #include <xos/observation_abi.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/spawn.hpp>
@@ -111,6 +112,14 @@ inline i64 ipc_endpoint_peer(u32 endpoint, u64& peer_pid) {
     return syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::query_peer), endpoint,
                    reinterpret_cast<u64>(&peer_pid));
 }
+inline i64 ipc_endpoint_peer_budget(u32 endpoint, ipc_peer_budget_snapshot& output) {
+    ipc_peer_budget_snapshot request{};
+    request.version = ipc_peer_budget_version; request.size = sizeof(request);
+    const i64 result = syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::query_peer_budget),
+                               endpoint, reinterpret_cast<u64>(&request));
+    if (!result) output = request;
+    return result;
+}
 inline i64 ipc_channel_close(u32 endpoint) {
     return syscall(sys_ipc_endpoint, static_cast<u64>(ipc_endpoint_action::close), endpoint, 0);
 }
@@ -192,6 +201,21 @@ inline i64 cpu_time(process_cpu_time& result) {
 inline process_stats stats() {
     process_stats result{};
     (void)syscall(sys_process_stats, reinterpret_cast<u64>(&result));
+    return result;
+}
+inline i64 query_resource_limits(resource_limits& output) {
+    resource_limits request{};
+    request.version = XOS_RESOURCE_LIMITS_VERSION;
+    request.size = sizeof(request);
+    const i64 result = syscall(sys_process_stats, reinterpret_cast<u64>(&request), process_stats_limits);
+    if (!result) {
+        // Historical sys21 ignored its unused arguments for supervisors. Its
+        // 16-byte response must never be mistaken for this explicit extension.
+        if (request.version != XOS_RESOURCE_LIMITS_VERSION || request.size != sizeof(request) ||
+            request.reserved || !request.pid || !request.image_generation || !request.processes ||
+            !request.system_threads || !request.process_threads) return process_error_invalid;
+        output = request;
+    }
     return result;
 }
 inline i64 transfer_pipes(u64 child, process_pipe_transfer& request) {

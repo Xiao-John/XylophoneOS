@@ -128,8 +128,8 @@ including the Vim ELF, all runtime files, xterm terminfo, notices, the XOS
 patches and build recipe. Its ELF has debug sections removed only after its
 load image is compared against the bound original. The system supplies the
 terminal service as an immutable boot image; install this package on a matching
-system, then use `tty-run /usr/bin/vim`. The GHCR candidate recipe includes Vim
-in the same revision/profile and source-material pipeline as the existing ports.
+system, then use `tty-run /usr/bin/vim`. The manual workflow selects Vim with `--port vim` and binds the candidate
+to its source commit and SDK. It has read-only permissions.
 A candidate is not a public release or full Vim qualification.
 
 ```sh

@@ -28,7 +28,8 @@ class shell_launch_binding_tests(unittest.TestCase):
         self.source.write_text("int entry;\n")
         (self.system / "xos-install.iso").write_bytes(b"bound fixture ISO")
         self.manifest = {"build_id": "fixture", "sources": {"src/program.cpp": sha(self.source)},
-                         "artifacts": {str(path.relative_to(self.system)): {"sha256": sha(path)}
+                         "artifacts": {str(path.relative_to(self.system)): {
+                                           "bytes": path.stat().st_size, "sha256": sha(path)}
                                        for path in self.system.rglob("*") if path.is_file()}}
         (self.system / "manifest.json").write_text(json.dumps(self.manifest))
         self.artifact = self.workspace / "tools/dash"
@@ -49,6 +50,28 @@ class shell_launch_binding_tests(unittest.TestCase):
 
     def test_system_binds_sources_iso_and_full_sdk(self):
         self.assertEqual(bind_system(self.system, self.workspace)["build_id"], "fixture")
+
+    def test_legacy_system_artifacts_can_omit_byte_counts(self):
+        for artifact in self.manifest["artifacts"].values():
+            del artifact["bytes"]
+        (self.system / "manifest.json").write_text(json.dumps(self.manifest))
+        self.assertEqual(bind_system(self.system, self.workspace)["build_id"], "fixture")
+
+    def test_incorrect_declared_artifact_size_rejected_with_matching_digest(self):
+        self.manifest["artifacts"]["xos-install.iso"]["bytes"] += 1
+        (self.system / "manifest.json").write_text(json.dumps(self.manifest))
+        with self.assertRaisesRegex(ValueError, r"system artifact byte count differs: .*xos-install\.iso"):
+            bind_system(self.system, self.workspace)
+
+    def test_non_integer_declared_artifact_size_rejected(self):
+        name = "sdk/include/test.h"
+        size = (self.system / name).stat().st_size
+        for bad in (float(size), str(size), True, -1, None):
+            with self.subTest(byte_count=bad):
+                self.manifest["artifacts"][name]["bytes"] = bad
+                (self.system / "manifest.json").write_text(json.dumps(self.manifest))
+                with self.assertRaisesRegex(ValueError, "invalid system artifact byte count"):
+                    bind_system(self.system, self.workspace)
 
     def test_changed_source_rejected(self):
         self.source.write_text("changed")

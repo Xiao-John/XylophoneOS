@@ -1,0 +1,6 @@
+usage: build_glibc_sdk.py [-h] --archive ARCHIVE --output OUTPUT [--jobs JOBS]
+                          [--prepare-only]
+                          [--descriptor-capacity DESCRIPTOR_CAPACITY]
+                          [--vma-anonymous-capacity VMA_ANONYMOUS_CAPACITY]
+                          [--vma-other-capacity VMA_OTHER_CAPACITY]
+build_glibc_sdk.py: error: XOS_VMA_ANONYMOUS_CAPACITY must be in 32..4096

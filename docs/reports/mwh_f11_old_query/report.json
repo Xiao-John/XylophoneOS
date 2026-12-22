@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "status": "passed_subset",
+  "baseline_commit": "762a21e0d841175a8470113d7d5d130d1f3514f6",
+  "build_id": "c6ef263010f5aa7c",
+  "source_sha256": "c6ef263010f5aa7c9d0933cb6e5c082cc640127ccedb98f69a5178c32766d2aa",
+  "kernel_sha256": "98ca404595aba70037e486be363444086e2b79e624efb328a993cfab8cca674d",
+  "iso_sha256": "74b245b8bbfac878e2ad5f92b6f72aa74406c693faa9c0972787a7f8c3485aaa",
+  "probe_sha256": "a866892b29115573643a6245cfecda9de5b4c985b17b052d69b4a30e6b99af0c",
+  "observed_sys128_result": -2,
+  "probe_exit": 0,
+  "new_execution_domain": "not_implemented",
+  "commands": [
+    "nasm -f elf64 tests/fixtures/mwh/old_query.asm -o \"$OUTPUT/old_query.o\"",
+    "x86_64-elf-ld -T src/user/arch/x86_64/user.ld \"$OUTPUT/old_query.o\" -o \"$OUTPUT/old_query.elf\"",
+    "Xsh: exec-file /bin/old"
+  ],
+  "provenance": "serial transcript from isolated FAT32 guest; no cloud source involved"
+}

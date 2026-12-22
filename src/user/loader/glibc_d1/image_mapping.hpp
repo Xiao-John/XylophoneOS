@@ -27,7 +27,8 @@ inline const void* mapped_file_address(const mapped_image& image, u64 offset, u6
 }
 
 struct image_map_budget { u64 reservation_bytes, committed_bytes; };
-struct image_allocation { u64 start, bytes; };
+struct file_slice { u64 address, file_offset, bytes; }; // Relative to image bias.
+struct image_allocation { u64 start, bytes; u64 tail_start = 0, tail_bytes = 0; };
 enum class image_map_error { none, layout, budget, reserve, commit, read, protect };
 
 struct image_map_result {
@@ -52,4 +53,12 @@ image_map_result map_verified_image(const mapped_image& layout, u64 file_size,
 // A multi-batch release may have decommitted part of the image. The caller
 // must not resume object execution after starting its release.
 i64 release_image(image_allocation& allocation);
+
+// Only the complete file-backed interior pages of one pure R LOAD are
+// eligible. The caller owns the pager region and keeps it bound independently
+// of both anonymous reservations.
+bool valid_file_slice(const mapped_image& layout, const file_slice& slice);
+image_map_result map_verified_split_image(const mapped_image& layout, u64 file_size,
+    elf::read_exact_fn read, void* context, image_map_budget budget,
+    const file_slice& slice, image_allocation& allocation);
 }

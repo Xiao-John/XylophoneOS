@@ -18,13 +18,14 @@ import subprocess
 from dynamic_artifacts import INTERPRETER, digest, generation_record, write_note
 from installed_dynamic_tls_support import build_support
 from glibc_g1_probe import clean_build_environment, tool_identity
+from resource_capacity_manifest import match_dynamic_files_policy
 from xypm_sdk_profile import inspect_sdk, relative_file, metadata_snapshot, sdk_snapshot
 
 repository_root = Path(__file__).resolve().parents[1]
 runtime_path = '/usr/lib/xos/glibc_dynamic_v1'
 
 
-from build_dynamic_program import inspect_native_sdk
+from build_dynamic_program import bootstrap_fd_capacity_flags, inspect_native_sdk
 
 
 def main():
@@ -51,6 +52,9 @@ def main():
         (native_binding, args.native_sdk_manifest_sha256, args.native_sdk_tree_sha256)):
         if binding['sdk_manifest_sha256'] != expected_manifest or binding['sdk_tree_sha256'] != expected_tree:
             raise ValueError('independent expected SDK manifest/full-tree anchor mismatch')
+    c_metadata, _ = metadata_snapshot(sdk / 'manifest.json', c_binding['sdk_manifest_sha256'])
+    native_metadata, _ = metadata_snapshot(native / 'manifest.json', native_binding['sdk_manifest_sha256'])
+    match_dynamic_files_policy(c_metadata.get('resource_capacity'), native_metadata.get('resource_capacity'))
     metadata = json.loads((runtime / 'manifest.json').read_bytes())
     if (metadata.get('status') != 'public_runtime_built_not_run' or not metadata.get('public_startup')
             or metadata['sdk_binding'] != c_binding):
@@ -72,7 +76,6 @@ def main():
     env, removed = clean_build_environment(os.environ)
     env['LC_ALL'] = 'C'
     tools = {name: tool_identity('x86_64-elf-' + name) for name in ('gcc', 'g++', 'ld', 'objcopy', 'readelf', 'ar', 'ranlib')}
-    c_metadata = json.loads((sdk / 'manifest.json').read_bytes())
     for name, tool in tools.items():
         if tool.get('sha256') != c_metadata['tools']['x86_64-elf-' + name]['sha256']:
             raise ValueError('selected build tool differs from the anchored SDK')
@@ -82,7 +85,10 @@ def main():
         inputs[str(path)] = digest(path)
     bootstrap_source = repository_root / 'src/user/loader/dynamic/bootstrap.cpp'
     for path in (bootstrap_source, repository_root / 'src/user/loader/dynamic/startup.hpp',
-                 Path(__file__), repository_root / 'scripts/dynamic_artifacts.py', repository_root / 'scripts/dynamic_preflight.cpp',
+                 repository_root / 'src/user/loader/dynamic/bootstrap_image.hpp',
+                 repository_root / 'src/user/loader/read_chunks.hpp',
+                 Path(__file__), repository_root / 'scripts/resource_capacity_manifest.py',
+                 repository_root / 'scripts/dynamic_artifacts.py', repository_root / 'scripts/dynamic_preflight.cpp',
                  repository_root / 'scripts/build_dynamic_program.py', repository_root / 'scripts/installed_dynamic_tls_support.py'):
         inputs[str(path)] = digest(path)
     report = {'status': 'building', 'public_startup': True, 'guest_qualification': 'not_run',
@@ -136,9 +142,10 @@ def main():
             'sha256': digest(sysroot / 'usr/lib/libgcc.a'), 'link_map_sha256': digest(output / 'main.map'),
             'purpose': 'authenticated C SDK compiler arithmetic helpers; no second libc'}
         bootstrap = payload / 'bootstrap'
+        fd_capacity_flags = bootstrap_fd_capacity_flags(sysroot, c_metadata)
         run('compile-bootstrap', [cxx, *flags, '-nostdinc++', '-std=gnu++20', '-ffreestanding', '-fno-pie',
             '-fno-exceptions', '-fno-rtti', '-fno-stack-protector', '-I', output / 'native_headers',
-            '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
+            *fd_capacity_flags, '-c', bootstrap_source, '-o', output / 'bootstrap.o'])
         linker = (sysroot / 'user.ld').read_text()
         if linker.count('    tls PT_TLS FLAGS(4);') != 1 or linker.count('    .xos.exec :') != 1:
             raise ValueError('native bootstrap linker script anchor changed')
@@ -152,8 +159,6 @@ def main():
             gnu / 'elf/xos_file_session.os', '--start-group', native / 'lib/libxos_loader.a',
             native / 'lib/libxos.a', sysroot / 'usr/lib/libgcc.a', '--end-group'])
         run('strip-bootstrap', [objcopy, '--strip-debug', output / 'bootstrap.elf', bootstrap])
-        if bootstrap.stat().st_size > 131072:
-            raise ValueError('native bootstrap exceeds ordinary static loader budget')
         entries = [(bootstrap, runtime_path + '/bootstrap'),
             (payload / 'ld_xos_x86_64.so.1', INTERPRETER),
             (main_image, '/usr/lib/xos/' + args.name + '/main'), *libraries]

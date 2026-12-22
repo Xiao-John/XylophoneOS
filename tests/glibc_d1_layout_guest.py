@@ -34,7 +34,7 @@ DYN = struct.Struct('<qQ')
 RELA = struct.Struct('<QQq')
 
 
-def fixture_layout(data):
+def fixture_layout(data, *, maximum_image_bytes=65536):
     """Recognize this test's linked shape and extract its single relocation."""
     require(64 <= len(data) <= 65536 and data[:7] == b'\x7fELF\x02\x01\x01', 'invalid fixture ELF')
     require(struct.unpack_from('<HHI', data, 16) == (3, 62, 1), 'fixture is not x86-64 ET_DYN')
@@ -50,7 +50,7 @@ def fixture_layout(data):
     hole = None
     for _, flags, offset, vaddr, _, filesz, memsz, align in headers[:4]:
         require(align == 2 * PAGE and offset % align == vaddr % align and offset + filesz <= len(data)
-                and filesz <= memsz and vaddr + memsz <= 65536, 'invalid fixture segment bounds')
+                and filesz <= memsz and vaddr + memsz <= maximum_image_bytes, 'invalid fixture segment bounds')
         if memsz == 0:
             require(flags == 4, 'unexpected empty LOAD permission')
             continue

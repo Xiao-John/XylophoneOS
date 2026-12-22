@@ -1,0 +1,85 @@
+{
+  "status": "passed",
+  "build_id": "15fc83eb9ca3e47a",
+  "system_manifest_sha256": "df8a320965fd8b85a976b5bc8dbe94136309d8810af3788f42e6b608d8c13da5",
+  "iso_sha256": "1838fdc5d57f15f05e455b83f0c0bd748cd98b981215049bda828fc0a37e8bde",
+  "sdk_manifest_sha256": "fc1e20e4a24c1cccff2d2258c1c2ce6e234a47e20228834ff9a2bbbacbb51482",
+  "fixture_sha256": "843729c88caee54553d1503d24010441cadcceb5fe2ab0d7834380dd5c34e1b3",
+  "runner_sha256": "4bccc53ca168df3f0129bcb91d60f4f8017e23cf28c26a19610b5f404b8fac61",
+  "probe_sha256": "21376f1f9990bdf0d9a41873d00f36c73a15f575ba369474f453e9ceb2e2c2c7",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "empty": {
+    "at_ns": 1500000000,
+    "pools": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "details": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "full": {
+    "at_ns": 3160000000,
+    "pools": [
+      32,
+      32,
+      1,
+      32,
+      1,
+      32,
+      1,
+      16,
+      1,
+      64,
+      0,
+      32
+    ],
+    "details": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  "reclaimed": {
+    "at_ns": 3670000000,
+    "pools": [
+      0,
+      32,
+      0,
+      32,
+      0,
+      32,
+      0,
+      16,
+      0,
+      64,
+      0,
+      32
+    ],
+    "details": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "resources_before_and_after": [
+    129465,
+    3,
+    1
+  ]
+}

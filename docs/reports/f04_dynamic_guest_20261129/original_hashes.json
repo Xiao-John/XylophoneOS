@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "qualified_local_source_commit": "82ac264b6919da71ab81d4bac0ad504b563e7fac",
+  "qualified_local_source_tree": "df0b0a62c399631ce65bb354be32b16a72feb7b8",
+  "original_sha256": {
+    "build/f04_dynamic_guest_1/report.json": "35070d228c9d6c4a843535f120ae5efb808b8fff8582acbf64eedd0b9b6c0b90",
+    "build/f04_dynamic_host_final/report.json": "c1fa1f61fa952472d6695a6b7a9312d8fcca7ca4d1d9a8b6b782fa7f63cdd9f9",
+    "build/f04_system/manifest.json": "d82693df4b9b9f67ccb47e2c3874cededce94b65ed1f3d76910d467d27a72764",
+    "build/f04_dynamic_guest_1/guest.serial.log": "59e3281ed2ffc039dd0f81d2d57b25045a95a5e0be278d378cc3269a4d96ad7b",
+    "build/f04_dynamic_guest_1/compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build/f04_dynamic_guest_1/f04_dynamic_qemu.log": "bfb87e787f266f3bb41d9f164ebd3aee38cb6d80faa63858b6f2c826e1aaebf5",
+    "build/f04_dynamic_guest_1/dynamic_reader_roots.hpp": "35685a6db024d81c9811a1cc86812376b49bd88fd0b5a738618a2b76160f16ef",
+    "build/f04_target_build.log": "fd9830a9d02d138ca80ea2f1eb8c98ae66a8823a388fa3648eecd9b512194e88",
+    "build/f04_dynamic_guest_1/manifest.json": "67c79454452157df936534353d489ac6ba6becfdeb24961e8f26c3a84600d9e3",
+    "build/f04_dynamic_guest_1/dynamic_reader.elf": "d15c1541ae43a2a7da95b863bfc3dc908833f0ade62a0f8d2d2f7b0f0f66dcd8",
+    "build/f04_system/xos-install.iso": "bf149fbcac87125e5fe18c9b923e4aa9d5596fcedc4ccb5a8557118e5e506cfd",
+    "build/f04_system/sdk/manifest.json": "34a2899e904e733c2570eaded7103d1f4b61e897b612f1953ee71a11f2f497a4"
+  },
+  "publication": "Derived JSON/text paths only; raw originals retained in build/. Source/artifact digest values unchanged.",
+  "path_parameters": {
+    "XOS_SOURCE_ROOT": "source worktree, including isolated build outputs",
+    "XOS_TOOLCHAIN_BIN": "SDK cross-tool launcher directory",
+    "XOS_SDK_ROOT": "prepared SDK root",
+    "XOS_TOOLS_ROOT": "SDK compiler installation root",
+    "XOS_TEMP_ROOT": "ephemeral test directory"
+  },
+  "unpublished_binaries": [
+    "probe ELF",
+    "system ISO",
+    "SDK tree"
+  ],
+  "scope": "large native closure reader/mapping; fixture interpreter is not GNU rtld"
+}

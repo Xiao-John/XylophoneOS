@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "files": {
+    "derivation.json": "2858317fe2bd423a5be77afe48fee4d9c34fed601c920f2197dc30f592a2f939",
+    "guest.json": "3087dc16224d53bb4abdbe4812cee3ebf1aa9ef891e6cc8bf431499979bbff71",
+    "guest_serial.log.gz": "87643406db1c0b7ddb92fb504854a25ddf14e033d650f523828f9e27961ca974",
+    "history.json": "caa330822d7cdfcbe09f455fad78d8f9380328a76403f3949e5f5860b09989cd",
+    "host_current_client.log": "201ed375250e839002cc0bb3c0e105d450ae946a9aa31ed25cd980fdc67aec1e",
+    "host_legacy_client.log": "201ed375250e839002cc0bb3c0e105d450ae946a9aa31ed25cd980fdc67aec1e",
+    "host_lwip_ordinary.json": "385bd4527c16ec5e9d74f4480e5db1b8d5e77d07c64bf3e622e32a605c285c79",
+    "host_lwip_sanitized.json": "6672fe88c6244f067944bf89ef02e8a02f6f5b66e08aceda07edcc738e4f7049",
+    "host_tickets.log": "e762714a2fdba466ab0ffeccfedcd1b04931b0ea10df448a39b4222470aaa982",
+    "host_tickets_sanitized.log": "e762714a2fdba466ab0ffeccfedcd1b04931b0ea10df448a39b4222470aaa982",
+    "reboot_serial.log.gz": "ceadc8f3563fbdd51c750e94fe6006a243c95c68ced366b33b7315dfda62297c"
+  }
+}

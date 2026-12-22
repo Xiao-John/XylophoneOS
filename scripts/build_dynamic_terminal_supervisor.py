@@ -208,8 +208,6 @@ def main():
         run('strip', [tool('objcopy'), '--strip-all', str(binary)])
         if runtime_layout(binary) != loaded:
             raise ValueError('symbol stripping changed the terminal fixture runtime image')
-        if binary.stat().st_size > 131072:
-            raise ValueError('terminal supervisor exceeds bootstrap image bound')
         for name, expected in inputs.items():
             if sha(relative_file(ROOT, name)) != expected:
                 raise ValueError('input changed during terminal supervisor build: ' + name)

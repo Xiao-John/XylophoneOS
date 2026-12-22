@@ -243,8 +243,8 @@ int main() {
         assert(delivered == display_event_capacity + 1);
     }
 
-    // W2: loss accounting is per window, even when another window's backlog is
-    // what evicted the events.
+    // F29: a session with its reserved queue share replaces its own backlog,
+    // preserving another session's input and reporting loss to the right owner.
     {
         service squeeze_service;
         const auto squeeze_a = squeeze_service.connect(52);
@@ -273,12 +273,90 @@ int main() {
             resyncs += event.kind == input_kind::resync;
             lost_total += event.lost;
         }
-        // 40 moves plus one leave, 7 evicted by B's backlog, one resync.
-        assert(resyncs == 1 && lost_total == 7);
-        assert(from_a == 35);
+        assert(resyncs == 0 && lost_total == 0);
+        assert(from_a == 41);   // 40 moves plus one leave, all preserved
         u32 from_b = 0;
-        while (squeeze_service.take_input(squeeze_b, squeeze_window_b, event)) ++from_b;
-        assert(from_b == 30);   // B kept everything it was sent
+        u64 last_sequence = 0;
+        while (squeeze_service.take_input(squeeze_b, squeeze_window_b, event)) {
+            assert(event.input_sequence > last_sequence);
+            last_sequence = event.input_sequence;
+            ++from_b;
+            resyncs += event.kind == input_kind::resync;
+            lost_total += event.lost;
+        }
+        assert(from_b == 24 && resyncs == 1 && lost_total == 7);
+        assert(squeeze_service.observe_resources().pending_input_loss == 0);
+    }
+
+    // F29: one noisy app cannot consume three quiet apps' reserved input.
+    // Disconnect and hide discard only that owner's queued state and loss;
+    // reusing its session/window slots cannot inherit stale input.
+    {
+        service pressure_service;
+        session_token owners[max_sessions]{};
+        window_id windows[max_sessions]{};
+        for (u32 i = 0; i < max_sessions; ++i) {
+            owners[i] = pressure_service.connect(100 + i);
+            windows[i] = pressure_service.create_window(
+                owners[i], {static_cast<i32>(i * 150), 0, 100, 100, window_role::normal, 0, 0});
+            assert(windows[i].valid());
+        }
+        display_event move{};
+        move.kind = 3; move.y = 10;
+        for (u32 i = 0; i + 1 < max_sessions; ++i) {
+            move.x = static_cast<i32>(i * 150 + 10);
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        move.x = 460;
+        for (u32 i = 0; i < display_event_capacity * 3; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        auto observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == display_event_capacity);
+        assert(observation.pending_input_loss != 0);
+        assert(pressure_service.disconnect(owners[3]));
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == 6 && observation.pending_input_loss == 0);
+        input_payload event{};
+        for (u32 i = 0; i + 1 < max_sessions; ++i) {
+            u32 delivered = 0;
+            while (pressure_service.take_input(owners[i], windows[i], event)) {
+                assert(event.kind == input_kind::pointer && event.lost == 0);
+                ++delivered;
+            }
+            assert(delivered == 2);   // original move and leave, neither lost
+        }
+        owners[3] = pressure_service.connect(103);
+        const auto replacement = pressure_service.create_window(
+            owners[3], {450, 0, 100, 100, window_role::normal, 0, 0});
+        assert(replacement.valid() && replacement != windows[3]);
+        assert(!pressure_service.take_input(owners[3], replacement, event));
+        // Idle capacity is still borrowable by a single session.
+        for (u32 i = 0; i < display_event_capacity + 3; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == display_event_capacity);
+        assert(observation.pending_input_loss == 3);
+        // Queue the loss report, then overflow far enough to evict it unread.
+        // Its three carried losses must survive without counting the report as
+        // another lost input event: 67 + 128 sent, 2 read, 64 still queued.
+        assert(pressure_service.take_input(owners[3], replacement, event));
+        assert(pressure_service.take_input(owners[3], replacement, event));
+        for (u32 i = 0; i < display_event_capacity * 2; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        assert(pressure_service.observe_resources().pending_input_loss == 129);
+        assert(pressure_service.configure_window(owners[3], replacement, {0, 450, 0, 100, 100, 0, 0}));
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == 0 && observation.pending_input_loss == 0);
+        assert(pressure_service.configure_window(
+            owners[3], replacement, {0, 450, 0, 100, 100, flag_visible, 0}));
+        assert(!pressure_service.take_input(owners[3], replacement, event));
     }
 
     // W3: crossing to another window leaves a trace in the previous one.

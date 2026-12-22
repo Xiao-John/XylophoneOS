@@ -1,6 +1,7 @@
 # Daybreak 安全修复：实现与验收摘要
 
-2026-11-29。本页归并四组已公开的最小工作记录；当前接口以所链接契约为准。
+2026-11-29。本页归并四组 Daybreak 修复及后续 XYPm 发布交接的公开最小记录；
+当前接口以所链接契约为准。
 原始扫描报告与完整验证记录不包含在公开提交中，历史冻结资格保持原有范围。
 
 <a id="sdk-inputs"></a>
@@ -31,6 +32,36 @@ GNU ar 的消费方统一使用有界索引、流式摘要及材料化预算。
 无执行占位资产，只验证交接机制；未运行正式发布工作流，没有新 Release。
 
 [SDK 交接契约](../contracts/sdk_release_handoff.md)
+
+<a id="xypm-release-handoff"></a>
+## XYPm 发布交接与只读候选资格
+
+[PR #475](https://github.com/Xiao-John/XylophoneOS/pull/475) 将四包发布分为
+candidate、stage、qualify、promote、smoke 五个角色。写权限阶段只静态核验和
+发布数据，构建及客体运行由只读阶段承担。交接认证独立 Artifact 身份、运行与
+父阶段，核对源码、完整 SDK、installer 与四包回执、catalog 和系统产物；
+客体运行前后复核相同输入。stable 系统在提升前构建，后续 smoke 恢复原产物。
+
+`261051a9` 的 [GHCR 宿主交接与 guard](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310269)、
+[严格实际隔离](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310204)、
+[跨 runner 无执行占位资产](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310181)及
+[公开路径](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310184) CI 通过。
+[首轮只读候选 CI](https://github.com/Xiao-John/XylophoneOS/actions/runs/46250310268)
+绑定测试合并提交 `d3d030e3`，完成真实候选构建、原 SDK 恢复校验和四包各自的
+install、recover、removed 生命周期；运行前后 candidate、SDK、系统与源码身份一致。
+结果限定为 `passed_offline_lifecycle_subset` / `offline_lifecycle_only`。
+收尾修订的[最终只读复跑](https://github.com/Xiao-John/XylophoneOS/actions/runs/46251026755)
+也已通过，绑定 `f5c5dfd7` 对应的测试合并提交 `7d4774f3`；四组最终宿主与路径
+门禁也通过，见 [PR 检查](https://github.com/Xiao-John/XylophoneOS/pull/475/checks)。
+两轮各完成 12 次真实启动，保持各自输入与产物身份；`recover` 为正常冷启动功能
+检查后卸载，不含崩溃注入。首轮执行身份不改写。
+
+宿主 synthetic 夹具不代替客体资格；只读离线子集也不包含 registry stage/promote、
+在线 named 安装或五角色生产资格。作者既有 `r5` 发版和当前 IPC 主线上的独立
+zstd 重放保留原记录，见[原验收入口](../reports/xypm_ghcr_ci_release_20261129/README.md)。
+新流程公开发布与原 stable ISO 部署须由对应流程独立验收，不从旧记录转移。
+
+[XYPm 交接契约](../contracts/xypm_ghcr_release_handoff.md)
 
 <a id="desktop-admission"></a>
 ## 明确桌面准入与 hello 生命周期
@@ -101,3 +132,10 @@ TLS producer 同步绑定新增 IPC 头文件；此处只有构建回执输入�
 | [9ad6f4b2](https://github.com/Xiao-John/XylophoneOS/blob/2fde6bf101bfe0113cda83003d8c9676113839e9/docs/work_log/9ad6f4b2_sdk_release_authority.md) | 1200 | `1834a99d3ab0371ce1b197828a56dd20bc767d7bd577902707e251b817766272` |
 | [bb2ebc5f](https://github.com/Xiao-John/XylophoneOS/blob/2fde6bf101bfe0113cda83003d8c9676113839e9/docs/work_log/bb2ebc5f_explicit_desktop_admission_and_bounded_hello_lif.md) | 2799 | `4fabf01aa5e92248ebab5b961fc229a751218c42c8c69a0845ffcb20433b4925` |
 | [166b29be](https://github.com/Xiao-John/XylophoneOS/blob/2fde6bf101bfe0113cda83003d8c9676113839e9/docs/work_log/166b29be_ipc_delegation_consent.md) | 2603 | `9934a562b41540a2a64e3ecb2594b55a77ffce13284bd40b520d535ceb16575e` |
+
+后续 XYPm 交接原文取自提交 `f5c5dfd7c156f50e4d1deba8150b06de9e01d9e9`。
+以下字节数和摘要对应该公开 Git 原文，原路径现保留为本页入口；不扩展冻结索引。
+
+| 原文路径 | 字节数 | SHA256 |
+| --- | ---: | --- |
+| [docs/work_log/44489e9e_authenticated_xypm_ghcr_release_handoff.md](https://github.com/Xiao-John/XylophoneOS/blob/f5c5dfd7c156f50e4d1deba8150b06de9e01d9e9/docs/work_log/44489e9e_authenticated_xypm_ghcr_release_handoff.md) | 3578 | `b5b5189706315688e5b2642d61287f64a88b5890de021bc3554e46e56c353c74` |

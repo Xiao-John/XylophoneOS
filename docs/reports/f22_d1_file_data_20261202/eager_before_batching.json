@@ -1,0 +1,108 @@
+{
+  "status": "failed",
+  "checks": {
+    "eager": {
+      "status": "failed",
+      "installed": {
+        "/usr/lib/xos/glibc_dynamic_v1/bootstrap": "aeec271d1bb2c957cf2380d477859d5d7f36f9b8ead047d9a3359ce15cbaf331",
+        "/usr/lib/xos/glibc_dynamic_v1/ld_xos_x86_64.so.1": "96452a40e47ceb46f4c1a2adf738786913264d8a39765af6017adf9e0163d134",
+        "/apps/f22paged/main": "c80beaf7cf409f7e7cfc256f26c26216335158a0c9deb76a21dd343eff514dee",
+        "/usr/lib/xos/glibc_dynamic_v1/libc.so.0.1": "fbc666cd61471b9df94f6c0b53eba21e678ecddfd4f205f00f79c44460725657",
+        "/usr/lib/xos/generations/f22paged.bin": "d522558b8fc6c53d45d6d27c195ccbe79363d83ddd3f6199ee182c94e8e6d3e1",
+        "/usr/bin/dynamic-run": "afdc4eaf2a9f001fa00bf493472e3f24b3d3caa2f9ba85591b43f7d2d1a75c1e",
+        "/usr/bin/file_page_cache": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+        "/usr/bin/f22_d1_truncate": "8b742e8ee1f7aa6ba99270a30f742fad59575796f37e449dcb3dedb44799c47d"
+      },
+      "qemu": {
+        "sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+        "version": "QEMU emulator version 11.1.2"
+      },
+      "baseline": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "program": "dynamic-run 0 /apps/f22paged/main eager /apps/f22paged/retired_main\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x000000000042f000\r\n[loader] started pid=10 file=/usr/bin/dynamic-run\n[process] event=wait_blocked parent=7 child=10\r\n[process] event=started pid=11 parent=10\r\n[process] pid=11 address_space=0x0000000000747000\r\n[task] event=reclaimed pid=11 pages=3746\r\ndynamic-run: spawn error=-13\n[task] event=reclaimed pid=10 pages=345\r\n[wait] pid=10 kind=exited code=126\nxsh> "
+    }
+  },
+  "inputs": {
+    "source_sha256": {
+      "tests/f22_d1_file_data_guest.py": "47693ecae39288bf5d24c4b80330fda9d86db6518e9256b289f1f8d388a56a9f",
+      "tests/fixtures/glibc_d1/file_paged_main.c": "694310293dccc0a5dc4709f267f5fb22012d8d6313075c6f639e5e21b2a7eb19",
+      "tests/fixtures/glibc_d1/file_paged_truncate.cpp": "b9f6f77d6fa64de1712d0342efbee9c65942496d7bb8eb31b2fd1c06238758f6",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+      "tests/process_smoke.py": "38e41d54222a2734b32000f30fe1677d10056454362f6d47e3b6259861721ee6",
+      "tests/task_smoke.py": "38ff9083d0afa4f9a77778a1bf8a689bbdba1b4307bb3d25fe9403f580a3d824",
+      "tests/shell_launch_support.py": "6a4b7d2555db36025633008fdb50ce66a0c323804985b7a37b36858edc5b7544",
+      "scripts/build_dynamic_program.py": "2cadb28f3abc58d44aeec3b53e2b6823ef8b5fc4c57a5baa5ba8c3067bf1e9ba",
+      "scripts/build_dynamic_launcher.py": "cefa2b5bc831364ac2c72efe39c20f4abc582fc56370c80039ba2bcee8c52478",
+      "scripts/make_work_disk.py": "253258bc57e2c3ca69bfe6499688661e6d040b305157efd06628ab67405bfb71",
+      "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05"
+    },
+    "native_build_id": "9a0df8e1ca94db2f",
+    "system_manifest_sha256": "d14a8dc63f08cad0df7d200622c5dd287cc6b6b9cc8f63a3ba15fc01d6523013",
+    "iso_sha256": "1771a597654e0960daee8b830afc5c01b3bec3c488fdce0a7ddfb19d62290429",
+    "helper_sha256": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+    "gnu_runtime_manifest_sha256": "2463360e1ba00319ecf1a7be91c477362d51b2a5a049fc221eb7dc8d38859441",
+    "truncate_probe": {
+      "compiler": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+      "elf": "8b742e8ee1f7aa6ba99270a30f742fad59575796f37e449dcb3dedb44799c47d"
+    },
+    "main_sha256": "c80beaf7cf409f7e7cfc256f26c26216335158a0c9deb76a21dd343eff514dee",
+    "authorized_file_slice": {
+      "address": 20480,
+      "offset": 20480,
+      "bytes": 12587008,
+      "main_sha256": "c80beaf7cf409f7e7cfc256f26c26216335158a0c9deb76a21dd343eff514dee",
+      "helper_sha256": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+      "helper_bytes": 46784
+    }
+  },
+  "scope": "ordinary Xsh, approved GNU startup-only single-thread main",
+  "not_run": [
+    "concurrent GNU dlopen",
+    "physical ECS"
+  ],
+  "error": "eager approved GNU main failed"
+}

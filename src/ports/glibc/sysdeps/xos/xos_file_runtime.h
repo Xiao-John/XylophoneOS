@@ -16,6 +16,8 @@ long __xos_file_seal_anonymous (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_close (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_close_range (unsigned int, unsigned int) __attribute__ ((visibility ("hidden")));
 long __xos_file_pipe (int [2], int) __attribute__ ((visibility ("hidden")));
+long __xos_file_socket_family (int, int, int) __attribute__ ((visibility ("hidden")));
+long __xos_file_socket_type (int, int) __attribute__ ((visibility ("hidden")));
 long __xos_file_socket (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_read (int, void *, size_t) __attribute__ ((visibility ("hidden")));
 long __xos_file_write (int, const void *, size_t) __attribute__ ((visibility ("hidden")));
@@ -48,6 +50,8 @@ struct xos_exec_descriptors {
   xos_u64 terminal_sequence;
   int terminal_locked;
 };
+long __xos_file_spawn_descriptors_begin (struct xos_exec_descriptors *, xos_u64)
+  __attribute__ ((visibility ("hidden")));
 long __xos_file_exec_begin (struct xos_exec_descriptors *, xos_u64)
   __attribute__ ((visibility ("hidden")));
 void __xos_file_exec_end (struct xos_exec_descriptors *, xos_u64)

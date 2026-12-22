@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "raw_log_policy": "All copied .log files retain original bytes, including empty compile logs; no line-ending, content or whitespace transformation.",
+  "json_report_policy": "Only the checkout prefix in six command arguments per native/kernel report is replaced by ${XOS_REPO_ROOT}. Exactly four reports are derived; all other copied files are verbatim.",
+  "binding_policy": "original_bindings.json records original and public length/digest for each copy and identifies the changed fields. input_bindings.json verifies runner input digests against source commit 72b27329eb98411c511d843544207fc7f70683f6.",
+  "manifest_policy": "One flat manifest.json indexes every other leaf in this report directory. No subsidiary report manifest is used.",
+  "scope": "Host qualification only. The H2 guest remains failed; no H3 target/SDK/guest qualification is reported here.",
+  "copied_files": 225,
+  "derived_reports": 4,
+  "raw_logs": 210
+}

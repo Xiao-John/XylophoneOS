@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "processes": 64,
+  "kernel_limits_query": {
+    "syscall": 21,
+    "mode": 1,
+    "version": 1,
+    "bytes": 64,
+    "scope": "system_ceilings_and_caller_owned_usage",
+    "authority_or_reservation": false
+  },
+  "system_threads": 256,
+  "thread_profile": {
+    "syscall": 52,
+    "configure_mode": 1,
+    "request_bytes": 24,
+    "legacy_limit": 4,
+    "maximum": 32,
+    "fixed_after": "first_successful_reservation"
+  },
+  "extended_thread_profile": {
+    "syscall": 52,
+    "configure_mode": 2,
+    "request_bytes": 24,
+    "maximum": 128,
+    "arena_begin": "0x220000000000",
+    "slot_bytes": 4194304,
+    "fixed_after": "first_successful_reservation"
+  },
+  "descriptors": 512,
+  "open_descriptions_per_process": 512,
+  "file_handles_per_session": 512,
+  "file_sessions": 64,
+  "file_descriptions_system": 2048,
+  "file_objects_system": 512,
+  "virtual_memory": {
+    "syscall": 67,
+    "capacity_operation": 6,
+    "query_bytes": 128,
+    "anonymous_fragments": 512,
+    "other_fragments": 1024,
+    "anonymous_reserved_bytes": 8796093022208,
+    "reservation_bytes": 4398046511104,
+    "page_batch": 4096,
+    "guest_qualification": "not_run"
+  },
+  "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+  "guest_qualification": "not_run"
+}

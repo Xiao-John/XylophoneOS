@@ -13,5 +13,4 @@ __getsockopt (int fd, int level, int option, void *value, socklen_t *length)
   if (!result) { *(int *) value = error; *length = sizeof (int); }
   return xos_file_result (result);
 }
-libc_hidden_def (__getsockopt)
 weak_alias (__getsockopt, getsockopt)

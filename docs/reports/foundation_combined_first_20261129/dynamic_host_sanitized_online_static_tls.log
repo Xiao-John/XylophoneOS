@@ -1,0 +1,2 @@
+TLS relocation 18: original GD online PASS; mutated digest PASS; startup PASS; online header rejection PASS
+PASS dynamic-closure host online_static_tls

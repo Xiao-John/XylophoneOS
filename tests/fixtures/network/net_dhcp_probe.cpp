@@ -159,7 +159,7 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
         check(reconnect==closed||reconnect==denied,"old PID cannot authenticate replacement");
         sdk::print("DHCP_GUEST_PASS restart_old\n");return 0;}
     u64 ticket=0;
-    if(sdk::equal(mode,"expire")||sdk::equal(mode,"nak_config_change"))
+    if(sdk::equal(mode,"expire"))
         check(!client.resolve_start("pending.dhcp.test",17,now()+30*second,ticket)&&ticket,"pending resolver ticket");
     const u32 prior_closures=closures;
     const auto deadline=now()+50*second;
@@ -171,9 +171,11 @@ extern "C" int xos_user_main(const xos::startup_info* startup) {
             check(current.epoch==initial.epoch&&current.request_sent>initial.request_sent,"rebind keeps configuration epoch");break;}
         if(sdk::equal(mode,"expire")&&!current.address&&current.reason==5){
             check(current.epoch==initial.epoch+1&&closures>prior_closures,"expiry closes old application transport");break;}
-        if(sdk::equal(mode,"nak_config_change")&&current.address==0x0a000210){
-            check(current.epoch==initial.epoch+2&&current.reason==1&&closures>prior_closures,"NAK retires then replaces epoch");break;}
+        if(sdk::equal(mode,"nak_resistance")&&current.expires>initial.expires&&current.rejected>initial.rejected){
+            check(current.address==initial.address&&current.epoch==initial.epoch&&current.reason==0&&
+                  closures==prior_closures,"unauthenticated NAK preserves active epoch");break;}
         check(now()<deadline,"lifecycle deadline");pause();}
+    if(sdk::equal(mode,"nak_resistance"))challenge(client,handle,args[3]);
     if(ticket){message request{},reply{};request.action=operation::status;request.object=handle;request.deadline=now()+second;
         check(client.request(request,reply)==closed,"old connection retired");resolve_reply answer{};
         check(client.resolve_result(ticket,now()+second,answer)==closed,"old resolver ticket retired");

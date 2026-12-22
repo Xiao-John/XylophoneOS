@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "status": "passed",
+  "scope": "BIOS_EDD_kernel_transport",
+  "system_manifest_sha256": "3cc4cd16b09d9aa74840615600ad2467d1f7fed4703d44bd7887307c71413c17",
+  "system_build_id": "8670d82667bcfbcc",
+  "kernel_sha256": "df5f2521e290f637a90472cc6049f49377e5fcf165eee23668801f8e4ca0c634",
+  "loader_sha256": "f5854ddcc16325d47ccc9698efc255d2e8b895f27c665090e3dd1c6a4ab46122",
+  "transport_overlay": {
+    "scope": "original_f01_kernel_plus_new_f02_loader",
+    "original_manifest_sha256": "7f72518b6df376732800eef89cf8b7996f36d2194cc76caed1df935fa9335cfd",
+    "sources": {
+      "src/boot/x86/boot_sector.asm": "1fd2ef9d87b47722468e9770e62b708f1d0d793d09724752f990c71333329cee",
+      "src/boot/x86/disk_reader.inc": "757edfb2008745b1ec99e8e1495182641c54008594c0d2daf22097484dbc1d39",
+      "src/boot/x86/display.inc": "1e211f087e8deb18bf859659b9c6ae44f6313f48ef03dbcb5e05f68bc1412e44",
+      "src/boot/x86/memory_map.inc": "0caa1f811b8679d27662288f5c6f411753573ef2d18d3954b6b9018fad11d8c6",
+      "src/boot/x86/console.inc": "789712da33d60593c08d05f615f410b382732c42f4b88ca45c4ece5403c59a7e",
+      "src/boot/x86/kernel_loader_disk.asm": "2324d4d774e99e7b8766254485cbf1c9bf5f0f5e6a7c73c83090b7d9fb669ecd",
+      "src/boot/x86/kernel_loader.asm": "b5bff939594e24d87e6d088a47aaa4205bcc32c868614ae41408bffee6a2ba02",
+      "src/boot/x86/disk_loader.inc": "c177e50e726c14f1ba61157a766e30d39f5ed3c26c8b950897282e4adc6b89e5",
+      "src/boot/x86/kernel_loader_iso.asm": "79d83ee2528e9a3eb2aef48ffe1e1059c87c87fccbb1b2a47e0dbb2b9c9a5504",
+      "src/boot/x86/boot_sector_disk.asm": "e8b60254aaed155e726f439704c129b1f6d02194f6ccc799fc6307fcf1937617",
+      "src/boot/x86/layout.inc": "1bcf5efef00840680e44f869ec36f36d10ec7bbb5961c60d4be6fe08858b370f",
+      "src/boot/x86/kernel_loader_bios.asm": "6113073aa0f7a24944a1844672f7f0a0534369e21c713e1b7b2015b63df65f05",
+      "src/boot/x86/boot_sector_iso.asm": "f91e0f9bb2944108711fd19566e8148aeb3df6d577a8fe7078affff7dea43297",
+      "src/boot/x86/stage_two.asm": "90f3141278b1f8c2e57f62d2ff1f9f2f19a9bef74afb6be8160d76754cb253e6",
+      "src/boot/x86/kernel_loader_iso_file.asm": "1962373b2eac2de241efbe9cfa12e175b29d84dde335daf13e3944b3b3067c9c"
+    }
+  },
+  "checks": [
+    {
+      "name": "no_optical_disk_boot_and_large_dynamic_payload",
+      "passed": true,
+      "bytes": 41943373,
+      "physical": "0x38a000"
+    },
+    {
+      "name": "payload_exact_hash_and_kernel_readonly_nx",
+      "passed": true,
+      "payload_sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b",
+      "pte": "0x8000000000134021"
+    },
+    {
+      "name": "firmware_transport_virtio",
+      "passed": true
+    },
+    {
+      "name": "firmware_transport_virtio-transitional",
+      "passed": true
+    },
+    {
+      "name": "reject_unknown_version",
+      "passed": true
+    },
+    {
+      "name": "reject_source_outside_disk",
+      "passed": true
+    },
+    {
+      "name": "reject_overlapping_sources",
+      "passed": true
+    },
+    {
+      "name": "reject_image_capacity",
+      "passed": true
+    },
+    {
+      "name": "reject_layout_mismatch",
+      "passed": true
+    },
+    {
+      "name": "reject_reserved_field",
+      "passed": true
+    },
+    {
+      "name": "reject_oversized_ram_module",
+      "passed": true
+    },
+    {
+      "name": "reject_writable_executable_segment",
+      "passed": true
+    }
+  ],
+  "not_run": [
+    "real_cloud_instance",
+    "UEFI",
+    "SMP",
+    "kernel_relocation",
+    "single_disk_files_partition"
+  ],
+  "image_receipt": {
+    "version": 1,
+    "status": "built_unverified",
+    "profile": "bios_edd_xosboot1",
+    "system_build_id": "8670d82667bcfbcc",
+    "system_manifest_sha256": "3cc4cd16b09d9aa74840615600ad2467d1f7fed4703d44bd7887307c71413c17",
+    "image": {
+      "bytes": 44040192,
+      "sha256": "64c2795bf1de70e184fa78162add9c61c9222d8d8b2f4f35571366fc11c0382e"
+    },
+    "kernel": {
+      "offset": 1048576,
+      "bytes": 1021784,
+      "sha256": "df5f2521e290f637a90472cc6049f49377e5fcf165eee23668801f8e4ca0c634"
+    },
+    "payload": {
+      "offset": 2070528,
+      "bytes": 41943373,
+      "sha256": "eb0765b1b75f97dc15cedc07e8e529eee8efd3cd08bdf6289393208cf25c923b"
+    },
+    "header_sha256": "b70840c87e15a471d6b5f542dc47211f4f767ca57d207c23546030b794f72ecf",
+    "not_run": [
+      "guest_boot",
+      "files_partition",
+      "cloud_instance",
+      "uefi"
+    ]
+  }
+}

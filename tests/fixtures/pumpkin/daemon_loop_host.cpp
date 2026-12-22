@@ -28,6 +28,13 @@ transport_session transport() {
     session.expires = connection_lifetime_ns;
     return session;
 }
+
+void occupy(transport_session& session, u32 index, u64 peer, u64 preauthentication_expires) {
+    session.channel = {index + 1, index + client_limit + 1};
+    session.peer = peer;
+    session.expires = connection_lifetime_ns;
+    session.preauthentication_expires = preauthentication_expires;
+}
 }
 
 i64 xos::sdk::syscall(u64 number, u64 first, u64 second, u64 third) {
@@ -94,4 +101,52 @@ int main() {
     ++now;
     assert(process_request(core, session, now, false) == progress::drop);
     std::puts("PASS full reply-read budget starts after successful enqueue");
+
+    fixture = {};
+    session = transport();
+    session.preauthentication_expires = 5;
+    now = 5;
+    assert(process_request(core, session, now, false) == progress::drop && fixture.reads == 0);
+    session.preauthentication_expires = 6;
+    assert(process_request(core, session, now, false) == progress::keep && fixture.reads == 1);
+    std::puts("PASS pending authentication has a short absolute deadline");
+
+    {
+        transport_session clients[client_limit]{};
+        for (u32 index = 0; index < preauthentication_peer_limit; ++index) {
+            occupy(clients[index], index, 41, 100 + index);
+        }
+        assert(select_client_slot(clients, 41) == nullptr);
+        assert(select_client_slot(clients, 42) == &clients[preauthentication_peer_limit]);
+    }
+    std::puts("PASS one peer cannot consume more pending handshake slots");
+
+    {
+        transport_session clients[client_limit]{};
+        for (u32 index = 0; index < preauthentication_client_limit; ++index) {
+            occupy(clients[index], index, 41 + index / preauthentication_peer_limit, 100 + index);
+        }
+        assert(select_client_slot(clients, 99) == &clients[0]);
+        clients[0].reply_expires = 200;
+        assert(select_client_slot(clients, 99) == &clients[1]);
+        for (u32 index = preauthentication_client_limit; index < client_limit; ++index) {
+            assert(clients[index].channel.send == 0);
+        }
+    }
+    std::puts("PASS pending saturation preserves reserve and evicts oldest idle peer");
+
+    {
+        transport_session clients[client_limit]{};
+        for (u32 index = 0; index < established_client_reserve; ++index) {
+            occupy(clients[index], index, 10 + index, 0);
+        }
+        for (u32 index = established_client_reserve; index < client_limit; ++index) {
+            occupy(clients[index], index, 50 + index, 100 + index);
+        }
+        assert(select_client_slot(clients, 99) == &clients[established_client_reserve]);
+        for (u32 index = 0; index < established_client_reserve; ++index) {
+            assert(clients[index].preauthentication_expires == 0);
+        }
+    }
+    std::puts("PASS saturated admission never selects established sessions");
 }

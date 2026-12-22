@@ -81,15 +81,22 @@ interpreter_entry_result prepare_interpreter_entry(
     if (stack_address < XOS_D1_STACK_ENTRY_MIN || stack_address > process_startup_begin - sizeof(frame)
         || (stack_address & 15) != 0 || frame.record.magic != 0
         || allocations.main.start != 0 || allocations.main.bytes != 0
+        || allocations.main.tail_start != 0 || allocations.main.tail_bytes != 0
         || allocations.interpreter.start != 0 || allocations.interpreter.bytes != 0
+        || allocations.interpreter.tail_start != 0 || allocations.interpreter.tail_bytes != 0
+        || interpreter.paged != nullptr
         || allocations.early_heap.start != 0 || allocations.early_heap.bytes != 0
+        || allocations.early_heap.tail_start != 0 || allocations.early_heap.tail_bytes != 0
         || !xos_rtld_heap_plan_valid(early_heap)
         || (dependencies != nullptr && !xos_rtld_valid_pin_plan(dependencies))
         || &early_files == &frame.record.files || early_files.phase != xos_file_session_active) {
         return {interpreter_entry_error::layout, {}, 0};
     }
     interpreter_allocations scratch{};
-    auto mapped = map_verified_image(main.image, main.file_size, main.read, main.context, main.budget, scratch.main);
+    auto mapped = main.paged
+        ? map_verified_split_image(main.image, main.file_size, main.read, main.context,
+                                   main.budget, *main.paged, scratch.main)
+        : map_verified_image(main.image, main.file_size, main.read, main.context, main.budget, scratch.main);
     if (mapped.error != image_map_error::none) { return abandon(interpreter_entry_error::main_map, scratch, mapped); }
     mapped = map_verified_image(interpreter.image, interpreter.file_size, interpreter.read,
                                 interpreter.context, interpreter.budget, scratch.interpreter);

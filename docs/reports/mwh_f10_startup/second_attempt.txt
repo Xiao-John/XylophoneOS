@@ -1,0 +1,15 @@
+Running as unit: mwh-f10-second.service
+ExecMainStatus=139
+MemoryCurrent=[not set]
+TasksCurrent=[not set]
+ActiveState=failed
+SubState=failed
+Started /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /usr/bin/wechat.
+Wayland EGL stub: dlopen(libwayland-egl.so.1) failed: libwayland-egl.so.1: cannot open shared object file: No such file or directory
+[1206/161320.170039:ERROR:elf_dynamic_array_reader.h(64)] tag not found
+[1206/161320.176977:ERROR:file_io_posix.cc(144)] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)
+[1206/161320.177004:ERROR:file_io_posix.cc(144)] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)
+[1206/161320.311910:ERROR:directory_reader_posix.cc(42)] opendir /var/lib/mwh_f10/.xwechat/crashinfo/attachments/45d62825-818f-419e-b2a6-dacfff6c268b: No such file or directory (2)
+Segmentation fault (core dumped)
+mwh-f10-second.service: Main process exited, code=exited, status=139/n/a
+mwh-f10-second.service: Failed with result 'exit-code'.

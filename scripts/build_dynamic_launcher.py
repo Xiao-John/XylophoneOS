@@ -14,15 +14,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 from archive_member_map import verify_bundle
+from resource_capacity_manifest import match_dynamic_files_policy, resource_profile_bytes
 from sdk_receipt import verify_sdk
 from shell_launch_support import bind_system
 from toolchain import audit, tool
-from xypm_sdk_profile import inspect_sdk
+from xypm_sdk_profile import inspect_sdk, metadata_snapshot
 
 INPUTS = ('scripts/build_dynamic_launcher.py', 'src/user/tools/dynamic_run.cpp',
           'src/user/loader/dynamic/generation.cpp', 'src/user/loader/dynamic/identity.cpp',
           'scripts/xypm_sdk_profile.py', 'scripts/xos_app.py', 'scripts/sdk_receipt.py',
           'scripts/xypm_format.py', 'scripts/toolchain.py', 'scripts/archive_member_map.py',
+          'scripts/resource_capacity_manifest.py',
           'tests/shell_launch_support.py')
 VALIDATOR = r'''
 #include <xos/dynamic.hpp>
@@ -119,13 +121,22 @@ def main():
                    for p in (ROOT / directory).glob('*') if p.suffix in ('.h', '.hpp')]
         inputs += headers
         source_hashes = {str(p.relative_to(ROOT)): sha(p) for p in inputs}
+        resource_policy = native_manifest.get('resource_capacity')
+        if metadata.get('resource_capacity') != resource_policy:
+            raise ValueError('native SDK resource policy differs from the bound system')
+        c_metadata, _ = metadata_snapshot(c_sdk / 'manifest.json', c_binding['sdk_manifest_sha256'])
+        resource_options = match_dynamic_files_policy(c_metadata.get('resource_capacity'), resource_policy)
+        # The native SDK builder generates this header from its own selected policy.
+        expected_profile = hashlib.sha256(resource_profile_bytes(**resource_options)).hexdigest()
         for path in headers:
             # user_build deliberately keeps the private scheduler core out of
             # the native SDK; all exported shared/public headers remain bound.
             if path.name == 'thread_core.hpp':
                 continue
             exported = native_sdk / 'include/xos' / path.name
-            if not exported.is_file() or sha(exported) != source_hashes[str(path.relative_to(ROOT))]:
+            expected = (expected_profile if path.name == 'resource_profile.h'
+                        else source_hashes[str(path.relative_to(ROOT))])
+            if not exported.is_file() or sha(exported) != expected:
                 raise ValueError('native SDK header differs: ' + path.name)
         snapshot = out / 'sdk_snapshot'
         snapshot.mkdir()
@@ -180,8 +191,6 @@ def main():
              '-T', str(native_copy / 'user.ld'), str(native_copy / 'crt0.o'), '-Wl,--start-group',
              str(native_copy / 'lib/libxos.a'), str(native_copy / 'lib/libxos_loader.a'), '-Wl,--end-group', '-o', str(binary)], 'launcher')
         run([tool('objcopy'), '--strip-debug', str(binary)], 'strip')
-        if binary.stat().st_size > 131072:
-            raise ValueError('native controller exceeds the ordinary loader file bound')
         if source_hashes != {str(p.relative_to(ROOT)): sha(p) for p in inputs}:
             raise ValueError('controller build source changed')
         if any(sha(path) != digest for path, digest in original_generations.items()):

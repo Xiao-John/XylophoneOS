@@ -90,7 +90,7 @@ capacity 时，`buffer_too_small` 返回 server，token 仍归 server 持有以�
 | feature 位 | `endpoint_call_v1=0x1`, `deadline_v1=0x2`, `notification_v1=0x4`, `wait_set_v1=0x8`, `bulk_grant_v1=0x10`, `grant_release_v1=0x20`, `delegation_consent_v1=0x40`；legacy known mask `0x1f`，扩展按 query flags 选择 |
 | message label / badge / handle / reply token | 独立 `u64`；label/badge 是数据，handle/token 是 opaque 值 |
 | payload | 0–256 字节；label 不计入 payload 上限；空 payload 合法，不携带 cap/fd/pointer |
-| quota | 系统 32 个 open endpoint、16 个 grant、64 个 grant mapping；每进程 8 个有效 IPC handle、65536 个用户页；系统 32 个 queued/delivered call；每 endpoint 最多 8 个 queued call；每 receiver 8 个未消费 reply token；单 grant 最多 64 页 |
+| quota | 系统 32 个 open endpoint、16 个 grant、64 个 grant mapping；每进程默认 8 个有效 IPC handle、显式 profile 可选 16、65536 个用户页；系统 32 个 queued/delivered call；每 endpoint 最多 8 个 queued call；每 receiver 8 个未消费 reply token；单 grant 最多 64 页 |
 | handle/token | 新分配的 handle 值在一次启动期间单调递增、不回绕、不复用；grant delegate 为目标安装与源句柄相同的值（目标已持有该值时返回 `resources`），同值记录按持有进程区分，handle 操作须同时匹配值与持有进程；编号耗尽返回 `resources` |
 | deadline | 单调绝对纳秒；0=只尝试当前可配对路径，不排队（无配对则 `would_block`）；`UINT64_MAX`=无限；就绪先于超时判定 |
 | FIFO | endpoint 内按成功入队次序交付；不承诺跨 endpoint 顺序、优先级或跨 endpoint 公平性 |
@@ -282,7 +282,10 @@ commit/protect/decommit/unmap 对重叠区间返回 IPC busy。每个映射有�
 同一进程持有对应 grant handle 才能 unmap。manage close 先整体检查所有进程的阻塞 pin，
 若任何映射被 pin 则无副作用地返回 busy；否则同步撤销所有映射、handle 与 backing
 references。exit/fault/成功 exec 撤销该 holder 的 map 与 handle；最后一个 handle 撤销时
-销毁对象。单核 syscall gate 串行化 map/revoke 和页表变更，活动映射引用使 backing 页
+销毁对象。内核 entry gate 串行化 map/revoke 和页表变更；SMP 撤销先取得整组叶项的
+TLB ACK，再释放映射引用。任一 ACK 失败则在保留的页表中恢复整组映射并返回 resources，
+handle、VMA、backing 引用和配额保持。未发布 map 的回滚失败则保留内部 cleanup 记录，
+由有界重试或 holder teardown 回收；完整失败边界见 [grant release](ipc_grant_release.md)。活动映射引用使 backing 页
 在映射销毁前保持存活。owner 已在 PR #112 完成真实 guest 验证（委派、跨进程共享、映射/关闭
 竞态、资源回收与失败路径，runs=3 资源守恒）；该记录不覆盖本轮组合版本。本轮采用
 其公开 ABI，启用可调用的 `bulk_grant_v1`，并把本轮 guest 标为 not_run。没有另设
@@ -318,3 +321,46 @@ notification merge/blocking、wait-set readiness/capacity，资源基线 `[12982
 acceptance 记录以该 PR 为准。实际 endpoint fairness 只要求 endpoint 内 FIFO，不宣称跨 endpoint
 公平。fork 不继承、成功 exec 撤销 IPC v1 handles；failed exec 保持不变。安全性质与性能
 指标矩阵见[实施路线](../plans/ipc_sel4.md)。
+
+## F23 每映像 handle profile
+
+sys88 action 30 `handle_profile` 使用对齐 8 字节、长度 32 字节的输入结构：
+IPC v1 header（16 字节）、u32 limit、u32 reserved32、u64 reserved。arg3 与
+保留字段必须为零；limit 仅允许 8 或 16。普通调用只能调整当前进程映像，
+默认 8，选择 16 后不能降低，重复选择幂等。profile 是进程内所有线程共享的
+准入上限；单 CPU syscall gate 下各次选择与分配串行。它不预留系统资源、
+不改变全局池或树预算，也不授予新权利。endpoint、notification、wait set 与
+grant 的持有引用共同计入，跨进程委派按目标映像的有效上限检查。
+
+`query_features.max_handles_per_process` 报告调用进程当前真实限额。旧映像
+没有 opt-in 时仍报告 8；选 16 的进程须使用匹配新 SDK，其旧版 SDK 查询包装器
+会因精确校验 8 返回 state。旧内核对 action 30 返回 unsupported，可继续使用 8。
+参数、版本、地址和关闭状态错误遵循 IPC v1 既有错误域；失败不改变 profile。
+新建进程和 fork 子进程默认 8；成功 exec 在撤销旧 IPC 引用后恢复 8，失败 exec
+保留原值。普通资源快照的全局池布局和上限不变。
+
+## F20 资源观测
+
+`ipc_v1::query_resource_snapshot` 使用 sys88 action 27，96 字节 v1 in/out，
+arg3 为零。内核只向认证的 bootstrap supervisor 提供该聚合池读数，普通进程在
+地址检查前收到 `denied`。旧内核返回 `unsupported`。失败时 SDK 保留调用者
+缓冲。Xsh 的 `ipc-info` 输出池占用、准入额度及采样单调时间。
+
+占用按生产表已分配的记录计算。grant backing pages 按 backing 页计数，
+mapped pages 按映射别名计数；待调用数包含所有尚未回收的 call record，另列
+排队和已递送待回复的子计数。现有单 CPU syscall 串行边界内采样，采样不推进
+超时、投递调用或唤醒等待者。全局池、单进程句柄和进程树预算分别生效。
+
+### F23 文件缺页槽准入
+
+待处理调用池仍有 32 个记录。拥有在线 pager 绑定的客户端按每个尚未死亡的线程
+预留一个槽，包含未 start 的 reservation；同一 PID 与映像代次的多个在线区间共用。
+首次映射与后续 thread prepare 原子检查额度，实际消费者线程最多 8 个，保证专用
+端点仍满足 8 个 queued call 上限。线程 reap 和最后一个在线端点关闭分别归还对应
+预留。只有实际排队或已交付的调用列入占用，预留期间的空闲槽仍计入 32 个物理记录的总容量。
+
+无在线 pager 时，普通调用可使用全部 32 个记录。有在线 pager 时，普通调用
+已占记录与 pager 预留数的总和达到上限后，新的普通调用返回已有的 `resources`。
+端点排队上限、期限和权限检验仍先于全局槽分配。失败不发送请求，也不新增挂起
+线程。共享页及私有 COW 的冷缺页沿用相同槽准入。内核在现有单 CPU 串行边界维护
+预留，跨 CPU 的等待及线程页提供者资格另随对应阶段验收。

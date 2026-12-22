@@ -50,7 +50,7 @@ i64 lwip_stack::start_dhcp(const dhcp::policy& policy, u64 budget,
     const auto clock = monotonic_time();
     if (clock < 0) return net2::io;
     dhcp_policy_ = policy; acquisition_budget_ = budget; publish_ = publisher; publisher_ = context;
-    dhcp_enabled_ = true;
+    dhcp_enabled_ = true; static_ready_ = true; // DHCP owns the application traffic gate.
     if (!link_active_) {
         (void)lease_.invalidate(dhcp::reason::link_lost);
         last_reason_ = dhcp::reason::link_lost; return 0;

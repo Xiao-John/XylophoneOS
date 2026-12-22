@@ -1,0 +1,4 @@
+PASS extended_threads 1
+PASS extended_threads 2
+PASS legacy_threads 1
+PASS legacy_detached 1

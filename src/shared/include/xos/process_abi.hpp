@@ -2,6 +2,8 @@
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #pragma once
 #include <xos/abi_types.hpp>
+#include <xos/pipe_capacity.h>
+#include <xos/resource_limits.h>
 
 namespace xos {
 // Internal E04 ABI; rebuild kernel and SDK together. No Linux ABI promise.
@@ -10,6 +12,8 @@ inline constexpr u64 sys_image_info = 14, sys_image_read = 15;
 inline constexpr u64 sys_process_create = 16, sys_process_map = 17;
 inline constexpr u64 sys_process_start = 18, sys_process_abort = 19;
 inline constexpr u64 sys_process_wait = 20, sys_process_stats = 21;
+inline constexpr u64 process_stats_limits = XOS_RESOURCE_LIMITS_MODE;
+using resource_limits = ::xos_resource_limits;
 // sys20 flags: legacy exact-PID blocking/nonblocking remain 0/1.
 // wait_any is an explicit extension and requires target PID zero.
 inline constexpr u64 process_wait_nonblocking = 1, process_wait_any = 2;
@@ -90,7 +94,10 @@ enum class process_authority_mode : u64 {
     budget_set = 4, budget_query = 5
 };
 enum class irq_event_action : u64 { bind = 0, wait = 1, ack = 2, close = 3 };
-enum class pio_grant_action : u64 { grant = 0, revoke = 1, query = 2, controller = 3, recover = 4, release = 5, delegate = 6 };
+enum class pio_grant_action : u64 {
+    grant = 0, revoke = 1, query = 2, controller = 3, recover = 4,
+    release = 5, delegate = 6, speaker_prepare = 7
+};
 inline constexpr u64 pio_resource_com1 = 1;
 inline constexpr u64 pio_resource_pc_speaker = 2;
 enum class channel_action : u64 {
@@ -156,7 +163,11 @@ inline constexpr u32 process_max_arg_bytes = 256;
 inline constexpr u32 process_max_exec_arg_bytes = 4096;
 inline constexpr u64 exec_image_abi_magic = 0x3349424143455858ull;
 inline constexpr u32 process_max_spawn_depth = 3;
-inline constexpr u32 process_max_pipe_refs = 16, process_max_pipes = 8;
+// The sys34 v1 request and per-process references remain fixed at 16.
+// This is the system-wide object bound, not a per-process promise.
+inline constexpr u32 process_max_pipe_refs = XOS_NATIVE_PIPE_REFERENCE_CAPACITY;
+inline constexpr u32 process_max_pipes = XOS_SYSTEM_PIPE_CAPACITY;
+static_assert(process_max_pipes <= 256); // Kernel-private pipe slot is u8.
 // sys34 arg2 explicitly selects atomic private pipe-reference transfer to an
 // owned ordinary building child. Legacy stdio routing arg2=0..2 is unchanged.
 inline constexpr u64 process_pipe_transfer_mode = u64{1} << 63;
@@ -217,7 +228,7 @@ struct pipe_status_snapshot {
     u64 reserved2;
 };
 static_assert(sizeof(pipe_status_snapshot) == 32);
-enum class ipc_endpoint_action : u64 { create = 0, revoke = 1, query_peer = 2, close = 3 };
+enum class ipc_endpoint_action : u64 { create = 0, revoke = 1, query_peer = 2, close = 3, query_peer_budget = 4 };
 // file_reply_until uses a nonzero absolute monotonic nanosecond deadline in
 // arg3 and is limited to the current process's authenticated file reply route.
 enum class ipc_wait_mode : u64 {

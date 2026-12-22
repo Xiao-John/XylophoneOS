@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "status": "interrupted_execution_session_unavailable",
+  "observed_at_utc": "2026-11-29T17:10:59.058937+00:00",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "execution_session": 54574,
+  "resume_result": "write_stdin failed: Unknown process id 54574",
+  "driver_observed_lines": [
+    "PASS no_optical_and_only_128_byte_boot_reference",
+    "Progress: complete source hash verified (initial)"
+  ],
+  "runner_exit_code": null,
+  "runner_report_available": false,
+  "final_serial_available": false,
+  "interpretation": "The executing agent was reported interrupted. On resumption its execution session no longer existed; no runner completion or natural timeout was observed. Existing artifacts are preserved. This is not a guest pass or an asserted guest failure diagnosis.",
+  "files": {
+    "build/final_streamed_virtio_guest_v3/install_qemu.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "mode": "0644",
+      "mtime_utc": "2026-11-29T16:52:52.132913+00:00"
+    },
+    "build/final_streamed_virtio_guest_v3/payload.elf": {
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b",
+      "size": 41943373,
+      "mode": "0644",
+      "mtime_utc": "2026-11-29T16:52:45.133168+00:00"
+    },
+    "build/final_streamed_virtio_guest_v3/reference_ram.bin": {
+      "sha256": "7c74045feac86e44042ec7f7e4d4e5d21c8790e1bf8f16b5ba8c284385535c7f",
+      "size": 128,
+      "mode": "0644",
+      "mtime_utc": "2026-11-29T16:52:52.922462+00:00"
+    },
+    "build/final_streamed_virtio_guest_v3/system.img": {
+      "sha256": "b1813aae2038a2bdaa83dd2d721b9a8fac8fd7f06ac206e887ee5fa8513c8c9b",
+      "size": 538968064,
+      "mode": "0600",
+      "mtime_utc": "2026-11-29T16:57:43.149852+00:00"
+    },
+    "build/final_streamed_virtio_guest_v3/system.img.json": {
+      "sha256": "3a4856fb8f1a0d9a90d5544c2463503d3b254bf15a84677274256a3428c3538f",
+      "size": 953,
+      "mode": "0644",
+      "mtime_utc": "2026-11-29T16:52:52.131623+00:00"
+    },
+    "build/final_streamed_virtio_guest_v3_driver.log": {
+      "sha256": "589d20ed953f4b3d91f0753649c5bc4d116a60f2aa65765cd576b2c593a0581c",
+      "size": 99
+    }
+  }
+}

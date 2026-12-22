@@ -11,6 +11,9 @@ i64 device_bootstrap_inspect(u64 instance, u64 rights, device_grants::descriptio
 bool device_memory_enable(u64 instance);
 bool device_dma_start(u64 instance);
 bool device_dma_stop(u64 instance);
+i64 device_dma_allow(u64 instance, u64 physical, u64 bytes, device_dma_direction);
+bool device_dma_forbid(u64 instance, u64 physical, u64 bytes);
+bool device_dma_revoke(u64 instance);
 void device_disable(u64 instance);
 bool device_irq_enable(u64 instance, u8 irq);
 }

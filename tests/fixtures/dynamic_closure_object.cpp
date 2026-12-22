@@ -5,6 +5,13 @@
 #endif
 using namespace xos;
 using namespace xos::dynamic;
+// Actual initialized LOAD bytes, not a non-loadable trailer: every role must
+// cross the retired 128 KiB admission wall. The array is retained by the linker
+// and keeps the same native identity/relocation policies as the small fixture.
+[[gnu::used]] const u8 fixture_large_load[196608] = {0xa5};
+#if FIXTURE_ROLE != 1
+extern "C" { [[gnu::used]] u8 fixture_zero_tail[8192]; }
+#endif
 struct [[gnu::packed]] note_record { u32 namesz, descsz, type; char name[4]; object_identity identity; };
 [[gnu::section(".note.xos"), gnu::aligned(4), gnu::used]] const note_record fixture_note{
     4, sizeof(object_identity), identity_note_type, {'X', 'O', 'S', 0},

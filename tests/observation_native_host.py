@@ -2,8 +2,9 @@
 """Exercise the production sys90 authorization and snapshot code on the host.
 
 Task/endpoint/thread records, the observation implementation, and its syscall
-case are extracted unchanged from tasks.cpp. Only the monotonic clock and user
-copy boundary are host substitutes. This does not claim guest qualification.
+case are extracted unchanged from tasks.cpp. The fixture uses the production
+paged task and thread tables with host allocation, monotonic clock and user
+copy substitutes. This does not claim guest qualification.
 """
 import argparse
 import hashlib
@@ -38,6 +39,7 @@ def main():
                           for name in ("process_capacity", "system_thread_capacity", "max_endpoints", "file_message_bytes")) + "\n"
     records = constants + "\n".join(definition(source, name).rstrip() + ";"
         for name in ("enum class task_state", "struct stdio_route", "struct pipe_reference",
+                     "struct ipc_v1_delegation_permission", "struct vm2_release_transaction",
                      "struct process_record", "struct endpoint_record", "struct ipc_name_record",
                      "struct thread_record"))
     functions = "\n".join(definition(source, signature) for signature in (

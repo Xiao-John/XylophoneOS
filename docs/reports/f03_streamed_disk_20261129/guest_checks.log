@@ -1,0 +1,9 @@
+PASS no_optical_and_only_128_byte_boot_reference
+Progress: complete source hash verified (initial)
+PASS streamed_install_exact_hash_and_execution
+Progress: complete source hash verified (cold)
+PASS cold_boot_persisted_execution
+PASS hash_mismatch_rejected_before_any_install_write
+PASS real_ELF_headers_and_segments_above_4GiB_from_disk_above_2TiB
+PASS u64_segment_out_of_bounds_rejected_before_kernel_entry
+PASS streamed single-disk boot: 6 checks

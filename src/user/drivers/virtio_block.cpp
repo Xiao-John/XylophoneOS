@@ -34,12 +34,52 @@ bool driver::alive() {
     u32 identity = 0;
     return grant_ && config(0, identity) == 0;
 }
+bool driver::read_geometry(u64& sectors, u32& logical_block_bytes) {
+    for (u32 attempt = 0; attempt < 8; ++attempt) {
+        const u8 generation = static_cast<u8>(load(common_, 21, 1));
+        const u64 low = load(configuration_, 0, 4), high = load(configuration_, 4, 4);
+        u32 block_size = sector_bytes;
+        if (block_size_feature_) {
+            if (configuration_.length < 24) return false;
+            block_size = static_cast<u32>(load(configuration_, 20, 4));
+        }
+        barrier();
+        if (generation == load(common_, 21, 1)) {
+            const u64 capacity = low | (high << 32);
+            if (!capacity || (block_size != sector_bytes && block_size != 4096) ||
+                capacity % (block_size / sector_bytes)) return false;
+            sectors = capacity;
+            logical_block_bytes = block_size;
+            return true;
+        }
+    }
+    return false;
+}
+i64 driver::check() {
+    if (!ready_) return device_closed;
+    if (active_) return device_busy;
+    if (!alive() || load(common_, 20, 1) != 15) return fail(device_closed);
+    u64 capacity = 0;
+    u32 block_bytes = 0;
+    // This profile does not implement online filesystem resize. Retire the
+    // old queue rather than sending requests against cached geometry.
+    if (!read_geometry(capacity, block_bytes) || capacity != sectors_ ||
+        block_bytes != logical_block_bytes_) return fail(device_closed);
+    return 0;
+}
 bool driver::reset() {
+    observation_.flags &= ~block_observation::last_reset_confirmed;
     if (!common_.address || !alive()) return false;
+    observation_.increment(observation_.reset_attempts);
     store(common_, 20, 1, 0);
     const u64 end = deadline_after(io_.now(io_.context), reset_timeout);
     do {
-        if (load(common_, 20, 1) == 0) { barrier(); return true; }
+        if (load(common_, 20, 1) == 0) {
+            barrier();
+            observation_.increment(observation_.reset_completed);
+            observation_.flags |= block_observation::last_reset_confirmed;
+            return true;
+        }
         if (io_.now(io_.context) >= end) return false;
         io_.wait(io_.context);
         if (!alive()) return false;
@@ -137,28 +177,16 @@ i64 driver::open(const transport& io) {
     if (!(offered & feature_flush)) return fail(device_no_device);
     const u32 accepted = offered & (feature_ro | feature_block_size | feature_flush);
     read_only_ = (accepted & feature_ro) != 0;
+    block_size_feature_ = (accepted & feature_block_size) != 0;
     store(common_, 8, 4, 1); store(common_, 12, 4, 1);
     store(common_, 8, 4, 0); store(common_, 12, 4, accepted);
     store(common_, 16, 2, 0xffff); // No MSI-X vector; this profile polls.
     store(common_, 20, 1, 11);
     if (load(common_, 20, 1) != 11) return fail(device_io);
-    bool stable = false;
-    for (u32 attempt = 0; attempt < 8; ++attempt) {
-        const u8 generation = static_cast<u8>(load(common_, 21, 1));
-        const u64 low = load(configuration_, 0, 4), high = load(configuration_, 4, 4);
-        u32 block_size = sector_bytes;
-        if (accepted & feature_block_size) {
-            if (configuration_.length < 24) return fail(device_invalid);
-            block_size = static_cast<u32>(load(configuration_, 20, 4));
-        }
-        barrier();
-        if (generation == load(common_, 21, 1)) {
-            sectors_ = low | (high << 32);
-            if (!sectors_ || block_size != sector_bytes) return fail(device_no_device);
-            stable = true; break;
-        }
-    }
-    if (!stable) return fail(device_busy);
+    if (!read_geometry(sectors_, logical_block_bytes_)) return fail(device_no_device);
+    observation_.sectors = sectors_;
+    observation_.logical_block_bytes = logical_block_bytes_;
+    observation_.flags |= block_observation::geometry_known;
     store(common_, 22, 2, 0);
     if (load(common_, 18, 2) < 1 || load(common_, 24, 2) < queue_size || load(common_, 28, 2))
         return fail(device_no_device);
@@ -181,41 +209,77 @@ i64 driver::open(const transport& io) {
 }
 
 i64 driver::fail(i64 result) {
+    if (active_) observation_.increment(observation_.failures);
     failed_ = true;
     (void)close();
     return result;
 }
 i64 driver::close() {
     ready_ = false;
-    if (!grant_) return 0;
+    if (!grant_) return reopen_blocked_ ? device_unknown : 0;
     // The kernel independently observes reset status zero before returning DMA
     // pages. If reset stalls, close quarantines them. Never dma_release a live ring.
     const bool stopped = reset();
     const i64 result = control(device_operation::close, grant_);
     grant_ = 0; dma_ = nullptr; dma_physical_ = 0;
     common_ = {}; notify_ = {}; isr_ = {}; configuration_ = {};
-    sectors_ = 0; active_ = false;
-    if (!stopped || result) failed_ = true;
-    return result ? result : stopped ? 0 : device_unknown;
+    sectors_ = 0; logical_block_bytes_ = 0; active_ = false;
+    if (!stopped || result) failed_ = reopen_blocked_ = true;
+    observation_.flags |= block_observation::close_result_known;
+    observation_.last_close_result = result ? result : stopped ? 0 : device_unknown;
+    return observation_.last_close_result;
+}
+i64 driver::reopen(const transport& io) {
+    if (grant_ || ready_ || active_) return device_busy;
+    if (reopen_blocked_) return device_unknown;
+    // The old request result and counters survive. Recovery never republishes
+    // its descriptor or treats an unknown write as absent from the medium.
+    failed_ = false; read_only_ = false; block_size_feature_ = false;
+    notify_multiplier_ = notify_offset_ = 0;
+    available_ = used_ = 0;
+    return open(io);
 }
 i64 driver::read(u64 sector, void* data, u32 count, u64 deadline) {
-    return request(0, sector, data, count, deadline);
+    return record_result(request(0, sector, data, count, deadline));
 }
 i64 driver::write(u64 sector, const void* data, u32 count, u64 deadline) {
-    return request(1, sector, const_cast<void*>(data), count, deadline);
+    return record_result(request(1, sector, const_cast<void*>(data), count, deadline));
 }
-i64 driver::flush(u64 deadline) { return request(4, 0, nullptr, 0, deadline); }
+i64 driver::flush(u64 deadline) { return record_result(request(4, 0, nullptr, 0, deadline)); }
+i64 driver::record_result(i64 result) {
+    observation_.last_result = result;
+    observation_.flags |= block_observation::result_known;
+    return result;
+}
+block_observation::snapshot driver::observe() const {
+    auto result = observation_;
+    result.backend = block_observation::backend_virtio;
+    result.flags |= block_observation::counters_known;
+    if (ready_) result.flags |= block_observation::ready;
+    if (failed_) result.flags |= block_observation::failed;
+    if (read_only_) result.flags |= block_observation::read_only;
+    result.queue_capacity = queue_size;
+    result.in_flight = active_ ? 1 : 0;
+    result.available_index = available_;
+    result.used_index = used_;
+    return result;
+}
 
 i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     if (!ready_) return device_closed;
     if (active_) return device_busy;
     if (type != 4 && (!data || !count || count > max_sectors || sector >= sectors_ || count > sectors_ - sector))
         return device_invalid;
+    // No read/modify/write emulation: callers must submit complete logical
+    // blocks. Keep the sector value in protocol units when writing the header.
+    const u32 block_sectors = logical_block_bytes_ / sector_bytes;
+    if (type != 4 && (sector % block_sectors || count % block_sectors)) return device_invalid;
     if (type == 1 && read_only_) return device_denied;
     const u64 now = io_.now(io_.context);
     if (!deadline) deadline = deadline_after(now, request_timeout);
     if (now >= deadline) return device_timeout; // No descriptor has been published.
-    if (!alive() || load(common_, 20, 1) != 15) return fail(device_closed);
+    const i64 checked = check();
+    if (checked) return checked;
     auto* used_index = reinterpret_cast<volatile u16*>(dma_ + used_offset + 2);
     if (*used_index != used_) return fail(device_io);
     const u32 bytes = count * sector_bytes;
@@ -234,10 +298,16 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     available[2 + available_ % queue_size] = 0;
     active_ = true; barrier();
     available[1] = ++available_; barrier();
+    observation_.increment(observation_.submitted);
+    if (type == 4) observation_.increment(observation_.flush_submitted);
     store(notify_, notify_offset_, 2, 0);
     for (;;) {
         if (!alive()) return fail(device_unknown);
         if (load(common_, 20, 1) != 15) return fail(device_unknown);
+        u64 capacity = 0;
+        u32 block_bytes = 0;
+        if (!read_geometry(capacity, block_bytes) || capacity != sectors_ ||
+            block_bytes != logical_block_bytes_) return fail(device_unknown);
         const u16 observed = *used_index;
         if (observed != used_) {
             barrier();
@@ -250,8 +320,10 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
             if (static_cast<u16>(observed - used_) != 1 || id != 0 || !length || length > maximum ||
                 status > 2 || (status == 0 && length != maximum)) return fail(device_unknown);
             ++used_; active_ = false;
+            observation_.increment(observation_.completed);
             (void)load(isr_, 0, 1);
-            if (status) return device_io;
+            if (status) { observation_.increment(observation_.failures); return device_io; }
+            if (type == 4) observation_.increment(observation_.flush_completed);
             if (type == 0) for (u32 index = 0; index < bytes; ++index) static_cast<u8*>(data)[index] = dma_[data_offset + index];
             return 0;
         }

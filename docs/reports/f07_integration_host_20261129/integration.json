@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "scope": "F05/F06/F07 local integration host checks",
+  "source_commit": "b13e07ae3891fb3f53c97730df38cb71137fe833",
+  "source_tree": "8dd186fb923e85793601b912ea1736358658c45b",
+  "base_commit": "0298e2b16f3f53494ca1dc788e98916e9af8e552",
+  "vma_stages": 24,
+  "task_checks": 12,
+  "target_build": "not_run_on_this_integration_tree",
+  "guest": "not_run_on_this_integration_tree",
+  "commands": [
+    "python3 tests/foundation_vma_capacity_host.py --output build/f07_integration_host",
+    "python3 tests/task_capacity_host.py --output build/f07_task_integration_host --sanitize"
+  ]
+}

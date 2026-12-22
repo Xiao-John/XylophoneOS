@@ -24,4 +24,4 @@ with tempfile.TemporaryDirectory(prefix='xos_glibc_thread_name_') as directory:
                     overlay / 'xos_thread_name.c', overlay / 'pthread_getname.c',
                     overlay / 'pthread_setname.c', fixture, '-o', executable], check=True)
     subprocess.run([executable], check=True)
-print('PASS thread names, inheritance, capacity and stale TIDs')
+print('PASS 128 thread names, attributes, inheritance, exact exhaustion, stale TIDs and fork reset')

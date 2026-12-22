@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+#include "root_path.hpp"
+#include <xos/execution_domain.hpp>
+#include <xos/file_client.hpp>
+namespace xos::mwh {
+
+struct initial_area {
+    u64 begin, end;
+    u32 protection, reserved;
+};
+struct launch_message {
+    u64 binding, target;
+    u32 ack_token, area_count;
+    initial_area areas[32];
+};
+static_assert(sizeof(launch_message) <= process_pipe_bytes);
+bool read_exact(file::client &files, u32 handle, u64 offset, void *buffer, u32 length);
+
+int broker_main();
+int launch(int argc, const char *const *argv);
+void diagnostic(const char *message, i64 value);
+} // namespace xos::mwh

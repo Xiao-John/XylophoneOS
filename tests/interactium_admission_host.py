@@ -69,8 +69,9 @@ def main():
     try:
         run([compiler, '--version'], 'compiler_version.txt')
         for test in tests:
-            units = [f'tests/{test}.cpp', *(['src/user/sdk/launch_control.cpp']
-                     if test == 'interactium_control_test' else model)]
+            units = [f'tests/{test}.cpp', *model]
+            if test == 'interactium_control_test':
+                units.append('src/user/sdk/launch_control.cpp')
             bind_dependencies(common, units)
             for sanitized in (False, True):
                 name = test + ('_sanitize' if sanitized else '_ordinary')

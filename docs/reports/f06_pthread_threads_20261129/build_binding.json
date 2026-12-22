@@ -1,0 +1,32 @@
+{
+  "production_local_commit": "0298e2b16f3f53494ca1dc788e98916e9af8e552",
+  "production_tree": "69432d8008b66ada940634eb1f4d7e9ffb980948",
+  "source_and_artifact_binding": "runner verified before and after; public API commit/tree mapping belongs to the integration record",
+  "public_inventory": "top-level manifest binds published files; original runner inventory is retained as guest_manifest.json; non-published ELF/object/build-log bytes retain their original hash bindings",
+  "system_build_id": "8e9c2c6d63fbe97c",
+  "sdk_manifest_sha256": "17959bef239d777b9d134d678e5eb6ec2a2586928677e2623b2e429b2f1c2709",
+  "sdk_input_map_sha256": "016d2b7f0a58e311634d14adda0257ebc60e4b03e9bb70b96864ca9f2e48388f",
+  "sdk_reuse": "Original SDK input map unchanged after kernel-only repair; original producer manifest retained",
+  "commands": [
+    [
+      "python3",
+      "scripts/build_glibc_sdk.py",
+      "--archive",
+      "${XOS_GLIBC_ARCHIVE}",
+      "--output",
+      "build/f06_glibc",
+      "--jobs",
+      "2"
+    ],
+    [
+      "python3",
+      "tests/extended_threads_guest.py",
+      "--system-build",
+      "build/f06_repaired_system",
+      "--glibc-build",
+      "build/f06_glibc",
+      "--output",
+      "build/f06_pthread_guest_20261129"
+    ]
+  ]
+}

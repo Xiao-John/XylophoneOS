@@ -1,0 +1,16 @@
+{
+  "revision": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "revision_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "method": "Existing checker functions run over immutable Git paths; live_markdown enumerates only that committed tree. ABI main uses the same immutable ROOT and a separate output directory.",
+  "status": "PASS",
+  "agrees_with_initial_clean_checkout_checks": true,
+  "future_untracked_reports_and_worklogs": "excluded by immutable-tree enumeration",
+  "checker_sha256": {
+    "tests/docs_consistency.py": "c1b6c48ff60246112f365299e8144b36a62ceeb0e6a9f4580424781868f186b5",
+    "tests/abi_doc_consistency.py": "7060e628c6e33c8b1267146c730c33ed69bf5aad585797835059a04089f6636e"
+  },
+  "local_links": 2582,
+  "allocated_syscalls": 79,
+  "history_sources": 73,
+  "current_abi_table_items": 27
+}

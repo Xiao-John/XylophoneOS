@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
 #include <xos/sdk.hpp>
+#include <xos/application_budget.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/interactium_control.hpp>
 #include <xos/audio_client.hpp>
+#include <xos/pcm_client.hpp>
 #include <xos/display_client.hpp>
 #include <xos/elf.hpp>
 #include <xos/execution.hpp>
@@ -19,6 +22,7 @@
 #include <xos/net_service_client.hpp>
 #include <xos/resource_capacity.h>
 #include "fault_bundle.hpp"
+#include "application_file_shell.hpp"
 #if XOS_XYPM_GHCR_CATALOG
 #include "xypm_ghcr_catalog.hpp"
 #endif
@@ -49,6 +53,7 @@ xos::interactium::desktop_controller desktop_control;
 u64 audio_service_pid, audio_retry_after_ns;
 bool audio_autostart = true;
 u64 network_service_pid;
+u64 pcm_service_pid;
 #ifdef XOS_NET_STATIC_INSTANCE
 bool network_service_configured;
 #endif
@@ -60,6 +65,109 @@ i64 persistent_marker_status(const char* path) {
     if (!files.init()) { return static_cast<i64>(file::status::io); }
     u32 size = 0, attributes = 0;
     return files.stat_info(path, size, attributes);
+}
+
+void show_files_resources() {
+    file::client files;
+    const i64 now = syscall(sys_clock_monotonic);
+    file::resource_snapshot sample{};
+    i64 result = static_cast<i64>(file::status::io);
+    constexpr i64 deadline_ns = 2000000000;
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - deadline_ns &&
+        files.set_deadline(static_cast<u64>(now + deadline_ns)) && files.init())
+        result = files.query_resources(sample);
+    if (result != 0) {
+        print("[files-resources] unavailable error=");
+        signed_decimal(result);
+        print("\n");
+        return;
+    }
+
+    char line[256];
+    u32 used = 0;
+    const auto append = [&](const char* label) {
+        while (*label && used < sizeof(line)) line[used++] = *label++;
+    };
+    const auto value = [&](u64 number) {
+        char digits[20];
+        u32 count = 0;
+        do { digits[count++] = static_cast<char>('0' + number % 10); number /= 10; } while (number);
+        while (count && used < sizeof(line)) line[used++] = digits[--count];
+    };
+    const auto pool = [&](const char* label, file::resource_snapshot::occupancy occupancy) {
+        append(label); value(occupancy.used); append("/"); value(occupancy.capacity);
+    };
+    const auto emit = [&]() {
+        append("\n");
+        if (used < sizeof(line)) (void)sdk::write(1, line, used);
+        used = 0;
+    };
+
+    append("[files-resources] at_ns="); value(sample.sampled_at_ns);
+    pool(" sessions=", sample.sessions);
+    pool(" handles=", sample.handles);
+    pool(" descriptions=", sample.descriptions);
+    pool(" objects=", sample.objects);
+    emit();
+    append("[files-resources-detail] closing="); value(sample.closing_descriptions);
+    append(" pinned="); value(sample.pinned_objects);
+    append(" mounted="); value((sample.flags & file::resource_volume_mounted) != 0);
+    append(" recovery_failed="); value((sample.flags & file::resource_recovery_failed) != 0);
+    append(" bytes=");
+    if (sample.flags & file::resource_volume_valid) {
+        value(sample.volume_free_bytes); append("/"); value(sample.volume_total_bytes);
+    } else {
+        append("unknown");
+    }
+    emit();
+}
+
+void show_storage_resources() {
+    file::client files;
+    file::storage_snapshot sample{};
+    const i64 now = syscall(sys_clock_monotonic);
+    i64 result = static_cast<i64>(file::status::io);
+    if (now >= 0 && now <= 0x7fffffffffffffffLL - 2000000000LL &&
+        files.set_deadline(static_cast<u64>(now + 2000000000LL)) && files.init())
+        result = files.query_storage(sample);
+    if (result) {
+        print("[storage] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    print("[storage] backend=");
+    print(sample.backend == file::storage_backend_virtio ? "virtio" :
+          sample.backend == file::storage_backend_nvme ? "nvme" : "ata");
+    if (!(sample.flags & file::storage_counters_known)) {
+        print(" counters=unobserved geometry=unobserved\n");
+        return;
+    }
+    const auto value = [&](const char* label, u64 number) { print(label); decimal(number); };
+    value(" at_ns=", sample.sampled_at_ns);
+    value(" ready=", (sample.flags & file::storage_ready) != 0);
+    value(" failed=", (sample.flags & file::storage_failed) != 0);
+    value(" readonly=", (sample.flags & file::storage_read_only) != 0);
+    value(" saturated=", (sample.flags & file::storage_counters_saturated) != 0);
+    if (sample.flags & file::storage_geometry_known) {
+        value(" last_sectors_512=", sample.sectors);
+        value(" logical_bytes=", sample.logical_block_bytes);
+    } else print(" geometry=unobserved");
+    print("\n[storage-queue]");
+    value(" descriptors=", sample.queue_capacity); value(" in_flight=", sample.in_flight);
+    value(" avail=", sample.available_index); value(" used=", sample.used_index);
+    value(" submitted=", sample.submitted); value(" completed=", sample.completed);
+    value(" failures=", sample.failures);
+    print("\n[storage-flush]"); value(" submitted=", sample.flush_submitted);
+    value(" succeeded=", sample.flush_completed);
+    print("\n[storage-reset]"); value(" attempts=", sample.reset_attempts);
+    value(" confirmed=", sample.reset_completed);
+    value(" last_confirmed=", (sample.flags & file::storage_last_reset_confirmed) != 0);
+    print(" last_io=");
+    if (sample.flags & file::storage_result_known) signed_decimal(sample.last_result);
+    else print("unknown");
+    print(" last_close=");
+    if (sample.flags & file::storage_close_result_known) signed_decimal(sample.last_close_result);
+    else print("unknown");
+    print(" kernel_dma_reclamation=unobserved\n");
 }
 
 bool marker_is_absent() {
@@ -306,6 +414,100 @@ i64 publish_tone_worker(u32 tone, char digest_text[audio::worker_digest_hex_leng
     return files.replace(audio::worker_image_path, worker_image, static_cast<u32>(info.size));
 }
 
+struct pcm_launch { u64 instance, grant; u32 channel; };
+i64 prepare_pcm_driver(u64 child, void* context) {
+    auto& launch = *static_cast<pcm_launch*>(context);
+    device_output grant{};
+    const i64 granted = device::grant(child, launch.instance,
+        device_right_query | device_right_mmio | device_right_dma, grant);
+    if (granted) return granted;
+    launch.grant = grant.token;
+    const channel_create channel{channel_version, sizeof(channel_create), sdk::pid(), child, sizeof(pcm::bootstrap), 0};
+    const i64 opened = sdk::channel_open(channel);
+    if (opened < 0) return opened;
+    launch.channel = static_cast<u32>(opened);
+    return 0;
+}
+void start_pcm(u64 instance) {
+    if (!instance || instance > 65536) { print("pcm: instance must be 1 + PCI BDF\n"); return; }
+    if (pcm_service_pid) {
+        process_status status{};
+        const i64 waited = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
+        if (waited == process_error_would_block) { print("pcm: owned service already running\n"); return; }
+        if (waited) { print("pcm: owner status error="); signed_decimal(waited); print("\n"); return; }
+        pcm_service_pid = 0;
+    }
+    const u32 image = image_named("pcm_service");
+    if (!image) { print("pcm: service image missing\n"); return; }
+    pcm_launch launch{instance, 0, 0};
+    spawn_options options{}; options.stdio[0] = -2;
+    options.prepare_child = prepare_pcm_driver; options.prepare_context = &launch;
+    const char* arguments[]{"pcm_service"};
+    const i64 child = sdk::spawn_image_options(image, 1, arguments, options);
+    if (child < 0) {
+        if (launch.channel) (void)sdk::channel_close(launch.channel);
+        if (launch.grant) (void)device::revoke(launch.grant);
+        print("pcm: start error="); signed_decimal(child); print("\n"); return;
+    }
+    const pcm::bootstrap message{pcm::version, sizeof(pcm::bootstrap), launch.grant};
+    const i64 sent = sdk::ipc_send(launch.channel, &message, sizeof(message));
+    if (sent) {
+        (void)syscall(10, static_cast<u64>(child));
+        (void)sdk::channel_close(launch.channel);
+        (void)device::revoke(launch.grant);
+        print("pcm: bootstrap error="); signed_decimal(sent); print("\n"); return;
+    }
+    pcm_service_pid = static_cast<u64>(child);
+    char line[48] = "[pcm-start] pid=";
+    const usize prefix = sizeof("[pcm-start] pid=") - 1;
+    u64 value = pcm_service_pid; usize digits = 1;
+    for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
+    line[prefix + digits] = '\n';
+    for (usize i = prefix + digits; i > prefix; value /= 10)
+        line[--i] = static_cast<char>('0' + value % 10);
+    print(line);
+}
+void control_pcm(bool stop) {
+    if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
+    const i64 clock = syscall(sys_clock_monotonic);
+    if (clock < 0) { print("pcm: clock unavailable\n"); return; }
+    const u64 deadline = static_cast<u64>(clock) + 3000000000ull;
+    pcm::session_client client;
+    pcm::snapshot state{};
+    i64 result = client.connect(pcm_service_pid);
+    if (!result) result = stop ? client.stop(deadline) : client.status(state, deadline);
+    client.disconnect();
+    if (result) { print("pcm: control error="); signed_decimal(result); print("\n"); return; }
+    if (stop) {
+        // Wait only to the original controller deadline. A lost response or
+        // hung device never becomes a successful stop or an automatic replay.
+        process_status status{};
+        do {
+            result = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
+            if (result != process_error_would_block) break;
+            const i64 current = syscall(sys_clock_monotonic);
+            if (current < 0 || static_cast<u64>(current) >= deadline) { result = pcm::timeout; break; }
+            (void)syscall(sys_sleep_until, static_cast<u64>(current) + 1000000ull);
+        } while (true);
+        if (!result) { pcm_service_pid = 0; print("[pcm-stop] exited\n"); }
+        else { print("pcm: stop wait error="); signed_decimal(result); print("\n"); }
+    } else {
+        print("[pcm-info] sessions="); decimal(state.sessions);
+        print(" capacity="); decimal(state.session_capacity);
+        print(" rate="); decimal(state.rate); print("\n");
+    }
+}
+void play_pcm(const char* milliseconds) {
+    if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
+    char peer[21]{}; u64 value = pcm_service_pid; usize digits = 1;
+    for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
+    for (usize i = digits; i; value /= 10) peer[--i] = static_cast<char>('0' + value % 10);
+    const char* arguments[]{"pcm_probe", peer, milliseconds};
+    const i64 child = spawn(image_named("pcm_probe"), 3, arguments);
+    if (child < 0) { print("pcm: probe start error="); signed_decimal(child); print("\n"); }
+    else result_line(static_cast<u64>(child));
+}
+
 struct network_launch { u64 instance, grant; u32 channel; };
 i64 prepare_network_driver(u64 child, void* context) {
     auto& launch = *static_cast<network_launch*>(context);
@@ -380,20 +582,42 @@ void network_control(net2::operation action, u64 peer = 0) {
     if (now < 0) { print("net: clock unavailable\n"); return; }
     net2::session_client client;
     i64 result = client.connect(network_service_pid);
-    net2::message request{}, reply{};
+    net2::resource_snapshot usage{};
     if (!result) {
-        request.action = action; request.object = peer;
-        request.deadline = static_cast<u64>(now) + 2'000'000'000ull;
-        result = client.request(request, reply);
+        const auto deadline = static_cast<u64>(now) + 2'000'000'000ull;
+        if (action == net2::operation::information) result = client.query_resources(deadline, usage);
+        else {
+            net2::message request{}, reply{};
+            request.action = action; request.object = peer; request.deadline = deadline;
+            result = client.request(request, reply);
+        }
     }
     client.close();
     if (result) { print("net: control error="); signed_decimal(result); print("\n"); return; }
     if (action == net2::operation::information) {
-        net2::information info{};
-        __builtin_memcpy(&info, reply.data, sizeof(info));
-        print("[net-info] sessions="); decimal(info.sessions);
-        print(" connections="); decimal(info.connections);
-        print(" udp_dropped="); decimal(info.udp_dropped); print("\n");
+        print("[net-info] sessions="); decimal(usage.sessions_used);
+        print(" connections="); decimal(usage.connections_used);
+        print(" udp_dropped="); decimal(usage.receive_drops); print("\n");
+        // Labels, newline and eight 10-digit u32 values fit the 256-byte console write.
+        char line[256];
+        u32 used = 0;
+        const auto append_metric = [&](const char* label, u32 value) {
+            while (*label) line[used++] = *label++;
+            char digits[10];
+            u32 count = 0;
+            do { digits[count++] = static_cast<char>('0' + value % 10); value /= 10; } while (value);
+            while (count) line[used++] = digits[--count];
+        };
+        append_metric("[net-resources] sessions_used=", usage.sessions_used);
+        append_metric(" session_capacity=", usage.session_capacity);
+        append_metric(" application_session_capacity=", usage.application_session_capacity);
+        append_metric(" connections_used=", usage.connections_used);
+        append_metric(" connection_capacity=", usage.connection_capacity);
+        append_metric(" connections_per_session=", usage.per_session_connection_capacity);
+        append_metric(" payload_bytes=", usage.payload_capacity_bytes);
+        append_metric(" receive_drops=", usage.receive_drops);
+        line[used++] = '\n';
+        (void)sdk::write(1, line, used);
     } else { print("[net-revoke] pid="); decimal(peer); print(" result=0\n"); }
 }
 #if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
@@ -651,10 +875,12 @@ const char* launch_stage_name(execution::launch_stage stage) {
 }
 bool builtin_named(const char* name) {
     const char* const names[] = {"help", "trace", "type", "ps", "kill", "images", "exec", "spawn",
-        "wait", "stats", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
-        "sync", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
+        "wait", "stats", "ipc-info", "primtest", "elftest", "ls", "cat", "stat", "rm", "edit", "filetest",
+        "sync", "app-files", "files-resources", "files-recover", "exec-file", "exec-driver", "exd", "spawn-file", "spawn-command", "mkdir", "mv", "demo",
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
+        "interactium-resources",
+        "pcm-start", "pcm-stop", "pcm-info", "pcm-play",
         "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
@@ -733,6 +959,8 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         options.prepare_child = launch_prepare_child;
         options.prepare_context = &prepare_ctx;
     }
+    application_budget::launch root_budget;
+    root_budget.install(options);
     interactium::desktop_launch desktop_admission{desktop_control};
     desktop_admission.launcher = desktop_mode == 2;
     if (desktop_mode) desktop_admission.install(options);
@@ -851,6 +1079,7 @@ void install_public_package(const char* name) {
         if (equal(candidate.name, name)) { package = &candidate; break; }
     }
     if (!package) { print("xypm: package name is absent from the configured catalog\n"); return; }
+    if (!package->xpk[0]) { print("xypm: catalog entry is not immutable\n"); return; }
     quiet_boot_demos();
     start_network(XOS_NET_STATIC_INSTANCE, "serve");
     if (!network_service_pid) { print("xypm: network unavailable\n"); return; }
@@ -866,41 +1095,18 @@ void install_public_package(const char* name) {
     constexpr char suffix[] = "/package.xpk";
     for (usize i = 0; i < sizeof suffix; ++i) payload[offset + i] = suffix[i];
     constexpr char installer[] = "/usr/bin/xypm";
-    const bool discover = !package->xpk[0];
-    char expected_id[52] = "thirdparty.";
-    usize id_offset = sizeof("thirdparty.") - 1;
-    for (usize i = 0; name[i]; ++i) expected_id[id_offset++] = name[i];
-    expected_id[id_offset] = '\0';
     const char* fetch[] = {installer, "ghcr-fetch", service, registry_ip, blob_ip,
                            "/etc/xypm-ca.bin", ca_generation, ca_sha256,
-                           package->repository, package->manifest, directory, expected_id};
+                           package->repository, package->manifest, directory};
     execution::launch_diagnostic diagnostic{};
     spawn_options options{};
     options.environment = kChildPath;
     options.environment_count = 1;
-    pipe_handles pipe{};
-    if (discover) {
-        if (syscall(sys_pipe_create, reinterpret_cast<u64>(&pipe)) != 0) {
-            print("xypm: digest pipe unavailable\n");
-            return;
-        }
-        options.stdio[1] = pipe.write_token;
-    }
-    const auto child = execution::spawn_file_diagnosed(installer, discover ? 12 : 11, fetch, options, diagnostic);
-    if (discover) (void)syscall(sys_pipe_close, pipe.write_token);
+    const auto child = execution::spawn_file_diagnosed(installer, 11, fetch, options, diagnostic);
     process_status outcome{};
     const bool fetched = child > 0 && wait(static_cast<u64>(child), outcome) == 0 &&
                          outcome.outcome == process_outcome::exited && outcome.code == 0;
-    char digest[65]{};
-    bool valid_receipt = true;
-    if (discover) {
-        valid_receipt = fetched && syscall(sys_pipe_read, pipe.read_token, reinterpret_cast<u64>(digest), 64) == 64;
-        (void)syscall(sys_pipe_close, pipe.read_token);
-        for (usize i = 0; valid_receipt && i < 64; ++i) {
-            valid_receipt = (digest[i] >= '0' && digest[i] <= '9') || (digest[i] >= 'a' && digest[i] <= 'f');
-        }
-    }
-    if (!fetched || !valid_receipt) {
+    if (!fetched) {
         print("xypm: verified download failed\n");
         return;
     }
@@ -911,7 +1117,7 @@ void install_public_package(const char* name) {
     if (!network_service_pid && audio_stopped == 0) {
         char action[] = "ensure", sha_option[] = "--sha256";
         char* install[] = {const_cast<char*>(installer), action, payload, sha_option,
-                           discover ? digest : const_cast<char*>(package->xpk)};
+                           const_cast<char*>(package->xpk)};
         installed = maintenance_run(5, install, false);
     }
     process_guard_info gate{};
@@ -932,6 +1138,28 @@ void show_stats() {
     const auto state = stats();
     print("[resources] free="); decimal(state.free_pages);
     print(" tasks="); decimal(state.tasks); print(" completions="); decimal(state.completions); print("\n");
+}
+void show_ipc_resources() {
+    ipc_v1_resource_snapshot snapshot{};
+    const auto result = ipc_v1::query_resource_snapshot(snapshot);
+    if (result != 0) {
+        print("[ipc-resources] unavailable error="); signed_decimal(result); print("\n");
+        return;
+    }
+    const auto pool = [](const char* label, ipc_v1_resource_snapshot::occupancy count) {
+        print(label); decimal(count.used); print("/"); decimal(count.capacity);
+    };
+    print("[ipc-resources] at_ns="); decimal(snapshot.sampled_at_ns);
+    pool(" endpoints=", snapshot.endpoints);
+    pool(" notifications=", snapshot.notifications);
+    pool(" wait_sets=", snapshot.wait_sets);
+    pool(" grants=", snapshot.grants);
+    pool(" mappings=", snapshot.grant_mappings);
+    pool(" calls=", snapshot.pending_calls); print("\n");
+    print("[ipc-resources-detail] queued="); decimal(snapshot.queued_calls);
+    print(" delivered="); decimal(snapshot.delivered_calls);
+    print(" backing_pages="); decimal(snapshot.grant_backing_pages);
+    print(" mapped_pages="); decimal(snapshot.mapped_pages); print("\n");
 }
 void primitive_check() {
     const auto before = stats();
@@ -995,6 +1223,8 @@ void execute(u32 argc, char** argv) {
     if (persistent_recovery_gate && !equal(argv[0], "help") && !equal(argv[0], "trace") &&
         !equal(argv[0], "ps") && !equal(argv[0], "kill") && !equal(argv[0], "stats") &&
         !equal(argv[0], "ls") && !equal(argv[0], "cat") && !equal(argv[0], "stat") &&
+        !equal(argv[0], "files-resources") && !equal(argv[0], "files-recover") &&
+        !equal(argv[0], "app-files") &&
         !equal(argv[0], "maint-status") && !equal(argv[0], "maint-recover") &&
         !equal(argv[0], "maint-recover-boot")) {
         print("maintenance: persistent recovery required; command blocked\n"); return;
@@ -1024,16 +1254,18 @@ void execute(u32 argc, char** argv) {
               "          exec-file | exec-driver (exd) | spawn-file | exec | spawn | wait\n"
               "          spawn-command <command> [args] starts an ordinary command in background\n"
               "          tty-run <terminal-compatible program> [args]\n"
+              "Observe   files-resources\n"
               "Maintain  maint-run <program> [args] | maint-recover <program> [args] | maint-recover-boot | maint-status\n"
               "Shell     dash -i starts dash; exit inside dash returns here\n"
               "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
               "          audio start|restart manages the user-mode audio service\n"
+              "PCM       pcm-start <instance> | pcm-stop | pcm-info | pcm-play [ms]\n"
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
               "Display   display-start | interactium-start [existing-display]\n"
-              "GUI       interactium-run [--background] APP | interactium-session APP\n"
+              "GUI       interactium-run [--background] APP | interactium-session APP | interactium-resources\n"
               "          exec gfxdemo [check|fault|hold|stop]\n"
-              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | images | primtest | elftest | filetest\n"
+              "Debug     diag <program> [args] | trace on/off | ps | kill <pid> | stats | ipc-info | images | primtest | elftest | filetest\n"
               "Search    /usr/bin:/bin:/; paths containing '/' are used directly\n");
     } else if (equal(argv[0], "trace")) {
         if (argc == 1) { print(verbose_trace ? "xsh: trace on\n" : "xsh: trace off\n"); }
@@ -1065,6 +1297,14 @@ void execute(u32 argc, char** argv) {
         print(syscall(10, number(argv[1])) == 0 ? "kill: accepted\n" : "kill: invalid pid\n");
     } else if (equal(argv[0], "images") && argc == 1) {
         image_list();
+    } else if (equal(argv[0], "pcm-start") && argc == 2) {
+        start_pcm(number(argv[1]));
+    } else if (equal(argv[0], "pcm-stop") && argc == 1) {
+        control_pcm(true);
+    } else if (equal(argv[0], "pcm-info") && argc == 1) {
+        control_pcm(false);
+    } else if (equal(argv[0], "pcm-play") && (argc == 1 || argc == 2)) {
+        play_pcm(argc == 2 ? argv[1] : "400");
     } else if ((equal(argv[0], "net-start") || equal(argv[0], "net-probe")) &&
                (argc == 2 || (argc == 3 && equal(argv[0], "net-start") && equal(argv[2], "raw")))) {
         start_network(number(argv[1]), equal(argv[0], "net-probe") ? "probe" : argc == 3 ? "serve_raw" : "serve");
@@ -1118,6 +1358,24 @@ void execute(u32 argc, char** argv) {
             if (child > 0) { (void)syscall(10, static_cast<u64>(child)); result_line(static_cast<u64>(child)); }
             if (display_pid > 0) { (void)syscall(10, static_cast<u64>(display_pid)); result_line(static_cast<u64>(display_pid)); }
         }
+    } else if (equal(argv[0], "interactium-resources") && argc == 1) {
+        interactium::control_wire::resource_response snapshot{};
+        const auto status = desktop_control.query_resources(snapshot);
+        if (status != 0) {
+            print("[mobius-resources] unavailable error="); signed_decimal(status); print("\n");
+            return;
+        }
+        const auto pool = [](const char* label, interactium::control_wire::resource_count count) {
+            print(label); decimal(count.used); print("/"); decimal(count.capacity);
+        };
+        print("[mobius-resources] sampled_at_ns="); decimal(snapshot.sampled_at_ns);
+        pool(" grants=", snapshot.grants);
+        pool(" attached=", snapshot.attached_grants);
+        pool(" sessions=", snapshot.sessions);
+        pool(" windows=", snapshot.windows);
+        pool(" drawables=", snapshot.drawables);
+        pool(" pending_inputs=", snapshot.pending_inputs);
+        print("\n");
     } else if ((equal(argv[0], "interactium-run") || equal(argv[0], "interactium-session")) && argc >= 2) {
         const bool launcher = equal(argv[0], "interactium-session");
         const bool background = !launcher && argc >= 3 && equal(argv[1], "--background");
@@ -1132,6 +1390,8 @@ void execute(u32 argc, char** argv) {
                         background, false, false, false, launcher ? 2 : 1);
         } else {
             spawn_options options{};
+            application_budget::launch root_budget;
+            root_budget.install(options);
             interactium::desktop_launch admission{desktop_control};
             admission.install(options);
             const i64 child = spawn_image_options(image, argc - first, argv + first, options);
@@ -1149,7 +1409,10 @@ void execute(u32 argc, char** argv) {
         }
         const u32 image = image_named(argv[1]);
         if (image == 0) { print("exec: unknown image\n"); return; }
-        const i64 child = spawn(image, argc - 1, argv + 1);
+        spawn_options options{};
+        application_budget::launch root_budget;
+        root_budget.install(options);
+        const i64 child = spawn_image_options(image, argc - 1, argv + 1, options);
         if (child < 0) { print("exec: error="); signed_decimal(child); print("\n"); return; }
         if (verbose_trace || equal(argv[0], "spawn")) {
             print("[loader] started pid="); decimal(static_cast<u64>(child));
@@ -1174,6 +1437,20 @@ void execute(u32 argc, char** argv) {
         ui::edit(argv[1]);
     } else if (equal(argv[0], "filetest") && argc == 1) {
         ui::filetest();
+    } else if (equal(argv[0], "files-resources") && argc == 1) {
+        show_files_resources();
+        show_storage_resources();
+    } else if (equal(argv[0], "files-recover") && argc == 1) {
+        file::client files;
+        const i64 now = syscall(sys_clock_monotonic);
+        i64 result = static_cast<i64>(file::status::io);
+        if (now >= 0 && now <= 0x7fffffffffffffffLL - 5000000000LL &&
+            files.set_deadline(static_cast<u64>(now + 5000000000LL)) && files.init())
+            result = files.recover_storage();
+        print("[files-recover] result="); signed_decimal(result);
+        print("; prior handles must be reopened\n");
+    } else if (equal(argv[0], "app-files") && argc >= 1) {
+        user::application_shell::run(argc - 1, argv + 1);
     } else if (equal(argv[0], "sync") && argc == 1) {
         const i64 synced = ui::sync();
         if (synced == 0) { print("[files] sync=ok\n"); }
@@ -1252,6 +1529,8 @@ void execute(u32 argc, char** argv) {
         }
     } else if (equal(argv[0], "stats") && argc == 1) {
         show_stats();
+    } else if (equal(argv[0], "ipc-info") && argc == 1) {
+        show_ipc_resources();
     } else if (equal(argv[0], "primtest") && argc == 1) {
         primitive_check();
     } else if (equal(argv[0], "elftest") && argc == 1) {

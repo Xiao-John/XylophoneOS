@@ -1,0 +1,265 @@
+{
+  "status": "passed_subset",
+  "scope": "native pinned LOAD mapping, BSS residency and full-fragment large image release",
+  "test_sources": {
+    "tests/glibc_d1_native_image_map_guest.py": "92ecf17690cd7db14504aa0cff609bfabec415af473fd01a4a8cf96f87ce9873",
+    "tests/glibc_d1_layout_guest.py": "c1dc727a483f5fd91a61aa86c1d3634b3e8e50e8231eb0b682067985c29bc03a",
+    "tests/fixtures/glibc_d1/layout_dso.c": "029bd6be2541d12d96b200534aa8c77a2d9b650e0b4ddb46b5312c67be7b2941",
+    "tests/fixtures/glibc_d1/native_image_map_guest.cpp": "847978156fd06ddc43b93daabccd93cc5fbda29d134c116d5a59ef9c1b0bf197"
+  },
+  "build_id": "f65acb903cc54057",
+  "system_manifest_sha256": "bc6fd8a310cb48ed385b422cb7344cad09d8b5fc71860fa108cc44baccf4d604",
+  "system_iso_sha256": "a5eead23b5825c1e306ee3d04df70931dff265c02ebbe06c647babff8dcd56f4",
+  "tools": {
+    "gcc": {
+      "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-gcc",
+      "sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f"
+    },
+    "g++": {
+      "path": "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-g++",
+      "sha256": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9"
+    },
+    "as": {
+      "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-as",
+      "sha256": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c"
+    },
+    "ld": {
+      "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld",
+      "sha256": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab"
+    },
+    "readelf": {
+      "path": "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-readelf",
+      "sha256": "8e577c12581ca1c7cb8f8a250fb7a55966ae65d499546aedb81b957b2cd1b943"
+    }
+  },
+  "sanitized_environment": [],
+  "commands": {
+    "compile_pic": [
+      "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-gcc",
+      "-B${STAGING}/build/f22_retained_pages/target_tools/",
+      "-nostdinc",
+      "-isystem",
+      "${STAGING}/build/f22_retained_pages/sdk/include",
+      "-isystem",
+      "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/lib/gcc/x86_64-elf/16.2.0/include",
+      "-std=gnu11",
+      "-O2",
+      "-ffreestanding",
+      "-fPIC",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-fno-stack-protector",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-unwind-tables",
+      "-fvisibility=hidden",
+      "-DXOS_D1_LARGE_BSS",
+      "-c",
+      "${STAGING}/tests/fixtures/glibc_d1/layout_dso.c",
+      "-o",
+      "${STAGING}/build/f22_retained_d1/layout.o"
+    ],
+    "link_pic": [
+      "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld",
+      "-shared",
+      "-e",
+      "d1_entry",
+      "-z",
+      "relro",
+      "-z",
+      "now",
+      "-z",
+      "noexecstack",
+      "-z",
+      "max-page-size=8192",
+      "-z",
+      "separate-code",
+      "--build-id=none",
+      "--no-undefined",
+      "--hash-style=gnu",
+      "-o",
+      "${STAGING}/build/f22_retained_d1/layout.so",
+      "${STAGING}/build/f22_retained_d1/layout.o"
+    ],
+    "inspect_pic": [
+      "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-readelf",
+      "-hW",
+      "-lW",
+      "-rW",
+      "-dW",
+      "${STAGING}/build/f22_retained_d1/layout.so"
+    ],
+    "compile_bootstrap": [
+      "${TOOLCHAIN}/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-g++",
+      "-B${STAGING}/build/f22_retained_pages/target_tools/",
+      "-std=c++20",
+      "-ffreestanding",
+      "-nostdinc++",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-threadsafe-statics",
+      "-fno-use-cxa-atexit",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-omit-frame-pointer",
+      "-fno-pic",
+      "-fno-pie",
+      "-g3",
+      "-gdwarf-4",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wconversion",
+      "-Wshadow",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-I",
+      "${STAGING}/build/f22_retained_pages/sdk/include",
+      "-I",
+      "${STAGING}/src/user/loader",
+      "-I",
+      "${STAGING}/build/f22_retained_d1",
+      "-c",
+      "${STAGING}/tests/fixtures/glibc_d1/native_image_map_guest.cpp",
+      "-o",
+      "${STAGING}/build/f22_retained_d1/bootstrap.o"
+    ],
+    "link_bootstrap": [
+      "${TOOLCHAIN}/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld",
+      "-z",
+      "noexecstack",
+      "-z",
+      "max-page-size=4096",
+      "--build-id=none",
+      "--no-undefined",
+      "-T",
+      "${STAGING}/build/f22_retained_pages/sdk/user.ld",
+      "${STAGING}/build/f22_retained_pages/sdk/crt0.o",
+      "${STAGING}/build/f22_retained_d1/bootstrap.o",
+      "--start-group",
+      "${STAGING}/build/f22_retained_pages/sdk/lib/libxos_loader.a",
+      "${STAGING}/build/f22_retained_pages/sdk/lib/libxos.a",
+      "--end-group",
+      "-o",
+      "${STAGING}/build/f22_retained_d1/bootstrap.elf"
+    ]
+  },
+  "layout": {
+    "image_span": 16809984,
+    "entry_offset": 8192,
+    "relocation_site": 24312,
+    "relocated_data": 24576,
+    "relro_start": 20480,
+    "relro_size": 4096,
+    "hole_offset": 4096,
+    "loads": [
+      [
+        0,
+        0,
+        584,
+        584,
+        0,
+        4096,
+        4
+      ],
+      [
+        8192,
+        8192,
+        49,
+        49,
+        8192,
+        4096,
+        5
+      ],
+      [
+        24312,
+        24312,
+        272,
+        16781608,
+        20480,
+        16789504,
+        6
+      ]
+    ],
+    "whole_bss_begin": 28672,
+    "whole_bss_end": 16805888,
+    "load_pages": 4101
+  },
+  "inputs": {
+    "loader_archive_sha256": "0bba82126e087bcfaf57afffdfaa07a5c7b4dac8579c35d3f4f1f66f27926eb3",
+    "artifacts": {
+      "layout.o": "66036b1ac3b74240ad73263d91894853be3efa994f648302eb11117ad2f03648",
+      "layout.so": "db77b02cfe1a1734581ff7925c0e7cdc53ac67f1720962033a3731a568e17b17",
+      "native_image_plan.hpp": "35369cb7388a8a53ae26c32a094f78a10b063e98c643c8e7da87c301154b96db",
+      "bootstrap.o": "fc1f98a4ead61beb4b561a5e9f3702c32994c622156559e2e41d0f3f1c22c81b",
+      "bootstrap.elf": "a52dd68121c0e5f9d51514f0f543713a84467d0b33b66c921fcd1852439b5336"
+    }
+  },
+  "qemu_command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${STAGING}/build/f22_retained_pages/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${SCRATCH}/d1_native_map_y59yul37/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "resources_before": [
+    129467,
+    3,
+    1
+  ],
+  "static_entry_rejected_et_dyn": true,
+  "output": "exec-file /bin/d1_native_map\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x000000000042c000\r\n[loader] started pid=10 file=/bin/d1_native_map\n[process] event=wait_blocked parent=7 child=10\r\nD1_NATIVE_BSS mode=demand_zero mapped_first=5 mapped_second=10 touched_first=11 touched_second=12\nD1_NATIVE_MAP 17592188141568 17551 19597\nD1_NATIVE_MAP 26389352808448 17551 19597\n[vm2-pressure] pid=10 operation=4 cause=regions free_pages=125277 domain=0\r\nD1_NATIVE_LARGE_UNMAP_OK pages=4104 full_fragments=256\nD1_NATIVE_MAP_OK pin=verified offset=preserved bss=zero rollback=complete\n[task] event=reclaimed pid=10 pages=54\r\n[wait] pid=10 kind=exited code=0\nxsh> ",
+  "bss_residency": {
+    "mode": "demand_zero",
+    "whole_pages_per_image": 4096,
+    "load_pages_per_image": 4101,
+    "mapped_first": 5,
+    "mapped_second": 10,
+    "touched_first": 11,
+    "touched_second": 12
+  },
+  "large_unmap": {
+    "pages": 4104,
+    "full_fragments": 256
+  },
+  "resources_after": [
+    129467,
+    3,
+    1
+  ],
+  "derivation": {
+    "source_sha256": "9b55cf320b47dc80a1af38e2cfd19aaa6148cc3bb9af5d9e83b0818f01db5ef8",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

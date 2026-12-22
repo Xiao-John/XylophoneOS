@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from toolchain import audit, tool
+from dynamic_artifacts import INTERPRETER, generation_record
 
 CASES = ('policy_validation', 'wrong_sdk', 'configure_close_unknown', 'configure_open_unknown', 'acquire_pins',
          'activation_rollback', 'failed_activation', 'digest_failure', 'sdk_failure',
@@ -19,7 +20,9 @@ CASES = ('policy_validation', 'wrong_sdk', 'configure_close_unknown', 'configure
          'elf_needed', 'elf_soname', 'elf_wx', 'elf_relro', 'elf_relocation', 'elf_tls', 'elf_version',
          'bootstrap_thread_arena', 'bootstrap_capsule', 'online_header', 'online_startup_edge',
          'online_mapping_budget', 'online_mapping_collision', 'online_static_tls',
-         'online_tlsdesc', 'elf_provider_version')
+         'online_tlsdesc', 'elf_provider_version', 'large_closure', 'large_tail_digest',
+         'short_reads', 'oversized_reads', 'truncated_reads', 'reader_bounds',
+         'bootstrap_wx', 'bootstrap_truncated', 'bootstrap_overflow')
 
 
 def main():
@@ -35,6 +38,9 @@ def main():
              'tests/fixtures/dynamic_closure_host.cpp')]
     tracked = [*paths, ROOT / 'tests/fixtures/dynamic_closure_object.cpp',
                ROOT / 'src/user/loader/dynamic/startup.hpp',
+               ROOT / 'src/user/loader/dynamic/bootstrap_image.hpp',
+               ROOT / 'src/user/loader/read_chunks.hpp',
+               ROOT / 'scripts/dynamic_preflight.cpp', ROOT / 'scripts/dynamic_artifacts.py',
                ROOT / 'tests/fixtures/dynamic_closure_bootstrap.ld',
                ROOT / 'tests/fixtures/dynamic_closure_versions.map', Path(__file__)]
     tracked += [p for folder in ('src/user/include/xos', 'src/shared/include/xos')
@@ -72,6 +78,29 @@ def main():
             run(command, name + '_link.log')
         report['fixtures'] = {name: hashlib.sha256((out / name).read_bytes()).hexdigest()
                               for name in ('bootstrap.elf', 'interpreter.so', 'library.so', 'main.elf')}
+        entries = [(out / name, guest) for name, guest in (
+            ('bootstrap.elf', '/app/bootstrap'), ('interpreter.so', INTERPRETER),
+            ('main.elf', '/app/main'), ('library.so', '/lib/libstdc++.so.6'))]
+        manifest, _ = generation_record(101, 'b1' + '00' * 31, 'a1' + '00' * 31, entries)
+        (out / 'generation.bin').write_bytes(manifest)
+        preflight = out / 'preflight'
+        run([os.environ.get('CXX', 'g++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+             '-Wconversion', '-Wshadow', *include, str(ROOT / 'scripts/dynamic_preflight.cpp'),
+             *map(str, (ROOT / 'src/user/loader/dynamic' / name for name in ('generation.cpp', 'identity.cpp', 'elf.cpp'))),
+             str(ROOT / 'src/user/loader/elf.cpp'), '-o', str(preflight)], 'preflight_compile.log')
+        arguments = [str(out / 'generation.bin'), *(str(local) for local, _ in entries)]
+        run([str(preflight), *arguments], 'preflight_large.log')
+        for name, changed in (('trailing', (out / 'bootstrap.elf').read_bytes() + b'extra'),
+                              ('truncated', (out / 'bootstrap.elf').read_bytes()[:-17])):
+            candidate = out / (name + '_bootstrap.elf')
+            candidate.write_bytes(changed)
+            result = subprocess.run([str(preflight), arguments[0], str(candidate), *arguments[2:]],
+                                    capture_output=True, text=True, timeout=20)
+            (out / ('preflight_' + name + '.log')).write_text(result.stdout + result.stderr)
+            if result.returncode != 67:
+                raise RuntimeError('preflight accepted a changed object length: ' + name)
+        report['producer'] = {'large_closure': 'passed', 'trailing_bytes': 'rejected',
+                              'truncated_object': 'rejected', 'transport': 'bounded_random_access'}
         for kind in ('ordinary', 'sanitized'):
             binary = out / kind
             command = [os.environ.get('CXX', 'g++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',

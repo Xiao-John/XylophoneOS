@@ -1,0 +1,3 @@
+patching file elf/rtld.c
+patching file elf/dl-object.c
+patching file elf/dl-misc.c

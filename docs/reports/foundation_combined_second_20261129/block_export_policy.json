@@ -1,0 +1,6 @@
+{
+  "transformation": "No report/log/payload contents are edited. Filenames receive block_ and backend prefixes in the shared flat directory.",
+  "original_bindings": "block_original_bindings.json",
+  "duplicate_serial_names": "Both original phase.serial.log and phase_serial.log copies are preserved. They are not additional checks.",
+  "external_artifacts": "System ISOs and probe ELF files remain external reproducible artifacts; not claimed as public package files."
+}

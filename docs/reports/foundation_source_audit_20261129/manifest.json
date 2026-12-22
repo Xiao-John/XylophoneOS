@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "files": {
+    ".gitattributes": "c88088999385634652b3aca7e77c86468b5050f3fd3a3dad456421529e742316",
+    "PUBLICATION.md": "97b7be9b3fdb653465ccbcbfe27a8c43714d7911c6fbaa6f8fd108f6a25bf42a",
+    "README.md": "425c1a31e43349386ddbc25da4d54a3d21ff51915bc43cd0b5b88f5987e38865",
+    "abi/abi_doc_report.json": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+    "audit_frozen_docs.py": "153e103bb758b31dc91db60e7111b51332e4945464bc18160719bc04e4ed36f6",
+    "audit_frozen_evidence.py": "1e1d405a158bb89eaf5d87b1f51158281345ad8af91679e8773577f8de27ac75",
+    "audit_source_retention.py": "8268b410b0e5beeaf6ec99f64403d0f606780e93a006fa3959072c0b258ddb35",
+    "composite_build.diff": "5e39007214be55c242ad270ed9d45d48cb7983e1474db4bda708e907789a1ea0",
+    "docs/docs_report.json": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+    "documentation_binding.json": "ee8c142c3b55c7835f9a711d118196e0d3d9f525cc9eb569dd71c65aa0b30966",
+    "evidence_stdout.log": "f273425f4e63c3a9d6d8cd8f3afe5437fe53a2cedaa008dca22e5ad5a7227943",
+    "evidence_summary.json": "0e74520cf7265bde612ee185ac25b8fd5b29a4780c8754b0c7852788db87d130",
+    "frozen_abi/abi_doc_report.json": "951a42e8f872978104c121b4a98c29a7cdb59974376bd5c3551bfaa9dfbbc197",
+    "frozen_abi_stdout.log": "9fc1e74b5a4d4726bf19ae60d72f7457f37c01694b45d0b235b512e285547c8d",
+    "frozen_docs_report.json": "f9cb8fbc1e4c9dbc6867114283f7b1ef06f0e873ba80f36c3d8e55ed0f04fa3b",
+    "legacy_format_details.json": "05cdee4c9840f212bdbf62eaa7966c61f194c5dd03c609ca5f61a88342286bc9",
+    "manifest_baseline.json": "3bd8615f03014eda5f7efc025f06dbdd4e078b1309c45980a870264a39c7dba0",
+    "manifest_final.json": "7793460bcb6b950dee3cd1484124b77aa0a4f458b63f19fbdeb19a32cfb85be7",
+    "public_paths_report.json": "d3bd834e1a47431d16a2e326427a75f6cc4245fe6383be9ebcc86b382b52bf49",
+    "publication.json": "126587be8198dc549152da137130efdf7568467ea02793e04b0f096635d938b2",
+    "source_retention.json": "c903bc09feb595fc6e14d492c0907d4159dcd984c1db7e7a2eac090c77ade6ad",
+    "source_retention_stdout.log": "0b034353780a64d4158c9d0139314b9c7748471077f5a80b476078e9134be941"
+  }
+}

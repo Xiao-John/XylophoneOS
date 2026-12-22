@@ -1,0 +1,15 @@
+PASS no_optical_and_only_128_byte_boot_reference
+Progress: complete source hash verified (initial)
+Traceback (most recent call last):
+  File "${XOS_SOURCE_ROOT}/tests/streamed_boot_guest.py", line 230, in <module>
+    main()
+    ~~~~^^
+  File "${XOS_SOURCE_ROOT}/tests/streamed_boot_guest.py", line 159, in main
+    guest.expect(b'[files] dash installed bytes=41943373', start=start, timeout=900)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/tests/boot_smoke.py", line 69, in expect
+    return self.expect_any(alternatives, start=start, timeout=timeout)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${XOS_SOURCE_ROOT}/tests/boot_smoke.py", line 85, in expect_any
+    raise AssertionError(f"{self.name}: missing any of {expected_values!r}; output={self.output[-1000:]!r}")
+AssertionError: install: missing any of (b'[files] dash installed bytes=41943373',); output=bytearray(b't)\r\n   "It booted on my machine." - everyone, ever\r\n  ================================================\r\n   guo = ceremonial greeting    joke = deterministic\r\n   help = actual work\r\nxos64> run\r\n[sched] event=starting\r\n[input] ps2=ready irq1=enabled irq12=enabled\r\n[sched] event=start tasks=8\r\nAbad length\nbad pointer\ntx\nbad handle rejected\nno send right\n[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5\r\n[task] event=reclaimed pid=5 pages=11\r\nbye\n[task] event=reclaimed pid=6 pages=11\r\nping\nbad length\nbad pointer\ntx\nAping\nbad length\nbad pointer\ntx\nAping\nbad length\nbad pointer\ntx\nAbad length\nAping\nbad pointer\ntx\nAping\nbad length\nbad pointer\ntx\nping\nbad length\nbad pointer\ntx\nAping\nbad length\nbad pointer\ntx\nAAAping\nbad length\nbad pointer\ntx\n[files] boot payload source=file bytes=41943373\n[files] bundle-write error=-8\n[files] bootstrap error=-8\n\nWelcome to Xshell | XylophoneOS\nhelp: commands   dash -i: POSIX shell   trace on: diagnostics\n\nxsh> ')

@@ -11,10 +11,12 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from toolchain import LOCK, TARGET, COMMON_FLAGS, X86_FLAGS, audit, tool, output
 from user_build import build_users
 from lwip_service_build import configuration as network_configuration, load_static_profile
 from dhcp_profile import load_dhcp_profile
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -32,14 +34,70 @@ def file_sha256(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def capture_xypm_catalog(path):
+    """Validate one captured byte sequence, retaining its original identity."""
+    from xypm_format import MAX_MANIFEST
+    from xypm_ghcr_catalog import load_catalog
+    binding = {"xypm_ghcr_catalog": None, "xypm_ghcr_catalog_sha256": None,
+               "xypm_ghcr_catalog_header": None}
+    if path is None:
+        return binding
+    with Path(path).open('rb') as stream:
+        original = stream.read(MAX_MANIFEST + 1)
+    # The existing strict validator accepts a path. Give it only the captured
+    # bytes, so parsing and hashing cannot observe two different source reads.
+    with tempfile.TemporaryDirectory(prefix='xos-ghcr-catalog-') as directory:
+        snapshot = Path(directory) / 'catalog.json'
+        snapshot.write_bytes(original)
+        catalog = load_catalog(snapshot)
+    digest = sha256(original)
+    if file_sha256(Path(path)) != digest:
+        raise ValueError('GHCR catalog changed during capture')
+    binding.update(xypm_ghcr_catalog=catalog, xypm_ghcr_catalog_sha256=digest,
+                   xypm_ghcr_catalog_header='xypm_ghcr_catalog.hpp')
+    return binding
+
+
+def bind_xypm_catalog_artifact(path, binding, build):
+    """Refuse changed inputs/header before publishing the system manifest."""
+    from xypm_ghcr_catalog import header
+    if path is None:
+        if any(value is not None for value in binding.values()):
+            raise ValueError('GHCR catalog binding without an input')
+        return {}
+    if file_sha256(Path(path)) != binding['xypm_ghcr_catalog_sha256']:
+        raise ValueError('GHCR catalog changed during build')
+    name = binding['xypm_ghcr_catalog_header']
+    generated = (build / name).read_bytes()
+    if generated != header(binding['xypm_ghcr_catalog']).encode('utf-8'):
+        raise ValueError('GHCR catalog header changed during build')
+    return {name: {"bytes": len(generated), "sha256": sha256(generated)}}
+
+
 def main():
-    from xypm_ghcr_catalog import header, load_catalog
+    from xypm_ghcr_catalog import header
     global BUILD
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clean", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=BUILD)
+    parser.add_argument("--descriptor-capacity", type=int,
+                        help="build matching Files and native SDK with 32..512 FDs (multiple of 32); default 256")
+    parser.add_argument("--files-handle-capacity", type=int,
+                        help="select 32..512 Files handles per session (default matches FD capacity)")
+    parser.add_argument("--files-object-capacity", type=int,
+                        help="select 32..512 global Files objects and FatFs locks")
+    parser.add_argument("--files-description-capacity", type=int,
+                        help="select 32..2048 global Files open descriptions (default is FD capacity times four)")
+    parser.add_argument("--vma-anonymous-capacity", type=int,
+                        help="select 32..4096 anonymous fragments per process (default 256)")
+    parser.add_argument("--vma-other-capacity", type=int,
+                        help="select 32..4096 nonanonymous records per process (default 512)")
     parser.add_argument("--virtio-block-instance", type=int, default=0,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
+    parser.add_argument("--nvme-block-instance", type=int, default=0,
+                        help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
+    parser.add_argument("--dma-remapping-required", action="store_true",
+                        help="require pre-allocator Intel VT-d isolation for root-bus NVMe; fail closed if unsupported")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -49,6 +107,10 @@ def main():
                         help="seal a static resolver and NIC selection into the installed system")
     parser.add_argument("--quiet-demos-on-launch", action="store_true",
                         help="stop boot demos before Xsh launches an external ELF unless demo keep was selected")
+    parser.add_argument("--application-volume-start", type=int, default=0,
+                        help="sealed application region start in 4096-byte blocks; 0 selects the whole device")
+    parser.add_argument("--application-volume-blocks", type=int, default=0,
+                        help="enable an existing application volume of this many 4096-byte blocks (minimum 67)")
     parser.add_argument("--capacity-probe", action="store_true",
                         help="link a verified kernel section and a >128 KiB boot module for capacity gates")
     parser.add_argument("--capacity-probe-mib", type=int, default=5,
@@ -101,16 +163,45 @@ def main():
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    resource_options = {'descriptor_capacity': args.descriptor_capacity,
+                        'files_handle_capacity': args.files_handle_capacity,
+                        'files_object_capacity': args.files_object_capacity,
+                        'files_description_capacity': args.files_description_capacity,
+                        'vma_anonymous_capacity': args.vma_anonymous_capacity,
+                        'vma_other_capacity': args.vma_other_capacity}
+    try:
+        resource_policy = resource_capacity_manifest_entry(**resource_options)
+    except ValueError as error:
+        parser.error(str(error))
     if not 1 <= args.capacity_probe_mib <= 128:
         parser.error("capacity probe size must be 1..128 MiB")
     if not 0 <= args.virtio_block_instance <= 65536:
         parser.error("Virtio block instance must be 0 (ATA) or 1 + a 16-bit PCI BDF")
+    if not 0 <= args.nvme_block_instance <= 65536:
+        parser.error("NVMe block instance must be 0 (disabled) or 1 + a 16-bit PCI BDF")
+    if args.virtio_block_instance and args.nvme_block_instance:
+        parser.error("select only one sealed Files storage backend")
+    if args.dma_remapping_required and not 1 <= args.nvme_block_instance <= 256:
+        parser.error("required VT-d profile needs a sealed root-bus NVMe PCI instance (1..256)")
+    storage_instance = args.nvme_block_instance or args.virtio_block_instance
     storage_configuration = {
-        "backend": "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
-        "pci_instance": args.virtio_block_instance,
+        "backend": "nvme_pcie_nvm" if args.nvme_block_instance else
+                   "virtio_blk_modern" if args.virtio_block_instance else "ata_primary_master",
+        "pci_instance": storage_instance,
         "sector_bytes": 512, "max_transfer_sectors": 8,
-        "authority": "initial_files_sealed_device" if args.virtio_block_instance else "legacy_files_block_access",
+        "authority": "initial_files_sealed_device" if storage_instance else "legacy_files_block_access",
     }
+    if (args.application_volume_start < 0 or args.application_volume_blocks < 0 or
+            args.application_volume_start + args.application_volume_blocks > (2**64 - 1) // 8 or
+            (args.application_volume_blocks and args.application_volume_blocks < 67) or
+            (args.application_volume_start and not args.application_volume_blocks)):
+        parser.error("invalid application-volume extent")
+    storage_configuration["application_volume"] = {
+        "start_block": args.application_volume_start, "blocks": args.application_volume_blocks,
+        "block_bytes": 4096, "authority": "authenticated_files_delegation", "uid": 1, "gid": 1}
+    if args.nvme_block_instance:
+        storage_configuration["namespace_id"] = 1
+    storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -118,6 +209,8 @@ def main():
     if not 1 <= args.gpu_dma_page_limit <= 4096 or not 0 <= args.gpu_poll_limit <= 100000000:
         parser.error("invalid VirtIO-GPU diagnostic budget")
     gpu_config = {"dma_page_limit": args.gpu_dma_page_limit, "poll_limit": args.gpu_poll_limit}
+    if args.output_dir.is_symlink():
+        parser.error("output directory must not be a symlink")
     BUILD = args.output_dir.resolve()
     if args.dynamic_terminal_supervisor and (BUILD == ROOT / "build" or
             any(value for name, value in vars(args).items() if name.endswith('_probe')) or
@@ -128,7 +221,8 @@ def main():
     if args.net_dns_probe and (BUILD == ROOT / "build" or args.pumpkin_anchored_probe or
                                args.terminal_supervisor_probe or args.ncurses_supervisor_probe):
         parser.error("--net-dns-probe requires an isolated output and the Xsh supervisor")
-    catalog = load_catalog(args.xypm_ghcr_catalog) if args.xypm_ghcr_catalog else None
+    xypm_catalog_binding = capture_xypm_catalog(args.xypm_ghcr_catalog)
+    catalog = xypm_catalog_binding['xypm_ghcr_catalog']
     if catalog and not args.net_static_profile:
         parser.error("--xypm-ghcr-catalog requires --net-static-profile")
     if args.net_static_profile and (BUILD == ROOT / "build" or args.net_dns_probe or
@@ -143,8 +237,17 @@ def main():
         net_static_profile = load_static_profile(args.net_static_profile) if args.net_static_profile else None
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    if BUILD != ROOT / "build" and ROOT / "build" not in BUILD.parents:
-        raise SystemExit("output directory must be build/ or one of its subdirectories")
+    internal_build = BUILD == ROOT / "build" or ROOT / "build" in BUILD.parents
+    if not internal_build:
+        if BUILD == ROOT or ROOT in BUILD.parents or BUILD in ROOT.parents:
+            parser.error("external output must not contain or overwrite the source tree")
+        marker = BUILD / ".xos-build-directory"
+        expected_marker = str(ROOT.resolve()) + "\n"
+        if BUILD.exists() and any(BUILD.iterdir()) and (
+                not marker.is_file() or marker.read_text() != expected_marker):
+            parser.error("external output must be empty or a marked build of this source tree")
+        if args.clean and not marker.is_file():
+            parser.error("refusing to clean an unmarked external output directory")
     if args.vm1_probe and BUILD == ROOT / "build":
         parser.error("VM1 probe requires an isolated build subdirectory")
     if args.files_uncertain_probe and BUILD == ROOT / "build":
@@ -212,6 +315,10 @@ def main():
     if not nasm:
         raise SystemExit("NASM not found; install it or set NASM=/path/to/nasm")
     BUILD.mkdir(parents=True, exist_ok=True)
+    if not internal_build:
+        (BUILD / ".xos-build-directory").write_text(expected_marker)
+    resource_include = BUILD / "resource_include"
+    write_resource_profile(resource_include, **resource_options)
     catalog_metadata = {}
     if args.pumpkin_catalog_fixture is not None:
         from pumpkin_catalog_fixture import emit
@@ -275,6 +382,7 @@ def main():
             f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
             f"{{{{{code}}}, {source.st_size}u}};\n")
     source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
+                                      "resource_capacity": resource_policy,
                                       "capacity_probe_mib": args.capacity_probe_mib,
                                       "storage_backend": storage_configuration,
                                       "terminal_supervisor_probe": args.terminal_supervisor_probe,
@@ -295,7 +403,7 @@ def main():
                                       **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
                                       **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
                                       **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
-                                      **({"xypm_ghcr_catalog": catalog} if catalog else {}),
+                                      **xypm_catalog_binding,
                                       "virtio_gpu": gpu_config,
                                       "network_service": network_configuration(ROOT, args.net_dns_probe, net_static_profile, net_dhcp_profile)}, sort_keys=True).encode())
     build_id = source_digest[:16]
@@ -304,7 +412,9 @@ def main():
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
-        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n')
+        f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
+        f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n'
+        f'#define XOS_DMA_IOMMU_REQUIRED {int(args.dma_remapping_required)}\n')
     commands = []
 
     def run(command):
@@ -312,7 +422,7 @@ def main():
         subprocess.run(command, check=True)
 
     if catalog:
-        (BUILD / "xypm_ghcr_catalog.hpp").write_text(header(catalog))
+        (BUILD / xypm_catalog_binding['xypm_ghcr_catalog_header']).write_bytes(header(catalog).encode('utf-8'))
     user_artifacts = build_users(ROOT, BUILD, nasm, run, build_id, args.terminal_supervisor_probe,
                                  args.ncurses_supervisor_probe,
                                  glibc_files_death_probe=args.glibc_files_death_probe,
@@ -335,7 +445,11 @@ def main():
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
-                                 boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog))
+                                 application_volume_start=args.application_volume_start,
+                                 application_volume_blocks=args.application_volume_blocks,
+                                 nvme_block_instance=args.nvme_block_instance,
+                                 boot_image_probe=args.capacity_probe, xypm_ghcr_catalog=bool(catalog),
+                                 **resource_options)
     if terminal_report is not None:
         verify_native_payload(terminal_report, BUILD / "sdk")
         if bind_supervisor(args.dynamic_terminal_supervisor, ROOT)[1] != terminal_metadata["dynamic_terminal_probe"]:
@@ -367,6 +481,7 @@ def main():
         gpu_flags = ["-DXOS_VGPU_DMA_PAGE_LIMIT=" + str(args.gpu_dma_page_limit),
                      "-DXOS_VGPU_POLL_LIMIT=" + str(args.gpu_poll_limit)] if source.name == "virtio_gpu.cpp" else []
         run([tool("g++"), *COMMON_FLAGS, *X86_FLAGS, *gpu_flags,
+             "-I", str(resource_include),
              "-I", str(ROOT / "src/kernel/include"), "-I", str(ROOT / "src/kernel"),
              "-I", str(ROOT / "src/shared/include"),
              "-I", str(source.parent),
@@ -384,6 +499,10 @@ def main():
          "-Wno-reloc-abs-qword", "-Wno-reloc-rel-dword", "-Werror",
          str(ROOT / "src/kernel/arch/x86_64/interrupts.asm"), "-o", str(interrupts)])
     objects.append(str(interrupts))
+    trampoline = BUILD / "ap_trampoline.o"
+    run([nasm, "-f", "elf64", "-g", "-F", "dwarf", "-Wall", "-Werror",
+         str(ROOT / "src/kernel/arch/x86_64/ap_trampoline.asm"), "-o", str(trampoline)])
+    objects.append(str(trampoline))
     if args.capacity_probe:
         probe = BUILD / "capacity_probe.asm"
         probe.write_text("section .rodata.capacity_probe align=4096\n"
@@ -439,7 +558,8 @@ def main():
             "-o", str(BUILD / f"{name}.bin"),
             str(ROOT / f"src/boot/x86/{name}.asm"),
         ])
-    for name in ("boot_sector_iso", "kernel_loader_iso", "kernel_loader_iso_file"):
+    for name in ("boot_sector_iso", "kernel_loader_iso", "kernel_loader_iso_file",
+                 "boot_sector_disk", "kernel_loader_disk"):
         run([
             nasm, "-f", "bin", "-Wall", "-Wno-reloc-abs-word",
             "-Wno-reloc-abs-dword", "-Werror",
@@ -482,17 +602,22 @@ def main():
                                 text=True, check=True)
         (BUILD / name).write_text(result.stdout)
     artifact_names = ["boot_sector.bin", "stage_two.bin", "kernel.elf", "kernel_boot.elf",
+                      "resource_include/xos/resource_profile.h",
                       "kernel.bin", "boot_sector_iso.bin", "kernel_loader_iso.bin", "kernel_loader_iso_file.bin",
+                      "boot_sector_disk.bin", "kernel_loader_disk.bin",
                       "xos-install.iso", "real_mode.img", *user_artifacts]
     artifact_names.extend(str(path.relative_to(BUILD)) for path in sorted((BUILD / "sdk").rglob("*"))
                           if path.is_file())
+    catalog_artifacts = bind_xypm_catalog_artifact(args.xypm_ghcr_catalog, xypm_catalog_binding, BUILD)
     manifest = {
         "build_id": build_id,
+        "resource_capacity": resource_policy,
         "storage_backend": storage_configuration,
         "version": (ROOT / "VERSION").read_text().strip(), "source_sha256": source_digest,
         "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
         "capacity_probe": args.capacity_probe, "capacity_probe_mib": args.capacity_probe_mib,
         "boot_kernel": "kernel_boot.elf", "boot_kernel_iso_name": "KERNEL.ELF",
+        "disk_boot_profile": "bios_edd_xosboot1",
         "terminal_supervisor_probe": args.terminal_supervisor_probe,
         "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
         "glibc_files_death_probe": args.glibc_files_death_probe,
@@ -509,6 +634,7 @@ def main():
         **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
         **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
         "clock_irq_probe": args.clock_irq_probe, "virtio_gpu": gpu_config,
+        **xypm_catalog_binding,
         "sources": source_hashes,
         "sdk_directories": [p.relative_to(BUILD / "sdk").as_posix()
                             for p in sorted((BUILD / "sdk").rglob("*")) if p.is_dir()],
@@ -517,8 +643,9 @@ def main():
             "kernel_entry", "kernel_main", "kernel_start", "kernel_end", "bss_start",
             "bss_end", "kernel_stack_bottom", "kernel_stack_top", "rodata_start", "data_start")},
         "artifacts": {
-            name: {"bytes": (BUILD / name).stat().st_size,
-                   "sha256": file_sha256(BUILD / name)} for name in artifact_names
+            **{name: {"bytes": (BUILD / name).stat().st_size,
+                      "sha256": file_sha256(BUILD / name)} for name in artifact_names},
+            **catalog_artifacts,
         },
     }
     (BUILD / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

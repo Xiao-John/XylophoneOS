@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "files": {
+    "guest.json": "2b28a98eb74830bd968d2d42ffdc5b268f37fca8a2c724ee04a5ebeeb3dd5203",
+    "guest_serial.log.gz": "dbbd1ecf34f071c26dccb8132e1c9440b911c68005fa8e1a47f23269445f402d",
+    "inputs.json": "dfbe8f14affc6a9bfd708eb8986cecfd82ab15391314db75f63b32db646953fa"
+  }
+}

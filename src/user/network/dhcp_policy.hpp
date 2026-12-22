@@ -78,14 +78,15 @@ public:
     // Accepts a parser-validated ACK into a candidate; never publishes it.
     error accept_ack(const reply& ack, u64 now, candidate_result& output);
     // A parser-validated NAK must also match an actually transmitted request.
-    // On success, revoke says whether the old published epoch must be retired.
+    // This unauthenticated profile accepts NAK only before lease publication;
+    // observable packet identity can never authorize active-epoch revocation.
     error accept_nak(const reply& nak, u64 now, bool& revoke);
     // Only after ACD reports clear, or an unchanged address already passed ACD.
     // The generation prevents a stale callback approving a subsequent lease.
     error approve_address(u64 generation, u64 now, bool& configuration_changed);
     event advance(u64 now);
     // Return true when the adapter must revoke the previously published epoch.
-    // NAK/conflict/link loss cancel requests and ACD candidates as well.
+    // Acquisition NAK/conflict/link loss cancel requests and ACD candidates.
     bool invalidate(reason cause);
     bool usable(u64 now) const;
     bool has_candidate() const { return pending_; }

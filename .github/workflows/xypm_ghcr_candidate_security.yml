@@ -1,0 +1,81 @@
+name: XYPm read-only candidate and offline lifecycle
+'on':
+  pull_request:
+    types:
+    - opened
+    - reopened
+    - synchronize
+    paths:
+    - .github/workflows/xypm_ghcr*.yml
+    - scripts/build*.py
+    - scripts/*xypm*.py
+    - scripts/port_glibc.py
+    - scripts/package_tls_trust_store.py
+    - scripts/run_qemu.py
+    - src/ports/**
+    - src/user/programs/xypm*
+    - src/user/programs/supervisor.cpp
+    - config/sdk/**
+    - tests/*xypm_ghcr*.py
+    - tests/glibc_four_ports_guest.py
+    - tests/native_tls_guest.py
+    - tests/boot_smoke.py
+permissions:
+  contents: read
+concurrency:
+  group: xypm-readonly-candidate-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  offline_candidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - name: Prepare checksum-locked sources and toolchain
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap zstd
+        python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --source-commit "$GITHUB_SHA"
+    - name: Build synthetic revision without staging or publishing
+      run: |
+        ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+          set -euo pipefail
+          cd /work
+          export XOS_RELEASE_REVISION=1
+          export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
+          python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build --source-commit "$1"
+        ' xypm-readonly-candidate "$GITHUB_SHA"
+    - name: Restore and verify original portable SDK
+      run: python3 scripts/build_xypm_ghcr_candidate.py unpack-sdk --bundle ghcr-build/candidate --output build/xypm-pr-sdk --source-commit "$GITHUB_SHA"
+    - name: Run actual four-package offline lifecycles on native system
+      run: |
+        ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+          set -euo pipefail
+          cd /work
+          export XOS_LWIP_SOURCE_ARCHIVE=/work/ghcr-build/candidate/lwip.tar.xz
+          python3 scripts/build.py --output-dir build/xypm-pr-system --quiet-demos-on-launch
+          python3 tests/xypm_ghcr_named_guest.py     --image build/xypm-pr-system/xos-install.iso --system build/xypm-pr-system     --bundle ghcr-build/candidate --sdk build/xypm-pr-sdk --source-commit "$1"     --profile ghcr-build/candidate/profile.json --xypm ghcr-build/candidate/xypm.elf     --ca ghcr-build/candidate/ca.bin --output build/xypm-pr-offline     --full-lifecycle --offline-lifecycle-only
+        ' xypm-readonly-offline "$GITHUB_SHA"
+    - name: Preserve clearly scoped read-only offline evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: xypm-readonly-offline-lifecycle-${{ github.run_id }}-${{ github.run_attempt }}
+        path: |
+          build/xypm-pr-offline/
+          build/xypm-pr-system/manifest.json
+          ghcr-build/candidate/source.json
+          ghcr-build/candidate/profile.json
+          ghcr-build/candidate/*-receipt.json
+          ghcr-build/glibc-sdk/manifest.json
+        if-no-files-found: warn
+        retention-days: 7

@@ -1,0 +1,125 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -47,9 +47,12 @@
+     list(APPEND WebCore_SOURCES
+         platform/generic/KeyedDecoderGeneric.cpp
+         platform/generic/KeyedEncoderGeneric.cpp
++        platform/glib/SystemSettings.cpp
++        platform/graphics/glib/SystemFontDatabaseGLib.cpp
+         platform/text/LocaleICU.cpp
+         platform/network/xos/CertificateInfoXOS.cpp
+         platform/xos/SharedMemoryXOS.cpp
+         platform/network/xos/DNSResolveQueueXOS.cpp)
+-    list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES "${XOS_NATIVE_ABI_INCLUDE}")
++    list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES "${XOS_NATIVE_ABI_INCLUDE}" "${WEBCORE_DIR}/platform/glib")
++    list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS platform/glib/SystemSettings.h)
+ endif ()
+--- a/Source/WebCore/platform/glib/SystemSettings.h
++++ b/Source/WebCore/platform/glib/SystemSettings.h
+@@ -25,10 +25,11 @@
+
+ #pragma once
+
+-#if PLATFORM(GTK) || PLATFORM(WPE)
++#if PLATFORM(GTK) || PLATFORM(WPE) || OS(XOS)
+
+ #include "FontRenderOptions.h"
+ #include <optional>
++#include <wtf/Function.h>
+ #include <wtf/HashMap.h>
+ #include <wtf/NeverDestroyed.h>
+ #include <wtf/text/WTFString.h>
+@@ -103,5 +104,5 @@
+
+ } // namespace WebCore
+
+-#endif // PLATFORM(GTK) || PLATFORM(WPE)
++#endif // PLATFORM(GTK) || PLATFORM(WPE) || OS(XOS)
+
+--- a/Source/WebCore/platform/glib/SystemSettings.cpp
++++ b/Source/WebCore/platform/glib/SystemSettings.cpp
+@@ -26,7 +26,11 @@
+ #include "config.h"
+ #include "SystemSettings.h"
+
+-#if PLATFORM(GTK) || PLATFORM(WPE)
++#if PLATFORM(GTK) || PLATFORM(WPE) || OS(XOS)
++
++#if OS(XOS)
++#include "SystemFontDatabase.h"
++#endif
+
+ namespace WebCore {
+
+@@ -51,6 +55,10 @@
+         m_state.fontFamily = state.fontFamily;
+         m_state.fontSize = state.fontSize;
+         m_state.fontWeight = state.fontWeight;
++#if OS(XOS)
++        // Observers may resolve cached CSS shorthands during this update.
++        SystemFontDatabase::singleton().invalidate();
++#endif
+     }
+
+     if (state.xftHinting)
+@@ -145,6 +153,10 @@
+
+ String SystemSettings::defaultSystemFont() const
+ {
++#if OS(XOS)
++    if (m_state.fontFamily && !m_state.fontFamily->isEmpty())
++        return *m_state.fontFamily;
++#endif
+     auto fontDescription = fontName();
+     if (!fontDescription || fontDescription->isEmpty())
+         return "Sans"_s;
+@@ -168,4 +180,4 @@
+
+ } // namespace WebCore
+
+-#endif // PLATFORM(GTK) || PLATFORM(WPE)
++#endif // PLATFORM(GTK) || PLATFORM(WPE) || OS(XOS)
+--- a/Source/WebCore/platform/graphics/skia/FontCacheSkia.cpp
++++ b/Source/WebCore/platform/graphics/skia/FontCacheSkia.cpp
+@@ -35,7 +35,7 @@
+ #include <wtf/text/CharacterProperties.h>
+ #include <wtf/unicode/CharacterNames.h>
+
+-#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
++#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM)) || OS(XOS)
+ #include "SystemSettings.h"
+ #endif
+
+@@ -56,6 +56,14 @@
+
+ void FontCache::platformInit()
+ {
++#if OS(XOS)
++    // The observer outlives individual per-thread font caches.
++    auto& settings = SystemSettings::singleton();
++    settings.addObserver([](const SystemSettings::State& state) {
++        if (state.fontName)
++            FontCache::invalidateAllFontCaches();
++    }, &settings);
++#endif
+ }
+
+ SkFontMgr& FontCache::fontManager() const
+@@ -205,7 +213,7 @@
+     return { };
+ }
+
+-#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
++#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM)) || OS(XOS)
+ static bool isSystemUIFamilyFont(const String& family)
+ {
+     return family == "-webkit-system-font"_s
+@@ -218,7 +226,7 @@
+
+ static String getFamilyNameStringFromFamily(const String& family)
+ {
+-#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
++#if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM)) || OS(XOS)
+     if (isSystemUIFamilyFont(family))
+         return SystemSettings::singleton().defaultSystemFont();
+ #endif

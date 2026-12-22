@@ -287,6 +287,13 @@ error lease_clock::accept_nak(const reply& nak, u64 now, bool& revoke) {
     if (nak.xid != request_xid_) return error::identity;
     if ((published_ && now >= current_.expires) || (!published_ && now >= acquisition_deadline_))
         return error::expired;
+    // This profile authorizes configuration values, but has no credential that
+    // authenticates a DHCP issuer. Observable request fields and an allowlisted
+    // source address therefore cannot authorize revocation of a published epoch.
+    // A NAK may still terminate an unpublished acquisition, where it cannot tear
+    // down application transports; published leases remain bounded by expiry,
+    // link loss and conflict detection.
+    if (published_) return error::identity;
     last_now_ = now;
     revoke = invalidate(reason::nak);
     return error::none;

@@ -12,6 +12,7 @@ struct pinned_image {
     elf::read_exact_fn read;
     void* context;
     image_map_budget budget;
+    const file_slice* paged = nullptr;
 };
 
 struct interpreter_allocations { image_allocation main, interpreter, early_heap; };

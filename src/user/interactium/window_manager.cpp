@@ -42,13 +42,17 @@ void window_manager::refocus_top() {
     if (auto* focused_window = find_mut(best->id)) focused_window->focused = true;
 }
 
-window_id window_manager::create(u64 owner, const create_window_payload& request) {
+window_id window_manager::create(u64 owner, const create_window_payload& request,
+                                 bool* capacity_exhausted) {
+    if (capacity_exhausted) *capacity_exhausted = false;
     if (owner == 0 || request.width == 0 || request.height == 0 ||
         request.width > 800 || request.height > 600 ||
         request.role > window_role::overlay || request.title_length != 0 || request.reserved != 0) return {};
     // Each session gets its own window quota; table slots are shared.
-    if (owner_window_count(windows_, window_table_capacity, owner) >= max_windows_per_session)
+    if (owner_window_count(windows_, window_table_capacity, owner) >= max_windows_per_session) {
+        if (capacity_exhausted) *capacity_exhausted = true;
         return {};
+    }
     for (auto& window : windows_) {
         if (!window.id.valid()) {
             window = {};
@@ -65,6 +69,7 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
             return window.id;
         }
     }
+    if (capacity_exhausted) *capacity_exhausted = true;
     return {};
 }
 

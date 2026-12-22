@@ -1,0 +1,14 @@
+{
+  "recorded_utc": "2026-11-29T16:46:18.516834+00:00",
+  "scope": "remove only regenerable build intermediates after completed H1/H2 target runs",
+  "removed_only_regenerable_intermediates": [
+    "glibc-2.44",
+    "configure"
+  ],
+  "original_gnu_manifest_sha256": "d8694147008e3fac9c6682ae17a223682254a7e2281cb79820aeb11688869587",
+  "original_terminal_manifest_sha256": "98661cb3697b9747e4f71038ab29981fefb8005a1795140506ff37f9fa3e28b8",
+  "preserved_gnu_artifacts": 1150,
+  "preserved_terminal_artifacts": 173,
+  "all_manifest_and_artifact_hashes_verified_before_and_after": true,
+  "preserved": "sysroot, terminal_support, original manifests, original build logs, source_verification receipts and locked upstream archive"
+}

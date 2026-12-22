@@ -110,3 +110,12 @@
 - `src/user/sdk/mixed_wait.cpp` — `Apache-2.0`
 - `src/user/sdk/terminal_client.cpp` — `Apache-2.0`
 - `src/user/sdk/text.cpp` — `MIT`
+
+## WebKit 库内适配输入
+
+WTF 构建将 `threading/xos_stack_bounds.cpp` 与 `memory/xos_memory_footprint.cpp`
+直接列入源清单，StackBounds 包含前者的头文件。三份平台源码继续采用 Apache-2.0。
+WebCore 补丁引入 `thread_core.hpp`、`net_transport.hpp` 及其递归本地头
+`net_service_client.hpp`、`net_service_abi.hpp`，这四份头同样保留兼容授权。
+精确路径由例外清单登记，WebKit 平台源与 page 层来源锁按实际字节同步。
+该范围依据现有构建和补丁输入，具体条件分支及最终链接段仍以实际构建为准。

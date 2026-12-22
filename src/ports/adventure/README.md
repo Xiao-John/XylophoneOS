@@ -46,7 +46,7 @@ upstream/COPYING          upstream license text
 - `suspend`/`resume` and scripted save files are not part of the first gate.
 
 Upstream code remains BSD-2-Clause; this port's new build/glue files are
-Apache-2.0. Generated `dungeon.c/h` are data, not hand-edited source.
+LicenseRef-MITNC-1.0; historical Apache-2.0 grants remain effective. Generated `dungeon.c/h` are data, not hand-edited source.
 
 ## XYPM package preparation
 

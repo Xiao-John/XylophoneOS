@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "lwip_stack.hpp"
 #ifdef XOS_LWIP_DHCP_AUTHORITY
 extern "C" {

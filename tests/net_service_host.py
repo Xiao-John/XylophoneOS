@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run production N2 and pinned lwIP against a packet-level Ethernet peer.
 
 Explicit verified inputs are required; no download or guest qualification.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/memory.hpp>
 #include "arch/x86_64/cow1_probe.hpp"
 #include "core/user_copyout.hpp"

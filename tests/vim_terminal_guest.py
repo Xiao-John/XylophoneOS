@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise Vim's terminal editing and cold-boot readback on a disposable disk."""
 import argparse
 from contextlib import closing

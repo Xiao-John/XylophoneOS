@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise authenticated publication, immutable staging and real GNU execution.
 
 The COM1 authority backend here is an explicit developer fixture. Independent

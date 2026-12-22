@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compare host and guest P2 package validation on identical archive bytes."""
 import argparse
 import copy

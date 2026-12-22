@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Run the affected single-source regressions against one P3B build.
 # Set QEMU, XOS_IMAGE, XOS_DASH_ELF and the SDK/Qt receipt input paths.
 set -u

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # xypm GitHub Container Registry 接入
 
 最初设计基于 `3028573c852d4db7e200df3c1a5348a3780ce745`。下文记录设计与现有入口。

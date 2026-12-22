@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read Files, IPC, Net2 and Mobius resource usage in one bound XOS boot."""
 
 import argparse

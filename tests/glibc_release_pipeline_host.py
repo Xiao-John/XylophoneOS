@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Release routing, bound receipts and atomic artifact copies; no guest claim."""
 
 import copy

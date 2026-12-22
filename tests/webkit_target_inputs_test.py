@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise XML and Skia selection with a fresh ICU build and locked Qt headers."""
 
 from pathlib import Path

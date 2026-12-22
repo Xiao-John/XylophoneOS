@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-only role boundaries: real helpers with fake API and process calls.
 
 The stage fixtures contain inert, valid XPK data. SDK bundle verification,

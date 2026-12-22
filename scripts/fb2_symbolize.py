@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate a frozen FB0 report and resolve its instruction with bound ELF files."""
 import argparse, hashlib, json, os, re, stat, subprocess, tempfile
 from pathlib import Path

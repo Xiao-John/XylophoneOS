@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Configure the independent XOS Qt Widgets profile; E15/E16 entry points are unchanged."""
 import argparse
 import os

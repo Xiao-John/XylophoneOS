@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the production BIOS ACPI control flow with a 64-bit host stack adapter.
 
 The BIOS EBDA pointer read and push/pop register widths are adapted. The parser reads

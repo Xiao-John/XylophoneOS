@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Collect bounded source-notice clues and actual ncurses archive members for a Vim build.
 
 This is a screening tool; it does not assign legal conclusions or infer that a

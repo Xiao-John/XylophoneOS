@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the real ABI probe CLI's immutable input/output boundary."""
 import argparse
 import json

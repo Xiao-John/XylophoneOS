@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise immutable boot recovery on isolated journal and disk states."""
 import argparse
 import hashlib

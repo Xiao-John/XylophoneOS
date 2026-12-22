@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the DU1/DU2 candidate ELFs under dash on an isolated XOS disk."""
 import argparse
 import hashlib

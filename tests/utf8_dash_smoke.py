@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """U1: dash console adapter accepts, edits and rejects UTF-8 lines."""
 
 import argparse

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run isolated ncurses and locale probes after committing all changes."""
 import argparse
 import hashlib

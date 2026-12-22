@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef E08_INTEGRATION_C_PROJECT_H
 #define E08_INTEGRATION_C_PROJECT_H
 const char *project_label(void);

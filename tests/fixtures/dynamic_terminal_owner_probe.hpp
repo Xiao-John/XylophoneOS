@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Test-only roles included into the explicit terminal supervisor.
 namespace {
 void decimal_text(u64 value, char* output) {

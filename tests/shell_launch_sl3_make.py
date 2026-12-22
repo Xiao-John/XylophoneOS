@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """SL3: receipt-bound native C/C++ Make projects through ordinary xsh and dash."""
 import argparse
 import json

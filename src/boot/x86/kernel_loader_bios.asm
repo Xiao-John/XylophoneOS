@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Shared BIOS kernel loader. Transport readers never define the kernel ABI.
 bits 16
 org 0x8000

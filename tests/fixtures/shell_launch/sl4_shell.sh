@@ -1,5 +1,5 @@
 #!/usr/bin/dash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -e
 PATH=/bin:/usr/bin
 export PATH

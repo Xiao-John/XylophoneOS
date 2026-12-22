@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate the repository release identifier before using it in paths or names."""
 
 from pathlib import Path

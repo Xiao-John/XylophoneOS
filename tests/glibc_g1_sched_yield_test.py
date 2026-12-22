@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check sched_yield dispatch and errno contract with a mocked XOS trap."""
 from pathlib import Path
 import subprocess

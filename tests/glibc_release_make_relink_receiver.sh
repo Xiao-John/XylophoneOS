@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Replay the original GNU Make link and qualify an isolated replacement libc.
 set -euo pipefail
 if [[ $# != 4 ]]; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test Vim vimrc/temp files, UTF-8, regexp timeouts, and real FAT exhaustion."""
 import argparse
 from contextlib import closing

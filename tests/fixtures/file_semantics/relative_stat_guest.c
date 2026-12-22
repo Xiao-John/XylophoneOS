@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Measure regular-file stat through the native libc with a fixed current directory.
 #include <errno.h>
 #include <fcntl.h>

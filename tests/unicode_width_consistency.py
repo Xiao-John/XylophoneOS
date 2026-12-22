@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compare the freestanding width helper against the locked newlib source tables."""
 import argparse
 import hashlib

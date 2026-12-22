@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef XOS_TEST_GLIBC_INET_ADDRESSES_H
 #define XOS_TEST_GLIBC_INET_ADDRESSES_H
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host regression for xypm digest text validation and decoding.
 #include <cstdint>
 #include <cstdio>

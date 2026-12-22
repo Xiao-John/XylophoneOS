@@ -177,5 +177,6 @@ xos_time.cpp              XOS wall-clock and sleep bridge objects
 
 CPython keeps its PSF and bundled third-party licenses; the pinned archive's
 `LICENSE` is not copied into this directory. New XOS build/test files are
-Apache-2.0, and modified upstream files retain their original notices. No
+LicenseRef-MITNC-1.0; historical Apache-2.0 grants remain effective, and
+modified upstream files retain their original notices. No
 upstream archive is committed here.

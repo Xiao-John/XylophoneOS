@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Actual QEMU blkdebug write/flush errors through guest ATA and file service."""
 import argparse,hashlib,json,sys,tempfile
 from pathlib import Path

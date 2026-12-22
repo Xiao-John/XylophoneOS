@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Actual VirtIO-GPU/VBE scanout, fenced dirty updates, isolation and CPU observations."""
 import argparse,hashlib,json,re,subprocess,sys,tempfile,time
 from pathlib import Path

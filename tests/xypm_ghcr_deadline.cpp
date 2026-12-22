@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../src/user/programs/xypm_ghcr_deadline.hpp"
 #include <stdint.h>
 int main() {

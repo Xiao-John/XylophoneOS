@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the actual application-local stream on the XOS guest.
 #include "../../../src/ports/qt6/aurora/ssg.hpp"
 #include <QtCore/QCoreApplication>

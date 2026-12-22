@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Scratch 0x7000..0x73ff, normalized tail 0x6840..0x686f; payload field untouched.
 ; Only VBE 2+ direct-color XRGB8888, 800x600 or 640x480 LFB is accepted.
 display_probe:

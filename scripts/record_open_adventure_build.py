@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Record explicit inputs of an Open Adventure build; this is not an attestation."""
 import argparse
 from pathlib import Path

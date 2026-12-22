@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Install catalog packages from their public OCI registries and cold-read the same disk."""
 import argparse
 from contextlib import closing

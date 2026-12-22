@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdio.h>
 #include <time.h>
 #include "xos_regexp_timeout.h"

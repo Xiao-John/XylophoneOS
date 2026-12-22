@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Mechanism-only guest probe. No newlib/pthread calls from worker threads.
 #include <xos/thread_core.hpp>
 

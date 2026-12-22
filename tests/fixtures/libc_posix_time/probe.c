@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Link and behaviour probe for the POSIX time and file-metadata surface. */
 #include <unistd.h>
 #include <time.h>

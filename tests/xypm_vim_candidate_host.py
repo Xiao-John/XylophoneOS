@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise Vim admission using a synthetic SDK capsule and a real-format XPK."""
 from pathlib import Path
 import shutil

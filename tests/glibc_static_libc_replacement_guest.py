@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Relink a retained C object with a replacement libc and run both static ELFs."""
 
 import argparse

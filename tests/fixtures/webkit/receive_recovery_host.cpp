@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Compile the patch's actual receive/abort methods. WebCore ownership and
 // mapping types are parse-only substitutes: every case ends before mapping.
 #include <algorithm>

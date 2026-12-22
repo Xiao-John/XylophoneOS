@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host checks for the isolated loopback Vim guest admission and request pins."""
 import copy
 from pathlib import Path

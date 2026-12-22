@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage digest-pinned XPKs and promote only a matching named-install QEMU result."""
 import argparse
 import hashlib

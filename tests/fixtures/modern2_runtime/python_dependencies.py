@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Observe original imports and security failures; never provide compatibility shims."""
 import importlib
 import json

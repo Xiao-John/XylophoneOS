@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test deployment binding checks with two retained Linux/QEMU build outputs."""
 
 import argparse

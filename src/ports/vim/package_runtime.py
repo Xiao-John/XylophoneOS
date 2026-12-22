@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package the complete, receipt-bound Vim runtime as a profile-bound XPK."""
 import argparse
 import hashlib

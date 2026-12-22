@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "view.hpp"
 #include "../qt6/aurora/aurora.hpp"
 #include "../qt6/aurora/style.hpp"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Guest-only boundary fault injection. Production service and SDK stay intact.
 #include "../../../src/ports/qt6/editor/safe_file.hpp"
 #include <QtCore/QCoreApplication>

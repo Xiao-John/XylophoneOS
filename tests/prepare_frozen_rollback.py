@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a new rollback fixture with the verified original 1024 SDK and media."""
 import argparse
 import hashlib

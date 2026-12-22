@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run new independent package payloads on a frozen XOS image and a fresh test disk.
 Uses the existing file bridge, not a package installer or package database.
 """

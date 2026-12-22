@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Run with a frozen material archive and target tools in a detached Linux environment.
 set -euo pipefail
 if [[ $# != 4 ]]; then

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Modern VirtIO PCI, split control queue, synchronous fenced 2D commands.
 // This is a bounded PC/QEMU backend, not a compositor or 3D accelerator.
 #include <xos/virtio_gpu.hpp>

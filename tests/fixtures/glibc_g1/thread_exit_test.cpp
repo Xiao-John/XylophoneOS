@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include "xos_thread_exit.h"
 #include <xos/thread_abi.hpp>
 #include <setjmp.h>

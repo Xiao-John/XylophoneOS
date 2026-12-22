@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production PCI observer with hardware PIO and page-table boundaries replaced.
 #include <xos/device_backend.hpp>
 #include <xos/memory.hpp>

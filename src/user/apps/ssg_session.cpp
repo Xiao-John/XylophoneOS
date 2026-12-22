@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Restricted non-GUI session parent. interactium-session grants child-spawn
 // and a private compositor control pair; neither is inherited by providers.
 #include <xos/sdk.hpp>

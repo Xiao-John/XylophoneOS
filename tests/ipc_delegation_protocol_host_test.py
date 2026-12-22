@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise actual delegation recipient ordering with a delayed control peer.
 
 The probe and SDK helpers run unchanged. IPC scheduling, peer replies and sys88

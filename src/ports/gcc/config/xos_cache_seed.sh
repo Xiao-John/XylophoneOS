@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Cross-configure answers grounded in the E08-2 runtime contract.
 # Do not turn absent APIs into success stubs.
 ac_cv_func_fork=no

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real-format cross-phase admission; no SDK, guest or registry execution."""
 from contextlib import nullcontext
 import copy

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../../../src/user/ssg/aggregate_diff.hpp"
 #include <QtCore/QCoreApplication>
 #include <cstdio>

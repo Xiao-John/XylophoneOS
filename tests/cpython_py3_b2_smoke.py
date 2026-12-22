@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY3 B2: verify PC RTC wall time and CPython timezone handling in QEMU."""
 
 import argparse

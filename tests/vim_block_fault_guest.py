@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inject a real QEMU block write error while Vim saves an edited file."""
 import argparse
 from contextlib import closing

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fetch from real GHCR inside XOS, then install on the same disposable FAT disk."""
 import argparse
 import ipaddress

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "../../../src/user/pumpkin/disk_test_store.hpp"
 #include "../../../src/user/pumpkin/native_ipc.hpp"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the pinned installed DHCP/TLS dynamic GNU acceptance program.
 
 Uses the existing public startup closure and identity helpers. TLS implementation

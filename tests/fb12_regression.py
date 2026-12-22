@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run existing E04/E05 checks against the isolated FB1/FB2 system build."""
 import os,sys,tempfile
 from pathlib import Path

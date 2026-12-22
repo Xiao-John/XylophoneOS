@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Generate an 8-hex-digit worklog id seeded by the title.
 
 Sequential worklog numbers collide whenever parallel lines pick the same

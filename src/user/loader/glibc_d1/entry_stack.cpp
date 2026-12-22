@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "entry_stack.hpp"
 #include "../../../ports/glibc/sysdeps/xos/xos_d1_environment.h"
 #include <elf.h>

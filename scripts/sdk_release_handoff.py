@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Transfer a qualified SDK between read-only and publishing Actions jobs.
 
 The ZIP digest and manifest digest must come from this run's job outputs, never

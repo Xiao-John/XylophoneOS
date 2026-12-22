@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "xypm_provisioning_client.hpp"
 #include "xypm_distribution_stage.hpp"
 #include "pumpkin/native_ipc.hpp"

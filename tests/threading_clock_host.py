@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test threaded clock wrappers with a deterministic nanosleep stub.
 
 Compile the wrapper definitions verbatim; this does not test guest scheduling.

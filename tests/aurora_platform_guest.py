@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bounded real-guest render/SSG observations; host mock proposes, never grants."""
 import argparse,hashlib,json,re,subprocess,sys,tempfile,time
 from pathlib import Path

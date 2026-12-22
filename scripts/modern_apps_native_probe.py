@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile real native dependency units; keep compilation separate from import."""
 import argparse,hashlib,json,os,shutil,subprocess
 from pathlib import Path

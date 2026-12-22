@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run production pipe creation/release with the real paged object table.
 
 The allocator, process records and copyout are host fixtures; these tests do

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest file identity/cwd/fork/exec and real near-full FAT16 acceptance."""
 from pathlib import Path
 import argparse

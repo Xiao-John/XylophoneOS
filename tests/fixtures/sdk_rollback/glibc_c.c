@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <fcntl.h>
 #include <gnu/libc-version.h>
 #include <stdio.h>

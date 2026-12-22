@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and statically check the manual Vim candidate within the shared xypm envelope."""
 import hashlib
 import json

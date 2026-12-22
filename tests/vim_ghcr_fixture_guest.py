@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise a digest-pinned Vim install using a loopback TLS fixture and test-only installer."""
 import argparse
 import hashlib

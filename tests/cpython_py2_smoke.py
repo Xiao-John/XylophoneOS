@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY2: interactive input and reboot-persistent JSON in a real XOS guest."""
 
 import argparse

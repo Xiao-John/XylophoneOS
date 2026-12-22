@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise public glibc terminal interfaces through real authorized terminal v2 channels."""
 import argparse
 import hashlib

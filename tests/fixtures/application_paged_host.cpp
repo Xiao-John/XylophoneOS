@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production paged file storage; callbacks model volatile/durable block media.
 #include "storage/application_files.hpp"
 #include <xos/fault_sha256.hpp>

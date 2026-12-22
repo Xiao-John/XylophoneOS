@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Index SDK archive members actually pulled into a receipt-bound Vim link."""
 import argparse
 from collections import defaultdict

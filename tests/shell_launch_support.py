@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Shared input binding and guest checks for the native development gates."""
 from pathlib import Path
 import hashlib

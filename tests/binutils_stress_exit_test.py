@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the real guest-output predicate; this does not execute guest binutils."""
 import ast
 from pathlib import Path

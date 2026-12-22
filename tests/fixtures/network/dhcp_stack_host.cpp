@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production lwIP DHCP/ACD, strict parser, lease gate and service core. Only the
 // Ethernet device, monotonic clock and kernel entropy boundary are fixtures.
 #include "network/lwip_stack.hpp"

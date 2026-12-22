@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "generation_guest.hpp"
 #include "session_limits.hpp"
 #if XOS_PUMPKIN_NATIVE_LOGIN

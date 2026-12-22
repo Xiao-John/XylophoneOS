@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Restricted native fixture for an empty startup-v3 FD snapshot. Unexpected
 // inherited descriptors are rejected before any application operation.
 #include <xos/net_service_client.hpp>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT AND Apache-2.0 */
+/* SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0 */
 /* Historical MIT base; C++/static TLS layout additions are Apache-2.0. */
 OUTPUT_FORMAT(elf64-x86-64)
 OUTPUT_ARCH(i386:x86-64)

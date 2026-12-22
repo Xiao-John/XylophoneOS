@@ -56,3 +56,38 @@ python3 tests/webkit_fontconfig_guest.py --target "$FONT_BACKEND" \
 ICU 的 `install/` 和 `manifest.json`。栅格构建器复核三库与头文件、字体构建输入、
 FreeType 归档目标架构及 QtBase 6.8.3 的完整 FreeType 头文件树。
 省略该参数时仍逐字节比对原有 SDK 树摘要和已验收的字体清单。
+
+## 可选的 JPEG、PNG 和 WebP 编码
+
+用同一套 SDK 和配置按 [WebP 说明](../webp/README.md) 构建带 `--with-mux` 的
+WebP 1.6.0。将含 `manifest.json` 和 `prefix/` 的输出目录传给
+`--webp-target`，并为栅格目标指定新目录。
+
+```sh
+python3 -B src/ports/webkit/raster/build_target.py --webkit-archive "$WPE_ARCHIVE" \
+  --qtbase-archive "$QTBASE_ARCHIVE" --zlib-archive "$ZLIB_ARCHIVE" \
+  --font-target "$FONTS_OUT" --sdk-build "$GLIBC_BUILD" \
+  --sdk-profile "$GLIBC_CXX_PROFILE" --icu-target "$ICU_OUT" \
+  --webp-target "$WEBP_MUX_OUT" --output "$RASTER_ENCODERS_OUT"
+python3 -B tests/webkit_skia_encoders_test.py
+python3 -B tests/qt6_sdk_probe.py --image "$SYSTEM/xos-install.iso" \
+  --payload "$RASTER_ENCODERS_OUT/cmake/skia_encoders_probe" \
+  --marker XOS_SKIA_ENCODERS_PASS --report "$GUEST_OUT/skia_encoders.json"
+```
+
+默认目标沿用上游关闭编码的 520 个单元。传入 WebP 目标时，构建器选用
+`USE_SKIA_ENCODERS` 对应的七个单元，共 524 个。JPEG 和 PNG 复用本目标的
+libjpeg、libpng 和 zlib。静态链接 WebP 时依次使用 libwebpmux、libwebp、
+libsharpyuv。发布回执前复核 WebP 安装、SDK、全部静态库成员的目标架构及
+编码器对象集合。保留 WebP 的 COPYING 和 PATENTS 及原有栅格许可。
+
+启用时，`manifest.json` 新增 `encoding_formats`、`webp_target_manifest_sha256`
+和 `webp_verifier_sha256`，并将探针源码和 ELF 列入 `artifacts`。更换栅格目标
+后要用该回执重建字体后端并重新配置 WebCore。构建字体后端时将 `--raster`
+改指向 `"$RASTER_ENCODERS_OUT"`，并增加 `--webp-target "$WEBP_MUX_OUT"` 和
+`--sdk-profile "$GLIBC_CXX_PROFILE"`。三处必须使用同一份带 mux 的 WebP 构建。
+
+探针在内存中编码 16×16 色块。PNG 和无损 WebP 解码后按 RGBA 逐字节核对，
+并检查 WebP 容器中的 ICC 配置。JPEG 使用质量 100 和 4:4:4 采样，逐像素检查
+RGB 各通道误差不超过 5 及 alpha 为 255。最后用空像素图检查三个编码器都返回
+失败且未写入字节。客体通过条件为输出上述标记并退出 0，网页画布导出另验。

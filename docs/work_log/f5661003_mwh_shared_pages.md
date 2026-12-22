@@ -12,3 +12,7 @@ domain_probe.cpp 与新 shared_pages 客体夹具。主 agent 负责共享头、
 2026-12-14。四核线程容量实测出现 PROT_NONE 私有栈先建 R 再撤读、
 op8 两次失效资源不足。先分配 op31 bit9、op7 flags=1/value=0 的
 初始 NONE。主 agent 实现该部分并验证旧 flags=0、内容保持和权限拒绝。
+
+2026-12-22 收尾。执行源码 `c177071a`，构建 `b9849cce4fa984b3`。
+本地与 CI 各完成 159 项。命令、范围、资源回收与许可检查结果见
+[联合验收](../reports/mwh_shared_pages/README.md)。

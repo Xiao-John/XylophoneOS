@@ -11,3 +11,7 @@
 每向 2048 字节。验证半关闭、别名生命周期、混合就绪、EOF 与信号竞争及退出清理。
 
 实现边界见[文件描述符契约](../contracts/mwh_linux_descriptors.md)。
+
+实测半关闭、信号打断和 SA_RESTART 后二次停驻。执行源码 `74052cae`、系统 `2e94cfdaa8cdbaf3`。
+本地单核和四核各 29 项通过。CI 141 项通过。四核首次线程容量失败及复跑见
+[联合验收](../reports/mwh_linux_socketpair/README.md)。

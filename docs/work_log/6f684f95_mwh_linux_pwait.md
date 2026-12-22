@@ -10,3 +10,7 @@ tests/mwh_dynamic_guest.py 及 tests/mwh_descriptor_output_test.py。
 统一 ppoll、epoll_pwait 和 epoll_pwait2 的掩码、等待与捕获。检查真实信号帧、到期恢复、就绪和剩余时间回写。
 
 实现边界见[文件描述符契约](../contracts/mwh_linux_descriptors.md)。
+
+实测临时掩码、到期恢复与四次信号递送及返回。执行源码 `74052cae`、系统 `2e94cfdaa8cdbaf3`。
+本地单核和四核各 29 项通过。CI 141 项通过。四核首次线程容量失败及复跑见
+[联合验收](../reports/mwh_linux_socketpair/README.md)。

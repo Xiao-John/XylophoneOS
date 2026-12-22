@@ -56,10 +56,13 @@ public:
     }
     u64 address(u32 index) const { return base_ + index * vm_page_size; }
 
-    u32 find(u32 lease, u64 offset, u32 bytes) const {
+    u32 find(u32 lease, u64 offset, u32 bytes, u32* longer = nullptr) const {
+        if (longer) *longer = max_pages;
         for (u32 index = 0; index < max_pages; ++index) {
             const auto& page = entries_[index];
-            if (page.sequence && page.lease == lease && page.offset == offset && page.bytes == bytes) return index;
+            if (!page.sequence || page.lease != lease || page.offset != offset) continue;
+            if (page.bytes == bytes) return index;
+            if (longer && page.bytes > bytes) *longer = index;
         }
         return max_pages;
     }
@@ -320,7 +323,7 @@ private:
         const i64 current = now();
         if (badge != pager_badge || fault.backing_cookie != cookie || current <= 0 ||
             static_cast<u64>(current) >= fault.deadline_ns ||
-            fault.page_index >= rounded(item.bytes) / vm_page_size || !files_alive(current)) {
+            fault.page_index >= rounded(item.bytes) / vm_page_size || !files_alive(static_cast<u64>(current))) {
             (void)ipc_v1::pager_fail(token);
             return;
         }
@@ -328,15 +331,22 @@ private:
         const u64 offset = item.file_offset + relative;
         const u64 remaining = item.bytes - relative;
         const u32 bytes = remaining < vm_page_size ? static_cast<u32>(remaining) : vm_page_size;
-        const u32 hit = cache.find(item.lease, offset, bytes);
+        u32 longer;
+        const u32 hit = cache.find(item.lease, offset, bytes, &longer);
         u64 supply = reinterpret_cast<u64>(scratch);
         if (hit == max_pages) {
             ++cache.usage.misses;
-            (void)files_.set_deadline(fault.deadline_ns);
-            const i64 valid = pins_[item.lease].read_page(offset, scratch);
-            if (valid < bytes) {
-                (void)ipc_v1::pager_fail(token);
-                return;
+            if (longer != max_pages) {
+                // A shorter key needs its own zero-padded page. Copy only its
+                // authorized prefix before pressure can evict the source.
+                __builtin_memcpy(scratch, reinterpret_cast<const void*>(cache.address(longer)), bytes);
+            } else {
+                (void)files_.set_deadline(fault.deadline_ns);
+                const i64 valid = pins_[item.lease].read_page(offset, scratch);
+                if (valid < bytes) {
+                    (void)ipc_v1::pager_fail(token);
+                    return;
+                }
             }
             for (u32 at = bytes; at < vm_page_size; ++at) scratch[at] = 0;
         } else {

@@ -37,6 +37,20 @@ u32 fallback_request_id;
 u64 fallback_owner_pid;
 bool fallback_poisoned;
 i64 status_value(status code) { return static_cast<i64>(code); }
+
+// The whole request is sent. Clear the header, name and unused tail, leaving
+// the validated payload range for the copy. Full chunks use a fixed-size copy.
+void prepare_write(request& packet, const void* data, u32 length) {
+    static_assert(__builtin_offsetof(request, data) + sizeof(packet.data) == sizeof(request));
+    __builtin_memset(&packet, 0, __builtin_offsetof(request, data));
+    packet.length = length;
+    if (length == sizeof(packet.data)) {
+        __builtin_memcpy(packet.data, data, sizeof(packet.data));
+    } else {
+        if (length) __builtin_memcpy(packet.data, data, length);
+        __builtin_memset(packet.data + length, 0, sizeof(packet.data) - length);
+    }
+}
 }
 
 bool client::init() {
@@ -783,11 +797,8 @@ i64 client::write(u32 handle, const void* data, u32 length) {
     if ((data == nullptr && length != 0) || length > sizeof(request_.data)) {
         return status_value(status::invalid);
     }
-    request_ = request{};
+    prepare_write(request_, data, length);
     request_.handle = handle;
-    request_.length = length;
-    const auto* source = static_cast<const u8*>(data);
-    for (u32 i = 0; i < length; ++i) { request_.data[i] = source[i]; }
     const i64 result = call(op::write);
     if (result != 0) { return result; }
     if (response_.value > length) { return status_value(status::io); }
@@ -830,12 +841,9 @@ i64 client::write_at(u32 handle, const void* data, u32 length, u64 offset) {
     if (guard.result) return guard.result;
     if ((data == nullptr && length != 0) || length > sizeof(request_.data) ||
         offset > fat32_max_file_bytes) { return status_value(status::invalid); }
-    request_ = request{};
+    prepare_write(request_, data, length);
     request_.handle = handle;
-    request_.length = length;
     request_.offset = offset;
-    const auto* source = static_cast<const u8*>(data);
-    for (u32 i = 0; i < length; ++i) { request_.data[i] = source[i]; }
     const i64 result = call(op::write_at);
     if (result != 0) { return result; }
     if (response_.value > length || (length != 0 && response_.value == 0) ||
@@ -912,11 +920,8 @@ i64 client::chunk_replace(u32 offset, const void* data, u32 length) {
         offset > fat32_max_file_bytes || length > fat32_max_file_bytes - offset) {
         return status_value(status::invalid);
     }
-    request_ = request{};
+    prepare_write(request_, data, length);
     request_.offset = offset;
-    request_.length = length;
-    const auto* source = static_cast<const u8*>(data);
-    for (u32 i = 0; i < length; ++i) { request_.data[i] = source[i]; }
     return call(op::replace_chunk);
 }
 

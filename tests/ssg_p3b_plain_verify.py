@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the ordinary three-program run without claiming a DOM Oracle."""
 import argparse
 import json

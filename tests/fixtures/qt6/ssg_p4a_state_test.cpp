@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Guest-side directed checks for the independent Subscriber continuity model.
 #include "../../../src/user/ssg/subscriber_state.hpp"
 #include <QtCore/QJsonDocument>

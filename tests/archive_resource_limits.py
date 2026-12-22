@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bounded GNU ar admission, including a large valid archive under an RSS budget."""
 from dataclasses import replace
 import hashlib

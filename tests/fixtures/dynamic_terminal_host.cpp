@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production preservation validation; only channel enumeration is modeled.
 #include "../../src/user/loader/load.cpp"
 #include <cstdio>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Ordinary native SDK clients, an independent read-only provider, and an
 // explicitly private fixture control channel. No model or action executor.
 #include <xos/observation.hpp>

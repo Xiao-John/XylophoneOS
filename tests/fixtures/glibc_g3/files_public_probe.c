@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Link against the complete candidate glibc, never the preview newlib sysroot.
    Run only on a private disposable test disk. */
 #define _GNU_SOURCE 1

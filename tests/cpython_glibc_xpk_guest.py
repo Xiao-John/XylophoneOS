@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify native XPK install, disk stdlib, reboot and removal of glibc CPython."""
 
 import argparse

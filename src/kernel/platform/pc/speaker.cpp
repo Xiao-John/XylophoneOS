@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Narrow PC Speaker operations; divisor sequencing stays in user space while
 // the shared PIT command register remains kernel-owned.
 #include "arch/x86_64/io.hpp"

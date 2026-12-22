@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Controlled handshake and TCP zero-window peer for actual libc poll calls."""
 import struct
 import threading

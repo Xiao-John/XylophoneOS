@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/platform.hpp>
 #include <xos/process_abi.hpp>
 #include "arch/x86_64/io.hpp"

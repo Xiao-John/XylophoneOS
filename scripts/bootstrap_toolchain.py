@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Export or restore the repository's pinned, relocatable Linux toolchain bundle."""
 import argparse
 import hashlib
@@ -142,7 +142,7 @@ def restore_bundle(bundle_path, expected, prefix):
         staged.rename(prefix)
     checked = check_tools(prefix)
     activation = prefix / 'activate.sh'
-    activation.write_text('# SPDX-License-Identifier: Apache-2.0\n' +
+    activation.write_text('# SPDX-License-Identifier: LicenseRef-MITNC-1.0\n' +
         'export PATH=' + shlex.quote(str(prefix / 'bin')) + ':"$PATH"\n' +
         ''.join('export ' + name + '=' + shlex.quote(value) + '\n'
                 for name, value in toolchain_environment(prefix).items() if name != 'PATH'))

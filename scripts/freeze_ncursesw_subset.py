@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Freeze a source-bound ncursesw guest-tested subset, not full W1/W2."""
 import argparse
 import hashlib

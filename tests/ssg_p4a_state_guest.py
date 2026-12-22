@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run directed Subscriber state-transition checks inside the XOS guest."""
 import argparse
 import hashlib

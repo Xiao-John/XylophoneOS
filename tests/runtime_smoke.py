@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """E08-2 real libc files, heap, own children, stdio, pipe EOF and recovery."""
 import json
 from pathlib import Path

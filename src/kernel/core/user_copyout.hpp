@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <xos/memory.hpp>
 #include <xos/platform.hpp>

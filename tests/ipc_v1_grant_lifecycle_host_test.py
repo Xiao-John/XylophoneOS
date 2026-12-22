@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run real grant close preflight and fork admission against real reservations.
 
 Definitions and records are extracted unchanged from tasks.cpp. No page tables

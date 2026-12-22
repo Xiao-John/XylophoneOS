@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the restricted prewired SSG experiment from a matched XOS Qt SDK."""
 import argparse, hashlib, json, shutil, subprocess, sys
 from pathlib import Path

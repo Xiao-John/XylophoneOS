@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare isolated Qt/SDK overlays for the current-main SSG-P4A builds."""
 import argparse
 import hashlib

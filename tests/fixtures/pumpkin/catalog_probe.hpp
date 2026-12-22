@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included by the existing trusted registrar fixture. Every state mutation
 // crosses the production daemon transport; the catalog itself is explicit test
 // provisioning and is not evidence of signed repository verification.

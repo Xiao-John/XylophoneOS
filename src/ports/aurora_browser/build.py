@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build pinned liteHTML/Gumbo and Aurora browser against a matching static XOS Qt SDK."""
 import argparse,hashlib,json,re,shutil,subprocess,sys,tarfile
 from pathlib import Path

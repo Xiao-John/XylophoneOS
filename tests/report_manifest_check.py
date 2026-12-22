@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify flat per-directory evidence manifests (evidence_integrity contract).
 
 Directories created after the contract date carry manifest.json

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """G04 real XOS guest: raster bytes, text, PS/2, blocking and lifecycle failures."""
 import argparse
 import hashlib

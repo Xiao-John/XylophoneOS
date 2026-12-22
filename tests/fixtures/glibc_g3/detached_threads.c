@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Public pthread detach operations; sys50 is a read-only resource observer. */
 #define _GNU_SOURCE 1
 #include <errno.h>

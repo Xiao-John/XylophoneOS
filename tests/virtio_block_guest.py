@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real QEMU Files persistence over the explicitly selected block backend.
 
 Virtio profiles attach no ATA work disk. Each case writes and syncs an 8193-byte

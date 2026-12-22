@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: MIT AND Apache-2.0
+; SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 ; Historical MIT base; new XOS CRT options are Apache-2.0.
 bits 64
 default rel

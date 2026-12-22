@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent deterministic Observe -> Propose consumer. Never authorizes/executes."""
 import json,sys
 def propose(snapshot):

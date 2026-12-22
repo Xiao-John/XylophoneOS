@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../../browser_http/https_transport.hpp"
 #include "clarke_https_origin.hpp"
 #include "tls_test_root.h"

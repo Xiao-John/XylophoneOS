@@ -35,7 +35,8 @@ separate guest evidence is considered. No installation into a user's disk occurs
 
 Preserve the complete `upstream/COPYING` and original per-file notices. The
 upstream mksignames generator and its output are omitted in this no-signals
-profile. New local backend/build/test files are Apache-2.0; modified upstream
+profile. Independent local backend/build/test files use LicenseRef-MITNC-1.0;
+historical Apache-2.0 grants remain effective. Modified upstream
 files retain their original licenses. The pinned upstream tarball is kept under
 `upstream/` so an offline checkout can build and preinstall dash.
 

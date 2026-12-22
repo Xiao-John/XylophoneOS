@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Measure the shared first-PageDown portion; this is only a partial comparison.
 set -eu
 if [ "$#" -ne 3 ]; then

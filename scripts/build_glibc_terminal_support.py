@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the native terminal, ELF and process support against an isolated glibc SDK."""
 import argparse
 import hashlib

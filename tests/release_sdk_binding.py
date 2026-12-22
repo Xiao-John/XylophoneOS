@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exact release SDK binding, configuration and stale-input rejection; no guest claim."""
 import copy,json,shutil,sys,tempfile,unittest,subprocess
 from pathlib import Path

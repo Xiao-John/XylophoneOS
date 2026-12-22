@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Existing display-v1 only: no guessed syscall, service operation or ABI.
 #include <xos/display_client.hpp>
 #include <cstdio>

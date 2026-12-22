@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Normal process exit while peers own locks, allocate, and wait on a condvar. */
 #define _GNU_SOURCE 1
 #include <errno.h>

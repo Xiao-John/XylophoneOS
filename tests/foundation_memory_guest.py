@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """F01/F07: one bound ISO, 1 GiB/5 GiB RAM and real display-copy recovery.
 
 Run after building the current source tree. QEMU boots are deliberately serial;

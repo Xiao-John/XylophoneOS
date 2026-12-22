@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run independent VirtIO/VBE, fault, Qt and affected baseline regression gates."""
 import argparse,hashlib,json,os,shutil,subprocess,sys
 from pathlib import Path

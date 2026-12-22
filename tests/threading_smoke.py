@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run T0/T1 probes inside XOS, on a private boot image and FAT32 disk."""
 import hashlib
 import json

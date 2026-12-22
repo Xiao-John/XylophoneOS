@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Controlled lwIP TCP guest/host exchange; static QEMU IPv4 profile only."""
 import argparse
 import hashlib

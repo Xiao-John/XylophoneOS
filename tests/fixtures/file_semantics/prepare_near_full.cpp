@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Test-only offline image preparation. Fill through real FatFs, then create
 // an exclusive output image; never overwrite an existing image or device.
 #define main file_semantics_unused_main

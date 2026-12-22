@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // XOS canonical readline shim for Open Adventure (no libedit).
 #include <xos/sdk.hpp>
 #include <stdlib.h>

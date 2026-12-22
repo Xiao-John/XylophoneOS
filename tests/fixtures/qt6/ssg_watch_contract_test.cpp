@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Synthetic provider exercises the generic contract, not any WebKit API.
 #include "../../../src/user/ssg/provider_contract.hpp"
 #include "../../../src/user/ssg/watch_service.hpp"

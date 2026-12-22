@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Versioned XOSBOOT1 source header at disk byte 512. All source offsets and
 ; container byte counts are u64; this compatibility kernel still loads below
 ; 1 GiB and its optional RAM module below 4 GiB.

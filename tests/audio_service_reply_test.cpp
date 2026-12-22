@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host test for audio_service response handling. Two contracts matter here:
 // sdk::ipc_send reports success as 0 (not as a byte count), and revoking an
 // endpoint drops a reply the peer has not read yet, so an active teardown

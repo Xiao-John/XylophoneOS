@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Reject authority regressions without running the release workflow."""
 import copy
 from pathlib import Path

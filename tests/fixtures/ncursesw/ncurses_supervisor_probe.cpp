@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Dedicated test supervisor, never selected by a normal build.
 #include <xos/sdk.hpp>
 #include <xos/file_ui.hpp>

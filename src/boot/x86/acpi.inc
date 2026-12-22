@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; BIOS-only ACPI discovery, called with flat 32-bit segments before paging.
 ; No firmware pointer or raw record crosses the normalized boot_info boundary.
 ; RSDT/XSDT tables above 4 GiB and x2APIC-only/more-than-four-CPU profiles are

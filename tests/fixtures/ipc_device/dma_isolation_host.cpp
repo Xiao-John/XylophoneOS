@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Execute production VT-d tables/register sequencing and grant-store lifetime.
 #include "platform/pc/vtd_remapping.hpp"
 #include "core/device_grants.hpp"

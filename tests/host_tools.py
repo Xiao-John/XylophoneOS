@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Platform-selected host tools and flags for tests that build on the CI host.
 
 Cross-compilation to XOS always uses the x86_64-elf GNU toolchain and does not

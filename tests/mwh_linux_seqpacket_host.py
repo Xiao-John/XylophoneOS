@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise AF_UNIX packet boundaries, truncation and rights against MWH production headers."""
 import argparse
 import os

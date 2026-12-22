@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Rebuild the released P2 xypm transaction code against the qualified glibc SDK."""
 import argparse
 import hashlib

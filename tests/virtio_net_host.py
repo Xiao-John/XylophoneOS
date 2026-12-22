@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test the production PCI capability parser and split-ring driver on the host.
 
 Only the actual device completion records are supplied by the fixture. Syscall

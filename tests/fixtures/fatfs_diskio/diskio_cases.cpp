@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host regression for the FatFs diskio 32-bit sector arithmetic guards.
 #include <cstdio>
 #include <cstring>

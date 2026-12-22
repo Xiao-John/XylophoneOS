@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // The production glibc runtime talks to production files.cpp and FatFs.
 #include "xos_file_runtime.h"
 #include <xos/file_abi.hpp>

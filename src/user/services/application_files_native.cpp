@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "application_files_service.hpp"
 #include "block_backend.hpp"
 #include <xos/sdk.hpp>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Embedded, hash-bound child for high-arena guard and forced process teardown.
 // Workers use the native mechanism-only runtime; no ordinary libc concurrency.
 #include <xos/thread_core.hpp>

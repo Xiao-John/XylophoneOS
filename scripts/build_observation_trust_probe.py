@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build/run real loaded-trust bridge checks, optionally for a signed XOS glibc SDK.
 
 Only Mbed TLS archives are reused from an explicitly supplied, hash-verified

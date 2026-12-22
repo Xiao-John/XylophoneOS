@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """New guest observations, never a rebinding of a prior qualification."""
 import argparse
 import gzip

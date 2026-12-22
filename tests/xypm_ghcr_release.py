@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test deterministic XPK OCI layout and the named-install publication gate."""
 import argparse
 import hashlib

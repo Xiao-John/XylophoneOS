@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Boot the real XOS guest and verify the Interactium two-window display."""
 import os
 import json

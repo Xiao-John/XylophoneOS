@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the isolated CPython PY0a cross-configuration probe."""
 
 import argparse
@@ -265,7 +265,7 @@ def prepare_pillow(archive, source, zlib_prefix):
     sources = ["xos_pillow/" + name for name in lock["sources"]]
     include = pillow / "src/libImaging"
     configuration = source / "Modules/xos_pillow_config.h"
-    configuration.write_text('// SPDX-License-Identifier: Apache-2.0\n'
+    configuration.write_text('// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'
                              '#define PILLOW_VERSION "' + lock["version"] + '"\n'
                              '#define HAVE_LIBZ 1\n')
     flags = f'PILLOW_CFLAGS=-include {configuration}'

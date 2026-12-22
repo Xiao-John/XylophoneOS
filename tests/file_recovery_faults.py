@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Deterministic errors in real files.cpp recovery; host FatFs, no guest/fault hardware claim."""
 import hashlib,json,subprocess,sys,tempfile,shutil
 from pathlib import Path

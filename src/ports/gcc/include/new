@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 /* Minimal <new> for the GCC host runtime; not a target libstdc++. */
 #include <stddef.h>

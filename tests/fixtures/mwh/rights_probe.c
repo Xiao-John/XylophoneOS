@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Use the locked POSIX socket declarations. GNU extensions need asm/socket.h.
 #undef _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L

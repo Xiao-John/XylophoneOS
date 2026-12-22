@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include "common.h"
 static volatile unsigned char image_slot[4096] __attribute__((section(".exec_probe_slot"),used));
 static __thread unsigned tls_cookie=0x7777;

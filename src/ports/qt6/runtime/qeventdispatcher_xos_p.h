@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef QEVENTDISPATCHER_XOS_P_H
 #define QEVENTDISPATCHER_XOS_P_H
 // Private implementation detail, not a public Qt API. We mean it.

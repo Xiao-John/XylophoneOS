@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* newlib's generic <sys/utime.h> defines struct utimbuf but declares no utime();
    XOS provides the implementation, so declare it here for user programs. */
 #ifndef _XOS_UTIME_H

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind PX4-A design calling points to exact source bytes; not a guest test."""
 import argparse
 import hashlib

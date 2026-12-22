@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and pack GNU bc/dc for XOS from a local archive (offline)."""
 import hashlib
 import json

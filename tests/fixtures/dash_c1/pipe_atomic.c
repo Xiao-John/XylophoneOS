@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Two real spawned writers share an inherited kernel stdout pipe route. */
 #include <errno.h>
 #include <spawn.h>

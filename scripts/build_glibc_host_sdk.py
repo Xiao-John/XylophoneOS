@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Rebuild, package and independently qualify a glibc host SDK on Linux x86-64."""
 import argparse
 import json

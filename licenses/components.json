@@ -1,5 +1,5 @@
 {
-  "self_authored_new": "Apache-2.0",
+  "self_authored_new": "LicenseRef-MITNC-1.0",
   "historical_self_authored": "MIT",
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
@@ -17,7 +17,7 @@
       "used_in": [
         "local and CI Linux pthread fixture compilation with official headers/CRT; no downloaded ELF committed"
       ],
-      "modifications": "Official selected files remain unchanged; XOS-authored preparation and consumer fixtures use Apache-2.0. The interpreter and libc are locked separately by dynamic_inputs.json. This is qualification tooling, with no binary Release in this PR.",
+      "modifications": "Official selected files remain unchanged; current XOS-authored preparation and consumer fixtures use LicenseRef-MITNC-1.0; historical Apache-2.0 grants remain. The interpreter and libc are locked separately by dynamic_inputs.json. This is qualification tooling, with no binary Release in this PR.",
       "artifact_sha256": {
         "licenses/mwh_libc6_dev_copyright.txt": "d3c95b56fa33e28b57860580f0baf4e4f4de2a268a2b80f1d031a5191bade265",
         "licenses/mwh_linux_libc_dev_copyright.txt": "4ab34baa23c94237ffef144c80348b982d2d8e814c46b3a6a3538a706ef26114"
@@ -38,7 +38,7 @@
       "source_files": {
         "src/user/loader/image_reader.hpp": "MIT AND Apache-2.0"
       },
-      "modifications": "The reader was extracted from the historical loader while retaining the original mixed-license notice."
+      "modifications": "Extracted from the historical MIT loader; retain its existing MIT and Apache-2.0 grants for the glibc native support input closure."
     },
     {
       "name": "Open Adventure",
@@ -52,7 +52,7 @@
       "used_in": [
         "Open Adventure user application"
       ],
-      "modifications": "XOS generator, console and deterministic runtime port; see source_lock.json and patches; XOS-authored glue is Apache-2.0",
+      "modifications": "XOS generator, console and deterministic runtime port; see source_lock.json and patches; current XOS-authored glue uses LicenseRef-MITNC-1.0; historical Apache-2.0 grants remain",
       "artifact_sha256": {
         "src/ports/adventure/upstream/COPYING": "731ee6313e1e17e510cfe9110c6a94d5fec97b1cce73d9974e4d82d29aa00297"
       }
@@ -322,13 +322,13 @@
         "optional XOS cat/cp/mkdir/mv/rm user tools for dash B1"
       ],
       "source_files": {
-        "src/ports/sbase/xos/cat.c": "MIT AND Apache-2.0",
-        "src/ports/sbase/xos/cp.c": "MIT AND Apache-2.0",
-        "src/ports/sbase/xos/mkdir.c": "MIT AND Apache-2.0",
-        "src/ports/sbase/xos/mv.c": "MIT AND Apache-2.0",
-        "src/ports/sbase/xos/rm.c": "MIT AND Apache-2.0"
+        "src/ports/sbase/xos/cat.c": "MIT AND LicenseRef-MITNC-1.0",
+        "src/ports/sbase/xos/cp.c": "MIT AND LicenseRef-MITNC-1.0",
+        "src/ports/sbase/xos/mkdir.c": "MIT AND LicenseRef-MITNC-1.0",
+        "src/ports/sbase/xos/mv.c": "MIT AND LicenseRef-MITNC-1.0",
+        "src/ports/sbase/xos/rm.c": "MIT AND LicenseRef-MITNC-1.0"
       },
-      "modifications": "Narrow XOS adaptations of five MIT utilities, later XOS changes Apache-2.0; additional self-authored Apache-2.0 commands are listed in daily_utilities.json; no recursive copy/remove, symlink, mode preservation or cross-filesystem fallback",
+      "modifications": "Five upstream MIT-derived adaptations retain upstream MIT; current XOS changes use MITNC 1.0, with historical Apache-2.0 grants retained. Independent XOS commands are listed in daily_utilities.json.",
       "distribution_status": "local_only; pinned source and adapted files recorded",
       "artifact_sha256": {
         "src/ports/sbase/upstream/LICENSE": "eb0b719b3327af6c4b480cd21f7944e944a5ddf571c04572eb8d025f52e056c6"
@@ -420,7 +420,7 @@
       "version": "c546c3a5724c81cee9a11d816a38ccdf17472129",
       "path": "src/ports/make",
       "source": "https://git.suckless.org/sbase/commit/c546c3a5724c81cee9a11d816a38ccdf17472129.html",
-      "license": "MIT for retained upstream; Apache-2.0 for independent XOS backend and build code",
+      "license": "MIT for retained upstream; LicenseRef-MITNC-1.0 for independently authored XOS backend and build code; retain historical Apache-2.0 grants",
       "notices": [
         "src/ports/make/upstream/LICENSE"
       ],
@@ -505,10 +505,10 @@
       "artifact_sha256": {
         "src/ports/cpython/sqlite/UPSTREAM_LICENSE.md": "3a487aaf2da3a06e58adba55c6e507a927cda568bc20d822bf62c36bdeb33d14",
         "src/ports/cpython/sqlite/sqlite_lock.json": "c0f54b2c5682e8d0462183e3f48e69d80e257342a3fdcb660a3ce580fb8d2e73",
-        "src/ports/cpython/sqlite/xos_vfs.c": "87e7788346192b17914ff98a3240444dfed5d0a5512e968b284f5d826765b844"
+        "src/ports/cpython/sqlite/xos_vfs.c": "1c3cc90c181309dd4c30cda704e83b1d49ca21da3dfa875a1c95421409cd3d08"
       },
       "source_files": {
-        "src/ports/cpython/sqlite/xos_vfs.c": "Apache-2.0"
+        "src/ports/cpython/sqlite/xos_vfs.c": "LicenseRef-MITNC-1.0"
       },
       "used_in": [
         "Static CPython _sqlite3 module with XOS VFS, rollback journal and one-process database locking"
@@ -695,11 +695,15 @@
       "source": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
       "source_archive_sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
       "license": "MIT and per-file copyright notices identified in Copyright",
-      "notices": ["src/ports/webkit/libxml2/LICENSE.upstream"],
+      "notices": [
+        "src/ports/webkit/libxml2/LICENSE.upstream"
+      ],
       "artifact_sha256": {
         "src/ports/webkit/libxml2/LICENSE.upstream": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626"
       },
-      "used_in": ["WebCore static target dependency qualification and XML SAX2 push-parser guest probe"],
+      "used_in": [
+        "WebCore static target dependency qualification and XML SAX2 push-parser guest probe"
+      ],
       "distribution_status": "Local qualification; complete binary distribution acceptance pending"
     },
     {
@@ -772,7 +776,7 @@
       "path": "src/ports/qt6",
       "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz",
       "source_archive_sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80",
-      "license": "Qt per-file LGPL-3.0/GPL/commercial terms; XOS theme/editor Apache-2.0; generated wallpaper provenance recorded separately",
+      "license": "Qt per-file LGPL-3.0/GPL/commercial terms; XOS theme/editor LicenseRef-MITNC-1.0 (historical Apache-2.0 grants retained); generated wallpaper provenance recorded separately",
       "notices": [
         "src/ports/qt6/licenses/LGPL-3.0-only.txt",
         "src/ports/qt6/licenses/GPL-3.0-only.txt",
@@ -808,7 +812,9 @@
         "src/ports/qt6/qml/licenses/masm_license.txt": "9ba0c20a2972274f27e975d79ed3582e322d6891338266a52e2d3a9417fc0a72",
         "src/ports/qt6/qml/licenses/masm_qt_attribution.json": "41f6415212dc5a4b54ccd7cc686aeec520e0e03fc2a8e20b1328d342aa24e4e0"
       },
-      "used_in": ["static host QtQml and E18 XOS glibc interpreter candidate"],
+      "used_in": [
+        "static host QtQml and E18 XOS glibc interpreter candidate"
+      ],
       "modifications": "The XOS target patch selects the XOS anonymous VM allocator and disables the QML disk cache. Additional module terms are in the locked archive LICENSES tree and per-file declarations.",
       "distribution_status": "NOT_RUN: archive member and static redistribution/relink review and distribution"
     },
@@ -979,7 +985,7 @@
       "used_in": [
         "isolated modern application compatibility probes only; not default image application"
       ],
-      "modifications": "No upstream source changes: the pinned 0.7.1 wheel is used exactly as downloaded; the XOS-authored Apache-2.0 probe tests/fixtures/modern_apps/python_probe.py imports defusedxml.ElementTree.fromstring and DefusedXmlException only to parse valid XML and assert entity expansion is rejected; upstream license text kept verbatim",
+      "modifications": "No upstream source changes: the pinned 0.7.1 wheel is used exactly as downloaded; the XOS-authored MITNC 1.0 probe tests/fixtures/modern_apps/python_probe.py imports defusedxml.ElementTree.fromstring and DefusedXmlException only to parse valid XML and assert entity expansion is rejected; upstream license text kept verbatim",
       "artifact_sha256": {
         "licenses/modern_apps/defusedxml_LICENSE": "b80ce9da8c42a1f91079627fbbe2bf27210ae108a0ffe5f077d5b08e076c24c8"
       },

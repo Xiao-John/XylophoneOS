@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #define _GNU_SOURCE 1
 #include <dlfcn.h>
 #include <errno.h>

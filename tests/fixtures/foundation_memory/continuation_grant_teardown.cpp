@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production allocator, page tables, VM step, grant removal and finish_task.
 // Only privileged CPU access and unrelated service teardown are substituted.
 #include <xos/memory.hpp>

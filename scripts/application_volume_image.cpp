@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Offline regular-file adapter for the production application-volume core.
 #define _FILE_OFFSET_BITS 64
 #include "application_volume.hpp"

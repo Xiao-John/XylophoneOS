@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "block_backend.hpp"
 #if XOS_BLOCK_NVME_INSTANCE
 #include "../drivers/nvme_block.hpp"

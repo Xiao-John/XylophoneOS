@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+// Historical MIT content and prior Apache-2.0 grants are retained.
 #pragma once
 #include "frame.hpp"
 

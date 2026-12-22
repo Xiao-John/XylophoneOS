@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-only historical IP2 message/deadline reference model.
 
 This model is not linked into XOS, is not an SDK backend, and provides no

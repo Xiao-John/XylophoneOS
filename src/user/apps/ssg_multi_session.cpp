@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Trusted user-space supervisor and read-only dual-source consumer.
 #include "../ssg/multi_source.hpp"
 #include "../ssg/baseline_diff.hpp"

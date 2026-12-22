@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind the selected resource policy to matching system and SDK headers."""
 from pathlib import Path
 import re

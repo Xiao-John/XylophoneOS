@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Convert one locked pure-Python wheel into a bounded XPK package."""
 
 import argparse

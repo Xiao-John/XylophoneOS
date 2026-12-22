@@ -723,4 +723,15 @@ sys128 operations **27–28** 认领为 query_deadlines 和 context_delay。
 sys128 operations **29–30** 认领为 query_updates 和 word_update_wake。
 op29 独立返回 v7/176 字节回执，新增 feature bit7。op30 以 request96 指向
 v1/48 字节 update_seed，在一次比较交换成功后按序唤醒至多两个受控队列。
-权限、错误与兼容方案见[契约](mwh_word_updates.md)。op31 以上未分配。
+权限、错误与兼容方案见[契约](mwh_word_updates.md)。
+
+## F14-I 执行域的共享页
+
+sys128 operations **31–34** 由 F14-I 认领为 query_shared_pages、
+backing_create、page_share、backing_release。op31 返回独立 v8/192 字节
+information_shared_pages，feature bit8 为共享页，bit9 为私有页初始 NONE。
+op7 flags=1 专用于请求 value=0 的初始 NONE 页。原 flags=0 语义保持。
+op32–34 沿用 request96。
+同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
+op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
+op35 以上未分配。

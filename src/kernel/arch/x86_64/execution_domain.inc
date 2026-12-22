@@ -91,7 +91,8 @@ bool domain_shape(domain::request request) {
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
     case domain::operation::query_contexts: case domain::operation::query_waits:
     case domain::operation::query_frames: case domain::operation::query_interrupts:
-    case domain::operation::query_deadlines: case domain::operation::query_updates: break;
+    case domain::operation::query_deadlines: case domain::operation::query_updates:
+    case domain::operation::query_shared_pages: break;
     case domain::operation::context_delay:
         request.binding = request.token = request.timeout_ns = request.value = 0; break;
     case domain::operation::wait_activity:
@@ -123,12 +124,19 @@ bool domain_shape(domain::request request) {
         if (request.flags > 1) return false;
         request.flags = 0; request.binding = request.token = request.value = 0; break;
     case domain::operation::page_map:
-        if (request.flags) return false;
+        if (request.flags && (request.flags != domain::map_initial_none || request.value)) return false;
         request.flags = 0; request.binding = request.token = request.address =
             request.buffer = request.length = request.value = 0; break;
     case domain::operation::page_protect:
         if (request.flags) return false;
         request.flags = 0; request.binding = request.token = request.address = request.value = 0; break;
+    case domain::operation::page_share:
+        if (request.flags & ~domain::share_writable) return false;
+        request.flags = 0; request.binding = request.token = request.address = request.buffer = request.value = 0; break;
+    case domain::operation::backing_release:
+        if (!request.binding) return false;
+        request.binding = request.address = 0; break;
+    case domain::operation::backing_create:
     case domain::operation::page_remove: case domain::operation::thread_pointer:
         if (request.flags) return false;
         request.flags = 0; request.binding = request.token = request.address = 0; break;
@@ -301,6 +309,70 @@ domain::result domain_request_interrupt(execution_binding& item, process_record&
     return result::stale;
 }
 
+bool domain_backing_address(u64 address) {
+    return !(address & (page_size - 1)) &&
+        address >= anonymous_vm::arena_begin && address < anonymous_vm::arena_end;
+}
+
+domain::result domain_find_backing(u64 binding, u64 address, vma::area& source) {
+    if (!domain_backing_address(address)) return domain::result::address;
+    source = process_areas(active_process()).find(address);
+    if (source.type != vma::kind::domain_backing || !source.committed) return domain::result::address;
+    return source.owner == binding ? domain::result::ok : domain::result::denied;
+}
+
+// The source and each view own one ordinary user-page reference. Only the
+// source allocates a page. Publication of the fresh leaf is the last step
+// that can fail, and teardown can release the PTEs in either order.
+domain::result domain_install_shared(process_record* owner, u64 binding, u64 address,
+                                     vma::kind type, u8 protection, u64 physical) {
+    using result = domain::result;
+    auto& areas = process_areas(owner);
+    if (owner->closing || owner->continuation.active() || areas.find(address).end) return result::state;
+    if (owner->user_pages + owner->budget_reserved_pages >= process_max_pages ||
+        !budget_admit(*owner, {0, 1, 0, 0, 0, 0})) return result::resources;
+    const auto inserted = areas.insert({address, address + page_size, binding, type, protection, true});
+    if (inserted) return inserted == anonymous_vm::resources ? result::resources : result::state;
+    const bool create = type == vma::kind::domain_backing;
+    auto status = create ? allocate_user_page(&physical) : retain_user_page(physical);
+    if (status == memory_result::none) {
+        if (create) {
+            auto* bytes = static_cast<u8*>(physical_pointer(physical));
+            for (u32 i = 0; i < page_size; ++i) bytes[i] = 0;
+        }
+        status = vm_prepare_page_in(owner->cr3, address);
+        if (status == memory_result::none)
+            status = vm_install_page_in(owner->cr3, address, physical, static_cast<vm_page_protection>(protection));
+        if (status == memory_result::none) {
+            ++owner->user_pages;
+            return result::ok;
+        }
+        if (release_user_page(physical) != memory_result::none) halt();
+        vm_prune_empty_page_tables_in(owner->cr3, address);
+    }
+    if (areas.erase(address, page_size, type, binding)) halt();
+    return status == memory_result::already_mapped ? result::state : result::resources;
+}
+
+domain::result domain_remove_page(process_record* owner, u64 address, const vma::area& area) {
+    using result = domain::result;
+    auto& areas = process_areas(owner);
+    if (owner->closing || owner->continuation.active() || pinned_range(owner, address, address + page_size))
+        return result::state;
+    // Preflight the possible split. A failed shootdown leaves the VMA,
+    // physical reference and charge untouched under the kernel gate.
+    if (!areas.can_erase(address, page_size, area.type, area.owner)) return result::resources;
+    u64 physical = 0;
+    const auto removed = vm_remove_page_in(owner->cr3, address, &physical);
+    if (removed != memory_result::none)
+        return removed == memory_result::out_of_memory ? result::resources : result::address;
+    if (area.type != vma::kind::domain_backing) domain_invalidate_word_waits(owner, address);
+    if (areas.erase(address, page_size, area.type, area.owner) ||
+        release_user_page(physical) != memory_result::none || !owner->user_pages) halt();
+    --owner->user_pages;
+    return result::ok;
+}
+
 i64 domain_call(interrupt_frame* frame) {
     using result = domain::result;
     domain::request request{};
@@ -315,7 +387,7 @@ i64 domain_call(interrupt_frame* frame) {
         request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
         request.action != domain::operation::query_frames && request.action != domain::operation::query_interrupts &&
         request.action != domain::operation::query_deadlines && request.action != domain::operation::query_updates &&
-        frame->rsi)
+        request.action != domain::operation::query_shared_pages && frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -344,7 +416,8 @@ i64 domain_call(interrupt_frame* frame) {
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
     }
-    const bool updates = request.action == domain::operation::query_updates;
+    const bool shared_pages = request.action == domain::operation::query_shared_pages;
+    const bool updates = shared_pages || request.action == domain::operation::query_updates;
     const bool deadlines = updates || request.action == domain::operation::query_deadlines;
     if (request.action == domain::operation::query_frames ||
         request.action == domain::operation::query_interrupts || deadlines) {
@@ -355,18 +428,21 @@ i64 domain_call(interrupt_frame* frame) {
             sizeof(domain::wait_seed),1,0}, sizeof(domain::frame_state),512,domain::frame_mxcsr_mask,0};
         if (request.action == domain::operation::query_interrupts || deadlines) {
             auto& base = output.base.base.base;
-            base.version = updates ? 7 : deadlines ? 6 : 5;
-            base.size = updates ? sizeof(domain::information_updates) :
+            base.version = shared_pages ? 8 : updates ? 7 : deadlines ? 6 : 5;
+            base.size = shared_pages ? sizeof(domain::information_shared_pages) :
+                        updates ? sizeof(domain::information_updates) :
                         deadlines ? sizeof(domain::information_deadlines) : sizeof(domain::information_interrupts);
             base.features |= domain::feature_interrupts;
             if (deadlines) base.features |= domain::feature_deadlines;
             if (updates) base.features |= domain::feature_updates;
+            if (shared_pages) base.features |= domain::feature_shared_pages | domain::feature_initial_none;
             const domain::information_interrupts expanded{output, sizeof(domain::interrupt_event), 1, 0};
             if ((frame->rsi & 15) || !user_range_ok(frame->rsi, base.size, true))
                 return static_cast<i64>(result::address);
-            const domain::information_updates profile{
-                {expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
-                sizeof(domain::update_seed), 2, 0};
+            const domain::information_shared_pages profile{
+                {{expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
+                 sizeof(domain::update_seed), 2, 0},
+                page_size, domain::share_writable, 0};
             copy_to_user(frame->rsi, &profile, base.size);
             return 0;
         }
@@ -403,6 +479,14 @@ i64 domain_call(interrupt_frame* frame) {
         main_thread(target).domain_request.binding = item->id;
         main_thread(target).domain_request.borrowed_memory = item->multiple_contexts;
         return static_cast<i64>(item->id);
+    }
+    if (request.action == domain::operation::backing_release) {
+        // The source can outlive the binding. Its local VMA records the
+        // original binding identity and cannot be inherited through fork.
+        vma::area source{};
+        const auto found = domain_find_backing(request.binding, request.address, source);
+        if (found != result::ok) return static_cast<i64>(found);
+        return static_cast<i64>(domain_remove_page(active_process(), request.address, source));
     }
     auto* item = domains.find(request.binding);
     if (!item) return static_cast<i64>(result::stale);
@@ -662,7 +746,13 @@ i64 domain_call(interrupt_frame* frame) {
         if(last) { domain_retire(*item); domain_finish(target,process_outcome::exited,static_cast<i64>(request.value)); }
         return 0;
     }
-    if (request.action == domain::operation::page_map ||
+    if (request.action == domain::operation::backing_create) {
+        if (!domain_backing_address(request.address)) return static_cast<i64>(result::address);
+        return static_cast<i64>(domain_install_shared(active_process(), item->id, request.address,
+                                                      vma::kind::domain_backing, 3, 0));
+    }
+    if (request.action == domain::operation::page_share ||
+        request.action == domain::operation::page_map ||
         request.action == domain::operation::page_protect ||
         request.action == domain::operation::page_remove) {
         const u32 cpu = current_cpu_id();
@@ -677,10 +767,25 @@ i64 domain_call(interrupt_frame* frame) {
                 request.address >= page_end) return static_cast<i64>(result::address);
             auto& areas = process_areas(target);
             const auto area = areas.find(request.address);
+            if (request.action == domain::operation::page_share) {
+                const bool writable = request.flags & domain::share_writable;
+                if (request.value == 5 || (request.value == 3 && !writable)) return static_cast<i64>(result::denied);
+                if (request.value != 0 && request.value != 1 && request.value != 3) return static_cast<i64>(result::shape);
+                vma::area source{};
+                const auto found = domain_find_backing(item->id, request.buffer, source);
+                if (found != result::ok) return static_cast<i64>(found);
+                u64 physical = 0;
+                page_permissions rights{};
+                if (query_page_in(active_process()->cr3, request.buffer, &physical, &rights) != memory_result::none ||
+                    !rights.user || !rights.writable || rights.executable) return static_cast<i64>(result::address);
+                return static_cast<i64>(domain_install_shared(target, item->id, request.address,
+                    writable ? vma::kind::domain_write : vma::kind::domain_read,
+                    static_cast<u8>(request.value), physical));
+            }
             if (request.action == domain::operation::page_map) {
                 if (request.length > page_size || (request.length && !request.buffer) ||
                     (!request.length && request.buffer) ||
-                    (request.value != 1 && request.value != 3 && request.value != 5))
+                    (!request.flags && request.value != 1 && request.value != 3 && request.value != 5))
                     return static_cast<i64>(result::shape);
                 if (area.end && (area.type != vma::kind::image || area.owner != 0 || area.committed))
                     return static_cast<i64>(result::state);
@@ -715,36 +820,28 @@ i64 domain_call(interrupt_frame* frame) {
                 ++target->user_pages;
                 return 0;
             }
-            if (!area.end || area.type != vma::kind::image || area.owner != 0 || !area.committed)
+            const bool view = vma::domain_view(area.type);
+            if (!area.committed || (!view && (area.type != vma::kind::image || area.owner)))
                 return static_cast<i64>(result::address);
+            if (view && area.owner != item->id) return static_cast<i64>(result::denied);
+            if (request.action == domain::operation::page_remove)
+                return static_cast<i64>(domain_remove_page(target, request.address, area));
             if (pinned_range(target, request.address, request.address + page_size))
                 return static_cast<i64>(result::state);
-            if (request.action == domain::operation::page_protect) {
-                if (request.value != 0 && request.value != 1 && request.value != 3 && request.value != 5)
-                    return static_cast<i64>(result::shape);
-                if (areas.change(request.address, page_size, vma::kind::image, 0,
-                                 static_cast<u8>(request.value), true))
-                    return static_cast<i64>(result::resources);
-                if (vm_protect_page_in(target->cr3, request.address,
-                        static_cast<vm_page_protection>(request.value)) != memory_result::none) {
-                    restore_area_page(target, request.address, area);
-                    return static_cast<i64>(result::resources);
-                }
-                if (!request.value) domain_invalidate_word_waits(target,request.address);
-                return 0;
-            }
-            if (areas.change(request.address, page_size, vma::kind::image, 0, 0, false))
+            if (request.value != 0 && request.value != 1 && request.value != 3 && request.value != 5)
+                return static_cast<i64>(result::shape);
+            if (view && (request.value == 5 || (request.value == 3 && area.type == vma::kind::domain_read)))
+                return static_cast<i64>(result::denied);
+            if (areas.change(request.address, page_size, area.type, area.owner, static_cast<u8>(request.value), true))
                 return static_cast<i64>(result::resources);
-            u64 physical = 0;
-            const auto removed = vm_remove_page_in(target->cr3, request.address, &physical);
-            if (removed != memory_result::none) {
+            const auto protection = static_cast<vm_page_protection>(request.value);
+            const auto status = view ? vm_protect_shared_page_in(target->cr3, request.address, protection)
+                                     : vm_protect_page_in(target->cr3, request.address, protection);
+            if (status != memory_result::none) {
                 restore_area_page(target, request.address, area);
-                return static_cast<i64>(removed == memory_result::out_of_memory ? result::resources : result::address);
+                return static_cast<i64>(result::resources);
             }
-            domain_invalidate_word_waits(target,request.address);
-            if (areas.erase(request.address, page_size, vma::kind::image, 0) ||
-                release_user_page(physical) != memory_result::none || !target->user_pages) halt();
-            --target->user_pages;
+            if (!request.value) domain_invalidate_word_waits(target,request.address);
             return 0;
         }();
         if (process_trace_enabled && owner < cpu_capacity && owner != cpu) {

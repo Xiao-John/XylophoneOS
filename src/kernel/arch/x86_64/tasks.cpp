@@ -3606,6 +3606,10 @@ i64 prepare_fork(interrupt_frame* frame) {
     if (!fork_admission_open(*active_process()) || active_thread()->leaving)
         return process_error_state;
     if (device_store.mapped(active_process()->pid)) return process_error_busy;
+    // The broker can still own source pages after its last binding retires.
+    const auto& areas = process_areas(active_process());
+    for (u32 i = 0; i < areas.size(); ++i)
+        if (vma::domain_page(areas.at(i).type)) return process_error_busy;
     for (const auto& mapping : ipc_v1_grant_mappings) {
         if (mapping.used && mapping.holder_pid == active_process()->pid) return process_error_busy;
     }
@@ -4787,7 +4791,7 @@ bool pager_source_page(u64 address, u64& physical) {
     if (!area.end || area.end - address < page_size ||
         area.type == vma::kind::guard || area.type == vma::kind::shared ||
         area.type == vma::kind::device || area.type == vma::kind::dma ||
-        area.type == vma::kind::pager) return false;
+        area.type == vma::kind::pager || vma::domain_page(area.type)) return false;
     page_permissions permissions{};
     return query_page_in(active_process()->cr3, address, &physical, &permissions) == memory_result::none &&
         permissions.user && user_page_references(physical);
@@ -8105,8 +8109,9 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (active_process()->closing || active_process()->continuation.active()) { result=anonymous_vm::closing; break; }
             const u32 slot=slot_index(tasks, active_process());
             auto& regions=vm1_probe_regions[slot];
-            if (regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::pager)) {
-                result = vm_error_denied; break; // Exact teardown of a pager owner uses its own operation.
+            if (regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::pager) ||
+                regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::domain_backing)) {
+                result = vm_error_denied; break; // These owners have their own release operations.
             }
             if (ipc_v1_grant_overlap(active_process()->pid, request.address, request.address + request.length)) {
                 result = static_cast<i64>(ipc_v1_error::busy); break;

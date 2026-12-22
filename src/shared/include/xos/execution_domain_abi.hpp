@@ -20,7 +20,9 @@ enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
                              query_frames = 21, context_snapshot = 22, context_restore = 23,
                              query_interrupts = 24, context_interrupt = 25, receive_interrupts = 26,
                              query_deadlines = 27, context_delay = 28,
-                             query_updates = 29, word_update_wake = 30 };
+                             query_updates = 29, word_update_wake = 30,
+                             query_shared_pages = 31, backing_create = 32,
+                             page_share = 33, backing_release = 34 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
@@ -30,6 +32,8 @@ inline constexpr u32 feature_waits = 1u << 3;
 inline constexpr u32 feature_frames = 1u << 4, frame_mxcsr_mask = 0xffbf;
 inline constexpr u32 feature_interrupts = 1u << 5, feature_deadlines = 1u << 6;
 inline constexpr u32 feature_updates = 1u << 7;
+inline constexpr u32 feature_shared_pages = 1u << 8, share_writable = 1;
+inline constexpr u32 feature_initial_none = 1u << 9, map_initial_none = 1;
 enum class event_kind : u32 { syscall = 0, running = 1, word_wait = 2, deadline_wait = 3 };
 inline constexpr u64 frame_rflags_allowed = 0x200cd5ull, frame_rflags_fixed = 0x202ull;
 inline constexpr u32 word_load = 0, word_exchange = 1, word_compare_exchange = 2;
@@ -95,6 +99,11 @@ struct alignas(16) information_updates {
     u32 update_seed_bytes, queues_per_update;
     u64 reserved;
 };
+struct alignas(16) information_shared_pages {
+    information_updates base;
+    u32 page_bytes, view_flags;
+    u64 reserved;
+};
 // An explicit x86-64 user profile, independent of the kernel interrupt frame.
 // fxsave contains canonical FXSAVE64 bytes, with reserved bytes zeroed.
 struct alignas(16) frame_state {
@@ -116,6 +125,8 @@ static_assert(__builtin_offsetof(information_deadlines, infinite) == 144);
 static_assert(__builtin_offsetof(information_deadlines, deadline_event) == 152);
 static_assert(sizeof(information_updates) == 176 && alignof(information_updates) == 16);
 static_assert(__builtin_offsetof(information_updates, update_seed_bytes) == 160);
+static_assert(sizeof(information_shared_pages) == 192 && alignof(information_shared_pages) == 16);
+static_assert(__builtin_offsetof(information_shared_pages, page_bytes) == 176);
 static_assert(sizeof(update_seed) == 48 && alignof(update_seed) == 8);
 static_assert(__builtin_offsetof(update_seed, first) == 16 && __builtin_offsetof(update_seed, second) == 24);
 static_assert(__builtin_offsetof(update_seed, expected) == 32 && __builtin_offsetof(update_seed, desired) == 36);

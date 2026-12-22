@@ -34,6 +34,13 @@ SDK 使用 `available_updates` 发现 sys128 op29 的 v7/176 字节回执，
 broker token 比较交换第二个字，并在成功后依次领取两个队列。token 继续可用。
 旧操作不依赖该能力。失败保证、权限和兼容性见[字更新契约](contracts/mwh_word_updates.md)。
 
+## F14-I 执行域共享页和初始 NONE
+
+SDK 使用 `available_shared_pages` 验证 sys128 op31 的 v8/192 字节回执、
+更新接口前缀、4096 字节页长、写入标志及保留位。bit8 提供专属源页的
+建立、共享与释放，bit9 允许 op7 在空槽上直接发布私有 NONE 页。
+旧查询及原 flags=0 的语义保持。详见[共享页契约](contracts/mwh_shared_pages.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

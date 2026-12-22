@@ -8,7 +8,13 @@ inline constexpr u64 page = 4096;
 inline constexpr u64 user_begin = 0x40000000ull, user_end = u64{1} << 47;
 inline constexpr u32 anonymous_limit = XOS_VMA_ANONYMOUS_CAPACITY;
 inline constexpr u32 other_limit = XOS_VMA_OTHER_CAPACITY, area_limit = anonymous_limit + other_limit;
-enum class kind : u8 { anonymous, image, heap, stack, tls, startup, guard, shared, device, dma, pager };
+enum class kind : u8 {
+    anonymous, image, heap, stack, tls, startup, guard, shared, device, dma, pager,
+    domain_backing, domain_read, domain_write
+};
+// A view keeps its original write ceiling even while its PTE is hidden.
+constexpr bool domain_view(kind type) { return type == kind::domain_read || type == kind::domain_write; }
+constexpr bool domain_page(kind type) { return type == kind::domain_backing || domain_view(type); }
 enum class demand_zero_update : u8 { clear, preserve, enable };
 inline constexpr u8 pager_private_protection = 3;
 struct area {

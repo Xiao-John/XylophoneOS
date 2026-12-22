@@ -102,14 +102,26 @@ inline bool available_deadlines(information_deadlines& output) {
     output = candidate;
     return true;
 }
+inline bool valid_update_profile(const information_updates& candidate, u32 revision, u32 bytes, u32 extra) {
+    const auto& deadlines = candidate.base;
+    return valid_extended_profile(deadlines.base, revision, bytes, feature_deadlines | feature_updates | extra) &&
+           deadlines.infinite == deadline_infinite && deadlines.deadline_event == event_kind::deadline_wait &&
+           !deadlines.reserved && candidate.update_seed_bytes == sizeof(update_seed) &&
+           candidate.queues_per_update == 2 && !candidate.reserved;
+}
 inline bool available_updates(information_updates& output) {
     information_updates candidate{};
-    const auto& deadlines = candidate.base;
     if (invoke(make_request(operation::query_updates), &candidate) ||
-        !valid_extended_profile(deadlines.base, 7, sizeof(candidate), feature_deadlines | feature_updates) ||
-        deadlines.infinite != deadline_infinite || deadlines.deadline_event != event_kind::deadline_wait ||
-        deadlines.reserved || candidate.update_seed_bytes != sizeof(update_seed) ||
-        candidate.queues_per_update != 2 || candidate.reserved) return false;
+        !valid_update_profile(candidate, 7, sizeof(candidate), 0)) return false;
+    output = candidate;
+    return true;
+}
+inline bool available_shared_pages(information_shared_pages& output) {
+    information_shared_pages candidate{};
+    if (invoke(make_request(operation::query_shared_pages), &candidate) ||
+        !valid_update_profile(candidate.base, 8, sizeof(candidate), feature_shared_pages | feature_initial_none) ||
+        candidate.page_bytes != 4096 || candidate.view_flags != share_writable || candidate.reserved)
+        return false;
     output = candidate;
     return true;
 }

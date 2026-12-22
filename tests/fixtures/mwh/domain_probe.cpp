@@ -319,6 +319,7 @@ static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
     line[length++]='\n';
     check_value(sdk::write(2,line,length),static_cast<i64>(length),"live VM record");
 }
+#include "shared_pages_broker.hpp"
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -621,6 +622,7 @@ static int broker(const char* mode) {
     check(ed::invoke(request)==0,"confirm");
     const u64 ack=1; check(sdk::write(1,&ack,8)==8,"ack");
     if (!strcmp(mode,"broker_exit_building")) return 0;
+    if(!strncmp(mode,"shared_pages",12))return shared_pages::broker(binding,mode);
     if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
     if(!strncmp(mode,"live_vm",7))return live_vm_broker(binding,mode);
@@ -739,6 +741,7 @@ static i64 bind_target(u64 target,void* context) {
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
+    if(!strncmp(s.mode,"shared_pages",12))shared_pages::controller(s.binding);
     if(request.flags==ed::bind_contexts) {
         const ed::operation operations[]={ed::operation::context_prepare,ed::operation::context_start,
                                         ed::operation::context_abort,ed::operation::context_finish};
@@ -779,9 +782,14 @@ static void run_one(const char* path,const char* mode) {
     if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit") || !strcmp(mode,"word_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit") || !strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     if (!strcmp(mode, "word_delay_broker_exit")) expect_kill = true;
+    const bool shared = !strncmp(mode, "shared_pages", 12);
+    const bool shared_write = !strcmp(mode, "shared_pages_write_fault");
+    const bool shared_exec = !strcmp(mode, "shared_pages_exec_fault");
+    const bool shared_fault = shared_write || shared_exec || !strcmp(mode, "shared_pages_none_fault");
+    if (!strcmp(mode, "shared_pages_revoke")) expect_kill = true;
     const bool expect_fault=!strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     const i64 expected_code=!strcmp(mode,"contexts_group_exit")?23:!strcmp(mode,"contexts_final_status")?-17:0;
-    if (!expect_kill || expect_fault) check(target>0,"start target");
+    if (!expect_kill || expect_fault || shared) check(target>0,"start target");
     if(!strcmp(mode,"word_long")) {
         check(pipe_read(s.ack)==2,"two parked contexts ready");
         const auto before=sdk::stats();
@@ -792,9 +800,16 @@ static void run_one(const char* path,const char* mode) {
     }
     if(target>0) {
         process_status status{}; check(sdk::wait(target,status)==0,"wait target");
-        check(expect_fault ? status.outcome==process_outcome::faulted && status.vector==14 && status.address==0x52000000ull :
+        const u64 fault_address = shared_write ? shared_pages::readonly : 0x52000000ull;
+        check((expect_fault || shared_fault) ? status.outcome==process_outcome::faulted && status.vector==14 &&
+            status.address==fault_address && (!shared_exec || status.instruction==fault_address) :
             expect_kill ? status.outcome==process_outcome::killed :
             status.outcome==process_outcome::exited && status.code==expected_code,"target outcome");
+        if (shared) {
+            check(status.pid == static_cast<u64>(target), "shared status pid");
+            live_vm_record("F14_SHARED_STATUS", {target, static_cast<i64>(status.outcome), status.code,
+                static_cast<i64>(status.vector), static_cast<i64>(status.address), static_cast<i64>(status.instruction)});
+        }
     }
     process_status broker_status{}; check(sdk::wait(child,broker_status)==0 && broker_status.code==0,"wait broker");
     const u32 tokens[]={input.read_token,input.write_token,output.read_token,output.write_token};

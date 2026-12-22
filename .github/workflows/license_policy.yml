@@ -20,4 +20,5 @@ jobs:
       - name: Validate source policy and compatibility boundaries
         run: |
           python3 -B tests/license_policy_host.py
+          python3 -B tests/mitnc_materials_host.py
           python3 -B scripts/license_audit.py --repository-only

@@ -64,7 +64,7 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 
 epoll_create、epoll_create1、epoll_ctl、epoll_wait、epoll_pwait 和
 epoll_pwait2 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
-耗尽返回 ENOSPC。可监听 eventfd 和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+耗尽返回 ENOSPC。可监听 eventfd、管道和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
 普通文件拒绝登记，嵌套 epoll 返回 EOPNOTSUPP。
 poll 也可等待已有就绪项的队列。
 
@@ -113,7 +113,7 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 总负载至多 4096 字节，实际传输仍受队列剩余空间约束。发送控制区上限为
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
-普通文件、memfd 或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
+普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
 SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
 启动辅助向量和 getuid 等调用取自同一份配置。
@@ -194,3 +194,26 @@ memfd_create 接受 MFD_CLOEXEC、MFD_ALLOW_SEALING 及不超过 249 字节的�
 [F_GET_SEALS](https://man7.org/linux/man-pages/man2/F_GET_SEALS.2const.html)、
 [Linux 6.12 的写权限上限](https://github.com/torvalds/linux/blob/v6.12/mm/shmem.c#L2837-L2843)
 与[封印检查](https://github.com/torvalds/linux/blob/v6.12/mm/memfd.c#L229-L250)。
+
+## 匿名管道
+
+pipe 与 pipe2 创建一读一写两个打开文件描述，按对发布。每个实例最多 32 对。
+支持 O_CLOEXEC、O_NONBLOCK。F_GETPIPE_SZ 返回 4096，F_SETPIPE_SZ 只接受
+不超过现有容量的请求并返回该固定容量。FIONREAD 返回当前未读字节数。
+
+- read、write 及最多 16 项的 readv、writev 共用 4096 字节环形队列。
+  写请求总长在 PIPE_BUF（4096）以内时等待足够容纳整个请求的空间。
+  更长请求允许短写。跨边界复制全部成功后才提交队列位置。
+- 阻塞调用保存向量和打开文件描述，重挂沿用该快照。处理函数中断后的
+  SA_RESTART 重新执行原指令。关闭或复用槽位不会把旧等待迁移给新描述。
+- 最后写引用释放后读完队列得到 EOF，最后读引用释放后非空写返回 EPIPE
+  并产生 SIGPIPE。排队的 SCM_RIGHTS 和阻塞操作都计入端点寿命。
+  读端可同时呈现 IN 和 HUP，写端可同时呈现 OUT 和 ERR。
+- 混合 poll、epoll 支持水平触发、边沿触发和 ONESHOT。写入会再次通知读端，
+  读取使满管道恢复可写时通知写端。固定容量和字节环不模拟 Linux 管道页数组。
+
+实现见 [linux_pipe.hpp](../../src/user/mwh/linux_pipe.hpp) 和
+[向量处理](../../src/user/mwh/linux_pipe_vectors.hpp)。语义参考
+[pipe(2)](https://man7.org/linux/man-pages/man2/pipe.2.html)、
+[pipe(7)](https://man7.org/linux/man-pages/man7/pipe.7.html) 与
+[Linux 6.12 管道实现](https://github.com/torvalds/linux/blob/v6.12/fs/pipe.c)。

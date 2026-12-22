@@ -14,6 +14,7 @@ fixture = r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "linux_epoll.hpp"
 #include "linux_poll.hpp"
 using namespace xos;
@@ -286,6 +287,83 @@ static void socket_shutdown_aliases() {
     std::puts("MWH_EPOLL_HOST socket_half_close_last_alias_pin_and_unconditional_hup PASS");
 }
 
+struct pipe_scenario : socket_scenario {
+    pipe_scenario() {
+        u32 fds[2]{};
+        assert(!table.pipe(0, reinterpret_cast<u64>(fds), copy_bytes));
+        assert(fds[0] == 7 && fds[1] == 8);
+    }
+    void move_bytes(bool write, u32 length = 1) {
+        u8 bytes[4096]{};
+        auto& endpoint = *table.get(write ? 8 : 7);
+        assert(endpoint.pipe_transfer(write, reinterpret_cast<u64>(bytes), length, copy_bytes) == length);
+        ep.pipe_changed(endpoint, write);
+        ep.prune();
+    }
+};
+
+static void pipe_mixed_levels() {
+    pipe_scenario s;
+    assert(!s.ctl(add, 4, input, 4) && !s.ctl(add, 5, input, 5) && !s.ctl(add, 7, input, 7));
+    struct row { i32 fd; u16 events, revents; };
+    row fds[] = {{7, read_bits, 0}, {7, 0, 0}, {8, write_bits, 0}, {4, input, 0}, {5, input, 0}, {3, input, 0}};
+    mwh::linux_poll_wait poll{};
+    assert(!poll.load(s.table, reinterpret_cast<u64>(fds), 6, copy_bytes));
+    auto publish = [&] { return poll.publish(s.table, s.ep, copy_bytes); };
+    assert(publish() == 1 && fds[2].revents == 0x104);
+    s.write_counter(4, 1);
+    s.transfer(6, true);
+    s.move_bytes(true);
+    assert(publish() == 5 && fds[0].revents == read_bits && !fds[1].revents);
+    for (u32 tag : {4u, 5u, 7u, 4u, 5u, 7u})
+        assert(s.take() == 1 && records[0].data() == tag && records[0].mask == input);
+    assert(!s.ctl(remove_watch, 4) && !s.ctl(remove_watch, 5));
+    auto* writer = s.table.pin(8);
+    assert(writer && !s.table.close(8) && s.table.eventfd(1, 0) == 8);
+    s.ep.prune();
+    assert(publish() == 5 && fds[2].revents == 0x20 && !fds[1].revents);
+    assert(!s.table.unpin(*writer));
+    s.ep.prune();
+    assert(publish() == 6 && fds[0].revents == (read_bits | hangup) && fds[1].revents == hangup);
+    assert(s.take() == 1 && records[0].mask == (input | hangup));
+    s.move_bytes(false);
+    assert(s.take() == 1 && records[0].mask == hangup);
+    assert(!s.table.close(7) && s.table.eventfd(1, 0) == 7);
+    s.ep.prune();
+    assert(!s.take() && !s.ctl(add, 7, input, second) && s.take() == 1 && records[0].data() == second);
+    std::puts("MWH_EPOLL_HOST pipe_socket_counter_rotation_hup_pin_and_reuse PASS");
+}
+
+static void pipe_edges_and_error() {
+    pipe_scenario s;
+    assert(!s.ctl(add, 7, edge | read_bits) && !s.ctl(add, 8, edge | 0x104, second));
+    auto take = [&](u64 tag, u32 mask) {
+        assert(s.take(2) == 1 && records[0].mask == mask && records[0].data() == tag);
+        s.ep.prune();
+        assert(!s.take());
+    };
+    take(second, 0x104);
+    s.move_bytes(true);
+    take(first, read_bits);
+    s.move_bytes(true, 4095);
+    take(first, read_bits);
+    s.move_bytes(false);
+    take(second, 0x104);
+    s.move_bytes(false, 4095);
+    assert(!s.take() && !s.ctl(modify, 7, edge | once | input));
+    s.move_bytes(true);
+    take(first, input);
+    s.move_bytes(true);
+    assert(!s.take() && !s.ctl(modify, 7, edge | once | input));
+    take(first, input);
+    assert(!s.ctl(modify, 8, edge, second) && s.table.dup(7) == 9 && !s.table.close(7));
+    s.ep.prune();
+    assert(!s.take() && !s.table.close(9));
+    s.ep.prune();
+    take(second, 8); // ERR is unconditional even for an empty interest mask.
+    std::puts("MWH_EPOLL_HOST pipe_edges_full_to_writable_oneshot_last_reader_error PASS");
+}
+
 int main() {
     control_and_rotation();
     edge_and_rearm();
@@ -295,6 +373,8 @@ int main() {
     mixed_poll_and_rotation();
     stream_edges_and_rearm();
     socket_shutdown_aliases();
+    pipe_mixed_levels();
+    pipe_edges_and_error();
 }
 '''
 

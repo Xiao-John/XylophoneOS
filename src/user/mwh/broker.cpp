@@ -154,7 +154,7 @@ static i64 read_file(u32 fd, u64 address, u64 length, u64 offset, bool positiona
         return -9;
     if (description->is_epoll())
         return positional ? -29 : -22;
-    if (description->is_eventfd() || description->is_socket())
+    if (description->is_eventfd() || description->is_socket() || description->is_pipe())
         return -29;
     auto &d = *description;
     if (!positional)
@@ -195,7 +195,11 @@ static i64 stat_file(u32 fd, u64 address) {
     s.uid = instance_credentials.uid;
     s.gid = instance_credentials.gid;
     s.blksize = 4096;
-    if (description->is_socket()) {
+    if (description->is_pipe()) {
+        s.mode = 0010600;
+        // install_pair assigns consecutive identities, read end first.
+        s.ino = u64{4} + description->identity - (description->pipe_writer() ? 1 : 0);
+    } else if (description->is_socket()) {
         s.mode = 0140777;
         s.ino = u64{4} + description->identity;
     } else if (description->is_eventfd() || description->is_epoll()) {
@@ -285,7 +289,8 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
     const auto* description = anonymous ? nullptr : descriptors.get(fd);
     if (!anonymous && (!description || description->console))
         return -9;
-    if (description && (description->is_eventfd() || description->is_epoll() || description->is_socket()))
+    if (description && (description->is_eventfd() || description->is_epoll() || description->is_socket() ||
+                        description->is_pipe()))
         return -19;
     length = (length + 4095) & ~u64{4095};
     auto* memory = description ? description->memory : nullptr;
@@ -449,12 +454,18 @@ static i64 dispatch() {
         heap_end = a[0];
         return heap_end;
     }
-    case 16:
-        return descriptors.get(fd) ? -25 : -9;
+    case 16: {
+        const auto* endpoint = descriptors.get(fd);
+        if (!endpoint) return -9;
+        if (!endpoint->is_pipe() || static_cast<u32>(a[1]) != 0x541b) return -25;
+        u32 pending = endpoint->pipe_bytes();
+        return copy(a[2], &pending, sizeof(pending), true) == sizeof(pending) ? 0 : -14;
+    }
     case 17:
         return read_file(fd, a[1], a[2], a[3], true);
     case 18: {
         auto* stream = descriptors.get(fd);
+        if (stream && stream->is_pipe()) return -29;
         if (!stream || !stream->memory) return -9;
         return write_memory(*stream, a[1], a[2], a[3], true);
     }

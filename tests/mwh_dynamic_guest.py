@@ -64,6 +64,9 @@ sigwait_markers = (b'MWH_SIGWAIT_PENDING_PASS', b'MWH_SIGWAIT_TARGET_PASS', b'MW
                    b'MWH_SIGWAIT_PROBE_PASS')
 
 
+interrupt_capture = rb'\[domain\] event=interrupt_capture kind=\d+ cpu=\d+ owner=\d+ tid=\d+\r?\n'
+
+
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
@@ -72,6 +75,8 @@ def target_text(reply):
     reply = re.sub(rb'(MWH_RESULT 256\r?\n)'
                    rb'\[domain\] event=remote_resume cpu=\d+ owner=\d+ generation=\d+\r?\n'
                    rb'(?=MWH_SYSCALL (?:1|20)\r?\n)', rb'\1', reply)
+    # Another thread can wake a parked reader between two output chunks.
+    reply = re.sub(rb'(MWH_SYSCALL \d+\r?\n)(?:' + interrupt_capture + rb')+(?=MWH_RESULT )', rb'\1', reply)
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
@@ -81,6 +86,7 @@ def target_text(reply):
                   rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|PWAIT_TIMEOUT|PWAIT_SIGSETSIZE|'
                   rb'SOCKET_PARK|SOCKET_INTERRUPT|SOCKET_WAKE|'
                   rb'MEMFD_SHARE|MEMFD_UNMAP|'
+                  rb'PIPE_PARK|PIPE_INTERRUPT|PIPE_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -893,6 +899,86 @@ def memfd_evidence(reply):
     return {**observed, 'shared_addresses': addresses, 'private_address': private[0], 'order': order}
 
 
+pipe_markers = tuple(b'MWH_PIPE_' + name + b'_PASS' for name in (
+    b'FLAGS', b'READY', b'EOF', b'ATOMIC', b'SIGPIPE', b'READ', b'WRITE', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def pipe_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_PIPE_' in line]
+    assert len(lines) == len(pipe_markers) and tuple(lines[:3]) == pipe_markers[:3], lines
+    assert lines[4] == pipe_markers[4] and lines[-1] == pipe_markers[-1], lines
+    capacity = re.fullmatch(pipe_markers[3] + rb' ([1-9]\d*)', lines[3])
+    assert capacity and int(capacity[1]) % 4096 == 0, lines[3]
+    workers = []
+    for marker, result, line in zip(pipe_markers[5:9], (4, 4096, -4, 4), lines[5:9]):
+        worker = re.fullmatch(marker + rb' ([1-9]\d*) ' + str(result).encode(), line)
+        assert worker, line
+        workers.append(int(worker[1]))
+    return {'capacity': int(capacity[1]), 'worker_tids': workers, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def collect_stdout_write(number, result, block, stdout):
+    if number != 1 or not result or result < 0:
+        return False
+    # A data write waking a parked peer can emit a capture trace before
+    # its result. Only whole trace lines qualify as a non-output write.
+    payload = block.split(b'MWH_RESULT ', 1)[0]
+    if re.fullmatch(rb'(?:' + interrupt_capture + rb')*', payload):
+        return False
+    chunk = payload.replace(b'\r\n', b'\n')
+    assert len(chunk) == result, (result, chunk)
+    stdout.extend(chunk)
+    return True
+
+
+def pipe_evidence(reply):
+    observed = pipe_output(descriptor_text(reply, pipe_markers))
+    assert observed['capacity'] == 4096 and observed['worker_tids'] == [2, 3, 4, 5], observed
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [13, 10, 10], frames
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 293):])
+    order, stdout = [], bytearray()
+    # Keep parks distinct from an inline result. A wake or signal may arrive
+    # between unrelated runtime calls from the thread that triggered it.
+    for number, block in zip(calls[1::2], calls[2::2]):
+        n = int(number)
+        events = [(name.decode(), int(value)) for name, value in re.findall(
+            rb'MWH_(RESULT|PIPE_PARK|PIPE_WAKE|PIPE_INTERRUPT|SIGNAL_\w+|TARGET_\w+) (-?\d+)\r?\n', block)]
+        result = events.pop(0)[1] if events and events[0][0] == 'RESULT' else None
+        if n in (0, 1, 3, 7, 8, 15, 16, 19, 20, 22, 32, 56, 60, 72, 231, 232, 233, 234, 291, 293) \
+                and not collect_stdout_write(n, result, block, stdout):
+            order.append((n, result))
+        order.extend(events)
+    assert len(stdout) == observed['output_bytes'] and pipe_output(bytes(stdout)) == observed
+    close_pair = [(3, 0), (3, 0)]
+    flags = [(293, -22), (293, 0), (32, 5), (32, 6), (72, 1), (72, 1), (72, 0), (72, 0),
+             (72, 2048), (72, 2049), (72, 0), (72, 1), (72, 2048), (72, 0), (72, 2049),
+             (0, -9), (1, -9), (8, -29), (0, -11), (3, 0)]
+    ready = [(291, 3), (233, 0), (7, 0), (232, 0), (20, 5), (16, 0), (7, 1), (232, 1),
+             (19, 5), (16, 0), (7, 0), (232, 0)]
+    eof = [(3, 0), (7, 0), (232, 0), (1, 4), (3, 0), (7, 1), (232, 1), (0, 4),
+           (7, 1), (232, 1), (0, 0), *close_pair]
+    atomic = [(293, 0), (72, 4096), (7, 1), (1, 4095), (20, -11), (16, 0), (1, 1), (16, 0),
+              (7, 0), (1, -11), (0, 4095), (0, 1), (16, 0), *close_pair]
+    broken = [(22, 0), (3, 0), (7, 1), (1, 0), (1, -32), ('SIGNAL_DELIVER', 13),
+              (15, None), ('SIGNAL_RETURN', 13), (3, 0)]
+    read = [(22, 0), (56, 2), (19, None), ('PIPE_PARK', 2), (20, 4), ('PIPE_WAKE', 2), (60, None), *close_pair]
+    write = [(22, 0), (72, 4096), (1, 4096), (16, 0), (56, 3), (20, None), ('PIPE_PARK', 3),
+             (0, 4096), ('PIPE_WAKE', 3), (60, None), (16, 0), (0, 4096), *close_pair]
+    signals = []
+    for tid in (4, 5):
+        signals += [(22, 0), (56, tid), (0, None), ('PIPE_PARK', tid), (234, 0)]
+        if tid == 5:
+            signals.append(('SIGNAL_RESTART', tid))
+        signals += [('SIGNAL_DELIVER', 10), ('PIPE_INTERRUPT', tid), (15, None), ('SIGNAL_RETURN', 10)]
+        if tid == 5:
+            signals += [(0, None), ('PIPE_PARK', tid), (1, 4), ('PIPE_WAKE', tid)]
+        signals += [(60, None), *close_pair]
+    exit_group = [(231, None), ('TARGET_OUTCOME', 1), ('TARGET_CODE', 0)]
+    assert order == flags + ready + eof + atomic + broken + read + write + signals + exit_group, order
+    return {**observed, **frames, 'order': order}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -912,6 +998,8 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
         report.update(pwait_output(control_output))
     if markers == memfd_markers:
         report.update(memfd_output(control_output))
+    if markers == pipe_markers:
+        report.update(pipe_output(control_output))
     report['status'] = 'passed'
 
 
@@ -954,6 +1042,7 @@ def main():
         probes['seqpacket'] = (seqpacket_markers, seqpacket_evidence)
         probes['pwait'] = (pwait_markers, pwait_evidence)
         probes['memfd'] = (memfd_markers, memfd_evidence)
+        probes['pipe'] = (pipe_markers, pipe_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -996,7 +1085,7 @@ def main():
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['descriptor_probes'] = [name for name in probes
                                            if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights',
-                                                       'seqpacket', 'pwait', 'memfd')]
+                                                       'seqpacket', 'pwait', 'memfd', 'pipe')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

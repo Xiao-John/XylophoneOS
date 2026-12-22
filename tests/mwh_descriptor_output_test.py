@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from mwh_dynamic_guest import (fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence,
                                socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence,
-                               memfd_evidence, target_text)
+                               memfd_evidence, pipe_evidence, target_text)
 
 
 def reject(collect, reply, changed):
@@ -104,7 +104,21 @@ def main():
     reject(memfd_evidence, memfd, re.sub(rb'MWH_SYSCALL 18(?=\r?\n)', b'MWH_SYSCALL 17', memfd, count=1))
     prefix, start, tail = memfd.partition(b'MWH_SYSCALL 319')
     reject(memfd_evidence, memfd, prefix + start + tail.replace(b'MWH_MMAP_FLAGS 2', b'MWH_MMAP_FLAGS 1', 1))
-    print('PASS nine descriptor replies and rejection of damaged markers, calls, results and wait ordering')
+    pipe, _ = replay('pipe', pipe_evidence)
+    reject(pipe_evidence, pipe, swap(pipe, b'MWH_PIPE_PARK 3', b'MWH_PIPE_WAKE 3'))
+    reject(pipe_evidence, pipe, pipe.replace(b'MWH_SIGNAL_DELIVER 13', b'', 1))
+    reject(pipe_evidence, pipe, swap(pipe, b'MWH_SIGNAL_RESTART 5', b'MWH_SIGNAL_RETURN 10'))
+    before, park, after = pipe.rpartition(b'MWH_PIPE_PARK 5')
+    reject(pipe_evidence, pipe, before + after)
+    # The write that wakes the restarted reader can include a kernel trace.
+    start = re.search(rb'MWH_SYSCALL 1\r?\n', after).end()
+    capture = b'[domain] event=interrupt_capture kind=3 cpu=2 owner=2 tid=31\r\n'
+    traced = before + park + after[:start] + capture + after[start:]
+    assert pipe_evidence(traced) == pipe_evidence(pipe)
+    reject(pipe_evidence, pipe, traced.replace(capture, capture.replace(b'tid=31', b'tid=?')))
+    reject(pipe_evidence, pipe, re.sub(rb'(MWH_SYSCALL 20\r?\nMWH_RESULT )-11(?=\r?\n)',
+                                       rb'\g<1>1', pipe, count=1))
+    print('PASS ten descriptor replies and rejection of damaged markers, calls, results and wait ordering')
 
 
 if __name__ == '__main__':

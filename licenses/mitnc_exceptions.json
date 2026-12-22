@@ -1603,6 +1603,55 @@
       "purpose": "preserve_upstream",
       "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
       "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/threading/xos_stack_bounds.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/ports/webkit/threading/xos_stack_bounds.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/ports/webkit/memory/xos_memory_footprint.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/user/include/xos/thread_core.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/user/include/xos/net_transport.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/user/include/xos/net_service_client.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/shared/include/xos/net_service_abi.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     }
   ]
 }

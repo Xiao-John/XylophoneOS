@@ -1,0 +1,153 @@
+--- a/Source/WebCore/platform/PlatformStrategies.cpp
++++ b/Source/WebCore/platform/PlatformStrategies.cpp
+@@ -32,4 +32,8 @@
+ #include "PasteboardStrategy.h"
+
++#if OS(XOS)
++#include "NetworkStateNotifier.h"
++#endif
++
+ #if ENABLE(DECLARATIVE_WEB_PUSH)
+ #include "PushStrategy.h"
+@@ -60,4 +64,7 @@
+     if (!s_platformStrategies) {
+         s_platformStrategies = platformStrategies;
++#if OS(XOS)
++        NetworkStateNotifier::platform_strategies_installed();
++#endif
+         return;
+     }
+--- a/Source/WebCore/platform/network/NetworkStateNotifier.h
++++ b/Source/WebCore/platform/network/NetworkStateNotifier.h
+@@ -50,4 +50,7 @@
+ public:
+     WEBCORE_EXPORT static NetworkStateNotifier& singleton();
++#if OS(XOS)
++    static void platform_strategies_installed();
++#endif
+
+     WEBCORE_EXPORT bool onLine();
+@@ -73,4 +76,8 @@
+ #endif
+
++#if OS(XOS)
++    bool m_xos_online { false };
++    bool m_xos_dispatching { false };
++#endif
+     std::optional<bool> m_isOnLine;
+     Vector<Function<void(bool)>> m_listeners;
+--- a/Source/WebCore/platform/network/NetworkStateNotifier.cpp
++++ b/Source/WebCore/platform/network/NetworkStateNotifier.cpp
+@@ -28,4 +28,11 @@
+
+ #include <wtf/NeverDestroyed.h>
++
++#if OS(XOS)
++#include "LoaderStrategy.h"
++#include "PlatformStrategies.h"
++#include <utility>
++#include <wtf/SetForScope.h>
++#endif
+
+ #if USE(WEB_THREAD)
+@@ -60,9 +67,61 @@
+ }
+
++#if OS(XOS)
++// The singleton outlives the process strategies. A listener may arrive before
++// the host publishes a loader, so resume once on installation without polling.
++static NetworkStateNotifier* xos_pending_notifier;
++
++void NetworkStateNotifier::platform_strategies_installed()
++{
++    if (auto* pending = std::exchange(xos_pending_notifier, nullptr))
++        pending->startObserving();
++}
++
++void NetworkStateNotifier::startObserving()
++{
++    if (m_isOnLine)
++        return;
++    if (!hasPlatformStrategies()) {
++        xos_pending_notifier = this;
++        return;
++    }
++
++    // Publish the offline default before calling the host. A reentrant query
++    // must see a stable snapshot and must not install a second subscription.
++    m_isOnLine = false;
++    auto loader = platformStrategies()->loaderStrategy();
++    if (!loader) {
++        m_isOnLine.reset();
++        return;
++    }
++
++    {
++        SetForScope registering { m_xos_dispatching, true };
++        m_xos_online = loader->isOnLine();
++        loader->addOnlineStateChangeListener([this](bool online) {
++            RELEASE_ASSERT(isMainThread());
++            m_xos_online = online;
++            updateState();
++        });
++    }
++    updateState();
++}
++
++void NetworkStateNotifier::updateStateWithoutNotifying()
++{
++    m_isOnLine = m_xos_online;
++}
++#endif
++
+ bool NetworkStateNotifier::onLine()
+ {
++#if OS(XOS)
++    startObserving();
++    return m_isOnLine.value_or(false);
++#else
+     if (!m_isOnLine)
+         updateState();
+     return m_isOnLine.value_or(true);
++#endif
+ }
+
+@@ -70,6 +129,10 @@
+ {
+     ASSERT(listener);
++#if OS(XOS)
++    startObserving();
++#else
+     if (m_listeners.isEmpty())
+         startObserving();
++#endif
+     m_listeners.append(WTF::move(listener));
+ }
+@@ -77,4 +140,19 @@
+ void NetworkStateNotifier::updateState()
+ {
++#if OS(XOS)
++    if (m_xos_dispatching)
++        return;
++    SetForScope dispatching { m_xos_dispatching, true };
++    while (m_isOnLine != m_xos_online) {
++        updateStateWithoutNotifying();
++        // A callback may add a listener or publish another state. Finish this
++        // snapshot before delivering the latest value to the expanded list.
++        auto listeners = std::exchange(m_listeners, { });
++        for (auto& listener : listeners)
++            listener(*m_isOnLine);
++        listeners.appendVector(WTF::move(m_listeners));
++        m_listeners = WTF::move(listeners);
++    }
++#else
+     auto wasOnLine = m_isOnLine;
+     updateStateWithoutNotifying();
+@@ -82,6 +160,7 @@
+         return;
+     for (auto& listener : m_listeners)
+         listener(m_isOnLine.value());
++#endif
+ }
+
+ void NetworkStateNotifier::updateStateSoon()

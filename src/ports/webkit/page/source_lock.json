@@ -96,6 +96,18 @@
     {
       "path": "page/text_hyphenation.patch",
       "sha256": "5dd3d0061bb5d327a01c3991a69b69ee3025d390da19dee42c37dc3920bc81ac"
+    },
+    {
+      "path": "page/local_accessibility.patch",
+      "sha256": "8a6845ed19913de29e334f5ebb005cff85a7e22d853c631a5f973ab7e0d1eec8"
+    },
+    {
+      "path": "page/image_resources.patch",
+      "sha256": "19b4d3eb4a4ab8f975cd1ded5b3b403d415660734bbdc706a5702ac5e1636ebf"
+    },
+    {
+      "path": "page/network_state.patch",
+      "sha256": "25125f34984c17da7a326ae2e44c991995534fe1cdc448aaaad1aae0f6c908dc"
     }
   ]
 }

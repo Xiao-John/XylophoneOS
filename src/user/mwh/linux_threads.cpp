@@ -354,7 +354,7 @@ bool restartable_futex(const ed::frame_state& state) {
 }
 thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& thread,
                              target_copy copy, const i64* syscall_result, const ed::frame_state* resume = nullptr,
-                             u32 returning_number = 0, const pending_io* io = nullptr) {
+                             u32 returning_number = 0, const u64* io_number = nullptr) {
     const auto pending = next_signal(thread, thread.signal_mask);
     if (!pending.number) return {thread_action::unhandled, 0};
     auto& action = signal_actions[pending.number - 1];
@@ -373,7 +373,7 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
             const auto error = copy_remaining(thread.delay, copy);
             state.rax = static_cast<u64>(error ? error : interrupted);
         } else if (syscall_result && *syscall_result == interrupted && (action.flags & signal_restart) &&
-            (restartable_futex(state) || (io && state.rax == io->number))) {
+            (restartable_futex(state) || (io_number && state.rax == *io_number))) {
             // Use the real two-byte x86-64 SYSCALL again after rt_sigreturn.
             // The handler sees the restart point and may edit it.
             if (state.instruction < process_user_begin + 2)
@@ -684,7 +684,7 @@ bool drop_io_wait(linux_thread& thread, u64 binding = 0) {
     thread.io = {};
     if (!description) return true;
     const bool last_endpoint = description->is_socket() && description->references == 1;
-    if (!io_descriptors || io_descriptors->unpin(*description)) return false;
+    if (!io_descriptors || io_descriptors->unpin(*description) || io_descriptors->backing_failed()) return false;
     if (binding && last_endpoint) return notify_linux_pollers(binding, thread.native_tid);
     subscriptions.prune();
     return true;
@@ -697,6 +697,8 @@ thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& 
         const i64 result = io.vectored() ? message_for(current).transfer(*io_descriptors, description, copy)
                          : io.write ? description.socket_write(io.data, io.size, io.flags, copy)
                                     : description.socket_read(io.data, io.size, io.flags, copy);
+        // A read may have discarded the last reference to a memory file.
+        if (io_descriptors->backing_failed()) return fatal();
         if (result == -32 && !(io.flags & 0x4000) && signal_frames_available) {
             // No SIGPIPE for MSG_NOSIGNAL. An ordinary pending bit keeps the
             // first sender's siginfo until this writing thread consumes it.
@@ -767,11 +769,12 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     // cancellation. On restart the syscall takes a new message snapshot.
     const bool signal = block && deadline_waits_available && next_signal(thread, thread.signal_mask).number;
     if (vectored && (!block || !deadline_waits_available || signal)) message_for(thread).clear(*io_descriptors);
+    if (io_descriptors->backing_failed()) return fatal();
     if (!block)
         return result;
     if (!deadline_waits_available) return reply(-38);
     if (signal)
-        return deliver_signal(binding, event, thread, copy, &interrupted, nullptr, 0, &io);
+        return deliver_signal(binding, event, thread, copy, &interrupted, nullptr, 0, &io.number);
     // Checking readiness, retaining the description and submitting the park
     // are serialized by this broker. No peer can change readiness between them.
     if (!io_descriptors->pin(fd)) {
@@ -1162,8 +1165,19 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     }
     const bool complete_wait = io_complete || taken != 0 || timed_out;
     const i64 result = complete_wait ? taken : interrupted;
+    // Keep the syscall number for SA_RESTART, never a borrowed description
+    // across release. A completed or interrupted operation must release its
+    // attachments before complete/context_restore can resume the target.
+    const u64 io_number = thread->io.number;
+    const bool socket = io_wait && thread->io.description->is_socket();
+    if (io_wait) {
+        const auto pending = next_signal(*thread, thread->signal_mask);
+        const bool retiring = pending.number && !signal_actions[pending.number - 1].handler;
+        if ((io_complete || pending.number) && !drop_io_wait(*thread, retiring ? 0 : binding))
+            return fatal();
+    }
     const auto delivery = deliver_signal(binding, event, *thread, copy, running ? nullptr : &result,
-                                         nullptr, 0, io_wait ? &thread->io : nullptr);
+                                         nullptr, 0, io_wait ? &io_number : nullptr);
     thread->delay = {};
     if (delivery.action == thread_action::fatal) return delivery;
     if (delivery.action == thread_action::unhandled) {
@@ -1186,6 +1200,9 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
                 const auto restored = deliver_signal(binding, event, *thread, copy, &retry.value);
                 if (restored.action != thread_action::unhandled) return restored;
             }
+            // A failed rearm also ends the operation. Successful parks
+            // returned above and still own their original snapshot.
+            if (io_wait && !drop_io_wait(*thread, binding)) return fatal();
             complete.value = static_cast<u64>(retry.value);
         }
         if (ed::invoke(complete)) return fatal();
@@ -1204,10 +1221,6 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
             marker = taken ? "MWH_EPOLL_WAKE " : "MWH_EPOLL_INTERRUPT ";
     }
     if (io_wait) {
-        const bool socket = thread->io.description->is_socket();
-        // A last unpin can close a socket. Once complete_exit succeeded
-        // there is no live binding on which to interrupt the peer.
-        if (!drop_io_wait(*thread, delivery.retired ? 0 : binding)) return fatal();
         if (socket) marker = io_complete ? "MWH_SOCKET_WAKE " : "MWH_SOCKET_INTERRUPT ";
         else marker = io_complete ? "MWH_EVENTFD_WAKE " : "MWH_EVENTFD_INTERRUPT ";
     }

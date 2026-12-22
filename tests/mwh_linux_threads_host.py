@@ -1732,6 +1732,83 @@ static void message_sender_cancellation() {
     }
     std::puts("MWH_THREAD_HOST sendmsg_cancel_drops_rights_restart_resolves_new_fd PASS");
 }
+// A failed backing_release is terminal. Even a SIGPIPE frame must wait
+// until the blocked operation has released its last SCM_RIGHTS reference.
+static void message_backing_release() {
+    using namespace xos::mwh;
+    enum destination { masked, handler, discard };
+    bool passed = true;
+    for (auto path : {masked, handler, discard}) for (bool fail : {true, false}) {
+        host_descriptors s;
+        auto& t = s.table;
+        start_io(t, true);
+        static bool inject, resumed;
+        static unsigned releases;
+        inject = fail;
+        resumed = false;
+        releases = 0;
+        constexpr u64 backing = 0x100000000000ull;
+        auto change = [](u64 address, bool create) -> i64 {
+            assert(address == backing);
+            if (create) return 0;
+            ++releases;
+            resumed = !completion_values.empty() || restored.instruction;
+            return inject ? -5 : 0;
+        };
+        u32 pair[2]{};
+        expect_reply(call(100, 53, 1, 1, 0, reinterpret_cast<u64>(pair)), 0);
+        assert(pair[0] == 3 && pair[1] == 4 && t.memfd(0, backing, change) == 5);
+        auto* held = t.get(5);
+        assert(!held->memory->resize(4096));
+        host_rights_message msg;
+        u8 bytes[2048]{};
+        const u64 buffer = reinterpret_cast<u64>(bytes);
+        if (path == discard) {
+            // An ordinary read discards the queued attachment during capture.
+            assert(call(101, 0, 3, buffer, 1).action == thread_action::consumed);
+            expect_reply(call(100, 46, 4, msg.address()), 1);
+        } else {
+            u64 mask = signal_bit(13);
+            signal_action action{0x40008000, signal_restorer, 0x40009000, 0};
+            if (path == masked) expect_reply(call(101, 14, 0, reinterpret_cast<u64>(&mask), 0, 8), 0);
+            else expect_reply(call(100, 13, 13, reinterpret_cast<u64>(&action), 0, 8), 0);
+            expect_reply(call(100, 1, 3, buffer, sizeof(bytes)), 2048);
+            captured.rax = 46; captured.rdi = 3; captured.rsi = msg.address();
+            assert(call(101, 46, 3, msg.address()).action == thread_action::consumed);
+        }
+        assert(t.get(3)->pins == 1 && held->references == 2 && !t.close(5) && held->references == 1);
+        if (path != discard) assert(!t.close(4) && notify_linux_pollers(1));
+        assert(!releases && interrupted_tids.size() == 1 && interrupted_tids[0] == 101);
+        ed::event event{};
+        event.binding = 1; event.token = 900; event.target_tid = 101;
+        const auto result = linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target);
+        assert(releases == 1 && !held->references && t.backing_failed() == fail);
+        const bool fatal = result.action == thread_action::fatal;
+        if (resumed || (fail && (!fatal || !completion_values.empty() || restored.instruction))) {
+            std::fprintf(stderr, "MWH_MEMFD_RELEASE %s injected=%d fatal=%d op5=%zu op23=%d resumed_at_release=%d\n",
+                         path == masked ? "sendmsg" : path == handler ? "SIGPIPE" : "read",
+                         fail, fatal, completion_values.size(), !!restored.instruction, resumed);
+            passed = false;
+        }
+        if (!fail) {
+            assert(result.action == thread_action::consumed && !t.get(3)->pins);
+            if (path == handler) {
+                assert(restored.rdi == 13);
+                return_from_io_handler();
+                assert(static_cast<i64>(restored.rax) == -32);
+            } else {
+                assert(completion_values.size() == 1 && !restored.instruction);
+                assert(static_cast<i64>(completion_values[0]) == (path == masked ? -32 : 1));
+                if (path == discard) assert(bytes[0] == msg.byte);
+            }
+        }
+        const bool released = release_linux_io_waits();
+        assert((released || fail) && t.close_all() == (fail ? -4096 : 0) && releases == 1);
+    }
+    assert(passed);
+    std::puts("MWH_THREAD_HOST memfd_rights_release_before_completion_restore_or_discard PASS");
+}
+
 static void packet_sender_admission() {
     for (const bool exhaust_rights : {false, true}) {
         socket_scenario s(true, 5);
@@ -1833,6 +1910,7 @@ int main() {
     socket_terminated_waiter();
     message_park_and_reuse();
     message_sender_cancellation();
+    message_backing_release();
     packet_sender_admission();
     packet_empty_notifications();
 }

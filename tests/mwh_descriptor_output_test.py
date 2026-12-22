@@ -5,7 +5,8 @@ import argparse
 from pathlib import Path
 import re
 from mwh_dynamic_guest import (fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence,
-                               socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence, target_text)
+                               socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence,
+                               memfd_evidence, target_text)
 
 
 def reject(collect, reply, changed):
@@ -94,7 +95,16 @@ def main():
     reject(pwait_evidence, pwait, swap(pwait, b'MWH_POLL_PARKED 2', b'MWH_POLL_WAKE 2'))
     prefix, park, tail = pwait.partition(b'MWH_EPOLL_PARKED 4')
     reject(pwait_evidence, pwait, prefix + park + swap(tail, b'MWH_SIGNAL_DELIVER 10', b'MWH_PWAIT_TIMEOUT 4'))
-    print('PASS eight descriptor replies and rejection of damaged markers, calls, results and wait ordering')
+    memfd, _ = replay('memfd', memfd_evidence)
+    reject(memfd_evidence, memfd, memfd + b'MWH_MEMFD_REUSE_PASS 40\n')
+    reject(memfd_evidence, memfd, swap(memfd, b'MWH_MEMFD_SHARE 1', b'MWH_MEMFD_UNMAP 1'))
+    reject(memfd_evidence, memfd, memfd.replace(b'MWH_MEMFD_SHARE 0', b'MWH_MEMFD_SHARE 1', 1))
+    reject(memfd_evidence, memfd, memfd.replace(b'MWH_MEMFD_UNMAP 0', b'', 1))
+    reject(memfd_evidence, memfd, memfd.replace(b'MWH_RESULT -16', b'MWH_RESULT -1', 1))
+    reject(memfd_evidence, memfd, re.sub(rb'MWH_SYSCALL 18(?=\r?\n)', b'MWH_SYSCALL 17', memfd, count=1))
+    prefix, start, tail = memfd.partition(b'MWH_SYSCALL 319')
+    reject(memfd_evidence, memfd, prefix + start + tail.replace(b'MWH_MMAP_FLAGS 2', b'MWH_MMAP_FLAGS 1', 1))
+    print('PASS nine descriptor replies and rejection of damaged markers, calls, results and wait ordering')
 
 
 if __name__ == '__main__':

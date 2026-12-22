@@ -100,7 +100,7 @@ class component_guest_tests(unittest.TestCase):
         }
         for key in ('software_context', 'software_buffers', 'software_graph'):
             record[key + '_sha256'] = runner.digest(port / 'page' / (key + '.patch'))
-        if name == 'offline_page_strategy':
+        if name in ('offline_page_strategy', 'local_accessibility'):
             record['objects']['TestPage.cpp.o'] = obj
             record['test_page_sha256'] = common
             record['offline_page_strategy_sha256'] = runner.digest(port / 'page/offline_page_strategy.hpp')
@@ -118,11 +118,14 @@ class component_guest_tests(unittest.TestCase):
         for name in runner.cases:
             with self.subTest(component=name):
                 target = self.link_receipt(name)
+                fixture = (runner.FIXTURES / (name + '.cpp')).read_text()
+                for _, marker in runner.cases[name]:
+                    self.assertIn('"' + marker + '"', fixture)
                 self.assertEqual(self.verify(target)['fixture_sha256'], target['fixture_sha256'])
                 for key in ('component_patch', 'component_sources', 'objects'):
                     with self.assertRaises(ValueError):
                         self.verify({**target, key: {}})
-                if name == 'offline_page_strategy':
+                if name in ('offline_page_strategy', 'local_accessibility'):
                     with self.assertRaisesRegex(ValueError, 'offline_page_strategy_sha256'):
                         self.verify({**target, 'offline_page_strategy_sha256': self.checksum})
 

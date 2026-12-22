@@ -69,7 +69,8 @@ class component_link_tests(unittest.TestCase):
     def test_component_specific_input_closure(self):
         self.assertEqual(set(component.components), {
             'keyed_coding', 'system_fonts', 'offline_page_strategy', 'pal_services',
-            'keyboard_events', 'mime_registry', 'screen_properties',
+            'keyboard_events', 'mime_registry', 'screen_properties', 'text_breaks', 'local_accessibility',
+            'image_resources', 'network_state', 'font_features', 'local_pasteboard', 'clip_reset',
         })
         for name in component.components:
             with self.subTest(name=name):
@@ -81,7 +82,7 @@ class component_link_tests(unittest.TestCase):
                 self.assertEqual(selected['sha256'], link.sha(link.webkit / selected['path']))
                 self.assertEqual(receipt['page_owner_sha256'], link.sha(link.webkit / 'threading/page_owner.hpp'))
                 self.assertNotIn('html_sha256', receipt)
-                offline = name == 'offline_page_strategy'
+                offline = name in ('offline_page_strategy', 'local_accessibility')
                 self.assertEqual(test_page, self.test_page if offline else None)
                 self.assertEqual('test_page_sha256' in receipt, offline)
                 self.assertEqual('offline_page_strategy_sha256' in receipt, offline)

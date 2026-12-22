@@ -29,7 +29,25 @@ components = {
     'screen_properties': ('screen_properties.patch', (
         'platform/PlatformScreen.cpp', 'platform/PlatformScreen.h', 'platform/ScreenProperties.h',
         'platform/wpe/PlatformScreenWPE.cpp')),
+    'text_breaks': ('text_hyphenation.patch', ('platform/text/Hyphenation.cpp', 'platform/text/Hyphenation.h')),
+    'local_accessibility': ('local_accessibility.patch', (
+        'accessibility/playstation/AXObjectCachePlayStation.cpp', 'accessibility/xos/local_accessibility.h')),
+    'image_resources': ('image_resources.patch', (
+        'platform/graphics/ImageAdapter.cpp', 'Resources/missingImage.png', 'Resources/missingImage@2x.png',
+        'Resources/missingImage@3x.png', 'Resources/panIcon.png', 'Resources/textAreaResizeCorner.png',
+        'Resources/textAreaResizeCorner@2x.png')),
+    'network_state': ('network_state.patch', (
+        'platform/PlatformStrategies.cpp', 'platform/network/NetworkStateNotifier.h',
+        'platform/network/NetworkStateNotifier.cpp')),
+    'font_features': ('font_features.patch', ('platform/graphics/skia/FontCustomPlatformDataSkia.cpp',)),
+    'local_pasteboard': ('local_pasteboard.patch', (
+        'platform/Pasteboard.h', 'platform/Pasteboard.cpp', 'platform/xos/local_pasteboard.cpp',
+        'editing/Editor.h', 'editing/Editor.cpp', 'editing/glib/EditorGLib.cpp', 'editing/WebContentReader.h',
+        'editing/glib/WebContentReaderGLib.cpp', 'dom/DataTransfer.cpp')),
+    'clip_reset': ('clip_reset.patch', (
+        'platform/graphics/skia/GraphicsContextSkia.h', 'platform/graphics/skia/GraphicsContextSkia.cpp')),
 }
+test_page_components = frozenset(('offline_page_strategy', 'local_accessibility'))
 
 
 def bind_component(name, source, inputs, receipt):
@@ -45,7 +63,7 @@ def bind_component(name, source, inputs, receipt):
     receipt['component_sources'] = {path: inputs.bind(webcore / path) for path in files}
     receipt['fixture_sha256'] = inputs.bind(link.fixtures / (name + '.cpp'))
     receipt['page_owner_sha256'] = inputs.bind(link.webkit / 'threading/page_owner.hpp')
-    if name == 'offline_page_strategy':
+    if name in test_page_components:
         receipt['offline_page_strategy_sha256'] = inputs.bind(link.page / 'offline_page_strategy.hpp')
         test_page = webcore / 'testing/TestPage.cpp'
         receipt['test_page_sha256'] = inputs.bind(test_page)

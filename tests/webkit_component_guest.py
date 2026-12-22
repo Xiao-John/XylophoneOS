@@ -33,6 +33,13 @@ cases = {
     'keyboard_events': (('', 'XOS_WEBCORE_KEYBOARD_EVENTS_PASS'),),
     'mime_registry': (('', 'XOS_WEBCORE_MIME_REGISTRY_PASS'),),
     'screen_properties': (('', 'XOS_WEBCORE_SCREEN_PROPERTIES_PASS'),),
+    'text_breaks': (('', 'XOS_WEBCORE_TEXT_BREAKS_PASS'),),
+    'local_accessibility': (('', 'XOS_WEBCORE_LOCAL_ACCESSIBILITY_PASS'),),
+    'image_resources': (('', 'XOS_WEBCORE_IMAGE_RESOURCES_PASS'),),
+    'network_state': (('', 'XOS_WEBCORE_NETWORK_STATE_PASS'),),
+    'font_features': (('', 'XOS_WEBCORE_FONT_FEATURES_PASS'),),
+    'local_pasteboard': (('', 'XOS_WEBCORE_LOCAL_PASTEBOARD_PASS'),),
+    'clip_reset': (('', 'XOS_WEBCORE_CLIP_RESET_PASS'),),
 }
 guest_path = '/PROBE.ELF'
 
@@ -137,7 +144,7 @@ def verify_link(args, target, probe):
     for patch_name in ('software_context', 'software_buffers', 'software_graph'):
         expected[patch_name + '_sha256'] = digest(PORT / 'page' / (patch_name + '.patch'))
     objects = [name + '.cpp.o']
-    if name == 'offline_page_strategy':
+    if name in link_component.test_page_components:
         expected['offline_page_strategy_sha256'] = digest(PORT / 'page/offline_page_strategy.hpp')
         digest_value(target['test_page_sha256'], 'TestPage.cpp')
         objects.append('TestPage.cpp.o')

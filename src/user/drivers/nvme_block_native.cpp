@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "nvme_block.hpp"
 #include <xos/device.hpp>
 #include <xos/thread_abi.hpp>

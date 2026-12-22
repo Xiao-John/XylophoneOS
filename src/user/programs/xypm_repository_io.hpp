@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <sys/stat.h>
 #include "xypm_repository.hpp"

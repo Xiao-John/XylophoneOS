@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compose one explicitly named DHCP/TLS installation through an offline XPK transaction.
 
 The supported installation topology is an ordinary boot ISO plus a persistent

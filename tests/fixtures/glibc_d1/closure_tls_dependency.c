@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdint.h>
 
 /* Two ordinary GCC TLS templates, with different alignment requirements. */

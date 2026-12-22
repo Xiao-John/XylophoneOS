@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Boot the GNU initial TLS path with two authenticated native DSO pins."""
 import argparse
 import os

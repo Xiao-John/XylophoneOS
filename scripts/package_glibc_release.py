@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Assemble a qualified glibc installer and its same-profile release work disk."""
 import hashlib
 from pathlib import Path, PurePosixPath

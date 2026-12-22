@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest check for the single-thread pthread subset shipped with the ordinary SDK."""
 import hashlib
 import json

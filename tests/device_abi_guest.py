@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run sys_device header and ordinary-process authority probes on a real guest."""
 import argparse
 import hashlib

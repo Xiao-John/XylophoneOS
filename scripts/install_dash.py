@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Install a built dash ELF into an XOS work disk as /usr/bin/dash."""
 
 import argparse

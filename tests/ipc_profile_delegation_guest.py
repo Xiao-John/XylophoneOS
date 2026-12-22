@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify four-kind IPC delegation at default and extended recipient quotas."""
 import argparse
 import hashlib

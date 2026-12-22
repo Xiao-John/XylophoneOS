@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production Files dispatcher and SDK, with an instrumented block provider.
 #define xos_file_fixture_external_syscall
 #define main file_semantics_baseline_main

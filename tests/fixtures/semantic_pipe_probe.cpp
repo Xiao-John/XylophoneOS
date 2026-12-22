@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // A deliberately bounded parent/child transport experiment, not a broker.
 #include <xos/sdk.hpp>
 #include <cstdio>

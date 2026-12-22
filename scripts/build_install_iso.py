@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the install ISO with a segmented kernel ELF and streaming payload."""
 
 import argparse

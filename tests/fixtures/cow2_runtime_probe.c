@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Ordinary SDK guest probe: an intermediate parent exits before its COW child
    writes memory. Run in a fork-authorized process; a host run is not evidence. */
 #define _POSIX_C_SOURCE 200809L

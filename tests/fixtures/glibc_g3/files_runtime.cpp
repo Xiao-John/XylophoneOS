@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the production C FD/session state machine; replace only kernel traps.
 #include "xos_file_runtime.h"
 #include <xos/file_abi.hpp>

@@ -36,8 +36,8 @@
     }
   },
   "platform_sources": {
-    "threading/xos_stack_bounds.cpp": "af13b958043e3b1fccec59a1b9e4796c6127d3d806d1f64dd1c1fe19eb122b03",
-    "threading/xos_stack_bounds.hpp": "265d42ea59bed1c1a947d40e2568fee3fd1b544ea82b2ad1bf0690115f7581b6",
-    "memory/xos_memory_footprint.cpp": "16bbd136f5a83f6386dd23dcb0f918aca3abd523142af2e53fc4ce9c5c83a748"
+    "threading/xos_stack_bounds.cpp": "bc38a9b7b8a3a089a1f95731147fdd24473932151ccefc4faeeddcc4543c6b4f",
+    "threading/xos_stack_bounds.hpp": "97e1a4ea823a4575e8bc1024efff03e84fa96472ea22b13181de0f3d1e849d52",
+    "memory/xos_memory_footprint.cpp": "acb1c691409aa77818da8ac241c0e17691aa7d2f79558d7bdf755a4d89b29239"
   }
 }

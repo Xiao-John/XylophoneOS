@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 printf 'C3_DIRECT argc=%s arg1=<%s> arg2=<%s> name=<%s> env=<%s>\n' "$#" "$1" "$2" "$0" "$e"
 value=$(printf 'captured\n\n')
 read here <<'C3_DIRECT_BODY'

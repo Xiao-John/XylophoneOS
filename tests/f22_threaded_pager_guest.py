@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify one native threaded consumer, real file pin and immutable page supply."""
 import argparse
 from pathlib import Path

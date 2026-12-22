@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Minimal PyYAML-compatible loader for Open Adventure's adventure.yaml.
 
 This is not a general YAML implementation. It supports the constructs used by

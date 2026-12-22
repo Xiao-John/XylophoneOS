@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "linux_descriptors.hpp"
 #include "linux_threads.hpp"

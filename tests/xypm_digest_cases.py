@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host regression for xypm digest validation and decoding."""
 import shutil
 import subprocess

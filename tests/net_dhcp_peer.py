@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent DHCP/ARP/UDP peer over QEMU's length-prefixed Ethernet socket.
 
 This fixture constructs/parses wire packets itself and shares no DHCP parser or

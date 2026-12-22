@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 all: left right
 left: shared
 	@printf 'left\n' >> /out/c3_diamond.txt

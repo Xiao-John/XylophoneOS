@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* POSIX clock functions: clock_gettime / clock_getres / clock_settime /
    clock_nanosleep / nanosleep.  Mapped onto the kernel monotonic and wall
    clocks; no new syscalls required. */

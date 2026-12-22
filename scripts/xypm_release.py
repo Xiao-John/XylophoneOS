@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Sign an exact repository closure with an independently provisioned key.
 
 This publisher tool grants no guest authority. The native verifier uses a
@@ -43,7 +43,7 @@ def trust_config(value):
 
 def trust_header(value):
     trust = trust_config(value)
-    return ('// SPDX-License-Identifier: Apache-2.0\n#pragma once\n'
+    return ('// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n#pragma once\n'
             '#include "xypm_repository_auth.hpp"\n'
             'inline constexpr xypm_repository_auth::bootstrap xypm_bootstrap = {'
             + json.dumps(trust['repository_id']) + ',' + json.dumps(trust['target_profile']) + ','

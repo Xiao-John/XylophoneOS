@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT AND Apache-2.0 */
+/* SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0 */
 /* Upstream-derived MIT portions retained; XOS changes from 2026-10-27 are Apache-2.0. */
 /* XOS no-mode-bits subset adapted from sbase mkdir.c; see ../upstream/LICENSE. */
 #include <errno.h>

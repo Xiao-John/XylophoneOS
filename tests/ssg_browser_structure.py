@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Strict Gate A1 comparison of guest liteHTML oracles and Consumer IPC logs.
 
 This module does not parse HTML or invent an expected DOM.  The reference is

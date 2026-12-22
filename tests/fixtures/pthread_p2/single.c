@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* P2 subset in the ordinary (single-thread) SDK. */
 #include <errno.h>
 #include <pthread.h>

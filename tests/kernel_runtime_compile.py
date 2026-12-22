@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Strict host object checks with declaration-only generated-image substitutes.
 
 Uses the repository compiler flags and the selected host CXX. This deliberately

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run old/current SDK queries through the real kernel query branch on the host.
 
 The old headers come from the fixed public commit in this repository's history.

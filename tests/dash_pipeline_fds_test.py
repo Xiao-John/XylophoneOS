@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the actual dash pipeline FD orchestration on real host pipes.
 
 The two external stages are bounded write/read callbacks; parsing, launching

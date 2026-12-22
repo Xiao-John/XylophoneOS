@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify a report's file hashes in a checkout or one historical Git commit.
 
 Supported indexes are SHA256SUMS files and JSON objects containing a path map,

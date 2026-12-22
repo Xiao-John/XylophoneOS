@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "linux_signal_frame.hpp"
 #include <string.h>
 #include <xos/process_abi.hpp>

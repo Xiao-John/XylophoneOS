@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "xos_rtld_heap.h"
 #include "xos_rtld_mapping.h"
 #include "xos_file_trap.h"

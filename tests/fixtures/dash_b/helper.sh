@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 classify_source() {
     case "$1" in
         *.c) printf 'case=c\n' ;;

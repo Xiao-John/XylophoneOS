@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual mixed wait, FD leases, terminal bridge and client; only traps/peer are injected.
 #define F25_MIXED_WAIT_NO_MAIN
 #include "f25_mixed_wait_host.cpp"

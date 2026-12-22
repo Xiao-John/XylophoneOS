@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; BIOS-only loader. Its normalized output is independent of BIOS and x86.
 bits 16
 org 0x8000

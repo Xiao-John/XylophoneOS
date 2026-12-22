@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify real C2 fork/isolation, pipelines and command substitution in XOS."""
 import argparse
 import hashlib
@@ -127,7 +127,7 @@ def main():
             for name,(code,body) in CASES.items():
                 guest_body = body.replace('{OUT}','/out')
                 text = "PROBE=/out/probe; export PROBE\ncd /\n{\n"+guest_body+"} > /out/"+name+".stdout\n"
-                path = args.artifacts/(name+'.sh'); path.write_text('# SPDX-License-Identifier: Apache-2.0\n'+text)
+                path = args.artifacts/(name+'.sh'); path.write_text('# SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'+text)
                 transfer(disk,'import','/tests/'+name+'.sh',path)
                 host_body = body.replace('{OUT}',str(native_out))
                 result = subprocess.run(['/bin/sh','-c',host_body], cwd='/', env={'PROBE':str(native),'PATH':'/usr/bin:/bin'}, capture_output=True, timeout=30)
@@ -139,7 +139,7 @@ def main():
                 report['scripts'][name] = {'input':text,'sha256':sha(path),'expected_exit':code}
             for name,(code,body,markers,forbidden) in GUEST_CASES.items():
                 text = "PROBE=/out/probe; export PROBE\ncd /\n{\n"+body+"} > /out/"+name+".stdout\n"
-                path = args.artifacts/(name+'.sh'); path.write_text('# SPDX-License-Identifier: Apache-2.0\n'+text)
+                path = args.artifacts/(name+'.sh'); path.write_text('# SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'+text)
                 transfer(disk,'import','/tests/'+name+'.sh',path)
                 report['scripts'][name] = {'input':text,'sha256':sha(path),'expected_exit':code}
             # Compare the same low-level fork/FD probe with a native reference.

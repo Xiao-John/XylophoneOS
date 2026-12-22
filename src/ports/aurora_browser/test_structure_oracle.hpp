@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #ifndef XOS_SSG_TEST_ORACLE
 #error "The structure oracle belongs only in the explicit test Browser build"

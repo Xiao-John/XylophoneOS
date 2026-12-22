@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the explicitly current SDK table, excluding historical reports."""
 import argparse,json,re
 from pathlib import Path

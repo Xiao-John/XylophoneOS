@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // The locked POSIX headers omit GNU pipe2 and the Linux ioctl constants.
 #undef _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L

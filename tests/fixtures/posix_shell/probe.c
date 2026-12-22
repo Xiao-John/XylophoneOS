@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* system()/popen()/pclose() against the installed dash shell. */
 #include <errno.h>
 #include <stdio.h>

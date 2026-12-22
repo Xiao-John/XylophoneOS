@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest FB1 generation, restart/export, and FB2 exact-symbol qualification."""
 import hashlib,json,os,re,subprocess,sys,tempfile
 from unittest.mock import patch

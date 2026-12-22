@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Explore ncurses 6.5 cross-configuration against an explicit XOS SDK.
 
 This is a build-time probe, not a port or guest acceptance. The output directory

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ssg.hpp"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>

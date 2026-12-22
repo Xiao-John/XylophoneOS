@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the current native network sources with an explicit release SDK.
 
 This is a target compile gate, with a separate test-only DNS translation unit.

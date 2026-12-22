@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the production provisioning codec/store/RPC transaction and authority cases."""
 import argparse
 from pathlib import Path

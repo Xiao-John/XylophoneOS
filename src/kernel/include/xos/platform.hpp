@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 // Historical MIT base; XOS platform interrupt ownership changes are Apache-2.0.
 #pragma once
 #include <xos/types.hpp>

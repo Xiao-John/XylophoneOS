@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Called by the loader only after SDT extent and checksum validation.
 ; ESI = DMAR table, ECX = bounded table length. Clobbers general registers.
 ; boot_info v3 offset 160 is the normalized 16-byte DMA-remapping record.

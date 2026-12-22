@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A3/A4: boot install ISO, install dash from ISO payload, run it."""
 
 import argparse

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Describe sys84--86 limits from the shared kernel/SDK ABI header."""
 from pathlib import Path
 import re

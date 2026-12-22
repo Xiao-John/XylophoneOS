@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run original and relinked release GNU Make with Xshell and Dash in ordinary guests."""
 
 import argparse

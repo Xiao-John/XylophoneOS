@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Audit disabled lwIP DNS using real parser/stack and a local Ethernet fixture.
 
 Results distinguish successful audit execution from failed activation gates.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage a relocatable XOS glibc application SDK from a verified candidate."""
 import argparse
 import json
@@ -11,6 +11,12 @@ from xypm_format import require, sha_file
 from xypm_sdk_profile import metadata_snapshot, relative_file, verify_profile
 
 
+from release_inputs import copy_regular
+
+XOS_LICENSE_MATERIALS = ('LICENSE', 'NOTICE', 'licenses/mit_legacy.txt',
+                         'licenses/legacy_mit_files.json', 'licenses/apache_2_0_legacy.txt',
+                         'licenses/mitnc_exceptions.json')
+
 ROOT = Path(__file__).resolve().parents[1]
 APP_TOOLS = (
     'archive_member_map.py', 'build_glibc_program.py', 'glibc_g1_deps.py',
@@ -18,7 +24,7 @@ APP_TOOLS = (
     'xypm_sdk_profile.py',
 )
 LAUNCHER = '''#!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 import argparse
 import os
 from pathlib import Path
@@ -98,8 +104,8 @@ def package_sdk(build, profile_path, output):
         tools.mkdir()
         for name in APP_TOOLS:
             shutil.copyfile(ROOT / 'scripts' / name, tools / name)
-        for name in ('LICENSE', 'NOTICE'):
-            shutil.copyfile(ROOT / name, output / name)
+        for name in XOS_LICENSE_MATERIALS:
+            copy_regular(ROOT, name, output, name)
         (output / 'README.md').write_text(README)
         launcher = output / 'xos-app'
         launcher.write_text(LAUNCHER)

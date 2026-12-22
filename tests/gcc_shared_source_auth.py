@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real locked GCC signature and exact input refusals; no target runtime claim."""
 
 import argparse

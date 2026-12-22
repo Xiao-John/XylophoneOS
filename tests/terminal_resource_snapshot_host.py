@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the exact ELF resource parser and failure-safe QMP sampler.
 
 The ELF and its source/artifact manifest are real build inputs. QMP transport is

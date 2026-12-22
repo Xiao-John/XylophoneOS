@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the XYPm owner-release authority and authenticated artifact graph."""
 import argparse
 from pathlib import Path

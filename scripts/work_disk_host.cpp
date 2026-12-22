@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Offline installer/exporter. FatFs runs here only for explicit host transfer;
 // XOS runtime still performs all filesystem operations inside the guest.
 #include <cstdio>

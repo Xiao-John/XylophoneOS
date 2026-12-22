@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    The fake platform stops a scheduler at its blocking wait. It never
    implements a timer; all handles/deadlines/coalescing are production code. */
 #include <assert.h>

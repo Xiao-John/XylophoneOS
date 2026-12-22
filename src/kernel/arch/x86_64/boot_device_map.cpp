@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "boot_device_map.hpp"
 #include <xos/memory.hpp>
 namespace xos::arch {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise bounded VM continuation scheduling and cancellation in QEMU."""
 import argparse, hashlib, json, re, subprocess, sys, tempfile
 from pathlib import Path

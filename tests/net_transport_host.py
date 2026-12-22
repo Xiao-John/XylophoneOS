@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile actual C++17 native transport/HTTP with a controlled IPC boundary."""
 import argparse
 import hashlib

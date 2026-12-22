@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise Linux x86-64 message records and SCM_RIGHTS against the production MWH broker headers."""
 import argparse
 import os

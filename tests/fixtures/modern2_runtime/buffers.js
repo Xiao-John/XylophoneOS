@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 (() => {
   const buffer = new ArrayBuffer(64);
   const bytes = new Uint8Array(buffer);

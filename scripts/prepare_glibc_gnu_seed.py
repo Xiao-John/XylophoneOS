@@ -53,7 +53,7 @@ def driver_specs(profile):
     cxx_includes = ' '.join('-isystem ' + SYSROOT + '/' + path
                             for path in binding['cxx_runtime']['include_directories'])
     common = '-mno-red-zone -fno-pie -fno-pic -ftls-model=local-exec'
-    return f'''# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+    return f'''# SPDX-License-Identifier: Apache-2.0
 # Target XOS static glibc. The compiler programs have their own static runtime.
 *cc1:
 -nostdinc -idirafter {SYSROOT}/usr/include -idirafter {SYSROOT}/usr/lib/compiler-include {common}

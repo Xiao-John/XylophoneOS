@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "source_commit": "aaf700bfda6e78da2897bf52701b0c74c426f571",
+  "build_id": "173cb2d4daf8795f",
+  "source_files_matched": 2822,
+  "artifacts_matched": 355,
+  "system_sha256": "eaf4ddc6d4a073aa9eb75ceaffce3f6c55ae116ea25629868a4d8e21b969c818"
+}

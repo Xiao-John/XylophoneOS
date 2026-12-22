@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "source_commit": "22301a2676c9bc7e30abc271a975bcd82928a157",
+  "checked_files": 2048,
+  "non_license_changes": [],
+  "separately_reviewed_functional_files": [
+    "scripts/license_audit.py",
+    "scripts/package_cpython_glibc.py",
+    "scripts/package_glibc_release_sources.py",
+    "scripts/package_glibc_sdk.py",
+    "scripts/package_release.py",
+    "src/ports/qt6/quick/pack_relinked_app.py",
+    "src/ports/qt6/quick/release_materials.py",
+    "tests/release_inputs_host.py"
+  ]
+}

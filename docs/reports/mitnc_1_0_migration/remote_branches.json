@@ -1,0 +1,50 @@
+[
+  {
+    "pr": 642,
+    "branch": "codex/mobius_mu1_runtime",
+    "head": "73f63305adf7ad19b4b237657fbfa3368564ac23",
+    "remote_verified": true
+  },
+  {
+    "pr": 657,
+    "branch": "codex/userland_ports_20261212",
+    "head": "4f5cca53b9a8858d72aa06706372d441ddd0a6e5",
+    "remote_verified": true
+  },
+  {
+    "pr": 684,
+    "branch": "codex/mwh_unix_ipc",
+    "head": "4512438f1bd43c7f603a8550529634ad96157639",
+    "remote_verified": true
+  },
+  {
+    "pr": 692,
+    "branch": "codex/xos_opt_r3_20261213",
+    "head": "cdfff4e9c1731eeccd3e4b41e20fec811775a6b8",
+    "remote_verified": true
+  },
+  {
+    "pr": 693,
+    "branch": "codex/mwh_shared_pages",
+    "head": "4fbf9bc578036b05954fabe05591dae8335885d1",
+    "remote_verified": true
+  },
+  {
+    "pr": 694,
+    "branch": "codex/clarke_software_close_1222",
+    "head": "eda575cc2c8d67f4e2d39c95818f556600a7d23c",
+    "remote_verified": true
+  },
+  {
+    "pr": 695,
+    "branch": "codex/xos_notes_1222",
+    "head": "b90c4108f5758f6b9434b52281ad85ea7a935949",
+    "remote_verified": true
+  },
+  {
+    "pr": 696,
+    "branch": "codex/vim_candidate_close_1222",
+    "head": "c0084cdf39bb65af8940bd908d47cd64abe6bb5e",
+    "remote_verified": true
+  }
+]

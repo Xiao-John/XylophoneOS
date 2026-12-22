@@ -1,0 +1,9 @@
+{
+  "guest_qualification": "not_run",
+  "kit_tree_sha256": "3f767a88f90f735703dd7ef0ffb9d7c497c7f675f5745f8169f3e6dd7aa6facc",
+  "profile_id": "xos-x86_64-glibc-four-ports-v1",
+  "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+  "runtime_family": "glibc",
+  "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+  "status": "kit_staged"
+}

@@ -1,0 +1,25 @@
+{
+  "initial_package_guest": {
+    "status": "failed",
+    "reason": "maintenance acquisition denied while audio service was active",
+    "retry": "audio service stopped before entering maintenance; new disk run passed"
+  },
+  "terminal_support_first_attempt": {
+    "status": "rejected",
+    "reason": "old header-only SDK input had no selected resource_profile.h",
+    "retry": "new output with explicitly generated current resource profile; 20 units built"
+  },
+  "source_scope_initial_audit": {
+    "status": "failed_then_corrected",
+    "reason": "repository mode initially included frozen historical report scripts; restricted to current activity directories"
+  },
+  "initial_platform_tests": {
+    "glibc_release_pipeline_host": "Linux renameat2 unavailable on macOS, two errors and one environment skip",
+    "resource_profile_integration_host": "Apple host target could not compile the x86-64 VM test; diagnostic retry also failed, no pass claimed"
+  },
+  "preserved": {
+    "third_party_source": "unchanged",
+    "frozen_reports_and_releases": "unchanged",
+    "localpilot": "separate project excluded"
+  }
+}

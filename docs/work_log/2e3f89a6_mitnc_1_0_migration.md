@@ -58,3 +58,48 @@ WebKit 三个自有平台源和 OpenSSL 自有配置的锁定摘要随许可头�
 继续使用其原有完整声明。宿主回归覆盖逐项缺失拒绝与两代 SDK 的声明随行。
 GNU Make 构建配方、两个 GCC/Binutils 配置输入与生成 driver specs 按精确范围
 保留兼容声明。源码与头文件的例外、构建配方、生成材料分别登记。
+
+## 最终实测
+
+代码执行提交为 `aaf700bfda6e78da2897bf52701b0c74c426f571`，新系统为
+`173cb2d4daf8795f`。按该 Git 提交核对 2822 项来源和 355 项产物。系统
+SDK 的 14 项许可材料、当前输入快照和注册组件核验通过。原生终端客体
+10 项通过，包含重启与 8 轮容量回收。
+
+11 套宿主回归共 124 项，123 项通过，macOS 跳过 1 项 Linux 地址空间检查。
+glibc kit 从已核验历史 SDK 重新组装当前许可材料，构建并打包新示例，客体
+5 项通过。历史运行库和安装器按原摘要复用，未冒充完整 glibc 重建。
+终端支持库独立重编译 20 个单元，193 项输入及 194 项输出匹配，六份许可
+材料与源文件逐字相同；该新支持库尚未完整 SDK 重链接和客体验收。
+
+两个额外的平台相关宿主检查未通过，原因为 macOS 缺 Linux renameat2，以及
+Apple 主机编译器不接受该 x86-64 VM 测试目标。初次示例客体在音频服务仍占用
+时拒绝维护，停止音频后用新盘复验通过。初次终端支持库构建拒绝没有资源配置
+的历史头集合，显式生成当前配置并换新输出后通过。这些初次失败与限制均保留。
+
+最终范围与去除宿主路径后的报告见 [验证目录](../reports/mitnc_1_0_migration/README.md)。
+八个 PR 的迁移提交已推送并核对远端，MWH 子分支接入父分支的迁移提交后，
+文件树保持完全一致。各 PR 正文已补迁移与历史证据边界，完整第三方包和各线
+功能矩阵沿既有专项继续，历史发行资产未重新发布。
+
+主要执行命令如下。
+
+```sh
+python3 -B scripts/license_audit.py --repository-only
+python3 -B tests/license_policy_host.py
+python3 -B tests/mitnc_materials_host.py
+python3 -B tests/release_inputs_host.py
+python3 -B tests/release_sdk_binding.py
+python3 -B scripts/build.py --output-dir build/mitnc_migration/system_release
+python3 -B scripts/license_audit.py --build build/mitnc_migration/system_release
+python3 -B tests/w1_wait_smoke.py --probe tty_exec \
+  --system build/mitnc_migration/system_release --output build/mitnc_migration/native_release_guest
+python3 -B scripts/package_glibc_sdk.py --sdk-build build/xypm_https_sdk_full \
+  --profile build/glibc_four_ports/profile.json --output build/mitnc_migration/glibc_kit_release
+python3 -B scripts/build_glibc_terminal_support.py \
+  --sdk build/mitnc_migration/terminal_sysroot --output build/mitnc_migration/terminal_support_retry
+```
+
+工具为 Python 3.12.15、Apple Clang 21.0.0、x86_64-elf-gcc 16.2.0 和 QEMU 11.1.2。
+下一步由维护者审阅统一迁移 PR #697。功能 PR 继续按各自依赖顺序审阅，
+许可证迁移分支没有合并这些功能。

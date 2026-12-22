@@ -1,0 +1,15 @@
+{
+  "status": "passed_subset",
+  "system_source_commit": "aaf700bfda6e78da2897bf52701b0c74c426f571",
+  "system_sha256": "eaf4ddc6d4a073aa9eb75ceaffce3f6c55ae116ea25629868a4d8e21b969c818",
+  "package_sha256": "42be7a3ba16346e0245d297f046b59ec2c41c8d115799e9013993948b9299b45",
+  "installer_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+  "installer_scope": "existing pre-migration test installer",
+  "checks": [
+    "new_mitnc_package_install_and_cleanup",
+    "sdk_built_application_runs",
+    "cold_boot_application_runs",
+    "cold_boot_database_identity",
+    "installed_mitnc_text_exact_readback"
+  ]
+}

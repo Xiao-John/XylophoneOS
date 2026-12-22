@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "8c63097442a58c93565a6362cf34a97d81cc44949fb78f8a2a76a3891e0ff1b4",
+    "branches.json": "eed757663ff1c2c314686e4e9656381797f19a72b579b8d984ffe8e1662068b1",
+    "derivation.json": "45ed886bfc9fd79ed0a49eb0fdcfd1756402d37449ba4e2b4b5266c8c3608ad4",
+    "glibc_kit.json": "70766688bd998ca85ea7f2d2c4a5df0dd146905a33b52bac6aa2c4e06016f8d0",
+    "host.json": "a6ad433559c7f5120be1c60eac2c75fb066c4d3ee68b96f004e09cdf3cb129db",
+    "limitations.json": "38c79e7560defdb64bec62439786b3074f1c4b6b562fb9db80b258a4521baeb9",
+    "mechanical.json": "4e7748ac2098925077d893841a4aaf44c83419e288ba6954e356ca4b8f4110a6",
+    "package_guest.json": "ef05f8df4822df4ef9600b03b741ef593fe28fda7b2a0dd6e5855fb3720279e0",
+    "remote_branches.json": "b5f6d0c3c5b6388723440badaf947160ae150c4aa5fe6166b2ac3a74d6fa5b7a",
+    "sdk_license.json": "d2747da34c1c51b61db6508a760b12240e7bad378f1bc9ebb265e89722a406ed",
+    "system.json": "6e8f2b77f7e9302ea16e592246ee6a8de91e431633580d25307c02696d6fe70b",
+    "terminal.json": "ffdd8f3a931be3cd1641f27985d77ddca4a88a7cb5eb32b14c077242126ff736",
+    "terminal_support.json": "f1589233cef1142d13382e0c14a17df8adea24040b3671ec5613b98ac1698c9b"
+  }
+}

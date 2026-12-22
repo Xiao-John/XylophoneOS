@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Use real FatFs imports on disposable sparse work disks. Never boot QEMU."""
 
 from contextlib import redirect_stderr, redirect_stdout

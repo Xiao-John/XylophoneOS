@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify the real BIOS/EDD loader independently of optical boot."""
 import argparse
 import hashlib

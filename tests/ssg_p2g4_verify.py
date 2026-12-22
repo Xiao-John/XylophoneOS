@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent oracle derived from captured Provider responses, never Consumer diff."""
 import hashlib, json, re, sys
 from collections import Counter

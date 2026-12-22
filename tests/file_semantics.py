@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-level POSIX file semantics over the production files.cpp and real FatFs."""
 import hashlib
 import json

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package the frozen, accepted XOS image/SDK and a new offline development disk."""
 import argparse
 import hashlib
@@ -212,7 +212,7 @@ def main():
     }
     (image_dir/'examples').mkdir(exist_ok=True)
     for name, body in examples.items():
-        path = image_dir/'examples'/name; path.write_text('/* SPDX-License-Identifier: Apache-2.0 */\n'+body)
+        path = image_dir/'examples'/name; path.write_text('/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */\n'+body)
         transfer('import','/src/'+name,path)
     # xos-install.iso is the only regular boot product; legacy floppy/embedded images are gone.
     shutil.copyfile(out/'xos-install.iso',image_dir/'xos-install.iso')
@@ -310,10 +310,14 @@ def stage_dev_kit(sdk_dir):
     sample = sdk_dir / 'examples' / 'xpk_hello'
     (sample / 'src').mkdir(parents=True, exist_ok=True)
     (sample / 'src' / 'main.cpp').write_text(
-        '// SPDX-License-Identifier: Apache-2.0\n'
+        '// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'
         '#include <cstdio>\n#include <string>\n'
         'int main() { std::puts("Hello from XOS package: xos.hello"); return 0; }\n')
-    shutil.copyfile(sdk_dir / 'LICENSE', sample / 'LICENSE')
+    license_names = ('LICENSE', 'NOTICE', 'licenses/mit_legacy.txt',
+                     'licenses/legacy_mit_files.json', 'licenses/apache_2_0_legacy.txt',
+                     'licenses/mitnc_exceptions.json')
+    for name in license_names:
+        copy_regular(sdk_dir, name, sample, name)
     app = {
         'format_version': 1, 'id': 'xos.hello', 'upstream_version': '0.1.0', 'revision': 0,
         'target_profile': 'xos-x86_64-sdk-local', 'language': 'cpp',
@@ -322,10 +326,11 @@ def stage_dev_kit(sdk_dir):
         'runtime_dependencies': [],
         'files': [
             {'source': 'build/hello.elf', 'path': 'usr/bin/hello', 'role': 'executable'},
-            {'source': 'LICENSE', 'path': 'usr/share/licenses/xos.hello/LICENSE', 'role': 'data'},
+            *({'source': name, 'path': 'usr/share/licenses/xos.hello/' + name, 'role': 'data'}
+              for name in license_names),
             {'source': 'src/main.cpp', 'path': 'usr/share/xos.hello/source/main.cpp', 'role': 'data'},
         ],
-        'licenses': ['usr/share/licenses/xos.hello/LICENSE'],
+        'licenses': ['usr/share/licenses/xos.hello/' + name for name in license_names],
     }
     import hashlib as _hashlib
     (sample / 'xos_app.json').write_text(
@@ -333,7 +338,7 @@ def stage_dev_kit(sdk_dir):
     (sample / '.gitignore').write_text('build/\ndist/\n')
 
 
-COMPILE_SCRIPT = '''# SPDX-License-Identifier: Apache-2.0
+COMPILE_SCRIPT = '''# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile a static XOS application with an installed x86_64-elf cross compiler."""
 import argparse, os, subprocess
 from pathlib import Path

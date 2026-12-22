@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read a pinned release archive into a new private guest-test work disk."""
 import hashlib
 from pathlib import Path

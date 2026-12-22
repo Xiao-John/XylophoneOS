@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <fcntl.h>
 /* Appended to eval.c, with its upstream node/error declarations in scope. */
 void xos_check_tree(union node *n);

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest check for the /dev/null device object."""
 import hashlib, json, shutil, subprocess, sys, tempfile
 from pathlib import Path

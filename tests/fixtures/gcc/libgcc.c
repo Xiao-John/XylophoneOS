@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* 128-bit division forces libgcc helpers on x86-64. */
 volatile unsigned __int128 numerator = (((unsigned __int128)1) << 100) + 12345;
 volatile unsigned __int128 denominator = 17;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #define _POSIX_C_SOURCE 200809L
 // XOS process mechanisms for the pinned sbase Make always-build profile.
 #include <xos/sdk.hpp>

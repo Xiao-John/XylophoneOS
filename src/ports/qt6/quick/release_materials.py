@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage offline source and relinking materials for a verified Qt Quick kit."""
 
 import argparse
@@ -16,6 +16,7 @@ from relink import json_read, link_flags, manifest_file, require, sha, verified_
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from archive_member_map import read_archive
+from release_inputs import copy_regular
 from xypm_format import canonical
 
 
@@ -149,7 +150,7 @@ def stage(args):
             shutil.copytree(ROOT / entry, output / "recipes/xos" / entry,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         for script in ("archive_member_map", "build_glibc_program", "glibc_g1_deps", "glibc_g1_probe",
-                       "package_glibc_sdk", "verify_glibc_source", "xos_app", "xypm_format", "xypm_sdk_profile"):
+                       "package_glibc_sdk", "release_inputs", "verify_glibc_source", "xos_app", "xypm_format", "xypm_sdk_profile"):
             name = f"scripts/{script}.py"
             copy_file(ROOT / name, output, "recipes/xos/" + name)
         for doc in ("48bcc2f4_qt_e19_glibc_target_qtgui_packages", "a95b1a20_qt_e19_host_shader_generation",
@@ -157,8 +158,9 @@ def stage(args):
                     "d8bd3467_qt_e18_target_qml_and_vm", "8d6f3d2c_qt_e18_glibc_qtcore_target_build"):
             name = f"docs/work_log/{doc}.md"
             copy_file(ROOT / name, output, "recipes/xos/" + name)
-        for name in ("LICENSE", "NOTICE"):
-            copy_file(ROOT / name, output, "recipes/xos/" + name)
+        for name in ("LICENSE", "NOTICE", "licenses/mit_legacy.txt", "licenses/legacy_mit_files.json",
+                     "licenses/apache_2_0_legacy.txt", "licenses/mitnc_exceptions.json"):
+            copy_regular(ROOT, name, output, "recipes/xos/" + name)
         for name in ("CMakeLists.txt", "Main.qml", "main.cpp"):
             copy_file(manifest_file(args.application_source, name), output, "recipes/application/" + name)
         link_plan(args, receipt, output)

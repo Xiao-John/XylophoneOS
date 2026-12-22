@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production controller/server over a host model of the existing sys81/sys90
 // ownership rules. This is not a kernel or guest execution claim.
 #include <cassert>

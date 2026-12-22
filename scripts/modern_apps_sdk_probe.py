@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile concrete required interfaces against a real XOS SDK, saving failures."""
 import argparse,json,os,subprocess,shutil
 from pathlib import Path

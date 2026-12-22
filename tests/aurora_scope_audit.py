@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Audit this userland-only task against its explicit immutable system baseline."""
 import argparse,json,subprocess
 from pathlib import Path

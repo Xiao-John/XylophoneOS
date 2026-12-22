@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Verify a release interpreter relink with only the archive and target tools.
 set -euo pipefail
 if [[ $# != 4 ]]; then

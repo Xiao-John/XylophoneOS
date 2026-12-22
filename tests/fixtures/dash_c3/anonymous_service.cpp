@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Bypass libc FD-mode checks to prove seal lives in the shared files service.
 #include <xos/file_client.hpp>
 #include <xos/sdk.hpp>

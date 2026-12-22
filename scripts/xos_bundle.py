@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and validate XOSBND1 boot payload containers (docs/contracts/xos_bundle_v1.md)."""
 import argparse
 import hashlib

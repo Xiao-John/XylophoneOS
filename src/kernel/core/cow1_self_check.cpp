@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "build_info.hpp"
 #if XOS_COW1_PROBE
 #include <xos/memory.hpp>

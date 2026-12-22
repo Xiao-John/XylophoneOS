@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compose a candidate SDK and profile from a built system and frozen C++ SDK."""
 import argparse
 from pathlib import Path

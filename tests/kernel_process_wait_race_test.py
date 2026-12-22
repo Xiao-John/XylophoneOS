@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the real process-wait/finish/delivery code in a host harness.
 
 The selected definitions are extracted unchanged from tasks.cpp, including its

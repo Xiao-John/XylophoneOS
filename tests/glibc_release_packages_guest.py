@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the shared release Python smoke and reclaim packages on the composed disk."""
 from pathlib import Path
 import subprocess

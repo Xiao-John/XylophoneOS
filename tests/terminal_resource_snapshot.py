@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read-only QMP resource observations bound to one exact kernel image.
 
 This is a test-side interpretation of private symbols, not a guest ABI or a

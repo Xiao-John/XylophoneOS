@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "src/kernel/core/anonymous_reservations.hpp"
 #include "src/ports/glibc/sysdeps/xos/xos/vm.h"
 #include <array>

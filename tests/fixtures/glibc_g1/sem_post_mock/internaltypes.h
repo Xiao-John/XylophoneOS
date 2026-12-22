@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdint.h>
 #define USE_64B_ATOMICS_ON_SEM_T 1
 #define SEM_VALUE_MASK (~(unsigned int)0)

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Decode guest compiler outcomes and -v search/child traces without executing tools."""
 import argparse
 import json

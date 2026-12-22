@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Replay a selected glibc SDK and rollback to the original 1024 release."""
 
 import argparse

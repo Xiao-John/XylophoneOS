@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real boot recovery controls and failed-closed corrupt journal on private FAT images."""
 import argparse,json,sys,tempfile
 from pathlib import Path

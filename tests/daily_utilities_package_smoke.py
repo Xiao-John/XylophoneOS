@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Offline XPK install, guest use and removal on private FAT images."""
 import argparse
 import hashlib

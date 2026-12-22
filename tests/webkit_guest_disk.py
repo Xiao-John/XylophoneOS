@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read back the two fixed ClarkE layouts on a fresh create_fat32 work disk."""
 
 from hashlib import sha256

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef E08_INTEGRATION_CPP_PROJECT_HPP
 #define E08_INTEGRATION_CPP_PROJECT_HPP
 #include <string>

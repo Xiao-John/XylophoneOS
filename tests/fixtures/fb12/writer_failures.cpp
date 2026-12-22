@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host-only failure injection of the actual user-mode fault bundle writer.
 #include <cstring>
 #include <cstdio>

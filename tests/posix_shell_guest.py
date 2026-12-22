@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest check for system()/popen() with the installed dash shell."""
 import json
 import shutil

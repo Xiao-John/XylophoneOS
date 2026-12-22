@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check live document links, compressed-history provenance and ABI allocations."""
 import argparse
 import hashlib

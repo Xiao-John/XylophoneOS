@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // The interrupt gate serializes object publication with IRQ delivery and exit.
 void granted_memory_release(void*, u64 physical) {
     if (release_user_page(physical) != memory_result::none) halt();

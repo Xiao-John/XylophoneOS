@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real prewired consumer reads a synthetic long Notes document in ranges."""
 import argparse, base64, hashlib, json, re, sys, tempfile
 from pathlib import Path

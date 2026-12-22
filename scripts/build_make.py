@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the pinned sbase Make serial, explicit -B profile against an XOS SDK."""
 import argparse
 import hashlib

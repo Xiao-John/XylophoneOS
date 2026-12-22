@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P2-1 real guest admission barrier and file write lease; no package mutation yet."""
 import argparse
 import json

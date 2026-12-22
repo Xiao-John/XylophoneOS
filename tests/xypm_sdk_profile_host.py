@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise SDK/profile admission using explicit synthetic host-only materials."""
 from pathlib import Path
 import argparse

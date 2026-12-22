@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Public query implementations are compiled under private host-test names. */
 #include <errno.h>
 #include <stdio.h>

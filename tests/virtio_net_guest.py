@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the actual supervisor-authorized user driver with QEMU user networking.
 
 Checks ARP TX/RX, an IRQ event, reset-observed release and repeated-launch

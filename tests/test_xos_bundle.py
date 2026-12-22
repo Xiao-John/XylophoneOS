@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Unit tests for XOSBND1 containers (docs/contracts/xos_bundle_v1.md)."""
 import struct
 import sys

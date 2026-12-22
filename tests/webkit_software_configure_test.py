@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Small host tests for the XOS WebCore CMake setup and target receipt checks."""
 
 from argparse import Namespace

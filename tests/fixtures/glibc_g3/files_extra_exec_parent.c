@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Existing native runtime prepares a real shared description and directory
    objects, then forks/execs the isolated glibc public-API receiver. */
 #include <errno.h>

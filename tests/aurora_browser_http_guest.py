@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fresh HTTP bytes through N2, native transport and the actual Qt/liteHTML browser.
 
 Requires a matching system built with XOS_LWIP_SOURCE_ARCHIVE and a rebuilt Qt

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Use CMake's compiler launcher and archive finish hooks for member capture."""
 import hashlib
 import json

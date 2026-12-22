@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-test the XOS VFS with the pinned, unmodified SQLite amalgamation."""
 import argparse
 import hashlib

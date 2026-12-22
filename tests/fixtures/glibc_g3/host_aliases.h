@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Compile production libc routines under private names on the host. */
 #include <errno.h>
 #define __set_errno(value) (errno = (value))

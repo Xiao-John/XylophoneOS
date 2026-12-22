@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 #include <xos/fault.hpp>
 #include <xos/format.hpp>
 #include <xos/platform.hpp>

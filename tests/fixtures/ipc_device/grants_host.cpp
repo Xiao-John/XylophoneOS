@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Real grant stores and physical allocator. Linux shared mappings substitute
 // page tables; PCI/PIC callbacks below are deterministic hardware boundaries.
 #include "core/device_grants.hpp"

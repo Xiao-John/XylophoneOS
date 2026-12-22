@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the check-to-block boundary and normal worker dispatcher teardown.
 #include <QAbstractEventDispatcher>
 #include <QCoreApplication>

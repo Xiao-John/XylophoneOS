@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Independent, read-only Consumer for the private SSG-P4A subscription prototype.
 #include "../ssg/subscriber_state.hpp"
 #include <xos/sdk.hpp>

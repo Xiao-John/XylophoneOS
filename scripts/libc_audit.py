@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 """Inventory the current SDK's libc references and XOS definitions."""
 import hashlib
 import json

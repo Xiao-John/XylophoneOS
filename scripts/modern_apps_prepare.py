@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Restore pinned public probe inputs, verify hashes and retain original notices."""
 import base64,hashlib,json,re,tarfile,urllib.request,zipfile
 from pathlib import Path

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise production device store and allocator using Linux shared maps.
 
 The fixture replaces privileged page-table and PCI/PIC operations, not the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real Net2, two controlled DNS endpoints, one deadline and epoch retirement."""
 import argparse
 import hashlib

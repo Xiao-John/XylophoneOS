@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise four static glibc XPKs on separate persistent guest work disks."""
 import argparse
 from contextlib import closing

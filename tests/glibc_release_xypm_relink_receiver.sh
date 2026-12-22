@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Reproduce the released xypm and modify one libc member in a detached receiver.
 set -euo pipefail
 if [[ $# != 4 ]]; then

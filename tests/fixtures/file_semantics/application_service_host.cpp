@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual Files dispatcher, native application-region adapter and public SDK.
 // Only the block provider and authenticated kernel/session transport are injected.
 #define xos_file_fixture_external_syscall

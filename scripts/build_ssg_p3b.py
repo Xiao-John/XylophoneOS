@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the prewired dual-source experiment and its scoped guest fixtures.
 
 Build logs and the original Browser receipts are local-only. The manifest and

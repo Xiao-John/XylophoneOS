@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inventory COW-sensitive kernel write sites at the frozen COW0 baseline.
 
 A lexical inventory supports review; it does not prove absence of aliases,

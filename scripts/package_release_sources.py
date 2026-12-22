@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Assemble the locked GNU source archives and local XOS source overlays."""
 from __future__ import annotations
 import argparse, hashlib, json, os, shutil, subprocess, tarfile

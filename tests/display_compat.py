@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Re-use hash-recorded accepted userland payloads on the E14 kernel, without rebuilding them."""
 import argparse
 import hashlib

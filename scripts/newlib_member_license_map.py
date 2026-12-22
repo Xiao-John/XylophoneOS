@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Map every newlib archive member to its source file and declaration category.
 
 For each member of ``build/sdk/lib/libc.a`` and ``libm.a`` this script resolves the

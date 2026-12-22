@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Repeat complete synthetic guest sessions without deleting failed runs."""
 import argparse
 import hashlib

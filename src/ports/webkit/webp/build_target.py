@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Build WebP's static codec and demux from the locked release for XOS."""
+"""Build static WebP for XOS, optionally with the mux library and memory probe."""
 
 import argparse
 from hashlib import sha256
 from io import BytesIO
-import json
 import os
 from pathlib import Path
 import shutil
@@ -15,34 +14,28 @@ import tarfile
 
 PORT = Path(__file__).resolve().parent
 ROOT = PORT.parents[3]
-sys.path.insert(0, str(ROOT / 'scripts'))
-from glibc_g1_probe import clean_build_environment, tool_identity
-from xypm_format import sha_file
-from xypm_sdk_profile import metadata_snapshot, verify_profile
+sys.path.insert(0, str(PORT))
+sys.path.insert(0, str(PORT.parent / 'icu'))
+from mux_target import build_inputs, fixture, installed_files, mux_probe, wrapper
+from glibc_g1_probe import clean_build_environment
+from icu_target import select_binutils
+from xypm_format import canonical, require, sha_file
 
 BUILD_PROGRAMS = ('ANIM_UTILS', 'CWEBP', 'DWEBP', 'GIF2WEBP', 'IMG2WEBP', 'VWEBP',
-                  'WEBPINFO', 'LIBWEBPMUX', 'WEBPMUX', 'EXTRAS')
+                  'WEBPINFO', 'WEBPMUX', 'EXTRAS')
+
+
+def build_options(with_mux):
+    return ['-DBUILD_SHARED_LIBS=OFF', '-DWEBP_USE_THREAD=ON',
+            '-DWEBP_BUILD_LIBWEBPMUX=' + ('ON' if with_mux else 'OFF'),
+            *[f'-DWEBP_BUILD_{name}=OFF' for name in BUILD_PROGRAMS]]
 
 
 def build(args):
-    lock, lock_hash = metadata_snapshot(PORT / 'source_lock.json')
+    inputs, lock, profile, tools = build_inputs(args.sdk_build, args.sdk_profile, args.with_mux)
     archive = args.archive.read_bytes()
-    if len(archive) != lock['archive_bytes'] or sha256(archive).hexdigest() != lock['sha256']:
-        raise ValueError('WebP release archive differs from the source lock')
-    profile, profile_hash = metadata_snapshot(args.sdk_profile)
-    binding = verify_profile(profile, 'glibc', args.sdk_build)
-    if not {'cxx_runtime', 'threads'} <= set(profile['features']):
-        raise ValueError('WebP requires the WebKit glibc C/C++ thread profile')
-    manifest, sdk_hash = metadata_snapshot(args.sdk_build / 'manifest.json',
-                                           profile['sdk_binding']['sdk_manifest_sha256'])
-    tools = {}
-    for suffix in ('gcc', 'as', 'ld', 'ar', 'ranlib'):
-        name = 'x86_64-elf-' + suffix
-        tool = tool_identity(name)
-        if not tool['available'] or tool['sha256'] != manifest['tools'][name]['sha256']:
-            raise ValueError(f'{name} differs from the selected SDK toolchain')
-        tools[suffix] = tool
-
+    require(len(archive) == lock['archive_bytes'] and sha256(archive).hexdigest() == lock['sha256'],
+            'WebP release archive differs from the source lock')
     out = args.output
     if out.is_relative_to(args.sdk_build) or out.is_relative_to(ROOT / 'src'):
         raise ValueError('WebP output must be outside the source and SDK')
@@ -53,35 +46,27 @@ def build(args):
     with tarfile.open(fileobj=BytesIO(archive), mode='r:gz') as release:
         release.extractall(out, filter='data')
     for name, digest in lock['notices'].items():
-        if sha_file(source / name) != digest or sha_file(PORT / (name + '.upstream')) != digest:
-            raise ValueError(f'WebP upstream notice changed: {name}')
+        require(sha_file(source / name) == digest, 'WebP upstream notice changed: ' + name)
 
-    binutils = out / 'binutils'
-    binutils.mkdir()
-    for name in ('as', 'ld'):
-        (binutils / name).symlink_to(tools[name]['path'])
-    wrapper = PORT.parent / 'icu/xos-compiler'
     cc = out / 'cc'
     cc.symlink_to(wrapper)
     sdk = args.sdk_build / 'sysroot'
     env, _ = clean_build_environment(os.environ)
-    env.update(LC_ALL='C', COMPILER_PATH=str(binutils), XOS_ICU_SDK=str(sdk), XOS_ICU_CC=tools['gcc']['path'])
+    select_binutils(env, out, tools['as']['path'], tools['ld']['path'])
+    env.update(LC_ALL='C', TMPDIR=str(out), XOS_ICU_SDK=str(sdk), XOS_ICU_CC=tools['gcc']['path'])
 
     def run(stage, command):
         with (out / (stage + '.log')).open('w') as log:
             subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
 
     patch = PORT / 'xos_pthread_flags.patch'
-    if sha_file(patch) != lock['patch_sha256']:
-        raise ValueError('WebP target patch differs from the source lock')
     run('patch', ['patch', '--batch', '--fuzz=0', '-p1', '-d', source, '-i', patch])
     run('configure', ['cmake', '-S', source, '-B', work, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
                       '-DCMAKE_SYSTEM_NAME=XOS', '-DCMAKE_SYSTEM_PROCESSOR=x86_64',
                       '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY', f'-DCMAKE_SYSROOT={sdk}',
                       f'-DCMAKE_C_COMPILER={cc}', f'-DCMAKE_AR={tools["ar"]["path"]}',
                       f'-DCMAKE_RANLIB={tools["ranlib"]["path"]}', f'-DCMAKE_INSTALL_PREFIX={prefix}',
-                      '-DCMAKE_INSTALL_LIBDIR=lib', '-DBUILD_SHARED_LIBS=OFF',
-                      *[f'-DWEBP_BUILD_{name}=OFF' for name in BUILD_PROGRAMS]])
+                      '-DCMAKE_INSTALL_LIBDIR=lib', *build_options(args.with_mux)])
     if '#define WEBP_USE_THREAD 1' not in (work / 'src/webp/config.h').read_text().splitlines():
         raise ValueError('WebP target configuration did not retain pthread support')
     run('build', ['cmake', '--build', work, '--parallel', str(args.jobs)])
@@ -90,20 +75,25 @@ def build(args):
     notices.mkdir(parents=True)
     for name in lock['notices']:
         shutil.copyfile(source / name, notices / name)
-    libraries = ('libwebp.a', 'libwebpdemux.a', 'libsharpyuv.a')
-    for library in libraries:
-        members = subprocess.check_output([tools['ar']['path'], 't', prefix / 'lib' / library], env=env)
-        if not members:
-            raise ValueError(f'Empty target library: {library}')
-    if sha_file(args.sdk_profile) != profile_hash or verify_profile(profile, 'glibc', args.sdk_build) != binding:
-        raise ValueError('WebP SDK inputs changed during the build')
-    receipt = {'status': 'static_webp_installed', 'source_lock_sha256': lock_hash,
-               'archive_sha256': lock['sha256'], 'patch_sha256': lock['patch_sha256'], 'builder_sha256': sha_file(Path(__file__)),
-               'compiler_wrapper_sha256': sha_file(wrapper), 'sdk_manifest_sha256': sdk_hash,
-               'sdk_profile_sha256': profile_hash, 'target_tools': {name: tool['sha256'] for name, tool in tools.items()},
-               'files': {path.relative_to(prefix).as_posix(): sha_file(path)
-                         for path in sorted(prefix.rglob('*')) if path.is_file()}}
-    (out / 'manifest.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
+    files = installed_files(prefix, inputs, tools['nm']['path'])
+    receipt = {'status': 'static_webp_installed', **inputs, 'files': files}
+    if args.with_mux:
+        cxx = out / 'cxx'
+        cxx.symlink_to(wrapper)
+        includes = out / 'includes.txt'
+        includes.write_text('\n'.join(profile['sdk_binding']['cxx_runtime']['include_directories']) + '\n')
+        env.update(XOS_ICU_CXX=tools['g++']['path'], XOS_ICU_CXX_INCLUDES=str(includes))
+        libraries = [prefix / 'lib' / name for name in
+                     ('libwebpmux.a', 'libwebpdemux.a', 'libwebp.a', 'libsharpyuv.a')]
+        run('probe', [cxx, '-std=c++20', '-Os', '-I', prefix / 'include', fixture, *libraries,
+                      '-Wl,--gc-sections', '-o', out / 'webp_mux.elf'])
+        receipt.update(mux_probe(out))
+        require(installed_files(prefix, inputs, tools['nm']['path']) == files,
+                'WebP installation changed while linking the probe')
+    require(sha_file(args.archive) == inputs['archive_sha256']
+            and build_inputs(args.sdk_build, args.sdk_profile, args.with_mux)[0] == inputs,
+            'WebP inputs changed during the build')
+    (out / 'manifest.json').write_bytes(canonical(receipt))
 
 
 if __name__ == '__main__':
@@ -111,6 +101,7 @@ if __name__ == '__main__':
     for name in ('archive', 'sdk-build', 'sdk-profile', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--with-mux', action='store_true', help='also install libwebpmux and link the XOS probe')
     options = parser.parse_args()
     if options.jobs < 1:
         parser.error('--jobs must be positive')

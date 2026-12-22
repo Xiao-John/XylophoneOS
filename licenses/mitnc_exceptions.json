@@ -1603,6 +1603,27 @@
       "purpose": "preserve_compatible_license",
       "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
       "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "scripts/build_gnu_make.py",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/ports/gcc/config/xos_cache_seed.sh",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/ports/binutils/config/xos_cache_seed.sh",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     }
   ]
 }

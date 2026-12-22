@@ -273,6 +273,14 @@ def sdk_notices(sdk, profile, language):
         required = [share + name for name in ('COPYING.LIB', 'LICENSES')]
         if language == 'cpp':
             required.extend(share + 'cxx/licenses/' + name for name in ('COPYING3', 'COPYING.RUNTIME'))
+        terminal = 'usr/share/xos/terminal-support/'
+        terminal_license = terminal + 'LICENSE'
+        if (root / terminal_license).exists():
+            license_file = confined(root, terminal_license)
+            if b'SPDX-License-Identifier: LicenseRef-MITNC-1.0' in license_file.read_bytes():
+                for name in ('NOTICE', 'licenses/mit_legacy.txt', 'licenses/legacy_mit_files.json',
+                             'licenses/apache_2_0_legacy.txt', 'licenses/mitnc_exceptions.json'):
+                    confined(root, terminal + name)
         for name in required:
             yield confined(root, name), name
         for directory in (share + 'compiler-runtime-licenses', 'usr/share/xos/terminal-support/licenses'):
@@ -280,9 +288,9 @@ def sdk_notices(sdk, profile, language):
                 if source.is_file():
                     name = source.relative_to(root).as_posix()
                     yield confined(root, name), name
-        terminal_license = 'usr/share/xos/terminal-support/LICENSE'
-        if (root / terminal_license).is_file():
-            yield confined(root, terminal_license), terminal_license
+        for name in (terminal_license, terminal + 'NOTICE'):
+            if (root / name).exists():
+                yield confined(root, name), name
         return
     for name in ('LICENSE', 'NOTICE', 'COPYING.NEWLIB'):
         yield confined(sdk, name), name

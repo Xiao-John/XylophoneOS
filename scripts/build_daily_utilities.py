@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the explicit DU1 candidates against an explicitly selected XOS SDK."""
 import argparse
 import hashlib

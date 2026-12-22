@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the real GNU rtld XOS mapping backend with authenticated native pins."""
 import argparse
 import os

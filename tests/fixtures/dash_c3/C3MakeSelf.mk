@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 CC = /usr/bin/x86_64-elf-gcc
 CXX = /usr/bin/x86_64-elf-g++
 FLAGS = --sysroot=/sysroot -O2 -mno-red-zone -fno-pie -I/xos_sdk/include -I/src/make

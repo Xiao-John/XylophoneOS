@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Sample a Linux cgroup's direct processes for a bounded startup observation."""
 import argparse
 import json

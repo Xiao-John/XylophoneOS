@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Freeze the exact qualified single-runtime B2 SDK; never register an unknown SDK."""
 import argparse
 from pathlib import Path

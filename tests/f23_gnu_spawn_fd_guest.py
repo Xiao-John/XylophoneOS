@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify the GNU descriptor handoff through ordinary static or approved shared posix_spawn."""
 import argparse
 import json

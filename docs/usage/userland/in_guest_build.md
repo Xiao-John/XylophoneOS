@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # 客体内编译：edit + exec-driver
 
 发行工作盘自带交叉编译器与 sysroot，可在 `xsh>` 内改源码 → 重编 → 运行，

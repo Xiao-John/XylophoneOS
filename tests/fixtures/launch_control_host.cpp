@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production controller; only the kernel trap boundary is modeled here.
 #include <xos/launch_control.hpp>
 #include <xos/sdk.hpp>

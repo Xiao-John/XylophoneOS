@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 extern "C" int cpp_static_library_value() { return 42; }
 
 __attribute__((noinline)) void throw_from_cpp_archive(int* destroyed) {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production NVMe queues with device-owned CQ phase tags and separate DMA VAs.
 #include "drivers/nvme_block.hpp"
 #include "services/block_backend.hpp"

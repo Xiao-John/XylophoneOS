@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Replay the actual GNU Seed release archives and reject malformed archive inventories."""
 import argparse
 import io

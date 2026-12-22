@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compare warm relative stat calls at two path depths on one native FAT32 guest."""
 import argparse
 from pathlib import Path

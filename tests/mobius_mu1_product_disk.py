@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Install and bind the three MU1 XPKs on a common xsh/Pumpkin FAT32 disk."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # Mobius MU1：运行时会话控制契约
 
 MU1 v1 已接入显式 xsh 和认证 Pumpkin 入口，见[双入口产品验收](../work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)。

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """G02: real BIOS/QEMU pixels, PS/2 events, permissions and lifecycle recovery."""
 import argparse
 import hashlib

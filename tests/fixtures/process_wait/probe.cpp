@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/file_client.hpp>
 #include <xos/thread_core.hpp>
 using namespace xos;

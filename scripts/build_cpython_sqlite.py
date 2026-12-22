@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the isolated, static SQLite dependency profile used by XOS CPython."""
 
 import argparse

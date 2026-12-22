@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Configure an experimental static QtCore build; no gate is implied."""
 import argparse
 from pathlib import Path

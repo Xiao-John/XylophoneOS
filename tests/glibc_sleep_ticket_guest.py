@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify elapsed sleeps and per-wait interruption using the rebuilt SDK and both shells."""
 import argparse
 import hashlib

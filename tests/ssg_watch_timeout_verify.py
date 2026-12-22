@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify a real stalled Notes request does not block later Browser observations."""
 import json
 from pathlib import Path

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Reuse the real service/FatFs memory disk and existing 25 regression cases.
 #define main file_semantics_baseline_main
 #include "file_semantics.cpp"

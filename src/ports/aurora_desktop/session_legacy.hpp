@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Explicitly trusted non-GUI launcher, started with xsh interactium-session.
 // Its private control channel is not inherited by the GUI applications.
 #pragma once

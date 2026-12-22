@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "session_channel.hpp"
 #include "session_model.hpp"
 #include "session_legacy.hpp"

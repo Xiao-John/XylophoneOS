@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """F1 real serial editor byte-preservation and rejection checks on a private disk."""
 import argparse
 import hashlib

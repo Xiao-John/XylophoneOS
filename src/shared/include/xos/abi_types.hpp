@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #pragma once
 namespace xos {
 using u8 = __UINT8_TYPE__;

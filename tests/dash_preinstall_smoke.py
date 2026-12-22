@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify a newly created work disk has a runnable /usr/bin/dash."""
 
 import argparse

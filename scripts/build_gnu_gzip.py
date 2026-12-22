@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build authenticated GNU gzip and a gnulib consumer with an explicit XOS SDK."""
 import argparse
 import hashlib

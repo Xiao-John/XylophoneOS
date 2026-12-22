@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // PC configuration mechanism #1. Boot/debug discovery only; no hotplug/SMP claim.
 #include <xos/pci.hpp>
 #include <xos/memory.hpp>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production shared-buffer backend and dispatcher over modeled sys88 results.
 // This checks userspace state machines, not kernel mapping/permission execution.
 #include <cassert>

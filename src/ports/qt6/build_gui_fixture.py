@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a real static XOS QPA plugin and QtGui ELF, using frozen E15 QtCore."""
 import argparse
 import hashlib

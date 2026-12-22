@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Qt 6.8.3 private QPA API. No framebuffer mapping or application-name privilege.
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>

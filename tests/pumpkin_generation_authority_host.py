@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the independent Pumpkin record on the actual host filesystem."""
 
 from contextlib import contextmanager

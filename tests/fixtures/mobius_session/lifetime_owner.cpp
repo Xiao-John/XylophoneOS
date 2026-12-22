@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/application_budget.hpp>
 #include <xos/execution.hpp>
 #include <xos/interactium_control.hpp>

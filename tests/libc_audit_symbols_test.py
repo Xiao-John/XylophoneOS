@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the audit's symbol inventory against a real compiler and archive."""
 import shutil
 import subprocess

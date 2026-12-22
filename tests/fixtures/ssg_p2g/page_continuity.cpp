@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../../../src/user/ssg/page_continuity.hpp"
 #include <cassert>
 using ssg_pipe::page_continuity;

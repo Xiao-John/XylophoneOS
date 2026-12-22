@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read Qt 6 rcc payloads from retained ELF relocatable archive members."""
 
 import hashlib

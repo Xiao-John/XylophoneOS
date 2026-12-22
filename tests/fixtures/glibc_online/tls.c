@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 extern int __cxa_thread_atexit_impl (void (*) (void *), void *, void *);
 static void *dso_identity = &dso_identity;
 static int *events;

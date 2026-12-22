@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run production libc startup and execvp against a host IPC boundary fixture."""
 from pathlib import Path
 import re

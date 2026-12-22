@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Actual VirtIO link loss, fresh DHCP/ACD and controlled PCI removal attempt."""
 import argparse
 import hashlib

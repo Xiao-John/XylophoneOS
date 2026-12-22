@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build private xypm candidate packages for Mobius, its Qt apps and ClarkE."""
 import argparse
 import hashlib

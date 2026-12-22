@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """G05: real Aurora Widgets, PS/2 editing, files, scanout and process lifetime."""
 import argparse,hashlib,json,re,sys,tempfile,time
 from pathlib import Path

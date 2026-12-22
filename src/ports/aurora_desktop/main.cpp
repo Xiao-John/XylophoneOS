@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "session_client.hpp"
 #include "../qt6/aurora/desktop.hpp"
 #include "../qt6/aurora/style.hpp"

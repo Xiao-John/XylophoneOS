@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY3 B1: verify secure entropy and truthful no-RDRAND failure in CPython."""
 
 import argparse

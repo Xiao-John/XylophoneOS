@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real PS/2 save actions expose FAT read-only/full failures in the Aurora editor."""
 import argparse,hashlib,json,re,sys,tempfile
 from pathlib import Path

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../src/ports/aurora_desktop/session_model.hpp"
 #include <cstdio>
 #include <cstdlib>

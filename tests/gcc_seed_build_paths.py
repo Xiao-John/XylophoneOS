@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise GCC Seed build paths with the pinned configure recorder and real cross tools."""
 
 import argparse

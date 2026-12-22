@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and run the IPC IP5 latency/semantic probe in an XOS guest.
 
 This records QEMU timing distributions for comparison only; it does not claim

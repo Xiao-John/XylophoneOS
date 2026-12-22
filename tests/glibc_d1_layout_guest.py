@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Execute exactly one build-produced PIC fixture in two native high-address layouts."""
 import argparse
 import json

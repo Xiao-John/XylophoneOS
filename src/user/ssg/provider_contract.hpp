@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Private, prewired observation contract. It grants no access by itself.
 #pragma once
 #include <QtCore/QJsonObject>

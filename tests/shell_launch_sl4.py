@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """SL4: one bound system/SDK/tool set, native projects and both shell entrances."""
 import argparse
 import json

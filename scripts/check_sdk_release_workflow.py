@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check release authority boundaries (requires the host's PyYAML package)."""
 import argparse
 from pathlib import Path

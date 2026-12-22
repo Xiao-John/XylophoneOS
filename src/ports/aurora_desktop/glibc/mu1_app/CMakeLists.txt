@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Each independently linked application gets its own Qt resource objects and QPA.
 qt6_add_executable(${mu1_app} "${mu1_source}")
 set_target_properties(${mu1_app} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

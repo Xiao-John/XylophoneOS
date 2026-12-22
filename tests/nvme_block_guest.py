@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One actual Q35 NVMe/VT-d boot through Files, real flush and exact readback."""
 import argparse
 import json

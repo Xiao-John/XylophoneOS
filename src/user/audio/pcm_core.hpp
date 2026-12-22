@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <xos/ipc_peer_budget_abi.hpp>
 #include <xos/pcm_service_abi.hpp>

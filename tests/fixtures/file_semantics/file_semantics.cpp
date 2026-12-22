@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the production file service against real FatFs with a private
 // memory image. Covers POSIX offset/truncate/rename/transfer semantics and
 // short read/write progress. This is a host API-boundary test, not a guest

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """DU4: stage idna (type4) from an XOSBND1 ISO, then P2-install it with a guest xypm."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Optional newlib builds admit exact locked bytes, never cached executable trees."""
 import argparse
 import hashlib

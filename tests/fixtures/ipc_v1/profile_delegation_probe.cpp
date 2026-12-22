@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Reuse the separately qualified helpers and default lifecycle entry point.
 #define xos_user_main legacy_delegation_main
 #include "delegation_probe.cpp"

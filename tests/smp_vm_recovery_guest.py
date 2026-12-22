@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One four-CPU thread/VM run against a source-bound ordinary system image."""
 import argparse
 import hashlib

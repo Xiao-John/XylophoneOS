@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "interpreter_entry.hpp"
 #include <elf.h>
 #include <xos/vm.hpp>

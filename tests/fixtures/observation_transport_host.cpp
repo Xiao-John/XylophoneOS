@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual endpoint.cpp runs against deterministic host mailboxes and clock.
 // This is protocol/lifetime validation, not kernel or guest qualification.
 #include <xos/observation.hpp>

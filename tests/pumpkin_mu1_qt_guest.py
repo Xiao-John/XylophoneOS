@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the installed MU1 XPKs through the authenticated Pumpkin desktop."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor

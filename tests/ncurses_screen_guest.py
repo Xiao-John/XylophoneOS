@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Observe the live QEMU serial stream through an attached GNU Screen.
 
 This checks a bounded screen profile; keystrokes still enter the guest probe

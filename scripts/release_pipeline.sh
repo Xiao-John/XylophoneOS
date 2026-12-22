@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # XOS release pipeline. glibc is the default; --newlib selects the historical recipe.
 # Usage: scripts/release_pipeline.sh [--newlib] <stage> [args]
 # Stages: build | gates | freeze | package | application-preview | smoke | materials | checksums | status

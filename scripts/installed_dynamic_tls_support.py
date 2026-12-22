@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Pinned PIC TLS inputs and disposable certificate fixtures for installed K4."""
 import argparse
 import hashlib

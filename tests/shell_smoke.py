@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest-only dash A acceptance; a host sh supplies reference script results."""
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ from task_smoke import send_bytes, pump
 from process_smoke import command, resources
 from make_work_disk import create_fat32
 
-PROBE = r'''/* SPDX-License-Identifier: Apache-2.0 */
+PROBE = r'''/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

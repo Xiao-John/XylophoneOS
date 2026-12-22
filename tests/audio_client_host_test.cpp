@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host test for the audio SDK: every encoded request must satisfy the
 // validation audio_service.cpp applies, and the transport must wait on the
 // sys85 readiness path that named endpoints support (never sys81).

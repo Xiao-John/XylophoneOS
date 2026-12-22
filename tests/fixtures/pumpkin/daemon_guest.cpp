@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pumpkin/native_ipc.hpp"
 #if XOS_PUMPKIN_RESOURCE_BRIDGE
 #include "pumpkin/resource_broker_client.hpp"

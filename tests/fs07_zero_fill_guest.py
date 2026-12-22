@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Measure and verify actual file growth on a fresh FAT32 work disk."""
 import argparse
 from pathlib import Path

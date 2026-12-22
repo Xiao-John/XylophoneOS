@@ -54,6 +54,10 @@ def fixtures(folder, profile, elf):
         make_archive(path, m, files, raw, extra)
         cases.append((name, path, good))
     add('valid', True)
+    parenthesized = copy.deepcopy(manifest); files = dict(bodies)
+    old = parenthesized['files'][0]['path']; path = 'usr/share/p2/(runtime)/menu(test).vim'
+    parenthesized['files'][0]['path'] = path; files[path] = files.pop(old)
+    add('parentheses', True, m=parenthesized, files=files)
     long_text = copy.deepcopy(manifest); long_text['upstream_version'] = '木' * 400
     add('unicode_version', True, m=long_text)
     wrong = copy.deepcopy(manifest); wrong['licenses'] = ['usr/share/p2/license']

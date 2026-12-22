@@ -66,3 +66,8 @@ exec-file /usr/bin/xypm info PACKAGE_ID
 [真实公开 GHCR 客体验收记录](../reports/xypm_ghcr_guest_20261128/README.md)。
 
 [按包名安装与 CI 发版](../releases/xypm_ghcr_release.md)。
+
+2026-11-29 大包候选：匿名 token 和 OCI 元数据仍共用 600 秒上限；校验后的
+XPK layer 另用基于声明大小的有界单调 deadline，按 8 KiB/s 加 600 秒计算，
+并拒绝无效时钟及整数溢出。此调整服务完整 Vim 等较大包，实际网络吞吐与
+端到端资格仍按匹配候选分别记录。

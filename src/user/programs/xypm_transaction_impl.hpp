@@ -134,6 +134,21 @@ int run(const char* operation,const char* target,unsigned injected=0,const char*
         if(planned!=0)return 3;
     }
     const char* id=removing?target:xypm_native::field(package.manifest,"id")->text;
+    // ABI 1 predates parentheses in managed paths.  The boot recovery image
+    // must explicitly advertise this extension before publishing a journal.
+    installed_record* prior=find_installed(id,installed_count);
+    xypm_native::value* manifests[]={removing?nullptr:package.manifest,prior?prior->manifest:nullptr};
+    bool has_parentheses=false;
+    for(auto* manifest:manifests)if(manifest)
+        for(auto* p=xypm_native::field(manifest,"files")->child;p;p=p->next){
+            const char* name=xypm_native::field(p,"path")->text;
+            if(::strchr(name,'(')||::strchr(name,')'))has_parentheses=true;
+        }
+    const char* recovery_parens=::getenv("XYP_RECOVERY_PARENS");
+    if(has_parentheses&&(!recovery_parens||::strcmp(recovery_parens,"1")!=0)){
+        if(held_package){::fclose(held_package);held_package=nullptr;}
+        ::fputs("xypm: boot recovery does not support parentheses in package paths\n",stderr);return 3;
+    }
     jmp_buf recovery;xypm_native::error_target=&recovery;
     if(setjmp(recovery)!=0){xypm_native::error_target=nullptr;if(held_package){::fclose(held_package);held_package=nullptr;}::fprintf(stderr,"xypm: transaction stopped: %s; recovery may be required\n",xypm_native::last_error);return 3;}
     created_count=0;if(!removing)discover_directories(package.manifest);collect_packages(id,removing?nullptr:package.manifest,removing?nullptr:package.digest);collect_unused_directories();generate_metadata();collect_items(id,removing?nullptr:package.manifest);

@@ -12,6 +12,7 @@ struct control {
     u32 outstanding = 0;
 };
 struct application { u32 incoming = 0, outgoing = 0; u64 peer = 0; };
+// A null path selects the immutable terminal image from the system catalog.
 i64 start(control& session, const char* path);
 // At most two requests may be outstanding, answered in order. A request arriving during
 // read_until interrupts that read; its response precedes the new response.

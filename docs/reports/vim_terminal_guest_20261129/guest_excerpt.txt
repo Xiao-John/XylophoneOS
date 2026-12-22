@@ -1,0 +1,9 @@
+Derived excerpt from the interactive transcript
+-- INSERT --
+HELLOinitial
+"/sample" 1L, 13B written
+terminal alternate screen exited
+kind=exited code=0
+
+The cold-boot Vim verification exited code=0.
+The offline disk export contained HELLOinitial followed by LF.

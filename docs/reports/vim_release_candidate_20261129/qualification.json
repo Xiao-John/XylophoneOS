@@ -1,0 +1,702 @@
+{
+  "status": "passed_subset",
+  "vim_candidate": {
+    "status": "cross_linked_guest_not_run",
+    "scope": "experimental huge terminal candidate",
+    "source_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+    "source_commit": "b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "disabled_unimplemented_libc": [
+      "mkdtemp",
+      "flock"
+    ],
+    "modified_by": "XylophoneOS",
+    "build_recipe_sha256": "d55fae0366931708b25485f90f7c2fc1363c1f0bf0ceff715d60de01e6ce3756",
+    "source_lock_sha256": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372",
+    "ncurses_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+    "patches": {
+      "0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+      "0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+      "0003_monotonic_regexp_timeout.patch": "011d17e6a2f43d8de48ba92b92c13beebe7573ce152a17a1b192d0f62d7f39fc",
+      "0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7",
+      "0005_unresolved_home.patch": "0e95ae6391288c3c8e581682b8ff541e572f7829236b311e85d83cf7696f23e8",
+      "0006_swap_short_reads.patch": "83b3fb68338e1fda7a362837f0d489726cacdfdbc0f4c3f1bf8142a4dabf609c"
+    },
+    "linker_script_sha256": "0c7e47b2c390548458150c4f55a6eb8bc8350c586c0e54aa8e9117fec29834f2",
+    "elf_sha256": "19ab2bd0c1f68cb6e3e2cda0ee3fc7419d56b4fd27d21600fee0cffcdfe05f08",
+    "runtime_files": 2438,
+    "runtime_tree_sha256": "d9b846d9110273956a15b751c62ba7addd94ef506e60809b18819bcfdc0ef24b",
+    "runtime_guest_path": "/usr/share/vim/vim91",
+    "configure_assumptions": {
+      "vim_cv_uname_output": "XOS",
+      "vim_cv_uname_r_output": "1",
+      "vim_cv_uname_m_output": "x86_64",
+      "vim_cv_toupper_broken": "no",
+      "vim_cv_getcwd_broken": "no",
+      "vim_cv_stat_ignores_slash": "no",
+      "vim_cv_memmove_handles_overlap": "yes",
+      "vim_cv_terminfo": "yes",
+      "vim_cv_tgetent": "zero"
+    }
+  },
+  "vim_xpk_sha256": "0fb783c6670c95bd8efbd6497b23044548becefc619df5118e324233c5324778",
+  "system_build_id": "fd6e45eb51b3dad9",
+  "system_manifest_sha256": "2bd3a85d7c2d1859670effd94257a882ba7b04c01b9d171ebdee6ce3bcabca29",
+  "system_sources_changed_after_build": [
+    "licenses/open_items.json",
+    "src/ports/native_tls/build_probe.py",
+    "src/user/programs/xypm_ghcr.cpp",
+    "scripts/build_xypm_ghcr_candidate.py",
+    "scripts/release_xypm_ghcr.py",
+    "tests/xypm_ghcr_named_guest.py",
+    "tests/xypm_ghcr_release.py"
+  ],
+  "current_source_sha256": {
+    "src/ports/vim/build_probe.py": "d55fae0366931708b25485f90f7c2fc1363c1f0bf0ceff715d60de01e6ce3756",
+    "src/ports/vim/package.py": "6b025e54908b0b12dc1254f6e16c20cb284233a88e73398e8169f2dd5778432d",
+    "src/user/programs/supervisor.cpp": "5e327c36fcb681d063b26c918df5c84f6c93219d22e0110bf06360837e441d3a",
+    "src/user/services/terminal_control.cpp": "870708cc8b28b19cb19085b3b1112b3d73d3d8ba77d22f0f4c9705b1aa4436a1",
+    "src/user/services/shell_terminal.cpp": "125158055a6b85786db8b5fc1f0465379bee7797b15931bb982c02facbbfc4a2",
+    "scripts/user_build.py": "ed944991c5afde490b6a223e57fe2275c6c1b98a2d44df31f65b1d8fa8d3dd1c",
+    "tests/vim_release_guest.py": "bd2073dd41841e53ba4196438d6e2f65f067e104d3c667aae8e48bf95a9c2fdc"
+  },
+  "offline_guest": {
+    "status": "passed_subset",
+    "checks": [
+      "guest_install_and_transaction_cleanup",
+      "modification_notice_in_version_and_intro",
+      "packaged_vim_and_terminfo_interactive_edit_save",
+      "cold_boot_database_runtime_and_saved_text",
+      "all_payload_and_saved_text_offline_hash_readback"
+    ],
+    "package_sha256": "0fb783c6670c95bd8efbd6497b23044548becefc619df5118e324233c5324778",
+    "system_sha256": "2d533bf67a79a04318b315d072ba2c56376d8169612e84aceabf2856a85fc669",
+    "xypm_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "test_sha256": "bd2073dd41841e53ba4196438d6e2f65f067e104d3c667aae8e48bf95a9c2fdc",
+    "file_count": 2453
+  },
+  "license_material_check": "passed_with_open_vim_runtime_ncurses_release_review",
+  "named_network_guest": "interrupted_to_replace_host_path_leaking_candidate",
+  "public_artifact": "not_qualified_host_path_and_hostname_in_elf",
+  "corrected_candidate": {
+    "vim_build": {
+      "status": "cross_linked_guest_not_run",
+      "scope": "experimental huge terminal candidate",
+      "source_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+      "source_commit": "b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "disabled_unimplemented_libc": [
+        "mkdtemp",
+        "flock"
+      ],
+      "modified_by": "XylophoneOS",
+      "version_build_metadata": "portable pathdef; details in build logs and receipt",
+      "build_recipe_sha256": "8aca1e49ec294e4f70aa56626f611fbf7f6a8e3008a590bf8fcb34a7b48d2119",
+      "source_lock_sha256": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372",
+      "ncurses_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+      "patches": {
+        "0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+        "0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+        "0003_monotonic_regexp_timeout.patch": "011d17e6a2f43d8de48ba92b92c13beebe7573ce152a17a1b192d0f62d7f39fc",
+        "0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7",
+        "0005_unresolved_home.patch": "0e95ae6391288c3c8e581682b8ff541e572f7829236b311e85d83cf7696f23e8",
+        "0006_swap_short_reads.patch": "83b3fb68338e1fda7a362837f0d489726cacdfdbc0f4c3f1bf8142a4dabf609c"
+      },
+      "linker_script_sha256": "0c7e47b2c390548458150c4f55a6eb8bc8350c586c0e54aa8e9117fec29834f2",
+      "link_map_sha256": "b17417c7542a085753eca4dc6f6fee69758e5dedf40d925759a2f2470e3d3a5c",
+      "elf_sha256": "a6eade05eccc8f992d33ec64154b46c906a40072aaab0982ce45764b8b3c13be",
+      "runtime_files": 2438,
+      "runtime_tree_sha256": "d9b846d9110273956a15b751c62ba7addd94ef506e60809b18819bcfdc0ef24b",
+      "runtime_guest_path": "/usr/share/vim/vim91",
+      "configure_assumptions": {
+        "vim_cv_uname_output": "XOS",
+        "vim_cv_uname_r_output": "1",
+        "vim_cv_uname_m_output": "x86_64",
+        "vim_cv_toupper_broken": "no",
+        "vim_cv_getcwd_broken": "no",
+        "vim_cv_stat_ignores_slash": "no",
+        "vim_cv_memmove_handles_overlap": "yes",
+        "vim_cv_terminfo": "yes",
+        "vim_cv_tgetent": "zero"
+      }
+    },
+    "xpk_sha256": "e9a22644518f757e283fca3676b4348dd304919c72a350674c58a407c8f85359",
+    "repeat_xpk_sha256": "e9a22644518f757e283fca3676b4348dd304919c72a350674c58a407c8f85359",
+    "system_build_id": "9ad5cc79923d9900",
+    "system_manifest_sha256": "10f214d5529c7fbf86d04232049c025969267e4660abc2c81a14388bb1909e16",
+    "system_source_changes_after_build": [
+      "tests/xypm_ghcr_release.py"
+    ],
+    "guest": {
+      "status": "passed_subset",
+      "checks": [
+        "guest_install_and_transaction_cleanup",
+        "modification_notice_in_version_and_intro",
+        "packaged_vim_and_terminfo_interactive_edit_save",
+        "cold_boot_database_runtime_and_saved_text",
+        "all_payload_and_saved_text_offline_hash_readback"
+      ],
+      "package_sha256": "e9a22644518f757e283fca3676b4348dd304919c72a350674c58a407c8f85359",
+      "system_sha256": "923fb9336bd3bd5e7a7bbe5769ac112115a5dece1bf2febaa57c7ebdd318776b",
+      "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "test_sha256": "bd2073dd41841e53ba4196438d6e2f65f067e104d3c667aae8e48bf95a9c2fdc",
+      "file_count": 2453
+    },
+    "vim_feature_guest": {
+      "features": {
+        "X11": false,
+        "acl": true,
+        "arabic": true,
+        "autochdir": true,
+        "autocmd": true,
+        "autoservername": false,
+        "balloon_eval": false,
+        "balloon_eval_term": true,
+        "browse": false,
+        "builtin_terms": true,
+        "byte_offset": true,
+        "channel": false,
+        "cindent": true,
+        "clientserver": false,
+        "clipboard": false,
+        "cmdline_compl": true,
+        "cmdline_hist": true,
+        "cmdline_info": true,
+        "comments": true,
+        "conceal": true,
+        "cryptv": true,
+        "cscope": true,
+        "cursorbind": true,
+        "cursorshape": true,
+        "dialog_con": true,
+        "diff": true,
+        "digraphs": true,
+        "dnd": false,
+        "ebcdic": false,
+        "emacs_tags": true,
+        "eval": true,
+        "ex_extra": true,
+        "extra_search": true,
+        "farsi": false,
+        "file_in_path": true,
+        "find_in_path": true,
+        "float": true,
+        "folding": true,
+        "footer": false,
+        "fork": true,
+        "gettext": true,
+        "hangul_input": false,
+        "iconv": true,
+        "insert_expand": true,
+        "ipv6": false,
+        "job": false,
+        "jumplist": true,
+        "keymap": true,
+        "lambda": true,
+        "langmap": true,
+        "libcall": true,
+        "linebreak": true,
+        "lispindent": true,
+        "listcmds": true,
+        "localmap": true,
+        "lua": false,
+        "menu": true,
+        "mksession": true,
+        "modify_fname": true,
+        "mouse": true,
+        "mouse_dec": true,
+        "mouse_gpm": false,
+        "mouse_jsbterm": false,
+        "mouse_netterm": true,
+        "mouse_sgr": true,
+        "mouse_sysmouse": false,
+        "mouse_urxvt": true,
+        "mouse_xterm": true,
+        "mouseshape": false,
+        "multi_byte": true,
+        "multi_lang": true,
+        "mzscheme": false,
+        "netbeans_intg": false,
+        "num64": true,
+        "packages": true,
+        "path_extra": true,
+        "perl": false,
+        "persistent_undo": true,
+        "popupwin": true,
+        "postscript": true,
+        "printer": true,
+        "profile": true,
+        "python": false,
+        "python3": false,
+        "quickfix": true,
+        "reltime": true,
+        "rightleft": true,
+        "ruby": false,
+        "scrollbind": true,
+        "signs": true,
+        "smartindent": true,
+        "sodium": false,
+        "sound": false,
+        "spell": true,
+        "startuptime": true,
+        "statusline": true,
+        "sun_workshop": false,
+        "syntax": true,
+        "tag_any_white": false,
+        "tag_binary": true,
+        "tag_old_static": false,
+        "tcl": false,
+        "termguicolors": true,
+        "terminal": false,
+        "terminfo": true,
+        "termresponse": true,
+        "textobjects": true,
+        "textprop": true,
+        "timers": true,
+        "title": true,
+        "toolbar": false,
+        "user_commands": true,
+        "vartabs": true,
+        "vertsplit": true,
+        "vim9script": true,
+        "viminfo": true,
+        "virtualedit": true,
+        "visual": true,
+        "visualextra": true,
+        "vreplace": true,
+        "wildignore": true,
+        "wildmenu": true,
+        "windows": true,
+        "writebackup": true,
+        "xattr": true,
+        "xfontset": false,
+        "xim": false,
+        "xpm": false,
+        "xsmp": false,
+        "xterm_clipboard": false,
+        "xterm_save": false
+      },
+      "status": "version_output_only",
+      "system_sha256": "923fb9336bd3bd5e7a7bbe5769ac112115a5dece1bf2febaa57c7ebdd318776b",
+      "test_sha256": "b7ab4e3f8835777c09a1e732e86fa63881ded3adb861e41834316894a2129df4",
+      "vim_sha256": "413a561c3cfa24b171e5e8486727416542a0417153a947f425a4cc4459af8b05"
+    },
+    "package_host_home_and_hostname_scan": "no matching member",
+    "license_material_audit": "passed_with_vim_runtime_ncurses_release_review_open"
+  },
+  "feature_declared_candidate": {
+    "xpk_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+    "repeat_xpk_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+    "package_recipe_sha256": "c6bb19e5291e0991451e6206a0d8b48dcf18c040af2ea80041cef85bb8f4ee4f",
+    "system_build_id": "9af1fa267c11ba16",
+    "system_manifest_sha256": "4eb5b794078fde3fd39b2343876c3f93f1059a453c22f63528ec732668cc9bc1",
+    "system_sources_changed_after_build": [
+      "tests/xypm_ghcr_named_guest.py"
+    ],
+    "package_host_home_and_hostname_scan": "no matching member",
+    "guest": {
+      "status": "passed_subset",
+      "checks": [
+        "guest_install_and_transaction_cleanup",
+        "modification_notice_in_version_and_intro",
+        "packaged_vim_and_terminfo_interactive_edit_save",
+        "cold_boot_database_runtime_and_saved_text",
+        "all_payload_and_saved_text_offline_hash_readback"
+      ],
+      "package_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+      "system_sha256": "b09732f1b260542e3d18f3f04fb21268f1e435066ea51e28ce3c990487ee2fba",
+      "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "test_sha256": "24616eba747bc57cc2f47bbe7aa9657706f4b133d3bd071804b5b78a21d17c1d",
+      "file_count": 2453
+    },
+    "network_guest": "fixed_digest_and_channel_local_passed",
+    "network_fixture_attempts": [
+      {
+        "candidate": "e9a22644518f757e283fca3676b4348dd304919c72a350674c58a407c8f85359",
+        "result": "failed_test_marker_after_install_and_cold_boot",
+        "detail": "silent Ex mode suppressed VIM_PACKAGE_PASS; Vim exited 0, interactive edit and database info completed; complete test did not pass"
+      },
+      {
+        "candidate": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+        "result": "failed_token_tls_internal_error",
+        "detail": "two attempts failed with -27648 before token request; test system egress allowed 44444 while service used 44443; corrected system build pending"
+      },
+      {
+        "candidate": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+        "mode": "channel local TLS fixture",
+        "result": "failed_test_marker_after_install_and_cold_boot",
+        "observed_requests": [
+          "token",
+          "channel",
+          "manifest",
+          "blob"
+        ],
+        "report": {
+          "status": "failed",
+          "image_sha256": "d3596358d26e330bad59ca1eff2906ace4173c15ba58e26747d075af2afa2b63",
+          "catalog_sha256": "4085264156736bc54693288356ddfa2c4deff44d6a914bc3251a5657b226b833",
+          "profile": "xos-x86_64-glibc-four-ports-v1",
+          "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+          "xypm_sha256": "d600838a353e9345e2030ac06bf43ee67f579775ab3d7c3fa9f35f2d57923146",
+          "packages": {
+            "vim": {
+              "repository": "xos/fixture",
+              "manifest_sha256": "78458c54d7deffebbfb1e2075d3872eee40299fb6628666df22cbb891880fefd",
+              "xpk_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+              "installed": true,
+              "cold_boot_verified": true
+            }
+          },
+          "qemu": "QEMU emulator version 11.1.2"
+        },
+        "detail": "older harness suppressed marker with silent Ex mode; full run failed; corrected test retry started; fixture port and test-only installer, not real GHCR",
+        "system_build_id": "1555a96224ca5cf0",
+        "named_test_sha256": "16d81b0da04135e2b8558a0340d426915a7e143735146103210a17e67dda036b",
+        "fixture_test_sha256": "ff2885b236466ba32c235975456c39d8588e6d8f66035d34a0d379873489a4ca"
+      },
+      {
+        "candidate": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+        "mode": "fixed digest local TLS fixture",
+        "result": "passed",
+        "system_build_id": "6b1f905faa0c774d",
+        "system_manifest_sha256": "87430e4ae0c3cd80cbd27e65b422419783f8da0f1906f9b55765728925b50e9b",
+        "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+        "fixture_test_sha256": "ff2885b236466ba32c235975456c39d8588e6d8f66035d34a0d379873489a4ca",
+        "report": {
+          "status": "passed",
+          "image_sha256": "4e7ed206aa49b7dc438421a04e8219b946cac92e84d98ecdd4a84318b6f7a716",
+          "catalog_sha256": "ded24414214627b9cb308490e7c6abfe4f7495bf9a1892e60e5d0acbfd520a5d",
+          "profile": "xos-x86_64-glibc-four-ports-v1",
+          "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+          "xypm_sha256": "ec0a2eafd83f51c57594a6eb048ff090e870f01898b5954285ccba8aace8d672",
+          "packages": {
+            "vim": {
+              "repository": "xos/fixture",
+              "manifest_sha256": "78458c54d7deffebbfb1e2075d3872eee40299fb6628666df22cbb891880fefd",
+              "xpk_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+              "installed": true,
+              "cold_boot_verified": true
+            }
+          },
+          "qemu": "QEMU emulator version 11.1.2"
+        },
+        "scope": "test-only TLS fixture and xypm port; not real GHCR"
+      },
+      {
+        "candidate": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+        "mode": "channel discovery local TLS fixture",
+        "result": "passed",
+        "system_build_id": "1555a96224ca5cf0",
+        "system_manifest_sha256": "5b47af11d136e688501e9fe95a63f569375d66a9dcf66dbf8a506a9011e79722",
+        "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+        "fixture_test_sha256": "ff2885b236466ba32c235975456c39d8588e6d8f66035d34a0d379873489a4ca",
+        "report": {
+          "status": "passed",
+          "image_sha256": "d3596358d26e330bad59ca1eff2906ace4173c15ba58e26747d075af2afa2b63",
+          "catalog_sha256": "4085264156736bc54693288356ddfa2c4deff44d6a914bc3251a5657b226b833",
+          "profile": "xos-x86_64-glibc-four-ports-v1",
+          "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+          "xypm_sha256": "d600838a353e9345e2030ac06bf43ee67f579775ab3d7c3fa9f35f2d57923146",
+          "packages": {
+            "vim": {
+              "repository": "xos/fixture",
+              "manifest_sha256": "78458c54d7deffebbfb1e2075d3872eee40299fb6628666df22cbb891880fefd",
+              "xpk_sha256": "9aef740abeccd381e46a9b4a1ac85c1f49f4a1ba8add749c95d83fd6c9408c68",
+              "installed": true,
+              "cold_boot_verified": true
+            }
+          },
+          "qemu": "QEMU emulator version 11.1.2"
+        },
+        "scope": "test-only TLS fixture and xypm port; not real GHCR"
+      }
+    ]
+  },
+  "gpl_text_candidate": {
+    "status": "passed_subset",
+    "xpk_sha256": "801758d4855a38b92f62f5adb84e1dfaf8fde164c96f5657e20d65e71ae02cc5",
+    "repeat_xpk_sha256": "801758d4855a38b92f62f5adb84e1dfaf8fde164c96f5657e20d65e71ae02cc5",
+    "file_count": 2455,
+    "recipe_sha256": "e4e41973a4396f9fe540d5be8d68583b62b393ad0dfd126b518393b52b61cf03",
+    "license_texts": {
+      "src/ports/qt6/licenses/GPL-2.0-only.txt": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "src/ports/qt6/licenses/GPL-3.0-only.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    "distribution_review": "open",
+    "guest": {
+      "status": "passed_subset",
+      "checks": [
+        "guest_install_and_transaction_cleanup",
+        "modification_notice_in_version_and_intro",
+        "packaged_vim_and_terminfo_interactive_edit_save",
+        "cold_boot_database_runtime_and_saved_text",
+        "all_payload_and_saved_text_offline_hash_readback"
+      ],
+      "package_sha256": "801758d4855a38b92f62f5adb84e1dfaf8fde164c96f5657e20d65e71ae02cc5",
+      "system_sha256": "e54e0f4103827be03eed8c224ebcc29b91a05ae64accc1d430aaef9cd7ef2077",
+      "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "test_sha256": "24616eba747bc57cc2f47bbe7aa9657706f4b133d3bd071804b5b78a21d17c1d",
+      "file_count": 2455
+    },
+    "system_build_id": "9beea62437d957cd",
+    "system_manifest_sha256": "d6c7dead7f7a1714b450197d01f30fa4e3201c7d6d6a652bfb673d2cebaf4e5c",
+    "system_sources_changed_after_build": [
+      "scripts/build_xypm_ghcr_candidate.py",
+      "scripts/release_xypm_ghcr.py",
+      "tests/vim_ghcr_fixture_guest.py",
+      "tests/xypm_ghcr_release.py"
+    ],
+    "host_home_and_hostname_scan": "no matching member",
+    "upstream_runtime_direct_comparison": {
+      "source_archive_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+      "source_files": 2438,
+      "package_files": 2438,
+      "missing": 0,
+      "extra": 0,
+      "content_mismatch": 0,
+      "method": "SHA-256 of each regular file in locked upstream runtime and XPK runtime",
+      "checker_sha256": "7d438d2798f1d4819a699c4417aaa60bdd290a7d48812652dfb1dfe70881c301",
+      "altered_member_negative": "passed"
+    },
+    "new_checker_after_system_build": "src/ports/vim/verify_runtime_source.py",
+    "fixed_digest_local_guest": {
+      "status": "passed",
+      "system_build_id": "a4d989b483e30f98",
+      "system_manifest_sha256": "16f43a6fec490a7eb4090d17e6b17d8a988e5f5b49153f701fdea6f4f4616b88",
+      "fixture_test_sha256": "7d3bc73b1582abc4430bca3364303bb4c6eaa5d413175905d7d2fc50e9781a98",
+      "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+      "report": {
+        "status": "passed",
+        "image_sha256": "bfb6460e8ea65b669a07ab43b90292f3d64ece2a814742faeeb57c2a2c4b445f",
+        "catalog_sha256": "cb904c5de5c3e5913eb16ebdf79f588af11cbc90ee8b16761d556111a27c9b21",
+        "profile": "xos-x86_64-glibc-four-ports-v1",
+        "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+        "xypm_sha256": "ec0a2eafd83f51c57594a6eb048ff090e870f01898b5954285ccba8aace8d672",
+        "packages": {
+          "vim": {
+            "repository": "xos/fixture",
+            "manifest_sha256": "99be86e4b70e0090429a216f8076521cdfb883de3ecd4cc230da4724d4746f70",
+            "xpk_sha256": "801758d4855a38b92f62f5adb84e1dfaf8fde164c96f5657e20d65e71ae02cc5",
+            "installed": true,
+            "cold_boot_verified": true
+          }
+        },
+        "qemu": "QEMU emulator version 11.1.2"
+      },
+      "scope": "local TLS fixture, test-only xypm port, not actual GHCR"
+    },
+    "channel_local_guest": {
+      "status": "passed",
+      "system_build_id": "6f34a7c7dfb80e14",
+      "system_manifest_sha256": "c009024b663143065ced9bbade6b584251a7e0a029498fffc40e12cba07c6b4c",
+      "fixture_test_sha256": "7d3bc73b1582abc4430bca3364303bb4c6eaa5d413175905d7d2fc50e9781a98",
+      "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+      "report": {
+        "status": "passed",
+        "image_sha256": "10309a41ed2bbae390e5b7efcdb1fe404c84181fc9a5662ba546d26ba21d0f55",
+        "catalog_sha256": "4085264156736bc54693288356ddfa2c4deff44d6a914bc3251a5657b226b833",
+        "profile": "xos-x86_64-glibc-four-ports-v1",
+        "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+        "xypm_sha256": "d600838a353e9345e2030ac06bf43ee67f579775ab3d7c3fa9f35f2d57923146",
+        "packages": {
+          "vim": {
+            "repository": "xos/fixture",
+            "manifest_sha256": "99be86e4b70e0090429a216f8076521cdfb883de3ecd4cc230da4724d4746f70",
+            "xpk_sha256": "801758d4855a38b92f62f5adb84e1dfaf8fde164c96f5657e20d65e71ae02cc5",
+            "installed": true,
+            "cold_boot_verified": true
+          }
+        },
+        "qemu": "QEMU emulator version 11.1.2"
+      },
+      "scope": "local TLS fixture, test-only xypm port, not actual GHCR"
+    }
+  },
+  "sdk_notices_candidate": {
+    "status": "passed_subset",
+    "xpk_sha256": "0b0fbfd5a46f3148e216420134bce188a476a13cdc9aeb6bd78de5c4623c44d2",
+    "repeat_xpk_sha256": "0b0fbfd5a46f3148e216420134bce188a476a13cdc9aeb6bd78de5c4623c44d2",
+    "files": 2460,
+    "package_recipe_sha256": "18e1f6ed05bab47d5ac103caf91aa085d7d5bd152eef45ab9e0cd00ca07d50a8",
+    "sdk_license_materials": "five byte-for-byte matches with SDK manifest",
+    "runtime_source_comparison": "2438 files match locked source archive",
+    "host_path_and_hostname_scan": "no matching member",
+    "distribution_review": "open",
+    "guest": {
+      "status": "passed_subset",
+      "checks": [
+        "guest_install_and_transaction_cleanup",
+        "modification_notice_in_version_and_intro",
+        "packaged_vim_and_terminfo_interactive_edit_save",
+        "cold_boot_database_runtime_and_saved_text",
+        "all_payload_and_saved_text_offline_hash_readback"
+      ],
+      "package_sha256": "0b0fbfd5a46f3148e216420134bce188a476a13cdc9aeb6bd78de5c4623c44d2",
+      "system_sha256": "0dd7bae9d9659217e1d8f6d1863addd1df46faf97446ef14b00e6c388a808400",
+      "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "test_sha256": "24616eba747bc57cc2f47bbe7aa9657706f4b133d3bd071804b5b78a21d17c1d",
+      "file_count": 2460
+    },
+    "system_build_id": "7edd7320662fe531",
+    "system_manifest_sha256": "311a5d77f78c0ed25bfadfbde87f956e37aa3dadf46654d442563529621ec3e3",
+    "system_sources_changed_after_build": [
+      "src/ports/vim/build_probe.py",
+      "scripts/build_xypm_ghcr_candidate.py",
+      "tests/xypm_ghcr_release.py"
+    ],
+    "fixed_digest_local_guest": {
+      "status": "passed",
+      "system_build_id": "8bff25dda766c329",
+      "system_manifest_sha256": "2a081045c49896d84ffc2565b7f1fc748d5e105e71afc16e61063b8cfb697a65",
+      "fixture_test_sha256": "7d3bc73b1582abc4430bca3364303bb4c6eaa5d413175905d7d2fc50e9781a98",
+      "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+      "report": {
+        "status": "passed",
+        "image_sha256": "3c76f2398bb997faa50dc3e909773d75571b1ba920fa180cacd04f95f5acc941",
+        "catalog_sha256": "b7822adc5ef3b5bc16d49ddbf818b59a57a1cafde6ccf6ed27e3e0d6caf246ee",
+        "profile": "xos-x86_64-glibc-four-ports-v1",
+        "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+        "xypm_sha256": "ec0a2eafd83f51c57594a6eb048ff090e870f01898b5954285ccba8aace8d672",
+        "packages": {
+          "vim": {
+            "repository": "xos/fixture",
+            "manifest_sha256": "f7104a62431f8d2280740b56178fe34eb8bf83f3384a9a1faab44d18308bda29",
+            "xpk_sha256": "0b0fbfd5a46f3148e216420134bce188a476a13cdc9aeb6bd78de5c4623c44d2",
+            "installed": true,
+            "cold_boot_verified": true
+          }
+        },
+        "qemu": "QEMU emulator version 11.1.2"
+      },
+      "scope": "local TLS fixture, test-only xypm port, not actual GHCR"
+    },
+    "channel_local_guest": {
+      "status": "passed",
+      "system_build_id": "f2170c7ee1c7f6ce",
+      "system_manifest_sha256": "8cfa725eb677e082e6ac2f42b7ddb6aabf21ac0d62d73ecf52d78994291e7a8c",
+      "fixture_test_sha256": "7d3bc73b1582abc4430bca3364303bb4c6eaa5d413175905d7d2fc50e9781a98",
+      "named_test_sha256": "3061ea2db8414a01a03aa027ca14153e8a364ca2fb66a1eb21d8031f9cdc9a36",
+      "report": {
+        "status": "passed",
+        "image_sha256": "3e7ff99cca1868071b9846d80e0200054742a1a79efdfa763a8c2ef12f563aca",
+        "catalog_sha256": "4085264156736bc54693288356ddfa2c4deff44d6a914bc3251a5657b226b833",
+        "profile": "xos-x86_64-glibc-four-ports-v1",
+        "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+        "xypm_sha256": "d600838a353e9345e2030ac06bf43ee67f579775ab3d7c3fa9f35f2d57923146",
+        "packages": {
+          "vim": {
+            "repository": "xos/fixture",
+            "manifest_sha256": "f7104a62431f8d2280740b56178fe34eb8bf83f3384a9a1faab44d18308bda29",
+            "xpk_sha256": "0b0fbfd5a46f3148e216420134bce188a476a13cdc9aeb6bd78de5c4623c44d2",
+            "installed": true,
+            "cold_boot_verified": true
+          }
+        },
+        "qemu": "QEMU emulator version 11.1.2"
+      },
+      "scope": "local TLS fixture, test-only xypm port, not actual GHCR"
+    }
+  },
+  "reproducible_candidate": {
+    "status": "passed_subset",
+    "source_date_epoch": 1704210671,
+    "xpk_sha256": "1223dc920e49b935a9e5d74f1c6b8e5d27921f0f316999eef560f53a39e57a32",
+    "independent_build_xpk_sha256": "1223dc920e49b935a9e5d74f1c6b8e5d27921f0f316999eef560f53a39e57a32",
+    "unstripped_elf_sha256": "6fca6cffcad54fb5943e7581a1bd3bdbb3be0aea2801f09cf0abbee16e15a13e",
+    "link_map_sha256": "5e824ad0096d1c7ed0093c50104bb6ce8186ac4e3d08786e27718d61baab2813",
+    "receipt_sha256": "1b947850112a952c23d7b5ff281f6590ac073f1098761e942d81e5b7668f6fe1",
+    "build_recipe_sha256": "4b54fa2b4379105d962e57be4df6c0b3674be8039ffb45524e2c04c557b01404",
+    "package_recipe_sha256": "18e1f6ed05bab47d5ac103caf91aa085d7d5bd152eef45ab9e0cd00ca07d50a8",
+    "scope": "two local Vim build directories, same host, SDK, profile, ncurses and terminfo; not independent toolchain/CI reconstruction",
+    "runtime_source_comparison": "2438 files match locked archive",
+    "distribution_review": "open",
+    "host_home_and_hostname_scan": "no matching member",
+    "runtime_recovery_guest": {
+      "report": {
+        "status": "passed_subset",
+        "checks": [
+          "complete_runtime_staged_and_read_back",
+          "runtime",
+          "edit",
+          "persistent_undo_after_restart",
+          "swap_survives_qemu_termination",
+          "swap_recovery_after_qemu_termination",
+          "recovered_file_saved_and_read_after_restart",
+          "undo_and_recovery_disk_readback"
+        ],
+        "runtime_files": 2438,
+        "runtime_tree_sha256": "d9b846d9110273956a15b751c62ba7addd94ef506e60809b18819bcfdc0ef24b",
+        "vim_sha256": "c90d5e4057b3c6a8c33c66ba9c1f37f96ef7465f9f9c95c9ec25b8e49e5c9f22",
+        "system_sha256": "73e5bd9a05f16ecb4dc13712db232f837a18d44ac6f1e080d11ad2cba8e002f4",
+        "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+        "swap_size": 12288,
+        "swap_path": "/swap/crash.swp"
+      },
+      "test_sha256": "90cb257edd1adaa408d0c0028a3b142349a8435bf126bd3058881752e50170d1",
+      "runtime_installer_sha256": "22b91332d2fc00d16cad18cf467f1a739cbc6e03e2ea40a348cbf10d28050f83",
+      "scope": "exact packaged ELF; runtime and terminfo pre-staged offline, not installed by xypm; QEMU termination, not physical power loss"
+    },
+    "guest": {
+      "status": "passed_subset",
+      "checks": [
+        "guest_install_and_transaction_cleanup",
+        "modification_notice_in_version_and_intro",
+        "packaged_vim_and_terminfo_interactive_edit_save",
+        "cold_boot_database_runtime_and_saved_text",
+        "all_payload_and_saved_text_offline_hash_readback"
+      ],
+      "package_sha256": "1223dc920e49b935a9e5d74f1c6b8e5d27921f0f316999eef560f53a39e57a32",
+      "system_sha256": "73e5bd9a05f16ecb4dc13712db232f837a18d44ac6f1e080d11ad2cba8e002f4",
+      "xypm_sha256": "cafcfa6ace6bd9861fc03dd8c3bb567cd70be08455c3ce7b583308900d78cc6c",
+      "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+      "test_sha256": "24616eba747bc57cc2f47bbe7aa9657706f4b133d3bd071804b5b78a21d17c1d",
+      "file_count": 2460
+    },
+    "system_build_id": "24226ac1510523da",
+    "system_manifest_sha256": "461c1302b0af14bfa6aee2df500ffbe19dc37214ab3dac9f08e2d3e914bb3c52",
+    "system_sources_changed_after_build": [
+      "scripts/build_xypm_ghcr_candidate.py",
+      "tests/xypm_ghcr_release.py"
+    ],
+    "extended_guest": {
+      "report": {
+        "status": "passed",
+        "scope": "vimrc/temp, UTF-8 interactive editing, regex timeout and FAT no-space",
+        "image_sha256": "73e5bd9a05f16ecb4dc13712db232f837a18d44ac6f1e080d11ad2cba8e002f4",
+        "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+        "vim_sha256": "c90d5e4057b3c6a8c33c66ba9c1f37f96ef7465f9f9c95c9ec25b8e49e5c9f22",
+        "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+        "checks": [
+          "vimrc_plugin_and_tempfile",
+          "separate_vim_processes_use_distinct_temp_directories",
+          "backtracking_and_nfa_timed_search",
+          "nested_search_preserves_outer_timeout",
+          "invalid_utf8_binary_save",
+          "utf8_terminal_edit_save",
+          "utf8_cursor_move_delete_save",
+          "temp_directory_cleanup",
+          "utf8_cold_boot_width_and_contents",
+          "utf8_cursor_delete_cold_boot_readback",
+          "utf8_offline_readback",
+          "invalid_utf8_and_nul_offline_readback",
+          "fat_no_space_existing_file_reported_and_buffer_modified",
+          "fat_no_space_reported_and_buffer_modified",
+          "fat_no_space_temp_creation_rejected",
+          "fat_no_space_original_files_read_after_reboot",
+          "fat_no_space_original_file_preserved_with_backup",
+          "fat_no_space_unrelated_file_preserved"
+        ],
+        "full_disk_free_bytes": 32768
+      },
+      "test_sha256": "8bb0f5efda11220164aa6d803c438b473ff5ab871d26406d43520ca3f9d79e97",
+      "scope": "exact package ELF, pre-staged terminfo; subset only"
+    }
+  }
+}

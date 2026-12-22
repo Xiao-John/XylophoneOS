@@ -2,7 +2,6 @@
 // Host regression for xypm digest text validation and decoding.
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include "../../../src/user/programs/xypm_native.hpp"
 
 static int failures;
@@ -18,7 +17,7 @@ static void expect_valid(const char* text, uint8_t first, uint8_t last) {
 static void expect_invalid(const char* text) {
     uint8_t digest[32]{};
     if (xypm_native::parse_hex_digest(text, digest)) {
-        std::fprintf(stderr, "FAIL invalid digest accepted: %s\n", text);
+        std::fprintf(stderr, "FAIL invalid digest accepted\n");
         ++failures;
     }
 }

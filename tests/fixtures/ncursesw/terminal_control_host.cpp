@@ -5,7 +5,7 @@
 using namespace xos;
 namespace {
 u32 next_handle = 10, closed = 0;
-bool fail_grant = false, fail_reply = false;
+bool fail_grant = false, fail_reply = false, catalog_enabled = false;
 u32 send_attempts = 0, receive_attempts = 0;
 terminal::request sent{};
 u64 queued_sequences[8]{};
@@ -14,6 +14,13 @@ u32 queued_count = 0, received_count = 0;
 namespace xos::sdk {
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     if (number == 6) return 1;
+    if (number == sys_image_info && catalog_enabled && first == 1) {
+        auto* info = reinterpret_cast<image_info*>(second);
+        *info = {}; info->size = 100;
+        const char name[] = "terminal";
+        for (u32 i = 0; i < sizeof(name); ++i) info->name[i] = name[i];
+        return 0;
+    }
     if (number == sys_channel) {
         if (first == static_cast<u64>(channel_action::create)) return next_handle++;
         if (first == static_cast<u64>(channel_action::close)) { ++closed; return 0; }
@@ -36,6 +43,15 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
         return sizeof(reply);
     }
     return process_error_invalid;
+}
+bool equal(const char* a, const char* b) {
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+i64 spawn_image_options(u32 image, u32, const char* const*, const spawn_options& options) {
+    if (image != 1) return process_error_invalid;
+    const i64 result = options.prepare_child(2, options.prepare_context);
+    return result == 0 ? 2 : result;
 }
 i64 spawn_file_options(const char*, u32, const char* const*, const spawn_options& options) {
     const i64 result = options.prepare_child(2, options.prepare_context);
@@ -67,5 +83,10 @@ int main() {
         session.child != 2 || session.send_handle != 0 || session.receive_handle != 0) return 4;
     if (terminal::exchange(session, request, reply) != process_error_state) return 5;
     terminal::close(session);
-    return session.child == 0 ? 0 : 6;
+    if (session.child != 0) return 6;
+    if (terminal::start(session, nullptr) != process_error_invalid || session.child != 0) return 9;
+    catalog_enabled = true;
+    if (terminal::start(session, nullptr) != 2 || session.child != 2) return 10;
+    terminal::close(session);
+    return 0;
 }

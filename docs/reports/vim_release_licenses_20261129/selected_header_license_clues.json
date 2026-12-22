@@ -1,0 +1,108 @@
+{
+  "status": "screening_only",
+  "scope": "first 45 lines, selected GPL and Swift runtime exception phrases",
+  "matches": [
+    {
+      "path": "ftplugin/swift.vim",
+      "sha256": "7b8265bcb85dc2a73f010c798f2ddd4d19c0f02295a53909760135df6eb1b6a6",
+      "line_numbers": [
+        4
+      ]
+    },
+    {
+      "path": "ftplugin/swiftgyb.vim",
+      "sha256": "874da1cd34bd17eb1e17fbc95509bcb9b6e5251e2ffbe4c2e3dd01e91ddb0886",
+      "line_numbers": [
+        4
+      ]
+    },
+    {
+      "path": "plugin/tarPlugin.vim",
+      "sha256": "033a4138b87218ba1b0879e504e951db404b324d780042396f087571a0096ed8",
+      "line_numbers": [
+        4
+      ]
+    },
+    {
+      "path": "spell/ga/ga_IE.diff",
+      "sha256": "f4215ba03b244742c36cb1a19a945e0fd192757c144829a0ec9c1584dafd873a",
+      "line_numbers": [
+        31
+      ]
+    },
+    {
+      "path": "spell/gd/gd_GB.diff",
+      "sha256": "182f79aebadfe950c96b7d465e7e2cf290f0995aff935b6bb7b864e4e32faec1",
+      "line_numbers": [
+        27
+      ]
+    },
+    {
+      "path": "spell/gl/gl_ES.diff",
+      "sha256": "59ddf2716d2ae689d8f99531fa3f56ed25aa4e9c360878683b1dfeb71200ca13",
+      "line_numbers": [
+        19
+      ]
+    },
+    {
+      "path": "spell/sr/README_sr.txt",
+      "sha256": "7b705ab473e6bb5359a1aad7ac7c3322b78c7c2eae03fc0c28ae3ebd281465af",
+      "line_numbers": [
+        15,
+        23
+      ]
+    },
+    {
+      "path": "spell/sv/sv_SE.diff",
+      "sha256": "a1b276739363597e459f0722fa617c4b95e450427bdb9158478e712a78ed0fb0",
+      "line_numbers": [
+        30
+      ]
+    },
+    {
+      "path": "syntax/asciidoc.vim",
+      "sha256": "b2f90d81f599ae0d3515ba0b6e7b4627569e4b49387fdb82b6ea1ca26feaf22f",
+      "line_numbers": [
+        8
+      ]
+    },
+    {
+      "path": "syntax/initng.vim",
+      "sha256": "0acddfdcce5cb02ae7ac5c54711a08255ab98d7b1450e5d108e05c82ec5933c7",
+      "line_numbers": [
+        5
+      ]
+    },
+    {
+      "path": "syntax/poke.vim",
+      "sha256": "2c175e4504a2ffdbd9b794f402e6162487afd0d1e97b4de1dfc821f25a60274f",
+      "line_numbers": [
+        4,
+        11,
+        13
+      ]
+    },
+    {
+      "path": "syntax/sil.vim",
+      "sha256": "3cca78939f8af6fd338e4d08f9d01b35aff62a9f6f5a9998bdcd3abaf57755c4",
+      "line_numbers": [
+        4
+      ]
+    },
+    {
+      "path": "syntax/swift.vim",
+      "sha256": "5af8f0f6f8be902b85dddfc320e46e77f5c7266993875fec221f5ae0f74e8a99",
+      "line_numbers": [
+        4
+      ]
+    },
+    {
+      "path": "syntax/swiftgyb.vim",
+      "sha256": "fced3406e80af77b85a1f0fb3d86721bdf7816d8a423994d37812d1757dc30ee",
+      "line_numbers": [
+        4
+      ]
+    }
+  ],
+  "caveat": "clues only; no conclusion as to license version, applicability or complete materials"
+}

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: Apache-2.0
 # Cross-configure answers grounded in the current XOS E08-2 runtime contract.
 # These APIs are intentionally absent/ENOSYS for E08-3; do not infer them from
 # newlib declarations or link stubs while configure is cross compiling.

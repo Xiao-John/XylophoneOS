@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ff.h"
 
 // FatFs uses UTF-8 for API long names and UTF-16 on disk. The OEM converter

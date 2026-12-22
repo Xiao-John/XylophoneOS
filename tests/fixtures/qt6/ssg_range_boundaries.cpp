@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the real QtScene against live Qt Widgets in an XOS guest.
 #include "../../../src/ports/qt6/aurora/ssg.hpp"
 #include <QtWidgets/QApplication>

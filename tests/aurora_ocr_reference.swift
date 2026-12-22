@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host-only OCR reference on synthetic QEMU captures. This is not an XOS port.
 import Foundation
 import Vision

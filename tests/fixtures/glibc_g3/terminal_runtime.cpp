@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production FD/termios/native client; only kernel channels and files peer are simulated.
 #include "xos_file_runtime.h"
 #include "xos_terminal_runtime.h"

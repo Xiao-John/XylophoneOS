@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build an isolated signed-distribution guest using the production C/B/E sources.
 
 Only this copied fixture source is instrumented. Runtime source, kernel quotas

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare explicit XOS installation manifests from separately bound GCC/SDK/binutils inputs."""
 import argparse
 import hashlib
@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPECS = '''# SPDX-License-Identifier: Apache-2.0
+SPECS = '''# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # XOS static C profile: XOS CRT owns constructors and frame registration.
 *cpp:
 -isystem /sysroot/include

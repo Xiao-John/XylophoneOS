@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check real clock_nanosleep code against deterministic native clock failures."""
 from pathlib import Path
 import subprocess

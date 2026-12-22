@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "blur.hpp"
 namespace aurora {
 bool box_blur_argb32(const std::uint32_t *in,std::uint32_t *out,std::uint32_t *tmp,

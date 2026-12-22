@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/interactium_client.hpp>
 #include <xos/interactium_control.hpp>
 #ifdef XOS_THREADED_RUNTIME

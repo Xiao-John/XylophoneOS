@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+; Historical MIT content and prior Apache-2.0 grants are retained.
 ; x86-64 exception/IRQ/syscall entry stubs, frame entry, and GDT reload helper.
 bits 64
 default rel

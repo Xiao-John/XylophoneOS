@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate the immutable public-package catalog accepted by Xsh."""
 import ipaddress
 import json

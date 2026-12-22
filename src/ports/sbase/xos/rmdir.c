@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* XOS empty-directory-only rmdir subset. */
 #include <errno.h>
 #include <stdio.h>

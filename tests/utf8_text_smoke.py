@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """U1: Xsh UTF-8 line editing, rejection and argv pass-through."""
 
 import argparse

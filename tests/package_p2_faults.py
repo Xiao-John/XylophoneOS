@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Interrupt every P2 transaction checkpoint and recover after a synced reboot."""
 import argparse
 import copy

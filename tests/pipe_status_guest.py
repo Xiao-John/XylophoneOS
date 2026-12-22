@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run live, non-consuming, owner-scoped pipe status on the actual XOS kernel."""
 import argparse
 import json

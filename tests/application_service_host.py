@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Production Files, native application-region adapter and SDK boundary test."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <errno.h>
 long __internal_syscall_cancel (long, long, long, long, long, long, long);
 long __syscall_cancel (long, long, long, long, long, long, long);

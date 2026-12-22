@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fail-closed transfer and publication tests; never contact GitHub or run an SDK."""
 import copy
 import hashlib

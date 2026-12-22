@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """External SDK trust, exact-byte admission and repository-owned sandbox tests."""
 import copy
 from dataclasses import replace

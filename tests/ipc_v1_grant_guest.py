@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and run IPC v1 bulk-grant lifecycle probes in an actual XOS guest.
 
 This script is for the maintainer to run in an actual XOS guest. IP4 feature discovery

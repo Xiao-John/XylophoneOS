@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Scheduler/IPC adapter only. Hardware and validation stay in display/PS2 modules.
 u64 display_service_pid, display_client_pid, display_focus_pid;
 u32 display_request_handle, display_response_handle;

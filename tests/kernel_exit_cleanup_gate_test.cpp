@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual dispatch code is extracted from tasks.cpp by the Python runner.
 // User-copy, time and peer reaping are deterministic stand-ins; timer expiry
 // and real libc lock/cleanup behavior are qualified by the QEMU exit suite.

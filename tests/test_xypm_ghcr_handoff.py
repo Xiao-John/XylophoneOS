@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inert transfer adversaries; these tests run no SDK, guest or registry client."""
 import hashlib
 import io

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Private offline FatFs session. Holds one image lock until quit/EOF.
 #include <cstdio>
 #include <cstdlib>

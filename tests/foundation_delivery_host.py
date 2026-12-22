@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Candidate identity and guest evidence failure regressions; never starts QEMU."""
 import hashlib
 import json

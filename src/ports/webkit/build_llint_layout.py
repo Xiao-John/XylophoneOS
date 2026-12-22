@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build native LLInt layout headers, selected target objects, or static JSC for XOS."""
 
 import argparse

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production glibc, SDK, files and FatFs; only kernel transport is substituted.
 #define xos_file_fixture_external_syscall
 #define main original_file_semantics_main

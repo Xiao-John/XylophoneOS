@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile real accounting and libc clock bridges; syscall transport is injected.
 
 The libc translation unit uses the repository's actual newlib headers. Extracted

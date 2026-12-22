@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """E08-3 stress: repeat, scale, failure injection and bounded soak for the GNU Seed."""
 import argparse
 import hashlib

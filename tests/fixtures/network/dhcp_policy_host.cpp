@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // The production bounded parser and lease authorization run unchanged. The
 // supplied clock is deterministic here; real lwIP/ACD/guest tests are separate.
 #include "network/dhcp_policy.hpp"

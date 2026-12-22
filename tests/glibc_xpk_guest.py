@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify the glibc application builder and XPK lifecycle on an isolated FAT disk."""
 import argparse
 import json

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Expected: initial pthread_exit is joined, then final worker owns exit(0). */
 #define _GNU_SOURCE 1
 #include <pthread.h>

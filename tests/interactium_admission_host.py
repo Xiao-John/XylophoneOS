@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise production desktop admission/control and the existing window regressions.
 
 The control test models sys81/sys90 ownership. It is not a kernel, target-SDK,

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify fixture HTTP bytes/errors with a HOST client; not guest networking."""
 import argparse,hashlib,http.client,json,sys
 from pathlib import Path

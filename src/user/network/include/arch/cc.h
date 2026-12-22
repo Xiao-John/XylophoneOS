@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef XOS_NETWORK_ARCH_CC_H
 #define XOS_NETWORK_ARCH_CC_H
 #include "../../../../ports/lwip/include/arch/cc.h"

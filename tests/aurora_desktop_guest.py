@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real PS/2 guest evidence for Aurora G0/G1; no simulated compositor."""
 import argparse,hashlib,json,re,sys,tempfile,time
 from pathlib import Path

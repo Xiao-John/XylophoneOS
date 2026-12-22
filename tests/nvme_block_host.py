@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the production NVMe driver and adapter against a bounded device model."""
 import argparse
 import hashlib

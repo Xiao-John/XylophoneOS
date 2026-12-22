@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; EDD is confined to the BIOS loader. One 2 KiB block is read through a low
 ; bounce buffer; the protected-mode caller's destination is never passed to
 ; firmware. No ATA port, PCI identity or optical drive is assumed.

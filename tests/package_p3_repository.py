@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Replay offline P3 repositories through Python and the real native verifier."""
 import argparse
 import copy

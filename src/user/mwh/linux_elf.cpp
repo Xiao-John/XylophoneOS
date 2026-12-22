@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "linux_elf.hpp"
 namespace xos::mwh {
 bool inspect_image(read_function read, void *context, u64 size, u64 base, image_plan &output) {

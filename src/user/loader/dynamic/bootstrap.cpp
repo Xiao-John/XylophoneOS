@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "startup.hpp"
 #include "../glibc_d1/interpreter_entry.hpp"
 #include "../read_chunks.hpp"

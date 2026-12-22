@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Experimental: Qt's POSIX declarations are subject to actual XOS SDK support.
 #include <unistd.h>
 #include <pthread.h>

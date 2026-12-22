@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Restricted XOS SQLite VFS: one process, rollback journal, exclusive locks. */
 #include <sqlite3.h>
 #include <errno.h>

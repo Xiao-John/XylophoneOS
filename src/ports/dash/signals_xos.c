@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Shell-local hooks only: this profile has no asynchronous signal delivery.
  * These do not replace or export libc signal APIs. Signal builtins fail. */
 #include <signal.h>

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host checks for the real system catalog snapshot and artifact admission."""
 import hashlib
 import json

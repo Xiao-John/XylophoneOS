@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind XML and Skia to the SDK selected by the ClarkE software build."""
 
 from pathlib import Path

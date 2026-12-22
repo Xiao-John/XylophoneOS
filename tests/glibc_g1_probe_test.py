@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check that G1 diagnostics reject unsafe or unverified inputs before extraction."""
 import subprocess
 import sys

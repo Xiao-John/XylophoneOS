@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* XOS semaphores: implemented on top of the pthread mutex/condition surface. */
 #ifndef _XOS_SEMAPHORE_H
 #define _XOS_SEMAPHORE_H

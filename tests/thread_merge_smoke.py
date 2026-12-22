@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Targeted integration gate: merged thread lifecycle + B2 FD ordering + ISO sys53.
 Not the PR's full T2 qualification or a replacement for B2 acceptance.
 """

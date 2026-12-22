@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build C++ ABI probes and optionally execute them in the XOS guest."""
 
 from __future__ import annotations

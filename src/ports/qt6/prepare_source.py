@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify and prepare a private QtBase source tree; never overwrite a tree."""
 import argparse
 import hashlib

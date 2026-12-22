@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "smp.hpp"
 #include "cpu_time.hpp"
 #include "interrupt_entry.hpp"

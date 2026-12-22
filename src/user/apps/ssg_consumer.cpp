@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Deterministic, independent, read-only consumer of the private pipe protocol.
 #include "../ssg/pipe_wire.hpp"
 #include "../ssg/page_continuity.hpp"

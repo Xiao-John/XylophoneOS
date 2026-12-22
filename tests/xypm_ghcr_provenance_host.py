@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-only capsule/receipt admission; synthetic data is never guest qualification."""
 from contextlib import contextmanager
 import copy

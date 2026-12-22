@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the locked upstream resolver through real Ethernet/IP/UDP parsing.
 // Test-only DNS enablement; production DNS/DHCP remain disabled.
 #include "network/lwip_stack.hpp"

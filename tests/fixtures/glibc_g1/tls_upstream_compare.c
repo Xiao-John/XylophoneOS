@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Compare XOS reserved-TLS placement with the actual upstream glibc helper. */
 #include <assert.h>
 #include <stdint.h>

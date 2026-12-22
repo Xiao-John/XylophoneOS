@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Recover the package manager from immutable boot media during self-upgrade."""
 import argparse
 import json

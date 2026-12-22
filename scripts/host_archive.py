@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bounded, non-executing admission of externally authenticated host inputs.
 
 The caller supplies the trusted digest. A manifest packaged with an archive is

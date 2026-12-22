@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile and run UNICODE_example1.cpp with the native XOS G++ toolchain."""
 
 import argparse

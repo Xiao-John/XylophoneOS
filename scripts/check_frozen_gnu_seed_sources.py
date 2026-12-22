@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check the published 0.0.2-1103 Seed binaries against their source records."""
 import argparse
 import hashlib

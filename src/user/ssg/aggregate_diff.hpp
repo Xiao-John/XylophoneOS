@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Source-scoped comparison. Observation intervals and pagination sessions are
 // deliberately not treated as content changes.
 #pragma once

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Negative controls for release authority configuration; no hosted release."""
 import copy
 from pathlib import Path

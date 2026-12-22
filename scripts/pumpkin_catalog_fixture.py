@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Emit explicit trusted-test catalog inputs; this is not a distribution verifier."""
 import hashlib
 import json
@@ -36,7 +36,7 @@ def emit(source, destination):
         roots.append("{" + str(root["id"]) + "ULL," + bytes_initializer(root["sha256"]) + "," +
                      path(root["manifest"]) + "}")
         path(root["main"])
-    header = ("// SPDX-License-Identifier: Apache-2.0\n#pragma once\n#include <xos/catalog_abi.hpp>\n"
+    header = ("// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n#pragma once\n#include <xos/catalog_abi.hpp>\n"
               "inline constexpr xos::catalog::snapshot pumpkin_catalog_fixture{2,0,1,0,0," +
               bytes_initializer(value["sdk_sha256"]) + ",{" + ",".join(roots) + "}};\n"
               "inline constexpr const char* pumpkin_catalog_main_paths[]{" +

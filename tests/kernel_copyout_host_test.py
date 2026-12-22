@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise real kernel copies with COW and demand-zero user pages.
 
 CR3/TLB operations map a private host memfd into the selected user VA; the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual terminal receive worker, UART driver and mixed-wait SDK. Replace only
 // native kernel traps and port IO; deterministic check/arm interleavings.
 #define F25_MIXED_WAIT_NO_MAIN

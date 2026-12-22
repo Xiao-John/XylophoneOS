@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the reusable opt-in Aurora Widgets visual library, using a matching SDK."""
 import argparse,hashlib,json,shutil,subprocess
 from pathlib import Path

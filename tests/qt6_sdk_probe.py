@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the pre-Qt C++ threading probe on an explicitly supplied XOS image.
 
 This tests the SDK only; it is not a Qt or G01 qualification. The work disk is

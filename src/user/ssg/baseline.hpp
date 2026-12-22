@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Bounded, transactional storage for an unfiltered preorder traversal.
 #pragma once
 #include "page_continuity.hpp"

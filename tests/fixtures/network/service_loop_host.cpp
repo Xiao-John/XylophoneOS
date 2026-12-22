@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Execute the production loop, core and pinned lwIP. Only kernel IPC/time and
 // the device boundary are scheduled here; guest qualification runs separately.
 #include "network/service_loop.hpp"

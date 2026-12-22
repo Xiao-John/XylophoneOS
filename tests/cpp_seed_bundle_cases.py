@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Hash/role and search-order checks for the C++ install contract, not guest tests."""
 import hashlib
 import json

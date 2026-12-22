@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* lwIP configuration for the XOS raw-frame net service (NO_SYS). */
 #ifndef XOS_LWIPOPTS_H
 #define XOS_LWIPOPTS_H

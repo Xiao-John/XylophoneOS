@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """G05 save failures: actual FAT full/RDO, partial staging, boundary faults, kill."""
 import argparse,hashlib,json,re,struct,sys,tempfile
 from pathlib import Path

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build and run IPC v1 race/resource probes in an actual XOS guest.
 
 This probes the IP2/IP3 behavior covered by the guest qualification record. It is

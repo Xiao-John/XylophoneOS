@@ -54,12 +54,21 @@ class input_set:
                 raise ValueError(f'{path.name} changed during the link')
 
 
+def target_dependencies(skia_encoders):
+    if type(skia_encoders) is not bool:
+        raise ValueError('Invalid Skia encoder mode')
+    return dependencies | ({'libwebpmux.a'} if skia_encoders else set())
+
+
 def check_configuration(record):
     if (record['status'] != 'full_static_archive_passed' or record['archive_build_exit'] != 0
             or set(record['archives']) != set(engine_names)
             or not all(isinstance(value, dict) for value in record['archives'].values())):
         raise ValueError('Expected a complete software archive receipt')
     config = record['configuration']
+    required = target_dependencies(config.get('skia_encoders', False))
+    if config.get('skia_encoders') and set(record.get('libraries', {})) != required:
+        raise ValueError('Incomplete encoder dependency receipt')
     if (config['port'] != 'JSCOnly' or config['software_webcore'] is not True
             or any(config[feature] is not False for feature in ('jit', 'wasm', 'webgl', 'webgpu'))):
         raise ValueError('Expected the XOS software WebCore configuration')
@@ -318,11 +327,19 @@ def link_inputs(args, record, inputs, receipt, binding, tools, libraries, expect
     lib = sdk / 'usr/lib'
     archives = [args.build / 'lib' / name for name in engine_names] + libraries
     names = {path.name for path in archives}
-    missing = dependencies - names
+    active = record.get('configuration', {}).get('skia_encoders', False)
+    required = target_dependencies(active)
+    missing = required - names
     if missing:
         raise ValueError('Missing target dependencies: ' + ', '.join(sorted(missing)))
     if len(names) != len(archives) or names.intersection(runtime_names):
         raise ValueError('Duplicate or SDK-owned link archive')
+    if names != required | set(engine_names):
+        raise ValueError('Unexpected link archive for the configured Skia mode')
+    if 'libraries' in record:
+        if expected is not None and expected != record['libraries']:
+            raise ValueError('Link libraries differ from the configured archive inputs')
+        expected = record['libraries']
     expected = {**(expected or {}), **record['archives']}
     receipt['archives'] = {path.name: archive_info(path, tools['ar'], inputs, expected.get(path.name))
                            for path in archives}

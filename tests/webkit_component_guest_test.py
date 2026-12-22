@@ -162,6 +162,29 @@ class component_guest_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'link input order'):
             self.verify({**self.target, 'link_order': self.target['link_order'][1:]})
 
+    def test_encoder_archive_requires_matching_mux_order_and_configuration(self):
+        config = json.loads(self.args.configure_receipt.read_bytes())
+        archive = json.loads(self.args.archive_receipt.read_bytes())
+        mux = 'libwebpmux.a'
+        config['skia_encoders'] = True
+        config['libraries'][mux] = dict(config['libraries']['libwebp.a'])
+        self.target['configure_receipt_sha256'] = write_json(self.args.configure_receipt, config)
+        archive['configuration']['skia_encoders'] = True
+        archive['libraries'] = config['libraries']
+        archive['configure_receipt_sha256'] = self.target['configure_receipt_sha256']
+        self.target['archive_receipt_sha256'] = write_json(self.args.archive_receipt, archive)
+        with self.assertRaisesRegex(ValueError, 'component archives'):
+            self.verify(self.target)
+        self.target['archives'][mux] = config['libraries'][mux]
+        with self.assertRaisesRegex(ValueError, 'link input order'):
+            self.verify(self.target)
+        self.target['link_order'].insert(self.target['link_order'].index('libwebp.a'), mux)
+        self.verify(self.target)
+        config['skia_encoders'] = False
+        self.target['configure_receipt_sha256'] = write_json(self.args.configure_receipt, config)
+        with self.assertRaisesRegex(ValueError, 'encoder mode'):
+            self.verify(self.target)
+
     def test_retained_component_sources_are_rehashed(self):
         args = self.args
         target = self.link_receipt('offline_page_strategy')

@@ -52,6 +52,23 @@ class receipt_tests(unittest.TestCase):
                     self.verify()
                 self.target[name] = saved
 
+    def test_reject_changed_encoder_libraries_before_staging(self):
+        record = json.loads(guest.ARCHIVE_RECEIPT.read_bytes())
+        record['configuration']['skia_encoders'] = True
+        libraries = {name: {'sha256': name} for name in guest.link.target_dependencies(True)}
+        record['libraries'] = libraries
+        archive = self.kit / 'archive.json'
+        archive.write_text(json.dumps(record))
+        self.target['archive_receipt_sha256'] = guest.digest(archive)
+        self.target['archives'] = {**record['archives'], **libraries}
+        guest.verify_link(self.target, self.probe, self.kit, archive)
+        self.target['archives']['libwebpmux.a'] = {'sha256': 'different'}
+        with self.assertRaisesRegex(ValueError, 'Page libraries'):
+            guest.verify_link(self.target, self.probe, self.kit, archive)
+        del self.target['archives']['libwebpmux.a']
+        with self.assertRaisesRegex(ValueError, 'Page libraries'):
+            guest.verify_link(self.target, self.probe, self.kit, archive)
+
     def test_reject_incomplete_link_before_reading_payload(self):
         self.probe.unlink()
         for status, code in [('linked', 1), ('link_failed', 0), ('verification_failed', 0)]:

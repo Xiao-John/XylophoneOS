@@ -38,7 +38,7 @@ symbol_prefixes = {
     'JavaScriptCore/runtime/VM.cpp': 'JSC::VM::',
     'WTF/wtf/Threading.cpp': 'WTF::Thread::',
 }
-config_probe = '''#if !OS(XOS) || !CPU(X86_64) || !USE(SKIA) || !USE(HARFBUZZ) || USE(SKIA_ENCODERS)
+config_probe = '''#if !OS(XOS) || !CPU(X86_64) || !USE(SKIA) || !USE(HARFBUZZ) || USE(SKIA_ENCODERS) != @encoders@
 #error Expected the XOS x86-64 CPU Skia and HarfBuzz target
 #endif
 #if ENABLE(JIT) || ENABLE(WEBASSEMBLY) || ENABLE(WEBGL) || ENABLE(WEBGPU)
@@ -57,7 +57,9 @@ def read_configuration(build, source, sdk):
     for key in ('ENABLE_STATIC_JSC', 'XOS_WEBCORE_SOFTWARE', 'USE_SKIA'):
         if cache[key].upper() not in ('1', 'ON', 'TRUE', 'YES'):
             raise ValueError(f'{key} is required')
-    for key in ('ENABLE_JIT', 'ENABLE_WEBASSEMBLY', 'ENABLE_WEBGL', 'ENABLE_WEBGPU', 'USE_SKIA_ENCODERS'):
+    if cache['USE_SKIA_ENCODERS'] not in ('ON', 'OFF'):
+        raise ValueError('Expected an explicit USE_SKIA_ENCODERS setting')
+    for key in ('ENABLE_JIT', 'ENABLE_WEBASSEMBLY', 'ENABLE_WEBGL', 'ENABLE_WEBGPU'):
         if cache[key].upper() not in ('0', 'OFF', 'FALSE', 'NO'):
             raise ValueError(f'{key} must be disabled')
     return cache
@@ -244,7 +246,7 @@ def verify_compilers(build, source, commands, owners, cache, temporary, env, inp
     record['generated_unit_count'] = len(generated)
     record['generated_units_sha256'] = sha256(json.dumps(generated, sort_keys=True).encode()).hexdigest()
     probe = temporary / 'check_config.cpp'
-    probe.write_text(config_probe)
+    probe.write_text(config_probe.replace('@encoders@', '1' if cache['USE_SKIA_ENCODERS'] == 'ON' else '0'))
     command = [cache['CMAKE_CXX_COMPILER'], *flags, '-include', source / 'Source/WebCore/config.h', '-E', probe,
                '-o', os.devnull]
     record['config_probe_sha256'] = link.sha(probe)
@@ -252,6 +254,25 @@ def verify_compilers(build, source, commands, owners, cache, temporary, env, inp
     record['config_probe'] = link.run_logged(command, env, log, cwd=build)
     if record['config_probe']['exit']:
         raise RuntimeError('Effective WebCore configuration failed: ' + log.read_text(errors='replace')[:800])
+
+
+def bind_configured_libraries(path, inputs, record):
+    config, digest = link.metadata_snapshot(path)
+    record['configure_receipt_sha256'] = inputs.bind(path, digest)
+    inputs.bind(link.page / 'configure_software.py', config['builder_sha256'])
+    active = record['configuration']['skia_encoders']
+    if (config['status'] != 'software_webcore_configured' or config['configure']['exit'] != 0
+            or config.get('skia_encoders', False) is not active
+            or set(config['libraries']) != link.target_dependencies(active)
+            or config['software_lock_sha256'] != record['software_source_lock_sha256']):
+        raise ValueError('Configured libraries differ from the WebCore graph')
+    for key in ('sdk_profile_sha256', 'sdk_manifest_sha256', 'prepared_source_manifest_sha256', 'source_archive_sha256'):
+        if config[key] != record[key]:
+            raise ValueError('Configured WebCore input differs: ' + key)
+    for name, key in {**link.graph_files, 'cmakeconfig.h': 'cmake_config_header_sha256'}.items():
+        if config['graph'][name] != record[key]:
+            raise ValueError('Configured WebCore graph differs: ' + name)
+    record['libraries'] = config['libraries']
 
 
 def record_archive(args, record):
@@ -283,13 +304,17 @@ def record_archive(args, record):
         for unit in units:
             inputs.bind(source / 'Source' / unit)
     cache = read_configuration(args.build, source, args.sdk_kit / 'sdk/sysroot')
-    record['configuration'] = {'port': cache['PORT'], 'build_type': cache['CMAKE_BUILD_TYPE'],
+    active = cache['USE_SKIA_ENCODERS'] == 'ON'
+    record['configuration'] = {'port': cache['PORT'], 'build_type': cache['CMAKE_BUILD_TYPE'], 'skia_encoders': active,
                                'software_webcore': True, 'jit': False, 'wasm': False, 'webgl': False, 'webgpu': False}
     record['sdk_manifest_sha256'] = inputs.bind(args.sdk_kit / 'sdk/manifest.json')
     record['sdk_profile_sha256'] = inputs.bind(args.sdk_kit / 'profile.json')
     for name, field in [('CMakeCache.txt', 'cmake_cache'), ('build.ninja', 'build_ninja'),
                         ('compile_commands.json', 'compile_commands'), ('cmakeconfig.h', 'cmake_config_header')]:
         record[field + '_sha256'] = inputs.bind(args.build / name)
+    config_path = args.build / 'xos/configure.json'
+    if active or config_path.exists():
+        bind_configured_libraries(config_path, inputs, record)
     with TemporaryDirectory(dir=args.output) as temporary:
         env, tools = build_environment(args, cache, Path(temporary), record, inputs)
         ninja = tools['ninja']

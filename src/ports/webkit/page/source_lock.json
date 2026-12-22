@@ -120,6 +120,10 @@
     {
       "path": "page/clip_reset.patch",
       "sha256": "2579585518f664120d14d097e0672ed9db98f3bde3a673bdeb27364707218170"
+    },
+    {
+      "path": "page/skia_encoders.patch",
+      "sha256": "f4fafb9cdc01d28ac419c715c7035bd9602bbb08b7a2eacea1c5aeb996d7d1d6"
     }
   ]
 }

@@ -24,6 +24,8 @@ from work_disk import transfer
 
 FIXTURES = ROOT / 'tests/fixtures/webkit'
 PORT = ROOT / 'src/ports/webkit'
+sys.path.insert(0, str(PORT / 'page'))
+import link_local_page as link
 ARCHIVE_RECEIPT = ROOT / 'docs/reports/clarke_webcore_full_archive_20261127/archive.json'
 MARKER = b'XOS_WEBCORE_LOCAL_PAGE_PASS 120x90 DOM CSS red blue white'
 
@@ -48,6 +50,13 @@ def verify_link(target, probe, sdk_kit, archive_receipt):
     for name, expected in inputs.items():
         if target.get(name) != expected:
             raise ValueError(f'Local page link receipt differs for {name}')
+    archive = json.loads(archive_receipt.read_bytes())
+    if 'libraries' in archive or archive['configuration'].get('skia_encoders'):
+        link.check_configuration(archive)
+        required = link.target_dependencies(archive['configuration'].get('skia_encoders', False))
+        if (set(archive['libraries']) != required or set(target['archives']) != required | set(link.engine_names)
+                or any(target['archives'][name] != info for name, info in archive['libraries'].items())):
+            raise ValueError('Page libraries differ from the configured archive inputs')
     software = json.loads((PORT / 'page/source_lock.json').read_bytes())
     upstream = json.loads((PORT / 'source_lock.json').read_bytes())
     if software['base_lock_sha256'] != inputs['source_lock_sha256']:

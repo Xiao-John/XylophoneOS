@@ -71,7 +71,12 @@ def verify_graph(args, target, expected):
         expected[field] = digest_value(config['graph'][name], name)
         compare(archive, {field: expected[field]}, 'archive')
 
-    require(set(config['libraries']) == link.dependencies, 'incomplete configured dependencies')
+    active = archive['configuration'].get('skia_encoders', False)
+    require(config.get('skia_encoders', False) is active, 'inconsistent Skia encoder mode')
+    require(set(config['libraries']) == link.target_dependencies(active), 'incomplete configured dependencies')
+    if 'libraries' in archive:
+        compare(archive, {'libraries': config['libraries'],
+                          'configure_receipt_sha256': expected['configure_receipt_sha256']}, 'archive')
     libraries = {**config['libraries'], **archive['archives']}
     require(set(target['archives']) == set(libraries), 'unexpected component archives')
     for name, recorded in libraries.items():
@@ -83,6 +88,7 @@ def verify_graph(args, target, expected):
             info['thin_members_sha256'] = digest_value(recorded['thin_members_sha256'], name)
         require(target['archives'][name] == info, 'component archive differs: ' + name)
     compare(archive['target_tools'], target['target_tools'], 'archive toolchain')
+    return link.target_dependencies(active)
 
 
 def verify_sdk(kit, target, expected):
@@ -102,13 +108,13 @@ def verify_sdk(kit, target, expected):
     compare(target, {'target_tools': expected['target_tools']}, 'SDK tools')
 
 
-def verify_order(target, objects):
+def verify_order(target, objects, required):
     order = target['link_order']
     before = ['xos_start.o', 'crti.o', 'crtbegin.o', 'xos_start_c.o', *objects, *link.engine_names]
     runtime = [name for name in link.runtime_names if 'usr/lib/' + name in target['sdk_link_artifacts']]
     after = [*runtime, 'crtend.o', 'crtn.o']
     require(order[:len(before)] == before and order[-len(after):] == after
-            and sorted(order[len(before):-len(after)]) == sorted(link.dependencies), 'wrong link input order')
+            and sorted(order[len(before):-len(after)]) == sorted(required), 'wrong link input order')
     digest_value(target['dependencies_sha256'], 'link dependencies')
 
 
@@ -158,9 +164,9 @@ def verify_link(args, target, probe):
         digest_value(info['dependency_sha256'], obj + ' dependencies')
     compare(target, expected, 'component')
     verify_sdk(args.sdk_kit, target, expected)
-    verify_graph(args, target, expected)
+    required = verify_graph(args, target, expected)
     compare(target, expected, 'component')
-    verify_order(target, objects)
+    verify_order(target, objects, required)
     if args.prepared is not None:
         prepared, _ = metadata_snapshot(args.prepared / 'manifest.json', expected['prepared_source_manifest_sha256'])
         compare(prepared, {'status': 'source_prepared', 'source': 'source/' + base['archive_root'],

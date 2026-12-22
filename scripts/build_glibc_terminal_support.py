@@ -38,7 +38,9 @@ def input_paths():
     paths += list((ROOT / 'src/ports/glibc/sysdeps/xos').rglob('*.h'))
     paths += [Path(__file__).resolve(), ROOT / 'scripts/glibc_g1_probe.py',
               ROOT / 'scripts/resource_capacity_manifest.py',
-              ROOT / 'LICENSE', ROOT / 'licenses/mit_legacy.txt']
+              ROOT / 'LICENSE', ROOT / 'NOTICE', ROOT / 'licenses/mit_legacy.txt',
+              ROOT / 'licenses/legacy_mit_files.json', ROOT / 'licenses/apache_2_0_legacy.txt',
+              ROOT / 'licenses/mitnc_exceptions.json']
     return sorted(set(paths))
 
 

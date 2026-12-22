@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/dynamic_elf.hpp>
 #include "../src/user/loader/dynamic/bootstrap_image.hpp"
 #include <cstdio>

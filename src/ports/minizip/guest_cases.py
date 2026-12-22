@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read archives written by another program and independently verify new ZIPs."""
 import io
 import zipfile

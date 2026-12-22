@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Native guest fixture: use the public wire protocol, authenticated IPC and
 // existing process lifecycle APIs. No libc implementation is linked.
 #include <xos/net_transport.hpp>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Prepare a fresh E17 tree from the verified 6.8.3 archive and E15/E16 patches."""
 from pathlib import Path
 import subprocess

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Render ordinary Qt controls using the XOS guest and capture actual scanout."""
 import argparse
 import hashlib

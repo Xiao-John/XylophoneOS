@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 bits 64
 global _start
 section .text

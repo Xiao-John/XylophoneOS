@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Interrupt marker publication and verify the maintenance state can be reopened."""
 
 from dataclasses import replace

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../../src/ports/browser_http/http.hpp"
 #include <stdio.h>
 #include <string.h>

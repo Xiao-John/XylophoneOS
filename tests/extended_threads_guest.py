@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify explicit 128-thread GNU pthreads and unchanged legacy thread programs."""
 import argparse
 import hashlib

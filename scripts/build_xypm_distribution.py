@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package a verified native GNU generation at immutable content-addressed paths.
 
 Produces unsigned material. A separately provisioned release key signs it with

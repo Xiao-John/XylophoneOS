@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 (define (factorial n)
   (if (= n 0) 1 (* n (factorial (- n 1)))))
 

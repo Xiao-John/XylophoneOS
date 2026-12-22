@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef XOS_LWIP_H
 #define XOS_LWIP_H
 #include <stdarg.h>

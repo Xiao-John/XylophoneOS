@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Qt's Unix code references interfaces absent from XOS. Every function here
 // fails explicitly; none supplies an identity, changes files, or reports success.
 // These shims belong to this experimental Qt build, not the public XOS SDK.

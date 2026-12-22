@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 var notes = "C C# D D# E F F# G G# A A# B".split(" ");
 var offset = Number(scriptArgs[0]);
 if (scriptArgs.length < 2 || !isFinite(offset) || Math.floor(offset) !== offset) {

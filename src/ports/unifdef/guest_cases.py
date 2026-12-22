@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise macro selection, exit conventions and the non-replacing file mode."""
 from xypm_format import require
 
@@ -22,5 +22,8 @@ def cases(folder):
 
 
 def check_files(phase, read, absent):
-    require(read("unif_out.h") == b'#define SCREEN "mono"\n#define LOG_DETAILS 1\n',
+    output = read("unif_out.h")
+    notice = b'/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */\n'
+    require(output.startswith(notice), "unifdef output lost the sample license notice")
+    require(output.removeprefix(notice) == b'#define SCREEN "mono"\n#define LOG_DETAILS 1\n',
             "unifdef output differs")

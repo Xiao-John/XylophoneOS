@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the selected glibc applications and GNU Make from one installed XOS disk."""
 import argparse
 import json

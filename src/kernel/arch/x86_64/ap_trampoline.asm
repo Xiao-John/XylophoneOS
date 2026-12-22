@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; Immutable SIPI image copied to reserved physical 0x7000. Every AP selects
 ; its own immutable startup record at 0x6c00 using its actual hardware ID.
 ; It never clears shared BSS and never uses the BSP's stack.

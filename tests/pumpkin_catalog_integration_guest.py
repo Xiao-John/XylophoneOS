@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check frozen GNU catalog bundles on a newly integrated native system.
 
 This is two real guest boots, not a rerun or relabeling of the original 23-boot

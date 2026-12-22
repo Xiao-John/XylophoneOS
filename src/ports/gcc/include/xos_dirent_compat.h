@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 /* XOS dirent exposes only regular files and directories.  libstdc++'s
    filesystem switch still names the POSIX d_type constants; keep the named

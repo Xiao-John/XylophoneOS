@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Produce evidence-linked calling-point matrices from frozen sources and receipts."""
 import argparse,csv,io,json
 from pathlib import Path

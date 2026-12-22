@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check both attachment formats, their payloads and explicit output selection."""
 from base64 import b64encode
 from binascii import b2a_uu

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inspect a binary record and verify the parts written by split."""
 from xypm_format import require
 

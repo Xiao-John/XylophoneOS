@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Round-trip line endings and verify all written bytes, including failure cleanup."""
 from xypm_format import require
 

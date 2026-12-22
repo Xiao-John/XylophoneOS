@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compose a glibc host SDK using the pinned Preview 2 host tools unchanged.
 
 Run inside Preview 2. Packaging is not guest qualification; the separate host

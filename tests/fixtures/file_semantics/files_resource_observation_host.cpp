@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #define XOS_FILES_UNCERTAIN_PROBE 1
 #define xos_file_fixture_external_syscall
 #define main file_semantics_baseline_main

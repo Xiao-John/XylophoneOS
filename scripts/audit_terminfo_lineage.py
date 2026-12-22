@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inventory the source use= graph for the pinned, built xterm entry.
 
 The graph traces source dependencies; it does not determine authorship or

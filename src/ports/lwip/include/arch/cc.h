@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef LWIP_ARCH_CC_H
 #define LWIP_ARCH_CC_H
 #include <stdint.h>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 // Test-only delivery loss AFTER production Files has performed the operation.
 // This code is absent from ordinary builds. It neither changes object/storage

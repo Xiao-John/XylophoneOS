@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Execute an unchanged acceptance runner with a task-local root and real GPU VM.
 
 Only the runner's ROOT assignment changes, so output remains in this worktree.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the real clock sleep implementation with deterministic syscall stubs."""
 import os
 from pathlib import Path

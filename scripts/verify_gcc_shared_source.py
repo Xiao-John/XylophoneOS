@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Authenticate the GCC shared-runtime inputs against the reviewed GNU keyring."""
 
 import argparse

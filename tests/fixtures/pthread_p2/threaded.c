@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* P2 pthread surface: semaphores, barrier, spinlock, names, attrs, thread join. */
 #include <errno.h>
 #include <pthread.h>

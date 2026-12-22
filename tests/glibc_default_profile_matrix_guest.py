@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Start each frozen package profile, reject foreign XPKs, and verify retained disks."""
 import argparse
 from pathlib import Path

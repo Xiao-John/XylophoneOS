@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Compile with the candidate glibc SDK, not a host or legacy libc sysroot. */
 #define _GNU_SOURCE 1
 #include <stddef.h>

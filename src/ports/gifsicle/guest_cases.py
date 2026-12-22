@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compose a pair of indexed frames and check visual equivalence after optimization."""
 from hashlib import sha256
 

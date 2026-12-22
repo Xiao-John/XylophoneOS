@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build Chen QingYu's bf command with its examples and an XOS exercise."""
 from pathlib import Path
 import sys

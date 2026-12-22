@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P1 offline, copy-on-output package transactions. Never modifies the source image."""
 import fcntl
 import hashlib

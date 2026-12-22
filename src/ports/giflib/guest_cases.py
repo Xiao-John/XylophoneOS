@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Assemble a two-by-two GIF and inspect both its color map and RGB bytes."""
 from xypm_format import require
 

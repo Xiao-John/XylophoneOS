@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Rehearse a Pumpkin image switch on an isolated disk with a real provider."""
 
 import argparse

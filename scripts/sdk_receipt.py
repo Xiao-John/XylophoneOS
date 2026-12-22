@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exact SDK/source identity for release inputs; a receipt is not an ABI qualification."""
 import hashlib,json
 from pathlib import Path

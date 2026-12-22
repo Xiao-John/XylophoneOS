@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Create the six-file qoiconv source archive from the pinned QOI and stb trees."""
 import argparse
 import hashlib

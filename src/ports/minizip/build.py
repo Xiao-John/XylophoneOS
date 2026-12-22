@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the two upstream MiniZip commands against the accompanying zlib."""
 from pathlib import Path
 import sys

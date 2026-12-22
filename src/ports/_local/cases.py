@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real CLI cases. xsh runs one command at a time, dash reports each child's status."""
 import bz2
 from functools import cache

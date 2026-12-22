@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """ISO capacity: real >4 MiB linked kernel, >1 MiB dash, bounds and reservation."""
 import argparse
 import hashlib

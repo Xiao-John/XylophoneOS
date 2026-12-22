@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Two explicitly wired sources, sampled sequentially. Private prototype only.
 #pragma once
 #include "browser_adapter.hpp"

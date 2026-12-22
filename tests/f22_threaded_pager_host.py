@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run production pager admission, fault completion and thread-prepare paths.
 
 The fixture substitutes physical storage, VM lease admission, page-table

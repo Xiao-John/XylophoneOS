@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Test-only fixed-width durable evidence. This is not a public XOS ABI. */
 #ifndef XOS_TERMINAL_OWNER_EVIDENCE_H
 #define XOS_TERMINAL_OWNER_EVIDENCE_H

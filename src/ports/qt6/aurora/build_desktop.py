@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build Aurora using the same SDK/Qt arguments as build_widgets_fixture.py."""
 from pathlib import Path
 import subprocess

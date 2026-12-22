@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/memory.hpp>
 #include <xos/thread_abi.hpp>
 #include <xos/process_budget_abi.hpp>

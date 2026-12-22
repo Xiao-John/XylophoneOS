@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Interrupt each recovery mutation and retry using the immutable boot image."""
 import argparse
 import json

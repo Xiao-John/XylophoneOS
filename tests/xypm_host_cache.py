@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-tool cache trusts only a private, owner-controlled directory."""
 import os
 import stat

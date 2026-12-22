@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Native consumer: link with matching glibc native support; guest execution is separate.
 #include <pthread.h>
 #include <stdio.h>

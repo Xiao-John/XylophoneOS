@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """E08-1: native guest file sessions, large ELF, FAT32 sizes, streaming and reboot."""
 import hashlib
 import json

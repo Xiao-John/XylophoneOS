@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the profile-bound OpenSSL static probe in an ordinary, offline XOS guest."""
 
 import argparse

@@ -155,7 +155,9 @@ git commit 是字节完整性的唯一信任根。生效日之后新建的报告
 
 ## 许可证随代码一起交接
 
-新自研代码使用 Apache-2.0；历史 MIT 内容保留原授权和声明，第三方条款不覆盖。
+自迁移提交起，有权授权的新自研代码使用 `LicenseRef-MITNC-1.0`；历史 MIT、
+Apache-2.0 已授许可继续有效，第三方与 GNU 派生例外保留各自条款。具体范围见
+[许可兼容边界](license_compatibility.md) 与 `licenses/mitnc_exceptions.json`。
 先读 licensing.md，新增/升级依赖同步 licenses/components.json、来源与实际哈希，
 保留 LICENSE/COPYING/NOTICE 并记录本地修改。SDK/分发材料必须带对应声明，
 make license-audit 检查材料完整性；未完成的逐组件审计明确写出，不假报全绿。

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind a delivered target C++ runtime to explicit XOS install files and GCC specs."""
 from pathlib import Path
 import json

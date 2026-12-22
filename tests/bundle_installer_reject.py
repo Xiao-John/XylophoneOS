@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest installer rejects malformed names, reserved bytes and member magic."""
 import hashlib
 import json

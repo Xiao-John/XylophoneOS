@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included in the existing task implementation; identities/lifecycle are common.
 namespace domain = execution_domain;
 static u8 domain_buffer[domain::copy_limit];

@@ -1,3 +1,3 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 .text
 this_is_not_an_x86_instruction

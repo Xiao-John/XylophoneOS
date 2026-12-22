@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Test-only kernel ownership controls plus real guest clock/wait/RTC syscalls."""
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path

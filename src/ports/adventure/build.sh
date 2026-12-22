@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Build Open Adventure inside XOS. Requires python3 (with xos/yaml.py) and the
 # native GCC toolchain with /sysroot. No make, glob, or host-generated data.
 set -e

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest acceptance for dash B0 delegation, B1 scripts, and sbase tools."""
 import argparse
 import hashlib

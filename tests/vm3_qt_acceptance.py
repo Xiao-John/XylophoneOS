@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run current QtGui or Widgets through Interactium on a VM3 image."""
 import argparse
 import hashlib

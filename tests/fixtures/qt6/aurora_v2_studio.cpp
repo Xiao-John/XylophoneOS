@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Independent third-party consumer: only public Aurora headers and standard Qt.
 #include "../../../src/ports/qt6/aurora/desktop.hpp"
 #include "../../../src/ports/qt6/aurora/style.hpp"

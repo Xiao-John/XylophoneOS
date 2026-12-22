@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Diagnose the READY fix by relinking copied GNU objects and running real guests.
 
 This deliberately is not a new SDK producer or a replacement for the complete

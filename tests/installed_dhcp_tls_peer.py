@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent wire DHCP/DNS/TCP and real OpenSSL TLS peer for installed K4.
 
 The guest runs its own VirtIO/lwIP/DHCP/TLS implementation. This endpoint parses

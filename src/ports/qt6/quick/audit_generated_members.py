@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Inspect original Qt-generated translation units without running the generators."""
 
 from functools import lru_cache

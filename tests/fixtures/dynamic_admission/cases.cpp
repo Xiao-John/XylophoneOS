@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/dynamic.hpp>
 #include <xos/fault_sha256.hpp>
 #include "fixture.hpp"

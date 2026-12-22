@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P3 offline repositories: bounded indexes, exact dependency locks and P1 handoff.
 
 No network or publisher authentication is implied. A caller may pin the exact

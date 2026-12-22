@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the LZFSE and LZVN codec objects with Apple's CLI."""
 from pathlib import Path
 import sys

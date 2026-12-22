@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Explicit native self-build configuration. The released GCC runtime bounds
 # each argv/environment string to 255 bytes, including COLLECT_GCC_OPTIONS.
 # Keep command-line options short; these real linker settings are read by GCC.

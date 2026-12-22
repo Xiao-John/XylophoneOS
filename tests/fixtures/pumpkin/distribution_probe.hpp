@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included inside the anchored registrar fixture. Publication and admission
 // use the production daemon, native loader and Files transports.
 u8 distribution_failure = 2;

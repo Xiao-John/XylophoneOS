@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check production COW data pages, reclaim, legacy export and persistence cuts."""
 import argparse
 import hashlib

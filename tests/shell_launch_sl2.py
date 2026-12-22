@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """SL2: both shells use inherit-create; no name-based authorization."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Link and run a probe for times/clock/timespec_get/clock_gettime/utime/chmod/chown."""
 import hashlib
 import json

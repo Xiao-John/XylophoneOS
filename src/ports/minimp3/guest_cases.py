@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Decode a generated A4 tone, verify its PCM and check failure paths."""
 import io
 import math

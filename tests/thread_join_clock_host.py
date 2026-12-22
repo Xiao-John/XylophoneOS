@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check actual libc wrappers' overflow, deadline conversion and error boundaries."""
 import os
 from pathlib import Path

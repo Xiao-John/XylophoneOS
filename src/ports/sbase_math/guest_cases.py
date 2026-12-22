@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Calendar boundaries, ascending/descending ranges and expression exit conventions."""
 
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY3 A3: package a locked pure-Python wheel through xypm and verify rollback."""
 
 import argparse

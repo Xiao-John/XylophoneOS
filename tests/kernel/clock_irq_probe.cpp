@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Test-only generic clock/IRQ audit; never linked into the default kernel.
 #include <xos/clock.hpp>
 #include <xos/platform.hpp>

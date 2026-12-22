@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compressed E08-post5 P1 runner: R1 repeat, R2 scale, R3 large input, R5 failures."""
 from __future__ import annotations
 import argparse, hashlib, json, re, sys, tempfile, time

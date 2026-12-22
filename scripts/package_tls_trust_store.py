@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile an explicitly pinned PEM CA source into a bounded XOS trust snapshot.
 
 This tool never fetches or selects trust automatically. The operator supplies an

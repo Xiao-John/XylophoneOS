@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build isolated static CPython compression dependencies for the XOS target.
 
 This prepares libbz2, liblzma, and libzstd prefixes only. It does not edit the

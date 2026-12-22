@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qt file error paths on private FAT32 images with explicit fixture mutations."""
 import argparse
 import hashlib

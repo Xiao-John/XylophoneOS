@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Recompile the unsigned CLOEXEC fix and relink GNU libc without changing its producer."""
 import argparse
 import hashlib

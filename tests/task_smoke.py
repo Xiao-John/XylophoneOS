@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+# Historical MIT content and prior Apache-2.0 grants are retained.
 """E03: ring3 tasks, timer preemption, IPC, and user fault isolation."""
 import json
 import re

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifdef COLOR
 #define SCREEN "color"
 #else

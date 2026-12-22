@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Compile with GNU's rtld flags and internal TCB/DTV layout. */
 #include <ldsodefs.h>
 #include <pthreadP.h>

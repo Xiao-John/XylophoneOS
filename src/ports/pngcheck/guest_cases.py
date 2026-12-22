@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Distinguish a broken PNG signature, IDAT checksum and compressed stream."""
 from zlib import crc32
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest acceptance for the native Xshell UI and executable lookup behavior."""
 import argparse
 import hashlib

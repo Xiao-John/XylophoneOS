@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build FIGlet and its three bundled FLF fonts from a local source archive."""
 from pathlib import Path
 import sys

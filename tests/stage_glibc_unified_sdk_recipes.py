@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage the previously qualified glibc C++ recipes for a fresh, signed C SDK."""
 import argparse
 from pathlib import Path

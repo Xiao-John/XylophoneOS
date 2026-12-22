@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build PNGcheck against the pinned zlib sources shared with MiniZip."""
 import os
 from pathlib import Path

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the freestanding XOS thread bridge in a real, privately booted guest."""
 import argparse
 import hashlib

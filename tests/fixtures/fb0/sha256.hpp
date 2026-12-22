@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Adapted from src/user/programs/xypm_native.hpp for the FB0 fixture.
 #pragma once
 #include <xos/abi_types.hpp>

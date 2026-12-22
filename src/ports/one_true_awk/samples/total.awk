@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 NR == 1 { next }
 NF != 3 { print "Expected three columns on row", NR; bad = 1; next }
 {

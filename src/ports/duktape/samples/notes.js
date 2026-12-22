@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Convert semitone offsets into frequencies for one octave of a major scale.
 var note_names = ["C", "D", "E", "F", "G", "A", "B", "C"];
 var semitones = [-9, -7, -5, -4, -2, 0, 2, 3];

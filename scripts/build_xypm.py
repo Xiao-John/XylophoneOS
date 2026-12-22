@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the independent guest xypm package against the selected XOS SDK."""
 import argparse
 import hashlib
@@ -193,7 +193,7 @@ def main():
         shutil.copyfile(ROOT/'src/user/include/xos/text.hpp',project/'src/xos/text.hpp')
         shutil.copyfile(ROOT/'src/user/include/xos/unicode_width_data.hpp',project/'src/xos/unicode_width_data.hpp')
         feature_rows=''.join('    if (!__builtin_strcmp(name,'+json.dumps(name)+')) return true;\n' for name in profile['features'])
-        profile_header=('// SPDX-License-Identifier: Apache-2.0\n#pragma once\n#include <cstring>\n'
+        profile_header=('// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n#pragma once\n#include <cstring>\n'
                         '#define XYP_PACKAGE_PROFILE_ID '+json.dumps(profile['id'])+'\n'
                         'static inline bool xypm_profile_feature(const char* name) {\n'
                         +feature_rows+'    return false;\n}\n'
@@ -242,7 +242,7 @@ def main():
             (project/'src/xypm_repository_trust.hpp').write_text(trust_header(trust), encoding='utf-8')
             identity = bytes.fromhex(profile['sdk_binding']['sdk_manifest_sha256'])
             (project/'src/xypm_repository_sdk.hpp').write_text(
-                '// SPDX-License-Identifier: Apache-2.0\n#pragma once\n#include <xos/abi_types.hpp>\n'
+                '// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n#pragma once\n#include <xos/abi_types.hpp>\n'
                 'inline constexpr xos::u8 xypm_sdk_identity[32] = {' +
                 ','.join(str(byte) for byte in identity) + '};\n', encoding='utf-8')
             for name in ('xypm_repository_trust.hpp', 'xypm_repository_sdk.hpp'):

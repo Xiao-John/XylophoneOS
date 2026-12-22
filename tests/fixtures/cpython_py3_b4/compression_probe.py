@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bounded stream and malformed-input checks for PY3 B4 compression ports."""
 
 import bz2

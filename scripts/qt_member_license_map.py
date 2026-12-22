@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Map every Qt static archive member to its source file and declaration category.
 
 The two QtBase 6.8.3 static build trees under ``build/qt6_b1_20261031`` are

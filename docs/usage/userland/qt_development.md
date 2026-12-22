@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # Qt 图形界面开发（宿主交叉编译）
 
 XOS 的 Qt 路线是 **宿主交叉编译静态应用 → 导入工作盘运行**；客体内没有 Qt

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Offline recipes for standalone C applications on the static glibc SDK."""
 import json
 import os
@@ -140,7 +140,9 @@ class local_port:
             self.license(materials / name, "glibc/" + name)
         for name in ("COPYING", "COPYING.LIB", "COPYING.RUNTIME"):
             self.license(materials / "compiler-runtime-licenses" / name, "gcc/" + name)
-        for name in ("LICENSE", "NOTICE"):
+        for name in ("LICENSE", "NOTICE", "licenses/mit_legacy.txt",
+                     "licenses/legacy_mit_files.json", "licenses/apache_2_0_legacy.txt",
+                     "licenses/mitnc_exceptions.json"):
             self.license(here.parents[2] / name, "xos/" + name)
         self.glibc.check()
         receipt = f"usr/share/{self.port['id']}/build_receipt.json"

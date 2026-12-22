@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package a bound static glibc CPython core and its disk standard library."""
 
 import argparse
@@ -18,6 +18,8 @@ from stage_cpython import selected_library_files
 from xos_app import sdk_notices
 from xypm_format import canonical, inspect_elf, load_json, pack_package, require, sha_file
 from xypm_sdk_profile import metadata_snapshot, verify_profile
+
+from release_inputs import copy_regular
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'xos.cpython'
@@ -138,11 +140,15 @@ def package(args):
         library = stage_library(archive, port_snapshot, work, root)
         license_root = 'usr/share/licenses/' + PACKAGE + '/'
         licenses = []
-        for source, name in [(work / 'source/LICENSE', 'cpython/LICENSE'), (ROOT / 'LICENSE', 'xos/LICENSE'),
-                             (ROOT / 'NOTICE', 'xos/NOTICE')]:
+        for source, name in [(work / 'source/LICENSE', 'cpython/LICENSE')]:
             path = license_root + name
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, root / path)
+            licenses.append(path)
+        for name in ('LICENSE', 'NOTICE', 'licenses/mit_legacy.txt', 'licenses/legacy_mit_files.json',
+                     'licenses/apache_2_0_legacy.txt', 'licenses/mitnc_exceptions.json'):
+            path = license_root + 'xos/' + name
+            copy_regular(ROOT, name, root, path)
             licenses.append(path)
         for source, name in sdk_notices(args.sdk, profile, 'c'):
             payload = source.read_bytes()

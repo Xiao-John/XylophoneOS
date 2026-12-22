@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Explicit test supervisor with compile-time approved roots and a real COM1 actor.
 #include <xos/dynamic_launch.hpp>
 #include <xos/file_client.hpp>

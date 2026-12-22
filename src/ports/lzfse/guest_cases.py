@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise full LZFSE coding, the empty stream and failure paths."""
 from hashlib import sha256
 

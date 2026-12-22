@@ -103,3 +103,8 @@ python3 -B scripts/build_glibc_terminal_support.py \
 工具为 Python 3.12.15、Apple Clang 21.0.0、x86_64-elf-gcc 16.2.0 和 QEMU 11.1.2。
 下一步由维护者审阅统一迁移 PR #697。功能 PR 继续按各自依赖顺序审阅，
 许可证迁移分支没有合并这些功能。
+
+许可 CI 显式检出各 PR 的 head 提交，核验该分支迁移快照。初轮对 GitHub
+合并树执行时，三个早期分支会读到主线后加但尚未随主线迁移的 Apache 文件，
+因此失败。明确 head 后仍检查该提交全部活动源，客体和其他整合任务继续验证
+GitHub 合并树。主线应先审阅统一迁移 #697，各功能 PR 保持各自来源记录。

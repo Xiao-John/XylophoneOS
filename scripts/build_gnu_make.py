@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: Apache-2.0
 """Cross-build the pinned GNU Make for the XOS static glibc profile."""
 import argparse
 import os

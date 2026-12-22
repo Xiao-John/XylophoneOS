@@ -119,3 +119,11 @@ WebCore 补丁引入 `thread_core.hpp`、`net_transport.hpp` 及其递归本地�
 `net_service_client.hpp`、`net_service_abi.hpp`，这四份头同样保留兼容授权。
 精确路径由例外清单登记，WebKit 平台源与 page 层来源锁按实际字节同步。
 该范围依据现有构建和补丁输入，具体条件分支及最终链接段仍以实际构建为准。
+
+## GNU 构建配方与生成配置
+
+GNU Make 对应源码材料明确收集 `scripts/build_gnu_make.py`，历史 GNU 源码材料
+收集 GCC 和 Binutils 的 `config/xos_cache_seed.sh`。这三份现有配方按精确路径
+保留 Apache-2.0，以继续提供其原有重建授权。独立宿主工具按自身许可分类。
+安装到 GCC driver 的 specs 配置采用兼容声明，生成脚本本身可使用 MITNC。
+历史对应源码包仍以其原始字节和登记为准。

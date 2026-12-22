@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Collect and constrain real compiler dependencies for G1 diagnostic objects."""
 import hashlib
 from pathlib import Path

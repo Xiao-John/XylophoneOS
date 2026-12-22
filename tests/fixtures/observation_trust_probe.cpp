@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "observation.hpp"
 #include "observation_trust_data.hpp"
 #include <psa/crypto.h>

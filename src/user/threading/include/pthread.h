@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #ifndef XOS_PTHREAD_H
 #define XOS_PTHREAD_H
 #if defined(XOS_THREADED_RUNTIME)

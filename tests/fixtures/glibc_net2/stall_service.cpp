@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Test-only authenticated Net2 peer. No network driver or production authority.
 #include <xos/net_service_client.hpp>
 #include <xos/ipc_v1.hpp>

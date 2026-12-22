@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included by domain_probe after its guest assertions and clock helpers.
 struct frame_observation {
     u64 registers[15], stack, rflags, fs_word;

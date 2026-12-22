@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build static XOS-hosted GNU Binutils tools from the locked 2.47 release."""
 from __future__ import annotations
 

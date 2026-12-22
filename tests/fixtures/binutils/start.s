@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 .section .text.entry,"ax",@progbits
 .global _start
 .extern answer

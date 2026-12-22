@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Authenticated, bounded data transfers between XYPm release job roles.
 
 Artifact IDs, ZIP digests, manifest digests and parent manifest digests are

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real guest P2 install, upgrade, removal and offline persistence."""
 import argparse
 import copy

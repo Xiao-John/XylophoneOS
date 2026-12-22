@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise XOS secure entropy through CPython's normal OS interfaces."""
 
 import os

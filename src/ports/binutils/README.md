@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # GNU Binutils 2.47 for XOS
 
 This port builds the upstream GNU Binutils 2.47 release as static x86-64 ELF

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Bounded, single-column XOS ls subset. */
 #include <dirent.h>
 #include <errno.h>

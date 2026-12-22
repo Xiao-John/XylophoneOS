@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 extern int online_dep_value (void);
 extern int online_dep_step (int);
 static int constructed;

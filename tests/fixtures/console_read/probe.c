@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Blocking console read: waits for a line and reports the bytes. */
 #include <stdio.h>
 #include <unistd.h>

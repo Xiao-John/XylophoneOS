@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run pinned JS and Python compatibility probes in a real isolated XOS guest."""
 import argparse,hashlib,json,os,re,shutil,subprocess,sys
 from pathlib import Path

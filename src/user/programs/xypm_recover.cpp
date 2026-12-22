@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Immutable boot-module recovery worker for a P2 transaction journal.
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>

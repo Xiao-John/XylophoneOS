@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Execute the real recipient and SDK helpers. The boundary deliberately leaves
 // its final result unread until its next receive, then models the parent's ACK.
 // Closing the pair drops pending data, as sys84 close and process exit require.

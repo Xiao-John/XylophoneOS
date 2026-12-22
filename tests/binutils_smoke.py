@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run genuine XOS-hosted GNU tools; host inspection never executes the Seed."""
 import argparse
 import hashlib

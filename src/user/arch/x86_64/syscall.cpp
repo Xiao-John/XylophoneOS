@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// Historical MIT content and prior Apache-2.0 grants are retained.
 #include <xos/sdk.hpp>
 #include <xos/elf.hpp>
 namespace xos::sdk {

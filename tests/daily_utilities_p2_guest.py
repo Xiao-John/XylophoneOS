@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Install daily XPK with guest xypm P2, reboot, use, and remove on a private disk."""
 import argparse
 from hashlib import sha256

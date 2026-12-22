@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Exercise the production service recovery against real FatFs with API-boundary faults.
 #include <cstdio>
 #include <cstdlib>

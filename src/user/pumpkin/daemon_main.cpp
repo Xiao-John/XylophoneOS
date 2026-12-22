@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "native_ipc.hpp"
 #if XOS_PUMPKIN_DURABLE_PROBE
 #include "files_slot_client.hpp"

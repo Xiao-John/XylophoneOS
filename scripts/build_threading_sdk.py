@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the separate E13-T SDK from a verified multithread newlib prefix.
 
 Experimental until threading_pthread_smoke.py and threading_cpp_smoke.py pass.

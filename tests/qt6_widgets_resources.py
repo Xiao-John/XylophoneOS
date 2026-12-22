@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Actual Widgets OOM/thread quota/client fault/service-present fault recovery."""
 import argparse,hashlib,json,re,sys,tempfile
 from pathlib import Path

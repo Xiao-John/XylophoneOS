@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise ClarkE component admission and serial result checks with tiny host fixtures."""
 
 from copy import deepcopy

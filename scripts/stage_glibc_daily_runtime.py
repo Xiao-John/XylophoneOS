@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage smaller glibc daily runtime ELFs and keep the full build for debugging."""
 import argparse
 from hashlib import sha256

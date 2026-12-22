@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise UTF-8 filenames on a private work disk and after guest reboot."""
 import argparse
 import json

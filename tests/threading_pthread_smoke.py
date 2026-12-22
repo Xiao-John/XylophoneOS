@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualified pthread/newlib payloads execute only inside a real XOS guest."""
 import hashlib
 import json

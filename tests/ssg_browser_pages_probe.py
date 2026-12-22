@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Capture real Browser IPC and, explicitly, qualify it against a guest Oracle.
 
 --require-oracle requires the separate test Browser build and a matching build

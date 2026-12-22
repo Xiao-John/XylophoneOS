@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run released, unmodified XOS-hosted GCC/G++ on a private candidate work disk."""
 import argparse
 import hashlib

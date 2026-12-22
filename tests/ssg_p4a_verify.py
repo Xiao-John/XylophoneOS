@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independently rebuild and compare P4A sender/Subscriber frames from QEMU logs."""
 import argparse
 import base64

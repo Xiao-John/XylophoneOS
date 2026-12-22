@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* lwIP raw-API smoke test over the XOS raw-frame net service. */
 #include <stdio.h>
 #include <xos/net_client.hpp>

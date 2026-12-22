@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included after the task/resource tables and user-copy primitives. All calls
 // run under the existing non-preemptible syscall/continuation gate.
 struct process_budget_domain {

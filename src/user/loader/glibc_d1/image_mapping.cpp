@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "image_mapping.hpp"
 #include "../../../ports/glibc/sysdeps/xos/xos_image_mapping.h"
 #include <xos/vm_abi.hpp>

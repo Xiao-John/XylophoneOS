@@ -1,12 +1,17 @@
 XylophoneOS (XOS)
 Copyright (c) 2026 XOS contributors
 
-New self-authored contributions from 2026-10-24 use Apache License 2.0.
-The historical MIT baseline remains available under its original terms;
-retain licenses/mit_legacy.txt and licenses/legacy_mit_files.json when
-redistributing mixed files. Earlier MIT grants are not revoked.
-Files containing both historical MIT code and new Apache-2.0 contributions
-carry an MIT AND Apache-2.0 SPDX expression where marked.
+From the migration commit, XOS contributions that the contributors have
+rights to license are offered under MIT + NO CLAUDE License 1.0
+(SPDX: LicenseRef-MITNC-1.0); see LICENSE. This is source-available software.
+Previously granted MIT and Apache-2.0 permissions remain in effect under
+their original terms, including the Apache patent grant where applicable.
+Copyright and patent permissions are distinct. Preserve the historical
+texts in licenses/mit_legacy.txt and licenses/apache_2_0_legacy.txt, and
+the historical MIT inventory in licenses/legacy_mit_files.json. An earlier
+grant does not extend to later contributions solely because they share a file.
+The precise GNU-derived and LGPL exceptions are recorded in
+licenses/mitnc_exceptions.json and docs/license_compatibility.md.
 
 Third-party components retain their own terms. FatFs: Copyright (C) 2025,
 ChaN; see licenses/fatfs.txt and src/third_party/fatfs. newlib consists of

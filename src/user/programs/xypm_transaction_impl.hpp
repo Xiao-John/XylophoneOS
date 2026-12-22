@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included inside xypm's anonymous namespace after its read-only planner.
 namespace transaction {
 using namespace xypm_journal;

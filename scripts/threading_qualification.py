@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind passed guest reports to the exact kernel, SDK and compiled payloads."""
 import hashlib
 import json

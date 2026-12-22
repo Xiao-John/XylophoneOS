@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # P1-A read-only observation service and proposal replay
 
 P1-A supplies an optional, embeddable user-space observation endpoint and an

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A0: prove the loader can read the ISO PVD through ATAPI PIO."""
 
 import argparse

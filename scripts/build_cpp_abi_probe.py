@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build isolated C++ ABI probes from an explicit target runtime manifest.
 
 This tool prepares XOS ELF files only. It never runs them; guest execution is

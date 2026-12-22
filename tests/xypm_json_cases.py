@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host regression for xypm JSON integer parsing (INT64_MIN/overflow)."""
 import hashlib
 import json

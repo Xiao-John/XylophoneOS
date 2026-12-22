@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the production modern Virtio block driver with a host device model.
 
 The fixture executes capability discovery, feature negotiation, DMA descriptor

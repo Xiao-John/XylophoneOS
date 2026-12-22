@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Preallocate offline observation files; read only their fixed data sector live."""
 import hashlib
 from pathlib import Path

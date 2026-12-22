@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Include the production adapter so only its private initial state can be
 // seeded by this test. Kernel channels and launch/policy boundaries are mocked;
 // the separate launch-control suite and actual guest exercise those layers.

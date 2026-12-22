@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # 用户态程序开发上手
 
 从零写一个 hello、编译、放进工作盘并在 `xsh>` 跑起来的最短路径。面向宿主侧

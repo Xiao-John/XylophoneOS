@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate a recorded P1-A proposal using only its recorded inputs.
 
 This is an offline evaluator, never an executor or a live authority service.

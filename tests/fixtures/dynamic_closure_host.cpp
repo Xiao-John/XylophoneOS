@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production closure, digest/generation and both ELF parsers. Files are modeled
 // immutable OFD snapshots; this does not substitute for native integration.
 #include <xos/dynamic_launch.hpp>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "pumpkin/snapshot_publication.hpp"
 #include "pumpkin/service_core.hpp"
 #include <cassert>

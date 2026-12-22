@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run detached SDK C and C++ consumers with Xsh and same-SDK dash on one work disk."""
 import argparse
 from pathlib import Path

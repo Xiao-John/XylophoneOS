@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Matched scenes in the same ELF: sampled cost, not an absolute peak measurement.
 #include "../../../src/ports/qt6/aurora/aurora.hpp"
 #include "../../../src/ports/qt6/aurora/style.hpp"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cross-build P4A providers, supervisor, independent Subscriber, and checks."""
 import argparse
 import hashlib

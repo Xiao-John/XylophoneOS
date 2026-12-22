@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Use a sealed wallet with the deployed Pumpkin guest and independent provider."""
 
 import argparse

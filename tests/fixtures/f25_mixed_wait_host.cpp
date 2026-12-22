@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production SDK code; only the native syscall boundary is modeled.
 #include <xos/mixed_wait.hpp>
 #include <xos/ipc_v1.hpp>

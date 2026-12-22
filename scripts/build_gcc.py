@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the XOS-hosted GCC Seed from the locked GCC 16.2.0 release."""
 from __future__ import annotations
 import argparse, hashlib, json, os, platform, shutil, subprocess, sys, tarfile, urllib.request

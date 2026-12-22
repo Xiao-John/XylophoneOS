@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Exercise the path check with an amended copy of the real imported target.
 macro(find_package)
     _find_package(${ARGV})

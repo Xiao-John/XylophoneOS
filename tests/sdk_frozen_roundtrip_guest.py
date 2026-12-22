@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cold-boot a new 1024 fixture, selected GNU C/C++, rollback, and restoration."""
 import argparse
 import hashlib

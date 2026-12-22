@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Verify TLS destructors run before newlib global exit handlers in XOS."""
 
 import hashlib

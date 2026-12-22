@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """DU4 reboot idempotency: boot a bundle ISO, write /out/marker, shut down,
 boot again — already-present path, marker survives, dash still runs."""
 import argparse

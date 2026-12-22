@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind independent xypm candidates to complete, explicitly identified SDKs."""
 import hashlib
 import re

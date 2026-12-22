@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Explicit OFFLINE file transfer to a regular XOS disk image. Never run with QEMU open."""
 import argparse
 import fcntl

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Execute the actual guest repository verifier on shared fixture bytes.
 #include <cstdio>
 #include <cstring>

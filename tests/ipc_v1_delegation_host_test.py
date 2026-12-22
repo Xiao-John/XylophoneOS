@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise production sys88 consent, allocation and local reference lifetime.
 
 Kernel records, object tables, selected syscall branches and lifecycle functions

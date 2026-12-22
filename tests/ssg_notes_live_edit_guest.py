@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise a synthetic Notes document through independent QEMU processes.
 
 The owner shortcuts exist only in tests/fixtures/qt6/notes_live_test.cpp. Raw

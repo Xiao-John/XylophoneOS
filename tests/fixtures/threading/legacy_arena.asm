@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; An old-layout image remains loadable, but opting in must reject its occupied
 ; new thread arena before allocating anything.
 bits 64

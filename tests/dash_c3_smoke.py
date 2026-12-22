@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real XOS C3 here-documents and sbase Make, including guest self-build."""
 import argparse
 import hashlib
@@ -37,15 +37,15 @@ HERE_CASES = {
     'redirection_failure_cleanup': "if \"$PROBE\" copy <<DOC >/missing/c3_file; then printf BAD; else printf 'C3_REDIR_RECOVERED\\n'; fi\nunused_document\nDOC\n",
     'large': '"$PROBE" copy <<\'C3_LARGE\'\n'+LARGE+'C3_LARGE\n',
 }
-MAIN = '''/* SPDX-License-Identifier: Apache-2.0 */
+MAIN = '''/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdio.h>
 #include "value.h"
 #include "generated.h"
 int main(void) { printf("C3_C value=%d generated=%d\\n",value(),generated_value()); return value()!=42 || generated_value()!=17; }
 '''
 REPAIRED_MAIN = MAIN.replace('generated=%d\\n','generated=%d repaired=1\\n')
-GENERATED_HEADER = '/* SPDX-License-Identifier: Apache-2.0 */\nint generated_value(void);\n'
-GENERATED_SOURCE = '/* SPDX-License-Identifier: Apache-2.0 */\n#include "generated.h"\nint generated_value(void) { return 17; }\n'
+GENERATED_HEADER = '/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */\nint generated_value(void);\n'
+GENERATED_SOURCE = '/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */\n#include "generated.h"\nint generated_value(void) { return 17; }\n'
 BUILD_CYCLE = b'main\nvalue\ngenerated\nlink_c\ncpp\nlink_cpp\n'
 
 
@@ -266,7 +266,7 @@ def main():
             for name,(line,code) in make_cases.items():scripts['make_'+name]='PATH=/usr/bin:/bin:/; export PATH\n'+line+'\n'
             report['scripts']={}
             for name,text in scripts.items():
-                path=args.artifacts/(name+'.sh');path.write_text('# SPDX-License-Identifier: Apache-2.0\n'+text)
+                path=args.artifacts/(name+'.sh');path.write_text('# SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'+text)
                 transfer(disk,'import','/tests/c3_'+name+'.sh',path)
                 report['scripts'][name]={'input':text,'sha256':sha(path)}
             guest=Guest(args.system/'xos-install.iso','dash_c3',work_disk=disk,iso=True)

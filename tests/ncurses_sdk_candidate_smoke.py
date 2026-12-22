@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Link independent consumers using only the composed candidate SDK."""
 import argparse
 import hashlib

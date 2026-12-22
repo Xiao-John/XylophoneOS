@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the real SSG pipe transfer functions with a scheduled syscall transport.
 
 No Qt implementation is substituted: only the Qt-independent transport methods,

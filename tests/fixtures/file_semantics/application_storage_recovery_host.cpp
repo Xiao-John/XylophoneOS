@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Actual Files dispatcher, native region adapter, service and SDK. Only the
 // block provider and authenticated kernel/session transport are injected.
 #include "ff.h"

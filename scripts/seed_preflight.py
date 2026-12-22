@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read-only validation of an XOS GCC Seed and explicit target sysroot bundle."""
 
 from __future__ import annotations

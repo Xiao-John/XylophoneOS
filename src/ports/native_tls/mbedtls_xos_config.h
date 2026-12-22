@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #pragma once
 
 // XOS exposes AF_INET6 in SDK headers without providing libc inet_pton.

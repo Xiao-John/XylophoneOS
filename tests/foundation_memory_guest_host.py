@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Reject misleading guest evidence before spending time on the QEMU matrix."""
 import json
 from pathlib import Path

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY0b: boot the cross-built CPython and run real scripts on XOS."""
 
 import argparse

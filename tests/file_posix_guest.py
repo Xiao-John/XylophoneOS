@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest-level POSIX path, offset, rename and spawn-action acceptance."""
 import hashlib
 import json

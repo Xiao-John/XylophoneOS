@@ -22,3 +22,6 @@ SDK 的 14 项许可材料和当前来源检查通过，终端客体 10 项通�
 `limitations.json`。平铺校验入口为 `manifest.json`。
 
 [实施范围、命令及分工](../../work_log/2e3f89a6_mitnc_1_0_migration.md)
+
+`package_guest_runner.py` 保存本轮实际执行的示例客体脚本，输入路径对应工作记录，
+运行前须先生成其中指定的系统、SDK 示例与包。输出目录要求首次创建。

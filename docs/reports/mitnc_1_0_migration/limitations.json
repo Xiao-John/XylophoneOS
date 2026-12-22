@@ -21,5 +21,15 @@
     "third_party_source": "unchanged",
     "frozen_reports_and_releases": "unchanged",
     "localpilot": "separate project excluded"
+  },
+  "initial_source_policy_ci": {
+    "status": "failed_then_corrected",
+    "affected_prs": [
+      642,
+      657,
+      692
+    ],
+    "reason": "The default merge checkout added newer Apache files from main that were outside those older branch snapshots.",
+    "resolution": "The source-policy job now explicitly checks the PR head SHA. Guest and other integration jobs continue to check the merge result."
   }
 }

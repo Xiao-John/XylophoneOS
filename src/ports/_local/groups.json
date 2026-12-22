@@ -45,5 +45,13 @@
     "bsd_banner",
     "unifdef",
     "lzfse"
+  ],
+  "round_four": [
+    "bsd_quiz",
+    "clzip",
+    "dos2unix",
+    "fortune",
+    "gifsicle",
+    "par"
   ]
 }

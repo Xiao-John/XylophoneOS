@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "gifsicle",
+  "name": "Gifsicle",
+  "upstream_version": "1.99",
+  "license": [
+    "GPL-2.0-only"
+  ],
+  "homepage": "https://www.lcdf.org/gifsicle/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_cli.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.gifsicle",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "2457ec1374d7372bfe0a1f7913b22969e7bf18b29f76a95abd69b5fb39dbb2f2"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "gifsicle 拼接、变换和优化 GIF 动画，gifdiff 比较画面和帧延迟。",
+  "evidence": [
+    "docs/reports/local_ports_20261222/README.md",
+    "docs/reports/local_ports_20261222/results.json",
+    "docs/reports/local_ports_20261222/serial.json"
+  ]
+}

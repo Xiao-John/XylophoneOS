@@ -4,6 +4,8 @@ src/ports/qt6/licenses/Zlib.txt whitespace=-blank-at-eof
 # Unified patch context lines require a leading space, including blank context.
 src/ports/qt6/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
 # Unified patch context preserves upstream tab indentation after its prefix.
+src/ports/bsd_quiz/patches/0001_quiz_decks.patch whitespace=-space-before-tab
+src/ports/fortune/patches/0001_fortune_index.patch whitespace=-space-before-tab
 src/ports/newlib/patches/*.patch whitespace=-space-before-tab
 # glibc unified patches preserve blank and tab-indented upstream context.
 src/ports/glibc/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab

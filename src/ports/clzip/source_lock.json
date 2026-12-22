@@ -1,0 +1,9 @@
+{
+  "kind": "tarball",
+  "version": "1.16",
+  "archive": "clzip-1.16.tar.gz",
+  "url": "https://download-mirror.savannah.gnu.org/releases/lzip/clzip/clzip-1.16.tar.gz",
+  "sha256": "f339a3a5dfc2220532dc36f937a7a58e3a3278b174f2815cc5615107e55966e4",
+  "sha256_scope": "upstream_release",
+  "license_sha256": "022e9c2e9cc1aac3622313df6f971fbb39c1d1b0cb45324c16b8a1fe231c5ea6"
+}

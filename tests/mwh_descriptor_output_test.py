@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from mwh_dynamic_guest import (fd_evidence, eventfd_evidence, poll_evidence, epoll_evidence,
                                socket_evidence, rights_evidence, seqpacket_evidence, pwait_evidence,
-                               memfd_evidence, pipe_evidence, target_text)
+                               memfd_evidence, pipe_evidence, ipc_mix_evidence, target_text)
 
 
 def reject(collect, reply, changed):
@@ -33,10 +33,31 @@ def echoed(reply, command):
     return command in echo.splitlines()
 
 
+def check_ipc_mix(replay):
+    mix, observed = replay('ipc_mix', ipc_mix_evidence)
+    reject(ipc_mix_evidence, mix, swap(mix, b'MWH_SOCKET_PARK 2', b'MWH_SOCKET_WAKE 2'))
+    reject(ipc_mix_evidence, mix, mix.replace(b'MWH_SYSCALL 46', b'MWH_SYSCALL 47', 1))
+    reject(ipc_mix_evidence, mix, mix.replace(b'MWH_MEMFD_SHARE 0', b'MWH_MEMFD_SHARE 1', 1))
+    first, second = observed['shared_addresses']
+    reject(ipc_mix_evidence, mix, mix.replace(f'MWH_RESULT {second}'.encode(), f'MWH_RESULT {first}'.encode()))
+    reject(ipc_mix_evidence, mix, mix.replace(b'MWH_MEMFD_UNMAP 0', b'', 1))
+    reject(ipc_mix_evidence, mix, swap(mix, b'MWH_EPOLL_PARKED 2', b'MWH_EPOLL_WAKE 2'))
+    before, _, after = mix.rpartition(b'MWH_SYSCALL 233')
+    reject(ipc_mix_evidence, mix, before + after)
+    reject(ipc_mix_evidence, mix, re.sub(rb'(MWH_SYSCALL 232\r?\nMWH_RESULT )0(?=\r?\n)',
+                                        rb'\g<1>1', mix, count=1))
+    before, wake, after = mix.rpartition(b'MWH_EPOLL_WAKE 2')
+    reject(ipc_mix_evidence, mix, before + after)
+    bad_eof = re.sub(rb'(MWH_SYSCALL 0\r?\nMWH_RESULT )0(?=\r?\n)', rb'\g<1>1', after, count=1)
+    reject(ipc_mix_evidence, mix, before + wake + bad_eof)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('serial', type=Path)
-    parser.add_argument('--prefix-only', action='store_true', help='check only fd through epoll')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--prefix-only', action='store_true', help='check only fd through epoll')
+    selection.add_argument('--case', choices=['/bin/ipc_mix_probe'], help='replay the standalone IPC integration case')
     args = parser.parse_args()
     replies = args.serial.read_bytes().split(b'xsh> ')[:-1]
 
@@ -56,6 +77,10 @@ def main():
         reject(collect, reply, reply[:end] + b'_BAD' + reply[end:])
         return reply, observed
 
+    if args.case:
+        check_ipc_mix(replay)
+        print('PASS standalone IPC mix reply and rejection of damaged evidence')
+        return
     fd, _ = replay('fd', fd_evidence)
     command = b'exec-driver /bin/mwh /bin/fd_probe'
     split = b'exec-driver[sched] event=migrate pid=9 from=2 to=0\r\n /bin/mwh /bin/fd_probe\n'
@@ -118,7 +143,8 @@ def main():
     reject(pipe_evidence, pipe, traced.replace(capture, capture.replace(b'tid=31', b'tid=?')))
     reject(pipe_evidence, pipe, re.sub(rb'(MWH_SYSCALL 20\r?\nMWH_RESULT )-11(?=\r?\n)',
                                        rb'\g<1>1', pipe, count=1))
-    print('PASS ten descriptor replies and rejection of damaged markers, calls, results and wait ordering')
+    check_ipc_mix(replay)
+    print('PASS eleven descriptor replies and rejection of damaged markers, calls, results and wait ordering')
 
 
 if __name__ == '__main__':

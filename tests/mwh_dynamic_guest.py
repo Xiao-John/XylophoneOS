@@ -979,6 +979,59 @@ def pipe_evidence(reply):
     return {**observed, **frames, 'order': order}
 
 
+ipc_mix_markers = tuple(b'MWH_IPC_MIX_' + name + b'_PASS' for name in (
+    b'RIGHTS', b'SHARED', b'EPOLL', b'EOF', b'PROBE'))
+ipc_mix_stdout = b'\n'.join(ipc_mix_markers) + b'\n'
+
+
+def ipc_mix_evidence(reply):
+    application = descriptor_text(reply, ipc_mix_markers)
+    assert tuple(line for line in application.splitlines() if b'MWH_IPC_MIX_' in line) == ipc_mix_markers
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 53):])
+    order, addresses, stdout = [], [], bytearray()
+    for number, block in zip(calls[1::2], calls[2::2]):
+        n = int(number)
+        events = [(name.decode(), int(value)) for name, value in re.findall(
+            rb'MWH_(RESULT|MMAP_FLAGS|(?:MEMFD|SOCKET|EPOLL|PIPE|EVENTFD|POLL|SIGNAL|TARGET)_\w+) (-?\d+)\r?\n',
+            block)]
+        if n == 9:
+            assert events and events[0][0] == 'MMAP_FLAGS', block
+            flags = events.pop(0)[1]
+            if flags & 0x23 == 0x22:  # pthread's private anonymous stack
+                assert len(events) == 1 and events[0][0] == 'RESULT' and events[0][1] > 0, block
+                continue
+            assert flags == 1 and events and events[0] == ('MEMFD_SHARE', 0), block
+            events.pop(0)
+        if n == 11:
+            assert events and events[0] == ('MEMFD_UNMAP', 0), block
+            events.pop(0)
+        result = events.pop(0)[1] if events and events[0][0] == 'RESULT' else None
+        if n == 9:
+            assert result and 0x48000000 <= result < 0x50000000 and result % 4096 == 0, block
+            assert result not in addresses, addresses
+            addresses.append(result)
+            result = 0
+        # Runtime clock reads and the scheduling-dependent join futex may
+        # interleave. Keep every descriptor call and every completion edge.
+        if n in (0, 1, 3, 9, 11, 32, 46, 47, 53, 56, 60, 72, 77, 231, 232, 233, 290, 291, 293, 319) \
+                and not collect_stdout_write(n, result, block, stdout):
+            order.append((n, result))
+        order.extend(events)
+    assert stdout == ipc_mix_stdout, stdout
+    close = (3, 0)
+    setup = [(53, 0), (319, 5), (290, 6), (293, 0), (32, 9), (77, 0), (9, 0), (56, 2)]
+    rights = [(47, None), ('SOCKET_PARK', 2), (46, 1), ('SOCKET_WAKE', 2)] + [(72, 1)] * 3
+    reuse = [close] * 3 + [(290, 5), (32, 6), (32, 7), (9, 0), close, (291, 10), (233, 0), (233, 0)]
+    wait = [(232, None), ('EPOLL_PARKED', 2)]
+    wake = ('EPOLL_WAKE', 2)
+    counter = wait + [(1, 8), wake, (1, 8), (232, 0), (233, 0), (232, 1), (0, 8)]
+    data = wait + [(1, 3), wake, (0, 3), (233, 0)]
+    eof = wait + [close, wake, (0, 0), close, close, close, (11, 0), (60, None)]
+    finish = [(0, 8)] + [close] * 6 + [(11, 0), (231, None), ('TARGET_OUTCOME', 1), ('TARGET_CODE', 0)]
+    assert order == setup + rights + reuse + counter + data + eof + finish, order
+    return {'output_bytes': len(stdout), 'shared_addresses': addresses, 'order': order}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -1000,6 +1053,9 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
         report.update(memfd_output(control_output))
     if markers == pipe_markers:
         report.update(pipe_output(control_output))
+    if markers == ipc_mix_markers:
+        assert control.stdout == ipc_mix_stdout and not control.stderr, control_output
+        report['output_bytes'] = len(control.stdout)
     report['status'] = 'passed'
 
 
@@ -1043,6 +1099,7 @@ def main():
         probes['pwait'] = (pwait_markers, pwait_evidence)
         probes['memfd'] = (memfd_markers, memfd_evidence)
         probes['pipe'] = (pipe_markers, pipe_evidence)
+        probes['ipc_mix'] = (ipc_mix_markers, ipc_mix_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -1085,7 +1142,7 @@ def main():
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['descriptor_probes'] = [name for name in probes
                                            if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights',
-                                                       'seqpacket', 'pwait', 'memfd', 'pipe')]
+                                                       'seqpacket', 'pwait', 'memfd', 'pipe', 'ipc_mix')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'

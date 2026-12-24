@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // GNU fcntl.h also imports linux/falloc.h, outside the locked header set.
 #undef _GNU_SOURCE
 #define _DEFAULT_SOURCE 1

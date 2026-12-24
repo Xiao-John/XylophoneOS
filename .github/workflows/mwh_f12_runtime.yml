@@ -24,6 +24,9 @@ on:
       - "tests/mwh_linux_descriptors_host.py"
       - "tests/mwh_linux_eventfd_host.py"
       - "tests/mwh_linux_epoll_host.py"
+      - "tests/mwh_linux_socket_host.py"
+      - "tests/mwh_linux_message_host.py"
+      - "tests/mwh_linux_seqpacket_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
       - "tests/x86_64_user_return_test.cpp"
@@ -99,6 +102,9 @@ jobs:
           python3 tests/mwh_linux_descriptors_host.py --sanitize
           python3 tests/mwh_linux_eventfd_host.py --sanitize
           python3 tests/mwh_linux_epoll_host.py --sanitize
+          python3 tests/mwh_linux_socket_host.py --sanitize
+          python3 tests/mwh_linux_message_host.py --sanitize
+          python3 tests/mwh_linux_seqpacket_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
           python3 -B tests/x86_64_user_return_test.py
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs

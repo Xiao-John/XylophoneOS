@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "linux_elf.hpp"
+#include "linux_identity.hpp"
 #include "runtime.hpp"
 #include <string.h>
 #include <xos/thread_abi.hpp>
@@ -121,10 +122,10 @@ static bool make_stack(u64 pid, int argc, const char *const *argv, const image_p
     aux(7, interp.base);
     aux(8, 0);
     aux(9, main.entry);
-    aux(11, 1000);
-    aux(12, 1000);
-    aux(13, 1000);
-    aux(14, 1000);
+    aux(11, instance_credentials.uid);
+    aux(12, instance_credentials.uid);
+    aux(13, instance_credentials.gid);
+    aux(14, instance_credentials.gid);
     aux(16, 0);
     aux(17, 100);
     aux(23, 0);

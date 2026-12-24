@@ -78,7 +78,8 @@ def target_text(reply):
                   rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
                   rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
                   rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
-                  rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|'
+                  rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|PWAIT_TIMEOUT|PWAIT_SIGSETSIZE|'
+                  rb'SOCKET_PARK|SOCKET_INTERRUPT|SOCKET_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -538,6 +539,275 @@ def epoll_evidence(reply):
             'immediate_results': results[232], 'poll_results': results[7]}
 
 
+socket_markers = tuple(b'MWH_SOCKET_' + name + b'_PASS' for name in (
+    b'STREAM', b'READY', b'SHUTDOWN', b'READ', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def socket_workers(application):
+    # Linux assigns its own TIDs. Both runs must print exactly the same trials
+    # and return values, in order, with no extra fields or duplicate lines.
+    lines = [line for line in application.splitlines() if b'MWH_SOCKET_' in line]
+    assert len(lines) == len(socket_markers), lines
+    assert tuple(lines[:3]) == socket_markers[:3] and lines[-1] == socket_markers[-1], lines
+    workers = []
+    for marker, result, line in zip(socket_markers[3:6], (4, -4, 4), lines[3:6]):
+        match = re.fullmatch(marker + rb' ([1-9]\d*) ' + str(result).encode(), line)
+        assert match, (marker, result, line)
+        workers.append(int(match[1]))
+    return workers
+
+
+def descriptor_stdout(body, output_bytes):
+    # Buffered markers flush after the last close. Check each actual
+    # short write without assuming where libc split the application lines.
+    tail = re.split(rb'MWH_SYSCALL 3\r?\n', body)[-1]
+    chunks = re.findall(rb'MWH_SYSCALL 1\r?\n(.*?)MWH_RESULT (\d+)\r?\n', tail, re.S)
+    sizes = [int(size) for _, size in chunks]
+    assert sum(sizes) == output_bytes and all(sizes), sizes
+    for data, size in chunks:
+        assert len(data.replace(b'\r\n', b'\n')) == int(size), (data, size)
+    return sizes
+
+
+def socket_evidence(reply):
+    application = descriptor_text(reply, socket_markers)
+    workers = socket_workers(application)
+    assert workers == [2, 3, 4], workers
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [13, 10, 10], frames
+    observed = {}
+    for event, expected_tids in [('SOCKET_PARK', [2, 3, 4, 4]), ('SOCKET_WAKE', [2, 4]),
+                                 ('SOCKET_INTERRUPT', [3, 4]), ('SIGNAL_RESTART', [4])]:
+        tids = [int(x) for x in re.findall(b'MWH_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected_tids, (event, tids)
+        observed[event.lower()] = tids
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    output_bytes = sum(len(line) + 1 for line in application.splitlines() if line.startswith(b'MWH_SOCKET_'))
+    stdout = descriptor_stdout(body, output_bytes)
+    expected = {
+        53: [0] * 4, 32: [5], 72: [1, 1, 0, 2050, 0, 2, 2050, 2], 3: [0] * 11,
+        44: [4, -32], 45: [-11, 3, 4, 1], 48: [0], 290: [3], 291: [6],
+        7: [0, 2, 0, 1], 233: [0, 0], 232: [0, 2, 1, 0], 56: workers, 234: [0, 0],
+        0: [-11, 2, 2, 8, 3, 4, 0], 1: [4, 3, 8, 4, 1, -32, 4, 4, *stdout],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert len(re.findall(rb'MWH_SYSCALL 0\r?\n', body)) == 11
+
+    # Follow the broker's serialized input and replies across sibling syscalls.
+    # Keep the inline result of each trigger and the absence of one on parks.
+    # Ignore scheduling traces and unrelated libc bookkeeping between them.
+    tracked = False
+    order = []
+    for line in re.split(rb'\r?\n|(?=MWH_RESULT )', body[syscall_start(body, 48):]):
+        if line.startswith(b'MWH_SYSCALL '):
+            tracked = line.removeprefix(b'MWH_SYSCALL ') in (b'0', b'1', b'15', b'44', b'45', b'53', b'56', b'234')
+        if line.startswith((b'MWH_SYSCALL ', b'MWH_RESULT ')):
+            if tracked:
+                order.append(line[4:])
+        elif line.startswith((b'MWH_SOCKET_PARK ', b'MWH_SOCKET_INTERRUPT ', b'MWH_SOCKET_WAKE ',
+                              b'MWH_SIGNAL_RESTART ', b'MWH_SIGNAL_DELIVER ', b'MWH_SIGNAL_RETURN ')):
+            order.append(line[4:])
+    assert order == [
+        b'SYSCALL 0', b'RESULT 4', b'SYSCALL 0', b'RESULT 0', b'SYSCALL 1', b'RESULT 1',
+        b'SYSCALL 45', b'RESULT 1', b'SYSCALL 44', b'RESULT -32', b'SYSCALL 1', b'RESULT -32',
+        b'SIGNAL_DELIVER 13', b'SYSCALL 15', b'SIGNAL_RETURN 13',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 2', b'SYSCALL 0', b'SOCKET_PARK 2',
+        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 2',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 3', b'SYSCALL 0', b'SOCKET_PARK 3',
+        b'SYSCALL 234', b'RESULT 0', b'SIGNAL_DELIVER 10', b'SOCKET_INTERRUPT 3',
+        b'SYSCALL 15', b'SIGNAL_RETURN 10',
+        b'SYSCALL 53', b'RESULT 0', b'SYSCALL 56', b'RESULT 4', b'SYSCALL 0', b'SOCKET_PARK 4',
+        b'SYSCALL 234', b'RESULT 0', b'SIGNAL_RESTART 4', b'SIGNAL_DELIVER 10', b'SOCKET_INTERRUPT 4',
+        b'SYSCALL 15', b'SIGNAL_RETURN 10', b'SYSCALL 0', b'SOCKET_PARK 4',
+        b'SYSCALL 1', b'RESULT 4', b'SOCKET_WAKE 4',
+    ] + [event for size in stdout for event in (b'SYSCALL 1', f'RESULT {size}'.encode())], order
+    return {**frames, **observed, 'worker_tids': workers, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
+rights_markers = tuple(b'MWH_RIGHTS_' + name + b'_PASS' for name in (
+    b'PEER', b'PEEK', b'SHARED', b'BATCH', b'DISCARD', b'WAIT', b'PROBE'))
+
+
+def rights_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_RIGHTS_' in line]
+    assert len(lines) == len(rights_markers), lines
+    peer = re.fullmatch(rb'MWH_RIGHTS_PEER_PASS ([1-9]\d*) (\d+) (\d+)', lines[0])
+    assert peer and tuple(lines[1:4]) == rights_markers[1:4], lines
+    assert lines[4] == b'MWH_RIGHTS_DISCARD_PASS 36' and lines[6] == rights_markers[-1], lines
+    worker = re.fullmatch(rb'MWH_RIGHTS_WAIT_PASS ([1-9]\d*) 4', lines[5])
+    assert worker and worker[1] != peer[1], lines
+    return {'peer': list(map(int, peer.groups())), 'worker_tid': int(worker[1]),
+            'discarded_batches': 36, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def rights_evidence(reply):
+    observed = rights_output(descriptor_text(reply, rights_markers))
+    assert observed['peer'] == [1, 1000, 1000] and observed['worker_tid'] == 2, observed
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    stdout = descriptor_stdout(body, observed['output_bytes'])
+    expected = {
+        53: [0], 55: [0], 102: [1000], 104: [1000], 257: [5], 32: [7, 8, 5],
+        290: [6, 5, 6] + [5] * 11, 72: [1, 1, 0, 0] + [1] * 9, 8: [2, 4], 7: [0, 3, 0],
+        46: [-9, 6] + [8] * 37 + [4], 47: [-11, 3, 4, 2, -11] + [8] * 19 + [-11],
+        0: [1] * 4 + [8] * 23, 1: [8, 8, *stdout], 3: [0] * 33, 56: [2],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert syscall_results(body[:syscall_start(body, 257)])[39] == [1]
+
+    # Keep the closes before slot reuse and the order of all four queued
+    # batches in each round. Plain reads alternate with truncated receives.
+    worker = syscall_start(body, 56)
+    calls = [int(value) for value in re.findall(rb'MWH_SYSCALL (0|3|46|47|290)\r?\n', body[:worker])]
+    shared = [290, 0, 46, 47, 46, 3, 3, 290, 290, 47, 0, 47, 47, 47] + [0] * 5 + [3] * 8
+    batch = [290, 46, 3, 47, 0] + [3] * 8
+    discard = [290, 46, 46, 46, 46, 3, 0, 47, 0, 47]
+    assert calls == shared + batch + discard * 9 + [47, 3, 290], calls
+
+    # The worker may receive its reference before or after the sender closes
+    # the original. Both operations must finish before the final eventfd read.
+    assert re.findall(rb'MWH_SOCKET_([^\r\n]*)', reply) == [b'PARK 2', b'WAKE 2']
+    assert b'MWH_SIGNAL_' not in reply
+    tail = body[worker:]
+    order = re.findall(rb'^MWH_(SYSCALL (?:0|1|46|47|56|60|72|231)|SOCKET_\w+ \d+|TARGET_\w+ \d+)\r?$',
+                       tail, re.M)
+    assert order == [b'SYSCALL 56', b'SYSCALL 47', b'SOCKET_PARK 2', b'SYSCALL 46', b'SOCKET_WAKE 2',
+                     b'SYSCALL 72', b'SYSCALL 60', b'SYSCALL 0', *([b'SYSCALL 1'] * len(stdout)), b'SYSCALL 231',
+                     b'TARGET_OUTCOME 1', b'TARGET_CODE 0'], order
+    before_wake = syscall_results(tail.split(b'MWH_SOCKET_WAKE 2', 1)[0])
+    assert before_wake.get(46) == [4] and 47 not in before_wake, before_wake
+    assert syscall_start(tail, 46) < syscall_start(tail, 3) < syscall_start(tail, 0)
+    assert syscall_results(tail[syscall_start(tail, 0):])[3] == [0, 0, 0]
+    return {**observed, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
+seqpacket_markers = tuple(b'MWH_SEQPACKET_' + name + b'_PASS' for name in (
+    b'RECORD', b'TRUNC', b'RIGHTS', b'ZERO', b'WAIT', b'EOF', b'PROBE'))
+
+
+def seqpacket_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_SEQPACKET_' in line]
+    assert len(lines) == len(seqpacket_markers), lines
+    assert tuple(lines[:4]) == seqpacket_markers[:4] and tuple(lines[5:]) == seqpacket_markers[5:], lines
+    worker = re.fullmatch(rb'MWH_SEQPACKET_WAIT_PASS ([1-9]\d*) 4', lines[4])
+    assert worker, lines
+    return {'worker_tid': int(worker[1]), 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def seqpacket_evidence(reply):
+    observed = seqpacket_output(descriptor_text(reply, seqpacket_markers))
+    assert observed['worker_tid'] == 2, observed
+    body = reply[syscall_start(reply, 53):]
+    results = syscall_results(body)
+    stdout = descriptor_stdout(body, observed['output_bytes'])
+    expected = {
+        53: [0], 44: [0, 4], 45: [-11, 2, 5, -11, -11, 0, 0, -11] + [0, -11] * 2 + [-11, 4, 0],
+        46: [6], 47: [3, 6, 4], 48: [0], 72: [1, 0], 290: [5, 5, 5], 291: [6],
+        7: [0, 2, 1, 0] + [1, 1, 0] * 2, 233: [0, 0], 232: [0, 2, 1, 0], 56: [2], 3: [0] * 8,
+        0: [3, 8, 8, 8, 0, 0, 0], 1: [2, 5, 4, 8, 8, 0, 1, 4, *stdout],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+
+    # Distinguish separate records, the peeked attachment and its successor,
+    # and the queued empty packet followed by EAGAIN while the peer is open.
+    calls = [int(value) for value in re.findall(rb'MWH_SYSCALL (\d+)\r?\n', body) if int(value) in expected]
+    records = [53, 45, 1, 1, 45, 45, 0, 45]
+    rights = [290, 46, 3, 290, 1, 47, 72, 47, 72, 1, 0, 0, 47, 45, 3, 3, 3]
+    zero = [290, 291, 233, 233, 7, 232, 44, 1, 7, 232, 0, 45, 7, 232, 45, 45, 7, 232, 3, 3]
+    zero += [1, 7, 0, 7, 45, 7, 45] * 2
+    assert calls == records + rights + zero + [56, 0, 1, 45, 44, 48, 45, 0, 45, 3, 3] + [1] * len(stdout), calls
+
+    # The read must park before the only wakeup write. After the worker exits,
+    # drain a packet queued before SHUT_WR, then observe EOF twice.
+    assert re.findall(rb'MWH_SOCKET_([^\r\n]*)', reply) == [b'PARK 2', b'WAKE 2']
+    assert b'MWH_SIGNAL_' not in reply
+    tail = body[syscall_start(body, 56):]
+    order = re.findall(rb'^MWH_(SYSCALL (?:0|1|3|44|45|48|56|60|231)|SOCKET_\w+ \d+|TARGET_\w+ \d+)\r?$',
+                       tail, re.M)
+    assert order == [b'SYSCALL 56', b'SYSCALL 0', b'SOCKET_PARK 2', b'SYSCALL 1', b'SOCKET_WAKE 2',
+                     b'SYSCALL 60', b'SYSCALL 45', b'SYSCALL 44', b'SYSCALL 48', b'SYSCALL 45',
+                     b'SYSCALL 0', b'SYSCALL 45', b'SYSCALL 3', b'SYSCALL 3', *([b'SYSCALL 1'] * len(stdout)),
+                     b'SYSCALL 231', b'TARGET_OUTCOME 1', b'TARGET_CODE 0'], order
+    before_wake = syscall_results(tail.split(b'MWH_SOCKET_WAKE 2', 1)[0])
+    assert 0 not in before_wake and before_wake.get(1) == [4], before_wake
+    return {**observed, 'order': [event.decode() for event in order],
+            'syscall_results': {number: results[number] for number in expected}}
+
+
+pwait_markers = tuple(b'MWH_PWAIT_' + name + b'_PASS' for name in (
+    b'ARGS', b'READY', b'TIMEOUT', b'PENDING', b'WAKE', b'EINTR', b'RESTORE', b'PROBE'))
+
+
+def pwait_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_PWAIT_' in line]
+    assert len(lines) == len(pwait_markers), lines
+    assert tuple(lines[:2]) == pwait_markers[:2] and lines[3] == pwait_markers[3] and lines[-1] == pwait_markers[-1]
+    elapsed = re.fullmatch(pwait_markers[2] + rb' (\d+) (\d+)', lines[2])
+    assert elapsed and min(map(int, elapsed.groups())) >= 40000000, lines[2]
+    workers = []
+    for marker, result, line in zip(pwait_markers[4:7], (b'1 0', b'-4 1', b'0 1'), lines[4:7]):
+        worker = re.fullmatch(marker + rb' ([1-9]\d*) ' + result, line)
+        assert worker, line
+        workers.append(int(worker[1]))
+    return {'worker_tids': workers, 'ppoll_ns': int(elapsed[1]), 'epoll_pwait2_ns': int(elapsed[2]),
+            'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def pwait_evidence(reply):
+    observed = pwait_output(descriptor_text(reply, pwait_markers))
+    assert observed['worker_tids'] == [2, 3, 4], observed
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10] * 4, frames
+    body = reply[syscall_start(reply, 290):]
+    stdout = descriptor_stdout(body, observed['output_bytes'])
+
+    # Keep each mask size and inline result with the syscall that produced
+    # it. Parked calls resume through the broker and have no inline result.
+    order = []
+    tracked = False
+    events = rb'SYSCALL|RESULT|PWAIT_SIGSETSIZE|PWAIT_TIMEOUT|(?:E?POLL|SIGNAL|TARGET)_[A-Z_]+'
+    for event, raw in re.findall(rb'MWH_(' + events + rb') (-?\d+)\r?\n', body):
+        value = int(raw)
+        if event == b'SYSCALL':
+            tracked = value in (0, 1, 3, 7, 15, 56, 60, 62, 231, 232, 233, 234, 271, 281, 290, 291, 441)
+        if tracked or event not in (b'SYSCALL', b'RESULT'):
+            order.append((event.decode(), value))
+
+    def call(number, result=None, mask_size=None):
+        items = [('SYSCALL', number)]
+        if mask_size is not None:
+            items.append(('PWAIT_SIGSETSIZE', mask_size))
+        if result is not None:
+            items.append(('RESULT', result))
+        return items
+
+    deliver = ('SIGNAL_DELIVER', 10)
+    resume = [*call(15), ('SIGNAL_RETURN', 10)]
+    assert order == [
+        *call(290, 3), *call(291, 4), *call(233, 0),
+        *call(271, -22, 16), *call(281, -22, 16), *call(441, -22, 16), *call(271, -22, 8), *call(441, -22, 8),
+        *call(271, 1), *call(281, 1, 8), *call(441, 1, 8), *call(0, 8),
+        *call(271, None, 8), ('POLL_PARKED', 1), ('PWAIT_TIMEOUT', 1),
+        *call(441, None, 8), ('EPOLL_PARKED', 1), ('PWAIT_TIMEOUT', 1),
+        *call(234, 0), *call(271, -4, 8), deliver, *resume,
+        *call(62, 0), *call(281, -4, 8), deliver, *resume,
+        *call(56, 2), *call(271, None, 8), ('POLL_PARKED', 2), *call(1, 8), ('POLL_WAKE', 2), *call(60), *call(0, 8),
+        *call(56, 3), *call(441, None, 8), ('EPOLL_PARKED', 3), *call(234, 0),
+        deliver, ('EPOLL_INTERRUPT', 3), *resume, *call(60),
+        *call(56, 4), *call(281, None, 8), ('EPOLL_PARKED', 4), *call(234, 0),
+        deliver, ('PWAIT_TIMEOUT', 4), *resume, *call(60), *call(3, 0), *call(3, 0),
+        *(item for size in stdout for item in call(1, size)),
+        *call(231), ('TARGET_OUTCOME', 1), ('TARGET_CODE', 0),
+    ], order
+    return {**observed, **frames, 'order': order}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -547,6 +817,14 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
                   elf_sha256=sha(executable), loader_sha256=sha(loader), libc_sha256=sha(library / 'libc.so.6'))
     assert control.returncode == 0, control_output[-8000:]
     assert all(marker in control_output for marker in markers), control_output[-8000:]
+    if markers == socket_markers:
+        report['worker_tids'] = socket_workers(control_output)
+    if markers == rights_markers:
+        report.update(rights_output(control_output))
+    if markers == seqpacket_markers:
+        report.update(seqpacket_output(control_output))
+    if markers == pwait_markers:
+        report.update(pwait_output(control_output))
     report['status'] = 'passed'
 
 
@@ -584,6 +862,10 @@ def main():
         probes['eventfd'] = (eventfd_markers, eventfd_evidence)
         probes['poll'] = (poll_markers, poll_evidence)
         probes['epoll'] = (epoll_markers, epoll_evidence)
+        probes['socket'] = (socket_markers, socket_evidence)
+        probes['rights'] = (rights_markers, rights_evidence)
+        probes['seqpacket'] = (seqpacket_markers, seqpacket_evidence)
+        probes['pwait'] = (pwait_markers, pwait_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -624,7 +906,9 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
-            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll')]
+            report['descriptor_probes'] = [name for name in probes
+                                           if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights',
+                                                       'seqpacket', 'pwait')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'
@@ -668,7 +952,7 @@ def main():
                     report[name + '_linux_control'] = {}
                     run_linux_control(loader, library, elf, out / f'{name}_control.txt',
                                       probes[name][0], report[name + '_linux_control'],
-                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll') else ())
+                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll', 'rights') else ())
                     if name == 'capacity':
                         text = (out / 'capacity_control.txt').read_bytes()
                         assert re.search(rb'MWH_CAPACITY_PEAK 125 0 \d+ \d+\r?\n', text), text[-500:]

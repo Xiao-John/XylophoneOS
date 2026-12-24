@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "linux_descriptors.hpp"
 #include "linux_threads.hpp"
@@ -16,7 +16,7 @@ class linux_poll_wait {
     static_assert(sizeof(poll_entry) == 8 && __builtin_offsetof(poll_entry, revents) == 6);
     static_assert(sizeof(poll_entry) + sizeof(u64) <= 16);
 
-    static constexpr u16 input = 0x001, output = 0x004, error = 0x008, invalid = 0x020;
+    static constexpr u16 input = 0x001, output = 0x004, error = 0x008, hangup = 0x010, invalid = 0x020;
     static constexpr u16 read_normal = 0x040, write_normal = 0x100;
     poll_entry entries_[linux_descriptors::limit]{};
     u64 generations_[linux_descriptors::limit]{};
@@ -37,6 +37,8 @@ class linux_poll_wait {
                 available |= input;
             if (description->writable())
                 available |= output;
+        } else if (description->is_socket()) {
+            available = static_cast<u16>(description->socket_ready());
         } else if (description->is_epoll()) {
             if (queues.ready(*description))
                 available = input | read_normal;
@@ -51,7 +53,7 @@ class linux_poll_wait {
             // open. The write operation still checks the access mode.
             available = input | output | read_normal | write_normal;
         }
-        return static_cast<u16>(entry.events & available);
+        return static_cast<u16>((entry.events | error | hangup) & available);
     }
 
 public:

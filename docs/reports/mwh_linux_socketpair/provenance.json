@@ -1,0 +1,51 @@
+{
+  "source": "74052cae03a58247ff466a9f98230eec007979a8",
+  "build_id": "2e94cfdaa8cdbaf3",
+  "system_sources": 2799,
+  "system_manifest_sha256": "8574af9d8587c03d3dfd9b263b1fbaef064800776ca691d913ddca27396fb928",
+  "iso_sha256": "a62f8ebcf20947fd6200b2a326799c2cb0f19adf60d19fd5ab3b7c7682f643ef",
+  "sdk_manifest_sha256": "8107111f99e40c6b61ea4623d688976a7b5c99b6de5829026ce6a107d97c55f1",
+  "linux_kernel_sha256": "14159c607ad9762133db41e479dafecde1d6a5fe715a8d65d292a3262e4b6bed",
+  "local_linux": {
+    "fd": {
+      "sha256": "af03afe2a7104ecfdf53f2f32b8f6faa829b5ff7e6f57d0bf13641bba4475413",
+      "markers": 7,
+      "status": 0
+    },
+    "eventfd": {
+      "sha256": "b0e61c64e1eeaac1732420602ccb811370b7c1511a0172a2b36f28eeca5837a5",
+      "markers": 8,
+      "status": 0
+    },
+    "poll": {
+      "sha256": "e491fd2bf68aedd67c10012b3c91713af08fce589593d612a00e86c49820aa5a",
+      "markers": 7,
+      "status": 0
+    },
+    "epoll": {
+      "sha256": "1e635c9cc19e0707e2be0a0723837b46b3a92fdc9226ee993fb043dd7ad57eb6",
+      "markers": 9,
+      "status": 0
+    },
+    "socket": {
+      "sha256": "e6e48cc5512187e5d24c693cdba60a47bf1580a1287a53e6b28e8016aa6a11fe",
+      "markers": 7,
+      "status": 0
+    },
+    "rights": {
+      "sha256": "e62f03e0837eacf375a3928d24dae415e41cac6d915f2356c228e351795e8c37",
+      "markers": 7,
+      "status": 0
+    },
+    "seqpacket": {
+      "sha256": "d6832d3cef036e48c5191b7b6a4017f0e508f9e69f69608f56f2585c68bd2327",
+      "markers": 7,
+      "status": 0
+    },
+    "pwait": {
+      "sha256": "64de8374646674af58fccdddf3a4e9409878d22ffd85b1f2e8cda809d981219b",
+      "markers": 8,
+      "status": 0
+    }
+  }
+}

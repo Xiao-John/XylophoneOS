@@ -33,6 +33,13 @@ cases = {
     'keyboard_events': (('', 'XOS_WEBCORE_KEYBOARD_EVENTS_PASS'),),
     'mime_registry': (('', 'XOS_WEBCORE_MIME_REGISTRY_PASS'),),
     'screen_properties': (('', 'XOS_WEBCORE_SCREEN_PROPERTIES_PASS'),),
+    'text_breaks': (('', 'XOS_WEBCORE_TEXT_BREAKS_PASS'),),
+    'local_accessibility': (('', 'XOS_WEBCORE_LOCAL_ACCESSIBILITY_PASS'),),
+    'image_resources': (('', 'XOS_WEBCORE_IMAGE_RESOURCES_PASS'),),
+    'network_state': (('', 'XOS_WEBCORE_NETWORK_STATE_PASS'),),
+    'font_features': (('', 'XOS_WEBCORE_FONT_FEATURES_PASS'),),
+    'local_pasteboard': (('', 'XOS_WEBCORE_LOCAL_PASTEBOARD_PASS'),),
+    'clip_reset': (('', 'XOS_WEBCORE_CLIP_RESET_PASS'),),
 }
 guest_path = '/PROBE.ELF'
 
@@ -64,7 +71,12 @@ def verify_graph(args, target, expected):
         expected[field] = digest_value(config['graph'][name], name)
         compare(archive, {field: expected[field]}, 'archive')
 
-    require(set(config['libraries']) == link.dependencies, 'incomplete configured dependencies')
+    active = archive['configuration'].get('skia_encoders', False)
+    require(config.get('skia_encoders', False) is active, 'inconsistent Skia encoder mode')
+    require(set(config['libraries']) == link.target_dependencies(active), 'incomplete configured dependencies')
+    if 'libraries' in archive:
+        compare(archive, {'libraries': config['libraries'],
+                          'configure_receipt_sha256': expected['configure_receipt_sha256']}, 'archive')
     libraries = {**config['libraries'], **archive['archives']}
     require(set(target['archives']) == set(libraries), 'unexpected component archives')
     for name, recorded in libraries.items():
@@ -76,6 +88,7 @@ def verify_graph(args, target, expected):
             info['thin_members_sha256'] = digest_value(recorded['thin_members_sha256'], name)
         require(target['archives'][name] == info, 'component archive differs: ' + name)
     compare(archive['target_tools'], target['target_tools'], 'archive toolchain')
+    return link.target_dependencies(active)
 
 
 def verify_sdk(kit, target, expected):
@@ -95,13 +108,13 @@ def verify_sdk(kit, target, expected):
     compare(target, {'target_tools': expected['target_tools']}, 'SDK tools')
 
 
-def verify_order(target, objects):
+def verify_order(target, objects, required):
     order = target['link_order']
     before = ['xos_start.o', 'crti.o', 'crtbegin.o', 'xos_start_c.o', *objects, *link.engine_names]
     runtime = [name for name in link.runtime_names if 'usr/lib/' + name in target['sdk_link_artifacts']]
     after = [*runtime, 'crtend.o', 'crtn.o']
     require(order[:len(before)] == before and order[-len(after):] == after
-            and sorted(order[len(before):-len(after)]) == sorted(link.dependencies), 'wrong link input order')
+            and sorted(order[len(before):-len(after)]) == sorted(required), 'wrong link input order')
     digest_value(target['dependencies_sha256'], 'link dependencies')
 
 
@@ -137,7 +150,7 @@ def verify_link(args, target, probe):
     for patch_name in ('software_context', 'software_buffers', 'software_graph'):
         expected[patch_name + '_sha256'] = digest(PORT / 'page' / (patch_name + '.patch'))
     objects = [name + '.cpp.o']
-    if name == 'offline_page_strategy':
+    if name in link_component.test_page_components:
         expected['offline_page_strategy_sha256'] = digest(PORT / 'page/offline_page_strategy.hpp')
         digest_value(target['test_page_sha256'], 'TestPage.cpp')
         objects.append('TestPage.cpp.o')
@@ -151,9 +164,9 @@ def verify_link(args, target, probe):
         digest_value(info['dependency_sha256'], obj + ' dependencies')
     compare(target, expected, 'component')
     verify_sdk(args.sdk_kit, target, expected)
-    verify_graph(args, target, expected)
+    required = verify_graph(args, target, expected)
     compare(target, expected, 'component')
-    verify_order(target, objects)
+    verify_order(target, objects, required)
     if args.prepared is not None:
         prepared, _ = metadata_snapshot(args.prepared / 'manifest.json', expected['prepared_source_manifest_sha256'])
         compare(prepared, {'status': 'source_prepared', 'source': 'source/' + base['archive_root'],

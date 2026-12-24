@@ -100,7 +100,7 @@ class component_guest_tests(unittest.TestCase):
         }
         for key in ('software_context', 'software_buffers', 'software_graph'):
             record[key + '_sha256'] = runner.digest(port / 'page' / (key + '.patch'))
-        if name == 'offline_page_strategy':
+        if name in ('offline_page_strategy', 'local_accessibility'):
             record['objects']['TestPage.cpp.o'] = obj
             record['test_page_sha256'] = common
             record['offline_page_strategy_sha256'] = runner.digest(port / 'page/offline_page_strategy.hpp')
@@ -118,11 +118,14 @@ class component_guest_tests(unittest.TestCase):
         for name in runner.cases:
             with self.subTest(component=name):
                 target = self.link_receipt(name)
+                fixture = (runner.FIXTURES / (name + '.cpp')).read_text()
+                for _, marker in runner.cases[name]:
+                    self.assertIn('"' + marker + '"', fixture)
                 self.assertEqual(self.verify(target)['fixture_sha256'], target['fixture_sha256'])
                 for key in ('component_patch', 'component_sources', 'objects'):
                     with self.assertRaises(ValueError):
                         self.verify({**target, key: {}})
-                if name == 'offline_page_strategy':
+                if name in ('offline_page_strategy', 'local_accessibility'):
                     with self.assertRaisesRegex(ValueError, 'offline_page_strategy_sha256'):
                         self.verify({**target, 'offline_page_strategy_sha256': self.checksum})
 
@@ -158,6 +161,29 @@ class component_guest_tests(unittest.TestCase):
                 self.verify(target)
         with self.assertRaisesRegex(ValueError, 'link input order'):
             self.verify({**self.target, 'link_order': self.target['link_order'][1:]})
+
+    def test_encoder_archive_requires_matching_mux_order_and_configuration(self):
+        config = json.loads(self.args.configure_receipt.read_bytes())
+        archive = json.loads(self.args.archive_receipt.read_bytes())
+        mux = 'libwebpmux.a'
+        config['skia_encoders'] = True
+        config['libraries'][mux] = dict(config['libraries']['libwebp.a'])
+        self.target['configure_receipt_sha256'] = write_json(self.args.configure_receipt, config)
+        archive['configuration']['skia_encoders'] = True
+        archive['libraries'] = config['libraries']
+        archive['configure_receipt_sha256'] = self.target['configure_receipt_sha256']
+        self.target['archive_receipt_sha256'] = write_json(self.args.archive_receipt, archive)
+        with self.assertRaisesRegex(ValueError, 'component archives'):
+            self.verify(self.target)
+        self.target['archives'][mux] = config['libraries'][mux]
+        with self.assertRaisesRegex(ValueError, 'link input order'):
+            self.verify(self.target)
+        self.target['link_order'].insert(self.target['link_order'].index('libwebp.a'), mux)
+        self.verify(self.target)
+        config['skia_encoders'] = False
+        self.target['configure_receipt_sha256'] = write_json(self.args.configure_receipt, config)
+        with self.assertRaisesRegex(ValueError, 'encoder mode'):
+            self.verify(self.target)
 
     def test_retained_component_sources_are_rehashed(self):
         args = self.args

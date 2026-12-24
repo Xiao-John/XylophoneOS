@@ -1,0 +1,36 @@
+--- a/Source/cmake/OptionsJSCOnly.cmake
++++ b/Source/cmake/OptionsJSCOnly.cmake
+@@ -151,7 +151,7 @@
+     set(ENABLE_API_TESTS OFF)
+     set(ENABLE_LAYOUT_TESTS OFF)
+     set(WebCore_LIBRARY_TYPE STATIC)
+-    if (NOT USE_SKIA OR USE_SKIA_ENCODERS)
++    if (NOT USE_SKIA)
+         message(FATAL_ERROR "Use CPU Skia with the software WebCore target")
+     endif ()
+     SET_AND_EXPOSE_TO_BUILD(USE_THEME_ADWAITA TRUE)
+@@ -163,7 +163,11 @@
+     find_package(Freetype 2.9.0 REQUIRED)
+     find_package(PNG REQUIRED)
+     find_package(JPEG REQUIRED)
+-    find_package(WebP REQUIRED COMPONENTS demux)
++    if (USE_SKIA_ENCODERS)
++        find_package(WebP REQUIRED COMPONENTS demux mux)
++    else ()
++        find_package(WebP REQUIRED COMPONENTS demux)
++    endif ()
+     find_library(XOS_WEBP_SHARPYUV_LIBRARY NAMES sharpyuv REQUIRED)
+     target_link_libraries(WebP::libwebp INTERFACE "${XOS_WEBP_SHARPYUV_LIBRARY}")
+     if (USE_AVIF)
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -24,6 +24,9 @@
+         SK_DISABLE_LEGACY_GL_MAKE_NATIVE_INTERFACE SK_DISABLE_LEGACY_IMAGE_READBUFFER
+         SK_DISABLE_LEGACY_INIT_DECODERS SK_DISABLE_LEGACY_PNG_WRITEBUFFER SK_DISABLE_TRACING SK_DISABLE_WEBGL_INTERFACE)
+     target_link_libraries(Skia::Skia INTERFACE Freetype::Freetype PNG::PNG JPEG::JPEG)
++    if (USE_SKIA_ENCODERS)
++        target_link_libraries(Skia::Skia INTERFACE WebP::mux)
++    endif ()
+     include(platform/Skia.cmake)
+     include(platform/OpenSSL.cmake)
+     include(platform/ImageDecoders.cmake)

@@ -16,6 +16,7 @@ from unittest.mock import patch
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'src/ports/webkit/page'))
 import configure_software as setup
+from webkit_skia_encoders_test import archive_bytes, disabled
 
 
 class software_configure_tests(unittest.TestCase):
@@ -80,7 +81,9 @@ endforeach()
         for thin in (True, False):
             self.args.thin = thin
             self.args.optimize_size = thin
-            options = setup.cmake_options(self.args, self.tools, {}, [])
+            paths = {'WebP_MUX_LIBRARY': self.source / 'a.c'} if thin else {}
+            options = setup.cmake_options(self.args, self.tools, paths, [])
+            self.assertEqual(options['USE_SKIA_ENCODERS'], 'ON' if thin else 'OFF')
             for external in ('ENABLE_XSLT', 'USE_LCMS', 'USE_WOFF2'):
                 self.assertEqual(options[external], 'OFF')
             setup.configure_graph(self.args, self.source, self.tools, env, options, self.record)
@@ -156,8 +159,13 @@ endforeach()
         xml = target(args.xml_target, 'target_libxml2_linked')
         config = target(args.fontconfig_target, 'target_fontconfig_linked', sdk_libc_sha256=checksum,
                         font_target_manifest_sha256=fonts, xml_target_manifest_sha256=xml)
+        library = args.raster_target / 'cmake/libskia_raster.a'
+        members = archive_bytes([source + '.obj' for source in disabled])
         raster = target(args.raster_target, 'target_skia_raster_linked', freetype_target_manifest_sha256=fonts,
-                        source_archives={'webkit': 'example'})
+                        source_archives={'webkit': 'example'}, skia_source_count=len(disabled),
+                        artifacts={'cmake/libskia_raster.a': setup.sha256(members).hexdigest()})
+        library.parent.mkdir()
+        library.write_bytes(members)
         target(args.font_backend, 'target_skia_fontconfig_linked', font_target_manifest_sha256=fonts,
                xml_target_manifest_sha256=xml, fontconfig_target_manifest_sha256=config,
                raster_target_manifest_sha256=raster, libc_sha256=checksum,
@@ -235,6 +243,13 @@ endforeach()
         self.assertEqual({path.name for path in archives}, setup.link.dependencies)
         self.assertIn(args.openssl_prefix, prefixes)
         self.assertEqual(options['SQLite3_LIBRARY'], args.sqlite_prefix / 'lib/libsqlite3.a')
+        self.record['skia_encoders'] = True
+        with self.assertRaisesRegex(FileNotFoundError, 'mux.h'):
+            paths()
+        install(args.webp_target / 'prefix', 'lib/libwebpmux.a include/webp/mux.h')
+        options, _, archives = paths()
+        self.assertEqual({path.name for path in archives}, setup.link.dependencies | {'libwebpmux.a'})
+        self.assertEqual(options['WebP_MUX_LIBRARY'], args.webp_target / 'prefix/lib/libwebpmux.a')
         c_header = args.native_include / 'xos/pipe_capacity.h'
         self.assertEqual(self.record['native_headers'][c_header.name], setup.link.sha(c_header))
         c_header.unlink()

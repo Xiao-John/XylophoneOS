@@ -1052,6 +1052,13 @@
       "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
+      "path": "src/ports/webkit/page/clip_reset.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
       "path": "src/ports/webkit/page/custom_function_registry_include.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
@@ -1063,6 +1070,13 @@
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/page/font_features.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {
@@ -1087,6 +1101,13 @@
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {
+      "path": "src/ports/webkit/page/image_resources.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
       "path": "src/ports/webkit/page/jsc_repatch_includes.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
@@ -1098,6 +1119,20 @@
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/page/local_accessibility.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/page/local_pasteboard.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {
@@ -1126,6 +1161,13 @@
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/page/network_state.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {
@@ -1175,6 +1217,13 @@
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
+      "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/page/skia_encoders.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {

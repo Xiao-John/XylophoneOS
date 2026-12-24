@@ -16,6 +16,8 @@ from tempfile import TemporaryDirectory
 import link_local_page as link
 import record_archive
 
+sys.path.insert(0, str(link.webkit))
+from raster.encoder_inputs import encoder_inputs, with_encoders
 sys.path.insert(0, str(link.webkit / 'icu'))
 from icu_target import load_icu_target, verify_icu_target
 from glibc_g1_probe import BUILD_ENV_BLOCKLIST
@@ -30,7 +32,7 @@ disabled = ('ENABLE_JIT', 'ENABLE_DFG_JIT', 'ENABLE_FTL_JIT', 'ENABLE_C_LOOP', '
             'ENABLE_WEBASSEMBLY_BBQJIT', 'ENABLE_WEBASSEMBLY_OMGJIT', 'ENABLE_WEBGL', 'ENABLE_WEBGPU',
             'ENABLE_SAMPLING_PROFILER', 'ENABLE_VIDEO', 'ENABLE_WEB_AUDIO', 'ENABLE_MEDIA_STREAM',
             'ENABLE_WEB_RTC', 'ENABLE_XSLT', 'USE_LCMS', 'USE_WOFF2',
-            'USE_SKIA_ENCODERS', 'USE_AVIF', 'USE_JPEGXL', 'USE_LIBBACKTRACE')
+            'USE_AVIF', 'USE_JPEGXL', 'USE_LIBBACKTRACE')
 release_flags = ('-g0 -DNDEBUG -Wno-sfinae-incomplete '
                  '--param=ggc-min-expand=10 --param=ggc-min-heapsize=8192')
 blocked = BUILD_ENV_BLOCKLIST | {'CMAKE_PREFIX_PATH', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_GENERATOR',
@@ -84,6 +86,15 @@ def target_receipts(args, icu, inputs, record):
                 raise ValueError(f'{name} target differs in {key}')
         if name == 'raster' and receipt['source_archives']['webkit'] != record['source_archive_sha256']:
             raise ValueError('Skia and WebCore must use the same WPE source')
+        if name == 'raster':
+            active = record['skia_encoders'] = with_encoders(receipt)
+            mux = encoder_inputs(directory, receipt, args.webp_target if active else None,
+                                 args.sdk_kit / 'sdk', args.sdk_kit / 'profile.json' if active else None)
+            if mux and mux['manifest_sha256'] != hashes['webp']:
+                raise ValueError('WebPMux changed during configuration')
+        if name == 'font_backend':
+            if receipt.get('webp_target_manifest_sha256') != (hashes['webp'] if record['skia_encoders'] else None):
+                raise ValueError('Font backend differs from the Skia encoder selection')
         if name == 'webp':
             return {'prefix/' + path: value for path, value in receipt['files'].items()}
         if name == 'openssl':
@@ -132,7 +143,10 @@ def dependency_paths(args, source, receipts, inputs, record, ar):
         'XOS_SKIA_RASTER_ARCHIVE': raster / 'cmake/libskia_raster.a',
         'XOS_SKIA_FONTCONFIG_ARCHIVE': args.font_backend / 'libskia_fontconfig.a',
     }
-    if {path.name for path in libraries.values()} != link.dependencies:
+    if record['skia_encoders']:
+        libraries['WebP_MUX_LIBRARY'] = webp / 'lib/libwebpmux.a'
+        inputs.bind(webp / 'include/webp/mux.h')
+    if {path.name for path in libraries.values()} != link.target_dependencies(record['skia_encoders']):
         raise ValueError('Static dependency list differs from the page linker')
     # Use the declared installation layout. Ignore unrelated probes in these receipts.
     expected = {directory / name: value for directory, artifacts in receipts.items()
@@ -260,6 +274,7 @@ def cmake_options(args, tools, paths, prefixes):
         'CMAKE_FIND_ROOT_PATH': ';'.join(map(str, [sdk, *prefixes])),
         'CMAKE_PREFIX_PATH': ';'.join(map(str, prefixes)), 'PKG_CONFIG_USE_CMAKE_PREFIX_PATH': 'FALSE',
         'WEBKIT_MAX_BUNDLE_SIZE': '2', 'USE_THIN_ARCHIVES': 'ON' if args.thin else 'OFF',
+        'USE_SKIA_ENCODERS': 'ON' if 'WebP_MUX_LIBRARY' in paths else 'OFF',
         **dict.fromkeys(enabled, 'ON'), **dict.fromkeys(disabled, 'OFF'), **paths,
     }
 
@@ -279,13 +294,13 @@ def configure_graph(args, source, tools, env, options, record):
         if isinstance(value, Path):
             if Path(cache[name]).resolve(strict=True) != value.resolve(strict=True):
                 raise ValueError(f'CMake selected a different {name}')
-        elif name in enabled + disabled + ('USE_THIN_ARCHIVES', 'CMAKE_CXX_FLAGS_RELEASE') and cache[name] != value:
+        elif name in enabled + disabled + ('USE_THIN_ARCHIVES', 'USE_SKIA_ENCODERS', 'CMAKE_CXX_FLAGS_RELEASE') and cache[name] != value:
             raise ValueError(f'CMake did not retain {name}={value}')
     # WebKit may disable a cache option while resolving feature dependencies.
     # Check the generated configuration that is consumed by the build, too.
     definitions = set((build / 'cmakeconfig.h').read_text().splitlines())
-    for name in enabled + disabled:
-        if name.startswith(('ENABLE_', 'USE_')) and f'#define {name} {int(name in enabled)}' not in definitions:
+    for name in enabled + disabled + ('USE_SKIA_ENCODERS',):
+        if name.startswith(('ENABLE_', 'USE_')) and f"#define {name} {int(options[name] == 'ON')}" not in definitions:
             raise ValueError(f'Unexpected generated WebKit setting: {name}')
     commands = json.loads((build / 'compile_commands.json').read_bytes())
     flags = link.compile_flags(commands, build)
@@ -328,6 +343,7 @@ def configure(args, record):
     # in place only when the build belongs to the same source and kit.
     owner = drivers / 'inputs.sha256'
     identity = [source, kit, record['sdk_profile_sha256'], record['sdk_manifest_sha256'], *prefixes]
+    identity.extend((record['software_lock_sha256'], options['USE_SKIA_ENCODERS']))
     signature = sha256(b'\0'.join(os.fsencode(item) for item in identity)).hexdigest() + '\n'
     if (args.build / 'CMakeCache.txt').exists() and (not owner.is_file() or owner.read_text() != signature):
         raise ValueError('Existing CMake cache belongs to different inputs')

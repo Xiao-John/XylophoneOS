@@ -26,3 +26,13 @@ target_link_libraries(skia_raster_probe PRIVATE skia_raster)
 
 add_executable(skia_file_stream_probe file_stream_probe.cpp)
 target_link_libraries(skia_file_stream_probe PRIVATE skia_raster)
+
+if(XOS_WEBP_PREFIX)
+    target_include_directories(skia_raster PUBLIC "${XOS_WEBP_PREFIX}/include")
+    target_link_libraries(skia_raster PUBLIC
+        "${XOS_WEBP_PREFIX}/lib/libwebpmux.a"
+        "${XOS_WEBP_PREFIX}/lib/libwebp.a"
+        "${XOS_WEBP_PREFIX}/lib/libsharpyuv.a")
+    add_executable(skia_encoders_probe skia_encoders.cpp)
+    target_link_libraries(skia_encoders_probe PRIVATE skia_raster)
+endif()

@@ -149,10 +149,47 @@ target_include_directories(miniature PRIVATE Source/example)
                 self.work, self.env, self.inputs, self.receipt)
         record.verify_compilers(*args)
         self.assertEqual(self.receipt['generated_unit_count'], 1)
+        cache['USE_SKIA_ENCODERS'] = 'ON'
+        with self.assertRaisesRegex(RuntimeError, 'CPU Skia'):
+            record.verify_compilers(*args)
+        header.write_text(header.read_text() + '#define use_SKIA_ENCODERS 1\n')
+        record.verify_compilers(*args)
         header.write_text(header.read_text().replace('#define ENABLE(x) 0', '#define ENABLE(x) enable_ ## x\n'
                                                                            '#define enable_JIT 1'))
         with self.assertRaisesRegex(RuntimeError, 'Unexpected engine feature'):
             record.verify_compilers(*args)
+
+    def test_configuration_binds_exact_dependency_set_and_graph(self):
+        path = self.work / 'configure.json'
+        common = dict.fromkeys(('sdk_profile_sha256', 'sdk_manifest_sha256',
+                                'prepared_source_manifest_sha256', 'source_archive_sha256'), 'input')
+        graph = {**record.link.graph_files, 'cmakeconfig.h': 'cmake_config_header_sha256'}
+        for active in (False, True):
+            libraries = dict.fromkeys(record.link.target_dependencies(active), {'sha256': 'example'})
+            config = {**common, 'status': 'software_webcore_configured', 'skia_encoders': active,
+                      'configure': {'exit': 0}, 'software_lock_sha256': 'locked', 'libraries': libraries,
+                      'builder_sha256': record.link.sha(record.link.page / 'configure_software.py'),
+                      'graph': dict.fromkeys(graph, 'source')}
+            archive = {**common, 'configuration': {'skia_encoders': active},
+                       'software_source_lock_sha256': 'locked', **dict.fromkeys(graph.values(), 'source')}
+
+            def check():
+                path.write_text(json.dumps(config))
+                record.bind_configured_libraries(path, record.link.input_set(), archive)
+
+            check()
+            self.assertEqual(archive['libraries'], libraries)
+            config['skia_encoders'] = not active
+            with self.assertRaisesRegex(ValueError, 'Configured libraries'):
+                check()
+            config['skia_encoders'] = active
+            config['graph']['cmakeconfig.h'] = 'changed'
+            with self.assertRaisesRegex(ValueError, 'cmakeconfig.h'):
+                check()
+            config['graph']['cmakeconfig.h'] = 'source'
+            del libraries['libwebpmux.a' if active else 'libwebp.a']
+            with self.assertRaisesRegex(ValueError, 'Configured libraries'):
+                check()
 
     def test_missing_source_cannot_publish_archive_success(self):
         output = self.work / 'output'

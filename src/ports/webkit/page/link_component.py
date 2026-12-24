@@ -29,7 +29,25 @@ components = {
     'screen_properties': ('screen_properties.patch', (
         'platform/PlatformScreen.cpp', 'platform/PlatformScreen.h', 'platform/ScreenProperties.h',
         'platform/wpe/PlatformScreenWPE.cpp')),
+    'text_breaks': ('text_hyphenation.patch', ('platform/text/Hyphenation.cpp', 'platform/text/Hyphenation.h')),
+    'local_accessibility': ('local_accessibility.patch', (
+        'accessibility/playstation/AXObjectCachePlayStation.cpp', 'accessibility/xos/local_accessibility.h')),
+    'image_resources': ('image_resources.patch', (
+        'platform/graphics/ImageAdapter.cpp', 'Resources/missingImage.png', 'Resources/missingImage@2x.png',
+        'Resources/missingImage@3x.png', 'Resources/panIcon.png', 'Resources/textAreaResizeCorner.png',
+        'Resources/textAreaResizeCorner@2x.png')),
+    'network_state': ('network_state.patch', (
+        'platform/PlatformStrategies.cpp', 'platform/network/NetworkStateNotifier.h',
+        'platform/network/NetworkStateNotifier.cpp')),
+    'font_features': ('font_features.patch', ('platform/graphics/skia/FontCustomPlatformDataSkia.cpp',)),
+    'local_pasteboard': ('local_pasteboard.patch', (
+        'platform/Pasteboard.h', 'platform/Pasteboard.cpp', 'platform/xos/local_pasteboard.cpp',
+        'editing/Editor.h', 'editing/Editor.cpp', 'editing/glib/EditorGLib.cpp', 'editing/WebContentReader.h',
+        'editing/glib/WebContentReaderGLib.cpp', 'dom/DataTransfer.cpp')),
+    'clip_reset': ('clip_reset.patch', (
+        'platform/graphics/skia/GraphicsContextSkia.h', 'platform/graphics/skia/GraphicsContextSkia.cpp')),
 }
+test_page_components = frozenset(('offline_page_strategy', 'local_accessibility'))
 
 
 def bind_component(name, source, inputs, receipt):
@@ -45,7 +63,7 @@ def bind_component(name, source, inputs, receipt):
     receipt['component_sources'] = {path: inputs.bind(webcore / path) for path in files}
     receipt['fixture_sha256'] = inputs.bind(link.fixtures / (name + '.cpp'))
     receipt['page_owner_sha256'] = inputs.bind(link.webkit / 'threading/page_owner.hpp')
-    if name == 'offline_page_strategy':
+    if name in test_page_components:
         receipt['offline_page_strategy_sha256'] = inputs.bind(link.page / 'offline_page_strategy.hpp')
         test_page = webcore / 'testing/TestPage.cpp'
         receipt['test_page_sha256'] = inputs.bind(test_page)
@@ -71,6 +89,8 @@ def configuration(args, inputs, receipt):
     source = link.bind_graph_inputs(args, expected, inputs, receipt)
     receipt['source_archive_sha256'] = expected['source_archive_sha256']
     cache = record_archive.read_configuration(args.build, source, args.sdk_kit / 'sdk/sysroot')
+    if config.get('skia_encoders', False) is not (cache['USE_SKIA_ENCODERS'] == 'ON'):
+        raise ValueError('Skia encoder mode differs from the CMake cache')
     driver = Path(cache['CMAKE_CXX_COMPILER'])
     if driver.name != 'cxx' or inputs.bind(driver) != inputs.bind(link.webkit / 'icu/xos-compiler'):
         raise ValueError('The configured C++ compiler differs from the WebKit SDK driver')
@@ -87,9 +107,13 @@ def archive_inputs(args, expected, libraries, inputs, receipt):
     path = args.build / 'xos/dependencies.txt'
     receipt['dependencies_sha256'] = inputs.bind(path)
     paths = [Path(line) for line in path.read_text().splitlines()]
-    if (set(libraries) != link.dependencies or len(paths) != len(link.dependencies)
-            or {item.name for item in paths} != link.dependencies or any(not item.is_absolute() for item in paths)):
+    required = link.target_dependencies(record['configuration'].get('skia_encoders', False))
+    if (set(libraries) != required or len(paths) != len(required)
+            or {item.name for item in paths} != required or any(not item.is_absolute() for item in paths)):
         raise ValueError('Expected the exact configured target libraries')
+    if ('configure_receipt_sha256' in record
+            and record['configure_receipt_sha256'] != receipt['configure_receipt_sha256']):
+        raise ValueError('Archive and configuration receipts differ in configuration identity')
     for item in paths:
         inputs.bind(item, libraries[item.name]['sha256'])
     return record, paths

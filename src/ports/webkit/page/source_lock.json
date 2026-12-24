@@ -104,6 +104,26 @@
     {
       "path": "page/image_resources.patch",
       "sha256": "19b4d3eb4a4ab8f975cd1ded5b3b403d415660734bbdc706a5702ac5e1636ebf"
+    },
+    {
+      "path": "page/network_state.patch",
+      "sha256": "25125f34984c17da7a326ae2e44c991995534fe1cdc448aaaad1aae0f6c908dc"
+    },
+    {
+      "path": "page/font_features.patch",
+      "sha256": "71dc15713c669faf7a40ad15bcba7dc263fb4628a65db67c70d20ed312cab6cd"
+    },
+    {
+      "path": "page/local_pasteboard.patch",
+      "sha256": "4e3ce668a1db022f88e0248f6a43aeb8101fd29d14dadb3cea8aaebe3aebbc57"
+    },
+    {
+      "path": "page/clip_reset.patch",
+      "sha256": "2579585518f664120d14d097e0672ed9db98f3bde3a673bdeb27364707218170"
+    },
+    {
+      "path": "page/skia_encoders.patch",
+      "sha256": "f4fafb9cdc01d28ac419c715c7035bd9602bbb08b7a2eacea1c5aeb996d7d1d6"
     }
   ]
 }

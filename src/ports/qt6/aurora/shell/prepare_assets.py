@@ -37,6 +37,7 @@ image = image.scaledToWidth(1024, Qt.SmoothTransformation)
 if not image.save(str(out / 'wallpaper.bmp'), 'BMP'):
     raise RuntimeError('Wallpaper conversion failed')
 SubElement(resource, 'file', alias='wallpaper.bmp').text = 'generated/wallpaper.bmp'
+SubElement(resource, 'file', alias='setting/basicconfig.json').text = 'setting/basicconfig.json'
 config_resource = SubElement(rcc, 'qresource', prefix='/mobius')
 SubElement(config_resource, 'file', alias='file-actions.json').text = 'file-actions.json'
 ElementTree(rcc).write(root / 'shell.qrc', encoding='utf-8')

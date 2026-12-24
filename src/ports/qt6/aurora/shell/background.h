@@ -9,6 +9,8 @@ class ApplicationManager;
 class Docker;
 class Status;
 class ContextMenu;
+class SettingWindow;
+class QJsonObject;
 
 class Background : public QWidget
 {
@@ -32,6 +34,7 @@ private:
     void raiseShellLayers();
     /** Keep Dock auto-hide enabled only for a running maximized app. */
     void updateDockAutoHide();
+    void applyDesktopPreferences(const QJsonObject &preferences);
     void contextMenuEvent(QContextMenuEvent *event) override;
 
     // The desktop owns these widgets; the application browser is created on first use.
@@ -43,6 +46,8 @@ private:
     Status *m_status = nullptr;
     ApplicationBrowser *m_applicationBrowser = nullptr;
     ContextMenu *m_contextMenu = nullptr;
+    SettingWindow *m_settingWindow = nullptr;
+    bool m_autoHideDock = true;
 };
 
 #endif // BACKGROUND_H

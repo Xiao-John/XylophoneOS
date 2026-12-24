@@ -26,6 +26,8 @@ def main():
     parser.add_argument('--context-menu-only', action='store_true')
     parser.add_argument('--desktop-caption-only', action='store_true',
                         help='Check the first desktop icon on a newly seeded work disk')
+    parser.add_argument('--setting-launch-only', action='store_true',
+                        help='Verify the migrated Setting window from its Dock entry')
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -135,9 +137,24 @@ def main():
             return sum(pixel == (22, 139, 255) for pixel in image.crop(box).get_flattened_data())
         def light_pixels(image, box):
             return sum(min(pixel) > 220 for pixel in image.crop(box).get_flattened_data())
+        def setting_window(name):
+            # Ignore Dock hover, the clock and the pointer while the guest animates.
+            for _ in range(20):
+                image = snapshot(name)
+                if light_pixels(image, (110, 120, 690, 480)) > 90000:
+                    return image
+            raise AssertionError('Setting content did not appear')
         time.sleep(2)
         baseline=snapshot('01-desktop')
         assert baseline.size==(800,600)
+        if args.setting_launch_only:
+            click(358,570)
+            expect('[mobius-setting] activated')
+            setting_window('setting-window')
+            assert b'[fault]' not in output and b'PANIC' not in output and b'program exited' not in output
+            (out/'result.json').write_text(json.dumps({'result':'PASS','checks':['Setting Dock launch','SettingWindow renders','Setting remains alive']},indent=2))
+            print('PASS: Mobius Setting launch in real QEMU',flush=True)
+            return
         if args.desktop_caption_only:
             # Keep the pointer outside the sampled cell, including when it has focus.
             cell=(0,24,100,132)
@@ -251,16 +268,14 @@ def main():
             move(700,462)
             snapshot('10-create-submenu')
             click(400,510)
-            # Reopen at a stable point, click an unlinked Settings action, and
-            # verify a dialog is painted while the desktop process stays alive.
+            # Launch the same Setting window from the desktop context menu.
             right_click(650,390)
+            marker=len(output)
             click(700,474)
-            expect('[mobius-context] action=setting')
-            dialog=snapshot('11-settings-message')
-            assert b'[fault]' not in output and b'PANIC' not in output and b'program exited' not in output and b'failed (11)' not in output,'dialog must not crash guest'
-            qmp('human-monitor-command',{'command-line':'sendkey ret'})
-            time.sleep(1)
-            checks=['File context menu','quick action highlight','exclusive hover highlight','submenu first row alignment','transparent rounded corner','outside dismissal','View/Create switch','Settings dialog survives']
+            expect('[mobius-setting] activated',marker)
+            setting_window('11-settings-window')
+            assert b'[fault]' not in output and b'PANIC' not in output and b'program exited' not in output,'SettingWindow launch must not crash guest'
+            checks=['File context menu','quick action highlight','exclusive hover highlight','submenu first row alignment','transparent rounded corner','outside dismissal','View/Create switch','SettingWindow launch']
             (out/'result.json').write_text(json.dumps({'result':'PASS','checks':checks},indent=2))
             print('PASS: Mobius context menu real QEMU',flush=True)
             return

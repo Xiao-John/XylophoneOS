@@ -7,6 +7,7 @@
 #include "windowedge.h"
 #include "status.h"
 #include "contextmenu.h"
+#include "settingwindow.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -38,6 +39,15 @@ Background::Background(QWidget *parent)
     m_docker = new Docker(this);
     m_status = new Status(this);
     m_applicationManager = new ApplicationManager(this);
+    connect(m_applicationManager, &ApplicationManager::settingsPreviewChanged,
+            this, &Background::applyDesktopPreferences);
+    connect(m_applicationManager, &ApplicationManager::settingsWallpaperFrameChanged,
+            this, [this](const QPixmap &frame) {
+        if (frame.isNull()) return;
+        m_image = frame;
+        if (m_status) m_status->setBackgroundImage(m_image);
+        update();
+    });
     m_contextMenu = new ContextMenu(this, this);
     connect(m_contextMenu, &ContextMenu::actionTriggered, this, [this](const QString &id) {
         const QString dir = m_applicationManager->fileStore()->desktopPath();
@@ -47,15 +57,13 @@ Background::Background(QWidget *parent)
         } else if (id == QStringLiteral("create-text")) {
             for (int n = 1; n < 1000; ++n)
                 if (!m_applicationManager->fileStore()->createText(dir, QStringLiteral("New Text %1.txt").arg(n), QString()).isEmpty()) break;
+        } else if (id == QStringLiteral("setting")) {
+            m_applicationManager->activate(QStringLiteral("setting"));
         } else {
-            const QString message = id == QStringLiteral("setting")
-                ? QStringLiteral("No Settings application was found.")
-                : id == QStringLiteral("open-terminal")
-                    ? QStringLiteral("No Terminal application was found.")
-                    : QStringLiteral("This action is not available here.");
-            const QString title = id == QStringLiteral("setting") ? QStringLiteral("Settings")
-                : id == QStringLiteral("open-terminal") ? QStringLiteral("Terminal")
-                : QStringLiteral("Mobius");
+            const QString message = id == QStringLiteral("open-terminal")
+                ? QStringLiteral("No Terminal application was found.")
+                : QStringLiteral("This action is not available here.");
+            const QString title = id == QStringLiteral("open-terminal") ? QStringLiteral("Terminal") : QStringLiteral("Mobius");
             QMessageBox::information(this, title, message);
         }
     });
@@ -124,6 +132,12 @@ Background::Background(QWidget *parent)
             qWarning() << "Unable to load background image:" << resolvedImagePath;
     }
     m_status->setBackgroundImage(m_image);
+    m_settingWindow = m_applicationManager->settingsWindow();
+    if (m_settingWindow) {
+        const auto preferences = m_settingWindow->preferences();
+        applyDesktopPreferences(preferences);
+        m_applicationManager->applyFilePreferences(preferences);
+    }
 
     updateShellLayout();
     raiseShellLayers();
@@ -147,7 +161,22 @@ void Background::updateDockAutoHide()
             break;
         }
     }
-    m_docker->setAutoHideEnabled(maximized);
+    m_docker->setAutoHideEnabled(m_autoHideDock && maximized);
+}
+
+void Background::applyDesktopPreferences(const QJsonObject &preferences)
+{
+    m_autoHideDock = preferences.value(QStringLiteral("autoHide")).toBool(true);
+    if (m_settingWindow) {
+        const QPixmap wallpaper = m_settingWindow->wallpaper(preferences);
+        if (!wallpaper.isNull()) m_image = wallpaper;
+    }
+    if (m_status) {
+        m_status->setBackgroundImage(m_image);
+        if (m_settingWindow) m_status->setClockFormat(SettingWindow::clockFormat(preferences));
+    }
+    updateDockAutoHide();
+    update();
 }
 
 void Background::raiseShellLayers()

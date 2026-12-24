@@ -26,6 +26,7 @@ public:
     QString currentPath() const { return m_path; }
     void setListView(bool enabled);
     void setIconSizePreset(const QString &preset);
+    void applyPreferences(const QJsonObject &preferences);
     bool listViewEnabled() const { return m_listMode; }
     int iconSize() const { return m_iconSize; }
     /** Deliver a decoded thumbnail on the GUI thread. Unknown IDs are ignored. */

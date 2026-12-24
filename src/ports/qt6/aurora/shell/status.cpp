@@ -73,7 +73,7 @@ void Status::updateClock()
 {
     const QDateTime now = QDateTime::currentDateTime();
     const QLocale locale(QLocale::English);
-    m_clock->setText(locale.toString(now, QStringLiteral("HH:mm   yyyy/M/d   ddd")));
+    m_clock->setText(locale.toString(now, m_clockFormat));
     updateTextContrast();
 }
 
@@ -92,6 +92,12 @@ void Status::resizeEvent(QResizeEvent *event)
 void Status::paintEvent(QPaintEvent *)
 {
     // The status bar is transparent; only the clock label paints its glyphs.
+}
+
+void Status::setClockFormat(const QString &format)
+{
+    m_clockFormat = format;
+    updateClock();
 }
 
 void Status::setBackgroundImage(const QPixmap &image)

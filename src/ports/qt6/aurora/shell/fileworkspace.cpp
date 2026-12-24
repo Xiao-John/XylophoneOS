@@ -855,7 +855,7 @@ void FileActions::dispatchContextAction(const QString &action) {
         return;
     }
     if(action=="file-config"){QMessageBox::information(m_canvas,"Folder configuration","No application is available for folder configuration.");return;}
-    if(action=="setting"){QMessageBox::information(m_canvas,"Settings","No Settings application was found.");return;}
+    if(action=="setting"){emit applicationRequested(QStringLiteral("setting"));return;}
     if(action=="open-terminal"){QMessageBox::information(m_canvas,"Terminal","No Terminal application was found.");return;}
     std::printf("[mobius-context] scope=%s id=%s action=%s\n",qPrintable(m_contextScope),qPrintable(id),qPrintable(action));
 }

@@ -4,6 +4,7 @@
 #include "filewindow.h"
 #include "docker.h"
 #include "contextmenu.h"
+#include "settingwindow.h"
 #include <QApplication>
 #include <QPainter>
 #include <QStyledItemDelegate>
@@ -215,7 +216,15 @@ int main(int argc,char **argv){
             QCoreApplication::processEvents();
             return canvas.findChild<ContextMenu *>("MobiusContextMenu");
         };
-        for(const QString action : {QString("setting"),QString("open-terminal")}) {
+        {
+            QSignalSpy settingRequest(&actions, &FileActions::applicationRequested);
+            auto *menu=openMenu({},data.desktopPath());
+            QTest::mouseClick(menu,Qt::LeftButton,Qt::NoModifier,menu->actionRect("setting").center());
+            QCoreApplication::processEvents();
+            check(settingRequest.size()==1 && settingRequest.first().first().toString()=="setting",
+                  "desktop Setting action requests the registered Setting application");
+        }
+        {
             auto *menu=openMenu({},data.desktopPath());
             bool shown=false;
             QTimer::singleShot(20,&canvas,[&] {
@@ -224,9 +233,9 @@ int main(int argc,char **argv){
                         shown=box->isVisible()&&!menu->isVisible();box->accept();
                     }
             });
-            QTest::mouseClick(menu,Qt::LeftButton,Qt::NoModifier,menu->actionRect(action).center());
+            QTest::mouseClick(menu,Qt::LeftButton,Qt::NoModifier,menu->actionRect("open-terminal").center());
             QTest::qWait(80);
-            check(shown,"unlinked action displays MessageBox after popup has closed");
+            check(shown,"unlinked Terminal action displays MessageBox after popup closes");
         }
         const QString sourceId=data.idAt(data.home()+"/Documents/Read me.txt");
         auto *menu=openMenu(sourceId,data.home()+"/Documents",{sourceId});

@@ -134,6 +134,7 @@ public:
 signals:
     void directoryOpened(const QString &path);
     void clipboardStateChanged(bool hasFiles);
+    void applicationRequested(const QString &applicationId);
 protected:
     bool eventFilter(QObject *object, QEvent *event) override;
 private:

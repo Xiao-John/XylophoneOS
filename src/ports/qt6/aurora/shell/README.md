@@ -1,6 +1,7 @@
 # Mobius Desktop
 
-The File and interactive desktop extension is documented in [MOBIUS_FILES.md](MOBIUS_FILES.md).
+See [MOBIUS_FILES.md](MOBIUS_FILES.md) for File and [SETTING_UI.md](SETTING_UI.md)
+for the upstream GUI-Desktop Setting contract.
 
 This directory replaces the earlier approximate desktop with the five Qt Widgets
 components from GUI-Desktop. The design source is [GUI_DESIGN.md](GUI_DESIGN.md)
@@ -17,6 +18,7 @@ in `upstream.json`. Original icons and wallpaper are preserved under `artwork/`.
 | ApplicationBrowser | Alphabetical groups, substring search, one-time background blur, launch after close animation |
 | Docker | Original icons, specified proportions, hover lift, name capsule, line/dot state, auto-hide |
 | Status | Transparent status bar, system time, wallpaper luminance sampling and black/white text contrast |
+| Setting | One SettingWindow shared by the Dock, desktop menu and application browser |
 
 Launch, minimize, restore, and maximize use the durations and easing from the design.
 Maximized windows avoid only the top status bar. The Dock overlays the application
@@ -25,13 +27,22 @@ layer and hides/reappears in response to the pointer at the bottom edge.
 
 ## XOS Adaptation and Limits
 
-- Mobius does not read `basicconfig.json`. `system_context.h` obtains screen dimensions
+- Setting reads wallpaper and extension defaults from the embedded `setting/basicconfig.json`.
+  `system_context.h` obtains screen dimensions
   from the QPA screen, which comes from the Interactium handshake. XOS currently reports
   800x600, scaled using H/768.
-- The application catalog is an explicit built-in prototype catalog. Only
-  `examplewindow` (Counter) and `notes` have implemented windows; File, Settings,
-  Browser, and Trash remain design entries without pretending to be complete applications. A future system
-  application registry can replace the catalog; no such service exists yet.
+- The catalog includes File, Setting, Counter and Notes. Browser and Trash are reserved.
+- Setting and File share the imported `shellsidebar.h`. ApplicationManager supplies
+  display, storage, runtime and built-in application summaries. Other service pages
+  keep their read-only explanations. Desktop icon sizes in Setting affect its preview only.
+- In XOS, preferences are stored under FileStore's home in `.config/Mobius/preferences.json`
+  through the file service's staged replacement API. Host previews retain QStandardPaths
+  and QSaveFile. File opens as the guest image picker. Use BMP on the target.
+  Video selection requires a host preview built with Qt Multimedia and a media backend.
+- Run `prepare_assets.py` before the CMake build. Run `aurora_shell_test` and
+  `mobius_files_test` with the offscreen platform. The guest smoke test is
+  `tests/mobius_files_guest.py --setting-launch-only --iso <iso> --disk <test-disk>`
+  with the rebuilt `/MOBIUS_DESKTOP.ELF` on a disposable disk.
 - The clock reads XOS system time and displays the system's current time zone; it does
   not emulate the host Windows time zone.
 - Target Qt 6.8.3 has no QtSvg or PNG decoder. `prepare_assets.py` uses host PySide6/QtSvg

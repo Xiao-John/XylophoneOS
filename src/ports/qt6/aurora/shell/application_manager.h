@@ -4,6 +4,7 @@
 #include "windowedge.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QStringList>
 
@@ -12,6 +13,8 @@ class FileStore;
 class FileDragBroker;
 class FileActions;
 class FileWindow;
+class SettingWindow;
+class QPixmap;
 
 /**
  * Mobius application registry and in-process launcher.
@@ -25,10 +28,12 @@ class ApplicationManager : public QObject
     Q_OBJECT
 
 public:
-    explicit ApplicationManager(QWidget *desktop);
+    explicit ApplicationManager(QWidget *desktop, const QString &settingConfig = QStringLiteral(":/aurora/setting/basicconfig.json"));
     FileStore *fileStore() const { return m_store; }
     FileDragBroker *dragBroker() const { return m_broker; }
     FileActions *fileActions() const { return m_actions; }
+    SettingWindow *settingsWindow();
+    void applyFilePreferences(const QJsonObject &preferences);
     void openDirectory(const QString &path, bool newWindow = false);
 
     QStringList applicationIds() const;
@@ -49,6 +54,8 @@ public slots:
 signals:
     void applicationStateChanged(const QString &id, WindowEdge::State state);
     void stackingRequested();
+    void settingsPreviewChanged(const QJsonObject &preferences);
+    void settingsWallpaperFrameChanged(const QPixmap &frame);
 
 private:
     struct Entry {
@@ -62,12 +69,16 @@ private:
     QWidget *createClient(const QString &id, QWidget *window);
     Entry *find(const QString &id);
     const Entry *find(const QString &id) const;
+    void handleFileActivated(const QString &id, const QString &path);
 
     FileStore *m_store = nullptr;
     FileDragBroker *m_broker = nullptr;
     FileActions *m_actions = nullptr;
     QWidget *m_desktop = nullptr;
     QRect m_availableGeometry;
+    QString m_settingConfig;
+    QJsonObject m_filePreferences;
+    SettingWindow *m_backgroundPicker = nullptr;
     QList<Entry> m_entries;
     QHash<QString, int> m_indices;
 };

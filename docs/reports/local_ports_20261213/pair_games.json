@@ -1,0 +1,201 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 737280,
+        "id": "thirdparty.kudoku",
+        "sha256": "8c8e3f8fe15f36d8d3b979cd3d00bf893b9f35b8c2bdd77d212ce636f6afdf6f"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.befunge",
+        "sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8"
+      }
+    ],
+    "ports": [
+      "kudoku",
+      "befunge"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 2,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 22
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 123",
+          "markers": [
+            "expected 81 cells"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "no solution"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+          "markers": [
+            "XOS!\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+          "markers": [
+            "42 "
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /missing.bf",
+          "markers": [
+            "couldn't open"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 22
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 123",
+          "markers": [
+            "expected 81 cells"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "no solution"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+          "markers": [
+            "XOS!\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+          "markers": [
+            "42 "
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /missing.bf",
+          "markers": [
+            "couldn't open"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 22
+    },
+    "remove": {
+      "checks": 2,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 2,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "test_sources": {
+    "src/ports/_local/cases.py": "1594c4061f742382ce8157c94ac0ff1bca7aed6c24468a919fc70f685ff96d0b"
+  }
+}

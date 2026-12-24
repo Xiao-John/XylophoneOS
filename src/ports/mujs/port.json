@@ -1,0 +1,41 @@
+{
+  "format_version": 1,
+  "id": "mujs",
+  "name": "MuJS JavaScript interpreter and pretty-printer",
+  "upstream_version": "1.3.11",
+  "license": [
+    "ISC",
+    "MIT",
+    "LicenseRef-Lucent-UTF",
+    "LicenseRef-UC-Sun-strtod"
+  ],
+  "homepage": "https://mujs.com/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_exit_status.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.mujs",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "44a0c1437345bb1c8279ca1fc063084a3c4ef0106a976d468b396c5a8dceef4b"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "执行 JavaScript 脚本，查看精简源码、语法树和字节码。示例按半音数移调。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/mujs.json",
+    "docs/reports/local_ports_20261213/mujs_serial.json.gz"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "sbase_math",
+  "name": "sbase calendar, expressions and sequences",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "ISC"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_finite_progress.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sbase-math",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "a69289360809f9c674873d3c25882f97485cf4cbf499893119f92123589458a1"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "显示日历、按步长生成数列、求整数或字符串表达式的值。拒绝零列和无法继续推进的数列。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/sbase_math.json",
+    "docs/reports/local_ports_20261213/sbase_math_serial.json.gz"
+  ]
+}

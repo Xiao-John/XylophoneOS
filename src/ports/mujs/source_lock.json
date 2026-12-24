@@ -1,0 +1,9 @@
+{
+  "kind": "tarball",
+  "version": "1.3.11",
+  "url": "https://deb.debian.org/debian/pool/main/m/mujs/mujs_1.3.11.orig.tar.gz",
+  "archive": "mujs_1.3.11.orig.tar.gz",
+  "sha256": "8cd914dd842132e66632baa3926185c3d1fe6a0412cde806a1337ca27de5987d",
+  "sha256_scope": "upstream_release",
+  "checksums": "https://deb.debian.org/debian/pool/main/m/mujs/mujs_1.3.11-1.dsc"
+}

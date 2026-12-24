@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 15:03:32 +0000
+Subject: [PATCH] clzip: use available file operations on the static XOS SDK
+
+Check projected mode and ownership when the SDK lacks metadata
+updates. Skip unsupported handlers and timestamp copying and unlink
+regular files directly, reporting failures.
+---
+diff --git a/main.c b/main.c
+--- a/main.c
++++ b/main.c
+@@ -16,2 +16,4 @@
+ */
++/* XOS port, 2026-12-14. Only regular files are unlinked. Compare
++   projected file attributes where the SDK cannot copy them. */
+ /*
+@@ -618,2 +620,3 @@
+
++#ifndef __stub_signal
+ static void set_signals( void (*action)(int) )
+@@ -624,3 +627,3 @@
+   }
+-
++#endif
+
+@@ -628,3 +631,5 @@
+   {
++#ifndef __stub_signal
+   set_signals( SIG_IGN );			/* ignore signals */
++#endif
+   if( delete_output_on_interrupt )
+@@ -634,3 +639,3 @@
+     if( outfd >= 0 ) { close( outfd ); outfd = -1; }
+-    if( remove( output_filename ) != 0 && errno != ENOENT )
++    if( unlink( output_filename ) != 0 && errno != ENOENT )
+       show_error( "warning: deletion of output file failed", errno, false );
+@@ -641,2 +646,3 @@
+
++#ifndef __stub_signal
+ static void signal_handler( int sig )
+@@ -647,3 +653,3 @@
+   }
+-
++#endif
+
+@@ -680,2 +686,13 @@
+     const mode_t mode = in_statsp->st_mode;
++#if defined __stub_fchown || defined __stub_fchmod
++    struct stat out_stats;
++    if( fstat( outfd, &out_stats ) != 0 )
++      { show_file_error( output_filename, "Can't stat output file", errno );
++        cleanup_and_fail( 1 ); }
++    if( ( out_stats.st_mode & 07777 ) != ( mode & 07777 ) ||
++        out_stats.st_uid != in_statsp->st_uid ||
++        out_stats.st_gid != in_statsp->st_gid )
++      { show_file_error( output_filename, "Can't preserve permissions", 0 );
++        cleanup_and_fail( 1 ); }
++#else
+     /* fchown in many cases returns with EPERM, which can be safely ignored. */
+@@ -687,2 +704,3 @@
+         warning = true;
++#endif
+     }
+@@ -693,2 +711,3 @@
+   delete_output_on_interrupt = false;
++#ifndef __stub_utime
+   if( in_statsp )
+@@ -700,2 +719,4 @@
+     }
++#endif
++
+   if( warning && verbosity >= 1 )
+@@ -1180,4 +1201,6 @@
+                        default_output_filename[0];
++#ifndef __stub_signal
+   if( !to_stdout && program_mode != m_test && ( filenames_given || to_file ) )
+     set_signals( signal_handler );
++#endif
+
+@@ -1261,3 +1284,5 @@
+         ( program_mode != m_compress || volume_size == 0 ) )
+-      remove( input_filename );
++      if( unlink( input_filename ) != 0 )
++        { show_file_error( input_filename, "Can't delete input file", errno );
++          set_retval( &retval, 1 ); }
+     }

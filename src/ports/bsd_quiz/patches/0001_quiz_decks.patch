@@ -1,0 +1,240 @@
+From 7ff4943ed3fe819cb7b5c96382915844ebf956b4 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 23:59:00 +0900
+Subject: [PATCH] Read quiz decks with getline and support ordered answer files
+
+Print the subject list directly, keep interactive play, and add an
+ordered file mode for repeatable exercises. Bound continued records
+and diagnose missing fields. Support an unprivileged installation.
+---
+ quiz/quiz.6.in |  16 +++----
+ quiz/quiz.c    | 119 ++++++++++++++++++++++++++++---------------------
+ 2 files changed, 75 insertions(+), 60 deletions(-)
+
+diff --git a/quiz/quiz.6.in b/quiz/quiz.6.in
+index 70c5c39..9bef9df 100644
+--- a/quiz/quiz.6.in
++++ b/quiz/quiz.6.in
+@@ -42,3 +42,3 @@
+ .Nm
+-.Op Fl t
++.Op Fl t | Fl a Ar answers
+ .Op Fl i Ar file
+@@ -60,2 +60,6 @@ them right the first time, and new questions are presented less frequently
+ to help you learn the older ones.
++.It Fl a Ar answers
++Read answers from a file, one per line, asking questions in file order.
++Use a blank line to reveal an answer.
++Cannot be combined with tutorial mode.
+ .It Fl i
+@@ -70,6 +74,5 @@ the second category.
+ For example, the command
+-.Dq quiz victim killer
+-asks questions which are the names of victims, and expects you to answer
+-with the cause of their untimely demise, whereas the command
+-.Dq quiz killer victim
++.Dq quiz shape sides
++asks how many sides a shape has, whereas the command
++.Dq quiz sides shape
+ works the other way around.
+@@ -116,4 +119 @@ The default index and data files.
+ .El
+-.Sh BUGS
+-.Nm
+-is pretty cynical about certain subjects.
+diff --git a/quiz/quiz.c b/quiz/quiz.c
+index 7627874..f1683ca 100644
+--- a/quiz/quiz.c
++++ b/quiz/quiz.c
+@@ -64,2 +64,3 @@ __RCSID("$NetBSD: quiz.c,v 1.20 2004/01/27 20:30:30 jsm Exp $");
+ static QE qlist;
++static FILE *answers;
+ static int catone, cattwo, tflag;
+@@ -84,10 +85,15 @@ main(argc, argv)
+ 	int ch;
+-	const char *indexfile;
++	const char *indexfile, *answer_file = NULL;
+
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+ 	indexfile = _PATH_QUIZIDX;
+-	while ((ch = getopt(argc, argv, "i:t")) != -1)
++	while ((ch = getopt(argc, argv, "a:i:t")) != -1)
+ 		switch(ch) {
++		case 'a':
++			answer_file = optarg;
++			break;
+ 		case 'i':
+@@ -105,2 +111,4 @@ main(argc, argv)
+
++	if (answer_file && (tflag || argc != 2))
++		usage();
+ 	switch(argc) {
+@@ -113,3 +121,8 @@ main(argc, argv)
+ 		get_cats(argv[0], argv[1]);
++		answers = stdin;
++		if (answer_file && !(answers = fopen(answer_file, "r")))
++			err(1, "%s", answer_file);
+ 		quiz();
++		if (answer_file)
++			(void)fclose(answers);
+ 		break;
+@@ -127,5 +140,8 @@ get_file(file)
+ 	QE *qp;
+-	size_t len;
+-	char *lp;
++	size_t capacity = 0;
++	ssize_t len;
++	char *lp = NULL;
+
++	if (!file || !*file)
++		errx(1, "missing data file");
+ 	if ((fp = fopen(file, "r")) == NULL)
+@@ -133,12 +149,16 @@ get_file(file)
+
+-	/*
+-	 * XXX
+-	 * Should really free up space from any earlier read list
+-	 * but there are no reverse pointers to do so with.
+-	 */
++	while ((qp = qlist.q_next) != NULL) {
++		qlist.q_next = qp->q_next;
++		free(qp->q_text);
++		free(qp);
++	}
+ 	qp = &qlist;
+ 	qsize = 0;
+-	while ((lp = fgetln(fp, &len)) != NULL) {
+-		if (lp[len - 1] == '\n')
++	while ((len = getline(&lp, &capacity, fp)) >= 0) {
++		while (len && (lp[len - 1] == '\n' || lp[len - 1] == '\r'))
+ 			lp[--len] = '\0';
++		if (!len)
++			continue;
++		if (len >= LINE_SZ || memchr(lp, '\0', len))
++			errx(1, "invalid data line");
+ 		if (qp->q_text && qp->q_text[strlen(qp->q_text) - 1] == '\\')
+@@ -158,2 +178,5 @@ get_file(file)
+ 	}
++	if (ferror(fp))
++		err(1, "%s", file);
++	free(lp);
+ 	(void)fclose(fp);
+@@ -166,13 +189,4 @@ show_index()
+ 	const char *p, *s;
+-	FILE *pf;
+-	const char *pager;
++	FILE *pf = stdout;
+
+-	if (!isatty(1))
+-		pager = "cat";
+-	else {
+-		if (!(pager = getenv("PAGER")) || (*pager == 0))
+-			pager = _PATH_PAGER;
+-	}
+-	if ((pf = popen(pager, "w")) == NULL)
+-		err(1, "%s", pager);
+ 	(void)fprintf(pf, "Subjects:\n\n");
+@@ -188,6 +202,5 @@ show_index()
+ 	(void)fprintf(pf, "\n%s\n%s\n%s\n",
+-"For example, \"quiz victim killer\" prints a victim's name and you reply",
+-"with the killer, and \"quiz killer victim\" works the other way around.",
++"Try \"quiz shape sides\" or \"quiz sides shape\".",
++"Use -a file to read answers in deck order.",
+ "Type an empty line to get the correct answer.");
+-	(void)pclose(pf);
+ }
+@@ -232,9 +245,11 @@ quiz()
+ 	int i;
+-	size_t len;
++	size_t capacity = 0;
++	ssize_t len;
+ 	u_int guesses, rights, wrongs;
+ 	int next;
+-	char *answer, *t, question[LINE_SZ];
++	char *answer = NULL, *t, question[LINE_SZ];
+ 	const char *s;
+
+-	srandom(time(NULL));
++	if (answers == stdin)
++		srandom(time(NULL));
+ 	guesses = rights = wrongs = 0;
+@@ -243,3 +258,3 @@ quiz()
+ 			break;
+-		next = random() % qsize;
++		next = answers == stdin ? random() % qsize : 0;
+ 		qp = qlist.q_next;
+@@ -261,4 +276,6 @@ quiz()
+ 		s = qp->q_text;
+-		for (i = 0; i < catone - 1; i++)
++		for (i = 0; s && i < catone - 1; i++)
+ 			s = next_cat(s);
++		if (!s)
++			errx(1, "missing category in data file");
+ 		if (!rxp_compile(s))
+@@ -272,4 +289,6 @@ quiz()
+ 		s = qp->q_text;
+-		for (i = 0; i < cattwo - 1; i++)
++		for (i = 0; s && i < cattwo - 1; i++)
+ 			s = next_cat(s);
++		if (!s)
++			errx(1, "missing category in data file");
+ 		if (!rxp_compile(s))
+@@ -284,8 +303,12 @@ quiz()
+ 		for (;; ++guesses) {
+-			if ((answer = fgetln(stdin, &len)) == NULL ||
+-			    answer[len - 1] != '\n') {
+-				score(rights, wrongs, guesses);
+-				exit(0);
++			len = getline(&answer, &capacity, answers);
++			if (len < 0) {
++				if (ferror(answers))
++					err(1, "reading answers");
++				goto done;
+ 			}
+-			answer[len - 1] = '\0';
++			while (len && (answer[len - 1] == '\n' || answer[len - 1] == '\r'))
++				answer[--len] = '\0';
++			if (memchr(answer, '\0', len))
++				errx(1, "invalid answer");
+ 			downcase(answer);
+@@ -307,2 +330,4 @@ quiz()
+ 	}
++done:
++	free(answer);
+ 	score(rights, wrongs, guesses);
+@@ -340,20 +365,10 @@ appdstr(s, tp, len)
+ {
+-	char *mp;
+-	const char *sp;
+-	int ch;
++	size_t prefix = strlen(s) - 1;
+ 	char *m;
+
+-	if ((m = malloc(strlen(s) + len + 1)) == NULL)
+-		errx(1, "malloc");
+-	for (mp = m, sp = s; (*mp++ = *sp++) != '\0'; )
+-		;
+-	--mp;
+-	if (*(mp - 1) == '\\')
+-		--mp;
+-
+-	while ((ch = *mp++ = *tp++) && ch != '\n')
+-		;
+-	*mp = '\0';
+-
+-	free(s);
++	if (prefix + len >= LINE_SZ)
++		errx(1, "data line too long");
++	if ((m = realloc(s, prefix + len + 1)) == NULL)
++		err(1, "realloc");
++	memcpy(m + prefix, tp, len + 1);
+ 	return (m);
+@@ -385,3 +400,3 @@ usage()
+ {
+-	(void)fprintf(stderr, "quiz [-t] [-i file] category1 category2\n");
++	(void)fprintf(stderr, "quiz [-t | -a answers] [-i file] [category1 category2]\n");
+ 	exit(1);

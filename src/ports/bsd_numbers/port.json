@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "bsd_numbers",
+  "name": "BSD Games number utilities",
+  "upstream_version": "2.17",
+  "license": [
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://packages.debian.org/source/trixie/bsdgames",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_numeric_limits.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bsd-numbers",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "8bdd4d9e96c946956b0d2986ce7ace498a30df2fffc3338888e1deaa72411d31"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "BSD Games 的 factor 分解质因数、primes 枚举区间素数、number 将十进制数读成英文。前两项支持 32 位无符号数。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/bsd_numbers.json",
+    "docs/reports/local_ports_20261213/bsd_numbers_serial.json.gz"
+  ]
+}

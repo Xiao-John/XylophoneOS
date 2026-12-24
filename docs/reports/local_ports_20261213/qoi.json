@@ -1,0 +1,267 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 778240,
+        "id": "thirdparty.qoi",
+        "sha256": "55db8469633614214cc8889d97d4bf369c80372885a5b2683eb2c37ea5f49d06"
+      }
+    ],
+    "ports": [
+      "qoi"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.png /xsh/tiles.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.qoi /xsh/round.png",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/round.png /xsh/again.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.png /xsh/tiles.qoi",
+          "markers": [
+            "Couldn't write/encode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/bad.png /xsh/invalid.qoi",
+          "markers": [
+            "Couldn't read header"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/bad.qoi /xsh/invalid.png",
+          "markers": [
+            "Couldn't load/decode"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "again.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "invalid.png": {
+          "absent": true
+        },
+        "invalid.qoi": {
+          "absent": true
+        },
+        "round.png": {
+          "bytes": 78,
+          "sha256": "0a48bb00fd32a413bf1ef0c2983c1bc18aa2e21c30b970e2f7f2e0628d240232"
+        },
+        "tiles.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.png /dash/tiles.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.qoi /dash/round.png",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/round.png /dash/again.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.png /dash/tiles.qoi",
+          "markers": [
+            "Couldn't write/encode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/bad.png /dash/invalid.qoi",
+          "markers": [
+            "Couldn't read header"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/bad.qoi /dash/invalid.png",
+          "markers": [
+            "Couldn't load/decode"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "again.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "invalid.png": {
+          "absent": true
+        },
+        "invalid.qoi": {
+          "absent": true
+        },
+        "round.png": {
+          "bytes": 78,
+          "sha256": "0a48bb00fd32a413bf1ef0c2983c1bc18aa2e21c30b970e2f7f2e0628d240232"
+        },
+        "tiles.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/qoiconv",
+        "sha256": "1f61a9fe649e63cd6351601c36d94b298bd2514eedd55dfc28aec473c5de94a9",
+        "size": 649896
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "qoi-ffb2d2cb-stb-21866938.tar",
+      "commit": "ffb2d2cb74a1de60819b21b939f7209aa53e91c1",
+      "sha256": "78b4f5b339191ec4d57f55bd65834593ec4e80a4ceab08ca0969941b55eb66ca",
+      "url": "https://github.com/phoboslab/qoi/tree/ffb2d2cb74a1de60819b21b939f7209aa53e91c1"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "340fb0c169b584d8e586e53b34e26a0bf747f156e4a789a2b9b49f920bea4357",
+    "outputs": {
+      "sha256": "55db8469633614214cc8889d97d4bf369c80372885a5b2683eb2c37ea5f49d06",
+      "size": 778240,
+      "xpk": "thirdparty.qoi-20260927.xpk"
+    },
+    "package_id": "thirdparty.qoi",
+    "patches": {
+      "patches/0001_file_io.patch": "6e4d8ad4838860e7a1e4e404c7e88e17bc53c12c90937f95910809fc54630fde"
+    },
+    "recipe_sha256": "b06c0623070fba36d486d3e200417ff89ef3ad26959b731cc93c823b87c51db7",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "stb_commit": "21866938dc8288aec83f31bb02e655a0d3847cd7",
+    "upstream_version": "20260927"
+  },
+  "case_source": "src/ports/qoi/guest_cases.py",
+  "case_sha256": "e21f322797dc46270a928a6c6764e6d3405967c8baa999567726891bc707aaf6",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "55db8469633614214cc8889d97d4bf369c80372885a5b2683eb2c37ea5f49d06",
+    "receipt_sha256": "3c77c89aa6e7c53cf871442e1f965acaf629d9fa95488227dcc279fbdc6ce253"
+  }
+}

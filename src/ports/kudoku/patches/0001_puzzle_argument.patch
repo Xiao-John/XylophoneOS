@@ -1,0 +1,110 @@
+From a4c7750efd0deab1373613f0624fe891ac5cc5ad Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:43:00 +0900
+Subject: [PATCH] Accept an 81-cell argument and keep batch input
+
+Stop after the first solution in argument mode. Keep the original
+stdin format, including multiple solutions and a blank line between
+puzzles. Reject conflicting givens, check allocation, and let search
+backtrack through its bounds check. Use multiplication for signed
+constraint updates. Original code retains its MIT notice.
+---
+ sudoku/sudoku_v1.c | 54 ++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 43 insertions(+), 11 deletions(-)
+
+diff --git a/sudoku/sudoku_v1.c b/sudoku/sudoku_v1.c
+index b14881f..c594c88 100644
+--- a/sudoku/sudoku_v1.c
++++ b/sudoku/sudoku_v1.c
+@@ -90,4 +90,5 @@ sdaux_t *sd_genmat()
+ 	int8_t nr[324];
+ 	a = calloc(1, sizeof(sdaux_t));
++	if (!a) return NULL;
+ 	for (i = r = 0; i < 9; ++i) // generate c[729][4]
+ 		for (j = 0; j < 9; ++j)
+@@ -108,5 +109,5 @@ static inline int sd_update(const sdaux_t *aux, int8_t sr[729], uint8_t sc[324],
+ {
+ 	int c2, min = 10, min_c = 0;
+-	for (c2 = 0; c2 < 4; ++c2) sc[aux->c[r][c2]] += v<<7;
++	for (c2 = 0; c2 < 4; ++c2) sc[aux->c[r][c2]] += v * 128;
+ 	for (c2 = 0; c2 < 4; ++c2) { // update # available choices
+ 		int r2, rr, cc2, c = aux->c[r][c2];
+@@ -131,5 +132,5 @@ static inline int sd_update(const sdaux_t *aux, int8_t sr[729], uint8_t sc[324],
+ }
+ // solve a Sudoku; _s is the standard dot/number representation
+-int sd_solve(const sdaux_t *aux, const char *_s)
++int sd_solve(const sdaux_t *aux, const char *_s, int first_only)
+ {
+ 	int i, j, r, c, r2, dir, cand, n = 0, min, hints = 0; // dir=1: forward; dir=-1: backtrack
+@@ -142,4 +143,5 @@ int sd_solve(const sdaux_t *aux, const char *_s)
+ 	for (i = 0; i < 81; ++i) {
+ 		int a = _s[i] >= '1' && _s[i] <= '9'? _s[i] - '1' : -1; // number from -1 to 8
++		if (a >= 0 && sr[i * 9 + a]) return 0; // conflicting given
+ 		if (a >= 0) sd_update(aux, sr, sc, i * 9 + a, 1); // set the choice
+ 		if (a >= 0) ++hints; // count the number of hints
+@@ -158,5 +160,8 @@ int sd_solve(const sdaux_t *aux, const char *_s)
+ 					}
+ 				}
+-				if (min == 0 || min == 10) cr[i--] = dir = -1; // backtrack
++				if (min == 0 || min == 10) {
++					cr[i--] = dir = -1;
++					continue; // check for exhausted search before accessing cc[i]
++				}
+ 			}
+ 			c = cc[i];
+@@ -171,5 +176,6 @@ int sd_solve(const sdaux_t *aux, const char *_s)
+ 		if (i < 0) break;
+ 		for (j = 0; j < i; ++j) r = aux->r[cc[j]][cr[j]], out[r/9] = r%9 + '1'; // print
+-		puts(out);
++		if (puts(out) == EOF) return -1;
++		if (first_only) return 1;
+ 		++n; --i; dir = -1; // backtrack
+ 	}
+@@ -177,14 +183,40 @@ int sd_solve(const sdaux_t *aux, const char *_s)
+ }
+
+-int main()
++int main(int argc, char **argv)
+ {
+-	sdaux_t *a = sd_genmat();
++	sdaux_t *a;
+ 	char buf[1024];
+-	while (fgets(buf, 1024, stdin) != 0) {
+-		if (strlen(buf) < 81) continue;
+-		sd_solve(a, buf);
+-		putchar('\n');
++	int status = 0;
++	if (argc == 2 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h"))) {
++		puts("Usage: kudoku [PUZZLE]\n"
++		     "PUZZLE: 81 digits (0 or . for blanks), first solution only.\n"
++		     "Without arguments, read one puzzle per line and print all solutions.");
++		return 0;
++	}
++	if (argc > 2 || (argc == 2 && (strlen(argv[1]) != 81 ||
++	    strspn(argv[1], "0123456789.") != 81))) {
++		fputs("kudoku: expected 81 cells, digits 1-9 with 0 or . for blanks\n", stderr);
++		return 2;
++	}
++	a = sd_genmat();
++	if (!a) {
++		fputs("kudoku: out of memory\n", stderr);
++		return 1;
++	}
++	if (argc == 2) {
++		int solutions = sd_solve(a, argv[1], 1);
++		if (solutions == 0) fputs("kudoku: no solution\n", stderr);
++		status = solutions != 1;
++	} else {
++		while (fgets(buf, sizeof(buf), stdin)) {
++			if (strlen(buf) < 81) continue;
++			if (sd_solve(a, buf, 0) < 0 || putchar('\n') == EOF) {
++				status = 1;
++				break;
++			}
++		}
++		if (ferror(stdin)) status = 1;
+ 	}
+ 	free(a);
+-	return 0;
++	return fflush(stdout) == EOF ? 1 : status;
+ }

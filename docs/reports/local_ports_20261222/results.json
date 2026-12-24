@@ -1,0 +1,1285 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 829440,
+        "id": "thirdparty.bsd-quiz",
+        "sha256": "01f7d2e87e0304791f509cfff2498a0f9d85580ed254264594b114b7800a4546"
+      },
+      {
+        "bytes": 860160,
+        "id": "thirdparty.clzip",
+        "sha256": "3cd53c4cb2e7e0fa96defb98c26591ac0e2332ac089943f9f0dd5f50ac9c3933"
+      },
+      {
+        "bytes": 1464320,
+        "id": "thirdparty.dos2unix",
+        "sha256": "8a5b0ecb3e2e7df224b2b66cd473ea7782bd47b80daaacadc0717dd06d7787a3"
+      },
+      {
+        "bytes": 1576960,
+        "id": "thirdparty.fortune",
+        "sha256": "a1751ac005a32b27f3db6ead9e7d7ce7d966d90b25de145f9e0003d61b229b69"
+      },
+      {
+        "bytes": 1832960,
+        "id": "thirdparty.gifsicle",
+        "sha256": "2457ec1374d7372bfe0a1f7913b22969e7bf18b29f76a95abd69b5fb39dbb2f2"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.par",
+        "sha256": "4e022d97c2a03cd0f602d2ae23d6a733817263657799a0f67b309ce3b78316ed"
+      }
+    ],
+    "ports": [
+      "bsd_quiz",
+      "clzip",
+      "dos2unix",
+      "fortune",
+      "gifsicle",
+      "par"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 6,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 82
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/quiz",
+          "markers": [
+            "Subjects:",
+            "shape sides",
+            "note solfege"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /usr/share/bsd_quiz/quiz_answers.txt shape sides",
+          "markers": [
+            "triangle?",
+            "Right!",
+            "hexagon?",
+            "Rights 4, wrongs 0, score 100%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /xsh/quiz_reverse.txt solfege note",
+          "markers": [
+            "do?",
+            "si?",
+            "Rights 7, wrongs 0, score 100%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /xsh/quiz_retry.txt shape sides",
+          "markers": [
+            "What?",
+            "quadrilateral?",
+            "Rights 3, wrongs 1, extra guesses 1, score 60%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz note sides",
+          "markers": [
+            "invalid categories"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /quiz_missing.txt shape sides",
+          "markers": [
+            "quiz_missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/quiz -t -a /quiz_missing.txt shape sides",
+          "markers": [
+            "quiz [-t | -a answers]"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/clzip -0kv -o /xsh/cz.lz /xsh/cz.dat",
+          "markers": [
+            "3440 in, 99 out."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -tv /xsh/cz.lz",
+          "markers": [
+            "cz.lz: ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -lv /xsh/cz.lz",
+          "markers": [
+            "uncompressed",
+            "4 KiB",
+            "3440",
+            "99",
+            "cz.lz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -dkv -o /xsh/cz.out /xsh/cz.lz",
+          "markers": [
+            "cz.lz: done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -0kv -o /xsh/cz.lz /xsh/cz.dat",
+          "markers": [
+            "Output file already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/clzip -dk -o /xsh/cz.err /xsh/cz.crc",
+          "markers": [
+            "CRC mismatch",
+            "Deleting output file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/clzip -t /xsh/cz.bad",
+          "markers": [
+            "Bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/clzip -t /xsh/cz.none",
+          "markers": [
+            "Can't open input file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -idu /usr/share/dos2unix/dos.txt",
+          "markers": [
+            "2       0  /usr/share/dos2unix/dos.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt /xsh/d2u_lf.txt",
+          "markers": [
+            "in Unix format..."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unix2dos -n /xsh/d2u_lf.txt /xsh/d2u_crlf.txt",
+          "markers": [
+            "in DOS format..."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -q -O -c mac /xsh/d2u_mac.txt",
+          "markers": [
+            "left\nright\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt /xsh/d2u_crlf.txt",
+          "markers": [
+            "use -O or -n with a new destination"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unix2dos /xsh/d2u_lf.txt",
+          "markers": [
+            "use -O or -n with a new destination"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt",
+          "markers": [
+            "missing destination in new-file mode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix --error-binary -n /xsh/d2u_bin.dat /xsh/d2u_skip.txt",
+          "markers": [
+            "Skipping binary file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune",
+          "markers": [
+            "XOS pocket note:"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -l",
+          "markers": [
+            "A paper boat",
+            "drawing of the sea."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -i -m BOOKSHELF",
+          "markers": [
+            "Every staircase is a bookshelf for shoes."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -m unmatchedword",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune -w",
+          "markers": [
+            "-w is unavailable on this platform"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune /fortune_missing",
+          "markers": [
+            "Cannot open",
+            "fortune_missing"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strfile /xsh/fortune_demo",
+          "markers": [
+            "There were 2 strings",
+            "Longest string: 11 bytes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -m moons /xsh/fortune_demo",
+          "markers": [
+            "Two moons."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -l /xsh/fortune_demo",
+          "markers": [
+            "no fortune of the requested length"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strfile /fortune_missing",
+          "markers": [
+            "strfile: open",
+            "fortune_missing"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --delay=12 --loopcount=2 -o /xsh/gsloop.gif /xsh/gs1.gif /xsh/gs2.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --info /xsh/gsloop.gif",
+          "markers": [
+            "2 images",
+            "logical screen 2x2",
+            "loop count 2",
+            "image #1 2x2",
+            "delay 0.12s"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --optimize=2 -o /xsh/gsopt.gif /xsh/gsloop.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --info /xsh/gsopt.gif",
+          "markers": [
+            "image #1 2x1",
+            "delay 0.12s"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /xsh/gsloop.gif /xsh/gsopt.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --resize-method=sample --resize 4x4 -o /xsh/gs4.gif /xsh/gs1.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /xsh/gs1.gif /xsh/gs2.gif",
+          "markers": [
+            "frame #0 pixels differ: 0,0",
+            "#FF0000",
+            "#00FF00"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle -o /xsh/gserr.gif /xsh/gsbad.gif",
+          "markers": [
+            "file not in GIF format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /xsh/gs1.gif /xsh/gsbad.gif",
+          "markers": [
+            "file not in GIF format"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/par w24 -- /usr/share/par/note.txt",
+          "markers": [
+            "The last train crosses\nthe river as the lights\ncome on.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w16j -- /usr/share/par/note.txt",
+          "markers": [
+            "The  last  train\ncrosses      the\nriver   as   the\nlights come on.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w16q -- /xsh/par_mail.txt",
+          "markers": [
+            "> Keep a copy of\n> these notes\n> near the front\n> door.\n\nReady.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w0 -- /usr/share/par/note.txt",
+          "markers": [
+            "par error:",
+            "<width> (0) <= <prefix> (0) + <suffix> (0)"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/par w24 --",
+          "markers": [
+            "Expected one input file after --."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/par w24 -- /par_missing.txt",
+          "markers": [
+            "Cannot open /par_missing.txt"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "cz.crc": {
+          "bytes": 99,
+          "sha256": "072a88f152e83b1a1053c8fe8dabab3a5f28eacf6ed831599c32d25ae71261ac"
+        },
+        "cz.dat": {
+          "bytes": 3440,
+          "sha256": "619ae63f0e65c86b43007229490d7ffc168db0f268a5e4a12bfc7950c87fe6f2"
+        },
+        "cz.err": {
+          "absent": true
+        },
+        "cz.lz": {
+          "bytes": 99,
+          "sha256": "ccf62a2a0d265be9eea183178533c636fa3c94e502e31c0c2f4414e5f3d0e9a4"
+        },
+        "cz.out": {
+          "bytes": 3440,
+          "sha256": "619ae63f0e65c86b43007229490d7ffc168db0f268a5e4a12bfc7950c87fe6f2"
+        },
+        "d2u_crlf.txt": {
+          "bytes": 14,
+          "sha256": "44b97fbcfe75a06163049734dd949215c1bc52fa5ebb08080a0b5333e8dc06a3"
+        },
+        "d2u_lf.txt": {
+          "bytes": 12,
+          "sha256": "24d24d581d6ba72079ccc4bf49869c9749584eb2de89b1734b3f022f4004423b"
+        },
+        "d2u_skip.txt": {
+          "absent": true
+        },
+        "fortune_demo": {
+          "bytes": 22,
+          "sha256": "b2d601b811ed2ebbcd26f9f4e86560573c1dd4d7b0abb8cf20ca9d74fdc9ef19"
+        },
+        "fortune_demo.dat": {
+          "bytes": 48,
+          "sha256": "ecaf8b34ff82ebcbe358903b7abf99078285295819e51d9252283adbd6d7926d"
+        },
+        "gs1.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "gs2.gif": {
+          "bytes": 42,
+          "sha256": "41ebd1ba8152dbdb254968796e5365f547b075a15cc7201c9b5c5477b3a8843d"
+        },
+        "gs4.gif": {
+          "bytes": 46,
+          "sha256": "c96b7d741c4c8df02e7c1b2e1a7113195ff04692a49d86c327c640ac3bf449e6"
+        },
+        "gserr.gif": {
+          "absent": true
+        },
+        "gsloop.gif": {
+          "bytes": 93,
+          "sha256": "4ad9dc120471688f24801667794ccb8b4895a2b3367e33fe9e32a8797a4f3ba4"
+        },
+        "gsopt.gif": {
+          "bytes": 92,
+          "sha256": "ed8145f1d59c9d28c5fab8edf2ec645280cfd1a149881b6f92d1ba6cbe6526ac"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 82
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/quiz",
+          "markers": [
+            "Subjects:",
+            "shape sides",
+            "note solfege"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /usr/share/bsd_quiz/quiz_answers.txt shape sides",
+          "markers": [
+            "triangle?",
+            "Right!",
+            "hexagon?",
+            "Rights 4, wrongs 0, score 100%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /dash/quiz_reverse.txt solfege note",
+          "markers": [
+            "do?",
+            "si?",
+            "Rights 7, wrongs 0, score 100%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /dash/quiz_retry.txt shape sides",
+          "markers": [
+            "What?",
+            "quadrilateral?",
+            "Rights 3, wrongs 1, extra guesses 1, score 60%"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/quiz note sides",
+          "markers": [
+            "invalid categories"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/quiz -a /quiz_missing.txt shape sides",
+          "markers": [
+            "quiz_missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/quiz -t -a /quiz_missing.txt shape sides",
+          "markers": [
+            "quiz [-t | -a answers]"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/clzip -0kv -o /dash/cz.lz /dash/cz.dat",
+          "markers": [
+            "3440 in, 99 out."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -tv /dash/cz.lz",
+          "markers": [
+            "cz.lz: ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -lv /dash/cz.lz",
+          "markers": [
+            "uncompressed",
+            "4 KiB",
+            "3440",
+            "99",
+            "cz.lz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -dkv -o /dash/cz.out /dash/cz.lz",
+          "markers": [
+            "cz.lz: done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/clzip -0kv -o /dash/cz.lz /dash/cz.dat",
+          "markers": [
+            "Output file already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/clzip -dk -o /dash/cz.err /dash/cz.crc",
+          "markers": [
+            "CRC mismatch",
+            "Deleting output file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/clzip -t /dash/cz.bad",
+          "markers": [
+            "Bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/clzip -t /dash/cz.none",
+          "markers": [
+            "Can't open input file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -idu /usr/share/dos2unix/dos.txt",
+          "markers": [
+            "2       0  /usr/share/dos2unix/dos.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt /dash/d2u_lf.txt",
+          "markers": [
+            "in Unix format..."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unix2dos -n /dash/d2u_lf.txt /dash/d2u_crlf.txt",
+          "markers": [
+            "in DOS format..."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -q -O -c mac /dash/d2u_mac.txt",
+          "markers": [
+            "left\nright\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt /dash/d2u_crlf.txt",
+          "markers": [
+            "use -O or -n with a new destination"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unix2dos /dash/d2u_lf.txt",
+          "markers": [
+            "use -O or -n with a new destination"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix -n /usr/share/dos2unix/dos.txt",
+          "markers": [
+            "missing destination in new-file mode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/dos2unix --error-binary -n /dash/d2u_bin.dat /dash/d2u_skip.txt",
+          "markers": [
+            "Skipping binary file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune",
+          "markers": [
+            "XOS pocket note:"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -l",
+          "markers": [
+            "A paper boat",
+            "drawing of the sea."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -i -m BOOKSHELF",
+          "markers": [
+            "Every staircase is a bookshelf for shoes."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -m unmatchedword",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune -w",
+          "markers": [
+            "-w is unavailable on this platform"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fortune /fortune_missing",
+          "markers": [
+            "Cannot open",
+            "fortune_missing"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strfile /dash/fortune_demo",
+          "markers": [
+            "There were 2 strings",
+            "Longest string: 11 bytes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -m moons /dash/fortune_demo",
+          "markers": [
+            "Two moons."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fortune -l /dash/fortune_demo",
+          "markers": [
+            "no fortune of the requested length"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strfile /fortune_missing",
+          "markers": [
+            "strfile: open",
+            "fortune_missing"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --delay=12 --loopcount=2 -o /dash/gsloop.gif /dash/gs1.gif /dash/gs2.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --info /dash/gsloop.gif",
+          "markers": [
+            "2 images",
+            "logical screen 2x2",
+            "loop count 2",
+            "image #1 2x2",
+            "delay 0.12s"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --optimize=2 -o /dash/gsopt.gif /dash/gsloop.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --info /dash/gsopt.gif",
+          "markers": [
+            "image #1 2x1",
+            "delay 0.12s"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /dash/gsloop.gif /dash/gsopt.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle --resize-method=sample --resize 4x4 -o /dash/gs4.gif /dash/gs1.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /dash/gs1.gif /dash/gs2.gif",
+          "markers": [
+            "frame #0 pixels differ: 0,0",
+            "#FF0000",
+            "#00FF00"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifsicle -o /dash/gserr.gif /dash/gsbad.gif",
+          "markers": [
+            "file not in GIF format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifdiff /dash/gs1.gif /dash/gsbad.gif",
+          "markers": [
+            "file not in GIF format"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/par w24 -- /usr/share/par/note.txt",
+          "markers": [
+            "The last train crosses\nthe river as the lights\ncome on.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w16j -- /usr/share/par/note.txt",
+          "markers": [
+            "The  last  train\ncrosses      the\nriver   as   the\nlights come on.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w16q -- /dash/par_mail.txt",
+          "markers": [
+            "> Keep a copy of\n> these notes\n> near the front\n> door.\n\nReady.\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/par w0 -- /usr/share/par/note.txt",
+          "markers": [
+            "par error:",
+            "<width> (0) <= <prefix> (0) + <suffix> (0)"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/par w24 --",
+          "markers": [
+            "Expected one input file after --."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/par w24 -- /par_missing.txt",
+          "markers": [
+            "Cannot open /par_missing.txt"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "cz.crc": {
+          "bytes": 99,
+          "sha256": "072a88f152e83b1a1053c8fe8dabab3a5f28eacf6ed831599c32d25ae71261ac"
+        },
+        "cz.dat": {
+          "bytes": 3440,
+          "sha256": "619ae63f0e65c86b43007229490d7ffc168db0f268a5e4a12bfc7950c87fe6f2"
+        },
+        "cz.err": {
+          "absent": true
+        },
+        "cz.lz": {
+          "bytes": 99,
+          "sha256": "ccf62a2a0d265be9eea183178533c636fa3c94e502e31c0c2f4414e5f3d0e9a4"
+        },
+        "cz.out": {
+          "bytes": 3440,
+          "sha256": "619ae63f0e65c86b43007229490d7ffc168db0f268a5e4a12bfc7950c87fe6f2"
+        },
+        "d2u_crlf.txt": {
+          "bytes": 14,
+          "sha256": "44b97fbcfe75a06163049734dd949215c1bc52fa5ebb08080a0b5333e8dc06a3"
+        },
+        "d2u_lf.txt": {
+          "bytes": 12,
+          "sha256": "24d24d581d6ba72079ccc4bf49869c9749584eb2de89b1734b3f022f4004423b"
+        },
+        "d2u_skip.txt": {
+          "absent": true
+        },
+        "fortune_demo": {
+          "bytes": 22,
+          "sha256": "b2d601b811ed2ebbcd26f9f4e86560573c1dd4d7b0abb8cf20ca9d74fdc9ef19"
+        },
+        "fortune_demo.dat": {
+          "bytes": 48,
+          "sha256": "ecaf8b34ff82ebcbe358903b7abf99078285295819e51d9252283adbd6d7926d"
+        },
+        "gs1.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "gs2.gif": {
+          "bytes": 42,
+          "sha256": "41ebd1ba8152dbdb254968796e5365f547b075a15cc7201c9b5c5477b3a8843d"
+        },
+        "gs4.gif": {
+          "bytes": 46,
+          "sha256": "c96b7d741c4c8df02e7c1b2e1a7113195ff04692a49d86c327c640ac3bf449e6"
+        },
+        "gserr.gif": {
+          "absent": true
+        },
+        "gsloop.gif": {
+          "bytes": 93,
+          "sha256": "4ad9dc120471688f24801667794ccb8b4895a2b3367e33fe9e32a8797a4f3ba4"
+        },
+        "gsopt.gif": {
+          "bytes": 92,
+          "sha256": "ed8145f1d59c9d28c5fab8edf2ec645280cfd1a149881b6f92d1ba6cbe6526ac"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 82
+    },
+    "remove": {
+      "checks": 6,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 6,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "builds": {
+    "bsd_quiz": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/quiz",
+            "sha256": "25be474427866722dc433c952dc61d924add9de217a1f581ad3096302943ec61",
+            "size": 662344
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "bsdgames_2.17.orig.tar.gz",
+          "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+          "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+        },
+        "license": [
+          "BSD-3-Clause",
+          "Apache-2.0"
+        ],
+        "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+        "outputs": {
+          "sha256": "01f7d2e87e0304791f509cfff2498a0f9d85580ed254264594b114b7800a4546",
+          "size": 829440,
+          "xpk": "thirdparty.bsd-quiz-2.17.xpk"
+        },
+        "package_id": "thirdparty.bsd-quiz",
+        "patches": {
+          "patches/0001_quiz_decks.patch": "3513a9dadb9bc94ccc48fa3ca6dcb0201c0f98d5ad476848f9bd7fe772bfd6d4"
+        },
+        "recipe_sha256": "cd653ae1c67548ba082c4406dac62aa70bb43fffcd73180de05aea3097e8622a",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "2.17"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "01f7d2e87e0304791f509cfff2498a0f9d85580ed254264594b114b7800a4546",
+        "receipt_sha256": "2b4b9e49aefa9bc946523636f0804c51f796e4cb76d6fbf7799136d14526a910"
+      },
+      "case_source": "src/ports/bsd_quiz/guest_cases.py",
+      "case_sha256": "9e57f31e8afe671c6486b5c089f1a48653a888674d34498baf26a5df4cab791b",
+      "payload_files": 16
+    },
+    "clzip": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/clzip",
+            "sha256": "f576a5fee7ecc9548d9e9a68f7cb5ec1923f4932698502f104f0bb885a033af0",
+            "size": 715400
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "clzip-1.16.tar.gz",
+          "sha256": "f339a3a5dfc2220532dc36f937a7a58e3a3278b174f2815cc5615107e55966e4",
+          "url": "https://download-mirror.savannah.gnu.org/releases/lzip/clzip/clzip-1.16.tar.gz"
+        },
+        "license": [
+          "GPL-2.0-or-later"
+        ],
+        "lock_sha256": "137fff962ba7bbc0e4c339856e5e61c3f3b2114d3f0607bae8099ea01ad32d8a",
+        "outputs": {
+          "sha256": "3cd53c4cb2e7e0fa96defb98c26591ac0e2332ac089943f9f0dd5f50ac9c3933",
+          "size": 860160,
+          "xpk": "thirdparty.clzip-1.16.xpk"
+        },
+        "package_id": "thirdparty.clzip",
+        "patches": {
+          "patches/0001_file_io.patch": "4f277dc21ff99c0b783a63485dbb306ad68c44965d014c9bcf9ab3cbace3b08d"
+        },
+        "recipe_sha256": "689d4734171db9d7ad77918f14a14ca08542fda34cc588542c2323ec35ed3a01",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "1.16"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "3cd53c4cb2e7e0fa96defb98c26591ac0e2332ac089943f9f0dd5f50ac9c3933",
+        "receipt_sha256": "de20d44a718c885b8c16b094b89a5fab3af0ff11402394151d77483f9ce3fa90"
+      },
+      "case_source": "src/ports/clzip/guest_cases.py",
+      "case_sha256": "6e897768d8f85bd0cd6a616dd24e6293ffe3e0063662294db5bd4f734901975f",
+      "payload_files": 11
+    },
+    "dos2unix": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/dos2unix",
+            "sha256": "ee517fdf05a601e9f014096f056252dcc41053266eff452039fe0a0e3431306e",
+            "size": 649832
+          },
+          {
+            "path": "usr/bin/unix2dos",
+            "sha256": "b58c3fac224c31ea0a03148e7d55041e7c71d2807c7255d6cba29980bb19da9b",
+            "size": 649832
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "dos2unix-7.5.8.tar.gz",
+          "sha256": "2f45beb650f3e84c3b8ae7f284d250c270166d0e1bba5a023e1cc64e1f6c4232",
+          "url": "https://waterlander.net/dos2unix/files/dos2unix-7.5.8.tar.gz"
+        },
+        "license": [
+          "BSD-2-Clause"
+        ],
+        "lock_sha256": "6ce53430726ae47ad68029fc5d61c9d1b5b8df2d7cf7b6e8d4353ada5389e77d",
+        "outputs": {
+          "sha256": "8a5b0ecb3e2e7df224b2b66cd473ea7782bd47b80daaacadc0717dd06d7787a3",
+          "size": 1464320,
+          "xpk": "thirdparty.dos2unix-7.5.8.xpk"
+        },
+        "package_id": "thirdparty.dos2unix",
+        "patches": {
+          "patches/0001_content_only.patch": "871a0c4b2380cffe8a6e81d4efa9aa9bbdc7b32589c4b30e391584916d0e1746"
+        },
+        "recipe_sha256": "be3431308661a5884875d81df05f83b62d434a3850c61e981d603e32a1630318",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "7.5.8"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "8a5b0ecb3e2e7df224b2b66cd473ea7782bd47b80daaacadc0717dd06d7787a3",
+        "receipt_sha256": "0e9c502160df7c27888586501ba539b48bdcdad115d87ae80d46c9c5bcf85d2a"
+      },
+      "case_source": "src/ports/dos2unix/guest_cases.py",
+      "case_sha256": "d7f06cd7dd8bf4578f17101562e249af97fb98d7e41ac68605a9a99ad4d5e75b",
+      "payload_files": 13
+    },
+    "fortune": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/fortune",
+            "sha256": "a88d39a92add95342b0635449a7ff5ac17ce980844955c8ff642a17d23081795",
+            "size": 744272
+          },
+          {
+            "path": "usr/bin/strfile",
+            "sha256": "286f9b48dbe0b8baba536df467615fbbbda451720f5b354e311ce1f158648e99",
+            "size": 658248
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "bsdgames_2.17.orig.tar.gz",
+          "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+          "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+        },
+        "license": [
+          "BSD-3-Clause",
+          "Apache-2.0"
+        ],
+        "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+        "outputs": {
+          "sha256": "a1751ac005a32b27f3db6ead9e7d7ce7d966d90b25de145f9e0003d61b229b69",
+          "size": 1576960,
+          "xpk": "thirdparty.fortune-2.17.xpk"
+        },
+        "package_id": "thirdparty.fortune",
+        "patches": {
+          "patches/0001_fortune_index.patch": "d2a8d33a4746b4c0dc8ba6d245ce48a5de83945d3b8693235eadddd1fd92f517"
+        },
+        "recipe_sha256": "fd1a0cee8f7b10232da8cd9c69593e0008ccb893859fb041a3e3f47b8cccaa1b",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "2.17"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "a1751ac005a32b27f3db6ead9e7d7ce7d966d90b25de145f9e0003d61b229b69",
+        "receipt_sha256": "72d28bb5a4aa2998beb2f650dd11ce8e1f765f9808d2e29997d6da6fe213096b"
+      },
+      "case_source": "src/ports/fortune/guest_cases.py",
+      "case_sha256": "8d1acc11d1110ec0de8d404c4e9ff5e554ba8ed838403939952674f280fb981f",
+      "payload_files": 16
+    },
+    "gifsicle": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/gifsicle",
+            "sha256": "39d1fa899a6c705d677989990fb7c4a9417c6c2b8cbd8d77758fc8faddf85103",
+            "size": 969800
+          },
+          {
+            "path": "usr/bin/gifdiff",
+            "sha256": "33bf586749cb174bbdb6ee754778c7bd8c528f3d3af64b5f91b181ec0d765f70",
+            "size": 674408
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "gifsicle-1.99.tar.gz",
+          "sha256": "c21a01f670a336f5412b1870e5a6c241252a3408a3e699d216d58bd41011ae06",
+          "url": "https://www.lcdf.org/gifsicle/gifsicle-1.99.tar.gz"
+        },
+        "license": [
+          "GPL-2.0-only"
+        ],
+        "lock_sha256": "e6ba220c3d9f3c6062904955cebdced30a9d166e21b678a65454ad21db1c5166",
+        "outputs": {
+          "sha256": "2457ec1374d7372bfe0a1f7913b22969e7bf18b29f76a95abd69b5fb39dbb2f2",
+          "size": 1832960,
+          "xpk": "thirdparty.gifsicle-1.99.xpk"
+        },
+        "package_id": "thirdparty.gifsicle",
+        "patches": {
+          "patches/0001_file_cli.patch": "0ffb3be20ae58b66ba36bf3013a03ebcc393b61da6cf73da1fd9b93c84116039"
+        },
+        "recipe_sha256": "fb322d4f30b4fa336857011fffb3d37683f04f67dfb27bf73cfd39c9e008eacd",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "1.99"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "2457ec1374d7372bfe0a1f7913b22969e7bf18b29f76a95abd69b5fb39dbb2f2",
+        "receipt_sha256": "578243582aa4a89975a1260f254c624937587c06f7a6155e9ba0ae0aeebfb6fb"
+      },
+      "case_source": "src/ports/gifsicle/guest_cases.py",
+      "case_sha256": "73b8af670e945c5fadc592a268208edf0f7fdf3f461d8bfa7a26a9d4b123fdc7",
+      "payload_files": 14
+    },
+    "par": {
+      "build_receipt": {
+        "binaries": [
+          {
+            "path": "usr/bin/par",
+            "sha256": "b78ee351b9dfcd320b2850bf9603cd5a2cfe6f35b73af7337310fce6421d1298",
+            "size": 633480
+          }
+        ],
+        "format_version": 1,
+        "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+        "input": {
+          "archive": "par_1.53.0.orig.tar.gz",
+          "sha256": "c809c620eb82b589553ac54b9898c8da55196d262339d13c046f2be44ac47804",
+          "url": "https://deb.debian.org/debian/pool/main/p/par/par_1.53.0.orig.tar.gz"
+        },
+        "license": [
+          "MIT"
+        ],
+        "lock_sha256": "793e0a4ec569e3fefdb7b2676ea508c7e3c229d1ea75234ef88e86ab78325343",
+        "outputs": {
+          "sha256": "4e022d97c2a03cd0f602d2ae23d6a733817263657799a0f67b309ce3b78316ed",
+          "size": 870400,
+          "xpk": "thirdparty.par-1.53.0.xpk"
+        },
+        "package_id": "thirdparty.par",
+        "patches": {
+          "patches/0001_file_input.patch": "83ccce5a1d6a230f1220f59d349b141ac8ef84e131cca754bd8c3d5b82d60066"
+        },
+        "recipe_sha256": "2e57f05012bcc118ad0e4be53b0a40b016484e57f67f42e387c1d9921f3a1344",
+        "revision": 0,
+        "sdk": {
+          "build_id": "xos_glibc_static_research_v1",
+          "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+          "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+          "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+          "target_profile": "xos-x86_64-glibc-four-ports-v1"
+        },
+        "status": "packed_guest_not_run",
+        "upstream_version": "1.53.0"
+      },
+      "repeat_build": {
+        "identical": true,
+        "package_sha256": "4e022d97c2a03cd0f602d2ae23d6a733817263657799a0f67b309ce3b78316ed",
+        "receipt_sha256": "ad627188496fe388ddd53484194680708f3cbd77eea1fa620c733fd2065eda26"
+      },
+      "case_source": "src/ports/par/guest_cases.py",
+      "case_sha256": "66e03d7abc8cedaeb67a1518feb138babcecef851fd204c044b336d488241de2",
+      "payload_files": 12
+    }
+  }
+}

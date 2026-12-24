@@ -1,0 +1,268 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1689600,
+        "id": "thirdparty.minizip",
+        "sha256": "566952c271a8d35b3dcd077b83aa82ddf42d70c6f6f2972839653cd2accba691"
+      }
+    ],
+    "ports": [
+      "minizip"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/minizip -j /xsh/notes.zip /xsh/notes.txt /user.txt",
+          "markers": [
+            "creating"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /xsh/notes.zip",
+          "markers": [
+            "notes.txt",
+            "user.txt",
+            "CRC-32"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -e /xsh/foreign.zip -d /xsh",
+          "markers": [
+            "extracting: foreign.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz /xsh/notes.zip missing.txt -d /xsh",
+          "markers": [
+            "not found in the zipfile"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /xsh/absent.zip /missing.txt",
+          "markers": [
+            "cannot add /missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /xsh/bad.zip",
+          "markers": [
+            "Cannot open"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "absent.zip": {
+          "absent": true
+        },
+        "foreign.bin": {
+          "bytes": 3072,
+          "sha256": "12adc9dff80688800f2f591f0da6ab2f8109d61d910697801f57669ec0d719d3"
+        },
+        "notes.zip": {
+          "bytes": 250,
+          "sha256": "21121531f0925abae6ec90eaf884a22234739d231081996f372f9cf77cccfd48"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/minizip -j /dash/notes.zip /dash/notes.txt /user.txt",
+          "markers": [
+            "creating"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /dash/notes.zip",
+          "markers": [
+            "notes.txt",
+            "user.txt",
+            "CRC-32"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -e /dash/foreign.zip -d /dash",
+          "markers": [
+            "extracting: foreign.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz /dash/notes.zip missing.txt -d /dash",
+          "markers": [
+            "not found in the zipfile"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /dash/absent.zip /missing.txt",
+          "markers": [
+            "cannot add /missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /dash/bad.zip",
+          "markers": [
+            "Cannot open"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "absent.zip": {
+          "absent": true
+        },
+        "foreign.bin": {
+          "bytes": 3072,
+          "sha256": "12adc9dff80688800f2f591f0da6ab2f8109d61d910697801f57669ec0d719d3"
+        },
+        "notes.zip": {
+          "bytes": 250,
+          "sha256": "21121531f0925abae6ec90eaf884a22234739d231081996f372f9cf77cccfd48"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/minizip",
+        "sha256": "d0fa2de243767204641c1569bc29539016cf16c750f2ecd05cac3382d8613cfd",
+        "size": 789320
+      },
+      {
+        "path": "usr/bin/miniunz",
+        "sha256": "c0d07f39d8453294135122b816365006bef208f44829f135cd547ce7094bb3e7",
+        "size": 760424
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "zlib-1.3.2-minizip.tar",
+      "sha256": "461e730b95009a0fe34ec2ae2ba47905fc1ff29b2a64321f904bd7ebe6a14148",
+      "url": "https://github.com/madler/zlib/tree/da607da739fa6047df13e66a2af6b8bec7c2a498"
+    },
+    "license": [
+      "Zlib",
+      "Info-ZIP"
+    ],
+    "lock_sha256": "787d2306ab5e12502f17df1dd75a55d323616b6f21c1f1bad452e65995d1e686",
+    "outputs": {
+      "sha256": "566952c271a8d35b3dcd077b83aa82ddf42d70c6f6f2972839653cd2accba691",
+      "size": 1689600,
+      "xpk": "thirdparty.minizip-1.3.2.xpk"
+    },
+    "package_id": "thirdparty.minizip",
+    "patches": {
+      "patches/0001_file_cli.patch": "0087a2e5b72372cd35d1b08df0bcea2ad5f14c0a2bbe245baa1593daad0488b6"
+    },
+    "recipe_sha256": "e1acbd066a5335f4ffff0903bcbb44f1b8cccc3ae8e3ea564b95337655b1a6e6",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.3.2"
+  },
+  "case_source": "src/ports/minizip/guest_cases.py",
+  "case_sha256": "55fe1b08269c592ca3049b16910632e59ef621a498f19a0da41b15fb9f38ec8c"
+}

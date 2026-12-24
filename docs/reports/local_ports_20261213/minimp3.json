@@ -1,0 +1,295 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 839680,
+        "id": "thirdparty.minimp3",
+        "sha256": "d66b8beb0380ee665905e502037003fcb9fa9fa4b5b8645392a261943f80f7b6"
+      }
+    ],
+    "ports": [
+      "minimp3"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /xsh/tone.mp3",
+          "markers": [
+            "mp3/mpa file detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/tone.wav",
+          "markers": [
+            "rate=8000 samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/ref.pcm",
+          "markers": [
+            "samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 /xsh/ref.pcm",
+          "markers": [
+            "max_diff=0"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/tone.wav",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /xsh/bad.mp3",
+          "markers": [
+            "not an mp3/mpa file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/bad.mp3 - /xsh/invalid.wav",
+          "markers": [
+            "no audio samples"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /missing.mp3",
+          "markers": [
+            "read function failed"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "invalid.wav": {
+          "absent": true
+        },
+        "ref.pcm": {
+          "bytes": 5760,
+          "sha256": "8b7f9c7b3a27de189ed2fccc102d258afbb00e10a6f0562a431a357a5d5b5819"
+        },
+        "tone.mp3": {
+          "bytes": 720,
+          "sha256": "7d9961b8f44fbc8870566d3fc7ef3fb528e1dfd16a374bbd9ffdaf23390f5a7a"
+        },
+        "tone.wav": {
+          "bytes": 5804,
+          "sha256": "d5087fcbade14d861b9620c51b2d20cfa196727202d86b8b94955cc1d391fe8a"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /dash/tone.mp3",
+          "markers": [
+            "mp3/mpa file detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/tone.wav",
+          "markers": [
+            "rate=8000 samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/ref.pcm",
+          "markers": [
+            "samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 /dash/ref.pcm",
+          "markers": [
+            "max_diff=0"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/tone.wav",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /dash/bad.mp3",
+          "markers": [
+            "not an mp3/mpa file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/bad.mp3 - /dash/invalid.wav",
+          "markers": [
+            "no audio samples"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /missing.mp3",
+          "markers": [
+            "read function failed"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "invalid.wav": {
+          "absent": true
+        },
+        "ref.pcm": {
+          "bytes": 5760,
+          "sha256": "8b7f9c7b3a27de189ed2fccc102d258afbb00e10a6f0562a431a357a5d5b5819"
+        },
+        "tone.mp3": {
+          "bytes": 720,
+          "sha256": "7d9961b8f44fbc8870566d3fc7ef3fb528e1dfd16a374bbd9ffdaf23390f5a7a"
+        },
+        "tone.wav": {
+          "bytes": 5804,
+          "sha256": "d5087fcbade14d861b9620c51b2d20cfa196727202d86b8b94955cc1d391fe8a"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/minimp3",
+        "sha256": "c89552f15c415230f5b07c90317d11375b7173e23b05f16ca690e33897bfcf98",
+        "size": 703336
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "minimp3-601b520ca4cb.tar",
+      "commit": "601b520ca4cb72937a11bfb8e257d27d0205d895",
+      "sha256": "3271fdd03f76c8f31375ace421028a21044db06a180d673d3c666ecd134b4afe",
+      "url": "https://github.com/lieff/minimp3/tree/601b520ca4cb72937a11bfb8e257d27d0205d895"
+    },
+    "license": [
+      "CC0-1.0"
+    ],
+    "lock_sha256": "c7cac81f391b739cb99e2ea0f55169331697eb4ba6632a84f12495a0c225ce1b",
+    "outputs": {
+      "sha256": "d66b8beb0380ee665905e502037003fcb9fa9fa4b5b8645392a261943f80f7b6",
+      "size": 839680,
+      "xpk": "thirdparty.minimp3-20261211.xpk"
+    },
+    "package_id": "thirdparty.minimp3",
+    "patches": {
+      "patches/0001_file_output.patch": "c1d0c392f1cbdba86aa1501267e2aacbf9dd59a188226b76e8ee726195421126"
+    },
+    "recipe_sha256": "3850f93ff75ee7f2e95abc526e362475e1f927d0dc3f271a736a7fbe9becbf2e",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "20261211"
+  },
+  "case_source": "src/ports/minimp3/guest_cases.py",
+  "case_sha256": "563e53a0d9db7b373c7ace4663be5d6be31fb2f180dfc182042a956c05fecddf"
+}

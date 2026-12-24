@@ -1,0 +1,334 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1423360,
+        "id": "thirdparty.sbase-armor",
+        "sha256": "07fe7219d8df7e67a5a36a34932117bde6376a653ad296cf729d825dd773ccbd"
+      }
+    ],
+    "ports": [
+      "sbase_armor"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/uuencode -m /usr/share/sbase_armor/sample.bin demo.bin",
+          "markers": [
+            "begin-base64 ",
+            "AP9YT1OABRcNCg==\n===="
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -o /xsh/data.uu /xsh/armor.bin /xsh/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /xsh/from_uu.bin /xsh/data.uu",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m -o /xsh/data.b64 /xsh/armor.bin /xsh/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -m -o /xsh/from_b64.bin /xsh/data.b64",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /xsh/notice.b64",
+          "markers": [
+            "XOS armor OK"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /xsh/short.b64",
+          "markers": [
+            "invalid uudecode footer"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /xsh/from_uu.bin /xsh/notice.b64",
+          "markers": [
+            "fopen /xsh/from_uu.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode /missing.bin demo.bin",
+          "markers": [
+            "fopen /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /missing.uu",
+          "markers": [
+            "fopen /missing.uu:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "armor.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "data.b64": {
+          "bytes": 388,
+          "sha256": "8843014a73c66b94087075bf79be638c6db0caf7f8493b1e961bedd0fa4af82a"
+        },
+        "data.uu": {
+          "bytes": 388,
+          "sha256": "009ef82cd81fbaa32764f674166d28136d4ad77b8712c1635f19e3bb9b788b0d"
+        },
+        "from_b64.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "from_uu.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "header.bin": {
+          "absent": true
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/uuencode -m /usr/share/sbase_armor/sample.bin demo.bin",
+          "markers": [
+            "begin-base64 ",
+            "AP9YT1OABRcNCg==\n===="
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -o /dash/data.uu /dash/armor.bin /dash/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /dash/from_uu.bin /dash/data.uu",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m -o /dash/data.b64 /dash/armor.bin /dash/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -m -o /dash/from_b64.bin /dash/data.b64",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /dash/notice.b64",
+          "markers": [
+            "XOS armor OK"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /dash/short.b64",
+          "markers": [
+            "invalid uudecode footer"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /dash/from_uu.bin /dash/notice.b64",
+          "markers": [
+            "fopen /dash/from_uu.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode /missing.bin demo.bin",
+          "markers": [
+            "fopen /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /missing.uu",
+          "markers": [
+            "fopen /missing.uu:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "armor.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "data.b64": {
+          "bytes": 389,
+          "sha256": "7c87b832064673176df32f8ea613535ef9ac130429130d167ea16b2cb0b6b4e9"
+        },
+        "data.uu": {
+          "bytes": 389,
+          "sha256": "c488ae93f4f94946670176525a4dee59999ec82279a8ea36bd9fcf54497ee4dc"
+        },
+        "from_b64.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "from_uu.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "header.bin": {
+          "absent": true
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 15
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/uuencode",
+        "sha256": "7326bbf0cdd1a2273e075176795e9139d054b70b4c430a7918c505d15e5423fe",
+        "size": 641640
+      },
+      {
+        "path": "usr/bin/uudecode",
+        "sha256": "63153ffaca39436e11b1f250eac03857de3725d8aed0ff4370900fc4a81b7212",
+        "size": 649832
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "07fe7219d8df7e67a5a36a34932117bde6376a653ad296cf729d825dd773ccbd",
+      "size": 1423360,
+      "xpk": "thirdparty.sbase-armor-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-armor",
+    "patches": {
+      "patches/0001_explicit_output.patch": "ebbf76969e661b7cfe6e28fbb0267916269f04d87359cc67f24deabf99c4dccc"
+    },
+    "recipe_sha256": "797005e05a0c3fa7e5a4fe61830e69650a3c50d5b8e7fe9b03f7caa1b44cceb4",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "case_source": "src/ports/sbase_armor/guest_cases.py",
+  "case_sha256": "87b2332a59d96a39c42795009500abc400f27b132065643b8dda2e8e18d7f816",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "07fe7219d8df7e67a5a36a34932117bde6376a653ad296cf729d825dd773ccbd",
+    "receipt_sha256": "0844a952f3a9cac3d3aea1d64156e2ed62de628124672391c5454996060b4eef"
+  }
+}

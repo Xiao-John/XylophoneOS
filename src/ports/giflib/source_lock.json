@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "5.2.2",
+  "archive": "giflib-5.2.2.tar.gz",
+  "url": "https://mirror.nju.edu.cn/buildroot/giflib/giflib-5.2.2.tar.gz",
+  "release_page": "https://giflib.sourceforge.net/",
+  "sha256": "be7ffbd057cadebe2aa144542fd90c6838c6a083b5e8a9048b8ee3b66b29d5fb",
+  "sha256_scope": "mirror_fetch",
+  "license_sha256": "0c9b7990ecdca88b676db232c226548ac408b279f550d424d996f0d83591dd8e"
+}

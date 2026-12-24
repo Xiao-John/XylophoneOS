@@ -1,0 +1,40 @@
+From 58d26f9b76d857e4cdb08e821e401b774101d99e Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:20:01 +0900
+Subject: [PATCH] Require positive column counts and advancing finite sequences
+
+---
+ cal.c | 2 +-
+ seq.c | 8 +++++++-
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/cal.c b/cal.c
+index a8c91f1..f884058 100644
+--- a/cal.c
++++ b/cal.c
+@@ -178,3 +178,3 @@ main(int argc, char *argv[])
+ 	case 'c':
+-		ncols = estrtonum(EARGF(usage()), 0, MIN(SIZE_MAX, LLONG_MAX));
++		ncols = estrtonum(EARGF(usage()), 1, MIN(SIZE_MAX, LLONG_MAX));
+ 		break;
+diff --git a/seq.c b/seq.c
+index 70763d1..3c4b9e3 100644
+--- a/seq.c
++++ b/seq.c
+@@ -1,2 +1,3 @@
+ /* See LICENSE file for copyright and license details. */
++#include <math.h>
+ #include <stdio.h>
+@@ -122,3 +123,4 @@ main(int argc, char *argv[])
+ 	dir = (step > 0) ? 1.0 : -1.0;
+-	if (step == 0 || start * dir > end * dir)
++	if (!isfinite(start) || !isfinite(step) || !isfinite(end) ||
++	    step == 0 || start * dir > end * dir)
+ 		return 1;
+@@ -142,2 +144,6 @@ main(int argc, char *argv[])
+ 		printf(fmt, out);
++		if (out == end)
++			break;
++		if (out + step == out)
++			eprintf("step too small to advance\n");
+ 	}

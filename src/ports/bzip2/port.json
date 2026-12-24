@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "bzip2",
+  "name": "bzip2",
+  "upstream_version": "1.0.8",
+  "license": [
+    "bzip2-1.0.6"
+  ],
+  "homepage": "https://sourceware.org/bzip2/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_xos_cli.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bzip2",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "2f730292b5fc6167c7c9146745d848c819f74539b4c8fcf6ec6c176b5cd6d52f"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "独立 bzip2 命令，支持文件压缩、解压及完整性检测。CLI 使用 unlink，核对输出权限投影，跳过时间戳恢复及信号安装。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/core.json",
+    "docs/reports/local_ports_20261212/core_serial.json"
+  ]
+}

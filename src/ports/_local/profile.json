@@ -1,0 +1,75 @@
+{
+  "architecture": "x86_64",
+  "byte_order": "little",
+  "compiler_version": "16.2.0",
+  "features": [
+    "directories",
+    "file_io",
+    "heap",
+    "static_tls",
+    "stdio",
+    "threads"
+  ],
+  "format_version": 1,
+  "id": "xos-x86_64-glibc-four-ports-v1",
+  "layout": "glibc_static_native_tls_v1",
+  "runtime_family": "glibc",
+  "runtime_model": "threaded",
+  "sdk_binding": {
+    "archive_members": {
+      "usr/lib/libc.a": 1689,
+      "usr/lib/libgcc.a": 147,
+      "usr/lib/libm.a": 831,
+      "usr/lib/libxos_terminal.a": 18
+    },
+    "compiler": {
+      "gcc_sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+      "target": "x86_64-elf",
+      "version": "16.2.0"
+    },
+    "cxx_runtime": null,
+    "format_version": 1,
+    "libc_version": "2.44",
+    "link_artifacts": {
+      "user.ld": "265c4e708324b740aea9f76b2b86d9c807f0d7b418ee0877c6526161b71b1f3d",
+      "usr/lib/crtbegin.o": "b13c4d2e37c5fb9276dae5da98fc9354b33a24d093ac962060a045ce4d6f1ead",
+      "usr/lib/crtend.o": "abab18582b725e367ab0e3a1aea24042d9acb0b72442e513938f614439ff9e56",
+      "usr/lib/crti.o": "fbd6bf567ea4894c7c157cd332f3c1a40efdf0f75a3d2259d407d1f27c06e97a",
+      "usr/lib/crtn.o": "319a3d71a405d651a603b6e6653ff4c338fbc3917ab2764c0cf62cef95c0abeb",
+      "usr/lib/libc.a": "f5d275234b7dfc7c3dece9766935679f7745bed19cf731293c35b9b952edbe94",
+      "usr/lib/libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+      "usr/lib/libm.a": "6fe0117e6f37d6424866f2fdf92afdec68e4d832536ebac63697e5716ea50c5e",
+      "usr/lib/libxos_terminal.a": "4b58e68baebe6a120d609960e8f324ba3f1d343aa0b5e751cc757f0d6c0a3280",
+      "usr/lib/xos_start.o": "a76042a59c4b87af8e4522ad7acdf67c86a52cdb65ddf029d58c53f88d948230",
+      "usr/lib/xos_start_c.o": "849fc4abe973dc5bf44411c6b9bea29799c2ec7194d8718359ba0345195efdc2"
+    },
+    "runtime_family": "glibc",
+    "runtime_model": "threaded",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+    "source_authentication": {
+      "archive_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+      "key_sha256": "49d763416cc91cd7316bbb295284628e0406d5d96ec59e3132fcfca3bbc12f53",
+      "primary_fingerprint": "35B17DF5752577CA0C541CEB94BFDF4484AD142F",
+      "report_sha256": "5e5354c526a7cc2ff9d9c00ca56d6e6d86c73984a221419d5e0b4bc1036b411a",
+      "signature_sha256": "44aabe605a02a56959bab51b92d985945db66dbd0117debe3d741252b2133ec6",
+      "signing_fingerprint": "FD19E6D31B192EE4DC63EAD3DC2B16215ED5412A",
+      "source_lock_sha256": "431f05d9d1d9b3665ebff8c08b629258aa3d34985477c6474d2f9eaf44e53e59",
+      "status": "upstream_signature_verified",
+      "verification_files": {
+        "source_verification/gpgv.log": "f31734dcc0bdfec86f9d9aa0b49845c990a9d1f2cd8822713557e3d2e80ee6a2",
+        "source_verification/gpgv.status": "1fd62813e9bdeadb8364dd2573f2901f003c13cc9a4c1f029bd5fc714991b36a",
+        "source_verification/release_key.gpg": "1521f254b6c7494421a05b4af4db8f89c303487c8fe721237d4932c2faf083af",
+        "source_verification/report.json": "5e5354c526a7cc2ff9d9c00ca56d6e6d86c73984a221419d5e0b4bc1036b411a"
+      }
+    }
+  },
+  "sdk_tree_sha256": [
+    "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6"
+  ],
+  "startup_version": 3,
+  "status": "candidate_guest_not_run",
+  "syscall_abi": 1,
+  "verified_system_builds": [],
+  "word_bits": 64
+}

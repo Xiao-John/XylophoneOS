@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "lzfse",
+  "name": "LZFSE",
+  "upstream_version": "1.0",
+  "license": [
+    "BSD-3-Clause"
+  ],
+  "homepage": "https://github.com/lzfse/lzfse",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_io.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.lzfse",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "4f20f77c1cc7ce21bc707c008c9903649bf50cf4123a9f014cd2ae82cdb2adfd"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "Apple LZFSE 压缩和解压命令，支持文件与标准流、空文件和详细统计。",
+  "evidence": [
+    "docs/reports/local_ports_20261214/README.md",
+    "docs/reports/local_ports_20261214/lzfse.json",
+    "docs/reports/local_ports_20261214/lzfse_serial.json.gz"
+  ]
+}

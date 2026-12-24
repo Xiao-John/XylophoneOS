@@ -1,0 +1,2 @@
+/usr/share/bsd_quiz/quiz_shapes.txt:shape:sides
+/usr/share/bsd_quiz/quiz_notes.txt:note:solfege

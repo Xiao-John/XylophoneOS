@@ -2,53 +2,11 @@
   "version": 1,
   "exceptions": [
     {
-      "prefix": "src/ports/glibc/sysdeps/",
+      "path": "scripts/build_gnu_make.py",
       "license": "Apache-2.0",
       "purpose": "preserve_compatible_license",
-      "reason": "Existing XOS runtime adaptation integrated into glibc; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "prefix": "src/ports/glibc/crt/",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "Existing XOS runtime adaptation integrated into glibc; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "path": "src/ports/glibc/mixed_wait_fd.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "path": "src/ports/glibc/spawn_support.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "path": "src/ports/glibc/terminal_support.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "path": "src/ports/glibc/wait_support.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
-      "upstream_notice": "src/ports/glibc/source_lock.json"
-    },
-    {
-      "path": "src/ports/gnu_make/xos_spawn.h",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS implementation included by patched GNU Make; retain the compatible grant.",
-      "upstream_notice": "src/ports/gnu_make/upstream/COPYING"
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
       "path": "src/ports/adventure/patches/0001_xos_runtime.patch",
@@ -63,6 +21,20 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/aurora_browser/source_lock.json"
+    },
+    {
+      "path": "src/ports/befunge/patches/0001_cli_checks.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/befunge/source_lock.json"
+    },
+    {
+      "path": "src/ports/binutils/config/xos_cache_seed.sh",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
       "path": "src/ports/binutils/patches/0001_libiberty_xos_no_symlinks.patch",
@@ -105,6 +77,69 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/binutils/source_lock.json"
+    },
+    {
+      "path": "src/ports/brainfuck/patches/0001_portable_io.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/brainfuck/source_lock.json"
+    },
+    {
+      "path": "src/ports/brotli/patches/0001_xos_cli.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/brotli/source_lock.json"
+    },
+    {
+      "path": "src/ports/bsd_banner/patches/0001_banner_limits.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bsd_banner/source_lock.json"
+    },
+    {
+      "path": "src/ports/bsd_games/patches/0001_file_arguments.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bsd_games/source_lock.json"
+    },
+    {
+      "path": "src/ports/bsd_numbers/patches/0001_numeric_limits.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bsd_numbers/source_lock.json"
+    },
+    {
+      "path": "src/ports/bsd_puzzles/patches/0001_console_arguments.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bsd_puzzles/source_lock.json"
+    },
+    {
+      "path": "src/ports/bsd_quiz/patches/0001_quiz_decks.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bsd_quiz/source_lock.json"
+    },
+    {
+      "path": "src/ports/bzip2/patches/0001_xos_cli.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/bzip2/source_lock.json"
+    },
+    {
+      "path": "src/ports/clzip/patches/0001_file_io.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/clzip/source_lock.json"
     },
     {
       "path": "src/ports/cpython/patches/0001_configure_xos_target.patch",
@@ -205,6 +240,27 @@
       "upstream_notice": "src/ports/dash/source_lock.json"
     },
     {
+      "path": "src/ports/dos2unix/patches/0001_content_only.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/dos2unix/source_lock.json"
+    },
+    {
+      "path": "src/ports/fortune/patches/0001_fortune_index.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/fortune/source_lock.json"
+    },
+    {
+      "path": "src/ports/gcc/config/xos_cache_seed.sh",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
       "path": "src/ports/gcc/patches/0001_c_only_skip_cxx_host_libs.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
@@ -259,6 +315,34 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/gcc/source_lock.json"
+    },
+    {
+      "path": "src/ports/giflib/patches/0001_file_output.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/giflib/source_lock.json"
+    },
+    {
+      "path": "src/ports/gifsicle/patches/0001_file_cli.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/gifsicle/source_lock.json"
+    },
+    {
+      "prefix": "src/ports/glibc/crt/",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing XOS runtime adaptation integrated into glibc; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
+    },
+    {
+      "path": "src/ports/glibc/mixed_wait_fd.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
     },
     {
       "path": "src/ports/glibc/patches/0001-config-sub-xos.patch",
@@ -576,11 +660,46 @@
       "upstream_notice": "src/ports/glibc/source_lock.json"
     },
     {
+      "path": "src/ports/glibc/spawn_support.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
+    },
+    {
+      "prefix": "src/ports/glibc/sysdeps/",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "Existing XOS runtime adaptation integrated into glibc; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
+    },
+    {
+      "path": "src/ports/glibc/terminal_support.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
+    },
+    {
+      "path": "src/ports/glibc/wait_support.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS support compiled into the glibc runtime profile; preserve its compatible grant for the combined runtime.",
+      "upstream_notice": "src/ports/glibc/source_lock.json"
+    },
+    {
       "path": "src/ports/gnu_make/patches/0001_xos_job_launch.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/gnu_make/source_lock.json"
+    },
+    {
+      "path": "src/ports/gnu_make/xos_spawn.h",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS implementation included by patched GNU Make; retain the compatible grant.",
+      "upstream_notice": "src/ports/gnu_make/upstream/COPYING"
     },
     {
       "path": "src/ports/gnulib/config_sub_xos.patch",
@@ -602,6 +721,20 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/gzip/source_lock.json"
+    },
+    {
+      "path": "src/ports/jp2a/patches/0001_ascii_output.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/jp2a/source_lock.json"
+    },
+    {
+      "path": "src/ports/kudoku/patches/0001_puzzle_argument.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/kudoku/source_lock.json"
     },
     {
       "path": "src/ports/lwip/patches/0001_dns_reply_validation.patch",
@@ -639,11 +772,39 @@
       "upstream_notice": "src/ports/lwip/source_lock.json"
     },
     {
+      "path": "src/ports/lzfse/patches/0001_file_io.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/lzfse/source_lock.json"
+    },
+    {
       "path": "src/ports/make/patches/0001_xos_always_build.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/make/source_lock.json"
+    },
+    {
+      "path": "src/ports/minimp3/patches/0001_file_output.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/minimp3/source_lock.json"
+    },
+    {
+      "path": "src/ports/minizip/patches/0001_file_cli.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/minizip/source_lock.json"
+    },
+    {
+      "path": "src/ports/mujs/patches/0001_exit_status.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/mujs/source_lock.json"
     },
     {
       "path": "src/ports/newlib/patches/0001-reject-utf8-surrogates.patch",
@@ -672,6 +833,34 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/openssl/source_lock.json"
+    },
+    {
+      "path": "src/ports/par/patches/0001_file_input.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/par/source_lock.json"
+    },
+    {
+      "path": "src/ports/pikchr/patches/0001_input_status.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/pikchr/source_lock.json"
+    },
+    {
+      "path": "src/ports/qoi/patches/0001_file_io.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/qoi/source_lock.json"
+    },
+    {
+      "path": "src/ports/qrencode/patches/0001_text_output.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/qrencode/source_lock.json"
     },
     {
       "path": "src/ports/qt6/glibc/glibc_qtcore.patch",
@@ -784,6 +973,83 @@
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/qt6/source_lock.json"
+    },
+    {
+      "path": "src/ports/sbase_armor/patches/0001_explicit_output.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sbase_armor/source_lock.json"
+    },
+    {
+      "path": "src/ports/sbase_bytes/patches/0001_byte_boundaries.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sbase_bytes/source_lock.json"
+    },
+    {
+      "path": "src/ports/sbase_layout/patches/0001_wrap_tabs.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sbase_layout/source_lock.json"
+    },
+    {
+      "path": "src/ports/sbase_math/patches/0001_finite_progress.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sbase_math/source_lock.json"
+    },
+    {
+      "path": "src/ports/sbase_tables/patches/0001_table_edges.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sbase_tables/source_lock.json"
+    },
+    {
+      "path": "src/ports/sqlite/patches/0001_cli_environment.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/sqlite/source_lock.json"
+    },
+    {
+      "path": "src/ports/tinyscheme/patches/0001_script_status.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/tinyscheme/source_lock.json"
+    },
+    {
+      "path": "src/ports/tinyxxd/patches/0001_input_buffer.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/tinyxxd/source_lock.json"
+    },
+    {
+      "path": "src/ports/tree/patches/0001_numeric_ids.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/tree/source_lock.json"
+    },
+    {
+      "path": "src/ports/unifdef/patches/0001_new_files_only.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/unifdef/source_lock.json"
+    },
+    {
+      "path": "src/ports/webkit/memory/xos_memory_footprint.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
       "path": "src/ports/webkit/page/custom_function_registry_include.patch",
@@ -1094,11 +1360,32 @@
       "upstream_notice": "src/ports/webkit/source_lock.json"
     },
     {
+      "path": "src/ports/webkit/threading/xos_stack_bounds.cpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/ports/webkit/threading/xos_stack_bounds.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
       "path": "src/ports/webkit/webp/xos_pthread_flags.patch",
       "license": "preserve-per-file",
       "purpose": "preserve_upstream",
       "reason": "Patch includes upstream context; retain applicable per-file upstream terms and existing grants for XOS changes.",
       "upstream_notice": "src/ports/webkit/source_lock.json"
+    },
+    {
+      "path": "src/ports/yajl/patches/0001_file_input.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/yajl/source_lock.json"
     },
     {
       "path": "src/shared/include/xos/abi_types.hpp",
@@ -1175,6 +1462,13 @@
       "license": "Apache-2.0",
       "purpose": "preserve_compatible_license",
       "reason": "Compile unit or recursively resolved repository header in the static/shared glibc native support input closure; retain its existing compatible grant.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/shared/include/xos/net_service_abi.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
       "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
@@ -1360,6 +1654,20 @@
       "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
+      "path": "src/user/include/xos/net_service_client.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/user/include/xos/net_transport.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
       "path": "src/user/include/xos/read_chunks.hpp",
       "license": "Apache-2.0",
       "purpose": "preserve_compatible_license",
@@ -1392,6 +1700,13 @@
       "license": "Apache-2.0",
       "purpose": "preserve_compatible_license",
       "reason": "Compile unit or recursively resolved repository header in the static/shared glibc native support input closure; retain its existing compatible grant.",
+      "upstream_notice": "licenses/apache_2_0_legacy.txt"
+    },
+    {
+      "path": "src/user/include/xos/thread_core.hpp",
+      "license": "Apache-2.0",
+      "purpose": "preserve_compatible_license",
+      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
       "upstream_notice": "licenses/apache_2_0_legacy.txt"
     },
     {
@@ -1554,76 +1869,6 @@
       "purpose": "preserve_compatible_license",
       "reason": "Compile unit or recursively resolved repository header in the static/shared glibc native support input closure; retain its existing compatible grant.",
       "upstream_notice": "licenses/mit_legacy.txt"
-    },
-    {
-      "path": "src/ports/webkit/threading/xos_stack_bounds.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/ports/webkit/threading/xos_stack_bounds.hpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/ports/webkit/memory/xos_memory_footprint.cpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/user/include/xos/thread_core.hpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/user/include/xos/net_transport.hpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/user/include/xos/net_service_client.hpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/shared/include/xos/net_service_abi.hpp",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "XOS source or recursive local header included by upstream WTF/WebCore builds; retain a compatible grant for this combined-library input.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "scripts/build_gnu_make.py",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/ports/gcc/config/xos_cache_seed.sh",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
-    },
-    {
-      "path": "src/ports/binutils/config/xos_cache_seed.sh",
-      "license": "Apache-2.0",
-      "purpose": "preserve_compatible_license",
-      "reason": "Existing build recipe collected with GNU corresponding-source materials; retain its compatible grant for rebuilding the distributed GNU component.",
-      "upstream_notice": "licenses/apache_2_0_legacy.txt"
     }
   ]
 }

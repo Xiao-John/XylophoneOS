@@ -1,0 +1,328 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1495040,
+        "id": "thirdparty.yajl",
+        "sha256": "ed92374da8fea3349310aca18c8e35f079479e039233087dc1d9ad17c51dd825"
+      }
+    ],
+    "ports": [
+      "yajl"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/json_verify -i /usr/share/yajl/notes.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /xsh/broken.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /xsh/two.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -s -i /xsh/two.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -c -i /xsh/comment.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /usr/share/yajl/notes.json",
+          "markers": [
+            "{\"notes\":[\"C\",\"E\",\"G\"],\"octave\":4,\"rest\":false}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /xsh/scalar.json",
+          "markers": [
+            "-19.25"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /xsh/large.json",
+          "markers": [
+            "{\"cross\":true}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -ms -i /xsh/two.json",
+          "markers": [
+            "{\"k\":0}\n{\"k\":1}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /xsh/broken.json",
+          "markers": [
+            "parse error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/json_verify -i /usr/share/yajl/notes.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /dash/broken.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /dash/two.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -s -i /dash/two.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -c -i /dash/comment.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /usr/share/yajl/notes.json",
+          "markers": [
+            "{\"notes\":[\"C\",\"E\",\"G\"],\"octave\":4,\"rest\":false}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /dash/scalar.json",
+          "markers": [
+            "-19.25"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /dash/large.json",
+          "markers": [
+            "{\"cross\":true}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -ms -i /dash/two.json",
+          "markers": [
+            "{\"k\":0}\n{\"k\":1}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /dash/broken.json",
+          "markers": [
+            "parse error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/json_verify",
+        "sha256": "f253823aa4890d6900c6ec8b57fbeb4ef573ef747619ffaac83596b26d545c87",
+        "size": 678504
+      },
+      {
+        "path": "usr/bin/json_reformat",
+        "sha256": "398f18bbf3caac821d2ddaf76e1a316c24b512174f18553b0a88ed6974f8d4e3",
+        "size": 686760
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "yajl_2.1.0.orig.tar.gz",
+      "sha256": "3fb73364a5a30efe615046d07e6db9d09fd2b41c763c5f7d3bfb121cd5c5ac5a",
+      "url": "https://deb.debian.org/debian/pool/main/y/yajl/yajl_2.1.0.orig.tar.gz"
+    },
+    "license": [
+      "ISC"
+    ],
+    "lock_sha256": "f66ea91962d1717de0702178bd1aef58aa98e3b4c70f820d1bd825f7f37740bf",
+    "outputs": {
+      "sha256": "ed92374da8fea3349310aca18c8e35f079479e039233087dc1d9ad17c51dd825",
+      "size": 1495040,
+      "xpk": "thirdparty.yajl-2.1.0.xpk"
+    },
+    "package_id": "thirdparty.yajl",
+    "patches": {
+      "patches/0001_file_input.patch": "1d8a3b8e1f19927be27c6f1c86f3e0c35dbbfca79a00f6df8cc2b634d07f7a54"
+    },
+    "recipe_sha256": "1840557bec1d58bbb0f9861ce73658e5041fff484fe613ebd2edf7615d7d70bc",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.1.0"
+  },
+  "case_source": "src/ports/yajl/guest_cases.py",
+  "case_sha256": "ee8a3f05c19cb3ee3d520fb7de5f4e82486401bb7d9a41c28a7e45ecf5119fce",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "ed92374da8fea3349310aca18c8e35f079479e039233087dc1d9ad17c51dd825",
+    "receipt_sha256": "447a5c8cda430166b7b4cd291a7bddc77edcea86be2644180b672f7d164357ef"
+  }
+}

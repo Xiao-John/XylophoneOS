@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "dos2unix",
+  "name": "dos2unix",
+  "upstream_version": "7.5.8",
+  "license": [
+    "BSD-2-Clause"
+  ],
+  "homepage": "https://waterlander.net/dos2unix/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_content_only.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.dos2unix",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "8a5b0ecb3e2e7df224b2b66cd473ea7782bd47b80daaacadc0717dd06d7787a3"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "dos2unix 与 unix2dos 双向转换 DOS、Unix、经典 Mac 换行，支持查看行尾统计、输出到新文件或标准输出。",
+  "evidence": [
+    "docs/reports/local_ports_20261222/README.md",
+    "docs/reports/local_ports_20261222/results.json",
+    "docs/reports/local_ports_20261222/serial.json"
+  ]
+}

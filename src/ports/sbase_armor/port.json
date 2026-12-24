@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "sbase_armor",
+  "name": "sbase UU and Base64 file tools",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_explicit_output.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sbase-armor",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "07fe7219d8df7e67a5a36a34932117bde6376a653ad296cf729d825dd773ccbd"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "sbase 0.1 的 uuencode 和 uudecode，支持传统 UU 与带头尾的 Base64 格式。使用 -o 新建输出文件，默认写标准输出。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/sbase_armor.json",
+    "docs/reports/local_ports_20261213/sbase_armor_serial.json.gz"
+  ]
+}

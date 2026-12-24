@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check boot-container admission and atomic, bounded image publication."""
+import errno
 import hashlib
 import importlib.util
 import json
@@ -15,6 +16,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import make_boot_disk as disk
+import make_work_disk as work
 
 LAYOUT = {'kernel_load_address': 0x100000, 'kernel_memory_end': 0x800000,
           'kernel_rodata_start': 0x200000, 'kernel_data_start': 0x400000,
@@ -22,6 +24,40 @@ LAYOUT = {'kernel_load_address': 0x100000, 'kernel_memory_end': 0x800000,
 
 
 class boot_disk_tests(unittest.TestCase):
+    def test_sparse_partition_copy(self):
+        # Guard both neighbors and compare all bytes, including a partial tail.
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'formatted.img'
+            with source.open('wb') as stream:
+                stream.seek(512)
+                stream.write(b'first')
+                stream.seek(2 << 20)
+                stream.write(b'last')
+                stream.truncate((2 << 20) + 19)
+            size = source.stat().st_size
+            expected = b'left' + source.read_bytes() + b'right'
+            queries = {'native': None,
+                       'unsupported': [OSError(errno.EINVAL, 'unsupported')],
+                       'partial': [512, 517, OSError(errno.EOPNOTSUPP, 'unsupported')],
+                       'trailing_hole': [512, 517, 2 << 20, (2 << 20) + 4, OSError(errno.ENXIO, 'end')],
+                       'no_hole': [0, OSError(errno.ENXIO, 'no hole')]}
+            for mode, results in queries.items():
+                with self.subTest(mode=mode), tempfile.TemporaryFile() as output:
+                    output.write(b'left')
+                    output.seek(4 + size)
+                    output.write(b'right')
+                    if results is None:
+                        work.copy_sparse(source, output, 4, size)
+                    else:
+                        with mock.patch.multiple(work.os, SEEK_DATA=3, SEEK_HOLE=4, create=True), \
+                                mock.patch.object(work.os, 'lseek', side_effect=results) as seek:
+                            work.copy_sparse(source, output, 4, size)
+                            self.assertEqual(seek.call_count, len(results))
+                    output.seek(0)
+                    self.assertEqual(output.read(), expected)
+            with tempfile.TemporaryFile() as output, self.assertRaises(ValueError):
+                work.copy_sparse(source, output, 0, size + 1)
+
     def test_header_and_64_bit_source_offsets(self):
         offset = 3 << 40
         value = disk.header(offset + 0x400000, offset, 0x200000, offset + 0x200000,

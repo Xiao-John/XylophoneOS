@@ -98,7 +98,7 @@ address/length/flags 均为 0，没有活动 buffer。因此该 profile 的旧 q
 | 初始化 | reset 完成→首次 DMA 申请→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
 | 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
 | 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
-| DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
+| DMA | 一块连续、页对齐的 8 KiB 对象。用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
 | 通知 | 轮询完成，单调绝对期限；关闭 PCI INTx，未启用 MSI/MSI-X，avail NO_INTERRUPT 仅作辅助抑制 |
 | 请求 | IN、OUT、FLUSH；IN 的 data/status 可写，OUT 的 data 只读，FLUSH 没有 data descriptor |
 | 非目标 | NVMe、AHCI、legacy virtio、4Kn FAT 挂载、共享中断、IOMMU、SMP、通用 ECS 资格 |
@@ -110,8 +110,10 @@ RO 设备也必须提供 FLUSH，这是当前 profile 的明确限制。
 
 ## 队列与失败语义
 
-header、data、status 分别放在独立 DMA 页内。发布前填好描述符、ring entry 与
-status 哨兵，再经屏障更新 avail index 并通知设备。完成后先读取 used index，
+第一个 4 KiB 页容纳描述符表、avail 和 used 环，以及唯一在途请求的 16 字节 header
+（偏移 512）和 1 字节 status（偏移 576）。第二页完整留给最多 4096 字节的 data。
+编译期检查各区间的对齐、边界与互不重叠。发布前填好描述符、ring entry 与 status
+哨兵，再经屏障更新 avail index 并通知设备。完成后先读取 used index，
 屏障后检查：只前进一项、head ID 精确为 0、used length 不越过可写总量、status
 属于已定义值。成功读必须覆盖全部 data 加 status；成功写和 FLUSH 必须覆盖
 status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索引或拷贝长度。

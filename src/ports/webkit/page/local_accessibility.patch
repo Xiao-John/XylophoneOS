@@ -1,0 +1,203 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -61,2 +61,5 @@
+     list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS platform/glib/SystemSettings.h)
++    list(APPEND WebCore_SOURCES
++        accessibility/playstation/AXObjectCachePlayStation.cpp
++        accessibility/playstation/AccessibilityObjectPlayStation.cpp)
+ endif ()
+--- a/Source/WebCore/accessibility/playstation/AXObjectCachePlayStation.cpp
++++ b/Source/WebCore/accessibility/playstation/AXObjectCachePlayStation.cpp
+@@ -29,6 +29,11 @@
+ #include "AXNotifications.h"
+ #include "AccessibilityObject.h"
++#if OS(XOS) && USE(SKIA)
++#include "accessibility/xos/local_accessibility.h"
++#include <wtf/TZoneMallocInlines.h>
++#else
+ #include "Chrome.h"
+ #include "ChromeClient.h"
++#endif
+ #include "DocumentPage.h"
+ #include "DocumentView.h"
+@@ -42,4 +47,62 @@
+ namespace WebCore {
+
++#if OS(XOS) && USE(SKIA)
++namespace {
++
++class local_accessibility_slot final : public Supplement<Page> {
++    WTF_MAKE_TZONE_ALLOCATED_INLINE(local_accessibility_slot);
++public:
++    RefPtr<local_accessibility_observer> observer;
++};
++
++constexpr auto observer_key = "XOSLocalAccessibility"_s;
++
++static local_accessibility_slot* observer_slot(Page& page)
++{
++    return static_cast<local_accessibility_slot*>(Supplement<Page>::from(&page, observer_key));
++}
++
++static RefPtr<local_accessibility_observer> observer_for(Document* document)
++{
++    if (!document || !document->hasLivingRenderTree() || !document->view()
++        || document->view()->layoutContext().layoutState() || document->childNeedsStyleRecalc())
++        return nullptr;
++    auto* page = document->page();
++    if (!page || page->isClosing())
++        return nullptr;
++    auto* slot = observer_slot(*page);
++    if (!slot)
++        return nullptr;
++    // Take a strong reference in case the observer unregisters during delivery.
++    return slot->observer;
++}
++
++static RefPtr<local_accessibility_observer> observer_for(AXObjectCache& cache, AccessibilityObject* object)
++{
++    if (!object || !object->wrapper() || cache.objectForID(object->objectID()) != object)
++        return nullptr;
++    auto* target = object->document();
++    auto* owner = cache.document();
++    if (!target || !owner || target->page() != owner->page())
++        return nullptr;
++    return observer_for(target);
++}
++
++} // namespace
++
++void set_local_accessibility_observer(Page& page, RefPtr<local_accessibility_observer> observer)
++{
++    auto* slot = observer_slot(page);
++    if (!slot) {
++        if (!observer)
++            return;
++        auto supplement = makeUnique<local_accessibility_slot>();
++        slot = supplement.get();
++        Supplement<Page>::provideTo(&page, observer_key, WTF::move(supplement));
++    }
++    slot->observer = WTF::move(observer);
++}
++#endif
++
+ void AXObjectCache::attachWrapper(AccessibilityObject& object)
+ {
+@@ -86,4 +149,8 @@
+ void AXObjectCache::postPlatformNotification(AccessibilityObject& object, AXNotification notification)
+ {
++#if OS(XOS) && USE(SKIA)
++    if (!observer_for(*this, &object))
++        return;
++#else
+     if (!document()
+         || !!object.document()
+@@ -92,4 +159,5 @@
+         || object.document()->childNeedsStyleRecalc())
+         return;
++#endif
+
+     RefPtr protectedObject = object;
+@@ -105,10 +173,22 @@
+     }
+
++#if OS(XOS) && USE(SKIA)
++    // Selection changes can redirect delivery to a different object.
++    if (auto observer = observer_for(*this, protectedObject.get()))
++        observer->notification(*protectedObject, notification);
++#else
+     ChromeClient& client = document()->frame()->page()->chrome().client();
+     client.postAccessibilityNotification(*protectedObject, notification);
++#endif
+ }
+
+ void AXObjectCache::nodeTextChangePlatformNotification(AccessibilityObject* object, AXTextChange textChange, unsigned offset, const String& text)
+ {
++#if OS(XOS) && USE(SKIA)
++    if (auto observer = observer_for(*this, object)) {
++        Ref protected_object = *object;
++        observer->text_changed(protected_object.get(), textChange, offset, text);
++    }
++#else
+     if (!document()
+         || !object
+@@ -120,4 +200,5 @@
+     ChromeClient& client = document()->frame()->page()->chrome().client();
+     client.postAccessibilityNodeTextChangeNotification(object, textChange, offset, text);
++#endif
+ }
+
+@@ -127,4 +208,11 @@
+         return;
+
++#if OS(XOS) && USE(SKIA)
++    if (!observer_for(document()))
++        return;
++    RefPtr object = getOrCreate(*renderView);
++    if (auto observer = observer_for(*this, object.get()))
++        observer->frame_loading(*object, loadingEvent);
++#else
+     RefPtr object = getOrCreate(*renderView);
+     if (!object
+@@ -136,4 +224,5 @@
+     ChromeClient& client = document()->frame()->page()->chrome().client();
+     client.postAccessibilityFrameLoadingEventNotification(object.get(), loadingEvent);
++#endif
+ }
+
+@@ -150,5 +239,9 @@
+
+     Page* page = newFocus->page();
++#if OS(XOS) && USE(SKIA)
++    if (!page || !observer_for(*this, newFocus))
++#else
+     if (!page || !page->chrome().platformPageClient())
++#endif
+         return;
+
+@@ -159,4 +252,8 @@
+ void AXObjectCache::platformPerformDeferredCacheUpdate()
+ {
++#if OS(XOS) && USE(SKIA)
++    if (auto observer = observer_for(document()))
++        observer->cache_updated();
++#endif
+ }
+
+--- /dev/null
++++ b/Source/WebCore/accessibility/xos/local_accessibility.h
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: Apache-2.0
++#pragma once
++
++#if OS(XOS) && USE(SKIA)
++
++#include <cstdint>
++#include <wtf/RefCounted.h>
++#include <wtf/RefPtr.h>
++#include <wtf/text/WTFString.h>
++
++namespace WebCore {
++
++class AccessibilityObject;
++class Page;
++enum class AXLoadingEvent : uint8_t;
++enum class AXNotification : uint8_t;
++enum class AXTextChange : uint8_t;
++
++// Callbacks run synchronously on the page owner. Arguments are borrowed.
++class local_accessibility_observer : public RefCounted<local_accessibility_observer> {
++public:
++    virtual ~local_accessibility_observer() = default;
++    virtual void notification(AccessibilityObject&, AXNotification) = 0;
++    virtual void text_changed(AccessibilityObject&, AXTextChange, unsigned offset, const String&) = 0;
++    virtual void frame_loading(AccessibilityObject&, AXLoadingEvent) = 0;
++    virtual void cache_updated() = 0;
++};
++
++// The page retains its observer until it is replaced, cleared or the page dies.
++void set_local_accessibility_observer(Page&, RefPtr<local_accessibility_observer>);
++
++} // namespace WebCore
++
++#endif

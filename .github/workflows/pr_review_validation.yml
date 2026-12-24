@@ -65,6 +65,17 @@ jobs:
           python3 tests/xypm_vim_candidate_host.py
           python3 tests/mitnc_materials_host.py
           python3 tests/release_sdk_binding.py
-          for test in webkit_webp_mux_test webkit_skia_encoders_test webkit_software_configure_test webkit_local_page_receipt_test webkit_component_link_test webkit_component_guest_test webkit_archive_receipt_test mobius_build_receipt_host mobius_widgets_binding_host sqlite_vfs_paths_test; do
+          curl --fail --location --retry 3 https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz --output "$RUNNER_TEMP/sqlite.tar.gz"
+          python3 tests/sqlite_vfs_paths_test.py --archive "$RUNNER_TEMP/sqlite.tar.gz"
+          for test in webkit_webp_mux_test webkit_skia_encoders_test webkit_software_configure_test webkit_local_page_receipt_test webkit_component_link_test webkit_component_guest_test webkit_archive_receipt_test mobius_build_receipt_host mobius_widgets_binding_host; do
             python3 "tests/$test.py"
           done
+      - name: Preserve combination qualification logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr-combination-host-${{ github.run_id }}
+          path: |
+            build/pr_review/**/*.json
+            build/pr_review/**/*.log
+          retention-days: 7

@@ -45,8 +45,11 @@ def main():
     def run(command, log, env=None):
         commands.append(command)
         with (out / log).open('wb') as stream:
-            subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
-                           check=True, env=env)
+            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT,
+                                    env=env)
+        if result.returncode:
+            print((out / log).read_text(errors='replace'), flush=True)
+            result.check_returncode()
 
     try:
         run([compiler, '--version'], 'compiler_version.txt')

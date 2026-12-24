@@ -1,0 +1,23 @@
+{
+  "default_trusted": {
+    "build_id": "a3726f3fc2d06cf0",
+    "manifest_sha256": "664b4634c4275fb6d58db87ce0e425c4e3840dc2bf8481cf683ce158022804cd",
+    "image_sha256": "f58a10ab1f2652348bb491d654878a6a7876b0edf545ad56b6fb06b88d137c78",
+    "source_commit": "4c34638f873d4971006c9906fe9e069db83884f6",
+    "source_sha256": "a3726f3fc2d06cf0402f967803af01d6a99325d47660c944b8a6da2f19a7c18d"
+  },
+  "resolver_trusted": {
+    "build_id": "5392c4040c97ec07",
+    "manifest_sha256": "a795da272bf090dd1586493c144ccb18b6f371a5d70996bdd2c24cbec74ae06f",
+    "image_sha256": "89b98a07f70c69e3456ee8757093ca4c8c8ba2d67266af1f153447bfddd3495e",
+    "source_commit": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e",
+    "source_sha256": "5392c4040c97ec07c070af49428dff1f2fc8a6a01298d59d5f0bfba946ad07d2"
+  },
+  "virtio_trusted": {
+    "build_id": "e8132f7af9e9e826",
+    "manifest_sha256": "8285f1b9ade581049e3aace66bab43ab61b4dc400d6e10379e5acc5db9cafb63",
+    "image_sha256": "4f815d79a319ee3754c6c5df48f94d9dfffaf5787045be6f58a8010110116905",
+    "source_commit": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e",
+    "source_sha256": "e8132f7af9e9e8265fd4d488da8d7acb4deddd187025a4bb0afe0850b8d3d356"
+  }
+}

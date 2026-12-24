@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "scope": "timeout arithmetic boundaries and clock failure with a controlled clock on target",
+  "image_sha256": "89b98a07f70c69e3456ee8757093ca4c8c8ba2d67266af1f153447bfddd3495e",
+  "candidate_vim_sha256": "7638ff0f3f51f273940f0b7e4f9e8df57af045151d586714797fc3970ce2becf",
+  "fixture_sha256": "f72fbe67033876e2035e621b14c6332dab8f94812863f647d5f2ded0cf505f96",
+  "header_sha256": "9a2740a3ad2c32d1feb239b08f9b6e71763acde3b19911585e5832f65d309010",
+  "checks": [
+    "controlled_clock_boundaries_and_failures"
+  ],
+  "probe_sha256": "b5c1d7885481e6b9de19d65dc40ec91e395851d683a4171072e5a022cdf967d5"
+}

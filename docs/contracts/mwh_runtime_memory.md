@@ -21,7 +21,7 @@ controller不能使用这些操作。其余未用字段和RSI/RDX必须零；错
 |---|---|---|
 | 7 | binding/token/address/buffer/length/value | address页对齐；length=0..4096，buffer为broker的初始字节（length=0时buffer=0）；其余清零。value为通用protection 1=R、3=RW、5=RX；新页独占、零填未初始化区；已有映射返回state，不替换。成功0。 |
 | 8 | binding/token/address/value | 一页保护，value=0/1/3/5；禁止W+X；支持已存在的PROT_NONE页；成功0。 |
-| 9 | binding/token/address | 解除一页并归还该进程的物理页和页表/元数据；缺页返回address；成功0。 |
+| 9 | binding/token/address | 解除一页并归还该进程的物理页和页表/元数据。缺页返回 address，撤销旧翻译的资源失败返回 resources，成功 0。 |
 | 10 | binding/token/address | 设置token所属目标线程的FS线程指针（旧单线程profile即主线程）；地址16字节对齐且目标至少16字节驻留可写，成功0；保存值由调度恢复，broker自身FS不变。 |
 
 页操作限定[0x40000000,0x5fe00000)中owner=0的image页；不触及原生heap/TLS/
@@ -38,6 +38,17 @@ F13活上下文接入：单页操作复用逐项TLB事务，允许目标同伴�
 失效。全局gate序列化VMA/预算/页表与退休，远端失效处理不获取该gate。
 owner本地copyout/COW与多页不可失败批量租约继续独立准入，不能从本单页资格
 推导它们可在任意远端活上下文下运行。无新ABI布局/功能位，旧query结果保持。
+
+页移除曾将底层资源失败折入 address。修正后，失效应答不足时保留旧映射并
+返回已有的 resources，与页保护路径相同。所有消费者都须检查结果，旧版本上
+仍可能收到 address。应答到期判定及回滚遵循 [SMP 契约](smp_foundation.md)。
+
+MWH 的单页消费者只对 page_protect 或 page_remove 首次返回 resources 的
+情况记录原操作，让出执行，再以同一有效令牌提交一次新请求。每次失效独立
+获取票号，内核不延长原时限。第二次结果直接返回调用方。page_map、copy、
+已成功的页及其他错误均不重放。live_vm 夹具还须在两次请求间复核同伴心跳
+和旧页首字，原权限为 NONE 时验证读拒绝。运行器逐案分列首次通过与恢复通过，
+`--strict-page-updates` 可要求所有更新首次成功。
 
 实现：operation 7–10 已接入 `execution_domain.inc`。扩展查询仅在 flags=1 时报告 features=3，
 flags=0 与旧 `available()` 仍严格要求 features=1。映射使用目标 image VMA owner=0、进程及祖先预算，

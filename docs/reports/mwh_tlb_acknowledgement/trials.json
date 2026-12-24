@@ -1,0 +1,57 @@
+{
+  "repeat_1": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_2": {
+    "remote_successes": 83,
+    "recovered": 1,
+    "total": 83
+  },
+  "repeat_3": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_4": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_5": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_6": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_7": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "repeat_8": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  },
+  "strict": {
+    "remote_successes": 82,
+    "recovered": 0,
+    "total": 83
+  },
+  "targeted_1": {
+    "remote_successes": 0,
+    "recovered": 0,
+    "total": 83
+  },
+  "native_4": {
+    "remote_successes": 83,
+    "recovered": 0,
+    "total": 83
+  }
+}

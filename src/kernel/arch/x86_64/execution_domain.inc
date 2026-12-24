@@ -739,9 +739,10 @@ i64 domain_call(interrupt_frame* frame) {
             if (areas.change(request.address, page_size, vma::kind::image, 0, 0, false))
                 return static_cast<i64>(result::resources);
             u64 physical = 0;
-            if (vm_remove_page_in(target->cr3, request.address, &physical) != memory_result::none) {
+            const auto removed = vm_remove_page_in(target->cr3, request.address, &physical);
+            if (removed != memory_result::none) {
                 restore_area_page(target, request.address, area);
-                return static_cast<i64>(result::address);
+                return static_cast<i64>(removed == memory_result::out_of_memory ? result::resources : result::address);
             }
             domain_invalidate_word_waits(target,request.address);
             if (areas.erase(request.address, page_size, vma::kind::image, 0) ||

@@ -515,6 +515,21 @@ memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protec
     if (!replace_mapping(space, address, *vm_leaf(space,address), replacement)) return memory_result::out_of_memory;
     return memory_result::none;
 }
+memory_result vm_protect_shared_page_in(u64 space, u64 address, vm_page_protection protection) {
+    if (protection != vm_page_protection::none && protection != vm_page_protection::read &&
+        protection != vm_page_protection::read_write) return memory_result::invalid;
+    u64 physical = 0;
+    vm_page_protection old{};
+    const auto result = vm_lookup_page_in(space, address, &physical, &old);
+    if (result != memory_result::none) return result;
+    auto* leaf = vm_leaf(space, address);
+    if (!leaf || !(*leaf & no_execute) || (*leaf & cow_private)) return memory_result::invalid;
+    // The VMA authorizes shared writes. A second reference is an alias,
+    // so keep both write bits and the original frame on an RW transition.
+    if (!replace_mapping(space, address, *leaf, vm_entry(physical, protection)))
+        return memory_result::out_of_memory;
+    return memory_result::none;
+}
 memory_result vm_detach_page_in(u64 space,u64 address,u64* physical) {
     vm_page_protection old{}; u64 page_physical=0;
     const auto result=vm_lookup_page_in(space,address,&page_physical,&old);

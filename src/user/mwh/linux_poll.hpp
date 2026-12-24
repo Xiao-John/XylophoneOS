@@ -39,6 +39,8 @@ class linux_poll_wait {
                 available |= output;
         } else if (description->is_socket()) {
             available = static_cast<u16>(description->socket_ready());
+        } else if (description->is_pipe()) {
+            available = static_cast<u16>(description->pipe_ready());
         } else if (description->is_epoll()) {
             if (queues.ready(*description))
                 available = input | read_normal;

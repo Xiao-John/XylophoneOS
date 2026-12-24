@@ -14,6 +14,7 @@ xos::u64 host_physical_begin, host_physical_bytes;
 xos::u8* host_physical_memory;
 xos::u64 host_observe_root, host_observe_address, host_observe_backing;
 xos::u32 host_observed_breaks, host_shootdown_calls, host_detached_pt_pages;
+xos::u32 host_expected_references = 1;
 bool host_shootdown_success = true;
 extern "C" {
 xos::u8 kernel_start[1];
@@ -36,7 +37,7 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
         // Neither expanded rights nor replacement backing may be visible yet.
         assert(query_page_in(request.root, host_observe_address, &physical, &permissions) ==
                memory_result::not_mapped);
-        assert(user_page_references(host_observe_backing) == 1);
+        assert(user_page_references(host_observe_backing) == host_expected_references);
         assert(*static_cast<u64*>(physical_pointer(host_observe_backing)) == 0x89abcdef);
         if (host_detached_pt_pages) {
             // The parent is detached, but its PT is still allocated until ACK.
@@ -104,6 +105,102 @@ static void last_leaf_removal(xos::u64 root) {
     assert(memory_status().allocated_pages == baseline);
     host_observe_address = host_detached_pt_pages = 0;
     std::puts("PASS last-leaf PT detach uses one flush, rolls back on timeout and preserves visible/hidden siblings");
+}
+
+static void shared_page_protection(xos::u64 target) {
+    using namespace xos;
+    using mode = vm_page_protection;
+    using status = memory_result;
+    constexpr u64 backing = 0x100000000000ull, view = 0x52000000, sibling = view + page_size;
+    const auto baseline = memory_status().allocated_pages;
+    const auto users = user_pages_status();
+    const u64 source = arch::create_address_space();
+    u64 shared = 0, other = 0, physical = 0, removed = 0;
+    page_permissions rights{};
+    assert(source && allocate_user_page(&shared) == status::none);
+    *static_cast<u64*>(physical_pointer(shared)) = 0x89abcdef;
+    assert(vm_prepare_page_in(source, backing) == status::none);
+    assert(vm_install_page_in(source, backing, shared, mode::read_write) == status::none);
+    const auto before = memory_status().allocated_pages;
+    memory_self_test_fail_after(0);
+    assert(vm_prepare_page_in(target, view) == status::out_of_memory);
+    assert(memory_status().allocated_pages == before && user_page_references(shared) == 1);
+    memory_self_test_fail_after(-1);
+    assert(vm_prepare_page_in(target, view) == status::none);
+    assert(retain_user_page(shared) == status::none);
+    assert(vm_install_page_in(target, view, shared, mode::read) == status::none);
+    assert(vm_protect_shared_page_in(target, view, mode::read_execute) == status::invalid);
+    assert(vm_protect_shared_page_in(target, view + 1, mode::read_write) == status::invalid);
+    assert(vm_protect_shared_page_in(target, sibling, mode::read) == status::not_mapped);
+
+    // A multiply referenced private page still requires COW and a fresh frame.
+    assert(allocate_user_page(&other) == status::none && retain_user_page(other) == status::none);
+    assert(vm_install_page_in(target, sibling, other, mode::read) == status::none);
+    assert(vm_protect_page_in(target, sibling, mode::read_write) == status::none);
+    assert(query_page_in(target, sibling, &physical, &rights) == status::none);
+    assert(physical == other && !rights.writable && !rights.executable);
+    user_write_page copy{};
+    assert(inspect_user_write_in(target, sibling, copy) == status::none && copy.mapping);
+    assert(vm_protect_shared_page_in(target, sibling, mode::read_write) == status::invalid);
+    memory_self_test_fail_after(0);
+    assert(stage_user_write(copy) == status::out_of_memory && !copy.replacement);
+    assert(user_write_unchanged_in(target, copy) && user_page_references(other) == 2);
+
+    // A shared transition must succeed even when no spare frame can be allocated.
+    const auto pages = memory_status().allocated_pages;
+    host_observe_root = target;
+    host_observe_address = view;
+    host_observe_backing = shared;
+    host_expected_references = 2;
+    const auto breaks = host_observed_breaks;
+    const auto verify = [&](mode expected) {
+        mode actual{};
+        assert(vm_lookup_page_in(target, view, &physical, &actual) == status::none);
+        assert(physical == shared && actual == expected && user_page_references(shared) == 2);
+        assert(memory_status().allocated_pages == pages && host_shootdown_targets == 2);
+        if (expected == mode::none) {
+            assert(query_page_in(target, view, &physical, &rights) == status::not_mapped);
+        } else {
+            assert(query_page_in(target, view, &physical, &rights) == status::none);
+            assert(physical == shared && rights.user && !rights.executable);
+            assert(rights.writable == (expected == mode::read_write));
+        }
+    };
+    mode prior = mode::read;
+    constexpr mode modes[] = {mode::read_write, mode::read, mode::none, mode::read_write};
+    for (const auto next : modes) {
+        host_shootdown_success = false;
+        assert(vm_protect_shared_page_in(target, view, next) == status::out_of_memory);
+        verify(prior);
+        host_shootdown_success = true;
+        assert(vm_protect_shared_page_in(target, view, next) == status::none);
+        verify(next);
+        prior = next;
+    }
+    memory_self_test_fail_after(-1);
+    assert(host_observed_breaks == breaks + 8 && user_write_unchanged_in(target, copy));
+    assert(inspect_user_write_in(target, view, copy) == status::none && !copy.mapping);
+    host_observe_address = 0;
+    host_expected_references = 1;
+    *static_cast<u64*>(physical_pointer(physical)) = 0x12345678;
+    assert(query_page_in(source, backing, &physical, &rights) == status::none);
+    assert(physical == shared && rights.writable && !rights.executable);
+    assert(*static_cast<u64*>(physical_pointer(physical)) == 0x12345678);
+    assert(vm_remove_page_in(target, sibling, &removed) == status::none && removed == other);
+    assert(release_user_page(other) == status::none && release_user_page(other) == status::none);
+    assert(vm_remove_page_in(source, backing, &removed) == status::none && removed == shared);
+    assert(release_user_page(removed) == status::none && arch::destroy_address_space(source) == 3);
+    host_shootdown_success = false;
+    removed = 0xdeadbeef;
+    assert(vm_remove_page_in(target, view, &removed) == status::out_of_memory && removed == 0xdeadbeef);
+    assert(query_page_in(target, view, &physical, &rights) == status::none && rights.writable);
+    assert(physical == shared && user_page_references(shared) == 1);
+    assert(*static_cast<u64*>(physical_pointer(physical)) == 0x12345678);
+    host_shootdown_success = true;
+    assert(vm_remove_page_in(target, view, &removed) == status::none && removed == shared);
+    assert(release_user_page(removed) == status::none && memory_status().allocated_pages == baseline);
+    assert(user_pages_status().unique_pages == users.unique_pages && user_pages_status().references == users.references);
+    std::puts("PASS shared R/NONE/RW preserves NX and frame across ACK failure, private COW and final alias release");
 }
 
 int main() {
@@ -221,6 +318,7 @@ int main() {
     std::puts("PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims");
     std::puts("PASS break-before-make exposes no new rights before ACK; failed R/NONE to RW restores old rights; fresh install needs no ACK");
     last_leaf_removal(remote);
+    shared_page_protection(remote);
     tlb::snapshot first{};
     assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
     assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.

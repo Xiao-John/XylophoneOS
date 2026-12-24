@@ -1732,6 +1732,83 @@ static void message_sender_cancellation() {
     }
     std::puts("MWH_THREAD_HOST sendmsg_cancel_drops_rights_restart_resolves_new_fd PASS");
 }
+// A failed backing_release is terminal. Even a SIGPIPE frame must wait
+// until the blocked operation has released its last SCM_RIGHTS reference.
+static void message_backing_release() {
+    using namespace xos::mwh;
+    enum destination { masked, handler, discard };
+    bool passed = true;
+    for (auto path : {masked, handler, discard}) for (bool fail : {true, false}) {
+        host_descriptors s;
+        auto& t = s.table;
+        start_io(t, true);
+        static bool inject, resumed;
+        static unsigned releases;
+        inject = fail;
+        resumed = false;
+        releases = 0;
+        constexpr u64 backing = 0x100000000000ull;
+        auto change = [](u64 address, bool create) -> i64 {
+            assert(address == backing);
+            if (create) return 0;
+            ++releases;
+            resumed = !completion_values.empty() || restored.instruction;
+            return inject ? -5 : 0;
+        };
+        u32 pair[2]{};
+        expect_reply(call(100, 53, 1, 1, 0, reinterpret_cast<u64>(pair)), 0);
+        assert(pair[0] == 3 && pair[1] == 4 && t.memfd(0, backing, change) == 5);
+        auto* held = t.get(5);
+        assert(!held->memory->resize(4096));
+        host_rights_message msg;
+        u8 bytes[2048]{};
+        const u64 buffer = reinterpret_cast<u64>(bytes);
+        if (path == discard) {
+            // An ordinary read discards the queued attachment during capture.
+            assert(call(101, 0, 3, buffer, 1).action == thread_action::consumed);
+            expect_reply(call(100, 46, 4, msg.address()), 1);
+        } else {
+            u64 mask = signal_bit(13);
+            signal_action action{0x40008000, signal_restorer, 0x40009000, 0};
+            if (path == masked) expect_reply(call(101, 14, 0, reinterpret_cast<u64>(&mask), 0, 8), 0);
+            else expect_reply(call(100, 13, 13, reinterpret_cast<u64>(&action), 0, 8), 0);
+            expect_reply(call(100, 1, 3, buffer, sizeof(bytes)), 2048);
+            captured.rax = 46; captured.rdi = 3; captured.rsi = msg.address();
+            assert(call(101, 46, 3, msg.address()).action == thread_action::consumed);
+        }
+        assert(t.get(3)->pins == 1 && held->references == 2 && !t.close(5) && held->references == 1);
+        if (path != discard) assert(!t.close(4) && notify_linux_pollers(1));
+        assert(!releases && interrupted_tids.size() == 1 && interrupted_tids[0] == 101);
+        ed::event event{};
+        event.binding = 1; event.token = 900; event.target_tid = 101;
+        const auto result = linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target);
+        assert(releases == 1 && !held->references && t.backing_failed() == fail);
+        const bool fatal = result.action == thread_action::fatal;
+        if (resumed || (fail && (!fatal || !completion_values.empty() || restored.instruction))) {
+            std::fprintf(stderr, "MWH_MEMFD_RELEASE %s injected=%d fatal=%d op5=%zu op23=%d resumed_at_release=%d\n",
+                         path == masked ? "sendmsg" : path == handler ? "SIGPIPE" : "read",
+                         fail, fatal, completion_values.size(), !!restored.instruction, resumed);
+            passed = false;
+        }
+        if (!fail) {
+            assert(result.action == thread_action::consumed && !t.get(3)->pins);
+            if (path == handler) {
+                assert(restored.rdi == 13);
+                return_from_io_handler();
+                assert(static_cast<i64>(restored.rax) == -32);
+            } else {
+                assert(completion_values.size() == 1 && !restored.instruction);
+                assert(static_cast<i64>(completion_values[0]) == (path == masked ? -32 : 1));
+                if (path == discard) assert(bytes[0] == msg.byte);
+            }
+        }
+        const bool released = release_linux_io_waits();
+        assert((released || fail) && t.close_all() == (fail ? -4096 : 0) && releases == 1);
+    }
+    assert(passed);
+    std::puts("MWH_THREAD_HOST memfd_rights_release_before_completion_restore_or_discard PASS");
+}
+
 static void packet_sender_admission() {
     for (const bool exhaust_rights : {false, true}) {
         socket_scenario s(true, 5);
@@ -1798,6 +1875,121 @@ static void packet_empty_notifications() {
     expect_reply(call(100, 44, 3, 0, 0, 0x40), -11);
     std::puts("MWH_THREAD_HOST seqpacket_empty_write_read_and_record_slot_notifications PASS");
 }
+struct pipe_scenario : host_descriptors {
+    explicit pipe_scenario(bool restart = true) {
+        start_io(table, restart);
+        u32 pair[2]{};
+        expect_reply(call(100, 22, reinterpret_cast<u64>(pair)), 0);
+        assert(pair[0] == 3 && pair[1] == 4);
+    }
+    ~pipe_scenario() { assert(xos::mwh::release_linux_io_waits() && !table.close_all()); }
+    void park(u64 number, u32 fd, u64 address, u64 count) {
+        captured.rax = number; captured.rdi = fd; captured.rsi = address; captured.rdx = count;
+        const auto previous = delays.size();
+        assert(call(101, number, fd, address, count).action == xos::mwh::thread_action::consumed);
+        assert(delays.size() == previous + 1 && delays.back() == ed::deadline_infinite && table.get(fd)->pins == 1);
+    }
+    void close_fd(u32 fd) {
+        assert(!table.close(fd) && xos::mwh::notify_linux_pollers(1));
+    }
+};
+
+static void pipe_atomic_rearm() {
+    for (bool vectored : {false, true}) {
+        pipe_scenario s;
+        u8 input[4096], output[4096]{};
+        for (u32 i = 0; i < sizeof(input); ++i) input[i] = static_cast<u8>(i + 1);
+        const u64 src = reinterpret_cast<u64>(input), dst = reinterpret_cast<u64>(output);
+        u64 gather[] = {src, 123, src + 123, 3973};
+        u64 scatter[] = {dst, 2049, dst + 2049, 2047};
+        expect_reply(call(100, 1, 4, dst, 4096), 4096);
+        if (vectored) {
+            s.park(20, 4, reinterpret_cast<u64>(gather), 2);
+            gather[1] = 0; // Retry uses the original vector layout.
+        } else s.park(1, 4, src, 4096);
+        expect_reply(call(100, 0, 3, dst, 4095), 4095);
+        assert(interrupted_tids.empty() && s.table.get(3)->pipe_bytes() == 1);
+        expect_reply(call(100, 0, 3, dst, 1), 1);
+        // A competing writer takes one byte before the first capture. The
+        // original operation must rearm with its pin and zero bytes published.
+        expect_reply(call(100, 1, 4, src, 1), 1);
+        capture_poll(101);
+        assert(delays.size() == 2 && completion_values.empty() && s.table.get(4)->pins == 1);
+        assert(s.table.get(3)->pipe_bytes() == 1);
+        expect_reply(call(100, 0, 3, dst, 1), 1);
+        assert(output[0] == input[0]);
+        capture_poll(101);
+        assert(completion_values.size() == 1 && completion_values[0] == 4096 && !s.table.get(4)->pins);
+        expect_reply(call(100, 19, 3, reinterpret_cast<u64>(scatter), 2), 4096);
+        assert(!std::memcmp(input, output, sizeof(input)) && !s.table.get(3)->pipe_bytes());
+    }
+    std::puts("MWH_THREAD_HOST pipe_atomic_write_writev_rearm_and_wrapped_readv PASS");
+}
+
+static void pipe_alias_and_eof() {
+    pipe_scenario s;
+    u8 bytes[2]{}, input[2]{31, 47};
+    const u64 src = reinterpret_cast<u64>(input), dst = reinterpret_cast<u64>(bytes);
+    u64 scatter[] = {dst + 1, 1, dst, 1};
+    u32 replacement[2]{};
+    auto* original = s.table.get(3);
+    assert(s.table.dup(4) == 5);
+    s.park(19, 3, reinterpret_cast<u64>(scatter), 2);
+    scatter[0] = dst;
+    s.close_fd(3);
+    expect_reply(call(100, 293, reinterpret_cast<u64>(replacement), 0x80800), 0);
+    assert(replacement[0] == 3 && replacement[1] == 6);
+    expect_reply(call(100, 0, 3, dst, 1), -11);
+    expect_reply(call(100, 1, 6, src, 1), 1);
+    s.close_fd(4);
+    assert(interrupted_tids.empty() && original->pins == 1);
+    expect_reply(call(100, 1, 5, src, 2), 2);
+    capture_poll(101);
+    assert(completion_values.size() == 1 && completion_values[0] == 2 && !original->references);
+    assert(bytes[0] == 47 && bytes[1] == 31 && (s.table.get(5)->pipe_ready() & 8));
+    expect_reply(call(100, 0, 3, dst, 1), 1);
+    assert(bytes[0] == 31 && !s.table.fcntl(3, 4, 0));
+    s.park(0, 3, dst, 1);
+    s.close_fd(6);
+    capture_poll(101);
+    assert(completion_values.size() == 2 && !completion_values.back() && bytes[0] == 31);
+    std::puts("MWH_THREAD_HOST pipe_readv_pin_fd_reuse_last_alias_eof PASS");
+}
+
+static void pipe_signal_races() {
+    using namespace xos::mwh;
+    for (bool restart : {false, true}) {
+        pipe_scenario s(restart);
+        u8 byte = 55;
+        const u64 dst = reinterpret_cast<u64>(&byte);
+        s.park(0, 3, dst, 1);
+        expect_reply(call(100, 234, 1, 2, 10), 0);
+        capture_poll(101);
+        assert(!s.table.get(3)->pins && byte == 55);
+        return_from_io_handler();
+        if (restart) {
+            assert(restored.instruction == 0x40001000 && restored.rax == 0 && restored.rdi == 3);
+            u8 data = 21;
+            expect_reply(call(100, 1, 4, reinterpret_cast<u64>(&data), 1), 1);
+            expect_reply(call(101, restored.rax, restored.rdi, restored.rsi, restored.rdx), 1);
+            assert(byte == data);
+        } else assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -4);
+    }
+    pipe_scenario s;
+    signal_action handler{0x40008000, signal_restorer | signal_restart, 0x40009000, 0};
+    expect_reply(call(100, 13, 13, reinterpret_cast<u64>(&handler), 0, 8), 0);
+    u8 data[4096]{};
+    const u64 src = reinterpret_cast<u64>(data);
+    expect_reply(call(100, 1, 4, src, sizeof(data)), 4096);
+    s.park(1, 4, src, 1);
+    s.close_fd(3);
+    capture_poll(101);
+    assert(restored.rdi == 13 && !s.table.get(4)->pins && !threads[1].pending_signals);
+    return_from_io_handler();
+    assert(restored.instruction == 0x40001002 && static_cast<i64>(restored.rax) == -32);
+    std::puts("MWH_THREAD_HOST pipe_read_eintr_restart_and_blocked_writer_sigpipe PASS");
+}
+
 int main() {
     namespaces();
     futex_updates();
@@ -1833,8 +2025,12 @@ int main() {
     socket_terminated_waiter();
     message_park_and_reuse();
     message_sender_cancellation();
+    message_backing_release();
     packet_sender_admission();
     packet_empty_notifications();
+    pipe_atomic_rearm();
+    pipe_alias_and_eof();
+    pipe_signal_races();
 }
 '''
 

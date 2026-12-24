@@ -1,0 +1,66 @@
+{
+  "source": "c177071a130be46c4d3e61637667d1cdc7aa2a65",
+  "build_id": "b9849cce4fa984b3",
+  "system_sources": 2808,
+  "system_manifest_sha256": "df4ce1869d57e5759d1639cc16fa66c03e22ce0255c714815abbf8af48e8e628",
+  "iso_sha256": "69bb15b77f99568597bd11d16ce9a2f0375a0068a683485b97f3aa1d6972344c",
+  "sdk_manifest_sha256": "6c33905756bc73588ce363e10255e0da89ac67f8f5ad56aed775f5f4a14a5dc6",
+  "linux_kernel_sha256": "14159c607ad9762133db41e479dafecde1d6a5fe715a8d65d292a3262e4b6bed",
+  "local_linux": {
+    "fd": {
+      "sha256": "af03afe2a7104ecfdf53f2f32b8f6faa829b5ff7e6f57d0bf13641bba4475413",
+      "markers": 7,
+      "status": 0
+    },
+    "eventfd": {
+      "sha256": "b0e61c64e1eeaac1732420602ccb811370b7c1511a0172a2b36f28eeca5837a5",
+      "markers": 8,
+      "status": 0
+    },
+    "poll": {
+      "sha256": "e491fd2bf68aedd67c10012b3c91713af08fce589593d612a00e86c49820aa5a",
+      "markers": 7,
+      "status": 0
+    },
+    "epoll": {
+      "sha256": "1e635c9cc19e0707e2be0a0723837b46b3a92fdc9226ee993fb043dd7ad57eb6",
+      "markers": 9,
+      "status": 0
+    },
+    "socket": {
+      "sha256": "e6e48cc5512187e5d24c693cdba60a47bf1580a1287a53e6b28e8016aa6a11fe",
+      "markers": 7,
+      "status": 0
+    },
+    "rights": {
+      "sha256": "e62f03e0837eacf375a3928d24dae415e41cac6d915f2356c228e351795e8c37",
+      "markers": 7,
+      "status": 0
+    },
+    "seqpacket": {
+      "sha256": "d6832d3cef036e48c5191b7b6a4017f0e508f9e69f69608f56f2585c68bd2327",
+      "markers": 7,
+      "status": 0
+    },
+    "pwait": {
+      "sha256": "64de8374646674af58fccdddf3a4e9409878d22ffd85b1f2e8cda809d981219b",
+      "markers": 8,
+      "status": 0
+    },
+    "memfd": {
+      "sha256": "032c110aa84facdcc3fe6ab9772457e9c8013d407be68b31b9caddc9a3b80f7f",
+      "markers": 7,
+      "status": 0
+    },
+    "pipe": {
+      "sha256": "06a8dc82023639dec9022e7cbb90d6bc4f903b51700a9cccc832b8a59b524b63",
+      "markers": 10,
+      "status": 0
+    },
+    "ipc_mix": {
+      "sha256": "f9c206708b1739f369466bd84a00bff0239e42c75391a38d165be575956211e9",
+      "markers": 5,
+      "status": 0
+    }
+  }
+}

@@ -35,6 +35,7 @@ publication still belong to the page-table layer.
 | Worker stack, TLS, guard | Existing thread prepare; owner key is the kernel TID. The entire gap between TLS and stack is a noncommitted guard. Abort/reap removes that TID's records. |
 | Anonymous | Current process's sys67 reservation; no user-supplied physical address, owner key, PID or CR3. |
 | Shared grant | Existing grant handle rights and holder PID; the kernel map ID is the owner key. Neighboring anonymous ranges cannot absorb it. |
+| Execution domain | [Dedicated source and views](mwh_shared_pages.md) use the binding as owner. `domain_backing` in the broker and `domain_read` or `domain_write` in the target retain independent page references. View kinds encode the write ceiling across protection changes. Ordinary VM release and fork cannot take ownership. |
 | Read-only pager | An explicitly delegated endpoint binds one private range to a user-space provider. Only successful CPU fault completion commits a readable, non-executable page. Full-range removal uses sys67 operation 9. [Pager contract](file_pager_v1.md) |
 | Device and DMA | Existing authorized device store; exact page records follow its map/unmap callbacks. The kernel address key prevents different handle mappings from being coalesced during teardown. |
 

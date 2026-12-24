@@ -64,6 +64,9 @@ sigwait_markers = (b'MWH_SIGWAIT_PENDING_PASS', b'MWH_SIGWAIT_TARGET_PASS', b'MW
                    b'MWH_SIGWAIT_PROBE_PASS')
 
 
+interrupt_capture = rb'\[domain\] event=interrupt_capture kind=\d+ cpu=\d+ owner=\d+ tid=\d+\r?\n'
+
+
 def target_text(reply):
     # A real short write can split an application line around broker diagnostics.
     # Reassemble its text for marker matching; keep the raw stream for evidence.
@@ -72,6 +75,8 @@ def target_text(reply):
     reply = re.sub(rb'(MWH_RESULT 256\r?\n)'
                    rb'\[domain\] event=remote_resume cpu=\d+ owner=\d+ generation=\d+\r?\n'
                    rb'(?=MWH_SYSCALL (?:1|20)\r?\n)', rb'\1', reply)
+    # Another thread can wake a parked reader between two output chunks.
+    reply = re.sub(rb'(MWH_SYSCALL \d+\r?\n)(?:' + interrupt_capture + rb')+(?=MWH_RESULT )', rb'\1', reply)
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
@@ -80,6 +85,8 @@ def target_text(reply):
                   rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
                   rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|PWAIT_TIMEOUT|PWAIT_SIGSETSIZE|'
                   rb'SOCKET_PARK|SOCKET_INTERRUPT|SOCKET_WAKE|'
+                  rb'MEMFD_SHARE|MEMFD_UNMAP|PAGE_RESOURCE|PAGE_RETRY_RESULT|'
+                  rb'PIPE_PARK|PIPE_INTERRUPT|PIPE_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -808,6 +815,284 @@ def pwait_evidence(reply):
     return {**observed, **frames, 'order': order}
 
 
+memfd_markers = tuple(b'MWH_MEMFD_' + name + b'_PASS' for name in (
+    b'FLAGS', b'IO', b'RIGHTS', b'SHARED', b'SEALS', b'REUSE', b'PROBE'))
+
+
+def memfd_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_MEMFD_' in line]
+    expected = list(memfd_markers)
+    expected[5] += b' 40'
+    assert lines == expected, lines
+    return {'reuse_rounds': 40, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def memfd_evidence(reply):
+    application = descriptor_text(reply, memfd_markers)
+    observed = memfd_output(application)
+    body = reply[syscall_start(reply, 319):]
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', body)
+    assert calls[-2] == b'231' and b'MWH_RESULT ' not in calls[-1]
+    assert body.count(b'MWH_TARGET_') == 2
+    assert re.findall(rb'MWH_TARGET_([^\r\n]+)', calls[-1]) == [b'OUTCOME 1', b'CODE 0']
+    order, addresses, private, stdout = [], [], [], bytearray()
+    # Each successful shared mmap/munmap has its own offset diagnostic
+    # before the result. The refused mapping must have none.
+    for number, block in zip(calls[1:-2:2], calls[2:-2:2]):
+        n = int(number)
+        match = re.search(rb'MWH_RESULT (-?\d+)\r?\n', block)
+        assert match and block.count(b'MWH_RESULT ') == 1, (n, block)
+        result = int(match[1])
+        payload = block[:match.start()]
+        if n == 1 and payload:
+            # libc may write a partial marker or flush several at once.
+            data = payload.replace(b'\r\n', b'\n')
+            assert len(data) == result, (data, result)
+            stdout.extend(data)
+            continue
+        if n in (12, 318):  # libc output buffer setup
+            continue
+        if n in (5, 262):
+            if (32, 4) not in order:  # stdout before the fixture's dup
+                assert result == 0
+                continue
+            n = 5  # glibc may use newfstatat with AT_EMPTY_PATH
+        offsets = re.findall(rb'MWH_MEMFD_(SHARE|UNMAP) (\d+)\r?\n', payload)
+        if n == 9:
+            flags = re.findall(rb'MWH_MMAP_FLAGS (\d+)\r?\n', payload)
+            assert flags in ([b'1'], [b'2']), block
+            if flags == [b'2']:
+                assert not offsets and 0x48000000 <= result <= 0x50000000 - 8192 and result % 4096 == 0
+                assert all(not result <= other < result + 8192 for other in addresses)
+                private.append(result)
+                order.append((9, 0))
+                continue
+            if result >= 0:
+                assert 0x48000000 <= result < 0x50000000 and result % 4096 == 0, result
+                addresses.append(result)
+                result = 0
+        if offsets:
+            assert not result and len(offsets) == 1 and (n, offsets[0][0]) in ((9, b'SHARE'), (11, b'UNMAP')), block
+            order.append((n, result, int(offsets[0][1])))
+        else:
+            order.append((n, result))
+    assert len(stdout) == observed['output_bytes'] and memfd_output(bytes(stdout)) == observed
+    assert len(private) == 1 and len(set(addresses[:3])) == 3 and len(addresses) == 3 + observed['reuse_rounds']
+    for event in (b'SHARE', b'UNMAP'):
+        offsets = re.findall(b'MWH_MEMFD_' + event + rb' (\d+)\r?\n', reply)
+        assert offsets == [b'1'] * 3 + [b'0'] * observed['reuse_rounds'], offsets
+    flags = [(319, -22)] * 2
+    for cloexec in (0, 1):
+        flags += [(319, 3), (72, cloexec), (72, 32770), (72, 1), (72, -1), (3, 0)]
+    io = [(319, 3), (72, 0), (32, 4), (72, 0), (72, 0), (72, -22), (20, 4), (8, 4),
+          (18, 2), (17, 4), (8, 4), (5, 0), (8, 0), (19, 4), (8, 4), (77, 0), (17, 0), (77, 0),
+          (17, 8), (17, 2), (8, 4), (3, 0), (5, 0), (7, 1), (291, 4), (233, -1), (232, 0), (3, 0)]
+    rights = [(53, 0), (46, 1), (3, 0), (319, 3), (1, 1), (47, 1), (72, 1),
+              (8, 4), (17, 1), (17, 1)] + [(3, 0)] * 3
+    shared = [(9, 0, 1)] * 2 + [(17, 1), (17, 1), (18, 1)] + [(10, 0)] * 3
+    shared += [(9, 0), (17, 2), (11, 0)]
+    seals = [(72, 0), (72, 22), (77, -1), (77, -1), (18, -1), (9, -1), (9, 0, 1), (10, -13),
+             (11, 0, 1), (10, 0), (72, -16), (72, 22), (10, 0), (11, 0, 1), (72, 0),
+             (72, 31), (3, 0), (11, 0, 1)]
+    reuse = [(319, 3), (72, 1), (72, 0), (77, 0), (9, 0, 0), (3, 0), (11, 0, 0)]
+    assert order == flags + io + rights + shared + seals + reuse * observed['reuse_rounds'], order
+    return {**observed, 'shared_addresses': addresses, 'private_address': private[0], 'order': order}
+
+
+pressure_case = '/bin/memfd_probe pressure'
+pressure_markers = (b'MWH_MEMFD_PRESSURE_FULL_PASS', b'MWH_MEMFD_PRESSURE_ROLLBACK_PASS',
+                    b'MWH_MEMFD_PRESSURE_RECOVER_PASS', b'MWH_MEMFD_PRESSURE_PASS')
+
+
+def memfd_pressure_evidence(reply):
+    application = descriptor_text(reply, pressure_markers)
+    lines = [line for line in application.splitlines() if b'MWH_MEMFD_' in line]
+    assert len(lines) == 4 and tuple(lines[1:]) == pressure_markers[1:], lines
+    full = re.fullmatch(pressure_markers[0] + rb' ([1-9]\d*)', lines[0])
+    assert full and 3 < int(full[1]) <= 4096, lines[0]
+    count = int(full[1])
+    parts = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 319):])
+    calls = zip(parts[1::2], parts[2::2])
+
+    def expect(number, result, *records):
+        actual, block = next(calls, (None, b''))
+        assert actual == str(number).encode(), (number, actual, block)
+        found = re.findall(rb'MWH_[^\r\n]+', block)
+        if number == 231:
+            assert found == [b'MWH_TARGET_OUTCOME 1', b'MWH_TARGET_CODE 0'], found
+            return
+        assert found and found[:-1] == list(records), (number, records, found)
+        returned = re.fullmatch(rb'MWH_RESULT (-?\d+)', found[-1])
+        assert returned and (result is None or int(returned[1]) == result), (number, result, block)
+        if number == 1:  # Each marker is one explicit short write.
+            assert block.replace(b'\r\n', b'\n').startswith(records[0] + b'\n'), block
+        return int(returned[1])
+
+    expect(319, 3)
+    expect(77, 0)
+    shared, zero = b'MWH_MMAP_FLAGS 1', b'MWH_MEMFD_SHARE 0'
+    base = expect(9, None, shared, zero, b'MWH_MEMFD_SHARE 1', b'MWH_MEMFD_SHARE 2')
+    # Each successful non-fixed mmap leaves a one-page gap. The refusal
+    # must occur while there is still space in the guest address window.
+    next_alias = base + 4 * 4096
+    assert base >= 0x48000000 and base % 4096 == 0 and next_alias + count * 8192 < 0x50000000, base
+    for index in range(count):
+        expect(9, next_alias + index * 8192, shared, zero)
+    expect(9, -12, shared)
+    expect(1, len(lines[0]) + 1, lines[0])
+    expect(10, -12, b'MWH_PAGE_RESOURCE 8', b'MWH_PAGE_RETRY_RESULT -7')
+    expect(11, -12, b'MWH_PAGE_RESOURCE 9', b'MWH_PAGE_RETRY_RESULT -7')
+    expect(1, len(lines[1]) + 1, lines[1])
+    for _ in range(3):
+        expect(11, 0, b'MWH_MEMFD_UNMAP 0')
+    expect(10, 0)
+    expect(17, -14)  # copy into the now read-only middle page
+    expect(10, 0)
+    expect(11, 0, b'MWH_MEMFD_UNMAP 1')
+    for _ in range(3):
+        expect(17, 1)
+    expect(3, 0)
+    for line in lines[2:]:
+        expect(1, len(line) + 1, line)
+    expect(231, None)
+    assert next(calls, None) is None
+    return {'base_address': base, 'aliases': count, 'shared_pages': count + 3,
+            'unmapped_pages': 4, 'views_at_exit': count - 1, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+pipe_markers = tuple(b'MWH_PIPE_' + name + b'_PASS' for name in (
+    b'FLAGS', b'READY', b'EOF', b'ATOMIC', b'SIGPIPE', b'READ', b'WRITE', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def pipe_output(application):
+    lines = [line for line in application.splitlines() if b'MWH_PIPE_' in line]
+    assert len(lines) == len(pipe_markers) and tuple(lines[:3]) == pipe_markers[:3], lines
+    assert lines[4] == pipe_markers[4] and lines[-1] == pipe_markers[-1], lines
+    capacity = re.fullmatch(pipe_markers[3] + rb' ([1-9]\d*)', lines[3])
+    assert capacity and int(capacity[1]) % 4096 == 0, lines[3]
+    workers = []
+    for marker, result, line in zip(pipe_markers[5:9], (4, 4096, -4, 4), lines[5:9]):
+        worker = re.fullmatch(marker + rb' ([1-9]\d*) ' + str(result).encode(), line)
+        assert worker, line
+        workers.append(int(worker[1]))
+    return {'capacity': int(capacity[1]), 'worker_tids': workers, 'output_bytes': sum(len(line) + 1 for line in lines)}
+
+
+def collect_stdout_write(number, result, block, stdout):
+    if number != 1 or not result or result < 0:
+        return False
+    # A data write waking a parked peer can emit a capture trace before
+    # its result. Only whole trace lines qualify as a non-output write.
+    payload = block.split(b'MWH_RESULT ', 1)[0]
+    if re.fullmatch(rb'(?:' + interrupt_capture + rb')*', payload):
+        return False
+    chunk = payload.replace(b'\r\n', b'\n')
+    assert len(chunk) == result, (result, chunk)
+    stdout.extend(chunk)
+    return True
+
+
+def pipe_evidence(reply):
+    observed = pipe_output(descriptor_text(reply, pipe_markers))
+    assert observed['capacity'] == 4096 and observed['worker_tids'] == [2, 3, 4, 5], observed
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [13, 10, 10], frames
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 293):])
+    order, stdout = [], bytearray()
+    # Keep parks distinct from an inline result. A wake or signal may arrive
+    # between unrelated runtime calls from the thread that triggered it.
+    for number, block in zip(calls[1::2], calls[2::2]):
+        n = int(number)
+        events = [(name.decode(), int(value)) for name, value in re.findall(
+            rb'MWH_(RESULT|PIPE_PARK|PIPE_WAKE|PIPE_INTERRUPT|SIGNAL_\w+|TARGET_\w+) (-?\d+)\r?\n', block)]
+        result = events.pop(0)[1] if events and events[0][0] == 'RESULT' else None
+        if n in (0, 1, 3, 7, 8, 15, 16, 19, 20, 22, 32, 56, 60, 72, 231, 232, 233, 234, 291, 293) \
+                and not collect_stdout_write(n, result, block, stdout):
+            order.append((n, result))
+        order.extend(events)
+    assert len(stdout) == observed['output_bytes'] and pipe_output(bytes(stdout)) == observed
+    close_pair = [(3, 0), (3, 0)]
+    flags = [(293, -22), (293, 0), (32, 5), (32, 6), (72, 1), (72, 1), (72, 0), (72, 0),
+             (72, 2048), (72, 2049), (72, 0), (72, 1), (72, 2048), (72, 0), (72, 2049),
+             (0, -9), (1, -9), (8, -29), (0, -11), (3, 0)]
+    ready = [(291, 3), (233, 0), (7, 0), (232, 0), (20, 5), (16, 0), (7, 1), (232, 1),
+             (19, 5), (16, 0), (7, 0), (232, 0)]
+    eof = [(3, 0), (7, 0), (232, 0), (1, 4), (3, 0), (7, 1), (232, 1), (0, 4),
+           (7, 1), (232, 1), (0, 0), *close_pair]
+    atomic = [(293, 0), (72, 4096), (7, 1), (1, 4095), (20, -11), (16, 0), (1, 1), (16, 0),
+              (7, 0), (1, -11), (0, 4095), (0, 1), (16, 0), *close_pair]
+    broken = [(22, 0), (3, 0), (7, 1), (1, 0), (1, -32), ('SIGNAL_DELIVER', 13),
+              (15, None), ('SIGNAL_RETURN', 13), (3, 0)]
+    read = [(22, 0), (56, 2), (19, None), ('PIPE_PARK', 2), (20, 4), ('PIPE_WAKE', 2), (60, None), *close_pair]
+    write = [(22, 0), (72, 4096), (1, 4096), (16, 0), (56, 3), (20, None), ('PIPE_PARK', 3),
+             (0, 4096), ('PIPE_WAKE', 3), (60, None), (16, 0), (0, 4096), *close_pair]
+    signals = []
+    for tid in (4, 5):
+        signals += [(22, 0), (56, tid), (0, None), ('PIPE_PARK', tid), (234, 0)]
+        if tid == 5:
+            signals.append(('SIGNAL_RESTART', tid))
+        signals += [('SIGNAL_DELIVER', 10), ('PIPE_INTERRUPT', tid), (15, None), ('SIGNAL_RETURN', 10)]
+        if tid == 5:
+            signals += [(0, None), ('PIPE_PARK', tid), (1, 4), ('PIPE_WAKE', tid)]
+        signals += [(60, None), *close_pair]
+    exit_group = [(231, None), ('TARGET_OUTCOME', 1), ('TARGET_CODE', 0)]
+    assert order == flags + ready + eof + atomic + broken + read + write + signals + exit_group, order
+    return {**observed, **frames, 'order': order}
+
+
+ipc_mix_markers = tuple(b'MWH_IPC_MIX_' + name + b'_PASS' for name in (
+    b'RIGHTS', b'SHARED', b'EPOLL', b'EOF', b'PROBE'))
+ipc_mix_stdout = b'\n'.join(ipc_mix_markers) + b'\n'
+
+
+def ipc_mix_evidence(reply):
+    application = descriptor_text(reply, ipc_mix_markers)
+    assert tuple(line for line in application.splitlines() if b'MWH_IPC_MIX_' in line) == ipc_mix_markers
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply[syscall_start(reply, 53):])
+    order, addresses, stdout = [], [], bytearray()
+    for number, block in zip(calls[1::2], calls[2::2]):
+        n = int(number)
+        events = [(name.decode(), int(value)) for name, value in re.findall(
+            rb'MWH_(RESULT|MMAP_FLAGS|(?:MEMFD|SOCKET|EPOLL|PIPE|EVENTFD|POLL|SIGNAL|TARGET)_\w+) (-?\d+)\r?\n',
+            block)]
+        if n == 9:
+            assert events and events[0][0] == 'MMAP_FLAGS', block
+            flags = events.pop(0)[1]
+            if flags & 0x23 == 0x22:  # pthread's private anonymous stack
+                assert len(events) == 1 and events[0][0] == 'RESULT' and events[0][1] > 0, block
+                continue
+            assert flags == 1 and events and events[0] == ('MEMFD_SHARE', 0), block
+            events.pop(0)
+        if n == 11:
+            assert events and events[0] == ('MEMFD_UNMAP', 0), block
+            events.pop(0)
+        result = events.pop(0)[1] if events and events[0][0] == 'RESULT' else None
+        if n == 9:
+            assert result and 0x48000000 <= result < 0x50000000 and result % 4096 == 0, block
+            assert result not in addresses, addresses
+            addresses.append(result)
+            result = 0
+        # Runtime clock reads and the scheduling-dependent join futex may
+        # interleave. Keep every descriptor call and every completion edge.
+        if n in (0, 1, 3, 9, 11, 32, 46, 47, 53, 56, 60, 72, 77, 231, 232, 233, 290, 291, 293, 319) \
+                and not collect_stdout_write(n, result, block, stdout):
+            order.append((n, result))
+        order.extend(events)
+    assert stdout == ipc_mix_stdout, stdout
+    close = (3, 0)
+    setup = [(53, 0), (319, 5), (290, 6), (293, 0), (32, 9), (77, 0), (9, 0), (56, 2)]
+    rights = [(47, None), ('SOCKET_PARK', 2), (46, 1), ('SOCKET_WAKE', 2)] + [(72, 1)] * 3
+    reuse = [close] * 3 + [(290, 5), (32, 6), (32, 7), (9, 0), close, (291, 10), (233, 0), (233, 0)]
+    wait = [(232, None), ('EPOLL_PARKED', 2)]
+    wake = ('EPOLL_WAKE', 2)
+    counter = wait + [(1, 8), wake, (1, 8), (232, 0), (233, 0), (232, 1), (0, 8)]
+    data = wait + [(1, 3), wake, (0, 3), (233, 0)]
+    eof = wait + [close, wake, (0, 0), close, close, close, (11, 0), (60, None)]
+    finish = [(0, 8)] + [close] * 6 + [(11, 0), (231, None), ('TARGET_OUTCOME', 1), ('TARGET_CODE', 0)]
+    assert order == setup + rights + reuse + counter + data + eof + finish, order
+    return {'output_bytes': len(stdout), 'shared_addresses': addresses, 'order': order}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -825,6 +1110,13 @@ def run_linux_control(loader, library, executable, output, markers, report, argu
         report.update(seqpacket_output(control_output))
     if markers == pwait_markers:
         report.update(pwait_output(control_output))
+    if markers == memfd_markers:
+        report.update(memfd_output(control_output))
+    if markers == pipe_markers:
+        report.update(pipe_output(control_output))
+    if markers == ipc_mix_markers:
+        assert control.stdout == ipc_mix_stdout and not control.stderr, control_output
+        report['output_bytes'] = len(control.stdout)
     report['status'] = 'passed'
 
 
@@ -866,6 +1158,9 @@ def main():
         probes['rights'] = (rights_markers, rights_evidence)
         probes['seqpacket'] = (seqpacket_markers, seqpacket_evidence)
         probes['pwait'] = (pwait_markers, pwait_evidence)
+        probes['memfd'] = (memfd_markers, memfd_evidence)
+        probes['pipe'] = (pipe_markers, pipe_evidence)
+        probes['ipc_mix'] = (ipc_mix_markers, ipc_mix_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -908,7 +1203,7 @@ def main():
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
             report['descriptor_probes'] = [name for name in probes
                                            if name in ('fd', 'eventfd', 'poll', 'epoll', 'socket', 'rights',
-                                                       'seqpacket', 'pwait')]
+                                                       'seqpacket', 'pwait', 'memfd', 'pipe', 'ipc_mix')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'
@@ -1020,6 +1315,8 @@ def main():
                 cases.insert(6, ('/bin/signal_probe async', 0, async_signal_markers[-1] + rb'\r?\n'))
             for name, (markers, _) in probes.items():
                 cases.insert(-1, (f'/bin/{name}_probe', 0, markers[-1] + rb'\r?\n'))
+                if name == 'memfd':  # Only XOS uses this VMA budget and retry protocol.
+                    cases.insert(-1, (pressure_case, 0, pressure_markers[-1] + rb'\r?\n'))
             if args.signals:
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
             if args.async_signals:
@@ -1034,7 +1331,7 @@ def main():
                 report['scope'] = 'selected_dynamic_linux_cases'
                 report['not_run'].append('full_default_matrix')
                 cases = [item for item in cases if item[0] in requested]
-            timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360}
+            timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360, pressure_case: 180}
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
                                 timeout=timeouts.get(arguments, 90))
@@ -1059,6 +1356,8 @@ def main():
                     case['signal_evidence'] = signal_evidence(reply)
                 if arguments == '/bin/signal_probe async':
                     case['async_signal_evidence'] = async_signal_evidence(reply)
+                if arguments == pressure_case:
+                    case['memfd_pressure_evidence'] = memfd_pressure_evidence(reply)
                 for name, (_, collect) in probes.items():
                     if arguments == f'/bin/{name}_probe':
                         case[name + '_evidence'] = collect(reply)

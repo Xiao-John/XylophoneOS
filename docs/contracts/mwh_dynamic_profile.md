@@ -29,6 +29,7 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
   newfstatat 的 AT_EMPTY_PATH 子集，access、uname、PID/TID、prlimit 查询和 getrandom。
   普通输出分别使用继承的 stdout/stderr，内部确认使用独立管道引用。
 - 打开文件描述共享、别名及各阶段的就绪和等待边界见[文件描述符契约](mwh_linux_descriptors.md)。
+- memfd 的整页共享映射、私有快照、封印及映射寿命见[文件描述符契约](mwh_linux_descriptors.md)。
 - 私有匿名/文件 mmap、MAP_FIXED 页替换、mprotect、munmap、brk、ARCH_SET_FS。
   mmap 使用有界低地址窗口，W+X 拒绝。初始 ELF 页与后续映射均有账本；mprotect
   全段预检，页更新失败则回滚，回滚失败终止实例。文件映射 eager-copy，关闭 FD 后
@@ -43,7 +44,7 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
 
 1. F13 的 clone/futex/普通robust 线程消费者在本组验收；exec/wait、完整信号/同步异常
    与其余线程语义继续后续模块。
-2. F14 的跨进程继承、跨实例 Unix IPC、memfd、共享映射及计时器与信号描述符。
+2. F14 的跨进程继承、跨实例 Unix IPC 与共享映射、计时器与信号描述符。
 3. Linux 文件视图：相对路径/dirfd、目录/stat 完整属性、真实 inode 身份、软链接、
    持久 home/cache/tmp 与权限；F26 应用卷接入后独立验收。
 4. VM：nonfixed 地址回收/提示、共享/COW 与文件 backing 生命周期、完整 MAP_FIXED

@@ -64,7 +64,7 @@ op28 先到期会直接向目标返回零，随后收到的运行中捕获不再
 
 epoll_create、epoll_create1、epoll_ctl、epoll_wait、epoll_pwait 和
 epoll_pwait2 使用 x86-64 的 12 字节事件布局。每实例合计最多 256 个登记项，
-耗尽返回 ENOSPC。可监听 eventfd 和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
+耗尽返回 ENOSPC。可监听 eventfd、管道和本地套接字，支持 IN、OUT、ERR、HUP、ET、ONESHOT。
 普通文件拒绝登记，嵌套 epoll 返回 EOPNOTSUPP。
 poll 也可等待已有就绪项的队列。
 
@@ -113,7 +113,7 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 总负载至多 4096 字节，实际传输仍受队列剩余空间约束。发送控制区上限为
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
-普通文件或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
+普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
 SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
 启动辅助向量和 getuid 等调用取自同一份配置。
@@ -164,3 +164,64 @@ SIGKILL 与 SIGSTOP 位。掩码指针为空时忽略大小。只在需要等待
 实现参照 [ppoll(2)](https://man7.org/linux/man-pages/man2/poll.2.html)、
 [Linux 6.12 剩余时间回写](https://github.com/torvalds/linux/blob/v6.12/fs/select.c#L275-L341) 和
 [epoll_pwait2](https://github.com/torvalds/linux/blob/v6.12/fs/eventpoll.c#L2326-L2371)。
+
+## 匿名内存文件与共享视图
+
+memfd_create 接受 MFD_CLOEXEC、MFD_ALLOW_SEALING 及不超过 249 字节的名称。
+每实例 32 个对象，每个至多 16 MiB。代理在原生高地址窗口末尾为对象分配
+独立地址段，按文件增长逐页建立内存。物理页、页表、区域和进程树另行计费。
+旧系统无法确认[初始 NONE 和共享页能力](mwh_shared_pages.md)时返回 ENOSYS。
+
+- 普通读写、pread64、pwrite64、readv、writev、lseek 和 fstat 复用同一文件身份。
+  顺序调用推进打开文件描述的偏移，定位调用保持偏移。单次传输至多 4096 字节，
+  向量至多 16 项。poll 视作普通文件，epoll 拒绝登记。
+- ftruncate 扩展、跨空隙写入及截断后再扩展的空白区读回零。建立新页失败
+  时撤回本次增加的页。缩短到现存共享视图内返回 EBUSY，跨越 EOF 的映射
+  返回 EOPNOTSUPP。对截断造成的访问故障还没有 Linux SIGBUS 语义。
+- 仅支持文件范围内整页、非固定地址的映射，权限为 NONE、R 或 RW。
+  MAP_PRIVATE 按映射时刻复制。MAP_SHARED 直接共享同一物理页，代理持有源页，
+  每个目标视图独立保留引用。关闭原 FD、传递附件、同号重开都不改变已有视图。
+  最后一个打开文件描述和最后一个视图都释放后，归还代理源页和对象槽位。
+- F_GET_SEALS、F_ADD_SEALS 支持 SEAL、SHRINK、GROW、WRITE 和 FUTURE_WRITE。
+  没有 MFD_ALLOW_SEALING 的文件初始带 SEAL。WRITE 在有可写上限的共享视图时
+  返回 EBUSY。FUTURE_WRITE 保留已有视图的写上限，同时拒绝新增可写视图和
+  文件写入。新只读视图的权限上限由代理和内核共同检查。
+- 阻塞消息的附带引用由当前等待持有。成功或取消时，在恢复调用或处理函数前
+  释放相应引用。释放失败时终止实例。仅重新停驻的原调用继续持有原描述和附件。
+
+实现见 [linux_memfd.hpp](../../src/user/mwh/linux_memfd.hpp)。语义参考
+[memfd_create(2)](https://man7.org/linux/man-pages/man2/memfd_create.2.html)、
+[F_GET_SEALS](https://man7.org/linux/man-pages/man2/F_GET_SEALS.2const.html)、
+[Linux 6.12 的写权限上限](https://github.com/torvalds/linux/blob/v6.12/mm/shmem.c#L2837-L2843)
+与[封印检查](https://github.com/torvalds/linux/blob/v6.12/mm/memfd.c#L229-L250)。
+
+## 匿名管道
+
+pipe 与 pipe2 创建一读一写两个打开文件描述，按对发布。每个实例最多 32 对。
+支持 O_CLOEXEC、O_NONBLOCK。F_GETPIPE_SZ 返回 4096，F_SETPIPE_SZ 只接受
+不超过现有容量的请求并返回该固定容量。FIONREAD 返回当前未读字节数。
+
+- read、write 及最多 16 项的 readv、writev 共用 4096 字节环形队列。
+  写请求总长在 PIPE_BUF（4096）以内时等待足够容纳整个请求的空间。
+  更长请求允许短写。跨边界复制全部成功后才提交队列位置。
+- 阻塞调用保存向量和打开文件描述，重挂沿用该快照。处理函数中断后的
+  SA_RESTART 重新执行原指令。关闭或复用槽位不会把旧等待迁移给新描述。
+- 最后写引用释放后读完队列得到 EOF，最后读引用释放后非空写返回 EPIPE
+  并产生 SIGPIPE。排队的 SCM_RIGHTS 和阻塞操作都计入端点寿命。
+  读端可同时呈现 IN 和 HUP，写端可同时呈现 OUT 和 ERR。
+- 混合 poll、epoll 支持水平触发、边沿触发和 ONESHOT。写入会再次通知读端，
+  读取使满管道恢复可写时通知写端。固定容量和字节环不模拟 Linux 管道页数组。
+
+实现见 [linux_pipe.hpp](../../src/user/mwh/linux_pipe.hpp) 和
+[向量处理](../../src/user/mwh/linux_pipe_vectors.hpp)。语义参考
+[pipe(2)](https://man7.org/linux/man-pages/man2/pipe.2.html)、
+[pipe(7)](https://man7.org/linux/man-pages/man7/pipe.7.html) 与
+[Linux 6.12 管道实现](https://github.com/torvalds/linux/blob/v6.12/fs/pipe.c)。
+
+## 映射记录耗尽
+
+mprotect 预检整个范围，按页提交并在失败时恢复先前权限。
+munmap 在首个实际移除前遭到资源拒绝会返回 ENOMEM，原视图仍然有效。
+已移除部分页后再失败则终止实例，避免把部分完成的操作作为可恢复错误交付。
+验收在同一个实例内重复建立别名直至拒绝，核对中页拆分被拒、释放记录、
+重新保护与移除、原内容保持及退出时回收。

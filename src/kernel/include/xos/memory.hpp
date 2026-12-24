@@ -121,6 +121,9 @@ bool vm_empty_user_leaf_in(u64 space, u64 address, bool require_tables);
 memory_result vm_lookup_page_in(u64 space, u64 address, u64* physical, vm_page_protection* protection);
 memory_result vm_install_page_in(u64 space, u64 address, u64 physical, vm_page_protection protection);
 memory_result vm_protect_page_in(u64 space, u64 address, vm_page_protection protection);
+// Only for a shared target view after the caller verifies its VMA, ownership
+// and permission ceiling. An RW view writes the existing backing directly.
+memory_result vm_protect_shared_page_in(u64 space, u64 address, vm_page_protection protection);
 memory_result vm_remove_page_in(u64 space, u64 address, u64* physical);
 // Revoke and ACK a leaf while retaining its empty page tables. The caller
 // keeps the data reference until a larger transaction commits or restores it.

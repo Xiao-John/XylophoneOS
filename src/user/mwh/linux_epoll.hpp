@@ -14,7 +14,8 @@ class linux_epoll {
     static_assert(sizeof(wire_event) == 12 && __builtin_offsetof(wire_event, data_low) == 4);
     static constexpr u32 input = 0x001, output = 0x004, error = 0x008, hangup = 0x010;
     static constexpr u32 read_normal = 0x040, write_normal = 0x100, write_band = 0x200, read_hangup = 0x2000;
-    static constexpr u32 socket_events = read_normal | write_normal | write_band | read_hangup;
+    static constexpr u32 pipe_events = read_normal | write_normal;
+    static constexpr u32 socket_events = pipe_events | write_band | read_hangup;
     static constexpr u32 oneshot = 1u << 30, edge = 1u << 31;
     static constexpr u32 add = 1, remove = 2, modify = 3;
 
@@ -30,11 +31,14 @@ class linux_epoll {
 
         bool live() const {
             return queue && queue->identity == queue_identity && queue->is_epoll() &&
-                   target->identity == target_identity && (target->is_eventfd() || target->is_socket());
+                   target->identity == target_identity &&
+                   (target->is_eventfd() || target->is_socket() || target->is_pipe());
         }
         u32 levels() const {
             if (target->is_socket())
                 return (event.events | error | hangup) & target->socket_ready();
+            if (target->is_pipe())
+                return (event.events | error | hangup) & target->pipe_ready();
             return event.events & ((target->readable() ? input : 0) | (target->writable() ? output : 0));
         }
         u32 available(const linux_description& owner) const {
@@ -50,7 +54,7 @@ class linux_epoll {
         }
         // A scan discovers only newly ready bits. Actual peer I/O can also
         // notify an already ready stream, even if a prior edge was consumed.
-        void refresh_socket(u32 notified = 0) {
+        void refresh_endpoint(u32 notified = 0) {
             const u32 current = levels();
             if (!current)
                 pending = false;
@@ -75,8 +79,8 @@ public:
                 continue;
             if (!item.live())
                 item = {};
-            else if (item.target->is_socket() && !item.disabled && (item.event.events & edge))
-                item.refresh_socket();
+            else if (!item.target->is_eventfd() && !item.disabled && (item.event.events & edge))
+                item.refresh_endpoint();
         }
     }
 
@@ -99,9 +103,10 @@ public:
             return -22;
         if (target->is_epoll())
             return -95;
-        if (!target->is_eventfd() && !target->is_socket())
+        if (!target->is_eventfd() && !target->is_socket() && !target->is_pipe())
             return -1;
-        if (!target->is_socket() && (request.events & socket_events))
+        const u32 extra = target->is_socket() ? socket_events : target->is_pipe() ? pipe_events : 0;
+        if (request.events & socket_events & ~extra)
             return -22;
 
         prune();
@@ -144,15 +149,13 @@ public:
     }
 
     void socket_changed(const linux_description& endpoint, bool write) {
-        const u32 notified = write ? (input | read_normal) : (output | write_normal | write_band);
-        for (auto& item : watches_) {
-            if (!item.queue || item.disabled || !(item.event.events & edge) || !item.live())
-                continue;
-            if (endpoint.socket_peer(*item.target))
-                item.refresh_socket(notified);
-            else if (item.target == &endpoint)
-                item.refresh_socket();
-        }
+        endpoint_changed(endpoint, write ? (input | read_normal) : (output | write_normal | write_band));
+    }
+
+    void pipe_changed(const linux_description& endpoint, bool write) {
+        // A write may notify an already readable pipe. A read wakes ET
+        // writers on the full-to-writable transition detected by refresh.
+        endpoint_changed(endpoint, write ? (input | read_normal) : 0);
     }
 
     bool ready(const linux_description& queue) const {
@@ -193,6 +196,17 @@ public:
     }
 
 private:
+    void endpoint_changed(const linux_description& endpoint, u32 notified) {
+        for (auto& item : watches_) {
+            if (!item.queue || item.disabled || !(item.event.events & edge) || !item.live())
+                continue;
+            if (item.target == &endpoint)
+                item.refresh_endpoint();
+            else if (endpoint.is_pipe() ? endpoint.pipe_peer(*item.target) : endpoint.socket_peer(*item.target))
+                item.refresh_endpoint(notified);
+        }
+    }
+
     watch watches_[limit]{};
 };
 }

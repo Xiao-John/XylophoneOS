@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "linux_memfd.hpp"
+#include "linux_pipe.hpp"
 #include "linux_socket.hpp"
 #include <xos/abi_types.hpp>
 
@@ -18,7 +20,37 @@ struct linux_description {
     u32 epoll_cursor = 0;
     u32 socket_side = 0;
     linux_socket_pair* socket = nullptr;
+    linux_memfd* memory = nullptr;
+    linux_pipe* channel = nullptr;
 
+    u32 file_size() const { return memory ? memory->size() : size; }
+    bool is_pipe() const { return channel != nullptr; }
+    bool pipe_writer() const { return channel && (flags & 1); }
+    bool pipe_peer(const linux_description& other) const {
+        return channel && channel == other.channel && pipe_writer() != other.pipe_writer();
+    }
+    u32 pipe_ready() const { return channel ? channel->ready(pipe_writer()) : 0; }
+    u32 pipe_bytes() const { return channel ? channel->used_ : 0; }
+    bool pipe_can_transfer(bool write, u64 length) const {
+        return channel && (pipe_writer() != write || channel->amount(write, length) != -11);
+    }
+    template<class Copy>
+    i64 pipe_transfer_parts(bool write, u64 length, Copy copy) {
+        if (!channel || pipe_writer() != write) return -9;
+        const auto count = channel->amount(write, length);
+        if (count <= 0) return count;
+        return channel->transfer(write, static_cast<u32>(count), copy);
+    }
+    i64 pipe_transfer(bool write, u64 address, u64 length, socket_copy copy) {
+        if (!channel || pipe_writer() != write) return -9;
+        const auto count = channel->amount(write, length);
+        if (count <= 0) return count;
+        if (!copy || !address || address > ~u64{0} - static_cast<u64>(count)) return -14;
+        return channel->transfer(write, static_cast<u32>(count),
+            [address, copy](u64 position, void* data, u64 bytes, bool to_user) {
+                return copy(address + position, data, bytes, to_user);
+            });
+    }
     bool is_epoll() const { return event_queue; }
     bool is_socket() const { return socket != nullptr; }
     bool is_seqpacket() const { return socket && socket->incoming_[socket_side].sequenced; }
@@ -89,6 +121,8 @@ class linux_descriptors {
 public:
     static constexpr u32 limit = 256;
     static constexpr u32 socket_limit = 64;
+    static constexpr u32 pipe_limit = 32;
+    static constexpr u32 memory_limit = 32;
     using close_function = i64 (*)(u32);
 
     linux_descriptors() = default;
@@ -112,6 +146,7 @@ public:
     u64 generation(u32 fd) const {
         return get(fd) ? slots_[fd].generation : 0;
     }
+    bool backing_failed() const { return backing_failed_; }
 
     // A blocked operation owns its reference independently of every slot.
     // Closing or replacing its original FD cannot redirect the operation.
@@ -214,6 +249,33 @@ public:
     i64 open(u32 handle, u32 size, u32 flags) {
         return install({handle, size, 0, largefile | (flags & nonblock), 1, 0, false}, flags);
     }
+    i64 memfd(u32 flags, u64 base, linux_memfd::page_operation change) {
+        if (flags & ~3u) return -22;
+        if (!change) return -38;
+        if (!base || base % linux_memfd::page || base > ~u64{0} - u64{memory_limit} * linux_memfd::capacity)
+            return -22;
+        const u32 fd_flags = flags & 1 ? open_cloexec : 0;
+        u32 index = 0;
+        const auto fd = destination(fd_flags, false, index);
+        if (fd < 0) return fd;
+        for (u32 i = 0; i < memory_limit; ++i) {
+            auto& object = memory_files_[i];
+            if (object.active()) continue;
+            object.open(static_cast<u8>(i + 1), base + u64{i} * linux_memfd::capacity, change, flags & 2);
+            linux_description description{};
+            description.flags = 2 | largefile;
+            description.references = 1;
+            description.memory = &object;
+            commit(static_cast<u32>(fd), index, description, fd_flags);
+            return fd;
+        }
+        return -23;
+    }
+    linux_memfd* memory_file(u8 number) {
+        if (!number || number > memory_limit) return nullptr;
+        auto& object = memory_files_[number - 1];
+        return object.active() ? &object : nullptr;
+    }
     i64 eventfd(u32 initial, u32 flags) {
         linux_description description{};
         description.flags = 2u | (flags & nonblock);
@@ -242,6 +304,15 @@ public:
             return -94;
         if (protocol)
             return -93;
+        return install_pair(type, address, copy, false);
+    }
+    i64 pipe(u32 flags, u64 address, socket_copy copy) {
+        if (flags & ~(nonblock | open_cloexec)) return -22;
+        return install_pair(flags, address, copy, true);
+    }
+
+private:
+    i64 install_pair(u32 flags, u64 address, socket_copy copy, bool pipe_ends) {
         if (!close_file_)
             return -5;
         if (!next_identity_ || next_identity_ == ~u32{0})
@@ -267,26 +338,34 @@ public:
                 return -23;
             indices[side] = index++;
         }
-        for (auto& pair : sockets_) {
-            if (pair.endpoints_)
-                continue;
-            if (!copy || !address || address > ~u64{0} - sizeof(fds) ||
-                copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
-                return -14;
-            pair.open(this, sequenced);
-            for (u32 side = 0; side < 2; ++side) {
-                linux_description description{};
-                description.flags = 2u | (type & nonblock);
-                description.references = 1;
-                description.socket = &pair;
-                description.socket_side = side;
-                commit(static_cast<u32>(fds[side]), indices[side], description, type);
-            }
-            return 0;
+        linux_pipe* channel = nullptr;
+        linux_socket_pair* socket = nullptr;
+        if (pipe_ends) {
+            for (auto& candidate : pipes_)
+                if (!candidate.reader_ && !candidate.writer_) { channel = &candidate; break; }
+        } else {
+            for (auto& candidate : sockets_)
+                if (!candidate.endpoints_) { socket = &candidate; break; }
         }
-        return -23;
+        if (!channel && !socket) return -23;
+        if (!copy || !address || address > ~u64{0} - sizeof(fds) ||
+            copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
+            return -14;
+        if (channel) channel->open();
+        else socket->open(this, (flags & 0xfu) == 5);
+        for (u32 side = 0; side < 2; ++side) {
+            linux_description description{};
+            description.flags = (channel ? side : 2u) | (flags & nonblock);
+            description.references = 1;
+            description.channel = channel;
+            description.socket = socket;
+            description.socket_side = socket ? side : 0;
+            commit(static_cast<u32>(fds[side]), indices[side], description, flags);
+        }
+        return 0;
     }
 
+public:
     i64 close(u32 fd) {
         auto* description = get(fd);
         if (!description)
@@ -306,7 +385,7 @@ public:
         }
         if (!first_error) first_error = discarded_close_error_;
         discarded_close_error_ = 0;
-        return first_error;
+        return backing_failed_ ? -4096 : first_error;
     }
 
     i64 dup(u32 fd) { return fcntl(fd, 0, 0); }
@@ -331,6 +410,7 @@ public:
         entry = {source, entry.generation + 1, (flags & open_cloexec) != 0};
         if (previous)
             (void)release(*previous);
+        if (backing_failed_) return -4096;
         return target;
     }
 
@@ -356,6 +436,15 @@ public:
             return 0;
         case 3: // F_GETFL
             return description->flags;
+        case 1031: // F_SETPIPE_SZ
+        case 1032: // F_GETPIPE_SZ
+            if (!description->is_pipe()) return -9;
+            if (command == 1031 && value > linux_pipe::capacity) return -1;
+            return linux_pipe::capacity;
+        case 1033: // F_ADD_SEALS
+            return description->memory ? description->memory->add_seals(value) : -22;
+        case 1034: // F_GET_SEALS
+            return description->memory ? static_cast<i64>(description->memory->seals()) : -22;
         case 4: // F_SETFL
             if (value & ~(3u | largefile | nonblock))
                 return -22;
@@ -370,14 +459,14 @@ public:
         auto* description = get(fd);
         if (!description)
             return -9;
-        if (description->console || description->is_epoll() || description->is_socket())
+        if (description->console || description->is_epoll() || description->is_socket() || description->is_pipe())
             return -29;
         if (description->is_eventfd())
             return 0;
         if (origin > 2)
             return -22;
         const i64 base = origin == 0 ? 0 : origin == 1 ? static_cast<i64>(description->offset)
-                                                       : static_cast<i64>(description->size);
+                                                       : static_cast<i64>(description->file_size());
         if (delta < -base || delta > 0xffffffffLL - base)
             return -22;
         description->offset = static_cast<u64>(base + delta);
@@ -391,6 +480,7 @@ private:
         (socket_limit * 2 * linux_socket_pair::batch_limit + 128) * linux_rights::limit;
     u32 rights_count_ = 0;
     i64 discarded_close_error_ = 0;
+    bool backing_failed_ = false;
     static constexpr u32 open_cloexec = 0x80000, nonblock = 0x800, largefile = 0x8000, event_semaphore = 1;
     struct slot {
         linux_description* description;
@@ -400,6 +490,8 @@ private:
     slot slots_[limit]{};
     linux_description descriptions_[limit]{};
     linux_socket_pair sockets_[socket_limit]{};
+    linux_pipe pipes_[pipe_limit]{};
+    linux_memfd memory_files_[memory_limit]{};
     close_function close_file_ = nullptr;
     u32 next_identity_ = 0;
     u32 pin_count_ = 0;
@@ -444,6 +536,19 @@ private:
     i64 release(linux_description& description) {
         if (--description.references)
             return 0;
+        if (description.channel) {
+            description.channel->release(description.pipe_writer());
+            description = {};
+            return 0;
+        }
+        if (auto* memory = description.memory) {
+            description = {};
+            // This is a backing lifetime failure, including when the
+            // final reference was discarded inside a socket operation.
+            const auto result = memory->close();
+            if (result) backing_failed_ = true;
+            return result;
+        }
         const auto handle = description.handle;
         const bool file = !description.console && !description.is_eventfd() && !description.is_epoll() &&
                           !description.is_socket();

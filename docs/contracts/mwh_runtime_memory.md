@@ -7,6 +7,9 @@ F12需要让未修改动态解释器在SYSCALL暂停期间建立/保护/释放�
 
 ## 兼容和发现
 
+后续 [v8 共享页](mwh_shared_pages.md)独立扩展 op7 的 flags=1、value=0，
+以及 op8/9 的目标共享视图。下表描述原生私有页的 flags=0 行为。
+
 保持96字节request、64字节information、128字节event及operation 0..6。
 query flags=0返回原profile/features=1；query flags=1显式请求扩展发现，支持时features=3，
 其余信息与原字段含义保持。旧内核拒绝flags=1，调用方据失败拒绝启用扩展。

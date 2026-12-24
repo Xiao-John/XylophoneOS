@@ -8,6 +8,9 @@ on:
       - "scripts/**"
       - "src/kernel/arch/x86_64/**"
       - "src/kernel/core/execution_domain.hpp"
+      - "src/kernel/core/vm_areas.hpp"
+      - "src/kernel/include/xos/memory.hpp"
+      - "tests/tlb_rendezvous_host.py"
       - "src/kernel/core/thread_lifecycle.hpp"
       - "tests/mwh_execution_domain_table_test.cpp"
       - "src/shared/include/xos/execution_domain_abi.hpp"
@@ -27,6 +30,8 @@ on:
       - "tests/mwh_linux_socket_host.py"
       - "tests/mwh_linux_message_host.py"
       - "tests/mwh_linux_seqpacket_host.py"
+      - "tests/mwh_linux_memfd_host.py"
+      - "tests/mwh_linux_pipe_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
       - "tests/x86_64_user_return_test.cpp"
@@ -105,6 +110,8 @@ jobs:
           python3 tests/mwh_linux_socket_host.py --sanitize
           python3 tests/mwh_linux_message_host.py --sanitize
           python3 tests/mwh_linux_seqpacket_host.py --sanitize
+          python3 tests/mwh_linux_memfd_host.py --sanitize
+          python3 tests/mwh_linux_pipe_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
           python3 -B tests/x86_64_user_return_test.py
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs

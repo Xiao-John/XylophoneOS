@@ -108,6 +108,43 @@ def verify_live_vm(reply, record, events, cpus):
     record.update(total=len(plan), first_attempt_passes=len(plan) - len(rejected), recovered_passes=len(rejected))
 
 
+shared_modes = ('shared_pages', 'shared_pages_write_fault', 'shared_pages_none_fault',
+                'shared_pages_exec_fault', 'shared_pages_revoke')
+
+
+def verify_shared_pages(reply, case):
+    action = shared_modes.index(case.split()[-1])
+    events = [line for line in reply.splitlines() if b'F14_SHARED_' in line or b'event=fault' in line]
+    assert len(events) == (8 if 0 < action < 4 else 7), events
+    profile, hidden, aliases, rebuilt, command = events[:5]
+    assert profile == b'F14_SHARED_PROFILE 8 192 1023 4096 1', events
+    assert hidden == b'F14_SHARED_INITIAL_NONE 12345 0', events
+    match = re.fullmatch(rb'F14_SHARED_ALIASES ([1-9]\d*) 222 333', aliases)
+    assert match and rebuilt == b'F14_SHARED_REBUILT 888 666', events
+    pid = int(match[1])
+    assert command == f'F14_SHARED_ACTION {action}'.encode(), events
+    tail = events[5:]
+    outcome, code, vector, address, instruction = 1, 0, 0, 0, 0
+    if action == 4:
+        outcome, code = 3, -9
+    elif action:
+        fault = re.fullmatch(rb'\[task\] event=fault pid=(\d+) vector=14 rip=0x([0-9a-f]+) '
+                             rb'cr2=0x([0-9a-f]+) result=killed tid=[1-9]\d*', tail[0])
+        assert fault and int(fault[1]) == pid, events
+        tail = tail[1:]
+        outcome, vector = 2, 14
+        address = 0x52002000 if action == 1 else 0x52000000
+        instruction = int(fault[2], 16)
+        assert int(fault[3], 16) == address, events
+        assert (instruction == address if action == 3 else 0x40000000 <= instruction < 0x40001000), events
+    # The waiting controller and the retiring broker can finish in either order.
+    status = f'F14_SHARED_STATUS {pid} {outcome} {code} {vector} {address} {instruction}'.encode()
+    release = f'F14_SHARED_RELEASE {666 if action else 777}'.encode()
+    assert sorted(tail) == sorted([status, release]), events
+    return {'case': case, 'pid': pid, 'outcome': outcome, 'code': code, 'vector': vector,
+            'address': address, 'instruction': instruction, 'events': [event.decode() for event in events]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -149,11 +186,13 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts', 'word_wait', 'live_vm', 'context_frames']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls',
+                 'contexts', 'word_wait', 'live_vm', 'context_frames', 'shared_pages']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         sources += [root / 'tests/fixtures/mwh/context_frames_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/word_updates_broker.hpp']
+        sources += [root / 'tests/fixtures/mwh/shared_pages_broker.hpp']
         sources += [root / 'src/user/mwh/page_update.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
@@ -219,6 +258,8 @@ def main():
             update_cases = ('/bin/word_wait word_update', '/bin/word_wait word_update_same',
                             '/bin/word_wait word_update_interrupt')
             cases.extend(update_cases)
+            shared_cases = [f'/bin/shared_pages {mode}' for mode in shared_modes]
+            cases.extend(shared_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -257,6 +298,8 @@ def main():
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if arguments in update_cases:
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply
+                if arguments in shared_cases:
+                    report.setdefault('shared_pages', []).append(verify_shared_pages(reply, arguments))
                 if arguments in async_word_cases or arguments in update_cases:
                     captures = [list(map(int, item)) for item in re.findall(
                         rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]

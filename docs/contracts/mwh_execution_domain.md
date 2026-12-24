@@ -136,6 +136,9 @@ abort也清理绑定。绑定和请求序号全局单调，达到INT64_MAX拒绝
 
 ## 当前实现边界
 
+[受控共享页](mwh_shared_pages.md)通过 op31–34 在代理与目标之间建立受限别名。
+内核维护绑定归属、权限上限和物理引用，文件语义在用户态实现。
+
 x86-64固定最多4 CPU：每CPU初始化STAR/LSTAR/FMASK，LSTAR选择该CPU专用的
 SYSCALL入口，以固定RIP相对偏移保存用户RSP并读取当前可信内核栈，构造现有IRET帧。
 调度切换同步更新该CPU的TSS与SYSCALL内核栈槽；入口屏蔽可屏蔽中断，FS/GS不参与

@@ -39,7 +39,8 @@ def main():
               'commands': [], 'observations': []}
     own = [Path(__file__).resolve(), ROOT / 'tests/fixtures/network/dns_hardening_host.cpp',
            ROOT / 'src/user/network/lwip_stack.cpp', ROOT / 'src/user/network/lwip_stack.hpp',
-           ROOT / 'src/user/network/service_core.hpp', ROOT / 'src/shared/include/xos/net_service_abi.hpp',
+           ROOT / 'src/user/network/service_core.hpp', ROOT / 'src/user/network/egress_policy.hpp',
+           ROOT / 'src/shared/include/xos/net_service_abi.hpp',
            ROOT / 'src/shared/include/xos/abi_types.hpp',
            ROOT / 'src/user/network/include/lwipopts.h', ROOT / 'src/ports/lwip/include/lwipopts.h',
            ROOT / 'src/user/network/include/arch/cc.h', ROOT / 'src/ports/lwip/include/arch/cc.h',
@@ -107,7 +108,7 @@ def main():
              str(ROOT / 'tests/fixtures/network/dns_hardening_host.cpp'),
              str(ROOT / 'src/user/network/lwip_stack.cpp'), *objects, '-o', str(binary)])
         cases = run([str(binary), '--list']).splitlines()
-        if len(cases) != len(set(cases)) or len(cases) != 43:
+        if len(cases) != len(set(cases)) or len(cases) != 44:
             raise RuntimeError('fixture scenario inventory changed')
         for name in cases:
             stdout = run([str(binary), name])

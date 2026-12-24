@@ -9,6 +9,8 @@
   "max_lease_seconds": 4294967294,
   "acquisition_seconds": 60,
   "egress": [
+    {"cidr": "10.0.2.2/32", "protocol": "udp", "ports": [53, 53], "scope": "resolver"},
+    {"cidr": "10.0.2.3/32", "protocol": "udp", "ports": [53, 53], "scope": "resolver"},
     {"cidr": "10.0.2.2/32", "protocol": "udp", "ports": [3333, 3333]},
     {"cidr": "10.0.2.3/32", "protocol": "udp", "ports": [4444, 4444]},
     {"cidr": "10.0.2.3/32", "protocol": "tcp", "ports": [4444, 4444]}

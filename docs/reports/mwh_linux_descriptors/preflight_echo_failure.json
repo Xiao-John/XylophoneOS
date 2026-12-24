@@ -1,0 +1,12 @@
+{
+  "status": "host_replay_failed",
+  "check_source": "f3ac6bfc8658b5a6de9bd7876e904d83235a14f1",
+  "preflight_build_id": "77e8b43712f5258d",
+  "preflight_source_commit": null,
+  "preflight_cpus": 4,
+  "full_serial_sha256": "1dc0486ef1112584910025813db7754e64ce86879c1f054075489fef5c8e1e9f",
+  "offset": 3698,
+  "length": 5911,
+  "host_error": "AssertionError: ('fd', 0)",
+  "corrected_check": "71c15b8d0bbd12921bc6278e847aaad179a570ca"
+}

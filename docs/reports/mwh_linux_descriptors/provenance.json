@@ -1,0 +1,31 @@
+{
+  "source": "71c15b8d0bbd12921bc6278e847aaad179a570ca",
+  "build_id": "d63cf733b7957760",
+  "system_sources": 2789,
+  "system_manifest_sha256": "880ebfcd4cad797af4781652643db1572655e3ee3fdb2321029bd9f9f443cc0d",
+  "iso_sha256": "2a6fea929cf8cac2fe6ba08472735f2ce700a04f7482c55a5406aca78bdf1a90",
+  "sdk_manifest_sha256": "21cf40393280a6f85a5e16bfa6ff9c78b780afaf33415dbffb99b6dd6b025384",
+  "linux_kernel_sha256": "14159c607ad9762133db41e479dafecde1d6a5fe715a8d65d292a3262e4b6bed",
+  "local_linux": {
+    "fd": {
+      "sha256": "af03afe2a7104ecfdf53f2f32b8f6faa829b5ff7e6f57d0bf13641bba4475413",
+      "markers": 7,
+      "status": 0
+    },
+    "eventfd": {
+      "sha256": "b0e61c64e1eeaac1732420602ccb811370b7c1511a0172a2b36f28eeca5837a5",
+      "markers": 8,
+      "status": 0
+    },
+    "poll": {
+      "sha256": "e491fd2bf68aedd67c10012b3c91713af08fce589593d612a00e86c49820aa5a",
+      "markers": 7,
+      "status": 0
+    },
+    "epoll": {
+      "sha256": "1e635c9cc19e0707e2be0a0723837b46b3a92fdc9226ee993fb043dd7ad57eb6",
+      "markers": 9,
+      "status": 0
+    }
+  }
+}

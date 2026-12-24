@@ -76,6 +76,9 @@ def target_text(reply):
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
                   rb'SIGWAIT_PARKED|SIGWAIT_INTERRUPT|SIGWAIT_DEQUEUE|'
+                  rb'EVENTFD_READ_PARKED|EVENTFD_WRITE_PARKED|EVENTFD_INTERRUPT|EVENTFD_WAKE|'
+                  rb'POLL_PARKED|POLL_INTERRUPT|POLL_WAKE|'
+                  rb'EPOLL_PARKED|EPOLL_INTERRUPT|EPOLL_WAKE|'
                   rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
@@ -374,6 +377,167 @@ def sigwait_evidence(reply):
             'initial_results': [int(value) for value in results], 'timeout_ns': int(elapsed[0])}
 
 
+fd_markers = (b'MWH_FD_OFFSET_PASS', b'MWH_FD_FLAGS_PASS', b'MWH_FD_REPLACE_PASS',
+              b'MWH_FD_THREAD_PASS', b'MWH_FD_MAP_PASS', b'MWH_FD_WRITEV_PASS', b'MWH_FD_PROBE_PASS')
+
+
+def descriptor_text(reply, markers):
+    application = target_text(reply)
+    lines = application.splitlines()
+    for marker in markers:
+        assert application.count(marker) == 1, (marker, application[-1600:])
+        assert any(re.fullmatch(marker + rb'(?: -?\d+)*', line) for line in lines), marker
+    return application
+
+
+def syscall_start(reply, number):
+    match = re.search(rb'MWH_SYSCALL ' + str(number).encode() + rb'\r?\n', reply)
+    assert match, number
+    return match.start()
+
+
+def syscall_results(reply):
+    # A parked call has no inline result. Keep its boundary even when the
+    # next syscall from a sibling completes immediately.
+    calls = re.split(rb'MWH_SYSCALL (\d+)\r?\n', reply)
+    results = {}
+    for number, body in zip(calls[1::2], calls[2::2]):
+        returned = re.findall(rb'MWH_RESULT (-?\d+)\r?\n', body)
+        assert len(returned) <= 1, (number, returned)
+        if returned:
+            results.setdefault(int(number), []).append(int(returned[0]))
+    return results
+
+
+def fd_evidence(reply):
+    application = descriptor_text(reply, fd_markers)
+    assert re.search(rb'MWH_FD_THREAD_PASS 2\r?\n', application)
+    # The loader also reads the rootfs. Isolate the test after its two opens.
+    start = syscall_start(reply, 32)
+    opens = syscall_results(reply[:start])[257]
+    assert opens[-2:] == [3, 4], opens
+    results = syscall_results(reply[start:])
+    expected = {
+        32: [5, 3, 3], 33: [5, -9, 4], 292: [-22, -22, 16],
+        8: [3, 1, 4, 2, -22, 4, 5, 1, 4, 4], 17: [4], 56: [2], 20: [19],
+        72: [1, 0, 0, 0, 1, 0, 32768, 0, 34816, 32768, 0, 32768, 16, 17, 0, 1,
+             -22, 1, 0, 1, 0, -9, 0, 34816],
+        0: [1, 2, 2, 3, 1, 1, 1, 2],
+    }
+    for number, values in expected.items():
+        assert results.get(number) == values, (number, results.get(number))
+    assert results[3][-2:] == [-9, 0]
+    assert results.get(5, []) + results.get(262, []) == [0, 0]
+    assert re.search(rb'MWH_MMAP_FLAGS 2\r?\n', reply[start:]) and results[11][-1] == 0
+    assert re.search(rb'MWH_SYSCALL 20\r?\nMWH_FD_WRITEV_PASS\r?\nMWH_RESULT 19\r?\n', reply)
+    return {'opened': opens[-2:], 'worker_tid': 2, 'syscall_results': results}
+
+
+eventfd_markers = tuple(b'MWH_EVENTFD_' + name + b'_PASS' for name in (
+    b'COUNTER', b'SEMAPHORE', b'READ', b'WRITE', b'REUSE', b'EINTR', b'RESTART', b'PROBE'))
+
+
+def eventfd_evidence(reply):
+    application = descriptor_text(reply, eventfd_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10, 10]
+    trials = {}
+    for tid, (name, value) in enumerate((('READ', 11), ('WRITE', 13), ('REUSE', 17),
+                                        ('EINTR', 0), ('RESTART', 19)), 2):
+        result = -4 if name == 'EINTR' else 8
+        marker = f'MWH_EVENTFD_{name}_PASS {tid} {result} {value}'.encode()
+        assert re.search(marker + rb'\r?\n', application), marker
+        trials[name] = {'tid': tid, 'result': result, 'value': value}
+    observed = {}
+    for event, expected in [('EVENTFD_READ_PARKED', [2, 4, 5, 6, 6]), ('EVENTFD_WRITE_PARKED', [3]),
+                            ('EVENTFD_WAKE', [2, 3, 4, 6]), ('EVENTFD_INTERRUPT', [5, 6]),
+                            ('SIGNAL_RESTART', [6])]:
+        tids = [int(x) for x in re.findall(b'MWH_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    assert re.search(rb'MWH_EVENTFD_READ_PARKED 6\r?\n.*MWH_SIGNAL_RESTART 6\r?\n.*'
+                     rb'MWH_SIGNAL_RETURN 10\r?\n.*MWH_SYSCALL 0\r?\n'
+                     rb'MWH_EVENTFD_READ_PARKED 6\r?\n.*MWH_EVENTFD_WAKE 6\r?\n', reply, re.S)
+    order = re.findall(rb'MWH_EVENTFD_(READ_PARKED|WRITE_PARKED|WAKE|INTERRUPT) \d+\r?\n', reply)
+    assert order == [b'READ_PARKED', b'WAKE', b'WRITE_PARKED', b'WAKE', b'READ_PARKED', b'WAKE',
+                     b'READ_PARKED', b'INTERRUPT', b'READ_PARKED', b'INTERRUPT', b'READ_PARKED', b'WAKE'], order
+    results = syscall_results(reply[syscall_start(reply, 284):])
+    for number, values in [(284, [3]), (290, [-22] + [3] * 8), (32, [4] * 6),
+                           (72, [1, 0, 2050] + [0] * 5), (56, [2, 3, 4, 5, 6])]:
+        assert results.get(number) == values, (number, results.get(number))
+    return {**frames, **observed, 'trials': trials, 'eventfd2_results': results[290]}
+
+
+poll_markers = tuple(b'MWH_POLL_' + name + b'_PASS' for name in (
+    b'MIXED', b'COUNTER', b'TIMEOUT', b'READ', b'WRITE', b'EINTR', b'PROBE'))
+
+
+def poll_evidence(reply):
+    application = descriptor_text(reply, poll_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10]
+    assert b'MWH_SIGNAL_RESTART ' not in reply
+    assert re.search(rb'MWH_POLL_READ_PASS 2 2\r?\n', application)
+    assert re.search(rb'MWH_POLL_WRITE_PASS 3 1\r?\n', application)
+    assert re.search(rb'MWH_POLL_EINTR_PASS 4 -4\r?\n', application)
+    times = re.findall(rb'MWH_POLL_TIMEOUT_PASS (\d+) (\d+)\r?\n', application)
+    assert len(times) == 1
+    elapsed, empty = map(int, times[0])
+    assert elapsed >= 80000000 and empty >= 40000000
+    observed = {}
+    for event, expected in [('PARKED', [1, 1, 2, 3, 4]), ('WAKE', [2, 3]), ('INTERRUPT', [4])]:
+        tids = [int(x) for x in re.findall(b'MWH_POLL_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    order = re.findall(rb'MWH_POLL_(PARKED|WAKE|INTERRUPT) (\d+)\r?\n', reply)
+    assert order == [(b'PARKED', b'1'), (b'PARKED', b'1'), (b'PARKED', b'2'), (b'WAKE', b'2'),
+                     (b'PARKED', b'3'), (b'WAKE', b'3'), (b'PARKED', b'4'), (b'INTERRUPT', b'4')], order
+    assert len(re.findall(rb'MWH_SYSCALL 7\r?\n', reply)) == 11
+    results = syscall_results(reply)
+    assert results[7] == [3, 4, 3, 2, 0, 0], results[7]
+    assert results[56] == [2, 3, 4] and results[290] == [3] * 4
+    assert results[32] == [4, 6, 4, 4, 4]
+    return {**frames, **observed, 'timeout_ns': elapsed, 'empty_timeout_ns': empty,
+            'immediate_results': results[7]}
+
+
+epoll_markers = tuple(b'MWH_EPOLL_' + name + b'_PASS' for name in (
+    b'LEVEL', b'EDGE', b'ONESHOT', b'TIMEOUT', b'WAKE', b'REUSE', b'EINTR', b'RACE', b'PROBE'))
+
+
+def epoll_evidence(reply):
+    application = descriptor_text(reply, epoll_markers)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10]
+    assert b'MWH_SIGNAL_RESTART ' not in reply
+    assert re.search(rb'MWH_EPOLL_WAKE_PASS 2 1\r?\n', application)
+    assert re.search(rb'MWH_EPOLL_EINTR_PASS 3 -4\r?\n', application)
+    winner, loser = map(int, re.search(rb'MWH_EPOLL_RACE_PASS (\d+) (\d+)\r?\n', application).groups())
+    assert {winner, loser} == {4, 5}
+    times = re.findall(rb'MWH_EPOLL_TIMEOUT_PASS (\d+)\r?\n', application)
+    assert len(times) == 1 and int(times[0]) >= 80000000
+    observed = {}
+    for event, expected in [('WAKE', [2, winner, loser]), ('INTERRUPT', [3])]:
+        tids = [int(x) for x in re.findall(b'MWH_EPOLL_' + event.encode() + rb' (\d+)\r?\n', reply)]
+        assert tids == expected, (event, tids)
+        observed[event.lower()] = tids
+    parks = [int(x) for x in re.findall(rb'MWH_EPOLL_PARKED (\d+)\r?\n', reply)]
+    assert parks[:3] == [1, 2, 3] and sorted(parks[3:5]) == [4, 5] and parks[5:] == [loser], parks
+    order = re.findall(rb'MWH_EPOLL_(PARKED|WAKE|INTERRUPT) \d+\r?\n', reply)
+    assert order == [b'PARKED', b'PARKED', b'WAKE', b'PARKED', b'INTERRUPT',
+                     b'PARKED', b'PARKED', b'WAKE', b'PARKED', b'WAKE'], order
+    observed['parked'] = parks
+    results = syscall_results(reply)
+    assert len(re.findall(rb'MWH_SYSCALL 232\r?\n', reply)) == 25
+    assert results[213] == [-22, 3] and results[291] == [-22, 3]
+    assert results[290] == [4, 5, 4, 4, 4] and results[56] == [2, 3, 4, 5]
+    assert results[233] == [-2, -2, 0, -17] + [0] * 11 + [-2, 0, 0, 0, 0], results[233]
+    assert results[232] == [1, 1, 2, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1], results[232]
+    assert results[7] == [0, 1, 1, 0, 0, 0], results[7]
+    return {**frames, **observed, 'timeout_ns': int(times[0]), 'control_results': results[233],
+            'immediate_results': results[232], 'poll_results': results[7]}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -398,6 +562,8 @@ def main():
     parser.add_argument('--thread-capacity', action='store_true',
                         help='exercise the 128-thread application budget, interrupted waits, refusal and reuse')
     parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
+    parser.add_argument('--case', action='append', default=[],
+                        help='only run the specified guest argument string, repeatable')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
         parser.error('--linux-control requires --thread-inputs')
@@ -412,7 +578,12 @@ def main():
     out = args.output.absolute()
     out.mkdir(parents=True, exist_ok=False)
     probes = {}
+    if args.thread_inputs:
+        probes['fd'] = (fd_markers, fd_evidence)
     if args.async_signals:
+        probes['eventfd'] = (eventfd_markers, eventfd_evidence)
+        probes['poll'] = (poll_markers, poll_evidence)
+        probes['epoll'] = (epoll_markers, epoll_evidence)
         probes['restart'] = (restart_markers, restart_evidence)
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
@@ -453,6 +624,7 @@ def main():
             report['not_run'].remove('threads')
             report['not_run'] += ['signals_delivery', 'pthread_cancellation', 'process_shared_futex',
                                   'pi_futex', 'same_process_parallel_smp', 'wechat_thread_capacity']
+            report['descriptor_probes'] = [name for name in probes if name in ('fd', 'eventfd', 'poll', 'epoll')]
             report['thread_input_receipt_sha256'] = sha(thread_inputs / 'receipt.json')
             report['pthread_build'] = build_probe(thread_inputs, inputs, out / 'thread_fixture')
             signal_elf = out / 'signal_fixture/signal_probe.elf'
@@ -495,7 +667,8 @@ def main():
                 for name, elf in probe_elfs.items():
                     report[name + '_linux_control'] = {}
                     run_linux_control(loader, library, elf, out / f'{name}_control.txt',
-                                      probes[name][0], report[name + '_linux_control'])
+                                      probes[name][0], report[name + '_linux_control'],
+                                      (str(inputs / 'rootfs/bin/true'),) if name in ('fd', 'poll') else ())
                     if name == 'capacity':
                         text = (out / 'capacity_control.txt').read_bytes()
                         assert re.search(rb'MWH_CAPACITY_PEAK 125 0 \d+ \d+\r?\n', text), text[-500:]
@@ -567,6 +740,16 @@ def main():
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
             if args.async_signals:
                 cases.insert(-1, ('/bin/sleep_probe long', 0, rb'MWH_SLEEP_LONG_PASS \d+\r?\n'))
+            if args.case:
+                requested = set(args.case)
+                report['selected_cases'] = [case for case, _, _ in cases if case in requested]
+                report['omitted_cases'] = [case for case, _, _ in cases if case not in requested]
+                unknown = requested - set(report['selected_cases'])
+                if unknown:
+                    raise ValueError(f'unknown MWH arguments: {sorted(unknown)}')
+                report['scope'] = 'selected_dynamic_linux_cases'
+                report['not_run'].append('full_default_matrix')
+                cases = [item for item in cases if item[0] in requested]
             timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360}
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
@@ -617,12 +800,12 @@ def main():
                 assert all(sha(root / name) == digest for name, digest in report['thread_sources'].items())
                 assert sha(out / 'thread_fixture/pthread_probe.elf') == report['pthread_build']['elf_sha256']
                 assert sha(out / 'clone_threads.elf') == report['clone_elf_sha256']
-            if args.signals:
-                assert sha(signal_elf) == report['signal_build']['elf_sha256']
                 for name, elf in probe_elfs.items():
                     assert sha(elf) == report[name + '_build']['elf_sha256']
                     if args.linux_control:
                         assert report[name + '_linux_control']['elf_sha256'] == report[name + '_build']['elf_sha256']
+            if args.signals:
+                assert sha(signal_elf) == report['signal_build']['elf_sha256']
                 if args.linux_control:
                     assert report['signal_linux_control']['elf_sha256'] == report['signal_build']['elf_sha256']
                     if args.async_signals:

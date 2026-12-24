@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One bounded guest run for shared Mobius, fair capacity and native build coexistence."""
 import argparse
 import array
@@ -32,7 +32,7 @@ def sha(path):
 
 def native_source():
     # A real, bounded translation unit; no synthetic CPU spinner or host build.
-    lines = ['/* SPDX-License-Identifier: Apache-2.0 */']
+    lines = ['/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */']
     for index in range(384):
         lines.append(f'unsigned f29_native_{index}(unsigned x) {{')
         for step in range(32):

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-only regression for portable commands in the VMA guest receipt."""
 from contextlib import redirect_stdout
 import io

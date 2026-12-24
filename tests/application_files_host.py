@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise production application-volume file objects and sparse persistence."""
 import argparse
 import hashlib

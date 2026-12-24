@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build a private newlib 4.6 prefix with real retargetable locks and __getreent."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Existing native runtime prepares a real terminal v3 exec handoff to glibc. */
 #include <errno.h>
 #include <fcntl.h>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Retry a provisional capped observation without publishing its partial data.
 #pragma once
 #include <cstdint>

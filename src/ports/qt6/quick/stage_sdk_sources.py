@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Recover the upstream archives and exact XOS inputs of a Qt kit's glibc SDK."""
 
 import argparse

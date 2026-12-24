@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage the native GNU Seed and its corresponding source as release assets."""
 import hashlib
 from pathlib import Path, PurePosixPath

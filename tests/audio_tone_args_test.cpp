@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Host test for audio_tone argument parsing: a malformed or overflowing
 // frequency must exit 2 (parameter error) instead of silently becoming a
 // rest; a literal 0 frequency must stay a rest.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Guest checks for Xshell line editing against an isolated FAT work disk."""
 import argparse
 import hashlib

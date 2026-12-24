@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile and statically link a C or C++ program against the isolated XOS glibc SDK."""
 import argparse
 import hashlib

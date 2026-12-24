@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "files": {
+    "terminal.json": {
+      "source": "build/mitnc_migration/native_release_guest/report.json",
+      "source_sha256": "c5de7cf476166eaca2a4517ce9720bdcf5779c6577863995da299cf829d7827c",
+      "removed_fields": [
+        "commands",
+        "qemu_command"
+      ],
+      "rule": "Remove host-specific commands and verbose provenance or source arrays. Preserve other fields and retain the source count where applicable."
+    },
+    "sdk_license.json": {
+      "source": "build/mitnc_migration/system_release/license_report.json",
+      "source_sha256": "a6be0f9b0ac18f10dceb49496c953e608d59b550de7dbf66b0d73a008de9926a",
+      "removed_fields": [
+        "new_sources",
+        "archive_provenance"
+      ],
+      "rule": "Remove host-specific commands and verbose provenance or source arrays. Preserve other fields and retain the source count where applicable."
+    },
+    "glibc_kit.json": {
+      "source": "build/mitnc_migration/glibc_kit_release.log",
+      "source_sha256": "4e15e07dc595d83984e45be6fc94a953335a098fdacfef90d86e22e698452a1c",
+      "removed_fields": [
+        "kit"
+      ],
+      "rule": "Remove the host-specific staging directory only."
+    }
+  }
+}

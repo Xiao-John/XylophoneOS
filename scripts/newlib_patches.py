@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Apply the same newlib header fixes to upstream source and exported SDKs."""
 import argparse
 from pathlib import Path

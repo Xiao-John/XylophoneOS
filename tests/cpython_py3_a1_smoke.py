@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY3 A1: exercise the selected CPython standard-library closure on XOS."""
 
 import argparse

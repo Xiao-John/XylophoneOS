@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run two concurrent user processes through static TLS and C++ CRT lifecycles."""
 import hashlib
 import json

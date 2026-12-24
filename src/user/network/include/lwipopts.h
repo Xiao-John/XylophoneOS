@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include "../../../ports/lwip/include/lwipopts.h"
 /* Match 24 application connections, with private DNS/DHCP capacity. */
 #ifdef XOS_LWIP_DNS_LIFETIME

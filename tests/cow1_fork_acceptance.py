@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise an explicitly opted-in COW1 fork on the isolated probe image."""
 import argparse
 import hashlib

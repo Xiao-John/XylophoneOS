@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify N4-D1 patches using the actual parser/stack and local Ethernet frames.
 
 Production DNS/DHCP stay disabled. D2 lifecycle and D3 guest gates are pending.

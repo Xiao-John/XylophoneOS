@@ -105,5 +105,7 @@ ring3 用户任务、每任务地址空间、PIT 抢占、IPC、用户故障隔�
 - [CPython 移植计划](docs/plans/cpython.md)
 - [发行与源码材料](docs/releases/source_materials.md)
 
-自研新代码采用 Apache-2.0；历史 MIT 与第三方许可保留。见
-[许可证管理](docs/licensing.md) 和 [NOTICE](NOTICE)。
+自迁移提交起，XOS 有权授权的自研部分采用 MIT + NO CLAUDE License 1.0，
+SPDX 标识为 `LicenseRef-MITNC-1.0`。项目以 source-available 方式提供源码。
+历史 MIT、Apache-2.0 授权继续有效，第三方和 GNU 派生部分遵循各自条款。
+详见 [许可证管理](docs/licensing.md)、[迁移记录](docs/license_migration.md) 和 [NOTICE](NOTICE)。

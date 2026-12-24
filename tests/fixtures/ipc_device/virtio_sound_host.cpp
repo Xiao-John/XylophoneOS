@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Device-side MMIO/DMA model around the unmodified production sound driver.
 #include "drivers/virtio_sound.hpp"
 #include <cstdio>

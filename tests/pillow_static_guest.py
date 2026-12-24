@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind real Pillow tests and dependency observations to a fresh XOS guest."""
 import argparse
 import hashlib

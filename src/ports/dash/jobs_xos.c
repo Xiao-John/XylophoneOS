@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Bounded foreground spawn/fork backend. No asynchronous signals or background jobs. */
 #include <errno.h>
 #include <spawn.h>

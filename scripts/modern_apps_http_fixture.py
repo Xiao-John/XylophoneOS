@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Controlled loopback HTTP fixture. Host tests are NEVER XOS N2 evidence."""
 import argparse,hashlib,http.server,json,secrets,threading,time
 from pathlib import Path

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the production sys90 authorization and snapshot code on the host.
 
 Task/endpoint/thread records, the observation implementation, and its syscall

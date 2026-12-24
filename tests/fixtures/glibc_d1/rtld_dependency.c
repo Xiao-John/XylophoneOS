@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 #include <stdint.h>
 
 static volatile uint64_t cells[D1_BSS_WORDS];

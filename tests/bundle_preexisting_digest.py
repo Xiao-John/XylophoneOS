@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A same-size but different /usr/bin/dash must not be reported as installed."""
 import hashlib
 import json

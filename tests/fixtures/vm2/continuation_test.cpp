@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "src/kernel/core/vm_continuation.hpp"
 #include <cassert>
 #include <cstdio>

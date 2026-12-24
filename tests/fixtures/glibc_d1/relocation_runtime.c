@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Build with the GNU interpreter's actual headers and compile flags. */
 #include <ldsodefs.h>
 #include <pthreadP.h>

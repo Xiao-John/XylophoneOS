@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 (() => {
  const assert=(x)=>{if(!x)throw Error('assertion')};
  assert(2n ** 64n === 18446744073709551616n);

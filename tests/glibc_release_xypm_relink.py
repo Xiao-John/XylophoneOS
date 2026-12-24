@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Stage, relink, and boot the package manager from a glibc stock release."""
 
 import argparse

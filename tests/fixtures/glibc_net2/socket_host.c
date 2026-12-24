@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Actual libc Net2 bridge; only the authenticated IPC/FD boundary is injected. */
 #include <assert.h>
 #include <errno.h>

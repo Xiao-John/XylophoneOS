@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the actual terminal receive worker/UART/mixed wait at injected native IO boundaries."""
 import argparse
 import hashlib

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Create a binding only when stripping the symbol ELF reproduces the running ELF."""
 import argparse,hashlib,json,subprocess,tempfile
 from pathlib import Path

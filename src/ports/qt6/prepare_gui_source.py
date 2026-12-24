@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Replay E15 preparation and the separate E16 raster/FreeType patch in a NEW tree."""
 from pathlib import Path
 import subprocess

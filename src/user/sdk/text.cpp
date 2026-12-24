@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 #include <xos/sdk.hpp>
 namespace xos::sdk {
 usize length(const char* text) { usize n = 0; while (text[n] != '\0') { ++n; } return n; }

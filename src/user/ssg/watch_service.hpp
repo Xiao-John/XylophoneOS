@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Engine- and application-independent, bounded sequential observation loop.
 #pragma once
 #include "provider_contract.hpp"

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real XOS C1 pipelines; private disk, exact binary comparison, failure cleanup."""
 import argparse
 import hashlib
@@ -95,7 +95,7 @@ def main():
             report['scripts'] = {}
             for name, text in scripts.items():
                 path = args.artifacts/(name+'.sh')
-                path.write_text('# SPDX-License-Identifier: Apache-2.0\n'+text)
+                path.write_text('# SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'+text)
                 transfer(disk, 'import', '/tests/'+name+'.sh', path)
                 report['scripts'][name] = {'input': text, 'sha256': sha(path)}
 

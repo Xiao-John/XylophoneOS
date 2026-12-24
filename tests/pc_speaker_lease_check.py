@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host check: the kernel PC speaker lease outlasts the longest legal note.
 
 Reads the real sources (src/shared/include/xos/audio_abi.hpp and

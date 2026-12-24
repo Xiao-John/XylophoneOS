@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise GNU Make and its child lifecycle on a disposable XOS disk."""
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Strict compiler-sealed DHCP installation input; never a runtime RPC grant."""
 import hashlib
 import ipaddress

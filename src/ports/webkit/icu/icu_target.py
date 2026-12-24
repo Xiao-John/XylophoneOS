@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Bind a locally built static ICU installation to its XOS C/C++ SDK."""
 
 import hashlib

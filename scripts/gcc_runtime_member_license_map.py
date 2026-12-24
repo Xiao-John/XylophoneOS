@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Map every GCC runtime archive member to a source file and declaration category.
 
 The distributed GCC runtime archives

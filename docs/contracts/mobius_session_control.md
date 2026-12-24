@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # Mobius MU1：运行时会话控制契约
 
 状态：MU1 设计冻结候选；实现与客体验收仍未完成。本文不新增 syscall，不改变

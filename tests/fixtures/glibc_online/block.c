@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 extern void online_constructor_hold (void) __attribute__ ((weak));
 static int constructed;
 static void __attribute__ ((constructor)) begin (void)

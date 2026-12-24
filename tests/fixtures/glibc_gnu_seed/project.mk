@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 SHELL := /usr/bin/dash
 CC := x86_64-elf-gcc
 CXX := x86_64-elf-g++

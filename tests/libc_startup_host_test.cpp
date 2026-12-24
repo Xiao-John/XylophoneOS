@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production libc and file client, with the kernel/file-service boundary
 // substituted. The runner renames libc exports so they cannot interpose on
 // the host process's own libc.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cross-build and run parser vectors in an actual XOS process; no network claim."""
 import argparse
 import hashlib

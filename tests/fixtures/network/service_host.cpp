@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production lwIP and service_core run against a packet-level peer. No socket
 // or PCB callbacks are replaced by simulated transport outcomes.
 #include "network/lwip_stack.hpp"

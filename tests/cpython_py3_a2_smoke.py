@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """PY3 A2: exercise static zlib, gzip, deflate ZIP and corrupt inputs on XOS."""
 
 import argparse

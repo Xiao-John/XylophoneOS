@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production native client branches with a deterministic IPC syscall fixture.
 // This checks client protocol/cleanup behavior; it is not a guest or lwIP gate.
 #include <xos/net_transport.hpp>

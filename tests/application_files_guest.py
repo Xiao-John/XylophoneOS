@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One native application-volume write/replace/sync and cold-restart flow."""
 import argparse
 import hashlib

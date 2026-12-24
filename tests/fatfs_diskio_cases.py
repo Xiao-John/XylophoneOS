@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host regression for FatFs diskio sector-boundary arithmetic."""
 import hashlib
 import json

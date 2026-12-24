@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check FB2 report validation and exact ELF binding against a real built fault."""
 import hashlib,json,os,re,sys,tempfile
 from pathlib import Path

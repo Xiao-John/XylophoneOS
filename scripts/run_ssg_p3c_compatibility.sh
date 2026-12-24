@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Recheck the existing P3B modes on the new supervisor binary.
 set -u
 if [ "$#" -ne 3 ]; then

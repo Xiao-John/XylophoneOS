@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host GHCR protocol and real XPK verification with a controlled HTTP seam."""
 import hashlib
 from io import BytesIO

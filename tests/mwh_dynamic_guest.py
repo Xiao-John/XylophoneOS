@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run locked Ubuntu dynamic programs through MWH in a source-bound XOS guest."""
 import argparse
 import hashlib

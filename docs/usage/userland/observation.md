@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # 使用 P1-A 只读观测与提案回放
 
 普通 XOS 程序可以通过这个接口读取已获授权的进程、服务、资源及选定代次，

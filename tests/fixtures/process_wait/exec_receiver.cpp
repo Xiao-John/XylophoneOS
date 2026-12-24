@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // This receiver uses the existing complete newlib CRT/FD startup contract;
 // wait-any itself is a native SDK call and keeps no child PID inventory.
 #include <stdio.h>

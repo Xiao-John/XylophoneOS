@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Header/authority probe for the callable sys_device backend. No hardware
 // claim is made by this ordinary unprivileged process.
 #include <xos/device_abi.hpp>

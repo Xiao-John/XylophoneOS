@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Build with the existing newlib SDK. It exercises real replacement from a
    previously supported libc into the separately linked G3 glibc receiver. */
 #include <errno.h>

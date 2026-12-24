@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* Raw Linux clone/futex consumer; linked as PIE with the locked interpreter. */
 .global _start
 .section .text

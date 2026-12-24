@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* /dev/null: writes are discarded, reads hit EOF, size stays zero. */
 #include <errno.h>
 #include <fcntl.h>

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # dash 使用（发行盘上的可选 Shell）
 
 dash 是 XOS 的**可选**用户态 Shell（0.5.13.5 移植），安装为 `/usr/bin/dash`；

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One NVMe 4Kn/VT-d application-only consumer, recovery guard and exact readback."""
 import argparse
 import hashlib

@@ -58,6 +58,7 @@ wake_op_trials = {'MATCH': (2, 7), 'MISS': (1, 0), 'SAME': (2, 6), 'NEGATIVE': (
 wake_op_markers = ((b'MWH_WAKE_OP_ARITHMETIC_PASS',) +
                    tuple(f'MWH_WAKE_OP_{trial}_PASS'.encode() for trial in wake_op_trials) +
                    (b'MWH_WAKE_OP_PROBE_PASS',))
+capacity_markers = (b'MWH_CAPACITY_PEAK', b'MWH_CAPACITY_RELEASE', b'MWH_CAPACITY_PROBE_PASS')
 
 
 def target_text(reply):
@@ -71,6 +72,7 @@ def target_text(reply):
     return re.sub(rb'MWH_(?:(?:SYSCALL|RESULT|MMAP_FLAGS|FUTEX_OP|FUTEX_ADDRESS|FUTEX_VALUE|'
                   rb'FUTEX_PARKED|CLEAR_TID_ADDRESS|CLEAR_TID_WAKE|SIGNAL_DELIVER|SIGNAL_RETURN|'
                   rb'SIGNAL_ASYNC_RUNNING|SIGNAL_ASYNC_WAIT|SIGNAL_RESTART|SLEEP_PARKED|SIGNAL_ASYNC_SLEEP|'
+                  rb'CLONE_TREE_PROCESSES|CLONE_TREE_THREADS|CLONE_TREE_LIMIT|'
                   rb'SUSPEND_PARKED|SIGNAL_ASYNC_SUSPEND) -?\d+|'
                   rb'UNSUPPORTED syscall=-?\d+)\r?\n', b'', reply)
 
@@ -272,6 +274,61 @@ def wake_op_evidence(reply):
     return {**frames, 'trials': trials, 'restarted_tid': restarted}
 
 
+def capacity_evidence(reply):
+    application = target_text(reply)
+    assert all(application.count(marker) == 1 for marker in capacity_markers), application[-2500:]
+    peak = re.findall(rb'MWH_CAPACITY_PEAK (\d+) (\d+) (\d+) (\d+)\r?\n', application)
+    release = re.findall(rb'MWH_CAPACITY_RELEASE (\d+) (\d+) (\d+) (\d+) (\d+)\r?\n', application)
+    assert len(peak) == len(release) == 1
+    workers, error, first, second = map(int, peak[0])
+    count, low, middle, high, next_tid = map(int, release[0])
+    assert (workers, error, count) == (125, 11, 125) and second == first + 4
+    assert (low, middle, high, next_tid) == (2, 65, 126, 127)
+    frames = signal_evidence(reply)
+    assert frames['delivered'] == frames['returned'] == [10] * 3
+    selected = [low, middle, high]
+    for event in (b'SIGNAL_ASYNC_WAIT', b'SIGNAL_RESTART'):
+        assert [int(tid) for tid in re.findall(rb'MWH_' + event + rb' (\d+)\r?\n', reply)] == selected
+    clones = [int(value) for value in re.findall(rb'MWH_SYSCALL 56\r?\nMWH_RESULT (-?\d+)\r?\n', reply)]
+    assert clones == list(range(2, 127)) + [-11, 127], clones
+    # Both the limit check and the targeted signals must happen with all
+    # original waits already in the kernel. Only the three returns repark.
+    assert b'MWH_SIGNAL_ASYNC_RUNNING ' not in reply
+    before, after = re.split(rb'MWH_SYSCALL 56\r?\nMWH_RESULT -11\r?\n', reply)
+    budget = re.findall(rb'MWH_CLONE_TREE_PROCESSES (\d+)\r?\nMWH_CLONE_TREE_THREADS (\d+)\r?\n'
+                        rb'MWH_CLONE_TREE_LIMIT (\d+)\r?\n', after)
+    assert budget == [(b'3', b'128', b'128')], budget
+    processes, used, limit = map(int, budget[0])
+    assert used == workers + 1 + 2  # main, workers, launcher and broker
+
+    def parks(data):
+        return [int(word) for word in re.findall(rb'MWH_FUTEX_PARKED (\d+)\r?\n', data)]
+
+    initial = parks(before)
+    assert len(initial) == workers and (initial.count(first), initial.count(second)) == (63, 62)
+    retry = [word for word in parks(after) if word in (first, second)]
+    assert retry == [first, second, first], retry
+    # Attribute each re-entry to its own signal return before the next signal.
+    intervals = after.split(b'MWH_SIGNAL_RESTART ')[1:]
+    for interval, word in zip(intervals, retry, strict=True):
+        delivered, resumed = interval.split(b'MWH_SIGNAL_RETURN 10')
+        assert not parks(delivered)
+        assert [addr for addr in parks(resumed) if addr in (first, second)] == [word]
+    updates = re.findall(rb'MWH_FUTEX_OP 133\r?\nMWH_FUTEX_ADDRESS (\d+)\r?\n'
+                         rb'MWH_FUTEX_VALUE 2147483647\r?\nMWH_RESULT (-?\d+)\r?\n', after)
+    assert updates == [(str(first).encode(), b'125')], updates
+    exits, sample = re.split(rb'MWH_SYSCALL 56\r?\nMWH_RESULT 127\r?\n', after)
+    clears = re.findall(rb'MWH_CLEAR_TID_ADDRESS (\d+)\r?\nMWH_CLEAR_TID_WAKE ([01])\r?\n', exits)
+    assert len(clears) == len({address for address, _ in clears}) == workers
+    assert len(re.findall(rb'MWH_CLEAR_TID_ADDRESS (\d+)\r?\nMWH_CLEAR_TID_WAKE ([01])\r?\n', sample)) == 1
+    return {**frames, 'tree_processes': processes, 'tree_threads': used, 'tree_thread_limit': limit,
+            'worker_clears': len(clears), 'worker_join_wakes': sum(int(woke) for _, woke in clears),
+            'peak_including_main': workers + 1, 'extra_pthread_error': error,
+            'first_rejected_context': workers + 2, 'words': [first, second],
+            'initial_parks': [initial.count(first), initial.count(second)], 'targeted_tids': selected,
+            'reparked': retry, 'combined_wake': count, 'new_tid_after_joins': next_tid}
+
+
 def run_linux_control(loader, library, executable, output, markers, report, arguments=()):
     control = subprocess.run([str(loader), '--library-path', str(library), str(executable), *arguments],
                              capture_output=True, timeout=30, check=False)
@@ -293,6 +350,8 @@ def main():
     parser.add_argument('--thread-inputs', type=Path, help='verified official headers/CRT prepared by prepare_mwh_thread_inputs.py')
     parser.add_argument('--signals', action='store_true', help='include the glibc signal handler fixture')
     parser.add_argument('--async-signals', action='store_true', help='include the running and parked pthread signal fixture')
+    parser.add_argument('--thread-capacity', action='store_true',
+                        help='exercise the 128-thread application budget, interrupted waits, refusal and reuse')
     parser.add_argument('--linux-control', action='store_true', help='run the exact fixture ELFs with the locked Linux loader/libc before guest qualification')
     args = parser.parse_args()
     if args.linux_control and not args.thread_inputs:
@@ -301,6 +360,8 @@ def main():
         parser.error('--signals requires --thread-inputs')
     if args.async_signals and not args.signals:
         parser.error('--async-signals requires --signals')
+    if args.thread_capacity and not args.async_signals:
+        parser.error('--thread-capacity requires --async-signals')
     system = args.system.resolve(strict=True)
     inputs = args.inputs.resolve(strict=True)
     out = args.output.absolute()
@@ -311,6 +372,8 @@ def main():
         probes['sleep'] = (sleep_markers, sleep_evidence)
         probes['suspend'] = (suspend_markers, suspend_evidence)
         probes['wake_op'] = (wake_op_markers, wake_op_evidence)
+    if args.thread_capacity:
+        probes['capacity'] = (capacity_markers, capacity_evidence)
     if args.signals:
         probes['altstack'] = (altstack_markers, altstack_evidence)
     probe_elfs = {name: out / f'{name}_fixture/{name}_probe.elf' for name in probes}
@@ -358,6 +421,10 @@ def main():
                     report['scope'] = 'dynamic_linux_threads_signal_stacks_futex_restart_sleep_sigsuspend_and_wake_op'
                     report['not_run'].remove('asynchronous_signal_capture')
                     report['not_run'].remove('parked_signal_interruption')
+                    if args.thread_capacity:
+                        report['scope'] = 'dynamic_linux_threads_signals_and_tree_capacity'
+                        report['capacity_profile'] = {'workers': 125, 'stack_bytes': 65536, 'guard_bytes': 4096,
+                                                      'shared_address_space_parallel_cpus': 1}
                     report['async_signal_linux_control'] = {'status': 'not_run', 'reason': '--linux-control not selected'}
             for name, elf in probe_elfs.items():
                 report[name + '_build'] = build_probe(thread_inputs, inputs, elf.parent, fixture=name + '_probe')
@@ -383,6 +450,11 @@ def main():
                     report[name + '_linux_control'] = {}
                     run_linux_control(loader, library, elf, out / f'{name}_control.txt',
                                       probes[name][0], report[name + '_linux_control'])
+                    if name == 'capacity':
+                        text = (out / 'capacity_control.txt').read_bytes()
+                        assert re.search(rb'MWH_CAPACITY_PEAK 125 0 \d+ \d+\r?\n', text), text[-500:]
+                        assert re.search(rb'MWH_CAPACITY_RELEASE 125 \d+ \d+ \d+ \d+\r?\n', text), text[-500:]
+                        report['capacity_linux_control']['extra_pthread_error'] = 0
             thread_sources = [root / 'scripts/prepare_mwh_thread_inputs.py',
                               root / 'tests/fixtures/mwh/thread_inputs.json',
                               root / 'tests/fixtures/mwh/pthread_probe.c',
@@ -449,9 +521,10 @@ def main():
                 cases.insert(-1, ('/bin/altstack_probe readonly', 139, rb'MWH_SIGNAL_BAD_FRAME 11\r?\n'))
             if args.async_signals:
                 cases.insert(-1, ('/bin/sleep_probe long', 0, rb'MWH_SLEEP_LONG_PASS \d+\r?\n'))
+            timeouts = {'/bin/sleep_probe long': 150, '/bin/capacity_probe': 360}
             for arguments, code, marker in cases:
                 reply = command(guest, 'exec-driver /bin/mwh ' + arguments, b'xsh> ',
-                                timeout=150 if arguments == '/bin/sleep_probe long' else 90)
+                                timeout=timeouts.get(arguments, 90))
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert f'kind=exited code={code}'.encode() in status_reply, reply[-8000:]
                 if marker:

@@ -53,3 +53,20 @@ GHCR 标签按仓库更新。如果正式标签提升中途失败，使用同一
 `xypm-release-r5` 发布 jq `1.8.2-r5`、Lua `5.4.9-r5`、lz4 `1.10.0-r5` 和
 zstd `1.5.7-r5`。已部署频道镜像通过 `xypm --install zstd` 安装新版本，断网冷启动
 后回读 revision 和包摘要。[发版回执与串口摘录](../reports/xypm_ghcr_ci_release_20261129/README.md)
+
+## Vim 手工候选
+
+使用 [Vim 候选工作流](../../.github/workflows/xypm_vim_ghcr_release.yml)的
+workflow_dispatch 入口并显式给出 revision。权限限于读取仓库。
+prepare、build 和离线核验使用同一提交，显式指定 `--port vim`。
+默认四包的来源、SDK、目录和发布回执仍按上节核对。
+
+`thirdparty.vim` 包含 Vim ELF、完整 runtime、xterm terminfo、上游声明和修改材料。
+构建前清除宿主配置选择，按锁定归档核对 runtime，验证同版本 GCC 源码签名。
+编译时间取自锁定上游输入。签名证明针对源码，工具链二进制来源另行核对。
+安装候选需要带内置 terminal 映像和括号路径恢复能力的系统。
+本地安装、交互和冷启动用 [Vim 客体探针](../../tests/vim_release_guest.py)复核。
+
+该工作流仅构建并验证候选。runtime、ncurses 及工具链材料的发布审查见
+[开放项](../../licenses/open_items.json)。发布前需重新核对 XPK、源码和完整
+SHA256SUMS 三份摘要，接入受约束的正式交付流程。候选检查不授予写入凭据。

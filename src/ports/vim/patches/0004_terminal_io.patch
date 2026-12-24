@@ -1,0 +1,32 @@
+--- a/src/os_unix.c
++++ b/src/os_unix.c
+@@ -432,7 +432,20 @@
+     void
+ mch_write(char_u *s, int len)
+ {
++#ifdef XOS_VIM_TERMINAL
++    while (len > 0)
++    {
++        ssize_t written = write(1, (char *)s, (size_t)len);
++        if (written < 0 && errno == EINTR)
++            continue;
++        if (written <= 0)
++            break;
++        s += written;
++        len -= (int)written;
++    }
++#else
+     vim_ignored = (int)write(1, (char *)s, len);
++#endif
+     if (p_wd)		// Unix is too fast, slow down a bit more
+ 	RealWaitForChar(read_cmd_fd, p_wd, NULL, NULL);
+ }
+@@ -6568,7 +6581,7 @@
+ 	FD_ZERO(&wfds);
+ 	FD_ZERO(&efds);
+ 	FD_SET(fd, &rfds);
+-# ifndef __QNX__
++# if !defined(__QNX__) && !defined(XOS_VIM_TERMINAL)
+ 	// For QNX select() always returns 1 if this is set.  Why?
+ 	FD_SET(fd, &efds);
+ # endif

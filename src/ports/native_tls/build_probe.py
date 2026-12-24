@@ -178,6 +178,7 @@ def main():
               *(ROOT / path for path in NET_HEADERS + PLATFORM_SOURCES)]
     if args.xypm_profile_id:
         inputs.extend((ROOT / 'src/user/programs/xypm_native.hpp',
+                       ROOT / 'src/user/programs/xypm_ghcr_deadline.hpp',
                        ROOT / 'src/user/include/xos/text.hpp',
                        ROOT / 'src/user/include/xos/unicode_width_data.hpp'))
     input_hashes = {path.relative_to(ROOT).as_posix(): sha(path) for path in inputs}

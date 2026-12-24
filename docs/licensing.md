@@ -22,7 +22,8 @@ License 1.0，SPDX 表达式为 `LicenseRef-MITNC-1.0`，正式英文全文见�
 | 自研 XOS/SDK/工具/测试 | 系统、SDK 和宿主工具 | 迁移提交起有权授权的部分采用 `LicenseRef-MITNC-1.0`；历史 MIT 与 Apache-2.0 授权继续有效 |
 | FatFs R0.16 w/patch 2 | files 服务、显式离线安装器 | 原作者 ChaN 的原许可；保留源文件声明及 licenses/fatfs.txt；记录本地修改 |
 | newlib 4.6.0.20260123 | SDK 头、libc.a/libm.a、libc_hello | 多来源、逐组件条款；保留 COPYING.NEWLIB 和头文件内声明，不能统一标成 LGPL 或 Apache |
-| ncurses 6.5 | 宽字符终端库及 SDK 候选，受限客体探针 | 固定原包摘要并保留 COPYING；逐成员与静态分发审查未完成，不授予发行资格 |
+| ncurses 6.5 | 宽字符终端库、SDK 和 Vim 静态链接候选 | 固定原包摘要并保留 COPYING、terminfo 声明；逐成员与静态分发审查未完成 |
+| Vim 9.1.0000 | 静态 ELF 与完整 runtime XPK 候选 | 保留 Vim 许可证、修改标识、补丁和构建配方；runtime 逐成员许可审查未完成 |
 | QtBase 6.8.3、PCRE2、zlib、double-conversion、SHA3 | 已随 0.0.2-1103 `qt6_static` 资产分发；E16/E17 受限验收 | 来源锁定、13 文本、1522 成员映射、262 文本覆盖、B4/B5 门槛见 `src/ports/qt6/REDISTRIBUTION.md`；非法务意见 |
 | GCC/Binutils/NASM/QEMU | 构建/测试工具；GCC/Binutils Seed 另随工作盘 | NASM/QEMU 仅宿主、不随发行；GCC/Binutils Seed 与 GCC 运行库**已随 0.0.1-1024/1026 发行**（工作盘/SDK），GPL/LGPL/例外与对应源码材料登记见[分发审查](reports/gnu_seed_distribution_20261103/) |
 | GNU Binutils Seed 2.47 | 已在 XOS 验收的静态工具 | 原 GNU 条款；src/ports/binutils 保留源包锁定哈希、许可、移植补丁及构建方法，实际构建清单绑定SDK和工具；已随 0.0.1-1024/1026 工作盘分发，对应源码包随发行 |

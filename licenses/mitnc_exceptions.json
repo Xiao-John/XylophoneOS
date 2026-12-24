@@ -1045,6 +1045,55 @@
       "upstream_notice": "src/ports/unifdef/source_lock.json"
     },
     {
+      "path": "src/ports/vim/patches/0001_optional_user_group_headers.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0002_xattr_failure_handling.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0003_monotonic_regexp_timeout.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0004_terminal_io.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0005_unresolved_home.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0006_swap_short_reads.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
+      "path": "src/ports/vim/patches/0007_nonblocking_wait.patch",
+      "license": "preserve-per-file",
+      "purpose": "preserve_upstream",
+      "reason": "Port patch retains upstream context and existing grants; classified on this branch.",
+      "upstream_notice": "src/ports/vim/source_lock.json"
+    },
+    {
       "path": "src/ports/webkit/memory/xos_memory_footprint.cpp",
       "license": "Apache-2.0",
       "purpose": "preserve_compatible_license",

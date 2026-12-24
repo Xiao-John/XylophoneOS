@@ -1,0 +1,22 @@
+--- a/src/filepath.c
++++ b/src/filepath.c
+@@ -4043,12 +4043,19 @@
+ 		 */
+ 		else if (has_env_var(p) || *p == '~')
+ 		{
++#ifdef XOS_VIM_TERMINAL
++		    // There is no shell expansion when the variable or home
++		    // directory is unavailable.  This pattern has no match.
++		    vim_free(p);
++		    continue;
++#else
+ 		    vim_free(p);
+ 		    ga_clear_strings(&ga);
+ 		    i = mch_expand_wildcards(num_pat, pat, num_file, file,
+ 							 flags|EW_KEEPDOLLAR);
+ 		    recursive = FALSE;
+ 		    return i;
++#endif
+ 		}
+ #endif
+ 	    }

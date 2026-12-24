@@ -31,6 +31,8 @@ jobs:
           python3 tests/xypm_ghcr_provenance_host.py -v
           python3 tests/xypm_ghcr_catalog_binding.py -v
           python3 tests/xypm_ghcr_release.py -v
+          python3 tests/xypm_vim_candidate_host.py -v
+          python3 tests/vim_ghcr_fixture_host.py -v
       - name: Install test-only YAML parser
         run: sudo apt-get update && sudo apt-get install -y python3-yaml
       - name: Check release authority and independent artifact identities

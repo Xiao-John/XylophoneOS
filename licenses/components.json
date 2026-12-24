@@ -132,7 +132,7 @@
         "src/ports/ncurses/upstream/terminfo-source-notice.txt"
       ],
       "used_in": [
-        "ncursesw SDK candidate and bounded guest probes; no target distribution"
+        "ncursesw SDK candidate, bounded guest probes, and statically linked Vim XPK candidate; no new public distribution"
       ],
       "artifact_sha256": {
         "src/ports/ncurses/upstream/COPYING": "b2feb54f39529abe226f709a292584fde48a2e5721559fee417d2cdd51cb7cc1",
@@ -1078,6 +1078,26 @@
         "Explicit static glibc GNU gzip and gnulib consumer qualification"
       ],
       "modifications": "XOS target recognition, shared honest stub configuration, no-signal cleanup, full-path fallback and explicitly limited metadata handling; original GNU source notices retained. Source-only PR; binary redistribution must include the locked source archive and matching port/SDK materials."
+    },
+    {
+      "name": "Vim",
+      "version": "9.1.0000",
+      "path": "src/ports/vim",
+      "source": "https://github.com/vim/vim/tree/b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+      "license": "Vim license; runtime components retain individual licenses and notices",
+      "notices": [
+        "src/ports/vim/LICENSE.upstream"
+      ],
+      "used_in": [
+        "static glibc Vim XPK candidate and complete upstream runtime"
+      ],
+      "source_archive_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+      "modifications": "XOS target patches and build recipe are included in the candidate package; Modified by XylophoneOS appears in version and intro.",
+      "runtime_member_license_review": "not_completed",
+      "artifact_sha256": {
+        "src/ports/vim/LICENSE.upstream": "0b3f1f330cb1b179bb17c7c687d4cec601e0aa3462bc7f890ad4c3888d37d720",
+        "src/ports/vim/source_lock.json": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372"
+      }
     }
   ]
 }

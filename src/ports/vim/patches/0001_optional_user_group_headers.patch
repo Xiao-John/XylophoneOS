@@ -1,0 +1,58 @@
+--- a/src/fileio.c
++++ b/src/fileio.c
+@@ -17,8 +17,12 @@
+ # include <limits.h>		// for SSIZE_MAX
+ #endif
+ #if (defined(UNIX) || defined(VMS)) && defined(FEAT_EVAL)
+-# include <pwd.h>
+-# include <grp.h>
++# ifdef HAVE_PWD_H
++#  include <pwd.h>
++# endif
++# ifdef HAVE_GRP_H
++#  include <grp.h>
++# endif
+ #endif
+ #if defined(VMS) && defined(HAVE_XOS_R_H)
+ # include <x11/xos_r.h>
+@@ -4721,8 +4725,12 @@
+     varnumber_T	size;
+     char_u	permbuf[] = "---------";
+     char_u	*q = NULL;
++#if defined(HAVE_PWD_H) && defined(HAVE_GETPWUID)
+     struct passwd *pw;
+-    struct group  *gr;
++#endif
++#if defined(HAVE_GRP_H) && defined(HAVE_GETGRGID)
++    struct group *gr;
++#endif
+ 
+     item = dict_alloc();
+     if (item == NULL)
+@@ -4775,19 +4783,25 @@
+ 	if (dict_add_string(item, "perm", getfpermst(&st, permbuf)) == FAIL)
+ 	    goto theend;
+ 
++#if defined(HAVE_PWD_H) && defined(HAVE_GETPWUID)
+ 	pw = getpwuid(st.st_uid);
+ 	if (pw == NULL)
+ 	    q = (char_u*)"";
+ 	else
+ 	    q = (char_u*)pw->pw_name;
++#else
++	q = (char_u*)"";
++#endif
+ 	if (dict_add_string(item, "user", q) == FAIL)
+ 	    goto theend;
+-#  if !defined(VMS) || (defined(VMS) && defined(HAVE_XOS_R_H))
++#  if defined(HAVE_GRP_H) && defined(HAVE_GETGRGID) && (!defined(VMS) || (defined(VMS) && defined(HAVE_XOS_R_H)))
+ 	gr = getgrgid(st.st_gid);
+ 	if (gr == NULL)
+ 	    q = (char_u*)"";
+ 	else
+ 	    q = (char_u*)gr->gr_name;
++#  else
++	q = (char_u*)"";
+ #  endif
+ 	if (dict_add_string(item, "group", q) == FAIL)
+ 	    goto theend;

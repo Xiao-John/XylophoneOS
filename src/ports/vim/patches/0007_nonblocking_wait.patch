@@ -1,0 +1,15 @@
+--- a/src/ui.c
++++ b/src/ui.c
+@@ -314,7 +314,11 @@
+ #ifdef ELAPSED_FUNC
+ 	    elapsed_time = ELAPSED_FUNC(start_tv);
+ #endif
+-	    wait_time -= elapsed_time;
++	    // An expired first probe must still check for input once.  A
++	    // negative timeout would turn that probe into a blocking select.
++	    if (elapsed_time > 0)
++		wait_time = elapsed_time >= wait_time
++				       ? 0 : wait_time - elapsed_time;
+ 
+ 	    // If the waiting time is now zero or less, we timed out.  However,
+ 	    // loop at least once to check for characters and events.  Matters

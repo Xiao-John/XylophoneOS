@@ -1,0 +1,656 @@
+{
+  "status": "partial",
+  "method": "link map members, exact object bytes, unique source candidates cross-checked against compile-log lines; not legal analysis",
+  "link_map_sha256": "b17417c7542a085753eca4dc6f6fee69758e5dedf40d925759a2f2470e3d3a5c",
+  "archive_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+  "compile_log_sha256": "4fa9a3a57366b0e9352b638717e62fb9e6bc32e7fc0bdcf6a93ac140ee545989",
+  "count": 35,
+  "members": [
+    {
+      "member": "access.o",
+      "sha256": "5bc3e9ee4fd35cbd3b7689fe2ab1e122a459d0d96033fae2c1632ffc0419f05e",
+      "source_candidate": "upstream/ncurses/tinfo/access.c",
+      "source_sha256": "cf7c80b42c064b7d7fc6964a70e6a0da3575a9a120d2da53d02b4d76c61e3cc7",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 153,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "add_tries.o",
+      "sha256": "847ed078be03efbd948bf5893d261eea83df94aa9cb7e6156986d01ee133c81d",
+      "source_candidate": "upstream/ncurses/tinfo/add_tries.c",
+      "source_sha256": "3514903c630fbb68efc0add716ed51d53394f4b76423b2e270c20e58ede4027d",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 154,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "alloc_ttype.o",
+      "sha256": "bcf1332c1148dfa25ef4c1719c296dca229da79761bc8018b0a8a26e42c9e4e9",
+      "source_candidate": "upstream/ncurses/tinfo/alloc_ttype.c",
+      "source_sha256": "ff4674e678e589938ead9ca6c4da2ac567fb19af9658395381e7aa11a907eed5",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 155,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "comp_captab.o",
+      "sha256": "8e671da52df0269cbb442c5d213c6366697c09488c9d3841b190ccbb77edd118",
+      "source_candidate": "generated/ncurses/comp_captab.c",
+      "source_sha256": "4983368edea469ab3cd7d784f8651cee56c54ff7c1072c9a092fe371e3ec65fd",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 208,
+      "generators": [
+        {
+          "path": "ncurses/tinfo/MKcaptab.sh",
+          "sha256": "81ecd7afa03479172b20d1870da7d9aac54709327e77c19c1aef57b726330012"
+        },
+        {
+          "path": "ncurses/tinfo/MKcaptab.awk",
+          "sha256": "0521d74c4797660a261064942e604bef28769cdd037bed8c19d28c1e9ba53f1d"
+        },
+        {
+          "path": "include/Caps",
+          "sha256": "61131cfcfae18b8c01d12f1e3b1a3bf2115dcc01310ba903779dc3a4271cab34"
+        },
+        {
+          "path": "include/Caps-ncurses",
+          "sha256": "66086c9d28c4199d850e65e8b8b771c3e2f293c34afaad22776d3257742bc47a"
+        }
+      ]
+    },
+    {
+      "member": "comp_error.o",
+      "sha256": "08e0464b33b360e98543af17308d96bec202ad55908cb5ddab13e986095f7602",
+      "source_candidate": "upstream/ncurses/tinfo/comp_error.c",
+      "source_sha256": "2da53ae66f957f8a9d2ef1e22dabf097fc62be628ff3d068fc327404e0496d6d",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 157,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "comp_hash.o",
+      "sha256": "e404c98dfef9b5aeb33ce4fc68b3260d6ea671513b3676d4388e9e1988b881c4",
+      "source_candidate": "upstream/ncurses/tinfo/comp_hash.c",
+      "source_sha256": "dbe3b2e96f8f74d3037f626450451b8314446fb84262bef8a52c255cc22b65fd",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 158,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "comp_userdefs.o",
+      "sha256": "8de1aa6beeb4a1b20edd9ca1b7edd67faab67a155078d38442f63d059879b909",
+      "source_candidate": "generated/ncurses/comp_userdefs.c",
+      "source_sha256": "535cce3918ce8d8977b607344685c3d89b34e7e07d5be6a98d2785461dce797f",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 206,
+      "generators": [
+        {
+          "path": "ncurses/tinfo/MKuserdefs.sh",
+          "sha256": "8a4fa8d7d83091d1f2b9d7d03dee52c3361a9afc259c208fe2f48d8e98b4e44b"
+        },
+        {
+          "path": "include/Caps",
+          "sha256": "61131cfcfae18b8c01d12f1e3b1a3bf2115dcc01310ba903779dc3a4271cab34"
+        },
+        {
+          "path": "include/Caps-ncurses",
+          "sha256": "66086c9d28c4199d850e65e8b8b771c3e2f293c34afaad22776d3257742bc47a"
+        }
+      ]
+    },
+    {
+      "member": "db_iterator.o",
+      "sha256": "156e93ddc9865ffec215458db25307668c91a8b052111ddf3b131697893acd70",
+      "source_candidate": "upstream/ncurses/tinfo/db_iterator.c",
+      "source_sha256": "06d45480cfc94da8c5a7114ed8247d0d0af70c68895111adc661ed7f12444df0",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 159,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "doalloc.o",
+      "sha256": "a5916aca5b685980f6b2aaab9fcc857750836c6691eeff1defe283828a203246",
+      "source_candidate": "upstream/ncurses/tinfo/doalloc.c",
+      "source_sha256": "6b0d1566561cbef0263e62c73f74e3a9c05e49258288dc4806911ee02c627371",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 160,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "entries.o",
+      "sha256": "498cef25a5135f66aa71eedfbefe77f5735d2b0e6fb5cc488e43eb760824972c",
+      "source_candidate": "upstream/ncurses/tinfo/entries.c",
+      "source_sha256": "7362c0ee462358748867b430c43f1400ea86b73098286c3074f46b14d8d24dbc",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 161,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "fallback.o",
+      "sha256": "7fff78196626562a342d13f2fac68e326f2802d6f8b6cb3ee34784bc412788ae",
+      "source_candidate": "generated/ncurses/fallback.c",
+      "source_sha256": "9964c8eecfa222b0e5dabdd400e46f84091649d21d90c20ad77215618f6e96a3",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 162,
+      "generators": [
+        {
+          "path": "ncurses/tinfo/MKfallback.sh",
+          "sha256": "64bbf1076e3dc7afb447d07b8d002b158b37da23b52ee888f147f75b95882a32"
+        },
+        {
+          "path": "misc/terminfo.src",
+          "sha256": "0980a43dd03cfeec080c5d8f441695dce9dfb3b8d06e542f8deefd2b659e071d"
+        }
+      ]
+    },
+    {
+      "member": "free_ttype.o",
+      "sha256": "0b1baed9f489cb14a70b2e3248852afe1f112c84a3c46c7b68450484bd3013e3",
+      "source_candidate": "upstream/ncurses/tinfo/free_ttype.c",
+      "source_sha256": "dae5a9b08afa797540d29898d74f5156b81604173bc9ae309460a78fe871a2f0",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 163,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "getenv_num.o",
+      "sha256": "a3ff65c14168334dfea5f68cf567ca7393bbfdde1e1fdc238daaa018a13f64d3",
+      "source_candidate": "upstream/ncurses/tinfo/getenv_num.c",
+      "source_sha256": "9ecfdc76d617ccb3151c1017626666c28a35c32f513439ef8017eee5aafc52a8",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 164,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "home_terminfo.o",
+      "sha256": "64f07b796748a53edf409db077331a10bd181e35f0dc4bb8b753d4dd2a9796a3",
+      "source_candidate": "upstream/ncurses/tinfo/home_terminfo.c",
+      "source_sha256": "7ed8807b6ed43a819bbb89e48b848c0df683ce26fc099c26daefca66ff8f2a80",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 165,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "init_keytry.o",
+      "sha256": "96574327f67da4dfad59dcb43ba203b98232aca72c97e0002bfa5df2d57b47ea",
+      "source_candidate": "upstream/ncurses/tinfo/init_keytry.c",
+      "source_sha256": "4033e175ae0519580925f517ae845f06f4c170bb789953d7747428045f23e273",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 209,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "key_defined.o",
+      "sha256": "a2b887118c732e440dbf7183c52ce1e06e30ed019fac358879436b15b3671be4",
+      "source_candidate": "upstream/ncurses/base/key_defined.c",
+      "source_sha256": "345f29718ae4a2c204ec641364fe91172135b5429e8bfc92b557b198cd4c3d02",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 198,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_baudrate.o",
+      "sha256": "2869007871a8f7d0685bfd47758bad0aedd9a1df217eb38d7783ad10cdd14613",
+      "source_candidate": "upstream/ncurses/tinfo/lib_baudrate.c",
+      "source_sha256": "6f355bf9bccf1e1edffb5a410628d2d4c2ac9f329ea31ef0e428dd8a17b04d28",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 167,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_cur_term.o",
+      "sha256": "fa45cf4e6688fee36a0625dc411b2afa7c9a05275dbbc00c524f3b3dbe452ddb",
+      "source_candidate": "upstream/ncurses/tinfo/lib_cur_term.c",
+      "source_sha256": "2b0f284393f118ef1ed3c5c30cd43281ae4d67c16bff388eb7fc4b545aba275c",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 168,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_data.o",
+      "sha256": "6649022b99df1934ad41971f2d0ecae9a3a7812fd67f2690fb4947cbcf31f4bb",
+      "source_candidate": "upstream/ncurses/tinfo/lib_data.c",
+      "source_sha256": "393758505eaac0d97e4cdd081de4414de4f92bde0aa5cdcf34022bddb55ed1b6",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 169,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_has_cap.o",
+      "sha256": "68cddbad46dcc0d83d71e6032dc76d6ed0976c225d540cb2fa268f82c8ebf2c6",
+      "source_candidate": "upstream/ncurses/tinfo/lib_has_cap.c",
+      "source_sha256": "1617417275703ba9a885f01012879dae9a7999824f92064af9bec81f4dccae47",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 170,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_napms.o",
+      "sha256": "c66648a0ad53711202cc32a3845ac433b4fc3ace74feda3b2f880283731dc000",
+      "source_candidate": "upstream/ncurses/tinfo/lib_napms.c",
+      "source_sha256": "d206d070289ecf086815a66acd4d20007f3c0d9e9ce9409623a57cb6f6783381",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 173,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_options.o",
+      "sha256": "180d94bf691f49db38525ec67232cc92b0006c8372d947d14634c67a0d0954cf",
+      "source_candidate": "upstream/ncurses/tinfo/lib_options.c",
+      "source_sha256": "ae3b01633b550153772c496e12e9ee759e37455013a01b499cdc94444508664a",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 174,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_raw.o",
+      "sha256": "42b7a8f7edb54a80bd072c4dc30764e621ef033948174ce614617df20d72fb24",
+      "source_candidate": "upstream/ncurses/tinfo/lib_raw.c",
+      "source_sha256": "1c685e6fa25fda4053b6ae02a240d2b06cb332f64e5b48b3964e85850bfb533e",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 175,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_setup.o",
+      "sha256": "93c218d341e1ae8ebe4e34d7033a487a3529758acc93007b014d7c2fe5b19832",
+      "source_candidate": "upstream/ncurses/tinfo/lib_setup.c",
+      "source_sha256": "3735409ade7a93016425c7a28ef6848f32c3ec2e8c52dedd989f24e75ec468cb",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 176,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_termcap.o",
+      "sha256": "7333b1f42f3e34a498429d46ffda7fe9ca8940d3ea37b49649245db66505b819",
+      "source_candidate": "upstream/ncurses/tinfo/lib_termcap.c",
+      "source_sha256": "0774d488b94bbb88d58b5e16ba3c7166321f965866c32848d2a7df1917bda086",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 177,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_tgoto.o",
+      "sha256": "317fcf436a6ac4e8053a9e54fd41f7052bcc6fb2ac5e276cbb0fbbb75d398847",
+      "source_candidate": "upstream/ncurses/tinfo/lib_tgoto.c",
+      "source_sha256": "a01b1127600859f7ec4ddd5d03748a46a84fd0c2babcd85ab4d64e9d8d5abdff",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 179,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_ti.o",
+      "sha256": "574563f0bda7ff5d1ab6bbc4ee21b35379a29676634de337d874848a21ae16a1",
+      "source_candidate": "upstream/ncurses/tinfo/lib_ti.c",
+      "source_sha256": "b163e5bfe86775ec75c489b640b2a9e6501edca1061289ffd4b3da46b238e11f",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 180,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_tparm.o",
+      "sha256": "1f197fc93239d91b76892a8c0c23f5c0fb1869bd994261eae98a7f1151b5248a",
+      "source_candidate": "upstream/ncurses/tinfo/lib_tparm.c",
+      "source_sha256": "73524f91e45ab007d569641e66656e0ef57c6a93aec2feacac7c1f19bad09ad3",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 181,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_tputs.o",
+      "sha256": "08e7555035246744939d75babdc6c0adf48c3bddf8fe017fbd4d7dbb71ce5bde",
+      "source_candidate": "upstream/ncurses/tinfo/lib_tputs.c",
+      "source_sha256": "bd7824d4656c66c24362074246226800bed6803a7f2206e334b536462273e41e",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 182,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_ttyflags.o",
+      "sha256": "f8db8d7697af0a0b8224897ef202ea4e28b7f0baae0aa15276fd948c2f0e5de6",
+      "source_candidate": "upstream/ncurses/tinfo/lib_ttyflags.c",
+      "source_sha256": "04e6cc8e6b5cda6c3817a78936da5d4bb5c84cbfbfebe7b10178604b575d0ff1",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 184,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "lib_twait.o",
+      "sha256": "dc40e34e7cadb13c090423ab6067c11a49c879fa89635d2d1620f5dc690bb666",
+      "source_candidate": "upstream/ncurses/tty/lib_twait.c",
+      "source_sha256": "9276d271eaa71576869e2180f12edf994d0a97ad6c7a8d5b7548c29d62d279ba",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 185,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "name_match.o",
+      "sha256": "6a1f01ff1ef0eda08d6dea62ffbff3a7c453e3b9ed3af72601d69bd63e4ca37d",
+      "source_candidate": "upstream/ncurses/tinfo/name_match.c",
+      "source_sha256": "0a6652be5e47a8da746486207ca7eed593682d28e60f6b78a601410a1bd7a468",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 186,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "names.o",
+      "sha256": "5cef9578fbffa514c8b104a0ea40c6da61410a73ac74a3cdfbe130c3abe7a99b",
+      "source_candidate": "generated/ncurses/names.c",
+      "source_sha256": "11e592b7d49e4ded347f7346b5e6ccf1956ca81b37da2592d498c6490b1e01ff",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 187,
+      "generators": [
+        {
+          "path": "ncurses/tinfo/MKnames.awk",
+          "sha256": "e6b576072c2e6be3571d2eab1800added5fd1d15765f555cc81473b56d93a5e3"
+        },
+        {
+          "path": "include/Caps",
+          "sha256": "61131cfcfae18b8c01d12f1e3b1a3bf2115dcc01310ba903779dc3a4271cab34"
+        },
+        {
+          "path": "include/Caps-ncurses",
+          "sha256": "66086c9d28c4199d850e65e8b8b771c3e2f293c34afaad22776d3257742bc47a"
+        }
+      ]
+    },
+    {
+      "member": "read_entry.o",
+      "sha256": "4213fe81a0f6f4668861600a83b4d97244e3c6a42508398ea2c0e64599425b48",
+      "source_candidate": "upstream/ncurses/tinfo/read_entry.c",
+      "source_sha256": "1f2ba8a5c0e961fa53016000211e2cfbc714da8f089fd78f33a2f3e704da7330",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 189,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    },
+    {
+      "member": "trim_sgr0.o",
+      "sha256": "606e2bdc94abd605f7ef4d1f84c09bf64b71dc7e03107a1a138aac1bfed65a7c",
+      "source_candidate": "upstream/ncurses/tinfo/trim_sgr0.c",
+      "source_sha256": "4eb000b4933b498f0a6e5c4d3e1b93e406968c5f579a573363aff5a7d3b2aa15",
+      "source_mapping": "unique_basename_and_compile_log",
+      "compile_log_line": 193,
+      "notice_line_numbers": [
+        2,
+        3,
+        5,
+        9,
+        13,
+        19,
+        24
+      ],
+      "standard_permission_phrase_present": true
+    }
+  ]
+}

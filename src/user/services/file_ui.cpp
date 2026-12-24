@@ -156,7 +156,7 @@ bool editor_read_line(char* line, u32& used, bool& last_cr) {
         const i64 got = read(0, &byte, 1);
         if (got <= 0) {
             if (got < 0 && user::shell_terminal::needs_recovery() &&
-                user::shell_terminal::recover("/bin/terminal.elf") > 0) {
+                user::shell_terminal::recover(nullptr) > 0) {
                 last_cr = false;
                 print("\n[edit] terminal restarted; input discarded, buffer retained\n");
                 return false;

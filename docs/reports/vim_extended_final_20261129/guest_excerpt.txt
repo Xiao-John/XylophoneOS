@@ -1,0 +1,12 @@
+派生摘要，依据客体日志和测试程序对工作盘的核对
+vimrc 与插件加载、两个独立临时目录及清理通过。
+VIM_REGEXP_TIMEOUTS_PASS（两种引擎及嵌套搜索）
+VIM_TIMEOUT_BOUNDARY_PASS cases=12（受控时钟）
+VIM_BINARY_ROUNDTRIP_PASS
+中文、组合字符和 emoji 交互编辑与重启回读通过。
+VIM_EXISTING_WRITE_FAILED: E514
+VIM_WRITE_FAILED: E514 TEMP_UNAVAILABLE
+VIM_RETAINED_FILES_PASS
+备份模式 write_aio 和 flush_to_disk EIO：E510、E37，原文件回读通过。
+无备份 write_aio EIO：E512、E37，原文件回读通过。
+无备份 flush_to_disk EIO：E514、E37，重启回读文件为空。

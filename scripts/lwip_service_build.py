@@ -236,7 +236,10 @@ def build(root, output, sdk, run, tool, isa_flags, dns_probe=False, static_profi
     objects = []
     for item in sources:
         obj = work / (item.relative_to(source).as_posix().replace("/", "_") + ".o")
-        run([tool("gcc"), *flags, "-c", str(item), "-o", str(obj)])
+        # Only lwIP netif.c uses atoi (for interface name suffixes). Its
+        # freestanding adapter lives in lwip_stack.cpp; keep IPv6 enabled.
+        adapter = ["-Datoi=xos_lwip_atoi"] if item.name == "netif.c" else []
+        run([tool("gcc"), *flags, *adapter, "-c", str(item), "-o", str(obj)])
         objects.append(str(obj))
     license_file = source / "COPYING"
     if hashlib.sha256(license_file.read_bytes()).digest() != hashlib.sha256((root / "licenses/lwip.txt").read_bytes()).digest():

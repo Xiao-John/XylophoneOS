@@ -51,6 +51,24 @@ xos::i64 map_error(err_t error) {
 }
 extern "C" u32_t sys_now() { return active_stack ? active_stack->milliseconds() : 0; }
 extern "C" uint32_t xos_lwip_rand() { return active_stack ? active_stack->random_word() : 0; }
+// netif_find parses the decimal suffix of an interface name. Keep the
+// freestanding service independent of libc; saturate out-of-range input.
+extern "C" int xos_lwip_atoi(const char* text) {
+    static_assert(sizeof(int) == 4);
+    while (*text == ' ' || (*text >= '\t' && *text <= '\r')) ++text;
+    const bool negative = *text == '-';
+    if (*text == '-' || *text == '+') ++text;
+    const unsigned limit = negative ? 0x80000000u : 0x7fffffffu;
+    unsigned value = 0;
+    while (*text >= '0' && *text <= '9') {
+        const unsigned digit = static_cast<unsigned>(*text++ - '0');
+        if (value > (limit - digit) / 10u) value = limit;
+        else value = value * 10u + digit;
+    }
+    if (!negative) return static_cast<int>(value);
+    if (value == 0x80000000u) return (-2147483647 - 1);
+    return -static_cast<int>(value);
+}
 extern "C" int xos_lwip_dns_random(uint16_t* value) {
     if (!value) return ERR_ARG;
     xos::u32 word;

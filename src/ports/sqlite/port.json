@@ -29,8 +29,8 @@
     "bootstrap_images": [],
     "iso_members": []
   },
-  "status": "packed_guest_not_run",
-  "note": "上游 sqlite3 CLI 与已有 XOS SQLite VFS。限单进程、内存临时表、回滚日志，不支持 WAL、加载扩展和外部命令。 2026-12-24 重建 VFS 许可迁移后的包；当前摘要的客体验证见本轮整合记录。",
+  "status": "guest_verified",
+  "note": "上游 sqlite3 CLI 与已有 XOS SQLite VFS。限单进程、内存临时表、回滚日志，不支持 WAL、加载扩展和外部命令。 2026-12-24 重建 VFS 许可迁移后的包；当前摘要通过新组合镜像的创建/提交/查询、错误退出、两次启动持久化及资源回收验收。",
   "evidence": [
     "docs/reports/local_ports_20261212/README.md",
     "docs/reports/local_ports_20261212/build_receipts.json",
@@ -38,6 +38,7 @@
     "docs/reports/local_ports_20261212/workshop_serial.json",
     "docs/reports/local_ports_20261213/README.md",
     "docs/reports/local_ports_20261213/pair_records.json",
-    "docs/reports/local_ports_20261213/pair_records_serial.json.gz"
+    "docs/reports/local_ports_20261213/pair_records_serial.json.gz",
+    "docs/work_log/843da2ca_open_pr_merge_20261224.md"
   ]
 }

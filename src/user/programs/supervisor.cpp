@@ -195,7 +195,12 @@ void start_persistent_recovery_gate() {
 constexpr u32 history_capacity = 16;
 constexpr u32 input_capacity = 2048;
 char input_history[history_capacity][input_capacity]{};
+u32 history_first;
 u32 history_count;
+
+char* history_line(u32 index) {
+    return input_history[(history_first + index) % history_capacity];
+}
 
 u32 input_columns(const char* line, u32 start, u32 end) {
     u32 columns = 0;
@@ -228,22 +233,35 @@ u32 next_character(const char* line, u32 length, u32 position) {
 
 void redraw_input(const char* line, u32 length, u32 position) {
     print("\rxsh> ");
-    if (length != 0) { (void)xos::sdk::write(1, line, length); }
+    for (u32 at = 0; at < length;) {
+        const i64 sent = xos::sdk::write(1, line + at, length - at);
+        if (sent <= 0 || sent > length - at) { return; }
+        at += static_cast<u32>(sent);
+    }
     print("\x1b[K");
-    const u32 columns = input_columns(line, position, length);
-    for (u32 i = 0; i < columns; ++i) { print("\b"); }
+    u32 columns = input_columns(line, position, length);
+    if (!columns) { return; }
+    char backspaces[256];
+    memset(backspaces, '\b', columns < sizeof(backspaces) ? columns : sizeof(backspaces));
+    while (columns) {
+        const u32 count = columns < sizeof(backspaces) ? columns : sizeof(backspaces);
+        const i64 sent = xos::sdk::write(1, backspaces, count);
+        if (sent <= 0 || sent > count) { return; }
+        columns -= static_cast<u32>(sent);
+    }
 }
 
 void remember_input(const char* line, u32 length) {
     if (length == 0) { return; }
-    if (history_count != 0 && equal(input_history[history_count - 1], line)) { return; }
+    if (history_count != 0 && equal(history_line(history_count - 1), line)) { return; }
     if (history_count == history_capacity) {
-        for (u32 i = 1; i < history_count; ++i) { memcpy(input_history[i - 1], input_history[i], input_capacity); }
-        --history_count;
+        history_first = (history_first + 1) % history_capacity;
+    } else {
+        ++history_count;
     }
-    memcpy(input_history[history_count], line, length);
-    input_history[history_count][length] = '\0';
-    ++history_count;
+    char* slot = history_line(history_count - 1);
+    memcpy(slot, line, length);
+    slot[length] = '\0';
 }
 
 u64 number(const char* text) {
@@ -1641,7 +1659,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         u64 escape_tick = 0;
         const u64 prompt_tick = ticks();
         const auto restore_history = [&](u32 index) {
-            const char* source = index == history_count ? draft : input_history[index];
+            const char* source = index == history_count ? draft : history_line(index);
             used = static_cast<u32>(strlen(source));
             memcpy(line, source, used + 1);
             cursor = used;

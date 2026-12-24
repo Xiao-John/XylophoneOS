@@ -8,6 +8,7 @@
 using namespace xos;
 namespace {
 file::request request;
+u32 write_reply;
 u64 now = 100, observed_deadline = 0;
 u32 sends = 0, waits = 0, receives = 0, sleeps = 0, yields = 0, clocks = 0;
 constexpr u32 delayed_replies = 9000;
@@ -17,6 +18,58 @@ bool unbounded() { return std::strncmp(scenario, "unbounded_", 10) == 0; }
 bool delayed() { return mode("unbounded_delayed_commit") || mode("unbounded_legacy_commit"); }
 bool invalid_reply(const char* value) {
     return mode(value) || (unbounded() && std::strcmp(scenario + 10, value) == 0);
+}
+
+void write_requests(file::client& client) {
+    constexpr u32 handle = 0x12345678, offset = 0xffff0000;
+    constexpr u32 full = file::request_data_size;
+    u8 bytes[full + 2];
+    for (u32 i = 0; i < sizeof(bytes); ++i) bytes[i] = static_cast<u8>(i % 255 + 1);
+    // Seed a nonempty name, then reuse the same packet across shrinking writes.
+    assert(client.begin_replace("/before", full) == 0);
+    u32 sequence = sends;
+    constexpr u32 lengths[] = {full, full - 1, 17, 1, 0};
+    for (u32 length : lengths) {
+        const u8* data = length ? bytes + 1 : nullptr;
+        const auto check = [&](file::op operation, u32 expected_handle, u64 expected_offset) {
+            file::request expected{};
+            expected.magic = file::request_magic;
+            expected.version = file::abi_version;
+            expected.operation = static_cast<u16>(operation);
+            expected.request_id = ++sequence;
+            expected.handle = expected_handle;
+            expected.offset = expected_offset;
+            expected.length = length;
+            if (length) std::memcpy(expected.data, data, length);
+            assert(std::memcmp(&expected, &request, sizeof(request)) == 0);
+        };
+        write_reply = length;
+        assert(client.write(handle, data, length) == length);
+        check(file::op::write, handle, 0);
+        data = length ? bytes + 2 : nullptr;
+        assert(client.write_at(handle, data, length, offset) == length);
+        check(file::op::write_at, handle, offset);
+        write_reply = 0;
+        data = length ? bytes : nullptr;
+        assert(client.chunk_replace(offset, data, length) == 0);
+        check(file::op::replace_chunk, 0, offset);
+    }
+
+    constexpr i64 invalid = static_cast<i64>(file::status::invalid);
+    constexpr i64 io = static_cast<i64>(file::status::io);
+    assert(client.write(handle, bytes, full + 1) == invalid);
+    assert(client.write_at(handle, nullptr, 1, offset) == invalid);
+    assert(client.chunk_replace(file::fat32_max_file_bytes, bytes, 1) == invalid);
+    assert(sends == sequence);
+    write_reply = 3;
+    assert(client.write(handle, bytes, 4) == 3);
+    assert(client.write_at(handle, bytes, 4, offset) == 3);
+    assert(client.write(handle, bytes, 2) == io);
+    assert(client.write_at(handle, bytes, 2, offset) == io);
+    write_reply = 0;
+    assert(client.write(handle, bytes, 1) == 0);
+    assert(client.write_at(handle, bytes, 1, offset) == io);
+    assert(sends == sequence + 6 && receives == sends);
 }
 }
 namespace xos::sdk {
@@ -51,6 +104,7 @@ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
         response.magic = file::response_magic;
         response.version = file::abi_version;
         response.request_id = request.request_id;
+        response.value = write_reply;
         if (invalid_reply("bad_magic")) response.magic = 0;
         if (invalid_reply("bad_version")) ++response.version;
         if (invalid_reply("bad_sequence")) ++response.request_id;
@@ -142,5 +196,6 @@ int main(int argc, char** argv) {
         assert(first.ping() == -7 && second.ping() == -7 && sends == 1);
     }
     if (mode("legacy_timeout")) assert(sleeps && waits && observed_deadline == 1000000);
+    if (ordinary) write_requests(first);
     std::printf("PASS native_file_deadline %s\n", scenario);
 }

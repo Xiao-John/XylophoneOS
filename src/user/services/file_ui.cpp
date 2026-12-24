@@ -36,15 +36,18 @@ u32 staged_package_count = 0;
 bool boot_payload_installed = false;
 const char* bundle_marker_path = "/var/cache/xypm/du4_bundle.installed";
 
-void print_bytes(const u8* data, u32 length) {
+constexpr u32 print_chunk = 256;
+
+bool print_bytes(const u8* data, u32 length) {
     u32 offset = 0;
     while (offset < length) {
         u32 chunk = length - offset;
-        if (chunk > 256) { chunk = 256; }
+        if (chunk > print_chunk) { chunk = print_chunk; }
         const i64 sent = write(1, data + offset, chunk);
-        if (sent <= 0) { return; }
+        if (sent <= 0 || sent > chunk) { return false; }
         offset += static_cast<u32>(sent);
     }
+    return true;
 }
 
 void error_line(const char* operation, i64 result) {
@@ -93,6 +96,11 @@ u32 editor_lines() {
     return count;
 }
 
+u32 editor_line_end(u32 start) {
+    while (start < editor_length && editor_buffer[start] != '\n') { ++start; }
+    return start < editor_length ? start + 1 : start;
+}
+
 bool editor_line_range(u32 number, u32& start, u32& end) {
     if (!number) { return false; }
     u32 current = 1;
@@ -101,9 +109,7 @@ bool editor_line_range(u32 number, u32& start, u32& end) {
         if (editor_buffer[start++] == '\n') { ++current; }
     }
     if (current != number || start >= editor_length) { return false; }
-    end = start;
-    while (end < editor_length && editor_buffer[end] != '\n') { ++end; }
-    if (end < editor_length) { ++end; }
+    end = editor_line_end(start);
     return true;
 }
 
@@ -111,21 +117,30 @@ bool editor_line_range(u32 number, u32& start, u32& end) {
 // are rendered as hexadecimal, never interpreted as terminal commands.
 void editor_print_range(u32 start, u32 end) {
     static const char hex[] = "0123456789ABCDEF";
+    u8 output[print_chunk];
+    u32 used = 0;
     for (u32 i = start; i < end;) {
         const u8 ch = editor_buffer[i];
-        if (ch == '\n') { print("\n"); ++i; continue; }
         xos::text::decoded unit{};
         const auto status = xos::text::decode(reinterpret_cast<const char*>(editor_buffer + i), end - i, unit);
-        if (status == xos::text::decode_status::ok && unit.codepoint >= 0x20 &&
-            !(unit.codepoint >= 0x7f && unit.codepoint <= 0x9f)) {
-            print_bytes(editor_buffer + i, unit.bytes);
-            i += unit.bytes;
+        const bool literal = status == xos::text::decode_status::ok &&
+            (ch == '\n' || (unit.codepoint >= 0x20 && unit.codepoint < 0x7f) || unit.codepoint > 0x9f);
+        // Keep each code point or byte escape together when starting a write.
+        if (used + (literal ? unit.bytes : 4u) > sizeof(output)) {
+            if (!print_bytes(output, used)) { return; }
+            used = 0;
+        }
+        if (literal) {
+            for (u32 j = 0; j < unit.bytes; ++j) { output[used++] = editor_buffer[i++]; }
         } else {
-            char escaped[] = {'\\', 'x', hex[ch >> 4], hex[ch & 15]};
-            (void)write(1, escaped, sizeof(escaped));
+            output[used++] = '\\';
+            output[used++] = 'x';
+            output[used++] = hex[ch >> 4];
+            output[used++] = hex[ch & 15];
             ++i;
         }
     }
+    if (used) { print_bytes(output, used); }
 }
 
 bool editor_number(const char*& p, u32& value) {
@@ -258,25 +273,30 @@ void run_editor(const char* name) {
             } else if (equal(line, ":q!")) {
                 return;
             } else if (line[1] == 'p' && (line[2] == '\0' || line[2] == ' ')) {
+                if (line[2] == '\0') {
+                    editor_print_range(0, editor_length);
+                    if (editor_length && editor_buffer[editor_length - 1] != '\n') { print("\n"); }
+                    continue;
+                }
                 const char* p = line + 2;
-                u32 first = 1, last = editor_lines();
+                const u32 count = editor_lines();
+                u32 first = 1, last = count;
                 if (!editor_end(p)) {
                     if (!editor_number(p, first)) { print("[edit] invalid range\n"); continue; }
                     last = first;
                     if (!editor_end(p) && !editor_number(p, last)) { print("[edit] invalid range\n"); continue; }
-                    if (!editor_end(p) || !first || first > last || last > editor_lines()) {
+                    if (!editor_end(p) || !first || first > last || last > count) {
                         print("[edit] invalid range\n"); continue;
                     }
                 }
-                if (line[2] == '\0') {
-                    editor_print_range(0, editor_length);
-                    if (editor_length && editor_buffer[editor_length - 1] != '\n') { print("\n"); }
-                } else {
-                    for (u32 n = first; n <= last; ++n) {
-                        u32 start = 0, end = 0; (void)editor_line_range(n, start, end);
+                u32 start = 0;
+                for (u32 n = 1; n <= last; ++n) {
+                    const u32 end = editor_line_end(start);
+                    if (n >= first) {
                         decimal(n); print(": "); editor_print_range(start, end);
-                        if (end == start || editor_buffer[end - 1] != '\n') { print("\n"); }
+                        if (editor_buffer[end - 1] != '\n') { print("\n"); }
                     }
+                    start = end;
                 }
             } else if ((line[1] == 'i' || line[1] == 'r' || line[1] == 'd') && line[2] == ' ') {
                 const char operation = line[1];

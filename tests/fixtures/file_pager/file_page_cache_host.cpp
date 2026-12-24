@@ -18,11 +18,11 @@ i64 commit_error = 0;
 // supply consumes one data page plus zero to three missing page-table pages.
 // Only the syscall boundary is modeled; the cache and answer_fault are extracted.
 struct fault_simulation {
-    bool active = false, complete = false, force_resources = false;
+    bool active = false, complete = false, force_resources = false, files_closed = false;
     bool expire_after_supply = false, clock_fails_after_supply = false;
     u64 deadline_ns = 200, offset = 0;
     i64 clock_ns = 100, release_time = 0, release_error = 0;
-    u32 required_pages = 1, free_pages = 0;
+    u32 required_pages = 1, free_pages = 0, bytes = vm_page_size;
     u32 supplies = 0, failures = 0, releases = 0, release_attempts = 0, reads = 0;
     u32 reject_supply_at = 0;
     u8 value = 0x42;
@@ -108,7 +108,8 @@ i64 pager_result(ipc_v1_action action, u64 address) {
         assert(committed_slots[(request.source - base) / vm_page_size]);
     }
     // Decommit poisons a removed cache page, detecting a retry from an evicted hit.
-    for (u32 at = 0; at < vm_page_size; ++at) assert(source[at] == simulation.value);
+    for (u32 at = 0; at < vm_page_size; ++at)
+        assert(source[at] == (at < simulation.bytes ? simulation.value : 0));
     if (simulation.supplies == 1) {
         if (simulation.expire_after_supply) simulation.clock_ns = static_cast<i64>(simulation.deadline_ns);
         if (simulation.clock_fails_after_supply) simulation.clock_ns = -1;
@@ -134,7 +135,7 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     if (number == sys_ipc_wait) {
         assert(first == files_receive && second == static_cast<u64>(ipc_wait_mode::file_reply_until) &&
                third == static_cast<u64>(simulation.clock_ns));
-        return thread_error_timeout;
+        return simulation.files_closed ? thread_error_not_found : thread_error_timeout;
     }
     assert(number == sys_ipc_v1 && !third);
     return pager_result(static_cast<ipc_v1_action>(first), second);
@@ -229,12 +230,65 @@ void fill(resident_cache& cache, u32 pages = max_pages) {
         add(cache, 0, index * vm_page_size, static_cast<u8>(simulation.value + index));
 }
 
-void answer(resident_cache& cache) {
+void answer(resident_cache& cache, u32 bytes = vm_page_size) {
     simulation.active = true;
+    simulation.complete = false;
+    simulation.bytes = bytes;
     provider worker;
-    const backing item{pager_endpoint, simulation.offset, vm_page_size, 0, 0};
+    const backing item{pager_endpoint, simulation.offset, bytes, 0, 0};
     worker.answer_fault(item, fault_cookie, cache);
     assert(simulation.complete);
+}
+
+void check_short_slice() {
+    reset_fault();
+    resident_cache cache;
+    simulation.free_pages = 6;
+    answer(cache);
+    answer(cache);
+    std::memset(scratch, 0xcc, sizeof(scratch));
+    answer(cache, 37);
+    std::fprintf(stderr, "F22_CACHE full_full_short page_reads=%u\n", simulation.reads);
+    assert(simulation.reads == 1 && simulation.supplies == 3 && !simulation.failures);
+    assert(cache.usage.hits == 1 && cache.usage.misses == 2 && cache.usage.fills == 2 &&
+           cache.usage.resident_pages == 2 && !cache.usage.evictions);
+    answer(cache, 37); // Exact match wins even with the longer entry first.
+    assert(cache.usage.hits == 2 && cache.usage.misses == 2 && cache.usage.fills == 2);
+    expect(cache, 0, 0, simulation.value);
+    cache.retire(0);
+    assert(!live && !cache.usage.resident_pages);
+    simulation.free_pages = 2;
+    simulation.value = 0x51;
+    answer(cache, 36); // A reused lease slot must read from its new source.
+    assert(simulation.reads == 2 && simulation.supplies == 5 && !simulation.failures);
+}
+
+void check_slice_boundaries() {
+    reset_fault();
+    resident_cache cache;
+    add(cache, 1, 0, 0x13);
+    add(cache, 0, vm_page_size, 0x37);
+    simulation.free_pages = 6;
+    answer(cache, 37); // Other leases and offsets cannot provide a prefix.
+    answer(cache, 38); // A shorter entry cannot provide additional bytes.
+    assert(simulation.reads == 2);
+    answer(cache, 36); // Even a partial page can supply a shorter prefix.
+    assert(simulation.reads == 2 && simulation.supplies == 3 && !simulation.failures);
+    simulation.files_closed = true;
+    answer(cache, 35);
+    assert(simulation.failures == 1 && simulation.supplies == 3 && simulation.reads == 2);
+    assert(!cache.usage.hits && cache.usage.misses == 3 && cache.usage.fills == 5);
+}
+
+void check_slice_pressure() {
+    reset_fault();
+    resident_cache cache;
+    fill(cache, 1);
+    std::memset(scratch, 0xcc, sizeof(scratch));
+    answer(cache, 37); // Reclaim the source itself before retrying from scratch.
+    assert(!simulation.reads && simulation.supplies == 2 && !simulation.failures);
+    assert(simulation.releases == 1 && !live && !cache.usage.resident_pages);
+    assert(cache.usage.evictions == 1 && cache.usage.misses == 1 && cache.usage.fills == 1);
 }
 
 void check_fault_demand(u32 pages, bool miss = false) {
@@ -331,6 +385,9 @@ int main() {
     check_full();
     assert(!live);
     std::puts("PASS resident FIFO reuse at a partial commit limit, full capacity, and lease reclamation");
+    check_short_slice();
+    check_slice_boundaries();
+    check_slice_pressure();
     check_supply_without_pressure();
     for (u32 pages = 1; pages <= 4; ++pages) check_fault_demand(pages);
     check_fault_demand(4, true);

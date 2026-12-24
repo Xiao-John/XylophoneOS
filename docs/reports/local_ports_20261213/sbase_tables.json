@@ -1,0 +1,295 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2088960,
+        "id": "thirdparty.sbase-tables",
+        "sha256": "8aa4bbcafeaa1557154406c5b09892cb0fb8395be8198a1ecd0a696f8e4bdeb4"
+      }
+    ],
+    "ports": [
+      "sbase_tables"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 20
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk,1 12\n10 tea,2 4\n2 plum,3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -s -d , /usr/share/sbase_tables/items.txt",
+          "markers": [
+            "1 milk,10 tea,2 plum"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/join /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk 12\n2 plum 4\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -v 2 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -1 0 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/steps.txt",
+          "markers": [
+            "compile\nlink\ntest\nship\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/cycle.txt",
+          "markers": [
+            "loop detected between mix and bake",
+            "bake\nmix\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 20
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk,1 12\n10 tea,2 4\n2 plum,3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -s -d , /usr/share/sbase_tables/items.txt",
+          "markers": [
+            "1 milk,10 tea,2 plum"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/join /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk 12\n2 plum 4\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -v 2 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -1 0 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/steps.txt",
+          "markers": [
+            "compile\nlink\ntest\nship\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/cycle.txt",
+          "markers": [
+            "loop detected between mix and bake",
+            "bake\nmix\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 20
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/paste",
+        "sha256": "aa3283fece9864635dceffa57fa9369cf25a5a0e1cfa24b5217c39542759933b",
+        "size": 645736
+      },
+      {
+        "path": "usr/bin/join",
+        "sha256": "02750434b6d9a1c047bf3416b525b6a2d696b007c284d4333fb56065b2868cf2",
+        "size": 649864
+      },
+      {
+        "path": "usr/bin/tsort",
+        "sha256": "ba4f40d8a45b07fe46f1fee25e24fb4fbac43cfbae60d38f2133bbd1e978cf8e",
+        "size": 641640
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "BSD-3-Clause",
+      "ISC"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "8aa4bbcafeaa1557154406c5b09892cb0fb8395be8198a1ecd0a696f8e4bdeb4",
+      "size": 2088960,
+      "xpk": "thirdparty.sbase-tables-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-tables",
+    "patches": {
+      "patches/0001_table_edges.patch": "bb85739a20c549f0585464e37334b5960a2817ac594e0a085d156b35dea17471"
+    },
+    "recipe_sha256": "a09c81461373107fdf8c6a62fe8b33c0b6c0627a85442fa817bfb46e1edfffee",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "case_source": "src/ports/sbase_tables/guest_cases.py",
+  "case_sha256": "d5f3ed830624643b1147e56ef0931204466806ff92d56c7c148f2c47859be8e4",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "8aa4bbcafeaa1557154406c5b09892cb0fb8395be8198a1ecd0a696f8e4bdeb4",
+    "receipt_sha256": "eb5f5710a732a87630ca2b1b4d437798274e1bb3b1ec1d0a2a179e942fda70a4"
+  }
+}

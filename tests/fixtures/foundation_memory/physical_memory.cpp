@@ -24,6 +24,75 @@ static void init(boot_info b, const std::vector<memory_region>& regions) {
 }
 static memory_region ram(u64 begin,u64 bytes) { return {begin,bytes,memory_kind::usable,1}; }
 
+static void check_page_accounting() {
+    // The two payload bytes straddle the final kernel page and the next page.
+    auto b = info();
+    boot_payload_descriptor payload{0, b.kernel_end - 1, 2};
+    b.reserved = reinterpret_cast<u64>(&payload);
+    physical_accesses = 0;
+    init(b, {ram(0, 1ull << 30)});
+    const u64 init_accesses = physical_accesses;
+    const auto before = memory_status();
+    assert(before.total_pages == 261888 && before.metadata_bytes == 272 * page_size);
+    assert(before.reserved_pages == 128 + 1 + 272);
+    assert(before.free_pages == before.total_pages - before.reserved_pages);
+    const u64 first = b.kernel_end + page_size + before.metadata_bytes;
+    auto check_counts = [&](u32 allocated, u32 references) {
+        const auto stats = memory_status();
+        const auto users = user_pages_status();
+        assert(stats.allocated_pages == allocated && stats.free_pages == before.free_pages - allocated);
+        assert(stats.reserved_pages == before.reserved_pages);
+        assert(users.unique_pages == (references ? 1u : 0u) && users.references == references);
+        assert(user_page_references(first) == references);
+    };
+    check_counts(0, 0);
+    u64 page = 0;
+    assert(allocate_page(&page) == memory_result::none && page == first);
+    assert(retain_user_page(page) == memory_result::invalid);
+    assert(release_user_page(page) == memory_result::invalid);
+    check_counts(1, 0);
+    auto* data = static_cast<u8*>(physical_pointer(page));
+    for (u64 i = 0; i < page_size; ++i) data[i] = 0xff;
+    assert(release_page(page) == memory_result::none);
+    memory_self_test_fail_after(0);
+    page = 99;
+    assert(allocate_user_page(&page) == memory_result::out_of_memory && page == 99);
+    check_counts(0, 0);
+    memory_self_test_fail_after(-1);
+
+    // The allocation hint now points at the dirty page, so exactly one bitmap
+    // word suffices for the search. Count only the allocator's pointer lookups.
+    physical_accesses = 0;
+    assert(allocate_user_page(&page) == memory_result::none && page == first);
+    const u64 allocation = physical_accesses;
+    for (u64 i = 0; i < page_size; ++i) assert(data[i] == 0);
+    assert(release_page(page) == memory_result::invalid);
+    assert(retain_user_page(page + 1) == memory_result::invalid);
+    assert(release_user_page(0) == memory_result::invalid);
+    check_counts(1, 1);
+    physical_accesses = 0;
+    assert(retain_user_page(page) == memory_result::none);
+    const u64 retain = physical_accesses;
+    check_counts(1, 2);
+    physical_accesses = 0;
+    assert(release_user_page(page) == memory_result::none);
+    const u64 drop = physical_accesses;
+    check_counts(1, 1);
+    physical_accesses = 0;
+    assert(release_user_page(page) == memory_result::none);
+    const u64 last_drop = physical_accesses;
+    assert(release_user_page(page) == memory_result::invalid);
+    assert(retain_user_page(page) == memory_result::invalid);
+    check_counts(0, 0);
+    std::fprintf(stderr, "Physical pointer calls: init_1g=%llu allocate=%llu retain=%llu release=%llu final=%llu\n",
+                 static_cast<unsigned long long>(init_accesses), static_cast<unsigned long long>(allocation),
+                 static_cast<unsigned long long>(retain), static_cast<unsigned long long>(drop),
+                 static_cast<unsigned long long>(last_drop));
+    // One metadata extent to zero, one repeated reservation at the overlap.
+    assert(init_accesses <= before.reserved_pages + 2);
+    assert(allocation <= 5 && retain <= 1 && drop <= 1 && last_drop <= 4);
+}
+
 static void check_ranged_search() {
     constexpr u64 high = dma32_physical_limit;
     constexpr u32 occupied = 128;
@@ -107,6 +176,7 @@ static void check_contiguous_search() {
 int main() {
     window=static_cast<unsigned char*>(mmap(nullptr,max_managed_phys,PROT_READ|PROT_WRITE,
         MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0)); assert(window!=MAP_FAILED);
+    check_page_accounting();
     check_ranged_search();
     check_contiguous_search();
     auto b=info();

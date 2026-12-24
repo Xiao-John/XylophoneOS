@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "cpus": 4,
+  "build_id": "77e8b43712f5258d",
+  "image_sha256": "fd6b1d7cef0974146d49484f04701eea15e4cc19e0a224de6b22e5d15ea3f908",
+  "thread_probe_sha256": "5b672508f648526361c993fc5ff466d30b9ae62522b2be2aee09ef749660913d",
+  "cow_source_sha256": "71fcec9bf2818dc7f5e6bee8c966e579f0d272950249b87c0309d5268d7eb4ce",
+  "cow_elf_sha256": "e53532940862967d975b83b55dcf4dba58d12b9de8339b91fac0b9bcc2609ec9",
+  "runner_sha256": "6b5a162be60d90e6f7cd880459463f7db2bee2e56835c6425bd9860add477dd7",
+  "checks": [
+    "thread_prepare_rollback_join_detach_wait_and_exact_recovery",
+    "mprotect_fork_parent_exit_child_cow_munmap_and_exact_recovery"
+  ],
+  "scope": "one ordinary four-CPU thread and VM lifetime run; no fault-injection matrix",
+  "baseline_resources": [
+    129327,
+    3,
+    1
+  ]
+}

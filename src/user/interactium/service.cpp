@@ -8,6 +8,10 @@ void count_pressure(u64& counter) {
     if (counter != ~u64{0}) ++counter;
 }
 
+void copy_row(u32* destination, const u32* source, u32 width) {
+    for (u32 x = 0; x < width; ++x) destination[x] = source[x];
+}
+
 input_payload make_payload(const display_event& source) {
     input_payload payload{};
     payload.kind = source.kind == 1 ? input_kind::key_press :
@@ -179,13 +183,14 @@ window_id service::create_window(session_token token, const create_window_payloa
 }
 
 bool service::destroy_window(session_token token, window_id id) {
-    const auto* item = find(token);
+    auto* item = find(token);
     if (!item) return false;
     const auto* window = manager_.get(id);
     if (!window || window->owner != item->owner) return false;
     const window_state previous = *window;
     const u32 slot = window_slot(id);   // resolve before the window disappears
     if (!manager_.destroy(id, item->owner)) return false;
+    if (item->staging_for(id)) item->target = nullptr;
     invalidate(previous);
     release_window(id, slot);
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
@@ -194,11 +199,12 @@ bool service::destroy_window(session_token token, window_id id) {
 }
 
 bool service::configure_window(session_token token, window_id id, const configure_payload& request) {
-    const auto* item = find(token);
+    auto* item = find(token);
     const auto* window = manager_.get(id);
     if (!item || !window || window->owner != item->owner) return false;
     const window_state previous = *window;
     if (!manager_.configure(id, item->owner, request)) return false;
+    if (item->staging_for(id)) item->target = nullptr;
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
     // A resize preserves only the old/new intersection. Erase every other
     // pixel, so shrinking and expanding cannot reveal previously hidden data.
@@ -207,8 +213,8 @@ bool service::configure_window(session_token token, window_id id, const configur
             if (surfaces_[i].id != id) continue;
             const u32 kept_width = previous.width < request.width ? previous.width : request.width;
             const u32 kept_height = previous.height < request.height ? previous.height : request.height;
-            for (u32 y = 0; y < 600; ++y)
-                for (u32 x = 0; x < 800; ++x)
+            for (u32 y = 0; y < surface_rows; ++y)
+                for (u32 x = 0; x < surface_stride; ++x)
                     if (x >= kept_width || y >= kept_height)
                         surfaces_[i].pixels[y * surface_stride + x] = 0xff101820;
         }
@@ -240,16 +246,19 @@ bool service::focus_window(session_token token, window_id id) {
 
 bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
                            const dirty_rect* damage, u32 damage_count) {
-    const auto* item = find(token);
-    if (!item || !manager_.accept_frame(id, item->owner, frame_serial)) return false;
+    auto* item = find(token);
+    if (!item || (surfaces_ && !item->staging_for(id)) ||
+        !manager_.accept_frame(id, item->owner, frame_serial)) return false;
     const auto* window = manager_.get(id);
-    if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
-        if (surfaces_[i].id == id)
-            for (u32 y = 0; y < window->height; ++y)
-                for (u32 x = 0; x < window->width; ++x) {
-                    const u32 p = y * surface_stride + x;
-                    surfaces_[i].pixels[p] = surfaces_[i].pending_pixels[p];
-                }
+    if (surfaces_) {
+        const auto& stage = staging_[item - sessions_];
+        for (u32 y = 0; y < window->height; ++y) {
+            if (!stage.written[y]) continue;
+            const u32 base = y * surface_stride;
+            copy_row(item->target->pixels + base, stage.pixels + base, window->width);
+        }
+        item->target = nullptr;
+    }
     if (window && window->visible) {
         if (damage_count == 0) invalidate(*window);
         else for (u32 i = 0; i < damage_count; ++i)
@@ -260,46 +269,56 @@ bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
 }
 
 bool service::begin_frame(session_token token, window_id id) {
-    const auto* item = find(token);
+    auto* item = find(token);
     const auto* window = manager_.get(id);
-    if (!item || !window || window->owner != item->owner || !surfaces_) return false;
+    if (!item || item->target || !window || window->owner != item->owner || !surfaces_) return false;
     for (u32 i = 0; i < surface_capacity; ++i) {
         if (surfaces_[i].id != id) continue;
-        for (u32 y = 0; y < window->height; ++y)
-            for (u32 x = 0; x < window->width; ++x) {
-                const u32 p = y * surface_stride + x;
-                surfaces_[i].pending_pixels[p] = surfaces_[i].pixels[p];
-            }
+        item->target = &surfaces_[i];
+        auto& stage = staging_[item - sessions_];
+        for (u32 y = 0; y < window->height; ++y) stage.written[y] = false;
         return true;
     }
     return false;
+}
+
+bool service::cancel_frame(session_token token, window_id id) {
+    auto* item = find(token);
+    if (!item || !item->staging_for(id)) return false;
+    item->target = nullptr;
+    return true;
 }
 
 bool service::write_tile(session_token token, window_id id, const tile_payload& tile,
                          const u8* pixels, u32 length) {
     const auto* owner_session = find(token);
     const auto* window = manager_.get(id);
-    if (!owner_session || !window || window->owner != owner_session->owner || !surfaces_ || !pixels ||
+    if (!owner_session || !owner_session->staging_for(id) || !window ||
+        window->owner != owner_session->owner || !pixels ||
         tile.width == 0 || tile.height == 0 || tile.x > window->width || tile.y > window->height ||
         tile.width > window->width - tile.x || tile.height > window->height - tile.y ||
         tile.reserved != 0 || u64(tile.width) * tile.height * 4 != length) return false;
-    surface_buffer* surface = nullptr;
-    for (u32 i = 0; i < surface_capacity; ++i)
-        if (surfaces_[i].id == id) { surface = &surfaces_[i]; break; }
-    if (!surface) return false;
     // Validate the complete tile before changing any staging pixels.
     for (u32 offset = 0; offset < length; offset += 4) {
         const u8 alpha = pixels[offset + 3];
         if (pixels[offset] > alpha || pixels[offset + 1] > alpha || pixels[offset + 2] > alpha)
             return false;
     }
+    auto& stage = staging_[owner_session - sessions_];
     for (u32 row = 0; row < tile.height; ++row) {
+        const u32 y = tile.y + row;
+        const u32 base = y * surface_stride;
+        // Only a first partial write needs old pixels. Every staged row is
+        // fully initialized for this window before it can be committed.
+        if (!stage.written[y] && tile.width != window->width)
+            copy_row(stage.pixels + base, owner_session->target->pixels + base, window->width);
         for (u32 column = 0; column < tile.width; ++column) {
             const u32 source = (row * tile.width + column) * 4;
             const u32 pixel = u32(pixels[source]) | (u32(pixels[source + 1]) << 8) |
                               (u32(pixels[source + 2]) << 16) | (u32(pixels[source + 3]) << 24);
-            surface->pending_pixels[(tile.y + row) * surface_stride + tile.x + column] = pixel;
+            stage.pixels[base + tile.x + column] = pixel;
         }
+        stage.written[y] = true;
     }
     return true;
 }

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Create a new work disk with a FAT exchange prefix and sealed application region."""
 import argparse
-import errno
 import json
 import os
 from pathlib import Path
@@ -11,38 +10,9 @@ import sys
 import tempfile
 import uuid
 
-from make_work_disk import create_fat32, make_image
+from make_work_disk import copy_sparse, create_fat32, make_image
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def copy_sparse(source, output, offset):
-    """Copy extents into a newly created zero-filled destination."""
-    with source.open('rb', buffering=0) as inp:
-        total = os.fstat(inp.fileno()).st_size
-        cursor = 0
-        while cursor < total:
-            try:
-                start = os.lseek(inp.fileno(), cursor, os.SEEK_DATA)
-                end = min(total, os.lseek(inp.fileno(), start, os.SEEK_HOLE))
-            except OSError as error:
-                if error.errno == errno.ENXIO:
-                    return
-                if error.errno not in (errno.EINVAL, errno.ENOTSUP):
-                    raise
-                start, end = cursor, total
-            inp.seek(start)
-            output.seek(offset + start)
-            while start < end:
-                data = inp.read(min(1024 * 1024, end - start))
-                if not data:
-                    raise OSError('short source read')
-                if any(data):
-                    output.write(data)
-                else:
-                    output.seek(len(data), os.SEEK_CUR)
-                start += len(data)
-            cursor = end
 
 
 def create(image, fat_mib, blocks, volume_uuid, build_output=None):
@@ -77,8 +47,8 @@ def create(image, fat_mib, blocks, volume_uuid, build_output=None):
         with new_image.open('xb') as output:
             output.truncate(prefix_bytes + blocks * 4096)
             if fat_mib:
-                copy_sparse(prefix, output, 0)
-            copy_sparse(application, output, prefix_bytes)
+                copy_sparse(prefix, output, 0, prefix_bytes)
+            copy_sparse(application, output, prefix_bytes, blocks * 4096)
             output.flush()
             os.fsync(output.fileno())
         # Publish the finished inode exclusively; never replace an existing disk.

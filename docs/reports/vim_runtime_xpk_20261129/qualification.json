@@ -1,0 +1,526 @@
+{
+  "status": "passed_subset",
+  "date": "2026-11-29",
+  "package_sha256": "59fde8da4ac2523f778a14128913002e7287c82f4e9c14dbc1460e4906300289",
+  "repeat_package_sha256": "59fde8da4ac2523f778a14128913002e7287c82f4e9c14dbc1460e4906300289",
+  "system_manifest_sha256": "af97c218f32403a4d9479aff0895d4bc34f4860e35cd1e54f07701721bc697a9",
+  "system_build_id": "3f72e4c714fc3734",
+  "system_manifest_source_changes_after_build": [
+    "tests/package_p0_cases.py: added host-only collision assertion",
+    "src/ports/vim/install_runtime.py: added runtime path receipt check",
+    "src/ports/vim/package_runtime.py: added staged tree recheck"
+  ],
+  "source_sha256": {
+    "scripts/xypm_format.py": "0d4d4b76410941d5e62d303943699ec30f8559bb07ec8006c9d02cb027932d12",
+    "src/user/programs/supervisor.cpp": "af3a6870bed59b5895bfe792bb13162fbe9b9b8d262518160c481d5c020ba9e5",
+    "src/user/programs/xypm_native.hpp": "f51354d0ba88b4a1de1a7bd8e9c3ee1c14d95cdcc0aee6bca0b64611097b894b",
+    "src/user/programs/xypm_recover.cpp": "d5bbcf1366f67c176861e51811e8f002ccbe91e2977d30801de768c557f90f91",
+    "src/user/programs/xypm_transaction_impl.hpp": "b3d1554c1a8a6b6b7cdf3383ed5a98308b348d169559c2a2039bf057f364969b",
+    "src/ports/vim/build_probe.py": "dfd3941b68d40a0a5ce02f23eaf6a2e73515e7dc2b81e5a0bc95ee6aaada268c",
+    "src/ports/vim/package_runtime.py": "859951f2ae8373f1b750228950f2e8e4ef9f338c9c88cc8f31b9fd36c5fe5c8d",
+    "tests/vim_xpk_guest.py": "f7297645244159c19aea90881b2ae3664fcc8fdc8549ac3abee3f4de4b7cc0d4",
+    "tests/xypm_parentheses_guest.py": "36a3293e63a1b49df4c34c56a207f34560f3bc0fa11ce7f9f015109c63cbdcf2",
+    "tests/package_p2_journal_recovery.py": "6a9501edd36af9dc7f457492c47e2c0a51c0cdc1cb8de50474f392c9bb0e2fdd",
+    "tests/package_p2_verify_guest.py": "16060f7cff2ced63439b716ed9949d05557a5235996fc7ec1a6f64a57b29ee6b",
+    "tests/package_p0_cases.py": "08021d8de6a57dcc950d0203d7cc1962875192238955568c1b302bd910513c2b"
+  },
+  "vim_candidate": {
+    "status": "cross_linked_guest_not_run",
+    "scope": "experimental huge terminal candidate",
+    "source_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+    "source_commit": "b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "disabled_unimplemented_libc": [
+      "mkdtemp",
+      "flock"
+    ],
+    "ncurses_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+    "patches": {
+      "0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+      "0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+      "0003_monotonic_regexp_timeout.patch": "011d17e6a2f43d8de48ba92b92c13beebe7573ce152a17a1b192d0f62d7f39fc",
+      "0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7",
+      "0005_unresolved_home.patch": "0e95ae6391288c3c8e581682b8ff541e572f7829236b311e85d83cf7696f23e8",
+      "0006_swap_short_reads.patch": "83b3fb68338e1fda7a362837f0d489726cacdfdbc0f4c3f1bf8142a4dabf609c"
+    },
+    "linker_script_sha256": "0c7e47b2c390548458150c4f55a6eb8bc8350c586c0e54aa8e9117fec29834f2",
+    "elf_sha256": "d70eae7e4cbd183ff4fe572f6922454a163767ffbb3d2aa9677936b2216bc663",
+    "runtime_files": 2438,
+    "runtime_tree_sha256": "d9b846d9110273956a15b751c62ba7addd94ef506e60809b18819bcfdc0ef24b",
+    "runtime_guest_path": "/usr/share/vim/vim91",
+    "configure_assumptions": {
+      "vim_cv_uname_output": "XOS",
+      "vim_cv_uname_r_output": "1",
+      "vim_cv_uname_m_output": "x86_64",
+      "vim_cv_toupper_broken": "no",
+      "vim_cv_getcwd_broken": "no",
+      "vim_cv_stat_ignores_slash": "no",
+      "vim_cv_memmove_handles_overlap": "yes",
+      "vim_cv_terminfo": "yes",
+      "vim_cv_tgetent": "zero"
+    }
+  },
+  "installer_build": {
+    "status": "linked",
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "network_wire_version": 2,
+    "xypm_installer": true,
+    "archive_sha256": "3359a349e23db3d5536fcee032ae7b2ecbfc08972fab643089b5cbf2a375c98c",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "glibc_source_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+    "glibc_verification_sha256": "5e5354c526a7cc2ff9d9c00ca56d6e6d86c73984a221419d5e0b4bc1036b411a",
+    "inputs": {
+      "src/ports/native_tls/platform.c": "212bdd70c767c881001fbb64effc88d16ebb638aafbda84fdb130c8293118636",
+      "src/ports/native_tls/stream.cpp": "ca67004c427dc9bbe59431aa5cfb21c76ffa10e590eeebc4ba9dcdc438dfc358",
+      "src/ports/native_tls/trust_store.cpp": "40515c965d5f70097c103e98294a9980d492c6d0d1828c04cb60a595cb6ec920",
+      "src/ports/browser_http/http.cpp": "1982840fa608fd145c72996bb3d7ab6c603f97290441a3f5b26e5813225d61fe",
+      "src/ports/browser_http/transport.cpp": "af5b413365ffcaee2eea2228af87c04c9e395edeb37b4f9d90c77307a5f978b6",
+      "src/ports/browser_http/https_transport.cpp": "db1c3e2e187e54dba3a1423f06c313dbd1294fb7d9f2f689720a5db12433a69f",
+      "src/user/programs/xypm_ghcr.cpp": "b8c58b4e7dc5447577c7637394617f8123d410ca668f1b78780d48037a6203fa",
+      "src/user/programs/xypm.cpp": "57ed621170b89005509174b29601834349d2c469610dc605611480d98d019095",
+      "src/user/programs/xypm_recover.cpp": "d5bbcf1366f67c176861e51811e8f002ccbe91e2977d30801de768c557f90f91",
+      "src/user/sdk/file_client.cpp": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+      "src/user/sdk/text.cpp": "6f9a8389c89d02f94d9003381fe438ab39705494095ad50593862eaad0cf9d21",
+      "src/user/arch/x86_64/syscall.cpp": "b69c2d81b575d86ea5f55e489690db0171a13b5ff208f9c9a9eb1f7b9c17b1a2",
+      "src/user/programs/xypm_journal.hpp": "dfb2b1393c1832e281f4fdf80e100434ae4abbda958fe6a7a654f210057e09cc",
+      "src/user/programs/xypm_repository.hpp": "9b047f63d51025803fa791017707289274e8d7095cfdf9ef3b69fef8a085bdd9",
+      "src/user/programs/xypm_repository_io.hpp": "982045278bfc4ac0353d7618d8f0bcad6cfa15f0d3d9a03cea958229c047bcd8",
+      "src/user/programs/xypm_transaction_impl.hpp": "b3d1554c1a8a6b6b7cdf3383ed5a98308b348d169559c2a2039bf057f364969b",
+      "src/ports/native_tls/mbedtls_xos_config.h": "f34feb5330a8d1e1745bb54155d400f308de330e86e0eb216f9e42d32fe73a87",
+      "src/ports/native_tls/tf_psa_crypto_xos_config.h": "69ca59d27157762e5044d63069c6768975844b18edf3556b7776dca797475135",
+      "src/ports/native_tls/stream.hpp": "4b6fa9e75aee2fe3db70d5373e0434186ea6c5f3a02a8909f2fccc5ae1f37f59",
+      "src/ports/native_tls/trust_store.hpp": "7b1682bd4f729e5614b1971733e768d6cbd4e3b07095e8d1bb781790d6436898",
+      "src/ports/native_tls/build_probe.py": "84a453d0b92fd4fbb9b7d346f33047d925d4255e4db32d533bf4b17c83f8b01a",
+      "src/ports/browser_http/http.hpp": "3878cce981fc5137044dc21ea69f347deb3eecf872eb9740d4b267831d80880b",
+      "src/ports/browser_http/transport.hpp": "d75d72eb099a5ef02f8b62ba941d51a904ec8360e6a21772cb27130cb5c72532",
+      "src/ports/browser_http/https_transport.hpp": "7a3d2397324ed119527014d6a9296ebe0d030fa9376606cd03557252efe35787",
+      "src/ports/native_tls/source_lock.json": "e4aa78dad05aab0f2a31b8b7e80df7bf53faf7a0c23b7df0eff4db16ae6b49a5",
+      "scripts/build_glibc_program.py": "6f3faf6207a11e051850befbb66d89b36737f089dcbed317bbc6b08466617e14",
+      "scripts/glibc_g1_probe.py": "0e508036b6e4098faa290c4e41c32b651aea54167fbf5d3b4c9283732fabc451",
+      "scripts/xypm_sdk_profile.py": "9ddd012c75a1bb7f2c2eead39f15709441ac08f344c36c480b6799c1b9781cd5",
+      "src/shared/include/xos/ipc_v1_abi.hpp": "81c04da3d507d78ad79003e7fa7cd2a854c7dbc4158f35338ac721c2a74e65d5",
+      "src/shared/include/xos/net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476",
+      "src/user/include/xos/ipc_v1.hpp": "511aa3ce689a5495838d45b54e6206cbea042ac51c1b391713264e91562a85a6",
+      "src/user/include/xos/net_service_client.hpp": "8e90e5bc4a72a1d0e135d39cea1517a051c9d52d4c3d1a43c31541ae71480cde",
+      "src/user/include/xos/net_transport.hpp": "96af69e434657417aa033cbc21cedd123776c95579cc7fb192907e9054ac4022",
+      "src/ports/glibc/sysdeps/xos/clock_gettime.c": "49e0e3a9631d97cbaf3c1c93c088f87f9ff9c39e5daa61d455299cf183191d8f",
+      "src/ports/glibc/sysdeps/xos/getrandom.c": "72717c3fda92feda477027db01ab87a7f70f544103003c7847d11385fe7baa47",
+      "src/user/programs/xypm_native.hpp": "f51354d0ba88b4a1de1a7bd8e9c3ee1c14d95cdcc0aee6bca0b64611097b894b",
+      "src/user/include/xos/text.hpp": "308cc2daf07b197fb474293418148e3db5b35033eec92727f894c53afd175085",
+      "src/user/include/xos/unicode_width_data.hpp": "9e57137d6b1f67774805219b2170d3ef4638b180401ed18ac89fa3610cdb5c11"
+    },
+    "test_root_header_sha256": null,
+    "archives": {
+      "mbedtls/library/libmbedtls.a": "85d23ddeb73271df83f039ebb3f042b069e13ca7e3f73bbb78ad9aed6fa28901",
+      "mbedtls/library/libmbedx509.a": "ac7f437ece139f296f0390c623849e4587f4e52d9cb66399cf4e3207678a900a",
+      "mbedtls/tf-psa-crypto/core/libtfpsacrypto.a": "74fcb072cce352a760312f5af96099c64ba17dd39001beeadab90e9882756337"
+    },
+    "tools": {
+      "gcc": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-gcc",
+        "sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+        "version_exit_code": 0,
+        "version": "x86_64-elf-gcc (GCC) 16.2.0"
+      },
+      "g++": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-gcc/16.2.0/bin/x86_64-elf-g++",
+        "sha256": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+        "version_exit_code": 0,
+        "version": "x86_64-elf-g++ (GCC) 16.2.0"
+      },
+      "as": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-as",
+        "sha256": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c",
+        "version_exit_code": 0,
+        "version": "GNU assembler (GNU Binutils) 2.47.20260726"
+      },
+      "ld": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld",
+        "sha256": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+        "version_exit_code": 0,
+        "version": "GNU ld (GNU Binutils) 2.47.20260726"
+      },
+      "ar": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-ar",
+        "sha256": "3b91d5228f03db4ac45253a46a5452289593a185c13460da01c408a0fa0844ac",
+        "version_exit_code": 0,
+        "version": "GNU ar (GNU Binutils) 2.47.20260726"
+      },
+      "ranlib": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-ranlib",
+        "sha256": "2054d88f7b56719f440acbc17bc65fbc5dd57ffb0ab278863509cc10076b53bc",
+        "version_exit_code": 0,
+        "version": "GNU ranlib (GNU Binutils) 2.47.20260726"
+      },
+      "nm": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-nm",
+        "sha256": "a7eebf858a985c75e1ca9ec669cf6b46b4ec5abb616b61e31c245d6ddf08286e",
+        "version_exit_code": 0,
+        "version": "GNU nm (GNU Binutils) 2.47.20260726"
+      },
+      "cmake": {
+        "available": true,
+        "path": "/opt/homebrew/Cellar/cmake/4.4.4/bin/cmake",
+        "sha256": "64c16ba19481b4e8fa5fc51afa37a7609128d5e5c10236eb1492d16d22d029c4",
+        "version_exit_code": 0,
+        "version": "cmake version 4.4.4"
+      }
+    },
+    "sanitized_environment": [],
+    "program_headers": [
+      {
+        "type": 1,
+        "flags": 5,
+        "virtual_address": 1073741824,
+        "file_size": 943078,
+        "memory_size": 943078,
+        "alignment": 4096
+      },
+      {
+        "type": 1,
+        "flags": 4,
+        "virtual_address": 1074688000,
+        "file_size": 324817,
+        "memory_size": 324817,
+        "alignment": 4096
+      },
+      {
+        "type": 1,
+        "flags": 6,
+        "virtual_address": 1075015680,
+        "file_size": 14064,
+        "memory_size": 35463576,
+        "alignment": 4096
+      },
+      {
+        "type": 7,
+        "flags": 4,
+        "virtual_address": 1075029688,
+        "file_size": 56,
+        "memory_size": 80,
+        "alignment": 8
+      }
+    ],
+    "elf_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9"
+  },
+  "runtime_xpk_guest": {
+    "status": "passed_subset",
+    "checks": [
+      "guest_xypm_install_and_transaction_cleanup",
+      "vim_uses_installed_runtime_help_syntax_and_parenthesized_files",
+      "offline_database_and_every_payload_hash",
+      "guest_database_and_runtime_after_restart"
+    ],
+    "package_sha256": "59fde8da4ac2523f778a14128913002e7287c82f4e9c14dbc1460e4906300289",
+    "vim_sha256": "d70eae7e4cbd183ff4fe572f6922454a163767ffbb3d2aa9677936b2216bc663",
+    "xypm_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9",
+    "image_sha256": "5c792bec5877558c80779f35c41dbe493463c0ecf5c6cbaa85d485a7313e6dac",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "test_sha256": "f7297645244159c19aea90881b2ae3664fcc8fdc8549ac3abee3f4de4b7cc0d4",
+    "file_count": 2440
+  },
+  "recovery_guest": {
+    "baseline": [
+      129563,
+      2,
+      0
+    ],
+    "checks": [
+      "rollback",
+      "parentheses_rollback",
+      "partial_rollback",
+      "committed",
+      "commit_moved",
+      "commit_orphan",
+      "unpublished",
+      "unpublished_bad",
+      "corrupt_journal",
+      "corrupt_commit",
+      "changed_target",
+      "corrupt_backup"
+    ],
+    "image_sha256": "5c792bec5877558c80779f35c41dbe493463c0ecf5c6cbaa85d485a7313e6dac",
+    "not_run": [
+      "actual_xypm_transaction_producer",
+      "power_loss",
+      "sector_tearing"
+    ],
+    "status": "passed",
+    "system_build_id": "3f72e4c714fc3734",
+    "test_sha256": "6a9501edd36af9dc7f457492c47e2c0a51c0cdc1cb8de50474f392c9bb0e2fdd"
+  },
+  "parentheses_compatibility_guest": {
+    "status": "passed",
+    "checks": [
+      "old_boot_recovery_rejects_parenthesized_transaction",
+      "old_recovery_rejected_before_mutation",
+      "old_recovery_still_accepts_ordinary_transaction",
+      "new_recovery_parenthesized_install",
+      "old_boot_recovery_rejects_parenthesized_removal",
+      "parenthesized_database_reboot_and_remove",
+      "removed_file_absent"
+    ],
+    "old_system_sha256": "fb88b972bf901f8b54c7fceaf7da7c4c605bed12458599bac838a954ad619aca",
+    "system_sha256": "5c792bec5877558c80779f35c41dbe493463c0ecf5c6cbaa85d485a7313e6dac",
+    "xypm_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c"
+  },
+  "path_differential_guest": {
+    "baseline": [
+      129483,
+      3,
+      1
+    ],
+    "cases": [
+      {
+        "expected": true,
+        "guest": true,
+        "host": true,
+        "name": "valid",
+        "sha256": "62f40c74001ab79335997744474b88c8e47157c0f134f3bf9afef6c5b87580d2"
+      },
+      {
+        "expected": true,
+        "guest": true,
+        "host": true,
+        "name": "parentheses",
+        "sha256": "45a347dc7dd17fcf279aaae571397682fa4ac6a80834cd2c9958e859b9288874"
+      },
+      {
+        "expected": true,
+        "guest": true,
+        "host": true,
+        "name": "unicode_version",
+        "sha256": "d4ed9eaabbbacd5fe0de15430c0770dc17a857228500a7de767d2de546f8a116"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "license_case",
+        "sha256": "2a05e368c2097e4031679e8df73549b1dfe056be20452381cc7912f639e65342"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "receipt_case",
+        "sha256": "1e7ec0d94b18a0b2f2b92067d6b3bef89bdea496224fcebe2a9c52ae09fb8436"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "duplicate_key",
+        "sha256": "12f8175e5b91844649f512872ef1a3ac1304cbb85d4ad891b2d974722f6197ca"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "invalid_utf8",
+        "sha256": "c60c381afa491d2981bae894b11ce14bc3026a57afa7d3742d2004d67b8f013a"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "surrogate",
+        "sha256": "6a64eb30277836b64de1a543b0884cc3f9ccfc9ad15cacf4bce0b70e72b8f262"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "float_number",
+        "sha256": "3b24bfe6abc0c6a07924aeadad5133a7696465710e08a6c5693e87fbcb41e9f4"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "profile",
+        "sha256": "383a1a4e201ee2b0b73386371229de0bb3c7cc214b357ff31ca0d4de24ab5aa0"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "payload_hash",
+        "sha256": "118cf658c0d426275ee1f5caa865e5d887e4920177b1fffd447d9c06de354729"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "extra_member",
+        "sha256": "dfb50e302310c1e1bb607240697625c3949ed96c898f0161e9357edcbd4f25cb"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "duplicate_member",
+        "sha256": "68161d594572b732dc7976720c7f60719a6ae669470e4891c580aa8fde4104af"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "traversal",
+        "sha256": "78214d21981a1c4b992d21012424748261f48c899c2f4214b3d48d7890ca8ff6"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "fat_short_alias_syntax",
+        "sha256": "44991256cbe42f2e9fbf5e752ad68f7625b775eb9f18fbf0f0f239eafa9e1b12"
+      },
+      {
+        "expected": true,
+        "guest": true,
+        "host": true,
+        "name": "elf_valid",
+        "sha256": "d594dd158bbc98fc0f207fb2f3a7b6bff8160438854045c00e7ac4c4a3750674"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "elf_machine",
+        "sha256": "3d114f3a22cabb710c1bcc23f5534c9ad9a729f1731df42ce392e45bc16f5cef"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "elf_dynamic",
+        "sha256": "697801492241ad1d0a8979b8f53f3255aab93a263fe5b182eaf9b2997313f174"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "elf_entry",
+        "sha256": "359bbd2899425474d8f4ea3f5f609612f9d5e787dcf7b267e6348bc2b1c72916"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "truncated",
+        "sha256": "96e73be44e666286d84ccfb497e0bc2bfc301e5e0dceeda960b1369723dedf45"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "bad_checksum",
+        "sha256": "57bd548f1d2c8fa1b6eeb5add87b5f3c57ff22ff596c34ca4c6483b75e627cea"
+      },
+      {
+        "expected": false,
+        "guest": false,
+        "host": false,
+        "name": "tar_link",
+        "sha256": "7126670a5f9862bff00a075cc03332ceadf68501ebff2eb0a25ec3609b31e58f"
+      },
+      {
+        "guest": true,
+        "host": true,
+        "name": "dep_good",
+        "sha256": "2450e314e52b8b32e65735d1c6d5fa07004aae9fcc867abb20e3ea28c0386022"
+      },
+      {
+        "guest": false,
+        "host": false,
+        "name": "dep_bad",
+        "sha256": "f79afb976f1a5407296183bc09dcd5072c28795d41c2c8ee9be68d0984af9d27"
+      },
+      {
+        "guest": false,
+        "host": false,
+        "name": "owned_collision",
+        "sha256": "7afc8b57e2705d05ea5144a4701ead5764e06728b015998e7e4e99a5d0d856dc"
+      },
+      {
+        "guest": false,
+        "host": false,
+        "name": "unmanaged_collision",
+        "sha256": "703a813088f3b29c2756b1ced2c787f78d7aa4caea9671bfb1e9216bf0d15648"
+      },
+      {
+        "guest": false,
+        "host": false,
+        "name": "case_collision",
+        "sha256": "efd37bd2473ee8767deead4b1e32f497729d28c2291df16c2a1c5d67098e1626"
+      },
+      {
+        "guest": false,
+        "host": false,
+        "name": "parent_file",
+        "sha256": "0014206c5c327dbae28af24ada76850b99334bf3d1ca702895c9ea6af40a96a2"
+      }
+    ],
+    "checks": [
+      "empty_database_install_plan",
+      "missing_upgrade_rejected",
+      "expected_package_hash_mismatch",
+      "installed_database_upgrade_and_duplicate_install",
+      "installed_and_missing_remove_plan",
+      "plan_dep_good",
+      "plan_dep_bad",
+      "plan_owned_collision",
+      "plan_unmanaged_collision",
+      "plan_case_collision",
+      "plan_parent_file",
+      "remove_plan_checks_reverse_dependencies",
+      "host_and_guest_reject_database_dependency_cycle",
+      "host_and_guest_reject_modified_managed_file",
+      "host_and_guest_reject_corrupt_index"
+    ],
+    "dash_sha256": null,
+    "image_sha256": "5c792bec5877558c80779f35c41dbe493463c0ecf5c6cbaa85d485a7313e6dac",
+    "not_run": [
+      "guest_install_upgrade_remove",
+      "persistent_recovery",
+      "power_loss"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "status": "passed",
+    "system_build_id": "3f72e4c714fc3734",
+    "test_sha256": "16060f7cff2ced63439b716ed9949d05557a5235996fc7ec1a6f64a57b29ee6b",
+    "xypm_elf_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9",
+    "xypm_package_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9"
+  },
+  "vim_persistence_guest": {
+    "status": "passed_subset",
+    "checks": [
+      "complete_runtime_staged_and_read_back",
+      "runtime",
+      "edit",
+      "persistent_undo_after_restart",
+      "swap_survives_qemu_termination",
+      "swap_recovery_after_qemu_termination",
+      "recovered_file_saved_and_read_after_restart",
+      "undo_and_recovery_disk_readback"
+    ],
+    "runtime_files": 2438,
+    "runtime_tree_sha256": "d9b846d9110273956a15b751c62ba7addd94ef506e60809b18819bcfdc0ef24b",
+    "vim_sha256": "d70eae7e4cbd183ff4fe572f6922454a163767ffbb3d2aa9677936b2216bc663",
+    "system_sha256": "5c792bec5877558c80779f35c41dbe493463c0ecf5c6cbaa85d485a7313e6dac",
+    "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+    "swap_size": 12288,
+    "swap_path": "/swap/crash.swp"
+  }
+}

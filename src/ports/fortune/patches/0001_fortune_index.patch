@@ -1,0 +1,340 @@
+From 6785749f3ba3b9dfbb5eb4ebc41301ba0c4aeffa Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 23:59:00 +0900
+Subject: [PATCH] Build the unprivileged fortune reader and its strfile indexer
+
+Use compiler byte swaps for Berkeley indexes. Check input sizes,
+handle the final undelimited saying, report empty searches and
+stop when no saying has the selected length. Validate strfile
+paths and initialize its ordered and shuffled entry counts.
+Report unsupported sleep instead of accepting -w silently.
+---
+ fortune/fortune/fortune.6.in |  16 ++---
+ fortune/fortune/fortune.c    | 133 ++++++++++++++++++++++-------------
+ fortune/strfile/strfile.c    |  41 ++++++-----
+ 3 files changed, 111 insertions(+), 79 deletions(-)
+
+diff --git a/fortune/fortune/fortune.6.in b/fortune/fortune/fortune.6.in
+index 81f0cca..dcc345e 100644
+--- a/fortune/fortune/fortune.6.in
++++ b/fortune/fortune/fortune.6.in
+@@ -42,3 +42,3 @@
+ .Nm
+-.Op Fl aefilosw
++.Op Fl aefilos
+ .Op Fl m Ar pattern
+@@ -102,7 +102,2 @@ Needs be.
+ Short apothegms only.
+-.It Fl w
+-Wait before termination for an amount of time calculated from the
+-number of characters in the message.
+-This is useful if it is executed as part of the logout procedure
+-to guarantee that the message can be read before the screen is cleared.
+ .El
+@@ -168,7 +163,6 @@ are created by the
+ .Xr strfile 8
+-utility, which is not installed by default,
+-The source code for this utility
+-can on BSD systems be found in
+-.Pa /usr/src/games/fortune/strfile ,
+-if it exists.
++utility.
++.Sh EXIT STATUS
++A match returns 0. No match or a file error returns 1.
++An invalid regular expression returns 2.
+ .Sh FILES
+diff --git a/fortune/fortune/fortune.c b/fortune/fortune/fortune.c
+index e1b4b95..7243799 100644
+--- a/fortune/fortune/fortune.c
++++ b/fortune/fortune/fortune.c
+@@ -51,3 +51,3 @@ __RCSID("$NetBSD: fortune.c,v 1.44 2004/11/05 21:30:32 dsl Exp $");
+ # include	<sys/time.h>
+-# include	<sys/endian.h>
++# include	<limits.h>
+
+@@ -103,3 +103,2 @@ bool	Found_one;			/* did we find a match? */
+ bool	Find_files	= FALSE;	/* just find a list of proper fortune files */
+-bool	Wait		= FALSE;	/* wait desired after fortune */
+ bool	Short_only	= FALSE;	/* short fortune desired */
+@@ -206,3 +205,3 @@ char	 Re_error[1024];
+ #  define	RE_FREE(re)	if ((re) != NULL) do { regfree((re)); \
+-				    (re) = NULL; } while (0)
++				    free(re); (re) = NULL; } while (0)
+ # else
+@@ -224,2 +223,3 @@ main(ac, av)
+ 	struct timeval tv;
++	unsigned int tries = 0;
+ #ifdef	OK_TO_WRITE_DISK
+@@ -229,3 +229,5 @@ main(ac, av)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -235,3 +237,3 @@ main(ac, av)
+ 	if (Match)
+-		exit(find_matches() != 0);
++		exit(find_matches() ? 0 : 1);
+ #endif
+@@ -241,7 +243,21 @@ main(ac, av)
+ 		err(1, "gettimeofday()");
+-	srandom(((unsigned long)tv.tv_sec)    *
+-                ((unsigned long)tv.tv_usec+1) *
+-	        ((unsigned long)getpid()+1)   *
+-                ((unsigned long)getppid()+1));
++	srandom((unsigned int)tv.tv_sec ^ (unsigned int)tv.tv_usec ^
++	    (unsigned int)getpid());
++	if (Short_only || Long_only) {
++		FILEDESC *fp;
++		for (fp = File_list; fp; fp = fp->next) {
++			if (fp->percent == 0)
++				continue;
++			get_tbl(fp);
++			if ((Short_only && fp->tbl.str_shortlen <= SLEN) ||
++			    (Long_only && fp->tbl.str_longlen > SLEN))
++				break;
++		}
++		if (!fp)
++			errx(1, "no fortune of the requested length");
++	}
+ 	do {
++		if (tries++ && !File_list->next && !File_list->child &&
++		    tries > File_list->tbl.str_numstr)
++			errx(1, "no fortune of the requested length");
+ 		get_fort();
+@@ -270,7 +286,2 @@ main(ac, av)
+ #endif	/* OK_TO_WRITE_DISK */
+-	if (Wait) {
+-		if (Fort_len == 0)
+-			(void) fortlen();
+-		sleep((unsigned int) max(Fort_len / CPERS, MINW));
+-	}
+ 	return(0);
+@@ -302,3 +313,4 @@ display(fp)
+ 	open_fp(fp);
+-	(void) fseek(fp->inf, (long)Seekpts[0], SEEK_SET);
++	if (fseeko(fp->inf, (off_t)Seekpts[0], SEEK_SET))
++		err(1, "seek");
+ 	for (Fort_len = 0; fgets(line, sizeof line, fp->inf) != NULL &&
+@@ -309,3 +321,4 @@ display(fp)
+ 	}
+-	(void) fflush(stdout);
++	if (ferror(fp->inf) || fflush(stdout) || ferror(stdout))
++		err(1, "display");
+ }
+@@ -322,7 +335,6 @@ fortlen()
+
+-	if (!(Fortfile->tbl.str_flags & (STR_RANDOM | STR_ORDERED)))
+-		nchar = Seekpts[1] - Seekpts[0];
+-	else {
++	{
+ 		open_fp(Fortfile);
+-		(void) fseek(Fortfile->inf, (long)Seekpts[0], SEEK_SET);
++		if (fseeko(Fortfile->inf, (off_t)Seekpts[0], SEEK_SET))
++			err(1, "seek");
+ 		nchar = 0;
+@@ -384,3 +396,3 @@ getargs(argc, argv)
+ 		case 'w':		/* give time to read */
+-			Wait++;
++			errx(1, "-w is unavailable on this platform");
+ 			break;
+@@ -424,4 +436,3 @@ getargs(argc, argv)
+ 		if (!RE_OK(Re_pat)) {
+-			warnx("%s: `%s'", RE_ERROR(Re_pat), pat);
+-			RE_FREE(Re_pat);
++			errx(2, "invalid pattern: %s: `%s'", RE_ERROR(Re_pat), pat);
+ 		}
+@@ -431,4 +442,3 @@ getargs(argc, argv)
+ 		if (!RE_OK(Re_pat13)) {
+-			warnx("%s: `%s'", RE_ERROR(Re_pat13), pat);
+-			RE_FREE(Re_pat13);
++			errx(2, "invalid pattern: %s: `%s'", RE_ERROR(Re_pat13), pat);
+ 		}
+@@ -464,3 +474,3 @@ form_file_list(files, file_cnt)
+ 			percent = 0;
+-			for (sp = files[i]; isdigit((unsigned char)*sp); sp++)
++			for (sp = files[i]; percent <= 100 && isdigit((unsigned char)*sp); sp++)
+ 				percent = percent * 10 + *sp - '0';
+@@ -538,7 +548,7 @@ add_file(percent, file, dir, head, tail, parent)
+ 		offensive = off_name(path);
+-		was_malloc = TRUE;
+ 		if (Offend) {
+-			if (was_malloc)
+-				free(tpath);
+-			path = offensive;
++			free(tpath);
++			path = tpath = offensive;
++			offensive = NULL;
++			was_malloc = TRUE;
+ 			file = off_name(file);
+@@ -559,5 +569,4 @@ over:
+ 		if (All_forts && offensive != NULL) {
+-			path = offensive;
+-			if (was_malloc)
+-				free(tpath);
++			free(tpath);
++			path = tpath = offensive;
+ 			offensive = NULL;
+@@ -595,2 +604,4 @@ over:
+ 			free(tpath);
++		if (!isdir)
++			(void) close(fd);
+ 		do_free(fp->datfile);
+@@ -765,2 +776,3 @@ add_dir(fp)
+ 	}
++	(void) closedir(dir);
+ 	if (fp->num_children == 0) {
+@@ -846,3 +858,4 @@ is_fortfile(file, datp, posp, check_for_offend)
+ 	strcat(datfile, ".dat");
+-	if (access(datfile, R_OK) < 0) {
++	struct stat sb;
++	if (stat(datfile, &sb) < 0 || !S_ISREG(sb.st_mode)) {
+ 		free(datfile);
+@@ -1030,7 +1043,12 @@ get_fort()
+ 	open_dat(fp);
+-	(void) lseek(fp->datfd,
+-		     (off_t) (sizeof fp->tbl + fp->pos * sizeof Seekpts[0]), SEEK_SET);
+-	read(fp->datfd, Seekpts, sizeof Seekpts);
+-	BE64TOH(Seekpts[0]);
+-	BE64TOH(Seekpts[1]);
++	if (lseek(fp->datfd, sizeof fp->tbl + fp->pos * sizeof Seekpts[0],
++	    SEEK_SET) < 0 || read(fp->datfd, Seekpts, sizeof Seekpts) != sizeof Seekpts)
++		errx(1, "missing fortune offsets");
++#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++	Seekpts[0] = __builtin_bswap64(Seekpts[0]);
++	Seekpts[1] = __builtin_bswap64(Seekpts[1]);
++#endif
++	struct stat sb;
++	if (fstat(fp->fd, &sb) || Seekpts[0] >= (u_int64_t)sb.st_size)
++		errx(1, "invalid fortune offset");
+ }
+@@ -1178,7 +1196,15 @@ get_tbl(fp)
+ 		}
+-		/* BE32TOH(fp->tbl.str_version); */
+-		BE32TOH(fp->tbl.str_numstr);
+-		BE32TOH(fp->tbl.str_longlen);
+-		BE32TOH(fp->tbl.str_shortlen);
+-		BE32TOH(fp->tbl.str_flags);
++#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++		fp->tbl.str_version = __builtin_bswap32(fp->tbl.str_version);
++		fp->tbl.str_numstr = __builtin_bswap32(fp->tbl.str_numstr);
++		fp->tbl.str_longlen = __builtin_bswap32(fp->tbl.str_longlen);
++		fp->tbl.str_shortlen = __builtin_bswap32(fp->tbl.str_shortlen);
++		fp->tbl.str_flags = __builtin_bswap32(fp->tbl.str_flags);
++#endif
++		struct stat sb;
++		if (fp->tbl.str_version != VERSION || !fp->tbl.str_numstr ||
++		    !fp->tbl.str_longlen || fp->tbl.str_longlen > INT_MAX - 10 ||
++		    fstat(fd, &sb) || (u_int64_t)sb.st_size < sizeof fp->tbl +
++		    ((u_int64_t)fp->tbl.str_numstr + 1) * sizeof Seekpts[0])
++			errx(1, "invalid fortune index");
+ 		(void) close(fd);
+@@ -1316,2 +1342,4 @@ find_matches()
+ 	matches_in_list(File_list);
++	RE_FREE(Re_pat);
++	RE_FREE(Re_pat13);
+ 	return Found_one;
+@@ -1370,5 +1398,13 @@ matches_in_list(list)
+ 		in_file = FALSE;
+-		while (fgets(sp, Fort_len, fp->inf) != NULL)
+-			if (!STR_ENDSTRING(sp, fp->tbl))
++		for (;;) {
++			int eof = fgets(sp, Fort_len - (sp - Fortbuf) + 3, fp->inf) == NULL;
++			if (eof && ferror(fp->inf))
++				err(1, "read fortune");
++			if (eof && sp == Fortbuf)
++				break;
++			if (!eof && !STR_ENDSTRING(sp, fp->tbl)) {
+ 				sp += strlen(sp);
++				if (sp - Fortbuf > Fort_len)
++					errx(1, "fortune exceeds index length");
++			}
+ 			else {
+@@ -1394,5 +1430,4 @@ matches_in_list(list)
+ 			}
++		}
+ 	}
+-	RE_FREE(Re_pat);
+-	RE_FREE(Re_pat13);
+ }
+@@ -1404,3 +1439,3 @@ usage()
+
+-	(void) fprintf(stderr, "Usage: %s [-ae", getprogname());
++	(void) fprintf(stderr, "Usage: fortune [-ae");
+ #ifdef	DEBUG
+@@ -1412,3 +1447,3 @@ usage()
+ #endif	/* NO_REGEX */
+-	(void) fprintf(stderr, "losw]");
++	(void) fprintf(stderr, "los]");
+ #ifndef	NO_REGEX
+diff --git a/fortune/strfile/strfile.c b/fortune/strfile/strfile.c
+index 982a15f..8c0222f 100644
+--- a/fortune/strfile/strfile.c
++++ b/fortune/strfile/strfile.c
+@@ -196,4 +196,4 @@ main(ac, av)
+ 		dieperror("open `%s'", Outfile);
+-	if (!STORING_PTRS)
+-		(void) fseek(outf, sizeof Tbl, SEEK_SET);
++	if (!STORING_PTRS && fwrite(&Tbl, sizeof Tbl, 1, outf) != 1)
++		dieperror("write %s", Outfile);
+
+@@ -226,3 +226,3 @@ main(ac, av)
+ 		else if (first) {
+-			for (nsp = sp; !isalnum(*nsp); nsp++)
++			for (nsp = sp; *nsp && !isalnum((unsigned char)*nsp); nsp++)
+ 				continue;
+@@ -243,3 +243,8 @@ main(ac, av)
+
++	if (ferror(inf))
++		dieperror("read %s", Infile);
+ 	(void) fclose(inf);
++	if (Num_pts < 2)
++		die("no strings");
++	Tbl.str_numstr = Num_pts - 1;
+
+@@ -265,3 +270,4 @@ main(ac, av)
+
+-	(void) fseek(outf, (off_t) 0, SEEK_SET);
++	if (fseek(outf, 0, SEEK_SET))
++		dieperror("seek %s", Outfile);
+ 	Tbl.str_version = h2nl(Tbl.str_version);
+@@ -325,15 +331,10 @@ getargs(argc, argv)
+
+-	if (*argv) {
+-		Infile = *argv;
+-		if (*++argv)
+-			(void) strcpy(Outfile, *argv);
+-	}
+-	if (!Infile) {
+-		puts("No input file name");
++	if (argc - optind < 1 || argc - optind > 2)
+ 		usage();
+-	}
+-	if (*Outfile == '\0') {
+-		(void) strcpy(Outfile, Infile);
+-		(void) strcat(Outfile, ".dat");
+-	}
++	Infile = argv[0];
++	if (snprintf(Outfile, sizeof Outfile, "%s%s", argv[1] ? argv[1] : Infile,
++	    argv[1] ? "" : ".dat") >= (int)sizeof Outfile)
++		die("output path too long");
++	if (strcmp(Infile, Outfile) == 0)
++		die("input and output paths must differ");
+ }
+@@ -400,2 +401,4 @@ do_order()
+ 	Sort_2 = fopen(Infile, "r");
++	if (!Sort_1 || !Sort_2)
++		dieperror("open %s", Infile);
+ 	qsort((char *) Firstch, (int) Tbl.str_numstr, sizeof *Firstch, cmp_str);
+@@ -435,8 +438,8 @@ cmp_str(vp1, vp2)
+ 	n2 = FALSE;
+-	while (!isalnum(c1 = getc(Sort_1)) && c1 != '\0')
++	while (!isalnum(c1 = getc(Sort_1)) && c1 != '\0' && c1 != EOF)
+ 		SET_N(n1, c1);
+-	while (!isalnum(c2 = getc(Sort_2)) && c2 != '\0')
++	while (!isalnum(c2 = getc(Sort_2)) && c2 != '\0' && c2 != EOF)
+ 		SET_N(n2, c2);
+
+-	while (!IS_END(c1, n1) && !IS_END(c2, n2)) {
++	while (c1 != EOF && c2 != EOF && !IS_END(c1, n1) && !IS_END(c2, n2)) {
+ 		if (Iflag) {

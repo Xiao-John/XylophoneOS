@@ -367,17 +367,19 @@ bool valid_vm_location(u64 space, u64 address) {
            ((address >= 0x40000000ull && address < 0x80000000ull) ||
             (address >= vm_begin && address < vm_end));
 }
-bool empty_table(const u64* entries) {
-    for (u32 i=0;i<512;++i) if (entries[i] != 0) return false;
+bool empty_table(const u64* entries, const u64* skip = nullptr) {
+    for (u32 i = 0; i < 512; ++i)
+        if (&entries[i] != skip && entries[i] != 0) return false;
     return true;
 }
-u64* vm_leaf(u64 space, u64 address) {
+u64* vm_leaf(u64 space, u64 address, u64** parent = nullptr) {
     const u64 e4=table(space)[index_of(address,39)];
     if ((e4 & (present | user | writable)) != (present | user | writable) || (e4 & huge)) return nullptr;
     const u64 e3=table(e4)[index_of(address,30)];
     if ((e3 & (present | user | writable)) != (present | user | writable) || (e3 & huge)) return nullptr;
-    const u64 e2=table(e3)[index_of(address,21)];
+    u64& e2=table(e3)[index_of(address,21)];
     if ((e2 & (present | user | writable)) != (present | user | writable) || (e2 & huge)) return nullptr;
+    if (parent) *parent = &e2;
     return &table(e2)[index_of(address,12)];
 }
 bool valid_protection(vm_page_protection value) {
@@ -513,6 +515,21 @@ memory_result vm_protect_page_in(u64 space,u64 address,vm_page_protection protec
     if (!replace_mapping(space, address, *vm_leaf(space,address), replacement)) return memory_result::out_of_memory;
     return memory_result::none;
 }
+memory_result vm_protect_shared_page_in(u64 space, u64 address, vm_page_protection protection) {
+    if (protection != vm_page_protection::none && protection != vm_page_protection::read &&
+        protection != vm_page_protection::read_write) return memory_result::invalid;
+    u64 physical = 0;
+    vm_page_protection old{};
+    const auto result = vm_lookup_page_in(space, address, &physical, &old);
+    if (result != memory_result::none) return result;
+    auto* leaf = vm_leaf(space, address);
+    if (!leaf || !(*leaf & no_execute) || (*leaf & cow_private)) return memory_result::invalid;
+    // The VMA authorizes shared writes. A second reference is an alias,
+    // so keep both write bits and the original frame on an RW transition.
+    if (!replace_mapping(space, address, *leaf, vm_entry(physical, protection)))
+        return memory_result::out_of_memory;
+    return memory_result::none;
+}
 memory_result vm_detach_page_in(u64 space,u64 address,u64* physical) {
     vm_page_protection old{}; u64 page_physical=0;
     const auto result=vm_lookup_page_in(space,address,&page_physical,&old);
@@ -522,9 +539,25 @@ memory_result vm_detach_page_in(u64 space,u64 address,u64* physical) {
     return memory_result::none;
 }
 memory_result vm_remove_page_in(u64 space,u64 address,u64* physical) {
-    const auto result = vm_detach_page_in(space, address, physical);
+    u64 backing = 0;
+    vm_page_protection protection{};
+    const auto result = vm_lookup_page_in(space, address, &backing, &protection);
     if (result != memory_result::none) return result;
-    vm_prune_empty_page_tables_in(space,address);
+    u64* parent = nullptr;
+    auto* leaf = vm_leaf(space, address, &parent);
+    if (!leaf) return memory_result::not_mapped;
+    // Detach the whole PT only when every sibling is zero. A hidden leaf
+    // still owns backing. The PT and its last leaf stay intact until the
+    // full-context flush succeeds, so rollback needs only the parent entry.
+    const u64 pt = *parent & address_mask;
+    const bool last = empty_table(table(*parent), leaf);
+    if (!replace_mapping(space, address, last ? *parent : *leaf, 0))
+        return memory_result::out_of_memory;
+    if (physical) *physical = backing;
+    if (last) {
+        (void)release_page(pt);
+        vm_prune_empty_page_tables_in(space, address);
+    }
     return memory_result::none;
 }
 

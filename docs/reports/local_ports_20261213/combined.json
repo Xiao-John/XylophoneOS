@@ -1,0 +1,3876 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 993280,
+        "id": "thirdparty.figlet",
+        "sha256": "9969046de9b7cdf7667e2caae2a89f18ca03152312f78a8281d570b2d9115ce2"
+      },
+      {
+        "bytes": 983040,
+        "id": "thirdparty.qrencode",
+        "sha256": "d8a97d711cbfb5a66a6eae899f9d80526a8b21b7410ea678b98275f26650d5db"
+      },
+      {
+        "bytes": 880640,
+        "id": "thirdparty.md4c",
+        "sha256": "618ff8363bd8831d21a379406296d54398103b300a29f550602afb20c986bbb9"
+      },
+      {
+        "bytes": 1013760,
+        "id": "thirdparty.tree",
+        "sha256": "1da458a15d7ca9c735c9cef16d78e052928f16d0dca1a5ff5b7c57a32401d199"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.bzip2",
+        "sha256": "2f730292b5fc6167c7c9146745d848c819f74539b4c8fcf6ec6c176b5cd6d52f"
+      },
+      {
+        "bytes": 1597440,
+        "id": "thirdparty.brotli",
+        "sha256": "45f55ea802d8fd1f7b36dbc9d881bab7248ad7fa91f4d3113eb6649bcb168b08"
+      },
+      {
+        "bytes": 993280,
+        "id": "thirdparty.awk",
+        "sha256": "3300ae44e96d5929b69cc65808fb1c3e3c44edde2db4a24cda872517db794ee5"
+      },
+      {
+        "bytes": 1218560,
+        "id": "thirdparty.duktape",
+        "sha256": "ff0639997e692f0649296c3e222e2e118c4a6d2351daf170dd01f505f76ff80c"
+      },
+      {
+        "bytes": 1802240,
+        "id": "thirdparty.sqlite",
+        "sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4"
+      },
+      {
+        "bytes": 2775040,
+        "id": "thirdparty.jpeg",
+        "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940"
+      },
+      {
+        "bytes": 1044480,
+        "id": "thirdparty.jp2a",
+        "sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1"
+      },
+      {
+        "bytes": 819200,
+        "id": "thirdparty.tinyxxd",
+        "sha256": "5577a42f6c6106fe7f5cff1fd4955ee3df03f29d2a28d7ff4efcac77792261bd"
+      },
+      {
+        "bytes": 737280,
+        "id": "thirdparty.kudoku",
+        "sha256": "8c8e3f8fe15f36d8d3b979cd3d00bf893b9f35b8c2bdd77d212ce636f6afdf6f"
+      },
+      {
+        "bytes": 870400,
+        "id": "thirdparty.befunge",
+        "sha256": "68d5a87b396a2bd8e908d49bfc98c568490fb50fb7b3b3a13ba3146e0ca419d8"
+      },
+      {
+        "bytes": 4280320,
+        "id": "thirdparty.sbase-text",
+        "sha256": "d1cf5dcf25b6ec450162ceeaea741681bd32e21c2bcc211757d7117f7fd0338f"
+      },
+      {
+        "bytes": 2723840,
+        "id": "thirdparty.sbase-check",
+        "sha256": "59d22da421513d6e4e4a36b7d9c03ea87ae8cecf574ad29a1ad247090c99bc6c"
+      },
+      {
+        "bytes": 880640,
+        "id": "thirdparty.pikchr",
+        "sha256": "68fe5251a4fb693358ce61ec66b15547e52b9d69e3fae08cc06baff649004b16"
+      },
+      {
+        "bytes": 1034240,
+        "id": "thirdparty.tinyscheme",
+        "sha256": "e39eb58d87f6388da8a49bac8cf9c7f0b71488a7ab3d1f26cffe43af57713145"
+      },
+      {
+        "bytes": 1689600,
+        "id": "thirdparty.minizip",
+        "sha256": "566952c271a8d35b3dcd077b83aa82ddf42d70c6f6f2972839653cd2accba691"
+      },
+      {
+        "bytes": 839680,
+        "id": "thirdparty.minimp3",
+        "sha256": "d66b8beb0380ee665905e502037003fcb9fa9fa4b5b8645392a261943f80f7b6"
+      },
+      {
+        "bytes": 778240,
+        "id": "thirdparty.qoi",
+        "sha256": "55db8469633614214cc8889d97d4bf369c80372885a5b2683eb2c37ea5f49d06"
+      },
+      {
+        "bytes": 2826240,
+        "id": "thirdparty.sbase-layout",
+        "sha256": "03513d155a296265488d1af1586bc9c7e7e78abe6846251eb525c0f81e6a3ee7"
+      },
+      {
+        "bytes": 2324480,
+        "id": "thirdparty.sbase-math",
+        "sha256": "a69289360809f9c674873d3c25882f97485cf4cbf499893119f92123589458a1"
+      },
+      {
+        "bytes": 2242560,
+        "id": "thirdparty.bsd-numbers",
+        "sha256": "8bdd4d9e96c946956b0d2986ce7ace498a30df2fffc3338888e1deaa72411d31"
+      },
+      {
+        "bytes": 2088960,
+        "id": "thirdparty.sbase-tables",
+        "sha256": "8aa4bbcafeaa1557154406c5b09892cb0fb8395be8198a1ecd0a696f8e4bdeb4"
+      },
+      {
+        "bytes": 2734080,
+        "id": "thirdparty.sbase-bytes",
+        "sha256": "1945f920605f823abb30ea47b20c01163f660e6750e33347473f6264c6c4919e"
+      },
+      {
+        "bytes": 2754560,
+        "id": "thirdparty.bsd-games",
+        "sha256": "f45ebab2a14505c23fb5cba367ef245144244ff9e278e6d95da45dddb101bd00"
+      },
+      {
+        "bytes": 1607680,
+        "id": "thirdparty.bsd-puzzles",
+        "sha256": "8adc059b9275285d556bb2e8bd5718d80f8fea8cbe0a5c4df57f83fe8144f5df"
+      },
+      {
+        "bytes": 2416640,
+        "id": "thirdparty.giflib",
+        "sha256": "f2aaf33e640b6d7bf8e301d1a24dc33b4265b2425f26a3e53df9a965b985f6a3"
+      },
+      {
+        "bytes": 1423360,
+        "id": "thirdparty.sbase-armor",
+        "sha256": "07fe7219d8df7e67a5a36a34932117bde6376a653ad296cf729d825dd773ccbd"
+      },
+      {
+        "bytes": 747520,
+        "id": "thirdparty.brainfuck",
+        "sha256": "82de667c005f893706ef571e31160c07133400652640dda3ed4b62d4909c5ed1"
+      },
+      {
+        "bytes": 2181120,
+        "id": "thirdparty.mujs",
+        "sha256": "44a0c1437345bb1c8279ca1fc063084a3c4ef0106a976d468b396c5a8dceef4b"
+      },
+      {
+        "bytes": 1495040,
+        "id": "thirdparty.yajl",
+        "sha256": "ed92374da8fea3349310aca18c8e35f079479e039233087dc1d9ad17c51dd825"
+      },
+      {
+        "bytes": 911360,
+        "id": "thirdparty.pngcheck",
+        "sha256": "23978d8502057b8075009da5d98262727b701f224780f5c8f7d519135f77baa1"
+      }
+    ],
+    "ports": [
+      "figlet",
+      "qrencode",
+      "md4c",
+      "tree",
+      "bzip2",
+      "brotli",
+      "one_true_awk",
+      "duktape",
+      "sqlite",
+      "jpeg",
+      "jp2a",
+      "tinyxxd",
+      "kudoku",
+      "befunge",
+      "sbase_text",
+      "sbase_check",
+      "pikchr",
+      "tinyscheme",
+      "minizip",
+      "minimp3",
+      "qoi",
+      "sbase_layout",
+      "sbase_math",
+      "bsd_numbers",
+      "sbase_tables",
+      "sbase_bytes",
+      "bsd_games",
+      "bsd_puzzles",
+      "giflib",
+      "sbase_armor",
+      "brainfuck",
+      "mujs",
+      "yajl",
+      "pngcheck"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "offline": {
+      "packages": 34,
+      "phase": "offline",
+      "status": "passed",
+      "verified_files": 481
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/figlet XOS",
+          "markers": [
+            "__  _____  ____",
+            "|_| |___) |"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f digital XOS",
+          "markers": [
+            "+-+-+-+\n|X|O|S|\n+-+-+-+"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f nonexistent XOS",
+          "markers": [
+            "nonexistent: Unable to open font file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode XOS",
+          "markers": [
+            "##############  ##########  ##############"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t SVG --svg-path --rle -o /xsh/qr.svg XOS",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t ASCII -l Z XOS",
+          "markers": [
+            "Invalid level: Z"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t PNG -o /xsh/qr.png XOS",
+          "markers": [
+            "PNG output is disabled"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github /usr/share/md4c/demo.md",
+          "markers": [
+            "<h1>XylophoneOS</h1>\n<p><strong>notes</strong> &amp; <del>draft</del> with <code>a &lt; b</code>.</p>\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github -o /xsh/demo.html /usr/share/md4c/demo.md",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html /missing.md",
+          "markers": [
+            "Cannot open /missing.md."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree -J -n /usr/share/tree/doc",
+          "markers": [
+            "\"name\":\"tree.1\"",
+            "\"name\":\"xml.dtd\"",
+            "\"directories\":1,\"files\":2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tree -L 0",
+          "markers": [
+            "Invalid level, must be greater than 0."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree /missingdir",
+          "markers": [
+            "error opening dir"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1kv /xsh/bz.dat",
+          "markers": [
+            "saved"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -tv /xsh/bz.dat.bz2",
+          "markers": [
+            ": ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1k /xsh/bz.dat",
+          "markers": [
+            "already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dkfv /xsh/bz.dat.bz2",
+          "markers": [
+            ": done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -t /xsh/bad.bz2",
+          "markers": [
+            "bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dk /xsh/bad.bz2",
+          "markers": [
+            "is not a bzip2 file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/brotli -nv -q 3 -o /xsh/out.br /xsh/br.dat",
+          "markers": [
+            "Compressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -tv /xsh/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -nv -o /xsh/br.out /xsh/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -n -q 3 -o /xsh/out.br /xsh/br.dat",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -t /xsh/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -o /xsh/invalid /xsh/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.csv",
+          "markers": [
+            "mallets, pair: 24\nstand: 18\n2 items, total 42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /xsh/group.awk /xsh/marks.txt",
+          "markers": [
+            "red 14 blue 5"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /missing.awk",
+          "markers": [
+            "can't open file /missing.awk"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/duk /usr/share/duktape/notes.js",
+          "markers": [
+            "C4=262 D4=294 E4=330 F4=349 G4=392 A4=440 B4=494 C5=523 Hz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /xsh/test.js",
+          "markers": [
+            "answer=42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /xsh/bad.js",
+          "markers": [
+            "SyntaxError: empty expression"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/duk /missing.js",
+          "markers": [
+            "failed to open source file: /missing.js"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /xsh/test.db .quit",
+          "markers": [
+            "A4|440\nC5|523\nE5|659"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /xsh/check.sql /xsh/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db .tables",
+          "markers": [
+            "notes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db nonsense",
+          "markers": [
+            "syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /xsh/photo.jpg /xsh/photo.ppm",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/round.ppm /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /xsh/turn.jpg /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/turn.ppm /xsh/turn.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -outfile /xsh/badout.jpg /xsh/bad.jpg",
+          "markers": [
+            "Unrecognized input file format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -outfile /xsh/err.ppm /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -outfile /xsh/err.jpg /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /xsh/photo.jpg",
+          "markers": [
+            "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/xsh/art.txt /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=0x4 /xsh/photo.jpg",
+          "markers": [
+            "Invalid width or height specified"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+          "markers": [
+            "7f454c46"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /xsh/bytes.bin /xsh/dump.hex",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -r -p /xsh/dump.hex /xsh/round.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+          "markers": [
+            "missing.bin"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 123",
+          "markers": [
+            "expected 81 cells"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "no solution"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+          "markers": [
+            "XOS!\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+          "markers": [
+            "42 "
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /missing.bf",
+          "markers": [
+            "couldn't open"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2:apple,4\n3:apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep lime /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4\nlime,8\npear,2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "disorder",
+            "apple,4"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sort /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear\napple\napple\nlime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "bad list value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nplum,4\nplum,4\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2,raep\n4,elppa\n4,elppa\n8,emil"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/rev /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "differ: byte 7, line 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "alpha\ngamma\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "delta\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /user.txt",
+          "markers": [
+            "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /user.txt",
+          "markers": [
+            "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --version",
+          "markers": [
+            "pikchr 1.0 20250319161943"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "viewBox=\"0 0 270.72 76.32\"",
+            ">XOS</text>",
+            ">SVG</text>",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only --dark-mode /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "stroke:rgb(255,255,255)",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/broken.pikchr",
+          "markers": [
+            "ERROR: syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /missing.pikchr",
+          "markers": [
+            "cannot open \"/missing.pikchr\" for reading"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 6",
+          "markers": [
+            "factorial(6) = 720"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 10",
+          "markers": [
+            "factorial(10) = 3628800"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /xsh/list.scm",
+          "markers": [
+            "(4 9 16 25)"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 21",
+          "markers": [
+            "expected an integer from 0 to 20"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /missing.scm",
+          "markers": [
+            "Could not open file /missing.scm"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1",
+          "markers": [
+            "Missing argument after -1"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /xsh/notes.zip /xsh/notes.txt /user.txt",
+          "markers": [
+            "creating"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /xsh/notes.zip",
+          "markers": [
+            "notes.txt",
+            "user.txt",
+            "CRC-32"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -e /xsh/foreign.zip -d /xsh",
+          "markers": [
+            "extracting: foreign.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz /xsh/notes.zip missing.txt -d /xsh",
+          "markers": [
+            "not found in the zipfile"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /xsh/absent.zip /missing.txt",
+          "markers": [
+            "cannot add /missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /xsh/bad.zip",
+          "markers": [
+            "Cannot open"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /xsh/tone.mp3",
+          "markers": [
+            "mp3/mpa file detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/tone.wav",
+          "markers": [
+            "rate=8000 samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/ref.pcm",
+          "markers": [
+            "samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 /xsh/ref.pcm",
+          "markers": [
+            "max_diff=0"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/tone.mp3 - /xsh/tone.wav",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /xsh/bad.mp3",
+          "markers": [
+            "not an mp3/mpa file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /xsh/bad.mp3 - /xsh/invalid.wav",
+          "markers": [
+            "no audio samples"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /missing.mp3",
+          "markers": [
+            "read function failed"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.png /xsh/tiles.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.qoi /xsh/round.png",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/round.png /xsh/again.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/tiles.png /xsh/tiles.qoi",
+          "markers": [
+            "Couldn't write/encode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/bad.png /xsh/invalid.qoi",
+          "markers": [
+            "Couldn't read header"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /xsh/bad.qoi /xsh/invalid.png",
+          "markers": [
+            "Couldn't load/decode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 4 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "Rain\nfall\n\nSuns\nhine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 0 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "red 12\nblue    7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4,2 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "red\t12\nblue\t7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4,2 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl -b a -n rz -w 2 -s : /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "01:Rainfall\n02:\n03:Sunshine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/nl -n bad /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "bad: bad format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -m 2 2024",
+          "markers": [
+            "February 2024",
+            "Mo Tu We Th Fr Sa Su",
+            "26 27 28 29"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 9 1752",
+          "markers": [
+            "September 1752",
+            " 1  2 14 15 16"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 13 2026",
+          "markers": [
+            "strtonum 13: too large"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -c 0 2026",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq -s , 2 3 14",
+          "markers": [
+            "2,5,8,11,14"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq -w 8 11",
+          "markers": [
+            "08\n09\n10\n11\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 3 -1 1",
+          "markers": [
+            "3\n2\n1\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 0 6",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 bad 6",
+          "markers": [
+            "bad: not a real number"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 100 - 58",
+          "markers": [
+            "\n42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expr 7 - 7",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 10 / 0",
+          "markers": [
+            "division by zero"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/factor 123456789",
+          "markers": [
+            "123456789: 3 3 3607 3803"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/factor 4294967296",
+          "markers": [
+            "maximum value is 4294967295"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/primes 65521 65548",
+          "markers": [
+            "65521\n65537\n65539\n65543"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/primes 42 10",
+          "markers": [
+            "start value must be less than stop value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/number -l 1234",
+          "markers": [
+            "one thousand two hundred thirty-four"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/number abc",
+          "markers": [
+            "illegal number: abc"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk,1 12\n10 tea,2 4\n2 plum,3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -s -d , /usr/share/sbase_tables/items.txt",
+          "markers": [
+            "1 milk,10 tea,2 plum"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/join /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk 12\n2 plum 4\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -v 2 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -1 0 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/steps.txt",
+          "markers": [
+            "compile\nlink\ntest\nship\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/cycle.txt",
+          "markers": [
+            "loop detected between mix and bake",
+            "bake\nmix\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/od -A x -t x1 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000000  58  4f  53  31",
+            "0000010"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od -A d -j 5 -N 5 -t c /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000005   m   a   n   g   o"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strings -t d /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0: XOS1",
+            "5: mango",
+            "11: lime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 5 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "mango\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 0 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cksum /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "3807078206 16 /usr/share/sbase_bytes/labels.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/split -d -b 8 /usr/share/sbase_bytes/labels.bin /xsh/chunk",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /xsh/chunk00 /xsh/chunk01",
+          "markers": [
+            "2215759043 8 /xsh/chunk00",
+            "3308296159 8 /xsh/chunk01"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/split -b 0 /usr/share/sbase_bytes/labels.bin /xsh/invalid",
+          "markers": [
+            "size needs to be positive"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/morse -s SOS",
+          "markers": [
+            "...\n ---\n ...",
+            "...-.-"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -d -- ... --- ...",
+          "markers": [
+            "SOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -z",
+          "markers": [
+            "usage: morse"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/ppt XOS",
+          "markers": [
+            "| o oo.   |\n| o  o.ooo|\n| o o . oo|"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /usr/share/bsd_games/tape.txt",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /usr/share/bsd_games/words.txt",
+          "markers": [
+            "/HELLO, XOS!",
+            "/THIS IS A TEST."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pig /usr/share/bsd_games/words.txt",
+          "markers": [
+            "Ellohay, OSXAY!\nIsthay isway away esttay."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pig /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pom 1998011217",
+          "markers": [
+            "1998 Jan 12 17:00:00",
+            "The Moon",
+            "Full\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003010220",
+          "markers": [
+            "2003 Jan",
+            "The Moon",
+            "New\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003023100",
+          "markers": [
+            "illegal time format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Hello XOS",
+          "markers": [
+            "Uryyb KBF"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Uryyb KBF",
+          "markers": [
+            "Hello XOS"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar bad XOS",
+          "markers": [
+            "bad rotation value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /xsh/icon.gif /xsh/icon.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/giftext -c /xsh/icon.gif",
+          "markers": [
+            "Width = 2, Height = 2.",
+            "0: ffh 00h 00h",
+            "3: ffh ffh ffh",
+            "GIF file terminated normally."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /xsh/icon.gif",
+          "markers": [
+            "screen colors 4",
+            "image bits 2 by 2\n01\n23"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /xsh/icon.rgb /xsh/icon.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /xsh/icon.gif /xsh/icon.txt",
+          "markers": [
+            "Failed to open given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/giftext /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /xsh/invalid.rgb /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m /usr/share/sbase_armor/sample.bin demo.bin",
+          "markers": [
+            "begin-base64 ",
+            "AP9YT1OABRcNCg==\n===="
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -o /xsh/data.uu /xsh/armor.bin /xsh/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /xsh/from_uu.bin /xsh/data.uu",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m -o /xsh/data.b64 /xsh/armor.bin /xsh/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -m -o /xsh/from_b64.bin /xsh/data.b64",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /xsh/notice.b64",
+          "markers": [
+            "XOS armor OK"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /xsh/short.b64",
+          "markers": [
+            "invalid uudecode footer"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /xsh/from_uu.bin /xsh/notice.b64",
+          "markers": [
+            "fopen /xsh/from_uu.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode /missing.bin demo.bin",
+          "markers": [
+            "fopen /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /missing.uu",
+          "markers": [
+            "fopen /missing.uu:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf -v",
+          "markers": [
+            "bf version 1.1.1 by Chen QingYu"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/hello.bf",
+          "markers": [
+            "Hello World!"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/xos.bf",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf -cd /usr/share/brainfuck/test.bf",
+          "markers": [
+            "01 02 03 00 00",
+            "^^"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /xsh/unclosed.bf",
+          "markers": [
+            "Unmatched '[' at position 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf /missing.bf",
+          "markers": [
+            "Can't open file",
+            "/missing.bf"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 2 C E G",
+          "markers": [
+            "D F# A"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js -2 C E G",
+          "markers": [
+            "A# D F"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 3 H",
+          "markers": [
+            "unknown note: H"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/mujs /xsh/sum.js",
+          "markers": [
+            "42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /xsh/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -m /xsh/sum.js",
+          "markers": [
+            "function add",
+            "print(add("
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -s /xsh/sum.js",
+          "markers": [
+            "add",
+            "print"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp /xsh/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /usr/share/yajl/notes.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /xsh/broken.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /xsh/two.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -s -i /xsh/two.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -c -i /xsh/comment.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /usr/share/yajl/notes.json",
+          "markers": [
+            "{\"notes\":[\"C\",\"E\",\"G\"],\"octave\":4,\"rest\":false}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /xsh/scalar.json",
+          "markers": [
+            "-19.25"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /xsh/large.json",
+          "markers": [
+            "{\"cross\":true}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -ms -i /xsh/two.json",
+          "markers": [
+            "{\"k\":0}\n{\"k\":1}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /xsh/broken.json",
+          "markers": [
+            "parse error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/pixel.png",
+          "markers": [
+            "OK:",
+            "2x2, 32-bit RGB+alpha"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck -vv /xsh/pixel.png",
+          "markers": [
+            "chunk IHDR",
+            "chunk IDAT",
+            "zlib: deflated",
+            "0 0 (2 out of 2)",
+            "chunk IEND",
+            "No errors detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/crc.png",
+          "markers": [
+            "CRC error in chunk IDAT"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/stream.png",
+          "markers": [
+            "zlib: inflate error = -3"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/short.png",
+          "markers": [
+            "cannot read PNG or MNG signature"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /missing.png",
+          "markers": [
+            "ERROR: /missing.png"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "absent.zip": {
+          "absent": true
+        },
+        "again.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "armor.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "art.txt": {
+          "bytes": 114,
+          "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+        },
+        "bad": {
+          "absent": true
+        },
+        "br.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "br.out": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat.bz2": {
+          "bytes": 881,
+          "sha256": "1cde481ac070212f5c9b5759907e611e6abee667ba48d52004dc51c0f6405b97"
+        },
+        "chunk00": {
+          "bytes": 8,
+          "sha256": "0a2a0d0302268f928796367761e970253333ba059fc97b702f6d53971f48ddbd"
+        },
+        "chunk01": {
+          "bytes": 8,
+          "sha256": "6fa144ebc2b79495c74ab00eed9f896a4fe5a86215cb7f3e3928e39d83f250f5"
+        },
+        "chunk02": {
+          "absent": true
+        },
+        "crc.png": {
+          "bytes": 77,
+          "sha256": "3334fbb20ef172161c2cb121dc3ab58da4a26201e083fd2932310e010d4ec897"
+        },
+        "data.b64": {
+          "bytes": 388,
+          "sha256": "8843014a73c66b94087075bf79be638c6db0caf7f8493b1e961bedd0fa4af82a"
+        },
+        "data.uu": {
+          "bytes": 388,
+          "sha256": "009ef82cd81fbaa32764f674166d28136d4ad77b8712c1635f19e3bb9b788b0d"
+        },
+        "demo.html": {
+          "bytes": 102,
+          "sha256": "3d3c6186958d7ce36be668e01faa187f9d1d2787de66b98714945a65dd1efdfc"
+        },
+        "dump.hex": {
+          "bytes": 72147,
+          "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+        },
+        "foreign.bin": {
+          "bytes": 3072,
+          "sha256": "12adc9dff80688800f2f591f0da6ab2f8109d61d910697801f57669ec0d719d3"
+        },
+        "from_b64.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "from_uu.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "header.bin": {
+          "absent": true
+        },
+        "icon.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "icon.rgb": {
+          "bytes": 12,
+          "sha256": "6733cdd08e5c7ef0453e2759ef0d28fbd43ea2aa7883b55422a13dac38e23ecc"
+        },
+        "invalid": {
+          "absent": true
+        },
+        "invalid.png": {
+          "absent": true
+        },
+        "invalid.qoi": {
+          "absent": true
+        },
+        "invalid.rgb": {
+          "absent": true
+        },
+        "invalid.wav": {
+          "absent": true
+        },
+        "invalidaa": {
+          "absent": true
+        },
+        "notes.zip": {
+          "bytes": 250,
+          "sha256": "21121531f0925abae6ec90eaf884a22234739d231081996f372f9cf77cccfd48"
+        },
+        "out.br": {
+          "bytes": 296,
+          "sha256": "9e7b8d7909b71528b51610e5192334584d372ebbb0a8280286987ad7c0600ad2"
+        },
+        "photo.jpg": {
+          "bytes": 645,
+          "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+        },
+        "pixel.png": {
+          "bytes": 77,
+          "sha256": "a19ac7ccc3307baa3c0664604822592018f5bb7883cd87fa455468c0468f639b"
+        },
+        "qr.png": {
+          "absent": true
+        },
+        "qr.svg": {
+          "bytes": 1270,
+          "sha256": "b3770d7e6af31b8c36960bceb63a63a38e70b7054c72f64fb79382d50868c428"
+        },
+        "ref.pcm": {
+          "bytes": 5760,
+          "sha256": "8b7f9c7b3a27de189ed2fccc102d258afbb00e10a6f0562a431a357a5d5b5819"
+        },
+        "round.bin": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "round.png": {
+          "bytes": 78,
+          "sha256": "0a48bb00fd32a413bf1ef0c2983c1bc18aa2e21c30b970e2f7f2e0628d240232"
+        },
+        "round.ppm": {
+          "bytes": 1549,
+          "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+        },
+        "short.png": {
+          "bytes": 5,
+          "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733"
+        },
+        "stream.png": {
+          "bytes": 77,
+          "sha256": "1f634e7c77412508b04ee8325f7fff2dc5b0c9451adb46e692b6c17b9befed19"
+        },
+        "test.db": {
+          "bytes": 12288,
+          "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+        },
+        "test.db-journal": {
+          "absent": true
+        },
+        "tiles.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "tone.mp3": {
+          "bytes": 720,
+          "sha256": "7d9961b8f44fbc8870566d3fc7ef3fb528e1dfd16a374bbd9ffdaf23390f5a7a"
+        },
+        "tone.wav": {
+          "bytes": 5804,
+          "sha256": "d5087fcbade14d861b9620c51b2d20cfa196727202d86b8b94955cc1d391fe8a"
+        },
+        "turn.jpg": {
+          "bytes": 645,
+          "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+        },
+        "turn.ppm": {
+          "bytes": 1549,
+          "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 481
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/figlet XOS",
+          "markers": [
+            "__  _____  ____",
+            "|_| |___) |"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f digital XOS",
+          "markers": [
+            "+-+-+-+\n|X|O|S|\n+-+-+-+"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/figlet -f nonexistent XOS",
+          "markers": [
+            "nonexistent: Unable to open font file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode XOS",
+          "markers": [
+            "##############  ##########  ##############"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t SVG --svg-path --rle -o /dash/qr.svg XOS",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t ASCII -l Z XOS",
+          "markers": [
+            "Invalid level: Z"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qrencode -t PNG -o /dash/qr.png XOS",
+          "markers": [
+            "PNG output is disabled"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github /usr/share/md4c/demo.md",
+          "markers": [
+            "<h1>XylophoneOS</h1>\n<p><strong>notes</strong> &amp; <del>draft</del> with <code>a &lt; b</code>.</p>\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html --github -o /dash/demo.html /usr/share/md4c/demo.md",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/md2html /missing.md",
+          "markers": [
+            "Cannot open /missing.md."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree -J -n /usr/share/tree/doc",
+          "markers": [
+            "\"name\":\"tree.1\"",
+            "\"name\":\"xml.dtd\"",
+            "\"directories\":1,\"files\":2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tree -L 0",
+          "markers": [
+            "Invalid level, must be greater than 0."
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tree /missingdir",
+          "markers": [
+            "error opening dir"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1kv /dash/bz.dat",
+          "markers": [
+            "saved"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -tv /dash/bz.dat.bz2",
+          "markers": [
+            ": ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -1k /dash/bz.dat",
+          "markers": [
+            "already exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dkfv /dash/bz.dat.bz2",
+          "markers": [
+            ": done"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -t /dash/bad.bz2",
+          "markers": [
+            "bad magic number"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/bzip2 -dk /dash/bad.bz2",
+          "markers": [
+            "is not a bzip2 file"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/brotli -nv -q 3 -o /dash/out.br /dash/br.dat",
+          "markers": [
+            "Compressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -tv /dash/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -nv -o /dash/br.out /dash/out.br",
+          "markers": [
+            "Decompressed"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/brotli -n -q 3 -o /dash/out.br /dash/br.dat",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -t /dash/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/brotli -d -o /dash/invalid /dash/bad.br",
+          "markers": [
+            "corrupt input"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/awk --csv -f /usr/share/awk/total.awk /usr/share/awk/sales.csv",
+          "markers": [
+            "mallets, pair: 24\nstand: 18\n2 items, total 42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /dash/group.awk /dash/marks.txt",
+          "markers": [
+            "red 14 blue 5"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/awk -f /missing.awk",
+          "markers": [
+            "can't open file /missing.awk"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/duk /usr/share/duktape/notes.js",
+          "markers": [
+            "C4=262 D4=294 E4=330 F4=349 G4=392 A4=440 B4=494 C5=523 Hz"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /dash/test.js",
+          "markers": [
+            "answer=42"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/duk /dash/bad.js",
+          "markers": [
+            "SyntaxError: empty expression"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/duk /missing.js",
+          "markers": [
+            "failed to open source file: /missing.js"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /dash/test.db .quit",
+          "markers": [
+            "A4|440\nC5|523\nE5|659"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /dash/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db .tables",
+          "markers": [
+            "notes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db nonsense",
+          "markers": [
+            "syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /xsh/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /dash/photo.jpg /dash/photo.ppm",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/round.ppm /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /dash/turn.jpg /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/turn.ppm /dash/turn.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -outfile /dash/badout.jpg /dash/bad.jpg",
+          "markers": [
+            "Unrecognized input file format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -outfile /dash/err.ppm /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -outfile /dash/err.jpg /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /dash/photo.jpg",
+          "markers": [
+            "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/dash/art.txt /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=0x4 /dash/photo.jpg",
+          "markers": [
+            "Invalid width or height specified"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+          "markers": [
+            "7f454c46"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /dash/bytes.bin /dash/dump.hex",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -r -p /dash/dump.hex /dash/round.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+          "markers": [
+            "missing.bin"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 123",
+          "markers": [
+            "expected 81 cells"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/kudoku 630070000600195000098000060800060003400803001700020006060000280000419005000080079",
+          "markers": [
+            "no solution"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/hello.bf",
+          "markers": [
+            "XOS!\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /usr/share/befunge/multiply.bf",
+          "markers": [
+            "42 "
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bef -q /missing.bf",
+          "markers": [
+            "couldn't open"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep -n ^apple /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2:apple,4\n3:apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/grep -c orange /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/grep lime /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/sort -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4\nlime,8\npear,2"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sort -c /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "disorder",
+            "apple,4"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sort /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/uniq -d /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "apple,4"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq -u /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uniq /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cut -d , -f 1 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear\napple\napple\nlime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cut -f 0 /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "bad list value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sed s/apple/plum/g /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "pear,2\nplum,4\nplum,4\nlime,8"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sed -n 1p /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/rev /usr/share/sbase_text/fruit.csv",
+          "markers": [
+            "2,raep\n4,elppa\n4,elppa\n8,emil"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/rev /missing.csv",
+          "markers": [
+            "fopen /missing.csv:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "differ: byte 7, line 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cmp -s /user.txt /user.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cmp /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/comm -12 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "alpha\ngamma\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm -13 /usr/share/sbase_check/left.txt /usr/share/sbase_check/right.txt",
+          "markers": [
+            "delta\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/comm /usr/share/sbase_check/left.txt /missing.txt",
+          "markers": [
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/sha256.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/sha512.txt",
+          "markers": [
+            "/usr/share/sbase_check/left.txt: OK\n/usr/share/sbase_check/right.txt: OK\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /user.txt",
+          "markers": [
+            "c8dc460d2c28f95e00096a08870707bb71f2fbf6c5daad6ee7a928b3b648ff7e  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /user.txt",
+          "markers": [
+            "4707b4b8d6b1406c454b8bfa8199adb8ac69df48325793f4854a68519118e0af703033ea84b83fa13da705846f29769276969fddb40c57ecab1c8571f9538176  /user.txt"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum /missing.txt",
+          "markers": [
+            "open",
+            "/missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha256sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sha512sum -c /usr/share/sbase_check/left.txt",
+          "markers": [
+            "3 lines are improperly formatted"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --version",
+          "markers": [
+            "pikchr 1.0 20250319161943"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "viewBox=\"0 0 270.72 76.32\"",
+            ">XOS</text>",
+            ">SVG</text>",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only --dark-mode /usr/share/pikchr/demo.pikchr",
+          "markers": [
+            "stroke:rgb(255,255,255)",
+            "</svg>"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /usr/share/pikchr/broken.pikchr",
+          "markers": [
+            "ERROR: syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pikchr --svg-only /missing.pikchr",
+          "markers": [
+            "cannot open \"/missing.pikchr\" for reading"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 6",
+          "markers": [
+            "factorial(6) = 720"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 10",
+          "markers": [
+            "factorial(10) = 3628800"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /dash/list.scm",
+          "markers": [
+            "(4 9 16 25)"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /usr/share/tinyscheme/factorial.scm 21",
+          "markers": [
+            "expected an integer from 0 to 20"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1 /missing.scm",
+          "markers": [
+            "Could not open file /missing.scm"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyscheme -1",
+          "markers": [
+            "Missing argument after -1"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /dash/notes.zip /dash/notes.txt /user.txt",
+          "markers": [
+            "creating"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /dash/notes.zip",
+          "markers": [
+            "notes.txt",
+            "user.txt",
+            "CRC-32"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -e /dash/foreign.zip -d /dash",
+          "markers": [
+            "extracting: foreign.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/miniunz /dash/notes.zip missing.txt -d /dash",
+          "markers": [
+            "not found in the zipfile"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/minizip -j /dash/absent.zip /missing.txt",
+          "markers": [
+            "cannot add /missing.txt"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/miniunz -l /dash/bad.zip",
+          "markers": [
+            "Cannot open"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /dash/tone.mp3",
+          "markers": [
+            "mp3/mpa file detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/tone.wav",
+          "markers": [
+            "rate=8000 samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/ref.pcm",
+          "markers": [
+            "samples=2880"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 /dash/ref.pcm",
+          "markers": [
+            "max_diff=0"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/tone.mp3 - /dash/tone.wav",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 -m 9 /dash/bad.mp3",
+          "markers": [
+            "not an mp3/mpa file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /dash/bad.mp3 - /dash/invalid.wav",
+          "markers": [
+            "no audio samples"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/minimp3 /missing.mp3",
+          "markers": [
+            "read function failed"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.png /dash/tiles.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.qoi /dash/round.png",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/round.png /dash/again.qoi",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/tiles.png /dash/tiles.qoi",
+          "markers": [
+            "Couldn't write/encode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/bad.png /dash/invalid.qoi",
+          "markers": [
+            "Couldn't read header"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/qoiconv /dash/bad.qoi /dash/invalid.png",
+          "markers": [
+            "Couldn't load/decode"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 4 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "Rain\nfall\n\nSuns\nhine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/fold -w 0 /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "red 12\nblue    7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expand -t 4,2 /usr/share/sbase_layout/tabs.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "red\t12\nblue\t7\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/unexpand -t 4,2 /usr/share/sbase_layout/spaces.txt",
+          "markers": [
+            "tablist must be ascending"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl -b a -n rz -w 2 -s : /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "01:Rainfall\n02:\n03:Sunshine\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/nl -n bad /usr/share/sbase_layout/weather.txt",
+          "markers": [
+            "bad: bad format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/nl /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -m 2 2024",
+          "markers": [
+            "February 2024",
+            "Mo Tu We Th Fr Sa Su",
+            "26 27 28 29"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 9 1752",
+          "markers": [
+            "September 1752",
+            " 1  2 14 15 16"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 13 2026",
+          "markers": [
+            "strtonum 13: too large"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -c 0 2026",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq -s , 2 3 14",
+          "markers": [
+            "2,5,8,11,14"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq -w 8 11",
+          "markers": [
+            "08\n09\n10\n11\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 3 -1 1",
+          "markers": [
+            "3\n2\n1\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 0 6",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 bad 6",
+          "markers": [
+            "bad: not a real number"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 100 - 58",
+          "markers": [
+            "\n42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expr 7 - 7",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 10 / 0",
+          "markers": [
+            "division by zero"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/factor 123456789",
+          "markers": [
+            "123456789: 3 3 3607 3803"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/factor 4294967296",
+          "markers": [
+            "maximum value is 4294967295"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/primes 65521 65548",
+          "markers": [
+            "65521\n65537\n65539\n65543"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/primes 42 10",
+          "markers": [
+            "start value must be less than stop value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/number -l 1234",
+          "markers": [
+            "one thousand two hundred thirty-four"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/number abc",
+          "markers": [
+            "illegal number: abc"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk,1 12\n10 tea,2 4\n2 plum,3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -s -d , /usr/share/sbase_tables/items.txt",
+          "markers": [
+            "1 milk,10 tea,2 plum"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/paste -d , /usr/share/sbase_tables/items.txt /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/join /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "1 milk 12\n2 plum 4\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -v 2 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "3 9\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/join -1 0 /usr/share/sbase_tables/items.txt /usr/share/sbase_tables/sold.txt",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/steps.txt",
+          "markers": [
+            "compile\nlink\ntest\nship\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tsort /usr/share/sbase_tables/cycle.txt",
+          "markers": [
+            "loop detected between mix and bake",
+            "bake\nmix\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tsort /missing.txt",
+          "markers": [
+            "fopen /missing.txt:"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/od -A x -t x1 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000000  58  4f  53  31",
+            "0000010"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od -A d -j 5 -N 5 -t c /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000005   m   a   n   g   o"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strings -t d /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0: XOS1",
+            "5: mango",
+            "11: lime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 5 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "mango\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 0 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cksum /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "3807078206 16 /usr/share/sbase_bytes/labels.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/split -d -b 8 /usr/share/sbase_bytes/labels.bin /dash/chunk",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /dash/chunk00 /dash/chunk01",
+          "markers": [
+            "2215759043 8 /dash/chunk00",
+            "3308296159 8 /dash/chunk01"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/split -b 0 /usr/share/sbase_bytes/labels.bin /dash/invalid",
+          "markers": [
+            "size needs to be positive"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/morse -s SOS",
+          "markers": [
+            "...\n ---\n ...",
+            "...-.-"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -d -- ... --- ...",
+          "markers": [
+            "SOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -z",
+          "markers": [
+            "usage: morse"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/ppt XOS",
+          "markers": [
+            "| o oo.   |\n| o  o.ooo|\n| o o . oo|"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /usr/share/bsd_games/tape.txt",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /usr/share/bsd_games/words.txt",
+          "markers": [
+            "/HELLO, XOS!",
+            "/THIS IS A TEST."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pig /usr/share/bsd_games/words.txt",
+          "markers": [
+            "Ellohay, OSXAY!\nIsthay isway away esttay."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pig /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pom 1998011217",
+          "markers": [
+            "1998 Jan 12 17:00:00",
+            "The Moon",
+            "Full\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003010220",
+          "markers": [
+            "2003 Jan",
+            "The Moon",
+            "New\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pom 2003023100",
+          "markers": [
+            "illegal time format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Hello XOS",
+          "markers": [
+            "Uryyb KBF"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar 13 Uryyb KBF",
+          "markers": [
+            "Hello XOS"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/caesar bad XOS",
+          "markers": [
+            "bad rotation value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /dash/icon.gif /dash/icon.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/giftext -c /dash/icon.gif",
+          "markers": [
+            "Width = 2, Height = 2.",
+            "0: ffh 00h 00h",
+            "3: ffh ffh ffh",
+            "GIF file terminated normally."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /dash/icon.gif",
+          "markers": [
+            "screen colors 4",
+            "image bits 2 by 2\n01\n23"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /dash/icon.rgb /dash/icon.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /dash/icon.gif /dash/icon.txt",
+          "markers": [
+            "Failed to open given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/giftext /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /dash/invalid.rgb /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m /usr/share/sbase_armor/sample.bin demo.bin",
+          "markers": [
+            "begin-base64 ",
+            "AP9YT1OABRcNCg==\n===="
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -o /dash/data.uu /dash/armor.bin /dash/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /dash/from_uu.bin /dash/data.uu",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uuencode -m -o /dash/data.b64 /dash/armor.bin /dash/header.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -m -o /dash/from_b64.bin /dash/data.b64",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /dash/notice.b64",
+          "markers": [
+            "XOS armor OK"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /dash/short.b64",
+          "markers": [
+            "invalid uudecode footer"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode -o /dash/from_uu.bin /dash/notice.b64",
+          "markers": [
+            "fopen /dash/from_uu.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uuencode /missing.bin demo.bin",
+          "markers": [
+            "fopen /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/uudecode /missing.uu",
+          "markers": [
+            "fopen /missing.uu:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf -v",
+          "markers": [
+            "bf version 1.1.1 by Chen QingYu"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/hello.bf",
+          "markers": [
+            "Hello World!"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/xos.bf",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf -cd /usr/share/brainfuck/test.bf",
+          "markers": [
+            "01 02 03 00 00",
+            "^^"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /dash/unclosed.bf",
+          "markers": [
+            "Unmatched '[' at position 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf /missing.bf",
+          "markers": [
+            "Can't open file",
+            "/missing.bf"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 2 C E G",
+          "markers": [
+            "D F# A"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js -2 C E G",
+          "markers": [
+            "A# D F"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 3 H",
+          "markers": [
+            "unknown note: H"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/mujs /dash/sum.js",
+          "markers": [
+            "42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /dash/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -m /dash/sum.js",
+          "markers": [
+            "function add",
+            "print(add("
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -s /dash/sum.js",
+          "markers": [
+            "add",
+            "print"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp /dash/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /usr/share/yajl/notes.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /dash/broken.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /dash/two.json",
+          "markers": [
+            "JSON is invalid"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -s -i /dash/two.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -c -i /dash/comment.json",
+          "markers": [
+            "JSON is valid"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_verify -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /usr/share/yajl/notes.json",
+          "markers": [
+            "{\"notes\":[\"C\",\"E\",\"G\"],\"octave\":4,\"rest\":false}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /dash/scalar.json",
+          "markers": [
+            "-19.25"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -m -i /dash/large.json",
+          "markers": [
+            "{\"cross\":true}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -ms -i /dash/two.json",
+          "markers": [
+            "{\"k\":0}\n{\"k\":1}"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /dash/broken.json",
+          "markers": [
+            "parse error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/json_reformat -i /missing.json",
+          "markers": [
+            "/missing.json:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/pixel.png",
+          "markers": [
+            "OK:",
+            "2x2, 32-bit RGB+alpha"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck -vv /dash/pixel.png",
+          "markers": [
+            "chunk IHDR",
+            "chunk IDAT",
+            "zlib: deflated",
+            "0 0 (2 out of 2)",
+            "chunk IEND",
+            "No errors detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/crc.png",
+          "markers": [
+            "CRC error in chunk IDAT"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/stream.png",
+          "markers": [
+            "zlib: inflate error = -3"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/short.png",
+          "markers": [
+            "cannot read PNG or MNG signature"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /missing.png",
+          "markers": [
+            "ERROR: /missing.png"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "absent.zip": {
+          "absent": true
+        },
+        "again.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "armor.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "art.txt": {
+          "bytes": 114,
+          "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+        },
+        "bad": {
+          "absent": true
+        },
+        "br.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "br.out": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "bz.dat.bz2": {
+          "bytes": 881,
+          "sha256": "1cde481ac070212f5c9b5759907e611e6abee667ba48d52004dc51c0f6405b97"
+        },
+        "chunk00": {
+          "bytes": 8,
+          "sha256": "0a2a0d0302268f928796367761e970253333ba059fc97b702f6d53971f48ddbd"
+        },
+        "chunk01": {
+          "bytes": 8,
+          "sha256": "6fa144ebc2b79495c74ab00eed9f896a4fe5a86215cb7f3e3928e39d83f250f5"
+        },
+        "chunk02": {
+          "absent": true
+        },
+        "crc.png": {
+          "bytes": 77,
+          "sha256": "3334fbb20ef172161c2cb121dc3ab58da4a26201e083fd2932310e010d4ec897"
+        },
+        "data.b64": {
+          "bytes": 389,
+          "sha256": "7c87b832064673176df32f8ea613535ef9ac130429130d167ea16b2cb0b6b4e9"
+        },
+        "data.uu": {
+          "bytes": 389,
+          "sha256": "c488ae93f4f94946670176525a4dee59999ec82279a8ea36bd9fcf54497ee4dc"
+        },
+        "demo.html": {
+          "bytes": 102,
+          "sha256": "3d3c6186958d7ce36be668e01faa187f9d1d2787de66b98714945a65dd1efdfc"
+        },
+        "dump.hex": {
+          "bytes": 72147,
+          "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+        },
+        "foreign.bin": {
+          "bytes": 3072,
+          "sha256": "12adc9dff80688800f2f591f0da6ab2f8109d61d910697801f57669ec0d719d3"
+        },
+        "from_b64.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "from_uu.bin": {
+          "bytes": 257,
+          "sha256": "54acfbfedc4d8da40f76f275e1a98f10af8ef1fb9fb39e5a67a00aabcbe6597c"
+        },
+        "header.bin": {
+          "absent": true
+        },
+        "icon.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "icon.rgb": {
+          "bytes": 12,
+          "sha256": "6733cdd08e5c7ef0453e2759ef0d28fbd43ea2aa7883b55422a13dac38e23ecc"
+        },
+        "invalid": {
+          "absent": true
+        },
+        "invalid.png": {
+          "absent": true
+        },
+        "invalid.qoi": {
+          "absent": true
+        },
+        "invalid.rgb": {
+          "absent": true
+        },
+        "invalid.wav": {
+          "absent": true
+        },
+        "invalidaa": {
+          "absent": true
+        },
+        "notes.zip": {
+          "bytes": 250,
+          "sha256": "21121531f0925abae6ec90eaf884a22234739d231081996f372f9cf77cccfd48"
+        },
+        "out.br": {
+          "bytes": 296,
+          "sha256": "9e7b8d7909b71528b51610e5192334584d372ebbb0a8280286987ad7c0600ad2"
+        },
+        "photo.jpg": {
+          "bytes": 645,
+          "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+        },
+        "pixel.png": {
+          "bytes": 77,
+          "sha256": "a19ac7ccc3307baa3c0664604822592018f5bb7883cd87fa455468c0468f639b"
+        },
+        "qr.png": {
+          "absent": true
+        },
+        "qr.svg": {
+          "bytes": 1270,
+          "sha256": "b3770d7e6af31b8c36960bceb63a63a38e70b7054c72f64fb79382d50868c428"
+        },
+        "ref.pcm": {
+          "bytes": 5760,
+          "sha256": "8b7f9c7b3a27de189ed2fccc102d258afbb00e10a6f0562a431a357a5d5b5819"
+        },
+        "round.bin": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "round.png": {
+          "bytes": 78,
+          "sha256": "0a48bb00fd32a413bf1ef0c2983c1bc18aa2e21c30b970e2f7f2e0628d240232"
+        },
+        "round.ppm": {
+          "bytes": 1549,
+          "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+        },
+        "short.png": {
+          "bytes": 5,
+          "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733"
+        },
+        "stream.png": {
+          "bytes": 77,
+          "sha256": "1f634e7c77412508b04ee8325f7fff2dc5b0c9451adb46e692b6c17b9befed19"
+        },
+        "test.db": {
+          "bytes": 12288,
+          "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+        },
+        "test.db-journal": {
+          "absent": true
+        },
+        "tiles.qoi": {
+          "bytes": 38,
+          "sha256": "25b44456424b5d541002b46e1f581dfbbb583c4b6e026260204d1163ae8140ad"
+        },
+        "tone.mp3": {
+          "bytes": 720,
+          "sha256": "7d9961b8f44fbc8870566d3fc7ef3fb528e1dfd16a374bbd9ffdaf23390f5a7a"
+        },
+        "tone.wav": {
+          "bytes": 5804,
+          "sha256": "d5087fcbade14d861b9620c51b2d20cfa196727202d86b8b94955cc1d391fe8a"
+        },
+        "turn.jpg": {
+          "bytes": 645,
+          "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+        },
+        "turn.ppm": {
+          "bytes": 1549,
+          "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 481
+    }
+  },
+  "test_sources": {
+    "src/ports/_local/cases.py": "1594c4061f742382ce8157c94ac0ff1bca7aed6c24468a919fc70f685ff96d0b",
+    "src/ports/pikchr/guest_cases.py": "fc94972e9c8a8ea60ea84960c16685ec3833934e9c018ff5c7543fb584148e0b",
+    "src/ports/tinyscheme/guest_cases.py": "3e98563ad0d1f10b5b350e520363f1a5d161ae6c8cea09995fa89d9b291f6880",
+    "src/ports/minizip/guest_cases.py": "55fe1b08269c592ca3049b16910632e59ef621a498f19a0da41b15fb9f38ec8c",
+    "src/ports/minimp3/guest_cases.py": "563e53a0d9db7b373c7ace4663be5d6be31fb2f180dfc182042a956c05fecddf",
+    "src/ports/qoi/guest_cases.py": "e21f322797dc46270a928a6c6764e6d3405967c8baa999567726891bc707aaf6",
+    "src/ports/sbase_layout/guest_cases.py": "7a910f9c268bbf00bfdd00b9d1d0d009dfb1cddcf542a3905c0fc1a1e286706d",
+    "src/ports/sbase_math/guest_cases.py": "eb341f0ab0a2426da13a5d082cba3543e7af629e6610d9048f83c55cbfdf4371",
+    "src/ports/bsd_numbers/guest_cases.py": "65e652d96c756f9b76528f673174e66fa284fe288fa5c9b98919c873892ee4b9",
+    "src/ports/sbase_tables/guest_cases.py": "d5f3ed830624643b1147e56ef0931204466806ff92d56c7c148f2c47859be8e4",
+    "src/ports/sbase_bytes/guest_cases.py": "8d7d55712e5e7d3ab7d54bbb6e69e809db9648da9fa1cab1261466521e2de4c4",
+    "src/ports/bsd_games/guest_cases.py": "a829f246626965d04b58e10e9e32a48587af71552eae53fab9202ec260bd080f",
+    "src/ports/bsd_puzzles/guest_cases.py": "07810ccf123d5e08ff00301471bd56834ceab3f31cc8d07037884558cbe46ae7",
+    "src/ports/giflib/guest_cases.py": "3d6109478226775e73afaf21566a5bc6339976067aee977cd5257d2677e31619",
+    "src/ports/sbase_armor/guest_cases.py": "87b2332a59d96a39c42795009500abc400f27b132065643b8dda2e8e18d7f816",
+    "src/ports/brainfuck/guest_cases.py": "396c32ebd69f102e6223c5c11288e7df23340467ec4607e5709bf0bd9f4ad471",
+    "src/ports/mujs/guest_cases.py": "88a64155d4fd8a01da5f0898f4855fc36bc437cfed29e380dfc4fd333908b982",
+    "src/ports/yajl/guest_cases.py": "ee8a3f05c19cb3ee3d520fb7de5f4e82486401bb7d9a41c28a7e45ecf5119fce",
+    "src/ports/pngcheck/guest_cases.py": "ee24a229293fb15333cd4c6eaba297fd69a051139d4a023b9dce4d45de2ee33d",
+    "src/ports/_local/guest.py": "797e282167229d5fb0aeceec617cd11157a3de87ed7f92c39df850fd6f57608e",
+    "src/ports/_local/batch.py": "51872a2a774d0bfd2317ee59b87544af2b43f56b0a388a9d6803366af5f5a7ef"
+  }
+}

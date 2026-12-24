@@ -308,6 +308,14 @@ SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方�
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
 
+## Mobius desktop session control v1（MU1 xsh 与 Pumpkin 预览）
+
+Mobius 会话控制器与指定桌面在 sys81 两条定向 channel 上使用私有 v1 协议。
+帧为 128 字节请求、448 字节响应，操作 1–5 为请求，6–10 为结果或事件，
+sys90 绑定两端映像代际。版本、保留位、容量和错误语义见
+[会话契约](mobius_session_control.md#9-xsh-预览实现)。
+独立于 Interactium 的 owner/launcher 准入和窗口协议。
+
 ## Mobius / Interactium copied multiwindow v1
 
 P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte
@@ -723,4 +731,15 @@ sys128 operations **27–28** 认领为 query_deadlines 和 context_delay。
 sys128 operations **29–30** 认领为 query_updates 和 word_update_wake。
 op29 独立返回 v7/176 字节回执，新增 feature bit7。op30 以 request96 指向
 v1/48 字节 update_seed，在一次比较交换成功后按序唤醒至多两个受控队列。
-权限、错误与兼容方案见[契约](mwh_word_updates.md)。op31 以上未分配。
+权限、错误与兼容方案见[契约](mwh_word_updates.md)。
+
+## F14-I 执行域的共享页
+
+sys128 operations **31–34** 由 F14-I 认领为 query_shared_pages、
+backing_create、page_share、backing_release。op31 返回独立 v8/192 字节
+information_shared_pages，feature bit8 为共享页，bit9 为私有页初始 NONE。
+op7 flags=1 专用于请求 value=0 的初始 NONE 页。原 flags=0 语义保持。
+op32–34 沿用 request96。
+同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
+op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
+op35 以上未分配。

@@ -437,14 +437,14 @@ void run(u32 image, grant_function grant, const char* mode) {
 int run_anchored(u32 image, u32 proxy_image, grant_function grant, [[maybe_unused]] u32 holder_image,
                  [[maybe_unused]] u32 broker_image, [[maybe_unused]] const native_login::desktop_session* desktop) {
     anchor_guest::pair proxy_control{};
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     if (sdk::ipc_name_publish(anchor_guest::launch_control_service)) return 21;
 #endif
     sdk::spawn_options options{};
     for (auto& fd : options.stdio) fd = -2;
     options.prepare_context = &proxy_control;
     options.prepare_child = [](u64 child, void* context) -> i64 {
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
         (void)context;
 #else
         auto& endpoints = *static_cast<anchor_guest::pair*>(context);
@@ -454,7 +454,7 @@ int run_anchored(u32 image, u32 proxy_image, grant_function grant, [[maybe_unuse
     };
     const char* args[]{"p2_anchor_proxy"};
     const i64 proxy = sdk::spawn_image_options(proxy_image, 1, args, options);
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     const bool connected = proxy > 0 && anchor_guest::accept_control(static_cast<u64>(proxy), proxy_control);
     (void)sdk::ipc_name_unpublish(anchor_guest::launch_control_service);
     if (!connected) {
@@ -701,7 +701,7 @@ int run_anchored(u32 image, u32 proxy_image, grant_function grant, [[maybe_unuse
     process_status child{};
     const bool stopped = sdk::wait(static_cast<u64>(proxy), child) == 0 &&
         child.outcome == process_outcome::exited && child.code == 0;
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     anchor_guest::close_control(proxy_control);
 #endif
     return passed && stopped ? 0 : 22;

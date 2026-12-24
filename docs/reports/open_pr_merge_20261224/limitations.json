@@ -1,0 +1,31 @@
+{
+  "baseline_report_failures": [
+    "glibc_v2_cpython_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "glibc_v2_current_release_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "glibc_v2_daily_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "glibc_v2_dash_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "glibc_v2_gnu_make_material_delivery_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "glibc_v2_release_upstream_source_20261127: manifest must be {\"version\": 1, \"files\": {...}}",
+    "mobius_qt_v2_replacement_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_guest_20261127: unsafe path or invalid hash in manifest",
+    "mobius_widgets_v2_reproducible_20261127: unsafe path or invalid hash in manifest",
+    "p1d_authenticated_distribution: manifest must be {\"version\": 1, \"files\": {...}}",
+    "p1d_main_integration: manifest must be {\"version\": 1, \"files\": {...}}"
+  ],
+  "baseline_comparison": "All 12 affected report directories are byte-identical to origin/main b2369147; no report waiver or frozen report rewrite.",
+  "not_rerun": [
+    "full ClarkE/WebKit engine rebuild and broad Qt/GPU matrix",
+    "all 43 local port packages",
+    "physical devices and full VT-d NVMe matrix",
+    "repository-external installed network profiles"
+  ],
+  "source_scope": "Local candidates preserve their actual source/ISO/SDK bindings. Final MWH and Linux CI use the integration PR merge tree. Later evidence-only commits do not requalify historical SDK or package archives."
+}

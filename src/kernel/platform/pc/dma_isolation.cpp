@@ -16,6 +16,13 @@ bool dma_isolation_required() {
     return false;
 #endif
 }
+bool dma_unisolated_compatibility_enabled() {
+#if XOS_DMA_TRUSTED_COMPATIBILITY
+    return true;
+#else
+    return false;
+#endif
+}
 #if XOS_DMA_IOMMU_REQUIRED
 namespace {
 vtd::remapper mappings;
@@ -92,6 +99,11 @@ bool dma_isolation_init(const boot_info& info, const memory_region* regions) {
     return true;
 #else
     (void)info; (void)regions;
+#if XOS_DMA_TRUSTED_COMPATIBILITY
+    format::text("[dma] isolation=none trusted_compatibility=1 malicious_device_boundary=0\r\n");
+#else
+    format::text("[dma] isolation=none dma=denied default=deny\r\n");
+#endif
     return true;
 #endif
 }
@@ -107,9 +119,12 @@ i64 device_dma_allow(u64 instance, u64 physical, u64 bytes, device_dma_direction
 #if XOS_DMA_IOMMU_REQUIRED
     guard hold;
     return mappings.allow(instance, physical, bytes, direction);
-#else
+#elif XOS_DMA_TRUSTED_COMPATIBILITY
     (void)instance; (void)physical; (void)bytes; (void)direction;
     return 0;
+#else
+    (void)instance; (void)physical; (void)bytes; (void)direction;
+    return device_denied;
 #endif
 }
 bool device_dma_forbid(u64 instance, u64 physical, u64 bytes) {

@@ -13,7 +13,8 @@ xos::u64 host_shootdown_targets;
 xos::u64 host_physical_begin, host_physical_bytes;
 xos::u8* host_physical_memory;
 xos::u64 host_observe_root, host_observe_address, host_observe_backing;
-xos::u32 host_observed_breaks, host_shootdown_calls;
+xos::u32 host_observed_breaks, host_shootdown_calls, host_detached_pt_pages;
+xos::u32 host_expected_references = 1;
 bool host_shootdown_success = true;
 extern "C" {
 xos::u8 kernel_start[1];
@@ -26,7 +27,7 @@ namespace xos::arch {
 u32 current_cpu_id() { return 0; }
 u32 online_cpu_count() { return 2; }
 bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
-    assert(request.root && request.identity && request.generation && timeout);
+    assert(request.root && request.identity && request.generation && timeout == 10000000);
     host_shootdown_targets = targets;
     ++host_shootdown_calls;
     if (request.root == host_observe_root && host_observe_address) {
@@ -36,8 +37,14 @@ bool synchronize_tlb(tlb::ticket request, u64 targets, u64 timeout) {
         // Neither expanded rights nor replacement backing may be visible yet.
         assert(query_page_in(request.root, host_observe_address, &physical, &permissions) ==
                memory_result::not_mapped);
-        assert(user_page_references(host_observe_backing) == 1);
+        assert(user_page_references(host_observe_backing) == host_expected_references);
         assert(*static_cast<u64*>(physical_pointer(host_observe_backing)) == 0x89abcdef);
+        if (host_detached_pt_pages) {
+            // The parent is detached, but its PT is still allocated until ACK.
+            assert(vm_empty_user_leaf_in(request.root, host_observe_address, false));
+            assert(!vm_empty_user_leaf_in(request.root, host_observe_address, true));
+            assert(memory_status().allocated_pages == host_detached_pt_pages);
+        }
         ++host_observed_breaks;
     }
     return host_shootdown_success;
@@ -50,6 +57,150 @@ tlb::result host_cpu_switch(u32, u64, u64, bool);
 tlb::result host_retire(u64, u64, u64, tlb::snapshot&);
 tlb::result host_ack(tlb::ticket, u32, u64);
 tlb::result host_offline(u32, u64);
+}
+
+static void last_leaf_removal(xos::u64 root) {
+    using namespace xos;
+    // The mapping at 0x40000000 keeps this PD alive in a different PT.
+    constexpr u64 address = 0x52000000, sibling = address + 511 * page_size;
+    const auto baseline = memory_status().allocated_pages;
+    u64 data = 0, neighbor = 0, removed = 0, observed = 0;
+    vm_page_protection protection{};
+    assert(allocate_user_page(&data) == memory_result::none);
+    assert(allocate_user_page(&neighbor) == memory_result::none);
+    assert(vm_prepare_page_in(root, address) == memory_result::none);
+    assert(vm_install_page_in(root, address, data, vm_page_protection::read_write) == memory_result::none);
+    *static_cast<u64*>(physical_pointer(data)) = 0x89abcdef;
+    constexpr vm_page_protection modes[] = {vm_page_protection::read, vm_page_protection::none};
+    for (auto mode : modes) {
+        assert(vm_install_page_in(root, sibling, neighbor, mode) == memory_result::none);
+        const auto calls = host_shootdown_calls;
+        assert(vm_remove_page_in(root, address, &removed) == memory_result::none && removed == data);
+        assert(host_shootdown_calls == calls + 1 && vm_empty_user_leaf_in(root, address, true));
+        assert(vm_lookup_page_in(root, sibling, &observed, &protection) == memory_result::none);
+        assert(observed == neighbor && protection == mode && user_page_references(neighbor) == 1);
+        assert(memory_status().allocated_pages == baseline + 3);
+        assert(vm_install_page_in(root, address, data, vm_page_protection::read_write) == memory_result::none);
+        assert(vm_remove_page_in(root, sibling, &removed) == memory_result::none && removed == neighbor);
+    }
+    assert(release_user_page(neighbor) == memory_result::none);
+
+    host_observe_root = root;
+    host_observe_address = address;
+    host_observe_backing = data;
+    host_detached_pt_pages = baseline + 2;
+    const auto calls = host_shootdown_calls;
+    removed = 0xdeadbeef;
+    host_shootdown_success = false;
+    assert(vm_remove_page_in(root, address, &removed) == memory_result::out_of_memory);
+    assert(host_shootdown_calls == calls + 1 && host_shootdown_targets == 2 && removed == 0xdeadbeef);
+    assert(vm_lookup_page_in(root, address, &observed, &protection) == memory_result::none);
+    assert(observed == data && protection == vm_page_protection::read_write);
+    assert(memory_status().allocated_pages == baseline + 2 && user_page_references(data) == 1);
+    host_shootdown_success = true;
+    assert(vm_remove_page_in(root, address, &removed) == memory_result::none && removed == data);
+    assert(host_shootdown_calls == calls + 2 && host_shootdown_targets == 2);
+    assert(memory_status().allocated_pages == baseline + 1 && user_page_references(data) == 1);
+    assert(release_user_page(removed) == memory_result::none);
+    assert(memory_status().allocated_pages == baseline);
+    host_observe_address = host_detached_pt_pages = 0;
+    std::puts("PASS last-leaf PT detach uses one flush, rolls back on timeout and preserves visible/hidden siblings");
+}
+
+static void shared_page_protection(xos::u64 target) {
+    using namespace xos;
+    using mode = vm_page_protection;
+    using status = memory_result;
+    constexpr u64 backing = 0x100000000000ull, view = 0x52000000, sibling = view + page_size;
+    const auto baseline = memory_status().allocated_pages;
+    const auto users = user_pages_status();
+    const u64 source = arch::create_address_space();
+    u64 shared = 0, other = 0, physical = 0, removed = 0;
+    page_permissions rights{};
+    assert(source && allocate_user_page(&shared) == status::none);
+    *static_cast<u64*>(physical_pointer(shared)) = 0x89abcdef;
+    assert(vm_prepare_page_in(source, backing) == status::none);
+    assert(vm_install_page_in(source, backing, shared, mode::read_write) == status::none);
+    const auto before = memory_status().allocated_pages;
+    memory_self_test_fail_after(0);
+    assert(vm_prepare_page_in(target, view) == status::out_of_memory);
+    assert(memory_status().allocated_pages == before && user_page_references(shared) == 1);
+    memory_self_test_fail_after(-1);
+    assert(vm_prepare_page_in(target, view) == status::none);
+    assert(retain_user_page(shared) == status::none);
+    assert(vm_install_page_in(target, view, shared, mode::read) == status::none);
+    assert(vm_protect_shared_page_in(target, view, mode::read_execute) == status::invalid);
+    assert(vm_protect_shared_page_in(target, view + 1, mode::read_write) == status::invalid);
+    assert(vm_protect_shared_page_in(target, sibling, mode::read) == status::not_mapped);
+
+    // A multiply referenced private page still requires COW and a fresh frame.
+    assert(allocate_user_page(&other) == status::none && retain_user_page(other) == status::none);
+    assert(vm_install_page_in(target, sibling, other, mode::read) == status::none);
+    assert(vm_protect_page_in(target, sibling, mode::read_write) == status::none);
+    assert(query_page_in(target, sibling, &physical, &rights) == status::none);
+    assert(physical == other && !rights.writable && !rights.executable);
+    user_write_page copy{};
+    assert(inspect_user_write_in(target, sibling, copy) == status::none && copy.mapping);
+    assert(vm_protect_shared_page_in(target, sibling, mode::read_write) == status::invalid);
+    memory_self_test_fail_after(0);
+    assert(stage_user_write(copy) == status::out_of_memory && !copy.replacement);
+    assert(user_write_unchanged_in(target, copy) && user_page_references(other) == 2);
+
+    // A shared transition must succeed even when no spare frame can be allocated.
+    const auto pages = memory_status().allocated_pages;
+    host_observe_root = target;
+    host_observe_address = view;
+    host_observe_backing = shared;
+    host_expected_references = 2;
+    const auto breaks = host_observed_breaks;
+    const auto verify = [&](mode expected) {
+        mode actual{};
+        assert(vm_lookup_page_in(target, view, &physical, &actual) == status::none);
+        assert(physical == shared && actual == expected && user_page_references(shared) == 2);
+        assert(memory_status().allocated_pages == pages && host_shootdown_targets == 2);
+        if (expected == mode::none) {
+            assert(query_page_in(target, view, &physical, &rights) == status::not_mapped);
+        } else {
+            assert(query_page_in(target, view, &physical, &rights) == status::none);
+            assert(physical == shared && rights.user && !rights.executable);
+            assert(rights.writable == (expected == mode::read_write));
+        }
+    };
+    mode prior = mode::read;
+    constexpr mode modes[] = {mode::read_write, mode::read, mode::none, mode::read_write};
+    for (const auto next : modes) {
+        host_shootdown_success = false;
+        assert(vm_protect_shared_page_in(target, view, next) == status::out_of_memory);
+        verify(prior);
+        host_shootdown_success = true;
+        assert(vm_protect_shared_page_in(target, view, next) == status::none);
+        verify(next);
+        prior = next;
+    }
+    memory_self_test_fail_after(-1);
+    assert(host_observed_breaks == breaks + 8 && user_write_unchanged_in(target, copy));
+    assert(inspect_user_write_in(target, view, copy) == status::none && !copy.mapping);
+    host_observe_address = 0;
+    host_expected_references = 1;
+    *static_cast<u64*>(physical_pointer(physical)) = 0x12345678;
+    assert(query_page_in(source, backing, &physical, &rights) == status::none);
+    assert(physical == shared && rights.writable && !rights.executable);
+    assert(*static_cast<u64*>(physical_pointer(physical)) == 0x12345678);
+    assert(vm_remove_page_in(target, sibling, &removed) == status::none && removed == other);
+    assert(release_user_page(other) == status::none && release_user_page(other) == status::none);
+    assert(vm_remove_page_in(source, backing, &removed) == status::none && removed == shared);
+    assert(release_user_page(removed) == status::none && arch::destroy_address_space(source) == 3);
+    host_shootdown_success = false;
+    removed = 0xdeadbeef;
+    assert(vm_remove_page_in(target, view, &removed) == status::out_of_memory && removed == 0xdeadbeef);
+    assert(query_page_in(target, view, &physical, &rights) == status::none && rights.writable);
+    assert(physical == shared && user_page_references(shared) == 1);
+    assert(*static_cast<u64*>(physical_pointer(physical)) == 0x12345678);
+    host_shootdown_success = true;
+    assert(vm_remove_page_in(target, view, &removed) == status::none && removed == shared);
+    assert(release_user_page(removed) == status::none && memory_status().allocated_pages == baseline);
+    assert(user_pages_status().unique_pages == users.unique_pages && user_pages_status().references == users.references);
+    std::puts("PASS shared R/NONE/RW preserves NX and frame across ACK failure, private COW and final alias release");
 }
 
 int main() {
@@ -166,6 +317,8 @@ int main() {
     assert(memory_status().allocated_pages == mapped_pages);
     std::puts("PASS production unmap/protect timeout preserves PTE, output, backing and page tables; ACK retry reclaims");
     std::puts("PASS break-before-make exposes no new rights before ACK; failed R/NONE to RW restores old rights; fresh install needs no ACK");
+    last_leaf_removal(remote);
+    shared_page_protection(remote);
     tlb::snapshot first{};
     assert(host_retire(remote, 100, 110, first) == result::pending && first.targets == 2);
     assert(host_ack(first.request, 1, 23) == result::invalid); // CPU still uses it.
@@ -241,6 +394,49 @@ int main() {
     assert(inbox.complete(1, new_sequence) && !inbox.complete(1, old_sequence));
     assert(!inbox.consume(1, [](tlb::ticket) { std::abort(); return false; }));
     std::puts("PASS production mailbox failed flush, superseded request, reused root and late ACK identity");
+
+    const auto no_clock = []() -> bool { std::abort(); };
+    const auto no_relax = [] { std::abort(); };
+    const auto flush = [](tlb::ticket) { return true; };
+    u64 sequences[2]{0, new_sequence};
+    u64 missing = ~u64{0};
+    assert(inbox.wait(sequences, no_clock, no_relax, &missing) && !missing); // Already acknowledged.
+
+    // The initial scan misses the ACK. The peer flushes while the initiator
+    // samples the clock, so the deadline check must re-read this exact ticket.
+    sequences[1] = inbox.publish(1, {4096, 2, 2});
+    u32 samples = 0;
+    assert(inbox.wait(sequences, [&] {
+        ++samples;
+        assert(!inbox.complete(1, sequences[1]));
+        assert(inbox.consume(1, flush));
+        return true;
+    }, no_relax, &missing));
+    assert(samples == 1 && !missing && inbox.complete(1, sequences[1]));
+
+    const auto deadline = [&] { ++samples; return true; };
+    sequences[1] = inbox.publish(1, {4096, 2, 3});
+    assert(!inbox.wait(sequences, deadline, no_relax));
+    assert(samples == 2 && !inbox.complete(1, sequences[1]));
+    const u64 late_sequence = sequences[1];
+    assert(inbox.consume(1, flush));
+    sequences[1] = inbox.publish(1, {4096, 2, 4});
+    assert(inbox.complete(1, late_sequence) && !inbox.complete(1, sequences[1]));
+    assert(!inbox.wait(sequences, deadline, no_relax)); // Late ACK belongs to generation 3.
+
+    sequences[0] = inbox.publish(0, {4096, 2, 4});
+    assert(!inbox.wait(sequences, [&] {
+        assert(inbox.consume(0, flush));
+        return true;
+    }, no_relax, &missing));
+    assert(missing == 2 && inbox.complete(0, sequences[0]) && !inbox.complete(1, sequences[1]));
+    u32 polls = 0, pauses = 0;
+    assert(inbox.wait(sequences, [&] { return ++polls > 1; }, [&] {
+        ++pauses;
+        assert(inbox.consume(1, flush));
+    }, &missing));
+    assert(!missing && polls == 1 && pauses == 1 && inbox.complete(1, sequences[1]));
+    std::puts("PASS TLB wait rechecks ACK at deadline, rejects stale or partial ACKs and resumes after relax");
 
     io_permissions::mailboxes<2> io_inbox;
     const io_permissions::snapshot com1_and_speaker{0x3f8, 8, true};

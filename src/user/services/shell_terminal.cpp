@@ -58,7 +58,7 @@ i64 stop() {
 }
 
 i64 recover(const char* path) {
-    if (current_mode != mode::unavailable || path == nullptr || application.peer != 0)
+    if (current_mode != mode::unavailable || application.peer != 0)
         return process_error_state;
     if (session.child != 0) {
         process_status status{};

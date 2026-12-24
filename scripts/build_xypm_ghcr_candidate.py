@@ -16,6 +16,7 @@ import time
 from build_glibc_host_sdk import LOCK, download, load
 from build_glibc_sdk import inputs as glibc_inputs
 from release_xypm_ghcr import PORTS, PROFILE
+import xypm_vim_candidate as vim
 from xypm_format import (MAX_ARCHIVE, MAX_MANIFEST, canonical, load_json, require,
                          sha_file, strict_json, verify_package)
 from xypm_ghcr_catalog import header as catalog_header
@@ -27,9 +28,10 @@ CMAKE_SHA256 = '630615d8e98ac33eba7fbe472626dff5c899c85af3c024585ae109166a6909d0
 SDK_LIMIT = 512 * 1024 ** 2
 SYSTEM_LIMIT = 2 * 1024 ** 3
 MEMBER_LIMIT = 16384
-BUNDLE_MEMBERS = {'profile.json', 'xypm.elf', 'ca.bin', 'lwip.tar.xz', 'sources.tar.gz',
-                  'sdk.tar', 'source.json', 'installer-receipt.json', 'SHA256SUMS',
-                  *(name + suffix for name in PORTS for suffix in ('.xpk', '-receipt.json'))}
+COMMON_MEMBERS = {'profile.json', 'xypm.elf', 'ca.bin', 'lwip.tar.xz', 'sources.tar.gz',
+                  'sdk.tar', 'source.json', 'installer-receipt.json', 'SHA256SUMS'}
+BUNDLE_MEMBERS = COMMON_MEMBERS | {name + suffix for name in PORTS for suffix in ('.xpk', '-receipt.json')}
+VIM_MEMBERS = COMMON_MEMBERS | vim.MEMBERS
 
 
 def source_commit(value):
@@ -203,24 +205,27 @@ def unpack_sdk(bundle, output, expected_source_commit):
     return identity
 
 
-def verify_bundle(bundle, expected_source_commit):
+def verify_bundle(bundle, expected_source_commit, *, vim_only=False):
     """Statically bind a transported candidate; this function executes no payload."""
     source_commit(expected_source_commit)
     require(bundle.is_dir() and not bundle.is_symlink(), 'candidate root must be a real directory')
     names = {path.name for path in bundle.iterdir()}
-    require(names in (BUNDLE_MEMBERS, BUNDLE_MEMBERS | {'handoff.json'}), 'candidate member set differs')
+    members = VIM_MEMBERS if vim_only else BUNDLE_MEMBERS
+    require(names == members or (not vim_only and names == members | {'handoff.json'}),
+            'candidate member set differs')
     limits = {'sdk.tar': SDK_LIMIT, 'sources.tar.gz': 8 * 1024 ** 3, 'lwip.tar.xz': 128 * 1024 ** 2,
               'xypm.elf': 64 * 1024 ** 2, 'ca.bin': 8 * 1024 ** 2}
-    for name in BUNDLE_MEMBERS:
+    for name in members:
         limit = MAX_ARCHIVE if name.endswith('.xpk') else limits.get(name, MAX_MANIFEST)
         require(relative_file(bundle, name).stat().st_size <= limit, 'candidate member exceeds budget: ' + name)
-    files = {name: sha_file(relative_file(bundle, name)) for name in sorted(BUNDLE_MEMBERS - {'SHA256SUMS'})}
+    files = {name: sha_file(relative_file(bundle, name)) for name in sorted(members - {'SHA256SUMS'})}
     expected_sums = ''.join(f'{digest}  {name}\n' for name, digest in files.items())
     require((bundle / 'SHA256SUMS').read_text() == expected_sums, 'candidate checksum set differs')
     source = load_json(bundle / 'source.json')
     require(type(source.get('schema')) is int and source['schema'] == 1
             and source.get('source_commit') == expected_source_commit
             and source.get('inputs') == repository_inputs(), 'candidate source identity differs')
+    require(source.get('vim_only', False) is vim_only, 'candidate selection differs')
     require(type(source.get('release_revision')) is int and 0 < source['release_revision'] < 10 ** 9,
             'invalid candidate release revision')
     require(source.get('host_sdk_archive_sha256') == load(LOCK)['base_sha256']
@@ -243,7 +248,7 @@ def verify_bundle(bundle, expected_source_commit):
             for name, digest in installer['inputs'].items()), 'installer source receipt differs')
     tls_lock = load_json(ROOT / 'src/ports/native_tls/source_lock.json')
     require(installer['archive_sha256'] == tls_lock['archive_sha256'], 'installer upstream source differs')
-    for port in PORTS:
+    for port in (('vim',) if vim_only else PORTS):
         receipt = load_json(bundle / (port + '-receipt.json'))
         internal_path = 'usr/share/' + port + '/build_receipt.json'
         data = bytearray()
@@ -258,6 +263,10 @@ def verify_bundle(bundle, expected_source_commit):
         checked = verify_package(bundle / (port + '.xpk'), profile, files[port + '.xpk'], sink=capture)
         package = checked['manifest']
         lock = load_json(ROOT / 'src/ports' / port / 'source_lock.json')
+        if vim_only:
+            vim.verify_vim(bundle, source, files, sdk, package, receipt, strict_json(bytes(data)),
+                           profile['sdk_binding']['sdk_manifest_sha256'])
+            continue
         require(package['id'] == receipt.get('package_id') == 'thirdparty.' + port
                 and package['revision'] == receipt.get('revision') == source['release_revision']
                 and package['upstream_version'] == receipt.get('upstream_version') == lock['version']
@@ -407,10 +416,11 @@ def run(*command, **kwargs):
     subprocess.run(list(map(str, command)), check=True, **kwargs)
 
 
-def inside(directory, generation, expected_source_commit):
+def inside(directory, generation, expected_source_commit, *, vim_only=False):
     prepared = load_json(directory / 'prepared-source.json')
     require(prepared['source_commit'] == source_commit(expected_source_commit)
             and prepared['inputs'] == repository_inputs(), 'prepared source snapshot differs')
+    require(prepared.get('vim_only', False) is vim_only, 'prepared candidate selection differs')
     revision = int(os.environ['XOS_RELEASE_REVISION'])
     require(0 < revision < 10 ** 9, 'invalid release revision')
     sdk = directory / 'glibc-sdk'
@@ -431,7 +441,9 @@ def inside(directory, generation, expected_source_commit):
     installer_receipt = load_json(installer / 'receipt.json')
     require(all(sha_file(relative_file(installer, name)) == digest
                 for name, digest in installer_receipt['archives'].items()), 'installer archive changed')
-    for port in PORTS:
+    if vim_only:
+        vim.build_vim(directory, sdk, profile, sources, bundle, run)
+    for port in (() if vim_only else PORTS):
         lock = load(Path('src/ports') / port / 'source_lock.json')
         output = directory / port
         env = {**os.environ, 'XOS_SDK': str(sdk), 'XOS_GLIBC_PROFILE': str(profile),
@@ -458,10 +470,10 @@ def inside(directory, generation, expected_source_commit):
     (bundle / 'source.json').write_bytes(canonical({**prepared, 'release_revision': revision}))
     entries = sorted(bundle.iterdir())
     (bundle / 'SHA256SUMS').write_text(''.join(f'{sha_file(p)}  {p.name}\n' for p in entries))
-    verify_bundle(bundle, expected_source_commit)
+    verify_bundle(bundle, expected_source_commit, vim_only=vim_only)
 
 
-def prepare(directory, expected_source_commit):
+def prepare(directory, expected_source_commit, *, vim_only=False):
     expected_source_commit = source_commit(expected_source_commit)
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == expected_source_commit,
             'checkout differs from the requested source commit')
@@ -481,9 +493,12 @@ def prepare(directory, expected_source_commit):
              cmake, CMAKE_SHA256)
     with tarfile.open(cmake) as archive:
         archive.extractall(directory, filter='data')
-    locks = [Path('src/ports') / port / 'source_lock.json' for port in (*PORTS, 'lwip')]
-    locks.append(Path('src/ports/jq/oniguruma.lock.json'))
-    upstream = [load(lock) for lock in locks]
+    ports = () if vim_only else PORTS
+    upstream = [load(Path('src/ports') / port / 'source_lock.json') for port in (*ports, 'lwip')]
+    if vim_only:
+        upstream.extend(vim.upstream_locks())
+    else:
+        upstream.append(load(Path('src/ports/jq/oniguruma.lock.json')))
     for port, archive in (('glibc', 'glibc-2.44.tar.xz'), ('native_tls', 'mbedtls-4.1.1.tar.bz2')):
         lock = load(Path('src/ports') / port / 'source_lock.json')
         upstream.append({'url': lock.get('upstream_url') or lock['archive_url'],
@@ -508,6 +523,7 @@ def prepare(directory, expected_source_commit):
     require(source_inputs == repository_inputs(), 'source changed during preparation')
     (directory / 'prepared-source.json').write_bytes(canonical({
         'schema': 1, 'source_commit': expected_source_commit, 'inputs': source_inputs,
+        **({'vim_only': True} if vim_only else {}),
         'upstream_inputs': {p.name: sha_file(p) for p in sources.iterdir()},
         'host_sdk_archive_sha256': lock['base_sha256'], 'cmake_archive_sha256': CMAKE_SHA256,
     }))
@@ -519,6 +535,9 @@ def main():
     for phase in ('prepare', 'build', 'unpack-sdk', 'pack-system', 'unpack-system', 'verify-bundle'):
         cmd = sub.add_parser(phase)
         cmd.add_argument('--source-commit', required=True)
+        if phase in ('prepare', 'build', 'verify-bundle'):
+            cmd.add_argument('--port', action='append', choices=('vim',),
+                             help='build or verify the separate manual Vim candidate')
         if phase in ('prepare', 'build'):
             cmd.add_argument('--directory', type=Path, required=True)
             cmd.add_argument('--ca-generation', type=int, default=20261129)
@@ -531,14 +550,18 @@ def main():
         if phase == 'unpack-system':
             cmd.add_argument('--archive', type=Path, required=True)
     args = parser.parse_args()
+    selection = getattr(args, 'port', None)
+    if selection and len(selection) != 1:
+        parser.error('duplicate port selection')
+    vim_only = selection == ['vim']
     if args.phase == 'prepare':
-        prepare(args.directory.resolve(), args.source_commit)
+        prepare(args.directory.resolve(), args.source_commit, vim_only=vim_only)
     elif args.phase == 'build':
-        inside(args.directory.resolve(), args.ca_generation, args.source_commit)
+        inside(args.directory.resolve(), args.ca_generation, args.source_commit, vim_only=vim_only)
     elif args.phase == 'unpack-sdk':
         unpack_sdk(args.bundle, args.output, args.source_commit)
     elif args.phase == 'verify-bundle':
-        print(json.dumps(verify_bundle(args.bundle, args.source_commit), sort_keys=True))
+        print(json.dumps(verify_bundle(args.bundle, args.source_commit, vim_only=vim_only), sort_keys=True))
     elif args.phase == 'pack-system':
         pack_system(args.system, args.output, args.source_commit)
     elif args.phase == 'unpack-system':

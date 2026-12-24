@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "clzip",
+  "name": "Clzip",
+  "upstream_version": "1.16",
+  "license": [
+    "GPL-2.0-or-later"
+  ],
+  "homepage": "https://www.nongnu.org/lzip/clzip.html",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_io.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.clzip",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "3cd53c4cb2e7e0fa96defb98c26591ac0e2332ac089943f9f0dd5f50ac9c3933"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "lzip 格式的压缩、解压、完整性测试及成员列表，附 clzip 手册。",
+  "evidence": [
+    "docs/reports/local_ports_20261222/README.md",
+    "docs/reports/local_ports_20261222/results.json",
+    "docs/reports/local_ports_20261222/serial.json"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "yajl",
+  "name": "YAJL JSON command-line tools",
+  "upstream_version": "2.1.0",
+  "license": [
+    "ISC"
+  ],
+  "homepage": "https://github.com/lloyd/yajl",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_input.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.yajl",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "ed92374da8fea3349310aca18c8e35f079479e039233087dc1d9ad17c51dd825"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "检测 JSON 格式，压缩或缩进输出，支持多条记录与文件输入。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/yajl.json",
+    "docs/reports/local_ports_20261213/yajl_serial.json.gz"
+  ]
+}

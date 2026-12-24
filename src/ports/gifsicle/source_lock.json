@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "1.99",
+  "archive": "gifsicle-1.99.tar.gz",
+  "url": "https://www.lcdf.org/gifsicle/gifsicle-1.99.tar.gz",
+  "sha256": "c21a01f670a336f5412b1870e5a6c241252a3408a3e699d216d58bd41011ae06",
+  "sha256_scope": "upstream_release",
+  "license_sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+  "readme_sha256": "7bcf7dace4e11ddfc0bacf1c711b6ba6120828676d4e787d1667d871c6606597"
+}

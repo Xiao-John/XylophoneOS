@@ -74,6 +74,11 @@ constexpr u32 kernel_stack_bytes = 4096;
 constexpr u64 pc_speaker_lease_ns = u64{audio::max_note_ms} * 1000000ull + 500000000ull;
 constexpr u32 user_code_selector = 0x2b;
 constexpr u32 user_data_selector = 0x33;
+// Status/control flags userspace may legitimately carry across an interrupt.
+// IOPL, NT, VM, VIF, VIP, reserved, and high bits remain forbidden because
+// restoring them from a kernel-owned IRET frame can fault or raise privilege.
+constexpr u64 user_return_rflags_mask = 0x250fd7ull;
+constexpr u64 user_return_rflags_required = 0x202ull;
 
 enum class task_state : u32 { free, building, fresh, ready, running, waiting, dead };
 
@@ -523,6 +528,8 @@ process_record* task_by_pid(u64 pid);
 u32 task_index(process_record* task);
 void finish_task(process_record* task, process_outcome outcome, i64 code,
                  u64 vector = 0, u64 address = 0, u64 instruction = 0);
+bool valid_user_return(const process_record* task, const interrupt_frame& frame);
+void reject_user_return();
 
 bool owns_pager_endpoint(const process_record& owner) {
     for (const auto& endpoint : ipc_v1_endpoints)
@@ -2036,6 +2043,16 @@ void terminate_user_fault(const interrupt_frame& frame, u64 fault_address) {
     }
 }
 
+void reject_user_return() {
+    format::text("[task] event=invalid_user_return pid=");
+    format::decimal(active_process() != nullptr ? active_process()->pid : 0);
+    format::text(" result=killed tid=");
+    format::decimal(active_thread() != nullptr ? active_thread()->tid : 0);
+    format::text("\r\n");
+    if (active_process() == nullptr) halt();
+    finish_task(active_process(), process_outcome::killed, -9);
+}
+
 bool cancel_foreground() {
     if (platform::debug_peek() != 27) { return false; }
     for (auto& parent : threads) {
@@ -2390,6 +2407,10 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                     continue;
                 }
                 next_frame->rax = static_cast<u64>(result);
+                if (!valid_user_return(next->process, *next_frame)) {
+                    reject_user_return();
+                    continue;
+                }
                 fpu_restore(next->fpu_state); deliver_wait(next, next_frame); return next_frame;
             } else if (step_result != vm_step::again) {
                 format::text("[vm] continuation invariant failure\r\n"); halt();
@@ -2407,6 +2428,10 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                     (peer.state == thread_state::ready || peer.state == thread_state::fresh)) { other=true; break; }
             }
             if (!other) { arch::wait_for_interrupt(); expire_process_cleanup(); expire_waiters(); }
+            continue;
+        }
+        if (!valid_user_return(next->process, *next_frame)) {
+            reject_user_return();
             continue;
         }
         fpu_restore(next->fpu_state); deliver_wait(next, next_frame); return next_frame;
@@ -2440,6 +2465,17 @@ bool space_range_ok(u64 space, u64 address, u64 length, bool write) {
             !permissions.user || (write && !permissions.writable)) { return false; }
     }
     return true;
+}
+
+bool valid_user_return(const process_record* task, const interrupt_frame& frame) {
+    // IRETQ requires canonical addresses. Native code and stacks also live in
+    // the anonymous and extended thread arenas above the low image window.
+    // Let the next user access fault normally (COW, lazy pages, pager or NX).
+    constexpr u64 lower_half_end = u64{1} << 47;
+    return task != nullptr && frame.cs == user_code_selector && frame.ss == user_data_selector &&
+        frame.rip < lower_half_end && frame.rsp < lower_half_end &&
+        (frame.rflags & ~user_return_rflags_mask) == 0 &&
+        (frame.rflags & user_return_rflags_required) == user_return_rflags_required;
 }
 
 bool valid_process_entry(const process_record* task, const process_entry& entry) {
@@ -3606,6 +3642,10 @@ i64 prepare_fork(interrupt_frame* frame) {
     if (!fork_admission_open(*active_process()) || active_thread()->leaving)
         return process_error_state;
     if (device_store.mapped(active_process()->pid)) return process_error_busy;
+    // The broker can still own source pages after its last binding retires.
+    const auto& areas = process_areas(active_process());
+    for (u32 i = 0; i < areas.size(); ++i)
+        if (vma::domain_page(areas.at(i).type)) return process_error_busy;
     for (const auto& mapping : ipc_v1_grant_mappings) {
         if (mapping.used && mapping.holder_pid == active_process()->pid) return process_error_busy;
     }
@@ -4787,7 +4827,7 @@ bool pager_source_page(u64 address, u64& physical) {
     if (!area.end || area.end - address < page_size ||
         area.type == vma::kind::guard || area.type == vma::kind::shared ||
         area.type == vma::kind::device || area.type == vma::kind::dma ||
-        area.type == vma::kind::pager) return false;
+        area.type == vma::kind::pager || vma::domain_page(area.type)) return false;
     page_permissions permissions{};
     return query_page_in(active_process()->cr3, address, &physical, &permissions) == memory_result::none &&
         permissions.user && user_page_references(physical);
@@ -7720,6 +7760,12 @@ void* process_syscall(interrupt_frame* frame) {
 }
 }
 
+void* validate_user_return(interrupt_frame* frame) {
+    if (valid_user_return(active_process(), *frame)) return frame;
+    reject_user_return();
+    return schedule(frame);
+}
+
 void cpu_interrupt_enter(interrupt_frame* frame) {
     if (local_accounting().valid && (frame->cs & 3) == 3 && active_thread() != nullptr) {
         local_accounting().select(&active_process()->cpu, &active_thread()->cpu, true, execution_counter());
@@ -8105,8 +8151,9 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (active_process()->closing || active_process()->continuation.active()) { result=anonymous_vm::closing; break; }
             const u32 slot=slot_index(tasks, active_process());
             auto& regions=vm1_probe_regions[slot];
-            if (regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::pager)) {
-                result = vm_error_denied; break; // Exact teardown of a pager owner uses its own operation.
+            if (regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::pager) ||
+                regions.areas().overlaps_kind(request.address, request.address + request.length, vma::kind::domain_backing)) {
+                result = vm_error_denied; break; // These owners have their own release operations.
             }
             if (ipc_v1_grant_overlap(active_process()->pid, request.address, request.address + request.length)) {
                 result = static_cast<i64>(ipc_v1_error::busy); break;
@@ -8335,6 +8382,7 @@ bool tasks_create_default() {
         halt();
     }
     interrupt_frame* frame = make_initial_frame(first);
+    if (!valid_user_return(first->process, *frame)) halt();
     switch_to(first);
     format::text("[sched] event=start tasks=");
     format::decimal(task_total);

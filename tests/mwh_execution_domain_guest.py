@@ -27,6 +27,124 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def live_vm_steps(case):
+    # Action, old and requested permissions, last word observed by the parent.
+    steps = []
+    if case.endswith('_fault'):
+        for cycle in range(1, 4):
+            steps.extend([(7, 0, 1, 0), (8, 1, 3, 0x13579bdf + cycle), (9, 3, 0, 0x2468ace0 + cycle)])
+    steps.extend([(7, 0, 1, 0), (8, 1, 3, 0x13579bdf), (8, 3, 1, 0x2468ace0)])
+    if case.endswith('read_fault'):
+        return steps
+    steps.append((8, 1, 0, 0x2468ace0))
+    if case.endswith('none_fault'):
+        return steps
+    steps.extend([(8, 0, 5, 0x2468ace0), (8, 5, 3, 0x2468ace0), (9, 3, 0, 0xa55a1234)])
+    if case.endswith('unmap_fault'):
+        return steps
+    steps.extend([(7, 0, 1, 0), (8, 1, 3, 0x76543210), (9, 3, 0, 0xfedcba98)])
+    for cycle in range(16):
+        steps.extend([(7, 0, 3, 0), (9, 3, 0, 0x31415926 + cycle)])
+    return steps
+
+
+def live_vm_trace(reply, case):
+    # Preserve the first refusal and kernel diagnostics even if recovery fails.
+    events, updates, failures, diagnostics = [], [], [], []
+    for line in reply.splitlines():
+        if b'F11_LIVE_VM_' in line:
+            events.append(line)
+            if line.startswith(b'F11_LIVE_VM_REJECT '):
+                failures.append(list(map(int, line.split()[1:])))
+        elif line.startswith(b'[smp] event=tlb_wait_failed '):
+            diagnostics.append(line.decode())
+        elif b'[domain] event=page_update' in line:
+            match = re.fullmatch(rb'\[domain\] event=page_update cpu=(\d+) owner=(\d+) action=(\d+) '
+                                 rb'address=(\d+) result=(-?\d+)', line)
+            assert match, line
+            cpu, owner, action, address, result = map(int, match.groups())
+            updates.append([cpu, owner, action, address, result])
+            events.append((action, result))
+    return {'case': case, 'status': 'failed', 'updates': updates, 'first_attempt_failures': failures,
+            'tlb_wait_failed': diagnostics}, events
+
+
+def verify_live_vm(reply, record, events, cpus):
+    plan = live_vm_steps(record['case'])
+    for cpu, owner, _, address, _ in record['updates']:
+        assert cpu != owner and max(cpu, owner) < cpus and address == 0x52000000, record['updates']
+    # Only a live remote owner produces a kernel trace. Every such trace must
+    # fit the sequence, including any refusal before the corresponding retry.
+    def consume(expected, optional=False):
+        if events and events[0] == expected:
+            events.pop(0)
+        elif not optional:
+            raise AssertionError((expected, events[:3]))
+
+    consume(b'F11_LIVE_VM_HEARTBEAT')
+    rejected = {row[0] for row in record['first_attempt_failures']}
+    for index, (action, old, new, word) in enumerate(plan, 1):
+        position = f'{index} {action} {old} {new}'
+        if index in rejected:
+            assert action in (8, 9), position
+            consume((action, -7), optional=True)
+            consume(f'F11_LIVE_VM_REJECT {position} {word} -7'.encode())
+        consume((action, 0), optional=True)
+        if index in rejected:
+            consume(f'F11_LIVE_VM_RECOVERED {position} {word if old else -3} 0'.encode())
+    fault = record['case'].endswith('_fault')
+    if not fault:
+        consume(b'F11_LIVE_VM_UPDATES_PASS')
+    counts = f'F11_LIVE_VM_COUNTS {len(plan)} {len(rejected)}'.encode()
+    consume(counts)
+    assert not events, events
+    if fault:
+        assert re.search(rb'\[task\] event=fault pid=\d+ vector=14 rip=0x[0-9a-f]+ '
+                         rb'cr2=0x0*52000000 result=killed', reply.split(counts, 1)[1]), reply
+    if cpus > 1:
+        remote = {action for _, _, action, _, result in record['updates'] if result == 0}
+        required = {7, 8} if record['case'].endswith(('read_fault', 'none_fault')) else {7, 8, 9}
+        assert required <= remote, ('missing actual remote-owner VM updates', record['case'], required, remote)
+    record.update(total=len(plan), first_attempt_passes=len(plan) - len(rejected), recovered_passes=len(rejected))
+
+
+shared_modes = ('shared_pages', 'shared_pages_write_fault', 'shared_pages_none_fault',
+                'shared_pages_exec_fault', 'shared_pages_revoke')
+
+
+def verify_shared_pages(reply, case):
+    action = shared_modes.index(case.split()[-1])
+    events = [line for line in reply.splitlines() if b'F14_SHARED_' in line or b'event=fault' in line]
+    assert len(events) == (8 if 0 < action < 4 else 7), events
+    profile, hidden, aliases, rebuilt, command = events[:5]
+    assert profile == b'F14_SHARED_PROFILE 8 192 1023 4096 1', events
+    assert hidden == b'F14_SHARED_INITIAL_NONE 12345 0', events
+    match = re.fullmatch(rb'F14_SHARED_ALIASES ([1-9]\d*) 222 333', aliases)
+    assert match and rebuilt == b'F14_SHARED_REBUILT 888 666', events
+    pid = int(match[1])
+    assert command == f'F14_SHARED_ACTION {action}'.encode(), events
+    tail = events[5:]
+    outcome, code, vector, address, instruction = 1, 0, 0, 0, 0
+    if action == 4:
+        outcome, code = 3, -9
+    elif action:
+        fault = re.fullmatch(rb'\[task\] event=fault pid=(\d+) vector=14 rip=0x([0-9a-f]+) '
+                             rb'cr2=0x([0-9a-f]+) result=killed tid=[1-9]\d*', tail[0])
+        assert fault and int(fault[1]) == pid, events
+        tail = tail[1:]
+        outcome, vector = 2, 14
+        address = 0x52002000 if action == 1 else 0x52000000
+        instruction = int(fault[2], 16)
+        assert int(fault[3], 16) == address, events
+        assert (instruction == address if action == 3 else 0x40000000 <= instruction < 0x40001000), events
+    # The waiting controller and the retiring broker can finish in either order.
+    status = f'F14_SHARED_STATUS {pid} {outcome} {code} {vector} {address} {instruction}'.encode()
+    release = f'F14_SHARED_RELEASE {666 if action else 777}'.encode()
+    assert sorted(tail) == sorted([status, release]), events
+    return {'case': case, 'pid': pid, 'outcome': outcome, 'code': code, 'vector': vector,
+            'address': address, 'instruction': instruction, 'events': [event.decode() for event in events]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
@@ -34,13 +152,15 @@ def main():
     parser.add_argument('--cpus', type=int, choices=(1, 2, 4), default=1)
     parser.add_argument('--integration', action='store_true',
                         help='bounded SMP/mainline checks without the 100-cycle or capacity matrix')
+    parser.add_argument('--strict-page-updates', action='store_true',
+                        help='fail on a first live VM page update refusal even after verified recovery')
     parser.add_argument('--case', action='append', default=[],
                         help='run only an exact default argument string or its final mode name; repeatable')
     args = parser.parse_args()
     system = args.system.resolve(strict=True)
     out = args.output.absolute()
     out.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'failed', 'cases': [], 'cpus': args.cpus,
+    report = {'status': 'failed', 'cases': [], 'cpus': args.cpus, 'strict_page_updates': args.strict_page_updates,
               'scope': 'controlled_contexts_mainline_integration' if args.integration
                        else 'controlled_contexts_static_linux_abi',
               'not_run': ['dynamic_loader', 'wechat', 'signals', 'linux_clone_futex', 'exec',
@@ -66,11 +186,14 @@ def main():
         libgcc = Path(subprocess.check_output([compiler, '-print-libgcc-file-name'], text=True, env=env).strip())
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
-        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls', 'contexts', 'word_wait', 'live_vm', 'context_frames']
+        names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls',
+                 'contexts', 'word_wait', 'live_vm', 'context_frames', 'shared_pages']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         sources += [root / 'tests/fixtures/mwh/context_frames_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/word_updates_broker.hpp']
+        sources += [root / 'tests/fixtures/mwh/shared_pages_broker.hpp']
+        sources += [root / 'src/user/mwh/page_update.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
         binary = out / 'domain_probe.elf'
@@ -135,6 +258,8 @@ def main():
             update_cases = ('/bin/word_wait word_update', '/bin/word_wait word_update_same',
                             '/bin/word_wait word_update_interrupt')
             cases.extend(update_cases)
+            shared_cases = [f'/bin/shared_pages {mode}' for mode in shared_modes]
+            cases.extend(shared_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -154,12 +279,27 @@ def main():
                 # Other CPUs may emit a complete reclaim record inside the wait line.
                 # Strip only that structured diagnostic; still require the actual exit status.
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
-                assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
+                live = None
+                if 'live_vm' in arguments:
+                    live, events = live_vm_trace(reply, arguments)
+                    report.setdefault('live_vm_page_updates', []).append(live)
+                if b'F11_DOMAIN_PASS' not in reply or b'kind=exited code=0' not in status_reply or b'F11_FAIL' in reply:
+                    report['failed_command'] = line
+                    try:
+                        report['resources_after_failure'] = resources(guest)
+                    except Exception as observation:
+                        report['failure_observation_error'] = str(observation)
+                    raise AssertionError(reply)
                 if arguments == '/bin/context_frames context_frames':
-                    assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
+                    assert reply.splitlines().count(b'F13_CONTEXT_FRAMES_PASS') == 1, reply
+                    rounds = re.findall(rb'^F13_CONTEXT_FRAMES_ROUNDS_PASS (\d+)\r?$', reply, re.M)
+                    assert rounds == [b'8'], ('incomplete worker restores', rounds)
+                    report['frame_worker_rounds'] = int(rounds[0])
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if arguments in update_cases:
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply
+                if arguments in shared_cases:
+                    report.setdefault('shared_pages', []).append(verify_shared_pages(reply, arguments))
                 if arguments in async_word_cases or arguments in update_cases:
                     captures = [list(map(int, item)) for item in re.findall(
                         rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]
@@ -174,24 +314,8 @@ def main():
                         rb'\[domain\] event=interrupt_capture kind=(\d+) cpu=(\d+) owner=(\d+) tid=(\d+)', reply)]
                     assert [kind for kind, *_ in captures if kind != 1] == ([3] if arguments == delay_cases[1] else [])
                     report.setdefault('deadline_captures', []).append({'case': arguments, 'captures': captures})
-                if 'live_vm' in arguments:
-                    assert b'F11_LIVE_VM_HEARTBEAT' in reply, 'no actual computing parent heartbeat'
-                    if arguments.endswith('_fault'):
-                        assert re.search(rb'\[task\] event=fault pid=\d+ vector=14 rip=0x[0-9a-f]+ '
-                                         rb'cr2=0x0*52000000 result=killed', reply), reply
-                    else:
-                        assert b'F11_LIVE_VM_UPDATES_PASS' in reply
-                    updates = [list(map(int, item)) for item in re.findall(
-                        rb'\[domain\] event=page_update cpu=(\d+) owner=(\d+) action=(\d+) '
-                        rb'address=(\d+) result=(-?\d+)', reply)]
-                    report.setdefault('live_vm_page_updates', []).append({'case': arguments, 'updates': updates})
-                    if args.cpus > 1:
-                        remote_actions = {action for cpu, owner, action, address, result in updates
-                                          if cpu != owner and owner < args.cpus and
-                                          address == 0x52000000 and result == 0}
-                        required = {7, 8, 9} if not arguments.endswith(('read_fault', 'none_fault')) else {7, 8}
-                        assert required <= remote_actions, ('missing actual remote-owner VM updates', arguments,
-                                                            required, remote_actions, updates)
+                if live is not None:
+                    verify_live_vm(reply, live, events, args.cpus)
                 after = resources(guest)
                 for _ in range(20):
                     if after == baseline:
@@ -199,8 +323,18 @@ def main():
                     pump(guest, 0.1)
                     after = resources(guest)
                 assert after == baseline, (baseline, after)
-                report['cases'].append({'command': line, 'status': 'passed', 'after': after})
-                print('PASS', arguments or 'write_exit + unknown_call', flush=True)
+                status = 'passed'
+                if live is not None:
+                    status = 'passed_after_recovery' if live['recovered_passes'] else 'passed_first_attempt'
+                    live['status'] = status
+                    if args.strict_page_updates and live['recovered_passes']:
+                        live['status'] = 'failed_strict_page_updates'
+                        report['failed_command'] = line
+                        report['resources_after_failure'] = after
+                        raise AssertionError(('strict page update refusal', arguments, live['first_attempt_failures']))
+                report['cases'].append({'command': line, 'status': status, 'after': after})
+                print('PASS_AFTER_RECOVERY' if status == 'passed_after_recovery' else 'PASS',
+                      arguments or 'write_exit + unknown_call', flush=True)
             if not args.case:
                 reply = command(guest, 'exec-file /bin/write_exit', b'xsh> ', timeout=45)
                 assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply

@@ -195,7 +195,12 @@ void start_persistent_recovery_gate() {
 constexpr u32 history_capacity = 16;
 constexpr u32 input_capacity = 2048;
 char input_history[history_capacity][input_capacity]{};
+u32 history_first;
 u32 history_count;
+
+char* history_line(u32 index) {
+    return input_history[(history_first + index) % history_capacity];
+}
 
 u32 input_columns(const char* line, u32 start, u32 end) {
     u32 columns = 0;
@@ -228,22 +233,35 @@ u32 next_character(const char* line, u32 length, u32 position) {
 
 void redraw_input(const char* line, u32 length, u32 position) {
     print("\rxsh> ");
-    if (length != 0) { (void)xos::sdk::write(1, line, length); }
+    for (u32 at = 0; at < length;) {
+        const i64 sent = xos::sdk::write(1, line + at, length - at);
+        if (sent <= 0 || sent > length - at) { return; }
+        at += static_cast<u32>(sent);
+    }
     print("\x1b[K");
-    const u32 columns = input_columns(line, position, length);
-    for (u32 i = 0; i < columns; ++i) { print("\b"); }
+    u32 columns = input_columns(line, position, length);
+    if (!columns) { return; }
+    char backspaces[256];
+    memset(backspaces, '\b', columns < sizeof(backspaces) ? columns : sizeof(backspaces));
+    while (columns) {
+        const u32 count = columns < sizeof(backspaces) ? columns : sizeof(backspaces);
+        const i64 sent = xos::sdk::write(1, backspaces, count);
+        if (sent <= 0 || sent > count) { return; }
+        columns -= static_cast<u32>(sent);
+    }
 }
 
 void remember_input(const char* line, u32 length) {
     if (length == 0) { return; }
-    if (history_count != 0 && equal(input_history[history_count - 1], line)) { return; }
+    if (history_count != 0 && equal(history_line(history_count - 1), line)) { return; }
     if (history_count == history_capacity) {
-        for (u32 i = 1; i < history_count; ++i) { memcpy(input_history[i - 1], input_history[i], input_capacity); }
-        --history_count;
+        history_first = (history_first + 1) % history_capacity;
+    } else {
+        ++history_count;
     }
-    memcpy(input_history[history_count], line, length);
-    input_history[history_count][length] = '\0';
-    ++history_count;
+    char* slot = history_line(history_count - 1);
+    memcpy(slot, line, length);
+    slot[length] = '\0';
 }
 
 u64 number(const char* text) {
@@ -274,7 +292,7 @@ void result_line(u64 child, bool explicit_wait = false, const fault_bundle::rece
     process_status status{};
     const i64 result = wait(child, status);
     if (terminal_session && user::shell_terminal::finish_application() != 0) {
-        if (user::shell_terminal::recover("/bin/terminal.elf") <= 0) return;
+        if (user::shell_terminal::recover(nullptr) <= 0) return;
         print("xsh: terminal session failed; service restarted\n");
     }
     if (result < 0) { print("wait: error="); signed_decimal(result); print("\n"); return; }
@@ -835,7 +853,7 @@ void image_list() {
     }
 }
 const char* const kChildPath[] = {"PATH=/usr/bin:/bin:/", nullptr};
-const char* const kMaintenancePath[] = {"PATH=/usr/bin:/bin:/", "XYP_RECOVERY_ABI=1", nullptr};
+const char* const kMaintenancePath[] = {"PATH=/usr/bin:/bin:/", "XYP_RECOVERY_ABI=1", "XYP_RECOVERY_PARENS=1", nullptr};
 
 const char* candidate_description(execution::candidate_kind kind) {
     switch (kind) {
@@ -925,17 +943,17 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
             demo_quiet = true;
         }
         print("xsh: starting terminal service\n");
-        if (user::shell_terminal::start("/bin/terminal.elf") <= 0 &&
-            user::shell_terminal::recover("/bin/terminal.elf") <= 0) return;
+        if (user::shell_terminal::start(nullptr) <= 0 &&
+            user::shell_terminal::recover(nullptr) <= 0) return;
     }
     spawn_options options{};
     fault_bundle::receipt diagnostic_receipt{};
     options.grant_spawn = spawn_depth == 1;
     options.delegate_spawn_depth = spawn_depth > 1 ? spawn_depth : 0;
     const char* environment[] = {kChildPath[0], "TERM=xterm",
-        "TERMINFO=/usr/local/share/terminfo", "LINES=24", "COLUMNS=80", nullptr};
+        "TERMINFO=/usr/share/terminfo", "TERMINFO_DIRS=/usr/share/terminfo:/usr/local/share/terminfo", "LINES=24", "COLUMNS=80", nullptr};
     options.environment = environment;
-    options.environment_count = terminal_session ? 5 : 1;
+    options.environment_count = terminal_session ? 6 : 1;
 #ifdef XOS_NET_STATIC_INSTANCE
     char network_binding[sizeof(net2::service_pid_variable) + 21]{};
     if (network_service_pid && network_service_configured) {
@@ -972,9 +990,9 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
     if (child < 0) {
         if (terminal_session && *options.terminal_send_handle != 0 &&
             user::shell_terminal::finish_application() != 0)
-            (void)user::shell_terminal::recover("/bin/terminal.elf");
+            (void)user::shell_terminal::recover(nullptr);
         else if (terminal_session && !user::shell_terminal::active())
-            (void)user::shell_terminal::recover("/bin/terminal.elf");
+            (void)user::shell_terminal::recover(nullptr);
         print("xsh: cannot "); print(launch_stage_name(diagnostic.stage)); print(": "); print(candidate.path);
         print(" (error="); signed_decimal(child); print(")\n");
         return;
@@ -1025,7 +1043,7 @@ bool maintenance_run(u32 argc, char** argv, bool recovering, bool boot_image = f
         spawn_options options{};
         const bool has_recovery_image = image_named("xypm_recover") != 0;
         options.environment = has_recovery_image ? kMaintenancePath : kChildPath;
-        options.environment_count = has_recovery_image ? 2 : 1;
+        options.environment_count = has_recovery_image ? 3 : 1;
         if (candidate.kind == execution::candidate_kind::executable) {
             child = execution::spawn_file_diagnosed(candidate.path, argc, argv, options, diagnostic);
         }
@@ -1573,7 +1591,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
 #endif
 #if XOS_PUMPKIN_MOBIUS
     const user::pumpkin::native_login::desktop_session desktop{
-        image_named("display"), image_named("interactiumd"), pumpkin_mobius_executable};
+        image_named("display"), image_named("interactiumd"), pumpkin_mobius_executable, pumpkin_mu1_session};
     return user::pumpkin::durable_probe::run_anchored(image_named("pumpkin_durable"),
         image_named("p2_anchor_proxy"), private_storage_grant, holder, broker, &desktop);
 #else
@@ -1641,7 +1659,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         u64 escape_tick = 0;
         const u64 prompt_tick = ticks();
         const auto restore_history = [&](u32 index) {
-            const char* source = index == history_count ? draft : input_history[index];
+            const char* source = index == history_count ? draft : history_line(index);
             used = static_cast<u32>(strlen(source));
             memcpy(line, source, used + 1);
             cursor = used;
@@ -1671,7 +1689,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             const auto got = xos::sdk::read(0, &byte, 1);
             if (got <= 0) {
                 if (got < 0 && user::shell_terminal::needs_recovery()) {
-                    if (user::shell_terminal::recover("/bin/terminal.elf") > 0) {
+                    if (user::shell_terminal::recover(nullptr) > 0) {
                         used = cursor = pending_size = escape_state = sequence_size = 0;
                         overflow = invalid = false; line[0] = 0;
                         print("\nxsh: terminal service restarted; input discarded\nxsh> ");

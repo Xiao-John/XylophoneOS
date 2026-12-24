@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 13:19:25 +0000
+Subject: [PATCH] qoiconv: check file names and output completion
+
+Check short suffixes and initialize the descriptor on failed reads.
+Create new output files exclusively and report errors on write or close.
+---
+diff --git a/qoi.h b/qoi.h
+index e09d3a4..5a89219 100644
+--- a/qoi.h
++++ b/qoi.h
+@@ -595,3 +595,3 @@ void *qoi_decode(const void *data, int size, qoi_desc *desc, int channels) {
+ int qoi_write(const char *filename, const void *data, const qoi_desc *desc) {
+-	FILE *f = fopen(filename, "wb");
++	FILE *f = fopen(filename, "wbx");
+ 	int size, err;
+@@ -609,6 +609,4 @@ int qoi_write(const char *filename, const void *data, const qoi_desc *desc) {
+
+-	fwrite(encoded, 1, size, f);
+-	fflush(f);
+-	err = ferror(f);
+-	fclose(f);
++	err = fwrite(encoded, 1, size, f) != (size_t)size;
++	err |= fclose(f) != 0;
+
+diff --git a/qoiconv.c b/qoiconv.c
+index caef2ee..4df0ea0 100644
+--- a/qoiconv.c
++++ b/qoiconv.c
+@@ -31,3 +31,3 @@ Compile with:
+
+-#define STR_ENDS_WITH(S, E) (strcmp(S + strlen(S) - (sizeof(E)-1), E) == 0)
++#define STR_ENDS_WITH(S, E) (strlen(S) >= sizeof(E)-1 && strcmp(S + strlen(S) - (sizeof(E)-1), E) == 0)
+
+@@ -58,3 +58,3 @@ int main(int argc, char **argv) {
+ 	else if (STR_ENDS_WITH(argv[1], ".qoi")) {
+-		qoi_desc desc;
++		qoi_desc desc = {0};
+ 		pixels = qoi_read(argv[1], &desc, 0);
+diff --git a/stb/stb_image_write.h b/stb/stb_image_write.h
+index 648edaf..83a7c91 100644
+--- a/stb/stb_image_write.h
++++ b/stb/stb_image_write.h
+@@ -1409,8 +1409,7 @@ STBIWDEF int stbi_write_png(char const *filename, int x, int y, int comp, const
+
+-   f = stbiw__fopen(filename, "wb");
++   f = stbiw__fopen(filename, "wbx");
+    if (!f) { STBIW_FREE(png); return 0; }
+-   fwrite(png, 1, len, f);
+-   fclose(f);
++   int ok = fwrite(png, 1, len, f) == (size_t)len;
+    STBIW_FREE(png);
+-   return 1;
++   return fclose(f) == 0 && ok;
+ }

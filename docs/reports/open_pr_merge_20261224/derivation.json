@@ -1,0 +1,73 @@
+{
+  "kind": "derived local execution reports",
+  "rule": "Recursively replace repository, host tool and temporary paths with symbolic tokens; preserve statuses, source and artifact hashes, commands and test outcomes. Original hashes identify local originals, never the derived bytes. Temporary build products are removed after Git delivery.",
+  "origins": [
+    {
+      "source": "build/pr_merge_20261224/guest_tty_stable/report.json",
+      "original_sha256": "c7d4cfb0e4071837844600d5d2d4a2a7b29a747120593f97a7a58b00d9b8d73b",
+      "derived": "tty.json",
+      "executed_checkout": "4c34638f873d4971006c9906fe9e069db83884f6"
+    },
+    {
+      "source": "build/pr_merge_20261224/guest_mobius/report.json",
+      "original_sha256": "7079ceea41740d5f48677731212168a065e17435c7648132bf2d82695c245e65",
+      "derived": "mobius.json",
+      "executed_checkout": "eb8ab01991c3f96d76024651cdf0e85ef32ceb68"
+    },
+    {
+      "source": "build/pr_merge_20261224/guest_mobius_fault/report.json",
+      "original_sha256": "ae466fcabfe2a7f452a0cc772d7f0212ba531492ecb47b60f3b3f93ed79cc45f",
+      "derived": "mobius_fault.json",
+      "executed_checkout": "eb8ab01991c3f96d76024651cdf0e85ef32ceb68"
+    },
+    {
+      "source": "build/pr_merge_20261224/mobius_final_guest/report.json",
+      "original_sha256": "c8c9facb20f850a8f4a7c99a1e1e91ed7e44f19b0607a71f3179d02a765316d1",
+      "derived": "mobius_final.json",
+      "executed_checkout": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+    },
+    {
+      "source": "build/pr_merge_20261224/guest_pcm/report.json",
+      "original_sha256": "6d0a0a2fcda7e9799e57a002fa337ad501c3d4172321fbb9eca7bd01e60d21c5",
+      "derived": "pcm.json",
+      "executed_checkout": "eb8ab01991c3f96d76024651cdf0e85ef32ceb68"
+    },
+    {
+      "source": "build/pr_merge_20261224/guest_recovery/recovery_report.json",
+      "original_sha256": "f41f65a341a369206f78361f2a2d3c5286a9b5f3725baeac40f5a051cbded880",
+      "derived": "recovery.json",
+      "executed_checkout": "eb8ab01991c3f96d76024651cdf0e85ef32ceb68"
+    },
+    {
+      "source": "build/pr_merge_20261224/network_guest/report.json",
+      "original_sha256": "627cbb6a7e577d6ca747b8a72498fcda727bf30eea063e20012f48157603d54f",
+      "derived": "network.json",
+      "executed_checkout": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+    },
+    {
+      "source": "build/pr_merge_20261224/block_guest/report.json",
+      "original_sha256": "645075f183c0c3d136b54d3617578435b027f13f1c8a05f2c33790ffab84a673",
+      "derived": "block.json",
+      "executed_checkout": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+    },
+    {
+      "source": "build/pr_merge_20261224/sqlite_guest_retry/report.json",
+      "original_sha256": "c6b989183973f11bf43a6c418edeacfb6b7a5d840d2b42b55c5fb334666692dc",
+      "derived": "sqlite.json",
+      "executed_checkout": "4c34638f873d4971006c9906fe9e069db83884f6"
+    },
+    {
+      "source": "build/pr_merge_20261224/vim_terminal_guest/report.json",
+      "original_sha256": "b82e4efd1260ec6851b56db94f80d2727d699233c3faf37989b7086724534a30",
+      "derived": "vim_terminal.json",
+      "executed_checkout": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+    },
+    {
+      "source": "build/pr_merge_20261224/vim_timeout_guest/report.json",
+      "original_sha256": "1998c04d2da685efa606af8738f1ce6690a7887346e65c46e6ee2053b55278a1",
+      "derived": "vim_timeout.json",
+      "executed_checkout": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+    }
+  ],
+  "final_code_commit": "3bd22bd9980f001ae7e1a1e847ad0ea863ac029e"
+}

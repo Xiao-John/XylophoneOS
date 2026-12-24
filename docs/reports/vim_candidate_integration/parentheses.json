@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "checks": [
+    "old_boot_recovery_rejects_parenthesized_transaction",
+    "old_recovery_rejected_before_mutation",
+    "old_recovery_still_accepts_ordinary_transaction",
+    "new_recovery_parenthesized_install",
+    "old_boot_recovery_rejects_parenthesized_removal",
+    "parenthesized_database_reboot_and_remove",
+    "removed_file_absent"
+  ],
+  "old_system_sha256": "c20793a7260a94a3516fd5a2d65871b41f2a9c59e08e4bfec94a247f6ea2df84",
+  "system_sha256": "df4fe35a11f8b7e5f069e8f48866a4a70e46eef22b5634abb97932213afe4fe6",
+  "xypm_sha256": "96d5f15ee5244a8f2c4cce617a7e616bd7eafaea706ae45e4b3d969e72f11da9",
+  "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c"
+}

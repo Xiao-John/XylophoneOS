@@ -3,6 +3,7 @@
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include <string.h>
+#include "../../../src/user/mwh/page_update.hpp"
 using namespace xos;
 namespace ed = execution_domain;
 static void check(bool ok, const char* what) {
@@ -301,6 +302,24 @@ static int word_broker(u64 binding,const char* mode) {
     }
     return 0;
 }
+// Keep each record in one console write, even with concurrent kernel traces.
+template<usize n, usize count>
+static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
+    char line[n+21*count];
+    usize length=n-1;
+    memcpy(line,label,length);
+    for(i64 value:fields) {
+        line[length++]=' ';
+        if(value<0)line[length++]='-';
+        u64 magnitude=value<0?u64{0}-static_cast<u64>(value):static_cast<u64>(value);
+        char digits[20];u32 size=0;
+        do {digits[size++]=static_cast<char>('0'+magnitude%10);magnitude/=10;}while(magnitude);
+        while(size)line[length++]=digits[--size];
+    }
+    line[length++]='\n';
+    check_value(sdk::write(2,line,length),static_cast<i64>(length),"live VM record");
+}
+#include "shared_pages_broker.hpp"
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -312,6 +331,7 @@ static int live_vm_broker(u64 binding,const char* mode) {
     const u64 deadline=now()+8000000000ull;
     ed::event parent{},worker{};
     u32 exits=0;
+    u32 step=0,rejections=0,old_protection=0,expected_word=0;
     auto word=[&](u64 token,u64 offset,u32 kind,u32 value=0) {
         auto request=ed::make_request(ed::operation::word_atomic,binding,token);
         request.address=control+offset;request.flags=kind;request.value=value;
@@ -336,18 +356,43 @@ static int live_vm_broker(u64 binding,const char* mode) {
             check(word(token,20,ed::word_load)==0,"live VM parent command data");sdk::syscall(3);
         }
         check_value(word(token,16,ed::word_load),expected,"live VM parent observed page contents");
+        expected_word=expected;
     };
-    auto page=[&](u64 token,ed::operation operation,u64 protection=0,u32 initial=0) {
+    auto page=[&](u64 token,ed::operation operation,u32 protection=0,u32 initial=0) {
         progress(token);
+        ++step;
         auto request=ed::make_request(operation,binding,token);
         request.address=probe;request.value=protection;
         if(operation==ed::operation::page_map) {
             request.buffer=reinterpret_cast<u64>(&initial);request.length=sizeof(initial);
         }
-        check_value(ed::invoke(request),0,operation==ed::operation::page_map?"live VM map with computing peer":
+        i64 submitted=0,observed=0;
+        bool retried=false;
+        const auto action=static_cast<i64>(operation);
+        const auto outcome=mwh::update_page(request,[&](const ed::request& next) {
+            submitted=ed::invoke(next);
+            return submitted;
+        },[&]() {
+            retried=true;
+            ++rejections;
+            live_vm_record("F11_LIVE_VM_REJECT",{step,action,old_protection,protection,expected_word,submitted});
+            sdk::yield();
+            progress(token);
+            auto load=ed::make_request(ed::operation::word_atomic,binding,token);
+            load.address=probe;load.flags=ed::word_load;
+            observed=ed::invoke(load);
+            check_value(observed,old_protection?static_cast<i64>(expected_word):static_cast<i64>(ed::result::address),
+                        "live VM restored mapping");
+            check(now()<deadline,"live VM recovery deadline");
+            return true;
+        });
+        check_value(outcome,0,operation==ed::operation::page_map?"live VM map with computing peer":
                     operation==ed::operation::page_protect?"live VM protect with computing peer":
                     "live VM remove with computing peer");
         progress(token);
+        if(retried)live_vm_record("F11_LIVE_VM_RECOVERED",{step,action,old_protection,protection,observed,outcome});
+        old_protection=protection;
+        if(operation==ed::operation::page_map)expected_word=initial;
     };
     for(;;) {
         ed::event event{};
@@ -381,20 +426,35 @@ static int live_vm_broker(u64 binding,const char* mode) {
             check_value(ed::invoke(resume),0,"live VM parent compute resume");
             progress(worker.token);
             sdk::write(2,"F11_LIVE_VM_HEARTBEAT\n",22);
-            page(worker.token,ed::operation::page_map,1,0x13579bdf);
-            command(worker.token,1,0x13579bdf);
-            page(worker.token,ed::operation::page_protect,3);
-            command(worker.token,2,0x2468ace0); // Populate a real writable TLB entry.
+            auto finish_updates=[&](u32 number) {
+                live_vm_record("F11_LIVE_VM_COUNTS",{step,rejections});
+                word(worker.token,4,ed::word_exchange,number);
+            };
+            auto map_and_write=[&](u32 initial,u32 updated) {
+                page(worker.token,ed::operation::page_map,1,initial);
+                command(worker.token,1,initial);
+                page(worker.token,ed::operation::page_protect,3);
+                command(worker.token,2,updated); // Populate a real writable TLB entry.
+            };
+            // A heartbeat can precede preemption. Exercise same-address reuse
+            // before each terminal fault so remote coverage spans several maps.
+            if(fault) {
+                for(u32 cycle=1;cycle<=3;++cycle) {
+                    map_and_write(0x13579bdfu+cycle,0x2468ace0u+cycle);
+                    page(worker.token,ed::operation::page_remove);
+                }
+            }
+            map_and_write(0x13579bdf,0x2468ace0);
             page(worker.token,ed::operation::page_protect,1);
-            if(read_fault) { word(worker.token,4,ed::word_exchange,7);continue; }
+            if(read_fault) { finish_updates(7);continue; }
             page(worker.token,ed::operation::page_protect,0);
-            if(none_fault) { word(worker.token,4,ed::word_exchange,6);continue; }
+            if(none_fault) { finish_updates(6);continue; }
             page(worker.token,ed::operation::page_protect,5);
             command(worker.token,3,0x2468ace0);
             page(worker.token,ed::operation::page_protect,3);
             command(worker.token,4,0xa55a1234);
             page(worker.token,ed::operation::page_remove);
-            if(unmap_fault) { word(worker.token,4,ed::word_exchange,6);continue; }
+            if(unmap_fault) { finish_updates(6);continue; }
             page(worker.token,ed::operation::page_map,1,0x76543210);
             command(worker.token,8,0x76543210);
             page(worker.token,ed::operation::page_protect,3);
@@ -408,7 +468,7 @@ static int live_vm_broker(u64 binding,const char* mode) {
                 page(worker.token,ed::operation::page_remove);
             }
             sdk::write(2,"F11_LIVE_VM_UPDATES_PASS\n",25);
-            word(worker.token,4,ed::word_exchange,5);continue;
+            finish_updates(5);continue;
         }
         check(event.number==60 && event.arguments[0]==0,"live VM target exit");
         auto finish=ed::make_request(ed::operation::context_finish,binding,event.token);
@@ -562,6 +622,7 @@ static int broker(const char* mode) {
     check(ed::invoke(request)==0,"confirm");
     const u64 ack=1; check(sdk::write(1,&ack,8)==8,"ack");
     if (!strcmp(mode,"broker_exit_building")) return 0;
+    if(!strncmp(mode,"shared_pages",12))return shared_pages::broker(binding,mode);
     if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
     if(!strncmp(mode,"live_vm",7))return live_vm_broker(binding,mode);
@@ -680,6 +741,7 @@ static i64 bind_target(u64 target,void* context) {
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
+    if(!strncmp(s.mode,"shared_pages",12))shared_pages::controller(s.binding);
     if(request.flags==ed::bind_contexts) {
         const ed::operation operations[]={ed::operation::context_prepare,ed::operation::context_start,
                                         ed::operation::context_abort,ed::operation::context_finish};
@@ -720,9 +782,14 @@ static void run_one(const char* path,const char* mode) {
     if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit") || !strcmp(mode,"word_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit") || !strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     if (!strcmp(mode, "word_delay_broker_exit")) expect_kill = true;
+    const bool shared = !strncmp(mode, "shared_pages", 12);
+    const bool shared_write = !strcmp(mode, "shared_pages_write_fault");
+    const bool shared_exec = !strcmp(mode, "shared_pages_exec_fault");
+    const bool shared_fault = shared_write || shared_exec || !strcmp(mode, "shared_pages_none_fault");
+    if (!strcmp(mode, "shared_pages_revoke")) expect_kill = true;
     const bool expect_fault=!strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     const i64 expected_code=!strcmp(mode,"contexts_group_exit")?23:!strcmp(mode,"contexts_final_status")?-17:0;
-    if (!expect_kill || expect_fault) check(target>0,"start target");
+    if (!expect_kill || expect_fault || shared) check(target>0,"start target");
     if(!strcmp(mode,"word_long")) {
         check(pipe_read(s.ack)==2,"two parked contexts ready");
         const auto before=sdk::stats();
@@ -733,9 +800,16 @@ static void run_one(const char* path,const char* mode) {
     }
     if(target>0) {
         process_status status{}; check(sdk::wait(target,status)==0,"wait target");
-        check(expect_fault ? status.outcome==process_outcome::faulted && status.vector==14 && status.address==0x52000000ull :
+        const u64 fault_address = shared_write ? shared_pages::readonly : 0x52000000ull;
+        check((expect_fault || shared_fault) ? status.outcome==process_outcome::faulted && status.vector==14 &&
+            status.address==fault_address && (!shared_exec || status.instruction==fault_address) :
             expect_kill ? status.outcome==process_outcome::killed :
             status.outcome==process_outcome::exited && status.code==expected_code,"target outcome");
+        if (shared) {
+            check(status.pid == static_cast<u64>(target), "shared status pid");
+            live_vm_record("F14_SHARED_STATUS", {target, static_cast<i64>(status.outcome), status.code,
+                static_cast<i64>(status.vector), static_cast<i64>(status.address), static_cast<i64>(status.instruction)});
+        }
     }
     process_status broker_status{}; check(sdk::wait(child,broker_status)==0 && broker_status.code==0,"wait broker");
     const u32 tokens[]={input.read_token,input.write_token,output.read_token,output.write_token};

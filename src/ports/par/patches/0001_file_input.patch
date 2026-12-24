@@ -1,0 +1,95 @@
+From 5772d29a1ad73678ba7986ca67efb471bc54dc12 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Mon, 14 Dec 2026 00:06:46 +0900
+Subject: [PATCH] Allow one final -- input-file while retaining the standard
+ stream filter
+
+---
+ par.c | 40 +++++++++++++++++++++++++++++-----------
+ 1 file changed, 29 insertions(+), 11 deletions(-)
+
+diff --git a/par.c b/par.c
+index 849c9ae..60c2a34 100644
+--- a/par.c
++++ b/par.c
+@@ -82,2 +82,3 @@ static const char * const usagemsg =
+ "\n"
++"Usage: par [options] [-- input-file]\n"
+ "Options for par:\n"
+@@ -314,3 +315,3 @@ badarg:
+ static char **readlines(
+-  lineprop **pprops, const charset *protectchars,
++  FILE *input, lineprop **pprops, const charset *protectchars,
+   const charset *quotechars, const charset *whitechars,
+@@ -318,3 +319,3 @@ static char **readlines(
+ )
+-/* Reads lines from stdin until EOF, or until a line beginning with a   */
++/* Reads lines from input until EOF, or until a line beginning with a   */
+ /* protective character is encountered (in which case the protective    */
+@@ -356,3 +357,3 @@ static char **readlines(
+   for (empty = blank = firstline = 1;  ;  ) {
+-    c = getchar();
++    c = getc(input);
+     if (c == EOF) break;
+@@ -361,3 +362,3 @@ static char **readlines(
+       if (blank) {
+-        ungetc(c,stdin);
++        ungetc(c,input);
+         break;
+@@ -421,3 +422,3 @@ static char **readlines(
+         if (csmember(ch, protectchars)) {
+-          ungetc(c,stdin);
++          ungetc(c,input);
+           break;
+@@ -725,3 +726,3 @@ int main(int argc, const char * const *argv)
+   lineprop *props = NULL, *firstprop, *nextprop;
+-  FILE *errout;
++  FILE *errout, *input = stdin;
+
+@@ -788,2 +789,14 @@ int main(int argc, const char * const *argv)
+   while (*++argv) {
++    if (strcmp(*argv, "--") == 0) {
++      if (!argv[1] || argv[2]) {
++        strcpy(errmsg, "Expected one input file after --.\n");
++        goto parcleanup;
++      }
++      input = fopen(argv[1], "rb");
++      if (!input) {
++        sprintf(errmsg, "Cannot open %.*s\n", errmsg_size - 16, argv[1]);
++        goto parcleanup;
++      }
++      break;
++    }
+     parsearg(*argv, &help, &version,
+@@ -809,3 +822,3 @@ int main(int argc, const char * const *argv)
+     for (;;) {
+-      c = getchar();
++      c = getc(input);
+       if (c == EOF) break;
+@@ -824,3 +837,3 @@ int main(int argc, const char * const *argv)
+           putchar(c);
+-          c = getchar();
++          c = getc(input);
+           if (c == EOF) break;
+@@ -833,6 +846,6 @@ int main(int argc, const char * const *argv)
+     if (c == EOF) break;
+-    ungetc(c,stdin);
++    ungetc(c,input);
+
+     inlines =
+-      readlines(&props, protectchars, quotechars, whitechars,
++      readlines(input, &props, protectchars, quotechars, whitechars,
+                 Tab, invis, quote, errmsg);
+@@ -929,2 +942,7 @@ parcleanup:
+
++  if (input) {
++    if (ferror(input) && !*errmsg) strcpy(errmsg, "Input read error.\n");
++    if (input != stdin) fclose(input);
++  }
++
+   if (bodychars) freecharset(bodychars);
+@@ -939,3 +957,3 @@ parcleanup:
+   if (*errmsg) fprintf(errout, "par error:\n%.*s", errmsg_size, errmsg);
+-  if (version) fputs("par 1.53.0\n",errout);
++  if (version) fputs("par 1.53.0 (XOS file input)\n",errout);
+   if (help)    fputs(usagemsg,errout);

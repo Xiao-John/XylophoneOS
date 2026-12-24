@@ -108,7 +108,7 @@ def copy_source(output, source, expected_bytes, expected_digest):
 def write_data_partition(output, parent, offset, size_mib, payload, payload_bytes, payload_hash):
     # FatFs already discovers a first MBR FAT partition; the block backend
     # remains raw whole-device LBA and never applies a second partition offset.
-    from make_work_disk import create_fat32
+    from make_work_disk import copy_sparse, create_fat32
     from xypm_image import Disk
     with tempfile.TemporaryDirectory(prefix='.xos_partition_', dir=parent) as temporary:
         work = Path(temporary)
@@ -129,20 +129,7 @@ def write_data_partition(output, parent, offset, size_mib, payload, payload_byte
             for sector in (0, 6):
                 target.seek(sector * 512 + 28)
                 target.write(struct.pack('<I', offset // 512))
-        # All-zero blocks remain sparse in the newly truncated output. This is
-        # an image formatter, never an in-place operation on a user's disk.
-        output.seek(offset)
-        with volume.open('rb') as source:
-            remaining = size_mib << 20
-            while remaining:
-                block = source.read(min(remaining, 1 << 20))
-                if not block:
-                    raise ValueError('formatted data partition truncated')
-                if any(block):
-                    output.write(block)
-                else:
-                    output.seek(len(block), os.SEEK_CUR)
-                remaining -= len(block)
+        copy_sparse(volume, output, offset, size_mib << 20)
 
 
 def build(system, output, payload=None, kernel_offset=1 << 20, data_mib=0, stream_payload=False):

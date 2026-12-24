@@ -1,0 +1,110 @@
+From 82f3ef73c06a69ef124f6c1071904106c91d22a2 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Mon, 14 Dec 2026 00:03:35 +0900
+Subject: [PATCH] Limit file conversion to fresh paths when preserving metadata
+ is unavailable
+
+---
+ common.c | 48 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 48 insertions(+)
+
+diff --git a/common.c b/common.c
+index 7e92605..0f34bb2 100644
+--- a/common.c
++++ b/common.c
+@@ -727,3 +727,5 @@ void PrintUsage(const char *progname)
+    file ...            files to analyze\n"));
++#ifndef D2U_CONTENT_ONLY
+   D2U_ANSI_FPRINTF(stdout,_(" -k, --keepdate        keep output file date\n"));
++#endif
+   D2U_ANSI_FPRINTF(stdout,_(" -L, --license         display software license\n"));
+@@ -740,4 +742,8 @@ void PrintUsage(const char *progname)
+   D2U_ANSI_FPRINTF(stdout,_(" -O, --to-stdout       write to standard output\n"));
++#ifdef D2U_CONTENT_ONLY
++  D2U_ANSI_FPRINTF(stdout, " Use -O for stdout or -n IN OUT with a new path. No in-place conversion.\n");
++#else
+   D2U_ANSI_FPRINTF(stdout,_(" -o, --oldfile         write to old file (default)\n\
+    file ...            files to convert in old-file mode\n"));
++#endif
+   D2U_ANSI_FPRINTF(stdout,_(" -q, --quiet           quiet mode, suppress all warnings\n"));
+@@ -1091,2 +1097,3 @@ char *d2u_mktemp(char *template)
+
++#ifndef D2U_CONTENT_ONLY
+ FILE* MakeTempFileFrom(const char *OutFN, char **fname_ret)
+@@ -1145,2 +1152,3 @@ FILE* MakeTempFileFrom(const char *OutFN, char **fname_ret)
+ }
++#endif
+
+@@ -1574,3 +1582,5 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+ #endif
++#ifndef D2U_CONTENT_ONLY
+   struct utimbuf UTimeBuf;
++#endif
+ #ifdef D2U_USE_FILE_DES
+@@ -1586,2 +1596,12 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+
++#ifdef D2U_CONTENT_ONLY
++  /* A content-only conversion cannot keep the input metadata. */
++  if (!ipFlag->NewFile || lstat(ipOutFN, &StatBuf) == 0 || errno != ENOENT) {
++    if (ipFlag->verbose)
++      D2U_UTF8_FPRINTF(stderr, "%s: use -O or -n with a new destination: %s\n", progname, ipOutFN);
++    ipFlag->error = 1;
++    return -1;
++  }
++#endif
++
+   /* Test if output file is a symbolic link */
+@@ -1677,2 +1697,16 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+
++#ifdef D2U_CONTENT_ONLY
++  /* Write only to a path created here. Let the usual cleanup handle
++     failed conversions and binary skips, including buffered I/O errors. */
++  TempPath = NULL;
++  TempF = fopen(TargetFN, "wbx");
++  if (TempF) {
++    TempPath = TargetFN;
++  } else {
++    ipFlag->error = 1;
++    if (ipFlag->verbose)
++      D2U_UTF8_FPRINTF(stderr, "%s: cannot create %s: %s\n", progname, TargetFN, strerror(errno));
++    RetVal = -1;
++  }
++#else
+   /* can open temp output file? */
+@@ -1692,2 +1726,3 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+   }
++#endif
+
+@@ -1832,2 +1867,3 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+
++#ifndef D2U_CONTENT_ONLY
+   if ((!RetVal) && (ipFlag->KeepDate))
+@@ -1866,2 +1902,3 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+   }
++#endif
+
+@@ -1888,2 +1925,3 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+
++#ifndef D2U_CONTENT_ONLY
+   /* can rename temporary file to output file? */
+@@ -1922,2 +1960,3 @@ int ConvertNewFile(char *ipInFN, char *ipOutFN, CFlag *ipFlag, const char *progn
+   free(TempPath);
++#endif
+   return RetVal;
+@@ -2741,4 +2780,6 @@ int parse_options(int argc, char *argv[],
+         pFlag->keep_bom = 1;
++#ifndef D2U_CONTENT_ONLY
+       else if ((strcmp(argv[ArgIdx],"-k") == 0) || (strcmp(argv[ArgIdx],"--keepdate") == 0))
+         pFlag->KeepDate = 1;
++#endif
+       else if ((strcmp(argv[ArgIdx],"-e") == 0) || (strcmp(argv[ArgIdx],"--add-eol") == 0))
+@@ -2992,2 +3033,9 @@ int parse_options(int argc, char *argv[],
+
++#ifdef D2U_CONTENT_ONLY
++  if (!CanSwitchFileMode && !ShouldExit) {
++    D2U_UTF8_FPRINTF(stderr, "%s: missing destination in new-file mode\n", progname);
++    return 1;
++  }
++#endif
++
+   /* no file argument, use stdin and stdout */

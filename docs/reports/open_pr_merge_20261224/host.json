@@ -1,0 +1,532 @@
+{
+  "initial_48_suites": [
+    {
+      "name": "x86_64_user_return_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/x86_64_user_return_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.93
+    },
+    {
+      "name": "mwh_linux_threads_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_threads_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 6.01
+    },
+    {
+      "name": "mwh_context_frames_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_context_frames_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.03
+    },
+    {
+      "name": "mwh_linux_descriptors_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_descriptors_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 0.78
+    },
+    {
+      "name": "mwh_linux_pipe_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_pipe_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.31
+    },
+    {
+      "name": "mwh_linux_eventfd_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_eventfd_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 0.94
+    },
+    {
+      "name": "mwh_linux_epoll_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_epoll_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.15
+    },
+    {
+      "name": "mwh_linux_message_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_message_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.04
+    },
+    {
+      "name": "mwh_linux_seqpacket_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_seqpacket_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.0
+    },
+    {
+      "name": "mwh_linux_socket_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_socket_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.31
+    },
+    {
+      "name": "mwh_linux_memfd_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_linux_memfd_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.05
+    },
+    {
+      "name": "mwh_page_update_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mwh_page_update_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 0.56
+    },
+    {
+      "name": "application_paged_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/application_paged_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/application_paged_host_out"
+      ],
+      "exit_code": 0,
+      "seconds": 3.09
+    },
+    {
+      "name": "application_volume_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/application_volume_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 1.41
+    },
+    {
+      "name": "f20_files_resource_observation_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/f20_files_resource_observation_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.71
+    },
+    {
+      "name": "virtio_block_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/virtio_block_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.99
+    },
+    {
+      "name": "unicode_width_consistency",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/unicode_width_consistency.py"
+      ],
+      "exit_code": 2,
+      "seconds": 0.08
+    },
+    {
+      "name": "boot_disk_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/boot_disk_host.py"
+      ],
+      "exit_code": 1,
+      "seconds": 2.4
+    },
+    {
+      "name": "pcm_core_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/pcm_core_host.py",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.22
+    },
+    {
+      "name": "f22_file_page_cache_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/f22_file_page_cache_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.77
+    },
+    {
+      "name": "native_file_deadline_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/native_file_deadline_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/native_file_deadline_host_out"
+      ],
+      "exit_code": 1,
+      "seconds": 0.57
+    },
+    {
+      "name": "net_egress_profile",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/net_egress_profile.py",
+        "--output",
+        "build/pr_merge_20261224/host/net_egress_profile_out"
+      ],
+      "exit_code": 0,
+      "seconds": 0.24
+    },
+    {
+      "name": "lwip_dns_hardening",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/lwip_dns_hardening.py",
+        "--output",
+        "build/pr_merge_20261224/host/lwip_dns_hardening_out"
+      ],
+      "exit_code": 2,
+      "seconds": 0.07
+    },
+    {
+      "name": "mobius_session_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mobius_session_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/mobius_session_host_out"
+      ],
+      "exit_code": 0,
+      "seconds": 2.27
+    },
+    {
+      "name": "vim_wait_deadline_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/vim_wait_deadline_host.py"
+      ],
+      "exit_code": 2,
+      "seconds": 0.07
+    },
+    {
+      "name": "xypm_vim_candidate_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/xypm_vim_candidate_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.4
+    },
+    {
+      "name": "webkit_webp_mux_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_webp_mux_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.39
+    },
+    {
+      "name": "webkit_skia_encoders_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_skia_encoders_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.24
+    },
+    {
+      "name": "webkit_software_configure_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_software_configure_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.73
+    },
+    {
+      "name": "webkit_local_page_receipt_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_local_page_receipt_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.28
+    },
+    {
+      "name": "webkit_component_link_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_component_link_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 1.67
+    },
+    {
+      "name": "webkit_component_guest_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_component_guest_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.77
+    },
+    {
+      "name": "webkit_archive_receipt_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/webkit_archive_receipt_test.py"
+      ],
+      "exit_code": 0,
+      "seconds": 1.68
+    },
+    {
+      "name": "mobius_build_receipt_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mobius_build_receipt_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.12
+    },
+    {
+      "name": "mobius_widgets_binding_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mobius_widgets_binding_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.19
+    },
+    {
+      "name": "sqlite_vfs_paths_test",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/sqlite_vfs_paths_test.py"
+      ],
+      "exit_code": 1,
+      "seconds": 0.07
+    },
+    {
+      "name": "license_policy_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/license_policy_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.18
+    },
+    {
+      "name": "mitnc_materials_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mitnc_materials_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.13
+    },
+    {
+      "name": "release_inputs_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/release_inputs_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.24
+    },
+    {
+      "name": "release_sdk_binding",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/release_sdk_binding.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.29
+    },
+    {
+      "name": "ipc_device_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/ipc_device_host.py"
+      ],
+      "exit_code": 1,
+      "seconds": 0.78
+    },
+    {
+      "name": "pci_observer_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/pci_observer_host.py"
+      ],
+      "exit_code": 1,
+      "seconds": 0.35
+    },
+    {
+      "name": "dma_isolation_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/dma_isolation_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/dma_isolation_host_out",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 2.74
+    },
+    {
+      "name": "tlb_rendezvous_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/tlb_rendezvous_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/tlb_rendezvous_host_out",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.31
+    },
+    {
+      "name": "pio_revocation_order_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/pio_revocation_order_host.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.44
+    },
+    {
+      "name": "mobius_multiwindow_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/mobius_multiwindow_host.py",
+        "--output",
+        "build/pr_merge_20261224/host/mobius_multiwindow_host_out"
+      ],
+      "exit_code": 0,
+      "seconds": 2.97
+    },
+    {
+      "name": "foundation_memory_host",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/foundation_memory_host.py",
+        "--out",
+        "build/pr_merge_20261224/host/foundation_memory_host_out",
+        "--sanitize"
+      ],
+      "exit_code": 0,
+      "seconds": 1.79
+    },
+    {
+      "name": "file_semantics",
+      "command": [
+        "$TOOLS",
+        "-B",
+        "tests/file_semantics.py"
+      ],
+      "exit_code": 0,
+      "seconds": 1.75
+    }
+  ],
+  "corrected_invocations": {
+    "unicode_width_consistency": "PASS with locked newlib archive: 2000719 erase cases and all scalar widths",
+    "boot_disk_host": "PASS 10 cases; resolve host temporary-directory aliases in the mutation fixture",
+    "native_file_deadline_host": "PASS in Linux CI; Darwin linker does not support GNU --gc-sections",
+    "lwip_dns_hardening": "PASS 44 production DNS cases, UBSan, locked lwIP archive",
+    "vim_wait_deadline_host": "PASS: 2 upstream controls and 9 patched cases with locked Vim archive",
+    "sqlite_vfs_paths_test": "PASS with locked SQLite archive",
+    "ipc_device_host": "PASS in Linux CI; fixture requires Linux memfd and fixed nonreplacement mappings",
+    "pci_observer_host": "PASS in Linux CI; fixture requires Linux fixed nonreplacement mappings"
+  },
+  "cross_toolchain_suites": "webkit_software_configure_test, webkit_component_link_test and webkit_archive_receipt_test passed locally with x86_64-elf GNU tools; Ubuntu native host job does not supply this toolchain",
+  "ports": "PASS: 54 checked, 0 errors",
+  "licenses": "PASS: 2578 tracked sources",
+  "new_reports": "23 directories, 352 members verified against exact HEAD blobs",
+  "exceptions": "281 entries exist, nonoverlapping; referenced notices exist"
+}

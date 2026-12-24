@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "sbase_tables",
+  "name": "sbase table and ordering tools",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "BSD-3-Clause",
+    "ISC"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_table_edges.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sbase-tables",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "8aa4bbcafeaa1557154406c5b09892cb0fb8395be8198a1ecd0a696f8e4bdeb4"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "sbase 0.1 的 paste、join 和 tsort，提供按行并列、按字段关联和按依赖顺序输出。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/sbase_tables.json",
+    "docs/reports/local_ports_20261213/sbase_tables_serial.json.gz"
+  ]
+}

@@ -3,6 +3,7 @@
 #define XYP_NATIVE_C_HEADERS 1
 #endif
 #include "xypm_native.hpp"
+#include "xypm_ghcr_deadline.hpp"
 #include "../../ports/browser_http/transport.hpp"
 #include "../../ports/native_tls/stream.hpp"
 #include "../../ports/native_tls/trust_store.hpp"
@@ -175,6 +176,7 @@ int xypm_ghcr_fetch(int argc, char** argv) {
     if (ca_status != native_tls::trust_store_result::ok) return fail("trust store", static_cast<int>(ca_status));
     const auto now = xos::sdk::syscall(xos::sys_clock_monotonic);
     if (now < 0) return fail("monotonic clock", now);
+    if (now > INT64_MAX - 600'000'000'000ll) return fail("monotonic deadline overflow");
     const auto deadline = static_cast<xos::u64>(now) + 600'000'000'000ull;
     browser_http::url target{};
     target.protocol = browser_http::scheme::https;
@@ -203,6 +205,10 @@ int xypm_ghcr_fetch(int argc, char** argv) {
     if (status || reply.status != 200) return fail("GHCR manifest", status ? status : reply.status);
     if (!verify_manifest_digest(argv[8])) return fail("GHCR manifest digest mismatch");
     if (!decode_manifest(digest, size)) return fail("OCI manifest is not an XPK artifact");
+    xos::u64 layer_deadline = 0;
+    const auto layer_now = xos::sdk::syscall(xos::sys_clock_monotonic);
+    if (!xypm_ghcr_deadline::layer(layer_now, size, max_archive_bytes, layer_deadline))
+        return fail("invalid layer deadline");
 
     if (mkdir(argv[9], 0700)) return fail("create new output directory");
     char stage[256], output[256];
@@ -221,14 +227,14 @@ int xypm_ghcr_fetch(int argc, char** argv) {
     };
     snprintf(target.target, sizeof target.target, "/v2/%s/blobs/%s", argv[7], digest);
     status = request(service, registry_ip, trust, target, "application/octet-stream", token,
-                     write, file, size, reply, deadline);
+                     write, file, size, reply, layer_deadline);
     if (!status && browser_http::is_redirect(reply.status)) {
         browser_http::url destination{};
         unsigned redirects = 0;
         if (reply.body_length || browser_http::redirect(target, reply, redirects, destination) != browser_http::error::ok ||
             strcmp(destination.host, blob_host)) { discard(); return fail("invalid blob redirect"); }
         status = request(service, blob_ip, trust, destination, "application/octet-stream", nullptr,
-                         write, file, size, reply, deadline);
+                         write, file, size, reply, layer_deadline);
     }
     if (status || reply.status != 200 || reply.body_length != size || fflush(file) ||
         !verify_download(file, size, digest, nullptr)) { discard(); return fail("download or XPK verification", status); }

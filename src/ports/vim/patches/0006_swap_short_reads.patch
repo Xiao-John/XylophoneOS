@@ -1,0 +1,27 @@
+--- a/src/memfile.c
++++ b/src/memfile.c
+@@ -953,10 +953,21 @@
+ 	PERROR(_(e_seek_error_in_swap_file_read));
+ 	return FAIL;
+     }
+-    if ((unsigned)read_eintr(mfp->mf_fd, hp->bh_data, size) != size)
++    // Regular file reads may return a short successful result (for example,
++    // XOS bounds each file-service response).  A swap block is complete only
++    // after all of its bytes have been read.
+     {
+-	PERROR(_(e_read_error_in_swap_file));
+-	return FAIL;
++	unsigned done = 0;
++	while (done < size)
++	{
++	    long n = read_eintr(mfp->mf_fd, hp->bh_data + done, size - done);
++	    if (n <= 0)
++	    {
++		PERROR(_(e_read_error_in_swap_file));
++		return FAIL;
++	    }
++	    done += (unsigned)n;
++	}
+     }
+ 
+ #ifdef FEAT_CRYPT

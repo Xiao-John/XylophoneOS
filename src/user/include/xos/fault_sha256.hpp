@@ -28,8 +28,27 @@ class sha256 {
     }
 public:
     void update(const void* source, xos::usize length) {
-        const auto* input=static_cast<const xos::u8*>(source); bytes_+=length;
-        while (length) { xos::usize n=64-used_; if(n>length)n=length; for(xos::usize i=0;i<n;++i)block_[used_+i]=input[i];used_+=n;input+=n;length-=n;if(used_==64){transform(block_);used_=0;} }
+        const auto* input = static_cast<const xos::u8*>(source);
+        bytes_ += length;
+        while (length) {
+            // transform reads bytes directly, including from unaligned input.
+            if (!used_ && length >= sizeof(block_)) {
+                transform(input);
+                input += sizeof(block_);
+                length -= sizeof(block_);
+                continue;
+            }
+            const auto space = sizeof(block_) - used_;
+            const auto count = length < space ? length : space;
+            for (xos::usize i = 0; i < count; ++i) block_[used_ + i] = input[i];
+            input += count;
+            length -= count;
+            used_ += count;
+            if (used_ == sizeof(block_)) {
+                transform(block_);
+                used_ = 0;
+            }
+        }
     }
     void finish(xos::u8 output[32]) {
         const xos::u64 bits=bytes_*8; block_[used_++]=0x80;

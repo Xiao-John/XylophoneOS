@@ -1,0 +1,54 @@
+{
+  "status": "passed_subset",
+  "date": "2026-11-29",
+  "base_commit": "e0ef4a9edd7d9473132524dde072e1c57b68003e",
+  "system_build_id": "100583451d030f47",
+  "system_manifest_sha256": "8ab080dddaf2ae838ec0f677db3960906707669f8ab85bac146d1ab75b1ea17a",
+  "system_source_entries": 2452,
+  "system_source_entries_matching_worktree_at_build": 2452,
+  "system_sources_include_other_uncommitted_work": true,
+  "guest": {
+    "status": "passed",
+    "scope": "interactive ASCII insertion, save, shell return and cold-boot guest readback",
+    "image_sha256": "7ab4359810d0b8bfa68ada36b57831804e952e2a0348cc368686abeb02313b18",
+    "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+    "vim_sha256": "88d9248a2692494e0ff45f115f95719e13a92031c7b7dc94a6b668f4ce89a33d",
+    "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+    "checks": [
+      "interactive_insert_save_and_terminal_exit",
+      "shell_input_after_terminal_exit",
+      "cold_boot_vim_readback",
+      "offline_disk_readback"
+    ]
+  },
+  "build": {
+    "status": "cross_linked_guest_not_run",
+    "scope": "experimental huge terminal candidate",
+    "source_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+    "source_commit": "b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "ncurses_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+    "patches": {
+      "0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+      "0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+      "0003_monotonic_regexp_timeout.patch": "5613ea5a94aca0250cfb254a1bc9fe8b8c8e2b1a630829aea02887bbdc70f81f",
+      "0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7"
+    },
+    "linker_script_sha256": "0c7e47b2c390548458150c4f55a6eb8bc8350c586c0e54aa8e9117fec29834f2",
+    "elf_sha256": "88d9248a2692494e0ff45f115f95719e13a92031c7b7dc94a6b668f4ce89a33d",
+    "configure_assumptions": {
+      "vim_cv_uname_output": "XOS",
+      "vim_cv_uname_r_output": "1",
+      "vim_cv_uname_m_output": "x86_64",
+      "vim_cv_toupper_broken": "no",
+      "vim_cv_getcwd_broken": "no",
+      "vim_cv_stat_ignores_slash": "no",
+      "vim_cv_memmove_handles_overlap": "yes",
+      "vim_cv_terminfo": "yes",
+      "vim_cv_tgetent": "zero"
+    }
+  },
+  "recipe_sha256": "fd9d4eee4616aade140289f7fb2ee437055243bc0199ede8fae660bf983562bc",
+  "test_sha256": "092dfb3dddfbf3f74201344d19e2bf55b3cf5a0c6841505577b540cb02475c61"
+}

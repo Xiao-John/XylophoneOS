@@ -46,13 +46,17 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix='xypm_journal_recovery_') as temp:
             root=Path(temp);boot=root/'boot.img';shutil.copyfile(image,boot)
-            cases=('rollback','partial_rollback','committed','commit_moved','commit_orphan','unpublished','unpublished_bad','corrupt_journal','corrupt_commit','changed_target','corrupt_backup')
+            cases=('rollback','parentheses_rollback','partial_rollback','committed','commit_moved','commit_orphan','unpublished','unpublished_bad','corrupt_journal','corrupt_commit','changed_target','corrupt_backup')
             for case in cases:
                 folder=root/case;folder.mkdir();disk=folder/'work.img';create_fat32(disk,512)
                 rows=[{'path':'/usr/share/p2/changed','old':b'old contents','new':b'new contents'},
                       {'path':'/usr/share/p2/removed','old':b'removed original','new':None},
                       {'path':'/usr/share/p2/newdir/newfile','old':None,'new':b'new file'}]
-                journal,rows,digest=journal_bytes(rows,['/usr/share/p2/newdir'])
+                newdir = '/usr/share/p2/(newdir)' if case == 'parentheses_rollback' else '/usr/share/p2/newdir'
+                if case == 'parentheses_rollback':
+                    rows[0]['path'] = '/usr/share/p2/changed(1)'
+                    rows[2]['path'] = newdir + '/new(file)'
+                journal,rows,digest=journal_bytes(rows,[newdir])
                 commit=b'XYPCMT1\0'+digest;commit+=hashlib.sha256(commit).digest()
                 if case=='corrupt_journal':journal=journal[:24]+bytes([journal[24]^1])+journal[25:]
                 def temp_file(name,body):
@@ -60,7 +64,7 @@ def main():
                 with Disk(disk,folder) as backend:
                     paths=['/var','/var/lib','/var/lib/xypm','/usr','/usr/share','/usr/share/p2','/out']
                     if case!='commit_orphan':paths+=['/var/lib/xypm/txdata','/var/lib/xypm/txdata/old','/var/lib/xypm/txdata/new']
-                    if case not in ('unpublished','unpublished_bad'):paths+=['/usr/share/p2/newdir']
+                    if case not in ('unpublished','unpublished_bad'):paths+=[newdir]
                     for path in paths:
                         backend.command('mkdir',path)
                     if case not in ('commit_orphan','unpublished','unpublished_bad'):
@@ -83,7 +87,7 @@ def main():
                 guest=Guest(boot,'package_p2_recover_'+case,work_disk=disk,iso=True);guest.expect(b'xos64> ',timeout=40);send_bytes(guest,b'run\r');guest.expect_supervisor(trace=True,timeout=40);pump(guest,1.5)
                 baseline=resources(guest);start=len(guest.output);send_bytes(guest,b'maint-recover-boot\r');guest.expect_supervisor(start=start,timeout=120)
                 output=bytes(guest.output)[start:]
-                success=case in ('rollback','partial_rollback','committed','commit_moved','commit_orphan','unpublished')
+                success=case in ('rollback','parentheses_rollback','partial_rollback','committed','commit_moved','commit_orphan','unpublished')
                 if success:
                     expected=b'committed transaction cleaned' if case in ('committed','commit_moved','commit_orphan') else b'unpublished preparation cleaned' if case=='unpublished' else b'transaction rolled back'
                     require(expected in output and b'maintenance: completed' in output,'recovery did not complete: '+repr(output[-2000:]))
@@ -102,7 +106,7 @@ def main():
                             expected=row.get('new') if case in ('committed','commit_moved','commit_orphan') else row.get('old');found=backend.info(row['path'])
                             if expected is None:require(found is None,'unexpected target '+row['path'])
                             else:require(found is not None and backend.export(row['path']).read_bytes()==expected,'wrong target '+row['path'])
-                        if case in ('rollback','partial_rollback','unpublished'):require(backend.info('/usr/share/p2/newdir') is None,'new directory survives rollback')
+                        if case in ('rollback','parentheses_rollback','partial_rollback','unpublished'):require(backend.info(newdir) is None,'new directory survives rollback')
                     else:
                         if case!='unpublished_bad':require(backend.info('/var/lib/xypm/transaction') is not None,'corrupt marker deleted')
                         require(backend.info('/var/lib/xypm/txdata/old') is not None,'recovery material deleted')

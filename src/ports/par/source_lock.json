@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "1.53.0",
+  "archive": "par_1.53.0.orig.tar.gz",
+  "url": "https://deb.debian.org/debian/pool/main/p/par/par_1.53.0.orig.tar.gz",
+  "sha256": "c809c620eb82b589553ac54b9898c8da55196d262339d13c046f2be44ac47804",
+  "sha256_scope": "upstream_release",
+  "checksums": "https://deb.debian.org/debian/pool/main/p/par/par_1.53.0-2.dsc",
+  "license": "par.doc"
+}

@@ -14,6 +14,27 @@ extern "C" {
 
 namespace {
 xos::user::network::lwip_stack* active_stack;
+xos::u16 read_network_u16(const xos::u8* value) {
+    return static_cast<xos::u16>((xos::u16(value[0]) << 8) | value[1]);
+}
+xos::u32 read_network_u32(const xos::u8* value) {
+    return (xos::u32(value[0]) << 24) | (xos::u32(value[1]) << 16) |
+           (xos::u32(value[2]) << 8) | value[3];
+}
+bool dns_frame_permitted(const xos::user::network::egress_policy& policy,
+                         const xos::u8* frame, xos::u32 length) {
+    if (length < 14 || read_network_u16(frame + 12) != 0x0800) return true;
+    if (length < 34 || frame[14] >> 4 != 4 || frame[23] != 17) return true;
+    const xos::u32 header = (frame[14] & 15) * 4;
+    const xos::u32 total = read_network_u16(frame + 16);
+    if (header < 20 || total < header + 8 || 14 + total > length) return false;
+    // Noninitial fragments have no UDP header. lwIP DNS questions fit in one
+    // frame, while application sockets were authorized before PCB creation.
+    if (read_network_u16(frame + 20) & 0x1fff) return true;
+    const auto* udp = frame + 14 + header;
+    if (read_network_u16(udp + 2) != 53) return true;
+    return xos::user::network::dns_egress_permitted(policy, read_network_u32(frame + 30));
+}
 xos::i64 map_error(err_t error) {
     using namespace xos::net2;
     switch (error) {
@@ -30,6 +51,24 @@ xos::i64 map_error(err_t error) {
 }
 extern "C" u32_t sys_now() { return active_stack ? active_stack->milliseconds() : 0; }
 extern "C" uint32_t xos_lwip_rand() { return active_stack ? active_stack->random_word() : 0; }
+// netif_find parses the decimal suffix of an interface name. Keep the
+// freestanding service independent of libc; saturate out-of-range input.
+extern "C" int xos_lwip_atoi(const char* text) {
+    static_assert(sizeof(int) == 4);
+    while (*text == ' ' || (*text >= '\t' && *text <= '\r')) ++text;
+    const bool negative = *text == '-';
+    if (*text == '-' || *text == '+') ++text;
+    const unsigned limit = negative ? 0x80000000u : 0x7fffffffu;
+    unsigned value = 0;
+    while (*text >= '0' && *text <= '9') {
+        const unsigned digit = static_cast<unsigned>(*text++ - '0');
+        if (value > (limit - digit) / 10u) value = limit;
+        else value = value * 10u + digit;
+    }
+    if (!negative) return static_cast<int>(value);
+    if (value == 0x80000000u) return (-2147483647 - 1);
+    return -static_cast<int>(value);
+}
 extern "C" int xos_lwip_dns_random(uint16_t* value) {
     if (!value) return ERR_ARG;
     xos::u32 word;
@@ -84,10 +123,11 @@ err_t lwip_stack::configure(netif* interface) {
     interface->output = etharp_output; interface->output_ip6 = ethip6_output; interface->linkoutput = link_output;
     return ERR_OK;
 }
-i64 lwip_stack::initialize(const frame_io& callbacks, const u8* mac) {
+i64 lwip_stack::initialize(const frame_io& callbacks, const u8* mac, const egress_policy& policy) {
     if (active_stack || active_ || !mac || !callbacks.clock || !callbacks.random ||
         !callbacks.receive || !callbacks.transmit) return invalid;
-    io_ = callbacks; link_active_ = true; active_stack = this;
+    io_ = callbacks; policy_ = valid_egress_policy(policy) ? policy : egress_policy{};
+    link_active_ = true; active_stack = this;
     (void)milliseconds(); (void)random_word();
     if (failure_) { active_stack = nullptr; return failure_; }
     lwip_init();
@@ -153,6 +193,7 @@ err_t lwip_stack::link_output(netif* interface, pbuf* packet) {
     const auto clock = self.monotonic_time();
     if (clock < 0 || !self.dhcp_wire(frame, copied, static_cast<u64>(clock), false)) return ERR_RTE;
 #endif
+    if (!dns_frame_permitted(self.policy_, frame, copied)) return ERR_RTE;
     const i64 result = self.io_.transmit(self.io_.context, frame, copied);
     // The frame transport uses native net2 backpressure at this boundary.
     if (result == would_block) return ERR_MEM;

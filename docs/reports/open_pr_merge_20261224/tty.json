@@ -1,0 +1,181 @@
+{
+  "status": "passed_subset",
+  "probe": "tty_exec",
+  "revision": "4c34638f873d4971006c9906fe9e069db83884f6",
+  "build_id": "a3726f3fc2d06cf0",
+  "system_manifest_sha256": "664b4634c4275fb6d58db87ce0e425c4e3840dc2bf8481cf683ce158022804cd",
+  "image_sha256": "f58a10ab1f2652348bb491d654878a6a7876b0edf545ad56b6fb06b88d137c78",
+  "sdk_tree_sha256": "2f61a90734cf12cf9b6e693c3391462b3918f43d095cffed81b02f9f37d672f7",
+  "fixture_sha256": "67e13d7cf997bb0cadbcb8be5703c69894589ef70332154da71e580fc9109c0c",
+  "probe_script_sha256": "33f02a81177122abc9c8b0e602eb095b7b5d4fd78a7c7061be2a9ee5aac71034",
+  "commands": [
+    [
+      "$TOOLS",
+      "-std=c++20",
+      "-ffreestanding",
+      "-nostdinc++",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-threadsafe-statics",
+      "-fno-use-cxa-atexit",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-omit-frame-pointer",
+      "-fno-pic",
+      "-fno-pie",
+      "-g3",
+      "-gdwarf-4",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wconversion",
+      "-Wshadow",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-w",
+      "-I",
+      "$REPO/build/pr_merge_20261224/system/sdk/include",
+      "-c",
+      "$REPO/tests/fixtures/ncursesw/terminal_exec_probe.cpp",
+      "-o",
+      "$REPO/build/pr_merge_20261224/guest_tty_stable/wait_probe.o"
+    ],
+    [
+      "$TOOLS",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "$REPO/build/pr_merge_20261224/system/sdk/user.ld",
+      "$REPO/build/pr_merge_20261224/system/sdk/crt0_libc.o",
+      "$REPO/build/pr_merge_20261224/guest_tty_stable/wait_probe.o",
+      "-Wl,--start-group",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos_loader.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libc.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libm.a",
+      "-lgcc",
+      "-Wl,--end-group",
+      "-o",
+      "$REPO/build/pr_merge_20261224/guest_tty_stable/wait_probe.elf"
+    ]
+  ],
+  "checks": [
+    "terminal_exec_identity_mode_alias_cloexec_and_failed_exec",
+    "terminal_exec_all_cloexec_closed",
+    "built_in_terminal_restarted_without_disk_copy",
+    "terminal_fork_alias_shared_mode_and_child_exit",
+    "terminal_fork_exec_child_identity_alias_mode_and_failure",
+    "terminal_fork_capacity_failure_and_recovery",
+    "terminal_fork_child_write_interrupts_parent_read",
+    "terminal_fork_child_exit_interrupts_parent_read",
+    "terminal_malformed_child_parent_and_sibling_isolation",
+    "terminal_fork_capacity_eight_recoveries_resource_baseline"
+  ],
+  "not_run": [
+    "fork_inheritance_stress_and_failure",
+    "threaded_profile",
+    "exec_inflight_races",
+    "full_w1_terminal"
+  ],
+  "elf_sha256": "8eb5c1496a81efab3aee50d2d46fd8fb96988f4add1c5a12cbefc1722903b2b8",
+  "qemu_command": [
+    "$TOOLS",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "$REPO/build/pr_merge_20261224/system/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=$TMP",
+    "-qmp",
+    "pipe:$TMP"
+  ],
+  "terminal_pids": [
+    10,
+    13
+  ],
+  "capacity_baseline": [
+    129174,
+    4,
+    2
+  ],
+  "capacity_after_iterations": [
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ],
+    [
+      129174,
+      4,
+      2
+    ]
+  ],
+  "serial_sha256": "8bb2b27260411d54b4dd8be17c1f2b731dade1dd87115fa9a093ee0684034867"
+}

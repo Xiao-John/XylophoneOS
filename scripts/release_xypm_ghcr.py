@@ -15,6 +15,7 @@ from xypm_format import canonical, load_json, require, sha_file, verify_package
 from xypm_ghcr_catalog import load_catalog
 
 PORTS = ('jq', 'lua', 'lz4', 'zstd')
+AVAILABLE_PORTS = PORTS + ('vim',)
 PROFILE = 'xos-x86_64-glibc-four-ports-v1'
 CHANNEL = 'stable-glibc-four-ports-v1'
 XPK = 'application/vnd.xos.xpk.v1'
@@ -79,7 +80,52 @@ def anonymous_manifest(ref):
     return anonymous('manifest', 'fetch', ref)
 
 
+def selected_ports(args):
+    ports = tuple(getattr(args, 'port', None) or PORTS)
+    require(ports and len(set(ports)) == len(ports) and all(p in AVAILABLE_PORTS for p in ports),
+            'invalid or duplicate release ports')
+    require(ports == PORTS or ports == ('vim',), 'select the complete four-port release or Vim alone')
+    return ports
+
+
+def require_distribution_review(ports, bundle):
+    # Candidate construction and local tests can proceed while the tracked
+    # distribution review remains open; publishing must not bypass it.
+    if 'vim' in ports:
+        ledger = load_json(Path(__file__).resolve().parents[1] / 'licenses/open_items.json')
+        vim_review = [item for item in ledger['items'] if item['id'] == 'vim_runtime_ncurses_release_review']
+        require(len(vim_review) == 1 and vim_review[0]['status'] == 'not_applicable'
+                and bool(vim_review[0].get('reason')), 'Vim runtime/ncurses distribution review is incomplete')
+        approved_sha = vim_review[0].get('qualified_xpk_sha256', '')
+        require(isinstance(approved_sha, str) and re.fullmatch(r'[0-9a-f]{64}', approved_sha)
+                and sha_file(bundle / 'vim.xpk') == approved_sha,
+                'Vim XPK differs from distribution review')
+        source_sha = vim_review[0].get('qualified_sources_sha256', '')
+        require(isinstance(source_sha, str) and re.fullmatch(r'[0-9a-f]{64}', source_sha)
+                and sha_file(bundle / 'sources.tar.gz') == source_sha,
+                'Vim source bundle differs from distribution review')
+        sums = bundle / 'SHA256SUMS'
+        bundle_sha = vim_review[0].get('qualified_bundle_sha256', '')
+        require(isinstance(bundle_sha, str) and re.fullmatch(r'[0-9a-f]{64}', bundle_sha)
+                and sums.is_file() and not sums.is_symlink() and sha_file(sums) == bundle_sha,
+                'Vim bundle checksums differ from distribution review')
+        entries = {}
+        for line in sums.read_text().splitlines():
+            match = re.fullmatch(r'([0-9a-f]{64})  ([A-Za-z0-9_.-]+)', line)
+            require(match and match.group(2) not in ('.', '..', 'SHA256SUMS')
+                    and match.group(2) not in entries, 'invalid Vim bundle checksum list')
+            entries[match.group(2)] = match.group(1)
+        required = {'vim.xpk', 'sources.tar.gz', 'profile.json', 'xypm.elf', 'ca.bin', 'lwip.tar.xz'}
+        require(required <= entries.keys(), 'incomplete Vim bundle checksum list')
+        for name, expected in entries.items():
+            file = bundle / name
+            require(file.is_file() and not file.is_symlink() and sha_file(file) == expected,
+                    'Vim bundle file differs from checksums: ' + name)
+
+
 def stage(args):
+    ports = selected_ports(args)
+    require_distribution_review(ports, args.bundle)
     registry_config = getattr(args, 'registry_config', None)
     profile = load_json(args.bundle / 'profile.json')
     require(profile['id'] == PROFILE and profile['runtime_family'] == 'glibc', 'unexpected release profile')
@@ -91,7 +137,7 @@ def stage(args):
     source_tag = 'sources-' + source_sha
     source_type = 'application/vnd.xos.sources.v1+tar+gzip'
     candidates = {}
-    for port in PORTS:
+    for port in ports:
         file = args.bundle / (port + '.xpk')
         checked = verify_package(file, profile)
         item = checked['manifest']
@@ -132,13 +178,15 @@ def stage(args):
 
 
 def promote(args):
+    ports = selected_ports(args)
+    require_distribution_review(ports, args.bundle)
     registry_config = getattr(args, 'registry_config', None)
     catalog_path = args.output / 'catalog.json'
     catalog = load_catalog(catalog_path)
     versions = load_json(args.output / 'versions.json')
     report = load_json(args.report)
     require(report['status'] == 'passed' and report['catalog_sha256'] == sha_file(catalog_path)
-            and set(report['packages']) == set(catalog['packages']) == set(PORTS),
+            and set(report['packages']) == set(catalog['packages']) == set(ports),
             'report does not qualify the staged catalog')
     for label, file in (('profile', args.bundle / 'profile.json'), ('xypm', args.bundle / 'xypm.elf'),
                         ('image', args.image)):
@@ -174,6 +222,7 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('stage', 'promote'):
         cmd = sub.add_parser(name)
+        cmd.add_argument('--port', action='append', choices=AVAILABLE_PORTS, help='release only these ports')
         for parameter in ('bundle', 'output'):
             cmd.add_argument('--' + parameter, type=Path, required=True)
         cmd.add_argument('--registry-config', type=Path,

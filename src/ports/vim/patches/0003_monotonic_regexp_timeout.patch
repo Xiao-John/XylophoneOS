@@ -1,0 +1,135 @@
+--- a/src/regexp.c
++++ b/src/regexp.c
+@@ -23,6 +23,22 @@
+ #ifdef FEAT_RELTIME
+ static sig_atomic_t dummy_timeout_flag = 0;
+ static volatile sig_atomic_t *timeout_flag = &dummy_timeout_flag;
++#ifdef XOS_VIM_MONOTONIC_TIMEOUT
++#include "xos_regexp_timeout.h"
++static sig_atomic_t xos_timeout_active;
++static struct xos_regexp_timeout xos_timeout;
++
++static int
++regexp_timeout_expired(void)
++{
++    if (timeout_flag == &dummy_timeout_flag)
++        return FALSE;
++    return *timeout_flag || xos_regexp_timeout_expired(&xos_timeout, clock_gettime);
++}
++#else
++#define regexp_timeout_expired() (*timeout_flag)
++#endif
++
+ #endif
+ 
+ /*
+@@ -63,7 +79,15 @@
+ init_regexp_timeout(long msec)
+ {
+     if (timeout_nesting == 0)
+-	timeout_flag = start_timeout(msec);
++    {
++#ifdef XOS_VIM_MONOTONIC_TIMEOUT
++        xos_timeout_active = FALSE;
++        xos_regexp_timeout_start(&xos_timeout, msec, clock_gettime);
++        timeout_flag = &xos_timeout_active;
++#else
++        timeout_flag = start_timeout(msec);
++#endif
++    }
+     ++timeout_nesting;
+ }
+ 
+@@ -74,7 +98,9 @@
+ 	iemsg("disable_regexp_timeout() called without active timer");
+     else if (--timeout_nesting == 0)
+     {
++#ifndef XOS_VIM_MONOTONIC_TIMEOUT
+ 	stop_timeout();
++#endif
+ 	timeout_flag = &dummy_timeout_flag;
+     }
+ }
+--- a/src/regexp_bt.c
++++ b/src/regexp_bt.c
+@@ -3161,7 +3161,7 @@
+     static int
+ bt_did_time_out(int *timed_out)
+ {
+-    if (*timeout_flag)
++    if (regexp_timeout_expired())
+     {
+ 	if (timed_out != NULL)
+ 	{
+--- a/src/regexp_nfa.c
++++ b/src/regexp_nfa.c
+@@ -4250,7 +4250,7 @@
+     static int
+ nfa_did_time_out(void)
+ {
+-    if (*timeout_flag)
++    if (regexp_timeout_expired())
+     {
+ 	if (nfa_timed_out != NULL)
+ 	{
+--- /dev/null
++++ b/src/xos_regexp_timeout.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++#ifndef XOS_REGEXP_TIMEOUT_H
++#define XOS_REGEXP_TIMEOUT_H
++
++#include <time.h>
++
++/* A failed or invalid clock read expires the active search. */
++struct xos_regexp_timeout {
++    struct timespec start;
++    long milliseconds;
++    int clock_failed;
++};
++
++typedef int (*xos_regexp_clock)(clockid_t, struct timespec *);
++
++static int
++xos_regexp_valid_time(const struct timespec *value)
++{
++    return value->tv_sec >= 0 && value->tv_nsec >= 0 && value->tv_nsec < 1000000000L;
++}
++
++static void
++xos_regexp_timeout_start(struct xos_regexp_timeout *timeout, long milliseconds,
++                         xos_regexp_clock clock_read)
++{
++    timeout->milliseconds = milliseconds < 0 ? 0 : milliseconds;
++    timeout->clock_failed = clock_read(CLOCK_MONOTONIC, &timeout->start) != 0;
++    if (!timeout->clock_failed && !xos_regexp_valid_time(&timeout->start))
++        timeout->clock_failed = 1;
++}
++
++static int
++xos_regexp_timeout_expired(const struct xos_regexp_timeout *timeout,
++                           xos_regexp_clock clock_read)
++{
++    struct timespec now;
++    time_t seconds;
++    long nanoseconds;
++
++    if (timeout->clock_failed || clock_read(CLOCK_MONOTONIC, &now) != 0
++            || !xos_regexp_valid_time(&now))
++        return 1;
++    if (now.tv_sec < timeout->start.tv_sec
++            || (now.tv_sec == timeout->start.tv_sec && now.tv_nsec < timeout->start.tv_nsec))
++        return 1;
++    seconds = now.tv_sec - timeout->start.tv_sec;
++    nanoseconds = now.tv_nsec - timeout->start.tv_nsec;
++    if (nanoseconds < 0)
++    {
++        --seconds;
++        nanoseconds += 1000000000L;
++    }
++    return seconds > timeout->milliseconds / 1000
++        || (seconds == timeout->milliseconds / 1000
++            && nanoseconds >= (timeout->milliseconds % 1000) * 1000000L);
++}
++
++#endif

@@ -1,0 +1,134 @@
+{
+  "status": "passed_subset",
+  "date": "2026-11-29",
+  "snapshot_base_commit": "0af2989e770761654448f80d9e5780445b567ed9",
+  "snapshot_overlay_sha256": {
+    "docs/plans/vim.md": "29f9543d408ece52348cfeab1d91965c6d81efb8893fa77d65b0d2e1805faf0f",
+    "src/ports/vim/README.md": "c2ecc1f96fb16a36b734bd49e463deddd7ffa52c4e2cf4517e767edecaec3cb2",
+    "src/ports/vim/source_lock.json": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372",
+    "src/ports/vim/build_probe.py": "dfd88494243f512bac04853fe293e2915c8637a994d2de5c4a535e0e9d1a008b",
+    "tests/vim_terminal_guest.py": "092dfb3dddfbf3f74201344d19e2bf55b3cf5a0c6841505577b540cb02475c61",
+    "tests/vim_extended_guest.py": "9585b44cac209676e3549e2c97248bc55564306fefabcdb596703ce6569b204f",
+    "tests/vim_block_fault_guest.py": "3224dfad01c356cd826156c9cb904664d647cacf177cd461b1be237a7ffdbabe",
+    "src/ports/vim/patches/0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+    "src/ports/vim/patches/0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+    "src/ports/vim/patches/0003_monotonic_regexp_timeout.patch": "5613ea5a94aca0250cfb254a1bc9fe8b8c8e2b1a630829aea02887bbdc70f81f",
+    "src/ports/vim/patches/0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7",
+    "src/ports/vim/patches/0005_unresolved_home.patch": "0e95ae6391288c3c8e581682b8ff541e572f7829236b311e85d83cf7696f23e8"
+  },
+  "system_build_id": "fdb10e23fbc15905",
+  "system_source_manifest_sha256": "186e28af0c40e23d2e5aa29ff061f90263613463b0a3242f9357c073b0bfd3c1",
+  "system_source_entries": 2479,
+  "system_source_entries_matching_snapshot": 2479,
+  "candidate": {
+    "status": "cross_linked_guest_not_run",
+    "scope": "experimental huge terminal candidate",
+    "source_sha256": "f56f4db01e97a09f2b397e129878e666c1d99a7da6e7fe22a539f0fd84e5e96a",
+    "source_commit": "b4ddc6c11e95cef4b372e239871fae1c8d4f72b6",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "disabled_unimplemented_libc": [
+      "mkdtemp",
+      "flock"
+    ],
+    "ncurses_sha256": "36f57d392175cbfd348ededb15ee83e02cb30000bd0cd97924f5211be63601e4",
+    "patches": {
+      "0001_optional_user_group_headers.patch": "86c4738f57dcc1f593cc70a75225c82866ec72a7b17dc1784112040c4bcdec43",
+      "0002_xattr_failure_handling.patch": "be394bba83c484d28211091664a584ff1a18fda03593178ccb8934de173d70bd",
+      "0003_monotonic_regexp_timeout.patch": "5613ea5a94aca0250cfb254a1bc9fe8b8c8e2b1a630829aea02887bbdc70f81f",
+      "0004_terminal_io.patch": "8b699089d222ddfc3d5ee8c0351c93c1604cc486a0e4c9912c46f6c5977cbbb7",
+      "0005_unresolved_home.patch": "0e95ae6391288c3c8e581682b8ff541e572f7829236b311e85d83cf7696f23e8"
+    },
+    "linker_script_sha256": "0c7e47b2c390548458150c4f55a6eb8bc8350c586c0e54aa8e9117fec29834f2",
+    "elf_sha256": "1ebcc5eaf17c28e0cff2717883ba151cc16e87d6993049b3e475a5869f758fbb",
+    "configure_assumptions": {
+      "vim_cv_uname_output": "XOS",
+      "vim_cv_uname_r_output": "1",
+      "vim_cv_uname_m_output": "x86_64",
+      "vim_cv_toupper_broken": "no",
+      "vim_cv_getcwd_broken": "no",
+      "vim_cv_stat_ignores_slash": "no",
+      "vim_cv_memmove_handles_overlap": "yes",
+      "vim_cv_terminfo": "yes",
+      "vim_cv_tgetent": "zero"
+    }
+  },
+  "guest_runs": {
+    "snapshot_basic": {
+      "status": "passed",
+      "scope": "interactive ASCII insertion, save, shell return and cold-boot guest readback",
+      "image_sha256": "f93ddfd7123aedde39d19922d10f9cd6e4c60ede4c7be9aff651fb2a60e0559b",
+      "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+      "vim_sha256": "1ebcc5eaf17c28e0cff2717883ba151cc16e87d6993049b3e475a5869f758fbb",
+      "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+      "checks": [
+        "interactive_insert_save_and_terminal_exit",
+        "shell_input_after_terminal_exit",
+        "cold_boot_vim_readback",
+        "offline_disk_readback"
+      ]
+    },
+    "snapshot_extended": {
+      "status": "passed",
+      "scope": "vimrc/temp, UTF-8 interactive editing, regex timeout and FAT no-space",
+      "image_sha256": "f93ddfd7123aedde39d19922d10f9cd6e4c60ede4c7be9aff651fb2a60e0559b",
+      "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+      "vim_sha256": "1ebcc5eaf17c28e0cff2717883ba151cc16e87d6993049b3e475a5869f758fbb",
+      "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+      "checks": [
+        "vimrc_plugin_and_tempfile",
+        "separate_vim_processes_use_distinct_temp_directories",
+        "backtracking_and_nfa_timed_search",
+        "invalid_utf8_binary_save",
+        "utf8_terminal_edit_save",
+        "utf8_cursor_move_delete_save",
+        "temp_directory_cleanup",
+        "utf8_cold_boot_width_and_contents",
+        "utf8_cursor_delete_cold_boot_readback",
+        "utf8_offline_readback",
+        "invalid_utf8_and_nul_offline_readback",
+        "fat_no_space_existing_file_reported_and_buffer_modified",
+        "fat_no_space_reported_and_buffer_modified",
+        "fat_no_space_temp_creation_rejected",
+        "fat_no_space_original_files_read_after_reboot",
+        "fat_no_space_original_file_preserved_with_backup",
+        "fat_no_space_unrelated_file_preserved"
+      ],
+      "full_disk_free_bytes": 32768
+    },
+    "snapshot_write_fault": {
+      "status": "passed",
+      "scope": "QEMU blkdebug EIO during backup-enabled interactive save",
+      "event": "write_aio",
+      "image_sha256": "f93ddfd7123aedde39d19922d10f9cd6e4c60ede4c7be9aff651fb2a60e0559b",
+      "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+      "vim_sha256": "1ebcc5eaf17c28e0cff2717883ba151cc16e87d6993049b3e475a5869f758fbb",
+      "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+      "checks": [
+        "injected_eio_save_rejected",
+        "failed_save_retains_modified_buffer",
+        "terminal_exit_after_failed_save",
+        "same_boot_file_service_reports_sync_error",
+        "original_file_read_after_reboot",
+        "original_file_offline_readback"
+      ]
+    },
+    "snapshot_flush_fault": {
+      "status": "passed",
+      "scope": "QEMU blkdebug EIO during backup-enabled interactive save",
+      "event": "flush_to_disk",
+      "image_sha256": "f93ddfd7123aedde39d19922d10f9cd6e4c60ede4c7be9aff651fb2a60e0559b",
+      "terminal_sha256": "ad1a9bea3338222d35705492ba899d9f950e61536652648f174ffc7c73e18fe1",
+      "vim_sha256": "1ebcc5eaf17c28e0cff2717883ba151cc16e87d6993049b3e475a5869f758fbb",
+      "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+      "checks": [
+        "injected_eio_save_rejected",
+        "failed_save_retains_modified_buffer",
+        "terminal_exit_after_failed_save",
+        "same_boot_file_service_reports_sync_error",
+        "original_file_read_after_reboot",
+        "original_file_offline_readback"
+      ]
+    }
+  }
+}

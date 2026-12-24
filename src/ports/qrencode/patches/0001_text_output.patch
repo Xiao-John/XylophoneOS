@@ -1,0 +1,81 @@
+From fa030d68e9400ad304e18cb90c00bdd1da177795 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:37:00 +0900
+Subject: [PATCH] Default to ASCII and reject PNG in the PNG-free CLI
+
+With libpng disabled, upstream could report success even when it omitted the requested file. Reject PNG and PNG32 before reading input and list available formats in the help. The upstream code and notices retain LGPL-2.1-or-later.
+---
+ qrenc.c | 35 ++++++++++++++++++-----------------
+ 1 file changed, 18 insertions(+), 17 deletions(-)
+
+diff --git a/qrenc.c b/qrenc.c
+index c09c4ab..eb8cfd3 100644
+--- a/qrenc.c
++++ b/qrenc.c
+@@ -4,2 +4,3 @@
+  * QR Code encoding tool
++ * 2026-12-12: XOS local port defaults to ASCII and rejects unavailable PNG output.
+  * Copyright (C) 2006-2017 Kentaro Fukuchi <kentaro@fukuchi.org>
+@@ -73,3 +74,3 @@ enum imageType {
+
+-static enum imageType image_type = PNG_TYPE;
++static enum imageType image_type = ASCII_TYPE;
+
+@@ -114,3 +115,3 @@ static void usage(int help, int longopt, int status)
+ "Usage: qrencode [-o FILENAME] [OPTION]... [STRING]\n"
+-"Encode input data in a QR Code and save as a PNG or EPS image.\n\n"
++"Encode text as a QR Code. Use -t SVG -o FILE to write an SVG image.\n\n"
+ "  -h, --help   display the help message. -h displays only the help of short\n"
+@@ -120,3 +121,3 @@ static void usage(int help, int longopt, int status)
+ "               will be output to standard output. If -S is given, structured\n"
+-"               symbols are written to FILENAME-01.png, FILENAME-02.png, ...\n"
++"               symbols are written to FILENAME-01.txt, FILENAME-02.txt, ...\n"
+ "               (suffix is removed from FILENAME, if specified)\n\n"
+@@ -135,6 +136,6 @@ static void usage(int help, int longopt, int status)
+ "  -d NUMBER, --dpi=NUMBER\n"
+-"               specify the DPI of the generated PNG. (default=72)\n\n"
+-"  -t {PNG,PNG32,EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8},\n"
+-"  --type={PNG,PNG32,EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8}\n"
+-"               specify the type of the generated image. (default=PNG)\n\n"
++"               specify the DPI of the generated image. (default=72)\n\n"
++"  -t {EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8},\n"
++"  --type={EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8}\n"
++"               specify the type of the generated image. (default=ASCII)\n\n"
+ "  -S, --structured\n"
+@@ -156,3 +157,3 @@ static void usage(int help, int longopt, int status)
+ "               6-digit (RGB) or 8-digit (RGBA) form are supported.\n"
+-"               Color output support available only in PNG, EPS and SVG.\n\n"
++"               Color output support available only in EPS and SVG.\n\n"
+ "      --strict-version\n"
+@@ -180,3 +181,3 @@ static void usage(int help, int longopt, int status)
+ "Usage: qrencode [-o FILENAME] [OPTION]... [STRING]\n"
+-"Encode input data in a QR Code and save as a PNG or EPS image.\n\n"
++"Encode text as a QR Code. Use -t SVG -o FILE to write an SVG image.\n\n"
+ "  -h           display this message.\n"
+@@ -185,3 +186,3 @@ static void usage(int help, int longopt, int status)
+ "               will be output to standard output. If -S is given, structured\n"
+-"               symbols are written to FILENAME-01.png, FILENAME-02.png, ...\n"
++"               symbols are written to FILENAME-01.txt, FILENAME-02.txt, ...\n"
+ "               (suffix is removed from FILENAME, if specified)\n"
+@@ -193,5 +194,5 @@ static void usage(int help, int longopt, int status)
+ "  -m NUMBER    specify the width of the margins. (default=4 (2 for Micro))\n"
+-"  -d NUMBER    specify the DPI of the generated PNG. (default=72)\n"
+-"  -t {PNG,PNG32,EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8}\n"
+-"               specify the type of the generated image. (default=PNG)\n"
++"  -d NUMBER    specify the DPI of the generated image. (default=72)\n"
++"  -t {EPS,SVG,XPM,ANSI,ANSI256,ASCII,ASCIIi,UTF8,UTF8i,ANSIUTF8,ANSIUTF8i,ANSI256UTF8}\n"
++"               specify the type of the generated image. (default=ASCII)\n"
+ "  -S           make structured symbols. Version number must be specified with '-v'.\n"
+@@ -1399,6 +1400,6 @@ int main(int argc, char **argv)
+
+-	if(outfile == NULL && image_type == PNG_TYPE) {
+-		fprintf(stderr, "No output filename is given.\n");
+-		exit(EXIT_FAILURE);
+-	}
++	if(image_type == PNG_TYPE || image_type == PNG32_TYPE) {
++		fputs("PNG output is disabled. Use -t SVG or -t ASCII.\n", stderr);
++		return EXIT_FAILURE;
++	} /* Reject the format before attempting to read stdin. */
+
+--
+2.54.0 (Apple Git-157)

@@ -1,0 +1,360 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2734080,
+        "id": "thirdparty.sbase-bytes",
+        "sha256": "1945f920605f823abb30ea47b20c01163f660e6750e33347473f6264c6c4919e"
+      }
+    ],
+    "ports": [
+      "sbase_bytes"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 19
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/od -A x -t x1 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000000  58  4f  53  31",
+            "0000010"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od -A d -j 5 -N 5 -t c /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000005   m   a   n   g   o"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strings -t d /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0: XOS1",
+            "5: mango",
+            "11: lime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 5 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "mango\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 0 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cksum /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "3807078206 16 /usr/share/sbase_bytes/labels.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/split -d -b 8 /usr/share/sbase_bytes/labels.bin /xsh/chunk",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /xsh/chunk00 /xsh/chunk01",
+          "markers": [
+            "2215759043 8 /xsh/chunk00",
+            "3308296159 8 /xsh/chunk01"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/split -b 0 /usr/share/sbase_bytes/labels.bin /xsh/invalid",
+          "markers": [
+            "size needs to be positive"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "chunk00": {
+          "bytes": 8,
+          "sha256": "0a2a0d0302268f928796367761e970253333ba059fc97b702f6d53971f48ddbd"
+        },
+        "chunk01": {
+          "bytes": 8,
+          "sha256": "6fa144ebc2b79495c74ab00eed9f896a4fe5a86215cb7f3e3928e39d83f250f5"
+        },
+        "chunk02": {
+          "absent": true
+        },
+        "invalidaa": {
+          "absent": true
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 19
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/od -A x -t x1 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000000  58  4f  53  31",
+            "0000010"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od -A d -j 5 -N 5 -t c /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0000005   m   a   n   g   o"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/od /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/strings -t d /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "0: XOS1",
+            "5: mango",
+            "11: lime"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 5 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "mango\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/strings -n 0 /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cksum /usr/share/sbase_bytes/labels.bin",
+          "markers": [
+            "3807078206 16 /usr/share/sbase_bytes/labels.bin"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /missing.bin",
+          "markers": [
+            "open /missing.bin:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/split -d -b 8 /usr/share/sbase_bytes/labels.bin /dash/chunk",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cksum /dash/chunk00 /dash/chunk01",
+          "markers": [
+            "2215759043 8 /dash/chunk00",
+            "3308296159 8 /dash/chunk01"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/split -b 0 /usr/share/sbase_bytes/labels.bin /dash/invalid",
+          "markers": [
+            "size needs to be positive"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "chunk00": {
+          "bytes": 8,
+          "sha256": "0a2a0d0302268f928796367761e970253333ba059fc97b702f6d53971f48ddbd"
+        },
+        "chunk01": {
+          "bytes": 8,
+          "sha256": "6fa144ebc2b79495c74ab00eed9f896a4fe5a86215cb7f3e3928e39d83f250f5"
+        },
+        "chunk02": {
+          "absent": true
+        },
+        "invalidaa": {
+          "absent": true
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 19
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/od",
+        "sha256": "8e39649882df58fb69a9cf1b05ca5e68baf1b15974d1febaf3d02264eb3ebd87",
+        "size": 649896
+      },
+      {
+        "path": "usr/bin/strings",
+        "sha256": "6411c27cbb3aa25eedc86ed9baaedfd916ad12115824cc74c2edd01f0c8f1fac",
+        "size": 645768
+      },
+      {
+        "path": "usr/bin/cksum",
+        "sha256": "29f46893f523389da8998fa8977fbaa361d9c358b1a36fcdf08fa879eb9ba75e",
+        "size": 645736
+      },
+      {
+        "path": "usr/bin/split",
+        "sha256": "ec3d1b4f7498d6d13d2d7a3a47f4b7739fb773a4e7f257733b18f5d5277e5bd6",
+        "size": 645768
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "BSD-3-Clause",
+      "ISC"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "1945f920605f823abb30ea47b20c01163f660e6750e33347473f6264c6c4919e",
+      "size": 2734080,
+      "xpk": "thirdparty.sbase-bytes-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-bytes",
+    "patches": {
+      "patches/0001_byte_boundaries.patch": "cc90132819fa1048e54d59a787a97fcaa0037651a4fd6e901fedfb18a97e50fe"
+    },
+    "recipe_sha256": "ac0fd459effd2ff238b0c109692ac9ef54f7b5bae1820111951c3f6222cf065d",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "case_source": "src/ports/sbase_bytes/guest_cases.py",
+  "case_sha256": "8d7d55712e5e7d3ab7d54bbb6e69e809db9648da9fa1cab1261466521e2de4c4",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "1945f920605f823abb30ea47b20c01163f660e6750e33347473f6264c6c4919e",
+    "receipt_sha256": "612e04d23b4e10a5f699bfd0de59926fe69efecc94dca0d874b2b6eccc405138"
+  }
+}

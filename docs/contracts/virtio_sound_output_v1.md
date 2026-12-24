@@ -5,6 +5,10 @@ existing device grants, MMIO mappings and pinned DMA; the kernel only authorizes
 the device and observes reset for safe reclamation. PCI admission is the strict
 `1af4:1059`, class `04:01` entry in `device_authorization_v1.md`.
 
+Build a controlled QEMU sound image with `--trusted-dma-without-remapping`.
+The default image denies PCI DMA; the VT-d NVMe profile does not admit Virtio.
+See [DMA isolation](dma_isolation.md) for the trusted-device boundary.
+
 ## Supported device and stream
 
 The driver implements the [Virtio 1.3 sound device protocol](https://docs.oasis-open.org/virtio/virtio/v1.3/virtio-v1.3.html#x1-53400014).

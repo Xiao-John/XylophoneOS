@@ -98,7 +98,7 @@ address/length/flags 均为 0，没有活动 buffer。因此该 profile 的旧 q
 | 初始化 | reset 完成→首次 DMA 申请→ACKNOWLEDGE→DRIVER→特性→FEATURES_OK 回读→队列→DRIVER_OK 回读；失败撤销 |
 | 容量 | 配置 generation 前后相同才接受容量；拒绝 0 容量；内部 LBA 为 u64，FatFs 当前 LBA_t 仍为 32 位 |
 | 队列 | queue 0，8 个 split descriptors，一次仅一个请求；不协商 indirect、packed、event_idx、MQ |
-| DMA | 一块连续、页对齐的 16 KiB 对象；用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
+| DMA | 一块连续、页对齐的 8 KiB 对象。用户 VA 用于 CPU 访问，offset 设备地址只写入描述符与队列寄存器 |
 | 通知 | 轮询完成，单调绝对期限；关闭 PCI INTx，未启用 MSI/MSI-X，avail NO_INTERRUPT 仅作辅助抑制 |
 | 请求 | IN、OUT、FLUSH；IN 的 data/status 可写，OUT 的 data 只读，FLUSH 没有 data descriptor |
 | 非目标 | NVMe、AHCI、legacy virtio、4Kn FAT 挂载、共享中断、IOMMU、SMP、通用 ECS 资格 |
@@ -110,8 +110,10 @@ RO 设备也必须提供 FLUSH，这是当前 profile 的明确限制。
 
 ## 队列与失败语义
 
-header、data、status 分别放在独立 DMA 页内。发布前填好描述符、ring entry 与
-status 哨兵，再经屏障更新 avail index 并通知设备。完成后先读取 used index，
+第一个 4 KiB 页容纳描述符表、avail 和 used 环，以及唯一在途请求的 16 字节 header
+（偏移 512）和 1 字节 status（偏移 576）。第二页完整留给最多 4096 字节的 data。
+编译期检查各区间的对齐、边界与互不重叠。发布前填好描述符、ring entry 与 status
+哨兵，再经屏障更新 avail index 并通知设备。完成后先读取 used index，
 屏障后检查：只前进一项、head ID 精确为 0、used length 不越过可写总量、status
 属于已定义值。成功读必须覆盖全部 data 加 status；成功写和 FLUSH 必须覆盖
 status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索引或拷贝长度。
@@ -125,13 +127,14 @@ status 的 1 字节。任何未验证的设备值都不能充当 CPU 数组索�
 用户驱动先写 status=0 并有界等待，之后关闭 grant。内核独立关闭 BME 并读取
 受支持设备的 reset status；只有 status=0 证明设备已停止队列访问才允许归还 DMA。
 reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先 DMA_RELEASE。
-原始 CPU 映射撤销不等于 DMA 停止。受权驱动与设备仍属于信任边界，未实现 IOMMU。
+原始 CPU 映射撤销不等于 DMA 停止。选择
+`--trusted-dma-without-remapping` 时，受权驱动与设备仍属于信任边界，未实现 IOMMU。
 
-上述默认 Virtio profile 保留此信任边界。NVMe 可另外选择构建封存的
+安全默认 profile 拒绝 Virtio DMA；上述兼容路径必须显式选择。NVMe 可另外选择构建封存的
 `--dma-remapping-required`，通过[VT-d DMA 隔离](dma_isolation.md)在分配器
 启动前启用默认拒绝，并把实际 DMA 对象绑定到独立 requester domain；无法
 确认映射、撤销或 drain 时保持 quarantine。该选项不为未协商 ACCESS_PLATFORM
-的 Virtio 宣称硬件隔离，也不改变默认构建。
+的 Virtio 宣称硬件隔离。
 
 ## F09 生命周期与容量变化
 
@@ -289,7 +292,7 @@ PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现�
 在具有仓库工具链的环境中：
 
 ```sh
-python3 scripts/build.py --output-dir build/storage_virtio --virtio-block-instance 49
+python3 scripts/build.py --output-dir build/storage_virtio --virtio-block-instance 49 --trusted-dma-without-remapping
 python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio --output build/storage_guest_modern
 python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio-transitional --output build/storage_guest_transitional
 python3 scripts/build.py --output-dir build/storage_ata

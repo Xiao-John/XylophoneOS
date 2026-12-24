@@ -1,0 +1,110 @@
+--- a/Source/WebCore/platform/graphics/skia/GraphicsContextSkia.h
++++ b/Source/WebCore/platform/graphics/skia/GraphicsContextSkia.h
+@@ -34,4 +34,7 @@
+ #include <skia/core/SkImage.h>
+ #include <skia/core/SkPath.h>
++#if OS(XOS)
++#include <skia/core/SkRegion.h>
++#endif
+ #include <skia/effects/SkDashPathEffect.h>
+ #include <skia/gpu/ganesh/GrContextThreadSafeProxy.h>
+@@ -160,4 +163,7 @@
+             Rect,
+             Path,
++#if OS(XOS)
++            Reset,
++#endif
+             Shader
+         };
+@@ -196,4 +202,7 @@
+
+     SkCanvas& m_canvas;
++#if OS(XOS)
++    std::optional<SkRegion> m_xos_host_clip;
++#endif
+     ContextMode m_contextMode { ContextMode::PaintingMode };
+     RenderingMode m_renderingMode { RenderingMode::Accelerated };
+--- a/Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp
++++ b/Source/WebCore/platform/graphics/skia/GraphicsContextSkia.cpp
+@@ -68,4 +68,8 @@
+ #include <skia/core/SkTileMode.h>
+ #include <skia/effects/SkImageFilters.h>
++#if OS(XOS)
++#include <src/core/SkCanvasPriv.h>
++#include <src/core/SkDevice.h>
++#endif
+ #if !defined(__XOS__)
+ #include <skia/gpu/ganesh/SkSurfaceGanesh.h>
+@@ -79,4 +83,29 @@
+
+ namespace WebCore {
++
++#if OS(XOS)
++static std::optional<SkRegion> xos_host_clip(SkCanvas& canvas)
++{
++    auto* device = SkCanvasPriv::TopDevice(&canvas);
++    // An AA clip can only be exported as its bounds. Replacing it with that
++    // rectangle would allow drawing outside the host's original mask.
++    if (!device || !device->isPixelAlignedToGlobal() || device->isClipAntiAliased()
++        || (device->isNoPixelsDevice() && !canvas.isClipRect() && !canvas.isClipEmpty()))
++        return std::nullopt;
++    SkRegion clip;
++    canvas.temporary_internal_getRgnClip(&clip);
++    return clip;
++}
++
++static void xos_reset_clip(SkCanvas& canvas, const std::optional<SkRegion>& host_clip)
++{
++    if (!host_clip)
++        return;
++    // Reset at this save level only. The host region is in device coordinates,
++    // so neither this operation nor replay needs to change the current matrix.
++    SkCanvasPriv::ResetClip(&canvas);
++    canvas.clipRegion(*host_clip);
++}
++#endif
+
+ GraphicsContextSkia::GraphicsContextSkia(SkCanvas& canvas, RenderingMode renderingMode, RenderingPurpose renderingPurpose, CompletionHandler<void()>&& destroyNotify)
+@@ -89,4 +118,5 @@
+ #if defined(__XOS__)
+     RELEASE_ASSERT(renderingMode != RenderingMode::Accelerated);
++    m_xos_host_clip = xos_host_clip(canvas);
+ #endif
+ }
+@@ -686,5 +716,18 @@
+ void GraphicsContextSkia::resetClip()
+ {
++#if OS(XOS)
++    recordClipIfNeeded({
++        .type = ClipRecord::Type::Reset,
++        .matrix = m_canvas.getTotalMatrix(),
++        .op = SkClipOp::kIntersect,
++        .antialias = false,
++        .rect = { },
++        .path = { },
++        .shader = { },
++    });
++    xos_reset_clip(m_canvas, m_xos_host_clip);
++#else
+     notImplemented();
++#endif
+ }
+
+@@ -1292,4 +1335,7 @@
+ void GraphicsContextSkia::replayStateOnCanvas(SkCanvas& canvas) const
+ {
++#if OS(XOS)
++    const auto host_clip = xos_host_clip(canvas);
++#endif
+     for (const auto& state : m_skiaStateStack) {
+         canvas.setMatrix(state.matrix);
+@@ -1309,4 +1355,9 @@
+                 canvas.clipPath(clip.path, clip.op, clip.antialias);
+                 break;
++#if OS(XOS)
++            case ClipRecord::Type::Reset:
++                xos_reset_clip(canvas, host_clip);
++                break;
++#endif
+             case ClipRecord::Type::Shader:
+                 canvas.clipShader(clip.shader, clip.op);

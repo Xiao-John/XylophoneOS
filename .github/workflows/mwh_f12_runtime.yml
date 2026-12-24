@@ -8,6 +8,9 @@ on:
       - "scripts/**"
       - "src/kernel/arch/x86_64/**"
       - "src/kernel/core/execution_domain.hpp"
+      - "src/kernel/core/vm_areas.hpp"
+      - "src/kernel/include/xos/memory.hpp"
+      - "tests/tlb_rendezvous_host.py"
       - "src/kernel/core/thread_lifecycle.hpp"
       - "tests/mwh_execution_domain_table_test.cpp"
       - "src/shared/include/xos/execution_domain_abi.hpp"
@@ -16,9 +19,23 @@ on:
       - "tests/mwh_execution_domain_guest.py"
       - "tests/mwh_dynamic_guest.py"
       - "tests/mwh_dynamic_output_test.py"
+      - "tests/mwh_descriptor_output_test.py"
       - "tests/mwh_linux_threads_host.py"
+      - "tests/mwh_page_update_host.py"
+      - "tests/tlb_rendezvous_host_test.cpp"
+      - "src/kernel/core/tlb_mailbox.hpp"
+      - "tests/mwh_linux_descriptors_host.py"
+      - "tests/mwh_linux_eventfd_host.py"
+      - "tests/mwh_linux_epoll_host.py"
+      - "tests/mwh_linux_socket_host.py"
+      - "tests/mwh_linux_message_host.py"
+      - "tests/mwh_linux_seqpacket_host.py"
+      - "tests/mwh_linux_memfd_host.py"
+      - "tests/mwh_linux_pipe_host.py"
       - "tests/mwh_context_frames_host.py"
       - "tests/mwh_context_frames_host.cpp"
+      - "tests/x86_64_user_return_test.cpp"
+      - "tests/x86_64_user_return_test.py"
       - "tests/mwh_linux_elf_test.cpp"
       - "src/user/mwh/**"
   workflow_dispatch:
@@ -85,8 +102,18 @@ jobs:
             tests/mwh_execution_domain_table_test.cpp -o "$RUNNER_TEMP/mwh_context_test"
           "$RUNNER_TEMP/mwh_context_test"
           python3 tests/tlb_rendezvous_host.py --output "$RUNNER_TEMP/mwh-tlb-host" --sanitize
+          python3 tests/mwh_page_update_host.py --sanitize
           python3 tests/mwh_linux_threads_host.py --sanitize
+          python3 tests/mwh_linux_descriptors_host.py --sanitize
+          python3 tests/mwh_linux_eventfd_host.py --sanitize
+          python3 tests/mwh_linux_epoll_host.py --sanitize
+          python3 tests/mwh_linux_socket_host.py --sanitize
+          python3 tests/mwh_linux_message_host.py --sanitize
+          python3 tests/mwh_linux_seqpacket_host.py --sanitize
+          python3 tests/mwh_linux_memfd_host.py --sanitize
+          python3 tests/mwh_linux_pipe_host.py --sanitize
           python3 tests/mwh_context_frames_host.py --sanitize
+          python3 -B tests/x86_64_user_return_test.py
           python3 scripts/prepare_mwh_inputs.py --output build/mwh_inputs
           python3 scripts/prepare_mwh_thread_inputs.py --output build/mwh_thread_inputs
           sudo mkdir -p "$rootfs/work"
@@ -115,11 +142,13 @@ jobs:
             python3 tests/mwh_execution_domain_guest.py \
               --system /work/build/f12 --output /work/build/f12-guest-4cpu --cpus 4 --integration
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
-              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --linux-control \
+              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --thread-capacity --linux-control \
               --output /work/build/mwh-dynamic-1cpu --cpus 1
+            python3 tests/mwh_descriptor_output_test.py /work/build/mwh-dynamic-1cpu/serial.txt
             python3 tests/mwh_dynamic_guest.py --system /work/build/f12 --inputs /work/build/mwh_inputs \
-              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals \
+              --thread-inputs /work/build/mwh_thread_inputs --signals --async-signals --thread-capacity \
               --output /work/build/mwh-dynamic-4cpu --cpus 4
+            python3 tests/mwh_descriptor_output_test.py /work/build/mwh-dynamic-4cpu/serial.txt
           '
       - name: Preserve guest qualification reports
         if: always()

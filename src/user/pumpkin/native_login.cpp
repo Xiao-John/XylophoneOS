@@ -9,6 +9,7 @@
 #include "resource_broker_client.hpp"
 #endif
 #if XOS_PUMPKIN_MOBIUS
+#include <xos/application_budget.hpp>
 #include <xos/display_client.hpp>
 #include <xos/interactium_control.hpp>
 #endif
@@ -332,7 +333,13 @@ int hold_desktop(const ipc_channel& parental, ipc_client& owner, wire_id session
     }
 }
 
-enum class desktop_outcome { failed, closed, revoked };
+enum class desktop_outcome : u8 {
+    closed = 1, revoked = user_login::desktop_revoked, failed = static_cast<u8>(result::desktop_failed),
+    display = static_cast<u8>(result::desktop_display), compositor = static_cast<u8>(result::desktop_compositor),
+    admission = static_cast<u8>(result::desktop_admission), start = static_cast<u8>(result::desktop_controller_start),
+    child_exit = static_cast<u8>(result::desktop_controller_exit), identity = static_cast<u8>(result::desktop_identity),
+    reap = static_cast<u8>(result::desktop_controller_reap),
+};
 
 desktop_outcome monitor_desktop(child_process& desktop, const ipc_channel& owner,
                                 const anchor_guest::pair* admin, ipc_client& registrar, account_name account) {
@@ -342,12 +349,12 @@ desktop_outcome monitor_desktop(child_process& desktop, const ipc_channel& owner
     u64 sequence = 0;
     while (desktop.pid != 0) {
         if (desktop.wait_clean()) return desktop_outcome::closed;
-        if (!desktop.pid) break;
+        if (!desktop.pid) return desktop_outcome::child_exit;
         const auto now = monotonic_now();
         if (now < 0) return desktop_outcome::failed;
         if (static_cast<u64>(now) >= next) {
             if (!send(owner, signal{version, step::desktop_check}) || !signal_received(owner, step::desktop_live)) {
-                return desktop_outcome::failed;
+                return desktop_outcome::identity;
             }
             if (admin != nullptr) {
                 bool revoke = false;
@@ -365,6 +372,28 @@ desktop_outcome monitor_desktop(child_process& desktop, const ipc_channel& owner
     return desktop_outcome::failed;
 }
 
+// The trusted launcher observes loss of its delegated admission channels,
+// cancels its own children and waits for their terminal records before exit.
+bool retire_launcher(interactium::desktop_controller& control, child_process& launcher) {
+    if (control.detach_launcher() != 0) control.close();
+    const auto start = monotonic_now();
+    if (start < 0) return false;
+    // Admission has already been withdrawn. A verified ELF load can occupy the
+    // controller for its five-minute launch budget before it reaps.
+    constexpr u64 retirement_ns = 360'000'000'000ULL;
+    const auto until = static_cast<u64>(start) + retirement_ns;
+    process_status status{};
+    while (launcher.pid) {
+        const auto result = sdk::wait_flags(launcher.pid, status, process_wait_nonblocking);
+        if (result == 0) {
+            launcher.pid = 0;
+            return status.outcome == process_outcome::exited && (status.code == 0 || status.code == 2);
+        }
+        if (result != process_error_would_block || !wait_tick(until)) return false;
+    }
+    return false;
+}
+
 desktop_outcome run_desktop(const desktop_session& configuration, const ipc_channel& owner,
                             const anchor_guest::pair& proxy, ipc_client& registrar, account_name account) {
     child_process display, compositor, desktop;
@@ -373,27 +402,37 @@ desktop_outcome run_desktop(const desktop_session& configuration, const ipc_chan
     for (auto& fd : options.stdio) { fd = -2; }
     const char* display_args[]{"display", "normal"};
     const auto display_pid = sdk::spawn_image_options(configuration.display_image, 2, display_args, options);
-    if (display_pid <= 0) return desktop_outcome::failed;
+    if (display_pid <= 0) return desktop_outcome::display;
     display.pid = static_cast<u64>(display_pid);
-    if (sdk::display_control(display_action::grant_service, display.pid) != 0) return desktop_outcome::failed;
+    if (sdk::display_control(display_action::grant_service, display.pid) != 0) return desktop_outcome::display;
     const char* compositor_args[]{"interactiumd"};
     options.prepare_child = interactium::desktop_controller::prepare_service;
     options.prepare_context = &controller;
     const auto compositor_pid = sdk::spawn_image_options(configuration.compositor_image, 1, compositor_args, options);
-    if (compositor_pid <= 0) return desktop_outcome::failed;
+    if (compositor_pid <= 0) return desktop_outcome::compositor;
     compositor.pid = static_cast<u64>(compositor_pid);
-    if (controller.await_service(compositor_pid) != 0) return desktop_outcome::failed;
+    if (controller.await_service(compositor_pid) != 0) return desktop_outcome::admission;
 
-    static constexpr char path[] = "/usr/bin/mobius.elf";
-    const char* desktop_args[]{path};
-    options.prepare_child = nullptr; options.prepare_context = nullptr;
+    const char* path = configuration.resident ? "/usr/bin/mobius-session.elf" : "/usr/bin/mobius.elf";
+    const char* desktop_args[]{path, "--mu1"};
+    options.prepare_child = nullptr;
+    options.prepare_context = nullptr;
+    options.grant_spawn = configuration.resident;
+    application_budget::launch budget;
+    if (configuration.resident) budget.install(options);
     interactium::desktop_launch admission{controller, interactium::control_wire::client_role::desktop};
+    admission.launcher = configuration.resident;
     admission.install(options);
-    const auto desktop_pid = execution::spawn_verified_file(path, 1, desktop_args, options, configuration.executable);
+    const auto desktop_pid = execution::spawn_verified_file(path, configuration.resident ? 2 : 1,
+                                                            desktop_args, options, configuration.executable);
     admission.finish(desktop_pid);
-    if (desktop_pid <= 0) return desktop_outcome::failed;
+    if (desktop_pid <= 0) return desktop_outcome::start;
     desktop.pid = static_cast<u64>(desktop_pid);
-    return monitor_desktop(desktop, owner, configuration.managed ? &proxy : nullptr, registrar, account);
+    const auto result = monitor_desktop(desktop, owner, configuration.managed ? &proxy : nullptr, registrar, account);
+    if (configuration.resident && desktop.pid && !retire_launcher(controller, desktop)) {
+        return desktop_outcome::reap;
+    }
+    return result;
 }
 #endif
 
@@ -614,7 +653,10 @@ u8 login_user(u32 image, u64 daemon, ipc_client& registrar, account_name account
             signal_received(channel.pair, revoked ? step::revoked : step::signed_out) &&
             send(channel.pair, signal{version, step::finish}) &&
             reap_child(holder, channel.pair);
-        if (!released || end == desktop_outcome::failed) return static_cast<u8>(result::desktop_failed);
+        if (!released) return static_cast<u8>(result::desktop_failed);
+        if (end != desktop_outcome::closed && !revoked) {
+            return desktop->resident ? static_cast<u8>(end) : static_cast<u8>(result::desktop_failed);
+        }
         return revoked ? user_login::desktop_revoked : 1;
     }
 #endif

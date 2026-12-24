@@ -98,6 +98,8 @@ def main():
                         help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
     parser.add_argument("--dma-remapping-required", action="store_true",
                         help="require pre-allocator Intel VT-d isolation for root-bus NVMe; fail closed if unsupported")
+    parser.add_argument("--trusted-dma-without-remapping", action="store_true",
+                        help="enable legacy unremapped DMA only for trusted devices; outside the malicious-device boundary")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -156,8 +158,11 @@ def main():
                         help="enable the private operator enrollment and login entry")
     parser.add_argument("--pumpkin-deployment-realm",
                         help="bind a unique installation realm to the explicit operator login image")
-    parser.add_argument("--pumpkin-mobius-elf", type=Path,
-                        help="bind the selected Mobius ELF into the private desktop login profile")
+    desktop_group = parser.add_mutually_exclusive_group()
+    desktop_group.add_argument("--pumpkin-mu1-session-elf", type=Path,
+                               help="bind the verified MU1 launcher for a resident Pumpkin desktop session")
+    desktop_group.add_argument("--pumpkin-mobius-elf", type=Path,
+                               help="bind the selected Mobius ELF into the private desktop login profile")
     parser.add_argument("--pumpkin-user-resource", action="store_true",
                         help="enable a sealed resource for the private operator login entry")
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
@@ -181,8 +186,13 @@ def main():
         parser.error("NVMe block instance must be 0 (disabled) or 1 + a 16-bit PCI BDF")
     if args.virtio_block_instance and args.nvme_block_instance:
         parser.error("select only one sealed Files storage backend")
+    if args.dma_remapping_required and args.trusted_dma_without_remapping:
+        parser.error("select VT-d isolation or trusted unremapped DMA, not both")
     if args.dma_remapping_required and not 1 <= args.nvme_block_instance <= 256:
         parser.error("required VT-d profile needs a sealed root-bus NVMe PCI instance (1..256)")
+    if (args.virtio_block_instance or args.nvme_block_instance) and not (
+            args.dma_remapping_required or args.trusted_dma_without_remapping):
+        parser.error("PCI storage requires VT-d isolation or explicit trusted unremapped DMA")
     storage_instance = args.nvme_block_instance or args.virtio_block_instance
     storage_configuration = {
         "backend": "nvme_pcie_nvm" if args.nvme_block_instance else
@@ -201,7 +211,10 @@ def main():
         "block_bytes": 4096, "authority": "authenticated_files_delegation", "uid": 1, "gid": 1}
     if args.nvme_block_instance:
         storage_configuration["namespace_id"] = 1
-    storage_configuration["dma_remapping"] = "intel_vtd_required" if args.dma_remapping_required else "none"
+    storage_configuration["dma_remapping"] = (
+        "intel_vtd_required" if args.dma_remapping_required else
+        "trusted_device_no_iommu" if args.trusted_dma_without_remapping else
+        "dma_denied")
     if args.eager_fork and args.cow1_probe:
         parser.error("select eager control or the opt-in COW1 probe, not both")
     if args.cow1_probe and (not args.vm1_probe or args.output_dir.resolve() == BUILD):
@@ -282,7 +295,8 @@ def main():
             deployment = {"pumpkin_deployment_realm": deployment_realm(args.pumpkin_deployment_realm).hex()}
         except ValueError as error:
             parser.error(str(error))
-    if args.pumpkin_mobius_elf is not None and not args.pumpkin_user_login:
+    desktop_image = args.pumpkin_mu1_session_elf or args.pumpkin_mobius_elf
+    if desktop_image is not None and not args.pumpkin_user_login:
         parser.error("Pumpkin Mobius requires the private operator login profile")
     if args.pumpkin_user_resource and not args.pumpkin_user_login:
         parser.error("operator resource access requires the private Pumpkin login profile")
@@ -361,10 +375,10 @@ def main():
                        if p.suffix in (".asm", ".s", ".sh", ".inc", ".py", ".cpp", ".hpp", ".c", ".h", ".ld", ".json", ".lldb", ".patch"))
     source_hashes = {str(p.relative_to(ROOT)): sha256(p.read_bytes()) for p in sources}
     desktop_metadata = {}
-    if args.pumpkin_mobius_elf is not None:
-        if not args.pumpkin_mobius_elf.is_file():
+    if desktop_image is not None:
+        if not desktop_image.is_file():
             parser.error("select a regular Mobius ELF")
-        with args.pumpkin_mobius_elf.open("rb") as executable:
+        with desktop_image.open("rb") as executable:
             source = os.fstat(executable.fileno())
             if not stat.S_ISREG(source.st_mode) or not 64 <= source.st_size < 2**32:
                 parser.error("select a regular Mobius ELF within the file protocol size")
@@ -376,11 +390,14 @@ def main():
             if (source.st_size, source.st_mtime_ns, source.st_ctime_ns) != (
                     final.st_size, final.st_mtime_ns, final.st_ctime_ns):
                 parser.error("Mobius executable changed during binding")
-        desktop_metadata = {"pumpkin_mobius_executable": {"sha256": digest, "bytes": source.st_size}}
+        resident = args.pumpkin_mu1_session_elf is not None
+        name = "pumpkin_mu1_controller" if resident else "pumpkin_mobius_executable"
+        desktop_metadata = {name: {"sha256": digest, "bytes": source.st_size}}
         code = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(digest))
         (BUILD / "pumpkin_desktop_binding.hpp").write_text(
             f"inline constexpr xos::execution::image_receipt pumpkin_mobius_executable"
-            f"{{{{{code}}}, {source.st_size}u}};\n")
+            f"{{{{{code}}}, {source.st_size}u}};\n"
+            f"inline constexpr bool pumpkin_mu1_session = {str(resident).lower()};\n")
     source_digest = sha256(json.dumps({"sources": source_hashes, "capacity_probe": args.capacity_probe,
                                       "resource_capacity": resource_policy,
                                       "capacity_probe_mib": args.capacity_probe_mib,
@@ -414,7 +431,8 @@ def main():
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
         f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
         f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n'
-        f'#define XOS_DMA_IOMMU_REQUIRED {int(args.dma_remapping_required)}\n')
+        f'#define XOS_DMA_IOMMU_REQUIRED {int(args.dma_remapping_required)}\n'
+        f'#define XOS_DMA_TRUSTED_COMPATIBILITY {int(args.trusted_dma_without_remapping)}\n')
     commands = []
 
     def run(command):
@@ -435,6 +453,7 @@ def main():
                                  pumpkin_user_login=args.pumpkin_user_login,
                                  pumpkin_deployment_realm=deployment.get("pumpkin_deployment_realm"),
                                  pumpkin_mobius=bool(desktop_metadata),
+                                 pumpkin_mu1_session=args.pumpkin_mu1_session_elf is not None,
                                  pumpkin_user_resource=args.pumpkin_user_resource,
                                  pumpkin_named_resource_store=args.pumpkin_named_resource_store,
                                  pumpkin_provisioning_store=args.pumpkin_provisioning_store,

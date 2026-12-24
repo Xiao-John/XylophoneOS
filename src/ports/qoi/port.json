@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "qoi",
+  "name": "Quite OK Image Format",
+  "upstream_version": "20260927",
+  "license": [
+    "MIT"
+  ],
+  "homepage": "https://github.com/phoboslab/qoi",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_io.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.qoi",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "55db8469633614214cc8889d97d4bf369c80372885a5b2683eb2c37ea5f49d06"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "上游 qoiconv 在 PNG 和 QOI 间转换图像，保留 8 位 RGBA 通道。版本号取 QOI 快照日期。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/qoi.json",
+    "docs/reports/local_ports_20261213/qoi_serial.json.gz"
+  ]
+}

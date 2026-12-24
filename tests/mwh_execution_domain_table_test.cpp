@@ -36,6 +36,13 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_upda
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::word_update_wake) == 30);
 static_assert(sizeof(xos::execution_domain::information_updates) == 176);
 static_assert(sizeof(xos::execution_domain::update_seed) == 48);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_shared_pages) == 31);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::backing_create) == 32);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::page_share) == 33);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::backing_release) == 34);
+static_assert(xos::execution_domain::feature_shared_pages == 256 && xos::execution_domain::share_writable == 1);
+static_assert(sizeof(xos::execution_domain::information_shared_pages) == 192);
+static_assert(xos::execution_domain::feature_initial_none == 512 && xos::execution_domain::map_initial_none == 1);
 static_assert(xos::execution_domain::feature_updates == 128);
 int main() {
     xos::execution_bindings table{};

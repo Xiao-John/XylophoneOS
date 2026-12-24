@@ -1,0 +1,249 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2242560,
+        "id": "thirdparty.bsd-numbers",
+        "sha256": "8bdd4d9e96c946956b0d2986ce7ace498a30df2fffc3338888e1deaa72411d31"
+      }
+    ],
+    "ports": [
+      "bsd_numbers"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/factor 123456789",
+          "markers": [
+            "123456789: 3 3 3607 3803"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/factor 4294967296",
+          "markers": [
+            "maximum value is 4294967295"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/primes 65521 65548",
+          "markers": [
+            "65521\n65537\n65539\n65543"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/primes 42 10",
+          "markers": [
+            "start value must be less than stop value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/number -l 1234",
+          "markers": [
+            "one thousand two hundred thirty-four"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/number abc",
+          "markers": [
+            "illegal number: abc"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/factor 123456789",
+          "markers": [
+            "123456789: 3 3 3607 3803"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/factor 4294967296",
+          "markers": [
+            "maximum value is 4294967295"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/primes 65521 65548",
+          "markers": [
+            "65521\n65537\n65539\n65543"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/primes 42 10",
+          "markers": [
+            "start value must be less than stop value"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/number -l 1234",
+          "markers": [
+            "one thousand two hundred thirty-four"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/number abc",
+          "markers": [
+            "illegal number: abc"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/factor",
+        "sha256": "42cfc37e774553b3e002559d10a2648949bb608a2f620b6659c8dca932c9ecf4",
+        "size": 699048
+      },
+      {
+        "path": "usr/bin/primes",
+        "sha256": "a3eef4530572520360ad5ac334201b31bab674befda72ab8eae6a481ce6c2b6c",
+        "size": 715432
+      },
+      {
+        "path": "usr/bin/number",
+        "sha256": "5b52b5a081e76757e16b1f6b4950682e84487fe36a3a2aa3f3bf328f95e22827",
+        "size": 649864
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bsdgames_2.17.orig.tar.gz",
+      "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+      "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+    },
+    "license": [
+      "BSD-3-Clause"
+    ],
+    "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+    "outputs": {
+      "sha256": "8bdd4d9e96c946956b0d2986ce7ace498a30df2fffc3338888e1deaa72411d31",
+      "size": 2242560,
+      "xpk": "thirdparty.bsd-numbers-2.17.xpk"
+    },
+    "package_id": "thirdparty.bsd-numbers",
+    "patches": {
+      "patches/0001_numeric_limits.patch": "98846eb35b960842a2104dce5bc29dcf16f914bd771e9331658d9b03a7a39f6d"
+    },
+    "recipe_sha256": "9d625126a4d4efc2de5d1d7cd88972e2bd184b90af6861d17851bfb0fe60da93",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.17"
+  },
+  "case_source": "src/ports/bsd_numbers/guest_cases.py",
+  "case_sha256": "65e652d96c756f9b76528f673174e66fa284fe288fa5c9b98919c873892ee4b9",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "8bdd4d9e96c946956b0d2986ce7ace498a30df2fffc3338888e1deaa72411d31",
+    "receipt_sha256": "83b50f9998bbfc7b6542c21cd9bd5cab55330f52d145db95e9efe858c7bf543a"
+  }
+}

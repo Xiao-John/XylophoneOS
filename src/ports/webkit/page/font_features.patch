@@ -1,0 +1,77 @@
+--- a/Source/WebCore/platform/graphics/skia/FontCustomPlatformDataSkia.cpp
++++ b/Source/WebCore/platform/graphics/skia/FontCustomPlatformDataSkia.cpp
+@@ -34,4 +34,10 @@
+ #include <skia/core/SkData.h>
+
++#if OS(XOS)
++#include "CSSFontFaceSrcValue.h"
++#include <ft2build.h>
++#include FT_CONFIG_OPTIONS_H
++#endif
++
+ namespace WebCore {
+
+@@ -137,4 +143,8 @@
+     return equalLettersIgnoringASCIICase(format, "truetype"_s)
+         || equalLettersIgnoringASCIICase(format, "opentype"_s)
++#if OS(XOS)
++        // create() selects a member of a ttcf collection by family name.
++        || equalLettersIgnoringASCIICase(format, "collection"_s)
++#endif
+ #if HAVE(WOFF_SUPPORT) || USE(WOFF2)
+         || equalLettersIgnoringASCIICase(format, "woff2"_s)
+@@ -152,4 +162,48 @@
+ }
+
++#if OS(XOS)
++bool FontCustomPlatformData::supportsTechnology(const FontTechnology& technology)
++{
++    switch (technology) {
++    case FontTechnology::FeaturesAat:
++    case FontTechnology::FeaturesOpentype:
++#if USE(HARFBUZZ)
++        // The XOS HarfBuzz build includes both layout engines.
++        return true;
++#else
++        return false;
++#endif
++    case FontTechnology::ColorColrv0:
++#if defined(TT_CONFIG_OPTION_COLOR_LAYERS)
++        return true;
++#else
++        return false;
++#endif
++    case FontTechnology::ColorColrv1:
++#if defined(TT_SUPPORT_COLRV1)
++        return true;
++#else
++        return false;
++#endif
++    case FontTechnology::Variations:
++#if ENABLE(VARIATION_FONTS) && defined(TT_CONFIG_OPTION_GX_VAR_SUPPORT)
++        return true;
++#else
++        return false;
++#endif
++    // No embedded PNG decoding in this FreeType build, no Skia SVG glyph
++    // decoder, and no CSS palette selection in the Skia font backend.
++    case FontTechnology::ColorCbdt:
++    case FontTechnology::ColorSbix:
++    case FontTechnology::ColorSvg:
++    case FontTechnology::Palettes:
++    case FontTechnology::FeaturesGraphite:
++    case FontTechnology::Incremental:
++    case FontTechnology::Invalid:
++        return false;
++    }
++    return false;
++}
++#else
+ bool FontCustomPlatformData::supportsTechnology(const FontTechnology&)
+ {
+@@ -158,4 +212,5 @@
+     return true;
+ }
++#endif
+
+ std::optional<Ref<FontCustomPlatformData>> FontCustomPlatformData::tryMakeFromSerializationData(FontCustomPlatformSerializedData&& data, bool)

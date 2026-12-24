@@ -275,6 +275,10 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     case message_type::cancel_frame:
         if (!object.valid() || !empty_payload(header, request_size) ||
             !frame_.active || frame_.window != object) break;
+        if (!service_->cancel_frame(session_, object)) {
+            result = static_cast<i64>(dispatch_result::denied);
+            break;
+        }
         frame_ = {};
         result = 0;
         break;

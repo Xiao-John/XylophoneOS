@@ -7,7 +7,12 @@ Linux 号码、clone 标志、虚拟 TID、futex、robust list 和信号掩码�
 
 ## 创建与身份
 
-launcher 显式查询等待扩展并选择多上下文 bind，额度包括主线程，最多128。
+launcher 显式查询等待扩展并选择多上下文 bind，执行域额度包括主线程，最多 128。
+普通 `exec-driver` 还受[应用树累计预算](process_tree_budget.md)约束。默认
+128 个线程名额中，launcher 和 broker 各占一个。仅有这三个进程时，目标最多
+容纳主线程和 125 个工作线程。页数和系统余量可能使创建更早失败。clone
+返回 EAGAIN 时 broker 通过 sys87 查询自身所属树的进程数、线程数与上限，
+观测失败仍保留原始错误。失败创建不消耗 Linux 虚拟 TID。
 每个真实内核上下文对应一个不复用的 Linux 虚拟 TID；主线程/group PID 为1，
 后续 TID 从2分配。getpid、gettid、set_tid_address 与 prlimit64 使用同一虚拟身份。
 此身份限本实例，未开放跨实例进程操作。
@@ -79,6 +84,10 @@ pending/owner-death 边界。真实 guest 的 raw clone 检查 TLS、创建拒�
 清零/实际等待、虚拟 PID 和独立退出；pthread 检查实际 mutex/condition 对象地址
 内成功 park、join 地址与 clear_tid 交集、超时、信号掩码、TLS/返回值和普通 robust
 owner death。单核/四核各自绑定实际源码/系统/SDK/输入/串口，逐案例核对资源回收。
-四核仍遵循 group 单CPU调度，同进程并行、128线程压力及微信启动单独验收。
+启用 `--thread-capacity` 时，另核对 125 个带 64 KiB 栈、4 KiB 保护区的
+真实 glibc 工作线程在两地址等待，树预算用满时额外创建被拒。三个不同
+TID 收到 SIGUSR1 后按 SA_RESTART 再次等待，一次 FUTEX_WAKE_OP 领取
+全部工作线程。逐一 join 后新线程应使用下一个 TID。四核仍遵循 group
+单 CPU 调度。同进程并行、128 个目标线程和微信整树容量另行验收。
 
 具体构建结果与未运行项见[工作记录](../work_log/7d31b6a2_mwh_linux_threads.md)。

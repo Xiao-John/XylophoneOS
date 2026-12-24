@@ -1,0 +1,304 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 798720,
+        "id": "thirdparty.lzfse",
+        "sha256": "4f20f77c1cc7ce21bc707c008c9903649bf50cf4123a9f014cd2ae82cdb2adfd"
+      }
+    ],
+    "ports": [
+      "lzfse"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/lzfse -encode -v -i /xsh/lf.dat -o /xsh/lf.fse",
+          "markers": [
+            "LZFSE encode",
+            "Input size: 8922 B"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -v -i /xsh/lf.fse -o /xsh/lf.out",
+          "markers": [
+            "LZFSE decode",
+            "Output size: 8922 B"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -i /xsh/lf.empty -o /xsh/lf.zero",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -i /xsh/lf.zero -o /xsh/lf.blank",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -v -i /xsh/lf.dat -o /xsh/lf.fse",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -i /xsh/lf.bad -o /xsh/lf.err",
+          "markers": [
+            "Invalid or truncated LZFSE stream"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -i /xsh/lf.missing -o /xsh/lf.none",
+          "markers": [
+            "lf.missing:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "lf.blank": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "lf.dat": {
+          "bytes": 8922,
+          "sha256": "7dc6fec691e93e8b13261ecdce43592b19e5658e5153522c15ac0ad63297ffc9"
+        },
+        "lf.err": {
+          "absent": true
+        },
+        "lf.fse": {
+          "bytes": 517,
+          "sha256": "e1c834bd0fb6973e393326f5526b9d3a3abe9666b65e226780e567f5079eeb50"
+        },
+        "lf.none": {
+          "absent": true
+        },
+        "lf.out": {
+          "bytes": 8922,
+          "sha256": "7dc6fec691e93e8b13261ecdce43592b19e5658e5153522c15ac0ad63297ffc9"
+        },
+        "lf.zero": {
+          "bytes": 12,
+          "sha256": "9502b7226136d6e97cbe78c04ac9ea572595fc7b25ae1394759d45a1796b86ff"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/lzfse -encode -v -i /dash/lf.dat -o /dash/lf.fse",
+          "markers": [
+            "LZFSE encode",
+            "Input size: 8922 B"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -v -i /dash/lf.fse -o /dash/lf.out",
+          "markers": [
+            "LZFSE decode",
+            "Output size: 8922 B"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -i /dash/lf.empty -o /dash/lf.zero",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -i /dash/lf.zero -o /dash/lf.blank",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -v -i /dash/lf.dat -o /dash/lf.fse",
+          "markers": [
+            "File exists"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -decode -i /dash/lf.bad -o /dash/lf.err",
+          "markers": [
+            "Invalid or truncated LZFSE stream"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/lzfse -encode -i /dash/lf.missing -o /dash/lf.none",
+          "markers": [
+            "lf.missing:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "lf.blank": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "lf.dat": {
+          "bytes": 8922,
+          "sha256": "7dc6fec691e93e8b13261ecdce43592b19e5658e5153522c15ac0ad63297ffc9"
+        },
+        "lf.err": {
+          "absent": true
+        },
+        "lf.fse": {
+          "bytes": 517,
+          "sha256": "e1c834bd0fb6973e393326f5526b9d3a3abe9666b65e226780e567f5079eeb50"
+        },
+        "lf.none": {
+          "absent": true
+        },
+        "lf.out": {
+          "bytes": 8922,
+          "sha256": "7dc6fec691e93e8b13261ecdce43592b19e5658e5153522c15ac0ad63297ffc9"
+        },
+        "lf.zero": {
+          "bytes": 12,
+          "sha256": "9502b7226136d6e97cbe78c04ac9ea572595fc7b25ae1394759d45a1796b86ff"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 10
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/lzfse",
+        "sha256": "2f90427e16b05b4008c80715412aa95369a34a41e0fff238abb62d1dc7b6fcc3",
+        "size": 670312
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "lzfse-1.0.tar.gz",
+      "commit": "88e2d2788b4021d0b2eb9fe2d97352ae9190f128",
+      "sha256": "cf85f373f09e9177c0b21dbfbb427efaedc02d035d2aade65eb58a3cbf9ad267",
+      "url": "https://codeload.github.com/lzfse/lzfse/tar.gz/refs/tags/lzfse-1.0"
+    },
+    "license": [
+      "BSD-3-Clause"
+    ],
+    "lock_sha256": "bda960c63616d43169ecd15faa35e576ee4d81ab21b890c0730264d6b594ace1",
+    "outputs": {
+      "sha256": "4f20f77c1cc7ce21bc707c008c9903649bf50cf4123a9f014cd2ae82cdb2adfd",
+      "size": 798720,
+      "xpk": "thirdparty.lzfse-1.0.xpk"
+    },
+    "package_id": "thirdparty.lzfse",
+    "patches": {
+      "patches/0001_file_io.patch": "95e04462e1cf915c1b48c1a12427295c35cc90750f8695130bf8ab3630faceeb"
+    },
+    "recipe_sha256": "f539879376eebe1e19b5cf8ab8bc1910ab1e8ba0d2fc739484d36ee4ce53c0c7",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.0"
+  },
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "4f20f77c1cc7ce21bc707c008c9903649bf50cf4123a9f014cd2ae82cdb2adfd",
+    "receipt_sha256": "7bd508ae3e912dc01f9c66d9b742cb50ed1a135cfd03f2f13a943e240d60c011"
+  },
+  "case_source": "src/ports/lzfse/guest_cases.py",
+  "case_sha256": "7b93941d41e53fda62b295d93fdde722e1d35aca16e0d3c03fec2ecd37912f7f"
+}

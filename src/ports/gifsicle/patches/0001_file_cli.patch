@@ -1,0 +1,95 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 15:06:07 +0000
+Subject: [PATCH] gifsicle: use local color operations and check output errors
+
+Omit the external shell palette filter and its help entry. Only
+register worker options in threaded builds. Report failed writes and
+delayed errors while closing output files.
+---
+diff --git a/src/gifsicle.c b/src/gifsicle.c
+--- a/src/gifsicle.c
++++ b/src/gifsicle.c
+@@ -10,2 +10,3 @@
+
++/* XOS port, 2026-12-14. Disable unsupported options, check writes. */
+ #include <config.h>
+@@ -367,4 +368,6 @@
+
++#if !GIFSICLE_NO_SHELL
+   { "transform-colormap", 0, COLOR_TRANSFORM_OPT, Clp_ValStringNotOption,
+     Clp_Negate },
++#endif
+   { "transparent", 't', 't', COLOR_TYPE, Clp_Negate },
+@@ -383,3 +386,5 @@
+   { "xinfo", 0, EXTENSION_INFO_OPT, 0, Clp_Negate },
++#if ENABLE_THREADS
+   { "threads", 'j', THREADS_OPT, Clp_ValUnsigned, Clp_Optional | Clp_Negate },
++#endif
+
+@@ -1104,8 +1109,7 @@
+   if (f) {
+-    Gif_FullWriteFile(gfs, &gif_write_info, f);
+-    if (f != stdout)
+-      fclose(f);
++    int ok = Gif_FullWriteFile(gfs, &gif_write_info, f) && !ferror(f);
++    if ((f == stdout ? fflush(f) : fclose(f)) != 0 || !ok)
++      lerror(output_name, "error writing GIF");
+     else
+-      fflush(f);                /* gifsicle_main may run again */
+-    gtst.any_output_successful = 1;
++      gtst.any_output_successful = 1;
+   } else
+@@ -1214,4 +1218,7 @@
+
+-  if (f != stderr && f != stdout)
+-    fclose(f);
++  if (f != stderr && f != stdout) {
++    int failed = ferror(f);
++    if (fclose(f) != 0 || failed)
++      lerror(outfile, "error writing GIF information");
++  }
+ }
+@@ -2127,2 +2134,3 @@
+
++#if !GIFSICLE_NO_SHELL
+     case COLOR_TRANSFORM_OPT:
+@@ -2136,2 +2144,3 @@
+       break;
++#endif
+
+diff --git a/src/xform.c b/src/xform.c
+--- a/src/xform.c
++++ b/src/xform.c
+@@ -9,2 +9,3 @@
+
++/* XOS port, 2026-12-14. The shell filter needs umask and remove. */
+ #include <config.h>
+@@ -153,2 +154,3 @@
+
++#if !GIFSICLE_NO_SHELL
+ void
+@@ -239,2 +241,3 @@
+ }
++#endif
+
+diff --git a/src/support.c b/src/support.c
+--- a/src/support.c
++++ b/src/support.c
+@@ -9,2 +9,3 @@
+
++/* XOS port, 2026-12-14. Omit unavailable shell filter from help. */
+ #include <config.h>
+@@ -257,3 +258,2 @@
+   --resize-colors N             Resize can add new colors up to N\n\
+-  --transform-colormap CMD      Transform each output colormap by shell CMD\n\
+   --use-colormap CMAP           Output GIF uses colors from CMAP, which can\n\
+diff --git a/gifsicle.1 b/gifsicle.1
+--- a/gifsicle.1
++++ b/gifsicle.1
+@@ -1209,2 +1209,5 @@
+ .Oa \-\-transform\-colormap command
++This option is disabled in the XOS port (14 December 2026).
++The following describes its upstream behavior.
++.br
+ '

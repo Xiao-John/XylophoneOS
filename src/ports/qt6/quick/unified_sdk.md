@@ -27,6 +27,36 @@ python3 -B src/ports/qt6/quick/build_target.py \
   --output "$TARGET_BUILD" --jobs 2
 ```
 
+在 Linux x86-64 上为 Preview 4 重建 Widgets 时，也可以直接使用同版宿主
+QtBase 前缀及锁定的 QtBase 源归档。传入已经核对来源的前缀树 SHA-256。
+生成器版本、ELF 机器类型、Qt 源锁、SDK 交叉工具和全部宿主文件会在构建前后核对。
+
+本次使用 Qt 6.8.3 在线仓库 `linux_gcc_64` 的 QtBase 和 ICU 主机归档。
+两档 SHA-256 分别为 `d8fe882cae71284a7ca906b70b42840376882fe96f22fce1ba5a7a70ceeec799`
+和 `a2543496e1280c6fa348e0791def5026d5bde9e5749d9fc2244866ab0bee8aed`。
+将已校验的归档提取到同一新目录后，复制 CMake 导出、工具及其共享库，展开归档内
+的符号链接。此步骤生成的前缀树摘要为
+`3daca92d7b8c93bab0fe85528a5e5c8cf9e75f62d809d1f1ab566ff4e202290d`。
+[Qt 的已发布包索引](https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/Updates.xml)
+
+```sh
+mkdir -p "$VENDOR" "$HOST_QT/lib"
+bsdtar -xf "$LINUX_QTBASE_7Z" -C "$VENDOR"
+bsdtar -xf "$LINUX_ICU_7Z" -C "$VENDOR"
+cp -RL "$VENDOR/bin" "$VENDOR/libexec" "$VENDOR/mkspecs" "$HOST_QT/"
+cp -RL "$VENDOR/lib/cmake" "$HOST_QT/lib/"
+cp -L "$VENDOR"/lib/*.so* "$VENDOR"/libicu*.so* "$HOST_QT/lib/"
+```
+
+```sh
+python3 -B src/ports/qt6/quick/build_target.py --component widgets \
+  --host-qt "$HOST_QT" --host-qt-sha256 "$HOST_QT_TREE_SHA256" --qtbase "$QTBASE_ARCHIVE" \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --output "$WIDGETS_BUILD" --jobs 4
+```
+
+把 `target_receipt.json` 传给 Widgets 套件打包器。Preview 系列的 glibc host
+profile 要求这份回执。参数见 [Mobius 构建说明](../../aurora_desktop/README.md)。
+
 构建器检查 SDK/profile、六项交叉工具、源归档、宿主输入和 Qt 配方，安装 QtBase
 Core/Gui、Qml/Quick 及必要静态插件。沿用 XOS 软件渲染与原生 Interactium QPA。
 目标安装前缀为 `target/`，记录为 `target_receipt.json`。中断后可用相同输入及

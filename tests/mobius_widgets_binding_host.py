@@ -43,6 +43,9 @@ class WidgetsBinding(unittest.TestCase):
                 self.assertEqual(widgets_kit.verify_kit(kit, legacy_digest, sdk, profile), legacy_digest)
                 with self.assertRaisesRegex(ValueError, "requires the installed target build receipt"):
                     widgets_kit.verify_kit(kit, legacy_digest, sdk, profile, profile_id=widgets_kit.UNIFIED_V2)
+                with self.assertRaisesRegex(ValueError, "requires the installed target build receipt"):
+                    widgets_kit.verify_kit(kit, legacy_digest, sdk, profile,
+                                           profile_id="xos-x86_64-glibc-host-6f5426d986aa")
                 target_path.write_bytes(canonical(receipt))
                 manifest["target_receipt_sha256"] = widgets_kit.sha(target_path)
                 manifest_path.write_bytes(canonical(manifest))

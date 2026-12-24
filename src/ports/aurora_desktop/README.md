@@ -44,7 +44,7 @@ binds the effective Qt features, target tree, CMake cache, prepared source,
 native generators, cross-tools and SDK profile. The earlier v1 kit format
 continues to work with its original SDK and profile.
 
-Move the kit to a new Linux arm64 prefix. The reported manifest digest is
+Move the kit to a new prefix on the matching Linux host architecture. The reported manifest digest is
 supplied separately to the receiver. The receiver needs the same glibc SDK
 profile, matching cross-tools, CMake, Ninja and the Mobius sources. Its build
 binds both full widgets-kit trees and the exact application link inputs.
@@ -57,6 +57,103 @@ python3 -B scripts/package_desktop_products.py mobius "$MOBIUS_BUILD/mobius.elf"
   --session "$MOBIUS_BUILD/mobius_session.elf" --sdk "$SDK" --profile "$PROFILE" \
   --revision "$REVISION" --output "$MOBIUS_XPK"
 ```
+
+### Start the MU1 resident desktop preview
+
+Pass any installed pilot app images to the glibc builder above with
+`--mu1-notes PATH`, `--mu1-clarke PATH`, `--mu1-studio PATH` or `--mu1-demo PATH`.
+The controller binds the built desktop and selected app images by SHA-256 and
+size. Install the exact ELF at its guest path before launching it.
+
+| Desktop choice | Stable ID | Guest executable |
+|---|---|---|
+| Notes | `xos.notes` | `/usr/bin/notes.elf` |
+| ClarkE | `xos.clarke` | `/usr/bin/clarke.elf` |
+| Studio | `xos.studio` | `/bin/studio.elf` |
+| Qt demo | `friends.qt_demo` | `/usr/bin/qt_demo.elf` |
+
+For Preview 4, start with the published glibc SDK and profile. Follow the
+[Linux x86-64 Widgets producer](../qt6/quick/unified_sdk.md) to prepare
+`HOST_QT` and build `WIDGETS_BUILD`. Stage that build with the same host
+prefix and QtBase archive. Use the reported manifest SHA-256 as
+`KIT_MANIFEST_SHA256`. Set `MOVED_KIT` to the verified kit directory on
+the receiving Linux host.
+
+```sh
+python3 -B src/ports/aurora_desktop/glibc/widgets_kit.py \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --target-receipt "$WIDGETS_BUILD/target_receipt.json" \
+  --qt-build "$WIDGETS_BUILD/qtbase_build" --qt-prefix "$WIDGETS_BUILD/target" \
+  --qt-source "$WIDGETS_BUILD/qtbase_source" --host-qt "$HOST_QT" \
+  --qtbase "$QTBASE_ARCHIVE" --output "$WIDGETS_KIT"
+```
+
+Build in a fresh directory. The receiver links Mobius, windowed Notes and
+the independent Aurora example, then embeds their sizes and digests into
+the session controller. Package all four executables in the build environment.
+
+```sh
+python3 -B src/ports/aurora_desktop/glibc/build.py --build-mu1-apps \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --widgets-kit "$MOVED_KIT" \
+  --widgets-kit-sha256 "$KIT_MANIFEST_SHA256" --output "$MOBIUS_BUILD" --jobs 4
+python3 -B scripts/package_desktop_products.py mobius "$MOBIUS_BUILD/mobius.elf" \
+  --session "$MOBIUS_BUILD/mobius_session.elf" --sdk "$SDK" --profile "$PROFILE" \
+  --output "$MOBIUS_XPK"
+python3 -B scripts/package_desktop_products.py notes "$MOBIUS_BUILD/notes.elf" \
+  --sdk "$SDK" --profile "$PROFILE" --output "$NOTES_XPK"
+python3 -B scripts/package_desktop_products.py qt_demo "$MOBIUS_BUILD/qt_demo.elf" \
+  --sdk "$SDK" --profile "$PROFILE" --output "$DEMO_XPK"
+python3 -B tests/mobius_mu1_product_disk.py --profile "$PROFILE" \
+  --kit-manifest "$MOVED_KIT/manifest.json" --build "$MOBIUS_BUILD" \
+  --mobius "$MOBIUS_XPK" --notes "$NOTES_XPK" --demo "$DEMO_XPK" --output "$DISK_OUTPUT"
+```
+
+The resulting 512 MiB FAT32 image contains all three installed XPKs.
+With Interactium running, enter this command in xsh:
+
+```sh
+interactium-session /usr/bin/mobius-session.elf --mu1
+```
+
+Apps open as children of the resident controller. The three app slots share
+64 launch-history records per session. An unconfigured app reports unavailable.
+Use the same xsh command without `--mu1` for the original single-app session.
+To reproduce the two entry points, set `SYSTEM` to the extracted Preview 4
+system containing its ISO and manifest. Use a fresh output directory per run.
+The xsh test reads the installed disk and records the application process
+identities, window contents, exit notifications and resources after logout.
+
+```sh
+run_xsh() {
+  python3 -B tests/mobius_mu1_qt_guest.py --system "$SYSTEM" \
+    --session "$MOBIUS_BUILD/mobius_session.elf" --desktop "$MOBIUS_BUILD/mobius.elf" \
+    --notes "$MOBIUS_BUILD/notes.elf" --showcase "$MOBIUS_BUILD/qt_demo.elf" \
+    --installed-disk "$DISK_OUTPUT/installed.img" --profile "$PROFILE" \
+    --package "$MOBIUS_XPK" --notes-package "$NOTES_XPK" --showcase-package "$DEMO_XPK" "$@"
+}
+run_xsh --check-unsaved --output "$XSH_OUTPUT"
+run_xsh --app-cycles 20 --output "$STRESS_OUTPUT"
+run_xsh --hold-seconds 1800 --output "$HOLD_OUTPUT"
+run_xsh --cold-samples 5 --output "$COLD_OUTPUT"
+```
+
+Build the authenticated Pumpkin image with the same controller. The guest test
+copies the verified public FAT volume into a fresh installation, enrolls a
+test account and drives the graphical session using QMP. It checks the
+desktop's visible running list against the xsh reference and exercises login
+after logout and after administrative revocation.
+
+```sh
+python3 -B scripts/build.py --output-dir "$PUMPKIN_SYSTEM" \
+  --pumpkin-anchored-probe --pumpkin-native-login --pumpkin-user-login \
+  --pumpkin-mu1-session-elf "$MOBIUS_BUILD/mobius_session.elf"
+python3 -B tests/pumpkin_mu1_qt_guest.py --system "$PUMPKIN_SYSTEM" \
+  --disk "$DISK_OUTPUT/installed.img" --profile "$PROFILE" --build "$MOBIUS_BUILD" \
+  --mobius "$MOBIUS_XPK" --notes "$NOTES_XPK" --demo "$DEMO_XPK" \
+  --xsh-report "$XSH_OUTPUT/first_round.json" --output "$PUMPKIN_OUTPUT"
+```
+
+See the [Preview 4 qualification log](../../../docs/work_log/0a6bbb5d_mobius_mu1_preview_4_product_qualification.md)
+for the tested inputs and results.
 
 The XPK uses the existing `xos.mobius` package and the public Mobius executable
 and session paths. It carries the SDK and Qt notices, the QtBase source lock and

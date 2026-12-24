@@ -88,11 +88,11 @@ inline u64 deadline(u64 duration = exchange_ns) {
     return now < 0 ? 0 : static_cast<u64>(now) + duration;
 }
 
-// The explicit launch acceptance profile reserves the existing sys81 quota for
-// daemon backing plus real dynamic READY/ACK. Its supervisor/proxy test-control
-// channel instead uses the existing sys84 transport. Default E/P2 stays sys81.
+// The launch and resident desktop profiles reserve sys81 channels for daemon
+// backing, dynamic readiness or desktop admission. Their supervisor and COM1
+// proxy authenticate both sys84 endpoints before exchanging control frames.
 inline i64 control_send_wait(u32 handle, const void* data, u64 length, u64 end) {
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     for (;;) {
         const auto ready = sdk::ipc_wait_until(handle, ipc_wait_mode::send, end);
         if (ready) return ready;
@@ -104,7 +104,7 @@ inline i64 control_send_wait(u32 handle, const void* data, u64 length, u64 end) 
 #endif
 }
 inline i64 control_receive_wait(u32 handle, void* data, u64 length, u64 end) {
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     for (;;) {
         const auto ready = sdk::ipc_wait_until(handle, ipc_wait_mode::receive, end);
         if (ready) return ready;
@@ -115,9 +115,9 @@ inline i64 control_receive_wait(u32 handle, void* data, u64 length, u64 end) {
     return sdk::channel_receive_wait(handle, data, length, end);
 #endif
 }
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
 inline constexpr char launch_control_service[] = "pumpkin-launch-proxy";
-struct control_greeting { u32 magic = 0x31435050; u32 phase = 1; }; // PPC1, fixture only.
+struct control_greeting { u32 magic = 0x31435050; u32 phase = 1; }; // PPC1
 inline void close_control(pair& value) {
     if (value.transmit) (void)sdk::ipc_channel_close(value.transmit);
     if (value.receive) (void)sdk::ipc_channel_close(value.receive);

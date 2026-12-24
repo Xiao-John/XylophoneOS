@@ -235,7 +235,7 @@ bool relay(user::uart::driver& uart, u64 controller, const pair& supervisor) {
 #endif
 #if XOS_PUMPKIN_NATIVE_LOGIN
         using result = xos::user::pumpkin::native_login::result;
-        const auto last_error = desktop ? result::desktop_failed :
+        const auto last_error = desktop ? result::desktop_controller_reap :
             (mode == scenario::user_resource || mode == scenario::user_named_read
                 ? result::broker_cleanup : result::holder_exit);
         valid = valid || (finish.pass >= static_cast<u8>(result::holder_start) &&
@@ -278,7 +278,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     pair supervisor{};
     user::uart::driver uart;
     if (controller <= 0 ||
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
         !connect_control(static_cast<u64>(controller), supervisor) ||
 #else
         !find_pair(controller, controller, supervisor) ||
@@ -286,7 +286,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         uart.start() != 0) return 1;
     const bool completed = relay(uart, static_cast<u64>(controller), supervisor);
     const auto closed = uart.close();
-#if XOS_PUMPKIN_LAUNCH_PROBE
+#if XOS_PUMPKIN_PROXY_ENDPOINT
     close_control(supervisor);
 #endif
     return completed && closed == 0 ? 0 : 2;

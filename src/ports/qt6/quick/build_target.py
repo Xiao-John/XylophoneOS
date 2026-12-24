@@ -5,6 +5,7 @@
 import argparse
 from contextlib import contextmanager
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -123,8 +124,24 @@ def inputs_for(args, sdk, paths):
     recipes.extend(path for directory in ("patches", "runtime", "cmake", "mkspecs")
                    for path in (QT_ROOT / directory).rglob("*") if path.is_file())
     recipe_hashes = {path.relative_to(ROOT).as_posix(): sha(path) for path in sorted(set(recipes))}
+    if args.host_kit is not None:
+        host_binding = {"host_kit_manifest_sha256": verify_kit(args.host_kit)}
+    else:
+        if sys.platform != "linux" or platform.machine() != "x86_64":
+            raise ValueError("The standalone Widgets host prefix requires a Linux x86-64 builder")
+        if archives["qtbase"] != load_json(QT_ROOT / "source_lock.json")["sha256"]:
+            raise ValueError("QtBase source archive differs from the source lock")
+        host_digest = sdk_snapshot(paths["host_qt"])[0]
+        if host_digest != args.host_qt_sha256:
+            raise ValueError("The Widgets host prefix differs from its pinned tree")
+        for name in WIDGETS_GENERATORS:
+            with (paths["host_qt"] / "libexec" / name).open("rb") as stream:
+                header = stream.read(20)
+            if header[:7] != b"\x7fELF\x02\x01\x01" or header[18:20] != b"\x3e\x00":
+                raise ValueError(f"Expected a Linux x86-64 host generator: {name}")
+        host_binding = {"host_platform": "linux-x86_64", "host_qt_tree_sha256": host_digest}
     receipt = {"sdk_binding": binding, "sdk_manifest_sha256": sdk_digest,
-               "sdk_profile_file_sha256": profile_digest, "host_kit_manifest_sha256": verify_kit(args.host_kit),
+               "sdk_profile_file_sha256": profile_digest, **host_binding,
                "sources": archives, "native_generators": native_tools, "recipes": recipe_hashes,
                "cross_tools": {name: identity["sha256"] for name, identity in tools.items()}}
     if widgets:
@@ -134,16 +151,21 @@ def inputs_for(args, sdk, paths):
 
 
 def rebuild(args):
-    args.host_kit = args.host_kit.resolve(strict=True)
+    if args.host_kit is not None:
+        args.host_kit = args.host_kit.resolve(strict=True)
+        host_input = args.host_kit
+        paths = kit_paths(host_input)
+    else:
+        host_input = args.host_qt.resolve(strict=True)
+        paths = {"host_qt": host_input, "qtbase": args.qtbase.resolve(strict=True)}
     if args.declarative is not None:
         args.declarative = args.declarative.resolve(strict=True)
     args.sdk_profile = args.sdk_profile.resolve(strict=True)
     sdk = args.sdk_build.resolve(strict=True)
     output = args.output.resolve()
     widgets = args.component == "widgets"
-    if any(output.is_relative_to(path) for path in (sdk, args.host_kit, ROOT / "src", ROOT / "tests")):
+    if any(output.is_relative_to(path) for path in (sdk, host_input, ROOT / "src", ROOT / "tests")):
         raise ValueError("The output must be outside all input trees")
-    paths = kit_paths(args.host_kit)
     receipt, tools, profile = inputs_for(args, sdk, paths)
     env = build_environment()
 
@@ -260,14 +282,24 @@ def rebuild(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("host-kit", "sdk-build", "sdk-profile", "output"):
+    for name in ("sdk-build", "sdk-profile", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    hosts = parser.add_mutually_exclusive_group(required=True)
+    hosts.add_argument("--host-kit", type=Path, help="verified Qt Quick kit with host tools and QtBase source")
+    hosts.add_argument("--host-qt", type=Path, help="standalone Linux x86-64 Qt 6.8.3 host prefix for Widgets")
+    parser.add_argument("--host-qt-sha256", help="expected tree digest of the standalone host prefix")
+    parser.add_argument("--qtbase", type=Path, help="source-locked QtBase archive for standalone host tools")
     parser.add_argument("--component", choices=("quick", "widgets"), default="quick")
     parser.add_argument("--declarative", type=Path, help="locked Qt Declarative archive for the Quick target")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--check-inputs", action="store_true", help="validate inputs without configuring or building")
     args = parser.parse_args()
+    if args.host_qt is not None:
+        if args.component != "widgets" or args.qtbase is None or not args.host_qt_sha256:
+            parser.error("--host-qt requires --component widgets, --host-qt-sha256 and --qtbase")
+    elif args.qtbase is not None or args.host_qt_sha256:
+        parser.error("--qtbase and --host-qt-sha256 require --host-qt")
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     if (args.declarative is not None) != (args.component == "quick"):

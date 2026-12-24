@@ -1573,7 +1573,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
 #endif
 #if XOS_PUMPKIN_MOBIUS
     const user::pumpkin::native_login::desktop_session desktop{
-        image_named("display"), image_named("interactiumd"), pumpkin_mobius_executable};
+        image_named("display"), image_named("interactiumd"), pumpkin_mobius_executable, pumpkin_mu1_session};
     return user::pumpkin::durable_probe::run_anchored(image_named("pumpkin_durable"),
         image_named("p2_anchor_proxy"), private_storage_grant, holder, broker, &desktop);
 #else

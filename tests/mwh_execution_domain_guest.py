@@ -156,7 +156,10 @@ def main():
                 status_reply = re.sub(rb'\[task\] event=reclaimed pid=\d+ pages=\d+\r?\n', b'', reply)
                 assert b'F11_DOMAIN_PASS' in reply and b'kind=exited code=0' in status_reply and b'F11_FAIL' not in reply, reply
                 if arguments == '/bin/context_frames context_frames':
-                    assert b'F13_CONTEXT_FRAMES_PASS' in reply, reply
+                    assert reply.splitlines().count(b'F13_CONTEXT_FRAMES_PASS') == 1, reply
+                    rounds = re.findall(rb'^F13_CONTEXT_FRAMES_ROUNDS_PASS (\d+)\r?$', reply, re.M)
+                    assert rounds == [b'8'], ('incomplete worker restores', rounds)
+                    report['frame_worker_rounds'] = int(rounds[0])
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if arguments in update_cases:
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply

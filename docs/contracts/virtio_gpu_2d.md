@@ -43,6 +43,9 @@ qualification. Reset must acknowledge status zero before DMA pages can be freed.
 If reset cannot be confirmed, pages stay quarantined; no reuse/UAF is claimed safe.
 MMIO leaf mappings/page tables remain bounded kernel infrastructure, not per-client
 resources. No reset/hotplug of a live multi-application session is promised.
+Because this transport does not negotiate ACCESS_PLATFORM, it is enabled only by
+`--trusted-dma-without-remapping`; the secure default and VT-d profile retain VBE
+without granting this device unisolated bus-master authority.
 
 ## Failure, fallback and evidence
 

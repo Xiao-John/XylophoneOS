@@ -8,5 +8,5 @@
   "url": "https://www.sqlite.org/2026/sqlite-autoconf-3540100.tar.gz",
   "mirror": "https://mirrors.nju.edu.cn/buildroot/sqlite/sqlite-autoconf-3540100.tar.gz",
   "sha256_scope": "pinned_archive_and_sha3",
-  "vfs_sha256": "87e7788346192b17914ff98a3240444dfed5d0a5512e968b284f5d826765b844"
+  "vfs_sha256": "1c3cc90c181309dd4c30cda704e83b1d49ca21da3dfa875a1c95421409cd3d08"
 }

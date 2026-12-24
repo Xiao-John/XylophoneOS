@@ -79,8 +79,9 @@ XOS_SDK 指向已经匹配 profile 的 glibc 2.44 SDK 根目录，内含 manifes
 python3 src/ports/_local/batch.py build --archives "$ARCHIVES" --packages build/rebuilt_ports figlet duktape
 ~~~
 
-本地检查复用 scripts/ports.py 的 check_port，额外读取随包 profile。仓库全局 profile 表尚未登记该 ID，
-直接运行全仓 ports.py check 会报告缺失。SDK 候选生成器要求该 ID 可用，故将副本随本地配方保管。
+本地检查和全仓 `scripts/ports.py check` 均读取随配方保存的 profile。
+该文件绑定 glibc 2.44 SDK 的 manifest、SDK 树、工具链和链接输入；构建时仍须提供与其匹配的 SDK。
+profile 的候选状态和历史客体证据分别记录，不由登记 ID 推导新的客体验收。
 
 ## 验收范围
 

@@ -47,3 +47,24 @@ jobs:
           python3 tests/file_semantics.py
           python3 tests/pcm_core_host.py
           python3 tests/pumpkin_daemon_loop_host.py --sanitize
+      - name: Combined performance, desktop and source-lock regressions
+        run: |
+          set -euo pipefail
+          python3 scripts/ports.py check --all
+          python3 tests/boot_disk_host.py
+          python3 tests/application_volume_host.py --sanitize --output build/pr_review/application_volume
+          python3 tests/application_paged_host.py --output build/pr_review/application_paged
+          python3 tests/f20_files_resource_observation_host.py --sanitize
+          python3 tests/foundation_memory_host.py --sanitize --out build/pr_review/foundation
+          python3 tests/virtio_block_host.py --sanitize --output build/pr_review/virtio_block
+          python3 tests/f22_file_page_cache_host.py --sanitize
+          python3 tests/native_file_deadline_host.py --sanitize --output build/pr_review/file_deadline
+          python3 tests/mobius_multiwindow_host.py --output build/pr_review/mobius
+          python3 tests/mobius_session_host.py --output build/pr_review/mobius_session
+          python3 tests/net_egress_profile.py --output build/pr_review/egress
+          python3 tests/xypm_vim_candidate_host.py
+          python3 tests/mitnc_materials_host.py
+          python3 tests/release_sdk_binding.py
+          for test in webkit_webp_mux_test webkit_skia_encoders_test webkit_software_configure_test webkit_local_page_receipt_test webkit_component_link_test webkit_component_guest_test webkit_archive_receipt_test mobius_build_receipt_host mobius_widgets_binding_host sqlite_vfs_paths_test; do
+            python3 "tests/$test.py"
+          done

@@ -292,7 +292,7 @@ PCI fixture 运行生产 PCI 后端，替代 PIO/页表硬件边界，检查现�
 在具有仓库工具链的环境中：
 
 ```sh
-python3 scripts/build.py --output-dir build/storage_virtio --virtio-block-instance 49
+python3 scripts/build.py --output-dir build/storage_virtio --virtio-block-instance 49 --trusted-dma-without-remapping
 python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio --output build/storage_guest_modern
 python3 tests/virtio_block_guest.py --system build/storage_virtio --backend virtio-transitional --output build/storage_guest_transitional
 python3 scripts/build.py --output-dir build/storage_ata

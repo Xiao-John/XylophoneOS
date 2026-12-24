@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the native and execution-domain return predicates with a mock page table."""
 import os
 from pathlib import Path

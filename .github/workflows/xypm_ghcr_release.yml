@@ -186,7 +186,7 @@ jobs:
           cd /work
           export XOS_LWIP_SOURCE_ARCHIVE=/work/xypm-inputs/candidate/lwip.tar.xz
           for config in catalog stable; do
-            python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch \
+            python3 scripts/build.py --output-dir "build/ghcr-system-$config" --quiet-demos-on-launch --trusted-dma-without-remapping \
               --net-static-profile xypm-inputs/staged/network.json --xypm-ghcr-catalog "xypm-inputs/staged/$config.json"
           done
           python3 tests/xypm_ghcr_named_guest.py --image build/ghcr-system-catalog/xos-install.iso --system build/ghcr-system-catalog --bundle xypm-inputs/candidate --sdk candidate-sdk --source-commit "$1" --full-lifecycle \

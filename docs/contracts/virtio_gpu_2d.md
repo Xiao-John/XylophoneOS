@@ -6,6 +6,10 @@ Display Service authenticated-channel policy remain unchanged. Qt sees the same
 800×600 XRGB8888 mode and submits client RAM. The kernel copies authorized bytes
 into its own backing pages, then commits a fenced 2D transfer/flush.
 
+Build a controlled QEMU VirtIO-GPU image with `--trusted-dma-without-remapping`.
+The default and VT-d NVMe profiles do not enable this DMA backend; see
+[DMA isolation](dma_isolation.md) for the trusted-device boundary.
+
 The driver is justified by a real device gap: VBE is a firmware framebuffer, while
 VirtIO-GPU requires PCI discovery, negotiated virtqueues and owned DMA resources.
 The generic user IPC/heap APIs cannot lawfully drive PCI or DMA, and user programs

@@ -14,6 +14,9 @@ sys4/5、84–86，不新增 syscall，不依赖 bulk_grant_v1，不引入 libc 
 同一服务进程发布的名称共享 accept 队列；按消息版本分派，名称不充当权限。
 
 `net-start 41` 启动 v2 模式；`net` v1 名称仅保留 controller 的 stop 兼容路径。
+受控 QEMU Virtio 网络镜像须在构建时显式选择 `--trusted-dma-without-remapping`；
+默认镜像拒绝 PCI DMA，VT-d NVMe profile 不准入 Virtio。边界见
+[DMA 隔离契约](dma_isolation.md)。
 `net-start 41 raw` 是显式可信诊断 profile，沿用 v1 原始帧服务供旧 net_ping/TCP
 探针复验；该模式全部运行进程须受信，不与普通应用隔离资格混用。独立
 `net-probe 41` 保留 ARP/IRQ/reset 诊断。旧 v1 普通客户端在 v2 模式被拒绝。

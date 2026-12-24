@@ -193,7 +193,7 @@ class boot_disk_tests(unittest.TestCase):
             def change_after_capture(path):
                 nonlocal captured
                 result = original(path)
-                if Path(path) == payload and not captured:
+                if Path(path).resolve() == payload.resolve() and not captured:
                     captured = True
                     payload.write_bytes(b'modified-payload')
                 return result

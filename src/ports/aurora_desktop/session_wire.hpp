@@ -201,7 +201,7 @@ inline response_frame encode(const response& r) {
 inline bool decode(const response_frame& f, response& r) {
     if (!decode_header(f.bytes, sizeof(f)) || get_u32(f.bytes + 60))
         return false;
-    r = {};
+    r = response{};
     r.action = operation(get_u32(f.bytes + 8));
     r.request_id = get_u64(f.bytes + 16);
     r.deadline_ns = get_u64(f.bytes + 24);

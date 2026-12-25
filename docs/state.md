@@ -521,9 +521,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   含 **Qt 静态资产**（用户指令）。[回执](releases/release_0_0_2_1103.json)、
   [发行说明](releases/0.0.2-1103.md)、[playbook](releases/playbook.md)。
   0.0.1-1026 仍可下载（历史）。流程脚本：`scripts/release_pipeline.sh`。
-- 宪法 xos_plan v1.7：C28 驱动纯洁性、C29 时间域、C30 命名归属、C31 建设基础
-  而非制造已经完成的假象；v1.7 删除 localpilot 隔离表述（`localpilot/` 已移出主
-  工作区）。
+- 宪法 xos_plan v1.8：C02/C23 修订为正式支持 x86-64 与 AArch64 双目标 ISA，并将 UEFI
+  确立为双架构统一引导方向（保留既有 BIOS 基线直至 UEFI 替代验收完成）；既有 C28–C31 保持。
 - ABI 有 79 个已分配 syscall（`docs_consistency` 实测）。sys67 匿名 VM 已实现，
   涵盖 VM1/VM2 和恢复后的 VM3 限定客体场景，完整资格待验。sys112 支撑用户态
   VirtIO-Net 纵切。sys20 wait-any、sys35 当前线程 TLS 和 sys51 有界退出清理

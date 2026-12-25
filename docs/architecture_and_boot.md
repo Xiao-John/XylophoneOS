@@ -297,7 +297,11 @@ UEFI 的 PC 输出可能需要串口或 GOP framebuffer 适配，不能假设 VG
 
 UEFI 接入验收：BIOS 与 OVMF 启动同一份 kernel.elf 哈希，走相同的启动信息验证，
 内核核心源文件不因固件不同出现分支；验证内存保留、错误报告和调试符号。
-当前 `firmware_kind::uefi` 的宿主输入测试只验证规范化契约，不表示已有 UEFI loader。
+2026-12-25 起，x86-64 UEFI 路径已通过 `src/boot/uefi/`、`scripts/elf_to_efi.py` 与
+`scripts/build_uefi.py` 落地，产出 `build/BOOTX64.EFI` 与 FAT32 ESP 镜像
+`build/xos-uefi-esp.img`；`make uefi` / `make run_uefi` / `tests/uefi_boot_smoke.py`
+已验证 OVMF 单核与 4 核 SMP 启动同一 `kernel.elf`（含 GOP `800x600x32`、ACPI MADT、
+ATA 工作盘与 `xsh>`）。UEFI 下的 DMAR/VT-d 验证、真机硬件及混合 BIOS+UEFI ISO 留待后续扩展。
 
 上游依据：[UEFI System Table / ExitBootServices 生命周期](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html)、
 [ACPI 地址图接口](https://uefi.org/specs/ACPI/6.6/15_System_Address_Map_Interfaces.html)、

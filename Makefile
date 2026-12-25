@@ -2,11 +2,14 @@ PYTHON ?= python3
 export NASM ?= nasm
 export QEMU ?= qemu-system-x86_64
 
-.PHONY: all build dash disk install-iso run run_file run_install libc-audit license-audit binutils-smoke run run_vga run_real_mode debug smoke clean
+.PHONY: all build uefi dash disk install-iso run run_file run_install run_uefi libc-audit license-audit binutils-smoke run run_vga run_real_mode debug smoke clean
 all: build
 
 build:
 	$(PYTHON) scripts/build.py
+
+uefi: build
+	$(PYTHON) scripts/build_uefi.py
 
 .PHONY: candidate
 candidate:
@@ -39,6 +42,9 @@ run_file: build
 
 run_install: install-iso
 	$(PYTHON) scripts/run_qemu.py --install-iso
+
+run_uefi: uefi
+	$(PYTHON) scripts/run_qemu.py --uefi
 
 # Target name kept for user habits; now boots xos-install.iso (legacy floppy removed).
 run_floppy: build

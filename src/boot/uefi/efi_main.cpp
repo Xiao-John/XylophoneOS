@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/boot_info.hpp>
+#if defined(__aarch64__)
+#include "arch_aarch64.hpp"
+namespace target = xos::uefi::arch_aarch64;
+#elif defined(__x86_64__)
 #include "acpi_tables.hpp"
 #include "arch_x86_64.hpp"
+namespace target = xos::uefi::arch_x86_64;
+#else
+#error Unsupported UEFI target
+#endif
 #include "elf_loader.hpp"
 #include "memory_map.hpp"
 #include "uefi_types.hpp"
@@ -52,7 +60,7 @@ bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16*
         return false;
     }
 
-    u8 info_buf[256];
+    alignas(efi_file_info) u8 info_buf[256];
     u64 info_size = sizeof(info_buf);
     if (efi_failed(file->get_info(file, &file_info_guid, &info_size, info_buf))) {
         file->close(file);
@@ -74,7 +82,8 @@ bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16*
     u64 offset = 0;
     while (remaining > 0) {
         u64 chunk = remaining;
-        if (efi_failed(file->read(file, &chunk, static_cast<u8*>(buffer) + offset)) || chunk == 0) {
+        if (efi_failed(file->read(file, &chunk, static_cast<u8*>(buffer) + offset)) ||
+            chunk == 0 || chunk > remaining) {
             bs->free_pool(buffer);
             file->close(file);
             return false;
@@ -88,6 +97,7 @@ bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16*
     return true;
 }
 
+#if defined(__x86_64__)
 void configure_gop_display(efi_boot_services* bs, boot_display* out) {
     *out = {1, sizeof(boot_display), 0, 0, 0, 0, 0, 0, 0, 0};
     efi_graphics_output_protocol* gop = nullptr;
@@ -161,6 +171,7 @@ static_assert(__builtin_offsetof(low_boot_data_page, cpus) == boot_info_display_
 static_assert(__builtin_offsetof(low_boot_data_page, dma) ==
               boot_info_display_size + sizeof(boot_cpu_topology));
 
+#endif
 } // namespace
 
 extern "C" void* memset(void* dst, int value, xos::usize count) {
@@ -182,6 +193,12 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
     auto* bs = st->boot_services;
     print_ascii(st, "[uefi] XOS UEFI loader starting\n");
 
+#if defined(__aarch64__)
+    if (!target::at_el1()) {
+        print_ascii(st, "BOOT_ERROR: uefi_requires_el1\n");
+        return efi_invalid_parameter;
+    }
+#endif
     efi_loaded_image_protocol* loaded = nullptr;
     if (efi_failed(bs->handle_protocol(image_handle, &loaded_image_protocol_guid,
                                        reinterpret_cast<void**>(&loaded))) ||
@@ -214,8 +231,8 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
     }
 
     loaded_kernel kernel{};
-    if (!load_kernel_elf(bs, kernel_file, kernel_file_size, arch_x86_64::elf_machine_x86_64,
-                         arch_x86_64::kernel_expected_entry, &kernel)) {
+    if (!load_kernel_elf(bs, kernel_file, kernel_file_size, target::elf_machine,
+                         target::kernel_expected_entry, target::kernel_limit, &kernel)) {
         print_ascii(st, "BOOT_ERROR: uefi_kernel_elf\n");
         bs->free_pool(kernel_file);
         root->close(root);
@@ -223,6 +240,16 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
     }
     bs->free_pool(kernel_file);
 
+#if defined(__aarch64__)
+    root->close(root);
+    auto* boot_data = target::allocate_handoff(bs);
+    if (!boot_data) {
+        print_ascii(st, "BOOT_ERROR: uefi_handoff_page\n");
+        return efi_invalid_parameter;
+    }
+    boot_data->header.version = boot_version;
+    boot_data->header.size = sizeof(boot_info);
+#else
     // Optional install payload (\DASH.ELF)
     const auto* dash_path = reinterpret_cast<const u16*>(u"\\DASH.ELF");
     u8* dash_file = nullptr;
@@ -257,15 +284,8 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
 
     auto* boot_data = reinterpret_cast<low_boot_data_page*>(low.boot_data_physical);
     boot_data->header = {};
-    boot_data->header.magic = boot_magic;
     boot_data->header.version = boot_platform_version;
     boot_data->header.size = boot_info_platform_size;
-    boot_data->header.region_stride = sizeof(memory_region);
-    boot_data->header.reserved_low_end = 0x100000ull;
-    boot_data->header.kernel_start = kernel.kernel_start;
-    boot_data->header.kernel_end = kernel.kernel_end;
-    boot_data->header.firmware = firmware_kind::uefi;
-    boot_data->header.flags = 1;
     if (payload_phys != 0) {
         boot_data->payload = {boot_payload_magic, payload_phys, dash_size};
         boot_data->header.reserved = reinterpret_cast<u64>(&boot_data->payload);
@@ -274,6 +294,15 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
     configure_gop_display(bs, &boot_data->display);
     populate_acpi_platform(st, &boot_data->cpus, &boot_data->dma);
     arch_x86_64::build_initial_page_tables(low, kernel);
+
+#endif
+    boot_data->header.magic = boot_magic;
+    boot_data->header.region_stride = sizeof(memory_region);
+    boot_data->header.reserved_low_end = target::kernel_expected_entry;
+    boot_data->header.kernel_start = kernel.kernel_start;
+    boot_data->header.kernel_end = kernel.kernel_end;
+    boot_data->header.firmware = firmware_kind::uefi;
+    boot_data->header.flags = 1;
 
     // Pre-allocate fixed memory-map scratch buffer before ExitBootServices loop.
     constexpr u64 map_buf_bytes = 65536ull;
@@ -291,7 +320,8 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
         u64 desc_size = 0;
         u32 desc_ver = 0;
         if (efi_failed(bs->get_memory_map(&map_size, static_cast<efi_memory_descriptor*>(map_buf),
-                                          &map_key, &desc_size, &desc_ver))) {
+                                          &map_key, &desc_size, &desc_ver)) ||
+            map_size > map_buf_bytes || desc_ver != 1) {
             return efi_invalid_parameter;
         }
         u32 region_count = 0;
@@ -301,9 +331,13 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
         }
         boot_data->header.region_count = region_count;
         if (bs->exit_boot_services(image_handle, map_key) == efi_success) {
+#if defined(__aarch64__)
+            target::install_and_enter_kernel(kernel);
+#else
             arch_x86_64::install_and_enter_kernel(low, reinterpret_cast<u64>(&boot_data->header),
                                                   reinterpret_cast<u64>(boot_data->regions),
                                                   kernel.entry);
+#endif
         }
     }
     return efi_invalid_parameter;

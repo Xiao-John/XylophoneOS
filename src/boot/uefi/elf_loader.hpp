@@ -71,13 +71,19 @@ inline void copy_bytes(void* dest, const void* src, u64 count) {
 // Validate an ET_EXEC ELF64 image for the target machine, allocate its physical
 // span via UEFI AllocatePages(AllocateAddress), and load all PT_LOAD segments.
 inline bool load_kernel_elf(efi_boot_services* bs, const u8* file_bytes, u64 file_size,
-                            u16 expected_machine, u64 expected_entry, loaded_kernel* out) {
-    if (!bs || !file_bytes || !out || file_size < sizeof(elf64_header)) return false;
+                            u16 expected_machine, u64 expected_entry, u64 limit_exclusive,
+                            loaded_kernel* out) {
+    if (!bs || !file_bytes || !out || file_size < sizeof(elf64_header) ||
+        reinterpret_cast<u64>(file_bytes) % alignof(elf64_header) ||
+        expected_entry % 4096 || limit_exclusive % 4096 || expected_entry >= limit_exclusive)
+        return false;
     const auto* eh = reinterpret_cast<const elf64_header*>(file_bytes);
     if (eh->ident[0] != 0x7fu || eh->ident[1] != 'E' || eh->ident[2] != 'L' || eh->ident[3] != 'F' ||
         eh->ident[4] != 2 || eh->ident[5] != 1 || eh->ident[6] != 1 ||
         eh->type != 2 || eh->machine != expected_machine || eh->version != 1 ||
-        eh->entry != expected_entry || eh->phentsize != sizeof(elf64_program_header) ||
+        eh->entry != expected_entry || eh->ehsize != sizeof(elf64_header) ||
+        eh->phoff < sizeof(elf64_header) || eh->phoff % alignof(elf64_program_header) ||
+        eh->phentsize != sizeof(elf64_program_header) ||
         eh->phnum == 0 || eh->phnum > 32) {
         return false;
     }
@@ -93,12 +99,14 @@ inline bool load_kernel_elf(efi_boot_services* bs, const u8* file_bytes, u64 fil
     for (u16 i = 0; i < eh->phnum; ++i) {
         const auto& ph = phdrs[i];
         if (ph.type != pt_load) continue;
-        if (ph.memsz == 0) continue;
         if (ph.filesz > ph.memsz) return false;
+        if (ph.memsz == 0) continue;
         if (ph.offset > file_size || ph.filesz > file_size - ph.offset) return false;
         if (ph.vaddr != ph.paddr) return false;
-        if (ph.paddr < 0x100000ull || ph.paddr > 0x40000000ull) return false;
-        if (ph.memsz > 0x40000000ull - ph.paddr) return false;
+        if (ph.align > 1 && ((ph.align & (ph.align - 1)) ||
+                             ph.offset % ph.align != ph.vaddr % ph.align)) return false;
+        if (ph.paddr < expected_entry || ph.paddr >= limit_exclusive ||
+            ph.memsz > limit_exclusive - ph.paddr) return false;
         if ((ph.flags & (pf_w | pf_x)) == (pf_w | pf_x)) return false; // W^X
 
         const u64 seg_begin = align_down_4k(ph.paddr);

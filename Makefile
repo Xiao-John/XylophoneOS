@@ -11,6 +11,17 @@ build:
 uefi: build
 	$(PYTHON) scripts/build_uefi.py
 
+.PHONY: aarch64 run_aarch64 smoke_aarch64
+aarch64:
+	$(PYTHON) scripts/build_aarch64.py
+
+run_aarch64: aarch64
+	$(PYTHON) scripts/run_aarch64.py
+
+smoke_aarch64: aarch64
+	$(PYTHON) tests/uefi_host.py
+	$(PYTHON) tests/aarch64_boot_smoke.py
+
 .PHONY: candidate
 candidate:
 	$(PYTHON) scripts/build_candidate.py --output "$(CANDIDATE_OUTPUT)" $(CANDIDATE_ARGS)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 // Historical MIT content and prior Apache-2.0 grants are retained.
+#include <xos/boot_info.hpp>
 #include <xos/platform.hpp>
 #include "arch/x86_64/io.hpp"
 
@@ -27,8 +28,11 @@ void vga_char(char value) {
     }
 }
 }
-void debug_graphics(bool active) { graphics_active = active; }
-void debug_init() {
+void debug_init(const boot_info* info) {
+    if (info && boot_has_display(*info)) {
+        const auto* display = reinterpret_cast<const boot_display*>(info + 1);
+        graphics_active = display->status == 1;
+    }
     arch::out_byte(uart + 1, 0);
     arch::out_byte(uart + 3, 0x80);
     arch::out_byte(uart, 1);

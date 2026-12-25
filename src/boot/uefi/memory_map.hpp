@@ -41,7 +41,9 @@ inline u32 kind_priority(memory_kind kind) {
 inline bool normalize_memory_map(const u8* map_bytes, u64 map_size, u64 descriptor_size,
                                  memory_region* out_regions, u32* out_count) {
     if (!map_bytes || !out_regions || !out_count ||
-        descriptor_size < sizeof(efi_memory_descriptor) || map_size < descriptor_size) {
+        descriptor_size < sizeof(efi_memory_descriptor) || map_size < descriptor_size ||
+        map_size % descriptor_size || descriptor_size % alignof(efi_memory_descriptor) ||
+        reinterpret_cast<u64>(map_bytes) % alignof(efi_memory_descriptor)) {
         return false;
     }
     constexpr u32 raw_capacity = 512;
@@ -53,9 +55,9 @@ inline bool normalize_memory_map(const u8* map_bytes, u64 map_size, u64 descript
     raw_span spans[raw_capacity];
     u32 span_count = 0;
 
-    for (u64 offset = 0; offset + descriptor_size <= map_size; offset += descriptor_size) {
+    for (u64 offset = 0; offset < map_size; offset += descriptor_size) {
         const auto* desc = reinterpret_cast<const efi_memory_descriptor*>(map_bytes + offset);
-        if (desc->number_of_pages == 0) continue;
+        if (desc->number_of_pages == 0 || desc->physical_start % 4096) return false;
         if (desc->number_of_pages > (~u64{0} / 4096ull)) return false;
         const u64 length = desc->number_of_pages * 4096ull;
         if (desc->physical_start > ~u64{0} - length) return false;

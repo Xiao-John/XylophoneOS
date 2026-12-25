@@ -1,0 +1,9 @@
+{
+  "files": {
+    "aarch64.json": "ff5fcb6b2023f688b3b475b6c463071b0c7547e298b967692ea682e3795d8f3f",
+    "aarch64_serial.json": "979f2b8284a388fa209f0ed4192ec9057f44aa3d29aa7f4bd46c22e84abd8cf5",
+    "pc.json": "a0ec670b1fbba2da330708ff57e59cf75deac302d015fbd78c19d0cc96fa655e",
+    "pc_serial.json": "e5b993b7e079482dea1c224e4319e04d31f2c26d6d21ea5792b32aa0fd9af63e"
+  },
+  "version": 1
+}

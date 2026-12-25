@@ -4,7 +4,7 @@
 固定目标x86_64-elf、GCC/G++16.2.0、Binutils2.47（版本串2.47.20260726）、NASM3.02、
 QEMU11.1.3。宿主交叉工具、XOS原生Seed、目标运行库和原生重建是不同产物。
 
-## 普通系统构建
+## x86-64 普通系统构建
 
 ```sh
 make build
@@ -20,6 +20,27 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 泄漏给宿主Clang。manifest记录源码/配置、完整命令、工具可执行文件哈希、布局/符号与产物。
 同版本字符串不等于同二进制。只验证同宿主同输入重建时，不声称跨宿主逐字节可复现。
 
+## AArch64 virt A0
+
+```sh
+make aarch64
+make smoke_aarch64
+make run_aarch64
+```
+
+`scripts/build_aarch64.py` 用 Clang 的 `aarch64-none-elf` 目标和 LLD 链接内核与
+UEFI 应用。使用 Python 3.11+，可用 `CLANG`、`AARCH64_LD` 指定 Clang 和 GNU 风格
+`ld.lld`。找不到独立 LLD 时，可使用已装 Rust 主机工具链的 `rust-lld -flavor gnu`。
+该路径使用 Clang 集成汇编器和通用寄存器，保留内核 DWARF 调试信息。上层 GCC 工具链和
+用户 SDK 的构建、验收仍各自独立。
+
+产物位于 `build/aarch64/`。带符号的 `kernel.elf` 与 `BOOTAA64.EFI` 按原字节打包到
+`xos-uefi-esp.img`，`manifest.json` 记录构建输入、命令、工具和产物。构建、运行与
+客体检查脚本均接受 `--build-dir` 指向独立输出目录。运行需要 `qemu-system-aarch64`
+和 `edk2-aarch64-code.fd`，可用 `QEMU_AARCH64`、`AAVMF_CODE` 指定路径。
+`make smoke_aarch64` 先跑双架构 ELF 和内存图宿主检查，再启动三个独立客体。
+`boot_smoke.json` 及各自串口日志与镜像同目录。手动运行到 A0 后按 Ctrl-C 退出。
+
 ## Seed与SDK
 
 - C/C++原生Seed、运行库输入、安装布局和受限验收见[E08](e08.md)。原始Seed不覆盖，
@@ -32,8 +53,8 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 
 ## 测试、调试与分发
 
-按本次改动运行相关探针，不因文档或元数据变化重复旧全量/压力。第二ISA只编译通用源，
-不是另一ISA启动。详细结果和未运行项进入专项回执，旧报告不改绑新源码。
+按本次改动运行相关探针，不因文档或元数据变化重复旧全量/压力。通用源跨 ISA 编译与
+AArch64 A0 启动分别验证。详细结果和未运行项进入专项回执，旧报告不改绑新源码。
 
 make debug/LLDB入口与config/debug_kernel.lldb用于带符号目标调试；调试器在64位入口后
 核对寄存器/符号，复位时16位固件反汇编不作内核执行证据。终端/监督保留救援能力。

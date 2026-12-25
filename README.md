@@ -1,7 +1,7 @@
 # XylophoneOS / XOS
 
-给自己和朋友玩的独立操作系统：x86-64、BIOS 启动、NASM + 受限 C++ 微内核，
-目标是能在系统内编辑、保存、编译和运行程序。
+给自己和朋友玩的独立操作系统，采用受限 C++ 微内核。x86-64 支持 BIOS 和 UEFI 启动，
+可在系统内编辑、保存、编译和运行程序。AArch64 已在 QEMU virt 上通过 UEFI 启动到共享内核入口。
 
 ## SDK 预发布
 
@@ -66,6 +66,18 @@ make clean        # 只删除 build/（含验证产物）
 
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。
+
+### AArch64 开发版
+
+安装支持 AArch64 的 Clang、LLVM LLD、QEMU 和 AAVMF 后，在仓库根目录执行下列命令。
+
+```sh
+make smoke_aarch64    # 构建独立 ESP，验证正常启动、错误架构和内核数据损坏
+make run_aarch64      # 在当前终端查看 PL011 输出，Ctrl-C 退出 QEMU
+```
+
+A0 到达 `[boot] result=ready stage=A0` 后等待中断。此阶段提供 EL1 启动和页权限自检，
+Xsh 和用户程序仍使用 x86-64。详见[工具链](docs/toolchain.md)和[启动记录](docs/work_log/188cec61_aarch64_a0_uefi_virt.md)。
 
 ## 稳定版系统能力
 

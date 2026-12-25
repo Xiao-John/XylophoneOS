@@ -115,6 +115,17 @@ int main() {
     bad.number_of_pages = 2;
     assert(!normalize_memory_map(reinterpret_cast<const u8*>(&bad), sizeof(bad),
                                  sizeof(bad), out, &count));
+    // A partial or unaligned descriptor must never produce a "complete" handoff.
+    const auto* bytes = reinterpret_cast<const u8*>(raw.data());
+    const auto stride = sizeof(efi_memory_descriptor);
+    assert(!normalize_memory_map(bytes, stride + 1, stride, out, &count));
+    assert(!normalize_memory_map(bytes + 1, stride, stride, out, &count));
+    assert(!normalize_memory_map(bytes, stride + 1, stride + 1, out, &count));
+    raw[0].physical_start++;
+    assert(!normalize_memory_map(bytes, stride, stride, out, &count));
+    raw[0].physical_start--;
+    raw[0].number_of_pages = 0;
+    assert(!normalize_memory_map(bytes, stride * 2, stride, out, &count));
     return 0;
 }
 """,

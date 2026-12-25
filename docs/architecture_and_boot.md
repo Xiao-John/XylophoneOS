@@ -1,6 +1,6 @@
 # 架构边界、启动契约与 UEFI 时机
 
-E01–E08-1 实施记录，2026-10-24。当前仅实现 x86-64 / QEMU PC / BIOS。
+E01–E08-1 的历史基线为 x86-64 / QEMU PC / BIOS。下文另列 x86-64 UEFI 与 AArch64 A0。
 E08-1 的资源/文件会话更新见 e08.md；下文 E03/E05 段落保留阶段历史。
 E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在用户态。
 2026-11-29 底层扩充的当前机制见
@@ -13,17 +13,44 @@ E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在�
 | 位置 | 负责 | 不应渗入通用代码的内容 |
 |---|---|---|
 | `src/boot/x86/` | BIOS 装载、E820 整理、A20、模式切换与临时页表 | BIOS 中断、CHS、启动扇区布局 |
+| `src/boot/uefi/` | 双目标固件入口、内核 ELF 装载、规范化内存图与移交 | Boot Services、文件协议和原始描述符 |
+| `src/kernel/arch/aarch64/` | EL1 入口、启动栈、异常向量和页表 | AArch64 指令、寄存器和描述符位 |
+| `src/kernel/platform/virt/` | virt 的 PL011 早期串口和 A0 自检收尾 | 设备地址与 MMIO 寄存器布局 |
 | `src/kernel/arch/x86_64/` | 内核入口、链接布局、CPU 操作和端口指令封装 | 寄存器、汇编、页表位与异常栈格式 |
 | `src/kernel/platform/pc/` | 当前 PC 的 COM1/VGA 调试输出 | 设备地址、端口号、VGA 文本格式 |
 | `src/kernel/include/xos/` | 真实使用的整型、启动信息与窄平台接口 | 不包含 BIOS/UEFI 原始结构或 x86 类型 |
 | `src/kernel/core/` | 启动信息验证、通用内核行为 | 不含内联汇编，不直接访问设备 |
 | `config/` | 工具版本、目标选择、调试入口 | 不把宿主 CPU 特征自动带进客体 |
 
-目前只有 `debug_init/debug_write` 和 `arch::name/halt` 等确实有实现的窄接口，
-没有空 HAL、通用驱动框架或未使用回调。构建显式选择 core、x86_64 和 pc 的源文件。
+两条路径共用 `core/kernel_main.cpp`、`core/boot_info.cpp`，执行统一的内存图、BSS 和
+已初始化数据检查。随后由链接选中的 `platform::continue_boot` 继续启动。PC 接入既有
+中断、分页、设备与任务，virt 进行 A0 自检。`make smoke` 的通用源跨编译检查和
+`make smoke_aarch64` 的固件启动分别记录。
 
-每次 `make smoke` 将全部通用 C++ 文件编译成 AArch64 ELF 对象，作为耦合检查。
-没有 AArch64 引导器或平台实现；这不是第二条 OS 开发线，也不是移植成功。
+## AArch64 A0 启动契约
+
+首个目标为 QEMU `virt-10.0`、Cortex-A57、单核、512 MiB、非安全 EL1。
+AAVMF 从只读 Virtio 块设备的 FAT32 ESP 读取 `EFI/BOOT/BOOTAA64.EFI`。固件负责
+读盘。加载器只接收 `EM_AARCH64` 的小端 ELF64 `ET_EXEC` 内核，物理地址与虚拟地址一致，
+入口位于 `0x42000000`，全部装载段在 `[0x42000000, 0x42200000)` 内。装载前检查
+文件范围、对齐、页重叠、写执行互斥和入口的文件覆盖。x86-64 保留独立的 1 MiB 起点和 1 GiB 上界。
+
+沿用 64 字节 `boot_info` v1，`firmware=uefi`，`reserved_low_end=0x42000000`，
+`reserved=0`。x0 指向 `0x41fff000` 的头，x1 指向紧随其后的 `0x41fff040`，最多
+64 条规范化 `memory_region`。该页归引导器分配，内核只读保留。A0 无启动载荷或 PC
+拓扑扩展。加载器检查 EL1，完成 `ExitBootServices` 后屏蔽 DAIF，将交接页和内核范围
+清理到一致点并失效缓存，关闭固件翻译及缓存，通过寄存器直接跳入 `kernel_entry`。
+
+入口接管 VBAR、16 KiB 栈与 BSS。先建立内核自有 4 KiB 页表，再进入共享 C++ 入口。
+TTBR0 覆盖低 32 位地址，TTBR1 禁止遍历。正文 RX，常量和交接页只读且禁止执行，
+数据、页表和栈可写且禁止执行，零页和栈下方保护页留空。PL011 单页使用 Device-nGnRnE。
+`AT S1E1R/S1E1W/S1E0R` 核对实际读写翻译与用户访问拒绝，执行限制依据活动描述符和
+`SCTLR_EL1.WXN` 核对。早期异常向量停机，正常自检结束以中断屏蔽状态进入 WFI。
+
+C26 引导例外由 virt 平台维护。用户态驱动启动前，`platform/virt/pl011.cpp` 仅为启动
+诊断使用 `0x09000000` 的 PL011，保留固件线路配置，屏蔽串口中断并有界轮询发送。
+用户态 UART 驱动接管时须先结束此直接访问。范围、实测和下一步见
+[188cec61](work_log/188cec61_aarch64_a0_uefi_virt.md)。
 
 ## 默认 BIOS 启动通路
 
@@ -279,13 +306,8 @@ E03 的固定 supervisor 与“没有 wait”限制已被覆盖，其他 IPC 限
 日志使用事件、结果、构建 ID；没有墙钟时不伪造时间戳。E03 的 PIT tick 只是
 调度计数，不是可展示时间；宿主测试超时仍使用宿主单调时钟。
 
-## UEFI 什么时候引入
+## x86-64 UEFI 引导
 
-本次选择：E01 先固定这条可调试的 BIOS 基线；E02/E03 的异常入口、内存边界、
-任务与地址空间机制稳定后，引入 UEFI 第二条启动路径，放在扩展持久化磁盘/真机支持之前。
-用户若更想提前玩 UEFI，可调整该顺序；这是可逆实施安排，不是计划中新加的前置关卡。
-
-届时优先评估成熟引导工具或窄 UEFI loader，不从头重建整套固件基础设施。
 UEFI 路径负责获取/整理 memory map、装载同一个 kernel.elf、正确完成
 ExitBootServices，再经 x86-64 架构入口交给同一个通用内核。
 固件入口的调用约定与内核约定在适配边界转换；不能直接假定两者相同。

@@ -82,7 +82,7 @@ v1.8修订（2026-12-24，经用户明确确认）：修订C02与C23，将AArch6
 | 面 | 当前登记 | 证据/入口 |
 |---|---|---|
 | 引导/核心 | x86-64 / PC / BIOS 与 [UEFI](work_log/a1e4f8c2_constitution_v18_and_x86_64_uefi_boot.md)，按固件 RAM banks 管理，当前物理地址预算 64 GiB；PT_LOAD 分段装载、动态载荷位置、通用用户态 ELF reader | [架构](architecture_and_boot.md)、[物理内存](contracts/physical_memory.md)、[流式引导](contracts/boot_streaming.md) |
-| AArch64 A0 | QEMU virt / AAVMF 单核进入共享 kernel_main，PL011、EL1 启动页表及权限自检通过，用户态待接入 | [启动契约](architecture_and_boot.md)、[A0 证据](work_log/188cec61_aarch64_a0_uefi_virt.md) |
+| AArch64 A1 | QEMU virt / AAVMF 单核进入高半区 EL1，权限故障、物理页、VM 和 COW 页表实测通过，双目标 EFI / GRUB 可选槽 | [启动契约](architecture_and_boot.md)、[A0 证据](work_log/188cec61_aarch64_a0_uefi_virt.md) |
 | 地址空间/容量 | 统一 VMA 所有权与事务生命周期；按需稳定对象表，默认 64 进程、256 全局线程、256 FD，独立预算按契约生效 | [VMA](contracts/virtual_memory_areas.md)、[资源容量](contracts/resource_capacity.md)、[F01–F09 整合](work_log/4fa47c5e_foundation_integration_acceptance.md) |
 | 文件/工具链 | 用户态 FatFs 与块后端抽象；ATA 和用户态 Virtio modern；正常 sync 重启、原生 GCC/G++/Binutils、受限静态 C/C++ 开发 | [块后端](contracts/block_backend.md)、[SDK](e04_loader_sdk.md)、[E08](e08.md) |
 | 线程 | legacy 每进程 4，显式配置 4–32；T0–T2、T3-PY 保留独立资格，扩容不改绑既有 Qt/glibc pthread 资格 | [容量](contracts/resource_capacity.md)、[契约](contracts/threading.md)、[实现](implementation/threads.md) |

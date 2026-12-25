@@ -743,3 +743,12 @@ op32–34 沿用 request96。
 同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
 op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
 op35 以上未分配。
+
+## AArch64 virt 原生 profile
+
+本次使用现有分配。EL0 通过 `svc #0` 进入 EL1，x8 为 syscall 号，x0、x1、x2
+为三个 64 位参数，返回时 x0 为结果或有符号负错误。用户入口 x0 指向启动记录，
+SP 为 16 字节对齐，TLS 使用 TPIDR_EL0。ELF64 little endian 的 machine 为 183。
+沿用现有指针宽度、用户区间、进程与 IPC 消息布局及权限语义。架构专属接口须按
+profile 显式检查支持范围。原有 x86-64 ABI、编号和二进制解释保持各自定义。
+固件的启动选择记录只在 ESP 与加载器之间使用，详见[引导管理](../boot_manager.md)。

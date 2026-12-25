@@ -12,6 +12,7 @@ namespace target = xos::uefi::arch_x86_64;
 #endif
 #include "elf_loader.hpp"
 #include "memory_map.hpp"
+#include "boot_policy.hpp"
 #include "uefi_types.hpp"
 
 namespace {
@@ -48,7 +49,7 @@ void print_ascii(efi_system_table* st, const char* text) {
 }
 
 bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16* path,
-                      u8** out_data, u64* out_size, bool* out_not_found) {
+                      u8** out_data, u64* out_size, bool* out_not_found, u64 limit = 64ull * 1024 * 1024) {
     *out_data = nullptr;
     *out_size = 0;
     if (out_not_found) *out_not_found = false;
@@ -67,7 +68,7 @@ bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16*
         return false;
     }
     const auto* info = reinterpret_cast<const efi_file_info*>(info_buf);
-    if (info->file_size == 0 || info->file_size > 64ull * 1024ull * 1024ull) {
+    if (info->file_size == 0 || info->file_size > limit) {
         file->close(file);
         return false;
     }
@@ -95,6 +96,90 @@ bool read_volume_file(efi_boot_services* bs, efi_file_protocol* root, const u16*
     *out_data = static_cast<u8*>(buffer);
     *out_size = info->file_size;
     return true;
+}
+
+#if defined(__aarch64__)
+constexpr auto policy_name = u"\\AA64.CFG";
+constexpr const char16_t* kernel_names[] = {u"\\AA64A.ELF", u"\\AA64B.ELF"};
+#else
+constexpr auto policy_name = u"\\X64.CFG";
+constexpr const char16_t* kernel_names[] = {u"\\X64A.ELF", u"\\X64B.ELF"};
+#endif
+
+int menu_slot(efi_system_table* st, const boot_policy& policy, const efi_loaded_image_protocol& image) {
+    int slot = selected_slot(image);
+    if (slot >= 0) return slot;
+    if (!policy.seconds || !st->con_in || policy.installed != 3) return policy.preferred;
+    print_ascii(st, "[bootmgr] XOS  [A] slot A  [B] slot B  [Enter] default  [Esc] firmware\n");
+    print_ascii(st, policy.preferred ? "[bootmgr] default=B\n" : "[bootmgr] default=A\n");
+    for (u32 tick = 0; tick < u32{policy.seconds} * 20; ++tick) {
+        efi_input_key key{};
+        if (st->con_in->read_key_stroke(st->con_in, &key) == efi_success) {
+            if (key.scan_code == 0x17 || key.unicode_char == 27) return -1;
+            if (key.unicode_char == 'A' || key.unicode_char == 'a') return 0;
+            if (key.unicode_char == 'B' || key.unicode_char == 'b') return 1;
+            if (key.unicode_char == '\r') return policy.preferred;
+        }
+        if (efi_failed(st->boot_services->stall(50000))) break;
+    }
+    return policy.preferred;
+}
+
+efi_status load_candidate(efi_system_table* st, efi_file_protocol* root, const char16_t* path,
+                          const u32* checksum, loaded_kernel& kernel) {
+    auto* bs = st->boot_services;
+    u8* data = nullptr;
+    u64 size = 0;
+    if (!read_volume_file(bs, root, reinterpret_cast<const u16*>(path), &data, &size, nullptr)) {
+        print_ascii(st, "BOOT_ERROR: uefi_kernel_read\n");
+        return efi_not_found;
+    }
+    u32 actual = 0;
+    efi_status result = efi_invalid_parameter;
+    if (checksum && (efi_failed(bs->calculate_crc32(data, size, &actual)) || *checksum != actual)) {
+        print_ascii(st, "BOOT_ERROR: uefi_kernel_crc\n");
+    } else if (!load_kernel_elf(bs, data, size, target::elf_machine,
+                                target::kernel_expected_entry, target::kernel_limit, &kernel, target::kernel_virtual_bias)) {
+        print_ascii(st, "BOOT_ERROR: uefi_kernel_elf\n");
+    } else {
+        result = efi_success;
+    }
+    bs->free_pool(data);
+    return result;
+}
+
+efi_status select_kernel(efi_system_table* st, efi_file_protocol* root,
+                         const efi_loaded_image_protocol& image, loaded_kernel& kernel) {
+    auto* bs = st->boot_services;
+    u8* data = nullptr;
+    u64 size = 0;
+    bool missing = false;
+    if (!read_volume_file(bs, root, reinterpret_cast<const u16*>(policy_name), &data,
+                          &size, &missing, sizeof(boot_policy))) {
+        if (missing && selected_slot(image) < 0)
+            return load_candidate(st, root, u"\\KERNEL.ELF", nullptr, kernel);
+        print_ascii(st, "BOOT_ERROR: uefi_policy_read\n");
+        return efi_invalid_parameter;
+    }
+    boot_policy policy{};
+    if (size == sizeof(policy)) policy = *reinterpret_cast<const boot_policy*>(data);
+    bs->free_pool(data);
+    if (!policy.valid()) {
+        print_ascii(st, "BOOT_ERROR: uefi_policy_invalid\n");
+        return efi_invalid_parameter;
+    }
+    const int choice = menu_slot(st, policy, image);
+    if (choice < 0) return efi_error_bit | 21; // EFI_ABORTED
+    for (u32 attempt = 0; attempt < 2; ++attempt) {
+        const u32 slot = static_cast<u32>(choice) ^ attempt;
+        if (!(policy.installed & (1u << slot))) continue;
+        if (attempt) print_ascii(st, "[bootmgr] fallback\n");
+        print_ascii(st, slot ? "[bootmgr] slot=B\n" : "[bootmgr] slot=A\n");
+        if (!efi_failed(load_candidate(st, root, kernel_names[slot], &policy.crc[slot], kernel)))
+            return efi_success;
+    }
+    print_ascii(st, "BOOT_ERROR: uefi_no_bootable_slot\n");
+    return efi_invalid_parameter;
 }
 
 #if defined(__x86_64__)
@@ -221,24 +306,12 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
         return efi_invalid_parameter;
     }
 
-    const auto* kernel_path = reinterpret_cast<const u16*>(u"\\KERNEL.ELF");
-    u8* kernel_file = nullptr;
-    u64 kernel_file_size = 0;
-    if (!read_volume_file(bs, root, kernel_path, &kernel_file, &kernel_file_size, nullptr)) {
-        print_ascii(st, "BOOT_ERROR: uefi_kernel_read\n");
-        root->close(root);
-        return efi_not_found;
-    }
-
     loaded_kernel kernel{};
-    if (!load_kernel_elf(bs, kernel_file, kernel_file_size, target::elf_machine,
-                         target::kernel_expected_entry, target::kernel_limit, &kernel)) {
-        print_ascii(st, "BOOT_ERROR: uefi_kernel_elf\n");
-        bs->free_pool(kernel_file);
+    const auto admission = select_kernel(st, root, *loaded, kernel);
+    if (efi_failed(admission)) {
         root->close(root);
-        return efi_invalid_parameter;
+        return admission;
     }
-    bs->free_pool(kernel_file);
 
 #if defined(__aarch64__)
     root->close(root);

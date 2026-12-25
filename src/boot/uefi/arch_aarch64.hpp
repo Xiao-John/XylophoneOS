@@ -4,11 +4,11 @@
 #include "elf_loader.hpp"
 
 namespace xos::uefi::arch_aarch64 {
-// QEMU virt A0. The handoff page sits immediately below the linked image,
-// inside reserved_low_end. The initial kernel tables cover one 2 MiB window.
+// QEMU virt. The handoff page sits immediately below the physical image.
 inline constexpr u16 elf_machine = 183;
 inline constexpr u64 kernel_expected_entry = 0x42000000;
-inline constexpr u64 kernel_limit = kernel_expected_entry + 0x200000;
+inline constexpr u64 kernel_limit = kernel_expected_entry + 0x2000000;
+inline constexpr u64 kernel_virtual_bias = 0xffff000000000000ull;
 inline constexpr u64 handoff_address = kernel_expected_entry - 4096;
 
 struct boot_data_page {

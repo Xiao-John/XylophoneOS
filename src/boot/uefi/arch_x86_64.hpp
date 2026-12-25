@@ -7,6 +7,7 @@
 namespace xos::uefi::arch_x86_64 {
 
 inline constexpr u16 elf_machine = 62;
+inline constexpr u64 kernel_virtual_bias = 0;
 inline constexpr u64 kernel_limit = 0x40000000ull;
 inline constexpr u64 kernel_expected_entry = 0x100000ull;
 

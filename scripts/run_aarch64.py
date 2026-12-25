@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Start the single-CPU XOS A0 guest through AAVMF on QEMU virt."""
+"""Start the single-CPU XOS guest through AAVMF on QEMU virt."""
 
 import argparse
 import os

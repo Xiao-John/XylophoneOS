@@ -112,3 +112,18 @@ threading-smoke:
 	$(PYTHON) tests/persist_smoke.py
 	$(PYTHON) scripts/license_audit.py
 	$(PYTHON) scripts/threading_qualification.py
+
+.PHONY: boot boot_grub fetch_grub smoke_boot
+boot:
+	$(PYTHON) scripts/boot_manager.py build --output build/boot/direct
+
+fetch_grub:
+	$(PYTHON) scripts/boot_manager.py fetch-grub
+
+boot_grub: fetch_grub boot
+	$(PYTHON) scripts/boot_manager.py pack --mode grub --output build/boot/grub_efi
+
+smoke_boot: boot_grub
+	$(PYTHON) tests/uefi_host.py
+	$(PYTHON) tests/boot_manager_host.py
+	$(PYTHON) tests/boot_manager_smoke.py

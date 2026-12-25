@@ -66,6 +66,12 @@ struct efi_table_header {
     u32 reserved;
 };
 
+struct efi_input_key { u16 scan_code, unicode_char; };
+struct efi_simple_text_input_protocol {
+    void* reset;
+    efi_status(XOS_EFI_API* read_key_stroke)(efi_simple_text_input_protocol*, efi_input_key*);
+};
+
 struct efi_simple_text_output_protocol {
     efi_status(XOS_EFI_API* reset)(efi_simple_text_output_protocol*, u8);
     efi_status(XOS_EFI_API* output_string)(efi_simple_text_output_protocol*, const u16*);
@@ -146,7 +152,7 @@ struct efi_boot_services {
     efi_status(XOS_EFI_API* exit_boot_services)(efi_handle image_handle, u64 map_key);
     // Miscellaneous Services (4)
     void* get_next_monotonic_count;
-    void* stall;
+    efi_status(XOS_EFI_API* stall)(u64 microseconds);
     void* set_watchdog_timer;
     // DriverSupport Services (2)
     void* connect_controller;
@@ -159,6 +165,9 @@ struct efi_boot_services {
     void* protocols_per_handle;
     void* locate_handle_buffer;
     efi_status(XOS_EFI_API* locate_protocol)(const efi_guid* protocol, void* registration, void** interface);
+    void* install_multiple_protocol_interfaces;
+    void* uninstall_multiple_protocol_interfaces;
+    efi_status(XOS_EFI_API* calculate_crc32)(void* data, u64 size, u32* crc32);
 };
 
 struct efi_system_table {
@@ -167,7 +176,7 @@ struct efi_system_table {
     u32 firmware_revision;
     u32 pad0;
     efi_handle console_in_handle;
-    void* con_in;
+    efi_simple_text_input_protocol* con_in;
     efi_handle console_out_handle;
     efi_simple_text_output_protocol* con_out;
     efi_handle standard_error_handle;

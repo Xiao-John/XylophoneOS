@@ -8,17 +8,18 @@ PHDRS {
     data PT_LOAD FLAGS(6);
 }
 SECTIONS {
-    . = 0x42000000;
+    kernel_bias = 0xffff000000000000;
+    . = kernel_bias + 0x42000000;
     kernel_start = .;
-    .text : { KEEP(*(.text.entry)) *(.text .text.*) } :text
+    .text : AT(ADDR(.text) - kernel_bias) { KEEP(*(.text.entry)) *(.text .text.*) } :text
     . = ALIGN(4096);
     rodata_start = .;
-    .rodata : { *(.rodata .rodata.*) } :rodata
+    .rodata : AT(ADDR(.rodata) - kernel_bias) { *(.rodata .rodata.*) } :rodata
     . = ALIGN(4096);
     data_start = .;
-    .data : { *(.data .data.*) } :data
+    .data : AT(ADDR(.data) - kernel_bias) { *(.data .data.*) } :data
     . = ALIGN(4096);
-    .bss (NOLOAD) : {
+    .bss (NOLOAD) : AT(ADDR(.bss) - kernel_bias) {
         bss_start = .;
         *(.bss .bss.*) *(COMMON)
         . = ALIGN(4096);
@@ -31,6 +32,6 @@ SECTIONS {
     } :data
     kernel_end = .;
     ASSERT(kernel_entry == kernel_start, "entry must start kernel text")
-    ASSERT(kernel_end <= kernel_start + 0x200000, "kernel exceeds A0 bootstrap mapping")
+    ASSERT(kernel_end <= kernel_start + 0x2000000, "kernel exceeds virt load window")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

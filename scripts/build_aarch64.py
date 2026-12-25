@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Build the freestanding AArch64 virt A0 kernel, UEFI application and ESP."""
+"""Build the freestanding AArch64 virt kernel, UEFI application and ESP."""
 
 import argparse
 import hashlib
@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCH = "src/kernel/arch/aarch64"
 UEFI = "src/boot/uefi"
 KERNEL = [
-    f"{ARCH}/entry.S", f"{ARCH}/bootstrap.cpp",
+    f"{ARCH}/entry.S", f"{ARCH}/vectors.S", f"{ARCH}/bootstrap.cpp", f"{ARCH}/exceptions.cpp",
+    "src/kernel/core/memory.cpp", "src/kernel/core/self_check.cpp",
+    "src/kernel/core/cow1_self_check.cpp", f"{ARCH}/paging.cpp",
     "src/kernel/core/kernel_main.cpp", "src/kernel/core/boot_info.cpp",
     "src/kernel/platform/virt/boot.cpp", "src/kernel/platform/virt/pl011.cpp",
     "src/shared/runtime/memory.cpp",
@@ -99,14 +101,14 @@ def build(output: Path) -> None:
     tools = {"clang": tool_identity([clang]), "ld": tool_identity(ld)}
     sources = input_hashes(clang)
     identity = {"arch": "aarch64", "platform": "virt", "firmware": "uefi",
-                "stage": "A0", "tools": tools, "sources": sources}
+                "stage": "A1", "tools": tools, "sources": sources}
     build_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
     commands = []
     output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="a0_", dir=output) as folder:
+    with tempfile.TemporaryDirectory(prefix="arm_", dir=output) as folder:
         scratch = Path(folder)
         (scratch / "build_info.hpp").write_text(
-            f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_CAPACITY_PROBE 0\n', encoding="ascii")
+            f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_CAPACITY_PROBE 0\n#define XOS_COW_SELF_CHECK 1\n', encoding="ascii")
 
         def run(tool: list[str], *args) -> None:
             cmd = [*tool, *map(str, args)]
@@ -116,7 +118,7 @@ def build(output: Path) -> None:
 
         objects = []
         for source in KERNEL:
-            obj = scratch / (Path(source).name + ".o")
+            obj = scratch / (source.replace("/", "_") + ".o")
             flags = [*COMMON, "-fno-pic", "-fno-pie", "-Wshadow", "-Wconversion",
                      "-I", scratch] if source.endswith(".cpp") else []
             run([clang], *TARGET, *flags, "-g", "-gdwarf-4", f"-ffile-prefix-map={ROOT}=.",

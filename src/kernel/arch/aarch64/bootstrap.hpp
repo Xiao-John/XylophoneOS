@@ -7,4 +7,8 @@ u64 debug_uart_address();
 }
 namespace xos::arch {
 bool bootstrap_verified(const boot_info& info);
+bool map_boot_ram(const boot_info& info, const memory_region* regions);
+bool map_boot_device(u64 physical);
+bool protection_probes();
+u64 kernel_address_space();
 }

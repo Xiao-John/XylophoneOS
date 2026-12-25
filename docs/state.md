@@ -1,5 +1,12 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-25 · 双目标启动与 virt A1
+
+AArch64 virt 已进入高地址 EL1，真实权限异常、物理页、共享 VM 与 COW 页表自检通过。
+同盘 x86-64 与 AArch64 的直接 EFI、GRUB EFI、手动选槽及 CRC 回退通过 16 个客体。
+操作见[引导管理](boot_manager.md)，分阶段验收见[移植计划](plans/aarch64.md)、
+[引导记录](work_log/11d48d40_dual_boot_manager.md)和[运行时记录](work_log/c8caf44b_aarch64_virt_runtime.md)。
+
 ## 2026-12-24 · 开放 PR 组合
 
 初始 29 项 PR 已按依赖整合，MITNC #697 先行合入，其余 28 项由 #698

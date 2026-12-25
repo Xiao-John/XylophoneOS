@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Check the A0 ESP, loader rejection and common kernel runtime checks in AAVMF."""
+"""Check the virt ESP, loader rejection and common kernel runtime checks in AAVMF."""
 
 import argparse
 import hashlib
@@ -56,7 +56,7 @@ def capture(command: list[str], markers: list[str], serial: Path, stderr: Path,
                 log.write(chunk)
                 output.extend(chunk)
                 if len(output) > (1 << 20):
-                    raise RuntimeError("Unexpectedly long A0 serial output")
+                    raise RuntimeError("Unexpectedly long virt serial output")
                 if any(token in output for token in forbidden):
                     raise AssertionError(f"Unexpected boot path, see {serial.name}")
                 while step < len(markers):
@@ -85,8 +85,8 @@ def run(build: Path, timeout: float, report: dict) -> None:
     if not re.fullmatch(r"[0-9a-f]{16}", build_id):
         raise ValueError("Invalid AArch64 build_id")
     if (manifest["arch"], manifest["platform"], manifest["firmware"], manifest["stage"]) != (
-            "aarch64", "virt", "uefi", "A0"):
-        raise ValueError("Expected the AArch64 virt UEFI A0 profile")
+            "aarch64", "virt", "uefi", "A1"):
+        raise ValueError("Expected the AArch64 virt UEFI A1 profile")
     for name, expected in manifest["sources"].items():
         path = (ROOT / name).resolve()
         if not path.is_relative_to(ROOT) or sha256(path) != expected:
@@ -121,7 +121,7 @@ def run(build: Path, timeout: float, report: dict) -> None:
         case["status"] = "passed"
         print(f"[aarch64] {name}: PASS ({serial.name})", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="a0_esp_", dir=build) as scratch:
+    with tempfile.TemporaryDirectory(prefix="arm_esp_", dir=build) as scratch:
         variant = Path(scratch) / ESP_NAME
         kernel = bytearray((build / "kernel.elf").read_bytes())
         if kernel[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", kernel, 18)[0] != 183:
@@ -136,12 +136,19 @@ def run(build: Path, timeout: float, report: dict) -> None:
             "[uefi] exiting boot services",
             f"[boot] event=kernel_enter arch=aarch64 build={build_id}",
         ]
-        boot("a0", esp, [
+        boot("a1", esp, [
             *handoff,
             "[boot] event=boot_info_valid memory_map=complete",
             "[boot] event=runtime_checked bss=zero data=valid",
             "[arm] el=1 mmu=on wx=verified",
-            "[boot] result=ready stage=A0",
+            "identity=off",
+            "probe=ro_write origin=4 esr=0x000000009600004f far=0xffff",
+            "probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff",
+            "probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff",
+            "[mem] event=initialized pages=",
+            "[cow1-probe] page_tables=pass",
+            "[vm] event=self_check result=pass",
+            "[boot] result=ready stage=A1",
         ], [b"BOOT_ERROR:", b"[boot] result=failed"])
         struct.pack_into("<H", kernel, 18, 62)
         build_fat32_esp_image(variant, files)

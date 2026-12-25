@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -95,8 +96,8 @@ def format_83(name: str) -> bytes:
         stem, ext = upper.split(".", 1)
     else:
         stem, ext = upper, ""
-    if len(stem) > 8 or len(ext) > 3:
-        raise ValueError(f"FAT 8.3 name too long: {name}")
+    if not name.isascii() or not re.fullmatch(r"[A-Z0-9_-]{1,8}(?:\.[A-Z0-9_-]{1,3})?", upper):
+        raise ValueError(f"Invalid FAT 8.3 name: {name}")
     return (stem.ljust(8) + ext.ljust(3)).encode("ascii")
 
 
@@ -115,8 +116,8 @@ def make_dir_entry(name83: bytes, attr: int, first_cluster: int, size: int) -> b
     )
 
 
-def build_fat32_esp_image(output: Path, files: dict[tuple[str, ...], bytes], size_mib: int = 36) -> None:
-    """Create a minimal GPT-less (superfloppy) or MBR-partitioned FAT32 ESP image.
+def build_fat32_esp_image(output: Path, files: dict[tuple[str, ...], bytes], size_mib: int = 36) -> dict[str, int]:
+    """Create an MBR-partitioned FAT32 ESP and return contiguous file offsets.
 
     OVMF natively mounts MBR-partitioned disks with a single partition of type 0xEF
     (EFI System Partition) formatted as FAT32.
@@ -204,6 +205,8 @@ def build_fat32_esp_image(output: Path, files: dict[tuple[str, ...], bytes], siz
     def alloc_chain(byte_len: int) -> int:
         nonlocal next_cluster
         needed = max(1, (byte_len + sector_size - 1) // sector_size)
+        if needed > len(fat) - next_cluster:
+            raise ValueError("ESP capacity exceeded")
         first = next_cluster
         for i in range(needed):
             c = next_cluster
@@ -224,38 +227,49 @@ def build_fat32_esp_image(output: Path, files: dict[tuple[str, ...], bytes], siz
                 break
             c = nxt
 
-    # Build directory tree: root (cluster 2), EFI (cluster 3), EFI/BOOT (cluster 4)
-    root_cluster = alloc_chain(sector_size)
-    efi_cluster = alloc_chain(sector_size)
-    boot_cluster = alloc_chain(sector_size)
-
-    root_entries = bytearray()
-    root_entries += make_dir_entry(b"XOS_ESP    ", 0x08, 0, 0)  # volume label
-    root_entries += make_dir_entry(format_83("EFI"), 0x10, efi_cluster, 0)
-
-    efi_entries = bytearray()
-    efi_entries += make_dir_entry(b".          ", 0x10, efi_cluster, 0)
-    efi_entries += make_dir_entry(b"..         ", 0x10, 0, 0)
-    efi_entries += make_dir_entry(format_83("BOOT"), 0x10, boot_cluster, 0)
-
-    boot_entries = bytearray()
-    boot_entries += make_dir_entry(b".          ", 0x10, boot_cluster, 0)
-    boot_entries += make_dir_entry(b"..         ", 0x10, efi_cluster, 0)
-
+    # Allocate directories first. A contiguous chain also accommodates more
+    # than 16 entries, so adding a second target cannot truncate a directory.
+    children = {(): []}
+    normalized = {}
     for parts, content in files.items():
-        first = alloc_chain(len(content))
-        write_cluster_data(first, content)
-        entry = make_dir_entry(format_83(parts[-1]), 0x20, first, len(content))
-        if len(parts) == 1:
-            root_entries += entry
-        elif parts[:-1] == ("EFI", "BOOT"):
-            boot_entries += entry
-        else:
-            raise ValueError(f"Unsupported ESP directory path: {parts}")
+        if not parts or len(parts) > 8:
+            raise ValueError("expected a bounded ESP file path")
+        for part in parts:
+            format_83(part)
+        path = tuple(part.upper() for part in parts)
+        for depth in range(1, len(path)):
+            directory = path[:depth]
+            if directory in normalized:
+                raise ValueError(f"file used as directory: {directory}")
+            if directory not in children:
+                children[directory] = []
+                children[directory[:-1]].append(directory)
+        if path in children or path in normalized:
+            raise ValueError(f"duplicate ESP name: {path}")
+        children[path[:-1]].append(path)
+        normalized[path] = content
 
-    write_cluster_data(root_cluster, bytes(root_entries))
-    write_cluster_data(efi_cluster, bytes(efi_entries))
-    write_cluster_data(boot_cluster, bytes(boot_entries))
+    clusters = {d: alloc_chain((len(entries) + (2 if d else 1)) * 32)
+                for d, entries in children.items()}
+    offsets = {}
+    for path, content in normalized.items():
+        clusters[path] = alloc_chain(len(content))
+        write_cluster_data(clusters[path], content)
+        offsets["/".join(path)] = part_off + (data_start_sector + clusters[path] - 2) * sector_size
+
+    for directory, entries in children.items():
+        payload = bytearray()
+        if directory:
+            payload += make_dir_entry(b".          ", 0x10, clusters[directory], 0)
+            parent = clusters[directory[:-1]] if len(directory) > 1 else 0
+            payload += make_dir_entry(b"..         ", 0x10, parent, 0)
+        else:
+            payload += make_dir_entry(b"XOS_ESP    ", 0x08, 0, 0)
+        for path in entries:
+            parent = path in children
+            payload += make_dir_entry(format_83(path[-1]), 0x10 if parent else 0x20,
+                                      clusters[path], 0 if parent else len(normalized[path]))
+        write_cluster_data(clusters[directory], payload)
 
     # Write both FAT copies
     fat_bytes = bytearray(fat_sectors * sector_size)
@@ -267,7 +281,8 @@ def build_fat32_esp_image(output: Path, files: dict[tuple[str, ...], bytes], siz
         img[off:off + len(fat_bytes)] = fat_bytes
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(bytes(img))
+    output.write_bytes(img)
+    return offsets
 
 
 def main():

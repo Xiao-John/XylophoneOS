@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/platform.hpp>
+#include "../../arch/aarch64/translation.hpp"
 #include "../../arch/aarch64/bootstrap.hpp"
 
 namespace xos::platform {
@@ -10,7 +11,7 @@ constexpr u32 data = 0x00, flags = 0x18, control = 0x30, interrupt_mask = 0x38;
 constexpr u32 tx_full = 1u << 5;
 
 volatile u32& reg(u32 offset) {
-    return *reinterpret_cast<volatile u32*>(uart + offset);
+    return *reinterpret_cast<volatile u32*>(arch::translation::direct + uart + offset);
 }
 }
 

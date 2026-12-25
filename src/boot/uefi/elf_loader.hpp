@@ -72,16 +72,20 @@ inline void copy_bytes(void* dest, const void* src, u64 count) {
 // span via UEFI AllocatePages(AllocateAddress), and load all PT_LOAD segments.
 inline bool load_kernel_elf(efi_boot_services* bs, const u8* file_bytes, u64 file_size,
                             u16 expected_machine, u64 expected_entry, u64 limit_exclusive,
-                            loaded_kernel* out) {
+                            loaded_kernel* out, u64 virtual_bias = 0) {
     if (!bs || !file_bytes || !out || file_size < sizeof(elf64_header) ||
         reinterpret_cast<u64>(file_bytes) % alignof(elf64_header) ||
         expected_entry % 4096 || limit_exclusive % 4096 || expected_entry >= limit_exclusive)
         return false;
     const auto* eh = reinterpret_cast<const elf64_header*>(file_bytes);
+    // ARM kernels execute in TTBR1. The old identity profile remains a
+    // valid rescue image; each individual ELF must use one consistent bias.
+    const u64 bias = eh->entry == expected_entry ? 0 : virtual_bias;
+    if (bias > ~u64{0} - limit_exclusive || bias % 4096) return false;
     if (eh->ident[0] != 0x7fu || eh->ident[1] != 'E' || eh->ident[2] != 'L' || eh->ident[3] != 'F' ||
         eh->ident[4] != 2 || eh->ident[5] != 1 || eh->ident[6] != 1 ||
         eh->type != 2 || eh->machine != expected_machine || eh->version != 1 ||
-        eh->entry != expected_entry || eh->ehsize != sizeof(elf64_header) ||
+        eh->entry != expected_entry + bias || eh->ehsize != sizeof(elf64_header) ||
         eh->phoff < sizeof(elf64_header) || eh->phoff % alignof(elf64_program_header) ||
         eh->phentsize != sizeof(elf64_program_header) ||
         eh->phnum == 0 || eh->phnum > 32) {
@@ -102,7 +106,7 @@ inline bool load_kernel_elf(efi_boot_services* bs, const u8* file_bytes, u64 fil
         if (ph.filesz > ph.memsz) return false;
         if (ph.memsz == 0) continue;
         if (ph.offset > file_size || ph.filesz > file_size - ph.offset) return false;
-        if (ph.vaddr != ph.paddr) return false;
+        if (ph.paddr >= limit_exclusive || ph.vaddr != ph.paddr + bias) return false;
         if (ph.align > 1 && ((ph.align & (ph.align - 1)) ||
                              ph.offset % ph.align != ph.vaddr % ph.align)) return false;
         if (ph.paddr < expected_entry || ph.paddr >= limit_exclusive ||
@@ -141,7 +145,7 @@ inline bool load_kernel_elf(efi_boot_services* bs, const u8* file_bytes, u64 fil
         copy_bytes(reinterpret_cast<void*>(ph.paddr), file_bytes + ph.offset, ph.filesz);
     }
 
-    out->entry = eh->entry;
+    out->entry = expected_entry;
     out->kernel_start = min_addr;
     out->kernel_end = max_addr;
     out->segment_count = seg_count;

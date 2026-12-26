@@ -6,6 +6,6 @@ namespace xos::clock {
 inline constexpr u64 resolution_ns = 10000000;
 u64 ticks();
 u64 monotonic_ns();
-// Internal IRQ0 writer, not an SDK interface. No other path advances time.
+// Internal tick writer. Called only for the designated platform time source.
 void timer_interrupt();
 }

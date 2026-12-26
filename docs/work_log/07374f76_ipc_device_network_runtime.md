@@ -23,7 +23,7 @@ sys89 留给并行 CPU accounting 工作。
 
 本轮开发期间上游 PR #112 合入。未提交的另一套 bulk 草案及其测试已移除，最终只有
 上游 [共享 ABI](../../src/shared/include/xos/ipc_v1_abi.hpp)、
-[任务后端](../../src/kernel/arch/x86_64/tasks.cpp) 和 [SDK](../../src/user/include/xos/ipc_v1.hpp)
+[任务后端](../../src/kernel/runtime/tasks.cpp) 和 [SDK](../../src/user/include/xos/ipc_v1.hpp)
 的 grant_create/delegate/map/unmap/close（19–23），不登记第二套动作或结构。
 create/map 为 72 字节、unmap 为 48 字节；delegate 向目标安装与源句柄相同的值，
 查找同时匹配 value/holder，目标已有同值时返回 resources。
@@ -45,7 +45,7 @@ VM/COW 集成提交处理，避免私有快照遗失共享对象记录。
 
 [device store](../../src/kernel/core/device_grants.hpp) 实现 grant/owner/不可回绕 token、
 资源 query、MMIO map/unmap、连续 DMA allocate/release、IRQ bind/wait/ack、revoke/close。
-[sys112 接入](../../src/kernel/arch/x86_64/device_tasks.inc) 一次快照、精确验证子结构、
+[sys112 接入](../../src/kernel/runtime/device_tasks.inc) 一次快照、精确验证子结构、
 副作用前验证并 pin 输出。无输出的 unmap/revoke/close 不回写请求；DMA_ALLOC 失败级联
 撤销了自身输出地址时返回 FAULT，不对已经失效的窗口 copyout。
 

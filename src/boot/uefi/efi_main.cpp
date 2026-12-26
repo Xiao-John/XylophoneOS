@@ -169,7 +169,10 @@ efi_status select_kernel(efi_system_table* st, efi_file_protocol* root,
         return efi_invalid_parameter;
     }
     const int choice = menu_slot(st, policy, image);
-    if (choice < 0) return efi_error_bit | 21; // EFI_ABORTED
+    if (choice < 0) {
+        print_ascii(st, "[bootmgr] return=firmware\n");
+        return efi_error_bit | 21; // EFI_ABORTED
+    }
     for (u32 attempt = 0; attempt < 2; ++attempt) {
         const u32 slot = static_cast<u32>(choice) ^ attempt;
         if (!(policy.installed & (1u << slot))) continue;

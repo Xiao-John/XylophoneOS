@@ -249,7 +249,7 @@ static void* dispatch_interrupt(void* raw_frame) {
         xos::fault_info info{};
         info.vector = vector;
         info.error = frame->error;
-        info.rip = frame->rip;
+        info.rip = frame->instruction;
         info.cs = frame->cs;
         info.rflags = frame->rflags;
         info.has_cr2 = vector == 14;

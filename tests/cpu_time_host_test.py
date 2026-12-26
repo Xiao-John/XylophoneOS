@@ -8,6 +8,7 @@ overriding the host libc during the test. No guest or TSC calibration claim.
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 from kernel_process_wait_race_test import definition
@@ -47,7 +48,10 @@ def main():
             str(repo_root / "tests/cpu_accounting_host_test.cpp"), "-o", str(core)], check=True)
         subprocess.run([str(core)], check=True)
         binary = directory / "cpu_libc"
-        subprocess.run(common + ["-DXOS_THREADED_RUNTIME", "-I", str(directory),
+        # Newlib selects CLOCKS_PER_SEC by ISA. Exercise the shipped PC ABI
+        # even on an Apple Silicon build host, separately from the native core.
+        pc = ["-arch", "x86_64"] if sys.platform == "darwin" else []
+        subprocess.run(common + pc + ["-DXOS_THREADED_RUNTIME", "-I", str(directory),
             "-I", str(repo_root / "src/user/include"),
             "-I", str(repo_root / "src/user/threading/include"),
             "-I", str(repo_root / "src/shared/include"),

@@ -11,7 +11,9 @@ build:
 uefi: build
 	$(PYTHON) scripts/build_uefi.py
 
-.PHONY: aarch64 run_aarch64 smoke_aarch64
+.PHONY: aarch64 run_aarch64 smoke_aarch64 aarch64_work disk_aarch64 run_aarch64_work smoke_aarch64_native
+AARCH64_WORK_DISK ?= work_disk_aarch64.img
+AARCH64_WORK_BUILD ?= build/aarch64_work
 aarch64:
 	$(PYTHON) scripts/build_aarch64.py
 
@@ -21,6 +23,22 @@ run_aarch64: aarch64
 smoke_aarch64: aarch64
 	$(PYTHON) tests/uefi_host.py
 	$(PYTHON) tests/aarch64_boot_smoke.py
+
+# Explicit trusted QEMU profile. The default build has no DMA grant.
+aarch64_work:
+	$(PYTHON) scripts/build_aarch64.py --trusted-virtio --build-dir "$(AARCH64_WORK_BUILD)"
+
+disk_aarch64:
+	$(PYTHON) scripts/make_work_disk.py "$(AARCH64_WORK_DISK)" --size-mib 512
+
+run_aarch64_work: aarch64_work
+	$(PYTHON) scripts/make_work_disk.py "$(AARCH64_WORK_DISK)" --size-mib 512
+	$(PYTHON) scripts/run_aarch64.py --build-dir "$(AARCH64_WORK_BUILD)" --work-disk "$(AARCH64_WORK_DISK)"
+
+smoke_aarch64_native: smoke_aarch64
+	$(PYTHON) scripts/build_aarch64.py --trusted-virtio --build-dir "$(AARCH64_WORK_BUILD)"
+	$(PYTHON) tests/aarch64_sdk_host.py --system "$(AARCH64_WORK_BUILD)"
+	$(PYTHON) tests/aarch64_native_smoke.py --system "$(AARCH64_WORK_BUILD)" --denied build/aarch64
 
 .PHONY: candidate
 candidate:
@@ -120,10 +138,29 @@ boot:
 fetch_grub:
 	$(PYTHON) scripts/boot_manager.py fetch-grub
 
-boot_grub: fetch_grub boot
+boot_grub: boot
+	$(PYTHON) scripts/boot_manager.py fetch-grub
 	$(PYTHON) scripts/boot_manager.py pack --mode grub --output build/boot/grub_efi
 
 smoke_boot: boot_grub
 	$(PYTHON) tests/uefi_host.py
 	$(PYTHON) tests/boot_manager_host.py
 	$(PYTHON) tests/boot_manager_smoke.py
+
+# Distinct work and recovery builds per ISA. Keep all stages serial under -j.
+.PHONY: boot_work boot_grub_work smoke_boot_work
+BOOT_WORK ?= build/boot_work
+BOOT_RESCUE ?= $(BOOT_WORK)/rescue
+boot_work:
+	$(PYTHON) scripts/build_aarch64.py --build-dir "$(BOOT_RESCUE)/aarch64"
+	$(PYTHON) scripts/build.py --output-dir "$(BOOT_RESCUE)/x86_64" --quiet-demos-on-launch
+	$(PYTHON) scripts/boot_manager.py build --trusted-virtio --inputs "$(BOOT_WORK)" --rescue-inputs "$(BOOT_RESCUE)" --output "$(BOOT_WORK)/direct"
+
+boot_grub_work: boot_work
+	$(PYTHON) scripts/boot_manager.py fetch-grub --inputs "$(BOOT_WORK)"
+	$(PYTHON) scripts/boot_manager.py pack --mode grub --inputs "$(BOOT_WORK)" --rescue-inputs "$(BOOT_RESCUE)" --output "$(BOOT_WORK)/grub_efi"
+
+smoke_boot_work: boot_grub_work
+	$(PYTHON) tests/uefi_host.py
+	$(PYTHON) tests/boot_manager_host.py --inputs "$(BOOT_WORK)"
+	$(PYTHON) tests/boot_manager_smoke.py --inputs "$(BOOT_WORK)" --arm-rescue "$(BOOT_RESCUE)/aarch64" --pc-rescue "$(BOOT_RESCUE)/x86_64" --output "$(BOOT_WORK)/matrix"

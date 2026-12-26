@@ -48,7 +48,7 @@ class boot_package_tests(unittest.TestCase):
         data = files["AA64A.ELF"] + b"candidate"
         (folder / "kernel.elf").write_bytes(data)
         (folder / "manifest.json").write_text(json.dumps({
-            "build_id": "fixture", "artifacts": {"kernel.elf": {"bytes": len(data), "sha256": bm.digest(data)}}}))
+            "build_id": "cafe123456789abc", "artifacts": {"kernel.elf": {"bytes": len(data), "sha256": bm.digest(data)}}}))
         self.cli("update", self.root / "base", "--arch", "aarch64", "--from-build", folder,
                  "--activate", "--output", self.root / "next")
         updated, receipt = bm.verify(self.root / "next")
@@ -84,6 +84,66 @@ class boot_package_tests(unittest.TestCase):
         (self.root / bm.RECEIPT).write_text(json.dumps(receipt))
         with self.assertRaisesRegex(ValueError, "FAT"):
             bm.verify(self.root)
+
+    def test_virt_input_binding_and_volume_ownership(self):
+        folder = self.root / "inputs/aarch64"
+        folder.mkdir(parents=True)
+        source = inputs / "aarch64"
+        for name in ("manifest.json", "kernel.elf", "BOOTAA64.EFI"):
+            (folder / name).write_bytes((source / name).read_bytes())
+        files, targets = bm.collect(folder.parent, ["aarch64"], "direct", "A", 0)
+        package = self.root / "package"
+        bm.package(package, files, targets, "direct")
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            bm.launch(package, "aarch64", package / bm.IMAGE, 1, None)
+        with self.assertRaisesRegex(ValueError, "one CPU"):
+            bm.launch(package, "aarch64", None, 2, None)
+        with self.assertRaisesRegex(ValueError, "absent"):
+            bm.launch(package, "x86_64", None, 1, None)
+        loader = folder / "BOOTAA64.EFI"
+        loader.write_bytes(loader.read_bytes() + b"stale")
+        with self.assertRaisesRegex(ValueError, "EFI loader"):
+            bm.collect(folder.parent, ["aarch64"], "direct", "A", 0)
+        with self.assertRaisesRegex(ValueError, "AArch64"):
+            bm.build(folder.parent, ["x86_64"], trusted_virtio=True)
+
+    def test_pc_efi_pair_and_rescue_sources(self):
+        base = self.root / "inputs/x86_64"
+        base.mkdir(parents=True)
+        for name in ("BOOTX64.EFI", "uefi_manifest.json", "manifest.json", "kernel.elf"):
+            (base / name).write_bytes((inputs / "x86_64" / name).read_bytes())
+        files, targets = bm.collect(base.parent, ["x86_64"], "direct", "B", 0,
+                                    rescue_builds={"x86_64": inputs / "x86_64"})
+        self.assertEqual(files["X64A.ELF"], files["X64B.ELF"])
+        self.assertEqual(targets["x86_64"]["default"], "B")
+        for invalid in ({"aarch64": inputs / "aarch64"}, {"x86_64": inputs / "aarch64"}):
+            with self.assertRaises(ValueError):
+                bm.collect(base.parent, ["x86_64"], "direct", "A", 0, rescue_builds=invalid)
+        with self.assertRaises(ValueError):
+            bm.collect(base.parent, ["x86_64"], "direct", "A", 0, inputs,
+                       rescue_builds={"x86_64": base})
+        metadata = base / "uefi_manifest.json"
+        original = json.loads(metadata.read_text())
+        for name in ("BOOTX64.EFI", "kernel.elf"):
+            wrong = copy.deepcopy(original)
+            wrong["artifacts"][name]["sha256"] = "0" * 64
+            metadata.write_text(json.dumps(wrong))
+            with self.assertRaisesRegex(ValueError, "EFI loader"):
+                bm.collect(base.parent, ["x86_64"], "direct", "A", 0)
+        metadata.write_text(json.dumps(original))
+        (base / "BOOTX64.EFI").unlink()
+        (base / "BOOTX64.EFI").symlink_to((inputs / "x86_64/BOOTX64.EFI").resolve())
+        with self.assertRaisesRegex(ValueError, "regular"):
+            bm.collect(base.parent, ["x86_64"], "direct", "A", 0)
+
+    def test_virt_manifest_profile_binding(self):
+        source = inputs / "aarch64"
+        manifest = json.loads((source / "manifest.json").read_text())
+        manifest["trusted_virtio"] = not manifest["trusted_virtio"]
+        (self.root / "manifest.json").write_text(json.dumps(manifest))
+        (self.root / "kernel.elf").write_bytes((source / "kernel.elf").read_bytes())
+        with self.assertRaisesRegex(ValueError, "profile"):
+            bm.read_kernel(self.root, "aarch64")
 
     def test_invalid_names_capacity_and_directories(self):
         for name in ("..", "A.", "A/B", "bad name", "TOOLONGGG", ".hidden", "a.b.c", "ß"):

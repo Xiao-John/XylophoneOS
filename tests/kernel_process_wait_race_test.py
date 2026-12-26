@@ -12,9 +12,16 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 repo_root = Path(__file__).resolve().parents[1]
+
+
+def pc_mapping_flags():
+    # Both fixtures use 4 KiB x86-64 mappings below the default Mach-O
+    # 4 GiB guard. Keep page zero inaccessible and require exact mmap results.
+    return (["-arch", "x86_64", "-Wl,-pagezero_size,1000"] if sys.platform == "darwin" else [])
 
 
 def definition(source, signature):
@@ -34,7 +41,7 @@ def definition(source, signature):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path,
-                        default=repo_root / "src/kernel/arch/x86_64/tasks.cpp")
+                        default=repo_root / "src/kernel/runtime/tasks.cpp")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
@@ -88,11 +95,11 @@ def main():
     dispatch = """
 void* wait_syscall(interrupt_frame* frame) {
     i64 result = process_error_invalid;
-    const u64 first = frame->rdi, second = frame->rsi, third = frame->rdx;
-    switch (frame->rax) {
+    const u64 first = frame->first, second = frame->second, third = frame->third;
+    switch (frame->result) {
 """ + wait_case + """
     }
-    frame->rax = static_cast<u64>(result);
+    frame->result = static_cast<u64>(result);
     return frame;
 }
 """
@@ -100,11 +107,11 @@ void* wait_syscall(interrupt_frame* frame) {
         dispatch += """
 void* ipc_wait_syscall(interrupt_frame* frame) {
     i64 result = process_error_invalid;
-    const u64 first = frame->rdi, second = frame->rsi, third = frame->rdx;
-    switch (frame->rax) {
+    const u64 first = frame->first, second = frame->second, third = frame->third;
+    switch (frame->result) {
 """ + definition(source, "case sys_ipc_wait: {") + """
     }
-    frame->rax = static_cast<u64>(result);
+    frame->result = static_cast<u64>(result);
     return frame;
 }
 """
@@ -116,7 +123,8 @@ void* ipc_wait_syscall(interrupt_frame* frame) {
         binary = directory / "kernel_process_wait_race_test"
         command = [
             os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror",
-            "-DXOS_COW1_PROBE=0", "-I", str(directory), "-I", str(repo_root / "src/kernel"),
+            *pc_mapping_flags(), "-DXOS_PC_RUNTIME=1", "-DXOS_COW1_PROBE=0",
+            "-I", str(directory), "-I", str(repo_root / "src/kernel"),
             "-DXOS_RUNTIME_VM=" + str(int(runtime_vm)),
             "-DXOS_PROCESS_WAIT_ANY=" + str(int("bool published;" in source)),
             "-DXOS_IPC_DEADLINES=" + str(int(timed_ipc)),
@@ -135,7 +143,8 @@ void* ipc_wait_syscall(interrupt_frame* frame) {
                   'command': command, 'source_sha256': source_sha256,
                   'sanitizers': ['address', 'undefined'] if args.sanitize else [],
                   'guest': 'not_run', 'leak_sanitizer': 'not_run', 'results': []}
-        inputs = [repo_root / 'tests/kernel_process_wait_race_test.cpp', Path(__file__).resolve()]
+        inputs = [repo_root / 'tests/kernel_process_wait_race_test.cpp',
+                  repo_root / 'tests/fixed_mapping_host.hpp', Path(__file__).resolve()]
         inputs += list((repo_root / 'src/kernel/core').rglob('*.hpp'))
         inputs += list((repo_root / 'src/kernel/include').rglob('*.hpp'))
         inputs += list((repo_root / 'src/shared/include').rglob('*.hpp'))

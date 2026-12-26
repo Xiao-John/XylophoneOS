@@ -19,7 +19,7 @@ present denial (-1), and close. The guest runner runs it while a separate deskto
 process owns the Surface. This proves a blocking gap, not a multiwindow implementation.
 
 Current generic send/receive is also insufficient for arbitrary app→compositor:
-`src/kernel/arch/x86_64/tasks.cpp` fixes 21 endpoint slots, default 64-byte messages,
+`src/kernel/runtime/tasks.cpp` fixes 21 endpoint slots, default 64-byte messages,
 4096-byte backing storage, sender/receiver/owner identities and one pending message.
 4096-byte capacity and richer routing are attached to the file-service session;
 applications cannot repurpose those identities/rights as a graphics transport.

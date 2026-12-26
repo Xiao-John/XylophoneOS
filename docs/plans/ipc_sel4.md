@@ -12,7 +12,7 @@ IP4 `bulk_grant_v1` 仍待客体验收。IP5 正加入受限短消息直接切�
 
 - `sys_send/recv` 使用端点的一个内核消息槽，最大 4096 字节；发送 user→kernel，
   接收 kernel→user。满槽/空槽返回错误。37 个系统端点、8 个名称槽、16 个待接入
-  连接槽；资源数是当前实现值，不是新接口承诺。[实现](../../src/kernel/arch/x86_64/tasks.cpp)。
+  连接槽；资源数是当前实现值，不是新接口承诺。[实现](../../src/kernel/runtime/tasks.cpp)。
 - sys81 是受控单向通道，支持单通道截止等待和最多 4 个通道的 wait_many；sys84–86
   是成对端点、就绪等待和名称注册/连接。前者有部分客体通过证据，后者被
   [Interactium](../contracts/interactium.md)和音频使用；两者的创建、等待、身份和

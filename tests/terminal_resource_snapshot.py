@@ -19,7 +19,7 @@ SYMBOLS = {
     'tasks': ('_ZN3xos4arch12_GLOBAL__N_1L10task_totalE', 4),
     'completion_records': ('_ZN3xos4arch12_GLOBAL__N_1L11completionsE', 16 * 80),
 }
-SOURCE_FILES = ('src/kernel/arch/x86_64/tasks.cpp', 'src/kernel/core/memory.cpp',
+SOURCE_FILES = ('src/kernel/runtime/tasks.cpp', 'src/kernel/core/memory.cpp',
                 'src/kernel/core/cpu_accounting.hpp', 'src/shared/include/xos/process_abi.hpp')
 
 

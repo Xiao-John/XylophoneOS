@@ -24,7 +24,7 @@
 | 当前源码 | 已有行为 | 对计划的含义 |
 |---|---|---|
 | `src/shared/include/xos/process_abi.hpp` | 48 字节 `process_status` 含 version、outcome、pid、code、vector、address、instruction | 足够做基础异常报告；不含通用寄存器、故障 TID、异常 error code 或栈字节 |
-| `src/kernel/arch/x86_64/tasks.cpp` 的 `user_fault` / `finish_task` | ring3 异常记录向量、CR2（仅 page fault）和 RIP；结束整个进程并保留父进程完成记录 | 首版在正常故障回收之后使用保存的状态，不延缓地址空间回收 |
+| `src/kernel/runtime/tasks.cpp` 的 `user_fault` / `finish_task` | ring3 异常记录向量、CR2（仅 page fault）和 RIP；结束整个进程并保留父进程完成记录 | 首版在正常故障回收之后使用保存的状态，不延缓地址空间回收 |
 | 同文件 `sys_process_wait` / `deliver_wait` | 按真实父 PID 查完成记录；成功复制后消费记录；当前完成记录表为 16 项 | 收集必须接在已有 wait 的单一消费者上，不能另起进程再次 wait |
 | `src/user/programs/supervisor.cpp` 的 `result_line` | 读取 wait 结果并输出摘要 | 可在读到结果后调用用户态报告代码，保持原退出语义 |
 | `src/user/loader/load.cpp` | 用户态打开并持有待装载文件版本进行验证与装载 | 需要新增同一打开实例的摘要/装载回执，不能故障后按路径重开来猜原程序 |

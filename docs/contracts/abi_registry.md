@@ -752,3 +752,14 @@ SP 为 16 字节对齐，TLS 使用 TPIDR_EL0。ELF64 little endian 的 machine 
 沿用现有指针宽度、用户区间、进程与 IPC 消息布局及权限语义。架构专属接口须按
 profile 显式检查支持范围。原有 x86-64 ABI、编号和二进制解释保持各自定义。
 固件的启动选择记录只在 ESP 与加载器之间使用，详见[引导管理](../boot_manager.md)。
+
+### virt 启动设备与控制台
+
+沿用 sys112 v1 op12 的无参数密封授予。virt 上增加一个内核在启动时构造、固定映像代次
+的串口服务身份，只能取得 PL011 的 query 和单个 4 KiB MMIO 页，禁止 DMA 和转授。
+平台内部以 65536 表示该非 PCI 资源，virt 禁止从普通 grant 请求解析该值。其 stdin 读取
+待发送字节，stdout 写入已接收字节。只有该服务能访问反向通道，退出关闭通道并撤销映射。
+其余进程的标准流沿用现有方向、权限与输入租约。Files 身份独立，只能通过构建时选定的
+可信 virtio-blk 配置访问 00:02.0（instance 17），默认禁用 DMA。两者使用既有
+device_request 与 device_output，无用户可选的地址或权利字段。详见
+[virt 设备契约](aarch64_virt.md)。

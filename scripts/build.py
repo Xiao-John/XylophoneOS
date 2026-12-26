@@ -367,7 +367,7 @@ def main():
         terminal_binary, terminal_binding, terminal_report = bind_supervisor(args.dynamic_terminal_supervisor, ROOT)
         terminal_metadata = {"dynamic_terminal_probe": terminal_binding}
     if (TARGET["architecture"], TARGET["platform"], TARGET["firmware"]) != ("x86_64", "pc", "bios"):
-        raise SystemExit("Only the x86_64 / PC / BIOS backend is implemented")
+        raise SystemExit("This builder targets x86_64 / PC / BIOS. Use build_aarch64.py for virt")
     sources = [ROOT / "Makefile", ROOT / "VERSION", ROOT / "LICENSE", ROOT / "NOTICE"]
     sources.extend(p for p in sorted((ROOT / "licenses").glob("*")) if p.is_file())
     for folder in ("src", "scripts", "tests", "config"):
@@ -489,7 +489,7 @@ def main():
     objects = []
     # Select implemented backends explicitly; never compile every ISA/platform.
     cpp_sources = []
-    for folder in ("core", "arch/x86_64", "platform/pc"):
+    for folder in ("core", "runtime", "arch/x86_64", "platform/pc"):
         cpp_sources.extend(sorted((ROOT / "src/kernel" / folder).glob("*.cpp")))
     cpp_sources.extend(sorted((ROOT / "src/shared/runtime").glob("*.cpp")))
     if args.clock_irq_probe:

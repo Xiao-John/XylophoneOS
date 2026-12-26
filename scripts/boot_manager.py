@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -71,12 +72,40 @@ def check_kernel(data, arch):
 
 
 def read_kernel(folder, arch):
-    manifest = json.loads((folder / "manifest.json").read_text())
-    data = (folder / "kernel.elf").read_bytes()
+    manifest = json.loads(build_member(folder, "manifest.json"))
+    data = build_member(folder, "kernel.elf")
     if manifest["artifacts"]["kernel.elf"] != {"bytes": len(data), "sha256": digest(data)}:
         raise ValueError(f"kernel does not match the {arch} build manifest")
     check_kernel(data, arch)
-    return data, {"build_id": manifest["build_id"], "sha256": digest(data)}
+    info = {"build_id": manifest["build_id"], "sha256": digest(data)}
+    if arch == "aarch64" and manifest.get("stage") == "native":
+        identity = {key: manifest[key] for key in ("arch", "platform", "firmware", "stage",
+                                                    "trusted_virtio", "tools", "sources")}
+        if ((manifest["arch"], manifest["platform"], manifest["firmware"]) != (arch, "virt", "uefi") or
+                type(manifest["trusted_virtio"]) is not bool or
+                digest(json.dumps(identity, sort_keys=True).encode())[:16] != info["build_id"]):
+            raise ValueError("incomplete native virt profile")
+        info["storage"] = "trusted-virtio" if manifest["trusted_virtio"] else "denied"
+    return data, info
+
+
+def build_member(folder, name):
+    path = folder / name
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"expected a regular build input: {name}")
+    return path.read_bytes()
+
+
+def read_loader(folder, arch, kernel):
+    name = f"BOOT{TAGS[arch]}.EFI"
+    data = build_member(folder, name)
+    manifest = json.loads(build_member(folder, "manifest.json" if arch == "aarch64" else "uefi_manifest.json"))
+    if (manifest.get("arch") != arch or (arch == "x86_64" and manifest.get("version") != 1) or
+            manifest["artifacts"].get(name) != {"bytes": len(data), "sha256": digest(data)} or
+            manifest["artifacts"].get("kernel.elf") != {"bytes": len(kernel), "sha256": digest(kernel)}):
+        raise ValueError(f"EFI loader does not match the {arch} build manifest")
+    check_pe(data, arch)
+    return data
 
 
 def policy(info, files):
@@ -94,22 +123,25 @@ def refresh(files, targets, mode):
         files["EFI/DEBIAN/GRUB.CFG"] = grub_efi.menu(targets)
 
 
-def collect(inputs, arches, mode, default, seconds, rescue=None, dash=None):
+def collect(inputs, arches, mode, default, seconds, rescue=None, dash=None, *, rescue_builds=None):
     files, targets = {}, {}
+    rescue_builds = rescue_builds or {}
+    if (rescue and rescue_builds) or not set(rescue_builds) <= set(arches):
+        raise ValueError("select one rescue source per included architecture")
     for arch in sorted(arches):
         tag = TAGS[arch]
         base = inputs / arch
-        efi = (base / f"BOOT{tag}.EFI").read_bytes()
-        check_pe(efi, arch)
+        slots = {}
+        files[tag + "A.ELF"], slots["A"] = read_kernel(base, arch)
+        efi = read_loader(base, arch, files[tag + "A.ELF"])
+        other = rescue / arch if rescue else rescue_builds.get(arch, base)
+        files[tag + "B.ELF"], slots["B"] = read_kernel(other, arch)
         removable = f"EFI/BOOT/BOOT{tag}.EFI"
         if mode == "grub":
             files[removable] = grub_efi.prepare(inputs / "grub", arch)
             files[f"EFI/BOOT/XOS{tag}.EFI"] = efi
         else:
             files[removable] = efi
-        slots = {}
-        for slot, source in (("A", base), ("B", rescue / arch if rescue else base)):
-            files[tag + slot + ".ELF"], slots[slot] = read_kernel(source, arch)
         targets[arch] = dict(tag=tag, default=default, seconds=seconds, slots=slots)
     if dash:
         if "x86_64" not in targets or not 0 < dash.stat().st_size <= 64 * MIB:
@@ -135,7 +167,14 @@ def check_contents(files, targets, mode):
         for slot in "AB":
             name = tag + slot + ".ELF"
             check_kernel(files[name], arch)
-            if digest(files[name]) != info["slots"][slot]["sha256"]:
+            metadata = info["slots"][slot]
+            if not isinstance(metadata.get("build_id"), str) or not re.fullmatch(
+                    r"[0-9a-f]{16}", metadata["build_id"]):
+                raise ValueError("invalid kernel build ID")
+            if "storage" in metadata and (arch != "aarch64" or
+                                          metadata["storage"] not in ("denied", "trusted-virtio")):
+                raise ValueError("invalid storage profile")
+            if digest(files[name]) != metadata["sha256"]:
                 raise ValueError(f"wrong {arch} slot {slot}")
             expected.add(name)
         loader = f"EFI/BOOT/BOOT{tag}.EFI"
@@ -191,6 +230,8 @@ def package(folder, files, targets, mode):
 
 
 def verify(folder):
+    if (folder / RECEIPT).is_symlink() or (folder / IMAGE).is_symlink():
+        raise ValueError("boot package members must be regular files")
     receipt = json.loads((folder / RECEIPT).read_text())
     path = folder / IMAGE
     if (receipt["version"] != 1 or not path.is_file() or
@@ -220,10 +261,13 @@ def verify(folder):
     return files, receipt
 
 
-def build(inputs, arches):
+def build(inputs, arches, trusted_virtio=False):
+    if trusted_virtio and "aarch64" not in arches:
+        raise ValueError("--trusted-virtio requires an AArch64 target")
     for arch in arches:
         dest = inputs / arch
-        commands = [["build_aarch64.py", "--build-dir", dest]] if arch == "aarch64" else [
+        arm_options = ["--trusted-virtio"] if trusted_virtio else []
+        commands = [["build_aarch64.py", "--build-dir", dest, *arm_options]] if arch == "aarch64" else [
             ["build.py", "--output-dir", dest], ["build_uefi.py", "--build-dir", dest]]
         for script, *args in commands:
             subprocess.run([sys.executable, ROOT / "scripts" / script, *args], cwd=ROOT, check=True)
@@ -244,9 +288,9 @@ def launch(folder, arch, work_disk, cpus, bios):
     if work_disk and image.samefile(work_disk):
         raise ValueError("boot and data volumes must be distinct")
     if arch == "aarch64":
-        if cpus != 1 or work_disk:
-            raise ValueError("this virt profile currently takes one CPU and the boot volume")
-        return run_aarch64.qemu_command(image)
+        if cpus != 1:
+            raise ValueError("the AArch64 virt profile requires one CPU")
+        return run_aarch64.qemu_command(image, work_disk)
     return run_qemu.qemu_command(image, iso=bool(bios), uefi=not bios, work_disk=work_disk, cpus=cpus)
 
 
@@ -260,13 +304,19 @@ def main():
             cmd.add_argument("--arch", choices=[*TAGS, "both"], default="both")
         else:
             cmd.add_argument("folder", type=Path)
+        if name == "build":
+            cmd.add_argument("--trusted-virtio", action="store_true",
+                             help="enable the ARM Files service's unisolated DMA grant at PCI 00:02.0")
         if name in ("build", "pack", "select", "update", "export"):
             cmd.add_argument("--output", type=Path, required=True)
         if name in ("build", "pack"):
             cmd.add_argument("--mode", choices=("direct", "grub"), default="direct")
             cmd.add_argument("--default", choices=("A", "B"), default="A")
             cmd.add_argument("--seconds", type=int, default=3)
-            cmd.add_argument("--rescue-inputs", type=Path)
+            rescues = cmd.add_mutually_exclusive_group()
+            rescues.add_argument("--rescue-inputs", type=Path)
+            rescues.add_argument("--rescue-build", metavar=("ARCH", "BUILD_DIR"), nargs=2, action="append",
+                                 default=[], help="use this alternate kernel in slot B (once per target)")
             cmd.add_argument("--dash", type=Path)
         if name in ("select", "update", "run"):
             cmd.add_argument("--arch", choices=TAGS, required=True)
@@ -288,10 +338,20 @@ def main():
                 data = grub_efi.prepare(args.inputs / "grub", arch, download=True)
                 print(f"[grub] {arch} {grub_efi.LOCK['version']} sha256={digest(data)}")
             return
+        if not 0 <= args.seconds <= 30:
+            parser.error("menu timeout must be in 0..30 seconds")
+        rescue_builds = {}
+        for arch, path in args.rescue_build:
+            if arch not in arches or arch in rescue_builds:
+                parser.error("select one rescue build per included architecture")
+            rescue_builds[arch] = Path(path)
         if args.action == "build":
-            build(args.inputs, arches)
+            if any((args.inputs / arch).resolve() == path.resolve() for arch, path in rescue_builds.items()) or (
+                    args.rescue_inputs and args.rescue_inputs.resolve() == args.inputs.resolve()):
+                parser.error("choose rescue builds outside the build destinations")
+            build(args.inputs.resolve(), arches, args.trusted_virtio)
         files, targets = collect(args.inputs, arches, args.mode, args.default, args.seconds,
-                                 args.rescue_inputs, args.dash)
+                                 args.rescue_inputs, args.dash, rescue_builds=rescue_builds)
         receipt = package(args.output, files, targets, args.mode)
     elif args.action == "run":
         command = launch(args.folder, args.arch, args.work_disk, args.cpus, args.bios_iso)

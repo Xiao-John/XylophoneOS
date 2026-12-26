@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 KERNEL = {
     'src/kernel/core/memory.cpp': ['allocate_page', 'release_page'],
     'src/kernel/arch/x86_64/paging.cpp': ['map_page_in', 'unmap_page_in', 'query_page_in', 'copy_user_pages_in', 'create_address_space', 'destroy_address_space'],
-    'src/kernel/arch/x86_64/tasks.cpp': ['user_range_ok', 'set_heap_break', 'pinned_range', 'sys_wait_word', 'prepare_fork', 'sys_process_exec_prepare', 'sys_process_exec_commit', 'sys_process_map', 'destroy_task'],
+    'src/kernel/runtime/tasks.cpp': ['user_range_ok', 'set_heap_break', 'pinned_range', 'sys_wait_word', 'prepare_fork', 'sys_process_exec_prepare', 'sys_process_exec_commit', 'sys_process_map', 'destroy_task'],
     'src/shared/include/xos/process_abi.hpp': ['process_user_begin', 'process_heap_begin', 'process_max_pages'],
     'src/shared/include/xos/thread_abi.hpp': ['thread_arena_begin'],
     'src/user/libc/newlib_syscalls.cpp': ['void* mmap', 'int munmap'],

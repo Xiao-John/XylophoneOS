@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/format.hpp>
 #include <xos/memory.hpp>
+#include <xos/task.hpp>
+#include <xos/pci.hpp>
 #include "../../arch/aarch64/bootstrap.hpp"
+
+namespace xos {
+const u8* boot_payload;
+u64 boot_payload_size;
+}
 
 namespace xos::platform {
 namespace {
@@ -38,7 +45,10 @@ namespace {
         release_user_page(physical) != memory_result::invalid ||
         memory_status().free_pages != stats.free_pages) fail("arm_page_lifetime");
     if (!memory_self_check()) fail("arm_vm");
-    format::text("[boot] result=ready stage=A1\r\n");
-    arch::halt();
+    if (!pci::initialize_resources(info, regions)) fail("virt_pci");
+    if (!tasks_init()) fail("tasks_init");
+    interrupts_init();
+    format::text("[boot] result=ready stage=E04\r\n");
+    tasks_start();
 }
 }

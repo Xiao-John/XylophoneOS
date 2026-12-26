@@ -62,10 +62,10 @@ i64 display_present_channel(u64 handle) {
 
 void* display_syscall(interrupt_frame* frame) {
     i64 result=display_invalid;
-    const u64 second=frame->rsi,third=frame->rdx;
-    if(frame->rax==sys_display_present){
-        result=second==0 && third==0?display_present_channel(frame->rdi):display_invalid;
-    } else switch(static_cast<display_action>(frame->rdi)) {
+    const u64 second=frame->second,third=frame->third;
+    if(frame->result==sys_display_present){
+        result=second==0 && third==0?display_present_channel(frame->first):display_invalid;
+    } else switch(static_cast<display_action>(frame->first)) {
     case display_action::mode: {
         if(third!=0){break;}
         if(!display::available()){result=display_unavailable;break;}
@@ -128,7 +128,7 @@ void* display_syscall(interrupt_frame* frame) {
             if(e->pending){result=0;break;}
         }
         if(second==0 && active_process()->pid!=display_service_pid && active_process()->pid!=display_focus_pid){result=display_denied;break;}
-        frame->rax=0;active_thread()->wait_kind=thread_wait_kind::display;
+        frame->result=0;active_thread()->wait_kind=thread_wait_kind::display;
         active_thread()->wait_target=second;arm_thread_wait(*active_thread());
         return schedule(frame);
     }
@@ -156,5 +156,5 @@ void* display_syscall(interrupt_frame* frame) {
         if(second!=0 || third!=0){break;}
         result=static_cast<i64>(display_service_pid);break;
     }
-    frame->rax=static_cast<u64>(result);return frame;
+    frame->result=static_cast<u64>(result);return frame;
 }

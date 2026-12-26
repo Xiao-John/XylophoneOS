@@ -37,7 +37,7 @@ int main() {
     frame.cs = 0x2b;
     frame.ss = 0x33;
     frame.rflags = 0x202;
-    frame.rip = process_user_begin;
+    frame.instruction = process_user_begin;
     frame.rsp = process_user_end;
     auto check = [&](interrupt_frame candidate, bool native, bool domain) {
         queries = 0;
@@ -68,7 +68,7 @@ int main() {
     const u64 invalid_addresses[] = {u64{1} << 47, 0xffff800000000000ull, ~u64{0}};
     for (u64 address : invalid_addresses) {
         changed = frame;
-        changed.rip = address;
+        changed.instruction = address;
         check(changed, false, false);
         changed = frame;
         changed.rsp = address;
@@ -79,7 +79,7 @@ int main() {
     check(changed, true, false);
     changed.rsp = thread_extended_arena_end;
     check(changed, true, false);
-    changed.rip = vm_arena_begin;
+    changed.instruction = vm_arena_begin;
     changed.rsp = vm_arena_end;
     check(changed, true, false);
     changed = frame;

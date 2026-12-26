@@ -3,10 +3,13 @@
 """Exercise native and GRUB boot selection, recovery and refusal on the same ESP."""
 
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
 import select
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -47,8 +50,12 @@ def guest(command, actions, log, forbidden=(), timeout=35):
                 cursor = data.index(marker, cursor) + len(marker)
             # Reject a path that printed a failure but nevertheless entered a kernel.
             end = time.monotonic() + 0.25
-            while time.monotonic() < end and select.select([proc.stdout], [], [], 0.05)[0]:
-                data.extend(os.read(proc.stdout.fileno(), 16384))
+            while time.monotonic() < end:
+                if select.select([proc.stdout], [], [], 0.05)[0]:
+                    block = os.read(proc.stdout.fileno(), 16384)
+                    if not block:
+                        raise EOFError(f"guest exited after final marker in {log.name}")
+                    data.extend(block)
             for token in (*forbidden, "[panic]", "Unhandled Exception", "[boot] result=failed"):
                 if token.encode() in data:
                     raise AssertionError(f"{log.name}: unexpected {token}")
@@ -63,61 +70,152 @@ def guest(command, actions, log, forbidden=(), timeout=35):
     return bm.digest(data)
 
 
-def run(inputs, output, modes, arches):
+def runtime(arch, slot, cpus=1):
+    steps = [f"[boot] event=kernel_enter arch={arch} build={slot['build_id']}",
+             "[boot] event=runtime_checked bss=zero data=valid", "[boot] result=ready stage=E04"]
+    if arch == "x86_64":
+        steps.extend(["xos64> ", b"run\r"])
+    steps.append(f"[smp] event=runtime online={cpus} ")
+    if arch == "aarch64":
+        steps.append("[virt] pl011 owner=el0")
+        if slot.get("storage") == "denied":
+            steps.append("maintenance: persistent recovery required")
+    steps.append("xsh> ")
+    if arch == "x86_64":
+        steps.extend([b"demo quiet\r", "demo tasks stopped", "xsh> "])
+    steps.extend([b"ps\r", "name=supervisor ", "xsh> "])
+    if slot.get("storage") == "trusted-virtio":
+        steps.extend([b"ls\r", "hello.elf size=", "xsh> "])
+    return steps
+
+
+def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
     output.mkdir(parents=True, exist_ok=True)
     cases = {}
-    report = {"cases": cases, "status": "running"}
+    rescues = {arch: folder for arch, folder in (("aarch64", arm_rescue), ("x86_64", pc_rescue))
+               if folder is not None}
+    report = {"cases": cases, "status": "running", "packages": {},
+              "runner": bm.digest(Path(__file__).read_bytes())}
     receipt_path = output / "boot_matrix.json"
+
+    def record(key, cmd, image, actions, forbidden=()):
+        log = output / f"{key}.log"
+        row = {"status": "failed", "image": bm.digest(image.read_bytes()),
+               "qemu": subprocess.check_output([cmd[0], "--version"], text=True).splitlines()[0],
+               "qemu_sha256": bm.digest(Path(shutil.which(cmd[0])).read_bytes()),
+               "log": log.name}
+        cases[key] = row
+        try:
+            row["serial"] = guest(cmd, actions, log, forbidden)
+            row["status"] = "passed"
+            print(f"[bootmgr] {key} PASS", flush=True)
+        except BaseException:
+            report["status"] = "failed"
+            raise
+        finally:
+            receipt_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         folder = Path(scratch)
-        disk = folder / "work.img"
-        create_fat32(disk, 512)
+        # Each ISA seeds hello.elf in its own native format.
+        disks = {arch: folder / f"{arch}.img" for arch in arches}
+        for disk in disks.values():
+            create_fat32(disk, 512)
         for mode in modes:
-            files, targets = bm.collect(inputs, arches, mode, "A", 3)
+            files, targets = bm.collect(inputs, arches, mode, "A", 3, rescue_builds=rescues)
+            for arch in rescues:
+                slots = targets[arch]["slots"]
+                if slots["B"]["build_id"] == slots["A"]["build_id"]:
+                    raise ValueError(f"select a distinct {arch} rescue build")
             package = bm.package(folder, files, targets, mode)
+            report["packages"][mode] = {"sha256": package["sha256"], "targets": targets}
+            # Exercise the same selection result as a persisted update with
+            # --activate, with firmware and GRUB both using an immediate boot.
+            active = copy.deepcopy(targets)
+            for target in active.values():
+                target.update(default="B", seconds=0)
+            alternate = files.copy()
+            bm.refresh(alternate, active, mode)
+            alternate_folder = folder / "activated"
+            activated = bm.package(alternate_folder, alternate, active, mode)
+            report["packages"][mode + "_activated"] = {"sha256": activated["sha256"], "targets": active}
             for arch in arches:
                 tag = bm.TAGS[arch]
+                slots = targets[arch]["slots"]
                 efi = "[uefi] XOS UEFI loader starting"
-                ready = [f"[boot] event=kernel_enter arch={arch} build={targets[arch]['slots']['A']['build_id']}",
-                         "[boot] event=runtime_checked bss=zero data=valid", "[boot] result=ready stage="]
-                def boot(name, actions, forbidden=(), *, corrupt=()):
-                    key = f"{mode}_{arch}_{name}"
+
+                def boot(name, actions, forbidden=(), *, corrupt=(), variant=None, cpus=1):
                     image = folder / bm.IMAGE
-                    if corrupt:
-                        image = folder / "variant.img"
-                        blob = bytearray((folder / bm.IMAGE).read_bytes())
-                        for part in corrupt:
-                            blob[package["files"][part]["offset"]] ^= 1
-                        image.write_bytes(blob)
-                    command = (bm.run_aarch64.qemu_command(image) if arch == "aarch64" else
-                               bm.run_qemu.qemu_command(image, uefi=True, work_disk=disk))
-                    log = output / f"{key}.log"
-                    cases[key] = {"status": "failed", "image": bm.digest(image.read_bytes()),
-                                  "qemu": subprocess.check_output([command[0], "--version"], text=True).splitlines()[0],
-                                  "log": log.name}
-                    try:
-                        cases[key]["serial"] = guest(command, actions, log, forbidden)
-                        cases[key]["status"] = "passed"
-                        print(f"[bootmgr] {key} PASS", flush=True)
-                    finally:
-                        receipt_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+                    if corrupt or variant is not None:
+                        # Only these negative cases intentionally bypass offline verification.
+                        if variant is not None:
+                            image = folder / "variant.img"
+                            bm.emit(image, variant)
+                        else:
+                            blob = bytearray(image.read_bytes())
+                            for part in corrupt:
+                                blob[package["files"][part]["offset"]] ^= 1
+                            image = folder / "variant.img"
+                            image.write_bytes(blob)
+                        command = (bm.run_aarch64.qemu_command(image, disks[arch]) if arch == "aarch64" else
+                                   bm.run_qemu.qemu_command(image, uefi=True, work_disk=disks[arch]))
+                    else:
+                        command = bm.launch(folder, arch, disks[arch], cpus, None)
+                    record(f"{mode}_{arch}_{name}", command, image, actions, forbidden)
 
                 prefix = (["GNU GRUB", f"XOS GRUB {arch} slot A", efi] if mode == "grub" else [efi])
-                boot("default", [*prefix, "[bootmgr] slot=A", *ready], ["BOOT_ERROR:", "[bootmgr] fallback"])
+                boot("default", [*prefix, "[bootmgr] slot=A", *runtime(arch, slots["A"])],
+                     ["BOOT_ERROR:", "[bootmgr] fallback"])
                 select_b = (["GNU GRUB", f"XOS {arch} - slot B", 0.25, b"b", f"XOS GRUB {arch} slot B", efi]
                             if mode == "grub" else [efi, "[bootmgr] default=A", b"b"])
-                boot("select_b", [*select_b, "[bootmgr] slot=B", *ready],
+                boot("select_b", [*select_b, "[bootmgr] slot=B", *runtime(arch, slots["B"])],
                      ["BOOT_ERROR:", "[bootmgr] slot=A", "[bootmgr] fallback"])
-                boot("fallback", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_crc",
-                                  "[bootmgr] fallback", "[bootmgr] slot=B", *ready],
-                     corrupt=[tag + "A.ELF"])
+                active_prefix = [f"XOS GRUB {arch} slot B", efi] if mode == "grub" else [efi]
+                record(f"{mode}_{arch}_activated", bm.launch(alternate_folder, arch, disks[arch], 1, None),
+                       alternate_folder / bm.IMAGE,
+                       [*active_prefix, "[bootmgr] slot=B", *runtime(arch, slots["B"])],
+                       ["BOOT_ERROR:", "[bootmgr] slot=A", "[bootmgr] fallback", "[bootmgr] default="])
                 if mode == "direct":
-                    boot("both_bad", [efi, "BOOT_ERROR: uefi_kernel_crc", "[bootmgr] fallback",
-                                      "BOOT_ERROR: uefi_kernel_crc", "BOOT_ERROR: uefi_no_bootable_slot"],
-                         ["[boot] event=kernel_enter", "exiting boot services"],
-                         corrupt=[tag + "A.ELF", tag + "B.ELF"])
-                    boot("bad_policy", [efi, "BOOT_ERROR: uefi_policy_invalid"],
-                         ["[boot] event=kernel_enter", "exiting boot services"], corrupt=[tag + ".CFG"])
+                    boot("escape", [efi, "[bootmgr] default=A", b"\x1b", "[bootmgr] return=firmware"],
+                         ["BOOT_ERROR:", "[bootmgr] slot=", "[boot] event=kernel_enter", "exiting boot services"])
+                boot("fallback", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_crc",
+                                  "[bootmgr] fallback", "[bootmgr] slot=B", *runtime(arch, slots["B"])],
+                     corrupt=[tag + "A.ELF"])
+                boot("fallback_from_b", [*select_b, "[bootmgr] slot=B", "BOOT_ERROR: uefi_kernel_crc",
+                                         "[bootmgr] fallback", "[bootmgr] slot=A", *runtime(arch, slots["A"])],
+                     corrupt=[tag + "B.ELF"])
+                missing = files.copy()
+                del missing[tag + "A.ELF"]
+                boot("missing_a", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_read",
+                                   "[bootmgr] fallback", "[bootmgr] slot=B", *runtime(arch, slots["B"])],
+                     variant=missing)
+                wrong = files.copy()
+                invalid = bytearray(files[tag + "A.ELF"])
+                struct.pack_into("<H", invalid, 18, 62 if arch == "aarch64" else 183)
+                wrong[tag + "A.ELF"] = invalid
+                bm.refresh(wrong, targets, mode)  # valid CRC, wrong e_machine
+                boot("wrong_machine", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_elf",
+                                       "[bootmgr] fallback", "[bootmgr] slot=B", *runtime(arch, slots["B"])],
+                     ["BOOT_ERROR: uefi_kernel_crc"], variant=wrong)
+                boot("both_bad", [*prefix, "BOOT_ERROR: uefi_kernel_crc", "[bootmgr] fallback",
+                                  "BOOT_ERROR: uefi_kernel_crc", "BOOT_ERROR: uefi_no_bootable_slot"],
+                     ["[boot] event=kernel_enter", "exiting boot services"],
+                     corrupt=[tag + "A.ELF", tag + "B.ELF"])
+                boot("bad_policy", [*prefix, "BOOT_ERROR: uefi_policy_invalid"],
+                     ["[boot] event=kernel_enter", "exiting boot services"], corrupt=[tag + ".CFG"])
+                if arch == "x86_64":
+                    boot("smp", [*prefix, "[bootmgr] slot=A", *runtime(arch, slots["A"], 4)],
+                         ["BOOT_ERROR:", "[bootmgr] fallback"], cpus=4)
+        if "x86_64" in arches:
+            arch = "x86_64"
+            base = inputs / arch
+            manifest = json.loads((base / "manifest.json").read_text())
+            image = base / "xos-install.iso"
+            if bm.digest(image.read_bytes()) != manifest["artifacts"][image.name]["sha256"]:
+                raise ValueError("BIOS ISO differs from the tested PC build")
+            for count in (1, 4):
+                record(f"bios_x86_64_{count}cpu", bm.launch(folder, arch, disks[arch], count, image),
+                       image, runtime(arch, manifest, count), ("BOOT_ERROR:", "[uefi]"))
     report["status"] = "passed"
     receipt_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 
@@ -128,6 +226,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=bm.DEFAULT_INPUTS / "matrix")
     parser.add_argument("--mode", choices=["direct", "grub", "both"], default="both")
     parser.add_argument("--arch", choices=[*bm.TAGS, "both"], default="both")
+    parser.add_argument("--arm-rescue", type=Path, help="different native AArch64 build for slot B")
+    parser.add_argument("--pc-rescue", type=Path, help="different x86-64 build for slot B")
     args = parser.parse_args()
     run(args.inputs, args.output, ["direct", "grub"] if args.mode == "both" else [args.mode],
-        list(bm.TAGS) if args.arch == "both" else [args.arch])
+        list(bm.TAGS) if args.arch == "both" else [args.arch], args.arm_rescue, args.pc_rescue)

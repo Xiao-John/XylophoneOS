@@ -133,7 +133,6 @@ bool user_range_ok(u64 address, u64 length, bool write) {
 }
 bool budget_admit(process_record&, std::initializer_list<u64>) { return budget_allowed; }
 bool pinned_range(process_record*, u64, u64) { return false; }
-bool has_pager_role(const process_record&) { return false; } // Fault delivery is outside this capacity fixture.
 void ready_with(thread_record&, i64) { std::abort(); }
 // No execution bindings are created by this capacity/retirement fixture.
 void domain_release(process_record* task) {
@@ -151,6 +150,13 @@ void device_revoke_process(u64) {}
 void revoke_generic_ipc_process(u64) {}
 void revoke_ipc_channel(u32, i64) {}
 void task_pipe_release_all(process_record*) {}
+// All processes in this capacity harness use anonymous memory only.
+// The pager's own thread accounting is exercised by f22_threaded_pager_host.
+bool owns_pager_endpoint(const process_record&) { return false; }
+bool pager_client_has_binding(u64, u64) { return false; }
+bool pager_thread_prepare_allowed(const process_record&) { return true; }
+void pager_reserve_thread(thread_record&) { std::abort(); }
+void pager_release_thread(thread_record& thread) { assert(!thread.pager_call_reserved); }
 #include "capacity_implementation.inc"
 
 void select(process_record* task) { current = task; current_thread = task ? &main_thread(task) : nullptr; }

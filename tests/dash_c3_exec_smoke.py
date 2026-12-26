@@ -91,7 +91,7 @@ def main():
             raise AssertionError('kernel and SDK build IDs differ')
         fixtures = ROOT/'tests/fixtures/dash_c3_exec'
         for source in [Path(__file__).resolve(), *sorted(fixtures.iterdir()),
-                       ROOT/'src/kernel/arch/x86_64/tasks.cpp', ROOT/'src/user/libc/newlib_syscalls.cpp',
+                       ROOT/'src/kernel/runtime/tasks.cpp', ROOT/'src/user/libc/newlib_syscalls.cpp',
                        ROOT/'src/user/loader/load.cpp', ROOT/'src/shared/include/xos/process_abi.hpp']:
             if source.is_file(): report['sources'][str(source.relative_to(ROOT))] = sha(source)
         saved_fixtures = args.artifacts/'fixture_sources'

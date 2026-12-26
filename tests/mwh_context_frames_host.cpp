@@ -208,12 +208,12 @@ struct register_pair {
     u64 ed::frame_state::*wire;
 };
 static constexpr register_pair registers[] = {
-    {&xos::arch::interrupt_frame::rax, &ed::frame_state::rax},
+    {&xos::arch::interrupt_frame::result, &ed::frame_state::rax},
     {&xos::arch::interrupt_frame::rbx, &ed::frame_state::rbx},
     {&xos::arch::interrupt_frame::rcx, &ed::frame_state::rcx},
-    {&xos::arch::interrupt_frame::rdx, &ed::frame_state::rdx},
-    {&xos::arch::interrupt_frame::rsi, &ed::frame_state::rsi},
-    {&xos::arch::interrupt_frame::rdi, &ed::frame_state::rdi},
+    {&xos::arch::interrupt_frame::third, &ed::frame_state::rdx},
+    {&xos::arch::interrupt_frame::second, &ed::frame_state::rsi},
+    {&xos::arch::interrupt_frame::first, &ed::frame_state::rdi},
     {&xos::arch::interrupt_frame::rbp, &ed::frame_state::rbp},
     {&xos::arch::interrupt_frame::r8, &ed::frame_state::r8},
     {&xos::arch::interrupt_frame::r9, &ed::frame_state::r9},
@@ -223,7 +223,7 @@ static constexpr register_pair registers[] = {
     {&xos::arch::interrupt_frame::r13, &ed::frame_state::r13},
     {&xos::arch::interrupt_frame::r14, &ed::frame_state::r14},
     {&xos::arch::interrupt_frame::r15, &ed::frame_state::r15},
-    {&xos::arch::interrupt_frame::rip, &ed::frame_state::instruction},
+    {&xos::arch::interrupt_frame::instruction, &ed::frame_state::instruction},
     {&xos::arch::interrupt_frame::rsp, &ed::frame_state::stack},
 };
 

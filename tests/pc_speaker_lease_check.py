@@ -2,7 +2,7 @@
 """Host check: the kernel PC speaker lease outlasts the longest legal note.
 
 Reads the real sources (src/shared/include/xos/audio_abi.hpp and
-src/kernel/arch/x86_64/tasks.cpp), compiles the actual pc_speaker_lease_ns
+src/kernel/runtime/tasks.cpp), compiles the actual pc_speaker_lease_ns
 statement from tasks.cpp against the shared audio header, and asserts:
   lease > max_note_ms, and lease >= max_note_ms + 500 ms of startup margin.
 It also pins the ordering facts the expiry bug depended on: the clock only
@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TASKS = ROOT / "src/kernel/arch/x86_64/tasks.cpp"
+TASKS = ROOT / "src/kernel/runtime/tasks.cpp"
 AUDIO_ABI = ROOT / "src/shared/include/xos/audio_abi.hpp"
 TICK_NS = 10_000_000  # xos::clock::resolution_ns, 100 Hz IRQ0
 MARGIN_NS = 500_000_000
@@ -85,7 +85,7 @@ def check_ordering(tasks_text):
                         tasks_text.index("interrupt_frame* make_initial_frame(")]
     assert "pc_speaker_lease_started = true" in switch
     assert "pc_speaker_lease_ns" in switch, "lease must start at first switch_to"
-    assert "if (second != 0 || current->pid != pio_speaker_owner)" in tasks_text, \
+    assert "if (second != 0 || active_process()->pid != pio_speaker_owner)" in tasks_text, \
         "release must be denied once expiry cleared the owner"
 
 

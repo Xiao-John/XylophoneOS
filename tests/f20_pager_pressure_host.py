@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path,
-                        default=ROOT / 'src/kernel/arch/x86_64/tasks.cpp')
+                        default=ROOT / 'src/kernel/runtime/tasks.cpp')
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     source = args.source.read_text()

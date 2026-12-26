@@ -28,7 +28,7 @@ CASES = (
         "F22_DEMAND_CPU_OK", "F22_DEMAND_COPYIN_OK", "F22_DEMAND_COPYOUT_OK",
         "F22_DEMAND_BAD_TAIL_OK", "F22_DEMAND_LIFECYCLE_OK",
     )),
-    ("budget", "exec-file", False, ("F22_DEMAND_BUDGET_ROLLBACK_OK",)),
+    ("budget", "exec-driver", False, ("F22_DEMAND_BUDGET_ROLLBACK_OK",)),
     ("wait_word", "exec-file", False, ("F22_DEMAND_WAIT_WORD_OK",)),
     ("fork", "exec-driver", False, ("F22_DEMAND_FORK_OK",)),
     ("fault_read_only", "exec-file", True, ("F22_DEMAND_FAULT_READ_ONLY",)),

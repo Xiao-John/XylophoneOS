@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -309,6 +310,13 @@ def main():
 
     out_path = (args.output or (build_dir / "xos-uefi-esp.img")).resolve()
     build_fat32_esp_image(out_path, files)
+    # The PC system manifest is finalized before its optional EFI build.
+    # Bind the two actual payloads without rewriting the BIOS/SDK manifest.
+    receipt = {"version": 1, "arch": "x86_64", "artifacts": {
+        name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        for name, data in (("kernel.elf", kernel_bytes), (efi_path.name, files[("EFI", "BOOT", efi_path.name)]))
+    }}
+    (build_dir / "uefi_manifest.json").write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
     print(f"[uefi] built {efi_path} ({efi_path.stat().st_size} bytes)")
     print(f"[uefi] kernel sha256={hashlib.sha256(kernel_bytes).hexdigest()}")
     print(f"[uefi] esp image={out_path} ({out_path.stat().st_size} bytes)")

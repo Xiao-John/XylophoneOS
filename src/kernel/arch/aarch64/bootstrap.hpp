@@ -4,6 +4,8 @@
 
 namespace xos::platform {
 u64 debug_uart_address();
+bool pci_observer_slot(u64 address);
+bool pci_mmio_page(u64 physical);
 }
 namespace xos::arch {
 bool bootstrap_verified(const boot_info& info);

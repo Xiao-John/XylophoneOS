@@ -11,7 +11,9 @@
 #include <xos/execution.hpp>
 #include <xos/fault_sha256.hpp>
 #include <string.h>
+#if !defined(XOS_FREESTANDING_NATIVE)
 #include <unistd.h>
+#endif
 #include <xos/file_ui.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/file_client.hpp>
@@ -1182,35 +1184,37 @@ void show_ipc_resources() {
 void primitive_check() {
     const auto before = stats();
     bool ok = true;
+    // Always run cleanup checks, including after an earlier assertion failed.
+    const auto check = [&ok](bool passed) { if (!passed) ok = false; };
     u64 previous = 0;
     for (u32 i = 0; i < 12; ++i) {
         const i64 child = syscall(sys_process_create, 7);
         if (child <= 0 || static_cast<u64>(child) <= previous) { ok = false; break; }
         previous = static_cast<u64>(child);
         process_page invalid{0x100000, 0, 0, map_read | map_write};
-        ok = ok && syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0;
+        check(syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0);
         invalid = {process_user_begin, 0, 0, map_read | map_write | map_execute};
-        ok = ok && syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0;
+        check(syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0);
         invalid = {process_user_begin, 0x100000, 8, map_read};
-        ok = ok && syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0;
+        check(syscall(sys_process_map, previous, reinterpret_cast<u64>(&invalid)) < 0);
         process_page valid{process_user_begin, 0, 0, map_read | map_execute};
-        ok = ok && syscall(sys_process_map, previous, reinterpret_cast<u64>(&valid)) == 0;
-        ok = ok && syscall(sys_process_map, previous, reinterpret_cast<u64>(&valid)) < 0;
+        check(syscall(sys_process_map, previous, reinterpret_cast<u64>(&valid)) == 0);
+        check(syscall(sys_process_map, previous, reinterpret_cast<u64>(&valid)) < 0);
         process_entry bad_entry{process_user_begin, process_user_end - 16, process_user_end - 4096};
-        ok = ok && syscall(sys_process_start, previous, reinterpret_cast<u64>(&bad_entry)) < 0;
-        ok = ok && syscall(sys_process_abort, previous) == 0;
-        ok = ok && syscall(sys_process_abort, previous) < 0;
+        check(syscall(sys_process_start, previous, reinterpret_cast<u64>(&bad_entry)) < 0);
+        check(syscall(sys_process_abort, previous) == 0);
+        check(syscall(sys_process_abort, previous) < 0);
     }
-    u64 handles[8]{};
+    u64 handles[XOS_PROCESS_CAPACITY]{};
     u32 count = 0;
-    for (; count < 8; ++count) {
+    for (; count < XOS_PROCESS_CAPACITY; ++count) {
         const i64 created = syscall(sys_process_create, 7);
-        if (created < 0) { ok = ok && created == process_error_resources; break; }
+        if (created < 0) { check(created == process_error_resources); break; }
         handles[count] = static_cast<u64>(created);
     }
-    ok = ok && count != 0 && count < 8;
+    check(count != 0 && count < XOS_PROCESS_CAPACITY);
     for (u32 i = 0; i < count; ++i) {
-        ok = ok && syscall(sys_process_abort, handles[i]) == 0;
+        check(syscall(sys_process_abort, handles[i]) == 0);
     }
     const i64 capped = syscall(sys_process_create, 7);
     const u64 pressure_started = ticks();
@@ -1224,14 +1228,14 @@ void primitive_check() {
             ++pressure_pages;
         }
         process_page overflow{process_user_begin + process_max_pages * 4096, 0, 0, map_read | map_write};
-        ok = ok && syscall(sys_process_map, static_cast<u64>(capped), reinterpret_cast<u64>(&overflow)) == process_error_resources;
-        ok = ok && syscall(sys_process_abort, static_cast<u64>(capped)) == 0;
+        check(syscall(sys_process_map, static_cast<u64>(capped), reinterpret_cast<u64>(&overflow)) == process_error_resources);
+        check(syscall(sys_process_abort, static_cast<u64>(capped)) == 0);
     }
     print("[primitive] page_pressure="); decimal(pressure_pages);
     print(" ticks="); decimal(ticks() - pressure_started); print("\n");
     const auto after = stats();
-    ok = ok && before.free_pages == after.free_pages && before.tasks == after.tasks &&
-         before.completions == after.completions;
+    check(before.free_pages == after.free_pages && before.tasks == after.tasks &&
+         before.completions == after.completions);
     print(ok ? "[primitive] bounds=w_x=source=duplicate=entry=stale=capacity checked rollback=stable\n"
              : "[primitive] FAILED\n");
 }
@@ -1613,7 +1617,11 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         ui::init();
     }
     print("\nWelcome to Xshell | XylophoneOS\n"
+#if defined(XOS_FREESTANDING_NATIVE)
+          "AArch64 native   help: commands   trace on: diagnostics\n\n");
+#else
           "help: commands   dash -i: POSIX shell   trace on: diagnostics\n\n");
+#endif
     // The P2 guard needs exclusive admission before ordinary services start.
     if (ui_ran && ui::bundle_install_ok() && ui::staged_count() > 0 &&
         !ui::bundle_marker_present()) {

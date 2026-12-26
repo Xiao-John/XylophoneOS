@@ -26,6 +26,8 @@ process_record process;
 process_record* current = &process;
 thread_record threads[2];
 thread_record* current_thread = &threads[0];
+process_record* active_process() { return current; }
+thread_record* active_thread() { return current_thread; }
 unsigned reap_calls;
 void reap_threads() { ++reap_calls; }
 template<class request>

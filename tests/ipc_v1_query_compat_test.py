@@ -20,7 +20,7 @@ grant_release_commit = "e0ef4a9edd7d9473132524dde072e1c57b68003e"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path,
-                        default=repo_root / "src/kernel/arch/x86_64/tasks.cpp")
+                        default=repo_root / "src/kernel/runtime/tasks.cpp")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="xos_ipc_query_compat_") as temporary:
         directory = Path(temporary)
@@ -96,10 +96,10 @@ def kernel_source(source):
 #include <xos/ipc_v1_abi.hpp>
 #undef xos
 using namespace kernelxos;
-struct interrupt_frame { u64 rax=0; u64 rdi=0; u64 rsi=0; u64 rdx=0; };
+struct interrupt_frame { u64 result=0; u64 first=0; u64 second=0; u64 third=0; };
 struct process_record { u32 ipc_v1_handle_capacity = 8; bool closing = false; };
 process_record process;
-process_record* current = &process;
+process_record* active_process() { return &process; }
 bool profile_supported = true;
 u64 ipc_v1_direct_switch_count=0;
 void expire_waiters() {}
@@ -113,18 +113,18 @@ void copy_from_user(void* destination, u64 address, u64 length) {
 }
 """ + helpers + query + r"""
     if (action == static_cast<u64>(ipc_v1_action::handle_profile) && !profile_supported) {
-        frame->rax = static_cast<u64>(ipc_v1_error::unsupported); return frame;
+        frame->result = static_cast<u64>(ipc_v1_error::unsupported); return frame;
     }
 """ + profile + r"""
-    frame->rax = static_cast<u64>(ipc_v1_error::unsupported); return frame;
+    frame->result = static_cast<u64>(ipc_v1_error::unsupported); return frame;
 }
 extern "C" void kernel_set_profile_support(bool supported) { profile_supported=supported; }
 extern "C" i64 kernel_query(u64 action,u64 address,u64 flags,u64 count) {
     ipc_v1_direct_switch_count=count;
     interrupt_frame frame{};
-    frame.rdi=action; frame.rsi=address; frame.rdx=flags;
+    frame.first=action; frame.second=address; frame.third=flags;
     if (ipc_v1_syscall(&frame)==nullptr) return 777;
-    return static_cast<i64>(frame.rax);
+    return static_cast<i64>(frame.result);
 }
 """
 

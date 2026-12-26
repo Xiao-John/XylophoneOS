@@ -70,6 +70,27 @@ u64 supported_physical_address_limit() { return max_managed_phys; }
 void* physical_pointer(u64 physical) { return reinterpret_cast<void*>(direct | physical); }
 u64 physical_address(const void* pointer) { return pa(pointer); }
 
+// Observer aliases are reserved in TTBR1 and never coexist with RAM at that
+// address. Only the grant lifecycle may map the validated status page.
+memory_result map_pci_device_page(u64 va, u64 physical) {
+    if (!platform::pci_observer_slot(va) || !platform::pci_mmio_page(physical) ||
+        physical_range_overlaps_ram(physical, page_size)) return memory_result::invalid;
+    auto* slot = leaf_slot(va & ~direct, false);
+    if (!slot || *slot) return memory_result::already_mapped;
+    *slot = physical | device | read_only;
+    invalidate(va);
+    return memory_result::none;
+}
+memory_result unmap_pci_device_page(u64 va) {
+    if (!platform::pci_observer_slot(va))
+        return memory_result::invalid;
+    auto* slot = leaf_slot(va & ~direct, false);
+    if (!slot || !*slot) return memory_result::not_mapped;
+    *slot = 0;
+    invalidate(va);
+    return memory_result::none;
+}
+
 namespace arch {
 const char* name() { return "aarch64"; }
 u64 kernel_address_space() { return pa(&empty_lower); }

@@ -3,10 +3,11 @@
 #include <xos/boot_info.hpp>
 #include <xos/platform.hpp>
 #include "arch/x86_64/io.hpp"
+#include "runtime.hpp"
 
 namespace xos::platform {
 namespace {
-constexpr u16 uart = 0x3f8;
+constexpr u16 uart = pc::com1_port;
 usize row;
 usize column;
 int pending_input = -1;

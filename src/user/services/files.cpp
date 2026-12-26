@@ -35,7 +35,7 @@ constexpr char journal_temp_name[] = "XOSJRNT.TMP";
 constexpr u32 disk_slack_clusters = 2;
 // Eight-character FAT names avoid a second, unreserved short-name alias.
 constexpr u32 anonymous_serial_limit = 100000;
-constexpr u32 anonymous_collision_limit = 128;
+[[maybe_unused]] constexpr u32 anonymous_collision_limit = 128;
 u32 next_anonymous_serial;
 
 struct open_record {
@@ -591,7 +591,7 @@ bool read_image_bytes(void* context, u64 offset, u8* data, u32 length) {
 status inspect_image(FIL& file) {
     elf::load_plan plan{};
     const auto result = elf::inspect_reader(read_image_bytes, &file, f_size(&file),
-                                            elf::machine_x86_64, plan);
+                                            sdk::target_elf_machine(), plan);
     if (result == elf::error::none) { return status::ok; }
     return result == elf::error::io ? status::io : status::access_denied;
 }

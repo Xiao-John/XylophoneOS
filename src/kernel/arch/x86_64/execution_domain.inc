@@ -75,8 +75,8 @@ bool domain_return_valid(process_record* target, const interrupt_frame& frame) {
     u64 physical = 0;
     page_permissions permissions{};
     return valid_user_return(target, frame) &&
-        space_range_ok(target->cr3, frame.rip, 1, false) &&
-        query_page_in(target->cr3, frame.rip & ~(page_size - 1), &physical, &permissions) == memory_result::none &&
+        space_range_ok(target->cr3, frame.instruction, 1, false) &&
+        query_page_in(target->cr3, frame.instruction & ~(page_size - 1), &physical, &permissions) == memory_result::none &&
         permissions.executable && !permissions.writable && frame.rsp >= process_user_begin + 8 &&
         space_range_ok(target->cr3, frame.rsp - 8, 8, true);
 }
@@ -379,9 +379,9 @@ domain::result domain_remove_page(process_record* owner, u64 address, const vma:
 i64 domain_call(interrupt_frame* frame) {
     using result = domain::result;
     domain::request request{};
-    if (frame->rdx || (frame->rdi & 7)) return static_cast<i64>(result::shape);
-    if (!user_range_ok(frame->rdi, sizeof(request), false)) return static_cast<i64>(result::address);
-    copy_from_user(&request, frame->rdi, sizeof(request));
+    if (frame->third || (frame->first & 7)) return static_cast<i64>(result::shape);
+    if (!user_range_ok(frame->first, sizeof(request), false)) return static_cast<i64>(result::address);
+    copy_from_user(&request, frame->first, sizeof(request));
     const u32 query_flags = request.flags;
     if (!domain_shape(request)) return static_cast<i64>(result::shape);
     const bool receiving = request.action == domain::operation::receive ||
@@ -390,15 +390,15 @@ i64 domain_call(interrupt_frame* frame) {
         request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
         request.action != domain::operation::query_frames && request.action != domain::operation::query_interrupts &&
         request.action != domain::operation::query_deadlines && request.action != domain::operation::query_updates &&
-        request.action != domain::operation::query_shared_pages && frame->rsi)
+        request.action != domain::operation::query_shared_pages && frame->second)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
             static_cast<u32>(1u | (query_flags ? domain::feature_controlled_memory : 0)),
             domain::bindings_system,domain::bindings_per_broker,
             domain::copy_limit,domain::request_copy_limit,domain::timeout_limit_ns,0};
-        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+        if ((frame->second & 7) || !user_range_ok(frame->second,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->second,&output,sizeof(output)); return 0;
     }
     if (request.action == domain::operation::query_contexts) {
         domain::information_contexts output{{2,sizeof(output),0,1,
@@ -406,8 +406,8 @@ i64 domain_call(interrupt_frame* frame) {
             domain::bindings_system,domain::bindings_per_broker,domain::copy_limit,
             domain::request_copy_limit,domain::timeout_limit_ns,0},
             system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}};
-        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+        if ((frame->second & 7) || !user_range_ok(frame->second,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->second,&output,sizeof(output)); return 0;
     }
     if (request.action == domain::operation::query_waits) {
         domain::information_waits output{{{3,sizeof(output),0,1,
@@ -416,8 +416,8 @@ i64 domain_call(interrupt_frame* frame) {
             domain::request_copy_limit,domain::timeout_limit_ns,0},
             system_thread_capacity,domain::context_limit,1,sizeof(domain::context_seed),{0,0}},
             sizeof(domain::wait_seed),1,0};
-        if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+        if ((frame->second & 7) || !user_range_ok(frame->second,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->second,&output,sizeof(output)); return 0;
     }
     const bool shared_pages = request.action == domain::operation::query_shared_pages;
     const bool updates = shared_pages || request.action == domain::operation::query_updates;
@@ -440,17 +440,17 @@ i64 domain_call(interrupt_frame* frame) {
             if (updates) base.features |= domain::feature_updates;
             if (shared_pages) base.features |= domain::feature_shared_pages | domain::feature_initial_none;
             const domain::information_interrupts expanded{output, sizeof(domain::interrupt_event), 1, 0};
-            if ((frame->rsi & 15) || !user_range_ok(frame->rsi, base.size, true))
+            if ((frame->second & 15) || !user_range_ok(frame->second, base.size, true))
                 return static_cast<i64>(result::address);
             const domain::information_shared_pages profile{
                 {{expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
                  sizeof(domain::update_seed), 2, 0},
                 page_size, domain::share_writable, 0};
-            copy_to_user(frame->rsi, &profile, base.size);
+            copy_to_user(frame->second, &profile, base.size);
             return 0;
         }
-        if ((frame->rsi & 15) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
-        copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
+        if ((frame->second & 15) || !user_range_ok(frame->second,sizeof(output),true)) return static_cast<i64>(result::address);
+        copy_to_user(frame->second,&output,sizeof(output)); return 0;
     }
     if (request.action == domain::operation::bind) {
         auto* target = owned_process(request.target_pid);
@@ -550,18 +550,18 @@ i64 domain_call(interrupt_frame* frame) {
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
     if (receiving) {
         const u32 size = receive_interrupts ? sizeof(domain::interrupt_event) : sizeof(domain::event);
-        if ((frame->rsi & 7) || !user_range_ok(frame->rsi, size, true))
+        if ((frame->second & 7) || !user_range_ok(frame->second, size, true))
             return static_cast<i64>(result::address);
         domain::interrupt_event output{{receive_interrupts ? 2u : 1u, size, 0, 1, 0,
             item->id, pending.token, target->pid, thread.tid, target->image_generation,
             0, {}, pending.deadline_ns}, pending.kind, 0, 0};
         if (pending.kind == domain::event_kind::syscall) {
-            output.base.number = saved->rax;
-            output.base.arguments[0] = saved->rdi; output.base.arguments[1] = saved->rsi;
-            output.base.arguments[2] = saved->rdx; output.base.arguments[3] = saved->r10;
+            output.base.number = saved->result;
+            output.base.arguments[0] = saved->first; output.base.arguments[1] = saved->second;
+            output.base.arguments[2] = saved->third; output.base.arguments[3] = saved->r10;
             output.base.arguments[4] = saved->r8; output.base.arguments[5] = saved->r9;
         }
-        copy_to_user(frame->rsi, &output, size);
+        copy_to_user(frame->second, &output, size);
         pending.delivered = true;
         return 0;
     }
@@ -693,7 +693,7 @@ i64 domain_call(interrupt_frame* frame) {
             domain::context_seed seed{}; copy_from_user(&seed,request.buffer,sizeof(seed));
             if (seed.version!=1 || seed.size!=sizeof(seed) || seed.reserved) return static_cast<i64>(result::shape);
             interrupt_frame initial=*saved;
-            initial.rsp=seed.stack; initial.rax=seed.return_value;
+            initial.rsp=seed.stack; initial.result=seed.return_value;
             initial.rflags=(initial.rflags & 0x200cd5ull) | 0x202ull;
             if ((seed.stack & 15) || !domain_return_valid(target,initial) || !domain_pointer_valid(target,seed.thread_pointer))
                 return static_cast<i64>(result::address);

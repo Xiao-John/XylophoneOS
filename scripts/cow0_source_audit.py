@@ -20,7 +20,7 @@ REVIEWED = (
     'src/kernel/core/memory.cpp', 'src/kernel/core/vm_pin.hpp',
     'src/kernel/core/vm_continuation.hpp', 'src/kernel/core/anonymous_reservations.hpp',
     'src/kernel/include/xos/memory.hpp', 'src/kernel/arch/x86_64/paging.cpp',
-    'src/kernel/arch/x86_64/tasks.cpp', 'src/kernel/arch/x86_64/display_tasks.inc',
+    'src/kernel/runtime/tasks.cpp', 'src/kernel/runtime/display_tasks.inc',
     'src/kernel/arch/x86_64/exceptions.cpp',
     'src/shared/include/xos/ipc_v1_abi.hpp', 'src/shared/include/xos/process_abi.hpp',
     'src/shared/include/xos/thread_abi.hpp',

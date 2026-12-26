@@ -17,6 +17,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from aarch64_cxx import verify as verify_sdk  # noqa: E402
 from build_uefi import build_fat32_esp_image  # noqa: E402
 from elf_to_efi import parse_elf64  # noqa: E402
 from run_aarch64 import DEFAULT_BUILD, ESP_NAME, qemu_command  # noqa: E402
@@ -79,28 +80,47 @@ def capture(command: list[str], markers: list[str], serial: Path, stderr: Path,
                 proc.wait(timeout=3)
 
 
-def run(build: Path, timeout: float, report: dict) -> None:
+def bind_native(build: Path) -> dict:
     manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
     build_id = manifest["build_id"]
     if not re.fullmatch(r"[0-9a-f]{16}", build_id):
         raise ValueError("Invalid AArch64 build_id")
     if (manifest["arch"], manifest["platform"], manifest["firmware"], manifest["stage"]) != (
-            "aarch64", "virt", "uefi", "A1"):
-        raise ValueError("Expected the AArch64 virt UEFI A1 profile")
+            "aarch64", "virt", "uefi", "native"):
+        raise ValueError("Expected the AArch64 virt native profile")
+    identity = {key: manifest[key] for key in ("arch", "platform", "firmware", "stage",
+                                                "trusted_virtio", "tools", "sources")}
+    if hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16] != build_id:
+        raise ValueError("AArch64 source/tool/profile identity mismatch")
+    if not manifest["sources"] or type(manifest["trusted_virtio"]) is not bool:
+        raise ValueError("AArch64 build profile is incomplete")
     for name, expected in manifest["sources"].items():
         path = (ROOT / name).resolve()
         if not path.is_relative_to(ROOT) or sha256(path) != expected:
             raise ValueError(f"Stale AArch64 input: {name}")
-    artifacts = {name: sha256(build / name) for name in ("kernel.elf", "BOOTAA64.EFI", ESP_NAME)}
-    for name, digest in artifacts.items():
-        if digest != manifest["artifacts"][name]["sha256"]:
+    required = {"kernel.elf", "BOOTAA64.EFI", ESP_NAME, "sdk/manifest.json",
+                "user_supervisor.elf", "user_files.elf", "user_console.elf"}
+    if not required <= manifest["artifacts"].keys():
+        raise ValueError("Missing native artifacts")
+    for name, entry in manifest["artifacts"].items():
+        path = build / name
+        if (path.is_symlink() or not path.resolve().is_relative_to(build.resolve()) or
+                path.stat().st_size != entry["bytes"] or sha256(path) != entry["sha256"]):
             raise ValueError(f"Build manifest hash mismatch for {name}")
+    if verify_sdk(build / "sdk")["build_id"] != build_id:
+        raise ValueError("SDK/system build identity mismatch")
+    return manifest
 
+
+def run(build: Path, timeout: float, report: dict) -> None:
+    manifest = bind_native(build)
+    build_id = manifest["build_id"]
+    artifacts = {name: entry["sha256"] for name, entry in manifest["artifacts"].items()}
     esp = build / ESP_NAME
     command = qemu_command(esp)
     firmware = Path(command[command.index("-bios") + 1])
     version = subprocess.check_output([command[0], "--version"], text=True, timeout=10).splitlines()[0]
-    report.update(build_id=build_id, artifacts=artifacts, manifest_sha256=sha256(build / "manifest.json"),
+    report.update(build_id=build_id, artifacts=artifacts, trusted_virtio=manifest["trusted_virtio"], manifest_sha256=sha256(build / "manifest.json"),
                   machine=command[command.index("-machine") + 1], cpu=command[command.index("-cpu") + 1],
                   memory=command[command.index("-m") + 1], cpus=int(command[command.index("-smp") + 1]),
                   qemu_version=version, qemu_sha256=sha256(Path(command[0])),
@@ -136,7 +156,7 @@ def run(build: Path, timeout: float, report: dict) -> None:
             "[uefi] exiting boot services",
             f"[boot] event=kernel_enter arch=aarch64 build={build_id}",
         ]
-        boot("a1", esp, [
+        boot("native", esp, [
             *handoff,
             "[boot] event=boot_info_valid memory_map=complete",
             "[boot] event=runtime_checked bss=zero data=valid",
@@ -148,7 +168,15 @@ def run(build: Path, timeout: float, report: dict) -> None:
             "[mem] event=initialized pages=",
             "[cow1-probe] page_tables=pass",
             "[vm] event=self_check result=pass",
-            "[boot] result=ready stage=A1",
+            "[virt] pci=ecam functions=1 dma=" + ("trusted-files" if manifest["trusted_virtio"] else "denied"),
+            "[task] event=ready count=9",
+            "[virt] gic=v2 timer=cntv ppi=27 tick_ns=10000000",
+            "[boot] result=ready stage=E04",
+            "[sched] event=start tasks=9",
+            "[virt] pl011 owner=el0",
+            "maintenance: persistent recovery required",
+            "Welcome to Xshell",
+            "xsh> ",
         ], [b"BOOT_ERROR:", b"[boot] result=failed"])
         struct.pack_into("<H", kernel, 18, 62)
         build_fat32_esp_image(variant, files)
@@ -168,6 +196,8 @@ def run(build: Path, timeout: float, report: dict) -> None:
         build_fat32_esp_image(variant, files)
         boot("corrupt_data", variant, [*handoff, "[boot] result=failed reason=data_corrupt"],
              [b"BOOT_ERROR:", b"[boot] result=ready", b"[boot] event=runtime_checked"])
+    if bind_native(build) != manifest:
+        raise ValueError("AArch64 inputs changed during guest checks")
     report["status"] = "passed"
 
 

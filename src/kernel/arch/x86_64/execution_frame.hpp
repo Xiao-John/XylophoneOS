@@ -33,18 +33,18 @@ inline bool valid_shape(const ed::frame_state& state) {
     return true;
 }
 inline void export_registers(const interrupt_frame& source, ed::frame_state& state) {
-    state.rax = source.rax; state.rbx = source.rbx; state.rcx = source.rcx; state.rdx = source.rdx;
-    state.rsi = source.rsi; state.rdi = source.rdi; state.rbp = source.rbp;
+    state.rax = source.result; state.rbx = source.rbx; state.rcx = source.rcx; state.rdx = source.third;
+    state.rsi = source.second; state.rdi = source.first; state.rbp = source.rbp;
     state.r8 = source.r8; state.r9 = source.r9; state.r10 = source.r10; state.r11 = source.r11;
     state.r12 = source.r12; state.r13 = source.r13; state.r14 = source.r14; state.r15 = source.r15;
-    state.instruction = source.rip; state.stack = source.rsp;
+    state.instruction = source.instruction; state.stack = source.rsp;
     state.rflags = (source.rflags & ed::frame_rflags_allowed) | ed::frame_rflags_fixed;
 }
 inline void import_registers(const ed::frame_state& state, interrupt_frame& output) {
-    output.rax = state.rax; output.rbx = state.rbx; output.rcx = state.rcx; output.rdx = state.rdx;
-    output.rsi = state.rsi; output.rdi = state.rdi; output.rbp = state.rbp;
+    output.result = state.rax; output.rbx = state.rbx; output.rcx = state.rcx; output.third = state.rdx;
+    output.second = state.rsi; output.first = state.rdi; output.rbp = state.rbp;
     output.r8 = state.r8; output.r9 = state.r9; output.r10 = state.r10; output.r11 = state.r11;
     output.r12 = state.r12; output.r13 = state.r13; output.r14 = state.r14; output.r15 = state.r15;
-    output.rip = state.instruction; output.rsp = state.stack; output.rflags = state.rflags;
+    output.instruction = state.instruction; output.rsp = state.stack; output.rflags = state.rflags;
 }
 }

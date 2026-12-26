@@ -10,9 +10,9 @@ namespace xos::platform {
 void debug_init(const boot_info* info);
 // Reached only after the common boot map and C++ runtime checks succeed.
 [[noreturn]] void continue_boot(const boot_info& info, const memory_region* regions);
-// Initialize the platform interrupt controller and timer once, leaving IF=0.
+// Initialize the interrupt controller and timer once, leaving IRQs masked.
 void interrupts_init();
-// IRQ0 time advancement and platform acknowledgement, no scheduling policy.
+// Advance time on the platform's tick source, without scheduling policy.
 void timer_interrupt();
 // Best-effort, idempotent safety stop for the PC Speaker output gate.
 void pc_speaker_stop();
@@ -31,7 +31,7 @@ int debug_peek();
 // Fails while a received byte is pending; never consumes it.
 bool debug_detach_serial();
 bool debug_serial_attached();
-// PC wall clock: snapshot UTC RTC at boot, then advance it from monotonic ticks.
+// Snapshot the UTC RTC at boot, then advance it from monotonic ticks.
 bool realtime_clock_init(u64 monotonic_ns);
 i64 realtime_clock_ns(u64 monotonic_ns);
 }

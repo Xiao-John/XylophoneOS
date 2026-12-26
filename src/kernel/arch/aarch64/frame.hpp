@@ -3,6 +3,7 @@
 #include <xos/types.hpp>
 
 namespace xos::arch {
+inline constexpr u32 fpu_state_bytes = 32 * 16 + 16;
 // Exception frame owned by EL1. The first 31 words are exactly x0..x30.
 // For SVC, first retains the original x0 while result becomes the return value.
 struct alignas(16) interrupt_frame {

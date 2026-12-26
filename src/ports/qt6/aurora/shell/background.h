@@ -6,9 +6,12 @@
 #include <QWidget>
 
 class ApplicationBrowser;
+class ApplicationManager;
 class Docker;
-class WindowEdge;
 class Status;
+class ContextMenu;
+class SettingWindow;
+class QJsonObject;
 
 class Background : public QWidget
 {
@@ -21,9 +24,10 @@ public:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
 
 private:
-    /** Route a Dock or app-browser selection to the prototype application. */
+    /** Route a Dock or app-browser selection to the Mobius application manager. */
     void activateApplication(const QString &appName, bool toggleRunning = false);
     /** Recompute status-strip and maximized-window available geometry. */
     void updateShellLayout();
@@ -31,15 +35,20 @@ private:
     void raiseShellLayers();
     /** Keep Dock auto-hide enabled only for a running maximized app. */
     void updateDockAutoHide();
+    void applyDesktopPreferences(const QJsonObject &preferences);
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
     // The desktop owns these widgets; the application browser is created on first use.
     QWidget *m_desktop = nullptr;
     QPixmap m_image;
     QString m_configPath;
     Docker *m_docker = nullptr;
-    WindowEdge *m_exampleWindow = nullptr;
+    ApplicationManager *m_applicationManager = nullptr;
     Status *m_status = nullptr;
     ApplicationBrowser *m_applicationBrowser = nullptr;
+    ContextMenu *m_contextMenu = nullptr;
+    SettingWindow *m_settingWindow = nullptr;
+    bool m_autoHideDock = true;
 };
 
 #endif // BACKGROUND_H

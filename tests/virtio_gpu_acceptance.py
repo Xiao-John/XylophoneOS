@@ -76,7 +76,7 @@ try:
    for mode in ('repeat','focus','fault','second'):
     r=command(g,'interactium-run /bin/gui.elf '+mode,b'kind=faulted' if mode=='fault' else b'kind=exited',timeout=90)
     if mode!='fault':assert b'QT_GUI_OK' in r and b'kind=exited code=0' in r
-    if mode=='second':assert b'QT_GUI_SECOND_WINDOW_OK' in r and b'QT_GUI_SECOND_WINDOW_RELEASED' in r and r.count(b'input-thread-joined')==2
+    if mode=='second':assert b'QT_GUI_SECOND_WINDOW_OK' in r and b'QT_GUI_SECOND_WINDOW_RELEASED' in r and r.count(b'interactium-window-destroyed')==2
     assert resources(g)==with_service
    start=len(g.output);send_bytes(g,b'interactium-run --background /bin/gui.elf hold\r');g.expect(b'QT_GUI_READY',start=start,timeout=90);pid=int(re.search(rb'\[loader\] started pid=(\d+)',bytes(g.output)[start:])[1]);stroke('a');g.expect(b'text=a',start=start)
    g.qmp('input-send-event',{'events':[{'type':'rel','data':{'axis':'x','value':31}},{'type':'rel','data':{'axis':'y','value':17}},{'type':'btn','data':{'button':'left','down':True}}]});g.expect(b'[qt-mouse] press',start=start)

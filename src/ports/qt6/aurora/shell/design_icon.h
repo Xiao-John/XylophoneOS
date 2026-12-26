@@ -19,9 +19,12 @@ public:
                        side * 4, QImage::Format_ARGB32_Premultiplied).copy();
     }
     bool isValid() const { return !image.isNull(); }
+    void prepare(int side) {
+        if (!image.isNull() && side > 0 && image.size() != QSize(side, side))
+            image = image.scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
     void render(QPainter *painter, const QRectF &rect) {
         painter->save();
-        painter->setRenderHint(QPainter::SmoothPixmapTransform);
         painter->drawImage(rect, image);
         painter->restore();
     }

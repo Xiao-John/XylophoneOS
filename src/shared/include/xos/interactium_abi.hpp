@@ -31,11 +31,33 @@ enum class message_type : u32 {
     acquire_shared_buffer = 15,
     write_shared_tile = 16,
     release_shared_buffer = 17,
+    file_drag_begin = 18,
+    file_drag_cancel = 19,
+    file_drop_poll = 20,
+    file_drag_status = 21,
+    file_drop_complete = 22,
+    cursor_shape = 24,
 };
 
-enum class window_role : u32 { normal = 0, overlay = 1 };
+enum class cursor_shape : u32 {
+    arrow = 0,
+    left = 1,
+    hover = 2,
+    background_running = 3,
+    busy = 4,
+    unavailable = 5,
+    move = 6,
+    left_right = 7,
+    up_down = 8,
+    left_angled = 9,
+    right_angled = 10,
+    zoom_in = 11,
+    zoom_out = 12,
+};
+
+enum class window_role : u32 { normal = 0, overlay = 1, desktop = 2 };
 enum class pixel_format : u32 { argb8888_premultiplied = 1 };
-enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4 };
+enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4, pointer_motion = 5 };
 
 enum wire_flags : u32 {
     flag_none = 0,
@@ -147,6 +169,18 @@ struct input_payload {
 };
 
 struct close_payload { u32 reason; u32 reserved; };
+struct cursor_shape_payload { cursor_shape shape; u32 reserved; };
+// Bounded file-reference offer; no client addresses or file bytes on the wire.
+inline constexpr u32 max_file_offer = 3072;
+struct file_drop_payload {
+    u64 serial;
+    i32 x, y;
+    u32 modifiers;
+    u32 length;
+    u8 offer[max_file_offer];
+};
+static_assert(sizeof(file_drop_payload) == 3096);
+
 struct status_payload { i64 result; };
 
 static_assert(sizeof(wire_header) == 48);

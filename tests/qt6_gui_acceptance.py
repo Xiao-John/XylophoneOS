@@ -142,7 +142,7 @@ def main():
       elif mode=='quota':assert b'input thread resource allocation failed' in result
       else:
        assert b'QT_GUI_OK' in result and b'kind=exited code=0' in result
-       assert result.count(b'input-thread-joined')==({'repeat':3,'second':2}.get(mode,1))
+       assert result.count(b'interactium-window-destroyed')==({'repeat':3,'second':2}.get(mode,1))
        if mode=='second':assert b'QT_GUI_SECOND_WINDOW_OK' in result and b'QT_GUI_SECOND_WINDOW_RELEASED' in result
        if mode=='focus':assert b'QT_GUI_FOCUS_OUT_OK' in result and b'QT_GUI_FOCUS_IN_OK' in result
        if mode=='idle':assert int(re.search(rb'QT_GUI_IDLE waiting=(\d+)',result)[1])>=2

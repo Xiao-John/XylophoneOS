@@ -1,0 +1,24 @@
+{
+  "source": "GUI-Desktop",
+  "handoff": "docs/FILE_MIGRATION_HANDOFF.md",
+  "sha256": {
+    "filewindow.h": "87a273002a5267c957a97fdba2af8e3a21b2ab482e94e2711959757d3e98553c",
+    "filewindow.cpp": "65fb4248b187718b905d794ffaf527d7f8931af810b5f9414d2ddb13eccf3791",
+    "windowedge.h": "65b9e0f40880da26df1a3ec979505350f46c561eb58076e411f6a8d25a8d8b67",
+    "windowedge.cpp": "08d4b9ee347f941fe27163a7dbfa3a8db199d64f8fa2075b22cb3190f7b9f709",
+    "docs/FILE_MIGRATION_HANDOFF.md": "e6653f1cd57b04fbe204cc41bfadeda63bd192aa6dfbb9788994bdbb0251bdce",
+    "docs/FILE_UI.md": "217517e9f2426083e4a2be48b53facf3959ce20aaa622cf45a639e1c156e5a24",
+    "icon/filemanager/back.svg": "a49b2362bff2c4468f7b1821189b9e36dcfdedee84c2f8821a8e02ce04e9ec77",
+    "icon/filemanager/custom.svg": "519013d290e9cb3baff196a28edc29eb8a1dbed2251ed45428d041760319be4d",
+    "icon/filemanager/disk.svg": "e904ed17d6eeb9446035caa9e02d04fd639cf39baead4bfc47b6bbd548192c40",
+    "icon/filemanager/document.svg": "e0a50b9090c7c72121e0480e07f47cdedd2d9d0f69f9cd55cd9af45514318984",
+    "icon/filemanager/file.svg": "79e99ae2f7050185aec6b8afc3a1771631783bfe8f84ed38f1609ccb6e62ed2f",
+    "icon/filemanager/folder.svg": "1b10b7ad14086d938493dc41a8f2b2c3e679c129360c4f1a571cca7fe19de3bc",
+    "icon/filemanager/forward.svg": "1e1a17c6d3b9a33801b01fb0fc74aaa5caf2c18ace70674bb3c90ac4f3ace3a9",
+    "icon/filemanager/image.svg": "6367280570b29b0f80effac68e013071cd4675bf92d3ee70fdc0cddd9ec2f2fa",
+    "icon/filemanager/options.svg": "f5610b41a67b523a21f8e2c519b956978710fafd6a66f912f1ae234eea5cbd21",
+    "icon/filemanager/recommend.svg": "12075f90d747391be3d0b13ef1392d2a459d73fd35c1e54b2b4b4e425c9c1961",
+    "icon/filemanager/search.svg": "0bbfff1a6cb2fd319009b929ef881391fb57cca220c0eb30c752be070a31071f",
+    "icon/filemanager/video.svg": "d949074ff0d4e6af035fa7ff9f6b9c39d53b3c6473d121faf2823f421201842e"
+  }
+}

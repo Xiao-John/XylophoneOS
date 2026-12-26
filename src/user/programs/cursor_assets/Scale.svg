@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Scale</title>
+  <g fill="#595959" stroke="#595959" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="24,80 51,64 51,96" stroke-width="10"/><polygon points="136,80 109,64 109,96" stroke-width="10"/><polygon points="80,24 64,51 96,51" stroke-width="10"/><polygon points="80,136 64,109 96,109" stroke-width="10"/>
+  </g>
+</svg>

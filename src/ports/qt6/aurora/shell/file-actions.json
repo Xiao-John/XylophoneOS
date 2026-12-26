@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "associations": {
+    "txt": "notes"
+  },
+  "menus": {
+    "desktop": [
+      {
+        "label": "New folder",
+        "action": "new-folder"
+      }
+    ],
+    "directory": [
+      {
+        "label": "New folder",
+        "action": "new-folder"
+      }
+    ],
+    "folder": [
+      {
+        "label": "Open",
+        "action": "open"
+      },
+      {
+        "label": "Properties",
+        "action": "properties"
+      }
+    ],
+    "file": [
+      {
+        "label": "Open",
+        "action": "open"
+      },
+      {
+        "label": "Open with...",
+        "action": "open-with"
+      },
+      {
+        "label": "Properties",
+        "action": "properties"
+      }
+    ],
+    "file:txt": [
+      {
+        "label": "Edit in Notes",
+        "action": "open"
+      },
+      {
+        "label": "Open with...",
+        "action": "open-with"
+      },
+      {
+        "label": "Properties",
+        "action": "properties"
+      }
+    ],
+    "application:notes": [
+      {
+        "label": "New note",
+        "action": "new-note"
+      }
+    ],
+    "application:examplewindow": []
+  }
+}

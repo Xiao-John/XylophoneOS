@@ -20,6 +20,7 @@ public:
     void refreshGeometry();
     /** Provide the wallpaper used to choose clock text contrast. */
     void setBackgroundImage(const QPixmap &image);
+    void setClockFormat(const QString &format);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -29,6 +30,7 @@ private:
     void updateClock();
     void updateTextContrast();
     QLabel *m_clock = nullptr;
+    QString m_clockFormat = QStringLiteral("HH:mm   yyyy/M/d   ddd");
     QTimer m_clockTimer;
     // A decoded copy keeps repeated luminance sampling independent of SVG/paint state.
     QImage m_wallpaper;

@@ -18,7 +18,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import boot_manager as bm  # noqa: E402
+from aarch64_boot_smoke import bind_native, sha256  # noqa: E402
 from make_work_disk import create_fat32  # noqa: E402
+from shell_launch_support import bind_system  # noqa: E402
 
 
 def guest(command, actions, log, forbidden=(), timeout=35):
@@ -89,21 +91,46 @@ def runtime(arch, slot, cpus=1):
     return steps
 
 
+def snapshot(inputs, arches, rescues):
+    # A working ESP alone cannot qualify the current sources. Bind both slots
+    # before entering firmware and recheck after the final shutdown.
+    records = {}
+    for arch in arches:
+        bind = bind_native if arch == "aarch64" else bind_system
+        for slot, folder in (("A", inputs / arch), ("B", rescues.get(arch, inputs / arch))):
+            manifest = bind(folder)
+            records[f"{arch}_{slot}"] = {
+                "build_id": manifest["build_id"], "manifest": sha256(folder / "manifest.json"),
+                "kernel": sha256(folder / "kernel.elf"), "sdk": sha256(folder / "sdk/manifest.json"),
+            }
+        loader = inputs / arch / ("BOOT" + bm.TAGS[arch] + ".EFI")
+        records[arch + "_loader"] = sha256(loader)
+        if arch == "x86_64":
+            records["pc_uefi_manifest"] = sha256(inputs / arch / "uefi_manifest.json")
+    return records
+
+
 def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
     output.mkdir(parents=True, exist_ok=True)
     cases = {}
     rescues = {arch: folder for arch, folder in (("aarch64", arm_rescue), ("x86_64", pc_rescue))
                if folder is not None}
     report = {"cases": cases, "status": "running", "packages": {},
-              "runner": bm.digest(Path(__file__).read_bytes())}
+              "runner": sha256(Path(__file__)), "inputs": snapshot(inputs, arches, rescues)}
     receipt_path = output / "boot_matrix.json"
 
     def record(key, cmd, image, actions, forbidden=()):
         log = output / f"{key}.log"
-        row = {"status": "failed", "image": bm.digest(image.read_bytes()),
+        row = {"status": "failed", "image": sha256(image),
                "qemu": subprocess.check_output([cmd[0], "--version"], text=True).splitlines()[0],
-               "qemu_sha256": bm.digest(Path(shutil.which(cmd[0])).read_bytes()),
+               "qemu_sha256": sha256(Path(shutil.which(cmd[0]))),
+               "machine": cmd[cmd.index("-machine") + 1], "cpu": cmd[cmd.index("-cpu") + 1],
+               "cpus": int(cmd[cmd.index("-smp") + 1]), "memory": cmd[cmd.index("-m") + 1],
                "log": log.name}
+        if "-bios" in cmd:
+            row["firmware"] = sha256(Path(cmd[cmd.index("-bios") + 1]))
+        elif any(arg.startswith("if=pflash,") for arg in cmd):
+            row["firmware"] = sha256(Path(bm.run_qemu.find_ovmf_code()))
         cases[key] = row
         try:
             row["serial"] = guest(cmd, actions, log, forbidden)
@@ -128,6 +155,11 @@ def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
                 if slots["B"]["build_id"] == slots["A"]["build_id"]:
                     raise ValueError(f"select a distinct {arch} rescue build")
             package = bm.package(folder, files, targets, mode)
+            for arch, info in targets.items():
+                for slot, metadata in info["slots"].items():
+                    original = report["inputs"][f"{arch}_{slot}"]
+                    if metadata["build_id"] != original["build_id"] or metadata["sha256"] != original["kernel"]:
+                        raise ValueError(f"slot changed during packaging: {arch} {slot}")
             report["packages"][mode] = {"sha256": package["sha256"], "targets": targets}
             # Exercise the same selection result as a persisted update with
             # --activate, with firmware and GRUB both using an immediate boot.
@@ -176,7 +208,7 @@ def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
                        [*active_prefix, "[bootmgr] slot=B", *runtime(arch, slots["B"])],
                        ["BOOT_ERROR:", "[bootmgr] slot=A", "[bootmgr] fallback", "[bootmgr] default="])
                 if mode == "direct":
-                    boot("escape", [efi, "[bootmgr] default=A", b"\x1b", "[bootmgr] return=firmware"],
+                    boot("escape", [efi, "[bootmgr] default=A", b"\x1b", "[bootmgr] return=firmware", "Shell> "],
                          ["BOOT_ERROR:", "[bootmgr] slot=", "[boot] event=kernel_enter", "exiting boot services"])
                 boot("fallback", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_crc",
                                   "[bootmgr] fallback", "[bootmgr] slot=B", *runtime(arch, slots["B"])],
@@ -216,6 +248,8 @@ def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
             for count in (1, 4):
                 record(f"bios_x86_64_{count}cpu", bm.launch(folder, arch, disks[arch], count, image),
                        image, runtime(arch, manifest, count), ("BOOT_ERROR:", "[uefi]"))
+    if snapshot(inputs, arches, rescues) != report["inputs"] or sha256(Path(__file__)) != report["runner"]:
+        raise ValueError("boot matrix inputs changed during qualification")
     report["status"] = "passed"
     receipt_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 

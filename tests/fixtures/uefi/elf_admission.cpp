@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "elf_loader.hpp"
+#include "boot_policy.hpp"
 
 namespace {
 using namespace xos;
@@ -14,6 +15,65 @@ struct image {
     elf64_program_header segments[2];
     u8 padding[3 * page - sizeof(header) - sizeof(segments)];
 };
+
+void check_boot_policy() {
+    boot_policy valid{{'X', 'O', 'S', 'B', 'O', 'O', 'T', '1'}, 0, 3, 3, 0, {1, 2}};
+    auto require = [](bool ok) {
+        if (!ok) { std::fprintf(stderr, "UEFI boot policy check failed\n"); std::exit(1); }
+    };
+    for (u32 mask = 0; mask < 256; ++mask) {
+        for (u32 choice = 0; choice < 3; ++choice) {
+            auto p = valid;
+            p.installed = static_cast<u8>(mask);
+            p.preferred = static_cast<u8>(choice);
+            p.crc[0] = mask & 1;
+            p.crc[1] = mask & 2;
+            require(p.valid() == (mask < 4 && choice < 2 && (mask & (1u << choice))));
+        }
+    }
+    for (u32 seconds = 0; seconds < 256; ++seconds) {
+        auto p = valid;
+        p.seconds = static_cast<u8>(seconds);
+        require(p.valid() == (seconds <= 30));
+    }
+    auto p = valid;
+    p.installed = 1; // stale CRC for the uninstalled slot
+    require(!p.valid());
+    p = valid;
+    p.reserved = 1;
+    require(!p.valid());
+    for (auto& byte : valid.magic) {
+        byte ^= 1;
+        require(!valid.valid());
+        byte ^= 1;
+    }
+    efi_loaded_image_protocol loaded{};
+    require(selected_slot(loaded) == -1);
+    auto check = [&]<usize n>(const char16_t (&options)[n], int slot) {
+        u16 words[n]{};
+        for (usize i = 0; i < n; ++i) words[i] = options[i];
+        loaded.load_options = words;
+        loaded.load_options_size = sizeof(words);
+        require(selected_slot(loaded) == slot);
+        loaded.load_options_size -= 2;
+        require(selected_slot(loaded) == slot);
+        ++loaded.load_options_size;
+        require(selected_slot(loaded) == -1);
+        loaded.load_options_size = 514;
+        require(selected_slot(loaded) == -1);
+        loaded.load_options = reinterpret_cast<u8*>(words) + 1;
+        loaded.load_options_size = sizeof(words);
+        require(selected_slot(loaded) == -1);
+    };
+    check(u"xos-slot=A", 0);
+    check(u"\\EFI\\BOOT\\XOSAA64.EFI xos-slot=B  ", 1);
+    check(u"noxos-slot=B", -1);
+    check(u"xos-slot=B extra", -1);
+    check(u"xos-slot=C", -1);
+    check(u"xos-slot=", -1);
+    check(u"", -1);
+    std::puts("[uefi-policy] slot masks, deadlines, CRC ownership and load options passed");
+}
 
 struct {
     u32 calls, type, memory_type;
@@ -92,6 +152,7 @@ void check_profile(const char* name, u16 machine, u16 other_machine, u64 entry, 
 } // namespace
 
 int main() {
+    check_boot_policy();
     check_profile("x86_64", 62, 183, 0x100000, 0x40000000);
     check_profile("aarch64", 183, 62, 0x42000000, 0x42200000);
 }

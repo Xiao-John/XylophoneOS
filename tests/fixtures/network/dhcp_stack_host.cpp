@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production lwIP DHCP/ACD, strict parser, lease gate and service core. Only the
 // Ethernet device, monotonic clock and kernel entropy boundary are fixtures.
 #include "network/lwip_stack.hpp"
@@ -10,6 +10,9 @@
 #include <cstring>
 #include <string>
 #include <algorithm>
+extern "C" {
+#include "lwip/dns.h"
+}
 namespace {
 using namespace xos;
 using namespace xos::net2;
@@ -40,6 +43,8 @@ struct peer {
     u32 random=0x9712ab41, issuer=server1, offered=address1, lease=40, t1=16,t2=28;
     u32 declines=0, discovers=0, app_frames=0, probes=0;
     bool offer=true, ack=true, arp=true, conflict=false, blocked=false, fail_random=false;
+    bool two_resolvers=false, reverse_resolvers=false;
+    bool link_up=true;
     bytes ethernet(u16 type,usize n) {
         bytes frame(14+n);std::copy(mac.begin(),mac.end(),frame.begin());
         std::copy(peer_mac.begin(),peer_mac.end(),frame.begin()+6);w16(frame.data()+12,type);return frame;
@@ -67,7 +72,15 @@ struct peer {
         value.insert(value.end(),{53,1,type});
         auto option=[&](u8 code,u32 number) {value.push_back(code);value.push_back(4);usize n=value.size();value.resize(n+4);w32(value.data()+n,number);};
         option(54,issuer);
-        if(type!=6) {option(1,0xffffff00);option(3,server1);option(6,server1);option(51,lease);option(58,t1);option(59,t2);}
+        if(type!=6) {
+            option(1,0xffffff00);option(3,server1);
+            if(two_resolvers) {
+                value.insert(value.end(),{6,8});const auto offset=value.size();value.resize(offset+8);
+                w32(value.data()+offset,reverse_resolvers?server2:server1);
+                w32(value.data()+offset+4,reverse_resolvers?server1:server2);
+            } else option(6,server1);
+            option(51,lease);option(58,t1);option(59,t2);
+        }
         value.push_back(255);return value;
     }
     void answer(u8 type=5) {udp(issuer,67,68,reply(last_request,type));}
@@ -96,20 +109,22 @@ struct peer {
             [](void* p,u8* out,u32 capacity)->i64 {auto& self=*static_cast<peer*>(p);if(self.input.empty())return 0;auto frame=std::move(self.input.front());self.input.pop_front();expect(frame.size()<=capacity,"RX capacity");std::memcpy(out,frame.data(),frame.size());return frame.size();},
             [](void* p,const u8* frame,u32 size)->i64 {auto& self=*static_cast<peer*>(p);if(self.blocked)return would_block;self.observe(frame,size);return 0;},
             [](void* p)->i64 {return static_cast<peer*>(p)->now;},
-            [](void* p,u32& out)->i64 {auto& self=*static_cast<peer*>(p);if(self.fail_random)return xos::net2::io;self.random^=self.random<<13;self.random^=self.random>>17;self.random^=self.random<<5;out=self.random;return 0;}};
+            [](void* p,u32& out)->i64 {auto& self=*static_cast<peer*>(p);if(self.fail_random)return xos::net2::io;self.random^=self.random<<13;self.random^=self.random>>17;self.random^=self.random<<5;out=self.random;return 0;},
+            [](void* p)->i64 {return static_cast<peer*>(p)->link_up?1:0;}};
     }
 };
 struct environment {
     peer wire;lwip_stack stack;service_core core;u32 publications=0;
-    udp_pcb* blockers[12]{};
-    environment(bool initially_blocked=false, bool udp_pressure=false) {
+    udp_pcb* blockers[MEMP_NUM_UDP_PCB]{};
+    environment(bool initially_blocked=false, bool udp_pressure=false, bool initially_down=false) {
         wire.blocked=initially_blocked;
+        wire.link_up=!initially_down;
         expect(!stack.initialize(wire.io(),mac.data()),"stack initialize");
         core.initialize(100,stack.api(),stack.dns_api());core.enable_dhcp();
         if(udp_pressure) for(auto& item:blockers) {item=udp_new();expect(item!=nullptr,"occupy real UDP PCB pool");}
-        const dhcp::policy policy{0x0a000200,0xffffff00,address1,address2,{server1,server2},2,{server1,0},1,{server1,server2},2,0xfffffffe};
-        expect(!stack.start_dhcp(policy,60*second,[](void* context,u32 ip,u32 mask,u32 gateway,u32 dns) {
-            auto& self=*static_cast<environment*>(context);++self.publications;return self.core.publish_dhcp(ip,mask,gateway,dns);
+        const dhcp::policy policy{0x0a000200,0xffffff00,address1,address2,{server1,server2},2,{server1,server2},2,{server1,server2},2,0xfffffffe};
+        expect(!stack.start_dhcp(policy,60*second,[](void* context,u32 ip,u32 mask,u32 gateway,u32 dns,u32 secondary) {
+            auto& self=*static_cast<environment*>(context);++self.publications;return self.core.publish_dhcp(ip,mask,gateway,dns,secondary);
         },this),"start DHCP");
     }
     void release_pressure(){for(auto& item:blockers) if(item){udp_remove(item);item=nullptr;}}
@@ -121,8 +136,16 @@ struct environment {
 };
 void run(const std::string& scenario) {
     environment e(scenario=="initial_discover_backpressure" || scenario=="initial_discover_budget",
-                  scenario=="initial_udp_pcb_pressure" || scenario=="initial_udp_pcb_budget");
-    if(scenario=="initial_discover_backpressure" || scenario=="initial_udp_pcb_pressure") {
+                  scenario=="initial_udp_pcb_pressure" || scenario=="initial_udp_pcb_budget",
+                  scenario=="initial_link_down");
+    e.wire.two_resolvers=scenario=="multiple_resolvers";
+    if(scenario=="initial_link_down") {
+        e.until(80*second);expect(!e.wire.discovers && !e.snapshot().address && e.snapshot().reason==3,
+                                 "initial link down never publishes or spends an acquisition budget");
+        e.wire.link_up=true;e.poll();e.until(e.wire.now+12*second);
+        expect(e.snapshot().address==address1 && e.wire.probes>=3 && e.publications==1,
+               "first link appearance starts fresh bounded DHCP and ACD");
+    } else if(scenario=="initial_discover_backpressure" || scenario=="initial_udp_pcb_pressure") {
         const bool allocation=scenario=="initial_udp_pcb_pressure";
         expect(e.snapshot().start_attempts==1 && e.snapshot().start_failures==u32(allocation),"startup pressure classified correctly");
         e.until(1'400'000'000ull);expect(e.snapshot().start_attempts==1,"no busy restart loop");
@@ -160,7 +183,35 @@ void run(const std::string& scenario) {
         e.until(62*second);expect(!e.snapshot().address,"no bind without a transmitted request");
     } else {
         e.bound();auto initial=e.snapshot();const auto epoch=e.publications;
-        if(scenario=="arp_deferred_request_anchor") {
+        if(scenario=="link_loss_reacquire") {
+            const auto slot=e.core.attach(200,e.wire.now);expect(slot>=0,"old application session");
+            e.wire.arp=false;auto api=e.stack.api();
+            expect(!api.open(api.context,0,protocol::udp,server2,3333,e.wire.now+second),"old UDP socket");
+            const u8 payload[]{4,5,6};expect(api.send(api.context,0,payload,sizeof(payload))==3,"queued old ARP payload");
+            expect(!api.open(api.context,1,protocol::tcp,server2,3333,e.wire.now+20*second),"old pending TCP socket");
+            e.wire.link_up=false;e.poll();
+            expect(!e.snapshot().address && e.snapshot().reason==3 && !e.core.alive(slot) &&
+                   e.publications==epoch+1,"link loss immediately retires lease/session epoch");
+            const auto frames=e.wire.app_frames,discoveries=e.wire.discovers,probes=e.wire.probes;
+            e.wire.arp_reply(server2,address1);e.poll();e.until(e.wire.now+70*second);
+            expect(e.wire.discovers==discoveries && e.wire.app_frames==frames,"down link has no retry or deferred packet revival");
+            e.wire.offered=address2;e.wire.arp=true;e.wire.link_up=true;e.poll();e.until(e.wire.now+12*second);
+            u32 flags=0;
+            expect(e.snapshot().address==address2 && e.publications==epoch+2 && e.wire.probes>=probes+3 &&
+                   e.wire.app_frames==frames && api.send(api.context,0,payload,sizeof(payload))==closed &&
+                   api.status(api.context,1,flags)==closed,
+                   "reappearance reacquires with ACD; old UDP/TCP and ARP stay retired");
+        } else if(scenario=="multiple_resolvers") {
+            expect(lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(dns_getserver(0))))==server1 &&
+                   lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(dns_getserver(1))))==server2,
+                   "approved DHCP option 6 configures both resolver endpoints");
+            const auto slot=e.core.attach(200,e.wire.now);expect(slot>=0,"application session before resolver change");
+            e.wire.reverse_resolvers=true;e.until(initial.t1+second);
+            expect(e.publications==epoch+1 && !e.core.alive(slot) &&
+                   lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(dns_getserver(0))))==server2 &&
+                   lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(dns_getserver(1))))==server1,
+                   "resolver order change retires application epoch and replaces both endpoints");
+        } else if(scenario=="arp_deferred_request_anchor") {
             e.wire.arp=false;e.wire.ack=false;e.until(initial.t1+2*second);
             expect(e.wire.requests.size()==1,"ARP queuing did not count as REQUEST transmit");
             e.wire.arp_reply(server1,address1);e.poll();const auto transmitted=e.wire.now;
@@ -179,10 +230,15 @@ void run(const std::string& scenario) {
             }
             e.until(initial.expires);expect(!e.snapshot().address && !e.core.alive(slot) && e.publications==epoch+1,"expiry retires application generation");
             const auto frames=e.wire.app_frames;e.wire.arp_reply(server2,address1);e.poll();expect(e.wire.app_frames==frames,"retired ARP queue cannot transmit");
-        } else if(scenario=="nak_config_change") {
-            e.wire.ack=false;e.until(initial.t1+second);e.wire.answer(6);e.wire.offered=address2;e.wire.ack=true;e.poll();
-            expect(!e.snapshot().address,"NAK immediately closes old epoch");e.until(e.wire.now+12*second);
-            expect(e.snapshot().address==address2 && e.publications==epoch+2,"bounded reacquisition publishes new address");
+        } else if(scenario=="nak_resistance") {
+            e.wire.ack=false;e.until(initial.t1+second);e.wire.answer(6);e.poll();auto rejected=e.snapshot();
+            expect(rejected.address==address1 && rejected.epoch==initial.epoch &&
+                   rejected.rejected==initial.rejected+1 && e.publications==epoch,
+                   "unauthenticated NAK retains active epoch");
+            e.wire.answer();e.poll();auto renewed=e.snapshot();
+            expect(renewed.address==address1 && renewed.epoch==initial.epoch &&
+                   renewed.expires>initial.expires && e.publications==epoch,
+                   "valid renewal ACK remains accepted after NAK rejection");
         } else if(scenario=="rebind_new_issuer") {
             e.wire.ack=false;e.until(initial.t1+second);const auto xid=r32(e.wire.last_request.data()+4);const auto sent=e.wire.request_times.back();
             e.until(initial.t2+100'000'000ull);expect(r32(e.wire.last_request.data()+4)==xid,"T2 retains transaction XID");
@@ -200,7 +256,7 @@ void run(const std::string& scenario) {
 }
 }
 int main(int argc,char** argv) {
-    const char* cases[]={"renew","expire","nak_config_change","rebind_new_issuer","malformed_reply","acd_conflict","conflict_backoff_recover","request_tx_anchor","queued_arp_retirement","no_static_fallback","untransmitted_request","max_finite_lease","arp_deferred_request_anchor","initial_discover_backpressure","initial_discover_budget","initial_udp_pcb_pressure","initial_udp_pcb_budget","clock_regression"};
+    const char* cases[]={"renew","expire","nak_resistance","rebind_new_issuer","malformed_reply","acd_conflict","conflict_backoff_recover","request_tx_anchor","queued_arp_retirement","no_static_fallback","untransmitted_request","max_finite_lease","arp_deferred_request_anchor","initial_discover_backpressure","initial_discover_budget","initial_udp_pcb_pressure","initial_udp_pcb_budget","clock_regression","multiple_resolvers","initial_link_down","link_loss_reacquire"};
     if(argc==2 && std::string(argv[1])=="--list") {for(auto value:cases)std::puts(value);return 0;}
     expect(argc==2,"one scenario");run(argv[1]);std::printf("DHCP_PRODUCTION_PASS %s\n",argv[1]);
 }

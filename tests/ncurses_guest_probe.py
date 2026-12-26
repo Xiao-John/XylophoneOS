@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run isolated ncurses and locale probes after committing all changes."""
 import argparse
 import hashlib
@@ -121,7 +121,10 @@ def main():
             for path in ('/bin', '/usr', '/usr/local', '/usr/local/share', '/usr/local/share/terminfo',
                          '/usr/local/share/terminfo/x'):
                 transfer(disk, 'mkdir', path)
-            for destination, source in (('/bin/terminal.elf', terminal), ('/bin/wide.elf', wide),
+            # Only the custom probe supervisor starts the service from a file.
+            if not args.xsh:
+                transfer(disk, 'import', '/bin/terminal.elf', terminal)
+            for destination, source in (('/bin/wide.elf', wide),
                                         ('/bin/reentry.elf', reentry), ('/bin/locale.elf', locale),
                                         ('/bin/failure.elf', failure), ('/bin/crash.elf', crash),
                                         ('/bin/legacy.elf', legacy),
@@ -209,18 +212,23 @@ def main():
                 if resources() != baseline:
                     raise AssertionError('resource mismatch after terminal application fault')
                 report['checks'].append('xsh_faulted_app_detached_and_resources_recovered')
+                def terminal_pid():
+                    start = len(guest.output)
+                    send_bytes(guest, b'ps\r')
+                    guest.expect(b'xsh> ', start=start, timeout=30)
+                    matches = re.findall(rb'pid=(\d+) name=terminal\s', bytes(guest.output[start:]))
+                    if len(matches) != 1:
+                        raise AssertionError('expected exactly one built-in terminal in xsh process list')
+                    return matches[0]
+
+                previous_pid = terminal_pid()
                 start = len(guest.output)
-                send_bytes(guest, b'ps\r')
-                guest.expect(b'xsh> ', start=start, timeout=30)
-                processes = bytes(guest.output[start:])
-                match = re.search(rb'pid=(\d+) name=/bin/termin\s', processes)
-                if not match:
-                    raise AssertionError('terminal service not found in xsh process list')
-                start = len(guest.output)
-                send_bytes(guest, b'kill ' + match.group(1) + b'\r')
+                send_bytes(guest, b'kill ' + previous_pid + b'\r')
                 guest.expect(b'xsh: terminal service restarted; input discarded', start=start, timeout=60)
                 marker = guest.output.find(b'input discarded', start)
                 guest.expect(b'xsh> ', start=marker, timeout=30)
+                if terminal_pid() == previous_pid:
+                    raise AssertionError('terminal service was not replaced after kill')
                 start = len(guest.output)
                 send_bytes(guest, b'tty-run /bin/locale.elf\r')
                 guest.expect(b' kind=exited code=0', start=start, timeout=60)

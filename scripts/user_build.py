@@ -1,7 +1,8 @@
-# SPDX-License-Identifier: MIT AND Apache-2.0
-# Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+# SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+# Historical MIT base and pre-migration Apache-2.0 grants are retained.
 """Build and export the small SDK; package user ELFs as immutable boot modules."""
 import json
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 from pathlib import Path
 import shutil
 import struct
@@ -11,8 +12,10 @@ from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
 from observation_manifest import observation_manifest_entry
 from interactium_manifest import interactium_manifest_entry
 from device_manifest import device_manifest_entry
+from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance, digest
 from lwip_service_build import build as build_lwip_service
+from release_inputs import copy_license_materials, copy_regular
 
 
 def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=False,
@@ -22,7 +25,19 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 pumpkin_user_resource=False, pumpkin_named_resource_store=False, pumpkin_provisioning_store=False,
                 quiet_demos_on_launch=False, net_dns_probe=False, pumpkin_mobius=False,
                 net_static_profile=None, pumpkin_deployment_realm=None, net_dhcp_profile=None,
-                files_uncertain_probe=False):
+                files_uncertain_probe=False, pumpkin_catalog_fixture=False,
+                pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
+                dynamic_terminal_supervisor=None, virtio_block_instance=0, boot_image_probe=False, xypm_ghcr_catalog=False,
+                application_volume_start=0, application_volume_blocks=0,
+                descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
+                *, pumpkin_mu1_session=False, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None,
+                nvme_block_instance=0):
+    resource_options = {'descriptor_capacity': descriptor_capacity,
+                        'files_handle_capacity': files_handle_capacity,
+                        'files_object_capacity': files_object_capacity,
+                        'files_description_capacity': files_description_capacity,
+                        'vma_anonymous_capacity': vma_anonymous_capacity,
+                        'vma_other_capacity': vma_other_capacity}
     capture = capture_build(build, build_id, 'xos-source-declarations')
     sdk = build / "sdk"
     if sdk.is_symlink():
@@ -37,12 +52,13 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     apply_patches(sdk / "include", headers=True)
     shutil.copyfile(newlib / "lib/libc.a", sdk / "lib/libc.a")
     shutil.copyfile(newlib / "lib/libm.a", sdk / "lib/libm.a")
-    shutil.copyfile(root / "src/third_party/newlib/COPYING.NEWLIB", sdk / "COPYING.NEWLIB")
+    copy_regular(root, "src/third_party/newlib/COPYING.NEWLIB", sdk, "COPYING.NEWLIB")
     for folder in ("src/shared/include/xos", "src/user/include/xos"):
         for header in sorted(p for p in (root / folder).iterdir() if p.suffix in (".h", ".hpp")):
             if header.name == "thread_core.hpp":
                 continue  # T0 mechanism API is not part of the legacy libc SDK.
             shutil.copyfile(header, sdk / "include/xos" / header.name)
+    write_resource_profile(sdk / "include", **resource_options)
     for header in sorted((root / "src/user/include").glob("*.h")):
         shutil.copyfile(header, sdk / "include" / header.name)
     shutil.copytree(root / "src/user/include/sys", sdk / "include/sys", dirs_exist_ok=True)
@@ -50,10 +66,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     # runtime in the threading SDK) is declared by the shared header, not newlib's.
     shutil.copyfile(root / "src/user/threading/include/pthread.h", sdk / "include/pthread.h")
     shutil.copyfile(root / "src/user/arch/x86_64/user.ld", sdk / "user.ld")
-    shutil.copyfile(root / "LICENSE", sdk / "LICENSE")
-    shutil.copyfile(root / "NOTICE", sdk / "NOTICE")
-    shutil.copytree(root / "licenses", sdk / "licenses", dirs_exist_ok=True)
-    shutil.copyfile(root / "src/third_party/newlib/COPYING.NEWLIB", sdk / "licenses/newlib.txt")
+    copy_license_materials(root, sdk, "licenses/newlib.txt")
     run([nasm, "-f", "elf64", "-g", "-F", "dwarf", "-o", str(sdk / "crt0.o"),
          str(root / "src/user/arch/x86_64/start.asm")])
 
@@ -69,13 +82,19 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
              "-I", str(root / "src/third_party/fatfs"),
              "-I", str(root / "src/user/include"),
              "-I", str(source.parent),
-             *extra, "-ffile-prefix-map=" + str(root) + "=.", "-c", str(source), "-o", str(obj)])
+             *extra, "-ffile-prefix-map=" + str(root) + "=.",
+             "-ffile-prefix-map=" + str(build) + "=./build", "-c", str(source), "-o", str(obj)])
         return str(obj)
 
-    sdk_objects = [compile_source(root / name) for name in (
+    # The boot catalog embeds each linked ELF in kernel rodata. Let the
+    # linker retain only the native SDK functions and data each module uses.
+    def compile_native_member(source):
+        return compile_source(source, ("-ffunction-sections", "-fdata-sections"))
+
+    sdk_objects = [compile_native_member(root / name) for name in (
         "src/user/sdk/text.cpp", "src/user/sdk/file_client.cpp", "src/user/sdk/terminal_client.cpp",
-        "src/user/sdk/launch_control.cpp", "src/user/arch/x86_64/syscall.cpp", "src/shared/runtime/memory.cpp")]
-    sdk_objects.extend(compile_source(source) for source in sorted((root / "src/user/observation").glob("*.cpp")))
+        "src/user/sdk/launch_control.cpp", "src/user/sdk/mixed_wait.cpp", "src/user/arch/x86_64/syscall.cpp", "src/shared/runtime/memory.cpp")]
+    sdk_objects.extend(compile_native_member(source) for source in sorted((root / "src/user/observation").glob("*.cpp")))
     sdk_objects.extend(compile_source(source, ("-w", "-ffunction-sections", "-fdata-sections")
                                       if source.name == "newlib_syscalls.cpp" else ("-w",))
                        for source in sorted((root / "src/user/libc").glob("*.cpp")))
@@ -107,20 +126,46 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         login_flags += (f"-DXOS_PUMPKIN_DEPLOYMENT_REALM={values}",)
     if pumpkin_mobius:
         login_flags += ("-DXOS_PUMPKIN_MOBIUS=1", "-I", str(build))
+    if pumpkin_mu1_session or pumpkin_launch_probe or pumpkin_catalog_fixture:
+        login_flags += ("-DXOS_PUMPKIN_PROXY_ENDPOINT=1",)
     if pumpkin_user_resource:
         login_flags += ("-DXOS_PUMPKIN_USER_RESOURCE=1", "-DXOS_PUMPKIN_RESOURCE_BRIDGE=1")
     if pumpkin_named_resource_store:
         login_flags += ("-DXOS_PUMPKIN_NAMED_RESOURCE_STORE=1",)
     if pumpkin_provisioning_store:
         login_flags += ("-DXOS_PUMPKIN_PROVISIONING_STORE=1",)
+    if pumpkin_catalog_fixture:
+        login_flags += ("-DXOS_PUMPKIN_CATALOG_PROBE=1", "-I", str(build))
+    if pumpkin_catalog_fixture or pumpkin_launch_probe:
+        login_flags += ("-DXOS_PUMPKIN_LAUNCH_PROBE=1",)
     provisioning_flags = ("-DXOS_PUMPKIN_PROVISIONING_STORE=1",) if pumpkin_provisioning_store else ()
     durable_flags += login_flags
     private_storage_flags = (("-DXOS_FILES_PRIVATE_STORAGE_PROBE=1", *private_client_flags)
                              if files_private_storage_probe or files_slot_broker else ())
     private_storage_flags += provisioning_flags
+    if application_volume_blocks and (files_private_storage_probe or files_slot_broker):
+        raise ValueError("application volume cannot overlap the private-slot profile")
+    if virtio_block_instance and nvme_block_instance:
+        raise ValueError("select only one sealed Files storage backend")
+    private_storage_flags += (f"-DXOS_APPLICATION_VOLUME_START={application_volume_start}ull",
+                              f"-DXOS_APPLICATION_VOLUME_BLOCKS={application_volume_blocks}ull")
+    private_storage_flags += (f"-DXOS_BLOCK_VIRTIO_INSTANCE={virtio_block_instance}u",
+                              f"-DXOS_BLOCK_NVME_INSTANCE={nvme_block_instance}u")
     fatfs_objects = [compile_fatfs(root / "src/third_party/fatfs/ff.c"),
                      compile_fatfs(root / "src/user/services/fatfs_diskio.cpp", private_storage_flags),
                      compile_fatfs(root / "src/user/services/fatfs_unicode.cpp")]
+    if application_volume_blocks:
+        fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
+            "src/user/storage/application_volume.cpp", "src/user/storage/application_files.cpp",
+            "src/user/services/application_files_service.cpp", "src/user/services/application_files_native.cpp"))
+    if nvme_block_instance:
+        fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
+            "src/user/services/block_backend.cpp", "src/user/drivers/nvme_block.cpp",
+            "src/user/drivers/nvme_block_native.cpp"))
+    elif virtio_block_instance:
+        fatfs_objects.extend(compile_source(root / source, private_storage_flags) for source in (
+            "src/user/services/block_backend.cpp", "src/user/drivers/virtio_block.cpp",
+            "src/user/drivers/virtio_block_native.cpp"))
     private_broker_objects = [compile_source(root / "src/user/services" / name, provisioning_flags) for name in
                               ("files_private_broker.cpp", "files_private_lease.cpp")] if files_slot_broker else []
     durable_objects = {}
@@ -163,13 +208,14 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     if archive.exists():
         archive.unlink()
     run([tool("ar"), "rcsD", str(archive), *sdk_objects])
-    loader_objects = [compile_source(root / "src/user/loader" / name)
+    loader_objects = [compile_native_member(root / "src/user/loader" / name)
                       for name in ("elf.cpp", "load.cpp", "elf_cases.cpp", "command.cpp",
                                    "glibc_d1/image_mapping.cpp", "glibc_d1/entry_stack.cpp",
                                    "glibc_d1/interpreter_entry.cpp", "dynamic/identity.cpp",
                                    "dynamic/generation.cpp", "dynamic/elf.cpp", "dynamic/closure.cpp",
-                                   "dynamic/startup.cpp", "dynamic/spawn.cpp")]
-    loader_objects.append(compile_source(root / "src/user/arch/x86_64/tls.cpp"))
+                                   "dynamic/startup.cpp", "dynamic/authority.cpp", "dynamic/spawn.cpp")]
+    loader_objects.append(compile_native_member(root / "src/user/sdk/file_page_cache.cpp"))
+    loader_objects.append(compile_native_member(root / "src/user/arch/x86_64/tls.cpp"))
     loader_archive = sdk / "lib/libxos_loader.a"
     run([tool("ar"), "rcsD", str(loader_archive), *loader_objects])
     archive_manifests = {}
@@ -177,7 +223,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         captured = capture.archive(built_archive)
         copied = copy_archive_provenance(captured, build, built_archive, sdk)
         archive_manifests[copied.relative_to(sdk).as_posix()] = digest(copied.read_bytes())
-    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal", "terminal_app_probe", "audio_service", "audio_tone", "net_service")
+    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal_app_probe", "audio_service", "audio_tone", "pcm_service", "pcm_probe", "net_service", "file_page_cache", "terminal")
     if files_private_client_probe:
         names += ("p2_store_probe",)
     if pumpkin_daemon_probe:
@@ -192,7 +238,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         names += ("p2_sealed",)
     bootstrap_names = ("supervisor", "files")
     libc_programs = ("libc_hello", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "xos_diag", "terminal_app_probe")
-    disk_programs = ("e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "xos_diag", "terminal", "terminal_app_probe")
+    disk_programs = ("e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "xos_diag", "terminal_app_probe", "file_page_cache")
     if pumpkin_durable_probe:
         disk_programs += ("p2_auth_probe",)
     metadata = []
@@ -212,6 +258,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             source_path = root / "tests/fixtures/ncursesw/ncurses_supervisor_probe.cpp"
         if name == "threading_core_probe":
             source_path = root / "tests/fixtures/threading/core_probe.cpp"
+        if name == "hello" and boot_image_probe:
+            source_path = root / "tests/fixtures/foundation_boot/large_boot_module.cpp"
         if name == "terminal_app_probe":
             source_path = root / "tests/fixtures/ncursesw/terminal_app_probe.cpp"
         if name == "p2_store_probe":
@@ -231,6 +279,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             # Keep the embedded supervisor compact after the bundle installer
             # additions.
             extra_flags += ("-Os", *private_client_flags, *durable_flags)
+            if xypm_ghcr_catalog:
+                extra_flags += ("-DXOS_XYPM_GHCR_CATALOG=1", "-I", str(build))
             if quiet_demos_on_launch:
                 extra_flags += ("-DXOS_QUIET_DEMOS_ON_LAUNCH=1",)
             if net_dns_probe:
@@ -246,8 +296,12 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             extra_flags += private_storage_flags
             if pumpkin_mobius:
                 extra_flags += ("-DXOS_FILES_PRIVATE_DESKTOP_LEASE=1",)
+            if pumpkin_launch_storage_lease:
+                extra_flags += ("-DXOS_FILES_PRIVATE_LAUNCH_LEASE=1",)
         if name in ("pumpkin_durable", "p2_auth_probe", "p2_anchor_proxy", "pumpkin_holder", "p2_sealed"):
             extra_flags += ("-Os", *durable_flags)
+        if name in ("pcm_service", "pcm_probe"):
+            extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")
         if name == "net_service":
             extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")
             if net_configuration["enabled"]:
@@ -280,7 +334,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                                      ("anchored_files_store.cpp", "snapshot_publication.cpp", "generation_guest.cpp"))
         run([tool("g++"), *X86_FLAGS, "-nostdlib", "-static", "-no-pie",
              "-Wl,--build-id=none,--no-undefined,--fatal-warnings,-z,noexecstack,-z,max-page-size=4096",
-             *(["-Wl,--gc-sections"] if name in ("libc_hello", "net_service") or durable_link or proxy_secrets else []),
+             *(["-Wl,--gc-sections"] if name not in disk_programs or durable_link else []),
              "-T", str(sdk / "user.ld"), str(sdk / ("crt0_posix.o" if name in ("runtime_probe", "cpp_runtime_probe", "tls_exit_probe") else "crt0_libc.o" if name in libc_programs else "crt0.o")), main,
              *([str(loader_archive)] if name in ("supervisor", "xos_diag", "files") else []), *fault_objects,
              *([str(core_archive), str(loader_archive)] if name in ("threading_core_probe", "gfxdemo", "terminal") else []),
@@ -288,6 +342,9 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                if name in ("terminal", "p2_anchor_proxy") else []),
              *([compile_source(root / "src/user/drivers/virtio_net.cpp")] if name == "net_service" else []),
              *(net_objects if name == "net_service" else []),
+             *([compile_source(root / "src/user" / source) for source in
+                ("drivers/virtio_sound.cpp", "drivers/virtio_sound_native.cpp", "audio/pcm_core.cpp")]
+               if name == "pcm_service" else []),
                      *([compile_source(root / "src/user/drivers/pc_speaker.cpp")] if name == "audio_tone" else []),
              *([file_ui_object, terminal_control_object, shell_terminal_object] if name == "supervisor" else []),
              *([str(loader_archive)] if name == "supervisor" else []),
@@ -297,15 +354,42 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
              *(private_broker_objects if name == "files" else []),
              *([compile_source(root / "src/user/pumpkin/account_store.cpp")] if name == "p2_store_probe" else []),
              *extra_objects,
+             *([str(loader_archive)] if name == "supervisor" and pumpkin_catalog_fixture else []),
              *(["-Wl,--start-group", str(archive), str(loader_archive), "-L", str(sdk / "lib"),
                 "-lc", "-lm", "-lgcc", "-Wl,--end-group"]
                if name in libc_programs else [str(archive)]),
              "-o", str(executable)])
+        if name == "supervisor" and dynamic_terminal_supervisor is not None:
+            # Explicit test profile only. The caller binds this ELF, its
+            # approved roots and every native compilation input before/after
+            # the build; default supervisor production remains unchanged.
+            shutil.copyfile(dynamic_terminal_supervisor, executable)
         image = build / f"user_{name}.image.elf"
-        run([tool("objcopy"), "--strip-debug", str(executable), str(image)])
+        strip_all = name == "supervisor" and pumpkin_catalog_fixture
+        run([tool("objcopy"), "--strip-all" if strip_all else "--strip-debug", str(executable), str(image)])
+        if strip_all:
+            def loadable(path):
+                raw = path.read_bytes()
+                if raw[:7] != b"\x7fELF\x02\x01\x01":
+                    raise SystemExit("catalog fixture is not ELF64 little-endian")
+                entry, phoff = struct.unpack_from("<QQ", raw, 24)
+                stride, count = struct.unpack_from("<HH", raw, 54)
+                if stride != 56 or phoff + stride * count > len(raw):
+                    raise SystemExit("catalog fixture has invalid program headers")
+                loads = []
+                for index in range(count):
+                    kind, flags, offset, address, physical, size, memory, alignment = struct.unpack_from(
+                        "<IIQQQQQQ", raw, phoff + index * stride)
+                    if kind == 1:
+                        if offset + size > len(raw):
+                            raise SystemExit("catalog fixture has invalid load bytes")
+                        loads.append((flags, address, physical, size, memory, alignment, raw[offset:offset + size]))
+                return entry, loads
+            if loadable(executable) != loadable(image):
+                raise SystemExit("catalog symbol stripping changed an entry or load segment")
         data = image.read_bytes()
-        if name not in disk_programs and len(data) > 131072:
-            raise SystemExit(f"User ELF {name} exceeds image read limit")
+        # Embedded modules use the same bounded reader as file-backed ELF.
+        # A syscall transfer limit is not a whole-image admission limit.
         if name not in disk_programs:
             values = ",".join(f"0x{value:02x}" for value in data)
             header.append(f"inline constexpr u8 {name}[] = {{ {values} }};")
@@ -357,6 +441,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
     import hashlib
     def sha256(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
+    resource_policy = resource_capacity_manifest_entry(**resource_options)
     (sdk / "manifest.json").write_text(json.dumps({
         "build_id": build_id, "abi": 1, "target": "x86_64-elf",
         "archive_provenance": {"version": 1, "manifests": archive_manifests,
@@ -368,6 +453,32 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         "display_extensions": {"version": 1, "syscalls": [65, 66], "pixel_format": "XRGB8888", "surface_count": 1},
         "interactium": interactium_manifest_entry(),
         "vm_extensions": {"version": 1, "syscall": 67, "status": "implemented_unqualified"},
+        "execution_domain": {"version": 1, "syscall": 128, "profile": 1,
+                             "request_bytes": 96, "information_bytes": 64, "event_bytes": 128,
+                             "bindings_system": 16, "bindings_per_broker": 8,
+                             "contexts": {"query_operation": 11, "information_version": 2,
+                                          "information_bytes": 96, "seed_bytes": 40,
+                                          "operations": [12, 13, 14, 15], "target_limit": 128},
+                             "waits": {"query_operation": 16, "information_version": 3,
+                                       "information_bytes": 112, "seed_bytes": 64,
+                                       "operations": [17, 18, 19, 20], "waits_per_context": 1},
+                             "frames": {"query_operation": 21, "information_version": 4,
+                                        "information_bytes": 128, "state_version": 1,
+                                        "state_bytes": 768, "state_alignment": 16,
+                                        "operations": [22, 23], "fxsave_bytes": 512,
+                                        "mxcsr_mask": 65471},
+                             "interrupts": {"query_operation": 24, "information_version": 5,
+                                            "information_bytes": 144, "event_version": 2,
+                                            "event_bytes": 144, "operations": [25, 26],
+                                            "interrupts_per_context": 1},
+                             "deadlines": {"query_operation": 27, "information_version": 6,
+                                           "information_bytes": 160, "operations": [28],
+                                           "event_kind": 3, "deadline_clock": "monotonic_ns"},
+                             "updates": {"query_operation": 29, "information_version": 7,
+                                         "information_bytes": 176, "operations": [30],
+                                         "update_seed_bytes": 48, "queues_per_update": 2},
+                             "copy_limit": 4096, "request_copy_limit": 65536,
+                             "timeout_limit_ns": 30000000000, "guest_qualification": "not_run"},
         "process_budget": {"version": 1, "syscall": 87, "set_mode": 4, "query_mode": 5,
                            "config_bytes": 64, "snapshot_bytes": 192,
                            "dimensions": ["processes", "pages", "threads", "ipc_objects", "names", "pipes"],
@@ -384,6 +495,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         "ipc_endpoint": ipc_endpoint_manifest_entry(),
         "observation": observation_manifest_entry(),
         "device_authorization": device_manifest_entry(),
+        "pcm_output": pcm_manifest_entry(),
         "network_service": net_configuration,
         "diagnostic_extensions": {"fault_bundle_format": 1, "loader_receipt": "sha256-held-instance",
                                   "diagnostic_shell_command": "diag"},
@@ -391,19 +503,29 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                           "cwd_operations": [26, 27, 28], "directory_flag": 1024, "pin_flag": 2048,
                           "list_identity_flag": 4096, "list_identity_record_bytes": 13,
                           "positioned_operations": [30, 31], "positioned_preserves_offset": True},
+        "file_storage_observation": {"wire_version": 2, "operation": 35, "version": 1,
+                                     "snapshot_bytes": 128, "read_only": True,
+                                     "authority": "bootstrap_files_pair", "guest_qualification": "not_run"},
+        "resource_capacity": resource_policy,
         "process_extensions": {"syscalls": [*range(54, 62), *range(80, 87)], "file_operations": list(range(20, 32)),
             "wait": {"syscall": 20, "nonblocking_flag": 1, "any_flag": 2,
                      "any_target": 0, "completion_bytes": 48, "guest_qualification": "not_run"},
             "thread_pointer": {"syscall": 35, "current_thread_mode": 1, "guest_qualification": "not_run"},
             "startup_versions": [1, 2, 3], "exec_image_abi": 3, "exec_marker": ".xos.exec",
             "fork_supported": True, "exec_supported": True, "single_main_thread_only": True,
-            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": 32, "spawn_argument_bytes": 255,
+            "max_fork_depth": 3, "replacement_reservations": 1, "fd_count": resource_policy["descriptors"], "spawn_argument_bytes": 255,
             "exec_argument_bytes": 4095, "startup_bytes": 16384, "pipe_atomic_bytes": 4096,
             "pipe_wait_write_minimum": True, "pipe_wait_deadline": "implemented_unqualified",
             "pipe_status_query": {"syscall": 54, "mode": 1 << 63, "version": 1,
                                   "bytes": 32, "ownership": "held_pipe_or_stdio_route"},
+            "independent_pipe_transfer": {"version": 1, "syscall": 34, "mode": "0x8000000000000000",
+                "request_bytes": 144, "batch_max": 16, **resource_policy["pipes"],
+                "sdk_option_default": False, "guest_qualification": "not_run"},
             "stream_lease": {"syscall": 80, "status": "claim_unsupported"},
-            "channel": {"syscall": 81, "status": "implemented_unqualified"},
+            "channel": {"syscall": 81, "status": "implemented_unqualified",
+                        "create_action": 0, "create_owner_limit": 4,
+                        "extended_create_action": 7, "extended_create_owner_limit": 6,
+                        "create_request_bytes": 32, "fork_pair_owner_limit": 8},
             "ipc_wait": {"syscall": 85, "receive_until_mode": 5, "send_until_mode": 6,
                          "deadline": "absolute_monotonic_ns", "readiness_before_deadline": True,
                          "guest_qualification": "not_run"},

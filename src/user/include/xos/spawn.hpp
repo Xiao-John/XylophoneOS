@@ -73,6 +73,17 @@ struct spawn_options {
     // Optional output filled by prepare_child: application-side send handle.
     // The loader maps the startup pages only after that callback succeeds.
     const u32* terminal_send_handle = nullptr;
+    // Explicitly grant each unrouted inherited pipe open description to the
+    // owned building child. Default false retains the legacy route-only rule.
+    // The native limit is 16 references, including fixed stdio routes.
+    bool transfer_independent_pipes = false;
+    // Explicit parent-side composition of dynamic ready/ack controls with
+    // other sys81 controls. Selects existing create_extended (six total),
+    // grants no new authority and does not populate terminal startup fields.
+    bool extended_control_channels = false;
+    // GNU outbound spawn preflights the target's optional .xos.fd receiver
+    // limits. An older v3 target may receive the legacy row count.
+    bool check_receiver_fd_capacity = false;
 };
 i64 spawn_file_options(const char* path, u32 argc, const char* const* argv,
                        const spawn_options& options);

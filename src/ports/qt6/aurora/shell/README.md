@@ -77,7 +77,7 @@ At the QEMU serial console, enter:
 run
 demo quiet
 interactium-start
-exec-file /MOBIUS_DESKTOP.ELF
+interactium-run /MOBIUS_DESKTOP.ELF
 ```
 
 Click **E** in the Dock to open Counter; click it again to minimize, then click again to
@@ -116,7 +116,7 @@ overwrite an existing file. The ELF `.receipt.json` records build commands and i
 Run the real-QEMU test:
 
 ```powershell
-python tests/aurora_desktop_guest.py --iso build/mobius_target/system/xos-install.iso --disk build/mobius_target/mobius.img
+python tests/mobius_desktop_guest.py --iso build/mobius_target/system/xos-install.iso --disk build/mobius_target/mobius.img
 ```
 
 Serial logs, interaction screenshots, and the test result are saved under

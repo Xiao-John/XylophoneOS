@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 95, in <module>
+    main()
+    ~~~~^^
+  File "${XOS_SOURCE_ROOT}/tests/foundation_vma_capacity_guest.py", line 66, in main
+    baseline = resources(guest)
+  File "${XOS_SOURCE_ROOT}/tests/process_smoke.py", line 35, in resources
+    raise AssertionError(f"Missing resource counters: {output!r}")
+AssertionError: Missing resource counters: b'1\r\n[task] event=reclaimed pid=1 pages=11\r\n[task] event=killed_by_supervisor pid=2\r\n[task] event=reclaimed pid=2 pages=11\r\n[task] event=killed_by_supervisor pid=3\r\n[task] event=reclaimed pid=3 pages=11\r\n[task] event=killed_by_supervisor pid=4\r\n[task] event=reclaimed pid=4 pages=11\r\n\n[xsh] demo tasks stopped\nxsh> stats\n[resources] free=129339 tasks=3 completions='

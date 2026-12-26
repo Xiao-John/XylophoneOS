@@ -1,0 +1,110 @@
+From 315515abbbdeb7fce03279835edc6855a0c0a7ad Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:18:00 +0900
+Subject: [PATCH] Accept letter-rotation arguments and validate dates
+
+Keep caesar stdin processing and support text passed after a numeric
+rotation. Reject malformed rotations and impossible calendar days.
+Allow unprivileged builds to omit dropping setgid privileges.
+---
+ caesar/caesar.c | 36 +++++++++++++++++++++++++++++-------
+ pom/pom.c       | 16 ++++++++++++++--
+ 2 files changed, 43 insertions(+), 9 deletions(-)
+
+diff --git a/caesar/caesar.c b/caesar/caesar.c
+index e354832..9b5def1 100644
+--- a/caesar/caesar.c
++++ b/caesar/caesar.c
+@@ -79,3 +79,3 @@ double stdf[26] = {
+ int	main(int, char *[]);
+-void	printit(const char *) __attribute__((__noreturn__));
++void	printit(const char *, char **) __attribute__((__noreturn__));
+
+@@ -88,3 +88,3 @@ main(argc, argv)
+ 	double dot, winnerdot;
+-	char *inbuf;
++	unsigned char *inbuf;
+ 	int obs[26], try, winner;
+@@ -92,3 +92,5 @@ main(argc, argv)
+ 	/* revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
+@@ -96,3 +98,3 @@ main(argc, argv)
+ 	if (argc > 1)
+-		printit(argv[1]);
++		printit(argv[1], argv + 2);
+
+@@ -150,4 +152,5 @@ main(argc, argv)
+ void
+-printit(arg)
++printit(arg, words)
+ 	const char *arg;
++	char **words;
+ {
+@@ -155,6 +158,25 @@ printit(arg)
+
+-	if ((rot = atoi(arg)) < 0)
++	char *end;
++	long value;
++
++	errno = 0;
++	value = strtol(arg, &end, 10);
++	if (errno || end == arg || *end || value < 0)
+ 		errx(1, "bad rotation value.");
+-	while ((ch = getchar()) != EOF)
+-		putchar(ROTATE(ch, rot));
++	rot = value % 26;
++	if (*words) {
++		for (; *words; ++words) {
++			const unsigned char *p = (const unsigned char *)*words;
++			while ((ch = *p++) != 0)
++				putchar(ROTATE(ch, rot));
++			putchar(words[1] ? ' ' : '\n');
++		}
++	} else {
++		while ((ch = getchar()) != EOF)
++			putchar(ROTATE(ch, rot));
++		if (ferror(stdin))
++			err(1, "stdin");
++	}
++	if (fflush(stdout) || ferror(stdout))
++		err(1, "stdout");
+ 	exit(0);
+diff --git a/pom/pom.c b/pom/pom.c
+index 72844c1..7645e37 100644
+--- a/pom/pom.c
++++ b/pom/pom.c
+@@ -103,4 +103,8 @@ main(argc, argv)
+ 	/* Revoke setgid privileges */
++#ifndef NO_SETGID
+ 	setregid(getgid(), getgid());
++#endif
+
++	if (argc > 2)
++		badformat();
+ 	if (time(&now) == (time_t)-1)
+@@ -109,4 +113,6 @@ main(argc, argv)
+ 		tmpt = parsetime(argv[1]);
+-		strftime(buf, sizeof(buf), "%a %Y %b %e %H:%M:%S (%Z)",
+-			localtime(&tmpt));
++		struct tm *date = localtime(&tmpt);
++		if (!date || !strftime(buf, sizeof(buf),
++		    "%a %Y %b %e %H:%M:%S (%Z)", date))
++			errx(1, "could not format date");
+ 		printf("%s:  ", buf);
+@@ -234,2 +240,4 @@ parsetime(p)
+ 	lt = localtime(&tval);
++	if (!lt)
++		errx(1, "could not read local time");
+ 	lt->tm_sec = 0;
+@@ -273,4 +281,8 @@ parsetime(p)
+ 	 * way to get one */
++	int day = lt->tm_mday;
++	lt->tm_isdst = -1;
+ 	if ((tval = mktime(lt)) == -1)
+ 		errx(1, "specified date is outside allowed range");
++	if (day != lt->tm_mday)
++		badformat();
+ 	return (tval);

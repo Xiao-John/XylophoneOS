@@ -1,0 +1,3 @@
+${XOS_SOURCE_ROOT}/src/ports/glibc/crt/stdio_receiver.c:7:1: warning: 'retain' attribute ignored [-Wattributes]
+    7 | static const void *const file_runtime = &__xos_file_startup_capabilities;
+      | ^~~~~~

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the qualified static POSIX C++ runtime against one authenticated C SDK."""
 import argparse
 import json
@@ -29,6 +29,26 @@ def require(condition, message):
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
+
+
+def compose_unwinder(libgcc, objects, ar, run):
+    # The reader is a lazy live descriptor. Freeze bounded digests and close it
+    # before ar replaces/rewrites the file; never treat it as a payload snapshot.
+    with archive_members(libgcc) as original:
+        require(GLIBC_UNWINDER_MEMBERS <= original.keys(), 'base libgcc lacks qualified replacement members')
+        original_hashes = {name: original.member_digest(name) for name in original}
+    preserved = original_hashes.keys() - GLIBC_UNWINDER_MEMBERS
+    run('compose-unwinder', [ar, 'rcsD', libgcc, *objects])
+    with archive_members(libgcc) as composed:
+        require(composed.keys() == original_hashes.keys() and
+                all(composed.member_digest(name) == original_hashes[name]
+                    for name in preserved) and
+                all(composed.member_digest(path.name) == sha(path) for path in objects),
+                'libgcc composition changed other members')
+        require(GLIBC_UNWINDER_SYMBOLS <= (strong_undefined_symbols(composed['unwind-dw2-fde.o']) |
+                                          strong_undefined_symbols(composed['unwind-dw2.o'])),
+                'unwinder lacks strong POSIX frame-registry synchronization')
+    return len(preserved)
 
 
 def configure_source(source):
@@ -210,16 +230,7 @@ def build(args):
         for name in ('libstdc++.a', 'libsupc++.a'):
             shutil.copyfile(export / 'usr/lib' / name, sysroot / 'usr/lib' / name)
         libgcc = sysroot / 'usr/lib/libgcc.a'
-        original = archive_members(libgcc)
-        require(GLIBC_UNWINDER_MEMBERS <= original.keys(), 'base libgcc lacks qualified replacement members')
-        run('compose-unwinder', [tools['ar']['path'], 'rcsD', libgcc, *objects])
-        composed = archive_members(libgcc)
-        require(composed.keys() == original.keys() and
-                all(composed[n] == original[n] for n in original.keys() - GLIBC_UNWINDER_MEMBERS) and
-                all(composed[p.name] == p.read_bytes() for p in objects), 'libgcc composition changed other members')
-        require(GLIBC_UNWINDER_SYMBOLS <= (strong_undefined_symbols(composed['unwind-dw2-fde.o']) |
-                                          strong_undefined_symbols(composed['unwind-dw2.o'])),
-                'unwinder lacks strong POSIX frame-registry synchronization')
+        preserved_members = compose_unwinder(libgcc, objects, tools['ar']['path'], run)
         materials = sysroot / 'usr/share/xos-glibc/cxx'
         (materials / 'port/keys').mkdir(parents=True)
         (materials / 'licenses').mkdir()
@@ -278,7 +289,7 @@ def build(args):
                       'configure_link_probe_sha256': sha(std / 'xos_link_test'), 'public_cxx_abi_macros': abi,
                       'configure_sha256': sha(std / 'config.h'),
                       'unwinder_configure_sha256': sha(unwind / 'auto-target.h'),
-                      'unmodified_base_libgcc_members': len(original) - len(objects),
+                      'unmodified_base_libgcc_members': preserved_members,
                       'unwinder_dependency_receipts': {p.name: sha(p.with_suffix('.d')) for p in objects}}}
         write_json(output / 'manifest.json', result)
         report['sdk_binding'] = inspect_sdk('glibc', output, cxx=True, features=FEATURES)['binding']

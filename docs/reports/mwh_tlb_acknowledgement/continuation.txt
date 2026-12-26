@@ -1,0 +1,3 @@
+PASS: real page tables survive grant teardown during prepare/publish cancellation; all pages recovered
+PASS: page-table failure reports free pages before pruning temporary tables
+PASS: interleaved zero-page releases, pin rejection and release cancellation

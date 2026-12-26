@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Archive source correspondence for the non-Seed ports in a glibc release."""
 
 import argparse
@@ -129,7 +129,9 @@ def collect_files(args, root):
     release_inputs.update({name: None for name in (
         'src/ports/sbase/source_lock.json', 'src/ports/sbase/upstream/LICENSE', 'src/ports/sbase/README.md',
         'scripts/build_glibc_daily_bundle.py', 'scripts/package_daily_utilities.py', 'scripts/xypm_python_wheel.py',
-        'scripts/build_glibc_program.py', 'scripts/build_install_iso.py', 'LICENSE', 'NOTICE')})
+        'scripts/build_glibc_program.py', 'scripts/build_install_iso.py', 'LICENSE', 'NOTICE',
+        'licenses/mit_legacy.txt', 'licenses/legacy_mit_files.json',
+        'licenses/apache_2_0_legacy.txt', 'licenses/mitnc_exceptions.json')})
     for prefix, revision, inputs in (
         ('candidate', release['candidate_source_commit'], release_inputs),
         ('python', args.cpython_commit, python_inputs),

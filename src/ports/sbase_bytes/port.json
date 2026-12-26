@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "sbase_bytes",
+  "name": "sbase byte tools",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "BSD-3-Clause",
+    "ISC"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_byte_boundaries.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sbase-bytes",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "1945f920605f823abb30ea47b20c01163f660e6750e33347473f6264c6c4919e"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "sbase 0.1 的 od、strings、cksum、split，支持查看二进制内容、提取可打印字符串、计算 CRC 以及拆分文件。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/sbase_bytes.json",
+    "docs/reports/local_ports_20261213/sbase_bytes_serial.json.gz"
+  ]
+}

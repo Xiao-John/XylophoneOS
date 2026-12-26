@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "files": {
+    "before_batching_serial.log.gz": "f196d47b1ccda9d3208608502728394cad7a0534c2ec559848834c2b0b43df57",
+    "d1_pair.json": "a9a35d04ec83a26b64f45786ae35c1a7d9b7de6ec2305fcf2d5b1718f00d020d",
+    "eager_before_batching.json": "22a810688c9705ff93d05373b45cd3e61d4c52303731718ac449773c8ddb8cde",
+    "eager_serial.log.gz": "49127fa9288d4c1ee211e1260139421dbc4418e122f5301cab375b20f3841937",
+    "host_hash_and_pin.json": "302d54a215fe590702ffdd184dfffb8ef0d1df2958417aa717270afac00d9f41",
+    "host_hash_output.log.gz": "3933eee5415a890fbaac7c459238dae1efbda9c5849501af88061bf62b2a28b6",
+    "paged_serial.log.gz": "5fe017347fe706b78c5864d2796f2faa2e0ae3015be09e69a90a6980e1afefb3",
+    "producer_bindings.json": "8dfc065834fa52be60000161e4008c001ea31ed2e652e49564f8eef255321118"
+  }
+}

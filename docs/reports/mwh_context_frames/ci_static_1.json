@@ -1,0 +1,431 @@
+{
+  "status": "passed_subset",
+  "cases": [
+    {
+      "command": "exec-driver /bin/domain_probe ",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit quota",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit_building",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe capacity",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe stress",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe contexts_stress",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_main_first",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_auto_abort",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_broker_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_controller_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_timeout",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_revoke",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_group_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/contexts contexts_final_status",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_normal",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_timeout",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_unmap",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_protect",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_broker_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_controller_exit",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_long",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/word_wait word_multi",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe word_stress",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_read_fault",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_none_fault",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_unmap_fault",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-driver /bin/domain_probe /bin/context_frames context_frames",
+      "status": "passed",
+      "after": [
+        129329,
+        3,
+        1
+      ]
+    },
+    {
+      "command": "exec-file /bin/write_exit",
+      "status": "passed_unbound_syscall_refused"
+    }
+  ],
+  "cpus": 1,
+  "scope": "controlled_contexts_static_linux_abi",
+  "not_run": [
+    "dynamic_loader",
+    "wechat",
+    "signals",
+    "linux_clone_futex",
+    "exec",
+    "shared_cow_pager",
+    "same_process_parallel_smp",
+    "128_live_contexts",
+    "physical_allocation_failure_injection",
+    "smp"
+  ],
+  "build_id": "9844bd656887db44",
+  "source_sha256": "9844bd656887db44e5cfa70b5dd1aeda8afc38899ca97f853c5f8e256e09f3a0",
+  "system_manifest_sha256": "8691fc7f0b8077c359f5e02fc0bd5b0160a707bfbecefbfe2336a579d5b5f6cc",
+  "iso_sha256": "b0b80921f3f31595e6fca805ba3cc6cbb81531f76651aa951e369be5b783f293",
+  "sdk_manifest_sha256": "0c49d5fdcb8c6a67a10d56d0fae70f19c3ef39ef66158f1aa12aa648a10db96c",
+  "source_commit": "65ea41f086bce004be26d661da91601473ee633c",
+  "sanitized_environment": [],
+  "tools": {
+    "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+    "x86_64-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+    "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726",
+    "qemu-system-x86_64": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "link_inputs": {
+    "libxos.a": "657131e5a1f59b1102dfc170a0c1afd55a3ea8a39125c4a333aea5cbd9096583",
+    "libxos_loader.a": "ad8a917f13addf480b1b8dfa0128e12925ed8ade10a43f259b9f6566e2518ff3",
+    "libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+    "libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+    "libgcc.a": "1e19f0657fafd72f6c35a49b15d13c5772d49c829066c1f863518c29055c4f93",
+    "crt0.o": "770eb79064957c889c63d0c92db0185e8e40a958a77150d38b9fb5f67eebd994",
+    "user.ld": "b8b57be81f11d8f181ba6221f2c51db906b5d282ef8e436c2f0f9bcff068a1de"
+  },
+  "sources": {
+    "tests/mwh_execution_domain_guest.py": "c01b741e5c4a13cc4463652d01c1cf9acd713b3005dae489f7bc9a477e9c684f",
+    "tests/fixtures/mwh/domain_probe.cpp": "d6d5f39a4d3d6292320d2fbf7c090faf5a7a218e28b3d9ec7adabe63ef912708",
+    "tests/fixtures/mwh/linux_probe.ld": "5ea25ab1337f92375471838ab3a67b03dc2bb1b12f1a4d43bee685c1fe4f1e21",
+    "tests/fixtures/mwh/write_exit.S": "93ea7f0319a721e775becdf0cedef52d61f2fc5840de4e4b89a7e57c2381480b",
+    "tests/fixtures/mwh/unknown_call.S": "cfac94c8bd5aa4e7f09878fe95fd1ff5edae9fa2d5b5de044109c4fdbe69dae4",
+    "tests/fixtures/mwh/copy_roundtrip.S": "6de2122249108255b7013733992b9070693a5011f8b04a73070748c59ebcad89",
+    "tests/fixtures/mwh/native_bypass.S": "3244ae769753f9861ca43d12c77b74b255661bbe82011569abf76e3cbf3b819d",
+    "tests/fixtures/mwh/bad_stack.S": "0be20c396a1947ff3f7be27f5339069ecd99d5f5cc3e7bffd0cfa1dd11561969",
+    "tests/fixtures/mwh/pages_tls.S": "0186fe08daf6cc7a424acf2b64d36d09244248ee31b4069e2e3e61cad3b316f6",
+    "tests/fixtures/mwh/contexts.S": "ae181d37581cc7b4eda6d89c89744a60e7bfae522af599b560a906e78f68e218",
+    "tests/fixtures/mwh/word_wait.S": "8b37ab8e9fb21cfe4b914a03ed9d60833f1851191db6a3bc7246613c93a9297f",
+    "tests/fixtures/mwh/live_vm.S": "f46b34841af84ff7243f65f791684a214baebc14876732c345679f20429f3478",
+    "tests/fixtures/mwh/context_frames.S": "0b05c5ed1e2abe28f7b1e3768d87217b5946d8c33cb2a26544b3bde4ff725dea",
+    "tests/fixtures/mwh/context_frames_broker.hpp": "29ebfd8addbb3f4a49fbca4e6aac1755670518ee170dda3ead496d2e835f667c"
+  },
+  "elfs": {
+    "domain_probe.elf": "3df7bfb790b135e456606a41f009954f913fed70ae78e815feb8d60479c2b445",
+    "write_exit.elf": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1",
+    "unknown_call.elf": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+    "copy_roundtrip.elf": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+    "native_bypass.elf": "d5ea75c45cc90b871516b33802357c3c8ae4ae6f74d94599b53652a5dc70c455",
+    "bad_stack.elf": "08499caca8f6948c6b31022518e868952ffbe9166bb66216ac025921f4a8be8d",
+    "pages_tls.elf": "94b9ecd786cb50e30084fe3e5d2347b1ff18bc9191b30ba06ba8d7d966d7dc1b",
+    "contexts.elf": "c56f8367f8cef4dd99b5f26c730bab0545a217ca83850ad0167f516e8b97a228",
+    "word_wait.elf": "f9ce8cd0261f6e2a9c24e49f98434ecdc7cef9643b1e42bb70c80284c2f0908a",
+    "live_vm.elf": "6b578c24daa7a438d86e94bb6e535ecb760b29e7792a2870fdb72a821053c687",
+    "context_frames.elf": "03501270e3e1e48cacde5d1b7c12da8c78aa71e5fdbad16ccb4fe1762f904044"
+  },
+  "baseline_free_pages_tasks_completions": [
+    129329,
+    3,
+    1
+  ],
+  "live_vm_page_updates": [
+    {
+      "case": "/bin/live_vm live_vm",
+      "updates": []
+    },
+    {
+      "case": "/bin/live_vm live_vm_read_fault",
+      "updates": []
+    },
+    {
+      "case": "/bin/live_vm live_vm_none_fault",
+      "updates": []
+    },
+    {
+      "case": "/bin/live_vm live_vm_unmap_fault",
+      "updates": []
+    }
+  ],
+  "activity_wait_cpus": [
+    0
+  ],
+  "frame_restores": [
+    [
+      0,
+      0,
+      1
+    ]
+  ]
+}

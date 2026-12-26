@@ -55,44 +55,112 @@ HarfBuzz ICU、Fontconfig、FreeType、PNG、JPEG、[WebP 与 SharpYUV](../webp/
 由 `OpenSSL::Crypto` 提供链接依赖。静态软件配置使用上游可缩放解码器，
 AVIF 和 JPEG XL 可在提供对应 XOS 目标库后分别由 `USE_AVIF` 和 `USE_JPEGXL` 启用。
 
+[配置器](configure_software.py)以静态 glibc C/C++ kit 和九个已安装的 XOS
+目标为输入。ICU、LibXml2、字体、Fontconfig、WebP、Skia 和 Skia 字体管理器的
+参数取各自构建目录。SQLite 参数取 `prefix`，OpenSSL 取 `prefix/usr`。将系统
+同版的原生共享头和用户态头合入单独的 include 目录，保留 `.h` 和 `.hpp`。
+从 XOS 仓库根目录执行，所有输出目录均置于大小写敏感的构建卷。
+
 ```sh
-cmake -S "$WEBKIT_SOURCE" -B "$WEBKIT_OUTPUT" -G Ninja \
-  -DPORT=JSCOnly -DXOS_WEBCORE_SOFTWARE=ON -DENABLE_STATIC_JSC=ON \
-  -DCMAKE_TOOLCHAIN_FILE="$XOS_WEBKIT_TOOLCHAIN" \
-  -DOPENSSL_ROOT_DIR="$XOS_OPENSSL_PREFIX" \
-  -DXOS_SKIA_INCLUDE_DIRECTORY="$WEBKIT_SOURCE/Source/ThirdParty/skia" \
-  -DXOS_SKIA_RASTER_ARCHIVE="$SKIA_RASTER_A" \
-  -DXOS_SKIA_FONTCONFIG_ARCHIVE="$SKIA_FONTCONFIG_A"
-cmake --build "$WEBKIT_OUTPUT" --target WebCore
+mkdir -p "$NATIVE_INCLUDE/xos"
+cp src/shared/include/xos/*.h src/shared/include/xos/*.hpp \
+   src/user/include/xos/*.hpp "$NATIVE_INCLUDE/xos/"
+python3 src/ports/webkit/page/configure_software.py \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --icu-target "$ICU_OUT" --xml-target "$XML_OUT" --font-target "$FONTS_OUT" \
+  --fontconfig-target "$FONTCONFIG_OUT" --webp-target "$WEBP_OUT" \
+  --raster-target "$RASTER_OUT" --font-backend "$BACKEND_OUT" \
+  --openssl-prefix "$OPENSSL_OUT/prefix/usr" --sqlite-prefix "$SQLITE_OUT/prefix" \
+  --native-include "$NATIVE_INCLUDE" --optimize-size
+. "$WEBKIT_OUTPUT/xos/environment.sh"
+DEPENDENCY_LIST="$WEBKIT_OUTPUT/xos/dependencies.txt"
 ```
 
-`XOS_WEBKIT_TOOLCHAIN` 使用同一 glibc C/C++ kit 的 C/C++ 驱动和 sysroot，提供上述目标
-库的 CMake 搜索根。编译器和原生 ABI 头的布置沿用
-[JSCOnly 配置](../README.md#原生-llint-布局生成)。明确关闭 JIT、WebAssembly、采样
-及宿主动态依赖搜索。软件配置在生成绑定前关闭 WebGL 和 WebGPU。重用早期的
-CMakeCache 时，将 `ENABLE_WEBGL` 和 `ENABLE_WEBGPU` 两项设为 `OFF`。
+配置成功后检查 `xos/configure.json` 的 `software_webcore_configured`、实际库和
+`ninja_objects`。配置器检查锁、SDK、库生产者、静态库的 ELF 成员、生成的特性头
+和编译参数。XOS 软件方案采用 CPU Skia、HarfBuzz、OpenSSL 和静态 JSC，关闭 JIT、
+WebAssembly、WebGL、WebGPU 和媒体播放。默认 18 个库不含 XSLT、LCMS、WOFF2、
+AVIF 或 JPEG XL 的外部依赖。上例使用 GCC `-Os`，省略 `--optimize-size` 可使用
+此前的 `-O0` 配置。更换工具链或安装目录时使用新构建目录。
+
+### 可选的软件图像编码
+
+按[栅格说明](../raster/README.md)用带 mux 的 WebP 构建 Skia 和相应的字体后端。
+将上例中的 `WEBP_OUT`、`RASTER_OUT` 与 `BACKEND_OUT` 同时指向这三项输出。
+配置器核对编码器对象、SDK、WebP 和字体后端的清单后才打开
+`USE_SKIA_ENCODERS`，依赖列表增加第 19 个静态库 `libwebpmux.a`。
+切换配置或软件源锁时使用全新构建目录。归档检查同时核对 CMake 缓存、实际
+预处理宏和配置记录，链接及客体准入会核对同一套库。单独的编码验证程序与
+整页像素验收各自运行。
 
 ## 静态归档验收
 
-锁定软件源包含图像编码的栅格入口和 CSS 自定义函数登记的直接头文件依赖。
-正式 `WebCore` 目标已生成完整 thin archive，WebCore、PAL 与 JSC 的成员数
-依次为 2205、12、649。通过 `ar t` 查看成员，归档依赖构建目录内的目标对象。
-实际配置、归档 SHA-256 和恢复验证见
-[静态归档回执](../../../../docs/reports/clarke_webcore_full_archive_20261127/manifest.json)。
+复用上一步的环境。可先生成头和绑定以便检查单个编译单元，再执行完整归档。
+生成脚本还会使用宿主 Perl、Python、Ruby、Bison、gperf 和本地 C 编译器。
+`--jobs` 限制 Ninja 的任务数，部分 IDL 脚本自行决定工作进程数。
+
+```sh
+ninja -C "$WEBKIT_OUTPUT" -j 2 bmalloc_CopyHeaders bmalloc_CopyPrivateHeaders \
+  WTF_CopyHeaders JavaScriptCore_CopyHeaders JavaScriptCore_CopyPrivateHeaders \
+  PAL_CopyHeaders WebCore_CopyPrivateHeaders WebCoreGeneratedSources WebCoreBindings
+python3 src/ports/webkit/page/record_archive.py \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --incremental --jobs 2 --output "$ARCHIVE_OUT"
+ARCHIVE_RECEIPT="$ARCHIVE_OUT/archive.json"
+```
+
+已有完整图时，省略 `--incremental` 可要求 Ninja 在验收前已无待构建任务。
+[记录器](record_archive.py)核对五个库的成员顺序、对象摘要、关键源文件、
+生成的 DOM 绑定、编译器依赖与符号。默认的 thin 归档引用构建目录中的对象，
+应在清理编译输出前完成链接。旧图的 2205 个 WebCore、12 个 PAL、649 个 JSC
+成员只对应 [2026-11-27 的归档回执](../../../../docs/reports/clarke_webcore_full_archive_20261127/manifest.json)。
+
+### 单组件验收
+
+用 `link_component.py --help` 查看 14 个组件名称。以裁剪复位为例，
+生成头和绑定后可以先用 `--compile-only` 代替 `--archive-receipt` 检查编译。
+完整验收使用新输出目录并提供实际归档。
+
+```sh
+python3 src/ports/webkit/page/link_component.py --component clip_reset \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --archive-receipt "$ARCHIVE_RECEIPT" --output "$COMPONENT_OUT"
+python3 tests/webkit_component_guest.py --component clip_reset --target "$COMPONENT_OUT" \
+  --prepared "$PREPARED_OUT" --system "$SYSTEM_OUT" --sdk-kit "$XOS_SDK_KIT" \
+  --configure-receipt "$WEBKIT_OUTPUT/xos/configure.json" \
+  --archive-receipt "$ARCHIVE_RECEIPT" --output "$COMPONENT_GUEST"
+```
 
 ## 本地整页研究
 
-使用该配置生成的 WebCore 命令编译 `tests/fixtures/webkit/local_page.cpp` 和锁定
-源包的 `Source/WebCore/testing/TestPage.cpp`，补上后者所在目录的头文件搜索路径。
-将两个对象与完整 WebCore、同配置的 JavaScriptCore/WTF、PAL 和软件 Skia 等目标
-归档链接成普通 XOS 应用 `local_page.elf`。链接回执 `local_page_link.json` 保存 ELF、
-C++ 夹具、HTML、SDK manifest、SDK profile、源锁及三个软件补丁的 SHA-256。
-字段名见客体运行器的 `inputs`。
+使用同一份已准备源码、静态 glibc C/C++ kit 和保留了编译数据库的 Ninja 构建目录。
+默认归档回执来自 [2026-11-27 的静态构建](../../../../docs/reports/clarke_webcore_full_archive_20261127/archive.json)。
+新构建需给两个命令传入同一份匹配的 `--archive-receipt`，其中包含五个引擎归档、工具生成的
+编译数据库、CMake 缓存、Ninja 图、源清单、SDK 和配置的实际记录。保留原构建路径和 thin
+归档的所有成员对象。把同一 SDK 生成的外部依赖的绝对路径各写一行放入
+`$DEPENDENCY_LIST`。需要 ICU 的 data、uc、i18n，Skia 的 raster、fontconfig，
+HarfBuzz 及 ICU 桥、Fontconfig、FreeType、LibXml2、SQLite3、zlib、PNG、JPEG、
+WebP、WebP demux、SharpYUV 和 OpenSSL Crypto。库名见 `link_local_page.py` 的
+`dependencies`。引擎和 SDK 库由工具按清单选入。
 
 ```sh
+set --
+while IFS= read -r library; do
+    set -- "$@" --archive "$library"
+done < "$DEPENDENCY_LIST"
+python3 src/ports/webkit/page/link_local_page.py --prepared "$PREPARED_OUT" \
+  --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --archive-receipt "$ARCHIVE_RECEIPT" --output "$PAGE_OUT" "$@"
 python3 tests/webkit_local_page_guest.py --target "$PAGE_OUT" --sdk-kit "$XOS_SDK_KIT" \
-  --system "$SYSTEM_OUT" --output "$GUEST_OUT"
+  --archive-receipt "$ARCHIVE_RECEIPT" --system "$SYSTEM_OUT" --output "$GUEST_OUT"
 ```
+
+链接器从真实 WebCore 编译行构建 `local_page.cpp` 与上游 `TestPage.cpp`，用 GNU ld
+分组重扫归档，保留 XOS 分段 CRT。查看 `local_page_link.json` 可区分输入、编译、链接
+和产物验证各阶段。失败时核对 `link_exit`、实际观察到的未定义符号和输入成员的引用及
+定义。链接器中途退出时，符号计数只是已观察的下限。各私有诊断文件最多 4 MiB。
+只有成功的静态链接产生 `local_page.elf`。启动前还会核对回执、夹具、SDK、构建脚本、
+两层源锁、锁定补丁和平台文件。
 
 夹具通过 WebCore 的测试页加载本地 HTML，检查两个 DOM 元素的 CSS 边界并调用
 `LocalFrameView::paintContents` 绘制到 CPU 位图。客体分别读回原 HTML 和只改

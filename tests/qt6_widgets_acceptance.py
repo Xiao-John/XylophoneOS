@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """G05: real Aurora Widgets, PS/2 editing, files, scanout and process lifetime."""
 import argparse,hashlib,json,re,sys,tempfile,time
 from pathlib import Path
@@ -50,7 +50,7 @@ def screenshot(name):
  im=Image.open(out/(name+'.ppm'));assert im.size==(800,600);im.save(out/(name+'.png'))
  report.setdefault('screenshots',{})[name]=sha(out/(name+'.png'))
 def start(path='/note.txt',background=False):
- b=len(g.output);send_bytes(g,('spawn-file' if background else 'exec-file').encode()+b' /bin/notes.elf '+path.encode()+b'\r')
+ b=len(g.output);send_bytes(g,('interactium-run --background' if background else 'interactium-run').encode()+b' /bin/notes.elf '+path.encode()+b'\r')
  g.expect(b'QT_EDITOR_READY',start=b,timeout=90);pump(g,.3);return b
 def finish(b,code=0,background=False):
  if background:
@@ -84,6 +84,9 @@ try:
   else:
    service,compositor=service_start();with_service=resources(g);report['with_service']=with_service
    if a.case=='interactive':
+    b=start('');chord('ctrl','z');stroke('esc');finish(b)
+    assert b'EDITOR_UNSAVED_GUARD' not in g.output[b:] and b'EDITOR_CHANGE' not in g.output[b:]
+    assert resources(g)==with_service;mark('untitled_document_starts_clean_with_empty_undo_history')
     b=start();screenshot('aurora-open');chord('ctrl','end');type_text('hello\nworld');stroke('home');key('shift',True)
     for _ in range(5):stroke('right')
     key('shift',False);g.expect(b'EDITOR_SELECTION',start=b);screenshot('selection');type_text('WORLD');stroke('backspace');key('shift',True);stroke('d');key('shift',False)

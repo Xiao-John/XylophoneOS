@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "build_id": "8619656f7f2d1091",
+  "original_directory": "build/final_foundation_memory_guest_v3",
+  "original_manifest_sha256": "aa92370901f0e0f5cbeac9e5fbc85c73637a27e701895ea60df6d4c531221a2d",
+  "original_manifest": {
+    "version": 1,
+    "files": {
+      "1g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "1g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "1g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "1g_serial.log": "d7cd74b3aceee56043a30c39d5f388b3131440ff26bd05c642b512a8f508ac37",
+      "5g_framebuffer.bin": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "5g_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "5g_qemu_version.txt": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "5g_serial.log": "5155c2f6a9c0f6b7cb02023997dd02c917605754b67951c526ea066725d071ee",
+      "report.json": "ad9422d1438206022ad7ff442157da5bca217d74c8234b35fb081142b981a01d"
+    },
+    "external_bindings": {
+      "system": {
+        "build_id": "8619656f7f2d1091",
+        "source_sha256": "8619656f7f2d10914934e39652c2f6fc669de44a375ba65a6a47f5b18465bd7f",
+        "system_manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+        "iso_sha256": "660d3a401dd67d678592c3c8d03c6c14c64ab72d9f22fae2035326f3fd7f0b6e",
+        "verified_source_files": 2524,
+        "verified_artifact_files": 328
+      },
+      "qemu": {
+        "1g": {
+          "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+        },
+        "5g": {
+          "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+        }
+      }
+    }
+  },
+  "exports": [
+    {
+      "original_file": "1g_framebuffer.bin",
+      "original_sha256": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "public_file": "memory_1g_framebuffer.bin.gz",
+      "public_sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "derivation": "deterministic_gzip_lossless"
+    },
+    {
+      "original_file": "1g_qemu.log",
+      "original_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "public_file": "memory_1g_qemu.log",
+      "public_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "1g_qemu_version.txt",
+      "original_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "public_file": "memory_1g_qemu_version.txt",
+      "public_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "1g_serial.log",
+      "original_sha256": "d7cd74b3aceee56043a30c39d5f388b3131440ff26bd05c642b512a8f508ac37",
+      "public_file": "memory_1g_serial.log",
+      "public_sha256": "d7cd74b3aceee56043a30c39d5f388b3131440ff26bd05c642b512a8f508ac37",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "5g_framebuffer.bin",
+      "original_sha256": "3f6b57e13e99d256bdf7aadb3c63d4afac32c03d4bf0b0ef11590c3d1aa853fc",
+      "public_file": "memory_5g_framebuffer.bin.gz",
+      "public_sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "derivation": "deterministic_gzip_lossless"
+    },
+    {
+      "original_file": "5g_qemu.log",
+      "original_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "public_file": "memory_5g_qemu.log",
+      "public_sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "5g_qemu_version.txt",
+      "original_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "public_file": "memory_5g_qemu_version.txt",
+      "public_sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "5g_serial.log",
+      "original_sha256": "5155c2f6a9c0f6b7cb02023997dd02c917605754b67951c526ea066725d071ee",
+      "public_file": "memory_5g_serial.log",
+      "public_sha256": "5155c2f6a9c0f6b7cb02023997dd02c917605754b67951c526ea066725d071ee",
+      "derivation": "verbatim"
+    },
+    {
+      "original_file": "report.json",
+      "original_sha256": "ad9422d1438206022ad7ff442157da5bca217d74c8234b35fb081142b981a01d",
+      "public_file": "memory_report.json",
+      "public_sha256": "ad9422d1438206022ad7ff442157da5bca217d74c8234b35fb081142b981a01d",
+      "derivation": "verbatim"
+    }
+  ],
+  "scope": "Original source/artifact checks and run data remain unchanged; filenames gain memory_ and framebuffer files use lossless deterministic gzip. This is a binding ledger under the single combined root manifest."
+}

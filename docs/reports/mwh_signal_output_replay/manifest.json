@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "1d1311290d9123f1f5b3d57d98914b12399eb1b094f74cf8e9043aaf6160295a",
+    "ci_failed.json": "96e1c9cabeb8dd525357531b806c72c6ad09d2ceaf736a63be70d225b1c0fa77",
+    "ci_failed.serial.txt": "c27e85649f19bae8fb92fbd7f90741ff29a3955a4c49641df6115cb3561f2143",
+    "replay.txt": "6c74a6a8706523db0ecfb61c0fa52d48294ba698a233df3dbe0acc429c75b1e1"
+  }
+}

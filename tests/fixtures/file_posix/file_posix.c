@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Guest acceptance for POSIX path resolution, file offsets and spawn actions.
 #include <errno.h>
 #include <dirent.h>

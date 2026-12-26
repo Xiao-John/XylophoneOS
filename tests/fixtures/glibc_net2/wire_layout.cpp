@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <netinet/tcp.h>
 #include <xos/net_service_abi.hpp>
 #include "xos_net2_wire.h"
@@ -52,3 +52,22 @@ static_assert(__builtin_offsetof(xos_net2_readiness_snapshot, error) == __builti
 static_assert(xos_net2_ready_read == xos::net2::ready_read && xos_net2_ready_write == xos::net2::ready_write);
 static_assert(xos_net2_ready_eof == xos::net2::ready_eof && xos_net2_ready_error == xos::net2::ready_error);
 static_assert(xos_net2_ready_write_closed == xos::net2::ready_write_closed);
+
+static_assert(sizeof(xos_net2_readiness_binding) == sizeof(xos::net2::readiness_binding));
+static_assert(sizeof(xos_net2_readiness_page) == sizeof(xos::net2::readiness_page));
+static_assert(xos_net2_readiness_bind == static_cast<unsigned>(xos::net2::operation::readiness_bind));
+static_assert(xos_net2_shutdown_read == static_cast<unsigned>(xos::net2::operation::shutdown_read));
+static_assert(xos_net2_cap_readiness_page == xos::net2::capability_readiness_page);
+static_assert(xos_net2_ready_read_closed == xos::net2::ready_read_closed);
+
+#include <xos/ipc_v1_abi.hpp>
+static_assert(sizeof(xos_net2_delegation_authorize) == sizeof(xos::ipc_v1_delegation_authorize));
+static_assert(__builtin_offsetof(xos_net2_delegation_authorize, authorization_id) ==
+              __builtin_offsetof(xos::ipc_v1_delegation_authorize, authorization_id));
+static_assert(__builtin_offsetof(xos_net2_delegation_authorize, handle_out) ==
+              __builtin_offsetof(xos::ipc_v1_delegation_authorize, handle_out));
+
+static_assert(xos_net2_open_endpoint == static_cast<unsigned>(operation::open_endpoint));
+static_assert(xos_net2_cap_open_endpoint == xos::net2::capability_open_endpoint);
+static_assert(sizeof(xos_net2_endpoint) == sizeof(xos::net2::endpoint));
+static_assert(__builtin_offsetof(xos_net2_endpoint, address) == __builtin_offsetof(xos::net2::endpoint, address));

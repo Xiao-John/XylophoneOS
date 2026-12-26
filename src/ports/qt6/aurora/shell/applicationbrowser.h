@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef APPLICATIONBROWSER_H
 #define APPLICATIONBROWSER_H
 

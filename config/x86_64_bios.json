@@ -3,9 +3,8 @@
   "platform": "pc",
   "firmware": "bios",
   "kernel_base": 1048576,
-  "kernel_max_file_bytes": 8388608,
-  "kernel_max_memory_bytes": 16777216,
-  "easter_eggs": true,
-  "iso_payload_address": 33554432,
-  "iso_payload_max_bytes": 33554432
+  "kernel_virtual_limit": 1073741824,
+  "iso_file_max_bytes": 4294965248,
+  "iso_loader_slot_bytes": 16384,
+  "easter_eggs": true
 }

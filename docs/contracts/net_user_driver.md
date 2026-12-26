@@ -88,7 +88,7 @@ python3 tests/ipc_v1_query_compat_test.py
 具备仓库固定工具链、QEMU 和同版本 SDK 后：
 
 ```sh
-python3 scripts/build.py --output-dir build/ipc_device_system
+python3 scripts/build.py --output-dir build/ipc_device_system --trusted-dma-without-remapping
 python3 tests/virtio_net_guest.py --system build/ipc_device_system
 ```
 

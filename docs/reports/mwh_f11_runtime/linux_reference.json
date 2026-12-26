@@ -1,0 +1,28 @@
+{
+  "platform": "Ubuntu 22.04.5 x86_64, 4 vCPU, 8 GiB, 40 GiB ECS",
+  "user": "dedicated unprivileged test user",
+  "input": "MWHCOPY! for copy_roundtrip",
+  "results": [
+    {
+      "elf": "write_exit.elf",
+      "sha256": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1",
+      "exit": 0,
+      "stdout": "MWH_WRITE_RETURN_OK\n",
+      "stderr": ""
+    },
+    {
+      "elf": "unknown_call.elf",
+      "sha256": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+      "exit": 0,
+      "stdout": "MWH_ENOSYS_OK\n",
+      "stderr": ""
+    },
+    {
+      "elf": "copy_roundtrip.elf",
+      "sha256": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}

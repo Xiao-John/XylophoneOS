@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Independent DHCP/ARP/UDP peer over QEMU's length-prefixed Ethernet socket.
 
 This fixture constructs/parses wire packets itself and shares no DHCP parser or
@@ -124,10 +124,9 @@ class DhcpPeer(TcpWindowPeer):
                     raise ValueError('renew/rebind transaction changed XID')
                 if self.mode == 'expire':
                     return
-                if self.mode == 'nak_config_change' and not self.nak_sent:
+                if self.mode == 'nak_resistance' and not self.nak_sent:
                     self.nak_sent = True
                     self._ip_udp(SERVER1, BROADCAST, 67, 68, self._reply(data, 6))
-                    self.address = IP2
                     return
                 if self.mode == 'rebind_new_issuer':
                     if destination != BROADCAST:

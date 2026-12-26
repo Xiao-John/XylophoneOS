@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "id": "par",
+  "name": "Par",
+  "upstream_version": "1.53.0",
+  "license": [
+    "MIT"
+  ],
+  "homepage": "https://bitbucket.org/amc-nicemice/par/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_file_input.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.par",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "4e022d97c2a03cd0f602d2ae23d6a733817263657799a0f67b309ce3b78316ed"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "将段落重排到指定宽度，支持对齐、引用和缩进。可从标准输入或用 -- 文件名读取。",
+  "evidence": [
+    "docs/reports/local_ports_20261222/README.md",
+    "docs/reports/local_ports_20261222/results.json",
+    "docs/reports/local_ports_20261222/serial.json"
+  ]
+}

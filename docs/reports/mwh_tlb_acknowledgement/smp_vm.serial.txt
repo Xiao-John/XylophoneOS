@@ -1,0 +1,175 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=77e8b43712f5258d
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x0000000000236070 vectors=32 double_fault_ist=1
+[pci] resources=immutable ownership=verified
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129858 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x000000000049e000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[smp] cpu=1 hardware_id=1 state=ready
+[smp] cpu=2 hardware_id=2 state=ready
+[smp] cpu=3 hardware_id=3 state=ready
+[sched] event=start tasks=8
+[smp] event=runtime online=4 placement=process kernel_gate=serialized
+[smp] event=user_enter cpu=2 pid=3
+[smp] event=user_enter cpu=1 pid=2
+[smp] event=user_enter cpu=3 pid=4
+bad length
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+bad pointer
+tx
+bye
+ping
+Abad length
+bad pointer
+tx
+ping
+AAbad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+ping
+[files] ready hello.elf bytes=9872
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+AAAbad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Aping
+AAbad length
+bad pointer
+tx
+ping
+Abad length
+bad pointer
+tx
+ping
+Abad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+AAxsh> AAtAraceping
+ on
+xsh: trace on
+xsh> bad length
+bad pointer
+tx
+deAmo Aquping
+ibad length
+bad pointer
+tx
+AAebad length
+bad pointer
+AtA
+[task] event=killed_by_supervisor pid=1
+[task] event=killed_by_supervisor pid=2
+[sched] event=migrate pid=3 from=2 to=0
+[task] event=reclaimed pid=1 pages=11
+[task] event=killed_by_supervisor pid=3
+bad length
+bad pointer
+[sched] event=migrate pid=8 from=3 to=0
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[sup] demo tasks stopped
+[sched] event=migrate pid=9 from=2 to=3
+[task] event=reclaimed pid=4 pages=11
+[task] event=reclaimed pid=2 pages=11
+xsh> [sched] event=migrate pid=9 from=3 to=1
+stats
+[resources] free=129327 tasks=3 completions=1
+xsh> exec-file /bin/threading.elf core
+[sched] event=migrate pid=7 from=2 to=1
+[sched] event=migrate pid=7 from=1 to=2
+[sched] event=migrate pid=9 from=1 to=3
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004aa000
+[sched] event=migrate pid=10 from=2 to=3
+[loader] started pid=10 file=/bin/threading.elf
+[process] event=wait_blocked parent=7 child=10
+[sched] event=migrate pid=10 from=3 to=2
+[sched] event=migrate pid=9 from=3 to=1
+[sched] event=migrate pid=9 from=1 to=3
+[sched] event=migrate pid=10 from=2 to=1
+[threading] shared stack tls fpu preempt prepare rollback join detach wait timeout pins=ok
+[sched] event=migrate pid=7 from=2 to=1
+[task] event=reclaimed pid=10 pages=68
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129327 tasks=3 completions=1
+xsh> exec-driver /bin/cow2.elf
+[sched] event=migrate pid=9 from=3 to=2
+[sched] event=migrate pid=7 from=1 to=2
+[sched] event=migrate pid=9 from=2 to=3
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x00000000004aa000
+[loader] started pid=11 file=/bin/cow2.elf
+[process] event=wait_blocked parent=7 child=11
+[process] event=fork_prepared pid=12 parent=11 depth=1 pages=92
+[process] event=fork_committed pid=12 parent=11
+[process] event=wait_blocked parent=11 child=12
+[process] event=fork_prepared pid=13 parent=12 depth=2 pages=92
+[process] event=fork_committed pid=13 parent=12
+[task] event=reclaimed pid=12 pages=15
+[task] event=reclaimed pid=13 pages=12
+[cow2-runtime] parent_exit_child_write=PASS
+[task] event=reclaimed pid=11 pages=98
+[wait] pid=11 kind=exited code=0
+xsh> stats
+[resources] free=129327 tasks=3 completions=1
+xsh> 

@@ -63,11 +63,34 @@ python3 scripts/pumpkin_user_login.py desktop --system "$SYSTEM" --state "$STATE
   --credential-file "$PRIVATE_CREDENTIAL" --display "$QEMU_DISPLAY"
 ```
 
+MU1 常驻会话用 `--pumpkin-mu1-session-elf "$MOBIUS_SESSION_ELF"` 构建，运行相同
+的 `desktop` / `desktop-admin` 操作。在工作盘安装同版 XPK，验证
+`/usr/bin/mobius-session.elf` 的大小和 SHA-256 后，监督器以参数 `--mu1`
+启动它。该控制器取得与 xsh 会话相同的进程预算、一层子进程构造权限及
+Interactium launcher 准入，验证自己绑定的桌面与应用。持有者独占 Pumpkin
+身份和会话。监督器登录失效或管理员吊销时先撤销 launcher 准入，等待控制器回收
+子进程并退出。回收等待上限为六分钟，覆盖 MU1 的五分钟应用装载期限及退出回收。
+现有页、任务和完成记录检查通过后才返回注销或吊销结果。
+
+私有操作者的既有终态帧为 MU1 登记错误 37–43，依次指显示服务、合成器启动、
+合成器准入、已绑定控制器启动、控制器异常退出、身份复核与控制器回收失败。
+36 继续表示桌面启动或注销未获确认。每个故障码只报告阶段。
+
+本配置在私有代理与监督器之间复用 sys84 端点：监督器认证自己所建子进程的双向
+内核对端，代理核对实际 COM1 授权者的 PID。引导名称在配对后撤下。普通端点
+无权提交身份和代际操作。daemon 回退保护的两个 sys81 通道与 Interactium
+owner、launcher 的各两个 sys81 通道合计六条。
+
 持有者在普通 Pumpkin 连接上核对完整持久身份，随后在启动者已验证的私用通道报告就绪。
-启动者委托既有 Display 服务并启动 Interactium，核对会合对象的内核对端。Mobius 从同一
+启动者委托既有 Display 服务，在 `prepare_child` 中为 Interactium 建立私有控制双通道，
+核对实际父子关系、双向内核对端及镜像代次。Mobius 从同一
 只读 pin 校验并装载，按普通进程权限运行，启动参数只含程序路径。凭据、会话号、身份和
 登记端在各自受信进程内。宿主在一次私有发送结束时立即清除自己的钱包工作副本。
 运行阶段监督器约每秒让持有者重新向 Pumpkin 核对身份。
+在 Mobius 首次 runnable 前，启动者通过该私有控制域登记其 PID/image_generation 与
+desktop 准入；Mobius 本身没有管理通道或注册其他 PID 的权力。身份断开、注销、吊销或
+桌面结束都会先关闭该控制域，清除窗口输入与排队授权，再清理所属进程。重登建立新域。
+详细协议、失败和宿主/客体验证边界见[显式桌面准入](desktop_admission.md)。
 该镜像的受信 files 在原有授予检查后提供 31 分钟的私有存储租约，覆盖有界的桌面会话。
 断连、控制端失效和 files 的原有回收规则继续生效。
 会话随原连接到期，桌面结束和认证中断均触发所属进程回收。正常关闭桌面后，持有者执行

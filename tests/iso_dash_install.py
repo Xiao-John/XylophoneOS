@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A3/A4: boot install ISO, install dash from ISO payload, run it."""
 
 import argparse
@@ -110,7 +110,7 @@ def main():
             files = report["iso_files"]
             report["checks"].append({
                 "name": "iso-manifest",
-                "passed": (files.get("KERNEL.BIN") == metadata["kernel_sha256"] and
+                "passed": (files.get(system.get("boot_kernel_iso_name", "KERNEL.BIN")) == metadata["kernel_sha256"] and
                            files.get("DASH.ELF") == metadata["dash_sha256"] and
                            "MANIFEST.TXT" in files),
             })

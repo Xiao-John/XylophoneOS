@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "view.hpp"
 #include "../qt6/aurora/aurora.hpp"
 #include "../qt6/aurora/style.hpp"
@@ -61,7 +61,7 @@ class Browser final:public aurora::canvas {
         const int previous=active;const auto old_history=history;const int old_index=index;
         states[active]={history,index,view->verticalScrollBar()->value()};
         active=target;history=states[active].history;index=states[active].index;
-        const bool loaded=index<0?navigate("file:/web/start.html"):navigate(browser::display_location(history[index]),false);
+        const bool loaded=index<0?navigate("file:/web/start.html"):navigate(browser::display_location(history[index]),index);
         if(!loaded){active=previous;history=old_history;index=old_index;switching=true;tabbar->setCurrentIndex(previous);switching=false;updateButtons();return;}
         if(states[active].index>=0)view->verticalScrollBar()->setValue(states[active].scroll);
         std::printf("BROWSER_TAB active=%d history=%d\n",active,int(history.size()));}
@@ -70,7 +70,8 @@ class Browser final:public aurora::canvas {
     QWidget *bookmarkRow;
     void message(QString text){status->setText(text);std::printf("BROWSER_STATUS %s\n",text.toUtf8().constData());}
     void updateButtons(){back->setEnabled(index>0);forward->setEnabled(index+1<history.size());}
-    bool navigate(QString url,bool record=true){
+    bool navigate(QString url,int history_slot=-1){
+        if(history_slot>=history.size())return false;
         QString path=browser::resolve_location(url,view->current().isEmpty()?QStringLiteral("/web/start.html"):view->current());
         if(path.isEmpty()||(browser::remote(path)&&!service_pid_)){
             message(service_pid_?"Blocked: use local /web pages or numeric IPv4 HTTP":"Blocked: local /web pages only; HTTP needs --network-service-pid");
@@ -88,7 +89,8 @@ class Browser final:public aurora::canvas {
         auto *old=view;view=candidate;
         auto *item=layout()->replaceWidget(old,view);delete item;old->navigate={};old->titleChanged={};old->hide();view->show();old->deleteLater();
         title->setText(candidate_title+" · ClarkE");address->setText(browser::display_location(path));
-        if(record){while(history.size()>index+1)history.removeLast();history.append(path);if(history.size()>16)history.removeFirst();index=history.size()-1;}
+        if(history_slot<0){while(history.size()>index+1)history.removeLast();history.append(path);if(history.size()>16)history.removeFirst();index=history.size()-1;}
+        else {history[history_slot]=path;index=history_slot;}
         tabbar->setTabText(active,title->text().section(" ·",0,0).left(19));updateButtons();
         if (browser::secure_location(path)) {
             message("HTTPS page · liteHTML 0.9 · JavaScript off · verified TLS");
@@ -99,7 +101,7 @@ class Browser final:public aurora::canvas {
         QTimer::singleShot(100,this,[this]{view->log_anchor_point();xos::thread_stats stats{};xos::sdk::syscall(xos::sys_thread_stats,reinterpret_cast<xos::u64>(&stats));std::printf("BROWSER_SAMPLE pages=%u threads=%u tab=%d scroll=%d\n",stats.process_user_pages,stats.threads,active,view->verticalScrollBar()->value());});
         return true;
     }
-    void travel(int delta){const int target=index+delta;if(target<0||target>=history.size())return;if(navigate(browser::display_location(history[target]),false))index=target;updateButtons();}
+    void travel(int delta){const int target=index+delta;if(target<0||target>=history.size())return;navigate(browser::display_location(history[target]),target);}
     void point(const char *name,QWidget *w){auto p=w->mapToGlobal(w->rect().center());std::printf("BROWSER_POINT %s=%d,%d\n",name,p.x(),p.y());}
 public:
     Browser(QString initial={},QString instance={},bool text_scope=false,xos::u64 service_pid=0):service_pid_(service_pid),pipe_instance(std::move(instance)),pipe_text(text_scope){setWindowTitle("ClarkE");resize(800,600);
@@ -118,11 +120,11 @@ public:
         auto *sessionRow=new QWidget;auto *sessionMarks=new QHBoxLayout(sessionRow);sessionMarks->setContentsMargins(0,0,0,0);sessionMarks->setSpacing(8);sessionMarks->addStretch();sessionRow->hide();auto *bookmark=new aurora::button("+ Bookmark");marks->addWidget(bookmark);marks->addStretch();connect(bookmark,&QPushButton::clicked,this,[this,sessionMarks,sessionRow]{if(index<0||bookmarks.contains(history[index]))return;if(bookmarks.size()>=4){message("Session bookmark limit: 4");return;}auto path=history[index];bookmarks.append(path);auto *button=new aurora::button(path.section('/',-1).left(10));button->setFixedWidth(116);sessionMarks->insertWidget(sessionMarks->count()-1,button);sessionRow->show();std::printf("BROWSER_BOOKMARK_ADDED path=%s count=%lld\n",path.toUtf8().constData(),(long long)bookmarks.size());connect(button,&QPushButton::clicked,this,[this,path]{navigate(browser::display_location(path));});message("Bookmark added for this session");});layout->addWidget(bookmarkRow);layout->addWidget(sessionRow);
         view=new browser::HtmlView(this,service_pid_);view->setObjectName("page");layout->addWidget(view,1);
         status=new QLabel;status->setStyleSheet("color:#c0d0e5;font-size:10px;");status->setMinimumHeight(20);layout->addWidget(status);
-        connect(back,&QPushButton::clicked,this,[this]{travel(-1);});connect(forward,&QPushButton::clicked,this,[this]{travel(1);});connect(reload,&QPushButton::clicked,this,[this]{if(index>=0)navigate(browser::display_location(history[index]),false);});connect(home,&QPushButton::clicked,this,[this]{navigate("file:/web/start.html");});connect(go,&QPushButton::clicked,this,[this]{navigate(address->text());});connect(address,&QLineEdit::returnPressed,this,[this]{navigate(address->text());});
+        connect(back,&QPushButton::clicked,this,[this]{travel(-1);});connect(forward,&QPushButton::clicked,this,[this]{travel(1);});connect(reload,&QPushButton::clicked,this,[this]{travel(0);});connect(home,&QPushButton::clicked,this,[this]{navigate("file:/web/start.html");});connect(go,&QPushButton::clicked,this,[this]{navigate(address->text());});connect(address,&QLineEdit::returnPressed,this,[this]{navigate(address->text());});
         view->navigate=[this](QString path){navigate(path);};view->titleChanged=[this](QString text){title->setText(text+" · ClarkE");};
         auto *newTabKey=new QShortcut(QKeySequence("Ctrl+T"),this);connect(newTabKey,&QShortcut::activated,add,&QPushButton::click);auto *cycleTab=new QShortcut(QKeySequence("Ctrl+Tab"),this);connect(cycleTab,&QShortcut::activated,this,[this]{tabbar->setCurrentIndex((active+1)%tabbar->count());});
         auto *focus=new QShortcut(QKeySequence("Ctrl+L"),this);connect(focus,&QShortcut::activated,this,[this]{address->setFocus();address->selectAll();});
-        auto *previous=new QShortcut(QKeySequence("Alt+Left"),this);connect(previous,&QShortcut::activated,this,[this]{travel(-1);});auto *next=new QShortcut(QKeySequence("Alt+Right"),this);connect(next,&QShortcut::activated,this,[this]{travel(1);});auto *refresh=new QShortcut(QKeySequence("Ctrl+R"),this);connect(refresh,&QShortcut::activated,this,[this]{if(index>=0)navigate(browser::display_location(history[index]),false);});auto *quit=new QShortcut(QKeySequence(Qt::Key_Escape),this);connect(quit,&QShortcut::activated,qApp,&QApplication::quit);
+        auto *previous=new QShortcut(QKeySequence("Alt+Left"),this);connect(previous,&QShortcut::activated,this,[this]{travel(-1);});auto *next=new QShortcut(QKeySequence("Alt+Right"),this);connect(next,&QShortcut::activated,this,[this]{travel(1);});auto *refresh=new QShortcut(QKeySequence("Ctrl+R"),this);connect(refresh,&QShortcut::activated,this,[this]{travel(0);});auto *quit=new QShortcut(QKeySequence(Qt::Key_Escape),this);connect(quit,&QShortcut::activated,qApp,&QApplication::quit);
         if(qApp->arguments().contains("--ssg-probe")){
             auto *ssg=new QShortcut(QKeySequence(Qt::CTRL|Qt::Key_I),this);
             connect(ssg,&QShortcut::activated,this,[this]{dump_scene();});

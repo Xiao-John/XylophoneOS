@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cold-boot the Qt Quick example after offline install, replacement and rollback."""
 
 import argparse
@@ -66,7 +66,7 @@ def boot_app(image, disk, directory, record):
         display, compositor = start_graphics(guest)
         record["with_graphics"] = resources(guest)
         begin = len(guest.output)
-        send_bytes(guest, f"exec-file {GUEST_ELF}\r".encode())
+        send_bytes(guest, f"interactium-run {GUEST_ELF}\r".encode())
         guest.expect(b"QT_QUICK_EXTERNAL_FRAME", start=begin, timeout=60)
         loader = re.search(rb"\[loader\] started pid=(\d+) file=" + re.escape(GUEST_ELF.encode()) + rb"\r?\n",
                            guest.output[begin:])

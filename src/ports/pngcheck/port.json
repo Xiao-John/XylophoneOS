@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "id": "pngcheck",
+  "name": "PNGcheck",
+  "upstream_version": "4.0.1",
+  "license": [
+    "HPND",
+    "Zlib"
+  ],
+  "homepage": "https://github.com/pnggroup/pngcheck",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": []
+  },
+  "package": {
+    "id": "thirdparty.pngcheck",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "23978d8502057b8075009da5d98262727b701f224780f5c8f7d519135f77baa1"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "PNGcheck 4.0.1 检查 PNG 文件签名、数据块、CRC 和图像压缩流，静态链接已锁定的 zlib 1.3.2 解压单元。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/pngcheck.json",
+    "docs/reports/local_ports_20261213/pngcheck_serial.json.gz"
+  ]
+}

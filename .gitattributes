@@ -4,6 +4,8 @@ src/ports/qt6/licenses/Zlib.txt whitespace=-blank-at-eof
 # Unified patch context lines require a leading space, including blank context.
 src/ports/qt6/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
 # Unified patch context preserves upstream tab indentation after its prefix.
+src/ports/bsd_quiz/patches/0001_quiz_decks.patch whitespace=-space-before-tab
+src/ports/fortune/patches/0001_fortune_index.patch whitespace=-space-before-tab
 src/ports/newlib/patches/*.patch whitespace=-space-before-tab
 # glibc unified patches preserve blank and tab-indented upstream context.
 src/ports/glibc/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
@@ -54,3 +56,21 @@ src/ports/gnulib/no_signal_xos.patch whitespace=-blank-at-eol,-space-before-tab
 src/ports/gzip/patches/0001_xos_profile.patch whitespace=-blank-at-eol,-space-before-tab
 # Preserve this qualification's exact mixed-newline serial and final prompt.
 docs/reports/gnulib_gzip_20261128/serial.log whitespace=-blank-at-eol,cr-at-eol
+# Preserve actual BIOS disk serial bytes, including CRLF and final prompt space.
+docs/reports/f02_bios_edd_20261129/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+
+/docs/reports/f02_ordinary_20261129/*_serial.log -whitespace
+# Preserve F04's original mixed-newline serial output and final prompt spaces.
+docs/reports/f04_dynamic_guest_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+/docs/reports/f03_streamed_disk_20261129/*_serial.log -whitespace
+# F06 preserves original mixed-newline serial and terminal prompt bytes.
+docs/reports/f06_native_first_attempt_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/f06_native_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/f06_pthread_threads_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+# Preserve this VMA qualification's original serial and compiler log bytes.
+docs/reports/f07_vma_capacity_20261129/*.log whitespace=-blank-at-eol,cr-at-eol
+# Preserve the frozen H2 diagnostic diff's required blank-context prefix.
+docs/reports/foundation_combined_second_20261129/h2_source_delta.diff whitespace=-blank-at-eol
+
+# Vim patch context retains upstream tabs and blank-line prefixes.
+src/ports/vim/patches/*.patch whitespace=-blank-at-eol,-space-before-tab

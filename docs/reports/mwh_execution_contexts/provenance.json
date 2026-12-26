@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "public_derivative",
+  "transformation": "JSON formatted and checkout path in first failure error replaced; serial bytes unchanged",
+  "original_files": {
+    "static_1/report.json": "aa89e88c461a59cdbb92373323473444290a9b688ca68983550c8deab31f6251",
+    "static_1/serial.txt": "1af096925bf621c26a4838b98ff6c054d4200488de3dec6ee2154c9739c53998",
+    "static_4/report.json": "7e1c46d50b0cfea6d40bd50e1e7fe5cf35b747e187d4a4c0528b4230885749fa",
+    "static_4/serial.txt": "bd71a8d16eba9eaa07b038f747a575ad3aa7287113f1f856ba14bd2bab02de47",
+    "dynamic_1/report.json": "afb8c4ee087b9bde2d64041f1038164aac3aa1d88354931e94946ef54f110d11",
+    "dynamic_1/serial.txt": "8e58be99b6f31165d11c56ddf4c2575c9ba9fe9f6cf6ea278dedade91f115734",
+    "dynamic_4/report.json": "5a099193868c342295729d0066216e33ef2b091d97ae9aca738cc3acd6fce040",
+    "dynamic_4/serial.txt": "b48faeafd282f38e6f002e17ca09a0e1fd720617aba5629ce80aa4fa11691040",
+    "first_new_revoke_failure/report.json": "100db20f5cd06278d095ff52e2c94e1b29d6289486532be275232edcca20b992",
+    "first_new_revoke_failure/serial.txt": "ac0df06e2555c283a70be2975e1687473815e4f9b5e1aeadd24367bfd19036b5"
+  },
+  "host_request_table": "ASan/UBSan passed; c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined -Isrc/shared/include tests/mwh_execution_domain_table_test.cpp",
+  "source_commit": "7ddbd9e3d2444cf1206e2c489e395f0c3aa16f03"
+}

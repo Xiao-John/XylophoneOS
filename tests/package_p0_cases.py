@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """P0 adversarial package tests and real independent C/C++ SDK builds."""
 import argparse
 import copy
@@ -83,6 +83,21 @@ class PackageCases(unittest.TestCase):
                      'usr/share/a.','usr/share/中文','usr//bin/a','etc/a','usr/share/a\\b'):
             manifest=copy.deepcopy(self.manifest);manifest['files'][0]['path']=path
             with self.subTest(path=path),self.assertRaises(PackageError):validate_manifest(manifest)
+
+    def test_parenthesized_paths(self):
+        from xypm_format import path_name
+        for path in ('usr/share/vim/lang/menu_chinese(taiwan).vim', 'usr/share/(vim)/file'):
+            self.assertEqual(path_name(path), path)
+        for path in ('usr/share/(vim)/../file', 'usr/share/(vim)/BAD~1'):
+            with self.assertRaises(PackageError):
+                path_name(path)
+        manifest = copy.deepcopy(self.manifest)
+        manifest['files'][0]['path'] = 'usr/share/(vim)/menu(test).vim'
+        duplicate = copy.deepcopy(manifest['files'][0])
+        duplicate['path'] = 'usr/share/(VIM)/MENU(TEST).VIM'
+        manifest['files'].append(duplicate)
+        with self.assertRaises(PackageError):
+            validate_manifest(manifest)
 
     def test_case_and_parent_file_collisions(self):
         for name in ('usr/share/TEST/data.txt','usr/share/test'):

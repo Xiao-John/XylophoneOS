@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "input_pr": 551,
+  "role_pr": 563,
+  "scenario": "official wechat 4.1.13.29 on Ubuntu 22.04.5 x86-64, Xvfb/D-Bus, unlogged fresh HOME",
+  "platform": "4 vCPU / 8 GiB RAM / 40 GiB disk",
+  "transport": "gzip capture exported in bounded chunks; full compressed SHA-256 verified before local reassembly",
+  "capture_source": "capture_tool.py archives actual collector; current scripts/mwh_linux_trace.py corrects summary prefix recognition",
+  "initial_failure": "RLIMIT_FSIZE was inherited by application; it exited153 with SIGXFSZ, so retry bounded reader bytes without modifying application file limits",
+  "scope": "12 seconds under ptrace; no login, desktop qualification, performance or XOS claim"
+}

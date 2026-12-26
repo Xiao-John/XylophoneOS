@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
-// Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+// Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #include <xos/elf.hpp>
+#include <xos/resource_capacity.h>
+#include <xos/startup_fd_capacity.h>
 #include <xos/tls.hpp>
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
@@ -18,18 +20,10 @@ namespace xos::sdk {
 namespace {
 // The supervisor is single threaded. Keep large working objects out of its
 // roughly 12 KiB user stack; only one spawn operation can use them at a time.
-u8 image_buffer[131072];
 alignas(16) u8 startup_page[startup_page_count * 4096];
 alignas(16) u8 page_buffer[4096];
 file::client file_client;
 bool file_client_ready;
-
-bool buffer_read(void* context, u64 offset, u8* destination, u32 length) {
-    const auto* bytes = static_cast<const u8*>(context);
-    if (bytes == nullptr) { return false; }
-    for (u32 i = 0; i < length; ++i) { destination[i] = bytes[offset + i]; }
-    return true;
-}
 
 using loader::file_read;
 using loader::opened_file;
@@ -84,13 +78,15 @@ private:
     u64 length_ = 0;
 };
 
-// Only a CRT declaring the read-only .xos.exec opt-in can restore v3 FDs.
-// Ordinary spawn stays compatible with existing static v1/v2 applications.
+// Startup opt-ins are file-backed ELF sections. Read them from the same
+// source used to inspect and map the executable.
 bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
                   const elf::load_plan& plan, const char* expected, u32 name_size,
-                  u64 magic, u32 version, bool* absent = nullptr) {
+                  u64 magic, u32 version, bool* absent = nullptr,
+                  xos_startup_fd_capacity* capacity = nullptr) {
     if (absent != nullptr) *absent = false;
-    u8 header[64], section[64], strings[64], name[16], record[16];
+    u8 header[64], section[64], strings[64], name[16], record[sizeof(xos_startup_fd_capacity)];
+    const u32 record_size = capacity ? sizeof(*capacity) : 16u;
     auto value = [](const u8* bytes, u32 count) {
         u64 result = 0;
         for (u32 i = 0; i < count; ++i) result |= u64{bytes[i]} << (i * 8);
@@ -105,8 +101,10 @@ bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
     }
     if (value(header+58,2)!=64 || !count || count>4096 || names>=count ||
         !range(offset,count*64) || !read(context,offset+names*64,strings,64)) return false;
+    if (capacity && value(strings+4,4) != 3) return false;
     const u64 string_offset=value(strings+24,8), string_size=value(strings+32,8);
     if (!range(string_offset,string_size)) return false;
+    bool found_capacity = false;
     for (u64 i=0;i<count;++i) {
         if (!read(context,offset+i*64,section,64)) return false;
         const u64 label=value(section,4);
@@ -116,21 +114,55 @@ bool image_opt_in(elf::read_exact_fn read, void* context, u64 size,
         bool matches=true;
         for (u32 j=0;j<name_size;++j) matches=matches && name[j]==static_cast<u8>(expected[j]);
         if (!matches) continue;
+        if (found_capacity) return false;
         const u64 flags=value(section+8,8), address=value(section+16,8);
         const u64 file=value(section+24,8), bytes=value(section+32,8);
-        if (value(section+4,4)!=1 || !(flags&2) || (flags&1) || bytes!=16 ||
-            !range(file,bytes) || !read(context,file,record,16) || value(record,8)!=magic ||
-            value(record+8,4)!=version || value(record+12,4)!=16) return false;
+        if (value(section+4,4)!=1 || !(flags&2) || (flags&1) || bytes!=record_size ||
+            (capacity && (flags&4)) || !range(file,bytes) || !read(context,file,record,record_size) ||
+            value(record,8)!=magic || value(record+8,4)!=version || value(record+12,4)!=record_size) return false;
+        bool file_backed = false;
         for (u32 j=0;j<plan.count;++j) {
             const auto& segment=plan.segments[j];
-            if (!(segment.permissions&map_write) && file>=segment.offset &&
-                file-segment.offset<=segment.file_bytes && bytes<=segment.file_bytes-(file-segment.offset) &&
-                address==segment.address+(file-segment.offset)) return true;
+            if (!(segment.permissions&map_write) && (!capacity || segment.permissions == map_read) &&
+                file>=segment.offset && file-segment.offset<=segment.file_bytes &&
+                bytes<=segment.file_bytes-(file-segment.offset) && address==segment.address+(file-segment.offset)) {
+                file_backed = true;
+                break;
+            }
         }
-        return false;
+        if (!file_backed) return false;
+        if (!capacity) return true;
+        *capacity = {value(record,8), version, record_size,
+                     static_cast<u32>(value(record+16,4)), static_cast<u32>(value(record+20,4)),
+                     static_cast<u32>(value(record+24,4)), static_cast<u32>(value(record+28,4))};
+        found_capacity = true;
     }
-    if (absent != nullptr) *absent = true;
-    return false;
+    if (absent != nullptr) *absent = !found_capacity;
+    return found_capacity;
+}
+
+bool receiver_accepts_fds(elf::read_exact_fn read, void* context, u64 size,
+                         const elf::load_plan& plan, const spawn_options& options) {
+    if (!options.descriptors || options.descriptor_count > XOS_DESCRIPTOR_CAPACITY) return false;
+    bool missing = false;
+    xos_startup_fd_capacity capacity{};
+    if (!image_opt_in(read, context, size, plan, ".xos.fd", 8, XOS_STARTUP_FD_CAPACITY_MAGIC,
+                      XOS_STARTUP_FD_CAPACITY_VERSION, &missing, &capacity)) {
+        if (!missing) return false;
+        // A legacy CRT can have 32-entry descriptor and open object tables
+        // even when the sender has a larger FD profile and only a few rows.
+        capacity.rows = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.fd_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+        capacity.object_slots = XOS_STARTUP_FD_LEGACY_LIMIT;
+    }
+    const auto valid_limit = [](u32 value) { return value >= 32 && value <= 512 && value % 32 == 0; };
+    if (capacity.reserved || !valid_limit(capacity.rows) || !valid_limit(capacity.fd_slots) ||
+        !valid_limit(capacity.object_slots) || options.descriptor_count > capacity.rows) return false;
+    for (u32 index = 0; index < options.descriptor_count; ++index) {
+        const auto& row = options.descriptors[index];
+        if (row.fd >= capacity.fd_slots || row.object >= capacity.object_slots) return false;
+    }
+    return true;
 }
 
 // A v3 snapshot can describe just the kernel routes that v2 already carries.
@@ -169,6 +201,52 @@ bool legacy_stdio_snapshot(const spawn_options& options) {
     return true;
 }
 
+// A terminal replacement keeps its actor pair, and an explicitly composed
+// dynamic replacement also keeps its independent READY/ACK controller pair.
+// Authenticate roles against native metadata before creating the replacement;
+// copying an integer into the preservation array is never authority.
+i64 validate_terminal_exec(const spawn_options& options) {
+    const u32 count = options.exec_channel_count;
+    if ((count != 2 && count != 4) || !options.exec_channels ||
+        !options.exec_terminal_next_sequence ||
+        (options.exec_channels[0] != options.exec_terminal_send_handle &&
+         options.exec_channels[1] != options.exec_terminal_send_handle))
+        return process_error_invalid;
+    channel_info found[exec_preserve_channels_max]{};
+    for (u32 i = 0; i < count; ++i) {
+        if (!options.exec_channels[i]) return process_error_invalid;
+        for (u32 j = 0; j < i; ++j)
+            if (options.exec_channels[i] == options.exec_channels[j]) return process_error_invalid;
+    }
+    u32 seen = 0;
+    for (u32 ordinal = 0; ordinal < 32; ++ordinal) {
+        channel_info info{};
+        const i64 result = channel_get(ordinal, info);
+        if (result == thread_error_not_found) break;
+        if (result != 0) return result;
+        if (info.version != channel_version || info.size != sizeof(info)) return process_error_state;
+        for (u32 i = 0; i < count; ++i) {
+            if (info.handle != options.exec_channels[i]) continue;
+            if (seen & (1u << i)) return process_error_state;
+            found[i] = info; seen |= 1u << i;
+        }
+    }
+    if (seen != (1u << count) - 1) return process_error_denied;
+    const auto pair = [&](u32 first) {
+        return found[first].peer_pid && found[first].controller_pid &&
+            found[first].peer_pid == found[first + 1].peer_pid &&
+            found[first].controller_pid == found[first + 1].controller_pid &&
+            ((found[first].rights == channel_send && found[first + 1].rights == channel_receive) ||
+             (found[first].rights == channel_receive && found[first + 1].rights == channel_send));
+    };
+    if (!pair(0) || found[0].peer_pid == found[0].controller_pid) return process_error_denied;
+    const u32 send = found[0].rights == channel_send ? 0 : 1;
+    if (found[send].handle != options.exec_terminal_send_handle) return process_error_denied;
+    if (count == 4 && (!pair(2) || found[2].rights != channel_send ||
+                      found[2].peer_pid != found[2].controller_pid)) return process_error_denied;
+    return 0;
+}
+
 i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
                  void* read_context, u32 argc, const char* const* argv,
                  bool close_file, u32 file_handle, const spawn_options* options = nullptr,
@@ -201,6 +279,9 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
         return error;
     };
     const bool replacing = options != nullptr && options->replace_image;
+    if (replacing && options->transfer_independent_pipes) {
+        return fail_before_create(process_error_invalid);
+    }
     bool descriptor_startup = replacing || (options != nullptr && options->descriptor_count != 0);
     if (options != nullptr && (options->exec_channel_count > exec_preserve_channels_max ||
         (options->exec_channel_count != 0 && (!replacing || options->exec_channels == nullptr)))) {
@@ -211,11 +292,10 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
     }
     const bool terminal_startup = options != nullptr && options->terminal_send_handle != nullptr;
     const bool terminal_exec = options != nullptr && options->exec_terminal_send_handle != 0;
-    if (terminal_exec && (!replacing || options->exec_channel_count != 2 ||
-        options->exec_terminal_next_sequence == 0 ||
-        (options->exec_channels[0] != options->exec_terminal_send_handle &&
-         options->exec_channels[1] != options->exec_terminal_send_handle))) {
-        return fail_before_create(process_error_invalid);
+    if (terminal_exec) {
+        if (!replacing) return fail_before_create(process_error_invalid);
+        const i64 admitted = validate_terminal_exec(*options);
+        if (admitted != 0) return fail_before_create(admitted);
     }
     if (terminal_startup) {
         if (replacing || options->prepare_child == nullptr) return fail_before_create(process_error_invalid);
@@ -239,6 +319,11 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
             if (diagnostic != nullptr) *diagnostic = {execution::launch_stage::inspect, thread_error_unsupported, elf::error::none};
             return fail_before_create(thread_error_unsupported);
         }
+    }
+    if (descriptor_startup && !replacing && options->check_receiver_fd_capacity &&
+        !receiver_accepts_fds(read_exact, read_context, size, plan, *options)) {
+        if (diagnostic != nullptr) *diagnostic = {execution::launch_stage::inspect, thread_error_unsupported, elf::error::none};
+        return fail_before_create(thread_error_unsupported);
     }
     if ((terminal_startup || terminal_exec) && !image_opt_in(read_exact, read_context, size, plan,
                                           ".xos.tty", 9, terminal_image_abi_magic, 1)) {
@@ -306,7 +391,7 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
     }
 
     if (descriptor_startup) {
-        if (options->descriptor_count > 32 ||
+        if (options->descriptor_count > XOS_DESCRIPTOR_CAPACITY ||
             (options->descriptor_count && options->descriptors == nullptr)) {
             return fail_before_create(process_error_invalid);
         }
@@ -375,12 +460,14 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
         if (result >= 0 && descriptor_startup) {
             const auto* descriptor_extension = reinterpret_cast<const startup_exec_extension*>(page + startup_exec_offset);
             auto* descriptors = reinterpret_cast<startup_descriptor*>(page + descriptor_extension->descriptors - startup_address);
-            u32 transferred[32]{};
-            u32 object_routes[32]{};
+            u32 transferred[XOS_DESCRIPTOR_CAPACITY]{};
+            u32 object_routes[XOS_DESCRIPTOR_CAPACITY]{};
+            u32 object_pipes[XOS_DESCRIPTOR_CAPACITY]{};
+            process_pipe_transfer pipe_transfer{1, sizeof(process_pipe_transfer), 0, 0, {}};
             u32 used_routes = 0;
             for (u32 i = 0; result >= 0 && i < options->descriptor_count; ++i) {
                 auto& descriptor = descriptors[i];
-                if (descriptor.fd >= 32 || descriptor.object >= 32 || descriptor.reserved
+                if (descriptor.fd >= XOS_DESCRIPTOR_CAPACITY || descriptor.object >= XOS_DESCRIPTOR_CAPACITY || descriptor.reserved
                     || descriptor.kind < 1 || descriptor.kind > 5) {
                     result = process_error_invalid;
                     break;
@@ -398,16 +485,19 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
                 }
                 if (result < 0) break;
                 if (descriptor.kind == 1 || descriptor.kind == 3 || descriptor.kind == 4) {
-                    // Ordinary spawn transfers a pipe into a fixed child route,
-                    // not into the child's private pipe-token table. The v3 FD
-                    // snapshot must name that child route, including every
-                    // extra-FD alias of the same open description. Exec keeps
-                    // its existing native handles and never enters this block.
+                    // Fixed stdio routes keep the legacy representation.
+                    // Explicitly enabled independent objects instead enter
+                    // the child's private token table in one atomic batch.
+                    // Every alias uses the same chosen representation. Exec
+                    // retains its native handles and never enters this block.
                     if (object_routes[descriptor.object]) {
                         descriptor.kind = static_cast<u32>(startup_fd_kind::kernel);
                         descriptor.handle = object_routes[descriptor.object] - 1;
                         continue;
                     }
+                    // Independent aliases are granted once per open object,
+                    // then all aliases use that one child-owned native token.
+                    if (object_pipes[descriptor.object]) continue;
                     const bool readable = descriptor.kind == 3 ||
                         (descriptor.kind == 1 && descriptor.handle == 0);
                     if ((descriptor.kind == 1 && descriptor.handle > 2) ||
@@ -441,6 +531,15 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
                         }
                     }
                     if (result < 0) break;
+                    if (route == 3 && descriptor.kind != 1 && options->transfer_independent_pipes) {
+                        if (pipe_transfer.count == process_max_pipe_refs) {
+                            result = process_error_resources;
+                            break;
+                        }
+                        pipe_transfer.entries[pipe_transfer.count].source = descriptor.handle;
+                        object_pipes[descriptor.object] = ++pipe_transfer.count;
+                        continue;
+                    }
                     if (route == 3) { result = process_error_invalid; break; }
                     descriptor.kind = static_cast<u32>(startup_fd_kind::kernel);
                     descriptor.handle = route;
@@ -459,6 +558,16 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
             for (u32 fd = 0; result >= 0 && fd < 3; ++fd) {
                 if (!(used_routes & (1u << fd)))
                     result = syscall(sys_process_stdio, static_cast<u64>(child), fd, process_stdio_close);
+            }
+            if (result >= 0 && pipe_transfer.count != 0) {
+                result = transfer_pipes(static_cast<u64>(child), pipe_transfer);
+                if (result == 0) {
+                    for (u32 i = 0; i < options->descriptor_count; ++i) {
+                        auto& descriptor = descriptors[i];
+                        const u32 pipe = object_pipes[descriptor.object];
+                        if (pipe) descriptor.handle = pipe_transfer.entries[pipe - 1].target;
+                    }
+                }
             }
         }
         if (result >= 0 && options->delegate_spawn_depth != 0) {
@@ -542,6 +651,10 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
             auto* extension = reinterpret_cast<startup_extension*>(page + startup_extension_offset);
             extension->flags |= startup_flag_terminal;
             extension->reserved = handle;
+            if (descriptor_startup) {
+                auto* state = reinterpret_cast<startup_terminal_exec_extension*>(page + startup_terminal_exec_offset);
+                *state = {startup_terminal_exec_magic, 1};
+            }
             for (u32 index = 0; result >= 0 && index < startup_page_count; ++index) {
                 mapping = {startup_address + u64{index} * 4096,
                            reinterpret_cast<u64>(page + index * 4096), 4096, map_read | map_write};
@@ -582,19 +695,21 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
 
 i64 spawn_buffer(const char* name, const u8* bytes, u64 size, u32 argc,
                  const char* const* argv) {
-    if (name == nullptr || bytes == nullptr || size == 0 || size > sizeof(image_buffer)) {
+    if (name == nullptr || bytes == nullptr || size == 0) {
         return process_error_invalid;
     }
-    return spawn_reader(name, size, buffer_read, const_cast<u8*>(bytes), argc, argv,
+    loader::memory_image source{bytes, size};
+    return spawn_reader(name, size, loader::memory_read, &source, argc, argv,
                         false, 0);
 }
 
 i64 spawn_buffer_options(const char* name, const u8* bytes, u64 size, u32 argc,
                          const char* const* argv, const spawn_options& options) {
-    if (name == nullptr || bytes == nullptr || size == 0 || size > sizeof(image_buffer)) {
+    if (name == nullptr || bytes == nullptr || size == 0) {
         return process_error_invalid;
     }
-    return spawn_reader(name, size, buffer_read, const_cast<u8*>(bytes), argc, argv,
+    loader::memory_image source{bytes, size};
+    return spawn_reader(name, size, loader::memory_read, &source, argc, argv,
                         false, 0, &options);
 }
 
@@ -687,9 +802,10 @@ i64 spawn_file_diagnosed_impl(const char* path, u32 argc, const char* const* arg
     }
     // A verified snapshot and the original pin name the same bytes. Map
     // them directly, still holding the pin through completion of all copies.
+    loader::memory_image captured_source{captured, size};
     const i64 child = captured == nullptr
         ? spawn_reader(path, size, file_read, &source, argc, argv, true, handle, &options, &diagnostic)
-        : spawn_reader(path, size, buffer_read, captured, argc, argv, true, handle,
+        : spawn_reader(path, size, loader::memory_read, &captured_source, argc, argv, true, handle,
                        &options, &diagnostic, &snapshot);
     if (child < 0 && receipt != nullptr) {
         for (u32 i = 0; i < sizeof(receipt->digest); ++i) receipt->digest[i] = 0;
@@ -721,15 +837,9 @@ i64 spawn(u32 image, u32 argc, const char* const* argv) {
     image_info image_metadata{};
     i64 result = syscall(sys_image_info, image, reinterpret_cast<u64>(&image_metadata));
     if (result < 0) { return result; }
-    if (image_metadata.size > sizeof(image_buffer)) { return process_error_resources; }
-    image_read_request read_request{0, reinterpret_cast<u64>(image_buffer), image_metadata.size};
-    result = syscall(sys_image_read, image, reinterpret_cast<u64>(&read_request));
-    if (result != static_cast<i64>(image_metadata.size)) {
-        return result < 0 ? result : process_error_invalid;
-    }
-    // The boot-module path remains bounded by the legacy 128 KiB bootstrap
-    // staging area. File-backed ELF uses spawn_file and has no image-size cap.
-    return spawn_buffer(image_metadata.name, image_buffer, image_metadata.size, argc, argv);
+    loader::boot_image source{image, image_metadata.size};
+    return spawn_reader(image_metadata.name, image_metadata.size, loader::boot_read, &source,
+                        argc, argv, false, 0);
 }
 
 i64 spawn_image_options(u32 image, u32 argc, const char* const* argv,
@@ -738,14 +848,9 @@ i64 spawn_image_options(u32 image, u32 argc, const char* const* argv,
     image_info image_metadata{};
     i64 result = syscall(sys_image_info, image, reinterpret_cast<u64>(&image_metadata));
     if (result < 0) { return result; }
-    if (image_metadata.size > sizeof(image_buffer)) { return process_error_resources; }
-    image_read_request read_request{0, reinterpret_cast<u64>(image_buffer), image_metadata.size};
-    result = syscall(sys_image_read, image, reinterpret_cast<u64>(&read_request));
-    if (result != static_cast<i64>(image_metadata.size)) {
-        return result < 0 ? result : process_error_invalid;
-    }
-    return spawn_buffer_options(image_metadata.name, image_buffer, image_metadata.size,
-                                argc, argv, options);
+    loader::boot_image source{image, image_metadata.size};
+    return spawn_reader(image_metadata.name, image_metadata.size, loader::boot_read, &source,
+                        argc, argv, false, 0, &options);
 }
 }
 

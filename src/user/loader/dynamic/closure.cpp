@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "startup.hpp"
+#include "authority.hpp"
+#include "bootstrap_image.hpp"
+#include <xos/read_chunks.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -32,8 +35,8 @@ struct guard {
         if (acquired && owner_pid != self) {
             owner_pid = self;
             files_initialized = false;
-            // A fork retains its private approved policy snapshot. It neither
-            // synchronizes revocation with the parent nor closes parent pins.
+            // Fork retains its private policy snapshot and never closes parent
+            // pins. Anchored admission queries the live authority per operation.
         }
     }
     ~guard() { if (acquired) __atomic_store_n(&policy_lock, 0, __ATOMIC_RELEASE); }
@@ -87,6 +90,12 @@ bool unknown_result(i64 result) {
 }
 void quarantine(closure& value, i64 result, bool uncertain) {
     value.quarantined = true;
+    const auto disarm = [result](pinned_object& pin) {
+        pin.cache_length = 0;
+        if (pin.handle && !pin.native_error) pin.native_error = result;
+    };
+    disarm(value.manifest_pin);
+    for (auto& pin : value.pins) disarm(pin);
     if (!poisoned) {
         last_quarantine = {};
         last_quarantine.quarantine_owner_pid = sdk::pid();
@@ -108,6 +117,7 @@ void record_error(closure& value, i64 result) {
 }
 i64 close_pin(pinned_object& pin, closure& value) {
     if (!pin.handle) return 0;
+    pin.cache_length = 0;
     note_operation(controller_operation::close, pin.handle, value.deadline);
     if (!pin.client || !pin.client->set_deadline(value.deadline)) {
         record_error(value, process_error_invalid);
@@ -123,7 +133,6 @@ i64 close_pin(pinned_object& pin, closure& value) {
         return result;
     }
     pin.handle = 0;
-    pin.cache_length = 0;
     return 0;
 }
 i64 release_inner(closure& value) {
@@ -203,26 +212,7 @@ error acquire_inner(const launch_policy& selected, u32 index, const char* reques
         if (result == error::none) result = verify_object(pin_read, &pin, object);
         if (result == error::none && i == 0) {
             elf::load_plan bootstrap{};
-            if (object.file_bytes > 131072) result = error::budget;
-            else {
-                const auto parsed = elf::inspect_reader(pin_read, &pin, object.file_bytes,
-                                                        elf::machine_x86_64, bootstrap);
-                if (parsed != elf::error::none)
-                    result = parsed == elf::error::io ? error::io : error::header;
-                else for (u32 segment = 0; segment < bootstrap.count; ++segment) {
-                    const auto& load = bootstrap.segments[segment];
-                    const u64 first = load.address & ~u64{4095};
-                    const u64 end = (load.address + load.memory_bytes + 4095) & ~u64{4095};
-                    // Ordinary static ELFs retain their legacy address range.
-                    // This bootstrap must also leave worker storage and the
-                    // read-only launch capsule available to the new image.
-                    if ((first < thread_arena_end && thread_arena_begin < end)
-                        || (first < capsule_end && XOS_DYNAMIC_STARTUP_ADDRESS < end)) {
-                        result = error::bounds;
-                        break;
-                    }
-                }
-            }
+            result = inspect_bootstrap(pin_read, &pin, object.file_bytes, bootstrap);
         } else if (result == error::none) {
             result = inspect_elf(pin_read, &pin, output.value, i, output.images[i]);
         }
@@ -263,25 +253,34 @@ bool pin_read(void* context, u64 offset, u8* destination, u32 length) {
     pin.native_error = deadline_now(pin.deadline, now);
     if (pin.native_error) return false;
     if (!pin.client->set_deadline(pin.deadline)) { pin.native_error = process_error_invalid; return false; }
+    const auto read_from_files = [&](u64 at, u8* output, u32 count) {
+        note_operation(controller_operation::read, pin.handle, pin.deadline);
+        return pin.client->read_at(pin.handle, output, count, at);
+    };
+    constexpr i64 read_error = static_cast<i64>(file::status::io);
+    if (length == file::response_data_size) {
+        // Authenticate full wire payloads without repeatedly reading an
+        // entire aligned page. Reuse the scratch and publish only on success.
+        static_assert(file::response_data_size <= loader::aligned_page_bytes);
+        pin.cache_length = 0;
+        pin.native_error = loader::read_chunks(pin.size, offset, pin.cache, length,
+            file::response_data_size, read_from_files, read_error);
+        if (!pin.native_error) pin.native_error = deadline_now(pin.deadline, now);
+        if (pin.native_error) return false;
+        __builtin_memcpy(destination, pin.cache, length);
+        return true;
+    }
     while (length) {
         if (!pin.cache_length || offset < pin.cache_begin || offset - pin.cache_begin >= pin.cache_length) {
-            pin.cache_begin = static_cast<u32>(offset & ~u64{4095});
-            const u32 available = pin.size - pin.cache_begin;
-            const u32 wanted = available < sizeof(pin.cache) ? available : sizeof(pin.cache);
+            pin.cache_begin = static_cast<u32>(offset - offset % loader::aligned_page_bytes);
             pin.cache_length = 0;
-            while (pin.cache_length < wanted) {
-                const u32 remaining = wanted - pin.cache_length;
-                const u32 count = remaining < file::response_data_size ? remaining : file::response_data_size;
-                note_operation(controller_operation::read, pin.handle, pin.deadline);
-                const i64 received = pin.client->read_at(pin.handle, pin.cache + pin.cache_length,
-                                                        count, u64{pin.cache_begin} + pin.cache_length);
-                if (received <= 0 || static_cast<u64>(received) > count) {
-                    pin.native_error = received < 0 ? received : static_cast<i64>(file::status::io);
-                    pin.cache_length = 0;
-                    return false;
-                }
-                pin.cache_length += static_cast<u32>(received);
+            const i64 valid = loader::read_aligned_page(pin.size, pin.cache_begin, pin.cache,
+                file::response_data_size, read_from_files, static_cast<i64>(file::status::invalid), read_error);
+            if (valid <= 0) {
+                pin.native_error = valid < 0 ? valid : read_error;
+                return false;
             }
+            pin.cache_length = static_cast<u32>(valid);
         }
         const u32 within = static_cast<u32>(offset - pin.cache_begin);
         const u32 available = pin.cache_length - within;
@@ -403,6 +402,7 @@ i64 admission(void*, u64 child, const launch::artifact& current,
     }
     if (!known_current || selected == activation_max_generations) return process_error_denied;
     const activation_ticket ticket{policy.roots[selected].root, policy.sequence, selected, 0};
-    return catalog.admit(ticket) == error::none ? 0 : process_error_denied;
+    if (catalog.admit(ticket) != error::none) return process_error_denied;
+    return authority_admission(current, requested, deadline);
 }
 }

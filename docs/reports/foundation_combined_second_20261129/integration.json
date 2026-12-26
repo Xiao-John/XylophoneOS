@@ -1,0 +1,73 @@
+{
+  "status": "incomplete_streamed_reply_wait_failure",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "main_base": "de159d25",
+  "resource_policy": {
+    "descriptors": 512,
+    "file_objects": 512,
+    "anonymous_vmas": 512,
+    "other_vmas": 1024
+  },
+  "systems": {
+    "expanded": "b218acc64b144a0d",
+    "default_vm_probe": "5410f427fa26a61d",
+    "virtio49": "1d2903453b891a0a"
+  },
+  "cases": {
+    "vma": {
+      "status": "passed",
+      "original_report": "build/final_vma_capacity_guest_v2_retry/report.json"
+    },
+    "vma_startup_failure": {
+      "status": "failed",
+      "original_report": "build/final_vma_capacity_guest_v2/report.json"
+    },
+    "fd": {
+      "status": "passed",
+      "original_report": "build/final_fd_capacity_guest_v2/report.json"
+    },
+    "threads": {
+      "status": "passed",
+      "original_report": "build/final_extended_threads_guest_v2/report.json"
+    },
+    "dynamic_host": {
+      "status": "passed",
+      "original_report": "build/final_dynamic_closure_host_v2/report.json"
+    },
+    "dynamic_guest": {
+      "status": "passed",
+      "original_report": "build/final_dynamic_reader_guest_v2/report.json"
+    },
+    "streamed": {
+      "status": "failed",
+      "original_report": "build/final_streamed_virtio_guest_v2/report.json"
+    }
+  },
+  "related_reports": [
+    "memory_README.md",
+    "vm_README.md",
+    "block_README.md"
+  ],
+  "prior_candidate": "../foundation_combined_first_20261129",
+  "prior_candidate_status": "incomplete_streamed_install_timeout",
+  "gnu_sdk": "unchanged original input and artifact identity; H2 runtime qualification is separate",
+  "not_run": [
+    "physical_hardware",
+    "real_cloud_instance",
+    "UEFI",
+    "SMP",
+    "long_term_stress",
+    "GNU_shared_online_128_threads",
+    "fresh_threading_C++_SDK",
+    "Qt_VM3_guest",
+    "VM2_full_4096_failure_position_sweep",
+    "combined_64_process_exhaustion_repetition",
+    "COW2_parent_exit_before_child_write",
+    "NVMe",
+    "IOMMU_untrusted_DMA",
+    "power_loss_atomicity",
+    "hotplug",
+    "online_resize"
+  ]
+}

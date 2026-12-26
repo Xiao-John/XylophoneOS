@@ -1,0 +1,30 @@
+{
+  "baseline": [
+    129448,
+    2,
+    0
+  ],
+  "checks": [
+    "rollback",
+    "parentheses_rollback",
+    "partial_rollback",
+    "committed",
+    "commit_moved",
+    "commit_orphan",
+    "unpublished",
+    "unpublished_bad",
+    "corrupt_journal",
+    "corrupt_commit",
+    "changed_target",
+    "corrupt_backup"
+  ],
+  "image_sha256": "b666b21653b06d19b5606c58a03059e7dce8ccb59dd29926fa2e0af034a02224",
+  "not_run": [
+    "actual_xypm_transaction_producer",
+    "power_loss",
+    "sector_tearing"
+  ],
+  "status": "passed",
+  "system_build_id": "c4abf6cbf280232b",
+  "test_sha256": "9cada21f345e50c1aa2baad0dfafef983b9762bc884236e5f94cfa2ad9018ca3"
+}

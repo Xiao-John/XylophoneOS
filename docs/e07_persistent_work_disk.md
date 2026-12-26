@@ -4,6 +4,12 @@
 突然掉电下的事务原子性不是本组验收项。源码与证据见
 `history/e01_e07.md`、`state.md`。
 
+后续 F09 将 FatFs、私有槽、维护同步与块基准统一到用户态 `block_backend`。
+默认仍使用本文 ATA BIOS 兼容路径；显式 `--virtio-block-instance` 构建使用 Files
+服务内的现代 Virtio 块驱动，队列和请求完全在用户态。完整 profile、授权与真实
+冷启动验收入口见 [块后端契约](contracts/block_backend.md)。本文早期 ATA 验收记录
+不自动成为 Virtio 或云平台资格。
+
 ## 工作盘
 
 - 默认路径：仓库根 `work_disk.img`；不属于 `build/`，构建和启动不会创建/格式化它。
@@ -29,8 +35,8 @@ bounce 是内核 BSS 的 4 KiB，FAT 缓冲在 files 用户空间。
 
 - 用户态 `files` 链接 FatFs R0.16（`src/third_party/fatfs/`），配置 8.3 短名、
   code page 437、无 LFN/RTC/TLS、禁用 mkfs；挂载失败不格式化、不退回 RAM。
-- 低层 `diskio` 把 FatFs 的 512 字节扇区请求映射到受限块系统调用，单次超过 8
-  扇区时循环；`CTRL_SYNC` 走块设备 FLUSH。
+- 低层 `diskio` 把 FatFs 的 512 字节扇区请求映射到所选 `block_backend`；默认 ATA
+  后端调用受限块系统调用，单次超过 8 扇区时循环；`CTRL_SYNC` 走实际块设备 FLUSH。
 - 文件/打开实例语义沿用 E05：`FIL` 保存游标，两个打开不共享偏移；
   最多 8 个打开、4 个文件、单文件 24 KiB。FatFs 短名显示为大写（如
   `HELLO.ELF`、`NOTE.TXT`），查找不区分大小写；没有目录/LFN/时间戳/ACL。

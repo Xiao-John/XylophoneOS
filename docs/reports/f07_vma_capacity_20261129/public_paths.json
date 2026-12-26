@@ -1,0 +1,8 @@
+{
+  "status": "PUBLIC_READY",
+  "source": "index",
+  "base": "origin/main",
+  "files_selected": 87,
+  "files_scanned": 87,
+  "findings": []
+}

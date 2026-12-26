@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise real dependencies without bypassing LocalPilot security checks."""
 import json,sys,os,traceback
 sys.path[:0]=['/work/deps','/work/localpilot']

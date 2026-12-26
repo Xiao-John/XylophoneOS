@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "cpus": 4,
+  "build_id": "97773f87b33c14a1",
+  "checks": [
+    "four_cpus_online",
+    "exec hello",
+    "exec slow",
+    "exec fault readonly"
+  ],
+  "baseline": [
+    129330,
+    3,
+    1
+  ],
+  "evidence_form": "derived summary; raw local report retains original command and execution identity"
+}

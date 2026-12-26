@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "id": "sqlite",
+  "name": "SQLite command-line shell",
+  "upstream_version": "3.54.1",
+  "license": [
+    "blessing",
+    "Apache-2.0"
+  ],
+  "homepage": "https://sqlite.org/cli.html",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_cli_environment.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sqlite",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "e3476ddce54b76767dcc3b3bc6bf9c27c73d39987037ee3cbd3446e33a91543f"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "上游 sqlite3 CLI 与已有 XOS SQLite VFS。限单进程、内存临时表、回滚日志，不支持 WAL、加载扩展和外部命令。 2026-12-24 重建 VFS 许可迁移后的包；当前摘要通过新组合镜像的创建/提交/查询、错误退出、两次启动持久化及资源回收验收。",
+  "evidence": [
+    "docs/reports/local_ports_20261212/README.md",
+    "docs/reports/local_ports_20261212/build_receipts.json",
+    "docs/reports/local_ports_20261212/workshop.json",
+    "docs/reports/local_ports_20261212/workshop_serial.json",
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/pair_records.json",
+    "docs/reports/local_ports_20261213/pair_records_serial.json.gz",
+    "docs/work_log/843da2ca_open_pr_merge_20261224.md"
+  ]
+}

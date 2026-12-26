@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "recorded_at_utc": "2026-11-29T16:16:51.876089+00:00",
+  "source_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "system_build_id": "755696607e880f6b",
+  "status": "failed",
+  "reason": "900-second installation marker timeout after complete source hash verification",
+  "scope": "post-exit original failure artifacts; no complete installation, cold-boot, hash-mismatch or sparse-u64 result claimed",
+  "image_state": "post-timeout disk preserved; image receipt separately records original pre-boot bytes",
+  "files": {
+    "build/final_streamed_virtio_guest_qualified/report.json": {
+      "bytes": 1869,
+      "sha256": "b1359849d5a86330fdd03671f783fab5a11667cd3e7e216e6b58768888a780c8"
+    },
+    "build/final_streamed_virtio_guest_qualified/install_serial.log": {
+      "bytes": 2366,
+      "sha256": "1bb7243947641cf283708bd8624a6f0b984ff5c97a23c7bfd3936d6947c7b35b"
+    },
+    "build/final_streamed_virtio_guest_qualified/install_qemu.log": {
+      "bytes": 66,
+      "sha256": "bfb87e787f266f3bb41d9f164ebd3aee38cb6d80faa63858b6f2c826e1aaebf5"
+    },
+    "build/final_streamed_virtio_guest_qualified/system.img": {
+      "bytes": 538968064,
+      "sha256": "ba23329c2c0cc08de8ed1efcc6de58bd769853297f8ae0a43b2d6fa898434f8d"
+    },
+    "build/final_streamed_virtio_guest_qualified/system.img.json": {
+      "bytes": 953,
+      "sha256": "38c74d04f199097edc1a04a43177000050ec6025665205d1cfd04598e23012cc"
+    },
+    "build/final_streamed_virtio_guest_qualified/payload.elf": {
+      "bytes": 41943373,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b"
+    },
+    "build/final_streamed_virtio_guest_qualified/reference_ram.bin": {
+      "bytes": 128,
+      "sha256": "7c74045feac86e44042ec7f7e4d4e5d21c8790e1bf8f16b5ba8c284385535c7f"
+    },
+    "build/final_streamed_virtio_guest_qualified_driver.log": {
+      "bytes": 2052,
+      "sha256": "81187ab7dce52fda54fc0edc93c2ed06bef6b7bdcf80730fe411701e6f7bfec4"
+    }
+  }
+}

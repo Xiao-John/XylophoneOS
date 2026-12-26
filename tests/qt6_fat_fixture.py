@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Mutate only disposable FAT fixtures for G05 read-only/full tests."""
 import struct
 def alter(disk,mode):

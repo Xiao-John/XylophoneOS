@@ -1,0 +1,451 @@
+{
+  "version": 1,
+  "status": "passed_original_packaging_with_documented_privacy_revision",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "index_unchanged": true,
+  "snapshot_recorded_utc": "2026-11-29T17:16:17.201644+00:00",
+  "protected_file_count": 85,
+  "protected_files": {
+    "block_README.md": {
+      "sha256": "674138dfa4ec449bf35f8073b6209df49f29f6a1bd944540c69226ec9d20b7ae",
+      "bytes": 4082,
+      "mode": "0644"
+    },
+    "block_ata_payload_readback.bin": {
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "bytes": 8193,
+      "mode": "0644"
+    },
+    "block_ata_report.json": {
+      "sha256": "46a3073c7099490eeda0026d4bb26fc070407735593bf9e7fb4f3aa1c1ce86ef",
+      "bytes": 2374,
+      "mode": "0644"
+    },
+    "block_ata_runner.log": {
+      "sha256": "300b865829e9e14f15a1a22586d6f314de3baf5a2961e666acc763138d6e6d77",
+      "bytes": 39,
+      "mode": "0644"
+    },
+    "block_ata_verify.serial.log": {
+      "sha256": "f282d9b201f8f7c998e9184e274fdad9da892c994d45b83a8e4a1b1c1fa7501f",
+      "bytes": 3326,
+      "mode": "0644"
+    },
+    "block_ata_verify_qemu.log": {
+      "sha256": "4b1448694a37402eba80fe57d7c8e3dca7a8d26ad503775c42ef86d136f6340f",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_ata_verify_serial.log": {
+      "sha256": "f282d9b201f8f7c998e9184e274fdad9da892c994d45b83a8e4a1b1c1fa7501f",
+      "bytes": 3326,
+      "mode": "0644"
+    },
+    "block_ata_write.serial.log": {
+      "sha256": "a876cc9e0410bbe617e3d8700c85d169bb543a9a85e9c5e43c63daed2a64c1bf",
+      "bytes": 3493,
+      "mode": "0644"
+    },
+    "block_ata_write_qemu.log": {
+      "sha256": "4b1448694a37402eba80fe57d7c8e3dca7a8d26ad503775c42ef86d136f6340f",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_ata_write_serial.log": {
+      "sha256": "a876cc9e0410bbe617e3d8700c85d169bb543a9a85e9c5e43c63daed2a64c1bf",
+      "bytes": 3493,
+      "mode": "0644"
+    },
+    "block_execution.json": {
+      "sha256": "aa3fc8522fa7cd4bd3bd83b21284d601e1c0d233ced1232daa8c8d8aff693e65",
+      "bytes": 8251,
+      "mode": "0644"
+    },
+    "block_export_policy.json": {
+      "sha256": "afde73cef7e6a9b82a0287871eeaef1ae180fd3d68568e2a1256d8676e261ebf",
+      "bytes": 473,
+      "mode": "0644"
+    },
+    "block_original_bindings.json": {
+      "sha256": "55c1309df3b59af1cbff0edc51d1fc6bc904fdc2d7d966ca6dc2ed343be17f69",
+      "bytes": 18635,
+      "mode": "0644"
+    },
+    "block_report.json": {
+      "sha256": "93cdf51e3d5a8b1cc4b682edeecce2ce2b4206cdf2d26d68621cceb23dc0f166",
+      "bytes": 2231,
+      "mode": "0644"
+    },
+    "block_system_binding.json": {
+      "sha256": "3375c7b6480a57b717c10af74802266a979e4745083a02bfdc5a8864dbae61b3",
+      "bytes": 5726,
+      "mode": "0644"
+    },
+    "block_transitional_payload_readback.bin": {
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "bytes": 8193,
+      "mode": "0644"
+    },
+    "block_transitional_readonly.serial.log": {
+      "sha256": "4ed2e9545edffd7da468112dc6e071a466be874411f9d9ce9e42571421dd335d",
+      "bytes": 3774,
+      "mode": "0644"
+    },
+    "block_transitional_readonly_qemu.log": {
+      "sha256": "fccb3f54305ec100bf0ca278f1325ed38a3f991394ca0aa9bd4f09d53a32681e",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_transitional_readonly_serial.log": {
+      "sha256": "4ed2e9545edffd7da468112dc6e071a466be874411f9d9ce9e42571421dd335d",
+      "bytes": 3774,
+      "mode": "0644"
+    },
+    "block_transitional_report.json": {
+      "sha256": "8495db57cc8df9d0017176e4a3b3e42dda778a2fe50c0ff07918b54d6e0092a4",
+      "bytes": 3497,
+      "mode": "0644"
+    },
+    "block_transitional_runner.log": {
+      "sha256": "c002fd34345f2ee668178d28d3ddf1d4c7f78d0d55ee44463d435f42c51200ab",
+      "bytes": 55,
+      "mode": "0644"
+    },
+    "block_transitional_verify.serial.log": {
+      "sha256": "a5e410647973f13a88986a837db3f4b276e2d07d609139a5a8ca294386069f36",
+      "bytes": 4957,
+      "mode": "0644"
+    },
+    "block_transitional_verify_qemu.log": {
+      "sha256": "fccb3f54305ec100bf0ca278f1325ed38a3f991394ca0aa9bd4f09d53a32681e",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_transitional_verify_serial.log": {
+      "sha256": "a5e410647973f13a88986a837db3f4b276e2d07d609139a5a8ca294386069f36",
+      "bytes": 4957,
+      "mode": "0644"
+    },
+    "block_transitional_write.serial.log": {
+      "sha256": "db7bc9fba27480c7665ed34bd790f7313738c7fe79f16a872c741b7f622839ea",
+      "bytes": 5398,
+      "mode": "0644"
+    },
+    "block_transitional_write_qemu.log": {
+      "sha256": "fccb3f54305ec100bf0ca278f1325ed38a3f991394ca0aa9bd4f09d53a32681e",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_transitional_write_serial.log": {
+      "sha256": "db7bc9fba27480c7665ed34bd790f7313738c7fe79f16a872c741b7f622839ea",
+      "bytes": 5398,
+      "mode": "0644"
+    },
+    "block_virtio_payload_readback.bin": {
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "bytes": 8193,
+      "mode": "0644"
+    },
+    "block_virtio_readonly.serial.log": {
+      "sha256": "0f342a686db25cff0f3f615fbe682291a9f31643cf823f4b258c7e9c722a5147",
+      "bytes": 3687,
+      "mode": "0644"
+    },
+    "block_virtio_readonly_qemu.log": {
+      "sha256": "b3e2b512aa78a24172b260cc38d086a71d9ab1831457183501e4cc0499fdcec7",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_virtio_readonly_serial.log": {
+      "sha256": "0f342a686db25cff0f3f615fbe682291a9f31643cf823f4b258c7e9c722a5147",
+      "bytes": 3687,
+      "mode": "0644"
+    },
+    "block_virtio_report.json": {
+      "sha256": "3161abc2ac46daab2e09d764c9296708f67da1161061f9bc2e61da5c9b8f06a5",
+      "bytes": 3481,
+      "mode": "0644"
+    },
+    "block_virtio_runner.log": {
+      "sha256": "730848d6a76a5449e3d49a069bf1bba037a81c6a55e1bf93160f254bf2f8ff7a",
+      "bytes": 42,
+      "mode": "0644"
+    },
+    "block_virtio_verify.serial.log": {
+      "sha256": "2258b82cf3defb6f099304079add25254b882ba9c03a31a22fc24f1529b97be9",
+      "bytes": 4719,
+      "mode": "0644"
+    },
+    "block_virtio_verify_qemu.log": {
+      "sha256": "b3e2b512aa78a24172b260cc38d086a71d9ab1831457183501e4cc0499fdcec7",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_virtio_verify_serial.log": {
+      "sha256": "2258b82cf3defb6f099304079add25254b882ba9c03a31a22fc24f1529b97be9",
+      "bytes": 4719,
+      "mode": "0644"
+    },
+    "block_virtio_write.serial.log": {
+      "sha256": "78b91c260ad26c706b929f7e37075857d76e7eb70cb6bca6b96247e90f7a335f",
+      "bytes": 5650,
+      "mode": "0644"
+    },
+    "block_virtio_write_qemu.log": {
+      "sha256": "b3e2b512aa78a24172b260cc38d086a71d9ab1831457183501e4cc0499fdcec7",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "block_virtio_write_serial.log": {
+      "sha256": "78b91c260ad26c706b929f7e37075857d76e7eb70cb6bca6b96247e90f7a335f",
+      "bytes": 5650,
+      "mode": "0644"
+    },
+    "expanded_system_manifest.json.gz": {
+      "sha256": "cd9b409c33c2a63ab0c95e1baba30a2b4bb503b859be6309d54c1c70c8fb6ff9",
+      "bytes": 147038,
+      "mode": "0644"
+    },
+    "expanded_system_native_sdk_manifest.json.gz": {
+      "sha256": "947eac7a36575489eb647c4153b5cee09a0f017db785357faeed71076a704e74",
+      "bytes": 3985,
+      "mode": "0644"
+    },
+    "gnu_sdk_manifest.json.gz": {
+      "sha256": "87483a5b40a11e18f9da2953ab530d91dfa74385a2f81c6cc29a695581467411",
+      "bytes": 78288,
+      "mode": "0644"
+    },
+    "gnu_step_install_headers.log.gz": {
+      "sha256": "7589ce52977a6737c5e65e7c4dae8cf655f84d0c9eddc9197ba16a2871c0a865",
+      "bytes": 7293,
+      "mode": "0644"
+    },
+    "gnu_step_install_lib.log.gz": {
+      "sha256": "7849fc7034219e1932abf9023136b4d36ff395c5aaa880cc769478f063bf0e4b",
+      "bytes": 32974,
+      "mode": "0644"
+    },
+    "gnu_step_make_lib.log.gz": {
+      "sha256": "a558cd494276cef9aa8a43f2074799ec36c3a00d4edcbd10fc8929b38c3e080e",
+      "bytes": 77324,
+      "mode": "0644"
+    },
+    "gnu_terminal_manifest.json.gz": {
+      "sha256": "50b7034067aea399521afa04701eeb087255dc442081ae657602b9aca48a25ae",
+      "bytes": 18496,
+      "mode": "0644"
+    },
+    "h3_source_audit.json": {
+      "sha256": "e268635ba2b3c81250a7b822f69432f52c63ddd7b7e3f00d54746c3e385326cb",
+      "bytes": 85467,
+      "mode": "0644"
+    },
+    "memory_1g_framebuffer.bin.gz": {
+      "sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "bytes": 4638,
+      "mode": "0644"
+    },
+    "memory_1g_qemu.log": {
+      "sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "bytes": 66,
+      "mode": "0644"
+    },
+    "memory_1g_qemu_version.txt": {
+      "sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "bytes": 124,
+      "mode": "0644"
+    },
+    "memory_1g_serial.log": {
+      "sha256": "d7cd74b3aceee56043a30c39d5f388b3131440ff26bd05c642b512a8f508ac37",
+      "bytes": 5069,
+      "mode": "0644"
+    },
+    "memory_5g_framebuffer.bin.gz": {
+      "sha256": "730b5c7fab6439829f327c6e5e7a6f708fbc4f173fd13568db9cf4f53102f1bf",
+      "bytes": 4638,
+      "mode": "0644"
+    },
+    "memory_5g_qemu.log": {
+      "sha256": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+      "bytes": 66,
+      "mode": "0644"
+    },
+    "memory_5g_qemu_version.txt": {
+      "sha256": "b49ba4dd44042622ffec0523db5558b6cd86122bfb80c8227f04c72f0131499c",
+      "bytes": 124,
+      "mode": "0644"
+    },
+    "memory_5g_serial.log": {
+      "sha256": "5155c2f6a9c0f6b7cb02023997dd02c917605754b67951c526ea066725d071ee",
+      "bytes": 5092,
+      "mode": "0644"
+    },
+    "memory_README.md": {
+      "sha256": "d57e7a680ceee32ec1b640e735f9ebe4823adbaccaaa9c9d8d9588120fd77f09",
+      "bytes": 1624,
+      "mode": "0644"
+    },
+    "memory_original_bindings.json": {
+      "sha256": "e0e1351ff98f8b4c9108b53199e0ecc1806679cca738242f5f4f4308f4b9f12b",
+      "bytes": 5053,
+      "mode": "0644"
+    },
+    "memory_report.json": {
+      "sha256": "ad9422d1438206022ad7ff442157da5bca217d74c8234b35fb081142b981a01d",
+      "bytes": 5030,
+      "mode": "0644"
+    },
+    "public_source_mapping.json": {
+      "sha256": "35380883c94998e33a2de8a842095e0c97d0af560fe86db18541699a1bf3172d",
+      "bytes": 4040,
+      "mode": "0644"
+    },
+    "virtio49_system_manifest.json.gz": {
+      "sha256": "b203a4cd7e9361a0beb498d585359230652ffa5e19b4e6f882d06ac0281b99f0",
+      "bytes": 147176,
+      "mode": "0644"
+    },
+    "virtio49_system_native_sdk_manifest.json.gz": {
+      "sha256": "efe0cbc6425f7ca5e8e3de70fc5f5b544c765965ac63fb6278133953849e9c8d",
+      "bytes": 3984,
+      "mode": "0644"
+    },
+    "vm_README.md": {
+      "sha256": "7035aa726cfbdfc977817389ea2b18373cb4f8cf48556c8b1e2105e09afc0408",
+      "bytes": 4099,
+      "mode": "0644"
+    },
+    "vm_derivation.json": {
+      "sha256": "97ae198e994d677f7451899eafdf4a8618b8d4c35a98484668776f06c6773e22",
+      "bytes": 723,
+      "mode": "0644"
+    },
+    "vm_execution.json": {
+      "sha256": "5fcef38c1767424ac2b228b2fea4c55a9c7a2fc61c1f9aba70dd9cfaf48fdc06",
+      "bytes": 6420,
+      "mode": "0644"
+    },
+    "vm_foundation_qemu.log": {
+      "sha256": "1519b8ac5bb4e7384284371999b80254b6beea468a2d81a4ddc4f287094ce370",
+      "bytes": 67,
+      "mode": "0644"
+    },
+    "vm_foundation_report.json": {
+      "sha256": "354f72f44b77a7a3ed3753d5ab6b57548d178074f4be533d9213986f620b72e2",
+      "bytes": 1643,
+      "mode": "0644"
+    },
+    "vm_foundation_runner.log": {
+      "sha256": "4f67af4bd5fc6e6a0caf2b5ed990cdaf33961b82e364c93e59b331faae4ecfdc",
+      "bytes": 40,
+      "mode": "0644"
+    },
+    "vm_foundation_serial.log": {
+      "sha256": "47fef9633791a5d7c1c4ed2a104ff3912ff1039b41a4df761e8dadde79253c0f",
+      "bytes": 8145,
+      "mode": "0644"
+    },
+    "vm_libc_qemu.log": {
+      "sha256": "4a834f5bc92d0f49ca0194614980fb2308ff6c34c25827a901899a4f56fb1951",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "vm_libc_report.json": {
+      "sha256": "a01cf45f62d61c9461f0c823358fce124f66f785b9933ce807b423320a88b9e4",
+      "bytes": 1069,
+      "mode": "0644"
+    },
+    "vm_libc_runner.log": {
+      "sha256": "8098261ac88afb20ab31f91c7684381b781cb1ab15ddd6b3b39fa63146c9b1b5",
+      "bytes": 28,
+      "mode": "0644"
+    },
+    "vm_libc_serial.log": {
+      "sha256": "503b39c59b7dc55ea045510f8f92efbce7ca7768a08788857108d62b61f084a0",
+      "bytes": 5837,
+      "mode": "0644"
+    },
+    "vm_lifecycle_qemu.log": {
+      "sha256": "8f89edb1db143ec3bc60fdf51868da1a45aea38520ad3c88cd1bd607c900c7ef",
+      "bytes": 68,
+      "mode": "0644"
+    },
+    "vm_lifecycle_report.json": {
+      "sha256": "2c856cf2c86783ed853714d52d261b1ad5daf5674cb554e96d4958d50ad6e5ea",
+      "bytes": 1180,
+      "mode": "0644"
+    },
+    "vm_lifecycle_runner.log": {
+      "sha256": "d8c993e9b1294bef9f12d14f61db089abbd8a2a29347cca6e3276e2fb5b9553f",
+      "bytes": 41,
+      "mode": "0644"
+    },
+    "vm_lifecycle_serial.log": {
+      "sha256": "7cc10d4b18460b2ffd5ed3aae6e550d5b25a8da9f10d99ee0a29d9cf5744cf93",
+      "bytes": 6395,
+      "mode": "0644"
+    },
+    "vm_original_bindings.json": {
+      "sha256": "a48a73d2b384e17bff313db3b3a9be37745b3f4e5d5ba41c517c73e3fd61200c",
+      "bytes": 7460,
+      "mode": "0644"
+    },
+    "vm_pages_qemu.log": {
+      "sha256": "b24d0a08866296cf7bfdc303066d184e15faeea72da1fe6096f9457211ef88fe",
+      "bytes": 67,
+      "mode": "0644"
+    },
+    "vm_pages_report.json": {
+      "sha256": "b6a8ce9134bc64068d87c28b956751d54aa3bc5f617769b0bfa4054cabf34717",
+      "bytes": 1210,
+      "mode": "0644"
+    },
+    "vm_pages_runner.log": {
+      "sha256": "8696e72c4ffa1f81485437610d650342634ddd91c955a6b5fff056fe9b5d2bd2",
+      "bytes": 34,
+      "mode": "0644"
+    },
+    "vm_pages_serial.log": {
+      "sha256": "a26bb060ddaebbb5d59ebf4b17ce7c2069d459967c6a71f1db6f0181357652af",
+      "bytes": 7504,
+      "mode": "0644"
+    },
+    "vm_report.json": {
+      "sha256": "a332db0636325d2173237cbd04ab952b29fdb2b7e2a8b513bfb87ca91a209069",
+      "bytes": 5193,
+      "mode": "0644"
+    },
+    "vm_system_binding.json": {
+      "sha256": "d3afe1819a6376b23e7336c0ee5fe7e00977d7e861498fb4387fcf6cbf943e8a",
+      "bytes": 3828,
+      "mode": "0644"
+    },
+    "vmprobe_system_manifest.json.gz": {
+      "sha256": "b24cec6f0d6f6b928fe1d775bfb621659fadd3aabf31f2dbcd444fdca3c4cde9",
+      "bytes": 147022,
+      "mode": "0644"
+    },
+    "vmprobe_system_native_sdk_manifest.json.gz": {
+      "sha256": "73b5a233a95d3f7c261e1cd74145554361e2e24e6c2013283a9f38c88e65fa23",
+      "bytes": 3979,
+      "mode": "0644"
+    }
+  },
+  "scope": "The protected_files object is the unchanged original packaging snapshot, when all 85 records matched. A subsequent authorized privacy revision leaves 84/85 protected files byte/size/mode identical and changes only h3_source_audit.json to amend two GPG derivative records. The current override and revision are recorded separately; no earlier snapshot is rewritten.",
+  "identity_redaction_revision": {
+    "recorded_utc": "2026-11-29T17:44:10.098868+00:00",
+    "receipt": "gpg_identity_redaction.json",
+    "unchanged_protected_file_count": 84,
+    "explicitly_revised_protected_file_count": 1,
+    "current_protected_overrides": {
+      "h3_source_audit.json": {
+        "sha256": "4565cc739ecea815a02b5337f5773217ae96c213aa97206211f53bf8e772129d",
+        "bytes": 87135,
+        "mode": "0644"
+      }
+    },
+    "all_13_preuploaded_gzip_files_unchanged": true,
+    "public_source_mapping_unchanged": true
+  }
+}

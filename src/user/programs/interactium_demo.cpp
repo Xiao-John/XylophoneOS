@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/display_client.hpp>
 #include <xos/interactium_abi.hpp>
 #include "../interactium/service.hpp"
@@ -172,6 +172,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         const bool left_down = (event.buttons & 1u) != 0;
         const auto hit = window_service.hit_test(event.x, event.y);
         if (left_down && !left_was_down && hit.id.valid()) {
+            (void)window_service.queue_input(event);
             if (hit.id == first_window) (void)window_service.focus_window(first_session, first_window);
             if (hit.id == second_window) (void)window_service.focus_window(second_session, second_window);
             if (hit.local_y < 34) {

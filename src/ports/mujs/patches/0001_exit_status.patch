@@ -1,0 +1,57 @@
+From 6f17cdde21d43a7240d49794f46203e525e5ddd6 Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:27:01 +0900
+Subject: [PATCH] Propagate stdin execution and pretty-printer errors to the
+ shell
+
+---
+ main.c |  2 +-
+ pp.c   | 12 +++++++-----
+ 2 files changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/main.c b/main.c
+index b80480e..bf82385 100644
+--- a/main.c
++++ b/main.c
+@@ -387,3 +387,3 @@ main(int argc, char **argv)
+ 			js_setlimit(J, runlimit, memlimit);
+-			if (!input || !js_dostring(J, input))
++			if (!input || js_dostring(J, input))
+ 				status = 1;
+diff --git a/pp.c b/pp.c
+index c186399..fc2750c 100644
+--- a/pp.c
++++ b/pp.c
+@@ -935,3 +935,3 @@ static void js_ppfile(js_State *J, const char *filename)
+ 
+-static void js_tryppfile(js_State *J, const char *file)
++static int js_tryppfile(js_State *J, const char *file)
+ {
+@@ -940,3 +940,3 @@ static void js_tryppfile(js_State *J, const char *file)
+ 		js_pop(J, 1);
+-		return;
++		return 1;
+ 	}
+@@ -944,2 +944,3 @@ static void js_tryppfile(js_State *J, const char *file)
+ 	js_endtry(J);
++	return 0;
+ }
+@@ -950,3 +951,3 @@ main(int argc, char **argv)
+ 	js_State *J;
+-	int i;
++	int i, status = 0;
+ 
+@@ -958,2 +959,3 @@ main(int argc, char **argv)
+ 		fprintf(stderr, "  -c\tprint bytecode\n");
++		return 1;
+ 	}
+@@ -972,3 +974,3 @@ main(int argc, char **argv)
+ 		else
+-			js_tryppfile(J, argv[i]);
++			status |= js_tryppfile(J, argv[i]);
+ 	}
+@@ -978,3 +980,3 @@ main(int argc, char **argv)
+ 
+-	return 0;
++	return status;
+ }

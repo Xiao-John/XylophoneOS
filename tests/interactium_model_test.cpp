@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <cassert>
 #include <cstring>
 #include "../src/user/interactium/service.hpp"
@@ -20,6 +20,20 @@ static i64 reply_status(const u8* buffer) {
     status_payload status{};
     std::memcpy(&status, buffer + sizeof(wire_header), sizeof(status));
     return status.result;
+}
+
+static void trusted_click(service& model, i32 x, i32 y, session_token a, window_id aw,
+                          session_token b, window_id bw) {
+    display_event click{};
+    click.kind = 3; click.x = x; click.y = y;
+    (void)model.queue_input(click); // Release a previous simulated button first.
+    click.buttons = 1;
+    assert(model.queue_input(click));
+    click.buttons = 0;
+    (void)model.queue_input(click);
+    input_payload input{};
+    while (model.take_input(a, aw, input)) {}
+    while (model.take_input(b, bw, input)) {}
 }
 
 int main() {
@@ -100,7 +114,7 @@ int main() {
     assert(composed_pixels[4] == 0x0000ff00);
     assert(composed_pixels[8] == 0x0000807f);
 
-    static surface_buffer protocol_surfaces[surface_capacity];
+    static surface_pool protocol_surfaces;
     service protocol_service(protocol_surfaces);
     protocol_dispatcher client_one(protocol_service, 101);
     protocol_dispatcher client_two(protocol_service, 202);
@@ -142,7 +156,7 @@ int main() {
                   message_type::write_tile, object, tile_request, sizeof(tile_request));
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
     assert(reply_status(response) == 0);
-    assert(protocol_surfaces[0].pixels[0] == 0xff101820);
+    assert(protocol_surfaces.fronts[0].pixels[0] == 0xff101820);
     alignas(8) u8 commit_bytes[sizeof(commit_payload) + sizeof(dirty_rect)]{};
     const commit_payload commit{1, 1, 0};
     const dirty_rect dirty{0, 0, 300, 200};
@@ -152,7 +166,7 @@ int main() {
                   message_type::commit_frame, object, commit_bytes, sizeof(commit_bytes));
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
     assert(reply_status(response) == 0);
-    assert(protocol_surfaces[0].pixels[0] == 0xffff0000);
+    assert(protocol_surfaces.fronts[0].pixels[0] == 0xffff0000);
     const frame_payload cancelled_frame{2, 300, 200, 1200, pixel_format::argb8888_premultiplied, 240000};
     request_bytes(request, request_size, 6, client_one.session().value,
                   message_type::begin_frame, object, &cancelled_frame, sizeof(cancelled_frame));
@@ -166,7 +180,7 @@ int main() {
     request_bytes(request, request_size, 8, client_one.session().value,
                   message_type::cancel_frame, object, nullptr, 0);
     assert(client_one.dispatch(request, request_size, response, sizeof(response), response_size) == 0);
-    assert(reply_status(response) == 0 && protocol_surfaces[0].pixels[0] == 0xffff0000);
+    assert(reply_status(response) == 0 && protocol_surfaces.fronts[0].pixels[0] == 0xffff0000);
 
     // W1: the window table is shared, but the quota is counted per session.
     {
@@ -229,8 +243,8 @@ int main() {
         assert(delivered == display_event_capacity + 1);
     }
 
-    // W2: loss accounting is per window, even when another window's backlog is
-    // what evicted the events.
+    // F29: a session with its reserved queue share replaces its own backlog,
+    // preserving another session's input and reporting loss to the right owner.
     {
         service squeeze_service;
         const auto squeeze_a = squeeze_service.connect(52);
@@ -259,12 +273,90 @@ int main() {
             resyncs += event.kind == input_kind::resync;
             lost_total += event.lost;
         }
-        // 40 moves plus one leave, 7 evicted by B's backlog, one resync.
-        assert(resyncs == 1 && lost_total == 7);
-        assert(from_a == 35);
+        assert(resyncs == 0 && lost_total == 0);
+        assert(from_a == 41);   // 40 moves plus one leave, all preserved
         u32 from_b = 0;
-        while (squeeze_service.take_input(squeeze_b, squeeze_window_b, event)) ++from_b;
-        assert(from_b == 30);   // B kept everything it was sent
+        u64 last_sequence = 0;
+        while (squeeze_service.take_input(squeeze_b, squeeze_window_b, event)) {
+            assert(event.input_sequence > last_sequence);
+            last_sequence = event.input_sequence;
+            ++from_b;
+            resyncs += event.kind == input_kind::resync;
+            lost_total += event.lost;
+        }
+        assert(from_b == 24 && resyncs == 1 && lost_total == 7);
+        assert(squeeze_service.observe_resources().pending_input_loss == 0);
+    }
+
+    // F29: one noisy app cannot consume three quiet apps' reserved input.
+    // Disconnect and hide discard only that owner's queued state and loss;
+    // reusing its session/window slots cannot inherit stale input.
+    {
+        service pressure_service;
+        session_token owners[max_sessions]{};
+        window_id windows[max_sessions]{};
+        for (u32 i = 0; i < max_sessions; ++i) {
+            owners[i] = pressure_service.connect(100 + i);
+            windows[i] = pressure_service.create_window(
+                owners[i], {static_cast<i32>(i * 150), 0, 100, 100, window_role::normal, 0, 0});
+            assert(windows[i].valid());
+        }
+        display_event move{};
+        move.kind = 3; move.y = 10;
+        for (u32 i = 0; i + 1 < max_sessions; ++i) {
+            move.x = static_cast<i32>(i * 150 + 10);
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        move.x = 460;
+        for (u32 i = 0; i < display_event_capacity * 3; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        auto observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == display_event_capacity);
+        assert(observation.pending_input_loss != 0);
+        assert(pressure_service.disconnect(owners[3]));
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == 6 && observation.pending_input_loss == 0);
+        input_payload event{};
+        for (u32 i = 0; i + 1 < max_sessions; ++i) {
+            u32 delivered = 0;
+            while (pressure_service.take_input(owners[i], windows[i], event)) {
+                assert(event.kind == input_kind::pointer && event.lost == 0);
+                ++delivered;
+            }
+            assert(delivered == 2);   // original move and leave, neither lost
+        }
+        owners[3] = pressure_service.connect(103);
+        const auto replacement = pressure_service.create_window(
+            owners[3], {450, 0, 100, 100, window_role::normal, 0, 0});
+        assert(replacement.valid() && replacement != windows[3]);
+        assert(!pressure_service.take_input(owners[3], replacement, event));
+        // Idle capacity is still borrowable by a single session.
+        for (u32 i = 0; i < display_event_capacity + 3; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == display_event_capacity);
+        assert(observation.pending_input_loss == 3);
+        // Queue the loss report, then overflow far enough to evict it unread.
+        // Its three carried losses must survive without counting the report as
+        // another lost input event: 67 + 128 sent, 2 read, 64 still queued.
+        assert(pressure_service.take_input(owners[3], replacement, event));
+        assert(pressure_service.take_input(owners[3], replacement, event));
+        for (u32 i = 0; i < display_event_capacity * 2; ++i) {
+            ++move.sequence;
+            assert(pressure_service.queue_input(move));
+        }
+        assert(pressure_service.observe_resources().pending_input_loss == 129);
+        assert(pressure_service.configure_window(owners[3], replacement, {0, 450, 0, 100, 100, 0, 0}));
+        observation = pressure_service.observe_resources();
+        assert(observation.input_queue.used == 0 && observation.pending_input_loss == 0);
+        assert(pressure_service.configure_window(
+            owners[3], replacement, {0, 450, 0, 100, 100, flag_visible, 0}));
+        assert(!pressure_service.take_input(owners[3], replacement, event));
     }
 
     // W3: crossing to another window leaves a trace in the previous one.
@@ -354,6 +446,9 @@ int main() {
         assert(event.kind == input_kind::key_press && event.code == 30);
 
         const auto focus_window_hidden = focus_service.create_window(focus_b, second);
+        assert(!focus_service.get_window(focus_window_hidden)->focused);
+        assert(!focus_service.focus_window(focus_b, focus_window_hidden));
+        trusted_click(focus_service, 330, 240, focus_a, focus_window_a, focus_b, focus_window_hidden);
         assert(focus_service.get_window(focus_window_hidden)->focused);
         assert(focus_service.configure_window(focus_b, focus_window_hidden,
                                               {0, 40, 50, 300, 200, 0, 0}));
@@ -364,6 +459,8 @@ int main() {
         assert(event.kind == input_kind::key_press);
 
         const auto focus_window_gone = focus_service.create_window(focus_b, second);
+        assert(!focus_service.get_window(focus_window_gone)->focused);
+        trusted_click(focus_service, 330, 240, focus_a, focus_window_a, focus_b, focus_window_gone);
         assert(focus_service.get_window(focus_window_gone)->focused);
         assert(focus_service.disconnect(focus_b));
         assert(focus_service.get_window(focus_window_a)->focused);
@@ -391,9 +488,13 @@ int main() {
         key.sequence = 1;
         input_payload event{};
 
-        // Focus change through the protocol.
+        // A background protocol request is denied; actual pointer activation
+        // changes focus without moving ownership of a previously pressed key.
+        assert(!release_service.focus_window(release_a, release_window_a));
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         assert(release_service.queue_input(key));
+        trusted_click(release_service, 330, 240, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_b, release_window_b));
         key.kind = 2;
         key.sequence = 2;
@@ -405,6 +506,7 @@ int main() {
         assert(!release_service.take_input(release_b, release_window_b, event));
 
         // Focus change through a click on the other window.
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         key.kind = 1;
         key.sequence = 3;
@@ -413,9 +515,10 @@ int main() {
         click.kind = 3;
         click.sequence = 4;
         click.buttons = 1;
-        click.x = 60;
-        click.y = 60;
+        click.x = 330;
+        click.y = 240;
         assert(release_service.queue_input(click));
+        assert(release_service.get_window(release_window_b)->focused);
         key.kind = 2;
         key.sequence = 5;
         assert(release_service.queue_input(key));
@@ -427,6 +530,7 @@ int main() {
             assert(event.kind == input_kind::pointer);   // never a stray release
 
         // The press window is destroyed while the key is held.
+        trusted_click(release_service, 15, 25, release_a, release_window_a, release_b, release_window_b);
         assert(release_service.focus_window(release_a, release_window_a));
         key.kind = 1;
         key.sequence = 6;

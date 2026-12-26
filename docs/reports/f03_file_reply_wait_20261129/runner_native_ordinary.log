@@ -1,0 +1,35 @@
+PASS native_file_deadline ordinary
+PASS native_file_deadline expired
+PASS native_file_deadline ready
+PASS native_file_deadline timeout
+PASS native_file_deadline legacy_timeout
+PASS native_file_deadline at_deadline
+PASS native_file_deadline send_failure
+PASS native_file_deadline closed
+PASS native_file_deadline bad_magic
+PASS native_file_deadline bad_sequence
+PASS native_file_deadline bad_size
+PASS native_file_deadline bad_status
+PASS native_file_deadline bad_length
+PASS native_file_reply unbounded_immediate initial_sends=1 total_sends=2 waits=0 receives=2 yields=0
+PASS native_file_reply unbounded_ready initial_sends=1 total_sends=2 waits=1 receives=3 yields=0
+PASS native_file_reply unbounded_delayed_commit initial_sends=1 total_sends=2 waits=9000 receives=9002 yields=0
+PASS native_file_reply unbounded_legacy_commit initial_sends=1 total_sends=2 waits=9000 receives=9002 yields=9000
+PASS native_file_reply unbounded_service_would_block initial_sends=1 total_sends=2 waits=0 receives=2 yields=0
+PASS native_file_reply unbounded_closed initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_recv_zero initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_recv_unknown initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_wait_denied initial_sends=1 total_sends=1 waits=1 receives=1 yields=0
+PASS native_file_reply unbounded_wait_broken initial_sends=1 total_sends=1 waits=1 receives=1 yields=0
+PASS native_file_reply unbounded_wait_timeout initial_sends=1 total_sends=1 waits=1 receives=1 yields=0
+PASS native_file_reply unbounded_wait_unknown initial_sends=1 total_sends=1 waits=1 receives=1 yields=0
+PASS native_file_reply unbounded_wait_positive initial_sends=1 total_sends=1 waits=1 receives=1 yields=0
+PASS native_file_reply unbounded_bad_magic initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_version initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_sequence initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_size initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_oversized_reply initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_status initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_positive_status initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_length initial_sends=1 total_sends=1 waits=0 receives=1 yields=0
+PASS native_file_reply unbounded_bad_name initial_sends=1 total_sends=1 waits=0 receives=1 yields=0

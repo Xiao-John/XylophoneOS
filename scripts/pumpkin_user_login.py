@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Manage Pumpkin login in a private VM configured by a trusted operator."""
 
 import argparse
@@ -23,7 +23,7 @@ import time
 from make_work_disk import create_fat32
 from pumpkin_generation_authority import generation_authority, generation_error, generation_mark, publish_result
 from pumpkin_generation_provider import developer_realm, encode_mark, load_profile, provider_client, require_uid
-from run_qemu import qemu_command
+from run_qemu import QmpPipe, pipe_qmp_command, qemu_command
 
 
 realm = developer_realm
@@ -39,6 +39,11 @@ cancel_image_command = "cancel-image-update"
 image_update_commands = (begin_image_command, finish_image_command, cancel_image_command)
 duplicate_enrollment = 6
 desktop_revoked = 7
+desktop_errors = {
+    37: "display startup", 38: "compositor startup", 39: "compositor admission",
+    40: "verified controller startup", 41: "controller exit", 42: "identity confirmation",
+    43: "controller cleanup",
+}
 mark_layout = struct.Struct("<16sQQ32s")
 credential_file_header = struct.Struct("<8s16sQ")
 file_magic = b"PUMKEY\0\1"
@@ -248,7 +253,7 @@ def bind_system(system):
              "user_pumpkin_durable.image.elf", "user_p2_anchor_proxy.image.elf", "user_pumpkin_holder.image.elf")
     if checked.get("pumpkin_user_resource") is True:
         names += (broker_artifact,)
-    if "pumpkin_mobius_executable" in checked:
+    if "pumpkin_mobius_executable" in checked or "pumpkin_mu1_controller" in checked:
         names += ("user_display.image.elf", "user_interactiumd.image.elf")
     artifacts = {name: digest(system / name) for name in names}
     require(all(checked["artifacts"][name]["sha256"] == value for name, value in artifacts.items()),
@@ -265,7 +270,8 @@ def select_deployment(system, binding, deployment):
     if deployment is None:
         require(installed_realm is None, "This login image requires its independent deployment provider")
     else:
-        require(deployment.realm.hex() == installed_realm and deployment.system_manifest_sha256 == binding[1]
+        require(not deployment.provisioning and
+                deployment.realm.hex() == installed_realm and deployment.system_manifest_sha256 == binding[1]
                 and deployment.named_resources == named, "System image does not match the deployment profile")
     return named
 
@@ -490,6 +496,9 @@ class private_vm:
 
 
 def quit_qmp(path):
+    if os.environ.get('XOS_QMP_TRANSPORT', 'unix') == 'pipe':
+        pipe_qmp_command(path, 'quit')
+        return
     def reply(stream, key):
         for _ in range(16):
             entry = json.loads(stream.readline(65536))
@@ -579,15 +588,23 @@ def boot(system, state, command, authority, previous, path, stored, account, sel
          *, first_account=False, installation_realm=realm, expected_iso_sha256=None):
     with tempfile.TemporaryDirectory(prefix="pumpkin_user_") as private, ExitStack() as close_wallet:
         monitor = Path(private) / "qmp"
+        transport = os.environ.get('XOS_QMP_TRANSPORT', 'unix')
+        require(transport in ('unix', 'pipe'), 'XOS_QMP_TRANSPORT must be unix or pipe')
+        if transport == 'pipe':
+            pipe = QmpPipe(monitor)
+            close_wallet.callback(pipe.close)
         drive = str(state / "work.img").replace(",", ",,")
         image = system / "xos-install.iso"
         descriptors = ()
         if expected_iso_sha256 is not None:
             image, pinned = close_wallet.enter_context(sealed_login_image(image, expected_iso_sha256))
             descriptors = (pinned,)
-        vm = private_vm(qemu_command(image, iso=True, work_disk=drive, qmp=monitor, display=display),
+        vm = private_vm(qemu_command(image, iso=True, work_disk=drive, qmp=monitor,
+                                    qmp_transport=transport, display=display),
                         pass_fds=descriptors)
         try:
+            if transport == 'pipe':
+                monitor.touch(exist_ok=False)
             vm.scan_boot(b"xos64> ")
             vm.send(b"run\r")
             marker = header.pack(b"PKA1", 1, ready, 0, 0)
@@ -699,6 +716,8 @@ def boot(system, state, command, authority, previous, path, stored, account, sel
                         require(vm.process.wait(timeout=8) == 0, "Private guest shutdown failed")
                         if command in ("read-resource", "read-named") and status in resource_errors:
                             raise login_error(resource_errors[status])
+                        if command in desktop_commands and status in desktop_errors and not revocation_sent:
+                            raise login_error("Pumpkin MU1 failed during " + desktop_errors[status])
                         if command in desktop_commands and status == 36 and not revocation_sent:
                             raise login_error("Pumpkin desktop could not start or its logout was not confirmed")
                         if command == "enroll" and status == duplicate_enrollment:

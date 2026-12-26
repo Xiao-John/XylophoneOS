@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Assemble the flat, path-safe SSG-P4A evidence report."""
 import argparse
 import gzip

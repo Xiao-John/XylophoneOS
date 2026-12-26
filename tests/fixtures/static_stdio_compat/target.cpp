@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/sdk.hpp>
 #ifndef EXEC_MARKER
 #define EXEC_MARKER 0

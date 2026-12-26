@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "release_tag": "xypm-release-r5",
+  "ci_run_id": 46248026522,
+  "source_commit": "c9fd663d70be4f080b0ac814014d0a500cf87af5",
+  "base_commit": "0d8e86bb1e0d686aab2adef505d150b35ac757c3",
+  "candidate_gate": {
+    "status": "passed",
+    "image_sha256": "0df074f28c20af96c2af89cd72bd5ad89b220d4d68c1dfcaf8394f94b2b6d601",
+    "catalog_sha256": "62558f834b6e5a40bd9b893aead3a98c4c25eaa187cf4d97e780bdea2d01abbb",
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "c475ee0f2c028ddbddb1e86c29dc1af8ab9fa6b8a6e4a74ffd1e8a05a1f0ef4f",
+    "xypm_sha256": "ff5281314ba2961aad169d4c55a20687e85b0fd8ffb06799c1d9fbaaac6c7111",
+    "packages": {
+      "jq": {
+        "manifest_sha256": "03a81aa6572b619044f93c0290c655145749e34dd7d658d09f65e05016b2595e",
+        "repository": "xiao-john/xypm-jq",
+        "xpk_sha256": "22e13495760a51ce4556d8d90c4ae93cf770fafe7cf71bc9d38fce947d12133c",
+        "installed": true,
+        "cold_boot_verified": true
+      },
+      "lua": {
+        "manifest_sha256": "2c6e4b5eb5334646cea8993289997ddf9dd8e3e6214221904f94e78a9ec2346c",
+        "repository": "xiao-john/xypm-lua",
+        "xpk_sha256": "624a8154aef3289ea644c88ccb788866532d25dc8c9661f84ef0a6a1c5efa96f",
+        "installed": true,
+        "cold_boot_verified": true
+      },
+      "lz4": {
+        "manifest_sha256": "d1c53ada955dd9754c9e26202bf0e4dc6776ad564ff601097e927ebbf46934a8",
+        "repository": "xiao-john/xypm-lz4",
+        "xpk_sha256": "57a98a15a6d46afac313e2746cfac4e2bca3a5679fa62f1c43e3580b64db0c70",
+        "installed": true,
+        "cold_boot_verified": true
+      },
+      "zstd": {
+        "manifest_sha256": "d260ae2a60021cce8b504dbaea09a3addde140222f2a518a84c9e22866cbe87b",
+        "repository": "xiao-john/xypm-zstd",
+        "xpk_sha256": "0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384",
+        "installed": true,
+        "cold_boot_verified": true
+      }
+    },
+    "qemu": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "deployed_image_gate": {
+    "status": "passed",
+    "image_sha256": "ff53b620efb75d386f113796ae70af64fe6a35c68ead9874b6d6eff31fcea764",
+    "catalog_sha256": "97aaf84358243556fef61decb543004ac1e9bbe5e5b453bdec9e783bc33e55f4",
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "c475ee0f2c028ddbddb1e86c29dc1af8ab9fa6b8a6e4a74ffd1e8a05a1f0ef4f",
+    "xypm_sha256": "ff5281314ba2961aad169d4c55a20687e85b0fd8ffb06799c1d9fbaaac6c7111",
+    "packages": {
+      "zstd": {
+        "manifest_sha256": "d260ae2a60021cce8b504dbaea09a3addde140222f2a518a84c9e22866cbe87b",
+        "repository": "xiao-john/xypm-zstd",
+        "xpk_sha256": "0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384",
+        "installed": true,
+        "cold_boot_verified": true
+      }
+    },
+    "qemu": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)"
+  },
+  "versions": {
+    "jq": "1.8.2-r5-glibc-four-ports-v1",
+    "lua": "5.4.9-r5-glibc-four-ports-v1",
+    "lz4": "1.10.0-r5-glibc-four-ports-v1",
+    "zstd": "1.5.7-r5-glibc-four-ports-v1"
+  },
+  "zstd_cold_database": {
+    "id": "thirdparty.zstd",
+    "version": "1.5.7",
+    "revision": 5,
+    "sha256": "0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384"
+  }
+}

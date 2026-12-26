@@ -1,0 +1,126 @@
+From e648996cd1e203ba9411aadc936ef68147773870 Mon Sep 17 00:00:00 2001
+From: XOS local ports <ports@xos.invalid>
+Date: Sun, 13 Dec 2026 22:18:00 +0900
+Subject: [PATCH] Use standard C streams and check program and tape limits
+
+Replace fopen_s with fopen and validate the program stream. Preserve
+8-bit wrapping semantics, ignore brackets in comments, and bound the
+debug view, tape growth and final comment scan.
+---
+ bf.c | 66 +++++++++++++++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 52 insertions(+), 14 deletions(-)
+
+diff --git a/bf.c b/bf.c
+index 690056f..d4ff907 100644
+--- a/bf.c
++++ b/bf.c
+@@ -8,2 +8,3 @@
+ 
++#include <limits.h>
+ #include <stdio.h>
+@@ -28,3 +29,3 @@ void read_file(const char* file);
+ // Preprocess and check whether the brackets match.
+-void preprocess();
++void preprocess(int enable_comment);
+ 
+@@ -79,3 +80,8 @@ int main(int argc, char* argv[])
+ 
+-    preprocess();
++    if (code == NULL)
++    {
++        show_help();
++        return EXIT_FAILURE;
++    }
++    preprocess(enable_comment);
+ 
+@@ -85,2 +91,7 @@ int main(int argc, char* argv[])
+     free(targets);
++    if (ferror(stdin) || fflush(stdout) || ferror(stdout))
++    {
++        fprintf(stderr, "Error: Stream failure.\n");
++        return EXIT_FAILURE;
++    }
+ 
+@@ -112,4 +123,4 @@ void read_file(const char* file)
+     // Open file.
+-    FILE* program;
+-    if (fopen_s(&program, file, "rb"))
++    FILE* program = fopen(file, "rb");
++    if (program == NULL)
+     {
+@@ -120,4 +131,16 @@ void read_file(const char* file)
+     // Allocate memory for code and targets.
+-    fseek(program, 0, SEEK_END);
+-    code_size = ftell(program);
++    long size;
++    if (fseek(program, 0, SEEK_END) || (size = ftell(program)) < 0 ||
++        size > INT_MAX / 2 - 8 || fseek(program, 0, SEEK_SET))
++    {
++        fprintf(stderr, "Error: Invalid program size or stream.\n");
++        fclose(program);
++        exit(EXIT_FAILURE);
++    }
++    if (size == 0)
++    {
++        fclose(program);
++        exit(EXIT_SUCCESS);
++    }
++    code_size = (int)size;
+     code = (char*)calloc(code_size, sizeof(char));
+@@ -128,8 +151,11 @@ void read_file(const char* file)
+     // Read file.
+-    rewind(program);
+-    fread(code, 1, code_size, program);
+-    fclose(program);
++    size_t count = fread(code, 1, code_size, program);
++    if (fclose(program) || count != (size_t)code_size)
++    {
++        fprintf(stderr, "Error: Cannot read program.\n");
++        exit(EXIT_FAILURE);
++    }
+ }
+ 
+-void preprocess()
++void preprocess(int enable_comment)
+ {
+@@ -142,2 +168,7 @@ void preprocess()
+     {
++        if (enable_comment && code[code_ptr] == ';')
++        {
++            while (++code_ptr < code_size && code[code_ptr] != '\n') {}
++            continue;
++        }
+         if (code[code_ptr] == '[') // put each '[' on the stack
+@@ -175,2 +206,7 @@ int next_power_of_two(int n)
+     }
++    if (n > INT_MAX / 2)
++    {
++        fprintf(stderr, "Error: Tape size limit exceeded.\n");
++        exit(EXIT_FAILURE);
++    }
+     n |= n >> 1;
+@@ -178,2 +214,4 @@ int next_power_of_two(int n)
+     n |= n >> 4;
++    n |= n >> 8;
++    n |= n >> 16;
+     n++;
+@@ -186,3 +224,3 @@ void interpret(int enable_comment, int enable_debug)
+     int memory_size = next_power_of_two(code_size + 8); // at least 16 bytes
+-    char* memory = (char*)calloc(memory_size, sizeof(char));
++    unsigned char* memory = calloc(memory_size, sizeof(*memory));
+     check_pointer(memory);
+@@ -212,3 +250,3 @@ void interpret(int enable_comment, int enable_debug)
+                     memory_size = next_power_of_two(memory_size);
+-                    memory = (char*)realloc(memory, memory_size * sizeof(char));
++                    memory = realloc(memory, memory_size * sizeof(*memory));
+                     check_pointer(memory);
+@@ -260,3 +298,3 @@ void interpret(int enable_comment, int enable_debug)
+                 {
+-                    while (code[++code_ptr] != '\n')
++                    while (++code_ptr < code_size && code[code_ptr] != '\n')
+                     {
+@@ -273,3 +311,3 @@ void interpret(int enable_comment, int enable_debug)
+                     {
+-                        if (i < 0)
++                        if (i < 0 || i >= memory_size)
+                         {

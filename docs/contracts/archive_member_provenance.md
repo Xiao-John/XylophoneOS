@@ -56,6 +56,38 @@ python3 scripts/archive_member_map.py build/<tree>/lib/member_manifest.json --bu
 三个历史映射脚本共用读取器。2026-11-12 起，新构建脚本已接入下述捕获器；
 目标依赖尚未在本轮固定工具链重建，因此这不改变历史归档的资格。
 
+## 读取预算与生命周期（2026-11-29）
+
+读取器先以非阻塞、拒绝最终 symlink 的文件描述符确认 regular file 和长度，
+再按 GNU ar 头建立名字、偏移和长度索引，不把整个归档与所有成员复制到内存。
+当前默认预算是：归档 8 GiB；单个成员 256 MiB；每次完整成员物化 64 MiB；
+包括符号表/长名表在内最多 65,536 个头；单名字 4,096 bytes；GNU 长名表和
+累计成员名字各 8 MiB；来源 JSON 32 MiB。所有超额均明确拒绝；这是当前工具
+的可配置资源预算，不把 64 MiB 物化预算误称可接受归档总长度。
+
+`read_archive` 返回支持 context manager 的有界 lazy mapping。迭代只返回名字；
+`prefix` 用于 ELF 头检查；`member_digest`/`archive_digest` 以 1 MiB 块读取；
+`mapping[name]` 保留旧 bytes 查询语义，但执行物化上限。mapping 相等比较也不
+生成全部 payload 字典。GNU 长名、普通符号表、奇数字节 padding、成员次序及
+重复名字拒绝语义保留。thin/BSD archive 不在此读取器范围。
+
+索引是打开文件的视图，**不是可跨原地修改复用的快照**。每次 payload 查询与
+摘要读取前后复验设备/inode/长度/mtime/ctime。这只是尽力检测变化：同长度写入
+可能具有相同时间戳，元数据相等不证明内容未变，也不保证并发读取的原子性。
+内容身份须比较实际读取字节的摘要；执行准入另用独立可信摘要认证私有快照。
+调用者不得在使用索引期间并发修改文件，应及时关闭；要修改同一归档，必须先
+保存所需成员摘要并关闭旧索引，再重开验证。glibc C++ unwinder
+组合路径已按此处理，保留未替换成员的精确摘要和 strong pthread 符号门禁。
+来源捕获和 SDK admission 使用流式摘要/有界 ELF 前缀，不通过 `items()` 间接
+恢复整归档内存副本。
+
+`tests/archive_resource_limits.py` 覆盖超长稀疏输入的读前拒绝、FIFO/symlink、
+成员/名字/清单预算、长度变化、相同元数据下的内容摘要拒绝、合法大归档和真实
+ar 替换。合法正例含四个
+128 MiB ELF 成员，逻辑总长 536,871,160 bytes；独立子进程在 96 MiB
+`RLIMIT_AS` 下完成归档/成员哈希、清单和 SDK target 检查。它证明大合法归档
+可以流式验证，不把此单个样本的 RSS 推广为所有输入的固定内存上界。
+
 ## 构建时捕获实现
 
 `scripts/archive_provenance.py` 在真实编译成功后记录源内容快照、对象内容哈希、

@@ -1,0 +1,84 @@
+{
+  "build_id": "173cb2d4daf8795f",
+  "status": "passed",
+  "scope": "registered_materials_and_sdk_copies",
+  "files": {
+    "LICENSE": "7ad836ea8d2d9617e3d68e4f89f022255359b0730e32e2e9ca03287f8d0587d5",
+    "NOTICE": "4ddf819f17792a0bb241beeae722d7c10726f72bb4646449cbab4095d085f863",
+    "licenses/GFDL-1.3.texi": "2b6a0198db38b8c8969e4581b2873d69411906ba8e6057c19fd6f5e00e291b2b",
+    "licenses/apache_2_0_legacy.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "licenses/components.json": "7cacf35cdcdb61eae48ff206babb621d12ab1b931e55416bba858c12c1a8d6f5",
+    "licenses/fatfs.txt": "5e865b99f0a4800b699d356a20887741c49681d36f712ba9cd0c2c65dea89f7c",
+    "licenses/legacy_mit_files.json": "5cfd8f9b6dacec07e3b290f262810596eef30e108884dd3145e76804a0baeb94",
+    "licenses/lwip.txt": "ef4aac92e05e87cd1cdc140870ed52206ba03d4a7fe46c1e11d7ffa6c87d252b",
+    "licenses/mit_legacy.txt": "846e254011ce5097413db5a432bd11a83954834ff17500a1a13b55e1405aec69",
+    "licenses/mitnc_exceptions.json": "631d51da224d25a099df85efe4a9becfba33882fbae4ffed7557f7d2946fb6cf",
+    "licenses/mwh_libc6_dev_copyright.txt": "d3c95b56fa33e28b57860580f0baf4e4f4de2a268a2b80f1d031a5191bade265",
+    "licenses/mwh_linux_libc_dev_copyright.txt": "4ab34baa23c94237ffef144c80348b982d2d8e814c46b3a6a3538a706ef26114",
+    "licenses/newlib.txt": "f3afe48e4bc6ed8466a42e9dacb6be1d8f9cbf5aac15cb8e474a5ccde8b40ef6",
+    "licenses/open_items.json": "dfbb1456412c729c2b90f2aa5d92318e068798f39d3ebbbaecb233b9384efa0f"
+  },
+  "not_completed": [],
+  "open_items": [
+    {
+      "id": "gcc_runtime_member_mapping_unresolved",
+      "status": "not_applicable",
+      "scope": "D7/GNU Seed O5",
+      "evidence": "docs/reports/gcc_runtime_member_license_20261103/"
+    },
+    {
+      "id": "qt_license_text_member_coverage",
+      "status": "not_applicable",
+      "scope": "D7/Qt \u9759\u6001\u5ba1\u67e5 NOT_RUN \u2467\uff08\u2460\u9010\u6210\u5458\u6620\u5c04\u5df2\u95ed\uff1a1522/1522\uff09",
+      "evidence": "docs/reports/qt_member_license_20261103/"
+    },
+    {
+      "id": "qt_static_redistribution_packaging_verification",
+      "status": "not_applicable",
+      "scope": "D7/Qt \u9759\u6001\u5ba1\u67e5 NOT_RUN \u2463",
+      "evidence": "docs/reports/qt_static_distribution_20261103/"
+    },
+    {
+      "id": "qt_static_redistribution_security_review",
+      "status": "not_applicable",
+      "scope": "Qt \u9759\u6001\u5ba1\u67e5 NOT_RUN \u2466\uff08\u4e0d\u5c5e D7 \u8bb8\u53ef\u9762\uff09",
+      "evidence": "docs/reports/qt_static_distribution_20261103/"
+    },
+    {
+      "id": "qt_commercial_license_verification",
+      "status": "not_applicable",
+      "scope": "Qt \u9759\u6001\u5ba1\u67e5 NOT_RUN \u2465",
+      "evidence": "docs/reports/qt_static_distribution_20261103/"
+    },
+    {
+      "id": "byte_level_member_provenance",
+      "status": "deferred",
+      "scope": "\u5f52\u6863\u6210\u5458\u6765\u6e90",
+      "evidence": "docs/contracts/archive_member_provenance.md"
+    },
+    {
+      "id": "gnu_notice_coverage_gaps",
+      "status": "not_applicable",
+      "scope": "GNU Seed \u5206\u53d1\u4e49\u52a1 O3/O4/O8",
+      "evidence": "docs/reports/gnu_seed_distribution_20261103/"
+    },
+    {
+      "id": "gnu_1024_notice_historical_gap",
+      "status": "not_applicable",
+      "scope": "GNU Seed \u5206\u53d1\u4e49\u52a1 O3/O7\uff08\u5386\u53f2\uff09",
+      "evidence": "docs/reports/gnu_seed_distribution_20261103/"
+    }
+  ],
+  "open_items_register": "licenses/open_items.json",
+  "review_reports": {
+    "newlib_member_mapping": "docs/reports/newlib_member_license_20261103/",
+    "gnu_seed_distribution_review": "docs/reports/gnu_seed_distribution_20261103/",
+    "qt_static_distribution_review": "docs/reports/qt_static_distribution_20261103/"
+  },
+  "review_limits": [
+    "member mapping is declaration extraction, not a legal opinion",
+    "qt static redistribution remains NOT_GRANTED (see review report)",
+    "legacy dependency mappings retain their historical derived status; captured mappings do not grant distribution rights"
+  ],
+  "new_sources_count": 2389
+}

@@ -139,8 +139,8 @@ inspect/verify完整流式校验payload、executable的受限ELF布局；不执�
 签名、运行授权或对任意外部ELF来源的ABI证明。--sha256可要求预先可信的整包摘要。
 
 P0归档只含普通文件，目录由路径隐含，拒绝显式目录成员及所有链接/扩展；为避开
-FAT显式短名别名拒绝`~`，路径限定ASCII字母/数字/下划线/点/加减号及斜杠，且必须
-可由ustar name/prefix表示。P1已针对实际盘检查既有LFN/短名与归属冲突；P0包内检查仍不能代替它。
+FAT显式短名别名拒绝`~`，路径限定ASCII字母/数字/下划线/点/加减号/括号及斜杠，且必须
+可由ustar name/prefix表示。含括号路径的原生事务要求维护环境中的 `XYP_RECOVERY_PARENS=1`，确认启动恢复器支持该扩展；旧恢复器的 ABI 1 不隐含此能力。P1已针对实际盘检查既有LFN/短名与归属冲突；P0包内检查仍不能代替它。
 后文保留完整设计；P2 当前实现与验收见上节，P3 离线核心已实现，已有主线组合
 13 项和 preview SDK 的 20 项真实客体结果，见[实现记录](../work_log/bebd5daf_xypm_p3_offline_repositories_and_validation_audi.md)
 及[preview 客体补验](../work_log/7c2de8a4_xypm_p3_preview_guest.md)。签名与网络阶段继续独立推进。

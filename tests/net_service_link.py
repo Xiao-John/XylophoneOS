@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-GCC freestanding link check; never an XOS guest/toolchain acceptance."""
 import argparse
 import os

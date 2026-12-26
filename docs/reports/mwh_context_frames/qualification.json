@@ -1,0 +1,46 @@
+{
+  "status": "passed_subset",
+  "source_commit": "7ccdb5b2b62b7f40cebc804c0cba240a7dd1eb35",
+  "system_build_id": "9844bd656887db44",
+  "iso_sha256": "b0b80921f3f31595e6fca805ba3cc6cbb81531f76651aa951e369be5b783f293",
+  "sdk_manifest_sha256": "8477b6ee0b2d64dcec43fb7c98967b23c159b39f28ada860f183ac670d5589e3",
+  "local_static_cases": {
+    "1_cpu": 37,
+    "4_cpu": 30
+  },
+  "local_dynamic_cases": {
+    "1_cpu": 10,
+    "4_cpu": 10
+  },
+  "ci_static_cases": {
+    "1_cpu": 37,
+    "4_cpu": 30
+  },
+  "ci_dynamic_cases": {
+    "1_cpu": 10,
+    "4_cpu": 10
+  },
+  "host_assertions": 2378,
+  "linux_control": {
+    "status": "passed",
+    "exit": 0,
+    "output_sha256": "46a8038321f46f8fb606be8756578abbad8303fcb13efb798b69ddc2e078c4f3",
+    "elf_sha256": "5eb6e11c5ca22a1b31a3de8eb0d6682c36b3bca70c33837c2d43a9ada5d9b950",
+    "loader_sha256": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+    "libc_sha256": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+  },
+  "retained_failure": "first_four_cpu.json",
+  "license_audit": "failed_preexisting_missing_spdx",
+  "not_run": [
+    "linux_signal_delivery_sigreturn",
+    "async_capture",
+    "park_interrupt",
+    "controlled_fork_exec_wait",
+    "wechat",
+    "same_process_parallel_smp",
+    "128_thread_pressure",
+    "daz_snapshot_guest",
+    "physical_failure_injection",
+    "threading_sdk_rebuild"
+  ]
+}

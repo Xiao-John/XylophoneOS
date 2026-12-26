@@ -1,0 +1,55 @@
+{
+  "status": "passed",
+  "build_id": "b1cd5f923df06bb7",
+  "image_sha256": "89d3e3f2e5eec76ee1d770d5fc22f3e3f90644a0ef5e491c8f92830a4f32372a",
+  "checks": [
+    "retain_pin_public_api_and_resource_reclaim",
+    "retain_pin_retained_page_source"
+  ],
+  "dash": "not_run_no_explicit_dash",
+  "sdk_manifest_sha256": "a849db4971e2bcd11d3f76ab18a3dbd780ee48dd35dfceb450b3874ed773bdd1",
+  "probe_source_sha256": "4bfd61f3fd49d83c737aef542e1aa307ef63c64be24d721ed30c3ba4d4be8093",
+  "probe_sha256": "7f8cb38677f2b912b637d0bec174f306566023e88e186ffc91dc3db011b54549",
+  "files_reclaim": {
+    "before": {
+      "observed_ns": 1450000000,
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0,
+      "volume_bytes": "15527936/16740352"
+    },
+    "after": {
+      "observed_ns": 2350000000,
+      "used": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "limits": [
+        64,
+        16384,
+        1024,
+        256
+      ],
+      "closing": 0,
+      "pinned": 0,
+      "mounted": 1,
+      "recovery_failed": 0,
+      "volume_bytes": "15523840/16740352"
+    }
+  }
+}

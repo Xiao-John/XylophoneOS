@@ -1,11 +1,17 @@
 # 许可证管理
 
-2026-10-24 起，自研新代码采用 Apache License 2.0，SPDX 标识为 `Apache-2.0`。
-用户口述的 APL-2.0 按此名称落实。根目录 LICENSE 保存标准全文，NOTICE 说明范围。
-历史 MIT 授权不撤销：原文本保留在 licenses/mit_legacy.txt，历史文件及基线提交
-记录在 licenses/legacy_mit_files.json。混合文件的旧内容保留 MIT，新贡献使用 Apache；
-相应文件标为 `MIT AND Apache-2.0`，并随分发携带两份文本及归属说明。
-第三方目录及独立 localpilot 项目不受这次自研许可证变更覆盖。
+自迁移提交起，XOS 对贡献者有权授权的自研部分采用 MIT + NO CLAUDE
+License 1.0，SPDX 表达式为 `LicenseRef-MITNC-1.0`，正式英文全文见根目录
+[LICENSE](../LICENSE)。项目以 source-available 方式提供源码；许可证包含对特定
+主体的限制。迁移来源和生效范围见[迁移记录](license_migration.md)。
+
+历史 MIT 与 Apache-2.0 已授许可继续按原条款有效，原文分别保存在
+`licenses/mit_legacy.txt` 与 `licenses/apache_2_0_legacy.txt`。版权许可与专利
+许可分别判断，适用的 Apache 专利授权继续按原条款有效。历史 MIT 基线记录在
+`licenses/legacy_mit_files.json`。同一文件各部分可能受不同条款约束，既有授权不因
+文件改动而扩大到后来贡献。第三方及 GNU 派生文件按各自原有条款和精确例外处理，
+见 [许可兼容边界](license_compatibility.md) 和 `licenses/mitnc_exceptions.json`。
+独立 localpilot 项目不在本迁移范围内。
 
 ## 当前组件清单
 
@@ -13,10 +19,11 @@
 
 | 组件 | 当前用途 | 管理方式 |
 |---|---|---|
-| 自研 XOS/SDK/工具/测试 | 系统、SDK 和宿主工具 | Apache-2.0 新贡献；保留历史 MIT 基线 |
+| 自研 XOS/SDK/工具/测试 | 系统、SDK 和宿主工具 | 迁移提交起有权授权的部分采用 `LicenseRef-MITNC-1.0`；历史 MIT 与 Apache-2.0 授权继续有效 |
 | FatFs R0.16 w/patch 2 | files 服务、显式离线安装器 | 原作者 ChaN 的原许可；保留源文件声明及 licenses/fatfs.txt；记录本地修改 |
 | newlib 4.6.0.20260123 | SDK 头、libc.a/libm.a、libc_hello | 多来源、逐组件条款；保留 COPYING.NEWLIB 和头文件内声明，不能统一标成 LGPL 或 Apache |
-| ncurses 6.5 | 宽字符终端库及 SDK 候选，受限客体探针 | 固定原包摘要并保留 COPYING；逐成员与静态分发审查未完成，不授予发行资格 |
+| ncurses 6.5 | 宽字符终端库、SDK 和 Vim 静态链接候选 | 固定原包摘要并保留 COPYING、terminfo 声明；逐成员与静态分发审查未完成 |
+| Vim 9.1.0000 | 静态 ELF 与完整 runtime XPK 候选 | 保留 Vim 许可证、修改标识、补丁和构建配方；runtime 逐成员许可审查未完成 |
 | QtBase 6.8.3、PCRE2、zlib、double-conversion、SHA3 | 已随 0.0.2-1103 `qt6_static` 资产分发；E16/E17 受限验收 | 来源锁定、13 文本、1522 成员映射、262 文本覆盖、B4/B5 门槛见 `src/ports/qt6/REDISTRIBUTION.md`；非法务意见 |
 | GCC/Binutils/NASM/QEMU | 构建/测试工具；GCC/Binutils Seed 另随工作盘 | NASM/QEMU 仅宿主、不随发行；GCC/Binutils Seed 与 GCC 运行库**已随 0.0.1-1024/1026 发行**（工作盘/SDK），GPL/LGPL/例外与对应源码材料登记见[分发审查](reports/gnu_seed_distribution_20261103/) |
 | GNU Binutils Seed 2.47 | 已在 XOS 验收的静态工具 | 原 GNU 条款；src/ports/binutils 保留源包锁定哈希、许可、移植补丁及构建方法，实际构建清单绑定SDK和工具；已随 0.0.1-1024/1026 工作盘分发，对应源码包随发行 |
@@ -25,8 +32,8 @@
 | Binutils 捆绑 zlib 1.3.1 | Seed 内部静态库 | Zlib 原许可保留，不是 XOS 自研 Apache 代码，不依赖宿主动态 zlib |
 | GCC 16.2.0 C Seed、host libstdc++/libsupc++、GMP/MPFR/MPC | 本地客体工具闭包 | src/ports/gcc/upstream 与 source_lock.json 保留实际版本和声明；components.json 登记材料哈希；**公开分发审查已交付**（[O1–O10 义务清单](reports/gnu_seed_distribution_20261103/)），目标 E08-5 库逐成员追溯未完成 |
 | sbase cat/cp/mkdir/mv/rm | dash B1的窄用户态工具 | 固定提交c546c3a；保留上游MIT LICENSE、源文件哈希及XOS适配文件清单；仅本地验收，未公开分发 |
-| 日常工具DU1/DU2 | 13个独立候选程序 | 原五个sbase适配保留MIT，2026-10-27新修改Apache-2.0；新增八个XOS自研命令Apache-2.0，许可清单按实际包材料核对 |
-| Open Adventure 1.12 | 独立用户态游戏 | 上游BSD-2-Clause声明与源码锁在src/ports/adventure；XOS自研适配为Apache-2.0；包携带SDK许可材料，逐成员审计仍未完成 |
+| 日常工具DU1/DU2 | 13个独立候选程序 | 原五个 sbase 适配保留 MIT，2026-10-27 修改及当时新增的八个 XOS 自研命令已按 Apache-2.0 授权，许可清单按实际包材料核对 |
+| Open Adventure 1.12 | 独立用户态游戏 | 上游BSD-2-Clause声明与源码锁在src/ports/adventure；当时的 XOS 自研适配已按 Apache-2.0 授权；包携带SDK许可材料，逐成员审计仍未完成 |
 | idna 3.20 | CPython PY3 A3离线纯Python wheel | 固定wheel与BSD-3-Clause许可哈希；本地验收，未公开分发 |
 | tzdata 2026.5 | CPython PY3 B2 ZoneInfo fallback | 固定PyPI wheel与Apache-2.0全文；本地验收，未公开分发 |
 | SQLite 3.54.1 | CPython PY3 B3静态模块及XOS VFS | 上游许可文本、源码锁定和移植记录保存在src/ports/cpython/sqlite；本地验收，未公开分发 |
@@ -61,11 +68,12 @@ NOT_RUN**（SDK 归档成员与本地构建树对象字节不一致，见报告�
 
 1. 引入依赖时同时记录固定版本/来源/实际哈希、原始 LICENSE/COPYING/NOTICE，
    区分运行时链接、SDK 携带和仅宿主使用。没有声明不能填“已审计”。
-2. 新自研源码加 `SPDX-License-Identifier: Apache-2.0`；修改历史 MIT 文件保留
-   原归属并标明新增部分/日期；修改第三方代码保留上游原条款，显式记录修改。
+2. 有权按默认条款授权的新自研源码加 `SPDX-License-Identifier: LicenseRef-MITNC-1.0`；
+   混合文件按各部分适用条款标识并保留原归属与历史授权；修改第三方及例外代码
+   保留适用条款，显式记录修改。
 3. 升级依赖时比较许可文本和范围；静态链接、复制头文件、分发编译器及运行库
    各自记录，不能认为“进程隔离/静态链接/只是一个 .a”自动消除义务。
-4. SDK 与发布材料必须携带 LICENSE、NOTICE、历史 MIT 和所含第三方声明。
+4. SDK 与发布材料必须携带 LICENSE、NOTICE、历史 MIT 和 Apache-2.0 文本及所含第三方声明。
    make build 实际复制这些材料，并在 SDK manifest 中逐文件记哈希。
 5. `make license-audit` 检查登记文件/SDK 副本/新源码标识并生成清单；它是材料
    完整性检查，不是逐文件法律兼容性或预构建库全部成员的认证。
@@ -95,7 +103,7 @@ GCC 运行库 **397/407**（10 个真歧义未解析，见
 [GCC 运行库映射](reports/gcc_runtime_member_license_20261103/)），均为声明提取而非法律意见。
 
 上游原包、XOS补丁和构建脚本共同定义对应源码，工具manifest保留实际输入/输出哈希。
-自研移植新增内容Apache-2.0，补丁引用的GNU上下文及修改后的上游文件保留适用GNU条款。
+迁移前自研移植新增内容按当时的 Apache-2.0 授权，补丁引用的 GNU 上下文及修改后的上游文件保留适用 GNU 条款；迁移后的具体边界见许可兼容边界。
 不能用材料检查代替逐成员核对，也不能把工具的GPL许可自动套到仅由工具生成的普通
 用户程序上（此原则已写入本节与发行文案要求 O6）。
 
@@ -109,7 +117,7 @@ manifest（`src/ports/gcc/e08_5_target_runtime_manifest.json` 与
 
 固定dash 0.5.13.5，登记于components.json；完整上游COPYING保存于
 src/ports/dash/upstream。该文本另列mksignames.c的GPL-2.0-or-later；当前no-signals
-profile不构建或链接该生成器/信号表。上游逐文件条款保留，本地独立后端为Apache-2.0。
+profile不构建或链接该生成器/信号表。上游逐文件条款保留，当时的本地独立后端按 Apache-2.0 授权。
 只在隔离缓存构建测试，未改已发布SDK/附件；下一次分发要随附原包、补丁、后端和
 实际配置，不把“主要是BSD类”简化为整包单一声明。
 
@@ -157,7 +165,7 @@ B2固定tzdata 2026.5 wheel并随本地stage携带Apache-2.0声明；RTC墙钟�
 
 固定sbase c546c3a的make五个C文件、make.h与根MIT LICENSE原样保存在
 src/ports/make/upstream，source_lock.json与components.json逐文件记SHA256。
-补丁保留原MIT适用条款，独立XOS backend/build/test为Apache-2.0。实际产物
+补丁保留原MIT适用条款，当时的独立 XOS backend/build/test 按 Apache-2.0 授权。实际产物
 manifest保存源码/补丁/SDK/工具摘要；没有创建或替换正式Release附件，材料检查
 不扩大成运行库逐成员法律审计。SDK/本机交付材料附对应声明及原始来源。
 

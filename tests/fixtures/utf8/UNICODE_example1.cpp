@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // U0/U1 acceptance sample: UTF-8 source literals must survive compilation,
 // process output and the serial text path byte-for-byte.
 #include <stdio.h>

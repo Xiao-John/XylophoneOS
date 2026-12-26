@@ -1,0 +1,23 @@
+{
+  "check_count": 0,
+  "correction": "Keep isolated temporary inputs under the project build directory; retain the installer root validation.",
+  "evidence_class": "historical_acceptance_preflight_failure",
+  "failure_reason": "The installer could not locate the project root from the temporary manifest.",
+  "guest_checks_executed": false,
+  "identity": {
+    "build_id": "29b5eaf0eea25d31",
+    "profile": "historical_ata_large_kernel",
+    "source_commit_recorded_in_candidate": false
+  },
+  "not_covered": [
+    "all boot guest assertions in this failed attempt",
+    "UEFI",
+    "real hardware",
+    "kernel relocation",
+    "optical streaming without RAM module"
+  ],
+  "representation": "minimal_semantic_summary",
+  "status": "failed",
+  "summary": "Installer preflight failed before guest checks because its temporary payload manifest was outside the project tree.",
+  "version": 1
+}

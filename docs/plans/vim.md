@@ -1,6 +1,8 @@
 # Vim 终端版移植路线
 
-2026-11-14。状态：规划；尚未锁定上游版本、构建配置或开展 Vim 客体验证。目标是
+2026-11-29。状态：上游 9.1.0000 已锁定为探索基线，glibc huge 实验构建和
+限定客体检查已完成。实际候选的 131 项编译标记已由客体采集，其中 39 项关闭，
+见[特性清单](../reports/vim_features_20261129/README.md)；完整功能矩阵和最终上游版本尚未冻结。目标是
 在 XOS 上移植上游 Vim 的完整终端能力，以实际选定版本的特性清单为验收分母；`vi`
 作为 Vim 的兼容入口考察其真实行为，不另做功能缩减的同名替代品。nano 不作为前置。
 按项目纪律，先做小而真实的探查与消费者，再为实际缺口提供可复用接口；依兴趣推进，
@@ -23,7 +25,11 @@
 
 ncursesw 6.5 已有单线程、固定 80×24、xterm/串口的 guest_verified_subset，见
 [验收记录](../work_log/0187_w1_final_acceptance.md)；这不是完整 curses、完整 POSIX
-终端或 Vim 已能运行。终端当前只支持受限原始模式和单描述符读取 select；动态尺寸、
+终端。glibc huge Vim 在固定 24×80 串口组合上已有交互、vimrc、UTF-8、
+正则超时与指定写入故障的客体子集记录；全量 runtime、持久撤销及交换文件恢复
+亦有[限定客体验证](../reports/vim_runtime_recovery_20261129/README.md)，全量 runtime XPK 的安装见
+[后续记录](../reports/vim_runtime_xpk_20261129/README.md)，范围见
+[工作记录](../work_log/8d42e901_vim_glibc_v0_probe.md)。终端当前只支持受限原始模式和单描述符读取 select；动态尺寸、
 信号、作业控制与多线程 profile 未获完整资格，详见[终端契约](../contracts/terminal_control.md)。
 UTF-8 数据和路径须遵守[多语言设计](multilingual.md)；文件系统的 rename、sync、
 元数据、锁与错误传播按当前实现逐项探测，不假设 POSIX 语义或断电原子性。XOS 最近

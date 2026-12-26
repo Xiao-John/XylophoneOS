@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fresh HTTP/UDP byte challenges through the native N2 service, with pinned PID."""
 import argparse
 from collections import Counter

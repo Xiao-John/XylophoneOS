@@ -1,0 +1,815 @@
+{
+  "status": "passed",
+  "build_id": "be6629e40dad103d",
+  "inputs": {
+    "tests/fixtures/file_semantics/files_resource_observation_guest.cpp": "eda8c19a2afc56512569c2263b0f886c56d92474c147058ed1f762d5017d80ab",
+    "tests/fixtures/ipc_v1/f20_resource_worker.cpp": "843729c88caee54553d1503d24010441cadcceb5fe2ab0d7834380dd5c34e1b3",
+    "tests/fixtures/mobius_multiwindow.cpp": "08d5aee6164006c74d80311e58e21b8d1dc3911bfe84c7f23cfe287a3e010de7",
+    "scripts/build_mobius_multiwindow_probe.py": "fc5c368591c2e8fd532a76b20bb796a5c206f4132aa852e405adb04ad85b9984",
+    "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
+    "src/shared/include/xos/interactium_control_abi.hpp": "b6dbe9a7bf49385122ae8caf0dd575b457709539e9999d87ebb2cf679c193394",
+    "src/user/include/xos/interactium_client.hpp": "f1b10da554098c55a583fbdbdca48691f9170ea9ca07f9ecf426af2688876340",
+    "src/user/include/xos/interactium_control.hpp": "eaf13aafa4abe0067f557d133c8a03f427f5c760aa5c8e3c4ffd84310b96baaf",
+    "src/user/include/xos/channel_io.hpp": "a8123186b82dfb974891fb66a3e1f3b568c353bdcb8720b52064ef609a138be9",
+    "src/user/include/xos/sdk.hpp": "30836f1b96ea445a2e29c14b263ca8ef32751b21dfb0114565dcd488b1c87c51",
+    "src/shared/include/xos/process_abi.hpp": "97753af4202ae0a4686c386cf20f039270206eab21dd2b39cb6544d74f240e18",
+    "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+    "tests/fixtures/network/net_lifecycle_probe.cpp": "e77e969bdbe4dac77e53046cc171147f21f88d5c7ec2c7dfd41d589083ebbccb",
+    "tests/fixtures/network/net_exec_receiver.cpp": "b5cb83080473d50f34a953900ce3dc5b6c79b229062612b75d6227cb0a2df624",
+    "src/user/include/xos/net_service_client.hpp": "192c11862a064432027ce4129d22fa06f0b2757f379a34873593b9273fa1e3ab",
+    "src/shared/include/xos/net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476",
+    "scripts/build_net_lifecycle_probe.py": "f3630d724387b7a837b449188173f2d13de173926aa681f010904020e274bd66",
+    "tests/f20_files_resource_observation_guest.py": "c603478dff6262a5787f0169a7a3a8e1e00ed31618bea3ca113b988f533ecc08",
+    "tests/f20_ipc_resource_guest.py": "4bccc53ca168df3f0129bcb91d60f4f8017e23cf28c26a19610b5f404b8fac61",
+    "tests/f20_combined_resource_guest.py": "bb7c37c13544139351dddb8dc949562cae183e1d2c7d1ffb85c17da0579bdcde"
+  },
+  "samples": [
+    {
+      "stage": "services_absent",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 1,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 1520000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535375872/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 1560000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "unavailable",
+        "reason": "no_owned_service"
+      },
+      "mobius": {
+        "status": "unavailable",
+        "error": -6
+      }
+    },
+    {
+      "stage": "services_live_idle",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 3,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 2560000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535375872/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 2610000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 1,
+            "capacity": 5
+          },
+          "connections": {
+            "used": 0,
+            "capacity": 8
+          }
+        },
+        "application_session_capacity": 4,
+        "connections_per_session": 2,
+        "payload_bytes": 1024,
+        "receive_drops": 0,
+        "sampling_time": "not_in_provider_response"
+      },
+      "mobius": {
+        "status": "observed",
+        "observed_ns": 2810000000,
+        "pools": {
+          "grants": {
+            "used": 0,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      }
+    },
+    {
+      "stage": "services_live_with_clients",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 5,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 3720000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535375872/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 3770000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 2,
+            "capacity": 5
+          },
+          "connections": {
+            "used": 2,
+            "capacity": 8
+          }
+        },
+        "application_session_capacity": 4,
+        "connections_per_session": 2,
+        "payload_bytes": 1024,
+        "receive_drops": 0,
+        "sampling_time": "not_in_provider_response"
+      },
+      "mobius": {
+        "status": "observed",
+        "observed_ns": 3980000000,
+        "pools": {
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 1,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 1,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 8,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 8,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      }
+    },
+    {
+      "stage": "files_saturated_with_ipc_objects_and_live_services",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 7,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 256,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 256,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 4850000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535375872/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 4900000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 1,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 1,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 1,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 1,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 1,
+          "mapped_pages": 1
+        }
+      },
+      "net2": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 2,
+            "capacity": 5
+          },
+          "connections": {
+            "used": 2,
+            "capacity": 8
+          }
+        },
+        "application_session_capacity": 4,
+        "connections_per_session": 2,
+        "payload_bytes": 1024,
+        "receive_drops": 0,
+        "sampling_time": "not_in_provider_response"
+      },
+      "mobius": {
+        "status": "observed",
+        "observed_ns": 5110000000,
+        "pools": {
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 1,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 1,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 8,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 8,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      }
+    },
+    {
+      "stage": "files_and_ipc_reclaimed_services_still_live",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 5,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 6190000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535371776/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 6240000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 2,
+            "capacity": 5
+          },
+          "connections": {
+            "used": 2,
+            "capacity": 8
+          }
+        },
+        "application_session_capacity": 4,
+        "connections_per_session": 2,
+        "payload_bytes": 1024,
+        "receive_drops": 0,
+        "sampling_time": "not_in_provider_response"
+      },
+      "mobius": {
+        "status": "observed",
+        "observed_ns": 6460000000,
+        "pools": {
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 1,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 1,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 8,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 8,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      }
+    },
+    {
+      "stage": "service_clients_reclaimed",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 3,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 7280000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535371776/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 7330000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 1,
+            "capacity": 5
+          },
+          "connections": {
+            "used": 0,
+            "capacity": 8
+          }
+        },
+        "application_session_capacity": 4,
+        "connections_per_session": 2,
+        "payload_bytes": 1024,
+        "receive_drops": 0,
+        "sampling_time": "not_in_provider_response"
+      },
+      "mobius": {
+        "status": "observed",
+        "observed_ns": 7540000000,
+        "pools": {
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      }
+    },
+    {
+      "stage": "services_unavailable_after_stop",
+      "files": {
+        "status": "observed",
+        "pools": {
+          "sessions": {
+            "used": 1,
+            "capacity": 64
+          },
+          "handles": {
+            "used": 0,
+            "capacity": 16384
+          },
+          "descriptions": {
+            "used": 0,
+            "capacity": 1024
+          },
+          "objects": {
+            "used": 0,
+            "capacity": 256
+          }
+        },
+        "observed_ns": 7940000000,
+        "closing": 0,
+        "pinned": 0,
+        "mounted": 1,
+        "recovery_failed": 0,
+        "volume_bytes": "535371776/535805952"
+      },
+      "ipc": {
+        "status": "observed",
+        "observed_ns": 7990000000,
+        "pools": {
+          "endpoints": {
+            "used": 0,
+            "capacity": 32
+          },
+          "notifications": {
+            "used": 0,
+            "capacity": 32
+          },
+          "wait_sets": {
+            "used": 0,
+            "capacity": 32
+          },
+          "grants": {
+            "used": 0,
+            "capacity": 16
+          },
+          "mappings": {
+            "used": 0,
+            "capacity": 64
+          },
+          "calls": {
+            "used": 0,
+            "capacity": 32
+          }
+        },
+        "detail": {
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "net2": {
+        "status": "unavailable",
+        "reason": "no_owned_service"
+      },
+      "mobius": {
+        "status": "unavailable",
+        "error": -6
+      }
+    }
+  ],
+  "system_manifest_sha256": "fd681e6bea5981e8f60ff44378304e06606bc95d6ee78746952437d67c61a54d",
+  "sdk_manifest_sha256": "a8e6b64fae98e57766de99b81ce47d0d95ec02deb1f2ca1710d1f5c9c6ee3c7b",
+  "iso_sha256": "edf12864f73a2077365deef5a2319d55d3e3df23e9af1372cdfd50a049c2641f",
+  "peak_basis": "maximum across recorded sequential samples, independent providers",
+  "ecs_reference": {
+    "vcpu": 4,
+    "memory_gib": 8,
+    "disk_gib": 40,
+    "qualification": "not_run"
+  },
+  "probe_sha256": {
+    "mobwin": "9d14ab7c488a9d8b4f7b9737874f17da9f039008faf8dc9503c6004d593ef942",
+    "netlife": "e45e4085abb2180f95271fb08f63e0cf95e5ba412405bc4e64adf2c871ef2244",
+    "files_observation": "3a823a5341e7f460f6ab60834dccc51ce8bef49f0092067071147960676e10de",
+    "ipc_resources": "72624ee266bf43f18df477b87c891f9fc88990535bd78ead85e9842fc4223cd5"
+  },
+  "qemu": {
+    "version": "QEMU emulator version 11.1.2",
+    "machine": "pc-i440fx-10.0",
+    "accelerator": "tcg",
+    "smp": "1",
+    "memory": "512M",
+    "work_disk_bytes": 536870912,
+    "work_disk_allocated_bytes_before": 1474560,
+    "work_disk_allocated_bytes_after": 1523712
+  },
+  "files_pressure": {
+    "exhausted_scope": "worker_session_handles",
+    "limit": 256,
+    "global_open_description_headroom_during_test": 768
+  },
+  "initial_and_final_global_resources": [
+    129540,
+    2,
+    0
+  ],
+  "live_client_global_resources": [
+    121117,
+    7,
+    5
+  ],
+  "observed_sample_peaks": {
+    "files": {
+      "sessions": 7,
+      "handles": 256,
+      "descriptions": 256,
+      "objects": 0
+    },
+    "ipc": {
+      "endpoints": 0,
+      "notifications": 1,
+      "wait_sets": 1,
+      "grants": 1,
+      "mappings": 1,
+      "calls": 0
+    },
+    "net2": {
+      "sessions": 2,
+      "connections": 2
+    },
+    "mobius": {
+      "grants": 1,
+      "attached": 1,
+      "sessions": 1,
+      "windows": 8,
+      "drawables": 8,
+      "pending_inputs": 0
+    }
+  }
+}

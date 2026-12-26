@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Single-thread pthread subset for the ordinary (non-threaded) SDK.
 // Mutexes, condition variables, rwlocks, once and TSS behave correctly for a
 // one-threaded process; pthread_create/join/detach fail with ENOSYS so callers

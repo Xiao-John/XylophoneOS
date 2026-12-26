@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build/run the pure parser on the host; this is explicitly not a network gate."""
 import argparse
 import hashlib

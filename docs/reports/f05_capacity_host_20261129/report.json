@@ -1,0 +1,35 @@
+{
+  "status": "passed_host_scope",
+  "suite": "f05_capacity_query_and_process_lifecycle",
+  "checks_per_execution": 10,
+  "executions": [
+    "ordinary",
+    "address_undefined_sanitizers"
+  ],
+  "results": [
+    "PASS kernel_capacity_query_caller_scope_format_and_legacy_authority",
+    "PASS process_identity_slot_reuse_and_no_signed_id_wrap",
+    "PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer",
+    "PASS process_capacity_beyond_eight_exhaustion_reap",
+    "PASS allocation_failure_rollback_and_legacy_four_thread_profile",
+    "PASS thread_growth_failure_budget_deny_and_page_rollback",
+    "PASS global_thread_capacity_beyond_thirty_two_and_tid_safe_reuse",
+    "PASS completion_growth_exhaustion_and_independent_reuse",
+    "PASS explicit_arena_conflict_preserves_legacy_image",
+    "PASS uncommitted_vma_collision_preserves_legacy_profile"
+  ],
+  "sdk_wrapper_and_c_header": "passed",
+  "scope": "production object_table, prepare_task, destroy/reap, VMA ownership and sys9/sys52/sys38/sys40; simulated page allocator and privilege boundary",
+  "commands": [
+    "python3 tests/task_capacity_host.py --output build/f05_host_final",
+    "python3 tests/task_capacity_host.py --sanitize --output build/f05_host_sanitize"
+  ],
+  "not_run": [
+    "guest_QEMU",
+    "SMP",
+    "physical_hardware",
+    "LeakSanitizer"
+  ],
+  "source_binding": "manifest.external_bindings.sources",
+  "raw_logs": "exact standard output from both executions; summary omits host-specific compiler paths"
+}

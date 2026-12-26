@@ -1,0 +1,29 @@
+{
+  "external_bindings": {
+    "derivation": {
+      "method": "Explicit semantic selection; no complete logs, traces, diagnostic capture, source snapshot, helper script or binary retained.",
+      "new_execution": false,
+      "originals_modified": false
+    },
+    "execution_identity": {
+      "build_id": "039e428a325b6373",
+      "profile": "historical_ata_large_kernel",
+      "source_commit_recorded_in_candidate": false,
+      "source_sha256": "039e428a325b6373c9c3820a4145488d1aa0b0cf520953b88fcb58967ff73935",
+      "system_manifest_sha256": "382b2cc92698d0eb12973d4783e05f97ba1184bd854fab0a1e2574c31d339374"
+    },
+    "private_full_candidate": {
+      "availability": "withheld_private; not included; no public download or remote blob reference",
+      "candidate_file_count": 6,
+      "candidate_total_bytes": 392139,
+      "manifest_bytes": 382201,
+      "manifest_sha256": "06a6effe1037d1c660cc1f11873f9a3011cfaf9ecfe8594d7584e03720570523"
+    },
+    "representation": "minimal_semantic_summary"
+  },
+  "files": {
+    "README.md": "8dac2ea967f8a997bac00c7d5b012ebd9c5b5bb765edb23072be12bbc54ddceb",
+    "report.json": "4ab524781da6ef92c2efbb04b8275367136760320848947c4ec5c4578476ff8a"
+  },
+  "version": 1
+}

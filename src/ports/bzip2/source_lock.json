@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "1.0.8",
+  "archive": "bzip2-1.0.8.tar.gz",
+  "url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+  "release_page": "https://sourceware.org/bzip2/downloads.html",
+  "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+  "sha256_scope": "upstream_release",
+  "license_sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3"
+}

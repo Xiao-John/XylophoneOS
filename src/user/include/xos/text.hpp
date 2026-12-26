@@ -85,8 +85,10 @@ inline bool width_contains(u32 codepoint, const width_data::interval (&table)[N]
 
 inline u32 width(u32 codepoint) {
     if (codepoint == 0) { return 0; }
-    if (width_contains(codepoint, width_data::combining)) { return 0; }
-    if (width_contains(codepoint, width_data::wide)) { return 2; }
+    if (codepoint >= width_data::combining[0].first &&
+        width_contains(codepoint, width_data::combining)) { return 0; }
+    if (codepoint >= width_data::wide[0].first &&
+        width_contains(codepoint, width_data::wide)) { return 2; }
     return 1;
 }
 
@@ -100,28 +102,19 @@ struct erase_result {
 // cell because input channels that echo invalid bytes have already occupied a
 // column; channels that suppress invalid bytes must not call this path.
 inline erase_result erase_last(const char* data, u32 length) {
-    u32 index = 0;
-    u32 last_start = 0;
-    u32 last_width = 1;
-    bool any = false;
-    while (index < length) {
-        decoded unit{};
-        const decode_status status = decode(data + index, length - index, unit);
-        if (status == decode_status::ok) {
-            last_start = index;
-            last_width = width(unit.codepoint);
-            index += unit.bytes;
-            any = true;
-        } else if (status == decode_status::incomplete) {
-            return erase_result{index, 0};
-        } else {
-            last_start = index;
-            last_width = 1;
-            ++index;
-            any = true;
-        }
+    if (length == 0) { return {0, 0}; }
+    // A UTF-8 unit ends with at most three continuation bytes.
+    u32 start = length - 1;
+    while (start != 0 && length - start < 4 && continuation(static_cast<u8>(data[start]))) {
+        --start;
     }
-    if (!any) { return erase_result{length, 0}; }
-    return erase_result{last_start, last_width};
+    decoded unit{};
+    const decode_status status = decode(data + start, length - start, unit);
+    if (status == decode_status::incomplete) { return {start, 0}; }
+    if (status == decode_status::ok && unit.bytes == length - start) {
+        return {start, width(unit.codepoint)};
+    }
+    // Even a valid unit can be followed by a stray continuation byte.
+    return {length - 1, 1};
 }
 }

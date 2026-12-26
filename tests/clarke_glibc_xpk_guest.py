@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify the private ClarkE glibc XPK and preservation of an older browser work disk."""
 
 import argparse
@@ -39,7 +39,7 @@ def boot_browser(image, disk, destination, invocation, page, css_loaded=False):
         graphics = start_graphics(guest)
         active = resources(guest)
         begin = len(guest.output)
-        send_bytes(guest, f"exec-file {invocation}\r".encode())
+        send_bytes(guest, f"interactium-run {invocation}\r".encode())
         guest.expect(f"BROWSER_LOADED path={page}".encode(), start=begin, timeout=90)
         if css_loaded:
             guest.expect(b"BROWSER_CSS_LOADED path=/web/theme.css", start=begin, timeout=45)

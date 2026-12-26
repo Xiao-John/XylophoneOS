@@ -1,11 +1,12 @@
-// SPDX-License-Identifier: MIT AND Apache-2.0
-// Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+// Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #include <xos/file_ui.hpp>
 #include <xos/file_client.hpp>
 #include <xos/fault_sha256.hpp>
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include "shell_terminal.hpp"
+#include "boot_payload_source.hpp"
 
 namespace xos::ui {
 namespace {
@@ -13,8 +14,20 @@ using namespace xos;
 using namespace xos::sdk;
 
 file::client client;
+user::boot_payload::source payload_source;
+i64 payload_memory(void*, u64 offset, void* output, u32 count) {
+    return syscall(sys_boot_payload, offset, reinterpret_cast<u64>(output), count);
+}
+i64 payload_pin(void*, const char* path, u32& handle, u32& length) {
+    u32 version = 0;
+    return client.open(path, file::read_only | file::open_pin, handle, length, version);
+}
+i64 payload_file_read(void*, u32 handle, u64 offset, void* output, u32 count) {
+    return client.read_at(handle, output, count, offset);
+}
+i64 payload_close(void*, u32 handle) { return client.close(handle); }
 u8 image_buffer[24576];
-u8 dash_buffer[file::request_data_size];
+u8 dash_buffer[user::boot_payload::read_chunk];
 u8 editor_buffer[8192];
 u32 editor_length;
 constexpr u32 max_staged_packages = 16;
@@ -23,15 +36,18 @@ u32 staged_package_count = 0;
 bool boot_payload_installed = false;
 const char* bundle_marker_path = "/var/cache/xypm/du4_bundle.installed";
 
-void print_bytes(const u8* data, u32 length) {
+constexpr u32 print_chunk = 256;
+
+bool print_bytes(const u8* data, u32 length) {
     u32 offset = 0;
     while (offset < length) {
         u32 chunk = length - offset;
-        if (chunk > 256) { chunk = 256; }
+        if (chunk > print_chunk) { chunk = print_chunk; }
         const i64 sent = write(1, data + offset, chunk);
-        if (sent <= 0) { return; }
+        if (sent <= 0 || sent > chunk) { return false; }
         offset += static_cast<u32>(sent);
     }
+    return true;
 }
 
 void error_line(const char* operation, i64 result) {
@@ -80,6 +96,11 @@ u32 editor_lines() {
     return count;
 }
 
+u32 editor_line_end(u32 start) {
+    while (start < editor_length && editor_buffer[start] != '\n') { ++start; }
+    return start < editor_length ? start + 1 : start;
+}
+
 bool editor_line_range(u32 number, u32& start, u32& end) {
     if (!number) { return false; }
     u32 current = 1;
@@ -88,9 +109,7 @@ bool editor_line_range(u32 number, u32& start, u32& end) {
         if (editor_buffer[start++] == '\n') { ++current; }
     }
     if (current != number || start >= editor_length) { return false; }
-    end = start;
-    while (end < editor_length && editor_buffer[end] != '\n') { ++end; }
-    if (end < editor_length) { ++end; }
+    end = editor_line_end(start);
     return true;
 }
 
@@ -98,21 +117,30 @@ bool editor_line_range(u32 number, u32& start, u32& end) {
 // are rendered as hexadecimal, never interpreted as terminal commands.
 void editor_print_range(u32 start, u32 end) {
     static const char hex[] = "0123456789ABCDEF";
+    u8 output[print_chunk];
+    u32 used = 0;
     for (u32 i = start; i < end;) {
         const u8 ch = editor_buffer[i];
-        if (ch == '\n') { print("\n"); ++i; continue; }
         xos::text::decoded unit{};
         const auto status = xos::text::decode(reinterpret_cast<const char*>(editor_buffer + i), end - i, unit);
-        if (status == xos::text::decode_status::ok && unit.codepoint >= 0x20 &&
-            !(unit.codepoint >= 0x7f && unit.codepoint <= 0x9f)) {
-            print_bytes(editor_buffer + i, unit.bytes);
-            i += unit.bytes;
+        const bool literal = status == xos::text::decode_status::ok &&
+            (ch == '\n' || (unit.codepoint >= 0x20 && unit.codepoint < 0x7f) || unit.codepoint > 0x9f);
+        // Keep each code point or byte escape together when starting a write.
+        if (used + (literal ? unit.bytes : 4u) > sizeof(output)) {
+            if (!print_bytes(output, used)) { return; }
+            used = 0;
+        }
+        if (literal) {
+            for (u32 j = 0; j < unit.bytes; ++j) { output[used++] = editor_buffer[i++]; }
         } else {
-            char escaped[] = {'\\', 'x', hex[ch >> 4], hex[ch & 15]};
-            (void)write(1, escaped, sizeof(escaped));
+            output[used++] = '\\';
+            output[used++] = 'x';
+            output[used++] = hex[ch >> 4];
+            output[used++] = hex[ch & 15];
             ++i;
         }
     }
+    if (used) { print_bytes(output, used); }
 }
 
 bool editor_number(const char*& p, u32& value) {
@@ -143,7 +171,7 @@ bool editor_read_line(char* line, u32& used, bool& last_cr) {
         const i64 got = read(0, &byte, 1);
         if (got <= 0) {
             if (got < 0 && user::shell_terminal::needs_recovery() &&
-                user::shell_terminal::recover("/bin/terminal.elf") > 0) {
+                user::shell_terminal::recover(nullptr) > 0) {
                 last_cr = false;
                 print("\n[edit] terminal restarted; input discarded, buffer retained\n");
                 return false;
@@ -245,25 +273,30 @@ void run_editor(const char* name) {
             } else if (equal(line, ":q!")) {
                 return;
             } else if (line[1] == 'p' && (line[2] == '\0' || line[2] == ' ')) {
+                if (line[2] == '\0') {
+                    editor_print_range(0, editor_length);
+                    if (editor_length && editor_buffer[editor_length - 1] != '\n') { print("\n"); }
+                    continue;
+                }
                 const char* p = line + 2;
-                u32 first = 1, last = editor_lines();
+                const u32 count = editor_lines();
+                u32 first = 1, last = count;
                 if (!editor_end(p)) {
                     if (!editor_number(p, first)) { print("[edit] invalid range\n"); continue; }
                     last = first;
                     if (!editor_end(p) && !editor_number(p, last)) { print("[edit] invalid range\n"); continue; }
-                    if (!editor_end(p) || !first || first > last || last > editor_lines()) {
+                    if (!editor_end(p) || !first || first > last || last > count) {
                         print("[edit] invalid range\n"); continue;
                     }
                 }
-                if (line[2] == '\0') {
-                    editor_print_range(0, editor_length);
-                    if (editor_length && editor_buffer[editor_length - 1] != '\n') { print("\n"); }
-                } else {
-                    for (u32 n = first; n <= last; ++n) {
-                        u32 start = 0, end = 0; (void)editor_line_range(n, start, end);
+                u32 start = 0;
+                for (u32 n = 1; n <= last; ++n) {
+                    const u32 end = editor_line_end(start);
+                    if (n >= first) {
                         decimal(n); print(": "); editor_print_range(start, end);
-                        if (end == start || editor_buffer[end - 1] != '\n') { print("\n"); }
+                        if (editor_buffer[end - 1] != '\n') { print("\n"); }
                     }
+                    start = end;
                 }
             } else if ((line[1] == 'i' || line[1] == 'r' || line[1] == 'd') && line[2] == ' ') {
                 const char operation = line[1];
@@ -327,11 +360,7 @@ struct bundle_entry {
 };
 
 bool boot_payload_is_bundle(u64 size) {
-    if (size < 8) { return false; }
-    u8 magic[8] = {};
-    if (syscall(sys_boot_payload, 0, reinterpret_cast<u64>(magic), 8) != 8) { return false; }
-    return magic[0]=='X' && magic[1]=='O' && magic[2]=='S' && magic[3]=='B' &&
-           magic[4]=='N' && magic[5]=='D' && magic[6]=='1' && magic[7]==0;
+    return size >= 8 && payload_source.is_bundle();
 }
 
 bool read_payload(u64 offset, void* dst, u32 length) {
@@ -340,9 +369,7 @@ bool read_payload(u64 offset, void* dst, u32 length) {
     while (done < length) {
         u32 chunk = length - done;
         if (chunk > sizeof(dash_buffer)) { chunk = sizeof(dash_buffer); }
-        const i64 got = syscall(sys_boot_payload, offset + done,
-                                reinterpret_cast<u64>(dash_buffer), chunk);
-        if (got != static_cast<i64>(chunk)) { return false; }
+        if (!payload_source.read(offset + done, dash_buffer, chunk)) { return false; }
         for (u32 i = 0; i < chunk; ++i) { out[done + i] = dash_buffer[i]; }
         done += chunk;
     }
@@ -425,7 +452,12 @@ bool payload_is_zero(u64 offset, u64 length) {
 }
 
 bool payload_digest(u8 digest[32]) {
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
+    u8 verified[32]{};
+    if (payload_source.digest(verified)) {
+        for (u32 i = 0; i < 32; ++i) digest[i] = verified[i];
+        return true;
+    }
+    const i64 size = payload_source.size();
     if (size <= 0) { return false; }
     sha256 hash;
     u64 offset = 0;
@@ -572,9 +604,12 @@ bool install_member_file(const char* path, u64 length, const u8 want_sha[32], u6
 
 void install_boot_payload() {
     boot_payload_installed = false;
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
-    if (size <= 0) { boot_payload_installed = true; return; }
-    if (static_cast<u64>(size) > 32ull * 1024 * 1024) {
+    const i64 size = payload_source.size();
+    if (size < 0) { print("[files] boot payload source rejected\n"); return; }
+    if (size == 0) { boot_payload_installed = true; return; }
+    // The install transport streams each member through a fixed-size buffer.
+    // The native file protocol and FAT32 retain their explicit 32-bit file size.
+    if (static_cast<u64>(size) > file::fat32_max_file_bytes) {
         print("[files] boot payload too large\n");
         return;
     }
@@ -847,12 +882,24 @@ void install_boot_payload() {
 }
 
 void install_boot_dash() {
-    // Keep the historical name for callers; dispatch to payload installer.
+    // Keep the immutable source pinned through validation and every install
+    // transaction. The verified digest remains available for the marker after
+    // releasing the pin; all source reads are finished by this point.
+    (void)payload_source.prepare({nullptr, payload_memory, payload_pin,
+                                  payload_file_read, payload_close});
+    if (payload_source.file_backed()) {
+        print("[files] boot payload source=file bytes=");
+        decimal(static_cast<u64>(payload_source.size())); print("\n");
+    }
     install_boot_payload();
+    if (!payload_source.close()) {
+        boot_payload_installed = false;
+        print("[files] boot payload close failed\n");
+    }
 }
 
 bool boot_bundle_present() {
-    const i64 size = syscall(sys_boot_payload, 0, 0, 0);
+    const i64 size = payload_source.size();
     return size > 0 && boot_payload_is_bundle(static_cast<u64>(size));
 }
 

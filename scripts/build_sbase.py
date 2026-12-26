@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the pinned, narrow sbase tool subset for XOS."""
 import argparse
 import hashlib

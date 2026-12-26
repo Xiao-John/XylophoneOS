@@ -1,0 +1,279 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2181120,
+        "id": "thirdparty.mujs",
+        "sha256": "44a0c1437345bb1c8279ca1fc063084a3c4ef0106a976d468b396c5a8dceef4b"
+      }
+    ],
+    "ports": [
+      "mujs"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 2 C E G",
+          "markers": [
+            "D F# A"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js -2 C E G",
+          "markers": [
+            "A# D F"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 3 H",
+          "markers": [
+            "unknown note: H"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/mujs /xsh/sum.js",
+          "markers": [
+            "42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /xsh/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -m /xsh/sum.js",
+          "markers": [
+            "function add",
+            "print(add("
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -s /xsh/sum.js",
+          "markers": [
+            "add",
+            "print"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp /xsh/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 2 C E G",
+          "markers": [
+            "D F# A"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js -2 C E G",
+          "markers": [
+            "A# D F"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /usr/share/mujs/transpose.js 3 H",
+          "markers": [
+            "unknown note: H"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/mujs /dash/sum.js",
+          "markers": [
+            "42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs /dash/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -m /dash/sum.js",
+          "markers": [
+            "function add",
+            "print(add("
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp -s /dash/sum.js",
+          "markers": [
+            "add",
+            "print"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/mujs-pp /dash/broken.js",
+          "markers": [
+            "SyntaxError"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/mujs",
+        "sha256": "56c227456836a841d5a62ee02023da5d4dd2b92e67678d564f6b2c5cc0bdecee",
+        "size": 1023208
+      },
+      {
+        "path": "usr/bin/mujs-pp",
+        "sha256": "8f9de3b9d561b8724acbb541c72c2bb52374f23eb664c9791f5285a5f9aee75b",
+        "size": 1027304
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "mujs_1.3.11.orig.tar.gz",
+      "sha256": "8cd914dd842132e66632baa3926185c3d1fe6a0412cde806a1337ca27de5987d",
+      "url": "https://deb.debian.org/debian/pool/main/m/mujs/mujs_1.3.11.orig.tar.gz"
+    },
+    "license": [
+      "ISC",
+      "MIT",
+      "LicenseRef-Lucent-UTF",
+      "LicenseRef-UC-Sun-strtod"
+    ],
+    "lock_sha256": "201154b2f974e1b9103f926e81c7ec513c1ac95deb97c7986ee386eb77f1f3c0",
+    "outputs": {
+      "sha256": "44a0c1437345bb1c8279ca1fc063084a3c4ef0106a976d468b396c5a8dceef4b",
+      "size": 2181120,
+      "xpk": "thirdparty.mujs-1.3.11.xpk"
+    },
+    "package_id": "thirdparty.mujs",
+    "patches": {
+      "patches/0001_exit_status.patch": "1c756da32a67c5627567a56fb4b18e1d0f6ab9fa2cc329c7d1e771ce9abca54d"
+    },
+    "recipe_sha256": "fd713566eef1a8e9dcd7ec8fcf68c93b699ae0d563f050399583b409a6abcc26",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.3.11"
+  },
+  "case_source": "src/ports/mujs/guest_cases.py",
+  "case_sha256": "88a64155d4fd8a01da5f0898f4855fc36bc437cfed29e380dfc4fd333908b982",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "44a0c1437345bb1c8279ca1fc063084a3c4ef0106a976d468b396c5a8dceef4b",
+    "receipt_sha256": "1cf4dba884a7baaaa53b7e1559de5bf7caeb8ebc19c20b3da49474df825200fc"
+  }
+}

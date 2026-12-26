@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile the real process-wait/finish/delivery code in a host harness.
 
 The selected definitions are extracted unchanged from tasks.cpp, including its
@@ -43,6 +43,10 @@ def main():
     source_sha256 = hashlib.sha256(source_bytes).hexdigest()
     records = source[source.index("constexpr u64 user_base"):
                      source.index("enum class ipc_v1_call_state")]
+    # This focused wait fixture owns its explicit completion records; the
+    # production allocation/reclamation path is tested by task_capacity_host.
+    records = records.replace('object_table<completion_record, completion_capacity> completions;',
+                              'completion_record completions[16];')
     signatures = (
         "void copy_bytes(void* destination, const void* source, u64 length) {",
         "void copy_from_user(void* destination, u64 source, u64 length) {",
@@ -51,6 +55,9 @@ def main():
         "u32 task_index(process_record* task) {",
         "void mark_reap(process_record* task) {",
         "completion_record* completion_for(u64 parent, u64 pid) {",
+        "void arm_thread_wait(thread_record& thread) {",
+        "void deliver_scheduler_wake(thread_record& thread, i64 result) {",
+        "void drain_scheduler_wakes() {",
         "void ready_with(thread_record& thread, i64 result) {",
         "void wake_ipc_waiters(u32 handle, i64 result, thread_wait_kind kind) {",
         "bool process_completion_claimed(u64 parent, u64 pid) {",

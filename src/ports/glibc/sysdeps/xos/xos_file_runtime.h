@@ -2,6 +2,7 @@
 #ifndef XOS_GLIBC_FILE_RUNTIME_H
 #define XOS_GLIBC_FILE_RUNTIME_H 1
 #include "xos_file_session.h"
+#include "xos_file_limits.h"
 #include <stddef.h>
 #include <sys/stat.h>
 #ifdef __cplusplus
@@ -15,6 +16,8 @@ long __xos_file_seal_anonymous (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_close (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_close_range (unsigned int, unsigned int) __attribute__ ((visibility ("hidden")));
 long __xos_file_pipe (int [2], int) __attribute__ ((visibility ("hidden")));
+long __xos_file_socket_family (int, int, int) __attribute__ ((visibility ("hidden")));
+long __xos_file_socket_type (int, int) __attribute__ ((visibility ("hidden")));
 long __xos_file_socket (int) __attribute__ ((visibility ("hidden")));
 long __xos_file_read (int, void *, size_t) __attribute__ ((visibility ("hidden")));
 long __xos_file_write (int, const void *, size_t) __attribute__ ((visibility ("hidden")));
@@ -42,11 +45,13 @@ long __xos_file_spawn_begin (struct xos_spawn_stdio *) __attribute__ ((visibilit
 void __xos_file_spawn_end (struct xos_spawn_stdio *) __attribute__ ((visibility ("hidden")));
 
 struct xos_exec_descriptors {
-  struct xos_file_startup_descriptor items[32];
-  xos_u32 count, retained[32], terminal_channels[2];
+  struct xos_file_startup_descriptor items[xos_file_descriptor_limit];
+  xos_u32 count, retained[xos_file_object_limit], terminal_channels[2];
   xos_u64 terminal_sequence;
   int terminal_locked;
 };
+long __xos_file_spawn_descriptors_begin (struct xos_exec_descriptors *, xos_u64)
+  __attribute__ ((visibility ("hidden")));
 long __xos_file_exec_begin (struct xos_exec_descriptors *, xos_u64)
   __attribute__ ((visibility ("hidden")));
 void __xos_file_exec_end (struct xos_exec_descriptors *, xos_u64)
@@ -68,6 +73,8 @@ long __xos_file_lease_release (struct xos_file_lease *)
 /* Poll must not enter a file RPC or a deferred network close while acquiring
    or dropping a description. Initialization remains an ordinary FD operation. */
 long __xos_file_poll_lease_acquire (int, struct xos_file_lease *)
+  __attribute__ ((visibility ("hidden")));
+long __xos_file_poll_lease_current (int, const struct xos_file_lease *)
   __attribute__ ((visibility ("hidden")));
 void __xos_file_poll_lease_release (struct xos_file_lease *)
   __attribute__ ((visibility ("hidden")));

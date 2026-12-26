@@ -63,8 +63,8 @@ authorized endpoint and explicitly checking the resulting new identity.
 Zero and `UINT64_MAX` are invalid. The deadline is checked before scanning,
 after scanning, and after preparing the output memory immediately before
 copyout. An already-expired deadline fails; cached success never overrides it.
-The kernel scans fixed arrays of at most eight processes, 32 thread records,
-37 legacy endpoints and eight name records. It allocates no observation session,
+The scan follows the configured process and thread tables, the legacy endpoint
+table, and eight name records. It allocates no observation session,
 queue or kernel object and never waits for a peer or invokes the scheduler.
 The caller's output can still require ordinary COW copyout memory.
 
@@ -95,8 +95,10 @@ consumer; a proposal never substitutes for the missing interface.
 [`observation_native_host.py`](../../tests/observation_native_host.py) extracts
 the production records, implementation and syscall dispatch case into a host
 harness. It exercises authorized self/child reads, unrelated denial, post-auth
-identity comparisons, scoped counts, held-peer/revoked/restarted service paths,
+identity comparisons, scoped counts in sparse task and thread tables,
+held-peer/revoked/restarted service paths,
 schema validation, early/late deadlines and output-address rejection under
-ASan/UBSan. It substitutes the clock and privileged user-copy boundary. Actual
+ASan/UBSan. The host substitutes page allocation, the clock and the privileged
+user-copy boundary. Actual
 guest qualification is recorded by the enclosing P1-A delivery; a host pass
 alone does not qualify native syscall execution or an installed OS profile.

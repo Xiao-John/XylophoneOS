@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Cold-boot the assembled GNU Seed disk and run real native glibc C/C++ builds."""
 import argparse
 from pathlib import Path

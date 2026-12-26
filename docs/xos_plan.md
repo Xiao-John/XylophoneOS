@@ -37,7 +37,7 @@ v1.7修订（2026-10-31，经用户明确确认）：删除localpilot隔离底�
 | C07 | TinyCC不是主线；XCC非必需，不阻塞现有GCC/G++或其他移植。 |
 | C08 | 为自己和朋友建设可玩、可用的系统；研究失败、Linux更快或没有论文都不构成停止条件。 |
 | C09 | 复用成熟工具和用户态组件，不为原创性重写编译器或提前搭建通用大框架。 |
-| C10 | 新自研代码Apache-2.0；历史MIT与第三方原条款保留。固定来源/哈希/补丁，发行保留声明；材料检查不冒称逐成员法律审计。 |
+| C10 | 迁移提交起，有权授权的自研代码采用 `LicenseRef-MITNC-1.0`；历史 MIT、Apache-2.0 已授许可继续有效，第三方和 GNU 派生例外保留原条款。固定来源/哈希/补丁，发行保留声明；材料检查不冒称逐成员法律审计。 |
 | C11 | 随实际模块落实版本、可信身份、授权边界、生命周期、资源归属、故障与可观测性，保留未来研究空间；不提前实现AI平台。 |
 | C13 | Qt为GUI主线，SDL为次选；QtCore、QtGui/QPA、Widgets、QML、Quick分阶段、分证据推进。SDL不作为Qt前置。C12的SDL优先方向已由本条替代。 |
 | C14 | xsh/Xshell保留原生默认入口与交互定义权；dash是可选程序，不替换xsh，不自动安装为/bin/sh。标准Shell兼容面与xsh产品设计分开。 |
@@ -80,9 +80,10 @@ v1.7修订（2026-10-31，经用户明确确认）：删除localpilot隔离底�
 
 | 面 | 当前登记 | 证据/入口 |
 |---|---|---|
-| 引导/核心 | x86-64 / PC / BIOS，QEMU单核512MiB；隔离、抢占、受保护IPC、用户态ELF装载 | [架构](architecture_and_boot.md)、[E01–E07](history/e01_e07.md) |
-| 文件/工具链 | 用户态FatFs、正常sync重启、原生GCC/G++/Binutils、受限静态C/C++开发 | [SDK](e04_loader_sdk.md)、[E08](e08.md) |
-| 线程 | T0–T2、T3-PY有独立资格；Qt QThread受限实测，完整T3-QT未单列 | [契约](contracts/threading.md)、[实现](implementation/threads.md) |
+| 引导/核心 | x86-64 / PC / BIOS、单核；按固件 RAM banks 管理，当前物理地址预算 64 GiB；PT_LOAD 分段装载、动态载荷位置、通用用户态 ELF reader | [架构](architecture_and_boot.md)、[物理内存](contracts/physical_memory.md)、[流式引导](contracts/boot_streaming.md) |
+| 地址空间/容量 | 统一 VMA 所有权与事务生命周期；按需稳定对象表，默认 64 进程、256 全局线程、256 FD，独立预算按契约生效 | [VMA](contracts/virtual_memory_areas.md)、[资源容量](contracts/resource_capacity.md)、[F01–F09 整合](work_log/4fa47c5e_foundation_integration_acceptance.md) |
+| 文件/工具链 | 用户态 FatFs 与块后端抽象；ATA 和用户态 Virtio modern；正常 sync 重启、原生 GCC/G++/Binutils、受限静态 C/C++ 开发 | [块后端](contracts/block_backend.md)、[SDK](e04_loader_sdk.md)、[E08](e08.md) |
+| 线程 | legacy 每进程 4，显式配置 4–32；T0–T2、T3-PY 保留独立资格，扩容不改绑既有 Qt/glibc pthread 资格 | [容量](contracts/resource_capacity.md)、[契约](contracts/threading.md)、[实现](implementation/threads.md) |
 | Shell | xsh默认；dash C1–C3受限gate已过；不是完整POSIX | [范围](implementation/shell.md)、[Make](implementation/make.md) |
 | 显示/输入 | E14/G02原分支受限已验；PR #4组合显示65/66与熵63/墙钟64共存定向已验 | [显示](implementation/display.md)、[整合证据](history/delivery_audit.md) |
 | CPython | PY0–PY2、T3-PY、PY3 A1–A3与B1–B4按各自输入已验 | [移植](plans/cpython.md)、[扩展](plans/cpython_extensions.md)、[证据](history/userland.md) |

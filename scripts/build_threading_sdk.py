@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the separate E13-T SDK from a verified multithread newlib prefix.
 
 Experimental until threading_pthread_smoke.py and threading_cpp_smoke.py pass.
@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import shlex
+from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ from ipc_endpoint_manifest import ipc_endpoint_manifest_entry
 from observation_manifest import observation_manifest_entry
 from interactium_manifest import interactium_manifest_entry
 from device_manifest import device_manifest_entry
+from pcm_manifest import pcm_manifest_entry
 from archive_provenance import capture_build, copy_archive_provenance
 from archive_member_map import verify_bundle
 
@@ -46,7 +48,27 @@ def main():
     parser.add_argument('--resume-cpp', action='store_true', help='reuse an existing private C++ work directory')
     parser.add_argument('--cpp', action='store_true')
     parser.add_argument('--jobs', type=int, default=8, help='positive parallel build job count (default: 8)')
+    parser.add_argument('--descriptor-capacity', type=int,
+                        help='compile and export a matching 32..512 FD profile (multiple of 32)')
+    parser.add_argument('--files-handle-capacity', type=int,
+                        help='select 32..512 Files handles per session (default matches FD capacity)')
+    parser.add_argument('--files-object-capacity', type=int,
+                        help='select 32..512 global Files objects and FatFs locks')
+    parser.add_argument('--files-description-capacity', type=int,
+                        help='select 32..2048 global Files open descriptions (default is FD capacity times four)')
+    parser.add_argument('--vma-anonymous-capacity', type=int)
+    parser.add_argument('--vma-other-capacity', type=int)
     args = parser.parse_args()
+    resource_options = {'descriptor_capacity': args.descriptor_capacity,
+                        'files_handle_capacity': args.files_handle_capacity,
+                        'files_object_capacity': args.files_object_capacity,
+                        'files_description_capacity': args.files_description_capacity,
+                        'vma_anonymous_capacity': args.vma_anonymous_capacity,
+                        'vma_other_capacity': args.vma_other_capacity}
+    try:
+        resource_policy = resource_capacity_manifest_entry(**resource_options)
+    except ValueError as error:
+        parser.error(str(error))
     if args.resume_cpp and not args.cpp:
         parser.error('--resume-cpp requires --cpp')
     if args.cpp_work_dir != ROOT / '.cache/xos_seed/threading_cpp' and args.cpp_work_dir.exists() and not args.resume_cpp:
@@ -69,8 +91,10 @@ def main():
                     *sorted((ROOT / 'src/user/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user/threading/include').rglob('*.h')),
                     *sorted((ROOT / 'src/user').rglob('*.cpp')),
-                    ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/build_threading_newlib.py',
+                    ROOT / 'scripts/build_threading_sdk.py', ROOT / 'scripts/resource_capacity_manifest.py', ROOT / 'scripts/build_threading_newlib.py',
                     ROOT / 'scripts/newlib_patches.py',
+                    ROOT / 'scripts/newlib_source.py', ROOT / 'scripts/host_archive.py',
+                    ROOT / 'src/ports/newlib/source_lock.json',
                     ROOT / 'scripts/archive_provenance.py', ROOT / 'scripts/archive_member_map.py',
                     *sorted((ROOT / 'src/ports/newlib/patches').glob('*.patch')),
                     ROOT / 'scripts/build.py', ROOT / 'scripts/toolchain.py', ROOT / 'scripts/user_build.py',
@@ -142,6 +166,7 @@ def main():
         archive_manifests[copied.relative_to(output).as_posix()] = sha(copied)
     for folder in ['src/shared/include/xos', 'src/user/include/xos']:
         shutil.copytree(ROOT / folder, output / 'include/xos', dirs_exist_ok=True)
+    write_resource_profile(output / 'include', **resource_options)
     for header in (ROOT / 'src/user/include').glob('*.h'):
         shutil.copyfile(header, output / 'include' / header.name)
     shutil.copytree(ROOT / 'src/user/include/sys', output / 'include/sys', dirs_exist_ok=True)
@@ -184,6 +209,7 @@ def main():
                         if p.name not in ('pthread_single.cpp', 'posix_clock.cpp')),
                ROOT / 'src/user/sdk/file_client.cpp', ROOT / 'src/user/sdk/text.cpp',
                ROOT / 'src/user/sdk/terminal_client.cpp', ROOT / 'src/user/sdk/launch_control.cpp',
+               ROOT / 'src/user/sdk/mixed_wait.cpp',
                *sorted((ROOT / 'src/user/observation').glob('*.cpp')),
                ROOT / 'src/user/arch/x86_64/syscall.cpp', ROOT / 'src/user/arch/x86_64/tls.cpp',
                ROOT / 'src/shared/runtime/memory.cpp',
@@ -356,6 +382,23 @@ def main():
                                         'deadline_max_ns': 30000000000, 'guest_qualification': 'not_run'},
                'archive_provenance': {'version': 1, 'manifests': archive_manifests, 'legacy_archives': {}},
                'vm_extensions': {'version': 1, 'syscall': 67, 'status': 'implemented_unqualified'},
+               'execution_domain': {'version': 1, 'syscall': 128, 'profile': 1,
+                                    'frames': {'query_operation': 21, 'information_version': 4,
+                                               'information_bytes': 128, 'state_version': 1,
+                                               'state_bytes': 768, 'state_alignment': 16,
+                                               'operations': [22, 23], 'fxsave_bytes': 512,
+                                               'mxcsr_mask': 65471},
+                                    'interrupts': {'query_operation': 24, 'information_version': 5,
+                                                   'information_bytes': 144, 'event_version': 2,
+                                                   'event_bytes': 144, 'operations': [25, 26],
+                                                   'interrupts_per_context': 1},
+                                    'deadlines': {'query_operation': 27, 'information_version': 6,
+                                                  'information_bytes': 160, 'operations': [28],
+                                                  'event_kind': 3, 'deadline_clock': 'monotonic_ns'},
+                                    'updates': {'query_operation': 29, 'information_version': 7,
+                                                'information_bytes': 176, 'operations': [30],
+                                                'update_seed_bytes': 48, 'queues_per_update': 2},
+                                    'guest_qualification': 'not_run'},
                'thread_extensions': {'join_options': {'version': 1, 'syscall': 44, 'size': 32,
                                                         'third_argument': 'options_pointer'},
                                      'target_cpu_time': {'version': 1, 'syscall': 41, 'mode': 1, 'size': 56},
@@ -368,22 +411,33 @@ def main():
                'ipc_endpoint': ipc_endpoint_manifest_entry(),
                'observation': observation_manifest_entry(),
                'device_authorization': device_manifest_entry(),
+               'pcm_output': pcm_manifest_entry(),
                'network_service': {'wire_version': 2, 'server_selection': 'verified_service_pid',
                                    'guest_qualification': 'not_run'},
                'file_identity': {'version': 1, 'wire_version': 2, 'status': 'implemented_unverified',
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
+               'file_storage_observation': {'wire_version': 2, 'operation': 35, 'version': 1,
+                                            'snapshot_bytes': 128, 'read_only': True,
+                                            'authority': 'bootstrap_files_pair', 'guest_qualification': 'not_run'},
+               'resource_capacity': resource_policy,
                'process_extensions': {'syscalls': [*range(54,62),80,81,82], 'file_operations': list(range(20, 32)),
                    'thread_pointer': {'syscall': 35, 'current_thread_mode': 1, 'guest_qualification': 'not_run'},
                    'startup_versions': [1,2,3], 'exec_image_abi': 3, 'exec_marker': '.xos.exec',
-                   'fork_supported': False, 'exec_supported': False, 'fd_count': 32,
+                   'fork_supported': False, 'exec_supported': False, 'fd_count': resource_policy['descriptors'],
                    'pipe_atomic_bytes': 4096, 'pipe_wait_write_minimum': True,
                    'pipe_wait_deadline': 'implemented_unqualified',
                    'pipe_status_query': {'syscall': 54, 'mode': 1 << 63, 'version': 1,
                                          'bytes': 32, 'ownership': 'held_pipe_or_stdio_route'},
+                   'independent_pipe_transfer': {'version': 1, 'syscall': 34, 'mode': '0x8000000000000000',
+                       'request_bytes': 144, 'batch_max': 16, **resource_policy['pipes'],
+                       'sdk_option_default': False, 'guest_qualification': 'not_run'},
                    'stream_lease': {'syscall': 80, 'status': 'claim_unsupported'},
-                   'channel': {'syscall': 81, 'status': 'implemented_unqualified'},
+                   'channel': {'syscall': 81, 'status': 'implemented_unqualified',
+                               'create_action': 0, 'create_owner_limit': 4,
+                               'extended_create_action': 7, 'extended_create_owner_limit': 6,
+                               'create_request_bytes': 32, 'fork_pair_owner_limit': 8},
                    'ipc_wait': {'syscall': 85, 'receive_until_mode': 5, 'send_until_mode': 6,
                                 'deadline': 'absolute_monotonic_ns', 'readiness_before_deadline': True,
                                 'guest_qualification': 'not_run'},

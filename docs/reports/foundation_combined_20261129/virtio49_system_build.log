@@ -1,0 +1,2 @@
+ISO ${XOS_SOURCE_ROOT}/build/final_system_virtio49_v3/xos-install.iso sectors=547 boot_sectors=34 boot_bytes=17408 kernel_bytes=0
+Built xos-install.iso + real_mode.img | 49749d3cc927b568 | kernel 996576 bytes

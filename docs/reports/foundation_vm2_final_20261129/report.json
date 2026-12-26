@@ -1,0 +1,42 @@
+{
+  "baseline": [
+    129467,
+    4,
+    1
+  ],
+  "check_count": 9,
+  "checks": [
+    "guest_sparse_4t_fragment_split_and_reuse_0",
+    "user_fault_readwriteexec",
+    "user_fault_readwrite",
+    "user_fault_rxwrite",
+    "user_fault_noneread",
+    "user_fault_nonewrite",
+    "user_fault_noneexec",
+    "kill_during_staging_reclaims",
+    "kill_during_publishing_reclaims"
+  ],
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "8e7905d80ae16ac1",
+    "profile": "vm1_probe",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "not_covered": [
+    "VM2 sweep mode",
+    "icount mode",
+    "SMP",
+    "physical hardware",
+    "long-term stress"
+  ],
+  "real_user_fault_checks": 6,
+  "representation": "minimal_semantic_summary",
+  "resource_counter_order": [
+    "free",
+    "tasks",
+    "completions"
+  ],
+  "status": "passed",
+  "summary": "Default VM2 pages profile passed sparse 4 TiB/fragment reuse, six real user protection faults and cancellation/reclamation during staging and publishing.",
+  "version": 1
+}

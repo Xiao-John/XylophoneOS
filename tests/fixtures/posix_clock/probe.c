@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */
 /* P0 clock functions: clock_gettime / clock_getres / clock_settime /
    clock_nanosleep / nanosleep. */
 #include <errno.h>

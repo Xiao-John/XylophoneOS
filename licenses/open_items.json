@@ -79,6 +79,15 @@
       "evidence": "docs/reports/gnu_seed_distribution_20261103/",
       "reason": "历史事实，按老人老办法登记不修；1026 起已随包携带",
       "owner": "许可线"
+    },
+    {
+      "id": "vim_runtime_ncurses_release_review",
+      "status": "open",
+      "scope": "Vim and ncurses static XPK public distribution",
+      "summary": "Vim runtime member notices and ncurses static-link source and license obligations are not fully reviewed",
+      "evidence": "docs/reports/vim_release_licenses_20261129/",
+      "owner": "Vim port",
+      "exit_condition": "Identify applicable notices and source materials for all runtime files and actually linked ncurses members, include required materials, and verify the exact candidate release bundle."
     }
   ]
 }

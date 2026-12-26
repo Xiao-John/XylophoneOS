@@ -4,6 +4,10 @@
 
 # work_log 编号索引
 
+F25 接口契约：[4f25a9e1 — 统一就绪、取消和背压设计](4f25a9e1_f25_readiness_contract.md)。
+
+F09 存储后端记录：[f03281e5 — Files block backend and user-space modern Virtio storage](f03281e5_foundation_block_storage.md)。
+
 新增记录：[2c4b8ec3 — 网络纵切复核与 lwIP](2c4b8ec3_lwip.md)、
 [615bd706 — 文件元数据 M0](615bd706_metadata_m0.md)、
 [ebd84ab1 — system/popen/pclose](ebd84ab1_system_popen.md)、
@@ -155,6 +159,7 @@
 | c274a9e1 | `c274a9e1_native_development_gates.md` | 显式工具回执、真实多 TU C/C++ Make 工程与 14 组双 shell SL3/SL4 矩阵 |
 | 0c4c263f | [0c4c263f_glibc_g3_static_threads.md](0c4c263f_glibc_g3_static_threads.md) | glibc G3-T：私有同步、TID 属性生命周期及实际公共 API 探针 |
 | efc3a5ff | [efc3a5ff_xos_integration_campaign.md](efc3a5ff_xos_integration_campaign.md) | 整合阶段合并、候选资格和最终主线复验入口 |
+| 062b26e7 | [062b26e7_f24_smp_foundation_contract.md](062b26e7_f24_smp_foundation_contract.md) | F24 x86-64 SMP 基础契约前置（docs-only；无 ABI/代码，2026-12-03） |
 
 音频记录在 #96 合入时由 0217–0219 改为 0220–0222：0217/0218 已被 VM1/VM2 占用，
 0219 已由 WebEngine M0 审计占用。新记录自 **0223** 起继续唯一，不得复用 0216–0222。

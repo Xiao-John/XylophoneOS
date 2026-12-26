@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "scope": "threading_sdk_export_only",
+  "source": "39f48ed9997b36bdb48cdb6cbedca68e19e963e6",
+  "cpp_runtime": "not_built",
+  "threading_guest": "not_run",
+  "system_build_id": "a2b810c1fff9b36c",
+  "threading_manifest_build_id": "",
+  "system_sdk_sha256": "e98169fefe73fa3ad5fce1dcbb2132f262a97238478a0d40f06423765f440f3f",
+  "threading_sdk_sha256": "9981f8ec57b6464b27a5cf9da8c4b48200c7fa0f7c0c30c48583d17722254745",
+  "verified_source_inputs": 350,
+  "verified_artifacts": 1362,
+  "headers": {
+    "include/xos/execution_domain.hpp": "2ebc54162d08bc7732934ffe5a9bbb4293513a8c3bd4ea65b4ccffb6471d5dc2",
+    "include/xos/execution_domain_abi.hpp": "215926d943c17359be7b7834d537d413c647e0fdba38fbca256ad6ecf68d247c"
+  },
+  "execution_domain": {
+    "frames": {
+      "query_operation": 21,
+      "information_version": 4,
+      "information_bytes": 128,
+      "state_version": 1,
+      "state_bytes": 768,
+      "state_alignment": 16,
+      "operations": [
+        22,
+        23
+      ],
+      "fxsave_bytes": 512,
+      "mxcsr_mask": 65471
+    },
+    "interrupts": {
+      "query_operation": 24,
+      "information_version": 5,
+      "information_bytes": 144,
+      "event_version": 2,
+      "event_bytes": 144,
+      "operations": [
+        25,
+        26
+      ],
+      "interrupts_per_context": 1
+    },
+    "deadlines": {
+      "query_operation": 27,
+      "information_version": 6,
+      "information_bytes": 160,
+      "operations": [
+        28
+      ],
+      "event_kind": 3,
+      "deadline_clock": "monotonic_ns"
+    },
+    "updates": {
+      "query_operation": 29,
+      "information_version": 7,
+      "information_bytes": 176,
+      "operations": [
+        30
+      ],
+      "update_seed_bytes": 48,
+      "queues_per_update": 2
+    }
+  },
+  "source_archive_sha256": "6ff27e3bf022666f43f7802255be680eeff722ac181b1725d21e2e8318604ee3",
+  "newlib_receipt_sha256": "a53e58dda19f7189c7e60bc6b1484055e8f0046de26651922d6130154b489fe5",
+  "newlib_archives": {
+    "libc.a": "c0dfa4e1b77e27029a68242edaec23b110e3e977da1ed71afdfa77a0e1e0c4d6",
+    "libm.a": "4f40bbcfe0154b842d00c658be40f39c590dde4c608efbe93c2028f49dce1961"
+  }
+}

@@ -1,3 +1,9 @@
+From d3d5d68e1b345c602c80f31bd4a9975df3fabcca Mon Sep 17 00:00:00 2001
+From: Xiao-John <75989255+Xiao-John@users.noreply.github.com>
+Date: Thu, 26 Nov 2026 18:19:48 +0800
+Subject: [PATCH] Handle a DNS referral without reporting authoritative no-data
+
+---
 diff --git a/src/core/dns.c b/src/core/dns.c
 index f9914a6..48bb437 100644
 --- a/src/core/dns.c

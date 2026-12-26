@@ -1,0 +1,65 @@
+{
+  "status": "passed",
+  "build_id": "60090d6ec6b63de7",
+  "image_sha256": "6014619fa6dc7ab7d12f5463e4eae66cf8e91f55cf5e614c83350f920371f2c3",
+  "probe_sha256": "39032ba759974e4859c3e56fd353b5089b457cc50010f513931620aa11bed084",
+  "test_sources": {
+    "tests/vm2_pages_acceptance.py": "a9632b43ae5daf3a77bbc41042e7f758de310233f8319200f54d2f6dff2837d9",
+    "tests/fixtures/vm2/pages_probe.cpp": "1c5bf3f96623a488a4d3ccbf7673786f91e54fdd8134ab0ae5b23213d6361e5a"
+  },
+  "checks": [
+    "guest_sparse_4t_fragment_split_and_reuse_0",
+    "large_unmap_reclaims_and_preserves_other_operation_limits",
+    "user_fault_readwriteexec",
+    "user_fault_readwrite",
+    "user_fault_rxwrite",
+    "user_fault_noneread",
+    "user_fault_nonewrite",
+    "user_fault_noneexec",
+    "kill_during_staging_reclaims",
+    "kill_during_publishing_reclaims"
+  ],
+  "qemu_command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${STAGING}/build/f22_unmap_private/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${SCRATCH}/xos_vm1_nzmzy2qd/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${SCRATCH}/xos_0p_hp9l9/qmp.sock"
+  ],
+  "baseline": [
+    129451,
+    4,
+    1
+  ],
+  "derivation": {
+    "source_sha256": "c9a068d46aac95e4e9a535ef1d7b556b70c18291a6f257d32a30fb5367df31bc",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

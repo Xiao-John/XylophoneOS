@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "image_sha256": "c20793a7260a94a3516fd5a2d65871b41f2a9c59e08e4bfec94a247f6ea2df84",
+  "catalog_sha256": "48b608834c1a03a7c4d5fe02160dafaf2c99d8b3c61ffe4b745277c1658d3270",
+  "profile": "xos-x86_64-glibc-four-ports-v1",
+  "profile_sha256": "6362de0500f4830f33a2f0784b0c41b158a09109ff4301666f76aa90b9e84a31",
+  "xypm_sha256": "1e637c477dfb0bcc31480ffbafb9b228b5a09b997512f2d6180efb9c6092e938",
+  "packages": {
+    "zstd": {
+      "repository": "xiao-john/xypm-zstd",
+      "manifest_sha256": "d260ae2a60021cce8b504dbaea09a3addde140222f2a518a84c9e22866cbe87b",
+      "xpk_sha256": "0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384",
+      "installed": true,
+      "cold_boot_verified": true
+    }
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "base_commit": "f2e516299df52b094bb47e0f1911f8700b49afff",
+  "source_commit": "3febc12f6fa307fee8a41fe6a7326fa2c8b78aec",
+  "system_build_id": "be5dff80a08bf049",
+  "sdk_manifest_sha256": "40753b762971a922f859b4e6b0679381a4405619ff0333cdd4d88cc084edc9ff",
+  "zstd_cold_database": {
+    "version": "1.5.7",
+    "revision": 5,
+    "sha256": "0d887f076d990d4b2f21eb25359903f247c7b67917aba6801f0fd37fbb9ae384"
+  }
+}

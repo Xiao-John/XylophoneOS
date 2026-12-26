@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "system_context.h"
 #include "background.h"
 #include "applicationbrowser.h"

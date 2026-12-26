@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the actual glibc Net2 bridge against an injected IPC/FD boundary."""
 import argparse
 import hashlib

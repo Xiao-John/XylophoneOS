@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <QFile>
 #include <QImage>

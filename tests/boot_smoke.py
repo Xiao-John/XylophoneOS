@@ -1,12 +1,11 @@
-# SPDX-License-Identifier: MIT AND Apache-2.0
-# Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+# SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+# Historical MIT base and pre-migration Apache-2.0 grants are retained.
 """Exercise actual BIOS boot, serial/keyboard input, and corrupt-stage rejection."""
 
 import hashlib
 import json
 import os
 from pathlib import Path
-import select
 import selectors
 import socket
 import subprocess
@@ -16,66 +15,14 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from run_qemu import MACHINE, qemu_command
-
-
-class QmpPipe:
-    """Private local FIFOs for runners without Unix-domain sockets."""
-    def __init__(self, prefix):
-        self.read_fd = self.write_fd = None
-        self.buffer = bytearray()
-        try:
-            for suffix in ('.in', '.out'):
-                os.mkfifo(prefix + suffix, 0o600)
-            # RDWR keeps the private endpoints open while QEMU starts. All
-            # protocol I/O remains bounded even when it exits before greeting.
-            self.read_fd = os.open(prefix + '.out', os.O_RDWR | os.O_NONBLOCK)
-            self.write_fd = os.open(prefix + '.in', os.O_RDWR | os.O_NONBLOCK)
-        except BaseException:
-            self.close()
-            raise
-
-    def readline(self):
-        deadline = time.monotonic() + 5
-        while b'\n' not in self.buffer:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([self.read_fd], [], [], remaining)[0]:
-                raise TimeoutError('QMP pipe response timed out')
-            data = os.read(self.read_fd, 4096)
-            if not data:
-                raise EOFError('QMP pipe closed')
-            self.buffer.extend(data)
-            if len(self.buffer) > 65536:
-                raise ValueError('QMP pipe response exceeds 64 KiB')
-        end = self.buffer.index(b'\n') + 1
-        value = bytes(self.buffer[:end])
-        del self.buffer[:end]
-        return value
-
-    def write(self, data):
-        deadline = time.monotonic() + 5
-        offset = 0
-        while offset < len(data):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not select.select([], [self.write_fd], [], remaining)[1]:
-                raise TimeoutError('QMP pipe request timed out')
-            try:
-                offset += os.write(self.write_fd, data[offset:])
-            except BlockingIOError:
-                continue
-        return offset
-
-    def close(self):
-        for name in ('read_fd', 'write_fd'):
-            fd = getattr(self, name)
-            if fd is not None:
-                os.close(fd)
-                setattr(self, name, None)
+from run_qemu import MACHINE, QmpPipe, qemu_command
 
 
 class Guest:
     def __init__(self, image, name, *, cpu="qemu64,+rdrand", debug_port=None, work_disk=None, iso=None, network=False,
-                 qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None):
+                 qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None, network_device_id=None,
+                 qtest_enabled=False, work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
+                 disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
         # Boot medium follows the image suffix unless the caller overrides:
         # .iso files need -cdrom, everything else (real_mode.img) stays floppy.
         if iso is None:
@@ -89,10 +36,17 @@ class Guest:
         if self.qmp_transport not in ('unix', 'pipe'):
             raise ValueError('XOS_QMP_TRANSPORT must be unix or pipe')
         self.qmp_pipe = QmpPipe(self.qmp_path) if qmp_enabled and self.qmp_transport == 'pipe' else None
+        qtest_path = str(Path(self.temp.name) / 'qtest') if qtest_enabled else None
+        self.qtest_pipe = QmpPipe(qtest_path) if qtest_enabled else None
         self.command = qemu_command(image, qmp=self.qmp_path, qmp_transport=self.qmp_transport,
                                     cpu=cpu, debug_port=debug_port,
                                     work_disk=work_disk, iso=iso, network=network, network_capture=network_capture,
-                                    network_peer_port=network_peer_port)
+                                    network_peer_port=network_peer_port, network_device_id=network_device_id,
+                                    qtest_pipe=qtest_path, work_disk_backend=work_disk_backend,
+                                    work_disk_read_only=work_disk_read_only,
+                                    work_disk_logical_bytes=work_disk_logical_bytes,
+                                    disk_boot=disk_boot, boot_disk_backend=boot_disk_backend,
+                                    cpus=cpus, pcm_capture=pcm_capture, dma_remapping=dma_remapping)
         self.stderr = (self.log_dir / f'{name}_qemu.log').open('wb')
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=self.stderr)
@@ -190,12 +144,29 @@ class Guest:
             self.qmp_socket.close()
         if self.qmp_pipe:
             self.qmp_pipe.close()
+        if self.qtest_pipe:
+            self.qtest_pipe.close()
         self.selector.close()
         self.process.stdin.close()
         self.process.stdout.close()
         self.stderr.close()
         (self.log_dir / f'{self.name}_serial.log').write_bytes(self.output)
         self.temp.cleanup()
+
+    def qtest(self, request):
+        if self.qtest_pipe is None:
+            raise RuntimeError('qtest is disabled for this guest')
+        if '\n' in request or '\r' in request or len(request) > 256:
+            raise ValueError('qtest requires one bounded command')
+        self.qtest_pipe.write(request.encode('ascii') + b'\n')
+        for _ in range(256):
+            response = self.qtest_pipe.readline().decode('ascii').strip()
+            if response.startswith('IRQ '):
+                continue
+            if response == 'OK' or response.startswith('OK '):
+                return response[2:].strip()
+            raise AssertionError('qtest command failed: ' + response)
+        raise AssertionError('qtest asynchronous response bound exceeded')
 
 
 def main():

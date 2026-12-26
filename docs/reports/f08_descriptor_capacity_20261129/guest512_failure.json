@@ -1,0 +1,12 @@
+{
+  "checks": [],
+  "error": "System source manifest differs; rebuild first: scripts/package_release.py, scripts/release_smoke.py, scripts${SOURCE_ROOT}_disk.py, scripts/xypm_image.py, tests${SOURCE_ROOT}_disk_cache.py, tests/xypm_host_cache.py",
+  "not_run": [
+    "dynamic_glibc",
+    "smp",
+    "hardware",
+    "long_term_stress"
+  ],
+  "scope": "native and static glibc 512-FD profile",
+  "status": "failed"
+}

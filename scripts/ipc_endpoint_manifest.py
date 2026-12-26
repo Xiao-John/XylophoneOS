@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Describe sys84--86 limits from the shared kernel/SDK ABI header."""
 from pathlib import Path
 import re
@@ -13,4 +13,7 @@ def ipc_endpoint_manifest_entry():
     return {'syscalls': [84, 85, 86], 'quota_owner': 'authenticated_pid',
             'max_owned_channels': int(values['ipc_max_owned_channels']),
             'max_owned_names': int(values['ipc_max_owned_names']),
+            'peer_budget_query': {'action': 4, 'version': 1, 'size': 288,
+                                  'maximum_domains': 32, 'all_inherited_domains': True,
+                                  'identity': 'authenticated_peer_pid_and_image_generation'},
             'pending_connections_count_as_channels': True, 'guest_qualification': 'not_run'}

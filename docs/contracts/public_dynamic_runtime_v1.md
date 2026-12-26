@@ -40,15 +40,18 @@ readonly pin 读取；之后映射和转移仍使用这些开放描述，不能�
 | TLS | 检查 PT_TLS 文件/内存长度和对齐，随后由 GNU rtld 建立初始与线程 TLS |
 | 搜索 | 闭包限定查找；未知 dynamic tag、RPATH/RUNPATH、缺失依赖等拒绝 |
 
-bootstrap 自身继续受普通静态 ELF 装载器及 128 KiB 文件界限检查。控制器把
+通用静态 ELF reader 已取消整镜像 128 KiB 缓冲上限；公共动态闭包 bootstrap
+及 dynamic-run 构建入口仍保留独立的 128 KiB 文件准入预算。生产闭包预检和
+两个构建入口分别检查该预算，本轮 F04 不扩大该动态 profile 的容量资格。控制器把
 已验证映射计划、固定批准根、选定 generation、已转移 pin 和启动控制描述
 写入只读 capsule；客体不能修改 capsule 后把新字节当成批准结果。
-capsule 的内部布局版本为 2，固定从 `0x71000000` 开始；它位于线程 stack/TLS
+capsule 的内部布局版本为 3，显式携带可选 catalog authority binding，固定从
+`0x71000000` 开始；它位于线程 stack/TLS
 保留区 `[0x70000000, 0x71000000)` 之后，并在初始进程栈之前。编译期检查
 同时排除静态 TLS、进程 heap、DSO 映射区和早期 GNU heap；动态闭包预检还
 拒绝 bootstrap 的 LOAD 覆盖 capsule 或线程区域。普通静态 ELF 的历史地址
 兼容性保持原定义。公共 native NOTE 的 ABI 摘要绑定 C SDK manifest 和上述
-启动 ABI 头文件内容，防止旧 capsule 与新地址的运行时混用。
+启动和 catalog ABI 头文件内容，防止旧 capsule 与新运行时混用。
 
 bootstrap 用同一开放描述映射 main 与 interpreter，准备 argv/env/auxv、
 GNU 初始栈及 Files 会话，再进入真正的 GNU `ld.so`。早期 heap 固定为 8 MiB，
@@ -65,7 +68,9 @@ READY，构造函数中创建线程也不会提前发布启动成功。错误路
 使用普通动态 SDK 路由。FD 快照保留相同开放描述的别名和共享游标，过滤
 `FD_CLOEXEC`，继承 cwd 和环境；父进程的 FD 表不会因 spawn 清理而改变。
 kernel console、已路由到 stdio 的 pipe，以及普通 Files 描述可进入 v1–v3
-启动布局。socket 和未路由 pipe 不能被伪装成其他描述符。
+启动布局。socket 不能被伪装成其他描述符。独立 pipe 的显式批量授权见
+[independent_pipe_transfer.md](independent_pipe_transfer.md)；它需要匹配的新
+kernel、SDK 和支持 archive，旧 profile 保留下面的 route-only 边界。
 
 普通 v3 spawn 的 pipe token 属于父进程；`sys_process_stdio` 只把它转成
 子进程的固定 kernel route，不能把父 token 原样交给子进程读取。loader
@@ -74,9 +79,12 @@ kernel console、已路由到 stdio 的 pipe，以及普通 Files 描述可进�
 进程退出产生 EOF。`FD_CLOEXEC` 记录不进入新 FD 表，父进程的表与 token
 所有权保持原样。若一个 kernel route 仅剩 fd >= 3 的别名，原 POSIX stdio
 已关闭，loader 可借用空闲的同方向传输 route；它不会把已关闭的 stdio
-重新加入子 FD 表。该传输机制只有一个读取 route 和两个写入 route，最多
-32 个 FD 是快照及别名数量上限，不表示可继承 32 个独立 pipe 对象；未路由
-pipe 继续在 glibc bridge 明确返回 `ENOTSUP`。同 PID `execve` 保留既有
+重新加入子 FD 表。该传输机制只有一个读取 route 和两个写入 route；v3 快照
+及别名数量受匹配构建的 `XOS_DESCRIPTOR_CAPACITY`（默认 256）与 16 KiB startup
+总预算共同限制。这不表示可继承同样数量的独立 pipe 对象，也不把旧 32 FD
+冻结组合升级为新的 256 FD 客体资格。未路由 pipe 在旧 glibc bridge 明确返回 `ENOTSUP`。新 SDK 的 GNU bridge 显式开启
+sys34 v1 批量传输，保留原生方向并按对象共用一个 child token；默认 native
+option 仍关闭，未显式开启的 caller 继续拒绝未路由 pipe。同 PID `execve` 保留既有
 token，不能套用普通 spawn 的 route 转换。旧静态 v1/v2 降级的准入条件也
 保持不变。
 
@@ -131,15 +139,20 @@ runtime/source、C++ 依赖、程序 stage、批准 launcher 和 shell 工具，
 
 ## 当前范围和下一阶段
 
-运行期 `dlopen`、`dlmopen`、`dlclose` 明确执行固定启动闭包政策：包括
+默认 profile 的运行期 `dlopen`、`dlmopen`、`dlclose` 明确执行固定启动闭包政策：包括
 `dlopen(NULL)`、已经加载的库和新 namespace，均返回 profile 错误并提供
-可读取、可清除的 `dlerror`。当前实现没有隐含开放在线插件装载的入口。
+可读取、可清除的 `dlerror`。显式构建的独立 online profile 及其 generation
+v2、namespace、pin 和动态 TLS 边界见
+[online_libraries_v1.md](online_libraries_v1.md)，不能用它扩大默认 profile。
 
 批准目录是每个控制器内有界、易失的状态，支持完整预检后激活、批准回滚、
 expected sequence 和撤销。失败保留旧 active；已经捕获的 pin 不会被换成
-另一份文件。只读 capsule 继承的是启动时政策快照，不是跨进程实时撤销协议。
+另一份文件。普通 install 的只读 capsule 继承启动时政策快照。
+显式 install_anchored 则按 [持久 catalog authority](pumpkin_catalog_authority.md)
+在每次启动核对当前持久批准与自身身份，并将 binding 传播到 fork/exec 后代。
 
-持久全局目录、断电恢复、跨后代撤销广播、动态 fork→exec 的父控制权迁移、
-在线库装卸，以及 terminal actor 的完整动态 exec 组合仍需独立 P1 契约和
-资格。普通 console/pipe/Files stdio 与 terminal actor 是不同启动协议，
+任意物理断电、跨后代撤销广播、动态 fork→exec 的完整父控制权迁移、
+超出 online profile 已声明范围的在线装卸及组合，以及 terminal actor 的
+完整动态 exec 组合仍需独立 P1 契约和资格。普通 console/pipe/Files stdio
+与 terminal actor 是不同启动协议，
 不能把前者的成功报告扩张为后者已通过。

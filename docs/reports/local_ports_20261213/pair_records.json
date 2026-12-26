@@ -1,0 +1,263 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 1802240,
+        "id": "thirdparty.sqlite",
+        "sha256": "aff7108e0a5ca57b6fbae695f6aa7e78aca373e47baf77bfc6d9a22439f63ec4"
+      },
+      {
+        "bytes": 819200,
+        "id": "thirdparty.tinyxxd",
+        "sha256": "5577a42f6c6106fe7f5cff1fd4955ee3df03f29d2a28d7ff4efcac77792261bd"
+      }
+    ],
+    "ports": [
+      "sqlite",
+      "tinyxxd"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 2,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 23
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /xsh/test.db .quit",
+          "markers": [
+            "A4|440\nC5|523\nE5|659"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /xsh/check.sql /xsh/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db .tables",
+          "markers": [
+            "notes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /xsh/test.db nonsense",
+          "markers": [
+            "syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+          "markers": [
+            "7f454c46"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /xsh/bytes.bin /xsh/dump.hex",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -r -p /xsh/dump.hex /xsh/round.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+          "markers": [
+            "missing.bin"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "dump.hex": {
+          "bytes": 72147,
+          "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+        },
+        "round.bin": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "test.db": {
+          "bytes": 12288,
+          "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+        },
+        "test.db-journal": {
+          "absent": true
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 23
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /usr/share/sqlite/notes.sql /dash/test.db .quit",
+          "markers": [
+            "A4|440\nC5|523\nE5|659"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /dash/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db .tables",
+          "markers": [
+            "notes"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch /dash/test.db nonsense",
+          "markers": [
+            "syntax error"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/sqlite3 -batch -init /dash/check.sql /xsh/test.db .quit",
+          "markers": [
+            "rollback=1622",
+            "ok"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p -l 4 /usr/bin/tinyxxd",
+          "markers": [
+            "7f454c46"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /dash/bytes.bin /dash/dump.hex",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -r -p /dash/dump.hex /dash/round.bin",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/tinyxxd -p /missing.bin",
+          "markers": [
+            "missing.bin"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "dump.hex": {
+          "bytes": 72147,
+          "sha256": "a7ce4c71863964b64342e59fca4aa29b574ed5ac58afa5f0a9a59ef4738ce497"
+        },
+        "round.bin": {
+          "bytes": 35482,
+          "sha256": "fc047a3174a6fdc64d7ad61d6cf85c5c0d4220d897b571dccec0493f0d045957"
+        },
+        "test.db": {
+          "bytes": 12288,
+          "sha256": "813840de463585abf8ee649742862ccb3fbe554e60305ff3884c882254f82086"
+        },
+        "test.db-journal": {
+          "absent": true
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 23
+    },
+    "remove": {
+      "checks": 2,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 2,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "test_sources": {
+    "src/ports/_local/cases.py": "1594c4061f742382ce8157c94ac0ff1bca7aed6c24468a919fc70f685ff96d0b"
+  }
+}

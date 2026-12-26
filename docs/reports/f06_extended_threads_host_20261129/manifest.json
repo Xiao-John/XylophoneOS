@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "deb20bfc439fac6e2ddea6d068ad85bc3cf5520a891ec7235446194ca5c175dc",
+    "capacity_asan_ubsan.log": "986124d11dc3f5b97d1ba35900be825e90fc19a7e39e657d438be4feacdcdb9e",
+    "capacity_ordinary.log": "986124d11dc3f5b97d1ba35900be825e90fc19a7e39e657d438be4feacdcdb9e",
+    "copyout.log": "296a48bd6e1c259369eb11d278a423203f75e7709bea4c562094f8e41df8280b",
+    "glibc_names.log": "f8ede160527f74641e16459f36de012a4b5740734161c3558f5e14aa442973c5",
+    "glibc_sleep.log": "2f78b61d91d4e51603fdcee5ec1f02d0729208a9e6d6ca6fd9ea6f015133878a",
+    "glibc_tls.log": "b20f93fcc7d6af21ca895388bab7d84f801e68b15201e5c0f5f531b7fdb565a5",
+    "report.json": "97705695b71552864d6cfced3570c930799e7793efa72fe5e83b79ecf5eb7d54"
+  },
+  "external_bindings": {
+    "baseline_commit": "e02f0803",
+    "source_snapshot": "report.json:sources"
+  }
+}

@@ -1,0 +1,30 @@
+[install]
+xsh> maint-run /usr/bin/xypm install /package.xpk --sha256 996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f
+xypm: install thirdparty.jq committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xsh> exec-file /usr/bin/jq -nr -f /check.jq
+jq_ok:42
+[wait] pid=12 kind=exited code=0
+[files] sync=ok
+[recover]
+xsh> exec-file /usr/bin/xypm info thirdparty.jq
+id: thirdparty.jq
+version: 1.8.2
+revision: 0
+sha256: 996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=10 kind=exited code=0
+xsh> exec-file /usr/bin/jq -nr -f /check.jq
+jq_ok:42
+[wait] pid=11 kind=exited code=0
+xsh> maint-run /usr/bin/xypm remove thirdparty.jq
+xypm: remove thirdparty.jq committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+[files] sync=ok
+[removed]
+xsh> exec-file /usr/bin/xypm info thirdparty.jq
+xypm: package not installed
+[wait] pid=10 kind=exited code=1
+[files] sync=ok

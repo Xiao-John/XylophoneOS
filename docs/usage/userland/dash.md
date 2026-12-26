@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # dash 使用（发行盘上的可选 Shell）
 
 dash 是 XOS 的**可选**用户态 Shell（0.5.13.5 移植），安装为 `/usr/bin/dash`；
@@ -88,7 +88,10 @@ xypm info python_idna           → id: python_idna
 
 ## C1–C3 能力边界（已验收范围）
 
-| 维度 | 当前支持 | 不支持 / 未验收 |
+下表保留 C1–C3 冻结组合的原始容量和实测范围。当前内核与 SDK 的机制预算见
+[资源容量契约](../../contracts/resource_capacity.md)；预算扩大不自动升级该旧组合资格。
+
+| 维度 | C1–C3 冻结组合已验收 | 不支持 / 未验收 |
 |---|---|---|
 | 前台流水线 | 最多 **4 段**；全部启动后阻塞等待；第 5 段在执行前拒绝（退出 2） | 更长流水线、后台管道 |
 | 进程 | 真实单线程 fork 隔离，**fork 深度 3**；全局 8 个进程 | 线程 profile 的 fork/exec；任意压力 |

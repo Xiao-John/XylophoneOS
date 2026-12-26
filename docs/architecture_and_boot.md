@@ -2,7 +2,11 @@
 
 E01–E08-1 实施记录，2026-10-24。当前仅实现 x86-64 / QEMU PC / BIOS。
 E08-1 的资源/文件会话更新见 e08.md；下文 E03/E05 段落保留阶段历史。
-E08-2 新进程布局和运行时边界见 e08.md；ELF解析仍仅在用户态。
+E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在用户态。
+2026-11-29 底层扩充的当前机制见
+[物理内存契约](contracts/physical_memory.md)与
+[分段引导及流式装载契约](contracts/boot_streaming.md)。下文标记阶段历史的
+512 MiB identity 窗口、静态对象数量和早期载荷预算不再定义当前实现。
 
 ## 依赖方向
 
@@ -25,7 +29,7 @@ E08-2 新进程布局和运行时边界见 e08.md；ELF解析仍仅在用户态�
 
 当前常规引导产物是 file-backed 的 `build/xos-install.iso`：El Torito 把只含
 boot sector + loader 的 no-emulation 启动映像装到 `0x7c00`，再由
-`kernel_loader_iso_file` 经 ATAPI/ISO9660 读入 `KERNEL.BIN`（见 E07 段）。
+`kernel_loader_iso_file` 经 ATAPI/ISO9660 分段读入 `KERNEL.ELF`。
 裸盘/软盘逐扇区装载路径已随 legacy 废除移除，以下保留为机制记录：
 启动扇区曾把后续 16 扇区装到 `0x8000`，第二阶段 `kernel_loader.asm` 从 LBA 17 起
 逐扇区 CHS 读取 ELF 导出的原始内核（扇区数当时见 manifest），越过磁道时重新计算
@@ -36,13 +40,47 @@ C/H/S，读失败最多三次；保留的 `real_mode.img` 练习仍用同样的�
 引导器检查 CPUID 的 long mode、NX 与 PAE，收集最多 64 个非空 E820 条目，
 忽略被禁用条目、将未知类型当作保留内存，拒绝失败/不完整/过大的内存图。
 检查内核含 BSS 的目的范围被可用 RAM 覆盖，启用并探测 A20。
-进入 32 位保护模式后将内核从低内存临时副本复制到 1 MiB，再建立临时页表、
+进入 32 位保护模式后通过 2 KiB 缓冲按 PT_LOAD 装入内核并清零段尾，再建立按
+实际 kernel_end 分配的临时页表。可选安装载荷在 E820 可用区间动态放置，然后
 启用 long mode/NX/WP，跳转到独立 ELF 的 `kernel_entry`。
 
 这仍是限定 QEMU 机型的 bootstrap，不保证任意 BIOS/固件、硬盘或真机启动。
 内核载荷为受信构建产物，尚无 BIOS 载荷运行时校验和或安全启动。
 E04 的用户态 ELF 解析属于另一层机制，详见 `e04_loader_sdk.md`。
 构建器从实际链接符号生成 `kernel_layout.inc`，而不是手写第二份内核尺寸。
+
+## 平台扩展 v3
+
+2026-12-06 起，file-backed ISO 与 BIOS disk 共用引导器在进入分页前读取
+ACPI。RSDP 搜索限于 EBDA 首 KiB 和 BIOS `0xe0000..0x100000`，校验
+RSDP 及 RSDT/XSDT 的长度、checksum；SDT 限 64 KiB，root 限 256 项，
+每次解引用前验证整个范围在规范化 E820 非 bad 记录或 BIOS ROM 窗口内。
+此处固件仍是启动信任根；这些检查不把恶意固件变成可信输入。
+首个 BIOS profile 不读取高于 4 GiB 的 ACPI 表，不解释 AML。
+
+`boot_info` v3 为 176 字节。前 64 字节与 payload descriptor 保持原义，
+64 处保留 v2 的 48 字节显示记录。112 处 `boot_cpu_topology` 为 48 字节：
+四个 u32 `version=1,size=48,status,count`、u64 本地中断控制器物理地址、
+四个 u32 CPU 硬件标识、两个为零的 u32 reserved。status 0/1/2 分别为
+不存在、支持的 xAPIC 拓扑、不支持或无效。只接受 MADT 启用的唯一硬件
+标识，最多四 CPU，要求 PC-AT 兼容中断模式；不以 CPUID 数量推断 APIC ID。
+超限、重复 MADT、启用的 x2APIC 或无效地址均输出 status 2，count/address
+清零；不悄悄截断 CPU 集合。
+
+160 处 `boot_dma_remapping` 为 16 字节：u64 `register_base`、u32 `status`、
+u32 `host_address_bits`。status 1 只表示校验过的 DMAR 具有唯一 segment 0
+DRHD，且 INCLUDE_PCI_ALL 或完整列出每个现存根总线 PCI function 的单跳
+endpoint scope。后者由 loader 的只读 PCI 配置枚举核对，不忽略遗漏与重复。
+允许至多一个 IOAPIC scope，但本 profile 不启用中断重映射；RMRR、其它 unit、
+bridge/subhierarchy scope 均拒绝。内核启用翻译前还要拒绝桥或非根总线 function。
+MMIO 非零、4 KiB 对齐且低于 4 GiB，地址位宽 32..64。status 0 为无表，2 为存在但不支持
+或无效；非 1 状态其它字段全零。该描述本身不启用 IOMMU、不授予 DMA。
+
+内核接受 v1/v2/v3 的精确长度，并对 v3 的数量、重复 ID、保留字段、地址与
+状态一致性作二次检查。v3 仍用旧显示布局。旧内核按原有版本检查拒绝 v3，
+回滚需匹配旧 loader/kernel；不借用保留位暗中扩展。原始 RSDP、MADT、DMAR
+地址与结构不传入通用内核。本模块提供后续 AP 和 DMA runtime 的启动输入，
+不表示 AP 已执行用户线程或 DMA 隔离已经启用。
 
 ## 初版物理布局（E01–E07历史，扩展见后文及ISO契约）
 
@@ -178,7 +216,7 @@ supervisor 内置最小编辑器：正文行原样追加（空行、连续空格
 `make run_file` 用 file-backed ISO（`build/xos-install.iso`，唯一常规内核引导产物，
 任意内核尺寸可用）；工作盘仍是 `if=ide,index=0,media=disk`。
 file-backed ISO 的 no-emulation boot image 只有 boot sector + loader，
-`KERNEL.BIN`/`DASH.ELF` 由 loader 经 ATAPI/ISO9660 读入；boot image 不再承载
+`KERNEL.ELF`/`DASH.ELF` 由 loader 经 ATAPI/ISO9660 读入；boot image 不再承载
 kernel。加载器使用 PIT channel 2 为每次 ATAPI 状态等待提供约一秒上限，使
 光盘读取等待按实际经过的引导时间计量。该计时在进入内核前结束，保留 PIT
 channel 0 供内核初始化。读取超时报告 `BOOT_ERROR: iso_read`，目录格式错误

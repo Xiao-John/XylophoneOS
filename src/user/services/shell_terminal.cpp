@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/sdk.hpp>
 #include <xos/terminal_control.hpp>
 #include <xos/thread_abi.hpp>
@@ -58,7 +58,7 @@ i64 stop() {
 }
 
 i64 recover(const char* path) {
-    if (current_mode != mode::unavailable || path == nullptr || application.peer != 0)
+    if (current_mode != mode::unavailable || application.peer != 0)
         return process_error_state;
     if (session.child != 0) {
         process_status status{};

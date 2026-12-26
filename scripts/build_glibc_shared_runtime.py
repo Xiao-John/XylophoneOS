@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the authenticated GNU runtime, with an explicit public native startup mode."""
 
 import argparse
@@ -10,6 +10,8 @@ import shlex
 import shutil
 import subprocess
 import hashlib
+import io
+import tarfile
 
 from build_glibc_sdk import PORT, ROOT, sha
 from build_glibc_shared_gcc import TARGET, configure_xos, rewrite
@@ -19,6 +21,8 @@ from verify_gcc_shared_source import read_lock as gcc_lock, verify_source as ver
 from xypm_sdk_profile import inspect_sdk, metadata_snapshot, relative_file
 from dynamic_artifacts import write_note
 from build_glibc_terminal_support import input_paths as native_input_paths
+from resource_capacity_manifest import (copy_resource_profile, resource_capacity_manifest_entry,
+                                        resource_options_from_manifest, resource_profile_bytes, write_resource_profile)
 
 
 # This is the existing native _dl_sysdep_start composition. The official
@@ -37,8 +41,51 @@ NATIVE_SOURCES = ('src/ports/glibc/terminal_support.cpp', 'src/user/sdk/terminal
 PUBLIC_NATIVE_SOURCES = NATIVE_SOURCES + (
     'src/user/sdk/launch_control.cpp', 'src/user/loader/dynamic/identity.cpp',
     'src/user/loader/dynamic/generation.cpp', 'src/user/loader/dynamic/elf.cpp',
-    'src/user/loader/dynamic/closure.cpp', 'src/user/loader/dynamic/startup.cpp',
+    'src/user/loader/dynamic/closure.cpp', 'src/user/loader/dynamic/authority.cpp',
+    'src/user/loader/dynamic/startup.cpp',
     'src/user/loader/dynamic/spawn.cpp', 'src/user/loader/dynamic/rtld_control.cpp')
+
+
+def stage_resource_profile(metadata, sysroot, include_root):
+    """Bind a GNU rebuild to the complete policy exported by its selected SDK."""
+    options = resource_options_from_manifest(metadata.get('resource_capacity'))
+    installed = relative_file(sysroot, 'usr/include/xos/resource_profile.h').read_bytes()
+    accepted = [resource_profile_bytes(**options)]
+    # Old five-/four-macro receipts bind the historical derived description
+    # limit only. They cannot authorize a new independent service quota.
+    if options['files_description_capacity'] == options['descriptor_capacity'] * 4:
+        accepted.append(resource_profile_bytes(**options, legacy_descriptions=True))
+        if options['files_handle_capacity'] == options['descriptor_capacity']:
+            accepted.append(resource_profile_bytes(**options, legacy=True))
+    if installed not in accepted:
+        raise ValueError('C SDK resource profile differs from its manifest')
+    profile = write_resource_profile(include_root, **options)
+    return {'resource_capacity': resource_capacity_manifest_entry(**options),
+            'resource_profile_sha256': sha(profile)}
+
+
+def extract_pic_crt_source(archive, verified, destination):
+    """Keep authenticated build inputs without materializing unused test suites.
+
+    The complete immutable archive still passes the upstream signature and hash
+    gates. PIC CRT compilation does not run GCC's testsuites; all other archive
+    members remain available to configure, target headers and the normal make.
+    """
+    if (not isinstance(archive, bytes)
+            or verified.get('status') != 'upstream_signature_verified'
+            or hashlib.sha256(archive).hexdigest() != verified.get('archive_sha256')):
+        raise ValueError('PIC CRT extraction differs from authenticated source')
+    with tarfile.open(fileobj=io.BytesIO(archive)) as package:
+        included, excluded = [], []
+        for member in package.getmembers():
+            (excluded if 'testsuite' in Path(member.name).parts else included).append(member)
+        package.extractall(destination, members=included, filter='data')
+    return {'policy': 'all_authenticated_members_except_testsuite_directories',
+            'archive_sha256': verified['archive_sha256'],
+            'included_members': len(included), 'excluded_members': len(excluded),
+            'included_bytes': sum(member.size for member in included),
+            'excluded_bytes': sum(member.size for member in excluded),
+            'upstream_tests_executed': False}
 
 
 def main():
@@ -47,9 +94,13 @@ def main():
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--jobs', type=int, choices=(1, 2), default=2)
     parser.add_argument('--public-startup', action='store_true')
+    parser.add_argument('--online-libraries', action='store_true',
+                        help='explicit bounded approved online-library profile')
     parser.add_argument('--sdk-manifest-sha256')
     parser.add_argument('--sdk-tree-sha256')
     args = parser.parse_args()
+    if args.online_libraries and not args.public_startup:
+        parser.error('online libraries require the public startup profile')
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         parser.error('output must be a new private directory')
@@ -86,12 +137,13 @@ def main():
         'build_glibc_shared_runtime.py', 'build_glibc_shared_gcc.py', 'build_glibc_sdk.py',
         'verify_glibc_source.py', 'verify_gcc_shared_source.py', 'glibc_g1_probe.py',
         'xypm_sdk_profile.py', 'xos_app.py', 'xypm_format.py', 'archive_member_map.py',
-        'dynamic_artifacts.py', 'build_glibc_terminal_support.py')]
+        'dynamic_artifacts.py', 'build_glibc_terminal_support.py', 'resource_capacity_manifest.py')]
     recipe_paths += [ROOT / 'src/ports/gcc/shared_source_auth.json', ROOT / 'src/ports/gcc/source_lock.json']
     recipe_inputs = {path: sha(path) for path in recipe_paths}
     port_inputs = {path: sha(path) for path in PORT.rglob('*') if path.is_file()}
     startup_abi_inputs = {name: sha(ROOT / name) for name in (
-        'src/shared/include/xos/dynamic_startup_abi.h', 'src/shared/include/xos/dynamic_abi.hpp')}
+        'src/shared/include/xos/dynamic_startup_abi.h', 'src/shared/include/xos/dynamic_abi.hpp',
+        'src/shared/include/xos/catalog_abi.hpp')}
     report = {'status': 'building', 'scope': 'private_fixed_startup_closure',
               'sdk_binding': binding, 'tools': tools, 'make': make,
               'sanitized_environment': removed, 'steps': [],
@@ -100,14 +152,25 @@ def main():
               'port_inputs': {str(path.relative_to(ROOT)): digest for path, digest in port_inputs.items()},
               'excluded_artifacts': ['sotruss-lib.so: audit is outside the fixed-closure profile']}
     if args.public_startup:
-        abi_inputs = {'domain': 'xos-glibc-dynamic-capsule-v2',
+        abi_inputs = {'domain': 'xos-glibc-dynamic-capsule-v3',
                       'sdk_manifest_sha256': sdk_digest, 'startup_headers': startup_abi_inputs}
+        if args.online_libraries:
+            abi_inputs['online_profile'] = 'approved-generation-v2-eager-local-two-namespaces-v1'
         abi_bytes = json.dumps(abi_inputs, sort_keys=True, separators=(',', ':')).encode()
         report.update(scope='public_fixed_startup_closure', public_startup=True,
+            process_composition={'fork': 'single_thread_fresh_parent_controller_offer_v1',
+                'fork_offer_bytes': 128, 'fork_deadline_ns': 5000000000,
+                'fork_before_initial_ready': 'EBUSY', 'thread_profile_fork': 'ENOTSUP',
+                'terminal_actor_dynamic_exec': 'separate_authenticated_pair_v1',
+                'terminal_exec_preserved_channels': 4, 'terminal_launch_extended_create_action': 7,
+                'guest_qualification': 'not_run'},
             native_abi=hashlib.sha256(abi_bytes).hexdigest(), native_abi_inputs=abi_inputs,
             expected_sdk_manifest_sha256=args.sdk_manifest_sha256,
             expected_sdk_tree_sha256=args.sdk_tree_sha256,
             sdk_snapshot='verified_before_and_after_full_copy')
+        if args.online_libraries:
+            report.update(scope='public_approved_online_closure', online_libraries=True,
+                online_profile=abi_inputs['online_profile'])
 
     def save():
         (output / 'manifest.json').write_text(json.dumps(report, indent=2) + '\n')
@@ -142,6 +205,9 @@ def main():
         for patch in sorted((PORT / 'patches').glob('*.patch')):
             run('patch-' + patch.stem, ['patch', '-p1', '-i', patch], source)
         shutil.copytree(PORT / 'sysdeps', source / 'sysdeps', dirs_exist_ok=True)
+        # GNU libc and the native PIC adapter must use every selected SDK
+        # budget, including nondefault VMA counts, throughout this rebuild.
+        report.update(stage_resource_profile(metadata, sdk / 'sysroot', source / 'sysdeps/xos'))
         # GNU's lib pass also builds its hosted audit utility module. The
         # native startup profile explicitly rejects audit; it has no host
         # CRT and does not distribute that utility. Give this one output a
@@ -198,6 +264,7 @@ def main():
                     if destination.exists() and destination.read_bytes() != path.read_bytes():
                         raise ValueError('conflicting native support header')
                     shutil.copyfile(path, destination)
+        copy_resource_profile(source / 'sysdeps/xos', native / 'include')
         # Receipts are data, never a source of executable command lines.
         flags = [tools['g++']['path'], '--sysroot=' + str(sdk / 'sysroot'), '-std=gnu++20',
                  '-O2', '-g', '-mno-red-zone', '-fPIC', '-fno-omit-frame-pointer', '-ffreestanding',
@@ -233,6 +300,8 @@ def main():
                 object_paths['src/user/sdk/launch_control.cpp'],
                 object_paths['src/user/arch/x86_64/syscall.cpp'])))
             public_flags = 'CPPFLAGS-config += -DXOS_PUBLIC_DYNAMIC_STARTUP\n'
+            if args.online_libraries:
+                public_flags += 'CPPFLAGS-config += -DXOS_ONLINE_CLOSURE\n'
 
         build = output / 'gnu'
         build.mkdir()
@@ -269,7 +338,7 @@ def main():
         report['gcc_source_verification'] = verified
         crt = output / 'pic_crt'
         crt.mkdir()
-        extract_verified_source(archive, verified, crt)
+        report['gcc_pic_crt_extraction'] = extract_pic_crt_source(archive, verified, crt)
         del archive
         gcc_source = crt / ('gcc-' + gcc_auth['version'])
         configure_xos(gcc_source)

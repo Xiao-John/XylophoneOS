@@ -1,0 +1,23 @@
+{
+  "evidence_class": "historical_diagnostic_summary",
+  "identity": {
+    "build_id": "7c6b6207ce59db67",
+    "profile": "historical_bios_virtio_block_modern",
+    "scope": "Observed pre-fix guest identity only; no post-fix source qualification.",
+    "source_commit_recorded_in_candidate": false
+  },
+  "new_guest_qualification": false,
+  "no_observed_outstanding_buffers": true,
+  "not_covered": [
+    "Not a post-fix guest acceptance result.",
+    "Not a general firmware DMA shutdown or IOMMU proof.",
+    "Only the captured selected queue is described; no uncaptured buffer or queue is inferred safe.",
+    "Allocator exclusion follows the observed E820 type 2 ranges; other firmware profiles need their own early isolation or reservation proof."
+  ],
+  "representation": "minimal_semantic_summary",
+  "reserved_queue_storage_observed": true,
+  "scope": "One captured pre-fix QEMU/SeaBIOS modern Virtio block profile and its selected queue only.",
+  "status": "diagnostic_only",
+  "summary": "The captured pre-fix firmware queue occupied reserved RAM, with no observed outstanding buffers. This explained why that specific handoff did not collide with allocator-owned pages.",
+  "version": 1
+}

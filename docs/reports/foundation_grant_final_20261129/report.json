@@ -1,0 +1,49 @@
+{
+  "all_27_case_resource_snapshots_equal_baseline": true,
+  "case_executions": 27,
+  "distinct_scenarios": 9,
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "cc450929958930c8",
+    "profile": "ata_large_kernel",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "network_setup": "already_absent",
+  "not_covered": [
+    "multicore shootdown",
+    "allocation fault injection",
+    "VM-continuation target race"
+  ],
+  "representation": "minimal_semantic_summary",
+  "resource_counter_order": [
+    "free",
+    "tasks",
+    "completions"
+  ],
+  "resources_after": [
+    124392,
+    2,
+    0
+  ],
+  "resources_before": [
+    124392,
+    2,
+    0
+  ],
+  "rounds": 3,
+  "scenarios": [
+    "features",
+    "quota",
+    "fragments",
+    "pinned",
+    "foreign",
+    "owner_first",
+    "holder_first",
+    "holder_exit",
+    "owner_exit"
+  ],
+  "scope": "native SDK without libc; actual sys88 action24 and sys87 budget accounting",
+  "status": "passed_holder_release_subset",
+  "summary": "Nine holder-local grant-release scenarios passed in each of three rounds, with exact resource restoration after every case.",
+  "version": 1
+}

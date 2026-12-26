@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "date": "2026-12-06",
+  "platform": "Ubuntu 22.04.5 LTS x86-64; Linux 5.15.0-204-generic; 4 vCPU; 8 GiB configured; 40 GiB disk",
+  "input_pr": 551,
+  "scenario": "fresh test HOME; official wechat 4.1.13.29; Xvfb; D-Bus; no account input",
+  "source": "Cloud Assistant file export; transport SHA-256 checked before saving; cloud resource metadata excluded",
+  "first_attempt": "invocation output preserved",
+  "second_attempt": "derived excerpt: journal retained, subsequent input inventory and sample output omitted",
+  "final_files": "sampler, mapping hashes, package list, service state and journal contents preserved",
+  "mapped_hash_scope": "regular files still present after service stop; 2 GiB total hash budget",
+  "mapped_paths_not_regular_after_stop": [
+    "/dev/shm/.org.chromium.Chromium.4v2AUA (deleted)",
+    "/dev/shm/.org.chromium.Chromium.7kfGsG (deleted)",
+    "/dev/shm/.org.chromium.Chromium.Eu5X9W (deleted)",
+    "/dev/shm/.org.chromium.Chromium.GAstjX (deleted)",
+    "/dev/shm/.org.chromium.Chromium.L8xage (deleted)",
+    "/dev/shm/.org.chromium.Chromium.OAxvJ4 (deleted)",
+    "/dev/shm/.org.chromium.Chromium.SJekvL (deleted)",
+    "/dev/shm/.org.chromium.Chromium.TKrlYr (deleted)",
+    "/dev/shm/.org.chromium.Chromium.hqCcao (deleted)",
+    "/dev/shm/.org.chromium.Chromium.rfz46E (deleted)",
+    "/memfd:xorg (deleted)"
+  ],
+  "gnome_desktop": "not_run",
+  "account_interaction": "not_run",
+  "xos_execution": "not_run"
+}

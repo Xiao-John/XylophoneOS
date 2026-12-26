@@ -1,0 +1,20 @@
+--- a/Source/cmake/OptionsJSCOnly.cmake
++++ b/Source/cmake/OptionsJSCOnly.cmake
+@@ -154,6 +154,7 @@
+     if (NOT USE_SKIA OR USE_SKIA_ENCODERS)
+         message(FATAL_ERROR "Use CPU Skia with the software WebCore target")
+     endif ()
++    SET_AND_EXPOSE_TO_BUILD(USE_THEME_ADWAITA TRUE)
+     find_package(LibXml2 2.9.13 REQUIRED)
+     find_package(SQLite3 REQUIRED)
+     find_package(ZLIB REQUIRED)
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -25,6 +25,7 @@
+     include(platform/Skia.cmake)
+     include(platform/OpenSSL.cmake)
+     include(platform/ImageDecoders.cmake)
++    include(platform/Adwaita.cmake)
+     list(APPEND WebCore_LIBRARIES OpenSSL::Crypto)
+     list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES "${WEBCORE_DIR}/crypto/openssl")
+     list(REMOVE_ITEM WebCore_UNIFIED_SOURCE_LIST_FILES "platform/SourcesSkia.txt")

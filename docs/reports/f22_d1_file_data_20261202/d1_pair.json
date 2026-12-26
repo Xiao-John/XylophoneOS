@@ -1,0 +1,451 @@
+{
+  "status": "passed",
+  "checks": {
+    "eager": {
+      "status": "passed",
+      "installed": {
+        "/usr/lib/xos/glibc_dynamic_v1/bootstrap": "5dfe8914da101339e1e2a2508c56d4f93549231722a9c4d6a5bb9433a4c1f67f",
+        "/usr/lib/xos/glibc_dynamic_v1/ld_xos_x86_64.so.1": "5b78ddb2034c3516e93f1ce547de15c70b5788ab35fd5f48909e24ca67210376",
+        "/apps/f22paged/main": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+        "/usr/lib/xos/glibc_dynamic_v1/libc.so.0.1": "76845a2fec41203e64f17c57489f62f949f8bd8899f0deac397c102cfa9366e5",
+        "/usr/lib/xos/generations/f22paged.bin": "43d45e6364c74dd11296a0d53043852de4f88d3387871c0381afb1462474eecf",
+        "/usr/bin/dynamic-run": "9048b2e57b2062fb7cdca29494a388708e13b4b984a0719e3cef209636cdb562",
+        "/usr/bin/file_page_cache": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+        "/usr/bin/f22_d1_truncate": "22f1a404d1325b2e959bde28e8b35a75211227412d742581d38bff891bf80686"
+      },
+      "qemu": {
+        "sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+        "version": "QEMU emulator version 11.1.2"
+      },
+      "baseline": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "launch_and_exit_seconds": 38.889,
+      "program": "dynamic-run 0 /apps/f22paged/main eager /apps/f22paged/retired_main\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x000000000042f000\r\n[loader] started pid=10 file=/usr/bin/dynamic-run\n[process] event=wait_blocked parent=7 child=10\r\n[process] event=started pid=11 parent=10\r\n[process] pid=11 address_space=0x0000000000747000\r\nF22_D1_DATA_CONSOLE 0 0 0 0\nF22_D1_DATA_VM initial 15011840 270794752 258048 9\nF22_D1_DATA_VM touched 15011840 270794752 258048 9\nF22_D1_DATA_PASS\n[task] event=reclaimed pid=11 pages=3750\r\nDYNAMIC_RUN_EXIT slot=0 generation=74101 pid=11 outcome=1 code=0\n[task] event=reclaimed pid=10 pages=345\r\n[wait] pid=10 kind=exited code=0\nxsh> ",
+      "vm": {
+        "initial": [
+          15011840,
+          270794752,
+          258048,
+          9
+        ],
+        "touched": [
+          15011840,
+          270794752,
+          258048,
+          9
+        ]
+      },
+      "after_program": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      }
+    },
+    "paged": {
+      "status": "passed",
+      "installed": {
+        "/usr/lib/xos/glibc_dynamic_v1/bootstrap": "070fdd837e4a343573742f5b88fbfb1e4a048da54b44b5ee60c6f70b42657bab",
+        "/usr/lib/xos/glibc_dynamic_v1/ld_xos_x86_64.so.1": "5b78ddb2034c3516e93f1ce547de15c70b5788ab35fd5f48909e24ca67210376",
+        "/apps/f22paged/main": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+        "/usr/lib/xos/glibc_dynamic_v1/libc.so.0.1": "76845a2fec41203e64f17c57489f62f949f8bd8899f0deac397c102cfa9366e5",
+        "/usr/lib/xos/generations/f22paged.bin": "743a8527720ca132827e649eb55935413184b3571595924620bba1f6174f002c",
+        "/usr/bin/dynamic-run": "1643d25a791295de11c00c40464f39d8e68c577ca7d569e3d91b79cbc8ac6c01",
+        "/usr/bin/file_page_cache": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+        "/usr/bin/f22_d1_truncate": "22f1a404d1325b2e959bde28e8b35a75211227412d742581d38bff891bf80686"
+      },
+      "qemu": {
+        "sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+        "version": "QEMU emulator version 11.1.2"
+      },
+      "baseline": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "denied_without_create": "dynamic-run --without-create 0 /apps/f22paged/main paged /apps/f22paged/retired_main\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x000000000042f000\r\n[loader] started pid=10 file=/usr/bin/dynamic-run\n[process] event=wait_blocked parent=7 child=10\r\n[process] event=started pid=11 parent=10\r\n[process] pid=11 address_space=0x0000000000747000\r\n[task] event=reclaimed pid=11 pages=90\r\ndynamic-run: spawn error=-1\n[task] event=reclaimed pid=10 pages=345\r\n[wait] pid=10 kind=exited code=126\nxsh> ",
+      "after_denied": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "revocation": {
+        "controller": 12,
+        "main": 13,
+        "provider": 14,
+        "cold_fault_address": 21990305976320,
+        "output": "spawn-command dynamic-run 0 /apps/f22paged/main revoke /apps/d1_revoke_gate\n[process] event=started pid=12 parent=7\r\n[process] pid=12 address_space=0x000000000042f000\r\n[loader] started pid=12 file=/usr/bin/dynamic-run\nxsh> [process] event=started pid=13 parent=12\r\n[process] pid=13 address_space=0x0000000000747000\r\n[process] event=started pid=14 parent=13\r\n[process] pid=14 address_space=0x00000000007ad000\r\nF22_D1_DATA_CONSOLE 0 0 0 0\nF22_D1_DATA_VM warm 2424832 283463680 344064 10\nF22_D1_DATA_WARM 13 140004605000\nps\npid=12 name=/usr/bin/dy state=W ticks=198\npid=13 name=/apps/f22pa state=W ticks=119\npid=14 name=/usr/bin/fi state=W ticks=0\npid=7 name=supervisor state=R ticks=228\npid=8 name=files state=r ticks=5475\nxsh> stats\n[resources] free=128413 tasks=5 completions=3\nxsh> ipc-info\n[ipc-resources] at_ns=62850000000 endpoints=2/32 notifications=0/32 wait_sets=1/32 grants=0/16 mappings=0/64 calls=0/32\n[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0\nxsh> files-resources\n[files-resources] at_ns=62930000000 sessions=4/64 handles=1/16384 descriptions=1/1024 objects=3/256\n[files-resources-detail] closing=0 pinned=1 mounted=1 recovery_failed=0 bytes=520417280/535805952\nxsh> kill 14\n[task] event=killed_by_supervisor pid=14\r\n[task] event=reclaimed pid=14 pages=58\r\nkill: accepted\nxsh> ps\npid=12 name=/usr/bin/dy state=W ticks=198\npid=13 name=/apps/f22pa state=W ticks=119\npid=7 name=supervisor state=R ticks=228\npid=8 name=files state=r ticks=5496\nxsh> mkdir /apps/d1_revoke_gate\n[files] directory created /apps/d1_revoke_gate\nxsh> F22_D1_DATA_VM after_revocation 2424832 283463680 344064 10\nF22_D1_DATA_WARM_SURVIVED\n[task] event=fault pid=13 vector=14 rip=0x0000140004002613 cr2=0x0000140004605000 result=killed tid=13\r\n[task] event=reclaimed pid=13 pages=693\r\nDYNAMIC_RUN_EXIT slot=0 generation=74102 pid=13 outcome=2 code=0\n[task] event=reclaimed pid=12 pages=345\r\nwait 12\n[wait] pid=12 kind=exited code=126\nxsh> ",
+        "after": {
+          "guest": [
+            129545,
+            2,
+            0
+          ],
+          "ipc": [
+            0,
+            32,
+            0,
+            32,
+            0,
+            32,
+            0,
+            16,
+            0,
+            64,
+            0,
+            32
+          ],
+          "ipc_details": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "files": {
+            "used": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "limits": [
+              64,
+              16384,
+              1024,
+              256
+            ],
+            "closing": 0,
+            "pinned": 0,
+            "mounted": 1,
+            "recovery_failed": 0
+          }
+        }
+      },
+      "launch_and_exit_seconds": 35.447,
+      "program": "dynamic-run 0 /apps/f22paged/main paged /apps/f22paged/retired_main\n[process] event=started pid=15 parent=7\r\n[process] pid=15 address_space=0x000000000042f000\r\n[loader] started pid=15 file=/usr/bin/dynamic-run\n[process] event=wait_blocked parent=7 child=15\r\n[process] event=started pid=16 parent=15\r\n[process] pid=16 address_space=0x0000000000747000\r\n[process] event=started pid=17 parent=16\r\n[process] pid=17 address_space=0x00000000007ad000\r\nF22_D1_DATA_CONSOLE 0 0 0 0\nF22_D1_DATA_VM initial 2424832 283463680 339968 10\nF22_D1_DATA_VM touched 2424832 283463680 352256 10\nF22_D1_DATA_VM renamed 2424832 283463680 356352 10\nF22_D1_DATA_PIN 16 12620584\nF22_D1_DATA_PASS\n[task] event=reclaimed pid=16 pages=699\r\nDYNAMIC_RUN_EXIT slot=0 generation=74102 pid=16 outcome=1 code=0\n[task] event=reclaimed pid=15 pages=345\r\n[wait] pid=15 kind=exited code=0\nxsh> ",
+      "vm": {
+        "initial": [
+          2424832,
+          283463680,
+          339968,
+          10
+        ],
+        "touched": [
+          2424832,
+          283463680,
+          352256,
+          10
+        ],
+        "renamed": [
+          2424832,
+          283463680,
+          356352,
+          10
+        ]
+      },
+      "after_program": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "live_pin": {
+        "inode": 16,
+        "bytes": 12620584
+      },
+      "after_truncate": {
+        "guest": [
+          129545,
+          2,
+          0
+        ],
+        "ipc": [
+          0,
+          32,
+          0,
+          32,
+          0,
+          32,
+          0,
+          16,
+          0,
+          64,
+          0,
+          32
+        ],
+        "ipc_details": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "files": {
+          "used": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "limits": [
+            64,
+            16384,
+            1024,
+            256
+          ],
+          "closing": 0,
+          "pinned": 0,
+          "mounted": 1,
+          "recovery_failed": 0
+        }
+      },
+      "truncated_original_inode": 16
+    }
+  },
+  "inputs": {
+    "source_sha256": {
+      "tests/f22_d1_file_data_guest.py": "1ab6b27b60a34e4b2758a71fb3efa1e2fd6988d919e0c6d019261366053963a9",
+      "tests/fixtures/glibc_d1/file_paged_main.c": "5f882db5fd198135bd80eb35b5bf1b8f6bbc934e4b1d65a03613856a3f527bce",
+      "tests/fixtures/glibc_d1/file_paged_truncate.cpp": "b9f6f77d6fa64de1712d0342efbee9c65942496d7bb8eb31b2fd1c06238758f6",
+      "tests/f22_file_pager_guest.py": "dcbe4a74c467c8a228e8cc0a84dd33e048b712ae416b8177f14d03f93bd06fca",
+      "tests/boot_smoke.py": "6f1cfb567bc6a26d79321e473afbdf238a6670234fa407e7a88e5756b47b1270",
+      "tests/process_smoke.py": "38e41d54222a2734b32000f30fe1677d10056454362f6d47e3b6259861721ee6",
+      "tests/task_smoke.py": "38ff9083d0afa4f9a77778a1bf8a689bbdba1b4307bb3d25fe9403f580a3d824",
+      "tests/shell_launch_support.py": "6a4b7d2555db36025633008fdb50ce66a0c323804985b7a37b36858edc5b7544",
+      "scripts/build_dynamic_program.py": "2cadb28f3abc58d44aeec3b53e2b6823ef8b5fc4c57a5baa5ba8c3067bf1e9ba",
+      "scripts/build_dynamic_launcher.py": "cefa2b5bc831364ac2c72efe39c20f4abc582fc56370c80039ba2bcee8c52478",
+      "scripts/dynamic_artifacts.py": "a72b2cd043e11879b7472c03c01e98b478fa71d8fbc574bca7afb18e0484cebf",
+      "scripts/make_work_disk.py": "253258bc57e2c3ca69bfe6499688661e6d040b305157efd06628ab67405bfb71",
+      "scripts/work_disk.py": "30127ad870fa246fc803b5e1ec28f05927934df77c637d8a0f09a4fef926dc05"
+    },
+    "native_build_id": "af990b53f4572aaf",
+    "system_manifest_sha256": "a05b1932b03b19aae015d5e3974b59a7e523e2d5bb70376a2a481c8fb4110252",
+    "iso_sha256": "7dbfd4e2240e67f8b6f1803b1e30b07a2318315ae47285d40dfae2c37fcd2b68",
+    "helper_sha256": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+    "gnu_runtime_manifest_sha256": "d1259642b1156f0818015d3179705a7f70e91969f5960886c63c5d932f9d3a98",
+    "truncate_probe": {
+      "compiler": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+      "elf": "22f1a404d1325b2e959bde28e8b35a75211227412d742581d38bff891bf80686"
+    },
+    "main_sha256": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+    "authorized_file_slice": {
+      "address": 20480,
+      "offset": 20480,
+      "bytes": 12587008,
+      "main_sha256": "304f635e9020e01fc7ecf32bce889ed45873f774eb9d041efebaf6c8b8427cad",
+      "helper_sha256": "d40c0f062b008b06e10f7a912c577fb39194b80ac3aded638cc9cdbe008c3013",
+      "helper_bytes": 46784
+    },
+    "bootstrap_load_bytes": {
+      "eager": 69632,
+      "paged": 151552
+    }
+  },
+  "scope": "ordinary Xsh, approved GNU startup-only single-thread main",
+  "not_run": [
+    "concurrent GNU dlopen",
+    "physical ECS"
+  ],
+  "initial_deferred_file_bytes": 12587008,
+  "initial_resident_savings_bytes": 12505088
+}

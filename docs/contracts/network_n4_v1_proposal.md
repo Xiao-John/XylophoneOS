@@ -119,7 +119,7 @@ PID 核对证明当前端点的进程身份，无法证明同一进程的应用�
 
 | 资源 | 设计上限与处理 |
 |---|---|
-| 普通会话/控制会话 | 复用4+1；controller 不占普通 resolver ticket |
+| 普通会话/控制会话 | F23 当前目录为 8+1；controller 不占普通 resolver ticket，其他 IPC 额度仍可能先耗尽 |
 | 查询 ticket | 每普通会话1个，全局4个；完成未消费也占用，不能挤占 TCP/UDP 的八个 handle |
 | 上游 DNS 事务 | 全局4个；同 epoch/name/type/class 合并网络事务，保留独立订阅与 deadline |
 | 解析状态/缓存 | 首个后端采用4个统一槽，pending 不被淘汰；完成项可淘汰，禁止上游和适配层各自保留一份不一致 cache |

@@ -1,0 +1,58 @@
+{
+  "status": "passed",
+  "base_commit": "e0ef4a9edd7d9473132524dde072e1c57b68003e",
+  "system_build_id": "6b494fa976ac5b28",
+  "qemu_version": "11.1.2",
+  "profile": "xos-x86_64-glibc-four-ports-v1",
+  "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+  "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+  "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f",
+  "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+  "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+  "packages": {
+    "jq": {
+      "status": "passed",
+      "package": "thirdparty.jq",
+      "version": "1.8.2",
+      "xpk_sha256": "996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f",
+      "checks": [
+        "install",
+        "recover",
+        "removed"
+      ]
+    },
+    "lua": {
+      "status": "passed",
+      "package": "thirdparty.lua",
+      "version": "5.4.9",
+      "xpk_sha256": "c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb",
+      "checks": [
+        "install",
+        "recover",
+        "removed"
+      ]
+    },
+    "lz4": {
+      "status": "passed",
+      "package": "thirdparty.lz4",
+      "version": "1.10.0",
+      "xpk_sha256": "9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580",
+      "checks": [
+        "install",
+        "recover",
+        "removed"
+      ]
+    },
+    "zstd": {
+      "status": "passed",
+      "package": "thirdparty.zstd",
+      "version": "1.5.7",
+      "xpk_sha256": "769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54",
+      "checks": [
+        "install",
+        "recover",
+        "removed"
+      ]
+    }
+  }
+}

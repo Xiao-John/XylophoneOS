@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "build_id": "97773f87b33c14a1",
+  "iso_sha256": "6a59c3c80c16e35462152d0e2b807987eed704717a47bda2a652c03162435705",
+  "runner_sha256": "8a37855263246db6ee68da974f71d82d03b93d0429f5c02194f3657e688de870",
+  "checks": [
+    "real_device_consumption_and_client_drain",
+    "four_applications_and_reserved_controller",
+    "fifth_application_rejected_without_controller_starvation",
+    "independent_client_exit_reclaims_session",
+    "three_survivors_drain_and_release_independently",
+    "confirmed_reset_releases_dma_and_allows_device_reopen",
+    "captured_waveform_and_underrun_silence"
+  ],
+  "profile": "QEMU modern Virtio sound, real finite 48 kHz stereo S16LE WAV output",
+  "not_run": [
+    "physical_sound_hardware",
+    "recording",
+    "resampling",
+    "long_duration_stress"
+  ],
+  "service_pid": 10,
+  "wave": {
+    "frames": 433440,
+    "peak": 16000,
+    "sha256": "5ed124d4981abe67069b69012fea6120c4884a9373da6a29c549e598d69c3bf2",
+    "streaming_chunk_lengths": true,
+    "finalized_sha256": "e78f0246cfd6cb236fd3efc6541c4a974fedb87439286daa47317a0a63581673"
+  },
+  "evidence_form": "derived summary; raw local report retains original command and execution identity"
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify independent clients, scanout damage, real input and owner recovery."""
 import argparse
 import hashlib
@@ -115,7 +115,7 @@ def main():
         def spawn(role, service):
             start = len(guest.output)
             prefix = ('MOBIUS_READY role=' + role).encode()
-            command(guest, f'spawn-file /bin/mobwin.elf {role} {service}', prefix, timeout=30)
+            command(guest, f'interactium-run --background /bin/mobwin.elf {role} {service}', prefix, timeout=30)
             # Serial fields are separate writes. The marker alone does not
             # imply the PID and token at the end of the line have arrived.
             ready = guest.output.find(prefix, start)
@@ -126,6 +126,24 @@ def main():
             match = re.search(rb'MOBIUS_READY role=\w+ pid=(\d+) window=(\d+)', output)
             if not match: raise AssertionError(output)
             return tuple(map(int, match.groups()))
+
+        def observe_resources(expected):
+            pattern = (rb'\[mobius-resources\] sampled_at_ns=(\d+) grants=(\d+)/(\d+) '
+                       rb'attached=(\d+)/(\d+) sessions=(\d+)/(\d+) windows=(\d+)/(\d+) '
+                       rb'drawables=(\d+)/(\d+) pending_inputs=(\d+)/(\d+)')
+            keys = ('grants', 'attached', 'sessions', 'windows', 'drawables', 'pending_inputs')
+            for _ in range(12):
+                data = command(guest, 'interactium-resources', b'[mobius-resources]', timeout=15)
+                match = re.search(pattern, data)
+                if not match:
+                    raise AssertionError(f'missing desktop resource sample: {data!r}')
+                fields = list(map(int, match.groups()[1:]))
+                counts = {key: {'used': used, 'capacity': capacity} for key, used, capacity in
+                          zip(keys, fields[::2], fields[1::2], strict=True)}
+                if all(counts[key]['used'] == used for key, used in expected.items()):
+                    return {'sampled_at_ns': int(match[1]), **counts}
+                pump(guest, .1)
+            raise AssertionError(f'desktop usage {counts}, expected {expected}')
 
         def reclaim(expected):
             for _ in range(30):
@@ -144,27 +162,51 @@ def main():
             guest.expect_supervisor(trace=True, timeout=60)
             command(guest, 'demo quiet', b'demo tasks'); command(guest, 'audio stop', b'xsh> ')
             initial = resources(guest); report['initial_resources'] = initial
+            command(guest, 'interactium-resources', b'[mobius-resources] unavailable error=')
             started = command(guest, 'interactium-start', b'[interactium-service] ready', timeout=45)
             service = int(re.search(rb'\[interactium-start\] pid=(\d+)', started)[1])
             display = int(re.search(rb'\[display-start\] pid=(\d+)', started)[1])
             baseline = resources(guest); report['service_resources'] = baseline
+            empty = observe_resources({key: 0 for key in
+                                       ('grants', 'attached', 'sessions', 'windows', 'drawables', 'pending_inputs')})
+            assert [pool['capacity'] for key, pool in empty.items() if key != 'sampled_at_ns'] == [4, 4, 4, 32, 8, 64]
+            denied = command(guest, f'interactium-session /bin/mobwin.elf resource-launcher {service}',
+                             b'kind=exited code=0', timeout=30)
+            assert b'MOBIUS_RESOURCE_DENIED role=resource-launcher' in denied
+
+            occupied = command(guest, f'interactium-run --background /bin/mobwin.elf saturate {service}',
+                               b'MOBIUS_SATURATED role=saturate', timeout=30)
+            worker = int(re.search(rb'\[loader\] started pid=(\d+)', occupied)[1])
+            full = observe_resources({'grants': 1, 'attached': 1, 'sessions': 1, 'windows': 5, 'drawables': 5})
+            assert full['drawables']['capacity'] - full['drawables']['used'] == 3
+            command(guest, f'kill {worker}', b'kill: accepted')
+            command(guest, f'wait {worker}', b'kind=killed')
+            recovered = observe_resources({'attached': 0, 'sessions': 0, 'windows': 0, 'drawables': 0})
+            assert empty['sampled_at_ns'] <= full['sampled_at_ns'] <= recovered['sampled_at_ns']
+            reclaim(baseline)
+            mark('authenticated_owner_reads_drawable_reservation_and_recovery',
+                 empty=empty, full=full, recovered=recovered)
+            mark('delegated_launcher_denied_aggregate_resources')
+
             left, left_window = spawn('left', service)
             with_left = resources(guest)
             right, right_window = spawn('right', service)
             if left == right or left_window == right_window: raise AssertionError('independent identities required')
+            observed = observe_resources({'grants': 2, 'attached': 2, 'sessions': 2, 'windows': 2, 'drawables': 2})
+            mark('owner_sees_two_live_window_sessions', resources=observed)
             pixels = snapshot('two_independent_apps')
             assert pixels(100, 100) == (40, 96, 192) and pixels(400, 240) == (208, 104, 48)
             assert pixels(300, 240) == (208, 104, 48) and pixels(700, 400) == (39, 51, 66)
             mark('two_independent_pids_render', pids=[left, right], windows=[left_window, right_window])
             if args.threading_sdk:
                 mark('matching_threading_crt_newlib_pthread_tls_errno_and_join')
-            completed = command(guest, f'exec-file /bin/mobwin.elf negative {service} {left_window}',
+            completed = command(guest, f'interactium-run /bin/mobwin.elf negative {service} {left_window}',
                                 b'kind=exited code=0', timeout=30)
             assert b'MOBIUS_NEGATIVE_PASS role=negative checks=11' in completed
             mark('foreign_tokens_alpha_resize_retirement_and_stale_tokens', checks=11)
             for role, pid, marker in [('wrong-peer', service + 1, b'MOBIUS_WRONG_PEER_PASS'),
                                       ('malformed', service, b'MOBIUS_MALFORMED_PASS')]:
-                completed = command(guest, f'exec-file /bin/mobwin.elf {role} {pid}',
+                completed = command(guest, f'interactium-run /bin/mobwin.elf {role} {pid}',
                                     b'kind=exited code=0', timeout=15)
                 assert marker in completed
                 mark(role)
@@ -220,6 +262,7 @@ def main():
             guest.expect(b'MOBIUS_SERVICE_LOST role=left', timeout=15)
             command(guest, f'wait {left}', b'kind=exited code=0')
             with_display = resources(guest)
+            command(guest, 'interactium-resources', b'[mobius-resources] unavailable error=')
             mark('service_death_wakes_client_and_revokes_session')
             output = command(guest, 'spawn-file /bin/mobwin.elf stall 0', b'MOBIUS_STALL_READY', timeout=20)
             stalled = int(re.search(rb'\[loader\] started pid=(\d+)', output)[1])
@@ -230,11 +273,11 @@ def main():
             command(guest, f'wait {stalled}', b'kind=killed')
             reclaim(with_display); mark('live_unresponsive_service_obeys_original_deadline')
             # The existing display service remains owned and alive. Restart
-            # only its ordinary compositor client; interactium-start creates
-            # a display service as well and correctly rejects a second owner.
-            restarted = command(guest, 'spawn interactiumd', b'[interactium-service] ready', timeout=30)
-            new_service = int(re.search(rb'\[loader\] started pid=(\d+)', restarted)[1])
+            # only the controlled compositor; retain the existing Display grant.
+            restarted = command(guest, 'interactium-start existing-display', b'[interactium-service] ready', timeout=30)
+            new_service = int(re.search(rb'\[interactium-start\] pid=(\d+)', restarted)[1])
             assert new_service != service
+            observe_resources({'grants': 0, 'attached': 0, 'sessions': 0, 'windows': 0, 'drawables': 0})
             left, _ = spawn('left', new_service); right, _ = spawn('right', new_service)
             pixels = snapshot('fresh_service_epoch')
             assert pixels(100, 100) == (40, 96, 192) and pixels(400, 240) == (208, 104, 48)

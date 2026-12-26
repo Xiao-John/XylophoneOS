@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """A different bundle on the same disk must not be skipped by the marker."""
 import json
 import subprocess

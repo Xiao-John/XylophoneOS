@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build upstream Skia's Fontconfig backend against the XOS target archives."""
 
 import argparse
@@ -10,6 +10,8 @@ from pathlib import Path
 import subprocess
 
 from build_target import clean_build_environment, digest, require_digest, root, tool_identity, verify_elf
+from raster.encoder_inputs import encoder_inputs
+from webp.mux_target import verify_mux_target
 
 
 def manifest(path):
@@ -63,6 +65,12 @@ def build(args):
 
     libraries = artifacts(args.raster, raster, ('cmake/libskia_raster.a', 'codecs/png/lib/libpng.a',
                                                  'codecs/jpeg/lib/libjpeg.a', 'zlib/lib/libz.a'))
+    mux = encoder_inputs(args.raster, raster, args.webp_target, args.cxx_sdk, args.sdk_profile)
+    if mux:
+        for name in ('libwebpmux.a', 'libwebp.a', 'libsharpyuv.a'):
+            library = args.webp_target / 'prefix/lib' / name
+            base_inputs[library] = mux['files']['lib/' + name]
+            libraries.append(library)
     libraries += artifacts(args.fontconfig, config, ('prefix/lib/libfontconfig.a',))
     libraries += artifacts(args.fonts, fonts, ('prefix/lib/libfreetype.a',))
     libraries += artifacts(args.xml, xml, ('prefix/lib/libxml2.a',))
@@ -147,6 +155,9 @@ def build(args):
               'build_recipe_sha256': digest(Path(__file__)),
               'tools': {name: data['sha256'] for name, data in tools.items()},
               'artifacts': {artifact.name: digest(artifact) for artifact in (archive, backend_object, executable)}}
+    if mux:
+        verify_mux_target(args.webp_target, args.cxx_sdk, args.sdk_profile, mux)
+        report['webp_target_manifest_sha256'] = mux['manifest_sha256']
     (output / 'manifest.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
 
 
@@ -154,4 +165,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('webkit-archive', 'raster', 'fontconfig', 'fonts', 'xml', 'cxx-sdk', 'c-sdk', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument('--webp-target', type=lambda value: Path(value).absolute(),
+                        help='WebP installation with mux used for the Skia encoders')
+    parser.add_argument('--sdk-profile', type=lambda value: Path(value).absolute(),
+                        help='C++ SDK profile for the encoder installation')
     build(parser.parse_args())

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "../../../src/ports/aurora_browser/scene_geometry.hpp"
 #include <QtCore/QCoreApplication>
 #include <cstdio>

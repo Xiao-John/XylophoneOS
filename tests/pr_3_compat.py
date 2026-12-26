@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Target PR #3 integration: display must not intercept entropy or wall time."""
 import argparse
 import hashlib

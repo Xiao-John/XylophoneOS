@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: MIT AND Apache-2.0
-// Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
+// Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #include <xos/sdk.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/elf.hpp>
@@ -7,6 +7,12 @@
 #include <stddef.h>
 #include "ff.h"
 #include "diskio.h"
+#include "block_backend.hpp"
+#if XOS_APPLICATION_VOLUME_BLOCKS
+#include "application_files_service.hpp"
+#endif
+#include "files_resource_observation.hpp"
+#include <xos/thread_abi.hpp>
 #if XOS_FILES_UNCERTAIN_PROBE
 #include "files_uncertain_probe.hpp"
 #endif
@@ -20,6 +26,7 @@
 namespace {
 using namespace xos;
 using namespace xos::file;
+namespace resources = xos::user::files_resources;
 
 constexpr char temp_name[] = "XOSTMP.TMP";
 constexpr char backup_name[] = "XOSBAK.TMP";
@@ -32,14 +39,15 @@ constexpr u32 anonymous_collision_limit = 128;
 u32 next_anonymous_serial;
 
 struct open_record {
-    bool used;
-    u32 handle;
+    u32 handle; // Zero denotes a free slot. next_handle never wraps.
     u32 description;
+
+    bool occupied() const { return handle != 0; }
 };
 
 // A FIL is the shared inode's cache and FatFs lock. File offsets and access
 // rights belong to descriptions; dup/fork references retain the description.
-constexpr u32 max_file_objects = 256;
+constexpr u32 max_file_objects = XOS_FILE_OBJECT_CAPACITY;
 struct file_object {
     bool used;
     bool directory;
@@ -80,6 +88,7 @@ struct client_session {
 FATFS fs;
 bool mounted;
 bool recovery_failed;
+ipc_channel resource_bootstrap_channel;
 u64 maintenance_writer;
 client_session sessions[max_sessions];
 u32 generations[max_sessions];
@@ -117,6 +126,77 @@ file_identity_key file_identities[max_file_identities];
 u32 file_identity_count;
 u32 next_file_inode = 2;
 
+u64 resource_rejections[static_cast<u32>(resources::exhaustion::count)];
+u64 resource_no_space_responses;
+
+void count_resource_event(u64& counter) {
+    if (counter != ~u64{0}) { ++counter; }
+}
+
+status resource_full(resources::exhaustion reason) {
+    count_resource_event(resource_rejections[static_cast<u32>(reason)]);
+    return status::full;
+}
+
+resources::snapshot observe_file_resources(resources::usage& sampled_peak) {
+    resources::snapshot sample{};
+    sample.session_limit = max_sessions;
+    sample.handles_per_session = max_open;
+    sample.description_limit = max_open_descriptions;
+    sample.object_limit = max_file_objects;
+    for (const auto& session : sessions) {
+        if (session.pid == 0) { continue; }
+        ++sample.used.sessions;
+        u32 handles = 0;
+        for (const auto& entry : session.opens) {
+            if (entry.occupied()) { ++handles; }
+        }
+        sample.used.handles += handles;
+        if (handles > sample.used.busiest_session) { sample.used.busiest_session = handles; }
+    }
+    bool pinned[max_file_objects]{};
+    for (const auto& entry : descriptions) {
+        if (!entry.used) continue;
+        ++sample.used.descriptions;
+        if (entry.references == 0) ++sample.closing_descriptions;
+        if ((entry.flags & open_pin) && entry.object != 0) pinned[entry.object - 1] = true;
+    }
+    for (const bool has_pin : pinned)
+        if (has_pin) ++sample.pinned_objects;
+    for (const auto& entry : file_objects) {
+        if (!entry.used) { continue; }
+        ++sample.used.objects;
+        if (entry.references == 0) { ++sample.cleanup_pending; }
+    }
+    const auto& used = sample.used;
+    if (used.sessions > sampled_peak.sessions) { sampled_peak.sessions = used.sessions; }
+    if (used.handles > sampled_peak.handles) { sampled_peak.handles = used.handles; }
+    if (used.busiest_session > sampled_peak.busiest_session) { sampled_peak.busiest_session = used.busiest_session; }
+    if (used.descriptions > sampled_peak.descriptions) { sampled_peak.descriptions = used.descriptions; }
+    if (used.objects > sampled_peak.objects) { sampled_peak.objects = used.objects; }
+    sample.sampled_peak = sampled_peak;
+    sample.staging_active = staging_active;
+    sample.identity_entries = file_identity_count;
+    sample.identities_issued = next_file_inode - 2;
+    sample.identity_limit = max_file_identities;
+    if (mounted && !recovery_failed && fs.fs_type != 0 && fs.n_fatent > 2 && fs.csize != 0) {
+        const u32 clusters = fs.n_fatent - 2;
+        const u64 cluster_bytes = static_cast<u64>(fs.csize) * user::block_backend::sector_bytes;
+        sample.volume.mounted = true;
+        sample.volume.total_bytes = clusters * cluster_bytes;
+        if (fs.free_clst <= clusters) {
+            sample.volume.free_known = true;
+            sample.volume.free_bytes = fs.free_clst * cluster_bytes;
+        }
+    }
+    for (u32 index = 0; index < static_cast<u32>(resources::exhaustion::count); ++index) {
+        sample.rejections[index] = resource_rejections[index];
+    }
+    sample.responses_no_space = resource_no_space_responses;
+    return sample;
+}
+
+
 bool same_identity_key(const file_identity_key& left, const file_identity_key& right) {
     return left.sector == right.sector && left.offset == right.offset;
 }
@@ -144,7 +224,10 @@ bool identity_for_key(file_identity_key key, u16& inode) {
             return true;
         }
     }
-    if (!can_allocate_identity()) { return false; }
+    if (!can_allocate_identity()) {
+        (void)resource_full(resources::exhaustion::identities);
+        return false;
+    }
     inode = static_cast<u16>(next_file_inode++);
     key.inode = inode;
     file_identities[file_identity_count++] = key;
@@ -358,7 +441,7 @@ status from_fr(FRESULT result) {
     case FR_NO_FILE:
     case FR_NO_PATH:
     case FR_INVALID_NAME: return status::not_found;
-    case FR_TOO_MANY_OPEN_FILES: return status::full;
+    case FR_TOO_MANY_OPEN_FILES: return resource_full(resources::exhaustion::fat_locks);
     case FR_LOCKED: return status::busy;
     case FR_EXIST: return status::exists;
     case FR_WRITE_PROTECTED: return status::read_only_volume;
@@ -408,7 +491,7 @@ status seek_description(open_description& description, u32 position) {
 // moves past EOF, but the newly allocated clusters are not cleared, so every
 // extension must go through real zero bytes instead of a bare seek.
 status zero_fill(open_description& description, u32 count) {
-    static const u8 zeros[512] = {};
+    static constexpr u8 zeros[user::block_backend::sector_bytes * user::block_backend::max_transfer_sectors] = {};
     while (count != 0) {
         const UINT chunk = count > sizeof(zeros) ? static_cast<UINT>(sizeof(zeros))
                                                  : static_cast<UINT>(count);
@@ -650,7 +733,7 @@ status acquire_directory(u32 parent, const char* path, u32& index) {
         index = i + 1;
         return status::ok;
     }
-    return status::full;
+    return resource_full(resources::exhaustion::objects);
 }
 
 bool equals_path(const char* path, const char* name);
@@ -771,6 +854,50 @@ bool equals_path(const char* path, const char* name) {
 bool is_dev_directory(const char* path) { return equals_path(path, "dev"); }
 bool is_null_device(const char* path) { return equals_path(path, "dev/null"); }
 
+// Package payloads and their recovery state are a service-enforced namespace.
+// Include ancestors so an ordinary rename cannot move a protected tree under
+// an unprotected spelling (or replace a missing protected ancestor). Paths
+// reaching here have already been resolved against retained directory objects;
+// fold ASCII because FatFs resolves these fixed roots case-insensitively.
+bool path_related_to_root(const char* path, const char* root) {
+    if (path[0] == '/') { ++path; }
+    if (root[0] == '/') { ++root; }
+    u32 index = 0;
+    while (path[index] != '\0' && root[index] != '\0' &&
+           upper(path[index]) == upper(root[index])) { ++index; }
+    if (path[index] != '\0' && root[index] != '\0') { return false; }
+    return (path[index] == '\0' && (root[index] == '\0' || root[index] == '/')) ||
+           (root[index] == '\0' && path[index] == '/');
+}
+
+bool protected_namespace_path(const char* path) {
+    // usr/lib also covers the narrower usr/lib/xos package runtime root.
+    const char* const roots[] = {"usr/bin", "usr/lib", "usr/share", "var/lib/xypm"};
+    for (const char* root : roots) {
+        if (path_related_to_root(path, root)) { return true; }
+    }
+    return false;
+}
+
+bool protected_mutation_allowed(const client_session& session, const process_guard_info& gate) {
+    return session.pid != 0 && gate.owner_pid != 0 && gate.worker_pid == session.pid &&
+           maintenance_writer == session.pid;
+}
+
+status authorize_path_mutation(const client_session& session, const process_guard_info& gate,
+                               const char* path) {
+    return !protected_namespace_path(path) || protected_mutation_allowed(session, gate)
+        ? status::ok : status::access_denied;
+}
+
+status authorize_object_mutation(const client_session& session, const process_guard_info& gate,
+                                 const open_description& description) {
+    char path[max_name]{};
+    const status named = object_path(description.object, path);
+    if (named != status::ok) { return named; }
+    return authorize_path_mutation(session, gate, path);
+}
+
 status open_null_object(u32& index) {
     for (u32 i = 0; i < max_file_objects; ++i) {
         if (file_objects[i].used && file_objects[i].null_device) {
@@ -781,7 +908,7 @@ status open_null_object(u32& index) {
     }
     u32 slot = 0;
     while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
-    if (slot == max_file_objects) { return status::full; }
+    if (slot == max_file_objects) { return resource_full(resources::exhaustion::objects); }
     file_object& object = file_objects[slot];
     object = file_object{};
     object.used = true;
@@ -790,6 +917,18 @@ status open_null_object(u32& index) {
     object.references = 1;
     index = slot + 1;
     return status::ok;
+}
+
+bool open_conflicts_with_pin(u32 object, u32 flags) {
+    if ((flags & (open_pin | write_only)) == 0) { return false; }
+    for (const auto& description : descriptions) {
+        if (!description.used || description.object != object) { continue; }
+        if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
+            ((flags & write_only) != 0 && (description.flags & open_pin) != 0)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 status open_file_object(path_reference& path, u32 flags, u32& index) {
@@ -803,13 +942,7 @@ status open_file_object(path_reference& path, u32 flags, u32& index) {
     if (found == FR_NO_FILE && (options & open_create) == 0) { return status::not_found; }
     index = found == FR_OK ? find_object(identity_key(info)) : 0;
     if (index != 0) {
-        for (const auto& description : descriptions) {
-            if (!description.used || description.object != index) { continue; }
-            if (((flags & open_pin) != 0 && (description.flags & write_only) != 0) ||
-                ((access & write_only) != 0 && (description.flags & open_pin) != 0)) {
-                return status::busy;
-            }
-        }
+        if (open_conflicts_with_pin(index, flags)) { return status::busy; }
         file_object& object = file_objects[index - 1];
         if ((access & write_only) != 0 &&
             ((object.file.flag & FA_WRITE) == 0 || (info.fattrib & AM_RDO) != 0)) {
@@ -820,9 +953,11 @@ status open_file_object(path_reference& path, u32 flags, u32& index) {
         u32 slot = 0;
         while (slot < max_file_objects && file_objects[slot].used) { ++slot; }
         u16 known_inode = 0;
-        if (slot == max_file_objects ||
-            (found == FR_OK ? !identity_for_info(info, known_inode) : !can_allocate_identity())) {
-            return status::full;
+        if (slot == max_file_objects) { return resource_full(resources::exhaustion::objects); }
+        if (found == FR_OK) {
+            if (!identity_for_info(info, known_inode)) { return status::full; }
+        } else if (!can_allocate_identity()) {
+            return resource_full(resources::exhaustion::identities);
         }
         file_object& object = file_objects[slot];
         object = file_object{};
@@ -884,7 +1019,7 @@ status anonymous_name(char* path) {
         if (result == FR_NO_FILE) { return status::ok; }
         if (result != FR_OK) { return from_fr(result); }
     }
-    return status::full;
+    return resource_full(resources::exhaustion::anonymous_names);
 }
 
 status directory_empty(const char* path) {
@@ -962,10 +1097,13 @@ bool cleanup_pending() {
 }
 
 void close_session(client_session& session) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_disconnect(session.pid);
+#endif
     (void)release_object(session.cwd);
     session.cwd = 0;
     for (auto& item : session.opens) {
-        if (item.used) { release_open(item); }
+        if (item.occupied()) { release_open(item); }
     }
     if (staging_active && staging_owner == session.pid) {
         if (staging_open) { if (f_close(&staging_file) != FR_OK) { recovery_failed = true; } staging_open = false; }
@@ -1094,6 +1232,7 @@ void recover_orphans() {
 }
 
 void reply(response& out, const request& in, status code) {
+    if (code == status::no_space) { count_resource_event(resource_no_space_responses); }
     out = response{};
     out.magic = response_magic;
     out.version = abi_version;
@@ -1206,15 +1345,54 @@ void list_directory(const request& in, response& out, client_session& session) {
 }
 
 bool next_handle(u32 session_index, u32& value) {
-    if (generations[session_index] == 0xffffffffu) { return false; }
+    if (generations[session_index] == 0xffffffffu) {
+        (void)resource_full(resources::exhaustion::handle_generation);
+        return false;
+    }
     value = ++generations[session_index];
     return value != 0;
+}
+
+struct open_slots {
+    u32 session_slot;
+    u32 description_slot;
+    u32 handle;
+
+    open_description& publish(client_session& session, u32 object, u32 flags) const {
+        auto& description = descriptions[description_slot];
+        description = open_description{true, 1, object, flags, 0};
+        session.opens[session_slot] = open_record{handle, description_slot + 1};
+        return description;
+    }
+};
+
+u32 free_handle_slot(const client_session& session) {
+    for (u32 i = 0; i < max_open; ++i) {
+        if (!session.opens[i].occupied()) { return i; }
+    }
+    return max_open;
+}
+
+status select_open_slots(const client_session& session, u32 session_index, open_slots& slots) {
+    const u32 session_slot = free_handle_slot(session);
+    if (session_slot == max_open) { return resource_full(resources::exhaustion::handles); }
+    u32 description_slot = 0;
+    while (description_slot < max_open_descriptions && descriptions[description_slot].used) {
+        ++description_slot;
+    }
+    if (description_slot == max_open_descriptions) {
+        return resource_full(resources::exhaustion::descriptions);
+    }
+    u32 handle = 0;
+    if (!next_handle(session_index, handle)) { return status::full; }
+    slots = {session_slot, description_slot, handle};
+    return status::ok;
 }
 
 open_record* find_open(client_session& session, u32 handle) {
     if (handle == 0) { return nullptr; }
     for (auto& item : session.opens) {
-        if (item.used && item.handle == handle) { return &item; }
+        if (item.handle == handle) { return &item; }
     }
     return nullptr;
 }
@@ -1245,19 +1423,21 @@ status clone_session(client_session& source, u64 child_pid) {
     // session as a side effect of a clone request.
     if (target->pid != 0 && target->pid != child_pid) { return status::would_block; }
     for (const auto& item : target->opens) {
-        if (item.used) { return status::busy; }
+        if (item.occupied()) { return status::busy; }
     }
     u32 additions[max_open_descriptions]{};
     for (auto& item : source.opens) {
-        if (!item.used) { continue; }
+        if (!item.occupied()) { continue; }
         open_description* description = description_for(&item);
-        if (item.handle == 0 || description == nullptr || description->references == 0) {
+        if (description == nullptr || description->references == 0) {
             return status::io;
         }
         ++additions[item.description - 1];
     }
     for (u32 index = 0; index < max_open_descriptions; ++index) {
-        if (additions[index] > 0xffffffffu - descriptions[index].references) { return status::full; }
+        if (additions[index] > 0xffffffffu - descriptions[index].references) {
+            return resource_full(resources::exhaustion::description_references);
+        }
     }
     retain_object(source.cwd);
     (void)release_object(target->cwd);
@@ -1268,7 +1448,7 @@ status clone_session(client_session& source, u64 child_pid) {
     target->request_handle = child_info.request_handle;
     target->response_handle = child_info.response_handle;
     for (u32 index = 0; index < max_open; ++index) {
-        if (!source.opens[index].used) { continue; }
+        if (!source.opens[index].occupied()) { continue; }
         target->opens[index] = source.opens[index];
         ++descriptions[source.opens[index].description - 1].references;
     }
@@ -1282,7 +1462,7 @@ status clone_session(client_session& source, u64 child_pid) {
     // On failure, release only references installed in the empty target here.
     if (sdk::syscall(sys_process_fork_files, child_pid, source_pid, 1) != 0) {
         for (auto& item : target->opens) {
-            if (item.used) { release_open(item); }
+            if (item.occupied()) { release_open(item); }
         }
         (void)release_object(target->cwd);
         target->cwd = 0;
@@ -1363,6 +1543,179 @@ status replace_namespace(const char* source, const char* target, const FILINFO& 
     return status::ok;
 }
 
+void resource_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const u8 byte : in.data) {
+        if (byte == 0) continue;
+        reply(out, in, status::invalid);
+        return;
+    }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) {
+        reply(out, in, status::io);
+        return;
+    }
+    resources::usage unused_peak{};
+    const auto resources = observe_file_resources(unused_peak);
+    resource_snapshot snapshot{
+        resource_snapshot_version, sizeof(resource_snapshot), static_cast<u64>(clock),
+        {resources.used.sessions, resources.session_limit},
+        {resources.used.handles, resources.session_limit * resources.handles_per_session},
+        {resources.used.descriptions, resources.description_limit},
+        {resources.used.objects, resources.object_limit},
+        resources.closing_descriptions, resources.pinned_objects, 0, 0, 0, 0,
+    };
+    if (mounted) snapshot.flags |= resource_volume_mounted;
+    if (recovery_failed) snapshot.flags |= resource_recovery_failed;
+    if (resources.volume.free_known) {
+        snapshot.flags |= resource_volume_valid;
+        snapshot.volume_total_bytes = resources.volume.total_bytes;
+        snapshot.volume_free_bytes = resources.volume.free_bytes;
+    }
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
+void storage_snapshot_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied);
+        return;
+    }
+    if (in.handle || in.flags || in.reserved || in.offset || in.length || in.name_length) {
+        reply(out, in, status::invalid);
+        return;
+    }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+    const i64 clock = sdk::syscall(sys_clock_monotonic);
+    if (clock < 0) { reply(out, in, status::io); return; }
+    const auto source = user::block_backend::observe();
+    // These are mapped explicitly; the internal driver type is not a wire ABI.
+    u32 flags = 0;
+    const auto flag = [&](u32 internal, u32 wire) { if (source.flags & internal) flags |= wire; };
+    flag(block_observation::counters_known, storage_counters_known);
+    flag(block_observation::geometry_known, storage_geometry_known);
+    flag(block_observation::ready, storage_ready);
+    flag(block_observation::failed, storage_failed);
+    flag(block_observation::read_only, storage_read_only);
+    flag(block_observation::counters_saturated, storage_counters_saturated);
+    flag(block_observation::result_known, storage_result_known);
+    flag(block_observation::close_result_known, storage_close_result_known);
+    flag(block_observation::last_reset_confirmed, storage_last_reset_confirmed);
+    const storage_snapshot snapshot{
+        storage_snapshot_version, sizeof(storage_snapshot), static_cast<u64>(clock),
+        source.backend == block_observation::backend_virtio ? storage_backend_virtio :
+        source.backend == block_observation::backend_nvme ? storage_backend_nvme : storage_backend_ata, flags,
+        source.sectors, source.logical_block_bytes, source.queue_capacity, source.in_flight,
+        source.available_index, source.used_index, 0, source.submitted, source.completed, source.failures,
+        source.flush_submitted, source.flush_completed, source.reset_attempts, source.reset_completed,
+        source.last_result, source.last_close_result,
+    };
+    reply(out, in, status::ok);
+    out.length = sizeof(snapshot);
+    __builtin_memcpy(out.data, &snapshot, sizeof(snapshot));
+}
+
+void storage_recover_reply(const request& in, response& out, const client_session& session) {
+    if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+        session.request_handle != resource_bootstrap_channel.receive ||
+        session.response_handle != resource_bootstrap_channel.send) {
+        reply(out, in, status::access_denied); return;
+    }
+    if (in.handle || in.flags != storage_recovery_invalidate_handles || in.reserved ||
+        in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
+    for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
+    for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
+#if !(XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+    // ATA has no reset proof. A private-slot broker must revoke its independent
+    // leases before participating in this administrative operation.
+    reply(out, in, status::not_supported);
+#else
+    const bool healthy_consumer = (mounted && !recovery_failed)
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        || user::application_files::native_ready()
+#endif
+        ;
+    if (healthy_consumer &&
+        !(user::block_backend::observe().flags & block_observation::failed)) {
+        reply(out, in, status::busy); return;
+    }
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_suspend();
+#endif
+    mounted = false;
+    recovery_failed = true;
+    // Never f_close/f_sync old FIL caches after an uncertain write. Unregister
+    // the old FatFs mount and invalidate all owners before admitting new I/O.
+    (void)f_mount(nullptr, "", 0);
+    fs = {};
+    for (auto& owner : sessions) {
+        owner.cwd = 0; owner.cwd_initialized = false;
+        for (auto& opened : owner.opens) opened = {};
+    }
+    for (auto& description : descriptions) description = {};
+    for (auto& object : file_objects) object = {};
+    root_object.references = 0;
+    file_identity_count = 0; // Preserve next_file_inode and per-session generations.
+    staging_file = {}; staging_active = staging_open = false;
+    staging_owner = 0; staging_parent = staging_written = staging_total = 0;
+    staging_path[0] = staging_leaf[0] = 0;
+    maintenance_writer = 0;
+    const i64 stopped = user::block_backend::quiesce();
+    if (stopped) { reply(out, in, status::io); return; }
+    user::block_backend::geometry fresh{};
+    if (user::block_backend::reopen(fresh)) { reply(out, in, status::io); return; }
+    const auto failed_recovery = [&](status result) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        user::application_files::native_suspend();
+#endif
+        mounted = false;
+        recovery_failed = true;
+        (void)f_mount(nullptr, "", 0);
+        fs = {};
+        // Close the fresh admission without flushing uncertain consumer state.
+        // An unproved close remains quarantined by the backend; no auto-reopen.
+        (void)user::block_backend::quiesce();
+        reply(out, in, result);
+    };
+#if !XOS_APPLICATION_VOLUME_BLOCKS || XOS_APPLICATION_VOLUME_START
+    // A FAT prefix is an explicit 512-byte consumer. Whole-device application
+    // volumes skip FatFs and retain the native backend's supported geometry.
+    if (fresh.logical_block_bytes != 512) { failed_recovery(status::not_supported); return; }
+    if (f_mount(&fs, "", 1) != FR_OK) { failed_recovery(status::io); return; }
+    mounted = true;
+    recovery_failed = false;
+    recover();
+    if (!recovery_failed) recover_orphans();
+    if (recovery_failed) { failed_recovery(status::io); return; }
+#endif
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    if (user::application_files::native_recover() != user::application_files::storage::status::ok) {
+        failed_recovery(status::io); return;
+    }
+#endif
+    recovery_failed = false;
+    reply(out, in, status::ok);
+#endif
+}
+
 void handle(const request& in, response& out, client_session& session, u32 session_index) {
     if (in.magic != request_magic || in.version != abi_version) {
         reply(out, in, status::invalid);
@@ -1388,15 +1741,45 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         }
     }
 #endif
+    if (operation == op::application_volume) {
+#if XOS_APPLICATION_VOLUME_BLOCKS
+        const bool bootstrap = session.pid && resource_bootstrap_channel.send && resource_bootstrap_channel.receive &&
+            session.request_handle == resource_bootstrap_channel.receive &&
+            session.response_handle == resource_bootstrap_channel.send;
+        user::application_files::native_request({session.pid, session.parent_pid, session_index, bootstrap}, in, out);
+#else
+        reply(out, in, status::not_supported);
+#endif
+        return;
+    }
+    if (operation == op::resource_snapshot) {
+        resource_snapshot_reply(in, out, session);
+        return;
+    }
+    if (operation == op::storage_snapshot) {
+        storage_snapshot_reply(in, out, session);
+        return;
+    }
+    if (operation == op::storage_recover) {
+        storage_recover_reply(in, out, session);
+        return;
+    }
     if (operation == op::ping) {
         reply(out, in, mounted && !recovery_failed ? status::ok : status::io);
         return;
     }
     if (operation == op::block_bench) {
+        if (!session.pid || !resource_bootstrap_channel.send || !resource_bootstrap_channel.receive ||
+            session.request_handle != resource_bootstrap_channel.receive ||
+            session.response_handle != resource_bootstrap_channel.send) {
+            reply(out, in, status::access_denied);
+            return;
+        }
         if (in.length == 0 || in.length > max_block_bench_bytes) {
             reply(out, in, status::invalid);
             return;
         }
+        user::block_backend::geometry geometry{};
         u64 sectors_available = 0;
 #if XOS_FILES_PRIVATE_STORAGE_PROBE
         LBA_t public_sectors = 0;
@@ -1405,13 +1788,24 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             return;
         }
         sectors_available = public_sectors;
+        geometry = {sectors_available, 512}; // Private slots are admitted only on fixed-512 FatFs.
 #else
-        if (sdk::syscall(sys_block_info, reinterpret_cast<u64>(&sectors_available)) != 0) {
+        if (user::block_backend::query_geometry(geometry) != 0) {
             reply(out, in, status::io);
             return;
         }
+        sectors_available = geometry.sectors;
 #endif
-        u32 remaining = (in.length + 511u) / 512u;
+        if (geometry.logical_block_bytes != 512 && geometry.logical_block_bytes != 4096) {
+            reply(out, in, status::not_supported);
+            return;
+        }
+        // Read the complete logical block containing the last requested byte.
+        // Nothing is written or returned from the disk; the result remains the
+        // caller's requested byte count, including a non-aligned final byte.
+        const u32 alignment = geometry.logical_block_bytes / 512;
+        u32 remaining = ((in.length + geometry.logical_block_bytes - 1) /
+                         geometry.logical_block_bytes) * alignment;
         if (static_cast<u64>(remaining) > sectors_available) {
             reply(out, in, status::no_space);
             return;
@@ -1419,8 +1813,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         u64 sector = 0;
         while (remaining != 0) {
             const u32 count = remaining > 8 ? 8 : remaining;
-            const i64 read = sdk::syscall(sys_block_read, sector,
-                                          reinterpret_cast<u64>(block_bench_buffer), count);
+            const i64 read = user::block_backend::read(sector, block_bench_buffer, count);
             if (read != 0) { reply(out, in, status::io); return; }
             sector += count;
             remaining -= count;
@@ -1454,7 +1847,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             if (description.used) { reply(out, in, status::busy); return; }
         }
         if (cleanup_pending()) { reply(out, in, status::busy); return; }
-        if (sdk::syscall(sys_block_sync) != 0) { reply(out, in, status::io); return; }
+        if (user::block_backend::sync() != 0) { reply(out, in, status::io); return; }
         maintenance_writer = 0;
         reply(out, in, status::ok); return;
     }
@@ -1609,25 +2002,22 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             ((flags & open_pin) != 0 && (access != read_only || options != 0))) {
             reply(out, in, status::invalid); break;
         }
-        u32 slot = max_open, description_slot = max_open_descriptions;
-        for (u32 i = 0; i < max_open; ++i) { if (!session.opens[i].used) { slot = i; break; } }
-        for (u32 i = 0; i < max_open_descriptions; ++i) {
-            if (!descriptions[i].used) { description_slot = i; break; }
+        if ((access != read_only || options != 0) &&
+            authorize_path_mutation(session, gate, resolved.path) != status::ok) {
+            reply(out, in, status::access_denied); break;
         }
-        u32 handle = 0;
-        if (slot == max_open || description_slot == max_open_descriptions ||
-            !next_handle(session_index, handle)) { reply(out, in, status::full); break; }
+        open_slots slots{};
+        const status selected = select_open_slots(session, session_index, slots);
+        if (selected != status::ok) { reply(out, in, selected); break; }
         u32 object = 0;
         if (!directory && is_null_device(resolved.path)) {
             // /dev/null always exists; O_CREAT|O_EXCL must report that.
             if ((options & open_exclusive) != 0) { reply(out, in, status::exists); break; }
             const status opened_null = open_null_object(object);
             if (opened_null != status::ok) { reply(out, in, opened_null); break; }
-            open_description& null_description = descriptions[description_slot];
-            null_description = open_description{true, 1, object, flags, 0};
-            session.opens[slot] = open_record{true, handle, description_slot + 1};
+            auto& null_description = slots.publish(session, object, flags);
             reply(out, in, status::ok);
-            out.handle = handle;
+            out.handle = slots.handle;
             out.reserved = object_for(null_description).inode;
             out.value = 0;
             break;
@@ -1635,8 +2025,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         const status opened = directory ? directory_from_path(resolved, object)
             : open_file_object(resolved, flags, object);
         if (opened != status::ok) { reply(out, in, opened); break; }
-        open_description& description = descriptions[description_slot];
-        description = open_description{true, 1, object, flags, 0};
+        auto& description = slots.publish(session, object, flags);
         file_object& target = object_for(description);
         if (anonymous) {
             target.anonymous = true;
@@ -1646,9 +2035,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!directory && (options & open_append) != 0 && (options & open_truncate) == 0) {
             description.position = static_cast<u32>(f_size(&target.file));
         }
-        session.opens[slot] = open_record{true, handle, description_slot + 1};
         reply(out, in, status::ok);
-        out.handle = handle;
+        out.handle = slots.handle;
         out.value = directory ? 0 : f_size(&target.file);
         out.flags = directory ? stat_is_directory : 0;
         out.reserved = target.inode;
@@ -1665,6 +2053,35 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             description->references == 0) { reply(out, in, status::bad_handle); break; }
         description->flags = read_only;
         reply(out, in, status::ok);
+        break;
+    }
+    case op::retain_pin: {
+        if (in.flags != 0 || in.reserved != 0 || in.offset != 0 || in.length != 0 || in.name_length != 0) {
+            reply(out, in, status::invalid); break;
+        }
+        const open_description* source = description_for(find_open(session, in.handle));
+        if (source == nullptr || source->references == 0) { reply(out, in, status::bad_handle); break; }
+        const file_object& object = object_for(*source);
+        if (object.directory) { reply(out, in, status::is_directory); break; }
+        if (object.null_device) { reply(out, in, status::not_supported); break; }
+        if ((source->flags & read_only) == 0) { reply(out, in, status::access_denied); break; }
+        constexpr u32 pin_flags = read_only | open_pin;
+        if (open_conflicts_with_pin(source->object, pin_flags)) { reply(out, in, status::busy); break; }
+        const u64 size = f_size(&object.file);
+        if (object.closed || object.inode < 2 || object.inode >= dev_directory_inode || size > fat32_max_file_bytes) {
+            reply(out, in, status::io); break;
+        }
+        open_slots slots{};
+        const status selected = select_open_slots(session, session_index, slots);
+        if (selected != status::ok) { reply(out, in, selected); break; }
+
+        // Keep the source object and its FIL even if its public name has moved or gone away.
+        retain_object(source->object);
+        slots.publish(session, source->object, pin_flags);
+        reply(out, in, status::ok);
+        out.handle = slots.handle;
+        out.value = size;
+        out.reserved = object.inode;
         break;
     }
     case op::fstat: {
@@ -1742,6 +2159,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         // POSIX: a zero-byte write is a pure no-op. It must not move the
         // offset, must not extend the file, and append mode gains nothing.
         if (in.length == 0) { reply(out, in, status::ok); out.value = 0; break; }
+        const status authorized = authorize_object_mutation(session, gate, *description);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         u32 position = positioned ? static_cast<u32>(in.offset) : description->position;
         if (object_for(*description).null_device) {
             if (position > fat32_max_file_bytes || in.length > fat32_max_file_bytes - position) {
@@ -1842,6 +2261,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid); break;
         }
         if (object_for(*description).null_device) { reply(out, in, status::ok); break; }
+        const status authorized = authorize_object_mutation(session, gate, *description);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         const u32 target = static_cast<u32>(in.offset);
         const u32 current = static_cast<u32>(f_size(&file_for(*description)));
         if (target > current) {
@@ -1890,16 +2311,16 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (target->parent_pid == 0 || target->parent_pid != session.pid) {
             reply(out, in, status::invalid); break;
         }
-        u32 slot = max_open;
-        for (u32 i = 0; i < max_open; ++i) {
-            if (!target->opens[i].used) { slot = i; break; }
-        }
+        const u32 slot = free_handle_slot(*target);
         u32 target_handle = 0;
-        if (slot == max_open || !next_handle(target_index, target_handle) ||
-            description->references == 0xffffffffu) {
-            reply(out, in, status::full); break;
+        if (slot == max_open) {
+            reply(out, in, resource_full(resources::exhaustion::handles)); break;
         }
-        target->opens[slot] = open_record{true, target_handle, source->description};
+        if (!next_handle(target_index, target_handle)) { reply(out, in, status::full); break; }
+        if (description->references == 0xffffffffu) {
+            reply(out, in, resource_full(resources::exhaustion::description_references)); break;
+        }
+        target->opens[slot] = open_record{target_handle, source->description};
         ++description->references;
         reply(out, in, status::ok);
         out.handle = target_handle;
@@ -1921,6 +2342,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             reply(out, in, status::invalid); break;
         }
         if (in.length > fat32_max_file_bytes) { reply(out, in, status::invalid); break; }
+        const status authorized = authorize_path_mutation(session, gate, path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         if (staging_active) {
             reply(out, in, status::busy);
             break;
@@ -1965,6 +2388,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!staging_active || staging_owner != session.pid) { reply(out, in, status::bad_handle); break; }
         if (!staging_open || staging_written != staging_total) { reply(out, in, status::invalid); break; }
         if (!refresh_staging_path()) { abort_staging(); reply(out, in, status::not_found); break; }
+        const status authorized = authorize_path_mutation(session, gate, staging_path);
+        if (authorized != status::ok) { abort_staging(); reply(out, in, authorized); break; }
         FRESULT result = f_sync(&staging_file);
         const FRESULT closed = f_close(&staging_file);
         if (result == FR_OK) { result = closed; }
@@ -2003,19 +2428,25 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         status code = status::ok;
         for (auto& item : file_objects) {
             if (!item.used || item.directory || item.closed) { continue; }
+            char full_path[max_name]{};
+            const u32 index = static_cast<u32>(&item - file_objects) + 1;
+            code = object_path(index, full_path);
+            if (code != status::ok) { break; }
+            // A read-only open must not let an ordinary sync rewrite protected
+            // FAT metadata. There can be no pending ordinary data for this
+            // object because writable protected opens are rejected above.
+            if (protected_namespace_path(full_path) && !protected_mutation_allowed(session, gate)) {
+                continue;
+            }
             const FRESULT synced = f_sync(&item.file);
             if (synced != FR_OK) { code = from_fr(synced); break; }
             // f_sync rewrites the directory entry timestamp; keep the cache in sync.
             // item.name is the leaf name; use object_path for the full path so
             // nested and unlinked objects are queried correctly.
-            char full_path[max_name];
-            const u32 index = static_cast<u32>(&item - file_objects) + 1;
-            if (object_path(index, full_path) == status::ok) {
-                FILINFO refreshed_info{};
-                if (f_stat(full_path, &refreshed_info) == FR_OK) {
-                    item.metadata_attrib = refreshed_info.fattrib;
-                    item.mtime_sec = fat_to_unix(refreshed_info.fdate, refreshed_info.ftime);
-                }
+            FILINFO refreshed_info{};
+            if (f_stat(full_path, &refreshed_info) == FR_OK) {
+                item.metadata_attrib = refreshed_info.fattrib;
+                item.mtime_sec = fat_to_unix(refreshed_info.fdate, refreshed_info.ftime);
             }
         }
         if (code == status::ok && staging_active && staging_open && f_sync(&staging_file) != FR_OK) {
@@ -2038,6 +2469,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (!resolved_path) { reply(out, in, resolved.error); break; }
         const char* path = resolved.path;
         if (resolved.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
+        const status authorized = authorize_path_mutation(session, gate, path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         if (directory_only && is_dev_directory(path)) { reply(out, in, status::not_empty); break; }
         if (directory_only && is_null_device(path)) { reply(out, in, status::not_directory); break; }
         if (staging_active && refresh_staging_path() && same_path_object(staging_path, path)) {
@@ -2068,6 +2501,8 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (resolved.leaf[0] == '\0' || is_dev_directory(resolved.path) || is_null_device(resolved.path)) {
             reply(out, in, status::exists); break;
         }
+        const status authorized = authorize_path_mutation(session, gate, resolved.path);
+        if (authorized != status::ok) { reply(out, in, authorized); break; }
         reply(out, in, from_fr(f_mkdir(resolved.path)));
         break;
     }
@@ -2079,6 +2514,11 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (source.leaf[0] == '\0' || target.leaf[0] == '\0') { reply(out, in, status::invalid); break; }
         const char* old_path = source.path;
         const char* new_path = target.path;
+        const status source_authorized = authorize_path_mutation(session, gate, old_path);
+        const status target_authorized = authorize_path_mutation(session, gate, new_path);
+        if (source_authorized != status::ok || target_authorized != status::ok) {
+            reply(out, in, status::access_denied); break;
+        }
         if (staging_active && refresh_staging_path() &&
             (same_path_object(staging_path, old_path) || same_path_object(staging_path, new_path))) {
             reply(out, in, status::busy); break;
@@ -2153,21 +2593,25 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         if (in.handle != 0) {
             open_description* description = description_for(find_open(session, in.handle));
             if (description == nullptr) { reply(out, in, status::bad_handle); break; }
+            object = &object_for(*description);
+            if (object->null_device || object->unlinked) { reply(out, in, status::not_supported); break; }
+            const status named = file_object_path(*object, path);
+            if (named != status::ok) { reply(out, in, named); break; }
+            const status authorized = authorize_path_mutation(session, gate, path);
+            if (authorized != status::ok) { reply(out, in, authorized); break; }
             // Flush pending data so a later f_sync/f_close cannot rewrite the
             // directory entry with GET_FATTIME() and undo f_utime.  Directories
             // have no open FIL and must not be synced here.
-            object = &object_for(*description);
             if (!object->directory) {
                 const FRESULT synced = f_sync(&file_for(*description));
                 if (synced != FR_OK) { reply(out, in, from_fr(synced)); break; }
             }
-            if (object->null_device || object->unlinked) { reply(out, in, status::not_supported); break; }
-            const status named = file_object_path(*object, path);
-            if (named != status::ok) { reply(out, in, named); break; }
         } else {
             path_reference resolved;
             if (!request_path(in, session, resolved)) { reply(out, in, resolved.error); break; }
             copy_text(path, resolved.path);
+            const status authorized = authorize_path_mutation(session, gate, path);
+            if (authorized != status::ok) { reply(out, in, authorized); break; }
         }
         if ((metadata.mask & metadata_atime) != 0) { reply(out, in, status::not_supported); break; }
         FILINFO info{};
@@ -2219,7 +2663,12 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     if (mounted) { recover(); if (!recovery_failed) { recover_orphans(); } }
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
     namespace storage = user::files_private_storage;
-#if XOS_FILES_PRIVATE_DESKTOP_LEASE
+#if XOS_FILES_PRIVATE_LAUNCH_LEASE && XOS_FILES_PRIVATE_DESKTOP_LEASE
+#error "Select one explicit private storage lease profile"
+#elif XOS_FILES_PRIVATE_LAUNCH_LEASE
+    // Isolated provisioning launch acceptance; never selected by default.
+    constexpr auto lease = storage::lease_profile::launch_acceptance;
+#elif XOS_FILES_PRIVATE_DESKTOP_LEASE
     // The authenticated desktop supervisor owns the backing store for its full session.
     constexpr auto lease = storage::lease_profile::desktop;
 #else
@@ -2234,7 +2683,17 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         recovery_failed = true;
     }
 #endif
+    if (sdk::ipc_handles(resource_bootstrap_channel.send, resource_bootstrap_channel.receive) != 0)
+        resource_bootstrap_channel = {};
+#if XOS_APPLICATION_VOLUME_BLOCKS
+    user::application_files::native_start();
+#endif
     const u64 own_pid = sdk::pid();
+#if XOS_FILES_UNCERTAIN_PROBE
+    resources::usage resource_peak{};
+    u64 last_resource_sample = 0;
+    constexpr u64 resource_interval_ns = 1000000000;
+#endif
     for (;;) {
         retry_description_cleanup();
         for (u32 index = 0; index < max_sessions; ++index) {
@@ -2286,6 +2745,18 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         }
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
         private_broker.poll(mounted && !recovery_failed);
+#endif
+#if XOS_FILES_UNCERTAIN_PROBE
+        // The disposable probe already owns console fd 1. Sample only after
+        // the service has published replies and completed its sweep.
+        const i64 clock = sdk::syscall(sys_clock_monotonic);
+        if (clock > 0) {
+            const auto now = static_cast<u64>(clock);
+            if (last_resource_sample == 0 || now - last_resource_sample >= resource_interval_ns) {
+                last_resource_sample = now;
+                resources::emit(observe_file_resources(resource_peak), now);
+            }
+        }
 #endif
         sdk::yield();
     }

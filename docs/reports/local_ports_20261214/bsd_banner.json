@@ -1,0 +1,229 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 819200,
+        "id": "thirdparty.bsd-banner",
+        "sha256": "1bec45e3fbe4d8018a123e4c5e12e5bf194f20b2a35806064b3ed7057800e5d7"
+      }
+    ],
+    "ports": [
+      "bsd_banner"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/banner -w 16 XOS",
+          "markers": [
+            "###\n     #########\n    #         #",
+            "####    ##"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 28 O",
+          "markers": [
+            "#####\n          #############",
+            "####         ####"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 0 XOS",
+          "markers": [
+            "width must be between 1 and 132"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 133 XOS",
+          "markers": [
+            "width must be between 1 and 132"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 16 _",
+          "markers": [
+            "not in my character set"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/banner -w 16 XOS",
+          "markers": [
+            "###\n     #########\n    #         #",
+            "####    ##"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 28 O",
+          "markers": [
+            "#####\n          #############",
+            "####         ####"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 0 XOS",
+          "markers": [
+            "width must be between 1 and 132"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 133 XOS",
+          "markers": [
+            "width must be between 1 and 132"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/banner -w 16 _",
+          "markers": [
+            "not in my character set"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/banner",
+        "sha256": "e8a120ce7c04136172745632bffb6d15c3f4fb995327066c8702a19624aea4cc",
+        "size": 658088
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bsdgames_2.17.orig.tar.gz",
+      "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+      "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+    },
+    "license": [
+      "BSD-3-Clause"
+    ],
+    "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+    "outputs": {
+      "sha256": "1bec45e3fbe4d8018a123e4c5e12e5bf194f20b2a35806064b3ed7057800e5d7",
+      "size": 819200,
+      "xpk": "thirdparty.bsd-banner-2.17.xpk"
+    },
+    "package_id": "thirdparty.bsd-banner",
+    "patches": {
+      "patches/0001_banner_limits.patch": "cfffc97db3e9c0adfa960de91c7f25866676ecad1049e522cc6bd175b8814b4d"
+    },
+    "recipe_sha256": "287ba7a1de0b55c74afe3ca3c9eb7487f09d44aad9886ee748b652a51777a999",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.17"
+  },
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "1bec45e3fbe4d8018a123e4c5e12e5bf194f20b2a35806064b3ed7057800e5d7",
+    "receipt_sha256": "1cc9a70a47548facab4fbf9466d41c58a548d7a6bad496925009c5322c45eacc"
+  },
+  "case_source": "src/ports/bsd_banner/guest_cases.py",
+  "case_sha256": "bbaeb5f95ce63ac7a4d2f182d0379fb2d11a40373b786eff19415b80fd85415f"
+}

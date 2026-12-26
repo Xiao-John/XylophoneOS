@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Serial current-source candidate build with explicit unrun guest qualification."""
 import argparse
 import hashlib
@@ -15,6 +15,13 @@ from xypm_format import require
 from xypm_sdk_profile import metadata_snapshot, relative_file, sdk_snapshot, verify_profile
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def validate_install_identity(system, install):
+    kernel_name = system.get('boot_kernel', 'kernel.bin')
+    if (install['build_id'] != system['build_id'] or
+            install['kernel_sha256'] != system['artifacts'][kernel_name]['sha256']):
+        raise ValueError('install ISO does not belong to the final system build')
 
 
 def main():
@@ -108,8 +115,7 @@ def main():
                 raise RuntimeError(name + ' failed; see ' + str(output / step['log']))
         system = json.loads((ROOT / 'build/manifest.json').read_text())
         install = json.loads((ROOT / 'build/install_manifest.json').read_text())
-        if install['build_id'] != system['build_id'] or install['kernel_sha256'] != system['artifacts']['kernel.bin']['sha256']:
-            raise ValueError('install ISO does not belong to the final system build')
+        validate_install_identity(system, install)
         if app_sdk is not None:
             require(inspect_app_kit(args.glibc_app_kit) == app_sdk,
                     'application kit changed while building the candidate')

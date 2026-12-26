@@ -1,0 +1,31 @@
+{
+  "check_count": 3,
+  "checks": [
+    "write_files_bytes_and_ordinary_process_denied",
+    "verify_files_bytes_and_ordinary_process_denied",
+    "offline_host_readback_exact_8193_bytes"
+  ],
+  "driver_backend": "virtio_blk_modern",
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "a665f1b41b6697b2",
+    "profile": "virtio_block_modern",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "not_covered": [
+    "physical_cloud_host",
+    "nvme",
+    "legacy_virtio_io_port_transport",
+    "power_loss_atomicity",
+    "untrusted_dma_isolation",
+    "hotplug",
+    "smp"
+  ],
+  "ordinary_claim_denied_in_both_phases": true,
+  "representation": "minimal_semantic_summary",
+  "status": "passed",
+  "summary": "Write/sync, readback after an independent emulator cold boot and exact offline readback passed; ordinary-process bootstrap claims were denied in both phases.",
+  "transport": "transitional PCI device using modern Virtio transport",
+  "verified_payload_bytes": 8193,
+  "version": 1
+}

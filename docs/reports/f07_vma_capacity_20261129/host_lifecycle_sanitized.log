@@ -1,0 +1,3 @@
+PASS production VMA lifecycle: heap rollback, full-table shrink, thread guards, device ownership, fork/exec, anonymous budgets
+PASS: real page tables survive grant teardown during prepare/publish cancellation; all pages recovered
+PASS VM1 bounded reservations, rollback and differential sequences

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Production launch controller tested at the modeled kernel trap boundary."""
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ('registration', 'authentication', 'malformed_reserved', 'malformed_nonce', 'malformed_pid',
+CASES = ('registration', 'extended_registration', 'authentication', 'malformed_reserved', 'malformed_nonce', 'malformed_pid',
          'initial_timeout', 'callback_timeout', 'revocation', 'failure', 'stale_allow', 'stale_cancel',
          'backpressure', 'wait_pump', 'early_completion', 'fork_lock')
 

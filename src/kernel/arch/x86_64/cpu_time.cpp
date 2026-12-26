@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "cpu_time.hpp"
 #include <xos/clock.hpp>
 
@@ -40,6 +40,8 @@ bool execution_clock_init() {
     cycles_per_tick = measured;
     return true;
 }
+
+bool execution_clock_ready() { return cycles_per_tick != 0; }
 
 u64 execution_time_ns(u64 cycles) {
     const u64 whole = cycles / cycles_per_tick;

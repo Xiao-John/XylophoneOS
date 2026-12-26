@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
 # XPK 包化应用开发（宿主打包 + xypm 管理）
 
 把独立应用打成 `.xpk`，再用 xypm 安装/查询/升级/移除。XPK 是有界、确定性的

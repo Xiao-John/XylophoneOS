@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "cf108f24dc02dc3db1a6dae3c2124cccec1c3cea5375280f6ac737a788b5273e",
+    "ci_dynamic_1.json": "6e925b6027184c627ef5a5b6505b375f013634b37c1dcff9880ed2aff49ee2e5",
+    "ci_dynamic_1.serial.txt": "183430b53494c6b5fd116ab0a1807dd8d9c123253bea97155646bcf41651cfc0",
+    "ci_dynamic_4.json": "42720fb564362c6c40d3ec853048e7648bd2a84202151e1e427453ebe6de159a",
+    "ci_dynamic_4.serial.txt": "e3fb6f16419522874330c54c28db6a5d5054d2912471edbf4daf35f1c8c5326e",
+    "ci_suspend_linux.txt": "67824edf52d5538d90cda948be5ccf8f1a85533e045f39698983dd0ea133eb3d",
+    "dynamic_1.json": "c23113893ec3bd8cd5f06b4ace0305ff4041924164ce04a589c69fe08e364ea5",
+    "dynamic_1.serial.txt": "920808fe50db3b0a99666d490a34f0a5f087c8c5820c9a213054462d346dc5bb",
+    "dynamic_4.json": "22c45efa19c8f2d707d4aa1c0c6b129e282a4bf6e6e404bd69280cd17e48e9bb",
+    "dynamic_4.serial.txt": "1d080e240114b0642b56fbd5307ed261039dbd05d0edc1875c83fc3d2c5c66ee",
+    "host.txt": "e62509f98498c707d6bd0a66f0a33fca8cb877138a9e36f7d78071833e9c715f",
+    "license.txt": "b5fa5b728bf125e85f383985a2a6edf70703385710675df3eaf15ed5789ade11",
+    "local_suspend_linux.serial.txt": "f3fe52f46348b5861a3a26836ca7d2ac0124a27c4a0b52df8987558da1f81cfd"
+  }
+}

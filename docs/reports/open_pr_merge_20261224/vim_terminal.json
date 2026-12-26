@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "scope": "interactive ASCII insertion, save, shell return and cold-boot guest readback",
+  "image_sha256": "89b98a07f70c69e3456ee8757093ca4c8c8ba2d67266af1f153447bfddd3495e",
+  "terminal_sha256": "cfa2f8896ed0f699ccb42265aee02c05559c08514643987c439b2d4b27d60964",
+  "vim_sha256": "7638ff0f3f51f273940f0b7e4f9e8df57af045151d586714797fc3970ce2becf",
+  "terminfo_sha256": "588f74f5a9a0500697a23f8074e22ab683346bd2f62db17324ffc77f223fe1f9",
+  "checks": [
+    "interactive_insert_save_and_terminal_exit",
+    "shell_input_after_terminal_exit",
+    "cold_boot_vim_readback",
+    "offline_disk_readback"
+  ]
+}

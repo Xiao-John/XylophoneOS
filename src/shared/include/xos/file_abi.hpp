@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
-// Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+// Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #pragma once
+#include <xos/resource_capacity.h>
 #include <xos/abi_types.hpp>
 
 namespace xos::file {
@@ -14,9 +15,9 @@ inline constexpr u32 message_size = 4096;
 inline constexpr u32 max_name = 256; // UTF-8 bytes including room for NUL.
 inline constexpr u32 fat32_max_file_bytes = 0xfffffffeu;
 inline constexpr u32 max_block_bench_bytes = 8 * 1024 * 1024;
-inline constexpr u32 max_open = 16;
-inline constexpr u32 max_sessions = 8;
-inline constexpr u32 max_open_descriptions = 32;
+inline constexpr u32 max_open = XOS_FILE_HANDLE_CAPACITY;
+inline constexpr u32 max_sessions = XOS_PROCESS_CAPACITY;
+inline constexpr u32 max_open_descriptions = XOS_FILE_DESCRIPTION_CAPACITY;
 inline constexpr u32 request_data_size = message_size - 40 - max_name;
 inline constexpr u32 response_data_size = message_size - 42 - max_name;
 
@@ -24,7 +25,8 @@ enum class op : u16 {
     ping = 1, list = 2, stat = 3, open = 4, read = 5, write = 6, seek = 7,
     close = 8, replace_begin = 9, replace_chunk = 10, replace_commit = 11,
     replace_abort = 12, remove = 13, sync = 14, mkdir = 15, rename = 16,
-    block_bench = 17, fstat = 18,
+    block_bench = 17, // Bootstrap Files endpoint pair only; ordinary sessions are denied.
+    fstat = 18,
     transfer = 19,
     maintenance_acquire = 23, maintenance_release = 24,
     truncate = 25, // handle + offset=size; FatFs-backed, regular writable file only.
@@ -38,6 +40,11 @@ enum class op : u16 {
     read_at = 30, // handle + absolute offset; never changes the open-description position.
     write_at = 31, // explicit offset, including O_APPEND; preserves the shared position.
     remove_directory = 32, // remove an empty directory without accepting a regular file.
+    resource_snapshot = 33, // aggregate producer state on the bootstrap Files pair.
+    retain_pin = 34, // owned readable handle to an independent content pin.
+    storage_snapshot = 35, // read-only block provider state on the bootstrap pair.
+    application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
+    storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -89,13 +96,47 @@ struct [[gnu::packed]] response {
     u32 request_id;
     u32 handle;
     u32 flags;
-    u32 reserved; // stat/fstat: stable per-service identity in low 16 bits.
+    u32 reserved; // stable per-service file identity in replies that report it.
     u64 value;
     u32 length;
     u32 name_length;
     char name[max_name];
     u8 data[response_data_size];
 };
+
+inline constexpr u32 resource_snapshot_version = 1;
+inline constexpr u32 resource_volume_valid = 1u << 0;
+inline constexpr u32 resource_volume_mounted = 1u << 1;
+inline constexpr u32 resource_recovery_failed = 1u << 2;
+
+struct resource_snapshot {
+    struct occupancy { u32 used, capacity; };
+    u32 version, size;
+    u64 sampled_at_ns;
+    occupancy sessions, handles, descriptions, objects;
+    u32 closing_descriptions, pinned_objects, flags, reserved;
+    u64 volume_total_bytes, volume_free_bytes;
+};
+static_assert(sizeof(resource_snapshot) == 80);
+
+inline constexpr u32 storage_snapshot_version = 1;
+inline constexpr u32 storage_recovery_invalidate_handles = 1;
+inline constexpr u32 storage_backend_ata = 1, storage_backend_virtio = 2, storage_backend_nvme = 3;
+inline constexpr u32 storage_counters_known = 1u << 0, storage_geometry_known = 1u << 1,
+    storage_ready = 1u << 2, storage_failed = 1u << 3, storage_read_only = 1u << 4,
+    storage_counters_saturated = 1u << 5, storage_result_known = 1u << 6,
+    storage_close_result_known = 1u << 7, storage_last_reset_confirmed = 1u << 8;
+struct storage_snapshot {
+    u32 version, size;
+    u64 sampled_at_ns;
+    u32 backend, flags;
+    u64 sectors; // 512-byte units; last admitted geometry, not a fresh probe.
+    u32 logical_block_bytes, queue_capacity, in_flight, available_index, used_index, reserved;
+    u64 submitted, completed, failures, flush_submitted, flush_completed;
+    u64 reset_attempts, reset_completed;
+    i64 last_result, last_close_result; // device_authorization_v1 result domain.
+};
+static_assert(sizeof(storage_snapshot) == 128);
 
 // list records are [u16 name_bytes, u8 attributes, u32 size, name_bytes].
 // attributes bit 0 marks directories. The response value is the next raw entry

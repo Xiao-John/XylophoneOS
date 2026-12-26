@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Observe the rebuilt Qt path painter in a Mobius replacement on an ordinary XOS ISO."""
 
 import argparse
@@ -61,7 +61,7 @@ def main():
                 case.mkdir()
                 data = {"elf_sha256": sha(elf), "relink_receipt_sha256": sha(target / "receipt.json")}
                 report["cases"][name] = data
-                run_mobius(image, disk, case, data, launchers=(("xsh", "exec-file /usr/bin/mobius.elf"),))
+                run_mobius(image, disk, case, data, launchers=(("xsh", "interactium-run /usr/bin/mobius.elf"),))
                 serial = case / "mobius_serial.log"
                 data["serial_sha256"] = sha(serial)
                 data["painter_path_trace_count"] = serial.read_bytes().count(TRACE)

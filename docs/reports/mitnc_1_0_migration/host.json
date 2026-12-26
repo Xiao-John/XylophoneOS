@@ -1,0 +1,28 @@
+{
+  "status": "passed_with_platform_skip",
+  "suites": 11,
+  "tests": 124,
+  "passed": 123,
+  "skipped": 1,
+  "skip_reason": "Linux address-space resource limit check skipped on macOS",
+  "suite_names": [
+    "license_policy_host",
+    "mitnc_materials_host",
+    "release_inputs_host",
+    "release_sdk_binding",
+    "xypm_ghcr_release",
+    "xypm_ghcr_provenance_host",
+    "xypm_ghcr_catalog_binding",
+    "test_xypm_ghcr_handoff",
+    "test_xypm_ghcr_roles",
+    "test_xypm_ghcr_phases",
+    "test_xypm_ghcr_workflow"
+  ],
+  "additional_platform_checks": {
+    "glibc_release_pipeline_host": "20 tests, 2 failed on macOS because Linux renameat2 is unavailable, 1 skipped without mounted prerelease SDK",
+    "resource_profile_integration_host": "macOS native compiler could not compile x86-64 VM runtime checks; no guest or GNU qualification claimed"
+  },
+  "authority_check": "passed",
+  "abi_doc_consistency": "passed",
+  "terminal_sdk_new_and_legacy_materials": "passed"
+}

@@ -1,0 +1,301 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2416640,
+        "id": "thirdparty.giflib",
+        "sha256": "f2aaf33e640b6d7bf8e301d1a24dc33b4265b2425f26a3e53df9a965b985f6a3"
+      }
+    ],
+    "ports": [
+      "giflib"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/gifbuild -o /xsh/icon.gif /xsh/icon.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/giftext -c /xsh/icon.gif",
+          "markers": [
+            "Width = 2, Height = 2.",
+            "0: ffh 00h 00h",
+            "3: ffh ffh ffh",
+            "GIF file terminated normally."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /xsh/icon.gif",
+          "markers": [
+            "screen colors 4",
+            "image bits 2 by 2\n01\n23"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /xsh/icon.rgb /xsh/icon.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /xsh/icon.gif /xsh/icon.txt",
+          "markers": [
+            "Failed to open given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/giftext /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /xsh/invalid.rgb /xsh/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "icon.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "icon.rgb": {
+          "bytes": 12,
+          "sha256": "6733cdd08e5c7ef0453e2759ef0d28fbd43ea2aa7883b55422a13dac38e23ecc"
+        },
+        "invalid.rgb": {
+          "absent": true
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/gifbuild -o /dash/icon.gif /dash/icon.txt",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/giftext -c /dash/icon.gif",
+          "markers": [
+            "Width = 2, Height = 2.",
+            "0: ffh 00h 00h",
+            "3: ffh ffh ffh",
+            "GIF file terminated normally."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /dash/icon.gif",
+          "markers": [
+            "screen colors 4",
+            "image bits 2 by 2\n01\n23"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /dash/icon.rgb /dash/icon.gif",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -o /dash/icon.gif /dash/icon.txt",
+          "markers": [
+            "Failed to open given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/giftext /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gifbuild -d /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/gif2rgb -1 -o /dash/invalid.rgb /dash/bad.gif",
+          "markers": [
+            "Failed to read from given file"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "icon.gif": {
+          "bytes": 42,
+          "sha256": "4bfd0ca34855d893568c0bc1a60950101775141f74b0006a4325b758f962475b"
+        },
+        "icon.rgb": {
+          "bytes": 12,
+          "sha256": "6733cdd08e5c7ef0453e2759ef0d28fbd43ea2aa7883b55422a13dac38e23ecc"
+        },
+        "invalid.rgb": {
+          "absent": true
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/gifbuild",
+        "sha256": "6e51f9028c2c7d3fea6d16dbeb1a3c5d9b5715679ebbe3e96c760c250f6ac095",
+        "size": 764616
+      },
+      {
+        "path": "usr/bin/giftext",
+        "sha256": "2316241572d3aa044d1ef90c212bc9f52b9dbbfdcc3e7f8f8da00b01bd3ffa3b",
+        "size": 748136
+      },
+      {
+        "path": "usr/bin/gif2rgb",
+        "sha256": "a435ae84cda4f37862d93704c4ab1f81458ad1a89bc65cb5af77ed99b3e491d5",
+        "size": 752232
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "giflib-5.2.2.tar.gz",
+      "sha256": "be7ffbd057cadebe2aa144542fd90c6838c6a083b5e8a9048b8ee3b66b29d5fb",
+      "url": "https://mirror.nju.edu.cn/buildroot/giflib/giflib-5.2.2.tar.gz"
+    },
+    "license": [
+      "MIT"
+    ],
+    "lock_sha256": "d36b5ea6182ed035b07ec77797fea3f131678942341b956d0c3bd7fc132e70e9",
+    "outputs": {
+      "sha256": "f2aaf33e640b6d7bf8e301d1a24dc33b4265b2425f26a3e53df9a965b985f6a3",
+      "size": 2416640,
+      "xpk": "thirdparty.giflib-5.2.2.xpk"
+    },
+    "package_id": "thirdparty.giflib",
+    "patches": {
+      "patches/0001_file_output.patch": "8994de1fb4346b2c59a05755bda3c0d23c54df3a8736664701646afdf617a0b2"
+    },
+    "recipe_sha256": "d25e565b1c9ad35608d83acf8e6ea081bd0e1bbe0010118fa0a9c50fee59f864",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "5.2.2"
+  },
+  "case_source": "src/ports/giflib/guest_cases.py",
+  "case_sha256": "3d6109478226775e73afaf21566a5bc6339976067aee977cd5257d2677e31619",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "f2aaf33e640b6d7bf8e301d1a24dc33b4265b2425f26a3e53df9a965b985f6a3",
+    "receipt_sha256": "0b1bc571eea7a3756c1828a5c33e6a3337f1f3e47f3d667fd01ae7e543461dc7"
+  }
+}

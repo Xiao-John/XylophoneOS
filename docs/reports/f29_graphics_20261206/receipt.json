@@ -1,0 +1,149 @@
+{
+  "status": "passed",
+  "scope": "original eight-case G3 guest after the observed PCI page-table reclaim fix; no expanded matrix",
+  "validation_base_commit": "42d8a0f73f1bcd002d2e5ab7d95ce58b2dfb2ace",
+  "validation_base_tree": "3ea32110e199e097150d272341754a46a8895e40",
+  "system_build_id": "4b8cf98237493d89",
+  "iso_sha256": "7f429f76d115c43b9fb24175c310c7001064bb5925547fc01bc43807b803173a",
+  "system_manifest_sha256": "7e468bc181819ce85df685c6bdb350c4126f690fe32f05d62a04d88d8bd4a90c",
+  "fixture_receipt_sha256": "cc23d57b3af9779f15ecd04cb406db02d4901bbdad1e59b657a0b953ba93ab0b",
+  "sdk_tree_sha256": "e2d262712e024f83f606b7a0ffe9c9950e6bc1ebf05b16162d1c2bfab24aa3e5",
+  "runner_sha256": "c1d3e212b10665c2bb47f973973d4f9375f66af4887548f3d2484c3b4d11b102",
+  "native_seed_published_manifest_sha256": "8288138e416394f69111ca48c939f4d19f8cf6289c24e46973073648159e2bfe",
+  "native_seed_receipt_sha256": "dce5f721ff6acc41c982deb45def6e0695b7b1d52c278a51983fb8c1fa961b3a",
+  "native_translation_unit_sha256": "747ea56ea2f18d7dcd1089c708c0606f51b8c926fe6928f82ef3a706179ed126",
+  "native_object": {
+    "sha256": "3412aa980b50638ca940f9262eba02ff75c003f661bbe784779115b1ca61211b",
+    "bytes": 226808,
+    "elf_type": "ET_REL"
+  },
+  "initial_resources": [
+    129523,
+    2,
+    0
+  ],
+  "final_resources": [
+    129523,
+    2,
+    0
+  ],
+  "qemu": {
+    "version": "11.1.3",
+    "machine": "pc-i440fx-10.0",
+    "accelerator": "tcg",
+    "memory_mib": 512,
+    "cpus": 1,
+    "pcm_device_instance": 57
+  },
+  "checks": [
+    {
+      "case": "real_shared_grants_24_cycles_manage_denied_retained_holder_revoked",
+      "status": "passed"
+    },
+    {
+      "case": "single_owner_limit_five_preserves_peer_first_windows_and_independent_reclaim",
+      "status": "passed",
+      "resources": {
+        "grants": {
+          "used": 3,
+          "capacity": 4
+        },
+        "attached": {
+          "used": 3,
+          "capacity": 4
+        },
+        "sessions": {
+          "used": 3,
+          "capacity": 4
+        },
+        "windows": {
+          "used": 7,
+          "capacity": 32
+        },
+        "drawables": {
+          "used": 7,
+          "capacity": 8
+        },
+        "pending_inputs": {
+          "used": 0,
+          "capacity": 64
+        }
+      }
+    },
+    {
+      "case": "shared_damage_and_exclusive_input_while_native_gcc_and_optional_pcm_active",
+      "status": "passed",
+      "active": {
+        "16": {
+          "state": "r",
+          "ticks": 22
+        },
+        "19": {
+          "state": "W",
+          "ticks": 0
+        }
+      }
+    },
+    {
+      "case": "shared_frame_private_staging_cancel_commit",
+      "status": "passed"
+    },
+    {
+      "case": "native_gcc_translation_unit_completed",
+      "status": "passed",
+      "guest_command": "spawn-command /usr/bin/x86_64-elf-gcc -B/usr/bin/ -O2 -c /src/f29/background.c -o /out/f29/background.o"
+    },
+    {
+      "case": "shared_owner_fault_replacement_and_exact_recovery",
+      "status": "passed"
+    },
+    {
+      "case": "service_loss_releases_client_mapping_and_all_services_return_resources",
+      "status": "passed"
+    },
+    {
+      "case": "pcm_device_capture_has_nonzero_samples",
+      "status": "passed",
+      "frames": 370560,
+      "channels": 2,
+      "sample_width": 2,
+      "rate": 48000,
+      "peak": 4000,
+      "sha256": "37706cee8b288b6d21b0a7ce37fa158f83b1815e5b5c4872f8f304e71f99128c",
+      "finalized_sha256": "d4029376d174eaa7ae5c489c201b5875b53c8b7a06bebedbd4a1fbcdb1314adc",
+      "streaming_chunk_lengths": true
+    }
+  ],
+  "pcm_probe": {
+    "accepted_consumed_frames": 240000,
+    "underruns": 272
+  },
+  "screenshots": [
+    {
+      "file": "shared_windows_with_borrower.png",
+      "sha256": "b460d2ef43d30723774458197f9db0c8c7ae06d28b88e6c1b3605dc1bcab6f09"
+    },
+    {
+      "file": "shared_input_during_native_build.png",
+      "sha256": "576bf866239cebf4d71d409ff77d5d5d64dac5596815f73f4b2b99ce54e524a8"
+    }
+  ],
+  "serial_log_sha256": "a59d548dc06ca64a2d92269baceabf8f9df757ba9c1b36d38454150fd8e945e7",
+  "raw_runner_report_sha256": "117c61835433b379c8f61c967d1904fb4ab67d152cf957337969b8de4375cc71",
+  "first_run": {
+    "status": "failed",
+    "system_build_id": "b095958228667d05",
+    "iso_sha256": "e0db80dc231d66f303636d66e74ddf0f6cd8b04a28a4ea7ce1f373e8b9da7a35",
+    "passed_cases": 5,
+    "error": "resources (121400, 4, 2), expected (121401, 4, 2)",
+    "pcm_underruns": 278,
+    "serial_log_sha256": "6ad06f2772f4c1bb2ff7468a8c70e5dfb7dba68cf2ab15c435f94a6a589e5df8",
+    "fix_pull_request": 583
+  },
+  "publication": "Minimal receipt from the raw runner report; machine-specific QEMU paths omitted. Numeric observations and hashes unchanged. ISO, object and WAV retained outside Git.",
+  "not_run": [
+    "hardware GPU/audio",
+    "long_duration_stress",
+    "new GNU runtime qualification"
+  ]
+}

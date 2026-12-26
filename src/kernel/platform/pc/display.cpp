@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/display.hpp>
 #include <xos/memory.hpp>
 #include <xos/format.hpp>
@@ -6,12 +6,13 @@
 namespace xos::display {
 namespace { display_mode screen{}; volatile u8* framebuffer; bool gpu_selected; }
 static void init_vbe(const boot_info& info) {
-    if (info.version != boot_display_version || info.size != boot_info_display_size) { return; }
+    if (!boot_has_display(info)) { return; }
     const auto& d=*reinterpret_cast<const boot_display*>(&info+1);
     if (d.status!=1 || d.version!=1 || d.size!=sizeof(boot_display) || d.reserved!=0 ||
         d.format!=display_xrgb8888 || d.width<1 || d.width>800 || d.height<1 || d.height>600 ||
         d.stride<d.width*4 || d.stride>4096 || d.bytes!=u64{d.stride}*d.height ||
-        d.physical<max_managed_phys || d.physical>=0x100000000ull ||
+        d.physical<0x100000ull || d.physical>=dma32_physical_limit ||
+        physical_range_overlaps_ram(d.physical,d.bytes) ||
         d.bytes>0x100000000ull-d.physical) {
         format::text("[display] state=absent_or_unsupported\r\n"); return;
     }

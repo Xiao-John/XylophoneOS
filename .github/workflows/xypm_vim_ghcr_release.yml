@@ -1,0 +1,48 @@
+name: Verify a Vim XPK candidate
+'on':
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Vim package revision (1 to 999999999)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      VIM_REVISION: ${{ inputs.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Prepare checksum-locked sources and toolchain
+        run: |
+          set -euo pipefail
+          [[ "$VIM_REVISION" =~ ^[1-9][0-9]{0,8}$ ]]
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          python3 scripts/build_xypm_ghcr_candidate.py prepare --directory ghcr-build --port vim --source-commit "$GITHUB_SHA"
+          python3 tests/vim_wait_deadline_host.py --archive ghcr-build/inputs/vim-source.tar.gz
+      - name: Build the matching glibc SDK, Vim and installer
+        run: |
+          set -euo pipefail
+          ghcr-build/xos-sdk-preview-2-linux-x86_64/xos-sdk --workdir "$PWD" /bin/bash -c '
+            set -euo pipefail
+            cd /work
+            export XOS_RELEASE_REVISION="$1"
+            export PATH="/work/ghcr-build/cmake-3.31.8-linux-x86_64/bin:$PATH"
+            python3 scripts/build_xypm_ghcr_candidate.py build --directory ghcr-build --port vim --source-commit "$2"
+          ' xypm-vim-candidate "$VIM_REVISION" "$GITHUB_SHA"
+      - name: Verify the exact Vim candidate offline
+        run: |
+          python3 scripts/build_xypm_ghcr_candidate.py verify-bundle --bundle ghcr-build/candidate --port vim --source-commit "$GITHUB_SHA"

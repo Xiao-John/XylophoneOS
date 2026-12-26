@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Immutable boot-module recovery worker for a P2 transaction journal.
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
@@ -51,7 +51,7 @@ bool permitted_path(const char* path,bool is_directory) {
     for(size_t i=1;i<=n;++i){char c=path[i];if(c=='/'||c==0){if(component==0||component>100||start[component-1]=='.'||(component==1&&start[0]=='.')||(component==2&&start[0]=='.'&&start[1]=='.'))return false;
         if(component>=7&&(start[0]=='X'||start[0]=='x')&&(start[1]=='O'||start[1]=='o')&&(start[2]=='S'||start[2]=='s')&&start[component-4]=='.'&&(start[component-3]=='T'||start[component-3]=='t')&&(start[component-2]=='M'||start[component-2]=='m')&&(start[component-1]=='P'||start[component-1]=='p'))return false;
         component=0;start=path+i+1;continue;}
-        if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='.'||c=='+'||c=='-'))return false;
+        if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='.'||c=='+'||c=='-'||c=='('||c==')'))return false;
         ++component;}
     return true;
 }

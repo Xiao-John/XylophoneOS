@@ -1,0 +1,111 @@
+{
+  "status": "passed",
+  "scope": "profile headers and production libc limits",
+  "guest": "not_run_by_this_runner",
+  "sources": {
+    "tests/descriptor_profile_host.py": "59b67ec7b8c6de45249e797c349ab695a29939ba2f910e151f68399983ca778a",
+    "tests/fixtures/file_semantics/descriptor_queries.c": "1ed227776c5b459fe30f6e45e9b9429407b55113216ff52d44787f26af1e5519",
+    "tests/fixtures/glibc_g3/host_aliases.h": "1e0f469d53f9a8a3ecde19b2088993cda051453bd7c8a677a519e0746c6903c0",
+    "scripts/resource_capacity_manifest.py": "bcf736cd4e272c108b5949b9e428db720c39fcf8072aa2d276e90abec5c180cf",
+    "src/shared/include/xos/resource_capacity.h": "2735cfdcd8b19ed3d702d08a220d8194329f7d51cdce16d627909c5d5b01747a",
+    "src/shared/include/xos/resource_profile.h": "b9e6cbae0018a443e6a636f52bcb03a7f4864dcff8ec66d322e58a4e4c7f5f99",
+    "src/ports/glibc/sysdeps/xos/getrlimit.c": "38da2e39ffd8254b04b91f0457c9212260448b608d89dad3011325df06dc18cf",
+    "src/ports/glibc/sysdeps/xos/getdtsz.c": "5d74e3bf9c28d01c4cdd29cf9784ff8ffdc63c1f5b5ba1f0fac2caf3b8f3723b",
+    "src/ports/glibc/sysdeps/xos/xos_file_limits.h": "df1ef5c68c7c927df165e50d295df83c1e2c65d9470d15cc9e535b7902fa2fba",
+    "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "2735cfdcd8b19ed3d702d08a220d8194329f7d51cdce16d627909c5d5b01747a",
+    "src/ports/glibc/sysdeps/xos/xos/resource_profile.h": "b9e6cbae0018a443e6a636f52bcb03a7f4864dcff8ec66d322e58a4e4c7f5f99"
+  },
+  "profiles": [
+    {
+      "capacity": 32,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 32,
+        "open_descriptions_per_process": 32,
+        "file_handles_per_session": 32,
+        "file_sessions": 64,
+        "file_descriptions_system": 128,
+        "file_objects_system": 256,
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "199f9b099d4fe79b3bf9be68be615e88fc0f52de87bd28b8f67dc0f9149d8c2c",
+      "output": "FD_QUERY_PASS descriptors=32 file_objects=256 checks=10\n"
+    },
+    {
+      "capacity": 256,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 256,
+        "open_descriptions_per_process": 256,
+        "file_handles_per_session": 256,
+        "file_sessions": 64,
+        "file_descriptions_system": 1024,
+        "file_objects_system": 256,
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "a01d15aac1d53822f1fb969e44827d54092c552be5e62ff8ed51505772783ddd",
+      "output": "FD_QUERY_PASS descriptors=256 file_objects=256 checks=10\n"
+    },
+    {
+      "capacity": 512,
+      "status": "passed",
+      "policy": {
+        "version": 1,
+        "processes": 64,
+        "system_threads": 256,
+        "thread_profile": {
+          "syscall": 52,
+          "configure_mode": 1,
+          "request_bytes": 24,
+          "legacy_limit": 4,
+          "maximum": 32,
+          "fixed_after": "first_successful_reservation"
+        },
+        "descriptors": 512,
+        "open_descriptions_per_process": 512,
+        "file_handles_per_session": 512,
+        "file_sessions": 64,
+        "file_descriptions_system": 2048,
+        "file_objects_system": 512,
+        "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+        "guest_qualification": "not_run"
+      },
+      "header_sha256": "0a4d54c601fb1c16673cebe08b7bd6cd230e03f1969b2423c70af5499af163cf",
+      "output": "FD_QUERY_PASS descriptors=512 file_objects=512 checks=10\n"
+    }
+  ],
+  "invalid_profiles_rejected": [
+    0,
+    31,
+    33,
+    513,
+    -32,
+    true,
+    "512"
+  ],
+  "default_descriptors": 256
+}

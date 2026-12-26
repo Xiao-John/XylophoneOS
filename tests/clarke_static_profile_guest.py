@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify installed xsh and dash bindings through a network service restart."""
 
 import argparse
@@ -172,8 +172,8 @@ def main():
         installer = load_json(args.install_manifest)
         files = iso_files(args.install_iso)
         if (installer["build_id"] != system["build_id"] or
-                installer["kernel_sha256"] != system["artifacts"]["kernel.bin"]["sha256"] or
-                files["KERNEL.BIN"] != installer["kernel_sha256"] or
+                installer["kernel_sha256"] != system["artifacts"][system.get("boot_kernel", "kernel.bin")]["sha256"] or
+                files[system.get("boot_kernel_iso_name", "KERNEL.BIN")] != installer["kernel_sha256"] or
                 files["DASH.ELF"] != installer["dash_sha256"]):
             raise ValueError("Install medium does not contain the bound system and dash")
         sdk_profile = load_json(args.profile)

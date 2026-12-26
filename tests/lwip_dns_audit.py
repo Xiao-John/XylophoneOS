@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Audit disabled lwIP DNS using real parser/stack and a local Ethernet fixture.
 
 Results distinguish successful audit execution from failed activation gates.
@@ -36,7 +36,8 @@ def main():
               'commands': [], 'observations': []}
     own = [Path(__file__).resolve(), ROOT / 'tests/fixtures/network/dns_upstream_audit.cpp',
            ROOT / 'src/user/network/lwip_stack.cpp', ROOT / 'src/user/network/lwip_stack.hpp',
-           ROOT / 'src/user/network/service_core.hpp', ROOT / 'src/shared/include/xos/net_service_abi.hpp',
+           ROOT / 'src/user/network/service_core.hpp', ROOT / 'src/user/network/egress_policy.hpp',
+           ROOT / 'src/shared/include/xos/net_service_abi.hpp',
            ROOT / 'src/shared/include/xos/abi_types.hpp',
            ROOT / 'src/user/network/include/lwipopts.h', ROOT / 'src/ports/lwip/include/lwipopts.h',
            ROOT / 'src/user/network/include/arch/cc.h', ROOT / 'src/ports/lwip/include/arch/cc.h',

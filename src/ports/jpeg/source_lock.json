@@ -1,0 +1,11 @@
+{
+  "kind": "tarball",
+  "version": "10",
+  "archive": "jpegsrc.v10.tar.gz",
+  "url": "https://mirror.nju.edu.cn/buildroot/libjpeg/jpegsrc.v10.tar.gz",
+  "upstream_url": "https://www.ijg.org/files/jpegsrc.v10.tar.gz",
+  "release_page": "https://www.ijg.org/",
+  "sha256": "8b9eaa13242690ebd03e1728ab1edf97a81a78ed6e83624d493655f31ac95ab5",
+  "sha256_scope": "mirror_fetch",
+  "license_sha256": "913af09f785683accdf660b85dcf27fdd567d4ad649daa95cb8771b040db79d1"
+}

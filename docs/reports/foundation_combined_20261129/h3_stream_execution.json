@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "status": "passed",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "execution_session": 9158,
+  "observed_exit_code": 0,
+  "completion_observed_at_utc": "2026-11-29T17:34:13.887986+00:00",
+  "receipt_written_at_utc": "2026-11-29T17:34:34.018215+00:00",
+  "argv": [
+    "python3",
+    "-u",
+    "tests/streamed_boot_guest.py",
+    "--system",
+    "build/final_system_virtio49_v3",
+    "--backend",
+    "virtio",
+    "--output",
+    "build/final_streamed_virtio_guest_v3_retry"
+  ],
+  "environment": {
+    "XOS_QMP_TRANSPORT": "pipe",
+    "TMPDIR": "${XOS_TEST_TMP}"
+  },
+  "runner_sha256": "eee5deb6327829c2e29c78d4602939ee61ee8f02d29e193bbbb49d382d43a73b",
+  "original_assertions_retained": true,
+  "check_count": 6,
+  "report_sha256": "1cd5e266909076acc3e0da3e6a1185d0a4a8241e41fabfeba9a8f392f8fbb65a",
+  "driver_log_sha256": "5943318cdeede22c872a5c2441a4b478e079a3925c2620515053cc2fbcb2c62a",
+  "earlier_same_source_incomplete_execution": "build/final_streamed_virtio_guest_v3_interruption.json",
+  "timing_note": "No calibrated performance benchmark or exact launch timestamp was recorded; the unchanged runner itself enforces its original deadlines."
+}

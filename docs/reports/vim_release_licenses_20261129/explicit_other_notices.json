@@ -1,0 +1,106 @@
+{
+  "status": "screening_only",
+  "rule": "license or copying label within first 45 lines, excludes Vim references; not an exhaustive inventory",
+  "matches": [
+    {
+      "path": "doc/ft_ps1.txt",
+      "line": 4,
+      "notice": "License: Apache 2.0"
+    },
+    {
+      "path": "ftplugin/corn.vim",
+      "line": 4,
+      "notice": "\" License:          MIT"
+    },
+    {
+      "path": "ftplugin/jsonc.vim",
+      "line": 6,
+      "notice": "\" License:          MIT"
+    },
+    {
+      "path": "indent/cmake.vim",
+      "line": 8,
+      "notice": "\" License:      The CMake license applies to this file. See"
+    },
+    {
+      "path": "indent/elm.vim",
+      "line": 6,
+      "notice": "\" License: BSD3"
+    },
+    {
+      "path": "syntax/apache.vim",
+      "line": 4,
+      "notice": "\" License: This file can be redistribued and/or modified under the same terms"
+    },
+    {
+      "path": "syntax/asciidoc.vim",
+      "line": 8,
+      "notice": "\" Licence:         GPL (http://www.gnu.org)"
+    },
+    {
+      "path": "syntax/cf.vim",
+      "line": 5,
+      "notice": "\" License:      The MIT License (MIT)"
+    },
+    {
+      "path": "syntax/cmake.vim",
+      "line": 12,
+      "notice": "\" License:      The CMake license applies to this file. See"
+    },
+    {
+      "path": "syntax/crontab.vim",
+      "line": 5,
+      "notice": "\" License: This file can be redistribued and/or modified under the same terms"
+    },
+    {
+      "path": "syntax/csp.vim",
+      "line": 7,
+      "notice": "\" Copying:\tYou may distribute and use this file freely, in the same"
+    },
+    {
+      "path": "syntax/dockerfile.vim",
+      "line": 4,
+      "notice": "\" License:      BSD"
+    },
+    {
+      "path": "syntax/elm.vim",
+      "line": 6,
+      "notice": "\" License: BSD3"
+    },
+    {
+      "path": "syntax/go.vim",
+      "line": 9,
+      "notice": "\" License:              BSD-style. See LICENSE file in source repository."
+    },
+    {
+      "path": "syntax/initng.vim",
+      "line": 5,
+      "notice": "\" License:\tGPL v2"
+    },
+    {
+      "path": "syntax/jsonc.vim",
+      "line": 6,
+      "notice": "\" License:          MIT"
+    },
+    {
+      "path": "syntax/nix.vim",
+      "line": 8,
+      "notice": "\" License:         MIT"
+    },
+    {
+      "path": "syntax/sd.vim",
+      "line": 3,
+      "notice": "\" License: This file can be redistribued and/or modified under the same terms"
+    },
+    {
+      "path": "syntax/tmux.vim",
+      "line": 5,
+      "notice": "\" License: 2-Clause BSD (http://opensource.org/licenses/BSD-2-Clause)"
+    },
+    {
+      "path": "syntax/tpp.vim",
+      "line": 8,
+      "notice": "\" License: BSD"
+    }
+  ]
+}

@@ -29,6 +29,14 @@
 | PL-0016 | 2026-11-27 | CPython `_ssl` | 统一 glibc SDK 曾缺 `<netinet/in.h>`。对上游 `_ssl.c` 的实际目标语法检查在 `Modules/socketmodule.h:10` 终止 | 安装签名 glibc 的公共地址头，C 与 C++ 客体验证布局和真实字节序接口 | [原始诊断](reports/cpython_static_openssl_hashlib_20261127/ssl_parse.txt)、[地址头实测](work_log/9f63f328_glibc_network_address_headers.md) | fixed |
 | PL-0017 | 2026-11-27 | CPython `_ssl` | 使用新增地址头的 SDK 重跑目标语法检查，`Modules/socketmodule.h:11` 缺 `<netinet/tcp.h>` | 在 POSIX socket 专项核对 TCP 级选项的公开值及支持范围 | `_ssl` 保持缺失。[目标检查](reports/glibc_network_addresses_20261127/ssl_parse.txt) | open |
 | PL-0018 | 2026-11-28 | GNU gnulib / gzip（Issue #133） | glibc `getrlimit`/`getdtablesize` 为 ENOSYS 桩，gnulib 回退 `INT_MAX`，与实际 32 FD 表不符 | 从 runtime 共用私有常量返回真实 NOFILE soft/hard=32；其余资源明确失败；以真实 gnulib 库和 GNU gzip 验收受控 XOS 配置 | `tests/fixtures/gnulib/consumer.c`；`tests/gnu_gzip_guest.py`；[13 个客体用例与互操作](reports/gnulib_gzip_20261128/README.md)；[实现记录](work_log/3bf5c10d_gnulib_gzip_xos.md) | fixed |
+| PL-0019 | 2026-12-12 | tree / sqlite | 本轮静态 glibc SDK 缺 pwd.h、grp.h，预处理包含这些头的文件失败 | 明确用户与组查询支持范围 | tree 显示数字 ID，sqlite 使用 HOME。[本地记录](reports/local_ports_20261212/README.md) | open |
+| PL-0020 | 2026-12-12 | bzip2 / brotli / sqlite / sbase_armor / clzip / dos2unix / gifsicle | 本轮 glibc SDK 的 gnu/stubs.h 将 utime、chmod、fchown、umask 标为桩，无法完整恢复文件元数据 | 明确此 profile 支持的 FAT 元数据子集 | 文件内容模式，限制见[端口说明](../src/ports/_local/README.md)和[链接记录](reports/local_ports_20261213/sdk_notes.md) | open |
+| PL-0021 | 2026-12-12 | one_true_awk / sqlite | 本轮 glibc 链接 awk 时警告 system 始终失败，区别于 PL-0007 的 newlib 环境 | 明确静态 glibc 的子进程能力 | 通过文件传入脚本，sqlite 关闭外部命令。[实测](reports/local_ports_20261212/README.md) | open |
+| PL-0022 | 2026-12-13 | bsd_numbers / bsd_games / bsd_puzzles / bsd_quiz / fortune | 静态 glibc SDK 链接 setregid(getgid(), getgid()) 时报告两个调用均为桩。[最小复现](reports/local_ports_20261213/sdk_notes.md) | 明确普通用户进程可查询和设置的组信息范围 | 按普通用户构建，启用 NO_SETGID | open |
+| PL-0023 | 2026-12-13 | bsd_numbers / mujs / 第四轮六包 | 静态 glibc SDK 的 abort.o 引用 raise 时链接器报告该符号为桩。[复现与范围](reports/local_ports_20261213/sdk_notes.md) | 明确此 profile 的异常退出和信号语义 | 记录链接警告，应用用例覆盖正常退出和错误码 | open |
+| PL-0024 | 2026-12-22 | clzip / gifsicle | 同一静态 glibc SDK 的 gnu/stubs.h 标记 remove 为桩。[复现](reports/local_ports_20261222/README.md#sdk-边界) | 核对普通文件和目录删除语义 | clzip 用 unlink 清理普通文件，gifsicle 关闭外部调色命令 | open |
+| PL-0025 | 2026-12-22 | fortune | 同一 SDK 的 gnu/stubs.h 标记 sleep 为桩。[复现](reports/local_ports_20261222/README.md#sdk-边界) | 核对基于单调时钟的等待行为 | fortune -w 明确报错并返回 1 | open |
+| PL-0026 | 2026-12-22 | clzip | 同一 SDK 的 gnu/stubs.h 标记 signal 为桩。[复现](reports/local_ports_20261222/README.md#sdk-边界) | 核对信号处理器注册与退出清理能力 | 不注册中断处理器，保留普通错误路径的清理 | open |
 
 ## 登记规则
 

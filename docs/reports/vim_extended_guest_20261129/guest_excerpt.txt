@@ -1,0 +1,10 @@
+派生摘要，依据原始客体日志及工作盘导出
+vimrc、插件及两次临时文件操作退出码 0，退出后目录清理。
+VIM_REGEXP_TIMEOUTS_PASS
+VIM_BINARY_ROUNDTRIP_PASS
+中文、组合字符和 emoji 的交互编辑及冷启动 Vim 回读通过。
+VIM_EXISTING_WRITE_FAILED: E514
+VIM_WRITE_FAILED: E514 TEMP_UNAVAILABLE
+VIM_RETAINED_FILES_PASS
+write_aio EIO: E510, E37, 原文件重启回读通过。
+flush_to_disk EIO: E510, E37, 原文件重启回读通过。

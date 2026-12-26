@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "build_id": "362da99acdeeec00",
+  "image_sha256": "5b36e209acb44ffc129283c872db2f48f5eb78891697088754072671d91699dc",
+  "checks": [
+    "xsh_public_api_and_resource_reclaim",
+    "near_full_public_api_and_resource_reclaim"
+  ],
+  "dash": "not_run_no_explicit_dash",
+  "sdk_manifest_sha256": "f4d91161385e4486576f81a8548f940cba1f32cc771e6df16d162f321d435787",
+  "probe_source_sha256": "7f7800836d29e51d586a3c6aaea408014dedb165496dec7b17c9d2164514306d",
+  "probe_sha256": "d7a818fc5302bce4210b4132bff51803e7d7addf6709aca3388a013e40c6668e"
+}

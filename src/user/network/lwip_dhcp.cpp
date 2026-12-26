@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "lwip_stack.hpp"
 #ifdef XOS_LWIP_DHCP_AUTHORITY
 extern "C" {
@@ -50,8 +50,27 @@ i64 lwip_stack::start_dhcp(const dhcp::policy& policy, u64 budget,
     const auto clock = monotonic_time();
     if (clock < 0) return net2::io;
     dhcp_policy_ = policy; acquisition_budget_ = budget; publish_ = publisher; publisher_ = context;
+    dhcp_enabled_ = true; static_ready_ = true; // DHCP owns the application traffic gate.
+    if (!link_active_) {
+        (void)lease_.invalidate(dhcp::reason::link_lost);
+        last_reason_ = dhcp::reason::link_lost; return 0;
+    }
     if (!restart_clock(static_cast<u64>(clock), true)) return net2::invalid;
-    dhcp_enabled_ = true;
+    return start_dhcp_client(static_cast<u64>(clock));
+}
+i64 lwip_stack::change_link(bool up) {
+    const auto clock = monotonic_time();
+    if (clock < 0) return net2::io;
+    if (!up) {
+        (void)lease_.invalidate(dhcp::reason::link_lost);
+        last_reason_ = dhcp::reason::link_lost;
+        gate_open_ = false;
+        retire_dhcp(); stop_dhcp_client();
+        acquisition_deadline_ = 0;
+        retire_pending_ = stop_pending_ = restart_pending_ = renew_pending_ = rebind_pending_ = false;
+        return failure_;
+    }
+    if (!restart_clock(static_cast<u64>(clock), true)) { failure_ = net2::io; return failure_; }
     return start_dhcp_client(static_cast<u64>(clock));
 }
 void lwip_stack::stop_dhcp_client() {
@@ -91,7 +110,7 @@ void lwip_stack::retire_dhcp() {
     etharp_cleanup_netif(&interface_);
     for (u32 slot = 0; slot < net2::connection_limit; ++slot) (void)close(slot, true);
     configure_dns(0);
-    if (published_ && !publish_(publisher_, 0, 0, 0, 0)) failure_ = net2::io;
+    if (published_ && !publish_(publisher_, 0, 0, 0, 0, 0)) failure_ = net2::io;
     published_ = false;
     netif_set_addr(&interface_, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
     retire_pending_ = false;
@@ -114,7 +133,7 @@ void lwip_stack::observe_dhcp(u64 now) {
     }
 }
 i64 lwip_stack::advance_dhcp() {
-    if (!dhcp_enabled_) return failure_;
+    if (!dhcp_enabled_ || !link_active_) return failure_;
     const auto clock = monotonic_time();
     if (clock < 0) {
         (void)lease_.invalidate(dhcp::reason::clock_failure);
@@ -179,7 +198,7 @@ int lwip_stack::dhcp_reply(pbuf* packet, const ip_addr_t* source, u16_t port) {
     if (pbuf_copy_partial(packet, bytes, packet->tot_len, 0) != packet->tot_len) return ERR_VAL;
     dhcp::reply reply{};
     if (dhcp::validate_reply(bytes, packet->tot_len, lwip_ntohl(ip4_addr_get_u32(ip_2_ip4(source))),
-                             port, expected, dhcp_policy_, reply) != dhcp::error::none || reply.resolver_count > 1) {
+                             port, expected, dhcp_policy_, reply) != dhcp::error::none) {
         increment(rejected_); return ERR_VAL;
     }
     if (reply.type == dhcp::message_type::ack) {
@@ -219,7 +238,8 @@ int lwip_stack::dhcp_bind() {
         for (u32 slot = 0; slot < net2::connection_limit; ++slot) (void)close(slot, true);
         const auto& value = lease_.current().configuration;
         if (!publish_(publisher_, value.address, value.mask, value.gateway,
-                      value.resolver_count ? value.resolvers[0] : 0)) {
+                      value.resolver_count ? value.resolvers[0] : 0,
+                      value.resolver_count > 1 ? value.resolvers[1] : 0)) {
             (void)lease_.invalidate(dhcp::reason::stopped); failure_ = net2::io; return ERR_IF;
         }
     }

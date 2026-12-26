@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "external_original_files": [
+    {
+      "source": "build/final_block_ata_guest_v2/payload_readback.bin",
+      "bytes": 8193,
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "published_as": "block_ata_payload_readback.bin",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/report.json",
+      "bytes": 2374,
+      "sha256": "46a1529b41412290d2fb85b374a8034e026fed85bd6dc45dd829f5bc92485cd6",
+      "published_as": "block_ata_report.json",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/verify.serial.log",
+      "bytes": 3418,
+      "sha256": "f688ae2b8e745b15339b9dea31f68f823e694eecedf5a33ef58557e9d5fb1814",
+      "published_as": "block_ata_verify.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/verify_qemu.log",
+      "bytes": 68,
+      "sha256": "68c41cdc640f96561580df732b16df0288b8fce24e64524495850c87f12c59a4",
+      "published_as": "block_ata_verify_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/verify_serial.log",
+      "bytes": 3418,
+      "sha256": "f688ae2b8e745b15339b9dea31f68f823e694eecedf5a33ef58557e9d5fb1814",
+      "published_as": "block_ata_verify_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/write.serial.log",
+      "bytes": 3496,
+      "sha256": "5f5fcbf4c0d6961eb0a57e7c363ee855d2a542a2a6114777e294edda3eafa138",
+      "published_as": "block_ata_write.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/write_qemu.log",
+      "bytes": 68,
+      "sha256": "68c41cdc640f96561580df732b16df0288b8fce24e64524495850c87f12c59a4",
+      "published_as": "block_ata_write_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest_v2/write_serial.log",
+      "bytes": 3496,
+      "sha256": "5f5fcbf4c0d6961eb0a57e7c363ee855d2a542a2a6114777e294edda3eafa138",
+      "published_as": "block_ata_write_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review_v2/ata_runner.log",
+      "bytes": 39,
+      "sha256": "300b865829e9e14f15a1a22586d6f314de3baf5a2961e666acc763138d6e6d77",
+      "published_as": "block_ata_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/payload_readback.bin",
+      "bytes": 8193,
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "published_as": "block_virtio_payload_readback.bin",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/readonly.serial.log",
+      "bytes": 3699,
+      "sha256": "24d43b9b4b72f3365d2015d4778feb2f1f976dd4260d8e72c76fc495eba4146d",
+      "published_as": "block_virtio_readonly.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/readonly_qemu.log",
+      "bytes": 68,
+      "sha256": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+      "published_as": "block_virtio_readonly_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/readonly_serial.log",
+      "bytes": 3699,
+      "sha256": "24d43b9b4b72f3365d2015d4778feb2f1f976dd4260d8e72c76fc495eba4146d",
+      "published_as": "block_virtio_readonly_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/report.json",
+      "bytes": 3481,
+      "sha256": "49938141d0e41c0198b2086e4588600001b8621cc9061a6e8144f35fa5752fc0",
+      "published_as": "block_virtio_report.json",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/verify.serial.log",
+      "bytes": 4512,
+      "sha256": "48d6b0e2e9ac5cf7df684fc027c1e8bfe4977b8cb800b06e95c974380c4c63d9",
+      "published_as": "block_virtio_verify.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/verify_qemu.log",
+      "bytes": 68,
+      "sha256": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+      "published_as": "block_virtio_verify_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/verify_serial.log",
+      "bytes": 4512,
+      "sha256": "48d6b0e2e9ac5cf7df684fc027c1e8bfe4977b8cb800b06e95c974380c4c63d9",
+      "published_as": "block_virtio_verify_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/write.serial.log",
+      "bytes": 5660,
+      "sha256": "4feabb3a271f5031955f6ec0a239abc0e708e9667f034b81212cd44d1c3ac5da",
+      "published_as": "block_virtio_write.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/write_qemu.log",
+      "bytes": 68,
+      "sha256": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+      "published_as": "block_virtio_write_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/write_serial.log",
+      "bytes": 5660,
+      "sha256": "4feabb3a271f5031955f6ec0a239abc0e708e9667f034b81212cd44d1c3ac5da",
+      "published_as": "block_virtio_write_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review_v2/virtio_runner.log",
+      "bytes": 42,
+      "sha256": "730848d6a76a5449e3d49a069bf1bba037a81c6a55e1bf93160f254bf2f8ff7a",
+      "published_as": "block_virtio_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/payload_readback.bin",
+      "bytes": 8193,
+      "sha256": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+      "published_as": "block_transitional_payload_readback.bin",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/readonly.serial.log",
+      "bytes": 3742,
+      "sha256": "78ce208b09e90791f6187d2f26eb4306509e24b4c86cba7391d06e20495af17d",
+      "published_as": "block_transitional_readonly.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/readonly_qemu.log",
+      "bytes": 68,
+      "sha256": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+      "published_as": "block_transitional_readonly_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/readonly_serial.log",
+      "bytes": 3742,
+      "sha256": "78ce208b09e90791f6187d2f26eb4306509e24b4c86cba7391d06e20495af17d",
+      "published_as": "block_transitional_readonly_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/report.json",
+      "bytes": 3497,
+      "sha256": "def59ba153f38d63673211801a51d049c0e3572f37862a92911df69470404abf",
+      "published_as": "block_transitional_report.json",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/verify.serial.log",
+      "bytes": 4779,
+      "sha256": "cd57eaaadf76aa43fe8d12b6c686fea8dc00053a44ab5f021c547bebae9d0ac9",
+      "published_as": "block_transitional_verify.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/verify_qemu.log",
+      "bytes": 68,
+      "sha256": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+      "published_as": "block_transitional_verify_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/verify_serial.log",
+      "bytes": 4779,
+      "sha256": "cd57eaaadf76aa43fe8d12b6c686fea8dc00053a44ab5f021c547bebae9d0ac9",
+      "published_as": "block_transitional_verify_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/write.serial.log",
+      "bytes": 5771,
+      "sha256": "07c94e44af68192436b6c1fe67726617e07f427fff072cf7777e741cc800a723",
+      "published_as": "block_transitional_write.serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/write_qemu.log",
+      "bytes": 68,
+      "sha256": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+      "published_as": "block_transitional_write_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/write_serial.log",
+      "bytes": 5771,
+      "sha256": "07c94e44af68192436b6c1fe67726617e07f427fff072cf7777e741cc800a723",
+      "published_as": "block_transitional_write_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review_v2/transitional_runner.log",
+      "bytes": 55,
+      "sha256": "c002fd34345f2ee668178d28d3ddf1d4c7f78d0d55ee44463d435f42c51200ab",
+      "published_as": "block_transitional_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review_v2/execution.json",
+      "bytes": 7741,
+      "sha256": "143f243532ed9531ad8354c6773ced9367878cf87acdcb4cb3ca5c0ba7f5ac09",
+      "published_as": "block_execution.json",
+      "transformation": "none_byte_for_byte"
+    }
+  ],
+  "external_original_run_manifests": [
+    {
+      "source": "build/final_block_ata_guest_v2/manifest.json",
+      "bytes": 1902,
+      "sha256": "808c0551ea5f89447024f40b4aea93a5efb807290d6b777797a74fb19bc7644b",
+      "original_manifest": {
+        "external_bindings": {
+          "fixture": {
+            "path": "tests/fixtures/ipc_device/block_backend_guest.cpp",
+            "sha256": "b9c0d8186426b133348ad179ac1ef80dcb8d962339a396ad86c76e1d467427c6"
+          },
+          "qemu": {
+            "verify": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            },
+            "write": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            }
+          },
+          "runner": {
+            "path": "tests/virtio_block_guest.py",
+            "sha256": "2ea435e4254bb367ef6ee24ea270aa94097a3b09b02ef2f3cc03d59c3fc9b5ae"
+          },
+          "system": {
+            "build_id": "b218acc64b144a0d",
+            "iso_sha256": "2a6a1ce116163501556864be1953b16f21d1576163ee9c7640802a77dd2d14d5",
+            "source_sha256": "b218acc64b144a0d81301f2b7580ae85d9f4878f3d51d7fde3fbbfab3f6030e7",
+            "system_manifest_sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac",
+            "verified_artifact_files": 328,
+            "verified_source_files": 2524
+          }
+        },
+        "files": {
+          "block_backend_guest.elf": "7b9fd3c720d9eaa900eb48650bf498c442450c7c596470016ffeeda298262eed",
+          "payload_readback.bin": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+          "report.json": "46a1529b41412290d2fb85b374a8034e026fed85bd6dc45dd829f5bc92485cd6",
+          "verify.serial.log": "f688ae2b8e745b15339b9dea31f68f823e694eecedf5a33ef58557e9d5fb1814",
+          "verify_qemu.log": "68c41cdc640f96561580df732b16df0288b8fce24e64524495850c87f12c59a4",
+          "verify_serial.log": "f688ae2b8e745b15339b9dea31f68f823e694eecedf5a33ef58557e9d5fb1814",
+          "write.serial.log": "5f5fcbf4c0d6961eb0a57e7c363ee855d2a542a2a6114777e294edda3eafa138",
+          "write_qemu.log": "68c41cdc640f96561580df732b16df0288b8fce24e64524495850c87f12c59a4",
+          "write_serial.log": "5f5fcbf4c0d6961eb0a57e7c363ee855d2a542a2a6114777e294edda3eafa138"
+        },
+        "version": 1
+      },
+      "verified_original_files": 9
+    },
+    {
+      "source": "build/final_block_virtio_guest_v2/manifest.json",
+      "bytes": 2310,
+      "sha256": "486d4ec7249ea82ec33a3051e3931d427f27643d53fc4a7d037cb34555ab7a54",
+      "original_manifest": {
+        "external_bindings": {
+          "fixture": {
+            "path": "tests/fixtures/ipc_device/block_backend_guest.cpp",
+            "sha256": "b9c0d8186426b133348ad179ac1ef80dcb8d962339a396ad86c76e1d467427c6"
+          },
+          "qemu": {
+            "readonly": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            },
+            "verify": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            },
+            "write": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            }
+          },
+          "runner": {
+            "path": "tests/virtio_block_guest.py",
+            "sha256": "2ea435e4254bb367ef6ee24ea270aa94097a3b09b02ef2f3cc03d59c3fc9b5ae"
+          },
+          "system": {
+            "build_id": "1d2903453b891a0a",
+            "iso_sha256": "caa8bb52c7043150a4dde8b4082dc27f8a1ba156fd06aa9c569ac824ed4b1322",
+            "source_sha256": "1d2903453b891a0a7bce0a50dc658671b9736e23ef4b0278035cabb48fa8a218",
+            "system_manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+            "verified_artifact_files": 328,
+            "verified_source_files": 2524
+          }
+        },
+        "files": {
+          "block_backend_guest.elf": "7b9fd3c720d9eaa900eb48650bf498c442450c7c596470016ffeeda298262eed",
+          "payload_readback.bin": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+          "readonly.serial.log": "24d43b9b4b72f3365d2015d4778feb2f1f976dd4260d8e72c76fc495eba4146d",
+          "readonly_qemu.log": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+          "readonly_serial.log": "24d43b9b4b72f3365d2015d4778feb2f1f976dd4260d8e72c76fc495eba4146d",
+          "report.json": "49938141d0e41c0198b2086e4588600001b8621cc9061a6e8144f35fa5752fc0",
+          "verify.serial.log": "48d6b0e2e9ac5cf7df684fc027c1e8bfe4977b8cb800b06e95c974380c4c63d9",
+          "verify_qemu.log": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+          "verify_serial.log": "48d6b0e2e9ac5cf7df684fc027c1e8bfe4977b8cb800b06e95c974380c4c63d9",
+          "write.serial.log": "4feabb3a271f5031955f6ec0a239abc0e708e9667f034b81212cd44d1c3ac5da",
+          "write_qemu.log": "1990a293d14b4c07615ef9977b41a80677c155ac2e0c17a244a17a41a9cca294",
+          "write_serial.log": "4feabb3a271f5031955f6ec0a239abc0e708e9667f034b81212cd44d1c3ac5da"
+        },
+        "version": 1
+      },
+      "verified_original_files": 12
+    },
+    {
+      "source": "build/final_block_transitional_guest_v2/manifest.json",
+      "bytes": 2310,
+      "sha256": "ef0a3624e2d545a93046af32338a0a3c4dd5146e34b81be0e2305dc59047545a",
+      "original_manifest": {
+        "external_bindings": {
+          "fixture": {
+            "path": "tests/fixtures/ipc_device/block_backend_guest.cpp",
+            "sha256": "b9c0d8186426b133348ad179ac1ef80dcb8d962339a396ad86c76e1d467427c6"
+          },
+          "qemu": {
+            "readonly": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            },
+            "verify": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            },
+            "write": {
+              "executable_sha256": "bea1a94ed5686c5cc8051175990519138a703982c7e5911a7dad64601633d1bf"
+            }
+          },
+          "runner": {
+            "path": "tests/virtio_block_guest.py",
+            "sha256": "2ea435e4254bb367ef6ee24ea270aa94097a3b09b02ef2f3cc03d59c3fc9b5ae"
+          },
+          "system": {
+            "build_id": "1d2903453b891a0a",
+            "iso_sha256": "caa8bb52c7043150a4dde8b4082dc27f8a1ba156fd06aa9c569ac824ed4b1322",
+            "source_sha256": "1d2903453b891a0a7bce0a50dc658671b9736e23ef4b0278035cabb48fa8a218",
+            "system_manifest_sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03",
+            "verified_artifact_files": 328,
+            "verified_source_files": 2524
+          }
+        },
+        "files": {
+          "block_backend_guest.elf": "7b9fd3c720d9eaa900eb48650bf498c442450c7c596470016ffeeda298262eed",
+          "payload_readback.bin": "0b9b624a08f339c4cb36eaa795e6c1c724a92d1f504d7d0221435b0e27c0ac8c",
+          "readonly.serial.log": "78ce208b09e90791f6187d2f26eb4306509e24b4c86cba7391d06e20495af17d",
+          "readonly_qemu.log": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+          "readonly_serial.log": "78ce208b09e90791f6187d2f26eb4306509e24b4c86cba7391d06e20495af17d",
+          "report.json": "def59ba153f38d63673211801a51d049c0e3572f37862a92911df69470404abf",
+          "verify.serial.log": "cd57eaaadf76aa43fe8d12b6c686fea8dc00053a44ab5f021c547bebae9d0ac9",
+          "verify_qemu.log": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+          "verify_serial.log": "cd57eaaadf76aa43fe8d12b6c686fea8dc00053a44ab5f021c547bebae9d0ac9",
+          "write.serial.log": "07c94e44af68192436b6c1fe67726617e07f427fff072cf7777e741cc800a723",
+          "write_qemu.log": "c9d5fd9697d6d34b5e32e7189614fbff361fefbaf0ef80c5a06f3330840e9972",
+          "write_serial.log": "07c94e44af68192436b6c1fe67726617e07f427fff072cf7777e741cc800a723"
+        },
+        "version": 1
+      },
+      "verified_original_files": 12
+    }
+  ],
+  "external_build_manifests": [
+    {
+      "source": "build/final_system_extended_v2/manifest.json",
+      "bytes": 533237,
+      "sha256": "d40d261d3dd76511bb47da234daa4c083bea3ba3ebf37d422772ea8e4e6a83ac"
+    },
+    {
+      "source": "build/final_system_virtio49_v2/manifest.json",
+      "bytes": 538327,
+      "sha256": "5fcccea23f0a244ca7d6795de5b5d5e9bc5935ac0ce8de836e26f80250afcd03"
+    }
+  ],
+  "meaning": "Hashes bind original external artifacts and original inventories; public hashes belong to the single combined root manifest."
+}

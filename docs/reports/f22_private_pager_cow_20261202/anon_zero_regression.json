@@ -1,0 +1,187 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "mode": "basic",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_CPU_OK",
+        "F22_DEMAND_COPYIN_OK",
+        "F22_DEMAND_COPYOUT_OK",
+        "F22_DEMAND_BAD_TAIL_OK",
+        "F22_DEMAND_LIFECYCLE_OK"
+      ]
+    },
+    {
+      "mode": "budget",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_BUDGET_ROLLBACK_OK"
+      ]
+    },
+    {
+      "mode": "wait_word",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_WAIT_WORD_OK"
+      ]
+    },
+    {
+      "mode": "fork",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_FORK_OK"
+      ]
+    },
+    {
+      "mode": "fault_read_only",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_READ_ONLY"
+      ]
+    },
+    {
+      "mode": "fault_nx",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_NX"
+      ]
+    },
+    {
+      "mode": "fault_decommit",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        129464,
+        3,
+        1
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        129464,
+        3,
+        1
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_DECOMMIT"
+      ]
+    }
+  ],
+  "binding": {
+    "build_id": "184bd4f17d33c83c",
+    "system_manifest_sha256": "67df392ffc857ddf645169881763c4711eb92449fb4cba32be5e2e7ee84b0a29",
+    "sdk_manifest_sha256": "731aa57caf90b100ab182ff4dfd4bee9fcb744239974ba7e4f5051bb1b699be8",
+    "iso_sha256": "64b6536378ce32e6ba43536c9fc2a1e7266f12807ff59e84b1b7a14653f34be3",
+    "probe_source_sha256": "0da4040876cec87fbbf67ea87a15778977bcb441feb900ce174b18d42adbcffe",
+    "runner_sha256": "5995d952b74948f9cb07919cb659c9684212f4c008723e23cdfdef7576c50ee1",
+    "probe_sha256": "7b7bc3a1e66c0ec0c7bd3922a8173b0a6e27674ae580b2d8cabee3aacc00f5ec"
+  },
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "qemu_command": [
+    "${QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${SYSTEM}/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ]
+}

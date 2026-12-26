@@ -1,0 +1,222 @@
+{
+  "status": "failed",
+  "profiles": [
+    {
+      "name": "budget",
+      "memory_mib": 256,
+      "status": "passed",
+      "checks": [
+        {
+          "mode": "budget",
+          "status": "passed",
+          "pid": 10,
+          "before": {
+            "free": 63945,
+            "owned": 40,
+            "domain": 1
+          },
+          "rejection": {
+            "operation": 2,
+            "cause": "tree_budget",
+            "free": 63920,
+            "domain": 1
+          },
+          "rollback": {
+            "free": 63945,
+            "owned": 40,
+            "domain": 1
+          },
+          "recovered": {
+            "free": 63943,
+            "owned": 42,
+            "domain": 1
+          },
+          "resources_after": [
+            64006,
+            3,
+            1
+          ]
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "256M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        64006,
+        3,
+        1
+      ]
+    },
+    {
+      "name": "physical",
+      "memory_mib": 64,
+      "status": "passed",
+      "checks": [
+        {
+          "mode": "physical",
+          "status": "passed",
+          "peer_pid": 10,
+          "peer_observation": {
+            "free": 512,
+            "owned": 39,
+            "domain": 0
+          },
+          "pid": 11,
+          "before": {
+            "free": 512,
+            "owned": 14287,
+            "domain": 0
+          },
+          "rejection": {
+            "operation": 2,
+            "cause": "physical_data",
+            "free": 0,
+            "domain": 0
+          },
+          "rollback": {
+            "free": 512,
+            "owned": 14287,
+            "domain": 0
+          },
+          "recovered": {
+            "free": 10685,
+            "owned": 4135,
+            "domain": 0
+          },
+          "resources_after": [
+            14905,
+            3,
+            1
+          ]
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "64M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        14905,
+        3,
+        1
+      ]
+    },
+    {
+      "name": "decommit",
+      "memory_mib": 64,
+      "status": "failed",
+      "checks": [
+        {
+          "mode": "decommit",
+          "status": "failed"
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.2",
+      "qemu_command": [
+        "${QEMU}",
+        "-machine",
+        "pc-i440fx-10.0",
+        "-accel",
+        "tcg",
+        "-cpu",
+        "qemu64,+rdrand",
+        "-m",
+        "64M",
+        "-smp",
+        "1",
+        "-nic",
+        "none",
+        "-vga",
+        "std",
+        "-rtc",
+        "base=utc,clock=host",
+        "-cdrom",
+        "${SYSTEM}/xos-install.iso",
+        "-boot",
+        "order=d,strict=on",
+        "-no-reboot",
+        "-monitor",
+        "none",
+        "-serial",
+        "stdio",
+        "-display",
+        "none",
+        "-drive",
+        "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+      ],
+      "resources_before": [
+        14905,
+        3,
+        1
+      ]
+    }
+  ],
+  "zero_page_release_requested": true,
+  "binding": {
+    "build_id": "352b3d665920f6f7",
+    "system_manifest_sha256": "6901036b49ab61472eebdcab822c30867d84f898db2de7e446ebce39ba9d222f",
+    "iso_sha256": "a47e39ecf13cc93df8f2aa263dd3506724cd38f65c260908bc7da0e062f1c1c8",
+    "probe_source_sha256": "3e268dc9a4de5f7e2396fbedc98cf77e0fd4f9d7fe1514a45aa18e778d36bbc0",
+    "runner_sha256": "b7c74538cf5012a4b2583df9bf5ad5b88051223e42a4840711313b19e0244b5a",
+    "probe_sha256": "be8903e1e2f804ecaa672b04400f8d8c9b0b3561e682808b7127416c1ee6e463"
+  },
+  "error": "wrong or missing final exit status: b'exec-file /bin/vm_pressure.elf decommit\\n[process] event=started pid=11 parent=7\\r\\n[process] pid=11 address_space=0x00000000003ea000\\r\\n[loader] started pid=11 file=/bin/vm_pressure.elf\\n[process] event=wait_blocked parent=7 child=11\\r\\nF21_VM release_full pid=11 free=0 owned=14796 domain=0\\nF21_VM peer_zero pid=10 free=0 owned=40 domain=0\\n[vm2-pressure] pid=11 operation=4 cause=workspace free_pages=0 domain=0\\r\\nF21_VM_FAIL release_at_zero result=-4\\n[task] event=reclaimed pid=11 pages=14834\\r\\n[wait] pid=11 kind=exited code=1\\nxsh> '"
+}

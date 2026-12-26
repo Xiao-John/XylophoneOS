@@ -1,0 +1,58 @@
+From b6cb1b8b16b94ef59eb55ecdd91edd64d2f044bb Mon Sep 17 00:00:00 2001
+From: XOS ports <ports@example.invalid>
+Date: Sun, 13 Dec 2026 22:19:36 +0900
+Subject: [PATCH] Handle table boundaries and close each paste input once
+
+Use field lengths when comparing join keys. Reject an empty separator, retain the unpaired tail requested by -a or -v, and suppress the NUL delimiter consistently in paste.
+---
+ join.c  | 19 ++++++++++++++++---
+ paste.c |  5 +++--
+ 2 files changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/join.c b/join.c
+index d3e2343..f0d0d1e 100644
+--- a/join.c
++++ b/join.c
+@@ -169,3 +169,5 @@ jlinecmp(struct jline *la, struct jline *lb, size_t jfa, size_t jfb)
+ 		status = memcmp(la->fields[jfa].s, lb->fields[jfb].s,
+-		                MAX(la->fields[jfa].len, lb->fields[jfb].len));
++		                MIN(la->fields[jfa].len, lb->fields[jfb].len));
++		if (!status && la->fields[jfa].len != lb->fields[jfb].len)
++			status = la->fields[jfa].len < lb->fields[jfb].len ? -1 : 1;
+ 		LIMIT(status, -1, 1);
+@@ -446,2 +448,13 @@ join(FILE *fa, FILE *fb, size_t jfa, size_t jfb)
+ 	}
++	/* A final matching group can leave the other stream nonempty. */
++	if (unpairsa && spa.nl) {
++		do
++			prline(spa.lines[0]);
++		while (addtospan(&spa, fa, RESET));
++	}
++	if (unpairsb && spb.nl) {
++		do
++			prline(spb.lines[0]);
++		while (addtospan(&spb, fb, RESET));
++	}
+ 	freespan(&spa);
+@@ -500,4 +513,4 @@ main(int argc, char *argv[])
+
+-	if (sep)
+-		seplen = unescape(sep);
++	if (sep && !(seplen = unescape(sep)))
++		eprintf("empty separator\n");
+
+diff --git a/paste.c b/paste.c
+index 4fa9fc5..c57f354 100644
+--- a/paste.c
++++ b/paste.c
+@@ -62,3 +62,4 @@ nextline:
+ 					c = d;
+-				efputrune(&c, stdout, "<stdout>");
++				if (c)
++					efputrune(&c, stdout, "<stdout>");
+ 				break;
+@@ -137,3 +138,3 @@ main(int argc, char *argv[])
+ 	for (i = 0; i < argc; i++)
+-		if (dsc[i].fp != stdin && fshut(dsc[i].fp, argv[i]))
++		if (dsc[i].fp != stdin)
+ 			ret |= fshut(dsc[i].fp, argv[i]);

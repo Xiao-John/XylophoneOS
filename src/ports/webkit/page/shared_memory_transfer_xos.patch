@@ -145,7 +145,7 @@
  }
 
  std::optional<SharedMemory::Handle> SharedMemory::createHandle(Protection protection)
-@@ -90,6 +110,203 @@
+@@ -90,6 +110,265 @@
      if (protection == Protection::ReadWrite && m_xos_protection != Protection::ReadWrite)
          return std::nullopt;
      return Handle(Handle::Type(Ref { *m_xos_grant }, protection), size());
@@ -154,7 +154,7 @@
 +namespace {
 +
 +constexpr uint32_t transfer_magic = 0x314d5358; // XSM1
-+enum class transfer_step : uint8_t { offer = 1, mapped, released, closed };
++enum class transfer_step : uint8_t { offer = 1, mapped, released, closed, authorized, delegated };
 +
 +struct transfer_record {
 +    uint32_t magic;
@@ -186,7 +186,7 @@
 +bool send_record(const xos_shared_memory_route& route, transfer_step step, uint64_t grant, uint64_t size,
 +    SharedMemoryProtection protection, uint64_t deadline)
 +{
-+    const transfer_record packet { transfer_magic, 1, static_cast<uint8_t>(step), static_cast<uint8_t>(protection),
++    const transfer_record packet { transfer_magic, 2, static_cast<uint8_t>(step), static_cast<uint8_t>(protection),
 +        0, route.exchange, grant, size };
 +    while (authenticated_route(route)) {
 +        const auto result = xos::sdk::ipc_send(route.endpoints.send, &packet, sizeof(packet));
@@ -205,7 +205,7 @@
 +    while (authenticated_route(route)) {
 +        const auto size = xos::sdk::ipc_recv(route.endpoints.receive, &packet, sizeof(packet));
 +        if (size == static_cast<xos::i64>(sizeof(packet)))
-+            return authenticated_route(route) && packet.magic == transfer_magic && packet.version == 1
++            return authenticated_route(route) && packet.magic == transfer_magic && packet.version == 2
 +                && packet.step == static_cast<uint8_t>(step) && !packet.reserved && packet.exchange == route.exchange
 +                && packet.grant && packet.size && packet.size <= grant_limit
 +                && packet.protection <= static_cast<uint8_t>(SharedMemoryProtection::ReadWrite);
@@ -248,6 +248,11 @@
 +    auto rights = static_cast<uint32_t>(xos::ipc_v1_grant_right::read_mapping);
 +    if (storage.m_protection == SharedMemoryProtection::ReadWrite)
 +        rights |= static_cast<uint32_t>(xos::ipc_v1_grant_right::write_mapping);
++    // Announce the exact object before asking the kernel to charge the peer.
++    // The peer installs one-use consent, then authenticates its acknowledgement.
++    if (!send_record(route, transfer_step::offer, grant.m_handle, handle.size(), storage.m_protection, deadline)
++        || !receive_reply(route, transfer_step::authorized, deadline, grant.m_handle, handle.size(), storage.m_protection))
++        return xos_memory_offer(WTF::move(storage.m_grant), route, handle.size(), storage.m_protection, false);
 +    xos::u64 delegated = 0;
 +    if (xos::ipc_v1::grant_delegate(grant.m_handle, route.expected_peer, rights, delegated)) {
 +        grant.m_exported.store(false);
@@ -255,7 +260,7 @@
 +    }
 +    RELEASE_ASSERT(delegated == grant.m_handle);
 +
-+    const auto published = send_record(route, transfer_step::offer, delegated, handle.size(), storage.m_protection, deadline);
++    const auto published = send_record(route, transfer_step::delegated, delegated, handle.size(), storage.m_protection, deadline);
 +    return xos_memory_offer(WTF::move(storage.m_grant), route, handle.size(), storage.m_protection, published);
 +}
 +
@@ -311,20 +316,77 @@
 +{
 +}
 +
-+std::optional<xos_memory_loan> xos_memory_loan::receive(const xos_shared_memory_route& route, SharedMemoryProtection protection,
++xos_memory_receive_state::~xos_memory_receive_state()
++{
++    // Best effort only. Call abort() and retain this object if cleanup fails.
++    (void)abort();
++}
++
++void xos_memory_receive_state::close_route()
++{
++    if (m_closed || !m_started || m_complete)
++        return;
++    (void)xos::sdk::ipc_channel_close(m_route.endpoints.send);
++    (void)xos::sdk::ipc_channel_close(m_route.endpoints.receive);
++    m_closed = true;
++}
++
++xos_loan_result xos_memory_receive_state::abort()
++{
++    if (!m_started || m_complete)
++        return xos_loan_result::ok;
++    close_route();
++    return m_receipt.discard() ? xos_loan_result::exchange_unconfirmed : xos_loan_result::ok;
++}
++
++std::optional<xos_memory_loan> xos_memory_loan::receive(xos_memory_receive_state& state, SharedMemoryProtection protection,
 +    uint64_t deadline)
 +{
++    // One state represents one exchange. Retrying it only aborts/recovers that
++    // exchange; old delegated/mapped packets must never become a new offer.
++    if (state.m_started) {
++        (void)state.abort();
++        return std::nullopt;
++    }
++    const auto& route = state.m_route;
++    if (!authenticated_route(route))
++        return std::nullopt;
++    state.m_started = true;
++    const auto reject = [&state] {
++        (void)state.abort();
++        return std::nullopt;
++    };
 +    transfer_record packet { };
 +    if (!receive_record(route, transfer_step::offer, deadline, packet)
 +        || packet.protection != static_cast<uint8_t>(protection))
-+        return std::nullopt;
++        return reject();
++
++    auto rights = static_cast<uint32_t>(xos::ipc_v1_grant_right::read_mapping);
++    if (protection == SharedMemoryProtection::ReadWrite)
++        rights |= static_cast<uint32_t>(xos::ipc_v1_grant_right::write_mapping);
++    if (state.m_receipt.authorize(route.expected_peer, rights, packet.grant))
++        return reject();
++    const bool transferred = send_record(route, transfer_step::authorized, packet.grant, packet.size, protection, deadline)
++        && receive_reply(route, transfer_step::delegated, deadline, packet.grant, packet.size, protection);
++    const auto finished = state.m_receipt.finish();
++    if (finished && finished != static_cast<xos::i64>(xos::ipc_v1_error::stale_token)) {
++        state.close_route();
++        return std::nullopt; // Keep our exact id for the caller's later abort().
++    }
++    const auto received = state.m_receipt.received_handle();
++    if (!transferred || received != packet.grant)
++        return reject();
 +
 +    RefPtr<xos_memory_grant> grant = adoptRef(*new xos_memory_grant(packet.grant, false, false));
 +    auto handle = SharedMemoryHandle(SharedMemoryHandle::Type(Ref { *grant }, protection), packet.size);
 +    auto view = SharedMemory::map(WTF::move(handle), protection);
-+    if (!view || !send_record(route, transfer_step::mapped, packet.grant, packet.size, protection, deadline))
-+        return std::nullopt;
++    if (!view || !send_record(route, transfer_step::mapped, packet.grant, packet.size, protection, deadline)) {
++        view = nullptr;
++        return reject();
++    }
 +
++    (void)state.m_receipt.take_handle();
++    state.m_complete = true;
 +    return xos_memory_loan(WTF::move(grant), WTF::move(view), route, packet.grant, packet.size, protection);
 +}
 +
@@ -351,7 +413,7 @@
  } // namespace WebCore
 --- /dev/null
 +++ b/Source/WebCore/platform/xos/SharedMemoryTransferXOS.h
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,103 @@
 +// SPDX-License-Identifier: Apache-2.0
 +#pragma once
 +
@@ -359,6 +421,7 @@
 +
 +#if OS(XOS)
 +#include <xos/process_abi.hpp>
++#include <xos/ipc_v1.hpp>
 +
 +namespace WebCore {
 +
@@ -372,6 +435,30 @@
 +    ok,
 +    local_views_active,
 +    exchange_unconfirmed,
++};
++
++// Retain across failures until abort() succeeds. This object owns only its
++// returned authorization/receipt; it never queries another caller's permit.
++// A failed exchange retires its dedicated route. Start a new exchange with a
++// new route and state after cleanup, not with residual packets on the old lane.
++class xos_memory_receive_state final {
++public:
++    explicit xos_memory_receive_state(const xos_shared_memory_route& route)
++        : m_route(route) { }
++    ~xos_memory_receive_state();
++    xos_memory_receive_state(const xos_memory_receive_state&) = delete;
++    xos_memory_receive_state& operator=(const xos_memory_receive_state&) = delete;
++    xos_loan_result abort();
++    bool pending_cleanup() const { return m_receipt.pending(); }
++
++private:
++    friend class xos_memory_loan;
++    void close_route();
++    xos_shared_memory_route m_route;
++    xos::ipc_v1::grant_receive_state m_receipt;
++    bool m_started { false };
++    bool m_closed { false };
++    bool m_complete { false };
 +};
 +
 +// The route is a dedicated lane between explicitly trusted processes. Callers
@@ -407,7 +494,7 @@
 +
 +class xos_memory_loan final {
 +public:
-+    static std::optional<xos_memory_loan> receive(const xos_shared_memory_route&, SharedMemoryProtection, uint64_t deadline);
++    static std::optional<xos_memory_loan> receive(xos_memory_receive_state&, SharedMemoryProtection, uint64_t deadline);
 +
 +    xos_memory_loan(xos_memory_loan&&) = default;
 +    xos_memory_loan(const xos_memory_loan&) = delete;

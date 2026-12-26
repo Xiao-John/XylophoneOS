@@ -1,0 +1,2 @@
+patching file sysdeps/nptl/internaltypes.h
+patching file nptl/sem_post.c

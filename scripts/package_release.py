@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Package the frozen, accepted XOS image/SDK and a new offline development disk."""
 import argparse
 import hashlib
@@ -8,12 +8,14 @@ import shutil
 import subprocess
 import sys
 import tarfile
+from release_inputs import copy_license_materials, copy_regular, load_components
 from sdk_receipt import verify_sdk, verify_runtime, tree_receipt, verify_copied_inputs
 from work_disk import host_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-VERSION = (ROOT/'VERSION').read_text().strip()
+from release_version import read_release_version
+VERSION = read_release_version(ROOT/'VERSION')
 PREFIX = 'xylophoneos_revival_' + VERSION
 
 
@@ -27,16 +29,10 @@ def sha(path):
 
 def copy_notices(destination):
     destination.mkdir(parents=True, exist_ok=True)
-    for name in ('LICENSE', 'NOTICE'):
-        shutil.copyfile(ROOT/name, destination/name)
-    shutil.copyfile(ROOT/'src/third_party/newlib/COPYING.NEWLIB', destination/'COPYING.NEWLIB')
-    shutil.copytree(ROOT/'licenses', destination/'licenses', dirs_exist_ok=True)
-    for component in json.loads((ROOT/'licenses/components.json').read_text())['components']:
+    copy_license_materials(ROOT, destination, 'COPYING.NEWLIB')
+    for component in load_components(ROOT)['components']:
         for notice in component.get('notices',[]):
-            source=ROOT/notice
-            target=destination/'third_party_notices'/notice
-            target.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(source,target)
+            copy_regular(ROOT, notice, destination, 'third_party_notices/' + notice)
 
 
 def archive(source, output):
@@ -216,7 +212,7 @@ def main():
     }
     (image_dir/'examples').mkdir(exist_ok=True)
     for name, body in examples.items():
-        path = image_dir/'examples'/name; path.write_text('/* SPDX-License-Identifier: Apache-2.0 */\n'+body)
+        path = image_dir/'examples'/name; path.write_text('/* SPDX-License-Identifier: LicenseRef-MITNC-1.0 */\n'+body)
         transfer('import','/src/'+name,path)
     # xos-install.iso is the only regular boot product; legacy floppy/embedded images are gone.
     shutil.copyfile(out/'xos-install.iso',image_dir/'xos-install.iso')
@@ -289,7 +285,7 @@ def stage_dev_kit(sdk_dir):
     shutil.copyfile(ROOT / 'docs/releases/SDK_DEVELOPING.md', sdk_dir / 'DEVELOPING.md')
     tools = sdk_dir / 'tools'
     tools.mkdir(exist_ok=True)
-    for name in ('xos_app.py', 'xypm_format.py', 'xypm.py', 'xypm_image.py', 'xypm_repository.py'):
+    for name in ('xos_app.py', 'xypm_format.py', 'xypm.py', 'xypm_image.py', 'xypm_repository.py', 'xypm_ghcr.py'):
         shutil.copyfile(ROOT / 'scripts' / name, tools / name)
     shutil.copyfile(ROOT / 'scripts/sdk_adopt_profile.py', tools / 'adopt_sdk.py')
     # xypm_image compiles its private FatFs host backend on first use.  Keep the
@@ -299,6 +295,8 @@ def stage_dev_kit(sdk_dir):
         ROOT / 'scripts/xypm_disk_host.cpp',
         ROOT / 'src/user/services/fatfs_unicode.cpp',
         ROOT / 'src/third_party/fatfs/ff.c',
+        ROOT / 'src/shared/include/xos/resource_capacity.h',
+        ROOT / 'src/shared/include/xos/resource_profile.h',
         *sorted((ROOT / 'src/third_party/fatfs').glob('*.h')),
     ]
     for source in host_sources:
@@ -312,10 +310,14 @@ def stage_dev_kit(sdk_dir):
     sample = sdk_dir / 'examples' / 'xpk_hello'
     (sample / 'src').mkdir(parents=True, exist_ok=True)
     (sample / 'src' / 'main.cpp').write_text(
-        '// SPDX-License-Identifier: Apache-2.0\n'
+        '// SPDX-License-Identifier: LicenseRef-MITNC-1.0\n'
         '#include <cstdio>\n#include <string>\n'
         'int main() { std::puts("Hello from XOS package: xos.hello"); return 0; }\n')
-    shutil.copyfile(sdk_dir / 'LICENSE', sample / 'LICENSE')
+    license_names = ('LICENSE', 'NOTICE', 'licenses/mit_legacy.txt',
+                     'licenses/legacy_mit_files.json', 'licenses/apache_2_0_legacy.txt',
+                     'licenses/mitnc_exceptions.json')
+    for name in license_names:
+        copy_regular(sdk_dir, name, sample, name)
     app = {
         'format_version': 1, 'id': 'xos.hello', 'upstream_version': '0.1.0', 'revision': 0,
         'target_profile': 'xos-x86_64-sdk-local', 'language': 'cpp',
@@ -324,10 +326,11 @@ def stage_dev_kit(sdk_dir):
         'runtime_dependencies': [],
         'files': [
             {'source': 'build/hello.elf', 'path': 'usr/bin/hello', 'role': 'executable'},
-            {'source': 'LICENSE', 'path': 'usr/share/licenses/xos.hello/LICENSE', 'role': 'data'},
+            *({'source': name, 'path': 'usr/share/licenses/xos.hello/' + name, 'role': 'data'}
+              for name in license_names),
             {'source': 'src/main.cpp', 'path': 'usr/share/xos.hello/source/main.cpp', 'role': 'data'},
         ],
-        'licenses': ['usr/share/licenses/xos.hello/LICENSE'],
+        'licenses': ['usr/share/licenses/xos.hello/' + name for name in license_names],
     }
     import hashlib as _hashlib
     (sample / 'xos_app.json').write_text(
@@ -335,7 +338,7 @@ def stage_dev_kit(sdk_dir):
     (sample / '.gitignore').write_text('build/\ndist/\n')
 
 
-COMPILE_SCRIPT = '''# SPDX-License-Identifier: Apache-2.0
+COMPILE_SCRIPT = '''# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Compile a static XOS application with an installed x86_64-elf cross compiler."""
 import argparse, os, subprocess
 from pathlib import Path

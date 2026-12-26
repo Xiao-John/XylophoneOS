@@ -1,0 +1,19 @@
+{
+  "correction": "The callback definition now uses the same XOS_BLOCK_VIRTIO_INSTANCE conditional as its call site; full system acceptance is rebuilt with a new source identity.",
+  "evidence_class": "historical_system_build_failure",
+  "guest_qualification_generated": false,
+  "identity": {
+    "profile": "historical_ata_compilation",
+    "source_commit": "5de2b563ffba8dada129e797e3ef4dbccd584c53"
+  },
+  "not_covered": [
+    "a completed system image from this attempt",
+    "guest execution from this attempt"
+  ],
+  "phase": "ATA system compilation",
+  "representation": "minimal_semantic_summary",
+  "returncode": 1,
+  "status": "failed",
+  "summary": "Virtio-only bootstrap callback was compiled with no call site in the default ATA profile; -Werror=unused-function correctly rejected it.",
+  "version": 1
+}

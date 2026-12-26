@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "files": {
+    "shared_256.json": "1523b919561c1de58a89b7ea969f1661a5ae448a9575a300c6881227b7d4e3e2",
+    "shared_256_serial.log.gz": "f9843eefe4783d7f51f556d62f35dcd7d0aaba79ac32a222799a92680911c813",
+    "shared_512.json": "cb1b8b4a6c48cdd17c5ec4a8f45c86e9e596f21f83e8ba7a3809e91be4e5efe0",
+    "shared_512_serial.log.gz": "26a20a5d5ee533c85b5dd2704daf46df090c7d1d9bf574ea48cf509f8879cd1b",
+    "static_512.json": "6b11a5793b6072fee20312afdcc200fb82ec374468336e3c26c6252a6522a825",
+    "static_512_serial.log.gz": "b5092ac14280539845aac713b4346dde7abdca58b99db406f1d6bc5c185e6135",
+    "static_legacy_256.json": "871ecd9826fd38adc08e12740bf85e3164a6c055e0266889c0e180bec0fcaef6",
+    "static_legacy_256_serial.log.gz": "0ba19b80ff1cac209fe6ebd0af3bd723b2a6bcb515035c407f26b1579916259d"
+  }
+}

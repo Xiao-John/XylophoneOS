@@ -1,0 +1,46 @@
+{
+  "status": "passed_subset",
+  "baseline": "ecea4775d03b005ecb5e5fe31ab92b0c2ff123f9",
+  "execution_source": "8377545d9c1ff50af61d644cad073cb53bd434e1",
+  "system_build_id": "382b412d8728337a",
+  "local_reports": [
+    "dynamic_1.json",
+    "dynamic_4.json"
+  ],
+  "host": {
+    "production_consumer_asan_ubsan": "passed",
+    "abi_doc_consistency": "passed",
+    "license_audit": "failed_on_preexisting_tests/f25_wait_handshake_model.py_missing_spdx; registered notices and SDK material comparisons completed before this error"
+  },
+  "ci": {
+    "run_id": 48096661398,
+    "head_sha": "8377545d9c1ff50af61d644cad073cb53bd434e1",
+    "checkout_merge_sha": "5500ec2baf4e0560f6a5e75bcd28c86ae3ff09cb",
+    "url": "https://github.com/Xiao-John/XylophoneOS/actions/runs/48096661398",
+    "status": "success",
+    "qemu": "QEMU emulator version 11.1.3 (Debian 1:11.1.3+ds-2)",
+    "static_cases": [
+      36,
+      29
+    ],
+    "dynamic_cases": [
+      10,
+      10
+    ],
+    "linux_control_status": "passed",
+    "linux_control_stdout": "MWH_PTHREAD_MUTEX_RANGE 139678963148064 40\nMWH_PTHREAD_CONDITION_RANGE 139678963148000 48\nMWH_PTHREAD_SIGNAL_MASK_PASS\nMWH_PTHREAD_MUTEX_TLS_JOIN_PASS\nMWH_PTHREAD_CONDITION_JOIN_PASS\nMWH_PTHREAD_CONDITION_TIMEOUT_PASS\nMWH_PTHREAD_BLOCKING_JOIN_PASS\nMWH_PTHREAD_ROBUST_OWNER_DEATH_PASS\nMWH_PTHREAD_PASS\n",
+    "comparison": "the same built pthread ELF, locked Linux loader and libc bytes were used on Linux and XOS in this CI run"
+  },
+  "retained_failures": {
+    "first_1.json": "MAP_STACK rejected; pthread_create returned22",
+    "map_stack_1.json": "target exited0 but buffered console write rejected, behavior markers missing",
+    "short_write_1.json": "target exited0; runner failed contiguous marker because broker diagnostics interleaved between actual short writes"
+  },
+  "limits": [
+    "single active PRIVATE/shared namespace per VA; opposite WAKE0 and mixed WAIT EOPNOTSUPP",
+    "same-process contexts still use group-single-CPU scheduling",
+    "normal non-PI robust exit only; asynchronous signals/cancellation/PI/requeue/process-shared backing not qualified",
+    "128-context capacity, WeChat execution and desktop/network/persistence not qualified"
+  ],
+  "evidence_integrity": "manifest.json is the sole leaf index; provenance describes byte-for-byte copies; inputs and actual runtime artifacts retain their recorded original identities"
+}

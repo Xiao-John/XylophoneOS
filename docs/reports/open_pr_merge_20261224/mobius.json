@@ -1,0 +1,361 @@
+{
+  "status": "passed",
+  "profile": "native MU1 fixtures and production controller via xsh",
+  "system_build_id": "c4abf6cbf280232b",
+  "iso_sha256": "b666b21653b06d19b5606c58a03059e7dce8ccb59dd29926fa2e0af034a02224",
+  "system_manifest_sha256": "b7ea04646a250c9314ce6f50b788197524d7dbe3790091484697c0b0c14e7dfe",
+  "sdk_tree_sha256": "0bae5049e4be8ab0baee1e08a644bf1cf9ee07420ee58505501b9af55cea7514",
+  "sources": {
+    "tests/mobius_session_guest.py": "6492a5734c9fd6182a37de4712758305825dd25a544b49d9ab9c29322037db5e",
+    "tests/fixtures/mobius_session/app.cpp": "9f0f3ee67b2ff335a521a78a077ac418cd3b6581bbb261c98f2830315333206c",
+    "tests/fixtures/mobius_session/desktop.cpp": "920e06c738079aecd141cabc50d3786896df52c508cc91ae221b17b951053bef",
+    "tests/fixtures/mobius_session/lifetime_owner.cpp": "442daf3a8a65700f5fdebf1086d7ec98fd0f9a6e5188ec3efa33d83e270ee77d",
+    "tests/fixtures/mobius_session/window.hpp": "99ac4accb80e19296fd2b9a380bdb118c41a60ffcda02ae5a345a43f8d6e4305",
+    "src/ports/aurora_desktop/session.cpp": "bda08083a38e4163ad5aacaec329566a51ba260b1eaa493274eec7fa634c5284",
+    "src/ports/aurora_desktop/session_channel.hpp": "8cf0562da77452174b2bae7ad871a3431c7161f935e6f4599f846a360a382420",
+    "src/ports/aurora_desktop/session_wire.hpp": "0a01a0354dacfd507b991d9593db31d60e545f32ff44558dce43c1153ca911a8",
+    "src/ports/aurora_desktop/session_legacy.hpp": "84e288d54614f8bf9372f42232f6476a65b0c14e0952f80c43a9638e5eb9bdc5",
+    "src/ports/aurora_desktop/session_model.hpp": "6bc96d980b838b09278297a99415fcda4ca473c80be752a73df66ccc5564183c",
+    "src/ports/aurora_desktop/session_pins.py": "eaf2a7751b445b1851ec70352a3aa32763edbd836176131e1b64ae9afb91ea96"
+  },
+  "fault_child": false,
+  "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+  "build_commands": [
+    [
+      "$TOOLS",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-nostdinc++",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-threadsafe-statics",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-pic",
+      "-fno-pie",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-I",
+      "$REPO/build/pr_merge_20261224/system/sdk/include",
+      "-I",
+      "$REPO/build/pr_merge_20261224/guest_mobius",
+      "$REPO/tests/fixtures/mobius_session/desktop.cpp",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--gc-sections,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "$REPO/build/pr_merge_20261224/system/sdk/user.ld",
+      "$REPO/build/pr_merge_20261224/system/sdk/crt0.o",
+      "-Wl,--start-group",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos.a",
+      "-lgcc",
+      "-Wl,--end-group",
+      "-o",
+      "$REPO/build/pr_merge_20261224/guest_mobius/desktop.elf"
+    ],
+    [
+      "$TOOLS",
+      "--strip-debug",
+      "$REPO/build/pr_merge_20261224/guest_mobius/desktop.elf"
+    ],
+    [
+      "$TOOLS",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-nostdinc++",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-threadsafe-statics",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-pic",
+      "-fno-pie",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-I",
+      "$REPO/build/pr_merge_20261224/system/sdk/include",
+      "-I",
+      "$REPO/build/pr_merge_20261224/guest_mobius",
+      "$REPO/tests/fixtures/mobius_session/app.cpp",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--gc-sections,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "$REPO/build/pr_merge_20261224/system/sdk/user.ld",
+      "$REPO/build/pr_merge_20261224/system/sdk/crt0.o",
+      "-Wl,--start-group",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos.a",
+      "-lgcc",
+      "-Wl,--end-group",
+      "-o",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf"
+    ],
+    [
+      "$TOOLS",
+      "--strip-debug",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf"
+    ],
+    [
+      "$TOOLS",
+      "$REPO/src/ports/aurora_desktop/session_pins.py",
+      "--output",
+      "$REPO/build/pr_merge_20261224/guest_mobius/mobius_session_pins.hpp",
+      "--desktop",
+      "$REPO/build/pr_merge_20261224/guest_mobius/desktop.elf",
+      "--notes",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf",
+      "--clarke",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf",
+      "--studio",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf",
+      "--demo",
+      "$REPO/build/pr_merge_20261224/guest_mobius/app.elf"
+    ],
+    [
+      "$TOOLS",
+      "-std=c++20",
+      "-Os",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-nostdinc++",
+      "-fno-exceptions",
+      "-fno-rtti",
+      "-fno-stack-protector",
+      "-fno-threadsafe-statics",
+      "-fno-unwind-tables",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-pic",
+      "-fno-pie",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-mcmodel=small",
+      "-mno-red-zone",
+      "-mgeneral-regs-only",
+      "-I",
+      "$REPO/build/pr_merge_20261224/system/sdk/include",
+      "-I",
+      "$REPO/build/pr_merge_20261224/guest_mobius",
+      "$REPO/src/ports/aurora_desktop/session.cpp",
+      "-nostdlib",
+      "-static",
+      "-no-pie",
+      "-Wl,--gc-sections,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096",
+      "-T",
+      "$REPO/build/pr_merge_20261224/system/sdk/user.ld",
+      "$REPO/build/pr_merge_20261224/system/sdk/crt0_posix.o",
+      "-Wl,--start-group",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libxos_loader.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libc.a",
+      "$REPO/build/pr_merge_20261224/system/sdk/lib/libm.a",
+      "-lgcc",
+      "-Wl,--end-group",
+      "-o",
+      "$REPO/build/pr_merge_20261224/guest_mobius/session.elf"
+    ],
+    [
+      "$TOOLS",
+      "--strip-debug",
+      "$REPO/build/pr_merge_20261224/guest_mobius/session.elf"
+    ]
+  ],
+  "compiled": {
+    "desktop.elf": "82ce121f98168e301715bd80e8b8e4116dd34ec3be26e22e23f83e3f9adafac5",
+    "app.elf": "4f37eaf947c61cb61a2da87a7ddd4e75f77c2af4d6f7fa4f201976a4487b0e5e",
+    "session.elf": "949a47e3720fb0d7d15adbe0e98bfca8d8e5b6d8f8533b276ca310144d0279e6",
+    "mobius_session_pins.hpp": "6af93f3348b7d579a2f6bc2ef033005d765e4b550cd2b5a8598de5f0e77551f7",
+    "changed_demo.elf": "2f64af2f4c2ef234228f2799d784a5fb95dc6807e420888f2762641df13ea534"
+  },
+  "work_disk_sha256": "ed8c89954073730f2ecb33a25d988d356bd62c9f2356964d5f9fb29c1e529eea",
+  "qemu": [
+    "$TOOLS",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "$REPO/build/pr_merge_20261224/system/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=$TMP",
+    "-qmp",
+    "pipe:$TMP"
+  ],
+  "initial_resources": [
+    129448,
+    2,
+    0
+  ],
+  "service_resources": [
+    123204,
+    4,
+    2
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "status": "passed",
+      "checks": [
+        "MU1_FIXTURE_HELLO_WINDOW",
+        "MU1_FIXTURE_REPLAY_QUERY",
+        "MU1_FIXTURE_AT_CAPACITY",
+        "MU1_FIXTURE_EXIT_ISOLATED",
+        "MU1_FIXTURE_PIN_MISMATCH_DENIED",
+        "MU1_FIXTURE_PASSED",
+        "MU1_SESSION_REAPED children=2",
+        "kind=exited code=0"
+      ],
+      "apps": {
+        "xos.notes": {
+          "pid": 14,
+          "generation": 1
+        },
+        "xos.clarke": {
+          "pid": 15,
+          "generation": 1
+        },
+        "xos.studio": {
+          "pid": 16,
+          "generation": 1
+        }
+      },
+      "after_logout": [
+        123204,
+        4,
+        2
+      ],
+      "service_counters": {
+        "grants": [
+          0,
+          4
+        ],
+        "attached": [
+          0,
+          4
+        ],
+        "sessions": [
+          0,
+          4
+        ],
+        "windows": [
+          0,
+          32
+        ],
+        "drawables": [
+          0,
+          8
+        ],
+        "pending_inputs": [
+          0,
+          64
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "status": "passed",
+      "checks": [
+        "MU1_FIXTURE_HELLO_WINDOW",
+        "MU1_FIXTURE_REPLAY_QUERY",
+        "MU1_FIXTURE_AT_CAPACITY",
+        "MU1_FIXTURE_EXIT_ISOLATED",
+        "MU1_FIXTURE_PIN_MISMATCH_DENIED",
+        "MU1_FIXTURE_PASSED",
+        "MU1_SESSION_REAPED children=2",
+        "kind=exited code=0"
+      ],
+      "apps": {
+        "xos.notes": {
+          "pid": 19,
+          "generation": 1
+        },
+        "xos.clarke": {
+          "pid": 20,
+          "generation": 1
+        },
+        "xos.studio": {
+          "pid": 21,
+          "generation": 1
+        }
+      },
+      "after_logout": [
+        123204,
+        4,
+        2
+      ],
+      "service_counters": {
+        "grants": [
+          0,
+          4
+        ],
+        "attached": [
+          0,
+          4
+        ],
+        "sessions": [
+          0,
+          4
+        ],
+        "windows": [
+          0,
+          32
+        ],
+        "drawables": [
+          0,
+          8
+        ],
+        "pending_inputs": [
+          0,
+          64
+        ]
+      }
+    }
+  ],
+  "after_logout": [
+    123204,
+    4,
+    2
+  ],
+  "final_resources": [
+    129448,
+    2,
+    0
+  ]
+}

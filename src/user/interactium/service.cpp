@@ -1,9 +1,17 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "service.hpp"
 
 namespace xos::interactium {
 
 namespace {
+void count_pressure(u64& counter) {
+    if (counter != ~u64{0}) ++counter;
+}
+
+void copy_row(u32* destination, const u32* source, u32 width) {
+    for (u32 x = 0; x < width; ++x) destination[x] = source[x];
+}
+
 input_payload make_payload(const display_event& source) {
     input_payload payload{};
     payload.kind = source.kind == 1 ? input_kind::key_press :
@@ -55,17 +63,45 @@ service::session* service::find(session_token token) {
     return nullptr;
 }
 
-session_token service::connect(u64 owner) {
+resource_observation service::observe_resources() const {
+    resource_observation observation{};
+    observation.sessions.limit = max_sessions;
+    observation.windows.limit = window_table_capacity;
+    observation.windows_per_session = max_windows_per_session;
+    observation.input_queue = {input_count_, display_event_capacity};
+    observation.session_capacity_denials = session_capacity_denials_;
+    observation.window_capacity_denials = window_capacity_denials_;
+    observation.surface_capacity_denials = surface_capacity_denials_;
+    observation.input_queue_evictions = input_queue_evictions_;
+
+    for (const auto& item : sessions_)
+        if (item.token.value != 0) ++observation.sessions.used;
+    for (u32 i = 0; i < window_table_capacity; ++i) {
+        if (!manager_.at(i)->id.valid()) continue;
+        ++observation.windows.used;
+        observation.pending_input_loss += pending_lost_[i];
+    }
+    if (surfaces_) {
+        observation.drawable_surfaces.limit = surface_capacity;
+        for (u32 i = 0; i < surface_capacity; ++i)
+            if (surfaces_[i].id.valid()) ++observation.drawable_surfaces.used;
+    }
+    return observation;
+}
+
+session_token service::connect(u64 owner, bool launch_activation) {
     if (owner == 0) return {};
     for (const auto& item : sessions_) if (item.owner == owner) return {};
     for (auto& item : sessions_) {
         if (item.token.value == 0) {
             item.owner = owner;
+            item.launch_activation = launch_activation;
             item.token = {next_session_++};
             if (item.token.value == 0) item.token = {next_session_++};
             return item.token;
         }
     }
+    count_pressure(session_capacity_denials_);
     return {};
 }
 
@@ -90,34 +126,71 @@ bool service::disconnect(session_token token) {
 }
 
 window_id service::create_window(session_token token, const create_window_payload& request) {
-    const auto* item = find(token);
+    auto* item = find(token);
     if (!item) return {};
-    const auto id = manager_.create(item->owner, request);
-    if (!id.valid()) return {};
+    const auto* focused = manager_.get(manager_.focused());
+    const bool activate = item->launch_activation || (focused && focused->owner == item->owner);
+    bool capacity_exhausted = false;
+    const auto id = manager_.create(item->owner, request, &capacity_exhausted);
+    if (!id.valid()) {
+        if (capacity_exhausted) count_pressure(window_capacity_denials_);
+        return {};
+    }
     // Slots are reused, so a new window starts with clean input bookkeeping.
     reset_window_state(id);
     if (surfaces_) {
         surface_buffer* slot = nullptr;
+        u32 free_surfaces = 0, owners_with_surfaces = 0;
+        bool owner_has_surface = false;
         for (u32 i = 0; i < surface_capacity; ++i) {
-            if (!surfaces_[i].id.valid()) { slot = &surfaces_[i]; break; }
+            if (!surfaces_[i].id.valid()) {
+                ++free_surfaces;
+                if (!slot) slot = &surfaces_[i];
+            }
         }
-        if (!slot) { (void)manager_.destroy(id, item->owner); return {}; }
+        for (const auto& peer : sessions_) {
+            if (!peer.token.value) continue;
+            for (u32 i = 0; i < surface_capacity; ++i) {
+                const auto* drawable = manager_.get(surfaces_[i].id);
+                if (!drawable || drawable->owner != peer.owner) continue;
+                ++owners_with_surfaces;
+                owner_has_surface |= peer.owner == item->owner;
+                break;
+            }
+        }
+        // Keep a first drawable for every admitted/potential session. Only
+        // the remaining slots are borrowable; never evict an accepted window.
+        const u32 reserved = (max_sessions - owners_with_surfaces) * reserved_surfaces_per_session;
+        if (owner_has_surface && free_surfaces <= reserved) slot = nullptr;
+        if (!slot) {
+            (void)manager_.destroy(id, item->owner);
+            count_pressure(surface_capacity_denials_);
+            return {};
+        }
         slot->id = id;
         for (u32 i = 0; i < surface_pixels; ++i) slot->pixels[i] = 0xff101820;
     }
-    (void)manager_.raise_and_focus(id, item->owner);
+    if (activate) {
+        (void)manager_.raise_and_focus(id, item->owner);
+        item->launch_activation = false;
+    } else {
+        // A background client cannot cover the active window by creating a new
+        // full-screen surface. Raising it requires an actual pointer activation.
+        (void)manager_.lower(id, item->owner);
+    }
     invalidate(*manager_.get(id));
     return id;
 }
 
 bool service::destroy_window(session_token token, window_id id) {
-    const auto* item = find(token);
+    auto* item = find(token);
     if (!item) return false;
     const auto* window = manager_.get(id);
     if (!window || window->owner != item->owner) return false;
     const window_state previous = *window;
     const u32 slot = window_slot(id);   // resolve before the window disappears
     if (!manager_.destroy(id, item->owner)) return false;
+    if (item->staging_for(id)) item->target = nullptr;
     invalidate(previous);
     release_window(id, slot);
     if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
@@ -126,11 +199,12 @@ bool service::destroy_window(session_token token, window_id id) {
 }
 
 bool service::configure_window(session_token token, window_id id, const configure_payload& request) {
-    const auto* item = find(token);
+    auto* item = find(token);
     const auto* window = manager_.get(id);
     if (!item || !window || window->owner != item->owner) return false;
     const window_state previous = *window;
     if (!manager_.configure(id, item->owner, request)) return false;
+    if (item->staging_for(id)) item->target = nullptr;
     (void)manager_.set_visible(id, item->owner, (request.flags & flag_visible) != 0);
     // A resize preserves only the old/new intersection. Erase every other
     // pixel, so shrinking and expanding cannot reveal previously hidden data.
@@ -139,8 +213,8 @@ bool service::configure_window(session_token token, window_id id, const configur
             if (surfaces_[i].id != id) continue;
             const u32 kept_width = previous.width < request.width ? previous.width : request.width;
             const u32 kept_height = previous.height < request.height ? previous.height : request.height;
-            for (u32 y = 0; y < 600; ++y)
-                for (u32 x = 0; x < 800; ++x)
+            for (u32 y = 0; y < surface_rows; ++y)
+                for (u32 x = 0; x < surface_stride; ++x)
                     if (x >= kept_width || y >= kept_height)
                         surfaces_[i].pixels[y * surface_stride + x] = 0xff101820;
         }
@@ -161,20 +235,31 @@ bool service::configure_window(session_token token, window_id id, const configur
 }
 
 bool service::focus_window(session_token token, window_id id) {
-    const auto* item = find(token);
-    if (!item || !manager_.raise_and_focus(id, item->owner)) return false;
+    auto* item = find(token);
+    if (!item) return false;
+    const auto* focused = manager_.get(manager_.focused());
+    if (!item->launch_activation && (!focused || focused->owner != item->owner)) return false;
+    if (!manager_.raise_and_focus(id, item->owner)) return false;
+    item->launch_activation = false;
     invalidate(*manager_.get(id));
     return true;
 }
 
 bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
                            const dirty_rect* damage, u32 damage_count) {
-    const auto* item = find(token);
-    if (!item || !manager_.accept_frame(id, item->owner, frame_serial)) return false;
-    if (surfaces_) for (u32 i = 0; i < surface_capacity; ++i)
-        if (surfaces_[i].id == id)
-            for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pixels[p] = surfaces_[i].pending_pixels[p];
+    auto* item = find(token);
+    if (!item || (surfaces_ && !item->staging_for(id)) ||
+        !manager_.accept_frame(id, item->owner, frame_serial)) return false;
     const auto* window = manager_.get(id);
+    if (surfaces_) {
+        const auto& stage = staging_[item - sessions_];
+        for (u32 y = 0; y < window->height; ++y) {
+            if (!stage.written[y]) continue;
+            const u32 base = y * surface_stride;
+            copy_row(item->target->pixels + base, stage.pixels + base, window->width);
+        }
+        item->target = nullptr;
+    }
     if (window && window->visible) {
         if (damage_count == 0) invalidate(*window);
         else for (u32 i = 0; i < damage_count; ++i)
@@ -185,42 +270,56 @@ bool service::accept_frame(session_token token, window_id id, u64 frame_serial,
 }
 
 bool service::begin_frame(session_token token, window_id id) {
-    const auto* item = find(token);
+    auto* item = find(token);
     const auto* window = manager_.get(id);
-    if (!item || !window || window->owner != item->owner || !surfaces_) return false;
+    if (!item || item->target || !window || window->owner != item->owner || !surfaces_) return false;
     for (u32 i = 0; i < surface_capacity; ++i) {
         if (surfaces_[i].id != id) continue;
-        for (u32 p = 0; p < surface_pixels; ++p) surfaces_[i].pending_pixels[p] = surfaces_[i].pixels[p];
+        item->target = &surfaces_[i];
+        auto& stage = staging_[item - sessions_];
+        for (u32 y = 0; y < window->height; ++y) stage.written[y] = false;
         return true;
     }
     return false;
+}
+
+bool service::cancel_frame(session_token token, window_id id) {
+    auto* item = find(token);
+    if (!item || !item->staging_for(id)) return false;
+    item->target = nullptr;
+    return true;
 }
 
 bool service::write_tile(session_token token, window_id id, const tile_payload& tile,
                          const u8* pixels, u32 length) {
     const auto* owner_session = find(token);
     const auto* window = manager_.get(id);
-    if (!owner_session || !window || window->owner != owner_session->owner || !surfaces_ || !pixels ||
+    if (!owner_session || !owner_session->staging_for(id) || !window ||
+        window->owner != owner_session->owner || !pixels ||
         tile.width == 0 || tile.height == 0 || tile.x > window->width || tile.y > window->height ||
         tile.width > window->width - tile.x || tile.height > window->height - tile.y ||
         tile.reserved != 0 || u64(tile.width) * tile.height * 4 != length) return false;
-    surface_buffer* surface = nullptr;
-    for (u32 i = 0; i < surface_capacity; ++i)
-        if (surfaces_[i].id == id) { surface = &surfaces_[i]; break; }
-    if (!surface) return false;
     // Validate the complete tile before changing any staging pixels.
     for (u32 offset = 0; offset < length; offset += 4) {
         const u8 alpha = pixels[offset + 3];
         if (pixels[offset] > alpha || pixels[offset + 1] > alpha || pixels[offset + 2] > alpha)
             return false;
     }
+    auto& stage = staging_[owner_session - sessions_];
     for (u32 row = 0; row < tile.height; ++row) {
+        const u32 y = tile.y + row;
+        const u32 base = y * surface_stride;
+        // Only a first partial write needs old pixels. Every staged row is
+        // fully initialized for this window before it can be committed.
+        if (!stage.written[y] && tile.width != window->width)
+            copy_row(stage.pixels + base, owner_session->target->pixels + base, window->width);
         for (u32 column = 0; column < tile.width; ++column) {
             const u32 source = (row * tile.width + column) * 4;
             const u32 pixel = u32(pixels[source]) | (u32(pixels[source + 1]) << 8) |
                               (u32(pixels[source + 2]) << 16) | (u32(pixels[source + 3]) << 24);
-            surface->pending_pixels[(tile.y + row) * surface_stride + tile.x + column] = pixel;
+            stage.pixels[base + tile.x + column] = pixel;
         }
+        stage.written[y] = true;
     }
     return true;
 }
@@ -415,29 +514,63 @@ void service::record_loss(window_id target, u32 count) {
     pending_lost_[slot] = current > 0xffffffffu - count ? 0xffffffffu : current + count;
 }
 
-void service::evict_oldest() {
-    if (input_count_ == 0) return;
-    const queued_input evicted = inputs_[input_head_];
-    inputs_[input_head_] = {};
-    input_head_ = (input_head_ + 1) % display_event_capacity;
+service::queued_input service::remove_input(u32 offset) {
+    const queued_input removed = inputs_[(input_head_ + offset) % display_event_capacity];
+    for (u32 move = offset; move + 1 < input_count_; ++move) {
+        const u32 destination = (input_head_ + move) % display_event_capacity;
+        const u32 next = (input_head_ + move + 1) % display_event_capacity;
+        inputs_[destination] = inputs_[next];
+    }
+    inputs_[(input_head_ + input_count_ - 1) % display_event_capacity] = {};
     --input_count_;
-    if (!evicted.ready) return;
+    return removed;
+}
+
+bool service::evict_input(u64 owner) {
+    // A busy client replaces its own oldest event once it has its fair share.
+    // A newcomer below that share reclaims an entry from the largest borrower.
+    // Thus unused space is useful without allowing one app's burst to erase
+    // another app's reserved key/release events. The shared ring stays bounded.
+    u32 owner_count = 0, largest_count = 0;
+    u64 largest_owner = owner;
+    for (const auto& item : sessions_) {
+        if (item.token.value == 0) continue;
+        u32 count = 0;
+        for (u32 offset = 0; offset < input_count_; ++offset)
+            if (inputs_[(input_head_ + offset) % display_event_capacity].owner == item.owner) ++count;
+        if (item.owner == owner) owner_count = count;
+        if (count > largest_count) { largest_count = count; largest_owner = item.owner; }
+    }
+    const u64 victim_owner = owner_count >= input_session_reservation ? owner : largest_owner;
+    u32 offset = 0;
+    while (offset < input_count_ &&
+           inputs_[(input_head_ + offset) % display_event_capacity].owner != victim_owner) ++offset;
+    if (offset == input_count_) return false;
+    const queued_input evicted = remove_input(offset);
     // A dropped resync only means the report has to be regenerated; counting
     // it as a lost event would inflate the number the client eventually sees.
     const u32 carried = evicted.payload.lost;
     const u32 count = evicted.payload.kind == input_kind::resync ? carried : carried + 1;
     if (count != 0) record_loss(evicted.target, count);
+    return true;
 }
 
 bool service::put_input(window_id target, const input_payload& payload) {
-    if (input_count_ == display_event_capacity) evict_oldest();
+    const auto* window = manager_.get(target);
+    if (!window) return false;
+    if (input_count_ == display_event_capacity) {
+        if (!evict_input(window->owner)) return false;
+        count_pressure(input_queue_evictions_);
+    }
     const u32 tail = (input_head_ + input_count_) % display_event_capacity;
-    inputs_[tail] = {target, payload, true};
+    inputs_[tail] = {target, payload, window->owner, true};
     ++input_count_;
     return true;
 }
 
 void service::purge_input(window_id target) {
+    const u32 slot = window_slot(target);
+    if (slot < window_table_capacity) pending_lost_[slot] = 0;
     if (!target.valid() || input_count_ == 0) return;
     u32 count = 0;
     for (u32 offset = 0; offset < input_count_; ++offset) {
@@ -517,15 +650,7 @@ bool service::take_input(session_token token, window_id target, input_payload& e
     for (u32 offset = 0; offset < input_count_; ++offset) {
         const u32 index = (input_head_ + offset) % display_event_capacity;
         if (!inputs_[index].ready || inputs_[index].target != target) continue;
-        event = inputs_[index].payload;
-        for (u32 move = offset; move + 1 < input_count_; ++move) {
-            const u32 destination = (input_head_ + move) % display_event_capacity;
-            const u32 next = (input_head_ + move + 1) % display_event_capacity;
-            inputs_[destination] = inputs_[next];
-        }
-        const u32 tail = (input_head_ + input_count_ - 1) % display_event_capacity;
-        inputs_[tail] = {};
-        --input_count_;
+        event = remove_input(offset).payload;
         return true;
     }
     return false;

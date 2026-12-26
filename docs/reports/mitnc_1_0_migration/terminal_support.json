@@ -1,0 +1,22 @@
+{
+  "status": "terminal_support_built",
+  "source_commit": "aaf700bfda6e78da2897bf52701b0c74c426f571",
+  "compilation_units": 20,
+  "inputs_matched": 193,
+  "artifacts_matched": 194,
+  "materials_exact": [
+    "LICENSE",
+    "NOTICE",
+    "licenses/apache_2_0_legacy.txt",
+    "licenses/mit_legacy.txt",
+    "licenses/legacy_mit_files.json",
+    "licenses/mitnc_exceptions.json"
+  ],
+  "archive_sha256": "4924501ed3a6dad3577cb57b8fe0193e9fe5b7cc9760787c335689a2049b7cea",
+  "sysroot_inputs": "existing verified glibc 2.44 headers and compiler headers, with current default resource profile generated from source",
+  "guest_qualification": "not_run",
+  "full_glibc_rebuild": "not_run",
+  "first_attempt": "rejected because the historical SDK headers lacked the required resource profile; retried in a new output with an explicitly generated current profile",
+  "actual_dependency_headers_matched": 42,
+  "mitnc_headers_in_compiled_support_closure": []
+}

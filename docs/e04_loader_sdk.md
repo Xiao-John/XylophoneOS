@@ -4,6 +4,53 @@
 架构原则见xos_plan.md；ABI登记见[全表](contracts/abi_registry.md)，源码/回执见对应主题历史。
 原始E04与后续各次记录可按history/source_index.json恢复，不覆盖旧SDK或冻结报告。
 
+## F13-C1 受控用户现场
+
+sys128 op21独立查询v4/128字节information_frames，op22/23使用16字节对齐的
+v1/768字节x86-64 frame_state读取/恢复已delivery token的GPR、FS与规范化
+FXSAVE64。SDK提供available_frames，普通/线程SDK共同导出头与构建描述；旧查询
+保持原长度/features。主体、全量预检、失败保留与owner唤醒见
+[现场契约](contracts/mwh_context_frames.md)。实际资格由专项客体记录提供，
+不从头文件或query推导Linux信号、异步capture或受控进程生命周期已完成。
+
+## F13-C3 受控上下文异步捕获
+
+SDK 通过 `available_interrupts` 发现 sys128 op24 的独立 v5/144 字节回执。
+op25 由认证 broker 请求捕获其绑定中的完整 TID，op26 消费独立 v2/144 字节
+事件。运行现场与字等待采用统一 token 和恢复接口，调度、单次等待领取、
+权限及回滚见[异步捕获契约](contracts/mwh_context_interrupts.md)。
+
+## F13-C6 受控上下文期限等待
+
+SDK 的 `available_deadlines` 校验 sys128 op27 v6/160 字节回执。op28 消费
+已交付 token 并登记绝对单调期限，到期将约定值交付目标线程。op25 中断成功
+先领取时由 op26 交付 kind=3 事件。复用每线程原有等待槽，权限、旧接口
+兼容性和生命周期见[期限等待契约](contracts/mwh_context_deadlines.md)。
+
+## F13-C8 受控字更新与唤醒
+
+SDK 使用 `available_updates` 发现 sys128 op29 的 v7/176 字节回执，
+验证 v6 前缀和新增的 48 字节 update_seed、双队列上限。op30 用一个活跃
+broker token 比较交换第二个字，并在成功后依次领取两个队列。token 继续可用。
+旧操作不依赖该能力。失败保证、权限和兼容性见[字更新契约](contracts/mwh_word_updates.md)。
+
+## F14-I 执行域共享页和初始 NONE
+
+SDK 使用 `available_shared_pages` 验证 sys128 op31 的 v8/192 字节回执、
+更新接口前缀、4096 字节页长、写入标志及保留位。bit8 提供专属源页的
+建立、共享与释放，bit9 允许 op7 在空槽上直接发布私有 NONE 页。
+旧查询及原 flags=0 的语义保持。详见[共享页契约](contracts/mwh_shared_pages.md)。
+
+## F09 设备认领扩展
+
+`xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。
+请求/输出尺寸、已有操作与错误保持 device_authorization_v1；wrapper 无设备、进程或
+权利参数。它只对内核认证的初始 Files 服务及系统构建封存的存储实例有效，普通程序
+包含头文件不获得任何新权利。SDK manifest 列出操作与权限边界，具体系统的
+`storage_backend` 配置决定是否可用；旧内核返回 INVALID，默认 ATA 的 Files 返回
+NO_DEVICE。详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)
+及[用户态块后端](contracts/block_backend.md)。
+
 ## 启动控制与公共等待
 
 可选 [launch-control v1](contracts/launch_control.md) 用共享 C wire 与 sys81
@@ -84,12 +131,16 @@ filesz <= memsz、虚拟地址窗口、p_align 的幂与同余、页内偏移同
 PHDR。NULL/NOTE/PHDR/GNU_RELRO 与非执行 GNU_STACK 只作为不参与装载的元数据，
 不提供动态重定位、动态TLS 或 RELRO 后续重保护。节表不参与运行时重定位。
 
-只读启动模块文件上限 128 KiB；E08-1 的工作盘 ELF 按段读取、不受该限制。
+F04 将内存、内置模块和文件源统一到静态 ELF reader，取消该路径的整镜像
+128 KiB 缓冲与准入上限；仍检查 ELF 几何、地址、页数和启动数据预算。公共动态
+闭包 bootstrap 与 dynamic-run 控制器的独立 128 KiB 预算见
+[动态启动契约](contracts/public_dynamic_runtime_v1.md)，不由此扩充自动取消。
 每程序最多65536个用户页（256MiB），当前普通栈32页/128KiB、startup4页/16KiB，
 另有guard；LOAD/heap/TLS/线程arena边界按process_abi.hpp与thread_abi.hpp校验，
-不沿用初版4页栈地址。当前用户窗口[0x40000000,0x80000000)，保留区域不得覆盖。
+不沿用初版4页栈地址。当前静态 ELF 地址窗口[0x40000000,0x80000000)，保留区域不得覆盖；其他映射
+与统一所有权见[VMA 契约](contracts/virtual_memory_areas.md)。
 ELF 各段逐页清零，再复制实际文件字节；BSS 与段尾保持零。实际页表按 RX/R/RW+NX
-建立，所有用户页私有；内核的共享低地址映射仍为 supervisor-only。
+建立；用户私有页与 COW 复制依各自契约管理，内核共享映射仍为 supervisor-only。
 
 解析器接受 machine 参数；架构特定 machine、syscall 指令和入口在
 `src/user/arch/x86_64/`。解析器、装载策略、通用 SDK 和共享 memset 均通过
@@ -107,8 +158,9 @@ create 得到 constructing 状态的子任务和父任务私有控制句柄（�
 进程句柄按父任务身份查验，PID 不重用，溢出前拒绝创建，旧句柄不指向新资源。
 
 wait 只能收集自己的已提交子任务，未完成则真正挂起父任务，由子任务完成唤醒。
-每个子任务预留一个完成记录；最多 16 份未收集记录，满时拒绝创建，不淘汰旧结果。
-系统最多 8 个任务（含构造中任务与启动夹具）。结果只可收集一次：
+每个子任务预留一个完成记录；默认最多 128 份未收集记录，满时拒绝创建，不淘汰旧结果。
+系统默认最多 64 个任务（含构造中任务与启动夹具），真实对象按需分配和回收；
+系统/SDK 预算与显式线程 profile 见[资源容量契约](contracts/resource_capacity.md)。结果只可收集一次：
 `exited`（有符号 32 位退出码）、`faulted`（vector/地址/指令）、
 `killed`（-9 为监督终止，-27 为 Escape 取消）。异常不会被伪装成退出码 0。
 
@@ -137,7 +189,7 @@ files 会话，退出后自动回收。独立的取消祖先关系沿最近存�
 ## 当前startup、FD与SDK
 
 startup v1/v2/v3按匹配profile/CRT准入；x86-64入口按对应CRT处理，不能当作Linux初始栈。
-当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层FD表32项，
+当前argc/env各64、spawn单串最多255字节、exec最多4095、总startup16KiB；底层 FD 表默认上限 256 项、按需分块增长，
 Shell重定向仍限0–2。console、pipe和文件打开描述按身份/所有者继承，CLOEXEC作用于FD。
 旧未知CRT的文件stdio/exec继承明确拒绝，不静默丢FD后继续运行。
 SDK产物包含头、CRT、libxos/libxos_loader、newlib、user.ld与manifest/许可；线程/C++
@@ -163,6 +215,14 @@ G3 文件扩展追加 op30 `read_at`、31 `write_at`：SDK 的同名方法以 ha
 一起重建。op2 的可选 `list_identity` bit12 返回真实 inode 与每条 next_cursor，
 旧请求保留 7 字节记录头。glibc 目录流及 pread/pwrite 使用这两个扩展，详情和
 客体复跑入口见 [G3 文件契约](contracts/glibc_files_v1.md#定位读写与目录流)。
+
+F27 Files op35 `storage_snapshot` 增加原生 `file::client::query_storage`，返回独立
+v1/128-byte 块后端快照；op33/80-byte Files 资源快照保持。权限只来自 bootstrap
+Files 双端点，普通客户端返回 access_denied，旧服务返回 invalid，SDK 失败时
+保留原输出。该查询不触发块 I/O 或设备重启，未挂载/故障后仍可读取历史统计，
+ATA 明示未观测。`files-resources` 显示它，原生和 threading SDK 的 manifest
+登记 `file_storage_observation`；格式与限定范围见
+[块设备观测](contracts/block_backend.md#f27-生产块设备观测)。
 
 files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
 cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。
@@ -288,13 +348,29 @@ sys60 试行可显式保留调用者参与的少量空通道；不设置标志�
 
 sys88 `sys_ipc_v1` 的 action、固定结构、错误和 capability feature 位由
 [IPC v1 契约](contracts/ipc_v1.md)与 `ipc_v1_abi.hpp` 登记。PR #111 的三轮客体验收后，
-runtime query 与普通/实验线程 SDK manifest 声明 `endpoint_call_v1`、`deadline_v1`、
-`notification_v1`、`wait_set_v1` supported。`bulk_grant_v1` 仍关闭，等待 IP4 客体验收
-（grant 后端与 owner 验收脚本见 PR #112）；
+普通/实验线程 SDK manifest 分别登记可调用接口和 guest 资格。当前还有
+`bulk_grant_v1`、`grant_release_v1`、`delegation_consent_v1` 可调用，
+历史资格不重绑到本次接收同意安全收紧；新组合 guest 是否运行另记。
 IP5 快路径另有语义/性能探针，QEMU 测量不视为硬件性能保证。
 默认 `query_features(output)` 保持旧 72 字节查询及零保留字；只有
 `query_features(output, true)` 使用 query 专用 arg3 位 `0x1` 请求直切计数。
-未知位及其他 action 的非零 arg3 仍拒绝，计数选择不改变四个 supported feature。
+第三参数 opt-in action24（flag2）使 known/supported 为 `0x3f`；第四参数 opt-in
+接收同意与局部引用释放（flag4）使其为 `0x7f`，原 flags0/1 保持 `0x1f`。
+未知位及其他 action 的非零 arg3 仍拒绝。跨进程 delegation 必须先由接收方
+调用 `delegation_authorize`，完成或失败后用 `delegation_finish` 取回转交回执并
+撤回未消费许可；失联线程的进程级恢复入口为只读 `delegation_query`。
+串行 grant 接收可用 `grant_receive_state` 保存自有 id 和待回收引用，finish 或
+release 暂时失败后原状态可重试；在清理成功或显式转移引用之前须保留该对象。
+缺少同意的旧调用明确返回 denied，不能把 PID 或父子关系作为授权。
+非 grant holder 可用 `handle_release` 独立归还引用，grant 继续用 action24。
+固定布局、并发和迁移见[接收同意契约](contracts/ipc_delegation_consent.md)。
+
+F28 新增 sys88 action31 的 `ipc_v1::query_grant_references(handle, output)`，
+只读查询当前自有 grant 的全对象 handle 引用数与 mapping 记录数（均含自身）。
+独立40字节 v1 布局，无新权限或 feature/query 位；readonly holder 可查，失败
+保留 output，旧内核返回 unsupported。生产者可保留原引用与树 charge，等待外部
+引用退役后再 local-release；不会为查询撤销正在读页的其他客户端。
+准确字段、计数和重试条件见[grant 契约](contracts/ipc_grant_release.md#holder-authenticated-reference-snapshot-f28)。
 
 sys89 `sys_process_cpu_time(&value,0,0)` 接受 8 字节对齐、`version=1,size=72` 的
 `process_cpu_time`。成功返回 0，输出本进程 user/system、已 wait 子进程累计
@@ -395,14 +471,34 @@ sys85 `sys_ipc_wait(endpoint, mode, 0)` 等待 receive 有消息或 send 可写�
 会自动把反向句柄交给注册服务。channel 句柄泄露给其他 PID 不会授予读写权。
 channel 创建者可 revoke；任一参与方可 close 整个 channel。
 
+sys84 action 4 `query_peer_budget(endpoint, &snapshot)` 通过已持有的 generic endpoint
+认证对端 PID、image_generation 及全部继承预算域。SDK
+`ipc_endpoint_peer_budget` 返回独立 version 1、288 字节 `ipc_peer_budget_snapshot`；
+32 个域 ID 槽按稳定 ID 升序，count=0 表示未设累计预算，不能推定新根额度。
+输入仅 version/size 非零；错误保留输出。旧内核返回 invalid，服务不可退化为
+相信消息 PID 或只计最近域。权限、生命周期和兼容边界见
+[端点契约](contracts/ipc_endpoint_lifecycle.md#对端累计预算身份)。
+
 sys86 提供最多 8 个固定 31 字符 ASCII 服务名（`[a-z0-9._-]`）的
 register/unregister/connect/accept；待 accept 队列最多保留 16 个连接。
 服务进程发布名称，客户端 connect 时内核创建双向 channel 并将服务侧反向句柄自动放入
 accept 队列；`ipc_name_accept()` 等待并收取 channel，`ipc_name_try_accept()` 用于轮询。
 名称属于注册进程，进程退出自动注销；名称不是访问权限，channel 仍按 peer PID 校验。
 
+Interactium 另外执行[显式桌面准入](contracts/desktop_admission.md)：受信 controller
+通过既有 sys81 私用双通道、sys90 PID/image_generation 观测及 `prepare_child` 回调，
+在 GUI 子进程首次 runnable 前授权。SDK 导出 `interactium_control.hpp` 和独立版本1
+`interactium_control_abi.hpp`；普通窗口 wire 不变，未分配新 syscall 或 sys88 action。
+`interactium-run` 只授权一个 GUI 镜像；`interactium-session` 显式给予非 GUI launcher
+管理通道和原有子启动权，GUI 子进程不继承二者。普通 exec/Dash 不自动获得桌面准入。
+sys84–86 的成功 exec 撤销和 sys81 控制通道的镜像代次检查共同阻止旧会话继承。
+
 
 ## C2 单线程完整复制fork
+
+下述完整复制成本描述 eager 对照 profile；当前默认构建选择 COW，具体页引用、
+保护、回滚及资格范围见[COW 契约](contracts/cow0.md)。两者使用同一 fork ABI
+和当前构建的资源预算，不把旧 C2 组合资格改绑到新系统。
 
 sys57 prepare(0,0,0)为具构造权的普通、未启用线程profile的主线程复制完整用户
 页（有效RW/X）、heap、TLS/FPU、stdio/pipe引用与raw token。新PID/TID/内核栈/
@@ -418,16 +514,22 @@ sys58 commit(child,0,0)限源父且要求files已ACK，才允许复制帧运行�
 
 libc fork按prepare→有界克隆RPC重试→commit执行，失败abort；线程SDK与线程
 profile明确ENOTSUP，普通无权EPERM，深度/配额/物理页不足返回真实资源错误。
-进程数仍8，用户页限仍256MiB，fork代价为全部已映射用户页+页表+内核栈。
+进程对象上限由当前构建的 `XOS_PROCESS_CAPACITY` 决定，默认 64；用户页限仍
+256 MiB。eager 对照的复制成本为全部已映射用户页、页表与内核栈。
 完整SDK必须和当前头/库共同重建；旧静态工具的sys0–56与文件v2行为保留。
 
 
 ## C3 exec v3与匿名输入实例
 
 sys61 exec_prepare(0,name_ptr,name_len)允许普通无构造权任务准备自己的唯一replacement
-事务（重复EBUSY），保护supervisor/files，拒绝线程profile/非唯一main。stage占全局8
-进程配额但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
+事务（重复EBUSY），保护supervisor/files，拒绝线程profile/非唯一main。stage 占用同一
+`XOS_PROCESS_CAPACITY` 进程对象预算（默认 64），但不运行，无完成记录、文件会话或stdio/pipe引用，只允许父map/tls/abort，
 普通start/grant/delegate/stdio不能把它变成可运行子任务。
+
+持有或签发设备 grant 的进程须先成功 CLOSE/REVOKE；sys61 与 sys60 的共同准入
+检查以既有 `process_error_busy` 拒绝仍保留的设备身份，包括 CPU 映射已撤销但
+DMA/IOTLB quarantine 未完成的对象。失败发生在构造或换绑 CR3、清队列和撤销
+其它句柄之前，保留原图和预算。此次修复不增加 syscall、结构字段或错误码。
 
 sys60 exec_commit(stage,&entry,depth_mode)在同一不可抢占提交前完整验证stage所有权、
 RX入口/栈/startup、源文件会话和新endpoint token配额。mode0保留构造深度，n>0
@@ -449,6 +551,23 @@ magic `0x3349424143455858`、version3、size16。当前匹配的CRT/linker/libxo
 生成和消费它；旧静态程序不理解v3，显式exec返回ENOTSUP。普通spawn继续v1/v2
 兼容旧GCC/G++/CPython；绝不以spawn+wait冒充exec。新SDK不可与旧CRT/库混搭。
 execv3每参数/环境串最多4095字节；普通spawn仍255。argc/env各64、总startup16KiB。
+
+### F23 GNU `posix_spawn` FD 容量
+
+匹配的静态 GNU CRT 与经过批准的 shared GNU bootstrap 在只读 ELF `.xos.fd`
+声明各自的启动 FD 行数、FD 槽和 open description 槽上限。GNU `posix_spawn`
+读取同一启动映像上的声明。声明无效或实际所需容量超限时，在创建子进程前返回
+`ENOTSUP`。
+常规动态程序和已安装 TLS 程序的构建器都从绑定的 GNU C SDK 取得该容量。
+只带 `.xos.exec` 的旧 v3 目标可接收至多 32 行，FD 与对象索引均须在 0..31。
+旧目标的实际槽数无法从该声明确定，稀疏高位 FD 或对象也会在创建前返回
+`ENOTSUP`。普通 v1/v2 标准流兼容入口保持原有条件。较大表仍受 16 KiB
+startup 总额约束，参数、环境与 FD 表合计装不下时返回 `E2BIG`。
+
+父进程只提交可继承 FD，别名共享同一个 Files 打开实例或 pipe 对象，FD 号与
+状态标志随行恢复。写入、共享偏移与 EOF 继续由原对象负责。发送端保留用到的
+父进程对象直到转交完成，在错误路径释放引用与启动锁。共享 GNU 路径验证同一
+批准闭包，在其 bootstrap 完成 FD 恢复并发送 READY 后报告成功。
 
 file wire v2追加op21 anonymous、op22 anonymous_seal。服务用保留8.3名字
 XOS00000.TMP…XOS99999.TMP排他创建，不能覆盖碰撞文件，普通路径操作不能访问，
@@ -520,12 +639,27 @@ bulk grant依赖。默认net-start进入服务持有lwIP的多会话模式，旧
 匿名保留和页面操作封装。普通与线程 SDK 的 `vm_extensions.status` 在完整
 V1–V7 验收之前均为 `implemented_unqualified`；这不是已认证的公共能力。
 
+F07 的 `vm_capacity` 显式使用 sys67 op6 查询运行内核的分类限额、fragment 数与
+逻辑保留/提交字节；glibc 安装的 `<xos/vm.h>` 提供等价 `xos_vm_capacity`。输出为
+独立128字节版本化记录，旧 op0 与64字节请求不变；旧内核返回 invalid。系统与
+各 SDK 构建器以 `--vma-anonymous-capacity` / `--vma-other-capacity` 选择32–4096，
+默认仍256/512；生成header与resource_capacity清单绑定实际策略。详见
+[统一VMA容量与输出契约](contracts/virtual_memory_areas.md)。
+
 libc 当前仅实现 `MAP_PRIVATE | MAP_ANONYMOUS` 的 `PROT_NONE` 保留；后续可用
 `mprotect` 在保留区内提交或改变保护，`munmap` 解除匿名映射。文件映射、共享映射、
 覆盖式 `MAP_FIXED` 和原子带权限 `mmap` 不在当前子集中。单线程普通运行时的
 fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详细错误与限制见
 [匿名 VM 契约](contracts/anonymous_vm.md)，恢复和验收状态见
 [VM3 工作记录](work_log/58b24599_vm3_lifecycle_sdk.md)。
+
+原生 `sdk::vm_map_pager`、`vm_map_pager_shared` 和 `vm_map_pager_private` 的消费者
+可使用有界线程；已有映射后启用线程、已有线程后建立映射都按实际线程和 pending-call
+容量准入。在线消费者最多 8 个线程，提供者保持单线程。SDK 薄封装及 wire 不变；旧
+内核的 denied/unsupported 直接返回，调用方须协调 mapping 对象的建立、观测与解除。
+这项原生机制不增加 libc `mmap` 范围，也不赋予普通单线程 libc 线程安全资格。
+[消费者生命周期](contracts/file_pager_v1.md) ·
+[F22 多线程验证](work_log/1dde9c17_f22_threaded_pager_consumers.md)
 
 ## 原生动态元数据准入组件（2026-11-27）
 
@@ -534,6 +668,23 @@ fork 使用独立物理页复制；线程运行时仍不支持 fork/exec。详�
 实现随 native `libxos_loader.a` 提供，完整身份、错误、权限与版本边界见
 [dynamic_admission_v1](contracts/dynamic_admission_v1.md)。本组件不修改公开
 spawn/exec 的静态 ELF 限制，也不把元数据检查成功当作 runtime-ready。
+
+原生 D1 `map_verified_image` 在经校验的 RW LOAD 中对完整 BSS 页使用 sys67 op7。
+带文件内容的页、段起止的非整页部分和其他权限段立即提交。按整个 LOAD 做准入，
+访问权限、RELRO 与失败后整段释放沿用映射契约。较旧的内核拒绝 op7 时走原有
+提交路径。GNU rtld 的按需加载另行验收。
+[新旧内核驻留与释放对照](work_log/9e08a4d2_f22_native_d1_bss.md)
+
+## P1-C 持久 catalog 与动态 capsule v3
+
+公共 native SDK 增加 catalog_abi.hpp 与 dynamic::install_anchored。受信控制器
+把实际认证的 daemon、realm 和 named service 绑定到只读 capsule v3；每次
+spawn/exec admission 重新查询 PCQ1，核对自身、current 和目标根。普通易失
+install 的空 binding 保持旧功能边界。PPR1 追加 publisher_checkpoint=12 和
+registrar-only activate_generation=13，原操作与帧大小不变，不新增 syscall。
+SDK archive、bootstrap、共享 GNU libc/rtld 必须成套重建并核对 v3 native ABI。
+字段、撤销模型、fork/exec 传播与资格范围见
+[Pumpkin catalog authority](contracts/pumpkin_catalog_authority.md)。
 
 ## N3 原生网络便利API（2026-11-25）
 
@@ -561,3 +712,137 @@ HTTP库位于`src/ports/browser_http/transport.*`，通过原生TCP完成数字I
 不确定操作、deadline、token、隔离原因与所属 PID；不能清除隔离或重放副作用。
 线程竞争返回即时 `error::state`，失败不覆盖观察输出。完整权限、计费单位、
 失败语义和验证范围见 [P1-B 契约](contracts/process_tree_budget.md)。
+
+## Net2 socket extension revision 2
+
+新 SDK 通过 capabilities request flags=1 显式询问 revision 2；flags=0 保持原
+revision 1。op19 将只读 readiness grant 委派给当前认证 session，op20 实施 TCP
+读方向关闭。对应 libc 支持非阻塞 connect、SO_ERROR、SHUT_RD/RDWR 与保留原
+open-description 的 poll；即时负快照必须在本次调用期间采样，否则返回 EAGAIN。
+共享页生命周期、freshness、deadline 与回滚见
+[readiness page 契约](contracts/net_readiness_pages.md)。SDK manifest 单独记录
+接口可用性，目标资格仍由同版本镜像、SDK 和实际 peer 的专项证据确立。
+
+## Dynamic terminal composition
+
+The native SDK's explicit `channel_open_extended` selects sys81 action 7 and
+the six-channel owner bound; ordinary creation keeps four. Dynamic terminal
+startup can combine a fresh actor session with a v3 FD snapshot. Its later
+replacement authenticates and preserves the terminal pair and independent
+READY/ACK pair through the existing four-channel sys60 entry. The complete
+ownership, compatibility and qualification boundary is in
+[dynamic_terminal_controller.md](contracts/dynamic_terminal_controller.md).
+
+## 运行内核的容量查询
+
+`sdk::query_resource_limits` 与 glibc `<xos/resource.h>` 的
+`xos_query_resource_limits` 通过 sys21 mode 1 读取运行内核的资源上限及自身
+PID/映像代次/页和线程用量。它不扩大授权，也不能替代进程树和服务预算检查。
+64 字节请求/回包、旧内核识别和失败保持输出规则见
+[容量契约](contracts/resource_capacity.md#sys21-mode-1运行内核容量查询)。
+
+## F26 原生应用卷 client
+
+`<xos/application_file.hpp>` 的 `application_file::client` 通过 Files op36
+访问独立应用卷，支持 64 位定位、持久文件身份与内容代次、打开引用、原子替换、
+权限及显式恢复。request/response 内层 version1，布局各3760字节，单次数据3600字节。
+
+客户端复用现有 Files 会话锁和绝对期限；一个调用只发送一次修改，不自动重试未知结果。
+bootstrap 向内核验证的直接子进程显式 grant，普通会话默认无权访问。
+权限或挂载变化撤销旧句柄；持久 UUID 与对象 ID 可以重新核对。
+`identity()` 返回最近一次已校验响应的卷 UUID 和挂载代次。失败响应不授予身份或句柄。
+
+未启用应用区的旧服务返回 not_supported，SDK 返回 transport_error 并通过
+transport_result() 保留外层原因。此接口不改变既有 FAT POSIX 描述符或 syscall。
+原生 client 使用较大内嵌帧，宜静态或堆上分配；本组不引入 newlib 私有类型。
+
+Xshell 的 `app-files help` 显示可直接操作的命令。用
+`scripts/make_application_work_disk.py` 显式创建新盘后，以输出的 start/blocks
+构建封存应用区。详细授权、格式、容量与恢复边界见
+[应用卷 Files 服务](contracts/application_files_service.md)。
+
+## F27 存储恢复 SDK
+
+F27 Files op44 `storage_recover` 和 SDK `file::client::recover_storage()` 为明确管理入口，
+只有同时匹配 bootstrap 两个端点的内核认证会话可用。必须携带
+`storage_recovery_invalidate_handles`，否则在副作用前拒绝。只恢复故障或未挂载的
+现代块后端；驱动未失败且 FAT 或应用卷任一健康时返回 busy。旧应用卷会话授权、
+打开描述，以及 FAT 句柄、目录引用、缓存、替换暂存与维护写入者
+在 reset 前撤销，句柄／inode 高水位保持；不 flush 或重放旧不确定写入。
+reset/close 确认、fresh claim 及所有配置消费者的重新挂载／恢复全部成功才返回 ok。
+start=0 的整盘应用卷跳过 FAT，可使用 4096 字节 NVMe；FAT 前缀仍要求 512 字节。
+任何中途失败保持离线；ATA、独立 private-slot broker profile 显式 not_supported。
+旧服务对 op44 返回 invalid，不尝试回退到 sync 或普通 open。`files-recover` 是真实
+原生监督消费者；它不替代包维护恢复策略，也不清除其 persistent recovery gate。
+
+F27 追加 storage_snapshot 的 backend=3 表示用户态 NVMe。128 字节版本和计数语义保持，
+新 SDK 按与 Virtio 相同的已知字段与计数约束校验；旧 SDK 对未知 kind 返回 io 并保持
+调用者输出，普通文件 wire 不变。op44 也接纳明确选择的 NVMe 后端，依旧要求完整
+停止证据、新 grant 与挂载恢复。
+
+## F25 原生混合等待 SDK
+
+`<xos/mixed_wait.hpp>` 的 `mixed_wait::context` 将现有 sys88 endpoint readiness、
+应用 notification、单次单调绝对 timer 和显式 wait-ID 取消组合为同一次等待；不新增 syscall 或 wire
+布局。实现随普通／线程 `libxos.a` 及 glibc native support 的 `libxos_terminal.a`
+构建。业务 IPC 消息仍由正常 receive/reply 处理；notification 的已消费 bits
+缓存在每注册有界槽，取消／超时／输出不足不丢失，交付或显式 discard 后才能移除。
+最多七个应用来源，输出不足保留事件，关闭／槽位复用不重定向旧注册。
+新调用方须使用匹配头与 archive；旧 SDK 调用行为不变。契约、实际消费者和当前
+宿主／未运行客体边界见 [mixed_wait_native](contracts/mixed_wait_native.md)。
+
+`add_device_irq` 以原 sys112 非消费 query 组合设备 IRQ，交付后由调用方清除设备
+原因并显式 `acknowledge_device_irq`；这两个方法返回原 device 错误。
+glibc native support 另提供 `<xos/mixed_wait_fd.hpp>` 的 `add_descriptor`，绑定真实
+open-description lease，返回负 libc errno。所有等待失败由 `result.domain` 和
+`registration` 区分原错误域／来源；FD 争用或过期负快照不冒充 empty。
+有 FD／device 时用至多 1ms 的绝对 probe 间隔并保留原 deadline；详见
+[adapter 契约](contracts/mixed_wait_adapters.md)。无新增 wire ABI；普通 native
+archive 不提供 glibc descriptor 函数，也不引入其私有 libc 结构。
+
+`add_irq_event` 另观察已有 sys83 COM1 token，事件保留实际 IRQ sequence；返回
+原 process/thread 错误域。它不 ACK 或关闭借用 token；真实 terminal 接收线程
+已经使用此路径与显式 shutdown cancellation，FIFO／ACK 仍由 UART driver 完成。
+
+`add_descriptor` 现支持已授权终端 `POLLIN`：复用 terminal-v2 operation15，
+try-send/try-receive 不阻塞，pending sequence 留在 client，取消／超时／输出不足
+不丢弃或重放。每轮 query epoch 防止旧负回复成为本轮 empty；普通 I/O 与
+fork/exec 序号交接先同步旧回复。新增 `terminal::probe_readable` 和
+`terminal::settle_readiness` 只改变本地 C++ SDK 表面，client/context 须随 archive
+重建；未改变终端 wire、syscall、权限或原 libc select/poll 支持范围。
+
+## F11 execution_domain v1
+
+SDK新增`xos/execution_domain.hpp`与共享wire头；先`available(info)`验证sys128。
+普通native launcher使用既有`spawn_options.prepare_child`绑定building目标，独立
+native broker确认后开始目标；ELF仍由用户态loader解析。broker receive/copy/complete
+仅持有效binding/token调用。操作布局、撤销、期限及错误见
+[执行域契约](contracts/mwh_execution_domain.md)。旧profile继续为单线程低用户窗口
+驻留页、只变更RAX的恢复及整组终止。F12经`available_extended`发现受控页与TLS。
+F13-A经`available_contexts`独立查询v2/96字节回复后，显式bind flags=1及length额度，
+用40字节seed prepare/start/abort新上下文、用context_finish结束token所属线程。
+新上下文继承源保存现场及FPU，显式替换RSP/FS/RAX；Linux栈/TLS页由broker管理。
+旧query64、request96及event128保持；SDK manifest只记录布局和额度，实际客体资格见
+[上下文契约](contracts/mwh_execution_contexts.md)，Linux clone/futex继续由后续消费者实现。
+
+F13-B `available_waits`独立查询v3/112字节回复；旧`available_contexts`仍为v2/96及
+原features7。`context_park`读取64字节wait_seed，原子比较u32并消费源token；
+成功后目标真正阻塞，wake/timeout/映射失效通过seed选择的不透明值恢复。等待有独立
+绝对期限，使用u64_max表达无限。`word_atomic`提供load/exchange/CAS，返回旧u32；
+`context_wake`返回真实唤醒数。`wait_activity`阻塞指定broker直到该binding有未交付
+陷入、撤销或deadline；不消费事件。权限、驻留页限制、旧内核拒绝与生命周期见
+[字等待契约](contracts/mwh_context_waits.md)，不能从此推导Linux pthread资格。
+
+## Net2 socket extension revision 3
+
+F28 增加显式 capabilities flags=2/revision=3 和 bit4/open_endpoint=21；
+原 revision 1/2 协商与 64 字节报头保持。24 字节 endpoint 使用 family 4/6、
+网络序地址字节和主机序端口；原生 SDK open 重载与 glibc AF_INET6 connect 共用
+原会话、deadline 和 handle 生命周期。具体配置与范围见
+[双栈契约](contracts/net_service_v2.md#f28-双栈-endpoint-扩展)。
+
+F28 原生 `net2::session_client::link_status` / `net2::client::link_status` 通过
+可选 operation22 返回严格 32-byte 静态链路快照；旧服务与 DHCP profile 返回
+unsupported，失败保留输出。应用在新 ready epoch 后显式重连并重开，不重放
+旧连接或请求。readonly readiness 页退休仍保留原树额度，直到真实外部引用
+消失并成功释放。[恢复契约](contracts/network_link_recovery.md)。

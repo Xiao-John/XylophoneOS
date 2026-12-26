@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "build.log": "dc7e7c280c5b53ec006f15621db00270e7176092963dca27b529653dd7bb920c",
+    "iso_file_kernel_qemu.log": "3b7815e7154d23fb7835c91c691ea4776324e85738f4ec4ec8dc763711ff56b5",
+    "iso_file_kernel_serial.log": "28ba71e44dd18610f1be9b29b80f49e2d3c27d185ce2a3555cb356a93aba3431",
+    "report.json": "449f8c58f98ced03d357e2026ba35f5e41c6cc383bc7fedfe6500e564af26ed7",
+    "source_binding.json": "9dc73ae38e28d2d84fc46f1c4b5ed44dcd15d55fb42538672c9deefa171f9e29",
+    "system_binding.json": "cfd1766ecc6a0c394509bdb15f4bcfdf5497b49bbcb94d6d3096828c145e4776"
+  }
+}

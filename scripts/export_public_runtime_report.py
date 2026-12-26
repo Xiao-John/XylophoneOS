@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Export completed, source-bound public-runtime evidence without relabeling producers."""
 import argparse
 import gzip

@@ -1,0 +1,28 @@
+{
+  "external_bindings": {
+    "derivation": {
+      "method": "Explicit semantic selection; no complete logs, traces, diagnostic capture, source snapshot, helper script or binary retained.",
+      "new_execution": false,
+      "originals_modified": false
+    },
+    "execution_identity": {
+      "build_id": "7c6b6207ce59db67",
+      "profile": "historical_bios_virtio_block_modern",
+      "scope": "Observed pre-fix guest identity only; no post-fix source qualification.",
+      "source_commit_recorded_in_candidate": false
+    },
+    "private_full_candidate": {
+      "availability": "withheld_private; not included; no public download or remote blob reference",
+      "candidate_file_count": 7,
+      "candidate_total_bytes": 150009,
+      "manifest_bytes": 4144,
+      "manifest_sha256": "e9f3f35cd5f8e2ff1021d57e80a538e2b74e289706c89e65524d8d3b17b3eb19"
+    },
+    "representation": "minimal_semantic_summary"
+  },
+  "files": {
+    "README.md": "d38fcd181a228ec0ced734e6aa34d292e21bd4dffa18521d51c6cf111da70180",
+    "report.json": "aafe341c598a455f21852f0d55bc61ba37d3cce2a12114d31d848856d6105fdf"
+  },
+  "version": 1
+}

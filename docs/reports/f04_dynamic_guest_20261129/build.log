@@ -1,0 +1,2 @@
+ISO ${XOS_SOURCE_ROOT}/build/f04_system/xos-install.iso sectors=537 boot_sectors=34 boot_bytes=17408 kernel_bytes=0
+Built xos-install.iso + real_mode.img | c71af3e9e791a130 | kernel 976096 bytes

@@ -1,0 +1,375 @@
+{
+  "status": "passed_subset",
+  "scope": "internal per-thread request storage; no multiple-context admission",
+  "host_request_state": "passed ASan UBSan",
+  "not_completed_checks": {
+    "task_capacity_host": "compile stopped at existing missing pager_release_thread, owns_pager_endpoint, pager_thread_prepare_allowed, pager_client_has_binding, pager_reserve_thread seams",
+    "ipc_v1_grant_reference_host": "source extraction stopped at existing missing function signature"
+  },
+  "runs": {
+    "context_guest_1": {
+      "status": "passed_subset",
+      "source_commit": "76e7eed9a3ea34cda8894ab3381b1338632a63ae",
+      "build_id": "7b09b799e612af23",
+      "iso_sha256": "f97d83f10802902472e440fe8a6c577ffbda23bb1b5d1120720cdb3870e47c82",
+      "sdk_manifest_sha256": "7d2489f9851830e260071f0c48281dbb5b889a790ac2a248217217afd5a3638d",
+      "cases": [
+        {
+          "command": "exec-driver /bin/domain_probe ",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit quota",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit_building",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe capacity",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe stress",
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-file /bin/write_exit",
+          "status": "passed_unbound_syscall_refused"
+        }
+      ]
+    },
+    "context_guest_4": {
+      "status": "passed_subset",
+      "source_commit": "dbbf318221c2f75b33217224bc4ab18e6fc15469",
+      "build_id": "7b09b799e612af23",
+      "iso_sha256": "f97d83f10802902472e440fe8a6c577ffbda23bb1b5d1120720cdb3870e47c82",
+      "sdk_manifest_sha256": "7d2489f9851830e260071f0c48281dbb5b889a790ac2a248217217afd5a3638d",
+      "cases": [
+        {
+          "command": "exec-driver /bin/domain_probe ",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "command": "exec-file /bin/write_exit",
+          "status": "passed_unbound_syscall_refused"
+        }
+      ]
+    },
+    "context_dynamic_1": {
+      "status": "passed_subset",
+      "source_commit": "dbbf318221c2f75b33217224bc4ab18e6fc15469",
+      "build_id": "7b09b799e612af23",
+      "iso_sha256": "f97d83f10802902472e440fe8a6c577ffbda23bb1b5d1120720cdb3870e47c82",
+      "sdk_manifest_sha256": "7d2489f9851830e260071f0c48281dbb5b889a790ac2a248217217afd5a3638d",
+      "cases": [
+        {
+          "arguments": "/bin/true",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/dynamic_vm",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/echo MWH_DYNAMIC_ECHO_OK",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/malformed",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/missing",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/../bin/true",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/true",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129378,
+            3,
+            1
+          ]
+        }
+      ]
+    },
+    "context_dynamic_4_retry": {
+      "status": "passed_subset",
+      "source_commit": "07001bdb74a6ff41eb05aa8afdaab4ba1162d1d0",
+      "build_id": "d816e304b60959e9",
+      "iso_sha256": "dcf12397d439da4859dbad143d97b6bec9b5b0e7aa8e072587a743d9d9646b5b",
+      "sdk_manifest_sha256": "51c00b15a72f756bb11a1ea8116340a939298eb57e42bf63c68ef1155783075c",
+      "cases": [
+        {
+          "arguments": "/bin/true",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/dynamic_vm",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/echo MWH_DYNAMIC_ECHO_OK",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/malformed",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/missing",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/../bin/true",
+          "exit": 125,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        },
+        {
+          "arguments": "/bin/true",
+          "exit": 0,
+          "status": "passed",
+          "after": [
+            129377,
+            3,
+            1
+          ]
+        }
+      ]
+    }
+  }
+}

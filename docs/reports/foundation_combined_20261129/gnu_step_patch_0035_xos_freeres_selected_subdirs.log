@@ -1,0 +1,2 @@
+patching file malloc/set-freeres.c
+patching file malloc/thread-freeres.c

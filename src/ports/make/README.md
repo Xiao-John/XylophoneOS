@@ -5,7 +5,7 @@ This port selects the real Make implementation from sbase commit
 five C files, `make.h`, and repository MIT LICENSE live under `upstream/`.
 `source_lock.json` binds every original file. Preserve the root MIT license
 with the adapted upstream sources; new `posix_xos.cpp` and build tooling use
-Apache-2.0.
+LicenseRef-MITNC-1.0; historical Apache-2.0 grants remain effective.
 
 `patches/0001_xos_always_build.patch` selects explicit `-B`, serial execution,
 explicit prerequisites, and the original macro/recipe parser. It removes

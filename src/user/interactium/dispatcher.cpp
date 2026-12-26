@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "dispatcher.hpp"
 
 namespace xos::interactium {
@@ -80,15 +80,17 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         }
         hello_payload hello{};
         copy_bytes(&hello, payload, sizeof(hello));
-        if (hello.client_version != protocol_version || owner_ == 0 || hello.capabilities != 0 ||
+        if (hello.client_version != protocol_version || owner_ == 0 ||
+            (hello.capabilities & ~capability_shared_tiles) != 0 ||
             hello.requested_width > 800 || hello.requested_height > 600) {
             return static_cast<i32>(dispatch_result::unsupported);
         }
-        const auto session = service_->connect(owner_);
+        const auto session = service_->connect(owner_, launch_activation_);
         if (session.value == 0) return static_cast<i32>(dispatch_result::resources);
         session_ = session;
         last_sequence_ = header.sequence;
-        const hello_reply_payload reply{protocol_version, 0, 800, 600, session.value, 0};
+        capabilities_ = shared_ && shared_->enabled() ? hello.capabilities : 0;
+        const hello_reply_payload reply{protocol_version, capabilities_, 800, 600, session.value, 0};
         return write_reply(header, message_type::hello_reply, {}, 0, &reply,
                            sizeof(reply), response, response_capacity, response_size);
     }
@@ -102,6 +104,8 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         const bool disconnected = service_->disconnect(session_);
         session_ = {};
         frame_ = {};
+        if (shared_) shared_->close();
+        shared_token_ = 0;
         return write_status(header, {}, disconnected ? 0 : -1, response,
                             response_capacity, response_size);
     }
@@ -115,6 +119,36 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         copy_bytes(&cursor, payload, sizeof(cursor));
         if (cursor.reserved != 0 || static_cast<u32>(cursor.shape) > static_cast<u32>(cursor_shape::zoom_out)) break;
         service_->set_cursor_shape(cursor.shape);
+        result = 0;
+        break;
+    }
+    case message_type::acquire_shared_buffer: {
+        if (header.object || !empty_payload(header, request_size)) break;
+        if (!(capabilities_ & capability_shared_tiles)) {
+            result = static_cast<i64>(dispatch_result::unsupported); break;
+        }
+        if (shared_token_) { result = static_cast<i64>(dispatch_result::busy); break; }
+        shared_buffer_payload binding{};
+        if (!shared_->acquire(owner_, binding)) {
+            result = static_cast<i64>(dispatch_result::resources); break;
+        }
+        shared_token_ = binding.grant_handle;
+        last_sequence_ = header.sequence;
+        return write_reply(header, message_type::acquire_shared_buffer, {}, 0,
+                           &binding, sizeof(binding), response, response_capacity, response_size);
+    }
+    case message_type::release_shared_buffer: {
+        if (header.object || !payload_is<shared_buffer_payload>(header, request_size)) break;
+        shared_buffer_payload binding{};
+        copy_bytes(&binding, payload, sizeof(binding));
+        if (binding.bytes || binding.reserved) break;
+        if (!shared_ || !shared_token_ || binding.grant_handle != shared_token_) {
+            result = static_cast<i64>(dispatch_result::denied); break;
+        }
+        // The client relinquishes its mapping before this explicit revocation.
+        // If another thread pins it, keep the one retiring object and retry.
+        if (!shared_->release(shared_token_)) { result = static_cast<i64>(dispatch_result::busy); break; }
+        shared_token_ = 0;
         result = 0;
         break;
     }
@@ -200,7 +234,9 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         result = 0;
         break;
     }
-    case message_type::write_tile: {
+    case message_type::write_tile:
+    case message_type::write_shared_tile: {
+        const bool shared = header.type == message_type::write_shared_tile;
         if (!object.valid() || header.payload_length < sizeof(tile_payload) ||
             request_size != sizeof(wire_header) + header.payload_length ||
             !frame_.active || frame_.window != object) break;
@@ -209,11 +245,24 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (tile.frame_serial != frame_.serial || tile.width == 0 || tile.height == 0 || tile.reserved != 0 ||
             !checked_rect({tile.x, tile.y, tile.width, tile.height}, frame_.width, frame_.height) ||
             u64(tile.width) * tile.height * 4 != tile.source_length ||
-            tile.source_length != header.payload_length - sizeof(tile_payload) ||
+            (!shared && tile.source_length != header.payload_length - sizeof(tile_payload)) ||
             tile.source_offset != u64(tile.y) * frame_.stride + u64(tile.x) * 4 ||
             u64(tile.y + tile.height - 1) * frame_.stride + u64(tile.x + tile.width) * 4 > frame_.bytes ||
             u64(tile.width) * 4 > frame_.stride) break;
-        result = service_->write_tile(session_, object, tile, payload + sizeof(tile), tile.source_length)
+        const u8* pixels = payload + sizeof(tile);
+        if (shared) {
+            if (!payload_is<shared_tile_payload>(header, request_size)) break;
+            shared_tile_payload upload{};
+            copy_bytes(&upload, payload, sizeof(upload));
+            if (upload.reserved || upload.buffer_offset > shared_buffer_bytes ||
+                tile.source_length > shared_buffer_bytes - upload.buffer_offset) break;
+            if (!(capabilities_ & capability_shared_tiles) || !shared_token_ ||
+                upload.buffer_token != shared_token_ ||
+                !shared_->snapshot(shared_token_, upload.buffer_offset, tile.source_length, pixels)) {
+                result = static_cast<i64>(dispatch_result::denied); break;
+            }
+        }
+        result = service_->write_tile(session_, object, tile, pixels, tile.source_length)
             ? 0 : static_cast<i64>(dispatch_result::denied);
         if (result == 0) {
             if (!frame_.has_changes) frame_.changed = {tile.x, tile.y, tile.width, tile.height};
@@ -258,6 +307,10 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     case message_type::cancel_frame:
         if (!object.valid() || !empty_payload(header, request_size) ||
             !frame_.active || frame_.window != object) break;
+        if (!service_->cancel_frame(session_, object)) {
+            result = static_cast<i64>(dispatch_result::denied);
+            break;
+        }
         frame_ = {};
         result = 0;
         break;
@@ -282,6 +335,9 @@ void protocol_dispatcher::transport_closed() {
     if (session_.value != 0) (void)service_->disconnect(session_);
     session_ = {};
     frame_ = {};
+    if (shared_) shared_->close();
+    shared_token_ = 0;
+    capabilities_ = 0;
 }
 
 } // namespace xos::interactium

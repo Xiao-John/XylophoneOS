@@ -1,0 +1,80 @@
+From 024d6920790a29847dceceb04b6cc2aec4624416 Mon Sep 17 00:00:00 2001
+From: XOS port contributors <ports@xos.invalid>
+Date: Sat, 12 Dec 2026 16:49:31 +0900
+Subject: [PATCH] jp2a: keep the palette, borders and scanline state local to
+ the requested output
+
+Measure the text after --chars= and print both borders to the selected
+stream. Reset the scanline cursor for each JPEG and fill the selected
+height when converting an image with a single row.
+---
+ include/image.h    |  2 +-
+ src/aspect_ratio.c |  2 +-
+ src/image.c        | 15 +++++++++------
+ src/options.c      |  2 +-
+ 4 files changed, 12 insertions(+), 9 deletions(-)
+
+diff --git a/include/image.h b/include/image.h
+index 0b6b910..a1e37ed 100644
+--- a/include/image.h
++++ b/include/image.h
+@@ -41,3 +41,3 @@ typedef struct Image_ {
+
+-void print_border(const int width);
++void print_border(const int width, FILE *f);
+ void print_image_colors(const Image* const i, const int chars, FILE* f);
+diff --git a/src/aspect_ratio.c b/src/aspect_ratio.c
+index b2e90d7..04fa31d 100644
+--- a/src/aspect_ratio.c
++++ b/src/aspect_ratio.c
+@@ -44,3 +44,3 @@ void aspect_ratio(const int jpeg_width, const int jpeg_height) {
+ 		if ( height==0 ) {
+-			height = ( jpeg_height == 1 )? 0 : 1;
++			height = 1;
+ 		}
+diff --git a/src/image.c b/src/image.c
+index 284858c..cd0f81c 100644
+--- a/src/image.c
++++ b/src/image.c
+@@ -30,3 +30,3 @@
+
+-void print_border(const int width) {
++void print_border(const int width, FILE *f) {
+ 	#ifndef HAVE_MEMSET
+@@ -49,3 +49,3 @@ void print_border(const int width) {
+ 	bord[width+2] = 0;
+-	puts(bord);
++	fprintf(f, "%s\n", bord);
+
+@@ -303,3 +303,5 @@ void process_scanline(const struct jpeg_decompress_struct *jpg, const JSAMPLE* s
+ 	static int lasty = 0;
+-	const int y = ROUND( i->resize_y * (float) (jpg->output_scanline-1) );
++	const int y = jpg->output_height == 1 ? i->height - 1 :
++		ROUND( i->resize_y * (float) (jpg->output_scanline-1) );
++	if ( jpg->output_scanline == 1 ) lasty = 0;
+
+@@ -416,3 +418,4 @@ void init_image(Image *i, const struct jpeg_decompress_struct *jpg) {
+
+-	i->resize_y = (float) (i->height - 1) / (float) (jpg->output_height - 1);
++	i->resize_y = jpg->output_height == 1 ? 0.0f :
++		(float) (i->height - 1) / (float) (jpg->output_height - 1);
+ 	i->resize_x = (float) (jpg->output_width - 1) / (float) (i->width );
+@@ -477,3 +480,3 @@ void decompress(FILE *fp, FILE *fout) {
+ 	if ( html && !html_rawoutput ) print_html_start(html_fontsize, fout);
+-	if ( use_border ) print_border(image.width);
++	if ( use_border ) print_border(image.width, fout);
+
+@@ -481,3 +484,3 @@ void decompress(FILE *fp, FILE *fout) {
+
+-	if ( use_border ) print_border(image.width);
++	if ( use_border ) print_border(image.width, fout);
+ 	if ( html && !html_rawoutput ) print_html_end(fout);
+diff --git a/src/options.c b/src/options.c
+index 3de7cb1..357090f 100644
+--- a/src/options.c
++++ b/src/options.c
+@@ -263,3 +263,3 @@ void parse_options(int argc, char** argv) {
+
+-			if ( strlen(s-8) > ASCII_PALETTE_SIZE ) {
++			if ( strlen(s+8) > ASCII_PALETTE_SIZE ) {
+ 				fprintf(stderr,

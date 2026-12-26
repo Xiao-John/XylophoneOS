@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "status": "identity_redaction_verified",
+  "recorded_utc": "2026-11-29T17:44:10.098868+00:00",
+  "reason": "Automatic publication review blocked unnecessary signer UID names and email metadata in a new public evidence copy. The public data is made substantively safer; the original content is not retried through another encoding or transport.",
+  "scope": "New H3 public report only; original SDK/build evidence, source, target artifacts, H1/H2 and runtime outcomes remain unchanged.",
+  "previous_public_manifest_sha256": "f070707860e66e6fb610bfdea974d28aa1c918a88469f811b23cc05baa9186a9",
+  "original_encoding_note": "The original human-readable gpgv log contains non-UTF-8 UID bytes. Byte-range replacement preserves every byte outside the identity payloads, including line structure.",
+  "redaction_marker": "[SIGNER_UID_REDACTED]",
+  "public_files": [
+    {
+      "published": "gnu_source_gpgv.log",
+      "original": "build/final_glibc_extended_v3/source_verification/gpgv.log",
+      "original_sha256": "e9958246cf981fc50b42287a023894ec2ea0fb2e65c831d4e091e9d5c3e96573",
+      "original_bytes": 1155,
+      "previous_public_sha256": "e9958246cf981fc50b42287a023894ec2ea0fb2e65c831d4e091e9d5c3e96573",
+      "previous_public_bytes": 1155,
+      "public_sha256": "0aee7142b06d183116008f91c4c3b182070780e2bc0837a2368623eb546dd27e",
+      "public_bytes": 776,
+      "field_scope": "quoted signer UID payloads on the good-signature and alias lines",
+      "replacements": [
+        {
+          "line": 3,
+          "original_start_byte": 153,
+          "original_end_byte": 201,
+          "original_field_bytes": 48,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 4,
+          "original_start_byte": 230,
+          "original_end_byte": 293,
+          "original_field_bytes": 63,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 5,
+          "original_start_byte": 322,
+          "original_end_byte": 374,
+          "original_field_bytes": 52,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 6,
+          "original_start_byte": 403,
+          "original_end_byte": 465,
+          "original_field_bytes": 62,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 7,
+          "original_start_byte": 494,
+          "original_end_byte": 565,
+          "original_field_bytes": 71,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 8,
+          "original_start_byte": 594,
+          "original_end_byte": 642,
+          "original_field_bytes": 48,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 9,
+          "original_start_byte": 671,
+          "original_end_byte": 722,
+          "original_field_bytes": 51,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 10,
+          "original_start_byte": 751,
+          "original_end_byte": 792,
+          "original_field_bytes": 41,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 11,
+          "original_start_byte": 821,
+          "original_end_byte": 858,
+          "original_field_bytes": 37,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 12,
+          "original_start_byte": 887,
+          "original_end_byte": 926,
+          "original_field_bytes": 39,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 13,
+          "original_start_byte": 955,
+          "original_end_byte": 1000,
+          "original_field_bytes": 45,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 14,
+          "original_start_byte": 1029,
+          "original_end_byte": 1073,
+          "original_field_bytes": 44,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        },
+        {
+          "line": 15,
+          "original_start_byte": 1102,
+          "original_end_byte": 1153,
+          "original_field_bytes": 51,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        }
+      ],
+      "outside_replaced_payloads_byte_preserved": true
+    },
+    {
+      "published": "gnu_source_gpgv_status.log",
+      "original": "build/final_glibc_extended_v3/source_verification/gpgv.status",
+      "original_sha256": "de364219bbe0d40c97531335b39d5e9b3f398d761923a8ab4174e78df8d10c68",
+      "original_bytes": 528,
+      "previous_public_sha256": "de364219bbe0d40c97531335b39d5e9b3f398d761923a8ab4174e78df8d10c68",
+      "previous_public_bytes": 528,
+      "public_sha256": "d977f24e10c4edbb0c48d5f7a3570aa69af657a4819624b0b79cf63e78813896",
+      "public_bytes": 501,
+      "field_scope": "GOODSIG signer UID payload only",
+      "replacements": [
+        {
+          "line": 5,
+          "original_start_byte": 250,
+          "original_end_byte": 298,
+          "original_field_bytes": 48,
+          "replacement": "[SIGNER_UID_REDACTED]"
+        }
+      ],
+      "outside_replaced_payloads_byte_preserved": true
+    }
+  ],
+  "retained_signature_semantics": {
+    "GOODSIG_records": 1,
+    "GOODSIG_key_ids": [
+      "DC2B16215ED5412A"
+    ],
+    "VALIDSIG_records": 1,
+    "full_fingerprints": [
+      "35B17DF5752577CA0C541CEB94BFDF4484AD142F",
+      "FD19E6D31B192EE4DC63EAD3DC2B16215ED5412A"
+    ],
+    "all_non_UID_status_lines_byte_identical": true,
+    "good_signature_and_alias_line_structure_retained": true,
+    "no_failure_or_warning_status_removed_or_reclassified": true
+  },
+  "inspection": {
+    "before_public_file_count": 318,
+    "all_gzip_payloads_inspected": true,
+    "decoded_JSON_strings_inspected": true,
+    "identity_bearing_public_files": [
+      "gnu_source_gpgv.log",
+      "gnu_source_gpgv_status.log"
+    ],
+    "quoted_UID_payloads_replaced": 13,
+    "GOODSIG_UID_payloads_replaced": 1,
+    "identity_values_and_individual_identity_hashes_not_published": true
+  },
+  "unchanged_cryptographic_receipts": {
+    "gnu_source_verification_report.json": {
+      "sha256": "368e2706a6a195e40296d7143f8331a64353aaf25f769a7303966911a6e0ce80",
+      "bytes": 3343,
+      "mode": "0644"
+    },
+    "gnu_sdk_manifest.json.gz": {
+      "sha256": "87483a5b40a11e18f9da2953ab530d91dfa74385a2f81c6cc29a695581467411",
+      "bytes": 78288,
+      "mode": "0644"
+    },
+    "gnu_terminal_manifest.json.gz": {
+      "sha256": "50b7034067aea399521afa04701eeb087255dc442081ae657602b9aca48a25ae",
+      "bytes": 18496,
+      "mode": "0644"
+    },
+    "public_source_mapping.json": {
+      "sha256": "35380883c94998e33a2de8a842095e0c97d0af560fe86db18541699a1bf3172d",
+      "bytes": 4040,
+      "mode": "0644"
+    }
+  },
+  "original_digest_scope": "Evidence hashes in the verification JSON and immutable SDK manifest still identify the original unredacted gpgv files. The new public derivative hashes and sizes are separate entries here and in original_hashes.json. Redacted copies are not represented as original gpgv output.",
+  "audit_revision": {
+    "previous_sha256": "e268635ba2b3c81250a7b822f69432f52c63ddd7b7e3f00d54746c3e385326cb",
+    "current_sha256": "4565cc739ecea815a02b5337f5773217ae96c213aa97206211f53bf8e772129d",
+    "current_bytes": 87135
+  },
+  "protected_snapshot_scope": "84/85 original protected files remain unchanged; only the source audit has an explicit, necessary amendment. The original 85-entry protection snapshot remains intact in packaging_preservation.json, with one current override."
+}

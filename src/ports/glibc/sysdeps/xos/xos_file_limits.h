@@ -4,6 +4,8 @@
 
 /* All libc routes (file, console, terminal, pipe and socket) use this table.
    This is a private libc capacity, not a new kernel or files-service ABI. */
-enum { xos_file_descriptor_limit = 32, xos_file_object_limit = 32 };
+#include "xos/resource_capacity.h"
+enum { xos_file_descriptor_limit = XOS_DESCRIPTOR_CAPACITY,
+       xos_file_object_limit = XOS_DESCRIPTOR_CAPACITY };
 
 #endif

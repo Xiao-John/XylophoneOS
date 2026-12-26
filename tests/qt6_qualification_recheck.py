@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Recheck frozen E15 inputs and run real guest probes without replacing evidence.
 
 Build core_lifecycle.cpp with src/ports/qt6/build_fixture.py first. This runner

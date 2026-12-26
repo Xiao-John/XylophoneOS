@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 // Historical MIT base; XOS platform interrupt ownership changes are Apache-2.0.
 #pragma once
 #include <xos/types.hpp>
@@ -13,6 +13,8 @@ void interrupts_init();
 void timer_interrupt();
 // Best-effort, idempotent safety stop for the PC Speaker output gate.
 void pc_speaker_stop();
+// Select PIT channel 2 with the fixed speaker mode; never exposes port 0x43.
+void pc_speaker_prepare_tone();
 // Interrupt-controller mechanisms; do not advance time or access devices.
 void irq_mask(u8 irq);
 void irq_unmask(u8 irq);
@@ -31,7 +33,10 @@ bool debug_serial_attached();
 bool realtime_clock_init(u64 monotonic_ns);
 i64 realtime_clock_ns(u64 monotonic_ns);
 }
+namespace xos { struct boot_info; }
 namespace xos::arch {
+// Select the boot-normalized CPU topology before installing exception state.
+void cpu_topology_init(const boot_info& info);
 const char* name();
 [[noreturn]] void halt();
 }

@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "checks": [
+    "create_commit_query",
+    "errors_and_schema_round_0",
+    "resources_restored_round_0",
+    "reboot_persisted_rows",
+    "errors_and_schema_round_1",
+    "resources_restored_round_1"
+  ],
+  "system_sha256": "f58a10ab1f2652348bb491d654878a6a7876b0edf545ad56b6fb06b88d137c78",
+  "xpk_sha256": "e3476ddce54b76767dcc3b3bc6bf9c27c73d39987037ee3cbd3446e33a91543f"
+}

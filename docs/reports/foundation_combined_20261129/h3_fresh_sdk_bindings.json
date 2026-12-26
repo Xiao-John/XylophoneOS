@@ -1,0 +1,100 @@
+{
+  "status": "passed",
+  "phase": "fresh_H3_SDK_before_guest_acceptance",
+  "source_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+  "verified_at_utc": "2026-11-29T16:54:31.486967+00:00",
+  "build_directory": "build/final_glibc_extended_v3",
+  "gnu_sdk": {
+    "status": "static_sdk_built",
+    "manifest_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+    "source_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+    "verified_source_inputs": 411,
+    "verified_sysroot_artifacts": 1150,
+    "resource_capacity": {
+      "version": 1,
+      "processes": 64,
+      "kernel_limits_query": {
+        "syscall": 21,
+        "mode": 1,
+        "version": 1,
+        "bytes": 64,
+        "scope": "system_ceilings_and_caller_owned_usage",
+        "authority_or_reservation": false
+      },
+      "system_threads": 256,
+      "thread_profile": {
+        "syscall": 52,
+        "configure_mode": 1,
+        "request_bytes": 24,
+        "legacy_limit": 4,
+        "maximum": 32,
+        "fixed_after": "first_successful_reservation"
+      },
+      "extended_thread_profile": {
+        "syscall": 52,
+        "configure_mode": 2,
+        "request_bytes": 24,
+        "maximum": 128,
+        "arena_begin": "0x220000000000",
+        "slot_bytes": 4194304,
+        "fixed_after": "first_successful_reservation"
+      },
+      "descriptors": 512,
+      "open_descriptions_per_process": 512,
+      "file_handles_per_session": 512,
+      "file_sessions": 64,
+      "file_descriptions_system": 2048,
+      "file_objects_system": 512,
+      "virtual_memory": {
+        "syscall": 67,
+        "capacity_operation": 6,
+        "query_bytes": 128,
+        "anonymous_fragments": 512,
+        "other_fragments": 1024,
+        "anonymous_reserved_bytes": 8796093022208,
+        "reservation_bytes": 4398046511104,
+        "page_batch": 4096,
+        "guest_qualification": "not_run"
+      },
+      "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+      "guest_qualification": "not_run"
+    }
+  },
+  "terminal_support": {
+    "manifest_sha256": "23f033e1c313309a30f9ad4a66448f231b5310df3a40005a13da2dc3e46d592d",
+    "verified_source_inputs": 172,
+    "verified_sysroot_artifacts": 173
+  },
+  "matching_expanded_profile_headers": {
+    "build/final_system_extended_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_extended_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_system_virtio49_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended_v3/sysroot/usr/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+    "build/final_glibc_extended_v3/terminal_support/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc"
+  },
+  "old_sdk_input_changes": {
+    "gnu": {
+      "old_manifest": "build/final_glibc_extended/manifest.json",
+      "old_manifest_sha256": "d8694147008e3fac9c6682ae17a223682254a7e2281cb79820aeb11688869587",
+      "changed_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "old_sdk_reused": false
+    },
+    "terminal": {
+      "old_manifest": "build/final_glibc_extended/terminal_support/manifest.json",
+      "old_manifest_sha256": "98661cb3697b9747e4f71038ab29981fefb8005a1795140506ff37f9fa3e28b8",
+      "changed_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "old_sdk_reused": false
+    }
+  }
+}

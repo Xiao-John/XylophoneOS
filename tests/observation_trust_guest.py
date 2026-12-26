@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify real loaded-trust snapshots and replay their production JSON in XOS.
 
 This isolated glibc probe loads disposable CA bundles without network traffic.

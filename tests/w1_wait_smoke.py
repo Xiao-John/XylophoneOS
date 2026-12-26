@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the bounded W1 wait probe against a committed system and private disk."""
 import argparse
 import hashlib
@@ -97,7 +97,8 @@ def main():
                 terminal = system / 'user_terminal.image.elf'
                 if sha(terminal) != manifest['artifacts'][terminal.name]['sha256']:
                     raise SystemExit('terminal artifact differs from manifest')
-                transfer(disk, 'import', '/bin/terminal.elf', terminal)
+                # The supervisor must locate and restart the sealed boot image
+                # even on a fresh work disk without a terminal executable.
                 legacy = system / 'user_libc_hello.image.elf'
                 if sha(legacy) != manifest['artifacts'][legacy.name]['sha256']:
                     raise SystemExit('legacy artifact differs from manifest')
@@ -140,12 +141,26 @@ def main():
                 if not before or not after or before.group(1) != after.group(1):
                     raise AssertionError('terminal exec did not preserve process identity')
                 report['checks'].append('terminal_exec_identity_mode_alias_cloexec_and_failed_exec')
+                def terminal_pid():
+                    listing = command(guest, 'ps', b'name=terminal ', timeout=30)
+                    pids = re.findall(rb'pid=(\d+) name=terminal\s', listing)
+                    if len(pids) != 1:
+                        raise AssertionError('expected one built-in terminal after tty-run')
+                    return int(pids[0])
+
+                previous = terminal_pid()
+                command(guest, f'kill {previous}', b'xsh: terminal service restarted; input discarded', timeout=60)
+                replacement = terminal_pid()
+                if previous == replacement:
+                    raise AssertionError('terminal service kept the old PID after restart')
+                report['terminal_pids'] = [previous, replacement]
                 start = len(guest.output)
                 send_bytes(guest, b'tty-run /bin/ttyexec.elf drop\r')
                 guest.expect(b'TTY_EXEC_DROP_READY', start=start, timeout=60)
                 guest.expect(b'kind=exited code=0', start=start, timeout=60)
                 guest.expect(b'xsh> ', start=start, timeout=60)
                 report['checks'].append('terminal_exec_all_cloexec_closed')
+                report['checks'].append('built_in_terminal_restarted_without_disk_copy')
                 start = len(guest.output)
                 send_bytes(guest, b'tty-run /bin/ttyexec.elf fork\r')
                 guest.expect(b'TTY_FORK_CHILD', start=start, timeout=60)

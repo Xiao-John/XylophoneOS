@@ -44,7 +44,7 @@ The offer contains references, never raw pointers or instructions. The receiving
 
 FileDragBroker handles local pointer gestures and registers FileSurface destinations and application reference receivers. `registerReceiver(widget, callback)` takes a callback returning `bool`: true acknowledges a supported reference handoff; false rejects it. For example, Notes accepts exactly one regular file and rejects directories or a multi-file offer. The same validation/dispatch function handles local and cross-process offers. A rejection never removes the source. On XOS it calls the QPA bridge at the drag threshold. Interactium authenticates the source against its IPC session, window ownership and current left-button pointer grab.
 
-Wire operations appended to protocol v1: file_drag_begin, file_drag_cancel, file_drop_poll, file_drag_status and file_drop_complete. The IPC offer limit is 3072 bytes (the local decoder permits 64 KiB). The real provider ID is xos.work-disk. Interactium copies the offer and assigns a serial. On physical release it hit-tests the compositor stack and routes an offer only to a different owner's window. The source deletes nothing; a File destination performs its validated move/copy. The target polls once through its authenticated window session and acknowledges acceptance/rejection with the serial. Completion rejects replay, foreign windows and stale serials.
+Rebuild the compositor and Qt platform plugin together. Protocol v1 keeps upstream shared-buffer operations at 15–17 and assigns cursor shape to 24. File operations use 18–22 in this order: file_drag_begin, file_drag_cancel, file_drop_poll, file_drag_status and file_drop_complete. The IPC offer limit is 3072 bytes (the local decoder permits 64 KiB). The real provider ID is xos.work-disk. Interactium copies the offer and assigns a serial. On physical release it hit-tests the compositor stack and routes an offer only to a different owner's window. The source deletes nothing; a File destination performs its validated move/copy. The target polls once through its authenticated window session and acknowledges acceptance/rejection with the serial. Completion rejects replay, foreign windows and stale serials.
 
 QPA posts the offer to the GUI thread. The broker resolves the widget at the global drop point and invokes its registered destination/receiver. Other apps must implement these wire operations or use this QPA/broker integration. Unregistered targets reject the drop. This is not a generic Qt QDrag backend; drag-enter/leave feedback, negotiated MIME/actions, a capability sandbox and arbitrary external providers are future work. Current processes already share the file service's volume access.
 
@@ -80,9 +80,9 @@ Serial console:
 run
 demo quiet
 interactium-start
-spawn-file /MOBIUS_DESKTOP.ELF
-spawn-file /MOBIUS_DESKTOP.ELF --file-peer
-spawn-file /MOBIUS_DESKTOP.ELF --notes-peer
+interactium-run --background /MOBIUS_DESKTOP.ELF
+interactium-run --background /MOBIUS_DESKTOP.ELF --file-peer
+interactium-run --background /MOBIUS_DESKTOP.ELF --notes-peer
 ```
 
 Guest test:

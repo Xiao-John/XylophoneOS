@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "e202dd3695cd170eb2b09f836f2113d7873bf7ed6238c115082c97b0f7549cda",
+    "explicit_other_notices.json": "36218bad2a51121c17888a3f98e9e5fe59ebc9d199372d700c076015c904b66d",
+    "ncurses_link_members.json": "b2ed4c96167df76c2a6aafcbfb95e84344d122d221366a7e7b8795e99015aefc",
+    "runtime_inventory.json": "6f81113fb3cd1ce28143ff3efc0f6921370a8fbac42f002dcf505f24204e940b",
+    "selected_header_license_clues.json": "84e5abde4715c6921f1258743417026568220c79813aedd0246b2f69ed13a7f6",
+    "sdk_link_members.json": "d3ab346365c09690feb301d44274fbd7fd611c8255470c35cad1c47ccb9cc47f"
+  }
+}

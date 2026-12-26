@@ -1,0 +1,2 @@
+${XOS_HOST_TOOLS}/Cellar/x86_64-elf-binutils/2.47/bin/x86_64-elf-ld: ${XOS_SOURCE_ROOT}/build/final_glibc_extended/sysroot/usr/lib/libc.a(abort.o): in function `abort':
+${XOS_SOURCE_ROOT}/build/final_glibc_extended/glibc-2.44/stdlib/abort.c:77:(.text.unlikely+0xe): warning: raise is not implemented and will always fail

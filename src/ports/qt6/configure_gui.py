@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Configure the separate XOS raster QtGui profile; preserves the E15 entry point."""
 import argparse
 from pathlib import Path

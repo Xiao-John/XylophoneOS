@@ -1,0 +1,10 @@
+usage: build_threading_sdk.py [-h] --newlib-prefix NEWLIB_PREFIX
+                              [--gcc-source GCC_SOURCE] [--output OUTPUT]
+                              [--logs-dir LOGS_DIR]
+                              [--cpp-work-dir CPP_WORK_DIR]
+                              [--gcc-objdir GCC_OBJDIR] [--resume-cpp] [--cpp]
+                              [--jobs JOBS]
+                              [--descriptor-capacity DESCRIPTOR_CAPACITY]
+                              [--vma-anonymous-capacity VMA_ANONYMOUS_CAPACITY]
+                              [--vma-other-capacity VMA_OTHER_CAPACITY]
+build_threading_sdk.py: error: descriptor capacity must be a multiple of 32 in 32..512

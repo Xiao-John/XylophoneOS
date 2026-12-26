@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Production lwIP and service_core run against a packet-level peer. No socket
 // or PCB callbacks are replaced by simulated transport outcomes.
 #include "network/lwip_stack.hpp"
@@ -54,6 +54,7 @@ struct packet_peer {
         u16 local_port = 0, remote_port = 0;
         u32 client_next = 0, peer_next = 0;
         bytes client_data;
+        bool ipv6 = false;
     };
     std::deque<bytes> input;
     std::vector<bytes> output, udp_payloads;
@@ -62,7 +63,8 @@ struct packet_peer {
     u32 random_state = 0x9712ab41, tcp_syn_count = 0, tcp_fin_count = 0, tcp_rst_count = 0;
     u16 udp_local_port = 0, udp_remote_port = 0;
     bool answer_arp = true, answer_syn = true, answer_data = true, echo_tcp = true, echo_udp = true;
-    bool answer_fin = true;
+    bool answer_fin = true, udp_ipv6 = false, link_up = true, conflict_on_probe = false;
+    u32 acd_probes = 0;
     bool transmit_blocked = false, transmit_failed = false, clock_failed = false, random_failed = false;
     bytes ethernet(u16 type, usize body_length) {
         bytes frame(14 + body_length);
@@ -77,6 +79,24 @@ struct packet_peer {
         write_u32(ip + 12, permitted_address); write_u32(ip + 16, local_address);
         write_u16(ip + 10, checksum(ip, 20)); return frame;
     }
+    static u32 ipv6_sum(const u8* from, const u8* to, u8 transport, u32 length) {
+        u32 sum = transport + (length >> 16) + (length & 65535);
+        for (u32 i = 0; i < 16; i += 2) sum += read_u16(from + i) + read_u16(to + i);
+        return sum;
+    }
+    bytes ipv6(u8 transport, usize body_length) {
+        auto frame = ethernet(0x86dd, 40 + body_length); auto* ip = frame.data() + 14;
+        ip[0] = 0x60; write_u16(ip + 4, static_cast<u16>(body_length)); ip[6] = transport; ip[7] = 255;
+        std::copy_n(permitted_ipv6, 16, ip + 8); std::copy_n(static_ipv6, 16, ip + 24);
+        return frame;
+    }
+    void neighbor_reply() {
+        auto frame = ipv6(58, 32); auto* body = frame.data() + 54;
+        body[0] = 136; write_u32(body + 4, 0x60000000); std::copy_n(permitted_ipv6, 16, body + 8);
+        body[24] = 2; body[25] = 1; std::copy(remote_mac.begin(), remote_mac.end(), body + 26);
+        write_u16(body + 2, checksum(body, 32, ipv6_sum(permitted_ipv6, static_ipv6, 58, 32)));
+        input.push_back(std::move(frame));
+    }
     void arp_reply() {
         auto frame = ethernet(0x0806, 28); auto* arp = frame.data() + 14;
         write_u16(arp, 1); write_u16(arp + 2, 0x0800); arp[4] = 6; arp[5] = 4; write_u16(arp + 6, 2);
@@ -85,23 +105,27 @@ struct packet_peer {
         input.push_back(std::move(frame));
     }
     void tcp_packet(tcp_peer& connection, u8 flags, const bytes& payload = {}) {
-        auto frame = ipv4(6, 20 + payload.size()); auto* tcp = frame.data() + 34;
+        auto frame = connection.ipv6 ? ipv6(6, 20 + payload.size()) : ipv4(6, 20 + payload.size());
+        auto* tcp = frame.data() + (connection.ipv6 ? 54 : 34);
         write_u16(tcp, connection.remote_port); write_u16(tcp + 2, connection.local_port);
         write_u32(tcp + 4, connection.peer_next); write_u32(tcp + 8, connection.client_next);
         tcp[12] = 0x50; tcp[13] = flags; write_u16(tcp + 14, 65535);
         std::copy(payload.begin(), payload.end(), tcp + 20);
         write_u16(tcp + 16, checksum(tcp, 20 + payload.size(),
+            connection.ipv6 ? ipv6_sum(permitted_ipv6, static_ipv6, 6, 20 + payload.size()) :
             pseudo_sum(permitted_address, local_address, 6, static_cast<u16>(20 + payload.size()))));
         connection.peer_next += static_cast<u32>(payload.size()) + !!(flags & syn_bit) + !!(flags & fin_bit);
         input.push_back(std::move(frame));
     }
     void udp_packet(const bytes& payload, u16 source_port = 0) {
         expect(udp_local_port != 0, "UDP peer observed local port");
-        auto frame = ipv4(17, 8 + payload.size()); auto* udp = frame.data() + 34;
+        auto frame = udp_ipv6 ? ipv6(17, 8 + payload.size()) : ipv4(17, 8 + payload.size());
+        auto* udp = frame.data() + (udp_ipv6 ? 54 : 34);
         write_u16(udp, source_port ? source_port : udp_remote_port); write_u16(udp + 2, udp_local_port);
         write_u16(udp + 4, static_cast<u16>(8 + payload.size()));
         std::copy(payload.begin(), payload.end(), udp + 8);
         const u16 checked = checksum(udp, 8 + payload.size(),
+            udp_ipv6 ? ipv6_sum(permitted_ipv6, static_ipv6, 17, 8 + payload.size()) :
             pseudo_sum(permitted_address, local_address, 17, static_cast<u16>(8 + payload.size())));
         write_u16(udp + 6, checked ? checked : 65535); input.push_back(std::move(frame));
     }
@@ -109,33 +133,59 @@ struct packet_peer {
         expect(length >= 14, "outbound Ethernet header"); const u16 type = read_u16(frame + 12);
         if (type == 0x0806) {
             expect(length >= 42, "outbound ARP length");
+            if (read_u16(frame + 20) == 1 && !read_u32(frame + 28) && read_u32(frame + 38) == local_address) {
+                ++acd_probes;
+                if (conflict_on_probe) {
+                    auto conflict = ethernet(0x0806, 28); auto* arp = conflict.data() + 14;
+                    write_u16(arp, 1); write_u16(arp + 2, 0x0800); arp[4] = 6; arp[5] = 4; write_u16(arp + 6, 2);
+                    std::copy(remote_mac.begin(), remote_mac.end(), arp + 8); write_u32(arp + 14, local_address);
+                    std::copy(local_mac.begin(), local_mac.end(), arp + 18); write_u32(arp + 24, local_address);
+                    input.push_back(std::move(conflict));
+                }
+            }
             if (answer_arp && read_u16(frame + 20) == 1 && read_u32(frame + 38) == permitted_address) arp_reply();
             return;
         }
-        if (type != 0x0800) return;
-        expect(length >= 34, "outbound IPv4 header"); const auto* ip = frame + 14;
-        const u32 header = (ip[0] & 15) * 4, total = read_u16(ip + 2);
-        expect(header >= 20 && total >= header && length >= 14 + total, "outbound IPv4 bounds");
-        expect(checksum(ip, header) == 0, "outbound IPv4 checksum");
-        expect(read_u32(ip + 12) == local_address && read_u32(ip + 16) == permitted_address, "outbound address pair");
-        const auto* body = ip + header; const u32 body_length = total - header;
-        if (ip[9] == 17) {
+        const u8* body; u32 body_length, pseudo; u8 transport;
+        const bool is_ipv6 = type == 0x86dd;
+        if (is_ipv6) {
+            expect(length >= 54, "outbound IPv6 header"); const auto* ip = frame + 14;
+            body_length = read_u16(ip + 4); transport = ip[6]; body = ip + 40;
+            expect((ip[0] >> 4) == 6 && length >= 54 + body_length, "outbound IPv6 bounds");
+            pseudo = ipv6_sum(ip + 8, ip + 24, transport, body_length);
+            if (transport == 58) {
+                expect(checksum(body, body_length, pseudo) == 0, "outbound ICMPv6 checksum");
+                if (body_length >= 24 && body[0] == 135 && !std::memcmp(body + 8, permitted_ipv6, 16)) neighbor_reply();
+                return;
+            }
+            expect(!std::memcmp(ip + 8, static_ipv6, 16) && !std::memcmp(ip + 24, permitted_ipv6, 16),
+                   "outbound IPv6 address pair");
+        } else {
+            if (type != 0x0800) return;
+            expect(length >= 34, "outbound IPv4 header"); const auto* ip = frame + 14;
+            const u32 header = (ip[0] & 15) * 4, total = read_u16(ip + 2);
+            expect(header >= 20 && total >= header && length >= 14 + total, "outbound IPv4 bounds");
+            expect(checksum(ip, header) == 0, "outbound IPv4 checksum");
+            expect(read_u32(ip + 12) == local_address && read_u32(ip + 16) == permitted_address, "outbound address pair");
+            body = ip + header; body_length = total - header; transport = ip[9];
+            pseudo = pseudo_sum(local_address, permitted_address, transport, static_cast<u16>(body_length));
+        }
+        if (transport == 17) {
             expect(body_length >= 8 && read_u16(body + 4) == body_length, "outbound UDP bounds");
-            expect(checksum(body, body_length, pseudo_sum(local_address, permitted_address, 17,
-                   static_cast<u16>(body_length))) == 0, "outbound UDP checksum");
+            expect(checksum(body, body_length, pseudo) == 0, "outbound UDP checksum");
+            udp_ipv6 = is_ipv6;
             udp_local_port = read_u16(body); udp_remote_port = read_u16(body + 2);
             udp_payloads.emplace_back(body + 8, body + body_length);
             if (echo_udp) udp_packet(udp_payloads.back());
             return;
         }
-        if (ip[9] != 6) return;
+        if (transport != 6) return;
         expect(body_length >= 20, "outbound TCP header"); const u32 tcp_header = (body[12] >> 4) * 4;
         expect(tcp_header >= 20 && tcp_header <= body_length, "outbound TCP bounds");
-        expect(checksum(body, body_length, pseudo_sum(local_address, permitted_address, 6,
-               static_cast<u16>(body_length))) == 0, "outbound TCP checksum");
+        expect(checksum(body, body_length, pseudo) == 0, "outbound TCP checksum");
         const u16 local_port = read_u16(body), remote_port = read_u16(body + 2);
         auto& connection = connections[local_port];
-        connection.local_port = local_port; connection.remote_port = remote_port;
+        connection.local_port = local_port; connection.remote_port = remote_port; connection.ipv6 = is_ipv6;
         const u32 sequence = read_u32(body + 4); const u8 flags = body[13];
         if (flags & rst_bit) { ++tcp_rst_count; return; }
         if (flags & fin_bit) ++tcp_fin_count;
@@ -182,11 +232,27 @@ struct packet_peer {
                 auto& self = *static_cast<packet_peer*>(context);
                 if (self.random_failed) return io;
                 self.random_state ^= self.random_state << 13; self.random_state ^= self.random_state >> 17;
-                self.random_state ^= self.random_state << 5; value = self.random_state; return 0; }};
+                self.random_state ^= self.random_state << 5; value = self.random_state; return 0; },
+            [](void* context) -> i64 { return static_cast<packet_peer*>(context)->link_up ? 1 : 0; }};
     }
     tcp_peer& tcp_connection() {
         expect(connections.size() == 1, "one TCP peer"); return connections.begin()->second;
     }
+};
+
+struct resolver_probe {
+    u32 started = 0, cancelled = 0;
+    char name[dns_name_limit + 1]{};
+    static void configure(void*, u32) {}
+    static void configure_pair(void*, u32, u32) {}
+    static i64 start(void* context, const char* name, u64, resolver_completion, void*) {
+        auto& self = *static_cast<resolver_probe*>(context);
+        const auto length = std::strlen(name);
+        expect(length <= dns_name_limit, "normalized resolver name bound");
+        std::memcpy(self.name, name, length + 1); ++self.started; return 0;
+    }
+    static void cancel(void* context, u64) { ++static_cast<resolver_probe*>(context)->cancelled; }
+    resolver_api api() { return {this, configure, start, cancel, configure_pair}; }
 };
 
 struct environment {
@@ -195,13 +261,19 @@ struct environment {
     service_core core;
     u64 sequences[session_limit]{};
     static constexpr u64 controller = 77;
-    explicit environment(const egress_policy& policy = default_egress_policy) {
-        expect(stack.initialize(peer.callbacks(), local_mac.data()) == 0, "initialize production lwIP");
-        core.initialize(controller, stack.api(), {}, 0, policy); peer.output.clear();
+    explicit environment(const egress_policy& policy = default_egress_policy,
+                         const resolver_api& resolver = {}, u32 resolver_address = 0,
+                         u32 secondary_resolver = 0) {
+        expect(stack.initialize(peer.callbacks(), local_mac.data(), policy) == 0, "initialize production lwIP");
+        core.initialize(controller, stack.api(), resolver, resolver_address, policy, secondary_resolver);
+        expect(stack.set_static_link_publisher([](void* context, bool online) {
+            return static_cast<service_core*>(context)->publish_static_link(online);
+        }, &core), "install static epoch publisher");
+        peer.output.clear();
     }
     ~environment() { core.shutdown(); stack.shutdown(); }
     u32 attach(u64 pid = 101) {
-        const i64 slot = core.attach(pid, peer.now); expect(slot >= 0, "attach authenticated peer");
+        const i64 slot = core.attach(pid, peer.now, &pid, 1); expect(slot >= 0, "attach authenticated peer");
         sequences[slot] = 0; return static_cast<u32>(slot);
     }
     message input(u32 slot, operation action, u64 handle = 0) {
@@ -254,8 +326,8 @@ void admission_and_stop() {
     expect(env.core.attach(0, env.peer.now) == closed, "zero PID rejected");
     const u32 first = env.attach();
     expect(env.core.attach(101, env.peer.now) == resources, "one session per PID");
-    for (u64 pid = 102; pid < 105; ++pid) (void)env.attach(pid);
-    expect(env.core.attach(105, env.peer.now) == resources, "ordinary session ceiling");
+    for (u64 pid = 102; pid < 101 + client_sessions; ++pid) (void)env.attach(pid);
+    expect(env.core.attach(101 + client_sessions, env.peer.now) == resources, "ordinary session ceiling");
     const u32 controller = env.attach(environment::controller);
     expect(controller == client_sessions && env.core.session_count() == session_limit, "reserved controller admission");
     expect(env.request(first, operation::stop).result == denied, "only controller may stop");
@@ -326,6 +398,53 @@ void trusted_egress_policy() {
     expect(echoed.result == 0 && bytes(echoed.data, echoed.data + echoed.length) == data,
            "admitted policy tuple receives the real packet echo");
 }
+message start_resolution(environment& env, const char* name) {
+    const auto slot = env.attach();
+    auto input = env.input(slot, operation::resolve_start);
+    input.length = static_cast<u32>(std::strlen(name));
+    std::memcpy(input.data, name, input.length);
+    return env.dispatch(slot, input);
+}
+// Each scenario runs in a fresh process because lwIP has one active stack.
+void resolver_egress_policy() {
+    constexpr egress_policy https_only{{{0xc0000201, 32, protocol::tcp, 443, 443}}, 1};
+    resolver_probe blocked_probe;
+    environment blocked(https_only, blocked_probe.api(), permitted_address);
+    const auto rejected = start_resolution(blocked, "leak.attacker.example");
+    expect(rejected.result == denied && !rejected.object && !blocked_probe.started && blocked.peer.output.empty(),
+           "TCP-only installation policy denies DNS before resolver or wire output");
+}
+void resolver_secondary_denied() {
+    constexpr egress_policy primary_only{{{permitted_address, 32, protocol::udp, 53, 53}}, 1};
+    resolver_probe pair_probe;
+    environment pair(primary_only, pair_probe.api(), permitted_address, 0x0a000203);
+    const auto rejected = start_resolution(pair, "secondary.example");
+    expect(rejected.result == denied && !rejected.object && !pair_probe.started && pair.peer.output.empty(),
+           "every configured resolver needs installation authority");
+}
+void resolver_pair_authorized() {
+    constexpr egress_policy authorized{{{0x0a000200, 24, protocol::udp, 53, 53}}, 1};
+    resolver_probe allowed_probe;
+    environment allowed(authorized, allowed_probe.api(), permitted_address, 0x0a000203);
+    const auto admitted = start_resolution(allowed, "Registry.Example.");
+    expect(!admitted.result && admitted.object && allowed_probe.started == 1 &&
+           !std::strcmp(allowed_probe.name, "registry.example"),
+           "explicit resolver UDP grant preserves normalized DNS resolution");
+}
+void resolver_private_grant() {
+    constexpr egress_policy policy{{{permitted_address, 32, protocol::udp, 53, 53, true},
+                                    {permitted_address, 32, protocol::tcp, 443, 443}}, 2};
+    resolver_probe probe;
+    environment env(policy, probe.api(), permitted_address);
+    const auto admitted = start_resolution(env, "registry.example");
+    expect(!admitted.result && admitted.object && probe.started == 1, "service DNS can use a private grant");
+    const auto slot = env.attach(102);
+    auto input = env.input(slot, operation::open);
+    input.address = permitted_address; input.transport = protocol::udp; input.port = 53;
+    const auto rejected = env.dispatch(slot, input);
+    expect(rejected.result == denied && !rejected.object && !env.core.connection_count() && env.peer.output.empty(),
+           "service DNS grant does not open an application socket");
+}
 void invalid_egress_fails_closed() {
     environment env; const u32 slot = env.attach();
     for (u32 change = 0; change < 6; ++change) {
@@ -363,7 +482,10 @@ void object_isolation() {
 void connection_quotas() {
     environment env; u32 owners[client_sessions];
     for (u32 i = 0; i < client_sessions; ++i) {
-        owners[i] = env.attach(101 + i); (void)env.open(owners[i]); (void)env.open(owners[i]);
+        owners[i] = env.attach(101 + i);
+        if (i < connection_limit / connections_per_session) {
+            (void)env.open(owners[i]); (void)env.open(owners[i]);
+        }
         auto input = env.input(owners[i], operation::open); input.address = permitted_address;
         input.port = 9; input.transport = protocol::udp;
         expect(env.dispatch(owners[i], input).result == resources, "per-session PCB quota");
@@ -373,9 +495,51 @@ void connection_quotas() {
     auto input = env.input(controller, operation::open); input.address = permitted_address;
     input.port = 9; input.transport = protocol::udp;
     expect(env.dispatch(controller, input).result == resources, "global quota includes controller");
-    env.core.detach(owners[0]); expect(env.core.connection_count() == 6, "detach releases all peer PCBs");
+    env.core.detach(owners[0]); expect(env.core.connection_count() == connection_limit - connections_per_session, "detach releases all peer PCBs");
     (void)env.open(controller); (void)env.open(controller);
     env.core.shutdown(); expect(env.core.connection_count() == 0 && env.core.session_count() == 0, "shutdown releases service resources");
+}
+void resource_observation_lifecycle() {
+    environment env;
+    const auto controller = env.attach(environment::controller);
+    const auto expect_usage = [&](u32 sessions, u32 connections) {
+        const auto reply = env.request(controller, operation::information);
+        expect(!reply.result && !reply.flags && !reply.object && reply.length == sizeof(information),
+               "valid resource information envelope");
+        information sample{};
+        std::memcpy(&sample, reply.data, sizeof(sample));
+        expect(sample.sessions == sessions && sample.connections == connections, "sample reflects live occupancy");
+        expect(sample.max_sessions == client_sessions && sample.max_connections == connection_limit &&
+               sample.max_payload == payload_bytes && sample.max_per_session == connections_per_session &&
+               !sample.udp_dropped && !sample.reserved, "bound wire ceilings and no synthetic drops");
+    };
+    expect_usage(1, 0);
+    u32 owners[client_sessions]{};
+    for (u32 i = 0; i < client_sessions; ++i) {
+        owners[i] = env.attach(101 + i);
+        if (i < connection_limit / connections_per_session) {
+            (void)env.open(owners[i]);
+            (void)env.open(owners[i]);
+        }
+    }
+    expect_usage(session_limit, connection_limit);
+    expect(env.core.attach(101 + client_sessions, env.peer.now) == resources, "application admission full at sampled ceiling");
+    auto input = env.input(controller, operation::open);
+    input.address = permitted_address; input.port = 9000; input.transport = protocol::udp;
+    expect(env.dispatch(controller, input).result == resources, "connection admission full at sampled ceiling");
+    expect_usage(session_limit, connection_limit);
+    expect(!env.request(controller, operation::revoke_peer, 101).result, "revoke full application's slot");
+    expect_usage(session_limit - 1, connection_limit - connections_per_session);
+    const auto replacement = env.attach(101 + client_sessions);
+    expect(replacement == owners[0], "replacement uses reclaimed session slot");
+    const auto handle = env.open(replacement);
+    expect_usage(session_limit, connection_limit - connections_per_session + 1);
+    expect(!env.request(replacement, operation::cancel, handle).result, "cancel releases counted handle");
+    for (u32 i = 0; i < client_sessions; ++i) env.core.detach(owners[i]);
+    expect_usage(1, 0);
+    env.core.shutdown();
+    const auto retired = env.core.resource_information();
+    expect(!retired.sessions && !retired.connections, "service shutdown releases all admission slots and handles");
 }
 void revoke_policy() {
     environment env; const u32 owner = env.attach(), controller = env.attach(environment::controller);
@@ -418,17 +582,93 @@ void socket_capabilities_and_isolation() {
            capabilities.flags == (capability_readiness | capability_shutdown_write), "explicit extension support");
     expect(env.request(owner, operation::capabilities, 1).result == invalid, "capabilities has no handle");
     const u64 handle = env.connected_tcp(owner);
-    for (const auto action : {operation::readiness, operation::shutdown_write}) {
+    for (const auto action : {operation::readiness, operation::shutdown_write, operation::shutdown_read}) {
         expect(env.request(other, action, handle).result == denied, "extensions preserve handle ownership");
         auto malformed = env.input(owner, action, handle); malformed.flags = 1;
         expect(env.dispatch(owner, malformed).result == invalid, "extension flags must be zero");
     }
     expect(!env.peer.tcp_fin_count, "rejected shutdown emits no FIN");
     const u64 udp = env.open(owner);
-    expect(env.request(owner, operation::readiness, udp).result == unsupported &&
-           env.request(owner, operation::shutdown_write, udp).result == unsupported, "extension explicitly TCP only");
+    expect(env.request(owner, operation::readiness, udp).result == 0 &&
+           env.request(owner, operation::shutdown_write, udp).result == 0, "UDP uses the same owned readiness and shutdown path");
     expect(env.request(owner, operation::cancel, handle).result == 0, "cancel extended socket");
     expect(env.request(owner, operation::readiness, handle).result == closed, "stale snapshot handle rejected");
+}
+void readiness_page_and_read_shutdown() {
+    environment env; const u32 owner = env.attach(), other = env.attach(102);
+    env.core.enable_readiness_pages();
+    auto query = env.input(owner, operation::capabilities); query.flags = capabilities_extended;
+    auto reply = env.dispatch(owner, query); capability_snapshot features{};
+    std::memcpy(&features, reply.data, sizeof(features));
+    expect(!reply.result && features.revision == socket_extension_revision_2 && features.flags == 15,
+           "v2 explicitly negotiates pages and read shutdown");
+    expect(env.request(owner, operation::readiness_bind).result == 0, "authorized page binding");
+    const u32 controller = env.attach(environment::controller);
+    expect(env.request(controller, operation::readiness_bind).result == denied, "controller has no application page");
+    const u64 handle = env.connected_tcp(owner); env.peer.echo_tcp = false;
+    readiness_page page{};
+    expect(env.core.capture_readiness(owner, page, env.peer.now) == 0 && page.count == 1 &&
+           page.session_generation == env.core.generation(owner) && page.records[0].handle == handle &&
+           page.records[0].ready.events == ready_write, "snapshot binds owner and live connection");
+    expect(env.core.capture_readiness(other, page, env.peer.now) == 0 && page.count == 0,
+           "other application cannot enumerate owner's connection");
+    const auto incoming = pattern(37);
+    env.peer.tcp_packet(env.peer.tcp_connection(), ack_bit | psh_bit, incoming); env.poll();
+    expect(env.request(owner, operation::shutdown_read, handle).result == 0, "discard buffered receive bytes");
+    expect(env.request(owner, operation::shutdown_read, handle).result == 0, "read shutdown idempotent");
+    expect(!env.peer.tcp_rst_count && !env.peer.tcp_fin_count, "read shutdown never transmits RST or FIN");
+    expect(env.receive(owner, handle).flags == eof, "local read returns EOF after shutdown");
+    expect(env.core.capture_readiness(owner, page, env.peer.now) == 0 &&
+           (page.records[0].ready.events & (ready_read | ready_eof | ready_read_closed | ready_write)) ==
+            (ready_read | ready_eof | ready_read_closed | ready_write), "page records independent shutdown directions");
+    expect(!(env.readiness(owner, handle).events & ready_read_closed), "legacy snapshot retains original bit mask");
+    env.peer.tcp_packet(env.peer.tcp_connection(), ack_bit | psh_bit, incoming); env.poll();
+    expect(env.receive(owner, handle).flags == eof && !env.readiness(owner, handle).readable_bytes,
+           "late peer data is ACKed and discarded after read shutdown");
+    const auto outgoing = pattern(49);
+    expect(env.send(owner, handle, outgoing).result == static_cast<i64>(outgoing.size()), "write direction remains usable");
+    env.poll();
+    expect(env.peer.tcp_connection().client_data == outgoing, "real peer receives surviving write half");
+    expect(env.request(owner, operation::shutdown_write, handle).result == 0, "both directions can shut independently");
+    env.poll();
+    expect(env.peer.tcp_fin_count == 1 && !env.peer.tcp_rst_count, "combined shutdown emits one clean FIN");
+}
+void udp_readiness_and_shutdown() {
+    environment env; const auto owner = env.attach(); const auto handle = env.open(owner);
+    expect(env.readiness(owner, handle).events == ready_write, "connected UDP begins writable");
+    expect(env.send(owner, handle, {}).result == 0, "empty UDP datagram accepted"); env.poll();
+    const auto empty = env.readiness(owner, handle);
+    expect((empty.events & ready_read) && !empty.readable_bytes, "empty datagram is readable, not absence of data");
+    const auto received = env.receive(owner, handle);
+    expect(!received.result && !received.length && !received.flags, "empty datagram is not EOF");
+    expect(env.receive(owner, handle).result == would_block, "exactly one datagram consumed");
+    const auto payload = pattern(101);
+    expect(env.send(owner, handle, payload).result == 101, "UDP send preserves whole payload"); env.poll();
+    expect(env.readiness(owner, handle).readable_bytes == 101, "readiness reports head datagram size");
+    expect(env.request(owner, operation::shutdown_read, handle).result == 0, "UDP read shutdown discards queue");
+    expect(env.send(owner, handle, payload).result == 101, "UDP write half remains usable"); env.poll();
+    expect(env.receive(owner, handle).flags == eof && !env.readiness(owner, handle).readable_bytes,
+           "read shutdown discards late datagrams without removing write authority");
+    expect(env.request(owner, operation::shutdown_write, handle).result == 0, "UDP write shutdown accepted");
+    expect(env.send(owner, handle, payload).result == closed && !(env.readiness(owner, handle).events & ready_write),
+           "write shutdown enforces backpressure without a fabricated FIN");
+    expect(!env.peer.tcp_fin_count && !env.peer.tcp_rst_count, "UDP shutdown emits no TCP control frames");
+}
+void read_shutdown_after_clean_fin() {
+    // The two SHUT_RDWR wire operations can straddle a completed peer FIN.
+    environment env; const u32 other = env.attach();
+    const u64 ended = env.connected_tcp(other);
+    const auto incoming = pattern(37);
+    env.peer.answer_fin = false; env.peer.echo_tcp = false;
+    auto& remote = env.peer.tcp_connection();
+    env.peer.tcp_packet(remote, ack_bit | psh_bit, incoming); env.poll();
+    expect(env.request(other, operation::shutdown_write, ended).result == 0, "write shutdown before read discard");
+    env.poll();
+    env.peer.tcp_packet(remote, ack_bit | fin_bit); env.poll();
+    expect(env.request(other, operation::shutdown_read, ended).result == 0,
+           "read shutdown succeeds after clean transport retirement");
+    expect(env.receive(other, ended).flags == eof && !env.readiness(other, ended).readable_bytes,
+           "retired transport buffered input is discarded without PCB access");
 }
 void tcp_level_readiness() {
     environment env; const u32 slot = env.attach(); env.peer.answer_syn = false;
@@ -602,29 +842,57 @@ void tcp_closing_pool_preserves_other_application() {
     environment env; const u32 victim = env.attach(), churn = env.attach(102);
     const u64 victim_handle = env.connected_tcp(victim);
     env.peer.answer_data = false; env.peer.echo_tcp = false;
-    // One app keeps closing connections whose FIN is unacknowledged. Their
-    // public handles are gone, but the real PCB pool still contains them.
-    for (u32 i = 0; i < connection_limit - 1; ++i) {
-        env.peer.now += 500'000'000ull; env.poll();
-        const u64 handle = env.open(churn, protocol::tcp, static_cast<u16>(9100 + i));
-        env.poll();
-        expect(env.request(churn, operation::status, handle).flags == connected, "churn connection established");
-        expect(env.request(churn, operation::close, handle).result == 0, "churn FIN accepted while peer withholds ACK");
+    // Successful close invalidates the handle, but its physical FIN PCB keeps
+    // consuming the original session/domain quota until lwIP really retires it.
+    for (u32 i = 0; i < connections_per_session; ++i) {
+        const u64 handle = env.open(churn, protocol::tcp, static_cast<u16>(9100 + i)); env.poll();
+        expect(env.request(churn, operation::close, handle).result == 0, "FIN accepted with withheld ACK");
     }
     auto request = env.input(churn, operation::open); request.address = permitted_address;
     request.port = 9200; request.transport = protocol::tcp;
     const auto reply = env.dispatch(churn, request);
-    const auto survivor = env.request(victim, operation::status, victim_handle);
-    expect(survivor.result == 0 && survivor.flags == connected,
-           "one application's close churn must never make lwIP evict another application's live PCB");
-    expect(reply.result == resources && !reply.object, "physical closing PCBs impose backpressure before lwIP eviction");
-    expect(env.core.connection_count() == 1, "failed churn OPEN leaves other application ownership intact");
+    expect(reply.result == resources && !reply.object, "FIN ownership blocks close/open quota escape");
+    expect(env.request(victim, operation::status, victim_handle).flags == connected, "existing other-tree PCB survives churn");
+    env.peer.answer_data = env.peer.echo_tcp = true;
+    const u64 next = env.open(victim, protocol::tcp, 9201); env.poll();
+    expect(env.request(victim, operation::status, next).flags == connected, "other tree can still open a real PCB");
+    expect(env.send(victim, victim_handle, bytes{1, 2, 3}).result == 3, "other tree sends through the real stack"); env.poll();
+    expect(env.receive(victim, victim_handle).length == 3, "other tree continues receiving");
+    env.core.detach(churn); const u32 replacement = env.attach(103);
+    const auto reused = env.open(replacement, protocol::tcp, 9202); env.poll();
+    expect(env.request(replacement, operation::status, reused).flags == connected, "exit releases retired PCB charges");
     env.core.shutdown(); env.stack.shutdown();
     std::vector<void*> pcbs;
     while (void* pcb = memp_malloc(MEMP_TCP_PCB)) pcbs.push_back(pcb);
-    expect(pcbs.size() == MEMP_NUM_TCP_PCB,
-           "stack shutdown reclaims the active PCB and all FIN-pending PCBs handed to lwIP");
+    expect(pcbs.size() == MEMP_NUM_TCP_PCB, "all active and FIN PCB resources returned");
     for (void* pcb : pcbs) memp_free(MEMP_TCP_PCB, pcb);
+}
+void process_tree_resource_isolation() {
+    environment env; u32 owned[sessions_per_domain]{};
+    for (u32 i = 0; i < sessions_per_domain; ++i) {
+        const u64 domains[] = {100, 200 + i};
+        const auto slot = env.core.attach(1000 + i, env.peer.now, domains, 2);
+        expect(slot >= 0, "siblings with distinct nested domains admitted under common root");
+        owned[i] = static_cast<u32>(slot); (void)env.open(owned[i]); (void)env.open(owned[i]);
+    }
+    const u64 escaped[] = {100, 9999};
+    expect(env.core.attach(2000, env.peer.now, escaped, 2) == resources, "nested domain cannot escape ancestor session ceiling");
+    const u64 separate = 300;
+    const auto other = env.core.attach(3000, env.peer.now, &separate, 1);
+    expect(other >= 0, "one full tree leaves admission for another tree");
+    const auto live = env.open(static_cast<u32>(other));
+    expect(env.send(static_cast<u32>(other), live, pattern(73)).result == 73, "other tree sends beside eight exhausted connections"); env.poll();
+    expect(env.receive(static_cast<u32>(other), live).length == 73, "other tree receives beside full tree");
+    env.core.detach(owned[0]);
+    const auto replacement = env.core.attach(2000, env.peer.now, escaped, 2);
+    expect(replacement >= 0, "exit returns ancestor session admission");
+    env.sequences[replacement] = 0;
+    expect(env.open(static_cast<u32>(replacement)), "exit returns ancestor connections");
+    const u64 reversed[] = {999, 100};
+    expect(env.core.attach(4000, env.peer.now, reversed, 2) == invalid, "identity domains must be canonical");
+    for (u32 i = 0; i < sessions_per_domain; ++i)
+        expect(env.core.attach(5000 + i, env.peer.now) >= 0, "unbudgeted peer uses common conservative group");
+    expect(env.core.attach(6000, env.peer.now) == resources, "different unbudgeted PIDs share a quota");
 }
 void tcp_receive_wrap_and_reset() {
     environment env; const u32 slot = env.attach(); const u64 handle = env.connected_tcp(slot);
@@ -747,6 +1015,100 @@ void link_backpressure_and_budget() {
     env.poll(); expect(env.peer.input.size() == 36, "one poll processes at most 64 frames");
     env.poll(); expect(env.peer.input.empty(), "next poll makes bounded progress");
 }
+void dual_stack_endpoints() {
+    environment env; const u32 slot = env.attach();
+    auto capabilities = env.input(slot, operation::capabilities); capabilities.flags = capabilities_addresses;
+    const auto reply = env.dispatch(slot, capabilities); capability_snapshot caps{};
+    std::memcpy(&caps, reply.data, sizeof(caps));
+    expect(caps.revision == socket_extension_revision_3 && (caps.flags & capability_open_endpoint), "explicit dual-stack negotiation");
+    endpoint peer{endpoint_revision, address_family::ipv6, 9000, {}}; std::copy_n(permitted_ipv6, 16, peer.address);
+    auto open = env.input(slot, operation::open_endpoint); open.transport = protocol::udp; open.length = sizeof(peer);
+    std::memcpy(open.data, &peer, sizeof(peer));
+    expect(env.dispatch(slot, open).result == would_block && !env.core.connection_count(), "DAD gates IPv6 admission");
+    for (u32 i = 0; i < 3; ++i) { env.peer.now += 1'000'000'000ull; env.poll(); }
+    open.sequence = ++env.sequences[slot]; open.deadline = env.peer.now + 5'000'000'000ull;
+    const auto udp = env.dispatch(slot, open); expect(udp.result == 0 && udp.object, "IPv6 UDP admission after DAD");
+    const auto datagram = pattern(payload_bytes);
+    expect(env.send(slot, udp.object, datagram).result == payload_bytes, "IPv6 UDP sends complete datagram"); env.poll();
+    const auto received = env.receive(slot, udp.object);
+    expect(received.length == datagram.size() && !std::memcmp(received.data, datagram.data(), datagram.size()), "IPv6 ND and UDP echo");
+    expect(env.send(slot, udp.object, {}).result == 0, "IPv6 empty datagram"); env.poll();
+    expect(env.readiness(slot, udp.object).events & ready_read, "IPv6 empty datagram readable");
+    expect(env.receive(slot, udp.object).length == 0, "IPv6 empty datagram consumed");
+    open.sequence = ++env.sequences[slot]; open.transport = protocol::tcp;
+    const auto tcp = env.dispatch(slot, open); expect(tcp.result == 0 && tcp.flags == connecting, "IPv6 TCP starts connecting");
+    env.poll(); expect(env.request(slot, operation::status, tcp.object).flags == connected, "IPv6 TCP handshake");
+    expect(env.send(slot, tcp.object, datagram).result == payload_bytes, "IPv6 TCP send"); env.poll();
+    expect(env.receive(slot, tcp.object).length == payload_bytes, "IPv6 TCP echo");
+    const u32 other = env.attach(202); const u64 ipv4 = env.open(other);
+    expect(env.send(other, ipv4, bytes{1, 2, 3}).result == 3, "IPv4 session remains live beside IPv6"); env.poll();
+    expect(env.receive(other, ipv4).length == 3, "dual-stack IPv4 echo");
+    const auto frames = env.peer.output.size();
+    open.sequence = ++env.sequences[slot]; open.data[8] = 0xff;
+    expect(env.dispatch(slot, open).result == denied && env.peer.output.size() == frames, "IPv6 multicast denied before allocation");
+    open.sequence = ++env.sequences[slot]; open.length = sizeof(peer) - 1;
+    expect(env.dispatch(slot, open).result == invalid, "endpoint length is exact");
+    expect(env.request(slot, operation::cancel, tcp.object).result == 0 && env.request(slot, operation::close, udp.object).result == 0,
+           "dual-stack handles use existing cleanup");
+}
+void concurrent_neighbor_resolution() {
+    environment env; env.peer.answer_arp = false;
+    const auto first = env.attach(101), second = env.attach(202);
+    const auto first_handle = env.open(first), second_handle = env.open(second);
+    const auto first_data = pattern(41), second_data = pattern(53);
+    expect(env.send(first, first_handle, first_data).result == 41, "first root's UDP waits behind ARP");
+    expect(env.send(second, second_handle, second_data).result == 53, "second root's UDP waits behind same ARP");
+    expect(env.peer.udp_payloads.empty(), "both accepted datagrams remain unresolved");
+    env.peer.arp_reply(); env.poll();
+    expect(env.peer.udp_payloads.size() == 2, "neighbor resolution preserves both roots' datagrams");
+    const auto first_reply = env.receive(first, first_handle), second_reply = env.receive(second, second_handle);
+    expect(first_reply.length == 41 && !std::memcmp(first_reply.data, first_data.data(), first_data.size()), "first root receives its own queued echo");
+    expect(second_reply.length == 53 && !std::memcmp(second_reply.data, second_data.data(), second_data.size()), "second root receives its own queued echo");
+}
+void static_link_recovery() {
+    environment env; const auto controller = env.attach(environment::controller), owner = env.attach();
+    const u64 old_udp = env.open(owner); env.peer.answer_arp = false;
+    expect(env.send(owner, old_udp, bytes{9, 9}).result == 2, "old datagram waits behind ARP");
+    const u64 old_tcp = env.open(owner, protocol::tcp); (void)old_tcp; env.poll();
+    expect(env.peer.udp_payloads.empty() && !env.peer.tcp_syn_count, "old UDP and SYN remain unresolved");
+    const u64 generation = env.core.generation(owner);
+    env.peer.link_up = false; env.poll();
+    expect(!env.core.alive(owner) && !env.core.connection_count() && env.core.alive(controller), "link loss retires applications but keeps controller");
+    link_snapshot state{}; expect(!env.stack.link_status(state) && state.state == link_state::down, "down state is observable");
+    const auto down_epoch = state.epoch; const auto frames = env.peer.output.size();
+    env.peer.now += 10'000'000'000ull; env.poll();
+    expect(env.peer.output.size() == frames, "down link emits no old work or retries");
+    env.peer.answer_arp = env.peer.link_up = true; env.poll();
+    expect(!env.stack.link_status(state) && state.state == link_state::probing && state.epoch > down_epoch, "up starts fresh conflict detection");
+    const auto probing = env.attach(); auto open = env.input(probing, operation::open);
+    open.address = permitted_address; open.port = 9000; open.transport = protocol::udp;
+    expect(env.dispatch(probing, open).result == would_block, "applications remain gated during ACD/DAD");
+    for (u32 i = 0; i < 150 && state.state == link_state::probing; ++i) {
+        env.peer.now += 100'000'000ull; env.poll(); expect(!env.stack.link_status(state), "query recovery state");
+    }
+    expect(state.state == link_state::ready && env.peer.acd_probes == 3 && !env.core.alive(probing), "fresh ACD/DAD publishes a new application epoch");
+    env.peer.arp_reply(); env.poll();
+    expect(env.peer.udp_payloads.empty() && !env.peer.tcp_syn_count, "late ARP cannot revive old UDP or SYN");
+    const auto reopened = env.attach(); expect(env.core.generation(reopened) > generation, "explicitly reopened session has a new generation");
+    const auto handle = env.open(reopened); expect(handle > old_udp, "recovery does not reuse connection handles");
+    expect(env.send(reopened, handle, pattern(41)).result == 41, "fresh recovery datagram sends"); env.poll();
+    expect(env.receive(reopened, handle).length == 41, "fresh recovery datagram receives");
+    const auto reply = env.request(controller, operation::link_status);
+    expect(!reply.result && reply.length == sizeof(link_snapshot), "wire query preserves read-only link snapshot");
+}
+void static_link_conflict() {
+    environment env; env.peer.link_up = false; env.poll();
+    env.peer.link_up = env.peer.conflict_on_probe = true; env.poll();
+    link_snapshot state{};
+    for (u32 i = 0; i < 150; ++i) {
+        env.peer.now += 100'000'000ull; env.poll(); env.stack.link_status(state);
+        if (state.state == link_state::conflict) break;
+    }
+    expect(state.state == link_state::conflict && state.conflicts == 1, "real conflicting ARP prevents static recovery");
+    const auto slot = env.attach(); auto open = env.input(slot, operation::open);
+    open.address = permitted_address; open.port = 9000; open.transport = protocol::udp;
+    expect(env.dispatch(slot, open).result == would_block && !env.core.connection_count(), "conflicted address cannot admit transport");
+}
 void transport_faults() {
     environment env; env.peer.input.push_back(bytes(1515));
     expect(env.stack.poll() == io, "oversized device result fails closed");
@@ -788,10 +1150,16 @@ struct test_case { const char* name; void (*run)(); };
 const test_case cases[] = {
     {"admission_and_stop", admission_and_stop}, {"framing_and_replay", framing_and_replay},
     {"address_policy", address_policy}, {"object_isolation", object_isolation},
-    {"trusted_egress_policy", trusted_egress_policy}, {"invalid_egress_fails_closed", invalid_egress_fails_closed},
-    {"connection_quotas", connection_quotas}, {"revoke_policy", revoke_policy},
+    {"trusted_egress_policy", trusted_egress_policy}, {"resolver_egress_policy", resolver_egress_policy},
+    {"resolver_secondary_denied", resolver_secondary_denied}, {"resolver_pair_authorized", resolver_pair_authorized},
+    {"resolver_private_grant", resolver_private_grant}, {"invalid_egress_fails_closed", invalid_egress_fails_closed},
+    {"connection_quotas", connection_quotas}, {"resource_observation_lifecycle", resource_observation_lifecycle},
+    {"revoke_policy", revoke_policy},
     {"deadlines_and_idle", deadlines_and_idle}, {"tcp_echo_and_eof", tcp_echo_and_eof},
     {"socket_capabilities_and_isolation", socket_capabilities_and_isolation},
+    {"readiness_page_and_read_shutdown", readiness_page_and_read_shutdown},
+    {"read_shutdown_after_clean_fin", read_shutdown_after_clean_fin},
+    {"udp_readiness_and_shutdown", udp_readiness_and_shutdown},
     {"tcp_level_readiness", tcp_level_readiness}, {"tcp_readiness_backpressure", tcp_readiness_backpressure},
     {"tcp_half_close_keeps_receive", tcp_half_close_keeps_receive},
     {"tcp_half_close_passive_and_pressure", tcp_half_close_passive_and_pressure},
@@ -805,7 +1173,9 @@ const test_case cases[] = {
     {"tcp_timer_retransmission", tcp_timer_retransmission},
     {"udp_binary_and_empty", udp_binary_and_empty}, {"udp_pressure_and_source_filter", udp_pressure_and_source_filter},
     {"link_backpressure_and_budget", link_backpressure_and_budget}, {"transport_faults", transport_faults},
-    {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
+    {"dual_stack_endpoints", dual_stack_endpoints}, {"process_tree_resource_isolation", process_tree_resource_isolation},
+    {"concurrent_neighbor_resolution", concurrent_neighbor_resolution}, {"static_link_recovery", static_link_recovery},
+    {"static_link_conflict", static_link_conflict}, {"clock_failure", clock_failure}, {"entropy_failure", entropy_failure},
     {"runtime_entropy_stops_transmit", runtime_entropy_stops_transmit}};
 }
 int main(int argc, char** argv) {

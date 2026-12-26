@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
 #include <xos/interactium_abi.hpp>
@@ -53,11 +53,13 @@ class window_manager {
     void refocus_top();
 
 public:
-    window_id create(u64 owner, const create_window_payload& request);
+    window_id create(u64 owner, const create_window_payload& request,
+                     bool* capacity_exhausted = nullptr);
     bool destroy(window_id id, u64 owner);
     bool configure(window_id id, u64 owner, const configure_payload& request);
     bool set_visible(window_id id, u64 owner, bool visible);
     bool raise_and_focus(window_id id, u64 owner);
+    bool lower(window_id id, u64 owner);
     bool accept_frame(window_id id, u64 owner, u64 frame_serial);
     u32 destroy_owner(u64 owner);
     hit_result hit_test(i32 x, i32 y) const;

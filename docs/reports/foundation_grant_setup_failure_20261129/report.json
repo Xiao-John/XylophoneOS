@@ -1,0 +1,23 @@
+{
+  "correction": "Accept only complete, mutually exclusive already-absent or normal-success responses; keep nonzero exits, faults, control errors and timeouts failing.",
+  "evidence_class": "historical_acceptance_setup_failure",
+  "executed_grant_cases": 0,
+  "failure_reason": "The setup parser did not accept the valid already-absent service response.",
+  "grant_function_result": "not reached",
+  "identity": {
+    "build_id": "039e428a325b6373",
+    "profile": "historical_ata_large_kernel",
+    "source_commit_recorded_in_candidate": false
+  },
+  "not_covered": [
+    "all grant cases in this failed attempt",
+    "multicore shootdown",
+    "allocation fault injection",
+    "VM-continuation target race"
+  ],
+  "planned_rounds": 3,
+  "representation": "minimal_semantic_summary",
+  "status": "failed",
+  "summary": "Setup stopped before any grant case because no owned network service existed, while the runner required a normal-exit receipt.",
+  "version": 1
+}

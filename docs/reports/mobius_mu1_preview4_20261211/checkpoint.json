@@ -1,0 +1,26 @@
+{
+  "last_completed_command": "Building CXX object src/gui/CMakeFiles/Gui.dir/text/qfont.cpp.o",
+  "linked_qt_archives": [
+    "lib/libQt6BundledPcre2.a",
+    "lib/libQt6BundledZLIB.a",
+    "lib/libQt6Core.a",
+    "lib/libQt6BundledFreetype.a",
+    "lib/libQt6ExampleIcons.a",
+    "lib/libQt6DeviceDiscoverySupport.a",
+    "lib/libQt6BundledHarfbuzz.a"
+  ],
+  "local_time": "2026-12-11T23:11+09:00",
+  "ninja_completed_steps": 579,
+  "ninja_total_steps": 866,
+  "original_producer_log_sha256": "a786dd12de367a4fe76decee14ca697bac8ac136310a4211fd111c7977327b6f",
+  "product_elfs": "not_built",
+  "pumpkin_qt_guest": "not_run",
+  "qt_cold_timings": "not_run",
+  "qt_repeated_launch_and_hold": "not_run",
+  "qt_version": "6.8.3",
+  "release_sdk_archive_sha256": "4ebe249a792b424e44cd55a165d2066c308e2a896640e1e4317b6ab3caa211ee",
+  "status": "paused_during_target_build",
+  "widgets_kit": "not_completed",
+  "xpks": "not_built",
+  "xsh_qt_guest": "not_run"
+}

@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "checks": [
+    "source map flattened before x86_64 SDK compilation"
+  ],
+  "files": {
+    "src/native_file_client.cpp": "237ec5abd4b693856359dc3d8a7745dc0423a28e7f2d4d98b1bd296421321741",
+    "src/native_console.cpp": "6f9a8389c89d02f94d9003381fe438ab39705494095ad50593862eaad0cf9d21",
+    "src/native_syscall.cpp": "b69c2d81b575d86ea5f55e489690db0171a13b5ff208f9c9a9eb1f7b9c17b1a2",
+    "src/xos/abi_types.hpp": "2a417532cbdafc1d7545064ef78fe692b07ab0ec430f44367d779415fdc48478",
+    "src/xos/file_abi.hpp": "c0cc9f17f53f83d018c856943143e377568d97692e11c2bf86d5f06582b6bf1b",
+    "src/xos/process_abi.hpp": "97753af4202ae0a4686c386cf20f039270206eab21dd2b39cb6544d74f240e18",
+    "src/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+    "src/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+    "src/xos/sdk.hpp": "30836f1b96ea445a2e29c14b263ca8ef32751b21dfb0114565dcd488b1c87c51",
+    "src/xos/spawn.hpp": "077bff9f4efa5a6e87b7eb3f4b7c2f990110f8b0244dbf162e28112e0f3938d1",
+    "src/xos/elf.hpp": "c93092a90a6bd6295ddb4f3352cc47d597cb0c4d71047870399db3585dfd9f28",
+    "src/xos/file_client.hpp": "85e99f9375c0427407fbcb6e1575d4fe88fe944c1d24ee76452fc135c30203b8",
+    "src/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412"
+  }
+}

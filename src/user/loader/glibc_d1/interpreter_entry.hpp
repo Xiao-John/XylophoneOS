@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "entry_stack.hpp"
 
@@ -12,6 +12,7 @@ struct pinned_image {
     elf::read_exact_fn read;
     void* context;
     image_map_budget budget;
+    const file_slice* paged = nullptr;
 };
 
 struct interpreter_allocations { image_allocation main, interpreter, early_heap; };

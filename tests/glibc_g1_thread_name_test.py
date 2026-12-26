@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the XOS thread-name registry and public error boundaries."""
 from pathlib import Path
 import os
@@ -24,4 +24,4 @@ with tempfile.TemporaryDirectory(prefix='xos_glibc_thread_name_') as directory:
                     overlay / 'xos_thread_name.c', overlay / 'pthread_getname.c',
                     overlay / 'pthread_setname.c', fixture, '-o', executable], check=True)
     subprocess.run([executable], check=True)
-print('PASS thread names, inheritance, capacity and stale TIDs')
+print('PASS 128 thread names, attributes, inheritance, exact exhaustion, stale TIDs and fork reset')

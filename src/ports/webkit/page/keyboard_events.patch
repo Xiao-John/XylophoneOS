@@ -1,0 +1,37 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -49,6 +49,7 @@
+         platform/generic/KeyedEncoderGeneric.cpp
+         platform/glib/SystemSettings.cpp
+         platform/graphics/glib/SystemFontDatabaseGLib.cpp
++        platform/libwpe/PlatformKeyboardEventLibWPE.cpp
+         platform/text/LocaleICU.cpp
+         platform/network/xos/CertificateInfoXOS.cpp
+         platform/xos/SharedMemoryXOS.cpp
+--- a/Source/WebCore/platform/PlatformKeyboardEvent.cpp
++++ b/Source/WebCore/platform/PlatformKeyboardEvent.cpp
+@@ -60,7 +60,7 @@
+     s_currentModifiers = modifiers;
+ }
+
+-#if PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
++#if OS(XOS) || PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
+ OptionSet<PlatformEvent::Modifier> PlatformKeyboardEvent::currentStateOfModifierKeys()
+ {
+     if (s_currentModifiers)
+--- a/Source/WebCore/platform/libwpe/PlatformKeyboardEventLibWPE.cpp
++++ b/Source/WebCore/platform/libwpe/PlatformKeyboardEventLibWPE.cpp
+@@ -1331,8 +1331,12 @@
+ {
+     ASSERT(m_type == PlatformEvent::Type::KeyDown);
+     m_type = type;
+-    if (backwardsCompatibility || m_handledByInputMethod)
++    if (backwardsCompatibility)
+         return;
++#if USE(APPKIT) || PLATFORM(IOS_FAMILY) || PLATFORM(GTK) || USE(LIBWPE) || ENABLE(WPE_PLATFORM)
++    if (m_handledByInputMethod)
++        return;
++#endif
+
+     if (type == PlatformEvent::Type::RawKeyDown) {
+         m_text = String();

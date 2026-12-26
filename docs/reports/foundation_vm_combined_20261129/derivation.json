@@ -1,0 +1,12 @@
+{
+  "scope": "Four runner reports only; all other published logs and execution receipt are copied byte-for-byte.",
+  "rules": [
+    "qemu_command[0] becomes ${XOS_QEMU}.",
+    "The mounted repository root in QEMU arguments becomes ${XOS_REPO}.",
+    "The unique temporary work disk path becomes ${XOS_WORK_DISK}; drive flags are unchanged.",
+    "The unique temporary QMP FIFO prefix becomes ${XOS_VM_QMP}; pipe transport is unchanged."
+  ],
+  "preserved": "Statuses, checks, counters, image and probe digests, flags, resource observations, serial bytes and failure records are unchanged.",
+  "hash_location": "Original raw report digests and hashes of published files are in the one root manifest.",
+  "omitted_artifacts": "Rebuildable system images, probe ELF/object files and original private path-bearing runner reports remain in build outputs; they are not claimed as published files."
+}

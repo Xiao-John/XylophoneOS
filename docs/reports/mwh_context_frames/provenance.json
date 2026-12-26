@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "copies": [
+    {
+      "source_run": "mwh_frames_static_4",
+      "source_file": "report.json",
+      "public_file": "first_four_cpu.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_static_4",
+      "source_file": "serial.txt",
+      "public_file": "first_four_cpu.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_static_1",
+      "source_file": "report.json",
+      "public_file": "static_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_static_1",
+      "source_file": "serial.txt",
+      "public_file": "static_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_static_4",
+      "source_file": "report.json",
+      "public_file": "static_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_static_4",
+      "source_file": "serial.txt",
+      "public_file": "static_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_dynamic_1",
+      "source_file": "report.json",
+      "public_file": "dynamic_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_dynamic_1",
+      "source_file": "serial.txt",
+      "public_file": "dynamic_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_dynamic_4",
+      "source_file": "report.json",
+      "public_file": "dynamic_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_dynamic_4",
+      "source_file": "serial.txt",
+      "public_file": "dynamic_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/f12-guest-1cpu",
+      "source_file": "report.json",
+      "public_file": "ci_static_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/f12-guest-1cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_static_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/f12-guest-4cpu",
+      "source_file": "report.json",
+      "public_file": "ci_static_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/f12-guest-4cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_static_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/mwh-dynamic-1cpu",
+      "source_file": "report.json",
+      "public_file": "ci_dynamic_1.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/mwh-dynamic-1cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_dynamic_1.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/mwh-dynamic-4cpu",
+      "source_file": "report.json",
+      "public_file": "ci_dynamic_4.json",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_ci/mwh-dynamic-4cpu",
+      "source_file": "serial.txt",
+      "public_file": "ci_dynamic_4.serial.txt",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_host_sanitizer.log",
+      "source_file": "mwh_frames_host_sanitizer.log",
+      "public_file": "host_sanitizer.log",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_threads_host.log",
+      "source_file": "mwh_frames_threads_host.log",
+      "public_file": "threads_host_sanitizer.log",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_license_audit.log",
+      "source_file": "mwh_frames_final_license_audit.log",
+      "public_file": "license_audit.log",
+      "transformation": "byte_for_byte"
+    },
+    {
+      "source_run": "mwh_frames_final_source_check.json",
+      "source_file": "mwh_frames_final_source_check.json",
+      "public_file": "source_check.json",
+      "transformation": "byte_for_byte"
+    }
+  ],
+  "ci": {
+    "run": 48238483621,
+    "head": "7ccdb5b2b62b7f40cebc804c0cba240a7dd1eb35",
+    "synthetic_merge": "65ea41f086bce004be26d661da91601473ee633c",
+    "artifact_name": "mwh-f12-guest-48238483621"
+  }
+}

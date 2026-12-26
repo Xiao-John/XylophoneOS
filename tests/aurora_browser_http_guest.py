@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Fresh HTTP bytes through N2, native transport and the actual Qt/liteHTML browser.
 
 Requires a matching system built with XOS_LWIP_SOURCE_ARCHIVE and a rebuilt Qt
@@ -53,7 +53,7 @@ def main():
     out.relative_to(root / "build")
     out.mkdir(parents=True, exist_ok=False)
     report = {"status": "not_run", "runner_sha256": sha(__file__), "checks": [],
-              "not_run": ["DNS", "TLS", "redirect_navigation", "remote_keyboard_navigation",
+              "not_run": ["DNS", "TLS", "https_redirect_navigation", "remote_keyboard_navigation",
                           "forced_service_death", "hardware_network",
                           "remote_reload_history_tabs", "in_process_budget_reset",
                           "GUI_responsiveness_during_synchronous_fetch"]}
@@ -74,8 +74,12 @@ def main():
             raise ValueError("Build the system with the pinned XOS_LWIP_SOURCE_ARCHIVE")
         receipt_path = payload.with_suffix(".receipt.json")
         receipt = json.loads(receipt_path.read_text())
-        if sha(payload) != receipt["elf_sha256"] or receipt.get("network_profile", {}).get("service_wire_version") != 2:
+        profile = receipt.get("network_profile", {})
+        if sha(payload) != receipt["elf_sha256"] or profile.get("service_wire_version") != 2:
             raise ValueError("Browser ELF or native network build receipt mismatch")
+        if (profile.get("redirect_limit") != 5 or profile.get("resource_redirect_limit") != 0
+                or profile.get("same_origin_redirects") is not True):
+            raise ValueError("Browser receipt lacks the bounded same-origin document redirect policy")
         inputs = receipt["inputs"]
         browser = root / "src/ports/aurora_browser"
         if receipt.get("runtime_family") == "glibc":
@@ -127,16 +131,29 @@ def main():
         port = server.getsockname()[1]
         authority = f"10.0.2.2:{port}"
         other_port = 1 if port != 1 else 2
+        entry, step = f"/old/{nonce}", "/old/step"
+        foreign = f"/{nonce}/foreign.html"
+        redirect_css = f"/{nonce}/redirect.css"
+        redirects = {
+            entry: "step",
+            step: f"../{nonce}/index.html",
+            foreign: f"http://10.0.2.2:{other_port}{page_path}",
+            redirect_css: "theme.css",
+        }
         denied_styles = {
             f"/{nonce}/other-origin.html": f"http://10.0.2.2:{other_port}/{nonce}/theme.css",
             f"/{nonce}/local-resource.html": "file:/web/theme.css",
+            f"/{nonce}/redirect-style.html": "redirect.css",
         }
         error_pages = {
             f"/{nonce}/not-found.html": ("404 Not Found", 0, b"Page error: HTTP status 404"),
             f"/{nonce}/truncated.html": ("200 OK", 16, b"Page error: HTTP request failed"),
+            foreign: ("302 Found", 0, b"Page error: HTTP redirect rejected"),
         }
         for target in error_pages:
             bodies[target] = page
+        for target in redirects:
+            bodies[target] = b"Intermediate redirect body"
         for target, style in denied_styles.items():
             bodies[target] = (f'<html><head><link rel="stylesheet" href="{style}"></head>'
                               '<body><p>Resource must be rejected</p></body></html>').encode()
@@ -172,8 +189,12 @@ def main():
                             raise ValueError("HTTP authority/close contract mismatch")
                         body = bodies[target]
                         status, missing, _ = error_pages.get(target, ("200 OK", 0, b""))
+                        location = ""
+                        if target in redirects:
+                            status = "302 Found"
+                            location = f"Location: {redirects[target]}\r\n"
                         head = (f"HTTP/1.1 {status}\r\nContent-Length: {len(body) + missing}\r\n"
-                                "Connection: close\r\n\r\n").encode()
+                                f"{location}Connection: close\r\n\r\n").encode()
                         # Split actual network writes across framing and body boundaries.
                         connection.sendall(head[:11])
                         connection.sendall(head[11:] + body[:7])
@@ -211,9 +232,9 @@ def main():
             display, compositor = start_graphics(guest)
             baseline = resources(guest)
             url = "http://" + authority + page_path
-            for cycle in range(3):
+            for cycle, start in enumerate((url, url, url, "http://" + authority + entry)):
                 begin = len(guest.output)
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {url}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {start}\r".encode())
                 guest.expect(b"BROWSER_LOADED path=" + url.encode(), start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
                 for name, digest in report["challenge_sha256"].items():
@@ -237,10 +258,14 @@ def main():
                     report["checks"].append("remote_stylesheet_text_and_bmp_pixels")
                 exit_browser(guest, begin, baseline)
                 report["checks"].append(f"fresh_http_css_bmp_close_resources_cycle_{cycle}")
+                if start != url:
+                    if host["requests"][-5:-2] != [entry, step, page_path]:
+                        raise AssertionError("Missing or reordered document redirect requests")
+                    report["checks"].append("same_origin_redirect_final_document_and_relative_resources")
             for target in denied_styles:
                 begin = len(guest.output)
                 candidate = "http://" + authority + target
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
                 guest.expect(b"BROWSER_RESOURCE_REJECT css", start=begin, timeout=90)
                 guest.expect(b"Page error: Stylesheet rejected", start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
@@ -251,14 +276,15 @@ def main():
             for target, (_, _, marker) in error_pages.items():
                 begin = len(guest.output)
                 candidate = "http://" + authority + target
-                send_bytes(guest, f"exec-file /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
+                send_bytes(guest, f"interactium-run /bin/aurora.elf --network-service-pid {service_pid} {candidate}\r".encode())
                 guest.expect(marker, start=begin, timeout=90)
                 guest.expect(b"BROWSER_READY engine=litehtml-0.9 local_only=0", start=begin, timeout=90)
                 exit_browser(guest, begin, baseline)
                 if b"BROWSER_LOADED path=" in guest.output[begin:]:
                     raise AssertionError("Error response was loaded")
                 report["checks"].append("reject_http_" + target.rsplit("/", 1)[1].removesuffix(".html"))
-            expected = [page_path, css_path, bmp_path] * 3 + list(denied_styles) + list(error_pages)
+            expected = ([page_path, css_path, bmp_path] * 4 + [entry, step, redirect_css]
+                        + list(denied_styles) + list(error_pages))
             if host.get("error") or sorted(host["requests"]) != sorted(expected):
                 raise AssertionError(str(host))
             stop_graphics(guest, display, compositor)

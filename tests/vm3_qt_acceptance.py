@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run current QtGui or Widgets through Interactium on a VM3 image."""
 import argparse
 import hashlib
@@ -69,7 +69,7 @@ def main():
             with_service = resources(guest)
             report['with_service'] = with_service
             start = len(guest.output)
-            send_bytes(guest, b'exec-file /bin/qt.elf ' + (b'interactive' if args.kind == 'gui' else b'/note.txt') + b'\r')
+            send_bytes(guest, b'interactium-run /bin/qt.elf ' + (b'interactive' if args.kind == 'gui' else b'/note.txt') + b'\r')
             ready = b'QT_GUI_READY' if args.kind == 'gui' else b'QT_EDITOR_READY'
             event = guest.expect_any((ready, b'kind=exited code=', b'kind=faulted', b'kind=killed'),
                                      start=start, timeout=900)

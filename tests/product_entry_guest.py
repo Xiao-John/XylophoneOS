@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Check canonical and legacy product paths through the real session parent."""
 import argparse
 import hashlib
@@ -43,7 +43,7 @@ def run_case(args, child, paths, desktop, browser):
             pump(guest, 1.5)
             baseline = resources(guest)
             start = len(guest.output)
-            send_bytes(guest, b'exec-driver /bin/session.elf\r')
+            send_bytes(guest, b'interactium-session /bin/session.elf\r')
             guest.expect(b'DESKTOP_RESUMED Application closed.', start=start, timeout=45)
             guest.expect_supervisor(start=start, timeout=45)
             serial = bytes(guest.output)[start:]

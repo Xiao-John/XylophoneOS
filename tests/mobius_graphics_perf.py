@@ -72,7 +72,7 @@ def main():
         expect('[sup] demo tasks stopped')
         serial('interactium-start')
         expect('[interactium-service] ready')
-        serial('spawn-file ' + args.program)
+        serial('interactium-run --background ' + args.program)
         expect('[mobius] ready')
         sock = socket.create_connection(('127.0.0.1', port), timeout=20)
         stream = sock.makefile('rwb', buffering=0)

@@ -160,6 +160,25 @@ application kit and system inside Preview 2, packages them, removes its packing
 staging tree, then freshly extracts and validates the final archive with only
 the consumer directory mounted. It publishes nothing itself.
 
+Standalone validation requires independent identities, supplied by a trusted
+producer or an authenticated release record:
+
+```sh
+python3 scripts/build_glibc_host_sdk.py validate --output build/sdk-release \
+  --expected-archive-sha256 "${XOS_BINARY_ARCHIVE_SHA256}" \
+  --expected-source-archive-sha256 "${XOS_SOURCE_ARCHIVE_SHA256}" \
+  --expected-source-commit "${XOS_SOURCE_COMMIT}"
+```
+
+Do not fill these variables from the candidate's own package/checksum files.
+The validator authenticates private archive snapshots, safely extracts the
+binary SDK and constructs its own offline Bubblewrap command. The candidate's
+outer launcher is not executed. Only the read-only SDK rootfs and an empty
+consumer directory are exposed; host credentials/environment, host root/home
+and network are excluded. Missing namespace support fails closed. See the
+[host admission contract](../contracts/host_sdk_source_admission.md) for
+budgets, source locks and the separate sandbox regression.
+
 The `Glibc SDK prerelease` GitHub Actions workflow runs only through an explicit
 manual dispatch. Choose a new `xos-sdk-glibc-preview-N` tag. It refuses any
 existing tag or release, rebuilds from the selected commit, and completes all
@@ -180,9 +199,13 @@ checks every API size/SHA-256, all four `SHA256SUMS` entries, package/qualificat
 bindings and the actual tag commit. Its source commit remains the original
 artifact's commit even when the recovery workflow runs at a later revision.
 
-A separate step, without a GitHub token, freshly extracts the downloaded binary
-SDK and runs its installed C/C++ consumer smoke with only the empty consumer
-directory mounted. The five downloaded files remain unchanged. A separate
+A separate step, without a GitHub token, receives the successful authenticated
+download step's printed `receipt_sha256` through an independently verified
+handoff and supplies it as `qualify --expected-receipt-sha256`. It must not
+recompute that expected value from an arbitrary supplied candidate directory.
+Qualification freshly extracts the downloaded binary SDK and runs its installed
+C/C++ consumer smoke through the repository-owned offline sandbox with only the
+empty consumer directory writable. The five downloaded files remain unchanged. A separate
 recovery report records both the original source commit and the workflow commit.
 The final step rechecks the remote draft, exact asset IDs/names/sizes/digests and
 tag ref before publishing that numeric release ID. It does not rebuild the SDK,

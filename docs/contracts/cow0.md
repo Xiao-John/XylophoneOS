@@ -100,11 +100,22 @@ decommit、unmap/线程栈回收须沿现有 busy/等待规则；若世代不符
 在 pin 成功后、入队前发布。reply_receive 的已提交 reply 与后继 receive 分两次提交，
 后继 OOM 仍写回 reply_consumed。syscall 结束和进程销毁清理未提交候选页。
 
+F24 的进程组调度使同一地址空间在任一时刻只由一个 CPU 执行。`user_copyout`
+在完整逻辑范围检查后、候选页分配和消费输入之前，向真实地址空间 registry 取得
+本 CPU 的发布 lease；它预留不回绕的映射世代，阻止其它 CPU 进入、修改或回收
+该 root。租约准入失败沿已有资源错误返回，原 PTE、输入队列和输出不变。提交及
+回滚只需本 CPU 的实际 CR3 刷新，不再依赖远端 ACK 或新 mailbox 槽位；结束时
+按 root 身份和世代归还。COW 写故障和 fork 父/构造子也采用同一机制，fork 的
+lease 跨越全部续体批次。该内部机制不增加 ABI，也不允许同一进程多 CPU 并行。
+
 父正常退出/fault 后，构造子取消，已提交子转为父身份 0 由内核收养并自动回收；独立
 cancel_parent 沿存活祖先提升，显式 kill/cancel 的权限与跨代级联保持。原父完成记录
 释放，不给其他进程新 wait 权或创建权限。fork 已提交后子具有独立 files 会话和页引用，
 原父自己的通道/授权仍照原契约撤销；不把收养解释为 POSIX job control。宿主测试已
-核实真实 finish_task/wait 与页引用释放，真实客体父先退出场景保留专用 probe，未运行。
+核实真实 finish_task/wait 与页引用释放。F24 后续在当前四 CPU 镜像运行普通 SDK
+父先退出/子 COW 写 probe，通过内容隔离和最终资源回收；见
+[VM 发布记录](../work_log/5b348a7e_f24_vm_local_publication.md)，不将此单项结果
+扩展为下方完整 COW 资格矩阵。
 
 ## 统计和证据
 

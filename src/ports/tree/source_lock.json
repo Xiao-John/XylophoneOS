@@ -1,0 +1,10 @@
+{
+  "kind": "tarball",
+  "version": "2.3.2",
+  "archive": "tree-2.3.2.tgz",
+  "url": "https://oldmanprogrammer.net/tar/tree/tree-2.3.2.tgz",
+  "sha256": "6b941dd6cbecfb4d3250700e4d08d8e0c251488981dd4868b90d744234300e21",
+  "sha256_scope": "upstream_tarball",
+  "release_page": "https://oldmanprogrammer.net/source.php?dir=projects/tree",
+  "license": "LICENSE"
+}

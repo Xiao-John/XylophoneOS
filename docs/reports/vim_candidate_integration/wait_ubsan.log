@@ -1,0 +1,2 @@
+patching file 'src/ui.c'
+PASS Vim inchar_loop: 2 upstream controls, 9 patched cases

@@ -1,0 +1,24 @@
+{
+  "assertions_changed": false,
+  "complete_probe_receipt_generated": false,
+  "correction": "Define _POSIX_C_SOURCE 200809L before including headers.",
+  "evidence_class": "historical_acceptance_fixture_compile_failure",
+  "failure_reason": "O_CLOEXEC was undeclared while compiling the native capacity acceptance fixture.",
+  "guest_qualification_generated": false,
+  "identity": {
+    "build_id": "b7334a3653e41094",
+    "profile": "historical_native_capacity_fixture",
+    "source_commit": "89ec7f73e28793bb1fb45c96c68956d4658ab559"
+  },
+  "kernel_function_failure_observed": false,
+  "not_covered": [
+    "complete capacity probe link/receipt for this failed attempt",
+    "capacity guest execution for this failed attempt",
+    "runtime capacity assertions in this attempt"
+  ],
+  "representation": "minimal_semantic_summary",
+  "returncode": 1,
+  "status": "failed_fixture_compile",
+  "summary": "acceptance fixture did not select the POSIX.1-2008 interface declarations used by its source",
+  "version": 1
+}

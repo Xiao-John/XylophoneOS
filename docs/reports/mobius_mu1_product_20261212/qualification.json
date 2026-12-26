@@ -1,0 +1,1138 @@
+{
+  "checks": {
+    "cold_boot": "PASSED",
+    "interactive_hold": "PASSED",
+    "notes_cycles": "STOPPED_BY_REQUEST",
+    "pumpkin": "passed",
+    "xsh": "PASSED"
+  },
+  "cold_recovery": [
+    {
+      "after_services": [
+        129411,
+        2,
+        0
+      ],
+      "baseline": [
+        129411,
+        2,
+        0
+      ],
+      "with_graphics": [
+        121289,
+        4,
+        2
+      ]
+    },
+    {
+      "after_services": [
+        129411,
+        2,
+        0
+      ],
+      "baseline": [
+        129411,
+        2,
+        0
+      ],
+      "with_graphics": [
+        121289,
+        4,
+        2
+      ]
+    },
+    {
+      "after_services": [
+        129411,
+        2,
+        0
+      ],
+      "baseline": [
+        129411,
+        2,
+        0
+      ],
+      "with_graphics": [
+        121289,
+        4,
+        2
+      ]
+    },
+    {
+      "after_services": [
+        129411,
+        2,
+        0
+      ],
+      "baseline": [
+        129411,
+        2,
+        0
+      ],
+      "with_graphics": [
+        121289,
+        4,
+        2
+      ]
+    },
+    {
+      "after_services": [
+        129411,
+        2,
+        0
+      ],
+      "baseline": [
+        129411,
+        2,
+        0
+      ],
+      "with_graphics": [
+        121289,
+        4,
+        2
+      ]
+    }
+  ],
+  "cold_samples": {
+    "desktop_ready_wall_s": {
+      "max": 92.108,
+      "median": 74.316,
+      "samples": [
+        85.366,
+        92.108,
+        74.316,
+        63.727,
+        64.887
+      ]
+    },
+    "first_action_wall_s": {
+      "max": 92.227,
+      "median": 74.462,
+      "samples": [
+        85.49,
+        92.227,
+        74.462,
+        63.83,
+        65.027
+      ]
+    },
+    "first_frame_wall_s": {
+      "max": 89.116,
+      "median": 72.176,
+      "samples": [
+        82.712,
+        89.116,
+        72.176,
+        61.698,
+        62.582
+      ]
+    }
+  },
+  "display": {
+    "format": "QMP PPM RGB8",
+    "height": 600,
+    "width": 800
+  },
+  "initial_stress": {
+    "cause": "The driver matched the previous Apps snapshot. The next click met a busy controller, and no launch was accepted.",
+    "completed_cycles": 16,
+    "report_sha256": "78c4ef52af761f76625fca6b3ca11e590eef0914b7fb6b72c732a1e6be2e6623",
+    "serial_sha256": "c2c915befeae1afbbdaa70add5df0d3daeeb17216c2987e3eb8ec89afe4743ca",
+    "status": "FAILED"
+  },
+  "installed": {
+    "controller_pins": {
+      "demo": "b38fcb8ad9bebf36b48f817fcbe3212cb44e46a2da756a6b83bd7df8bd61ec31",
+      "desktop": "c6b61878020bedf1b2d0bb9c3a1b5ce44da2d2d86858f39f9e84b1059bed18ba",
+      "notes": "f0b7956499463f2ee56eeff5d088bbd2fb17c7d7ac2b205491846d5a794b9795"
+    },
+    "disk_sha256": "b34ad2b0a96c951170ccb2112418fdcd2fd8ac5b70141ceed10daf445bf885fe",
+    "elfs": {
+      "/usr/bin/mobius-session.elf": "e66cca71bc69e5427c36f2812701b4953a75a1f0b7cb09655d3f2142b7e95d02",
+      "/usr/bin/mobius.elf": "c6b61878020bedf1b2d0bb9c3a1b5ce44da2d2d86858f39f9e84b1059bed18ba",
+      "/usr/bin/notes.elf": "f0b7956499463f2ee56eeff5d088bbd2fb17c7d7ac2b205491846d5a794b9795",
+      "/usr/bin/qt_demo.elf": "b38fcb8ad9bebf36b48f817fcbe3212cb44e46a2da756a6b83bd7df8bd61ec31"
+    },
+    "inventory": {
+      "files": 145
+    },
+    "packages": {
+      "friends.qt_demo": "dc860481922c3ad953959cf3c875635128e8b8f231c9c876e28dcd38fda203dd",
+      "xos.mobius": "4b149e8acd9d6663635eadff6896a3592dec6fff582f3c4c390c9b441384aed0",
+      "xos.notes": "149919a38c499ede01a0c48e24ed63549cfb36a300a4db89b9c7fa557dcaa40e"
+    },
+    "profile_sha256": "e0c8f6e0f5b0962d23368d86f1d5e0f695953a6547180b485e126caaa7eae8a1",
+    "sdk_manifest_sha256": "1b6ea8f7beaa3c6bc15f1333d94e52fb32bd52f725d2aef770bcffeda4aad97c",
+    "widgets_kit_sha256": "484b104cbc5cf89a6f67c6a3276eb6bdae7c1848c11b7550ebdf28135809916a"
+  },
+  "interactive_session": {
+    "after_services": [
+      129411,
+      2,
+      0
+    ],
+    "baseline": [
+      129411,
+      2,
+      0
+    ],
+    "rounds": [
+      {
+        "after_logout": [
+          121289,
+          4,
+          2
+        ],
+        "cycles": [
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 15
+            },
+            "escape_to_exit_notice_wall_s": 0.198,
+            "selection_to_ready_wall_s": 98.955,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          }
+        ],
+        "desktop_ready_wall_s": 86.661,
+        "first_action_wall_s": 87.313,
+        "first_frame_wall_s": 84.293,
+        "frames": {
+          "apps_initial": {
+            "sha256": "77269e36ca0bd4a9914fbee075dbfd1d583fe594e47060cd5ab3f9afa486ec8a"
+          },
+          "home_with_demo": {
+            "sha256": "4f66ef27e636bb234078306560ca3c811e74dea1cd7969931a89aa4b2411f079"
+          },
+          "notes": {
+            "sha256": "eed2e11795562b5319f12e01068e3c5beff26a63d095652277d4e6fbd219ddd0"
+          },
+          "ready": {
+            "sha256": "33bdeb41ff1e95bfa016aa2a498612f16e3a1837fa4a6762d928b881e854b25d"
+          },
+          "second_notes": {
+            "sha256": "ec4e41242570269a2d3b7ae6254b1387d11223be93a23be77e2a09601ad3ee92"
+          },
+          "showcase": {
+            "sha256": "28ee4f4e20a29022ef15740c64c883c52fa917eebccfa315b67ba6e95e63486b"
+          },
+          "survivor": {
+            "running_label": {
+              "rect": [
+                64,
+                268,
+                672,
+                18
+              ],
+              "rgb_sha256": "ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43",
+              "text": "Running apps: Qt Demo"
+            },
+            "sha256": "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd"
+          },
+          "together": {
+            "running_label": {
+              "rect": [
+                64,
+                268,
+                672,
+                18
+              ],
+              "rgb_sha256": "58829ebc9a60adae6ed6ade56ad3861164c0e5684da28cc0a7f0caae249a1f6d",
+              "text": "Running apps: Qt Demo, Notes"
+            },
+            "sha256": "0cbbbbd67bdccd195fa4cd94475a2f7593fbe99c48a1bfd8ad40089e3edc3870"
+          }
+        },
+        "interactive_hold": {
+          "input_samples_s": [
+            0.113,
+            30.27,
+            60.399,
+            90.56,
+            120.708,
+            150.874,
+            181.023,
+            211.188,
+            241.359,
+            271.519,
+            301.66,
+            331.811,
+            361.961,
+            392.097,
+            422.21,
+            452.405,
+            482.561,
+            512.711,
+            542.872,
+            573.054,
+            603.208,
+            633.35,
+            663.51,
+            693.639,
+            723.795,
+            753.943,
+            784.099,
+            814.263,
+            844.391,
+            874.526,
+            904.657,
+            934.823,
+            964.96,
+            995.086,
+            1025.253,
+            1055.456,
+            1085.574,
+            1115.747,
+            1145.951,
+            1176.155,
+            1206.321,
+            1236.469,
+            1266.616,
+            1296.755,
+            1326.908,
+            1357.069,
+            1387.252,
+            1417.418,
+            1447.549,
+            1477.684,
+            1507.83,
+            1537.967,
+            1568.128,
+            1598.256,
+            1628.394,
+            1658.553,
+            1688.727,
+            1718.884,
+            1749.027,
+            1779.149
+          ],
+          "wall_seconds": 1800.026
+        },
+        "launches": [
+          {
+            "generation": 1,
+            "id": "friends.qt_demo",
+            "pid": 14
+          },
+          {
+            "generation": 1,
+            "id": "xos.notes",
+            "pid": 15
+          },
+          {
+            "generation": 1,
+            "id": "xos.notes",
+            "pid": 16
+          }
+        ],
+        "notes_stride": 2696,
+        "status": "PASSED"
+      }
+    ],
+    "with_graphics": [
+      121289,
+      4,
+      2
+    ]
+  },
+  "intermediate_stress": {
+    "cause": "The driver expected a redundant repaint after the second exit. A fresh snapshot arrived with identical visible text.",
+    "normal_exit_notices": 2,
+    "report_sha256": "fb79f810fc03543e0954b9d74e4adf85f102268a45755df964b480e6b66f41e2",
+    "runner_commit": "b50c5c4ef737de4f9f4f5372c4226c5130b69132",
+    "runner_sha256": "5a63c70a402fe7d091069d392a861f2d285f658ee907df1ed54ab1f2cda14553",
+    "serial_sha256": "cf5172bf5349aedd386ebbc4b101dcfe9358d672132d3dc423e0c6fc45c8ced0",
+    "status": "FAILED",
+    "verified_cycles": 1
+  },
+  "mismatch_checks": {
+    "disk_sha256": "b34ad2b0a96c951170ccb2112418fdcd2fd8ac5b70141ceed10daf445bf885fe",
+    "previous_controller": "Installed executable differs from receiver output: /usr/bin/mobius-session.elf",
+    "previous_notes_xpk": "Installed XPK differs: xos.notes"
+  },
+  "native_interruptions": {
+    "baseline": [
+      129411,
+      2,
+      0
+    ],
+    "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+    "compositor_interrupted": {
+      "after": [
+        129355,
+        3,
+        1
+      ],
+      "before": [
+        129355,
+        3,
+        1
+      ],
+      "children_reaped": 4,
+      "compositor_outcome": "killed",
+      "compositor_pid": 25,
+      "launcher_code": 2,
+      "launcher_outcome": "exited",
+      "launcher_pid": 26,
+      "reopened_compositor_pid": 31
+    },
+    "controller_interrupted": {
+      "after": [
+        121289,
+        4,
+        2
+      ],
+      "before": [
+        121289,
+        4,
+        2
+      ],
+      "code": -27,
+      "counters": "[mobius-resources] sampled_at_ns=6380000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64",
+      "launcher_pid": 12,
+      "outcome": "killed",
+      "reopened": true
+    },
+    "native_sdk_sha256": "32ba01baaf909757ce4dc9dd31b45f9d101a3f8743cf9be9539a87203dcc348b",
+    "runner_sha256": "75fa6b1db0c4086e2064fbaf20df34ebecc59dc484a1fde177f090b635642c02",
+    "system_build_id": "8464fd99d41745ca"
+  },
+  "packages_bytes": {
+    "mobius.xpk": 36352000,
+    "notes.xpk": 31856640,
+    "qt_demo.xpk": 31641600
+  },
+  "pre_cycle_timeout": {
+    "cause": "Default 12s Home callback wait expired before the first Notes launch. Observed 6.23s for one full-width QPA frame; host under load.",
+    "report_sha256": "49449f889baa94b7746dd112f5eb3f375b841cb03b896e1c47bc0de7f147c6ba",
+    "runner_commit": "44841d27f3d9f173190adb170085d59f9d47bbea",
+    "runner_sha256": "f0323c9edf27997f61a130800f67f9642bb25ea5d7f77427b4aeb5d692779430",
+    "serial_sha256": "ccb64caa7dd76180a93c4c37043f1bea58e4aae1b816c3a747cacb8692571fd3",
+    "status": "FAILED"
+  },
+  "pumpkin": {
+    "artifacts": {
+      "user_display.image.elf": "54112103d93679f2c6dd1548d16179b05140185563055f71ca8820f85bc5c45d",
+      "user_files.image.elf": "bcf2714c0a81707ad08f5774a099de91800997e4a8cddd96677c25b64553441f",
+      "user_interactiumd.image.elf": "4347579a60b28abc5625860da229ef99616b828f27c49ea00f3f2bf4537da3eb",
+      "user_p2_anchor_proxy.image.elf": "12baf84754f28d1eb0930d8d42f3db5f23af5174497e7afbbd2d33676f98dc3e",
+      "user_pumpkin_durable.image.elf": "2413b9c97c725dc9069586c1fb2b09c84bf10c4d7d2e3f149a2c5fd760ca1346",
+      "user_pumpkin_holder.image.elf": "e9c9b6cba1860255557c01a339692dd057feba3b72f5e7cc6eeb463cfac43a4f",
+      "user_supervisor.image.elf": "9e5d7b4d3e67e338a1e41e88498ff96adf32adcedf73a1ab7357a53b0ef7d6ae",
+      "xos-install.iso": "bac80a1716fad0f3b6047aac1c8d7dfde2d485351bc9d8b30e970d699111d9d0"
+    },
+    "checks": [
+      "authenticated resident controller and two independent Qt apps",
+      "confirmed logout, resource baseline and re-login with original account",
+      "visible two-app session revoked, resources recovered, later login denied"
+    ],
+    "frames": {
+      "apps_initial": {
+        "sha256": "f4905ae3758861000ab73d113ad46aeff9d1d2693c8ed733f1057e055a4e1027"
+      },
+      "home_with_demo": {
+        "sha256": "4f66ef27e636bb234078306560ca3c811e74dea1cd7969931a89aa4b2411f079"
+      },
+      "notes": {
+        "sha256": "eed2e11795562b5319f12e01068e3c5beff26a63d095652277d4e6fbd219ddd0"
+      },
+      "ready": {
+        "sha256": "33bdeb41ff1e95bfa016aa2a498612f16e3a1837fa4a6762d928b881e854b25d"
+      },
+      "second_notes": {
+        "sha256": "ec4e41242570269a2d3b7ae6254b1387d11223be93a23be77e2a09601ad3ee92"
+      },
+      "showcase": {
+        "sha256": "28ee4f4e20a29022ef15740c64c883c52fa917eebccfa315b67ba6e95e63486b"
+      },
+      "survivor": {
+        "running_label": {
+          "rect": [
+            64,
+            268,
+            672,
+            18
+          ],
+          "rgb_sha256": "ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43",
+          "text": "Running apps: Qt Demo"
+        },
+        "sha256": "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd"
+      },
+      "together": {
+        "running_label": {
+          "rect": [
+            64,
+            268,
+            672,
+            18
+          ],
+          "rgb_sha256": "58829ebc9a60adae6ed6ade56ad3861164c0e5684da28cc0a7f0caae249a1f6d",
+          "text": "Running apps: Qt Demo, Notes"
+        },
+        "sha256": "10d5bae0709506a519dd66327fe8fa29f1c4a1ec9cae4cc69d053fae5acd00e7"
+      }
+    },
+    "iso_sha256": "bac80a1716fad0f3b6047aac1c8d7dfde2d485351bc9d8b30e970d699111d9d0",
+    "qemu_config_from_operator_defaults": {
+      "accel": "tcg",
+      "cpu": "qemu64,+rdrand",
+      "m": "512M",
+      "machine": "pc-i440fx-10.0",
+      "smp": "1"
+    },
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "revocation": {
+      "frames": {
+        "apps_initial": {
+          "sha256": "f4905ae3758861000ab73d113ad46aeff9d1d2693c8ed733f1057e055a4e1027"
+        },
+        "home_with_demo": {
+          "sha256": "4f66ef27e636bb234078306560ca3c811e74dea1cd7969931a89aa4b2411f079"
+        },
+        "notes": {
+          "sha256": "eed2e11795562b5319f12e01068e3c5beff26a63d095652277d4e6fbd219ddd0"
+        },
+        "ready": {
+          "sha256": "33bdeb41ff1e95bfa016aa2a498612f16e3a1837fa4a6762d928b881e854b25d"
+        },
+        "showcase": {
+          "sha256": "28ee4f4e20a29022ef15740c64c883c52fa917eebccfa315b67ba6e95e63486b"
+        },
+        "together": {
+          "running_label": {
+            "rect": [
+              64,
+              268,
+              672,
+              18
+            ],
+            "rgb_sha256": "58829ebc9a60adae6ed6ade56ad3861164c0e5684da28cc0a7f0caae249a1f6d",
+            "text": "Running apps: Qt Demo, Notes"
+          },
+          "sha256": "0cbbbbd67bdccd195fa4cd94475a2f7593fbe99c48a1bfd8ad40089e3edc3870"
+        }
+      }
+    },
+    "system_build_id": "21dfc6dae1b2e2be",
+    "system_manifest_sha256": "4e37a2e3163049f545f4e2e2dc8f894995cf5335531b253dda04e1056bbf7f0f"
+  },
+  "qpa_focus": [
+    {
+      "focus_denials": 0,
+      "right_arrow_keypresses": 2,
+      "serial_sha256": "58267da876e1c33d6bb8cdfd994dba5fa125471b3b86aad76b9aea7bd7f06c57"
+    },
+    {
+      "focus_denials": 0,
+      "right_arrow_keypresses": 8,
+      "serial_sha256": "fc406a551f17b774031a488dbfe19ad4f8abac4bc084f42d0a210a507c6b37b2"
+    },
+    {
+      "focus_denials": 0,
+      "right_arrow_keypresses": 62,
+      "serial_sha256": "bd78381b76da0deb55bc1146fc439e4ff8fbc68546b425f79459351dda0588d0"
+    }
+  ],
+  "release_system": {
+    "iso_sha256": "30f5e9a26be75f75124c07f914ceebd11b1da2c580559f58bbace31ff8282d95",
+    "system_build_id": "8464fd99d41745ca",
+    "system_manifest_sha256": "b21d60a0abd3886817f580a5bf3ecc43caab3b9f3a43f348814bdd85441271fb"
+  },
+  "repeated_notes": {
+    "baseline": [
+      129411,
+      2,
+      0
+    ],
+    "completed_cycles": 8,
+    "cycles_timing_wall_s": {
+      "escape_to_exit_notice_wall_s": {
+        "count": 8,
+        "max": 1.208,
+        "median": 0.262
+      },
+      "selection_to_ready_wall_s": {
+        "count": 8,
+        "max": 286.588,
+        "median": 165.918
+      }
+    },
+    "raw_report_status": "FAILED",
+    "rounds": [
+      {
+        "cycles": [
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 15
+            },
+            "escape_to_exit_notice_wall_s": 0.198,
+            "selection_to_ready_wall_s": 94.904,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 16
+            },
+            "escape_to_exit_notice_wall_s": 0.171,
+            "selection_to_ready_wall_s": 106.086,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 17
+            },
+            "escape_to_exit_notice_wall_s": 0.581,
+            "selection_to_ready_wall_s": 200.653,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 18
+            },
+            "escape_to_exit_notice_wall_s": 0.257,
+            "selection_to_ready_wall_s": 286.588,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 19
+            },
+            "escape_to_exit_notice_wall_s": 0.267,
+            "selection_to_ready_wall_s": 122.002,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 20
+            },
+            "escape_to_exit_notice_wall_s": 0.252,
+            "selection_to_ready_wall_s": 131.183,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 21
+            },
+            "escape_to_exit_notice_wall_s": 0.813,
+            "selection_to_ready_wall_s": 228.971,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          },
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 22
+            },
+            "escape_to_exit_notice_wall_s": 1.208,
+            "selection_to_ready_wall_s": 231.234,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          }
+        ],
+        "desktop_ready_wall_s": 65.547,
+        "first_action_wall_s": 66.201,
+        "first_frame_wall_s": 63.11,
+        "frames": {
+          "apps_initial": {
+            "sha256": "77269e36ca0bd4a9914fbee075dbfd1d583fe594e47060cd5ab3f9afa486ec8a"
+          },
+          "home_with_demo": {
+            "sha256": "4f66ef27e636bb234078306560ca3c811e74dea1cd7969931a89aa4b2411f079"
+          },
+          "notes": {
+            "sha256": "e0639b48c44e2d6aab87ea98de466ff1638ffaea41291d326edff16779a918c6"
+          },
+          "ready": {
+            "sha256": "33bdeb41ff1e95bfa016aa2a498612f16e3a1837fa4a6762d928b881e854b25d"
+          },
+          "showcase": {
+            "sha256": "016006ee18d2f1b0104b87ca57d4ba13136f53b9a8db0c3f2fef556e4bf68a1f"
+          },
+          "survivor": {
+            "running_label": {
+              "rect": [
+                64,
+                268,
+                672,
+                18
+              ],
+              "rgb_sha256": "ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43",
+              "text": "Running apps: Qt Demo"
+            },
+            "sha256": "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd"
+          }
+        },
+        "notes_stride": 2696,
+        "status": "FAILED"
+      }
+    ],
+    "status": "STOPPED_BY_REQUEST",
+    "stopped_during": "Waiting for Notes launch 9. No final logout or recovery measurement.",
+    "survivor_frames_sha256": [
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd",
+      "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd"
+    ],
+    "target_cycles": 20,
+    "verified_survivor_label_rgb_sha256": "ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43",
+    "with_graphics": [
+      121289,
+      4,
+      2
+    ]
+  },
+  "scope": "Derived measurements on the 2dee581a package inputs before the later client change in 834b0a9f. Serial and frames retained locally. Each stress run is independent.",
+  "source_binding": {
+    "checked_input_count": {
+      "mobius.receipt": 128,
+      "mobius_session.receipt": 128,
+      "notes.receipt": 128,
+      "producer": 28,
+      "pumpkin": 2777,
+      "qt_demo.receipt": 128
+    },
+    "source_commit": "2dee581a761519dac0da301055fe896e2ef306c6",
+    "stress_runner_commit": "fc635d65983173f7f3f606f5f796b1a61c2c76be"
+  },
+  "sources": {
+    "authenticated_pumpkin": "4b67ee35f30eab693a97c3591c3d798f9d3cd835a2f4b2282873055f8035dffb",
+    "fresh_boot_samples": "9c67b7d927ec11a1a8d32865fce5daac4f6e927eff246cd2a0e7a63fbf154ca3",
+    "installed_disk_report": "c0d39f9a61514ad910e2f4cf3a8b4d51ce1a7efb0bda55f76d69a1ecbf858c29",
+    "interactive_session": "71440634993cb98ad6136cb69ff044ccc6b3389ea55b5ea54d30b5e61739a45d",
+    "native_interruptions": "9feb6aaa3a6bc21f9fea314e3f71d5294856e0c4e2e7053a0317cafd9fcd8819",
+    "ordinary_xsh": "e033d4bda424105ad3e962474e157eb4e9fb088daf580ebbc8baec411943be7f",
+    "original_xsh_focus_failure": "363677c552944d161f5d6fbdc70f760ed263bb2a532c59acb3c0cc8371b45978",
+    "producer_inputs": "396409ec50049c7804865fb672c81b11b853cc74070a88bd938c0f57327f2bc8",
+    "producer_resume_log": "fc71d6191488cd80cb9e9500719bf570b473b6cad02ec22d4c2b8f29c9f4986b",
+    "pumpkin_operator": "e2238fb5f31c48a42232137c2c45bef1a5931c035ddea69e5b8ebff21868a39e",
+    "pumpkin_runner": "af1e0bf10ecd07e5749bb16a376445eed3c19831fd254f89eadab47e71f45899",
+    "qemu_command_source": "8703213c682d7d6f433cc31b2eeaf43241433aea36157ea23102a9e3ab05179a",
+    "qt_target_receipt": "7ef433477ead4908b347257e53886978a3630568788986b7215ee68220446981",
+    "receiver_receipts": {
+      "mobius.elf": {
+        "bytes": 32760576,
+        "sha256": "35a14578e8faa8446183d7e8cabb06dc3c9ff89746a3aedb1b49f30d6ff75bc8"
+      },
+      "mobius_session.elf": {
+        "bytes": 3166088,
+        "sha256": "b12b9fece0eb3a8ed5d4d0992e12f2ee61aed15d0b98114eb07f8eb995464269"
+      },
+      "notes.elf": {
+        "bytes": 31437600,
+        "sha256": "b73e785773592f130e41823f094ee3a753f02381e6f6317c9c67c9edf9123e86"
+      },
+      "qt_demo.elf": {
+        "bytes": 31225944,
+        "sha256": "d93213ef9b16734c137a75e3151e96c4d726cdbfb29a4230d3aa95a016df831a"
+      }
+    },
+    "repeated_notes": "16884920f415b359a677ca95f4c0be33e0f012f55cdfe0328a55fc2ae5739778",
+    "untitled_guard_before_fix": "62c5ded5d109f4f05175e4cce420c19adf8fc687d5505ee4a8afdec433074349",
+    "widgets_kit_archive": "16200847dd0eec99ac4fea110f888c7b43abdeb5341723ebfed4dfabcfcb1c54",
+    "xsh_first_round": "3f7e8c0c861db4032cf5166df33638551a4913fd5b28e5e83ea79fc6065d9cb8",
+    "xsh_short_cold_hold_runner": "f4f26435c222ba7968c3c0c17b77f55e4485f3f277452166ef39e1b50f2f1e0a",
+    "xsh_stress_runner": "d4f595a73eee2068ff256384c81c2b9e5c23cc0ad930911ed3a65b86aa46cb2d"
+  },
+  "standalone_notes": {
+    "cases": {
+      "interactive": {
+        "checks": [
+          {
+            "name": "untitled_document_starts_clean_with_empty_undo_history",
+            "status": "PASSED"
+          }
+        ],
+        "first_failure": "EDITOR_STATUS Cannot stage save (-7); original retained",
+        "report_sha256": "be465fe1a03899907d442260432d74f09314b55cd85c36d424a8de07bb5c1dc3",
+        "serial_sha256": {
+          "final.serial.log": "87160599f95934b501ec7b906696b87ddc948b0e06dcb9ac8773449f43b2f628"
+        },
+        "status": "FAILED"
+      },
+      "lifecycle": {
+        "checks": [
+          {
+            "name": "three_widget_create_exit_cycles_resources_exact",
+            "status": "PASSED"
+          },
+          {
+            "name": "killed_editor_reclaims_input_surface_and_heap",
+            "status": "PASSED"
+          },
+          {
+            "name": "display_death_exits_widgets_client_and_serial_survives",
+            "status": "PASSED"
+          },
+          {
+            "name": "display_restart_new_editor_recovers",
+            "status": "PASSED"
+          }
+        ],
+        "report_sha256": "0547917f88a3dfb426e8ae8bdb13506a3cdf53d27797161d0bdbf54510415195",
+        "serial_sha256": {
+          "final.serial.log": "0be4c4328a1b402213f89eb1bca68697616c40bfec5bed955e2740d242f4d5cd"
+        },
+        "status": "PASSED"
+      },
+      "no-vga": {
+        "checks": [],
+        "first_failure": "After Interactium connect/hello failed (-2), Qt qFatal reached glibc abort+0x60 (hlt at 0x40ef433a). The supervisor observed faulted vector=13 instead of exited.",
+        "report_sha256": "d12f0c9fd2a98a5ccec044f22226d0547671ac8b85a5ea3f401799757d35361a",
+        "serial_sha256": {
+          "final.serial.log": "86dfd88017070ce352b57d713ee438ba3600f5c4ecbd437f7f57bb555871c358"
+        },
+        "status": "FAILED"
+      }
+    },
+    "file_reply_diagnostic": {
+      "fixture_sha256": "8a078cf863ea1b50f927a94227cea23a767213b1024f030e2f4dfd9ed98e2279",
+      "host_samples": [
+        "op=9 offset=0 len=0 reply=0 rc=0 failed=0",
+        "op=9 offset=0 len=1 reply=1 rc=-5 failed=1",
+        "op=10 offset=0 len=1 reply=1 rc=-5 failed=1",
+        "op=10 offset=3800 len=100 reply=3900 rc=-5 failed=1",
+        "op=11 offset=0 len=0 reply=1 rc=-5 failed=1",
+        "op=11 offset=0 len=0 reply=0 rc=0 failed=0"
+      ],
+      "method": "XOS_GLIBC_FILE_TEST fake reply, unmodified __xos_file_session_call_until, isolated session per sample. A nonzero reply count yields host -EIO (-5) mapped to Files -7.",
+      "result_sha256": "c3b880d34bee373527c13e98863d25e0922decf091cafb1ec74161ef30ccec67",
+      "session_source_sha256": "29831e4d730d979d5f3cee8fc7da5b034ec30083d20536e6d8e7085d0c890917"
+    },
+    "input_files": 141,
+    "localized_paths_receipt_sha256": "ba465dc1f7fc1623bbe4ac00798723951633d9738499b221030d963661a8d05b",
+    "notes_elf_sha256": "f0b7956499463f2ee56eeff5d088bbd2fb17c7d7ac2b205491846d5a794b9795",
+    "original_receipt_sha256": "b73e785773592f130e41823f094ee3a753f02381e6f6317c9c67c9edf9123e86"
+  },
+  "telemetry": {
+    "interactive_session": {
+      "frame_log_counts_by_stride_bytes": {
+        "1280": 3,
+        "1440": 3959,
+        "2696": 3625,
+        "3200": 38
+      },
+      "notes_peak_sampled_pages": 8517,
+      "notes_peak_sampled_threads": 3,
+      "observations": 1780,
+      "right_key_latency_log_samples_ns": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10000000,
+        10000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10000000,
+        0,
+        10000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "session_reaped_with_two_apps": 1,
+      "unsaved_guard_events": 0
+    },
+    "repeated_notes": {
+      "frame_log_counts_by_stride_bytes": {
+        "1280": 6,
+        "1440": 2879,
+        "2696": 34,
+        "3200": 120
+      },
+      "notes_peak_sampled_pages": 8517,
+      "notes_peak_sampled_threads": 3,
+      "observations": 8,
+      "right_key_latency_log_samples_ns": [
+        0,
+        10000000,
+        20000000,
+        0,
+        0,
+        0,
+        10000000,
+        20000000
+      ],
+      "session_reaped_with_two_apps": 0,
+      "unsaved_guard_events": 0
+    },
+    "xsh": {
+      "frame_log_counts_by_stride_bytes": {
+        "1280": 5,
+        "1440": 418,
+        "2696": 21,
+        "3200": 45
+      },
+      "notes_peak_sampled_pages": 8517,
+      "notes_peak_sampled_threads": 3,
+      "observations": 7,
+      "right_key_latency_log_samples_ns": [
+        0,
+        0
+      ],
+      "session_reaped_with_two_apps": 1,
+      "unsaved_guard_events": 1
+    }
+  },
+  "timing_scope": "Host monotonic seconds after submitting the xsh session command. The first frame is a QPA commit and first action is the Apps page callback. Parallel TCG guests shared a host.",
+  "unmeasured": [
+    "physical hardware",
+    "full per-process CPU and FD peaks",
+    "input to scanout latency",
+    "shared upload performance"
+  ],
+  "widgets": {
+    "host_platform": "linux-x86_64",
+    "host_qt_tree_sha256": "3daca92d7b8c93bab0fe85528a5e5c8cf9e75f62d809d1f1ab566ff4e202290d",
+    "qt_version": "6.8.3",
+    "qtbase_features": {
+      "filedialog": "OFF",
+      "widgets": "ON"
+    },
+    "qtbase_prepared_tree_sha256": "86042db4922ecc23654ac9761c35fa907cec5e395754de35fe99b5075c6dddc0",
+    "sdk_binding": {
+      "guest_qualification": "not_run",
+      "profile_id": "xos-x86_64-glibc-host-6f5426d986aa",
+      "profile_sha256": "e0c8f6e0f5b0962d23368d86f1d5e0f695953a6547180b485e126caaa7eae8a1",
+      "runtime_family": "glibc",
+      "sdk_tree_sha256": "9086efe1a0e32eef57d86f00c2d3fdf4773652bd7bd96cdee04afae0e3daa44e",
+      "status": "candidate_binding_verified"
+    },
+    "sources": {
+      "qtbase": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80"
+    },
+    "static_archives": {
+      "Core": "2076de726c8c2d320e99b1f060c70e6641f3dbdac16788c3c2334053af6f8070",
+      "Gui": "56276d4d64a1d857478d4d8068c3317f02eb2aa7f68586099305e48e54613698",
+      "Widgets": "29f04c4bc443a326e2ac878df2ee3de025907119d84c6c0833c1732a2cc56901"
+    },
+    "target_tree_sha256": "a05c6862c1d991800828dd1c19f17c491067b335a4a0829e7967457017217c43"
+  },
+  "xsh": {
+    "after_services": [
+      129411,
+      2,
+      0
+    ],
+    "baseline": [
+      129411,
+      2,
+      0
+    ],
+    "qemu_config": {
+      "accel": "tcg",
+      "cpu": "qemu64,+rdrand",
+      "m": "512M",
+      "machine": "pc-i440fx-10.0",
+      "smp": "1"
+    },
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "rounds": [
+      {
+        "after_logout": [
+          121289,
+          4,
+          2
+        ],
+        "cycles": [
+          {
+            "closed": {
+              "generation": 1,
+              "id": "xos.notes",
+              "pid": 15
+            },
+            "escape_to_exit_notice_wall_s": 6.646,
+            "selection_to_ready_wall_s": 95.468,
+            "survivor": {
+              "generation": 1,
+              "id": "friends.qt_demo",
+              "pid": 14
+            }
+          }
+        ],
+        "desktop_ready_wall_s": 85.123,
+        "first_action_wall_s": 85.787,
+        "first_frame_wall_s": 82.827,
+        "frames": {
+          "apps_initial": {
+            "sha256": "77269e36ca0bd4a9914fbee075dbfd1d583fe594e47060cd5ab3f9afa486ec8a"
+          },
+          "home_with_demo": {
+            "sha256": "4f66ef27e636bb234078306560ca3c811e74dea1cd7969931a89aa4b2411f079"
+          },
+          "notes": {
+            "sha256": "eed2e11795562b5319f12e01068e3c5beff26a63d095652277d4e6fbd219ddd0"
+          },
+          "ready": {
+            "sha256": "33bdeb41ff1e95bfa016aa2a498612f16e3a1837fa4a6762d928b881e854b25d"
+          },
+          "second_notes": {
+            "sha256": "f43d4b2f144af4bc63ee326b6d47c14930b16fb0b99ee43a595a05cda684a529"
+          },
+          "showcase": {
+            "sha256": "28ee4f4e20a29022ef15740c64c883c52fa917eebccfa315b67ba6e95e63486b"
+          },
+          "survivor": {
+            "running_label": {
+              "rect": [
+                64,
+                268,
+                672,
+                18
+              ],
+              "rgb_sha256": "ebc03836a732633c62eb3fbc017079d1d4b6c4b2f95f289e239bbf0d61169a43",
+              "text": "Running apps: Qt Demo"
+            },
+            "sha256": "af4be501ab99de86d10da434fa94e03148e42ac0a716473030973e0cb88eb1dd"
+          },
+          "together": {
+            "running_label": {
+              "rect": [
+                64,
+                268,
+                672,
+                18
+              ],
+              "rgb_sha256": "58829ebc9a60adae6ed6ade56ad3861164c0e5684da28cc0a7f0caae249a1f6d",
+              "text": "Running apps: Qt Demo, Notes"
+            },
+            "sha256": "0cbbbbd67bdccd195fa4cd94475a2f7593fbe99c48a1bfd8ad40089e3edc3870"
+          }
+        },
+        "launches": [
+          {
+            "generation": 1,
+            "id": "friends.qt_demo",
+            "pid": 14
+          },
+          {
+            "generation": 1,
+            "id": "xos.notes",
+            "pid": 15
+          },
+          {
+            "generation": 1,
+            "id": "xos.notes",
+            "pid": 16
+          }
+        ],
+        "notes_stride": 2696,
+        "status": "PASSED",
+        "unsaved_guard": {
+          "discard": [
+            572,
+            414
+          ]
+        }
+      }
+    ],
+    "with_graphics": [
+      121289,
+      4,
+      2
+    ]
+  }
+}

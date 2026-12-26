@@ -1,0 +1,1 @@
+PASS VMA capacity anon=32 other=32: exact budgets, split/merge rollback, owner publication, hidden commitment, bounds and 24000 interval/gap differential operations

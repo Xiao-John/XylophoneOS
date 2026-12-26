@@ -1,13 +1,16 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "config.h"
 #include "DOMRect.h"
 #include "Document.h"
+#include "DocumentView.h"
 #include "Element.h"
 #include "GraphicsContextSkia.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "Page.h"
 #include "TestPage.h"
+#include "../../../src/ports/webkit/page/offline_page_strategy.hpp"
+#include "../../../src/ports/webkit/threading/page_owner.hpp"
 
 #include <JavaScriptCore/InitializeThreading.h>
 #include <cstdio>
@@ -19,7 +22,7 @@
 #include <wtf/text/AtomString.h>
 #include <wtf/text/WTFString.h>
 
-int main(int argc, char** argv)
+static int page_main(int argc, char** argv)
 {
     if (argc != 2)
         return 2;
@@ -33,6 +36,8 @@ int main(int argc, char** argv)
         return 4;
     JSC::initialize();
     WTF::initializeMainThread();
+    if (!clarke::install_offline_page_strategy())
+        return 15;
     const auto html = String::fromUTF8(std::span<const char>(bytes, count));
     if (html.isNull())
         return 5;
@@ -51,10 +56,10 @@ int main(int argc, char** argv)
     auto overlay = document->getElementById(AtomString::fromUTF8("overlay"));
     if (!base || !overlay)
         return 8;
-    const auto baseBounds = base->getBoundingClientRect();
-    const auto overlayBounds = overlay->getBoundingClientRect();
-    if (baseBounds->x() != 10 || baseBounds->y() != 20 || baseBounds->width() != 60 || baseBounds->height() != 40
-        || overlayBounds->x() != 40 || overlayBounds->y() != 30 || overlayBounds->width() != 50 || overlayBounds->height() != 40)
+    const auto base_bounds = base->getBoundingClientRect();
+    const auto overlay_bounds = overlay->getBoundingClientRect();
+    if (base_bounds->x() != 10 || base_bounds->y() != 20 || base_bounds->width() != 60 || base_bounds->height() != 40
+        || overlay_bounds->x() != 40 || overlay_bounds->y() != 30 || overlay_bounds->width() != 50 || overlay_bounds->height() != 40)
         return 9;
 
     const WebCore::IntRect bounds { 0, 0, 120, 90 };
@@ -71,6 +76,13 @@ int main(int argc, char** argv)
         || pixels.getColor(80, 40) != SK_ColorBLUE || pixels.getColor(100, 75) != SK_ColorWHITE)
         return 11;
 
-    std::puts("XOS_WEBCORE_LOCAL_PAGE_PASS 120x90 DOM CSS red blue white");
     return 0;
+}
+
+int main(int argc, char** argv)
+{
+    const int result = clarke::run_page_owner(page_main, argc, argv);
+    if (!result)
+        std::puts("XOS_WEBCORE_LOCAL_PAGE_PASS 120x90 DOM CSS red blue white");
+    return result;
 }

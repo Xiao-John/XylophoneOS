@@ -1,0 +1,2 @@
+PASS physical RAM: sparse high banks, holes, metadata, references, DMA32, rollback, limits
+PASS direct map: RAM-only leaves, exact holes, NX/supervisor, >4 GiB and CPU clipping

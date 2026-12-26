@@ -1,0 +1,292 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 911360,
+        "id": "thirdparty.pngcheck",
+        "sha256": "23978d8502057b8075009da5d98262727b701f224780f5c8f7d519135f77baa1"
+      }
+    ],
+    "ports": [
+      "pngcheck"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/pixel.png",
+          "markers": [
+            "OK:",
+            "2x2, 32-bit RGB+alpha"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck -vv /xsh/pixel.png",
+          "markers": [
+            "chunk IHDR",
+            "chunk IDAT",
+            "zlib: deflated",
+            "0 0 (2 out of 2)",
+            "chunk IEND",
+            "No errors detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/crc.png",
+          "markers": [
+            "CRC error in chunk IDAT"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/stream.png",
+          "markers": [
+            "zlib: inflate error = -3"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /xsh/short.png",
+          "markers": [
+            "cannot read PNG or MNG signature"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /missing.png",
+          "markers": [
+            "ERROR: /missing.png"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "crc.png": {
+          "bytes": 77,
+          "sha256": "3334fbb20ef172161c2cb121dc3ab58da4a26201e083fd2932310e010d4ec897"
+        },
+        "pixel.png": {
+          "bytes": 77,
+          "sha256": "a19ac7ccc3307baa3c0664604822592018f5bb7883cd87fa455468c0468f639b"
+        },
+        "short.png": {
+          "bytes": 5,
+          "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733"
+        },
+        "stream.png": {
+          "bytes": 77,
+          "sha256": "1f634e7c77412508b04ee8325f7fff2dc5b0c9451adb46e692b6c17b9befed19"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/pixel.png",
+          "markers": [
+            "OK:",
+            "2x2, 32-bit RGB+alpha"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck -vv /dash/pixel.png",
+          "markers": [
+            "chunk IHDR",
+            "chunk IDAT",
+            "zlib: deflated",
+            "0 0 (2 out of 2)",
+            "chunk IEND",
+            "No errors detected"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/crc.png",
+          "markers": [
+            "CRC error in chunk IDAT"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/stream.png",
+          "markers": [
+            "zlib: inflate error = -3"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /dash/short.png",
+          "markers": [
+            "cannot read PNG or MNG signature"
+          ],
+          "status": 2
+        },
+        {
+          "guest_command": "/usr/bin/pngcheck /missing.png",
+          "markers": [
+            "ERROR: /missing.png"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {
+        "crc.png": {
+          "bytes": 77,
+          "sha256": "3334fbb20ef172161c2cb121dc3ab58da4a26201e083fd2932310e010d4ec897"
+        },
+        "pixel.png": {
+          "bytes": 77,
+          "sha256": "a19ac7ccc3307baa3c0664604822592018f5bb7883cd87fa455468c0468f639b"
+        },
+        "short.png": {
+          "bytes": 5,
+          "sha256": "b9e68e1bea3e5b19ca6b2f98b73a54b73daafaa250484902e09982e07a12e733"
+        },
+        "stream.png": {
+          "bytes": 77,
+          "sha256": "1f634e7c77412508b04ee8325f7fff2dc5b0c9451adb46e692b6c17b9befed19"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 12
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/pngcheck",
+        "sha256": "0d65017c02703fd4ad80bf046f3c4fffbe0bdb1c07c6bc5571b8d66405d92f6e",
+        "size": 782184
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "pngcheck-4.0.1.tar.gz",
+      "commit": "861c978c3b1bac93659202fd25b9b76bc852eee1",
+      "sha256": "a24ac2348efca5895e9d6f53fd316f3d5c409ab92a74b2b8106541759304da53",
+      "url": "https://codeload.github.com/pnggroup/pngcheck/tar.gz/refs/tags/v4.0.1"
+    },
+    "license": [
+      "HPND",
+      "Zlib"
+    ],
+    "lock_sha256": "8ca7e9219255030a5cfb62f87a9c8b4903dcb16767c061cd9c6fd0d6d721120a",
+    "outputs": {
+      "sha256": "23978d8502057b8075009da5d98262727b701f224780f5c8f7d519135f77baa1",
+      "size": 911360,
+      "xpk": "thirdparty.pngcheck-4.0.1.xpk"
+    },
+    "package_id": "thirdparty.pngcheck",
+    "patches": {},
+    "recipe_sha256": "5e73bfae33931d7bf1af6d3d02dd25b293b36abd4cdf9f5a3a52d01dd08bcdd9",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "4.0.1",
+    "zlib_input": {
+      "archive": "zlib-1.3.2-minizip.tar",
+      "commit": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "sha256": "461e730b95009a0fe34ec2ae2ba47905fc1ff29b2a64321f904bd7ebe6a14148",
+      "url": "https://github.com/madler/zlib/tree/da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "version": "1.3.2"
+    }
+  },
+  "case_source": "src/ports/pngcheck/guest_cases.py",
+  "case_sha256": "ee24a229293fb15333cd4c6eaba297fd69a051139d4a023b9dce4d45de2ee33d",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "23978d8502057b8075009da5d98262727b701f224780f5c8f7d519135f77baa1",
+    "receipt_sha256": "8ca359388f6cb1f69d8996be9d8fe61cc3e9533b4920967073316d5eeb915f9e"
+  }
+}

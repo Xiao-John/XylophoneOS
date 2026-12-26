@@ -1,0 +1,24 @@
+{
+  "cause_basis": "Reviewed CRT/bootstrap source analysis; the runner directly observed early supervisor reclamation and missing capacity results.",
+  "completed_capacity_qualification": false,
+  "correction": "Use the raw CRT and explicit libc initialization for the existing stdio handles; retain every capacity assertion.",
+  "evidence_class": "historical_acceptance_fixture_startup_failure",
+  "identity": {
+    "build_id": "6bc31d6468b560d7",
+    "profile": "historical_native_capacity_supervisor",
+    "source_commit": "ca282b5fab32df1010c6bbb4c173070e92fac4a4"
+  },
+  "not_covered": [
+    "capacity runtime assertions in this failed attempt",
+    "expanded_glibc_pthread_guest",
+    "SMP",
+    "long_term_stress",
+    "physical_hardware"
+  ],
+  "observed": "Early supervisor reclamation and no capacity result; a numerical exit code was not directly recorded.",
+  "representation": "minimal_semantic_summary",
+  "reviewed_cause": "The ordinary libc CRT required loader startup data absent from this sealed initial-supervisor profile.",
+  "status": "failed",
+  "summary": "The initial capacity supervisor was reclaimed before any capacity result marker; the runner timed out.",
+  "version": 1
+}

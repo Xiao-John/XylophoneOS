@@ -1,0 +1,13 @@
+PASS no_optical_disk_boot_and_large_dynamic_payload
+PASS payload_exact_hash_and_kernel_readonly_nx
+PASS firmware_transport_virtio
+PASS firmware_transport_virtio-transitional
+PASS reject_unknown_version
+PASS reject_source_outside_disk
+PASS reject_overlapping_sources
+PASS reject_image_capacity
+PASS reject_layout_mismatch
+PASS reject_reserved_field
+PASS reject_oversized_ram_module
+PASS reject_writable_executable_segment
+PASS BIOS/EDD transport: 12 checks

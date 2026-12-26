@@ -13,7 +13,7 @@
   "license": "Apache-2.0",
   "license_sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
   "port_files": {
-    "99-xos.conf": "c143f76786bc1289f3917b8aa55b1f69f42c0273b3e8732b7c1567012d608495",
+    "99-xos.conf": "08af257bc7e711c80b7f5be0ae15f68cb3dd5233bf3b280ef8a30f8baa0de365",
     "xos-entropy.patch": "dfc7651897bd3d10ade0533d5dabedf5c42d3aa2f1018fc68cc62e3824a577f6"
   }
 }

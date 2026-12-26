@@ -1,0 +1,5 @@
+DYNAMIC_PREFLIGHT object=0 error=0 symbols=0 relocations=0 versions=0
+DYNAMIC_PREFLIGHT object=1 error=0 symbols=3 relocations=0 versions=0
+DYNAMIC_PREFLIGHT object=2 error=0 symbols=3 relocations=1 versions=1
+DYNAMIC_PREFLIGHT object=3 error=0 symbols=5 relocations=3 versions=2
+DYNAMIC_PREFLIGHT closure=0

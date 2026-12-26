@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "io_bitmap.hpp"
 using namespace xos::arch;
 
@@ -16,5 +16,11 @@ int main() {
     if (!map.set_range(65535, 1, true) || !map.allowed(65535) || map.data[io_bitmap::bytes] != 0xff) return 6;
     map.deny_all();
     if (map.allowed(0x3f8) || map.allowed(65535) || map.data[io_bitmap::bytes] != 0xff) return 7;
+    if (!map.allow_pc_speaker() || !map.allowed(0x42) || map.allowed(0x43) ||
+        !map.allowed(0x61)) return 8;
+    for (xos::u32 port = 0; port < io_bitmap::port_count; ++port) {
+        const bool speaker_port = port == 0x42 || port == 0x61;
+        if (map.allowed(port) != speaker_port) return 9;
+    }
     return 0;
 }

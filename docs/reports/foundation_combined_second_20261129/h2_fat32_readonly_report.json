@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "scope": "read-only post-exit FAT32 diagnosis; not guest qualification",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "started_utc": "2026-11-29T16:45:55.896349+00:00",
+  "finished_utc": "2026-11-29T16:45:56.551284+00:00",
+  "image": "build/final_streamed_virtio_guest_v2/system.img",
+  "image_bytes": 538968064,
+  "image_allocated_bytes": 45211648,
+  "initial_exploratory_inspection": {
+    "open_mode": "rb only",
+    "before_sha256": null,
+    "statement": "No before digest was captured for the earlier exploratory parse. No retrospective before value is claimed."
+  },
+  "this_reproduction": {
+    "open_mode": "rb only",
+    "image_write_calls": 0,
+    "image_before_sha256": "81b3feee3a773c0edb2b3474b4f9afcd3fd21c949d944fa9766dff0ffd3309b9",
+    "image_after_sha256": "81b3feee3a773c0edb2b3474b4f9afcd3fd21c949d944fa9766dff0ffd3309b9",
+    "digest_unchanged": true
+  },
+  "partition_lba": 4096,
+  "cluster_bytes": 4096,
+  "fat_copies_equal": true,
+  "residual_transaction_paths": [],
+  "allocated_clusters": 20492,
+  "entries": [
+    {
+      "path": "/BOOT",
+      "bytes": 0,
+      "first_cluster": 4,
+      "directory": true
+    },
+    {
+      "path": "/BOOT/xos-install.payload",
+      "bytes": 41943373,
+      "first_cluster": 5,
+      "directory": false,
+      "chain_clusters": 10241,
+      "last_cluster": 10245,
+      "missing_bytes": 0,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b"
+    },
+    {
+      "path": "/USR",
+      "bytes": 0,
+      "first_cluster": 10246,
+      "directory": true
+    },
+    {
+      "path": "/USR/BIN",
+      "bytes": 0,
+      "first_cluster": 10247,
+      "directory": true
+    },
+    {
+      "path": "/USR/BIN/DASH",
+      "bytes": 41943373,
+      "first_cluster": 10248,
+      "directory": false,
+      "chain_clusters": 10241,
+      "last_cluster": 20488,
+      "missing_bytes": 0,
+      "sha256": "6e21e11d5e3f6dc31e34cd8f14dbf1a50e45d068af4b31cc8cac54205ef7b80b"
+    },
+    {
+      "path": "/HELLO.ELF",
+      "bytes": 9872,
+      "first_cluster": 20490,
+      "directory": false
+    },
+    {
+      "path": "/tone_worker.img",
+      "bytes": 9664,
+      "first_cluster": 20502,
+      "directory": false
+    }
+  ],
+  "conclusion": "Published dash and pinned source have identical complete bytes in the retained disk. This does not turn the failed client/guest run into a pass.",
+  "not_run": [
+    "cold boot of this retained image",
+    "execution of this installed dash",
+    "corrupted-source negative gate",
+    "remaining sparse-u64 guest chain"
+  ]
+}

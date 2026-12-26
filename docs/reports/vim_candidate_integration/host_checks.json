@@ -1,0 +1,33 @@
+{
+  "status": "passed_with_platform_skip",
+  "suites": [
+    "xypm_ghcr_release",
+    "xypm_vim_candidate_host",
+    "xypm_ghcr_provenance_host",
+    "xypm_ghcr_catalog_binding",
+    "test_xypm_ghcr_handoff",
+    "test_xypm_ghcr_roles",
+    "test_xypm_ghcr_phases",
+    "test_xypm_ghcr_workflow",
+    "vim_ghcr_fixture_host"
+  ],
+  "tests": 111,
+  "passed": 110,
+  "skipped": 1,
+  "skip_reason": "Linux address-space limit check skipped on macOS",
+  "additional": [
+    "GHCR workflow authority check",
+    "ABI documentation consistency",
+    "7 digest cases",
+    "15 package cases",
+    "terminal_control, shell_terminal and shell_terminal fail, ordinary and ASan/UBSan builds"
+  ],
+  "vim_wait_regression": {
+    "upstream_negative_timeout_controls": 2,
+    "patched_cases": 9,
+    "ubsan_optimized_run": "passed"
+  },
+  "fixture_network_guest": "not_run",
+  "historical_vim_manifests_verified": 8,
+  "historical_manifest_files_verified": 23
+}

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Qualify native XPK install, disk stdlib, reboot and removal of glibc CPython."""
 
 import argparse
@@ -152,7 +152,7 @@ def main():
             stock = stock_installer(candidate, stock_build, install, profile, application_sdk)
             require(stock and stock['xypm_sha256'] == report['xypm_elf_sha256'], 'stock xypm differs from test input')
             iso = iso_files(installer)
-            require(iso['KERNEL.BIN'] == sysmeta['artifacts']['kernel.bin']['sha256']
+            require(iso[sysmeta.get('boot_kernel_iso_name', 'KERNEL.BIN')] == sysmeta['artifacts'][sysmeta.get('boot_kernel', 'kernel.bin')]['sha256']
                     and iso['DASH.ELF'] == stock['bundle_sha256'], 'stock ISO differs from build receipts')
             expected_packages.append(stock['daily'])
             report['stock'] = {**stock, 'installer_iso_sha256': sha_file(installer),

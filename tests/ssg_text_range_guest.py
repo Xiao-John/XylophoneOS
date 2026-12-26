@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Real prewired consumer reads a synthetic long Notes document in ranges."""
 import argparse, base64, hashlib, json, re, sys, tempfile
 from pathlib import Path
@@ -28,7 +28,7 @@ try:
   g.expect(b'xos64> ',timeout=45);send_bytes(g,b'run\r');g.expect_supervisor(trace=True,timeout=45)
   command(g,'demo quiet',b'demo tasks stopped');base=resources(g)
   service, compositor = start_graphics(g);active=resources(g)
-  start=len(g.output);send_bytes(g,b'exec-driver /bin/session.elf /long.txt text-range --text\r')
+  start=len(g.output);send_bytes(g,b'interactium-session /bin/session.elf /long.txt text-range --text\r')
   g.expect(b'SSG_TEXT_RANGE_COMPLETE',start=start,timeout=180);g.expect(b'SSG_SESSION consumer_wait=0 outcome=1 code=0',start=start,timeout=90)
   output=bytes(g.output)[start:];frames=[]
   for seq,size,encoded_size in re.findall(rb'SSG_FRAME_BEGIN RESP (\d+) (\d+) (\d+)',output):

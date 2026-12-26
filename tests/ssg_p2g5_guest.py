@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Capture real Browser IPC and, explicitly, qualify it against a guest Oracle.
 
 --require-oracle requires the separate test Browser build and a matching build
@@ -228,7 +228,7 @@ try:
         service, compositor = start_graphics(g)
         report['display'] = resources(g)
         start = len(g.output)
-        guest_command = 'exec-driver /bin/session.elf /web/ssg.html browser-pages-recover --browser --text'
+        guest_command = 'interactium-session /bin/session.elf /web/ssg.html browser-pages-recover --browser --text'
         report['guest_command'] = guest_command
         send_bytes(g, (guest_command + '\r').encode())
         g.expect(b'SSG_RECOVERY_INJECTION_READY', start=start, timeout=150)

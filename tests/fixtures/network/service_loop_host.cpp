@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Execute the production loop, core and pinned lwIP. Only kernel IPC/time and
 // the device boundary are scheduled here; guest qualification runs separately.
 #include "network/service_loop.hpp"
@@ -75,6 +75,8 @@ i64 send(u32 endpoint, const void* source, u64 length) {
 namespace xos::sdk {
 void print(const char*, u32) {}
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
+    if (number == 88 && first == 30) return 0;
+    if (number == 88 && first == 0) return -104; // Host loop fixture does not emulate bulk grants.
     if (number == sys_clock_monotonic) return static_cast<i64>(now);
     if (number == sys_random_bytes) {
         std::memset(reinterpret_cast<void*>(first), 0x39, static_cast<usize>(second)); return 0;
@@ -88,6 +90,15 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     if (number == sys_ipc_endpoint) {
         if (first == static_cast<u64>(ipc_endpoint_action::close)) {
             expect(second < 32, "known endpoint closed"); ++endpoint_closes[second]; return 0;
+        }
+        if (first == static_cast<u64>(ipc_endpoint_action::query_peer_budget)) {
+            const u64 peer = second == old_channel.send || second == old_channel.receive ? old_peer :
+                             second == control_channel.send || second == control_channel.receive ? controller : new_peer;
+            auto& snapshot = *reinterpret_cast<ipc_peer_budget_snapshot*>(third);
+            expect(snapshot.version == ipc_peer_budget_version && snapshot.size == sizeof(snapshot) && !snapshot.peer_pid,
+                   "query requests authenticated budget identity");
+            snapshot.peer_pid = peer; snapshot.image_generation = 1;
+            snapshot.domain_count = 1; snapshot.domain_ids[0] = peer; return 0;
         }
         if (first == static_cast<u64>(ipc_endpoint_action::query_peer)) {
             const u64 peer = second == old_channel.send || second == old_channel.receive ? old_peer :
@@ -112,6 +123,7 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
 }
 namespace xos::user::virtio_net {
 i64 driver::receive(u8*, u32) { return 0; }
+i64 driver::link_state() const { return 1; }
 i64 driver::transmit(const u8*, u32) { return 0; }
 i64 driver::wait(u64) {
     ++round_number; now += 1'000'000ull;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Pack the relinked Qt Quick example for a private XOS package disk."""
 
 import argparse
@@ -28,6 +28,10 @@ def pack(materials, materials_sha256, relink_receipt, sdk, revision, output):
     require(not any(output.resolve().is_relative_to(path) for path in (materials, sdk)),
             "package output is inside its inputs")
     manifest, materials_digest = verified_manifest(materials, materials_sha256)
+    xos_notices = ("LICENSE", "NOTICE", "licenses/mit_legacy.txt", "licenses/legacy_mit_files.json",
+                   "licenses/apache_2_0_legacy.txt", "licenses/mitnc_exceptions.json")
+    for name in xos_notices:
+        manifest_file(materials, "recipes/xos/" + name)
 
     def read_material(name):
         return metadata_snapshot(manifest_file(materials, name), manifest["files"][name]["sha256"])
@@ -89,8 +93,8 @@ def pack(materials, materials_sha256, relink_receipt, sdk, revision, output):
                 suffix = "qtbase/gui/" + name.removeprefix(qt_gui_notices)
             elif prefix in ("notices/qtbase", "notices/qtdeclarative", "notices/qtshadertools") and rest:
                 suffix = prefix.removeprefix("notices/") + "/" + rest
-            elif name in ("recipes/xos/LICENSE", "recipes/xos/NOTICE"):
-                suffix = "xos/" + Path(name).name
+            elif name in {"recipes/xos/" + item for item in xos_notices}:
+                suffix = "xos/" + name.removeprefix("recipes/xos/")
             else:
                 continue
             target = f"usr/share/licenses/{PACKAGE_ID}/{suffix}"

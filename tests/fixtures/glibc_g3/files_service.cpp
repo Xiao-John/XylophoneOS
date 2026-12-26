@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // The production glibc runtime talks to production files.cpp and FatFs.
 #include "xos_file_runtime.h"
 #include <xos/file_abi.hpp>
@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <initializer_list>
+#include "../file_semantics/capacity_cases.hpp"
 
 extern "C" void identity_service_mount(const char*);
 extern "C" void identity_service_request(const xos::file::request*, xos::file::response*);
@@ -68,9 +69,28 @@ static int open_file(const char* path, int flags = O_RDWR) {
 }
 static void checked(const char* name) { ++cases; std::printf("PASS real_service %s\n", name); }
 
+static bool fail_capacity_allocation;
+extern "C" void* xos_capacity_test_calloc(size_t count, size_t size) {
+    return fail_capacity_allocation ? nullptr : std::calloc(count, size);
+}
+struct glibc_capacity_runtime {
+    static long open(const char* p, int f) { return __xos_file_open(p, f); }
+    static long close(int fd) { return __xos_file_close(fd); }
+    static long remove(const char* path) { return __xos_file_path_op(path, static_cast<int>(xos::file::op::remove)); }
+    static long write(int fd, const void* p, size_t n) { return __xos_file_write(fd, p, n); }
+    static long read(int fd, void* p, size_t n) { return __xos_file_read(fd, p, n); }
+    static long seek(int fd, long n) { return __xos_file_seek(fd, n, SEEK_SET); }
+    static long flags(int fd, int c, int a) { return __xos_file_fcntl(fd, c, a); }
+    static long duplicate(int fd) { return __xos_file_dup(fd, 0, 0, 0); }
+    static long dup_to(int fd, int target) { return __xos_file_dup(fd, target, 1, 0); }
+    static void fail_allocation(bool fail) { fail_capacity_allocation = fail; }
+};
+
 int main(int argc, char** argv) {
     assert(argc == 2);
     identity_service_mount(argv[1]);
+    descriptor_capacity_cases<glibc_capacity_runtime>();
+    checked("descriptor_capacity_real_service");
     xos_file_request anonymous{}; xos_file_response created{};
     anonymous.operation = 21;
     assert(__xos_file_exchange(&anonymous, &created) == 0);
@@ -113,7 +133,7 @@ int main(int argc, char** argv) {
     assert(__xos_file_write(ordinary, "x", 1) == 1);
     assert(__xos_file_close(ordinary) == 0);
     checked("anonymous_fd_cloexec_seal_alias_and_failed_seal");
-    unsigned int anonymous_handles[16]{};
+    unsigned int anonymous_handles[xos::file::max_open]{};
     for (unsigned int& handle : anonymous_handles) {
         anonymous = {}; anonymous.operation = 21;
         assert(__xos_file_exchange(&anonymous, &created) == 0);
@@ -130,18 +150,17 @@ int main(int argc, char** argv) {
         xos_file_request input{}; xos_file_response output{};
         input.operation = 17; input.length = length;
         const unsigned int before = block_reads;
-        assert(__xos_file_exchange(&input, &output) == 0);
-        assert(output.value == length && output.length == 0);
-        assert(block_reads - before == (length + 4095U) / 4096U);
+        assert(__xos_file_exchange(&input, &output) == -EACCES);
+        assert(block_reads == before);
     }
-    checked("block_bench_actual_service_and_media");
+    checked("ordinary_block_bench_denied_without_media_reads");
     for (unsigned int length : {0U, xos::file::max_block_bench_bytes + 1}) {
         xos_file_request input{}; xos_file_response output{};
         input.operation = 17; input.length = length;
         const unsigned int before = block_reads;
-        assert(__xos_file_exchange(&input, &output) == -EINVAL && block_reads == before);
+        assert(__xos_file_exchange(&input, &output) == -EACCES && block_reads == before);
     }
-    checked("block_bench_invalid_requests_preserve_session");
+    checked("ordinary_block_bench_authority_precedes_validation");
     int first = open_file("/g3", O_CREAT | O_EXCL | O_RDWR);
     assert(__xos_file_write(first, "abcdef", 6) == 6);
     int second = open_file("/g3", O_RDONLY);
@@ -151,7 +170,7 @@ int main(int argc, char** argv) {
     char data[32]{};
     assert(__xos_file_read(second, data, 2) == 2 && !std::memcmp(data, "ab", 2));
     assert(__xos_file_seek(first, 0, SEEK_CUR) == 6);
-    checked("independent_open_metadata_after_block_bench");
+    checked("ordinary_files_work_after_block_bench_denial");
 
     int duplicate = static_cast<int>(__xos_file_dup(second, 0, 0, 0));
     assert(duplicate >= 0 && __xos_file_read(duplicate, data, 2) == 2 && !std::memcmp(data, "cd", 2));
@@ -212,8 +231,8 @@ int main(int argc, char** argv) {
     assert(__xos_file_close(first) == 0);
     checked("reserved_device_identity");
 
-    int slots[16];
-    for (int i = 0; i < 16; ++i) slots[i] = open_file("/g3", O_RDONLY);
+    int slots[xos_file_descriptor_limit - 3];
+    for (int i = 0; i < xos_file_descriptor_limit - 3; ++i) slots[i] = open_file("/g3", O_RDONLY);
     assert(__xos_file_open("/g3", O_RDONLY) == -EMFILE);
     for (int slot : slots) assert(__xos_file_close(slot) == 0);
     checked("service_quota_and_reuse");

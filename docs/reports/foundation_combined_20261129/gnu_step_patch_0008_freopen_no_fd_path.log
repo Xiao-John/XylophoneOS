@@ -1,0 +1,2 @@
+patching file libio/freopen.c
+patching file libio/freopen64.c

@@ -8,6 +8,7 @@
 
 enum { XOS_IMAGE_MAX_LOADS = 64, XOS_IMAGE_MAX_PAGES = 65536,
        XOS_VM_MAX_CHANGE_PAGES = 4096 };
+enum { XOS_VM_DEMAND_ZERO = 7, XOS_VM_INVALID = -1 };
 enum xos_image_map_error
 {
   xos_image_map_ok, xos_image_map_layout, xos_image_map_budget,
@@ -25,6 +26,7 @@ struct xos_image_mapping
   uint64_t bias, entry, file_bytes, reservation_budget, commit_budget;
   const struct xos_image_segment *loads;
   uint32_t load_count;
+  bool demand_zero_rw_bss;
 };
 struct xos_image_map_result
 {
@@ -141,11 +143,9 @@ xos_image_release (struct xos_image_allocation *range)
 }
 
 static inline int64_t
-xos_image_change_load (uint32_t operation, uint64_t bias,
-                       const struct xos_image_segment *load, uint32_t protection)
+xos_image_change_range (uint32_t operation, uint64_t start, uint64_t end,
+                        uint32_t protection)
 {
-  const uint64_t start = bias + xos_image_page_start (load->address);
-  const uint64_t end = bias + xos_image_page_end (load->address + load->memory_bytes);
   const uint64_t maximum = (uint64_t) XOS_VM_MAX_CHANGE_PAGES * XOS_VM_PAGE;
   for (uint64_t at = start; at < end;)
     {
@@ -156,6 +156,38 @@ xos_image_change_load (uint32_t operation, uint64_t bias,
       at += batch;
     }
   return 0;
+}
+
+static inline int64_t
+xos_image_commit_load (const struct xos_image_mapping *image,
+                       const struct xos_image_segment *load)
+{
+  const uint64_t bias = image->bias;
+  const uint64_t memory_end = load->address + load->memory_bytes;
+  const uint64_t start = bias + xos_image_page_start (load->address);
+  const uint64_t end = bias + xos_image_page_end (memory_end);
+  if (image->demand_zero_rw_bss && xos_image_protection (load->permissions) == 3)
+    {
+      /* Pages with file bytes and the final partial BSS page remain eager. */
+      const uint64_t zero_start = bias + xos_image_page_end (load->address + load->file_bytes);
+      const uint64_t zero_end = bias + xos_image_page_start (memory_end);
+      if (zero_start < zero_end)
+        {
+          const int64_t code = xos_image_vm (XOS_VM_DEMAND_ZERO, 0, zero_start,
+                                             zero_end - zero_start, 0, 3);
+          if (code == 0)
+            {
+              const int64_t prefix = xos_image_change_range (XOS_VM_COMMIT, start, zero_start, 3);
+              if (prefix != 0)
+                return prefix;
+              return xos_image_change_range (XOS_VM_COMMIT, zero_end, end, 3);
+            }
+          /* The verified request is valid. Older kernels reject unknown operations. */
+          if (code != XOS_VM_INVALID)
+            return code;
+        }
+    }
+  return xos_image_change_range (XOS_VM_COMMIT, start, end, 3);
 }
 
 static inline struct xos_image_map_result
@@ -194,7 +226,7 @@ xos_image_map (const struct xos_image_mapping *image, xos_image_reader read, voi
   for (uint32_t i = 0; i < image->load_count; ++i)
     {
       const struct xos_image_segment *load = &image->loads[i];
-      const int64_t code = xos_image_change_load (XOS_VM_COMMIT, image->bias, load, 3);
+      const int64_t code = xos_image_commit_load (image, load);
       if (code != 0)
         return xos_image_rollback (xos_image_map_commit, code, &range);
       /* New native pages are zeroed. Only byte ranges named by LOAD are read. */
@@ -209,7 +241,9 @@ xos_image_map (const struct xos_image_mapping *image, xos_image_reader read, voi
       const uint32_t access = xos_image_protection (load->permissions);
       if (access == 3)
         continue;
-      const int64_t code = xos_image_change_load (XOS_VM_PROTECT, image->bias, load, access);
+      const uint64_t start = image->bias + xos_image_page_start (load->address);
+      const uint64_t end = image->bias + xos_image_page_end (load->address + load->memory_bytes);
+      const int64_t code = xos_image_change_range (XOS_VM_PROTECT, start, end, access);
       if (code != 0)
         return xos_image_rollback (xos_image_map_protect, code, &range);
     }

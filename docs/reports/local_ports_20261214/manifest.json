@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "e7467665d0a24d328f16e6332ec76d27fafd3006a287da455901943705d888e0",
+    "bsd_banner.json": "57d204a4b382c0ae78e2936e39b1886c2f5ca2c5ea3ee0413b410a1bedfd5f05",
+    "bsd_banner_serial.json.gz": "a84f97d68da95ad8cd22d86fd46acb9048a88632c91a4c40f614b1e8132330f5",
+    "lzfse.json": "df07db246560bea600e86b3e69ba5773e78123a850fc8ab4e52d08a696ddda53",
+    "lzfse_serial.json.gz": "e48141feb6e3dbe4db2aa86a18bc8eb18593d6199ca5fb846b9a6c4194752517",
+    "unifdef.json": "318cadf5caa9fc41043147c9383eec9bda000b17e7d55a6b8998c139ad03ad66",
+    "unifdef_serial.json.gz": "74d4fd1515158508dbee8dfc1b4166e15b58564d86bc47158fda96c82171c1fa"
+  }
+}

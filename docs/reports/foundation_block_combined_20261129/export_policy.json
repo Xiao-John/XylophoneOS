@@ -1,0 +1,173 @@
+{
+  "transformation": "No report/log/payload content was edited. Original basenames are prefixed by backend to place all evidence in one flat directory.",
+  "copies": [
+    {
+      "source": "build/final_block_ata_guest/payload_readback.bin",
+      "published_as": "ata_payload_readback.bin",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/report.json",
+      "published_as": "ata_report.json",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/verify.serial.log",
+      "published_as": "ata_verify.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/verify_qemu.log",
+      "published_as": "ata_verify_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/verify_serial.log",
+      "published_as": "ata_verify_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/write.serial.log",
+      "published_as": "ata_write.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/write_qemu.log",
+      "published_as": "ata_write_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_ata_guest/write_serial.log",
+      "published_as": "ata_write_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review/ata_runner.log",
+      "published_as": "ata_runner.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/payload_readback.bin",
+      "published_as": "virtio_payload_readback.bin",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/readonly.serial.log",
+      "published_as": "virtio_readonly.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/readonly_qemu.log",
+      "published_as": "virtio_readonly_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/readonly_serial.log",
+      "published_as": "virtio_readonly_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/report.json",
+      "published_as": "virtio_report.json",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/verify.serial.log",
+      "published_as": "virtio_verify.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/verify_qemu.log",
+      "published_as": "virtio_verify_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/verify_serial.log",
+      "published_as": "virtio_verify_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/write.serial.log",
+      "published_as": "virtio_write.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/write_qemu.log",
+      "published_as": "virtio_write_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_virtio_guest/write_serial.log",
+      "published_as": "virtio_write_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review/virtio_runner.log",
+      "published_as": "virtio_runner.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/payload_readback.bin",
+      "published_as": "transitional_payload_readback.bin",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/readonly.serial.log",
+      "published_as": "transitional_readonly.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/readonly_qemu.log",
+      "published_as": "transitional_readonly_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/readonly_serial.log",
+      "published_as": "transitional_readonly_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/report.json",
+      "published_as": "transitional_report.json",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/verify.serial.log",
+      "published_as": "transitional_verify.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/verify_qemu.log",
+      "published_as": "transitional_verify_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/verify_serial.log",
+      "published_as": "transitional_verify_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/write.serial.log",
+      "published_as": "transitional_write.serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/write_qemu.log",
+      "published_as": "transitional_write_qemu.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_transitional_guest/write_serial.log",
+      "published_as": "transitional_write_serial.log",
+      "mode": "byte_for_byte"
+    },
+    {
+      "source": "build/final_block_review/transitional_runner.log",
+      "published_as": "transitional_runner.log",
+      "mode": "byte_for_byte"
+    }
+  ],
+  "duplicate_serial_names": "Guest.close emits phase_serial.log and this runner also emits phase.serial.log. Both original byte-identical copies are preserved; they are not counted as separate checks.",
+  "original_manifests": "Their exact digests, external bindings and original file inventories are retained in the one root manifest.",
+  "external_artifacts": "System ISO images and probe ELF binaries remain rebuildable external artifacts, not files claimed in this public package."
+}

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Explicit OFFLINE file transfer to a regular XOS disk image. Never run with QEMU open."""
 import argparse
 import hashlib
@@ -66,8 +66,12 @@ def _cache_lock(path):
 def host_tool(*, build=True):
     sources = [ROOT / 'scripts/work_disk_host.cpp', ROOT / 'src/third_party/fatfs/ff.c',
                ROOT / 'src/user/services/fatfs_unicode.cpp']
-    headers = list((ROOT / 'src/third_party/fatfs').glob('*.h'))
-    digest = hashlib.sha256(b''.join(p.read_bytes() for p in sources + sorted(headers))).hexdigest()
+    headers = sorted((ROOT / 'src/third_party/fatfs').glob('*.h'))
+    snapshots = {path.name: path.read_bytes() for path in sources + headers}
+    for name in ('resource_capacity.h', 'resource_profile.h'):
+        snapshots['xos/' + name] = (ROOT / 'src/shared/include/xos' / name).read_bytes()
+    digest = hashlib.sha256(b''.join(name.encode() + b'\0' + hashlib.sha256(data).digest()
+                                   for name, data in sorted(snapshots.items()))).hexdigest()
     output = ROOT / 'build/host_tools' / HOST_CACHE / ('work_disk_host.exe' if os.name == 'nt' else 'work_disk_host')
     stamp = output.with_suffix('.sha256')
     if _cache_valid(output, stamp, digest):
@@ -80,8 +84,13 @@ def host_tool(*, build=True):
         if _cache_valid(output, stamp, digest):
             return output
         with tempfile.TemporaryDirectory(dir=output.parent) as folder:
-            temporary = Path(folder) / output.name
-            include = str(ROOT / 'src/third_party/fatfs')
+            snapshot = Path(folder)
+            (snapshot / 'xos').mkdir(mode=0o700)
+            for name, data in snapshots.items():
+                (snapshot / name).write_bytes(data)
+            temporary = snapshot / output.name
+            sources = [snapshot / path.name for path in sources]
+            include = str(snapshot)
             cxx = shutil.which('clang++') or shutil.which('g++') or 'c++'
             cc = shutil.which('clang') if 'clang' in Path(cxx).name else shutil.which('gcc')
             fatfs_object = Path(folder) / 'fatfs.o'

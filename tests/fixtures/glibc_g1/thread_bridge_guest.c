@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.0
    Standalone XOS guest test of the private native bridge.  No libc is linked. */
 #include "xos_thread_create.h"
 #include "xos_thread_entry.h"

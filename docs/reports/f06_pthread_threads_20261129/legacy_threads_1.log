@@ -1,0 +1,13 @@
+exec-driver /bin/legacy_threads
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x0000000000420000
+[loader] started pid=12 file=/bin/legacy_threads
+[process] event=wait_blocked parent=7 child=12
+G3-T BEGIN public pthread probe
+G3-T PASS unsupported attributes and cancellation errors
+G3-T PASS TLS errno once locks cond sem rwlock barrier TSD join exit quota
+G3-T PASS monotonic and realtime bounded waits
+G3-T PASS complete
+[task] event=reclaimed pid=12 pages=316
+[wait] pid=12 kind=exited code=0
+xsh> 

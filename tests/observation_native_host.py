@@ -1,9 +1,10 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the production sys90 authorization and snapshot code on the host.
 
 Task/endpoint/thread records, the observation implementation, and its syscall
-case are extracted unchanged from tasks.cpp. Only the monotonic clock and user
-copy boundary are host substitutes. This does not claim guest qualification.
+case are extracted unchanged from tasks.cpp. The fixture uses the production
+paged task and thread tables with host allocation, monotonic clock and user
+copy substitutes. This does not claim guest qualification.
 """
 import argparse
 import hashlib
@@ -35,9 +36,10 @@ def main():
     source_path = ROOT / "src/kernel/arch/x86_64/tasks.cpp"
     source = source_path.read_text()
     constants = "\n".join(re.search(r"constexpr u32 " + name + r" = [^;]+;", source).group()
-                          for name in ("max_endpoints", "file_message_bytes")) + "\n"
+                          for name in ("process_capacity", "system_thread_capacity", "max_endpoints", "file_message_bytes")) + "\n"
     records = constants + "\n".join(definition(source, name).rstrip() + ";"
         for name in ("enum class task_state", "struct stdio_route", "struct pipe_reference",
+                     "struct ipc_v1_delegation_permission", "struct vm2_release_transaction",
                      "struct process_record", "struct endpoint_record", "struct ipc_name_record",
                      "struct thread_record"))
     functions = "\n".join(definition(source, signature) for signature in (

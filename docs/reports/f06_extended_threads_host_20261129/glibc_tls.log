@@ -1,0 +1,3 @@
+PASS TLS setup, DTV allocation failure and explicit cleanup
+PASS static worker stack handoff, callback ownership and cleanup ordering
+PASS 128 online DTV reservations, exact exhaustion, cancel, retirement, single drain and reuse; ordinary+ASan/UBSan

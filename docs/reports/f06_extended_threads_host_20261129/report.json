@@ -1,0 +1,190 @@
+{
+  "status": "passed",
+  "scope": "host fixtures over extracted production kernel paths, real PTE/copyout, and compiled GNU runtime tables; privilege and scheduler boundaries are test ports",
+  "checks": [
+    {
+      "name": "copyout",
+      "status": "passed",
+      "command_recipe": [
+        "python3",
+        "tests/kernel_copyout_host_test.py"
+      ]
+    },
+    {
+      "name": "glibc_names",
+      "status": "passed",
+      "command_recipe": [
+        "python3",
+        "tests/glibc_g1_thread_name_test.py"
+      ]
+    },
+    {
+      "name": "glibc_tls",
+      "status": "passed",
+      "command_recipe": [
+        "python3",
+        "tests/glibc_g1_thread_tls_test.py"
+      ]
+    },
+    {
+      "name": "glibc_sleep",
+      "status": "passed",
+      "command_recipe": [
+        "python3",
+        "tests/glibc_sleep_ticket_host.py",
+        "--output",
+        "build/f06_sleep_final"
+      ]
+    },
+    {
+      "name": "capacity_ordinary",
+      "status": "passed",
+      "results": [
+        "PASS kernel_capacity_query_caller_scope_format_and_legacy_authority",
+        "PASS process_identity_slot_reuse_and_no_signed_id_wrap",
+        "PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer",
+        "PASS process_capacity_beyond_eight_exhaustion_reap",
+        "PASS allocation_failure_rollback_and_legacy_four_thread_profile",
+        "PASS thread_growth_failure_budget_deny_and_page_rollback",
+        "PASS global_thread_capacity_beyond_thirty_two_and_tid_safe_reuse",
+        "PASS completion_growth_exhaustion_and_independent_reuse",
+        "PASS explicit_arena_conflict_preserves_legacy_image",
+        "PASS uncommitted_vma_collision_preserves_legacy_profile",
+        "PASS extended_128_thread_profile_high_arena_guard_overflow_freeze_reclaim",
+        "PASS extended_high_vma_collision_preserves_selected_legacy_profile"
+      ],
+      "sanitizers": []
+    },
+    {
+      "name": "capacity_asan_ubsan",
+      "status": "passed",
+      "results": [
+        "PASS kernel_capacity_query_caller_scope_format_and_legacy_authority",
+        "PASS process_identity_slot_reuse_and_no_signed_id_wrap",
+        "PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer",
+        "PASS process_capacity_beyond_eight_exhaustion_reap",
+        "PASS allocation_failure_rollback_and_legacy_four_thread_profile",
+        "PASS thread_growth_failure_budget_deny_and_page_rollback",
+        "PASS global_thread_capacity_beyond_thirty_two_and_tid_safe_reuse",
+        "PASS completion_growth_exhaustion_and_independent_reuse",
+        "PASS explicit_arena_conflict_preserves_legacy_image",
+        "PASS uncommitted_vma_collision_preserves_legacy_profile",
+        "PASS extended_128_thread_profile_high_arena_guard_overflow_freeze_reclaim",
+        "PASS extended_high_vma_collision_preserves_selected_legacy_profile"
+      ],
+      "sanitizers": [
+        "address",
+        "undefined"
+      ]
+    }
+  ],
+  "not_run": [
+    "native 128-thread target guest",
+    "static GNU 128-pthread target guest",
+    "shared online GNU 128-thread target guest",
+    "SMP",
+    "long-term stress",
+    "physical hardware"
+  ],
+  "pthread_cancel": "preserved explicit ENOTSUP; not POSIX cancellation support",
+  "leak_sanitizer": "not_run; owned-page and table ledgers assert exact recovery",
+  "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+  "baseline_commit": "e02f0803",
+  "sources": {
+    "scripts/build_glibc_sdk.py": "97f3fcfcd1f9660bb844bb9363ed61555f9b5f6a95471fe5bd9acb45f14795a2",
+    "scripts/build_task_capacity_probe.py": "ab8d793d16aa8af28f668fe9b89c7dda541f38db7be480d41aba8f53aaf42c06",
+    "scripts/resource_capacity_manifest.py": "e3ef0600aadd9a54c1d9b0b50511b625155c97c2aa495b090759ac70596eb902",
+    "src/kernel/arch/x86_64/paging.cpp": "a62643f0292b46e66622633204e5edcd880e99c4cdc9653992e855708473dbef",
+    "src/kernel/arch/x86_64/tasks.cpp": "9f435cebea1ec3c975a7628fc662f1fca435588459a3b4d0086b7393b7b033e4",
+    "src/kernel/core/anonymous_reservations.hpp": "9059fadd8dce1e072c87f2d3bb6782c00bb15a316f95fde8545969b2c2edb222",
+    "src/kernel/core/cow_snapshot.hpp": "728bd2d785fc4ac634ba02fe6f27e87f35a223db282362f9efcc11790bb2afbe",
+    "src/kernel/core/cpu_accounting.hpp": "7e0237aaeb9f687caea815ba4496a7ef89cfeaba141a0b898783efaccca16943",
+    "src/kernel/core/device_grants.hpp": "31a60cbf2e86cf2ccbe395632d8cf52e0cee898ccfb67408f81261df8c43ba05",
+    "src/kernel/core/memory.cpp": "c9173797c20d8cf5a7014f1caf8b1ee24204cc13aeac2649f4e554db26607056",
+    "src/kernel/core/object_table.hpp": "47de4792d9b9f612797b8420258153c624ed95f76e983eecbe2f87f40eae842d",
+    "src/kernel/core/stream_lease.hpp": "e14c5a54bbe6b74a1cb6521ee78134f8976ce3e9e65120d9a2b056b984b05482",
+    "src/kernel/core/thread_lifecycle.hpp": "e999f555f253001792e399a61228612d7d5f6cffdc66e33a87783efa149e5bbf",
+    "src/kernel/core/user_copyout.hpp": "67f26ad5e3d022de9a8dbb5720063bf4457f5c88751920bf2ff1bc1572bab97c",
+    "src/kernel/core/vm_areas.hpp": "5688c6b659b94753838395ae0f67f3e89f28c9749148248626256d088a1c85b7",
+    "src/kernel/core/vm_continuation.hpp": "6c9168b0d9141b55a73ce57d53cae9d8424740bc401a715febc39b29011dfe9e",
+    "src/kernel/core/vm_pin.hpp": "5f92b350bd19588a94be653b30c388b4c1702dd326c54b62d58d2d74d9ddcdda",
+    "src/kernel/include/xos/block.hpp": "1dfd8f83875a191581053e7b6a881d61c5cca77ca7a0383b06cd3fd99484a5e7",
+    "src/kernel/include/xos/boot_info.hpp": "13775b014c3b50b464224b60da22c8fb0c3ea052ff9047005e047b879cfd2aa2",
+    "src/kernel/include/xos/byte_queue.hpp": "a6f340fb1c23715dc909343e898b4676e17910751c1795991f2effb8cadc42f2",
+    "src/kernel/include/xos/clock.hpp": "125e5b3515712bbbc456062fd58fe92c6844654915d891bbdddf4b0a3d2ca5fe",
+    "src/kernel/include/xos/console.hpp": "6c4852ade2ef535ed6477c2a26892d67c910a8c52c35ba0c6ef9bd68a2602ac8",
+    "src/kernel/include/xos/device_backend.hpp": "5574ae63c594295f2c557cc3c7737ea67bf8c66624e12569ceb50f1ac68b7262",
+    "src/kernel/include/xos/display.hpp": "866278e21fb14dc9ceb46f1d25db0dfa8a46595dfd2e52d163bb45d14e99e64d",
+    "src/kernel/include/xos/fault.hpp": "3bdcbb1829414ace2f035093ebdcd357c9e4a63ed595fe3ba2de3df37c0f49ae",
+    "src/kernel/include/xos/format.hpp": "aa1186ff8db2dbfb3fb4d73b6f920842c45699cf39482028a1be4fbe409c8770",
+    "src/kernel/include/xos/memory.hpp": "3e0f05301e82b844bc9fd9f0261bf2422935dc638fb9c17f322359e8296b6149",
+    "src/kernel/include/xos/pci.hpp": "0388765125af042f2f064b97dc86eea0b4901f88246ba834bb3da7150ad2122f",
+    "src/kernel/include/xos/platform.hpp": "7ed3288692a0c4c6bd678aa1b193959161022d2b28c7595615b5c94731344093",
+    "src/kernel/include/xos/syscall.hpp": "58e66d953d83552308f2824fd19767ce3f15adc752038d0cb9effcabe5664b53",
+    "src/kernel/include/xos/task.hpp": "0380d4351d0f12bdc3da2996c6b5515b80008e148cc44df409164e9ba23e55b6",
+    "src/kernel/include/xos/types.hpp": "35c134f4e43d155b72097d72f9fa306e385463a3afd021f568482637251a6895",
+    "src/kernel/include/xos/virtio_gpu.hpp": "27f90e07dce37ec21b0e7a1573d88031844d81985f45854cb23ff3e4c5e4859a",
+    "src/ports/glibc/sysdeps/xos/xos/resource.h": "d86e01e39ccd932cebb48fad892b68a80c59ef4248d6a8d510c4c612c8f52732",
+    "src/ports/glibc/sysdeps/xos/xos/resource_capacity.h": "ada9591740b03cde614b953169aa3136d228a1c0bdcf52c12e10c155bc2f92b0",
+    "src/ports/glibc/sysdeps/xos/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+    "src/ports/glibc/sysdeps/xos/xos/sleep.h": "4749c44fa159c436892becee78f9731e30c3bf3ac86f23b8d0fa9bce81019377",
+    "src/ports/glibc/sysdeps/xos/xos/thread.h": "5b0b35f9c03940386008d49d78d048dcc73f883b8d57c045e8bac3f3d5cf2479",
+    "src/ports/glibc/sysdeps/xos/xos_sleep.c": "d0a77af775fd881d58ac4cf7ef6e76302211b30ed56db8e4a5844c1a70165437",
+    "src/ports/glibc/sysdeps/xos/xos_static_worker.c": "7194302bc4c14e3bfa85f8e4eb3d7b78ccce03132b6bcb5b33f4d4bd27a16c03",
+    "src/ports/glibc/sysdeps/xos/xos_thread_create.c": "c608d0e95c961c97de63e24276300a23273332ae78a7c5753e66f0dbf7591004",
+    "src/ports/glibc/sysdeps/xos/xos_thread_name.c": "487ea152e9a6e54bb06dbffb5e12f42097ab126a406b844c960fbbc0202402b5",
+    "src/ports/glibc/sysdeps/xos/xos_thread_tls.c": "6fa0fcf7d3403cd1f40368976874eafce709f9390f907cebd03f099d01e273c6",
+    "src/ports/glibc/sysdeps/xos/xos_thread_tls.h": "fd9de6a9c57cbbdfb81d5164585b72da9a5fa446155e3933514d6061113c24aa",
+    "src/shared/include/xos/abi_types.hpp": "2a417532cbdafc1d7545064ef78fe692b07ab0ec430f44367d779415fdc48478",
+    "src/shared/include/xos/audio_abi.hpp": "6b9e27332b5163d2eceb9e364581a80f74be098c8b47711f7b577f7e9b4b901d",
+    "src/shared/include/xos/catalog_abi.hpp": "334e1473a39983a0f2d5cc521d5ce5d01dddaf1e26e0e4473dd440dafd3221b4",
+    "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "src/shared/include/xos/display_abi.hpp": "cb68448ca2d8d72622698a1e95441ae665a25e484a8abdcb94f29036378e1622",
+    "src/shared/include/xos/dynamic_abi.hpp": "01db9fe156a0276bd479a5b48b309933a78669a66b0d8d4f5e9949e8f0ada1d8",
+    "src/shared/include/xos/dynamic_startup_abi.h": "a3f1bd01da4ba1f7513fe867a1353397f16d77aa45b260ced4309b763a3b3a31",
+    "src/shared/include/xos/file_abi.hpp": "ce10d3a6989905e45527c6d9bd8e68b41ce277d92171d0de5973ab498f278e94",
+    "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
+    "src/shared/include/xos/interactium_abi.hpp": "361abd4c9564f8c02a311c55a521ecd462b9b06de03a53f51031e317b09589af",
+    "src/shared/include/xos/interactium_control_abi.hpp": "7887ff3c3d42df9d965e85effd2768691cea44718f6a86e93d591f5d7fde965d",
+    "src/shared/include/xos/ipc_v1_abi.hpp": "81c04da3d507d78ad79003e7fa7cd2a854c7dbc4158f35338ac721c2a74e65d5",
+    "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
+    "src/shared/include/xos/net_abi.hpp": "14e0baf22c2de09588c8924b07a05a7b6095fc4db0b9d408405efbaa18cd819e",
+    "src/shared/include/xos/net_service_abi.hpp": "712815a645c326428f84a911a2cc98093544562d0fc7cd88a285b4d8bb820476",
+    "src/shared/include/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+    "src/shared/include/xos/observation_service_abi.hpp": "0c832f6eba5fed6871bbc3e652cda743ef5548f1a0aadaa77c1b58e00bb09fed",
+    "src/shared/include/xos/process_abi.hpp": "97753af4202ae0a4686c386cf20f039270206eab21dd2b39cb6544d74f240e18",
+    "src/shared/include/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+    "src/shared/include/xos/resource_capacity.h": "ada9591740b03cde614b953169aa3136d228a1c0bdcf52c12e10c155bc2f92b0",
+    "src/shared/include/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+    "src/shared/include/xos/terminal_abi.hpp": "ed6087dda8d402f1ea36f5fadd36b97d9e3ce759d234479ec1c0ff36593607c7",
+    "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+    "src/shared/include/xos/vm_abi.hpp": "2f02a1bf36c86953d70e49b28fbb4e243f4a417eb26647f0af53de6bb9728e95",
+    "src/user/include/xos/sdk.hpp": "30836f1b96ea445a2e29c14b263ca8ef32751b21dfb0114565dcd488b1c87c51",
+    "src/user/include/xos/thread_core.hpp": "ea1246711d1aecdea3bfe146ddc49af37ba6ff4730bc207663967cbc7e40cc7b",
+    "tests/cow_runtime_host_test.py": "3802b15b85a4a17401afd26edfd91b2fa459da09ba5faa53c818fbf29545fcf8",
+    "tests/extended_threads_guest.py": "e1ed2578435934867c6b5969781f6c7fb17a71bdae793db3667a0b177aff37d1",
+    "tests/fixtures/glibc_g1/thread_name_test.c": "ba6aff7c121f99bba9764706a09b4f209d571a81e9eea6e4fa719b46bd7aca15",
+    "tests/fixtures/glibc_g1/thread_tls_test.c": "207608fbab585cad204928d434a819257183380d11465122937bebe8ffec65e1",
+    "tests/fixtures/glibc_g3/extended_threads.c": "db009e25e45bee0bbae6147cf3485e61bfa6910fb9cda2e689af5d12d7a9c63d",
+    "tests/fixtures/glibc_timers/sleep_ticket_host.c": "12b226b790ccc2fecca2631b14c47b78a50d034baf8dcf3c1673f5caff0a5306",
+    "tests/fixtures/task_capacity_child.cpp": "e0ac3fb0161c89f1006f8853295e9ce752e75568c55375084f8c51e3dd4f6182",
+    "tests/fixtures/task_capacity_probe.cpp": "c447c93a1edbae715d16a52df1b5e22b5a33cee5f363ad3ea7522a071472eb8a",
+    "tests/glibc_g1_thread_name_test.py": "5a7f597ad6cd4cc7b6a691be4f2f5a50e1fabb6306e086db128001da88d3750d",
+    "tests/glibc_g1_thread_tls_test.py": "614600a8e2d9432aa7cfb62092ed6877902514fc860c6e2ef1d1769a601b3914",
+    "tests/kernel_copyout_host_test.cpp": "3d653788b9e1ccdf0f0ca0e1422cc09ba98a0864fc1cbdd6256c156bb8c464bb",
+    "tests/kernel_copyout_host_test.py": "d53f6ee17ac6d99b9102a2c17c91b7bb838674f86b7ad5082887c461c5f4e264",
+    "tests/kernel_process_wait_race_test.py": "3c33ded0308fe6d074a5aab4ec852b21cad66f1026db2eed9e87482e2e3f229f",
+    "tests/resource_limits_sdk_host.cpp": "21d29106ef654d4056b11e18d6826179e48cd9f873537dec3e16b275d9d2bf65",
+    "tests/task_capacity_guest.py": "17dff09b74c7628d52bc00855b8d6a20ac5afd1f5e58a3ed988a057305c1eeeb",
+    "tests/task_capacity_host.cpp": "09308a6a1551d821a57706c32146d3acb0f0c3e74e2c6cd60b0a5fb8566d0f41",
+    "tests/task_capacity_host.py": "0baf36d43b7fea11d0407dda9a46c72d23ec733b9f2aaf6a8fb7ce8c92ccc02a",
+    "tests/fixtures/glibc_g1/tls_mock/ldsodefs.h": "34c7d1b4ccac9bbe112275833df7e00e4454efbf4a5ab7c07202488babd8b3ce",
+    "tests/fixtures/glibc_g1/tls_mock/tls.h": "b3dd4f7f96f45dae2c0049d7c2038625cfe7a5877688ec20245f1a5250dbe550"
+  },
+  "publication": {
+    "raw_stdout_logs": "unchanged",
+    "command_recipes": "host interpreter absolute path replaced by python3; argument lists unchanged",
+    "raw_local_report_sha256": "6febe351916c250fa3f9d8854b1157e120565e4261c120c6ef0617cafdb01ddd",
+    "python_executable_sha256": "fa67443527ed9647f760d807e2a38f26340757123e643c4639cf273ed15d5ea7"
+  }
+}

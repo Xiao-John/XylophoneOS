@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Validate src/ports/<id>/port.json against docs/ports.md (structure only)."""
 import argparse
 import json
@@ -329,7 +329,7 @@ def check_port(directory, report, profiles, seen, package_seen):
         profile = package.get("target_profile")
         if not isinstance(profile, str) or profile not in profiles:
             report.fail(where + "/port.json.package.target_profile",
-                        f"no config/package profile declares id {profile!r}")
+                        f"no registered package profile declares id {profile!r}")
         digest = package.get("xpk_sha256")
         if digest is None:
             if status in PACKED:
@@ -360,7 +360,10 @@ def check_port(directory, report, profiles, seen, package_seen):
 
 def profile_ids():
     ids = set()
-    for path in sorted((ROOT / "config/package").glob("*.json")):
+    paths = sorted((ROOT / "config/package").glob("*.json"))
+    # The local glibc ports use this exact SDK-bound profile for builds and XPKs.
+    paths.append(PORTS / "_local/profile.json")
+    for path in paths:
         try:
             value = json.loads(path.read_text())
         except (OSError, json.JSONDecodeError):

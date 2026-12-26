@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "recorded_at_utc": "2026-11-29T16:46:22.245331+00:00",
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "status": "diagnosed_client_poll_budget_exhaustion",
+  "guest_result": "failed",
+  "binary": {
+    "path": "build/final_system_virtio49_v2/user_supervisor.elf",
+    "sha256": "752f10fd19bca85c5a45bf21fbfac9386f003a7d97ed68d9dcca1a3c3f02f4dc",
+    "weak_exchange_address": 0,
+    "proof": "the linked client::call begins with mov $0 and branches to its native fallback; no session-exchange override symbol is present",
+    "disassembly_command": [
+      "objdump",
+      "-d",
+      "--disassemble=_ZN3xos4file6client4callENS0_2opE",
+      "build/final_system_virtio49_v2/user_supervisor.elf"
+    ]
+  },
+  "sources": {
+    "src/user/sdk/file_client.cpp": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+    "src/user/include/xos/file_client.hpp": "e7cda26359bf88b784fd40aa544f3a51c1c4d0677b6db2499c9804bd1cfe978b",
+    "src/user/services/file_ui.cpp": "b2be7cd13c36800480c61bac4df27c902ed5ba34d5683ab297e603535b7a418d",
+    "src/user/services/files.cpp": "f8ea337c3792b5a5920bc4d013860e061222c3520fae7688d8ee1859475a48d4",
+    "src/shared/include/xos/file_abi.hpp": "ce10d3a6989905e45527c6d9bd8e68b41ce277d92171d0de5973ab498f278e94"
+  },
+  "findings": [
+    "FileUI owns a default client with deadline_=0 and never calls set_deadline.",
+    "With no weak session exchange and no explicit deadline, native client::call tries at most 8192 ipc_recv/yield iterations, then synthesizes file::status::would_block (-8).",
+    "A matching replace_chunk or replace_commit service branch never returns would_block; ordinary storage errors map to io (-7).",
+    "FileUI uses the same bundle-write error label for chunk and commit outcomes, so the serial label alone cannot distinguish those operations.",
+    "The subsequent bootstrap error label describes a separate hello.elf replacement; it does not prove the dash target was absent.",
+    "The exhausted legacy fallback does not poison its session, and FileUI then attempts abort_replace while the original request may have completed or still be pending.",
+    "The separately preserved read-only FAT diagnostic finds the complete dash target with the original payload hash and no staging/journal/backup entries. This supports a completion-reply misclassification, without changing the failed guest outcome."
+  ],
+  "not_claimed": [
+    "No instruction trace of the exact failing RPC was captured.",
+    "No cold boot, execution, hash-mismatch or sparse-u64 success is claimed from this failed run.",
+    "No driver timeout, torn write, media corruption or power-loss result is inferred from -8."
+  ]
+}

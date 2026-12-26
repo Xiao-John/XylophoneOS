@@ -1,0 +1,170 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=8670d82667bcfbcc
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x00000000001f3b50 vectors=32 double_fault_ist=1
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=5242367 managed_kib=5241728 pages=1310432 free_pages=1308421 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x0000000180000000
+[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x0000000020000000 managed_bytes=5367529472 metadata_bytes=5570560
+[physical-memory] high_page=pass minimum=0x0000000100000000 physical=0x0000000100000000 managed_bytes=5367529472 metadata_bytes=5570560
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x00000000008db000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+Abad length
+bad pointer
+tx
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+[task] event=reclaimed pid=6 pages=11
+ping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+Abad length
+bad pointer
+Aping
+[files] ready hello.elf bytes=9872
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+bad length
+bad pointer
+tx
+Abad length
+bad pointer
+Aping
+Abad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+xsh> tbad length
+bad pointer
+race on
+xsh: trace on
+xsh> Aping
+demo quietbad length
+bad pointer
+tx
+
+[task] event=killed_by_supervisor pid=1
+[task] event=reclaimed pid=1 pages=11
+[task] event=killed_by_supervisor pid=2
+[task] event=reclaimed pid=2 pages=11
+[task] event=killed_by_supervisor pid=3
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[task] event=reclaimed pid=4 pages=11
+[sup] demo tasks stopped
+xsh> stats
+[resources] free=1307907 tasks=3 completions=1
+xsh> display-start
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000008e7000
+[display-service] ready file=denied block=denied spawn=denied
+[display-start] pid=10 result=0
+xsh> stats
+[resources] free=1307851 tasks=4 completions=2
+xsh> exec gfxdemo check
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x0000000000985000
+[loader] started pid=11 image=gfxdemo
+[process] event=wait_blocked parent=7 child=11
+[gfx] width=800 height=600 stride=3200 format=1
+[gfx-check] mode=pass
+[gfx-check] rectangle_oob=pass
+[gfx-check] empty_rectangle=pass
+[gfx-check] stride_overflow=pass
+[gfx-check] length_overflow=pass
+[gfx-check] short_length=pass
+[gfx-check] bad_format=pass
+[gfx-check] bad_version=pass
+[gfx-check] kernel_buffer=pass
+[gfx-check] pointer_end_overflow=pass
+[gfx-check] unmapped_buffer=pass
+[gfx-check] last_page_fault_atomic=pass
+[gfx-check] sparse_buffer_reclaimed=pass
+[gfx-check] reserved_request=pass
+[gfx-check] unknown_operation=pass
+[gfx-check] page_quota=pass
+[gfx-check] quota_rollback=pass
+[gfx-check] focus_off=pass
+[gfx-check] unfocused_input_denied=pass
+[gfx-check] unfocused_present_denied=pass
+[gfx-check] focus_restore=pass
+[gfx-check] state_reset=pass
+[gfx-check] close=pass
+[gfx] checks=pass
+[task] event=reclaimed pid=11 pages=516
+[wait] pid=11 kind=exited code=0
+xsh> stats
+[resources] free=1307851 tasks=4 completions=2
+xsh> exec gfxdemo stop
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x0000000000985000
+[loader] started pid=12 image=gfxdemo
+[process] event=wait_blocked parent=7 child=12
+[display-service] stopped
+[task] event=reclaimed pid=10 pages=44
+[task] event=reclaimed pid=12 pages=516
+[wait] pid=12 kind=exited code=0
+xsh> wait 10
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=1307907 tasks=3 completions=1
+xsh> 

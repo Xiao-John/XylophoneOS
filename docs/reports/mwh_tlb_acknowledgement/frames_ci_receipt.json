@@ -1,0 +1,14 @@
+{
+  "run": 49119447254,
+  "artifact": "16678432928",
+  "digest": "sha256:2791663a832702831d4c23ee7bba68dbb411841d9756ff839f930d86bcabb764",
+  "source": "133c1885b74ee4ce8994e09460dccca474ba6a12",
+  "merge": "1da17f2d6a51ef67d29fe16eb8b58dea9687eb49",
+  "parents": [
+    "8ddf9985f178161eb1663e2872109d061645abad",
+    "133c1885b74ee4ce8994e09460dccca474ba6a12"
+  ],
+  "build_id": "d023e1ed53c96446",
+  "iso_sha256": "bb463052300058ef35478030f5d25ef996e2499b3e565785e60986930aab19ae",
+  "sdk_manifest_sha256": "e546fdbdff0b57ddd2bd44bca8c838705f731c1ec0965ebbd53017dc818cd4c4"
+}

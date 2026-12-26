@@ -1,0 +1,314 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2754560,
+        "id": "thirdparty.bsd-games",
+        "sha256": "f45ebab2a14505c23fb5cba367ef245144244ff9e278e6d95da45dddb101bd00"
+      }
+    ],
+    "ports": [
+      "bsd_games"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 18
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/morse -s SOS",
+          "markers": [
+            "...\n ---\n ...",
+            "...-.-"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -d -- ... --- ...",
+          "markers": [
+            "SOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -z",
+          "markers": [
+            "usage: morse"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/ppt XOS",
+          "markers": [
+            "| o oo.   |\n| o  o.ooo|\n| o o . oo|"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /usr/share/bsd_games/tape.txt",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /usr/share/bsd_games/words.txt",
+          "markers": [
+            "/HELLO, XOS!",
+            "/THIS IS A TEST."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pig /usr/share/bsd_games/words.txt",
+          "markers": [
+            "Ellohay, OSXAY!\nIsthay isway away esttay."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pig /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 18
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/morse -s SOS",
+          "markers": [
+            "...\n ---\n ...",
+            "...-.-"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -d -- ... --- ...",
+          "markers": [
+            "SOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/morse -z",
+          "markers": [
+            "usage: morse"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/ppt XOS",
+          "markers": [
+            "| o oo.   |\n| o  o.ooo|\n| o o . oo|"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /usr/share/bsd_games/tape.txt",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/ppt -d /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /usr/share/bsd_games/words.txt",
+          "markers": [
+            "/HELLO, XOS!",
+            "/THIS IS A TEST."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bcd -f /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/pig /usr/share/bsd_games/words.txt",
+          "markers": [
+            "Ellohay, OSXAY!\nIsthay isway away esttay."
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/pig /missing.txt",
+          "markers": [
+            "/missing.txt:"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 18
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/morse",
+        "sha256": "4dda431305c5034f4f77f915bd69c5fb78a5b236c2f78cc2d6ab816b5ea2bd29",
+        "size": 645768
+      },
+      {
+        "path": "usr/bin/ppt",
+        "sha256": "03dc31c4910bd8d61d4aa50fde74ef03a4515015a0348fae3b1f49388c318c5f",
+        "size": 645768
+      },
+      {
+        "path": "usr/bin/bcd",
+        "sha256": "d0fda8bd30937fe3db124ecb23eb9ba3cb4a324ee3a4334d1ce9c508a991f439",
+        "size": 641640
+      },
+      {
+        "path": "usr/bin/pig",
+        "sha256": "c429ffdfafd3744ac8ef92e952b3e7b37c979b1e4ad8ba7bd3473f1137e88c45",
+        "size": 645768
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bsdgames_2.17.orig.tar.gz",
+      "sha256": "066f924aef6c1c5ea946f588e36f303021f5dfc093944738f025d8edbc6fff60",
+      "url": "https://deb.debian.org/debian/pool/main/b/bsdgames/bsdgames_2.17.orig.tar.gz"
+    },
+    "license": [
+      "BSD-3-Clause"
+    ],
+    "lock_sha256": "0c75f88715a6822e8dcf7a2f3f8df8b2ae44574428166b9939a9e474775835bb",
+    "outputs": {
+      "sha256": "f45ebab2a14505c23fb5cba367ef245144244ff9e278e6d95da45dddb101bd00",
+      "size": 2754560,
+      "xpk": "thirdparty.bsd-games-2.17.xpk"
+    },
+    "package_id": "thirdparty.bsd-games",
+    "patches": {
+      "patches/0001_file_arguments.patch": "63944f1ecd3a9f461847636797521c01acae86e2b1922fa0ea2491ed4696aac6"
+    },
+    "recipe_sha256": "b8b0260873cd3ed76fc13b7a962b1fd24542c7b3078f1f2898ab6ef29c4ec22d",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "2.17"
+  },
+  "case_source": "src/ports/bsd_games/guest_cases.py",
+  "case_sha256": "a829f246626965d04b58e10e9e32a48587af71552eae53fab9202ec260bd080f",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "f45ebab2a14505c23fb5cba367ef245144244ff9e278e6d95da45dddb101bd00",
+    "receipt_sha256": "a0a40785162368aa6e132da6f68c50664bf0dc9e2d80972af68393b68f0cb08a"
+  }
+}

@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build ICU4C host data tools and static XOS target libraries in separate directories."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 
-from prepare_target import sha256
+from icu_target import build_inputs, installed_receipt, select_binutils
 
 PORT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PORT.parents[3] / 'scripts'))
-from glibc_g1_probe import clean_build_environment, select_gnu_make, tool_identity
-from xypm_sdk_profile import verify_profile
+from glibc_g1_probe import clean_build_environment, select_gnu_make
+from xypm_format import canonical, sha_file
 
 
 def main():
@@ -27,19 +26,8 @@ def main():
         parser.error('--jobs must be positive')
 
     sdk_build = args.sdk_build.resolve(strict=True)
-    sdk_manifest = json.loads((sdk_build / 'manifest.json').read_text())
-    profile = json.loads(args.sdk_profile.read_text())
-    binding = verify_profile(profile, 'glibc', sdk_build)
-    if 'cxx_runtime' not in profile['features']:
-        parser.error('the XOS SDK candidate must include the C++ runtime')
+    inputs, profile, tools = build_inputs(sdk_build, args.sdk_profile)
     include_dirs = profile['sdk_binding']['cxx_runtime']['include_directories']
-    tools = {}
-    for name in ('gcc', 'g++', 'ar', 'ranlib', 'ld', 'as'):
-        name = 'x86_64-elf-' + name
-        actual = tool_identity(name)
-        if actual.get('sha256') != sdk_manifest['tools'][name]['sha256']:
-            parser.error(name + ' differs from the XOS SDK build')
-        tools[name] = actual
 
     output = args.output.absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -83,23 +71,22 @@ def main():
                         'XOS_ICU_CC': tools['x86_64-elf-gcc']['path'], 'XOS_ICU_CXX': tools['x86_64-elf-g++']['path'],
                         'XOS_ICU_SDK': str(sdk_build / 'sysroot'), 'XOS_ICU_CXX_INCLUDES': str(header_list),
                         'ac_cv_func_mmap_ok': 'no'}
+    select_binutils(target_env, drivers, tools['x86_64-elf-as']['path'], tools['x86_64-elf-ld']['path'])
     host_triple = subprocess.check_output(['sh', source / 'config.guess'], env=env, text=True).strip()
     prefix = output / 'install'
     run('target-configure', [configure, f'--build={host_triple}', '--host=x86_64-unknown-xos',
                             f'--with-cross-build={host}', f'--prefix={prefix}', '--disable-dyload',
-                            '--disable-tools', *args_for_static], target, target_env)
-    run('target-build', [make, '-j', str(args.jobs)], target, target_env)
-    run('target-install', [make, 'install'], target, target_env)
-    if verify_profile(json.loads(args.sdk_profile.read_text()), 'glibc', sdk_build) != binding:
-        raise SystemExit('XOS SDK binding changed during the ICU build')
-    artifacts = {f'lib/libicu{name}.a': sha256(prefix / f'lib/libicu{name}.a') for name in ('data', 'i18n', 'uc')}
-    lock = json.loads((PORT / 'source_lock.json').read_text())
-    report = {'status': 'static_icu_built', 'sdk_tree_sha256': binding['sdk_tree_sha256'],
-              'sources': {field: lock[field] for field in ('archive_sha256', 'signature_sha256', 'keys_sha256')},
-              'recipe': {name: sha256(PORT / name) for name in ('build_target.py', 'prepare_target.py',
-                                                               'source_lock.json', 'xos-compiler')},
-              'tools': {name: info['sha256'] for name, info in tools.items()}, 'artifacts': artifacts}
-    (output / 'manifest.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
+                            '--disable-tools', '--with-data-packaging=static', *args_for_static], target, target_env)
+    # Have the native pkgdata emit GNU assembly for the XOS compiler on every host.
+    target_make = [make, 'GENCCODE_ASSEMBLY=-a gcc']
+    run('target-build', [*target_make, '-j', str(args.jobs)], target, target_env)
+    run('target-install', [*target_make, 'install'], target, target_env)
+    if build_inputs(sdk_build, args.sdk_profile)[0] != inputs:
+        raise SystemExit('XOS SDK, tools or recipe changed during the ICU build')
+    for name in ('archive', 'signature', 'keys'):
+        if sha_file(getattr(args, name)) != inputs['sources'][name + '_sha256']:
+            raise SystemExit('ICU release input changed: ' + name)
+    (output / 'manifest.json').write_bytes(canonical(installed_receipt(output, inputs)))
 
 
 if __name__ == '__main__':

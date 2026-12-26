@@ -1,5 +1,5 @@
 #!/usr/bin/dash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 set -e
 gmake -B -r -f /src/native/project.mk all
 /out/native/c.elf

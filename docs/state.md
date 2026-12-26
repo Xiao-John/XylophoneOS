@@ -1,6 +1,346 @@
 # XOS 当前状态（全局快照）
 
-## 2026-11-28 · 三项 Issue 与 P1-B/E 已合入
+## 2026-12-24 · 开放 PR 组合
+
+初始 29 项 PR 已按依赖整合，MITNC #697 先行合入，其余 28 项由 #698
+保留原始提交及作者。MWH 新增容量、信号等待、跨核 TLB 确认、描述符、
+UNIX IPC 和共享页；组合保留用户态返回检查。Mobius MU1、ClarkE 软件闭包、
+Notes、七补丁终端 Vim、本地用户态移植和性能修复一并进入该组合。
+
+设备 DMA 默认拒绝，受控设备镜像显式选择可信配置；SQLite 新包已重建并
+通过重启持久化，真实 DNS 出口、Virtio 存储、终端、PCM、桌面及包恢复客体
+通过。最终单核/四核 MWH 与 Linux 组合 CI 的精确 head 及结果见 #698 检查。
+来源、修复、实际资格及未重跑范围见
+[整合记录](work_log/843da2ca_open_pr_merge_20261224.md) 和
+[证据目录](reports/open_pr_merge_20261224/README.md)。
+
+## 2026-12-08 · 开放 PR 安全修复整合
+
+十一项安全修复（#616–#626）已合入，覆盖发行输入与权限、
+固定 GHCR 摘要、包目录写授权、DHCP NAK、PCM/Pumpkin 准入、PCI 归属、设备页预算
+及跨核 PIO 撤权。Linux 组合 host 通过；组合镜像通过七项真实 PCM、十一种包恢复
+及四核普通进程回收。#614 的默认 DMA profile 仍待迁移既有设备入口，MWH后续进展见下节。
+[整合记录与失败范围](work_log/9977a7d9_open_pr_security_review_20261208.md)
+
+## MWH · Linux 应用兼容起步
+
+初版设计已通过 #549 合入，参考档为4 vCPU / 8 GiB / 40 GiB。F10已冻结官方
+微信4.1.13.29并完成未登录Xvfb/D-Bus角色峰值及12秒syscall采样（#563/#564）；
+主客户端实测66线程超过原64线程目标，完整GNOME与登录后闭包仍待验。
+F11布局 #556 已合入；sys128单线程静态陷入—代理—恢复实现通过12组客体及100轮回收，
+同哈希三个ELF通过Linux对照。本轮F24整合另通过有限4 CPU F11客体，覆盖实际
+跨核唤醒、超时与退出回收。F12受控页/TLS扩展 #613 已合入；原生MWH用户态
+launcher/broker已通过未修改Ubuntu ld-linux/libc的true、echo及动态VM探针，单核/四核
+各7项含拒绝与资源回收，固定QEMU11.1.3 CI通过。F13-A #631按#629契约实现
+op11–15的显式多上下文准入、构造/启动/回滚和独立退出；单核23项、四核18项、
+两组100轮及动态1/4CPU回归通过，TLS/FPU/栈隔离与资源回收有实际证据。
+同进程线程仍按group单CPU执行。Linux进程/信号、完整Linux文件视图、
+桌面及微信XOS执行继续F13–F16。
+F13-B #634提供原子字操作、比较休眠/有界唤醒和broker阻塞等待；单核32项、四核
+25项两次及动态1/4CPU回归通过，35秒等待期间独立实例继续运行并回收。同进程SMP继续后续模块。活远核同伴下的受控单页VM已完成：
+四核42次实际owner更新、三种权限/解除缺页、单核36项/四核29项及动态1/4CPU
+回归通过，旧规则对照实际返回-7；COW/copyout批量仍保持本地租约。
+Linux线程消费者#636接入真实clone/TLS/TID、字等待与正常robust退出；单核/四核
+各10项动态组合通过，锁定未修改glibc的mutex/condition/join、超时、mask继承及
+owner death有实际阻塞与回收证据，同一pthread ELF的Linux对照及固定QEMU CI通过。
+每地址仅一种活动futex命名空间；完整信号、进程和同进程并行仍继续后续模块。
+[线程profile与证据](reports/mwh_linux_threads/README.md) ·
+[活上下文VM证据](reports/mwh_live_context_vm/README.md) ·
+[字等待证据](reports/mwh_context_waits/README.md) ·
+[上下文证据](reports/mwh_execution_contexts/README.md) ·
+[动态profile](contracts/mwh_dynamic_profile.md) · [F12证据](reports/mwh_f12_dynamic/README.md)
+[主线SMP整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md)
+[初版设计](plans/mwh_initial_design.md) ·
+[角色峰值](work_log/82b14a7c_mwh_f10_roles.md) ·
+[syscall轨迹](work_log/e3714b96_mwh_f10_syscalls.md) ·
+[执行域契约](contracts/mwh_execution_domain.md) ·
+[客体回执](reports/mwh_f11_runtime/README.md)
+
+## F23 · Files 对象容量
+
+Files v2 全局打开描述可独立于进程 FD 与会话句柄配置，范围32–2048；默认仍为FD×4。
+系统、native/threading/glibc SDK 与共享GNU profile绑定同一实际容量。FD256、Files288、
+descriptions1280在当前实际Files/FatFs host通过满额原子拒绝、别名保留和回收，两项
+跨SDK容量审计通过；该新档客体及完整GNU组合未重跑。F26应用卷仍使用独立的64/128池。
+[独立description容量](work_log/8c31b5a7_f23_files_description_capacity.md) ·
+[容量契约](contracts/resource_capacity.md)
+
+## F22 · VMA 与文件映射
+
+匿名 commit/protect 的续体仅保留物理页和范围，预检与发布共用实时 VMA 区间。
+默认配置连续工作区从 15 页降到 9 页，扩展配置同为 9 页。四档宿主容量夹具、
+默认与扩展客体、额度与物理压力、零页回收及私有探针的定向检查已通过。
+[事务与客体证据](work_log/870c7ee9_f22_vma_transaction_metadata.md)
+
+原生 D1 装载器在 256 个匿名片段全部占满时，通过整段 `unmap` 原子释放
+4104 页大映像。旧规则对照到达 4096 页限制，回退分批 decommit 因片段不足失败。
+新路径通过同址重用和第二份已映射数据的验证，退出后资源回到基线。
+[大映像与旧规则对照](work_log/fb71d934_f22_large_image_unmap.md)
+
+Files op34 从当前会话的已有可读句柄取得独立内容 pin。普通客体验证改名和路径替换
+后仍读取原 inode、偏移独立及最后释放恢复截断；Files 容量与近满 FAT16 回归通过。
+[内容 pin 回执](work_log/7d219e50_f22_files_retained_pin.md)
+
+sys67 op7 的匿名按需清零通过普通 guest 定向验收。CPU 首触计入驻留，内核从未触页
+读入零而不分配物理页，跨页输出事前预留额度。失败保留管道数据。等待 pin、权限、
+一级 fork 和 F21 压力回归通过。[按需清零证据](work_log/e235adc7_f22_demand_zero.md)
+
+原生 D1 每份 4101 页 LOAD 在首次访问前只驻留 5 页，延迟 4096 页。旧内核同一
+装载器回退为 4101 页立即驻留。两次均复验 4104 页整段回收和同址重用。
+[D1 BSS 驻留与回退](work_log/9e08a4d2_f22_native_d1_bss.md)
+
+原生 SDK 可从独立 Files pin 定位读取完整 4 KiB 页，末页补零，出错或 EOF 保留
+调用方缓冲区。动态装载缓存使用同一个有界分段读取过程。普通 Xsh 在路径替换后仍
+取到原 inode 的整页和末页，Files 容量、近满 FAT16 和 D1 原生装载复验通过。
+[整页读取与回收](work_log/fa9212e4_f22_retained_page_source.md)
+
+原生只读文件页由独立进程按 CPU 缺页提供。普通客体八个场景验证逐页驻留、
+路径替换、错误源页、冷解除映射、权限、超时和退出。提供者退出后已驻留页仍可
+读取，冷页结束为原缺页。各场景结束后物理页、任务、IPC 与 Files 资源回到基线。
+[文件缺页与回收](work_log/8e3ca6b9_f22_native_file_pager.md)
+
+同一单线程进程可建立多段原生只读文件映射。两个独立提供者不会串用内容，解除
+一段后可复用地址，其余区间继续供页。VMA 记录仍为 32 字节，离线区间归还 IPC
+端点并继续计入已驻留页。旧单映射内核对照拒绝第二段后仍能读取和释放第一段。
+[多段文件映射验收](work_log/c4dd3a90_f22_multiple_file_pagers.md)
+
+GNU rtld 直接对照中，大型 RW LOAD 首触前驻留由 8196 页降到 4 页，旧内核回退到
+立即驻留。正式 GNU 共享解释器的普通客体通过 C 应用在线装入、卸载回收和兼容回归。
+[GNU BSS 驻留与回退](work_log/f3c809d1_f22_gnu_rtld_bss.md)
+
+原生 SDK 可以从已有 Files 句柄启动独立页提供者，一次建立至多四段只读映射。
+普通客体验证八页缓存的命中与淘汰、路径替换后的文件身份、范围尾页和提供者退出。
+退出后物理页、任务、IPC 与 Files 使用量回到基线。
+[Files 页缓存与客体验收](work_log/e0637469_f22_file_page_cache_guest.md)
+
+独立页提供者可将同一个不可变 grant 页交给两名消费者。普通客体验证逻辑驻留、
+额度、权限与退出回收。诊断镜像中两个映射加 grant 共持有一个物理数据页，复制对照
+持有三个，最后一个引用释放后都回到基线。
+[只读共享供页验收](work_log/0b144d90_f22_shared_pager_guest.md)
+
+原生私有文件映射支持 CPU 冷页首写，首次写入分离共享 backing。普通客体核对另一
+消费者与原文件内容保持一致。64 MiB 客体在仅剩一页时跨两页 copyout 完整回滚，
+释放内存后成功重试，管道数据与物理页均按契约回收。
+[私有文件页 COW 验收](work_log/3cc93051_f22_private_pager_guest.md)
+
+F22 与 F26 的设计约定覆盖持久文件身份、租约授权、共享页一致性、截断、写回与恢复。
+F26 按各自契约实现和验收持久应用卷，F22 继续核验真实动态闭包。
+[文件映射及写回契约](contracts/file_mapping_writeback.md)
+
+固定启动 GNU C 闭包的同一 12 MiB 主程序完成立即和按需装载对照。按需文件段在
+入口时零驻留，三个相距较远的首触只增加三页。计入 bootstrap 开销，主进程入口
+驻留净减约 11.93 MiB。原 inode 的活 pin、改名、截断、提供者撤销及退出回收均通过。
+[GNU 文件数据页与生命周期验收](work_log/a9385058_f22_d1_file_data.md)
+
+原生pager消费者现在支持至多8个线程（含主线程及已准备线程），按线程预留供页调用额度。
+同页首次成功供页完成该映像/绑定/页的等待者，保留各自期限及完整异常帧。SMP适配的
+生产host与一次4 CPU、三worker客体通过，退出后资源精确回收；provider仍单线程。
+普通libc、fork映射继承、F26应用卷mmap与共享写回不由本次结果覆盖。
+[线程供页与主线组合](work_log/1dde9c17_f22_threaded_pager_consumers.md)
+
+## F21 · 物理内存与压力
+
+[#497](https://github.com/Xiao-John/XylophoneOS/pull/497) 交付碎片化物理页元数据。
+1 GiB 和 5 GiB 引导并通过显示和回收验收，5 GiB 客体实际分配到 4 GiB
+物理地址。VM2 双轮客体用现有 supervisor trace 区分进程树配额和真实物理
+耗尽。额度拒绝时仍有 63920 个全局空闲页。64 MiB 物理组在分配点观测到零，
+回滚恢复到 512 页，独立进程在压力期间继续取样，收缩堆后原工作者重试成功。
+原有匿名释放在零页时需要连续事务工作区，已实测复现。[内存压力验收](work_log/7c35df8a_f21_vm_pressure.md)
+
+匿名 `decommit` 与 `unmap` 使用进程内游标。两个 64 页场景均从零空闲页恢复到
+64 页，独立进程在零页时仍能取样，提交零填充和相邻页保留均通过。物理分配点以
+零页作硬压力边界，连续工作区失败单列。客体整机 ECS 峰值仍待采样。
+[零页回收验收](work_log/94fb687d_f21_vm_release.md)
+
+文件页缓存遇供页资源不足时，按FIFO成功释放一页后重试，最多处理已有8页，沿用
+同一个token与绝对期限。生产host、sanitizer、旧实现负控和锁定对象编译通过；本轮
+主线自动合并，未新增真实物理压力客体，不引入全局水位或通用应急池。
+[有界缓存压力回收](work_log/f7b078ad_f21_bounded_pager_reclaim.md)
+
+## F20 · 资源容量与只读观测
+
+[ECS 宿主预检 #487](https://github.com/Xiao-John/XylophoneOS/pull/487)、
+[构建容量审计 #488](https://github.com/Xiao-John/XylophoneOS/pull/488) 和
+[原生 SDK 观测 #489](https://github.com/Xiao-John/XylophoneOS/pull/489) 已合入。
+Files、IPC、Net2 与 Mobius 的 Xsh 查询随
+[#492](https://github.com/Xiao-John/XylophoneOS/pull/492)、
+[#493](https://github.com/Xiao-John/XylophoneOS/pull/493)、
+[#494](https://github.com/Xiao-John/XylophoneOS/pull/494) 和
+[#495](https://github.com/Xiao-John/XylophoneOS/pull/495) 合入。
+
+在已合并四个模块的主线基线 `3bc70106` 上重新构建并通过同次启动的七阶段验收。
+单个 Files 会话的第 257 次 open 按配额返回 full，此时全局描述表仍余 768 项。
+IPC 工作者退出后通知、等待集、grant、映射和占用页面精确回收，独立 Net2 客户
+仍持有 2 个连接，Mobius 客户仍持有 8 个窗口及 drawable。关闭服务后回到
+起始的空闲页、任务和完成项计数，并明确报告可选服务不可用。普通系统和 SDK
+的声明容量审计一致。峰值取七个阶段中各服务有效样本的最大值。
+
+本机 QEMU 使用 1 vCPU、512 MiB RAM 和 512 MiB 工作盘。4 vCPU、8 GiB、
+40 GiB 是用户的 ECS 参考档，实际 ECS 联合验收与 Ubuntu 22.04 上的
+gnome-wechat 资源采样仍待运行。本批F20–F23的独立补齐已整合，后续按
+[底座路线](plans/foundation_expansion.md)推进真实消费者与整机组合。
+[重现和两次运行证据](work_log/39d20ab8_f20_combined_resources.md)
+
+供页资源拒绝现在区分进程额度、原树预算域、数据/页表物理与分配器失败、页表状态及
+共享grant引用等八类原因，记录真实接收者与当前CPU提供者身份。页表失败现场的空闲页
+取样保留在回滚之前；错误、token、期限与回滚行为不变。SMP/F22/F23组合的实际host与锁定单对象编译通过，未新增压力客体。
+[供页压力诊断](work_log/9a4269e7_f20_pager_pressure_observation.md)
+
+## F01–F09 · 独立 PR 补齐与组合验收
+
+本轮分别通过 [F01 #477](https://github.com/Xiao-John/XylophoneOS/pull/477)、
+[F02 #478](https://github.com/Xiao-John/XylophoneOS/pull/478)、
+[F03 #482](https://github.com/Xiao-John/XylophoneOS/pull/482)、
+[F04 #479](https://github.com/Xiao-John/XylophoneOS/pull/479)、
+[F05 #480](https://github.com/Xiao-John/XylophoneOS/pull/480)、
+[F06 #481](https://github.com/Xiao-John/XylophoneOS/pull/481)、
+[F07 #483](https://github.com/Xiao-John/XylophoneOS/pull/483)、
+[F08 #484](https://github.com/Xiao-John/XylophoneOS/pull/484) 与
+[F09 #485](https://github.com/Xiao-John/XylophoneOS/pull/485) 交付。
+
+新增保守固件 RAM 图、BIOS EDD 单盘引导与 128 字节固定 Files 来源描述、
+动态 ELF 闭包有界读取、真实容量查询、显式 128 线程高地址区、可选 VMA 与
+FD 配置，以及块设备几何变化后的失效和重新初始化。安装来源不再需要全部驻留
+RAM；保留旧 RAM/光盘路径、默认 FD256、VMA256/512 和旧线程 4／4–32 模式。
+Files/FAT 文件长度仍有明确上限；内核仍为 1 MiB ET_EXEC。
+
+修复后的共同执行源为 `49ba054a014c30dd3ad7bb54613c1275c5e83125`，其公开
+等价源码为 [79d0be61](https://github.com/Xiao-John/XylophoneOS/commit/79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e)。
+三套重新构建的系统分别为扩展 ATA `8619656f7f2d1091`、扩展 Virtio
+`49749d3cc927b568` 和默认 VM 探针 `bea924f488e8396d`。扩展配置为
+FD512／匿名 VMA512／其他 VMA1024，默认 VM 探针保留 FD256／VMA256/512。
+每套 2524 项源码清单与公开树一致。原生客户端改动影响 SDK 输入，因此静态
+GNU SDK 与 terminal adapter 已全新构建；完整核对 411 项输入、1150 项产物，
+以及 terminal 的 172 项输入、173 项产物。旧候选 SDK 保留自身身份和范围。
+
+修复版已通过 FD native/GNU 各两次、GNU128 两次及 legacy 两次、VMA 五项、
+动态闭包 guest 三项及 host 78 项、VM2/VM3 二十七项和三种块后端十三项／
+八次独立启动，并通过同一 ISO 的 1 GiB/5 GiB 高内存、每种内存配置的 23 项
+显示检查和精确回收。现代 Virtio 的 40 MiB＋333 字节完整单盘流式链通过全部
+六项，runner 实际退出码为 0；原 900 秒安装条件保持不变。六项覆盖 128 字节
+来源引用、安装及执行与完整摘要、同盘冷启动、安装写入前拒绝坏源、约 3 TiB
+稀疏盘上大于 4 GiB 的真实 ELF 偏移，以及进入内核前拒绝非法 u64 段边界。
+各模块原始源码、
+失败和成功结果保持独立绑定；64 进程满额与 native128 guard/cancel 的早先
+验收不改称本次组合新运行。
+
+首次组合源 `259b4b96` 的现代 Virtio 安装在原 900 秒门槛超时，失败报告和
+原始摘要绑定保留于 [首次组合证据](reports/foundation_combined_first_20261129/README.md)。
+修复将 3800 字节消费窗口调整为读写两侧均能容纳的整扇区 3584 字节窗口，
+避免每个完整窗口额外的 2 字节读取；实际 40 MiB＋333 字节 host 普通及 UBSan
+检查通过，guest 大小、断言与原超时不变。[第二候选](reports/foundation_combined_second_20261129/README.md)的串口进一步记录
+`bundle-write error=-8`：原生 Files 客户端的无截止时间路径仍有 8192 次轮询上限。
+只读离线核对确认目标文件已完整发布且摘要一致，但不能替代未运行的冷启动与
+负控，原 guest 继续记录失败。当前客户端已使用既有认证回复等待及无限哨兵，
+保持同一请求直到回复；有限截止时间规则不变，真实错误后封存会话且不重发。
+35 项原生客户端、GNU 63 项／Files-FatFs 16 组及 18 组实际内核等待代码 host
+回归和相应 sanitizer 均通过。第二候选 VMA 的一次启动前串口半行解析失败及
+同输入重跑也保留；当前候选 VMA 首次运行通过全部五项。
+
+第三候选的首个流式执行会话中断，未留下最终 runner 报告、串口或退出码；
+已有文件及其摘要独立保留，既不记为通过，也不推断为客体超时或内核故障。
+后续完整重跑使用相同源码、相同系统产物及原大小、断言和超时条件。
+
+[联合验收、重现入口与完整边界](work_log/863376d1_foundation_combined_integration.md) ·
+[联合目标证据](reports/foundation_combined_20261129/README.md) ·
+[源码与历史证据审计](reports/foundation_source_audit_20261129/README.md) ·
+[最终源码与产物身份](reports/foundation_combined_20261129/public_source_mapping.json)
+
+冻结源审计中的 19 个本轮报告目录、352 个清单叶文件全部匹配；对照主线已有的
+384 个报告目录逐字节不变。修复差异独立审计另核对三套构建共 7572 项源码，
+首次组合五个目录的 275 个叶文件，以及第二候选的 253 个叶文件与持久化改名
+前后清单。全库检查保留涉及 12 个
+目录的相同 19 条历史格式错误，不能据此写成全库通过。额外组合报告采用各自
+的新清单，修复版所有叶文件统一由一个平铺清单索引，公开前另行核验。
+UEFI、重定位/KASLR、实际云或物理硬件、SMP、NVMe/IOMMU、掉电原子性和
+完整动态 GNU 组合仍未由这些结果覆盖，也不授予新的 Release 资格。
+
+## 2026-11-29 · F01 固件内存图保守规范化
+
+[PR #477](https://github.com/Xiao-John/XylophoneOS/pull/477) 为三条 BIOS 引导路径
+统一处理乱序、重叠与稀疏固件 RAM 图，保留区域优先，畸形输入及容量溢出停止引导。
+95 项生产 real-mode 例和 allocator/direct-map UBSan 通过；同一新构建 ISO 的
+1 GiB、5 GiB 客体验收通过，包含物理 4 GiB 页面、显示恢复及精确资源回收。
+[实现与边界](work_log/b9ba6441_f01_firmware_map.md) ·
+[独立整机证据](reports/f01_memory_integration_20261129/README.md)。
+UEFI、实际云实例、物理硬件及 SMP 未由这些结果覆盖。
+
+## 2026-11-29 · xypm 的 GHCR 发版与频道发现
+
+CI 从锁定输入重建并发布 jq、Lua、lz4、zstd 的 `r5` 到各自的 Public GHCR 仓库。
+四包在候选镜像按名安装和断网冷启动通过。频道提升后，提升前构建的同一 ISO 运行
+`xypm --install zstd` 安装 `1.5.7-r5`，并通过冷启动数据库和摘要核对。整合
+`f2e51629` 的 IPC/Net2 更新后重新构建，通过同一版本的独立客体复跑。
+[发版手册](releases/xypm_ghcr_release.md) ·
+[CI 与主线复跑证据](reports/xypm_ghcr_ci_release_20261129/README.md)
+
+## 2026-11-29 · xypm 发布交接加固
+
+[PR #475](https://github.com/Xiao-John/XylophoneOS/pull/475) 将发布拆为 candidate、
+stage、qualify、promote、smoke 五个角色；写权限阶段只静态核验和发布数据，
+构建及客体运行由只读阶段承担。交接核对独立 Artifact 身份、源码、完整 SDK、
+包回执、catalog 和系统产物，客体运行前后复核相同输入。
+
+宿主交接、严格隔离、跨 runner 无执行占位资产和公开路径 CI 已通过。真实候选构建、
+原 SDK 恢复校验及四包离线生命周期也通过；各项结果保留其实际执行身份，见
+[工作记录](work_log/44489e9e_authenticated_xypm_ghcr_release_handoff.md)。
+只读 PR gate 的离线子集不能作为生产发布资格；五角色公开发布和原 stable ISO
+smoke 须由对应流程独立验收，作者既有发版与重放记录保留原范围。
+
+## 2026-11-29 · Daybreak 七项安全修复验收完成
+
+[PR #471](https://github.com/Xiao-John/XylophoneOS/pull/471)、
+[#472](https://github.com/Xiao-John/XylophoneOS/pull/472)、
+[#473](https://github.com/Xiao-John/XylophoneOS/pull/473) 与
+[#470](https://github.com/Xiao-John/XylophoneOS/pull/470) 覆盖宿主 SDK 独立信任与隔离、
+固定来源和有界归档、发布权限交接、明确桌面准入、hello 回收，以及 IPC 接收同意、
+完成回执和持有者本地释放。新 IPC 能力显式查询，旧跨进程调用方须迁移接收许可。
+
+定向宿主与严格实际隔离 CI 通过；跨 runner 交接使用无执行占位资产单独验收。
+真实 Interactium、Pumpkin 独立启动流程、Aurora 静态 launcher，以及 IPC 委托、
+生命周期和持有者释放子集通过。匹配新静态 glibc SDK 的 Net2 子集通过实际 TCP、
+配额恢复、并发关闭、VMA 释放与窗口恢复检查。旧证据保留原执行身份。
+
+完整 Qt/Mobius UI、动态 PT_INTERP 控制组合、WebKit 上游重建与客体、SMP、物理
+硬件和新 Release 不由本轮结果推导。实现与验证边界见
+[安全修复主题记录](history/security.md)。
+
+## 2026-11-29 · F01–F09 底层扩充验收完成
+
+[PR #469](https://github.com/Xiao-John/XylophoneOS/pull/469) 将固件 RAM bank 管理、动态
+引导载荷与静态 ELF reader、统一 VMA、按需任务/FD 对象表和用户态 Virtio block
+整合到匹配的 kernel、Files 与 SDK。物理地址预算为 64 GiB；默认 64 进程、256
+全局线程、256 FD，线程 profile 保留 legacy 4 和显式 4–32。独立资源预算继续生效。
+
+最终运行源码 `86537d8c9555dd1901fe2ca9056b9a2d1106696a` 通过 15 项引导检查、1G/5G
+内存与显示、实际 18 进程/49 线程及 48 独立文件/FD255、27 次 grant 释放、VM2 的
+9 项和 VM3 的 3 项生命周期检查。ATA、Virtio modern 与 transitional-modern 分别
+通过写/sync、独立冷启动和离线 8193 字节核对。每份结果绑定自身配置、系统和 SDK。
+本轮 18 个证据目录完整性检查通过；全库清单检查仍有与主线相同的 19 条历史格式
+错误，相关 156 文件已逐项证明未变，详细记录见整合验收。
+
+内核仍是 1 MiB ET_EXEC，BIOS 载荷仍驻留 RAM，兼容虚拟地址窗口保留；动态闭包
+bootstrap/controller 仍有独立 128 KiB 预算。硬件、SMP、完整扩容 glibc/pthread 和
+新 Release 资格不由本轮结果推导。旧冻结发行与历史报告保持原范围。
+
+[整合结果、失败与重现入口](work_log/4fa47c5e_foundation_integration_acceptance.md) ·
+[资源容量](contracts/resource_capacity.md) · [VMA](contracts/virtual_memory_areas.md) ·
+[流式引导](contracts/boot_streaming.md) · [块后端](contracts/block_backend.md)
+
+## 2026-11-28 · xypm 公开 GHCR 下载入口已合入
+
+[#467](https://github.com/Xiao-John/XylophoneOS/pull/467) 已合入主线
+`5f6b7867811d40aea6bc07834ca087911870d6a7`。宿主与原生 glibc xypm 可按
+不可变 OCI 清单摘要取得单个公开 XPK，在完整 HTTPS、长度、摘要和 profile
+校验后发布缓存，再独立执行维护安装。原有 P1-D 认证发行命令保留。
+
+已公开的客体证据覆盖固定 IPv4 与 CA 快照下的下载、安装、查询及停机数据库
+回读；私有仓库、自动 DNS、物理断电和认证发行客体回归仍未验。该资格不扩大
+P0 prerelease 的发行范围。[接入与使用](plans/xypm_ghcr.md) ·
+[原验收记录](reports/xypm_ghcr_guest_20261128/README.md) ·
+[合并交接](work_log/5f6b7867_ghcr_merge_checkpoint.md)
+
+## 2026-11-28 · 三项 Issue 与 P1-B/C/D/E 已合入
 
 [#124](https://github.com/Xiao-John/XylophoneOS/issues/124)、
 [#125](https://github.com/Xiao-John/XylophoneOS/issues/125)、
@@ -10,20 +350,37 @@
 [#440](https://github.com/Xiao-John/XylophoneOS/pull/440)、
 [#439](https://github.com/Xiao-John/XylophoneOS/pull/439) 合入，三个 Issue 均已关闭。
 
-当前整合基线为 `6332527ab64e92371266363f41f3247717a3cac8`。P1-B 的六维
-进程树累计预算、资源归属和可观测 Files 不确定结果隔离已随
+P1-B 的六维进程树累计预算、资源归属和可观测 Files 不确定结果隔离已随
 [#443](https://github.com/Xiao-John/XylophoneOS/pull/443) 合入；27 项真实客体
 检查、46 项普通及 ASan/UBSan host 检查以及 E 基线上的 9 项集成客体检查均通过。
 P1-E 的应用私有数据授权与数据/安装 metadata 原子恢复已随
 [#442](https://github.com/Xiao-John/XylophoneOS/pull/442) 合入，14 次新 VM
 启动覆盖正常提交、确定拒绝、已提交/未提交的未知结果及冷启动恢复。
 
-P1-C 的持久 catalog 与后代撤销、P1-D 的官方认证分发和真实应用启动、
-P1-F 的完整 WebCore/Qt 页面及隔离生命周期仍在验收中，尚未关闭。执行环境
-回退后的未发布源码正从保留记录恢复到独立工作分支；缺失的构建产物和日志
-重新生成，旧摘要不能代替新验收。现有 P0 prerelease 保留其独立资格。
+P1-C 的持久 catalog、代际恢复与后代撤销已随
+[#454](https://github.com/Xiao-John/XylophoneOS/pull/454) 合入。冻结生产组合通过
+23 次实际启动，覆盖同 PID exec、GNU posix_spawn 父／子／孙在撤销前可用、
+撤销后拒绝及 provider 故障；独立 Linux UID provider 另通过 12 项功能与
+3 项启动时序检查。新的 native 镜像又通过初次激活和三代 live revoke 两场
+兼容验收，原 23 场的源码、产物与报告身份均保留。
+
+P1-D 的官方签名元数据、依赖闭包检查、不可变 staging 和应用启动已随
+[#457](https://github.com/Xiao-John/XylophoneOS/pull/457) 合入。原组合的
+8 次启动包含 15 次安装器运行及 8 次 GNU 应用运行，覆盖正常安装、升级、
+签名／新鲜度／回退／依赖拒绝和 staging 中断。基于 C 已合入主线的新 native
+镜像另通过正式仓库安装、升级及旧签名回退拒绝三次启动；两组报告与交付包
+保持各自真实构建身份，没有重新签名或把旧 GNU runtime 标成重建产物。
+
+P1-F 的完整 WebCore/Qt 页面及隔离生命周期仍在构建和验收，尚未关闭。
+已有实际启动失败清理、TLS 与字体后端的组件证据；完整 DOM/CSS 绘制、Qt
+显示及连续导航／取消／渲染故障的组合验收完成后才更新 F 状态。P0 glibc
+preview-3 prerelease 保留其独立发行资格，不自动包含后续 P1 构建。
 
 [P1-B 记录](work_log/fe6b306b_p1_b_cumulative_process_budgets_and_observable_f.md) ·
+[P1-C 记录](work_log/d7afe98c_p1c_catalog_authority.md) ·
+[C 主线兼容](work_log/6f637e1c_p1c_main_integration.md) ·
+[P1-D 记录](work_log/7f23b8e4_p1_d_authenticated_distribution.md) ·
+[D 主线兼容](work_log/d9389a24_p1d_main_integration.md) ·
 [P1-E 记录](work_log/4368aa56_p1e_application_persistence.md)
 
 ## 2026-11-28 · P0 发行闭环
@@ -151,6 +508,14 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 ## 基线
 
+- **本轮26个现有PR按依赖顺序整合**（2026-12-06，最后一项为#609），包含F24–F27
+  与F20–F23的#606–#609。主线保留F11/F28/F29，历史证据继续绑定各自受测树，
+  不把逐模块通过写成整机全矩阵资格。[顺序、修正与边界](work_log/fcc0659a_f20_f27_ordered_mainline_integration.md)
+
+- **F28/F29 本批 18 个 PR 已合入 main**（2026-12-06，整合提交 c7476271）；两阶段
+  分别保留各自源码、SDK、镜像与实测绑定，既有发行资格不变。
+  [合并与范围记录](work_log/f3ff3247_f28_f29_ordered_mainline_integration_and_remaini.md)
+
 - **0.0.2-1103 已发布**（2026-11-04，tag `v0.0.2-1103` → `071330f3`）：
   build `8356e45af316fc93`，release_smoke **11/11**，license_audit **0 open**，
   含 **Qt 静态资产**（用户指令）。[回执](releases/release_0_0_2_1103.json)、
@@ -171,10 +536,15 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | P1-A 观测与提案 | 有界只读 endpoint、六类实际来源及离线提案验证已验；无执行授权、模型依赖或自动重试 | [本次交付](work_log/63c043b9_p1_a_observation.md)、[接口契约](contracts/observation_service.md) |
 | 应用故障包 FB0–FB2 | 受限通过；FB3/FB4、断电安全、全局收集未验 | [0080](work_log/0080_fb0_fault_bundle.md)、[0081](work_log/0081_fb1_fb2_fault_bundle.md) |
 | 时钟/IRQ 统一（C29） | #33 已合，统一时基落地 | [0112](work_log/0112_clock_irq_split.md) |
-| VirtIO-Net / N2–N3 | sys112 授权的用户态驱动和 lwIP v2 已合入。传输、多应用隔离、生命周期和撤销有绑定客体结果。raw 诊断保持隔离。 | [原始帧纵切](contracts/net_user_driver.md)、[v2 契约](contracts/net_service_v2.md)、[多应用复验](work_log/69b0e274_network_guest_readiness_and_window.md) |
+| F24 / SMP | 已实现最多4 CPU与进程并行，TLB/VM/设备退休屏障进入主线；有限F11及线程供页组合通过。完整混跑、尾延迟与入口持有CPU失效隔离仍待补。 | [SMP契约](contracts/smp_foundation.md)、[F11整合](work_log/d16d49c2_f24_f11_mainline_reconcile.md) |
+| F25 / 混合等待 | 原生IPC、timer、notification、设备IRQ与leased FD适配已交付，terminal等待/关闭生命周期已接入；GNU FD客体与libc完整支持矩阵保持原边界。 | [等待契约](contracts/unified_readiness_f25.md)、[适配器](contracts/mixed_wait_adapters.md) |
+| F26 / 原生应用卷 | 认证Files会话、持久身份、稀疏64位偏移、COW页树及恢复已交付；3MiB单核冷挂载在600秒观察窗内通过，未声称性能修复。 | [应用卷服务](contracts/application_files_service.md)、[冷挂载](work_log/8a302ca9_f26_3mib_native_cold_mount.md) |
+| F27 / 现代存储 | 用户态Virtio/NVMe、4Kn应用卷、显式reset/reopen与有限VT-d隔离已交付；设备仍持有映射或DMA时保留身份和预算，4Kn FAT/物理硬件另验。 | [块后端](contracts/block_backend.md)、[设备退休](work_log/8beec5a1_f24_f27_device_retirement_ownership.md) |
+| F28 / VirtIO-Net / Net2 | TCP/UDP、固定双栈、进程树额度与链路恢复已交付，最终 native 客体四项检查通过，覆盖其他树继续前进和精确回收。 | [阶段交付 #593](https://github.com/Xiao-John/XylophoneOS/pull/593)、[结果与边界](work_log/fad56d07_f28_source_bound_multi_tree_and_link_recovery_gu.md)、[v2 契约](contracts/net_service_v2.md) |
 | DNS/DHCP（P0-N3） | N3 的显式 DHCP/ACD profile 已通过 8 个真实对端场景及重启、续租、到期、NAK 和冲突恢复；DNS 与连接授权分离。默认安装网络组合另验。 | [N3 公开证据](reports/p0_n3_final_20261128/README.md)、[DHCP 契约](contracts/dhcp_service_profile.md) |
 | ClarkE 浏览器 | glibc Widgets 安装包已验证受控 TLS 1.3、HTML/CSS/图像及不受信任 CA 拒绝。原生 TLS 客体读取的已验证叶证书与实际对端一致。真实 JavaScriptCore 静态 shell 已合入，锁定的 Test262 同步子集通过 16 次执行。WebCore、完整测试套件和生产网络继续验收。 | [安装包 HTTPS](work_log/7e05f732_clarke_installed_https.md)、[TLS 叶证书](work_log/514a40f2_clarke_verified_peer_leaf.md)、[JSC 客体](work_log/3eba7c25_clarke_jsc_guest.md)、[Test262 子集](work_log/aca430b2_clarke_test262_guest.md) |
 | Mobius 系统 UI | 正式入口和 glibc Qt Widgets 会话已合入。统一 glibc SDK v1 套件通过独立接收、静态复链、双入口和 XPK 升级回退。原 newlib 桌面的旧入口仍可恢复。Mobius v2 Widgets 构建和 Curvive 分发许可继续验收。 | [v1 Widgets 套件](work_log/2d4bde25_mobius_unified_widgets.md)、[旧版工作盘与回退](work_log/f38242fd_mobius_glibc_xpk_lifecycle.md) |
+| F29 / 图形与 PCM 底座 | 共享窗口、合成、输入与用户态 PCM 基础已交付，真实 native GCC 后台构建共存及窗口、输入、音频独立回收八项客体检查通过。 | [阶段交付 #588](https://github.com/Xiao-John/XylophoneOS/pull/588)、[结果与边界](work_log/9a7ac1a9_f29_shared_graphics_guest_qualification.md) |
 | Pumpkin | 身份核心、原生 IPC、私有存储区和受信客户端已合入。开发配置通过跨重启多账户登录、具名资源 FAT 导入、独立 broker 授权、注销、单账户吊销和旧盘拒绝。生产代际及凭据交付继续验收。 | [持久登录和 broker](work_log/7ce64487_pumpkin_durable_account_resource_login.md)、[FAT 导入](work_log/a64d215d_pumpkin_fat_import_integrated.md)、[多账户 PR #272](https://github.com/Xiao-John/XylophoneOS/pull/272) |
 | Aurora UI v2 SDK | #29 已合（含 C30 改名与评审修复） | [0102](work_log/0102_aurora_ui_v2_sdk.md)、[0112](work_log/0112_aurora_c30_rename_and_fixes.md) |
 | Semantic Broker / 时间语义 / G3 复核 | #30/#31/#32 已合（勘查与限定模型） | [0108](work_log/0108_semantic_pipe_probe.md)、[0109](work_log/0109_temporal_semantics.md)、[0110](work_log/0110_aurora_g3_review.md) |
@@ -197,7 +567,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | 显示/ISO | sys65/66 在 buildef83c9fc92217380 重验 G02 19组通过 | [当前报告](reports/qt_e16_qualified_20261028/g02/report.json)、[显示历史](history/boot_display.md)；QtGui/QPA 单全屏 raster 已验 |
 | CPython | PY0–PY2/T3-PY、A1–A3、B1–B4 有原 profile 专项证据。统一 glibc SDK 的静态核心已验证实际 stock 安装、重启、旧包拒绝及卸载保留数据。静态 zlib 通过 gzip、压缩 ZIP/导入与卸载。可选静态 `_hashlib` 在普通 CLI 客体验证 OpenSSL 已知向量。发行 IDNA 组合、`_hashlib` 安装包及 `_ssl` 各自验收。 | [用户态摘要](history/userland.md)、[统一 SDK 实测](work_log/4d321863_glibc_cpython_unified_stock.md)、[zlib 实测](work_log/9739fdaa_glibc_cpython_zlib.md)、[OpenSSL hashlib](work_log/c1c3d3d7_cpython_static_openssl_hashlib.md) |
 | OpenSSL | 统一 glibc SDK 的 OpenSSL 3.5.9 静态归档已通过普通离线客体的 SHA-256、熵、TLS 1.3 内存通道和主机名校验。WebCore WebCrypto、CPython `_ssl` 及网络 TLS 独立验收。 | [构建与实测](work_log/e832a3fc_openssl_static_glibc_foundation.md) |
-| glibc 网络 | N1/N2 已验原生就绪/写半关闭与静态 glibc TCP/poll/shutdown 的有限 profile；N4 已验版本化 CA 与 TLS。IPv6 实际联网、connected poll(0)、并发 close/revoke-in-poll 与默认安装组合另验。 | [N1](reports/p0_n1_final_20261128/README.md)、[N2](reports/p0_n2_final_20261128/README.md)、[N4](reports/p0_n4_final_20261128/README.md) |
+| 网络 / glibc | N1/N2/N4 既有资格保持；F28 增加 glibc 并发连接、连接式 UDP 与双栈 endpoint，实际 lwIP IPv4/IPv6 TCP/UDP 有宿主证据，最终树隔离和链路组合通过 native 客体。 | [F28 范围](work_log/fad56d07_f28_source_bound_multi_tree_and_link_recovery_gu.md)、[N1](reports/p0_n1_final_20261128/README.md)、[N2](reports/p0_n2_final_20261128/README.md)、[N4](reports/p0_n4_final_20261128/README.md)；新 GNU libc/IPv6 客体组合与默认安装另验，固定 IPv6 配置及主动连接边界见 [Net2 契约](contracts/net_service_v2.md)。 |
+| PCM | 用户态四会话混音、48 kHz 双声道 S16LE 输出及独立回收已验，后台构建共存有实际设备消费记录。 | [PCM 契约](contracts/pcm_service_v1.md)、[同版客体](work_log/9a7ac1a9_f29_shared_graphics_guest_qualification.md)；当前按 PID 接纳，无重采样或采集，本轮记录欠载，不授予持续无欠载、物理声卡或实时延迟资格。 |
 | 统一 glibc v2 候选 | R1 最终候选已完成包生命周期、原生 GNU C/C++/Make/Python、升级中断恢复、17 个静态程序重链与替换客体，冻结 newlib 往返通过 4 次冷启。公开资产状态见最终交付回执。 | [R1 证据](reports/p0_release_final_20261128/README.md)、[工作记录](work_log/90c2ce10_p0_r1_final_distribution.md) |
 | xypm | P2 与 glibc C++ 客体安装、升级、卸载、重启和恢复已有实验 profile 证据，冻结 newlib 入口已复验。P3 离线仓库、锁和重启回读已合入。同 glibc profile 已验证历史 P2 重放升级至 P3、冷启和中断恢复，旧 newlib 盘复制品拒绝跨 profile 升级后仍能由 P2 正常读取。 | [glibc 事务](work_log/24df429a_xypm_glibc_guest_transactions.md)、[P2](work_log/0066_xypm_p2_validation.md)、[P3](work_log/7c2de8a4_xypm_p3_preview_guest.md)、[跨版本](work_log/3ce98ac7_glibc_g4_xypm_p2_p3.md) |
 | glibc | 静态 C/C++ SDK 与 9 类公开 GNU 动态启动用例已通过；R2 代际激活、旧 pin、失败保留、撤销和回滚已验。动态资格是批准的启动闭包；在线 dlopen/dlmopen/dlclose、动态 fork→exec 迁移仍拒绝或另验。 | [公开运行时](reports/p0_public_runtime_closure_20261128/README.md)、[代际生命周期](reports/p0_generation_closure_20261128/README.md) |
@@ -212,10 +583,14 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
+| F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
+| F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |
+| F24–F27 剩余边界 | 多核混跑/尾延迟与入口失效隔离、GNU混合等待客体、应用卷容量/恢复组合、设备故障和物理硬件分别推进。 |
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |
-| Qt 与浏览器 | Qt Quick v2 已验断网接收与双 Shell，推进 Mobius v2 Widgets 和 Curvive 分发材料。ClarkE 已构建 WebCore 软件归档，先补平台静态链接，再验收页面、CSS 布局与 Qt 视口。 |
+| Qt 与浏览器 | Qt Quick v2 已验断网接收与双 Shell，推进 Mobius v2 Widgets 和 Curvive 分发材料。ClarkE 已构建完整 WebCore 软件归档，[本地页静态链接工具](work_log/b7b0a932_clarke_local_page_link.md)可核对编译图及符号归属。整页链接、DOM/CSS 绘制客体与 Qt 视口待验。[ClarkE 升级计划](plans/clarke_modern_browser_upgrade.md)。 |
 | 身份 | Pumpkin 私有客户端、监督器与操作者工具负责在线撤销及 Mobius 会话回收。生产凭据、独立代际来源和长期资源归属继续验收。 |
 
 [阶段计划](plans/next_stage.md)
@@ -228,7 +603,11 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   显式授权、预算、恢复及结果未知契约。[P1 路线](plans/p0_completion.md)
 - 按 [P1 表](plans/p0_completion.md#updated-p1-table-next-round-delivery-and-acceptance)
   推进权限预算、持久代际及应用所需组合；各项单独 PR、实际验收。
-- 物理设备、完整 WebCore、多窗口与系统重建/自举继续各自计划。本轮静态 SDK
+- F20–F23 本批补齐完成；继续真实ECS观测、消费者压力回收、文件共享写回及跨服务
+  容量组合。F24–F27的剩余功能与资格边界见本轮整合记录，不重复已完成模块。
+- F28/F29 基础闭环完成；后续按消费者需求扩展网络配置、服务端接口和音频能力，
+  并完善 PCM 进程树公平性与持续播放质量；整机压力、交互时延和新产物启动由 F31 承接。
+- 物理设备、完整 WebCore 与系统重建/自举继续各自计划。本轮静态 SDK
   发布不代表 full POSIX、任意动态装卸或这些产品已经完成。
 - 按 Discipline → 本页 → 宪法 → 专项契约/登记接手，构建目录独占，公开证据绑定
   实际源码和产物，失败与未运行项继续保留。

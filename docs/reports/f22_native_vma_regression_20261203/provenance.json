@@ -1,0 +1,9 @@
+{
+  "build_source_commit": "16585464af785d8c52b3298fd73ea145da0352bc",
+  "build_source_tree": "b6b7d2c4870fb59a8fe3dcb4b29114eaaba390e6",
+  "sdk_preview_archive_sha256": "60df6913fe2a56517e645c93673ebd9590ba3dd90acc56030c80c3738955cac9",
+  "vma_capacity_report_export": {
+    "original_report_sha256": "c8f4b2f8a0e5a7c966ff44d0f29c07dfdf949d3a4cb059ee0d1a74a099ce5645",
+    "transformation": "Template executable, system, source, output and temporary work-disk paths in host commands only"
+  }
+}

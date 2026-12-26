@@ -1,0 +1,113 @@
+{
+  "evidence_class": "guest_acceptance",
+  "identity": {
+    "build_id": "cc450929958930c8",
+    "profile": "ata_large_kernel",
+    "source_commit": "86537d8c9555dd1901fe2ca9056b9a2d1106696a"
+  },
+  "not_covered": [
+    "hardware",
+    "SMP",
+    "alternate_display_backends",
+    "long_term_stress"
+  ],
+  "profiles": [
+    {
+      "display": {
+        "after_client": [
+          255192,
+          4,
+          2
+        ],
+        "after_service": [
+          255248,
+          3,
+          1
+        ],
+        "baseline": [
+          255248,
+          3,
+          1
+        ],
+        "check_count": 23,
+        "expected_startup_probe_faults": 1,
+        "full_and_dirty_present_verified": true,
+        "resource_counter_order": [
+          "free",
+          "tasks",
+          "completions"
+        ],
+        "status": "passed",
+        "verified_framebuffer_bytes": 1920000,
+        "with_service": [
+          255192,
+          4,
+          2
+        ]
+      },
+      "high_memory": [
+        {
+          "minimum_bytes": 536870912,
+          "status": "pass"
+        },
+        {
+          "minimum_bytes": 4294967296,
+          "status": "skip"
+        }
+      ],
+      "ram_profile": "1g",
+      "status": "passed"
+    },
+    {
+      "display": {
+        "after_client": [
+          1302680,
+          4,
+          2
+        ],
+        "after_service": [
+          1302736,
+          3,
+          1
+        ],
+        "baseline": [
+          1302736,
+          3,
+          1
+        ],
+        "check_count": 23,
+        "expected_startup_probe_faults": 1,
+        "full_and_dirty_present_verified": true,
+        "resource_counter_order": [
+          "free",
+          "tasks",
+          "completions"
+        ],
+        "status": "passed",
+        "verified_framebuffer_bytes": 1920000,
+        "with_service": [
+          1302680,
+          4,
+          2
+        ]
+      },
+      "high_memory": [
+        {
+          "minimum_bytes": 536870912,
+          "status": "pass"
+        },
+        {
+          "minimum_bytes": 4294967296,
+          "status": "pass"
+        }
+      ],
+      "ram_profile": "5g",
+      "status": "passed"
+    }
+  ],
+  "representation": "minimal_semantic_summary",
+  "skip_reason": "The 1 GiB profile has no free RAM at or above 4 GiB.",
+  "status": "passed",
+  "summary": "The same ISO passed 1 GiB and 5 GiB profiles. High-page access, full/dirty display output and exact display resource restoration were checked.",
+  "version": 1
+}

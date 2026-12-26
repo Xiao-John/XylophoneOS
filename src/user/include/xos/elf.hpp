@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
-// Historical MIT base; XOS changes from 2026-10-24 are Apache-2.0.
+// Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #pragma once
 #include <xos/abi_types.hpp>
 #include <xos/process_abi.hpp>

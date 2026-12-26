@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "results": {
+    "fatfs": {
+      "scope": "real Files and FatFs with the fixture kernel-IPC transport",
+      "ordinary": "passed",
+      "asan_ubsan": "passed",
+      "output_sha256": "5ab4fe463f832c34db0f6e0ec0d58d1b91aac67549bd24b5bd0a63d0f84bf9b1"
+    },
+    "transport": {
+      "scope": "production file_client.cpp with a simulated syscall boundary",
+      "ordinary": "passed",
+      "asan_ubsan": "passed",
+      "output_sha256": "1d91127add23a4ec1ff760f32957f7dfd3224c6ba60ab03f9464237c4d0740b7"
+    }
+  }
+}

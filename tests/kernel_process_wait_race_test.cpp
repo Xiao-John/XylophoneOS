@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -9,12 +9,15 @@
 #include <xos/ipc_v1_abi.hpp>
 #include <xos/device_abi.hpp>
 #include <xos/format.hpp>
+#include "core/anonymous_reservations.hpp"
 #include "core/thread_lifecycle.hpp"
+#include "core/object_table.hpp"
 #include "core/stream_lease.hpp"
 #include "core/vm_pin.hpp"
 #include "core/vm_continuation.hpp"
 #include "core/user_copyout.hpp"
 #include "core/cpu_accounting.hpp"
+#include "core/scheduler_core.hpp"
 #include "arch/x86_64/frame.hpp"
 
 namespace xos {
@@ -38,6 +41,15 @@ memory_result stage_user_write(user_write_page&) { std::abort(); }
 bool user_write_unchanged_in(u64, const user_write_page&) { std::abort(); }
 void publish_user_write_in(u64, user_write_page&) { std::abort(); }
 memory_result release_user_page(u64) { std::abort(); }
+// This waiter fixture models only existing low user mappings.
+bool vm_empty_user_leaf_in(u64, u64, bool) { return false; }
+memory_result allocate_user_page(u64*) { std::abort(); }
+memory_result vm_prepare_page_in(u64, u64, u32*) { std::abort(); }
+memory_result vm_install_page_in(u64, u64, u64, vm_page_protection) { std::abort(); }
+void vm_prune_empty_page_tables_in(u64, u64) { std::abort(); }
+u32 user_page_references(u64) { std::abort(); }
+memory_result begin_local_vm_update(u64, local_vm_update&) { std::abort(); }
+bool end_local_vm_update(local_vm_update& update) { assert(!update.root); return true; }
 }
 namespace xos::platform {
 bool debug_write(const char*) { return true; }
@@ -51,6 +63,8 @@ u64 monotonic_ns() { return host_now; }
 namespace xos::arch {
 [[noreturn]] void halt() { std::abort(); }
 u64 execution_counter() { return 0; }
+u32 current_cpu_id() { return 0; }
+bool request_reschedule(u32) { std::abort(); }
 namespace {
 #include "kernel_wait_records.inc"
 process_record tasks[8];
@@ -64,6 +78,19 @@ ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
 process_record* current;
 thread_record* current_thread;
 cpu_accounting cpu_usage;
+process_record*& active_process() { return current; }
+thread_record*& active_thread() { return current_thread; }
+cpu_accounting& local_accounting() { return cpu_usage; }
+bool process_on_cpu(const process_record* process, bool remote_only = false) {
+    return !remote_only && current == process;
+}
+constexpr u32 scheduler_wake_capacity = 32;
+constexpr u32 cpu_capacity = 4;
+using scheduler_core = scheduler::core_state<thread_record, process_record, scheduler_wake_capacity>;
+scheduler_core scheduler_cores[cpu_capacity]{scheduler_core{0}, scheduler_core{1}, scheduler_core{2}, scheduler_core{3}};
+scheduler_core& boot_core = scheduler_cores[0];
+scheduler_core& local_core() { return boot_core; }
+u64 wake_backpressure;
 bool reap_pending[8];
 constexpr bool process_trace_enabled = false;
 stream_lease input_lease;
@@ -71,7 +98,9 @@ u32 schedules;
 
 // Device and display teardown are outside this process-wait test. The Files
 // reply wake path below uses the extracted production IPC wake implementation.
-void ipc_v1_revoke_process(u64) {}
+bool ipc_v1_revoke_process(u64) { return true; }
+// File faults enter through the CPU exception path, outside this fixture.
+[[maybe_unused]] void ipc_v1_wake_call(u32, i64) { std::abort(); }
 void device_revoke_process(u64) {}
 void release_pc_speaker(process_record*) {}
 void revoke_pc_speaker_controller(process_record*) {}
@@ -81,6 +110,11 @@ void display_release(u64) {}
 void* schedule(interrupt_frame* frame) { ++schedules; return frame; }
 void finish_task(process_record*, process_outcome, i64, u64 = 0, u64 = 0, u64 = 0);
 void wake_ipc_waiters(u32, i64, thread_wait_kind = thread_wait_kind::none);
+
+[[maybe_unused]] bool demand_zero_access(const process_record&, u64, bool) { return false; }
+[[maybe_unused]] bool demand_zero_writable(void*, u64) { return false; }
+[[maybe_unused]] bool reserve_demand_zero_page(void*) { std::abort(); }
+[[maybe_unused]] void settle_demand_zero_pages(void*, u32, bool) { std::abort(); }
 
 #include "kernel_wait_implementation.inc"
 
@@ -161,6 +195,16 @@ void generic_endpoint(bool sending = false) {
     endpoints[0].receiver_pid = sending ? 2 : 1;
     endpoints[0].pending = sending;
 }
+void file_reply_endpoint(bool pending = false) {
+    generic_endpoint();
+    endpoints[0].generic = false;
+    endpoints[0].session_response = true;
+    endpoints[0].owner_pid = current->pid;
+    endpoints[0].pending = pending;
+    files_pid = 2;
+    tasks[1].block_access = true;
+    current->recv_handle = current->session_response_handle = 42;
+}
 void deadline_tests() {
     interrupt_frame frame{};
     for (bool sending : {false, true}) {
@@ -226,6 +270,86 @@ void deadline_tests() {
     assert(endpoints[0].pending && schedules == 0);
     assert(wait_ipc(frame, ipc_wait_mode::receive_until, 200) == process_error_denied);
     std::puts("PASS IPC deadlines: legacy indefinite and Files-only deadline precedence stay unchanged");
+
+    file_reply_endpoint(true);
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    assert(schedules == 0 && endpoints[0].pending);
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    assert(schedules == 1 && current_thread->state == thread_state::blocked &&
+           current_thread->wait_kind == thread_wait_kind::ipc_receive &&
+           current_thread->wait_target == 42 &&
+           current_thread->deadline_ns == thread_deadline_infinite);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    assert(current_thread->state == thread_state::blocked);
+    // Model the queue publication, then run the exact production wake routine
+    // used by ipc_send for a session response. Waiting must not consume it.
+    endpoints[0].pending = true;
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(current_thread->state == thread_state::ready &&
+           current_thread->wait_kind == thread_wait_kind::none &&
+           current_thread->wait_target == 0 && static_cast<i64>(frame.rax) == 0 &&
+           endpoints[0].pending);
+    expire_waiters();
+    wake_ipc_waiters(42, pipe_error_broken, thread_wait_kind::ipc_receive);
+    assert(static_cast<i64>(frame.rax) == 0 && endpoints[0].pending);
+    std::puts("PASS Files reply infinity: full-width wait, readiness and production reply wake preserve queue and complete once");
+
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    finish_task(&tasks[1], process_outcome::exited, 0);
+    assert(current_thread->state == thread_state::ready &&
+           current_thread->wait_kind == thread_wait_kind::none &&
+           static_cast<i64>(frame.rax) == pipe_error_broken && !endpoints[0].pending);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(static_cast<i64>(frame.rax) == pipe_error_broken);
+    std::puts("PASS Files reply infinity: service exit wakes broken once without a fabricated reply");
+
+    for (unsigned scenario = 0; scenario < 7; ++scenario) {
+        file_reply_endpoint(true);
+        if (scenario == 0) endpoints[0].session_response = false;
+        if (scenario == 1) endpoints[0].owner_pid = 2;
+        if (scenario == 2) current->recv_handle = 43;
+        if (scenario == 3) current->session_response_handle = 43;
+        if (scenario == 4) endpoints[0].sender_pid = 3;
+        if (scenario == 5) endpoints[0].receiver_pid = 3;
+        if (scenario == 6) endpoints[0].used = false;
+        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) ==
+               process_error_denied);
+        assert(schedules == 0 && endpoints[0].pending);
+    }
+    file_reply_endpoint(true);
+    assert(wait_ipc(frame, ipc_wait_mode::try_send, 0) == process_error_denied);
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, 0) == process_error_invalid);
+    assert(schedules == 0 && endpoints[0].pending);
+    std::puts("PASS Files reply infinity: authenticated owner, route, direction and Files source remain mandatory");
+
+    for (unsigned scenario = 0; scenario < 5; ++scenario) {
+        file_reply_endpoint();
+        if (scenario == 0) tasks[1].state = task_state::dead;
+        if (scenario == 1) tasks[1].closing = true;
+        if (scenario == 2) tasks[1].state = task_state::building;
+        if (scenario == 3) tasks[1].block_access = false;
+        if (scenario == 4) tasks[1].pid = 3;
+        assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == pipe_error_broken);
+        assert(schedules == 0 && !endpoints[0].pending);
+    }
+    std::puts("PASS Files reply infinity: absent, dead, closing, building or unauthenticated service never blocks");
+
+    file_reply_endpoint();
+    assert(wait_ipc(frame, ipc_wait_mode::file_reply_until, thread_deadline_infinite) == 0);
+    finish_task(current, process_outcome::killed, -9);
+    assert(current_thread->state == thread_state::dead &&
+           current_thread->wait_kind == thread_wait_kind::none);
+    clock::host_now = thread_deadline_infinite;
+    expire_waiters();
+    wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
+    assert(current_thread->state == thread_state::dead &&
+           current_thread->wait_kind == thread_wait_kind::none);
+    std::puts("PASS Files reply infinity: client cancellation clears the wait and late wake cannot revive it");
 }
 #endif
 }
@@ -234,6 +358,40 @@ void deadline_tests() {
 int main() {
     using namespace xos;
     using namespace xos::arch;
+    reset();
+    interrupt_frame wake_frame{};
+    threads[0].kernel_rsp = reinterpret_cast<u64>(&wake_frame);
+    arm_thread_wait(threads[0]);
+    const scheduler::wake_record ticket{0, 0, threads[0].tid,
+        threads[0].scheduler_wait.generation, 42};
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    auto duplicate = ticket;
+    duplicate.result = -1;
+    assert(boot_core.wakes.push(duplicate) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::ready && wake_frame.rax == 42);
+    arm_thread_wait(threads[0]);
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 42);
+    ready_with(threads[0], 77);
+    assert(threads[0].state == thread_state::ready && wake_frame.rax == 77);
+    // An old queue record cannot follow a reused slot, a closed waiter or a
+    // later wait by the same thread. Neither case may touch its saved output.
+    threads[0] = {};
+    threads[0].tid = ticket.tid + 100;
+    threads[0].kernel_rsp = reinterpret_cast<u64>(&wake_frame);
+    arm_thread_wait(threads[0]);
+    assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 77);
+    auto closed = ticket;
+    closed.tid = threads[0].tid;
+    threads[0].state = thread_state::dead;
+    assert(boot_core.wakes.push(closed) == scheduler::queue_result::success);
+    drain_scheduler_wakes();
+    assert(threads[0].state == thread_state::dead && wake_frame.rax == 77);
+    std::puts("PASS scheduler wake delivery: first result, stale wait, slot reuse and closed waiter rejection");
 #if XOS_IPC_DEADLINES
     deadline_tests();
 #endif
@@ -256,7 +414,7 @@ int main() {
     interrupt_frame file_wait_frames[3]{};
     for (u32 index = 0; index < 3; ++index) {
         threads[index].kernel_rsp = reinterpret_cast<u64>(&file_wait_frames[index]);
-        threads[index].state = thread_state::blocked;
+        arm_thread_wait(threads[index]);
         threads[index].wait_kind = index == 1 ? thread_wait_kind::ipc_send : thread_wait_kind::ipc_receive;
         threads[index].wait_target = index == 2 ? 43 : 42;
     }

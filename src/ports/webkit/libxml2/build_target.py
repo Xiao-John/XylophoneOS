@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the LibXml2 prerequisite used by WebCore on the glibc SDK."""
 
 import argparse
@@ -16,7 +16,9 @@ root = port.parents[3]
 sys.path.insert(0, str(root / 'scripts'))
 from build_glibc_program import verify_elf
 from glibc_g1_probe import clean_build_environment, tool_identity
-from xypm_sdk_profile import metadata_snapshot, verify_profile
+from xypm_sdk_profile import metadata_snapshot
+sys.path.insert(0, str(port.parent))
+from target_inputs import sdk_inputs, select_binutils, verify_sdk_inputs
 
 
 def digest(path):
@@ -30,11 +32,7 @@ def build(args):
     if args.archive.stat().st_size != lock['archive_bytes'] or digest(args.archive) != lock['sha256']:
         raise ValueError('LibXml2 archive differs from the source lock')
     webkit_lock = port.parent / 'source_lock.json'
-    profile = json.loads(args.sdk_profile.read_bytes())
-    binding = verify_profile(profile, 'glibc', args.sdk_build)
-    expected_tree = json.loads(webkit_lock.read_bytes())['llint_icu']['sdk_tree_sha256']
-    if 'cxx_runtime' not in profile['features'] or binding['sdk_tree_sha256'] != expected_tree:
-        raise ValueError('LibXml2 must use the glibc C/C++ SDK selected for WebKit')
+    profile, binding, selected = sdk_inputs(args, json.loads(webkit_lock.read_bytes())['llint_icu']['sdk_tree_sha256'])
     sdk_manifest, sdk_hash = metadata_snapshot(args.sdk_build / 'manifest.json',
                                               profile['sdk_binding']['sdk_manifest_sha256'])
     tools = {}
@@ -53,14 +51,10 @@ def build(args):
     driver = port.parent / 'icu/xos-compiler'
     cc = drivers / 'cc'
     cc.symlink_to(driver)
-    binutils = drivers / 'binutils'
-    binutils.mkdir()
-    for name in ('as', 'ld'):
-        (binutils / name).symlink_to(tools[name]['path'])
     sdk = args.sdk_build / 'sysroot'
     env, _ = clean_build_environment(os.environ)
-    env.update(LC_ALL='C', COMPILER_PATH=str(binutils), XOS_ICU_SDK=str(sdk),
-               XOS_ICU_CC=tools['gcc']['path'])
+    env.update(LC_ALL='C', XOS_ICU_SDK=str(sdk), XOS_ICU_CC=tools['gcc']['path'])
+    select_binutils(env, drivers, tools['as']['path'], tools['ld']['path'])
 
     def run(stage, command):
         log = output / (stage + '.log')
@@ -91,13 +85,15 @@ def build(args):
     run('link', [cc, '-std=c17', '-O2', '-I', prefix / 'include/libxml2', source_file,
                  prefix / 'lib/libxml2.a', '-o', executable])
     verify_elf(executable)
-    if digest(args.archive) != lock['sha256'] or verify_profile(profile, 'glibc', args.sdk_build) != binding:
+    verify_sdk_inputs(args, binding, selected)
+    if digest(args.archive) != lock['sha256']:
         raise ValueError('build inputs changed during the target build')
     artifacts = [executable, *(path for path in sorted(prefix.rglob('*')) if path.is_file())]
     receipt = {'status': 'target_libxml2_linked', 'builder_sha256': digest(Path(__file__)),
                'libxml2_lock_sha256': digest(lock_path), 'webkit_lock_sha256': digest(webkit_lock),
                'archive_sha256': lock['sha256'], 'license_sha256': lock['license_sha256'],
-               'sdk_manifest_sha256': sdk_hash, 'profile_binding': binding,
+               'sdk_manifest_sha256': sdk_hash, 'profile_binding': binding, **selected,
+               'input_verifier_sha256': digest(port.parent / 'target_inputs.py'),
                'compiler_wrapper_sha256': digest(driver), 'fixture_sha256': digest(source_file),
                'target_tools': {name: item['sha256'] for name, item in tools.items()},
                'artifacts': {str(path.relative_to(output)): digest(path) for path in artifacts}}
@@ -108,6 +104,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('archive', 'sdk-build', 'sdk-profile', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument('--icu-target', type=lambda value: Path(value).absolute(),
+                        help='use a verified ICU installation built with this SDK')
     parser.add_argument('--jobs', type=int, default=2)
     arguments = parser.parse_args()
     if arguments.jobs < 1:

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Read a private LocalPilot checkout; publish metadata, never its source text."""
 import argparse,ast,hashlib,json,subprocess,tomllib
 from pathlib import Path

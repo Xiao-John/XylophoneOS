@@ -1,0 +1,25 @@
+name: Source license policy
+'on':
+  pull_request:
+    types: [opened, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  license_policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Validate source policy and compatibility boundaries
+        run: |
+          python3 -B tests/license_policy_host.py
+          python3 -B tests/mitnc_materials_host.py
+          python3 -B scripts/license_audit.py --repository-only

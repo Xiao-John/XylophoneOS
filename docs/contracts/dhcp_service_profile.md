@@ -57,7 +57,10 @@ DHCP 模式下 controller 的静态 resolver 开关返回 `unsupported`；普通
 首次地址在 lwIP RFC5227 ACD clear 之前只作为 candidate。冲突发送 DECLINE，
 至少等待上游约十秒 backoff 后重新 DISCOVER，继续使用同一获取总期限。
 未发布候选到期或获取预算耗尽后停止，不以循环 start 续期该预算。
-已发布租约被 NAK、冲突或绝对到期撤销后，允许一次新的独立、有界获取。
+未发布获取可被 NAK 结束；已发布租约只由冲突、链路丢失、stop、时钟失败或
+绝对到期撤销，随后允许一次新的独立、有界获取。因为本 profile 没有 DHCP
+issuer 凭据，可观察并伪造的 XID、MAC、server ID 与 allowlist 地址不能让 NAK
+撤销已发布租约；拒绝该 NAK 后，同一事务的合法 ACK 仍可续租。
 client/共享 UDP PCB 分配失败时，上游无法启动；adapter 安全解除残留 ACD
 节点，每 500ms 最多重新启动一次，仍使用原获取绝对期限，并记录 start/failure
 计数。DISCOVER frame 的分配或 driver backpressure 由上游 fine timer 重试，
@@ -78,8 +81,9 @@ packet 都属于一个有效配置 epoch。首次发布、配置改变或撤销�
 
 保留 controller 专用第五槽，controller 能观察获取状态并停止服务。
 相同 address/mask/gateway/resolver 的续租不改变 epoch；只更换获准 DHCP issuer
-同样不改变应用配置 epoch。NAK 后重新获取不同地址产生一次零配置 epoch，
-再产生一次新地址 epoch。旧连接与旧 DNS ticket 在新会话中保持 `closed`。
+同样不改变应用配置 epoch。无认证 NAK 不改变配置 epoch、连接或 DNS ticket；
+绝对到期、冲突或链路丢失后的重新获取产生一次零配置 epoch，再产生一次新地址
+epoch。旧连接与旧 DNS ticket 在新会话中保持 `closed`。
 
 退役动作在安全的外层 poll/API 边界执行，不从活动中的 DHCP UDP、ARP 或 TCP
 发送回调释放其 PCB。回调和实际 TX 边界先关闭授权并标记退役；下一安全边界
@@ -119,5 +123,9 @@ unicast 地址、掩码、gateway 关系及状态/tuple 一致性。内核报告
 这是显式安装的直连 Ethernet/IPv4 DHCP profile。它没有 IPv6、relay、持久化
 INIT-REBOOT、option overload、classless routes、多个 active resolver、自动
 热插拔/link-loss 通知或通用多网卡策略。allowlist 限定地址授权，DHCP 未提供
-密码学服务器认证。支持的边界必须通过该轮真实 peer、packet capture、native
-SDK、host sanitizer 与资源恢复证据核对；不从 helper 的历史结果推导客体通过。
+密码学服务器认证，因此它不把 NAK 当作已发布租约的撤销凭据，且不声称抵抗
+其他由可伪造 DHCP 回复造成的可用性干扰。需要 hostile on-link issuer 认证的
+部署必须使用安装 manifest 认证的静态配置，或提供 trusted-port binding、DHCP
+snooping 等经过认证的来源强制。支持的边界必须通过该轮真实 peer、packet
+capture、native SDK、host sanitizer 与资源恢复证据核对；不从 helper 的历史
+结果推导客体通过。

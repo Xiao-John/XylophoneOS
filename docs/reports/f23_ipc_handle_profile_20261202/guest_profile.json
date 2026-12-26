@@ -1,0 +1,91 @@
+{
+  "status": "passed",
+  "suite": "handle_profile",
+  "runner_sha256": "c5f19186d58898f8a1ff891f4371095756f2276c8e64b41f595677733caf4213",
+  "checks": [
+    {
+      "round": 0,
+      "mode": "profile",
+      "nonce": "ce9a6e23ce0628df1cccedff675d80f9",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_HANDLE_PROFILE_EXEC_PASS",
+        "IPC_HANDLE_PROFILE_PASS mixed_quota fork_default thread_shared exec_reset global_grants"
+      ]
+    },
+    {
+      "round": 1,
+      "mode": "profile",
+      "nonce": "f73c5b37d509a36c9b18d3bbb3d1301e",
+      "resources": [
+        129550,
+        2,
+        0
+      ],
+      "status": "passed",
+      "markers": [
+        "IPC_HANDLE_PROFILE_EXEC_PASS",
+        "IPC_HANDLE_PROFILE_PASS mixed_quota fork_default thread_shared exec_reset global_grants"
+      ]
+    }
+  ],
+  "not_run": [
+    "sys81_explicit_channel_inheritance_stress",
+    "terminal_display_interactium_regression"
+  ],
+  "build_id": "12543004ab04afdc",
+  "image_sha256": "952f08437f090a1b22c8aabf4930a0f8f2889ef7f211045f57870fd4e4d1965f",
+  "system_manifest_sha256": "67a9da54db007e32735f2e80be7b0d262c7e58d328d942f2d7f0c972d90b1798",
+  "fixture_receipt_sha256": "e11de54da61310358d6cb395a92662c5f8a8f837162fd188282945827cb6af5b",
+  "sdk_tree_sha256": "d15a198377608c8e78d29bb36d2e5606a2a300f28087573815eea58eb776300a",
+  "artifacts": {
+    "ipc_delegation_probe.elf": "68e94217840f073409a05124a3782435f6b309b7817b64fd984c64c50c295c9f"
+  },
+  "initial_disk_sha256": "8dec48b7925565d323b1cb58cf33c183fe3bd24e8d8d6eddc44b23ff8b96c4d6",
+  "qemu_command": [
+    "${XOS_QEMU}",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${XOS_VOLUME}/build/native/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${XOS_SCRATCH}/xos_ipc_exec_gykah2dh/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback"
+  ],
+  "baseline": [
+    129550,
+    2,
+    0
+  ],
+  "derivation": {
+    "source_report_sha256": "02c20f007bf9d2c155b41621bc3e9e7eb8ddafa2db88421f2f33778ffd37b3a2",
+    "changes": "normalized local paths; removed raw evidence file index; serial and qemu logs are losslessly compressed"
+  }
+}

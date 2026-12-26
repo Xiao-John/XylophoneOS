@@ -1,0 +1,36 @@
+xsh> exec-file /usr/bin/xypm info thirdparty.jq
+id: thirdparty.jq
+version: 1.8.2
+revision: 0
+sha256: 996a010ceeb78cf2eeda8fd1e26cab2eb539a4bf2745d8ebfdc730056057240f
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=11 kind=exited code=0
+xsh> exec-file /usr/bin/jq --version
+[wait] pid=12 kind=exited code=0
+xsh> exec-file /usr/bin/xypm info thirdparty.lua
+id: thirdparty.lua
+version: 5.4.9
+revision: 0
+sha256: c92e3d982bba1bc031df3a45286f3a1653f56a589df8288388dfb1bb8caefbdb
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=13 kind=exited code=0
+xsh> exec-file /usr/bin/lua -v
+[wait] pid=14 kind=exited code=0
+xsh> exec-file /usr/bin/xypm info thirdparty.lz4
+id: thirdparty.lz4
+version: 1.10.0
+revision: 0
+sha256: 9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=15 kind=exited code=0
+xsh> exec-file /usr/bin/lz4 --version
+[wait] pid=16 kind=exited code=0
+xsh> exec-file /usr/bin/xypm info thirdparty.zstd
+id: thirdparty.zstd
+version: 1.5.7
+revision: 0
+sha256: 769cba0127f9ae3eb189696ff61a92a326c5574bffd4d928eb77fe2d7410eb54
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=17 kind=exited code=0
+xsh> exec-file /usr/bin/zstd --version
+[wait] pid=18 kind=exited code=0

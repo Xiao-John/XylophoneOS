@@ -1,0 +1,141 @@
+{
+  "status": "passed_subset",
+  "runner_sha256": "e7504157959c8183746eccd60da15d82a0518b0cc7ee96be253378be6fc416ea",
+  "dash_shell": "not_run",
+  "build_id": "5392c4040c97ec07",
+  "system_manifest_sha256": "a795da272bf090dd1586493c144ccb18b6f371a5d70996bdd2c24cbec74ae06f",
+  "sdk_tree_sha256": "ccc270abb9802be44a26463bae70f916a75407a58566297099e74e0b905da68d",
+  "network_profile": {
+    "egress": [
+      {
+        "cidr": "10.0.2.2/32",
+        "ports": [
+          53,
+          53
+        ],
+        "protocol": "udp",
+        "scope": "resolver"
+      },
+      {
+        "cidr": "192.0.2.0/24",
+        "ports": [
+          41001,
+          41001
+        ],
+        "protocol": "udp"
+      }
+    ],
+    "pci_instance": 41,
+    "resolver": "10.0.2.2",
+    "revision": 2,
+    "source_sha256": "62c940f9ed7fd4a6cf9552e84487cdf111213bbe42a36defd401372c4b0e6cd1"
+  },
+  "image_sha256": "89b98a07f70c69e3456ee8757093ca4c8c8ba2d67266af1f153447bfddd3495e",
+  "elf_sha256": "cc0a8ff6bd8147afbd494ac60ac1e5eada1fe93d31102dcd99268581334d6888",
+  "qemu_command": [
+    "$TOOLS",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "$REPO/build/pr_merge_20261224/network_system/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=$TMP",
+    "-netdev",
+    "socket,id=xosnet,connect=127.0.0.1:52696",
+    "-device",
+    "virtio-net-pci,disable-legacy=on,romfile=,netdev=xosnet,addr=05.0,mac=52:54:00:12:34:56",
+    "-object",
+    "filter-dump,id=xos_capture,netdev=xosnet,file=$REPO/build/pr_merge_20261224/network_guest/network.pcap"
+  ],
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "resources_before": [
+    129370,
+    2,
+    0
+  ],
+  "resources_with_service": [
+    129066,
+    3,
+    1
+  ],
+  "resources_after": [
+    129370,
+    2,
+    0
+  ],
+  "nonce": "0b151a2e0c77a43e9f9d3e4ae007b600",
+  "denied_address": "198.51.100.185",
+  "transactions": [
+    {
+      "category": "allow",
+      "answer": "192.0.2.202",
+      "source_port": 52971,
+      "transaction_id": 59794,
+      "retries": 0,
+      "question_sha256": "f0d235869d86c39804e7ee69cb45ff90790a1b42e9f1b3f6cd971393fd5cf0c5"
+    },
+    {
+      "category": "deny",
+      "answer": "198.51.100.185",
+      "source_port": 9533,
+      "transaction_id": 2850,
+      "retries": 0,
+      "question_sha256": "32ba9cea7ba495217344663e208591722f89d2045c2bc67bf25c01ecc64b7611"
+    },
+    {
+      "category": "allow",
+      "answer": "192.0.2.149",
+      "source_port": 5192,
+      "transaction_id": 36846,
+      "retries": 0,
+      "question_sha256": "f0d235869d86c39804e7ee69cb45ff90790a1b42e9f1b3f6cd971393fd5cf0c5"
+    }
+  ],
+  "application_frames": [
+    {
+      "address": "192.0.2.202",
+      "port": 41001,
+      "nonce_sha256": "d2f77f4110af983bc70d434fe2cd32fa8d26731b6e9d28b49368af3dfc9e64c6"
+    },
+    {
+      "address": "192.0.2.149",
+      "port": 41001,
+      "nonce_sha256": "d2f77f4110af983bc70d434fe2cd32fa8d26731b6e9d28b49368af3dfc9e64c6"
+    }
+  ],
+  "challenges": [
+    "4559677a8503a89880852cbeea1acc534dff8ca9c4951a70fa8a95161410b5af",
+    "bea2d76cf6f61c5418867949982e540b044fad047ba9962ba8760d0bd7854a91"
+  ],
+  "epochs": [
+    1,
+    2,
+    3
+  ],
+  "captured_dns_queries": 3,
+  "capture_sha256": "8e3e24268dc1ea8a38065dcab89f0abb0d356977e7d64d666c7d557a9c2e3ba3",
+  "serial_sha256": "9a6e798c3d32a2022c5c8951a03e98daff6a1dffa40bc38bb148f58be5111c7e"
+}

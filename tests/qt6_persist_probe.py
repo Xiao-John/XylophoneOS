@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run a Qt ELF, sync a private FAT disk, reboot, and verify via the Qt ELF."""
 import argparse
 import hashlib

@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "build_id": "8bf4cb0a3ffa7d43",
+  "image_sha256": "395fae5ae8eb0bccab2629214c0ce0702af928e7a6e766d289f773cb3d76dda1",
+  "probe_sha256": "65f5ea65652bb8ac4319947045993b1f16c2c8de9030bad1b32eb4bd84ff138f",
+  "checks": [
+    "guest_sparse_4t_fragment_split_and_reuse_0",
+    "user_fault_readwriteexec",
+    "user_fault_readwrite",
+    "user_fault_rxwrite",
+    "user_fault_noneread",
+    "user_fault_nonewrite",
+    "user_fault_noneexec",
+    "kill_during_staging_reclaims",
+    "kill_during_publishing_reclaims"
+  ],
+  "qemu_command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-10.0",
+    "-accel",
+    "tcg",
+    "-cpu",
+    "qemu64,+rdrand",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-nic",
+    "none",
+    "-vga",
+    "std",
+    "-rtc",
+    "base=utc,clock=host",
+    "-cdrom",
+    "${STAGING}/build/f22_expanded/xos-install.iso",
+    "-boot",
+    "order=d,strict=on",
+    "-no-reboot",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+    "-drive",
+    "file=${SCRATCH}/xos_vm1_mhwfjd8v/work.img,format=raw,if=ide,index=0,media=disk,cache=writeback",
+    "-qmp",
+    "pipe:${SCRATCH}/xos_v3qurc26/qmp.sock"
+  ],
+  "baseline": [
+    129415,
+    4,
+    1
+  ],
+  "derivation": {
+    "source_sha256": "48870f63209e11e2ae722cfa9b54c342d700c49c57660eed3d6e1c661ed3d742",
+    "change": "replaced host validation/scratch prefixes and made tool paths portable"
+  }
+}

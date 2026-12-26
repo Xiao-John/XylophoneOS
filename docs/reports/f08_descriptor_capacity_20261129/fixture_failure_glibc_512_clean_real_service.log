@@ -1,0 +1,1 @@
+service_test: ${SOURCE_ROOT}/tests/fixtures/glibc_g3/files_service.cpp:139: int main(int, char**): Assertion `__xos_file_exchange(&anonymous, &created) == 0' failed.

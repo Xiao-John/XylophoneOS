@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Mobius shell: desktop components hosted by the Interactium Qt platform.
 #include "shell/background.h"
 #include <QApplication>

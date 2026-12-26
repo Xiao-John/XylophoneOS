@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Host-level POSIX file semantics over the production files.cpp and real FatFs."""
 import hashlib
 import json
@@ -32,7 +32,8 @@ def main():
                              check=True, capture_output=True, text=True)
     paths = ["src/user/services/files.cpp",
              "tests/fixtures/file_semantics/file_semantics.cpp",
-             "src/third_party/fatfs/ff.c", "src/user/loader/elf.cpp", "src/user/include/xos/elf.hpp"]
+             "src/third_party/fatfs/ff.c", "src/user/loader/elf.cpp", "src/user/include/xos/elf.hpp",
+             "src/third_party/fatfs/ffconf.h", "src/shared/include/xos/resource_capacity.h"]
     report = {
         "status": "passed",
         "scope": "production file service with real host FatFs over a private memory image",

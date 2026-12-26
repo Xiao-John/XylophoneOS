@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """One real XOS run: two inherited pipe writers, 512-byte atomic records."""
 import argparse
 import hashlib

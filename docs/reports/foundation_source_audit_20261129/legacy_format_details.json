@@ -1,0 +1,215 @@
+{
+  "revision": "de159d25f28235011c002fcd040b34cdc173ed52",
+  "directories": [
+    {
+      "directory": "glibc_v2_cpython_material_delivery_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "glibc_v2_current_release_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "glibc_v2_daily_material_delivery_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "glibc_v2_dash_material_delivery_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "glibc_v2_gnu_make_material_delivery_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "glibc_v2_release_upstream_source_20261127",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "mobius_qt_v2_replacement_20261127",
+      "issues": [
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "replacement.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "mobius_widgets_v2_20261127",
+      "issues": [
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "preflight.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "mobius_widgets_v2_guest_20261127",
+      "issues": [
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "guest.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "installed.serial.log.gz",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "kit-manifest.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "qt-target-receipt.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "qt-target.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "receiver.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "restored.serial.log.gz",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        },
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "upgraded.serial.log.gz",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "mobius_widgets_v2_reproducible_20261127",
+      "issues": [
+        {
+          "kind": "legacy_entry_value_schema",
+          "entry": "reproduction.json",
+          "path_is_relative_and_safe": true,
+          "value_type": "dict",
+          "value_keys": [
+            "bytes",
+            "sha256"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "p1d_authenticated_distribution",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    },
+    {
+      "directory": "p1d_main_integration",
+      "issues": [
+        {
+          "kind": "legacy_manifest_schema",
+          "version": null,
+          "files_type": "dict"
+        }
+      ]
+    }
+  ]
+}

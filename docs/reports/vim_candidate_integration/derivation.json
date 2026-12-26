@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "files": {
+    "terminal.json": {
+      "source": "build/worktree_finish/v1_tty/report.json",
+      "source_sha256": "cd2e0a6a312e93921f17ee07dabf4b95e57aea9ada6aea9070fbc31af1e6274a",
+      "removed_fields": [
+        "commands",
+        "qemu_command"
+      ],
+      "rule": "Remove host-specific compiler and emulator command arrays. Preserve every other original field."
+    },
+    "initial_serial.json": {
+      "source": "build/worktree_finish/v1_vim/vim_release_install_serial.log",
+      "source_sha256": "c3a9937c1278176e795c97b163cd8f3be1691b7e727f96f9be159cd9c9022a17",
+      "rule": "Decode as ASCII, escaping non-ASCII bytes as backslash-x sequences, then store the entire transcript as a JSON string without removing CR, LF, spaces or control characters."
+    },
+    "vim_session.json#intro": {
+      "source": "build/worktree_finish/vim_fixed_guest/intro.log",
+      "source_sha256": "f4ce730b340d1e274c0fc9922f3b6440be061ecffd02732c68f2c8643ae5e182",
+      "rule": "Decode as ASCII with backslash-x escaping for non-ASCII bytes. Store the transcript as a JSON string, preserving ASCII bytes."
+    },
+    "vim_session.json#interactive": {
+      "source": "build/worktree_finish/vim_fixed_guest/interactive.log",
+      "source_sha256": "dea18196938a7c22363146a71c7abe19de62072f36d0c84bc710fbc177b8fefc",
+      "rule": "Decode as ASCII with backslash-x escaping for non-ASCII bytes. Store the transcript as a JSON string, preserving ASCII bytes."
+    },
+    "vim_session.json#info": {
+      "source": "build/worktree_finish/vim_fixed_guest/info.log",
+      "source_sha256": "72285463003f7edc7125c3dac108958f1930771a809f5808ce34c8c3727c708c",
+      "rule": "Decode as ASCII with backslash-x escaping for non-ASCII bytes. Store the transcript as a JSON string, preserving ASCII bytes."
+    },
+    "vim_session.json#runtime": {
+      "source": "build/worktree_finish/vim_fixed_guest/runtime.log",
+      "source_sha256": "273d65f61c108283b4de421f2cb7aac226a4c30e883431b7c10f460146b9948a",
+      "rule": "Decode as ASCII with backslash-x escaping for non-ASCII bytes. Store the transcript as a JSON string, preserving ASCII bytes."
+    }
+  },
+  "initial_vim_failure": {
+    "stage": "terminal_intro_after_background_color_query",
+    "exception": "expected modification notice within 120 seconds",
+    "thread_snapshot_collected": false,
+    "original_serial_sha256": "c3a9937c1278176e795c97b163cd8f3be1691b7e727f96f9be159cd9c9022a17",
+    "original_runner_log_sha256": "c2a32b066be0d98952d72818b870016daa1aa5c16f9e3d1367e75cd51d0237ea"
+  }
+}

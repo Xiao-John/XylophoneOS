@@ -1,0 +1,4 @@
+# Preserve frozen audit bytes and exact command/diff whitespace.
+* -text
+*.log -text whitespace=-blank-at-eol,cr-at-eol
+*.diff -text whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab,cr-at-eol

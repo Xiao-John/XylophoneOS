@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/sdk.hpp>
 #include <xos/channel_io.hpp>
 #include <xos/terminal_control.hpp>
@@ -42,13 +42,26 @@ i64 prepare(u64 child, void* context) {
 }
 
 i64 start(control& session, const char* path) {
-    if (path == nullptr || session.send_handle != 0 || session.receive_handle != 0 || session.child != 0)
+    if (session.send_handle != 0 || session.receive_handle != 0 || session.child != 0)
         return process_error_invalid;
     sdk::spawn_options options{};
     for (u32 i = 0; i < 3; ++i) options.stdio[i] = -2;
     options.prepare_child = prepare; options.prepare_context = &session;
-    const char* argv[] = {path};
-    const i64 child = sdk::spawn_file_options(path, 1, argv, options);
+    // A null path selects the immutable system catalog entry.  It is the
+    // supervisor's standard service; explicit paths remain for probe clients.
+    const char* argv[] = {path ? path : "terminal"};
+    i64 child = process_error_invalid;
+    if (path) child = sdk::spawn_file_options(path, 1, argv, options);
+    else {
+        for (u32 id = 1; id < 256; ++id) {
+            image_info info{};
+            if (sdk::syscall(sys_image_info, id, reinterpret_cast<u64>(&info)) < 0) break;
+            if (sdk::equal(info.name, "terminal")) {
+                child = sdk::spawn_image_options(id, 1, argv, options);
+                break;
+            }
+        }
+    }
     if (child <= 0) { close(session); return child < 0 ? child : process_error_state; }
     session.child = static_cast<u64>(child);
     return child;

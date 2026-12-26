@@ -1,0 +1,293 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2775040,
+        "id": "thirdparty.jpeg",
+        "sha256": "33bf2cca4a5cf5e0dceb5a11494c2d7f3fbf4bf383c64daf0057c0e3dee17940"
+      },
+      {
+        "bytes": 1044480,
+        "id": "thirdparty.jp2a",
+        "sha256": "15a5226b5249f2cb8950a7640d1373feac16c93ba72f9ad456ab354ac2abe4c1"
+      }
+    ],
+    "ports": [
+      "jpeg",
+      "jp2a"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 2,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 27
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /xsh/photo.jpg /xsh/photo.ppm",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/round.ppm /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /xsh/turn.jpg /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /xsh/turn.ppm /xsh/turn.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -outfile /xsh/badout.jpg /xsh/bad.jpg",
+          "markers": [
+            "Unrecognized input file format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -outfile /xsh/err.ppm /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -outfile /xsh/err.jpg /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /xsh/photo.jpg",
+          "markers": [
+            "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/xsh/art.txt /xsh/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 /xsh/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=0x4 /xsh/photo.jpg",
+          "markers": [
+            "Invalid width or height specified"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "art.txt": {
+          "bytes": 114,
+          "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+        },
+        "photo.jpg": {
+          "bytes": 645,
+          "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+        },
+        "round.ppm": {
+          "bytes": 1549,
+          "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+        },
+        "turn.jpg": {
+          "bytes": 645,
+          "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+        },
+        "turn.ppm": {
+          "bytes": 1549,
+          "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+        }
+      },
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 27
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/cjpeg -quality 95 -outfile /dash/photo.jpg /dash/photo.ppm",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/round.ppm /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -rotate 90 -outfile /dash/turn.jpg /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -ppm -outfile /dash/turn.ppm /dash/turn.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cjpeg -outfile /dash/badout.jpg /dash/bad.jpg",
+          "markers": [
+            "Unrecognized input file format"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/djpeg -outfile /dash/err.ppm /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jpegtran -outfile /dash/err.jpg /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 /dash/photo.jpg",
+          "markers": [
+            "3333333322222222\n3333333322222222\n3333333322222222\n3333333322222222\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 --chars=0123456789 --flipx --border --output=/dash/art.txt /dash/photo.jpg",
+          "markers": [],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=16x4 /dash/bad.jpg",
+          "markers": [
+            "Not a JPEG file"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/jp2a --size=0x4 /dash/photo.jpg",
+          "markers": [
+            "Invalid width or height specified"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {
+        "art.txt": {
+          "bytes": 114,
+          "sha256": "cc3365470f8c9979422a3a538e20aef166a07a9dbea40473dad83a5d35e33631"
+        },
+        "photo.jpg": {
+          "bytes": 645,
+          "sha256": "b7d275318ac899ae85e138701ecab9ea7f00e7fbc5d363e7e10ebd11c762fad3"
+        },
+        "round.ppm": {
+          "bytes": 1549,
+          "sha256": "5062a766129819072ada5c1603104b8a660adf6c67325f328add3dd3318adf95"
+        },
+        "turn.jpg": {
+          "bytes": 645,
+          "sha256": "29a84944b008e64f8bb59415554314bd903a44d24fa7f8f050baa956c3f83980"
+        },
+        "turn.ppm": {
+          "bytes": 1549,
+          "sha256": "44cd46337b20c4e6b3515683f2b8d85735f70b36a04f63852e6c41905b290d8c"
+        }
+      },
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 27
+    },
+    "remove": {
+      "checks": 2,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 2,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "test_sources": {
+    "src/ports/_local/cases.py": "1594c4061f742382ce8157c94ac0ff1bca7aed6c24468a919fc70f685ff96d0b"
+  }
+}

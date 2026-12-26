@@ -1,0 +1,244 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 747520,
+        "id": "thirdparty.brainfuck",
+        "sha256": "82de667c005f893706ef571e31160c07133400652640dda3ed4b62d4909c5ed1"
+      }
+    ],
+    "ports": [
+      "brainfuck"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/bf -v",
+          "markers": [
+            "bf version 1.1.1 by Chen QingYu"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/hello.bf",
+          "markers": [
+            "Hello World!"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/xos.bf",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf -cd /usr/share/brainfuck/test.bf",
+          "markers": [
+            "01 02 03 00 00",
+            "^^"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /xsh/unclosed.bf",
+          "markers": [
+            "Unmatched '[' at position 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf /missing.bf",
+          "markers": [
+            "Can't open file",
+            "/missing.bf"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/bf -v",
+          "markers": [
+            "bf version 1.1.1 by Chen QingYu"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/hello.bf",
+          "markers": [
+            "Hello World!"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /usr/share/brainfuck/xos.bf",
+          "markers": [
+            "XOS\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf -cd /usr/share/brainfuck/test.bf",
+          "markers": [
+            "01 02 03 00 00",
+            "^^"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/bf /dash/unclosed.bf",
+          "markers": [
+            "Unmatched '[' at position 2"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/bf /missing.bf",
+          "markers": [
+            "Can't open file",
+            "/missing.bf"
+          ],
+          "status": 1
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 14
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/bf",
+        "sha256": "16316ee69456d2b49a679351b61c237c42902a2e5cb6595dccb4dd726fbd9f9a",
+        "size": 612968
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "bf-1.1.1.tar.gz",
+      "sha256": "8eb31684f3b27c4bc3ab79bd11395cf71cb30873cc9c01d3b16f122d6e735e92",
+      "url": "https://codeload.github.com/chen-qingyu/bf/tar.gz/refs/tags/v1.1.1"
+    },
+    "license": [
+      "MIT",
+      "Apache-2.0"
+    ],
+    "lock_sha256": "b76e358dc55defbcc7f82cdd218c3637035a5bb896c9e8b9b272e0a26060701c",
+    "outputs": {
+      "sha256": "82de667c005f893706ef571e31160c07133400652640dda3ed4b62d4909c5ed1",
+      "size": 747520,
+      "xpk": "thirdparty.brainfuck-1.1.1.xpk"
+    },
+    "package_id": "thirdparty.brainfuck",
+    "patches": {
+      "patches/0001_portable_io.patch": "cf0bf4a9b83fa3e91eba12b3cb3823f8563f1b00a7f4fee66eab70adbcfa32d9"
+    },
+    "recipe_sha256": "63c047c1698816c2343e037f2a6e04d759c5fafd0f6adf8b5c33993933bba2dc",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "1.1.1"
+  },
+  "case_source": "src/ports/brainfuck/guest_cases.py",
+  "case_sha256": "396c32ebd69f102e6223c5c11288e7df23340467ec4607e5709bf0bd9f4ad471",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "82de667c005f893706ef571e31160c07133400652640dda3ed4b62d4909c5ed1",
+    "receipt_sha256": "b8e6f08c9e4781088b1230e570de2e2d81bd68c22b0765110a67e565758f4d2c"
+  }
+}

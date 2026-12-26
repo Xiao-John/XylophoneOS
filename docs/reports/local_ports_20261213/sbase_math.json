@@ -1,0 +1,336 @@
+{
+  "inputs": {
+    "dash_sha256": "3ca05b97bec606b7440365a1b59ed5ba843d4f53b2ee4160b75e3e5604be4ad0",
+    "image_sha256": "3dd00854c432ddffc0147f91ee0dcd2ad891e9a08a360847230475d52c5112bd",
+    "packages": [
+      {
+        "bytes": 2324480,
+        "id": "thirdparty.sbase-math",
+        "sha256": "a69289360809f9c674873d3c25882f97485cf4cbf499893119f92123589458a1"
+      }
+    ],
+    "ports": [
+      "sbase_math"
+    ],
+    "profile": "xos-x86_64-glibc-four-ports-v1",
+    "profile_sha256": "6cf58fae382de57bd2749d8c25f89c2df244ea1ee9330f5d4a380096a4cc9c5c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "system_build": "6b494fa976ac5b28",
+    "xypm_sha256": "282e7933fe819d85f0be7d1af4be7d5f4b51a3dadd83825e25a33b820e69085f"
+  },
+  "phases": {
+    "install": {
+      "checks": 1,
+      "phase": "install",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "xsh": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/cal -m 2 2024",
+          "markers": [
+            "February 2024",
+            "Mo Tu We Th Fr Sa Su",
+            "26 27 28 29"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 9 1752",
+          "markers": [
+            "September 1752",
+            " 1  2 14 15 16"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 13 2026",
+          "markers": [
+            "strtonum 13: too large"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -c 0 2026",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq -s , 2 3 14",
+          "markers": [
+            "2,5,8,11,14"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq -w 8 11",
+          "markers": [
+            "08\n09\n10\n11\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 3 -1 1",
+          "markers": [
+            "3\n2\n1\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 0 6",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 bad 6",
+          "markers": [
+            "bad: not a real number"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 100 - 58",
+          "markers": [
+            "\n42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expr 7 - 7",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 10 / 0",
+          "markers": [
+            "division by zero"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "xsh",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "dash": {
+      "checks": [
+        {
+          "guest_command": "/usr/bin/cal -m 2 2024",
+          "markers": [
+            "February 2024",
+            "Mo Tu We Th Fr Sa Su",
+            "26 27 28 29"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 9 1752",
+          "markers": [
+            "September 1752",
+            " 1  2 14 15 16"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/cal 13 2026",
+          "markers": [
+            "strtonum 13: too large"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/cal -c 0 2026",
+          "markers": [
+            "strtonum 0: too small"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq -s , 2 3 14",
+          "markers": [
+            "2,5,8,11,14"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq -w 8 11",
+          "markers": [
+            "08\n09\n10\n11\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 3 -1 1",
+          "markers": [
+            "3\n2\n1\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 0 6",
+          "markers": [],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/seq 2 bad 6",
+          "markers": [
+            "bad: not a real number"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 100 - 58",
+          "markers": [
+            "\n42\n"
+          ],
+          "status": 0
+        },
+        {
+          "guest_command": "/usr/bin/expr 7 - 7",
+          "markers": [
+            "\n0\n"
+          ],
+          "status": 1
+        },
+        {
+          "guest_command": "/usr/bin/expr 10 / 0",
+          "markers": [
+            "division by zero"
+          ],
+          "status": 2
+        }
+      ],
+      "files": {},
+      "phase": "dash",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 16
+    },
+    "remove": {
+      "checks": 1,
+      "phase": "remove",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "verified_files": 0
+    },
+    "absent": {
+      "checks": 1,
+      "phase": "absent",
+      "resources_after": [
+        129570,
+        2,
+        0
+      ],
+      "resources_before": [
+        129570,
+        2,
+        0
+      ],
+      "status": "passed",
+      "user_outputs_verified": true,
+      "verified_files": 0
+    }
+  },
+  "build_receipt": {
+    "binaries": [
+      {
+        "path": "usr/bin/cal",
+        "sha256": "eb3dce85bbff3a2d2912aef1295740b1fdeae52c1e5de368aab2f3b319ef88ff",
+        "size": 772720
+      },
+      {
+        "path": "usr/bin/expr",
+        "sha256": "a017bcef069ecba2d829b5924d68833af661d79eeeec3adc5a22627884f76b22",
+        "size": 731760
+      },
+      {
+        "path": "usr/bin/seq",
+        "sha256": "955fa6767fe58ba1fcb83c6e4eb0d32c50a09cb080a4df087077298733d61064",
+        "size": 670320
+      }
+    ],
+    "format_version": 1,
+    "helper_sha256": "3e6a2895d9e58237018e581b97ae54bd96de86fa394e068e71c3e0b4029e31c8",
+    "input": {
+      "archive": "sbase-0.1.tar.gz",
+      "sha256": "86f6bb67bcc7df3ba7a3f11da72eaeb2cf58c23e9a35a7dbcd316395d934c634",
+      "url": "https://dl.suckless.org/sbase/sbase-0.1.tar.gz"
+    },
+    "license": [
+      "MIT",
+      "ISC"
+    ],
+    "lock_sha256": "1e73690c0dca576095f83a50c8a4a3876f1dfa3f7cb4180c3494a4c8bb442171",
+    "outputs": {
+      "sha256": "a69289360809f9c674873d3c25882f97485cf4cbf499893119f92123589458a1",
+      "size": 2324480,
+      "xpk": "thirdparty.sbase-math-0.1.xpk"
+    },
+    "package_id": "thirdparty.sbase-math",
+    "patches": {
+      "patches/0001_finite_progress.patch": "83ed25ed3dad16e6c5c9928468acb638e3df017dbb9491d767e856f670d3e828"
+    },
+    "recipe_sha256": "abc1989c74d48487f66f1667b2bc76e5d43023d717251b9903af1eaa5d3e2736",
+    "revision": 0,
+    "sdk": {
+      "build_id": "xos_glibc_static_research_v1",
+      "compiler": "x86_64-elf-gcc (GCC) 16.2.0",
+      "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e",
+      "sdk_tree_sha256": "1e8fddf0d7541a1304fa9828bca716c1dc95762e11fff9741aa60e32094d0dd6",
+      "target_profile": "xos-x86_64-glibc-four-ports-v1"
+    },
+    "status": "packed_guest_not_run",
+    "upstream_version": "0.1"
+  },
+  "case_source": "src/ports/sbase_math/guest_cases.py",
+  "case_sha256": "eb341f0ab0a2426da13a5d082cba3543e7af629e6610d9048f83c55cbfdf4371",
+  "repeat_build": {
+    "identical": true,
+    "package_sha256": "a69289360809f9c674873d3c25882f97485cf4cbf499893119f92123589458a1",
+    "receipt_sha256": "c08b637b75880c34b0527f46d043bdd9b2dc8b5b5cff4bb752ec77110ad70dbe"
+  }
+}

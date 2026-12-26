@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "sbase_layout",
+  "name": "sbase text layout",
+  "upstream_version": "0.1",
+  "license": [
+    "MIT",
+    "ISC"
+  ],
+  "homepage": "https://tools.suckless.org/sbase/",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_wrap_tabs.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.sbase-layout",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "03513d155a296265488d1af1586bc9c7e7e78abe6846251eb525c0f81e6a3ee7"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "sbase 0.1 的 fold、expand、unexpand 和 nl，提供定宽折行、制表符与空格转换、行号标注。",
+  "evidence": [
+    "docs/reports/local_ports_20261213/README.md",
+    "docs/reports/local_ports_20261213/sbase_layout.json",
+    "docs/reports/local_ports_20261213/sbase_layout_serial.json.gz"
+  ]
+}

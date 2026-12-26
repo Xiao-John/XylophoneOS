@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: LicenseRef-MITNC-1.0
 ; BIOS-only loader. Its normalized output is independent of BIOS and x86.
 bits 16
 org 0x8000
@@ -105,6 +105,8 @@ loader_start:
 .memory_done:
     cmp dword [boot_info_address + 16], 0
     je memory_failure
+    call normalize_memory_map
+    jc memory_failure
     mov dword [boot_info_address + 52], 1
 
     ; Prove the entire destination (including BSS/stack) lies in usable RAM.
@@ -187,6 +189,7 @@ a20_error db "BOOT_ERROR: a20", 13, 10, 0
 
 %include "console.inc"
 %include "display.inc"
+%include "memory_map.inc"
 
 align 8
 gdt:

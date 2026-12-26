@@ -1,0 +1,32 @@
+[install]
+xsh> maint-run /usr/bin/xypm install /package.xpk --sha256 9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580
+xypm: install thirdparty.lz4 committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+xsh> exec-file /usr/bin/lz4 -f -T2 /user.txt /compressed
+[wait] pid=12 kind=exited code=0
+xsh> exec-file /usr/bin/lz4 -df /compressed /roundtrip.txt
+[wait] pid=13 kind=exited code=0
+[files] sync=ok
+[recover]
+xsh> exec-file /usr/bin/xypm info thirdparty.lz4
+id: thirdparty.lz4
+version: 1.10.0
+revision: 0
+sha256: 9071994d7d0aa1578d2e2d5ec287c43a6131697dc275f94c0c801d34574c9580
+profile: xos-x86_64-glibc-four-ports-v1
+[wait] pid=10 kind=exited code=0
+xsh> exec-file /usr/bin/lz4 -f -T2 /user.txt /compressed
+[wait] pid=11 kind=exited code=0
+xsh> exec-file /usr/bin/lz4 -df /compressed /roundtrip.txt
+[wait] pid=12 kind=exited code=0
+xsh> maint-run /usr/bin/xypm remove thirdparty.lz4
+xypm: remove thirdparty.lz4 committed; completing recovery cleanup
+xypm-recover: committed transaction cleaned
+maintenance: completed
+[files] sync=ok
+[removed]
+xsh> exec-file /usr/bin/xypm info thirdparty.lz4
+xypm: package not installed
+[wait] pid=10 kind=exited code=1
+[files] sync=ok

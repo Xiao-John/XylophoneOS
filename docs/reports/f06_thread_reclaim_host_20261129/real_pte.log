@@ -1,0 +1,3 @@
+PASS real pipe/stdio/recv/random/device/tasklist copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete tasklist preflight, parent-child isolation and cleanup
+PASS extended worker arena real PTE copyin/copyout, explicit profile gate, unmapped guard, range overflow and exact page reclaim
+PASS production thread teardown prunes empty PT/PD/PDPT, preserves live sibling/image/anon mappings, COW references and guard ledgers

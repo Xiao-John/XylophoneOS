@@ -19,6 +19,11 @@ inline i64 grant(u64 process_object, u64 instance, u64 rights, device_output& ou
     const device_grant_input input{process_object, instance, rights, 0};
     return invoke(device_operation::grant, 0, &input, sizeof(input), &out);
 }
+// No caller-selected identity, BDF, rights or target. The initial Files service
+// can claim only its build-sealed storage function; other callers are denied.
+inline i64 bootstrap_claim(device_output& out) {
+    return invoke(device_operation::bootstrap_claim, 0, nullptr, 0, &out);
+}
 inline i64 query(u64 token, u64 index, device_output& out) {
     const device_resource_input input{index, 0};
     return invoke(device_operation::query, token, &input, sizeof(input), &out);

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "source_page": "https://linux.weixin.qq.com/",
+  "download_url": "https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb",
+  "package": "wechat",
+  "package_version": "4.1.13.29",
+  "architecture": "amd64",
+  "installed_size_kib": 771611,
+  "declared_depends": "fonts-noto-cjk | google-noto-cjk-fonts",
+  "platform": "Ubuntu 22.04.5 LTS; x86-64; 4 vCPU; 8192 MiB configured; 40 GiB disk",
+  "scope": "New official-client input baseline; previous gnome-wechat installation unavailable; identity equivalence not established",
+  "provenance": "Derived package metadata and inventory from Cloud Assistant; cloud resource identifiers omitted; inventory file paths are isolated test guest paths",
+  "tool_source_commit": "ca99e6d0",
+  "runtime": "separate startup investigation; inventory alone does not qualify runtime"
+}

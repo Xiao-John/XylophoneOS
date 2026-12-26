@@ -148,6 +148,37 @@ pin 保证的是已打开 inode 的内容在校验/装载期间不被写入；re
 可以改变名字，pin 仍读原 inode。最终装载自己的 pin 才是保证，预检不代替它。
 冲突沿原 load/open 错误通道返回，不能偷偷复制不一致内容后报告成功。
 
+### 从已有句柄保留内容
+
+Files wire v2 `retain_pin`（op 34）从调用会话持有的可读普通 FAT 文件句柄取得
+独立内容 pin。请求 body 填原 `handle`，`flags`、`reserved`、`offset`、`length`
+及 `name_length` 为零。成功回新 `handle`、`value` 文件字节数和 `reserved` 服务期
+inode（2 到 65533），`flags` 和两个长度为零。已发布的 4096 字节 envelope 沿用。
+原生 SDK 入口为 `file::client::retain_pin`，失败时保留调用方的输出参数。
+
+每次成功使用一个会话句柄、一个打开描述和一个对象引用。新描述从零偏移开始。
+源描述及新描述引用同一 inode 和 `FIL`，保留原偏移，并沿用 rename、unlink、原子替换
+后的对象身份。关闭源描述后，新 pin 仍可定位读取原文件。内容校验应在取得的 pin 上执行。
+服务期 inode 用于验证活引用，跨服务重启的文件身份由应用卷契约定义。
+
+任何同对象的可写打开都会使 pin 返回 `busy`，包括仍可写的匿名文件。可读来源包括
+已封存的匿名 FAT 文件。不可读描述返回 `access_denied`，目录返回 `is_directory`，
+虚拟 `/dev/null` 返回 `not_supported`，失效或不归会话的句柄返回 `bad_handle`。
+槽位不足返回 `full`。最后一个 pin 释放后，写入和截断回到常规准入。
+
+原生 `file::retained_page_source` 持有一份独立 pin。以 4096 字节对齐的偏移
+定位读取；成功返回有效字节数，将整个 4096 字节目标页写满并给末页补零。对齐
+的 EOF 不发送 Files 请求，返回 0 并保持目标。任一分段读取失败同样保留目标，
+调用方可用原偏移重试。有效大小与 inode 取自 pin 的获取回复。
+
+页源绑定当前 PID 和默认 Files 端点对。端点在同一运行映像中保持稳定，直至撤销。
+关闭开始后停用该页源，关闭失败时保留原句柄以便使用同一会话重试；进程退出仍由
+Files 会话收尾。调用方须保持底层 `file::client` 存活。未提供 Files 会话锁的
+配置由调用方保证同一个对象的操作串行。
+显式关闭和会话回收释放引用；同 PID exec 保留 Files 会话，消费者负责结束旧映射的引用。
+旧服务对新操作返回 `invalid`，调用方可继续使用源句柄。遇到失效或畸形成功回复时，
+原生和 glibc Files 会话沿既有规则失败，保留不重放尚未确认的请求语义。
+
 ## 有界资源与未实现范围
 
 op 2 增加可选 `list_identity = 1 << 12`。它要求非零、属于当前会话的目录
@@ -172,6 +203,9 @@ handle；响应 flags 回显此位。每条记录为小端
 父目录引用也计入此预算。每次服务生命期最多发放 65534 个非根身份，不回绕复用。
 身份或对象预算不足返回 `full`；已分配身份的对象仍能查询/重开。
 
+原生 libc 的 `realpath()` 使用 Files 返回的绝对路径，并查询该路径验证最终对象。
+活动 cwd 改名后，解析沿用服务保存的目录身份。
+
 路径与返回的绝对名字最多 255 个 UTF-8 字节（不含 NUL）；祖先链按这个有界路径
 限制处理。FAT ASCII 大小写折叠、非法字符和保留服务名字空间沿用现行限制。没有
 hard link、symlink、持久 UID/GID/mode/mtime 元数据或 POSIX 文件锁；`st_nlink=1/0`
@@ -193,11 +227,16 @@ hard link、symlink、持久 UID/GID/mode/mtime 元数据或 POSIX 文件锁；`
 ```sh
 python3 scripts/build.py --output-dir build/identity_system
 python3 tests/file_identity_guest.py --system build/identity_system
-python3 tests/file_identity_guest.py --system build/identity_system --dash-elf build/dash/dash.elf
+python3 scripts/build_dash.py --sdk build/identity_system/sdk --receipt build/identity_dash.json
+dash_elf=$(python3 -c 'import json; print(json.load(open("build/identity_dash.json"))["elf"])')
+python3 tests/file_identity_guest.py --system build/identity_system --dash-elf "$dash_elf"
 ```
 
-最后一个路径必须指向使用这组 SDK 重建的明确 dash 产物，runner 不自动挑最新文件。
+`--dash-elf` 必须指向使用这组 SDK 重建的明确 dash 产物，runner 不自动挑最新文件。
 runner 校验系统 manifest 与源码/ISO 字节，离线复制私有盘后再启动 Guest。近满镜像
 通过真实 FatFs 写满到仅剩一簇，输出采用排他创建，不覆盖既有镜像。客体覆盖身份、
 cwd、目录流、fork、spawn/exec、近满/满盘及退出后的进程资源回收；可选 dash
-运行同一探针。当前环境实际构建被缺少 NASM 阻断，所以这些客体检查仍为 `not_run`。
+运行同一探针，并增加活动 cwd 改名和旧路径重建后的多层 shell 继承检查。
+普通 BIOS/ATA 配置的 Xsh、近满 FAT16 与 native dash 已通过 QEMU 验收。见
+[FS-03 记录](../work_log/fs03_native_file_identity_guest.md)和
+[FS-08 记录](../work_log/fs08_nested_dash_cwd_guest.md)。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise P4A subscription cases with independent XOS/QEMU processes."""
 import argparse
 import hashlib
@@ -95,7 +95,7 @@ def main():
                     'wrong-ack', 'duplicate-ack', 'premature-eof') else '--test-watch-notes'
             duration = 120 if args.case == 'backpressure' else 240
             command_line = (
-                'exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt ' + mode +
+                'interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt ' + mode +
                 ' --browser-text --notes-text --watch --watch-cycles ' + str(cycles) +
                 ' --watch-interval 1 --watch-duration ' + str(duration) +
                 ' --watch-timeout 60 --watch-subscriber' +

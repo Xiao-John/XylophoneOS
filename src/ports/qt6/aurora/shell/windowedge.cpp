@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "windowedge.h"
 #include <QEnterEvent>
 #include <QCloseEvent>

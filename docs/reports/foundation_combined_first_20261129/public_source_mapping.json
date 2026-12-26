@@ -1,0 +1,56 @@
+{
+  "identical_git_trees": {
+    "licenses": "a87eaf33da800ddb227d20478aef09995c945214",
+    "scripts": "e745e8e8fd3d43340dbb8572b99897f667ac6ebe",
+    "src": "a9abd85f7ee36bfbdcb59f7575e19dee6cfffdfd",
+    "tests": "634edc206ee0f3855722d9f51d1015f3dd83dfd5"
+  },
+  "module_pull_requests": {
+    "F01": 477,
+    "F02": 478,
+    "F03": 482,
+    "F04": 479,
+    "F05": 480,
+    "F06": 481,
+    "F07": 483,
+    "F08": 484,
+    "F09": 485
+  },
+  "public_source_commit": "609aef3112b8250e5a8baa1b5fe2927b7c696234",
+  "public_source_tree": "5d94a698f75864c191efd333866e955be752f1f3",
+  "public_source_url": "https://github.com/Xiao-John/XylophoneOS/commit/609aef3112b8250e5a8baa1b5fe2927b7c696234",
+  "publication_local_commit": "aacc27900c47a6db955f5f210d16564735a64d36",
+  "publication_local_tree": "5d94a698f75864c191efd333866e955be752f1f3",
+  "qualified_local_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+  "qualified_local_tree": "7aeac27eea1f14ec0282ab287db79fcc2d4910b5",
+  "repository": "Xiao-John/XylophoneOS",
+  "scope": "All build-manifest source bytes match the public source commit. Local commits retain their actual execution identity. The public API tree was verified equal to the tested-source publication tree; source inventories and four Git subtree IDs match exactly. Later report-only changes do not change these source bytes.",
+  "status": "passed",
+  "systems": [
+    {
+      "build_id": "946b7bec8a279878",
+      "iso_sha256": "cdcf90bc598dd9602fcec32b62e575d722e9f3ee8abb9f19e50781e6cc90dc21",
+      "manifest_sha256": "1ffb8d6bcd2716ff8cb5b7f15c79e1c1038582647ee99945168fd61e5c611162",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "dad9d28bd8e886224cdf71a91f98d52f98ddd857752485f9c1a93603eca09783",
+      "status": "passed"
+    },
+    {
+      "build_id": "755696607e880f6b",
+      "iso_sha256": "2fa7efbca7ec0d7f8f34fa8dbfc214e277f131ae2c692b055ea2029078c242a3",
+      "manifest_sha256": "859713576fe2fab8c4178e58d4ef6d971de17544133e64f2d56b7d046da2e972",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "dad9d28bd8e886224cdf71a91f98d52f98ddd857752485f9c1a93603eca09783",
+      "status": "passed"
+    },
+    {
+      "build_id": "e659f8d729c504e5",
+      "iso_sha256": "d3cffbce9e03c575dd90d89c77f1a69b96608749c1b023f1aad90e27c11d5a4f",
+      "manifest_sha256": "bbfb5773b37cb022432ff08c3f14683181f21b3b2485c60c1e682b03c8bcf5a9",
+      "source_files_checked": 2524,
+      "source_inventory_sha256": "dad9d28bd8e886224cdf71a91f98d52f98ddd857752485f9c1a93603eca09783",
+      "status": "passed"
+    }
+  ],
+  "version": 1
+}

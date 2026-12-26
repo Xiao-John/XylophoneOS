@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Run the VM3 anonymous mapping subset against the threading SDK."""
 import argparse, hashlib, json, subprocess, sys, tempfile
 from pathlib import Path

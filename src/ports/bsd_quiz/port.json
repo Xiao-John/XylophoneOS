@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "id": "bsd_quiz",
+  "name": "BSD quiz",
+  "upstream_version": "2.17",
+  "license": [
+    "BSD-3-Clause",
+    "Apache-2.0"
+  ],
+  "homepage": "https://packages.debian.org/source/trixie/bsdgames",
+  "source": {
+    "kind": "tarball",
+    "lock": "source_lock.json"
+  },
+  "build": {
+    "system": "custom",
+    "recipe": "build.py",
+    "patches": [
+      "patches/0001_quiz_decks.patch"
+    ]
+  },
+  "package": {
+    "id": "thirdparty.bsd-quiz",
+    "target_profile": "xos-x86_64-glibc-four-ports-v1",
+    "xpk_sha256": "01f7d2e87e0304791f509cfff2498a0f9d85580ed254264594b114b7800a4546"
+  },
+  "integration": {
+    "guest_only": true,
+    "bootstrap_images": [],
+    "iso_members": []
+  },
+  "status": "guest_verified",
+  "note": "BSD Games 双向问答。含图形与边数、音名与固定唱名两组卡片，支持按文件顺序批改。",
+  "evidence": [
+    "docs/reports/local_ports_20261222/README.md",
+    "docs/reports/local_ports_20261222/results.json",
+    "docs/reports/local_ports_20261222/serial.json"
+  ]
+}

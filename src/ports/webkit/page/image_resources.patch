@@ -1,0 +1,77 @@
+--- a/Source/WebCore/PlatformJSCOnly.cmake
++++ b/Source/WebCore/PlatformJSCOnly.cmake
+@@ -28,4 +28,22 @@
+     include(platform/OpenSSL.cmake)
+     include(platform/ImageDecoders.cmake)
++
++    # Give each built-in PNG its own dependency, as for XMLViewerCSS.h.
++    macro(xos_image_resource symbol name)
++        add_custom_command(
++            OUTPUT "${WebCore_DERIVED_SOURCES_DIR}/${symbol}.h"
++            DEPENDS "${JavaScriptCore_SCRIPTS_DIR}/xxd.pl" "${WEBCORE_DIR}/Resources/${name}.png"
++            COMMAND "${PERL_EXECUTABLE}" "${JavaScriptCore_SCRIPTS_DIR}/xxd.pl"
++                "${symbol}" "${WEBCORE_DIR}/Resources/${name}.png" "${WebCore_DERIVED_SOURCES_DIR}/${symbol}.h"
++            VERBATIM)
++        list(APPEND WebCore_SOURCES "${WebCore_DERIVED_SOURCES_DIR}/${symbol}.h")
++    endmacro()
++    xos_image_resource(xos_missing_image missingImage)
++    xos_image_resource(xos_missing_image_2x missingImage@2x)
++    xos_image_resource(xos_missing_image_3x missingImage@3x)
++    xos_image_resource(xos_pan_icon panIcon)
++    xos_image_resource(xos_resize_corner textAreaResizeCorner)
++    xos_image_resource(xos_resize_corner_2x textAreaResizeCorner@2x)
++
+     include(platform/Adwaita.cmake)
+     list(APPEND WebCore_SOURCES platform/xos/mime_registry.cpp)
+--- a/Source/WebCore/platform/graphics/ImageAdapter.cpp
++++ b/Source/WebCore/platform/graphics/ImageAdapter.cpp
+@@ -30,4 +30,16 @@
+ #include <wtf/TZoneMallocInlines.h>
+
++#if OS(XOS)
++#include "SharedBuffer.h"
++#include "xos_missing_image.h"
++#include "xos_missing_image_2x.h"
++#include "xos_missing_image_3x.h"
++#include "xos_pan_icon.h"
++#include "xos_resize_corner.h"
++#include "xos_resize_corner_2x.h"
++#include <span>
++#include <string_view>
++#endif
++
+ namespace WebCore {
+
+@@ -35,6 +47,32 @@
+
+ #if !PLATFORM(COCOA) && !PLATFORM(GTK) && !PLATFORM(WIN) && !PLATFORM(WPE)
++#if OS(XOS)
++static std::span<const uint8_t> xos_image_data(std::string_view name)
++{
++    if (name == "missingImage")
++        return xos_missing_image;
++    if (name == "missingImage@2x")
++        return xos_missing_image_2x;
++    if (name == "missingImage@3x")
++        return xos_missing_image_3x;
++    if (name == "panIcon")
++        return xos_pan_icon;
++    if (name == "textAreaResizeCorner")
++        return xos_resize_corner;
++    if (name == "textAreaResizeCorner@2x")
++        return xos_resize_corner_2x;
++    return { };
++}
++#endif
++
+ Ref<Image> ImageAdapter::loadPlatformResource(const char* resource)
+ {
++#if OS(XOS)
++    if (auto data = xos_image_data(resource); !data.empty()) {
++        auto image = BitmapImage::create();
++        image->setData(SharedBuffer::create(data), true);
++        return image;
++    }
++#endif
+     WTFLogAlways("WARNING: trying to load platform resource '%s'", resource);
+     return BitmapImage::create();

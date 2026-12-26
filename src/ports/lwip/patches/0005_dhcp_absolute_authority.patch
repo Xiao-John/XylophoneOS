@@ -1,3 +1,10 @@
+From 9ad18518cfc07fb913438003b7eafbd25eb69350 Mon Sep 17 00:00:00 2001
+From: Xiao-John <75989255+Xiao-John@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 20:01:56 -0500
+Subject: [PATCH] net: restore bounded DHCP and ACD lease authority
+
+---
+diff --git a/src/core/ipv4/dhcp.c b/src/core/ipv4/dhcp.c
 --- a/src/core/ipv4/dhcp.c
 +++ b/src/core/ipv4/dhcp.c
 @@ -114,7 +114,8 @@

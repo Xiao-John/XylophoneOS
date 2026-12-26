@@ -1,0 +1,17 @@
+Started /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /bin/sh -c /usr/bin/wechat & child=$!; sleep 5; xwininfo -root -tree; wait "$child".
+[E][12-06 16:15:05.363][4070,4070][viz_main_impl.cc(189)] Exiting GPU process due to errors during initialization
+[W][12-06 16:15:05.392][4102,4102][gbm_support_x11.cc(49)] dri3 extension not supported.
+[W][12-06 16:15:05.394][4102,4102][sandbox_linux.cc(409)] InitializeSandbox() called with multiple threads in process gpu-process.
+xwininfo: Window id: 0x50d (the root window) (has no name)
+  Root window id: 0x50d (the root window) (has no name)
+  Parent window id: 0x0 (none)
+     5 children:
+     0x600001 "WeChatAppEx": ("WeChatAppEx" "WeChatAppEx")  10x10+10+10  +10+10
+     0x400000 "Chromium clipboard": ()  10x10+-100+-100  +-100+-100
+     0x200007 "Weixin": ("wechat" "wechat")  292x396+494+314  +494+314
+     0x200009 "wechat": ()  1x1+0+0  +0+0
+     0x200005 "Qt Selection Owner for wechat": ()  3x3+0+0  +0+0
+Stopping /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /bin/sh -c /usr/bin/wechat & child=$!; sleep 5; xwininfo -root -tree; wait "$child"...
+mwh-f10-final.service: Deactivated successfully.
+Stopped /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /bin/sh -c /usr/bin/wechat & child=$!; sleep 5; xwininfo -root -tree; wait "$child".
+mwh-f10-final.service: Consumed 1.198s CPU time.

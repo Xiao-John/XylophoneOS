@@ -1,0 +1,1684 @@
+{
+  "version": 1,
+  "audit_kind": "source_identity_and_evidence_retention_only",
+  "status": "PASS_SOURCE_IDENTITY_AND_EVIDENCE_RETENTION_ONLY",
+  "recorded_utc": "2026-11-29T17:11:53.823259+00:00",
+  "runtime_qualification": "Not assessed by this audit. No host or target acceptance was executed, and no H3 guest or combined pass is asserted. Runtime results, including interrupted or failed attempts, remain owned by their separate raw reports.",
+  "source_identity": {
+    "H1_commit": "259b4b962ba48e509e72332fe1e74bb4520ec1c8",
+    "H2_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+    "H3_execution_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+    "H3_execution_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+    "reviewed_fix_commit": "72b27329eb98411c511d843544207fc7f70683f6"
+  },
+  "narrow_delta": {
+    "status": "PASS",
+    "whole_commit_changed_paths": [
+      {
+        "path": "src/user/sdk/file_client.cpp",
+        "before_blob": "8a5b32abaec19ed7dde934e8e83d3d4ec63750a1",
+        "after_blob": "addbbd510175ee74d5fee6a95e0b4a4cc2268054",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+        "after_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b",
+        "matches_reviewed_before_and_after": true
+      },
+      {
+        "path": "tests/fixtures/dynamic_admission/file_deadline.cpp",
+        "before_blob": "88e724af804afdcb8a8e71eca66c6e32bfefbd55",
+        "after_blob": "b966aa092b9bdc923e5e7a75c4edf30e65aea979",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before_sha256": "62d658637aaaf2124c46c8674d86c53f0714b8f8e5b05a1e2162f67c5d66871a",
+        "after_sha256": "880744f5e51f4c14a9f82957f419c9466dcff909b83acf2afe9e384e7c50cc16",
+        "matches_reviewed_before_and_after": true
+      },
+      {
+        "path": "tests/fixtures/fb0/file_client_failure.cpp",
+        "before_blob": "a636f6284e635d8f5597daa3437601aeb98b360f",
+        "after_blob": "9d417e41698dfa697b7b801d812ac83618745dd9",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before_sha256": "bfeffb7dcd9bbc858e76c47b9cbf396d91145d07d5c733ad182dd25072b7ee09",
+        "after_sha256": "356c3225e51f233cb58e05e18d8ed341b14748ecb327798cc5feb87ec94c25a4",
+        "matches_reviewed_before_and_after": true
+      },
+      {
+        "path": "tests/kernel_process_wait_race_test.cpp",
+        "before_blob": "27f3c9b815c2c6daec70d3fd3d0b29a1d981f178",
+        "after_blob": "4fb8244eaf9453f96308aca957e5e27009bd590d",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before_sha256": "91ef43e4467e320b5cfbef29a7539a955643495393b18438876778a407c8571d",
+        "after_sha256": "c5311bdbd03c8063676efb95da5cb96646ac4a754e3db5d390981be82379402d",
+        "matches_reviewed_before_and_after": true
+      },
+      {
+        "path": "tests/native_file_deadline_host.py",
+        "before_blob": "06022c5f842a05a3d1e9c6232a3559ca9d77c06e",
+        "after_blob": "34b00fa6b9fc689693ae0a7504966279de885d19",
+        "before_mode": "100644",
+        "after_mode": "100644",
+        "before_sha256": "3b1856b2544c46b57754065b4858817ec705432ffe692812f8fc826cc1621983",
+        "after_sha256": "67fca7ace204cb10c3355cfae8958e0cca315b5d6beb620bd84a6c1155171a6f",
+        "matches_reviewed_before_and_after": true
+      }
+    ],
+    "only_five_reviewed_paths_changed": true,
+    "production_paths_changed": [
+      "src/user/sdk/file_client.cpp"
+    ],
+    "kernel_ABI_F09_and_guest_timeouts_changed": false
+  },
+  "H2_preservation": {
+    "directory": "foundation_combined_second_20261129",
+    "status": "PASS",
+    "indexed_leaves": 253,
+    "files_including_root_manifest": 254,
+    "current_matches_persisted_before_and_after_inventory": true,
+    "verified_fields": [
+      "sha256",
+      "size",
+      "mode",
+      "git_mode"
+    ],
+    "root_manifest_sha256": "b364ae6632a10836af5d86785fab620b38d90e70edf47e16aac9c6948d90c4df",
+    "pre_move_inventory": {
+      "path": "build/h2_report_pre_move_inventory.json",
+      "published_leaf": "h2_report_pre_move_inventory.json",
+      "sha256": "b7b3e4da13e69fa33597684c9a8615a3712fbeb8080a35c862104b14a0042ae8",
+      "recorded_before_rename_at_utc": "2026-11-29T16:50:25.223849+00:00"
+    },
+    "post_move_receipt": {
+      "path": "build/h2_report_rename_receipt.json",
+      "published_leaf": "h2_report_rename_receipt.json",
+      "sha256": "a6bb15025d24aef56fc6226f1577f279e95c933079f12f9cb33ee8c6603f8620",
+      "verified_after_rename_at_utc": "2026-11-29T16:50:25.244001+00:00"
+    },
+    "inventory_content_sha256": "ecba63e92dd3861f3c27ff0b6817e58767e6a73a2e37251df99870b0229f5b58",
+    "published_pre_post_receipts_are_byte_exact": true,
+    "retained_failure_reports": {
+      "streamed_report.json": {
+        "status": "failed",
+        "sha256": "46d491ae83a85853b1d1b2146c3aa1da6cf4048fa243dcf72a7759e62367f097",
+        "completed_checks": 1
+      },
+      "vma_startup_failure_report.json": {
+        "status": "failed",
+        "sha256": "8e14ed189c0c23f774e39e35202bc7784d45a088153ce83a368a760d5a0aa64c",
+        "completed_checks": 0
+      },
+      "h2_capacity_execution.json": {
+        "status": "failed",
+        "sha256": "985b437011818aa0ffb0431e55b5529e0ff693d753cd21ddad7beb8cd708bdb0",
+        "completed_checks": 0
+      }
+    },
+    "anchor_scope": "The persisted pre-move inventory and post-move receipt are read and checked against every current file. Their event timestamps are recorded values, not an external timestamp-service attestation."
+  },
+  "H1_sibling_evidence": [
+    {
+      "directory": "foundation_source_audit_20261129",
+      "indexed_leaves": 22,
+      "root_manifest_sha256": "068f0efbdd4c7aa6b71ec946b247696f18240384b30fa570e734ed1504a10e6b",
+      "status": "UNCHANGED_SINCE_H2_AUDIT",
+      "anchor": "docs/reports/foundation_combined_second_20261129/h2_source_audit.json",
+      "anchor_sha256": "8d187a39ec8e0ad6e2e4b2750a70b95cff8a1e2bf79149a5db5f7670edea6c0f"
+    },
+    {
+      "directory": "foundation_memory_combined_20261129",
+      "indexed_leaves": 11,
+      "root_manifest_sha256": "7506863ad1d9fab62ae948ffc29826dc2a9e8bf2e55286cb1d32dca9287e2a9c",
+      "status": "UNCHANGED_SINCE_H2_AUDIT",
+      "anchor": "docs/reports/foundation_combined_second_20261129/h2_source_audit.json",
+      "anchor_sha256": "8d187a39ec8e0ad6e2e4b2750a70b95cff8a1e2bf79149a5db5f7670edea6c0f"
+    },
+    {
+      "directory": "foundation_vm_combined_20261129",
+      "indexed_leaves": 22,
+      "root_manifest_sha256": "953e51eaef90116452cfe7608e8b71885fca6d8c0c524a0cdb9780e47a7c1d01",
+      "status": "UNCHANGED_SINCE_H2_AUDIT",
+      "anchor": "docs/reports/foundation_combined_second_20261129/h2_source_audit.json",
+      "anchor_sha256": "8d187a39ec8e0ad6e2e4b2750a70b95cff8a1e2bf79149a5db5f7670edea6c0f"
+    },
+    {
+      "directory": "foundation_block_combined_20261129",
+      "indexed_leaves": 39,
+      "root_manifest_sha256": "2df02df26048774fc361fffa56019a324eceef6b3eef88fcda960b0d7207adad",
+      "status": "UNCHANGED_SINCE_H2_AUDIT",
+      "anchor": "docs/reports/foundation_combined_second_20261129/h2_source_audit.json",
+      "anchor_sha256": "8d187a39ec8e0ad6e2e4b2750a70b95cff8a1e2bf79149a5db5f7670edea6c0f"
+    },
+    {
+      "directory": "foundation_combined_first_20261129",
+      "indexed_leaves": 181,
+      "root_manifest_sha256": "9703613fdeebc0eb7c2bdde00f63eaf1d0bc6fe6164889c3e9653df03d560860",
+      "status": "UNCHANGED_SINCE_H2_AUDIT",
+      "anchor": "docs/reports/foundation_combined_second_20261129/h2_source_audit.json",
+      "anchor_sha256": "8d187a39ec8e0ad6e2e4b2750a70b95cff8a1e2bf79149a5db5f7670edea6c0f"
+    }
+  ],
+  "H1_retention_limit": "Root manifests and all indexed leaves match their H2-audit observations. The earlier H1 rename still has only its originally reported in-memory assertion; this later audit does not create an earlier independent time anchor.",
+  "original_round_frozen_reports": {
+    "directory_count": 19,
+    "indexed_leaves": 352,
+    "directories": [
+      {
+        "directory": "f01_firmware_map_20261129",
+        "git_tree": "5c9a29fbfdd45f3f025a58630bef4a740fdb13df",
+        "indexed_leaves": 13,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f01_memory_integration_20261129",
+        "git_tree": "806f13f1087d5d2354b494d96240e3fa85c1dd24",
+        "indexed_leaves": 11,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f02_bios_edd_20261129",
+        "git_tree": "8fd2613b52ab0cdb61db6bfee223dc0f76dff91b",
+        "indexed_leaves": 26,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f02_image_identity_20261129",
+        "git_tree": "a4165878de446acf2276d4424625f23f66bd3f21",
+        "indexed_leaves": 2,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f02_ordinary_20261129",
+        "git_tree": "134704856c9927ad0a86c221e90033aa47a8d75e",
+        "indexed_leaves": 6,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f03_streamed_disk_20261129",
+        "git_tree": "f218f7b5659dd4b19818aa09c7533c08638325cd",
+        "indexed_leaves": 48,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f04_dynamic_guest_20261129",
+        "git_tree": "3f1bebaa55ea5a13271bb567ebaad621cc56f341",
+        "indexed_leaves": 11,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f05_capacity_guest_20261129",
+        "git_tree": "b7730a4c5114a46df8b2d1cef5638c27e250c14f",
+        "indexed_leaves": 7,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f05_capacity_host_20261129",
+        "git_tree": "37155ae3d79f2b756f69b5b5dc235cbd6a14dc86",
+        "indexed_leaves": 4,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f06_extended_threads_host_20261129",
+        "git_tree": "4fd832021e291586cc0ea66f314e1cdfdc683097",
+        "indexed_leaves": 8,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f06_native_first_attempt_20261129",
+        "git_tree": "5e26cae009c64c4479ac7693b361b2c0dd9b6023",
+        "indexed_leaves": 6,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f06_native_threads_20261129",
+        "git_tree": "95330037335eadd0cfe664e9b86305447feddf5a",
+        "indexed_leaves": 9,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f06_pthread_threads_20261129",
+        "git_tree": "4e69ae1fc8b16590199c149a5a52c11d08503bef",
+        "indexed_leaves": 15,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f06_thread_reclaim_host_20261129",
+        "git_tree": "ac9cd5ff6c41f09538fa357dc6a60a57cabd58d3",
+        "indexed_leaves": 5,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f07_integration_host_20261129",
+        "git_tree": "3a7558cb0aa94a3f790342ffb29a8cc39372e779",
+        "indexed_leaves": 38,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f07_vma_capacity_20261129",
+        "git_tree": "1639276bf177719e4bc0b77dc66ab92ba49d5850",
+        "indexed_leaves": 48,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f08_descriptor_capacity_20261129",
+        "git_tree": "057029afdfaefe7ef2945e4585adfe19f3050f9a",
+        "indexed_leaves": 29,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f08_profile_integration_host_20261129",
+        "git_tree": "99d8424208bdc79b7395b99f1332b42055b86105",
+        "indexed_leaves": 32,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "f09_block_lifecycle_20261129",
+        "git_tree": "6edcfae647854193ff198cd5f10f110a633a7cbe",
+        "indexed_leaves": 34,
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      }
+    ]
+  },
+  "historical_format_failures": {
+    "count": 19,
+    "distinct_directories": 12,
+    "modified": false,
+    "checker_rerun": false,
+    "directory_trees": [
+      {
+        "directory": "glibc_v2_cpython_material_delivery_20261127",
+        "git_tree": "9bd1a220b07b5f1305684436021b8c08e90724d4",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "glibc_v2_current_release_20261127",
+        "git_tree": "b076d15e4686bb1cfdb9dfab4859421b164b55a8",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "glibc_v2_daily_material_delivery_20261127",
+        "git_tree": "4d7895fbc82d85dfcc0281eb8da453abcad75ddc",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "glibc_v2_dash_material_delivery_20261127",
+        "git_tree": "20b9e6d16711b94b7cb20419bd367c5f89d35c1c",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "glibc_v2_gnu_make_material_delivery_20261127",
+        "git_tree": "8791a7dfb93cac9619728e4d633880132905841e",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "glibc_v2_release_upstream_source_20261127",
+        "git_tree": "7308755d9677e6ec9d7e076d8e523b90d44d3203",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "mobius_qt_v2_replacement_20261127",
+        "git_tree": "06728e0b969ac725a4f21e7c782572c2c27c44ce",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "mobius_widgets_v2_20261127",
+        "git_tree": "46a63f744f125c2707c5633740e71f7987dea06a",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "mobius_widgets_v2_guest_20261127",
+        "git_tree": "c9854f41d9da057a876f62a3bf4077bf8cd7328d",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "mobius_widgets_v2_reproducible_20261127",
+        "git_tree": "7bf247d608e1dca503fb36ca870065b03a34b14e",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "p1d_authenticated_distribution",
+        "git_tree": "7e8180d438a4e44a53a405545332b10028ddfaf2",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      },
+      {
+        "directory": "p1d_main_integration",
+        "git_tree": "77d0011a98e6d24ad1297ac7833c8ab55b522783",
+        "status": "IDENTICAL_GIT_TREE",
+        "H2_and_H3_git_trees_identical": true
+      }
+    ]
+  },
+  "pending_identity_checks": [],
+  "H3_system_builds": {
+    "status": "PASS_IDENTITY_ONLY",
+    "systems": {
+      "final_system_extended_v3": {
+        "status": "PASS_IDENTITY_ONLY",
+        "manifest": "build/final_system_extended_v3/manifest.json",
+        "manifest_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+        "build_id": "8619656f7f2d1091",
+        "build_source_sha256": "8619656f7f2d10914934e39652c2f6fc669de44a375ba65a6a47f5b18465bd7f",
+        "source_count": 2524,
+        "source_list_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+        "source_bytes_modes_and_blobs_sha256": "c357627a4c3d5c54e53b6050e817f95abe4cb4c7bb1c29de69b9bcb36419c6bc",
+        "all_sources_match_execution_commit_and_checkout": true,
+        "all_sources_and_modes_match_publication": true,
+        "sources_changed_since_H2_system": [
+          "src/user/sdk/file_client.cpp",
+          "tests/fixtures/dynamic_admission/file_deadline.cpp",
+          "tests/fixtures/fb0/file_client_failure.cpp",
+          "tests/kernel_process_wait_race_test.cpp",
+          "tests/native_file_deadline_host.py"
+        ],
+        "artifact_count": 328,
+        "artifact_records_sha256": "df4796d20476b89896bf99c45192169c6767f5b49178b6773a26386100de470e",
+        "all_artifact_sizes_and_hashes_verified": true,
+        "native_sdk_files": 258,
+        "native_sdk_manifest_sha256": "78976024ae6e7ea6c5c2ff22447640bd6145499cd180901e5c7aa0a760528075",
+        "native_sdk_inventory_sha256": "7438ffdd0255675d8360be5df26ae5a5817cd8d799d2ba3940b37a4f9408cd2c",
+        "resource_capacity": {
+          "version": 1,
+          "processes": 64,
+          "kernel_limits_query": {
+            "syscall": 21,
+            "mode": 1,
+            "version": 1,
+            "bytes": 64,
+            "scope": "system_ceilings_and_caller_owned_usage",
+            "authority_or_reservation": false
+          },
+          "system_threads": 256,
+          "thread_profile": {
+            "syscall": 52,
+            "configure_mode": 1,
+            "request_bytes": 24,
+            "legacy_limit": 4,
+            "maximum": 32,
+            "fixed_after": "first_successful_reservation"
+          },
+          "extended_thread_profile": {
+            "syscall": 52,
+            "configure_mode": 2,
+            "request_bytes": 24,
+            "maximum": 128,
+            "arena_begin": "0x220000000000",
+            "slot_bytes": 4194304,
+            "fixed_after": "first_successful_reservation"
+          },
+          "descriptors": 512,
+          "open_descriptions_per_process": 512,
+          "file_handles_per_session": 512,
+          "file_sessions": 64,
+          "file_descriptions_system": 2048,
+          "file_objects_system": 512,
+          "virtual_memory": {
+            "syscall": 67,
+            "capacity_operation": 6,
+            "query_bytes": 128,
+            "anonymous_fragments": 512,
+            "other_fragments": 1024,
+            "anonymous_reserved_bytes": 8796093022208,
+            "reservation_bytes": 4398046511104,
+            "page_batch": 4096,
+            "guest_qualification": "not_run"
+          },
+          "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+          "guest_qualification": "not_run"
+        },
+        "storage_backend": {
+          "backend": "ata_primary_master",
+          "pci_instance": 0,
+          "sector_bytes": 512,
+          "max_transfer_sectors": 8,
+          "authority": "legacy_files_block_access"
+        },
+        "vm1_probe": false,
+        "guest_qualification_by_this_audit": "not_run"
+      },
+      "final_system_vmprobe_v3": {
+        "status": "PASS_IDENTITY_ONLY",
+        "manifest": "build/final_system_vmprobe_v3/manifest.json",
+        "manifest_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+        "build_id": "bea924f488e8396d",
+        "build_source_sha256": "bea924f488e8396d0d0ee7e78f0bc39bd59d38d00e28464a694e7dc7373b27d5",
+        "source_count": 2524,
+        "source_list_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+        "source_bytes_modes_and_blobs_sha256": "c357627a4c3d5c54e53b6050e817f95abe4cb4c7bb1c29de69b9bcb36419c6bc",
+        "all_sources_match_execution_commit_and_checkout": true,
+        "all_sources_and_modes_match_publication": true,
+        "sources_changed_since_H2_system": [
+          "src/user/sdk/file_client.cpp",
+          "tests/fixtures/dynamic_admission/file_deadline.cpp",
+          "tests/fixtures/fb0/file_client_failure.cpp",
+          "tests/kernel_process_wait_race_test.cpp",
+          "tests/native_file_deadline_host.py"
+        ],
+        "artifact_count": 328,
+        "artifact_records_sha256": "292afaa4b4cf2d8cfb0fa84f433bbaaf57fab3d9aa96ff27cbec063d61fee94b",
+        "all_artifact_sizes_and_hashes_verified": true,
+        "native_sdk_files": 258,
+        "native_sdk_manifest_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+        "native_sdk_inventory_sha256": "1f10b7c2cadef66b6ba87fff7eaf11996a0ddc91acf9f6334ed3dbf5465416eb",
+        "resource_capacity": {
+          "version": 1,
+          "processes": 64,
+          "kernel_limits_query": {
+            "syscall": 21,
+            "mode": 1,
+            "version": 1,
+            "bytes": 64,
+            "scope": "system_ceilings_and_caller_owned_usage",
+            "authority_or_reservation": false
+          },
+          "system_threads": 256,
+          "thread_profile": {
+            "syscall": 52,
+            "configure_mode": 1,
+            "request_bytes": 24,
+            "legacy_limit": 4,
+            "maximum": 32,
+            "fixed_after": "first_successful_reservation"
+          },
+          "extended_thread_profile": {
+            "syscall": 52,
+            "configure_mode": 2,
+            "request_bytes": 24,
+            "maximum": 128,
+            "arena_begin": "0x220000000000",
+            "slot_bytes": 4194304,
+            "fixed_after": "first_successful_reservation"
+          },
+          "descriptors": 256,
+          "open_descriptions_per_process": 256,
+          "file_handles_per_session": 256,
+          "file_sessions": 64,
+          "file_descriptions_system": 1024,
+          "file_objects_system": 256,
+          "virtual_memory": {
+            "syscall": 67,
+            "capacity_operation": 6,
+            "query_bytes": 128,
+            "anonymous_fragments": 256,
+            "other_fragments": 512,
+            "anonymous_reserved_bytes": 8796093022208,
+            "reservation_bytes": 4398046511104,
+            "page_batch": 4096,
+            "guest_qualification": "not_run"
+          },
+          "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+          "guest_qualification": "not_run"
+        },
+        "storage_backend": {
+          "backend": "ata_primary_master",
+          "pci_instance": 0,
+          "sector_bytes": 512,
+          "max_transfer_sectors": 8,
+          "authority": "legacy_files_block_access"
+        },
+        "vm1_probe": true,
+        "guest_qualification_by_this_audit": "not_run"
+      },
+      "final_system_virtio49_v3": {
+        "status": "PASS_IDENTITY_ONLY",
+        "manifest": "build/final_system_virtio49_v3/manifest.json",
+        "manifest_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+        "build_id": "49749d3cc927b568",
+        "build_source_sha256": "49749d3cc927b56811db92b3ddc572b0ee393dbfd8eec2daf4141963edcb1152",
+        "source_count": 2524,
+        "source_list_sha256": "7ff830f78db8746beb471789a163cc50a35a7a057f47c8ef689daf0b54773b6c",
+        "source_bytes_modes_and_blobs_sha256": "c357627a4c3d5c54e53b6050e817f95abe4cb4c7bb1c29de69b9bcb36419c6bc",
+        "all_sources_match_execution_commit_and_checkout": true,
+        "all_sources_and_modes_match_publication": true,
+        "sources_changed_since_H2_system": [
+          "src/user/sdk/file_client.cpp",
+          "tests/fixtures/dynamic_admission/file_deadline.cpp",
+          "tests/fixtures/fb0/file_client_failure.cpp",
+          "tests/kernel_process_wait_race_test.cpp",
+          "tests/native_file_deadline_host.py"
+        ],
+        "artifact_count": 328,
+        "artifact_records_sha256": "308235e5d906fc6bb3f7f7dac7295d5d93229de241e58c5bd243fc17061f9c03",
+        "all_artifact_sizes_and_hashes_verified": true,
+        "native_sdk_files": 258,
+        "native_sdk_manifest_sha256": "588aa68aab3d0dfb9604d99a4eab633ddb3b1a97ea4929c0d099ea5a1cbc0181",
+        "native_sdk_inventory_sha256": "a19cb731fde928498eb91a6a8d1e25913b60c4a5f19fc460d1d72b6386ba651f",
+        "resource_capacity": {
+          "version": 1,
+          "processes": 64,
+          "kernel_limits_query": {
+            "syscall": 21,
+            "mode": 1,
+            "version": 1,
+            "bytes": 64,
+            "scope": "system_ceilings_and_caller_owned_usage",
+            "authority_or_reservation": false
+          },
+          "system_threads": 256,
+          "thread_profile": {
+            "syscall": 52,
+            "configure_mode": 1,
+            "request_bytes": 24,
+            "legacy_limit": 4,
+            "maximum": 32,
+            "fixed_after": "first_successful_reservation"
+          },
+          "extended_thread_profile": {
+            "syscall": 52,
+            "configure_mode": 2,
+            "request_bytes": 24,
+            "maximum": 128,
+            "arena_begin": "0x220000000000",
+            "slot_bytes": 4194304,
+            "fixed_after": "first_successful_reservation"
+          },
+          "descriptors": 512,
+          "open_descriptions_per_process": 512,
+          "file_handles_per_session": 512,
+          "file_sessions": 64,
+          "file_descriptions_system": 2048,
+          "file_objects_system": 512,
+          "virtual_memory": {
+            "syscall": 67,
+            "capacity_operation": 6,
+            "query_bytes": 128,
+            "anonymous_fragments": 512,
+            "other_fragments": 1024,
+            "anonymous_reserved_bytes": 8796093022208,
+            "reservation_bytes": 4398046511104,
+            "page_batch": 4096,
+            "guest_qualification": "not_run"
+          },
+          "storage": "owned_kernel_pages_and_stable_process_heap_chunks",
+          "guest_qualification": "not_run"
+        },
+        "storage_backend": {
+          "backend": "virtio_blk_modern",
+          "pci_instance": 49,
+          "sector_bytes": 512,
+          "max_transfer_sectors": 8,
+          "authority": "initial_files_sealed_device"
+        },
+        "vm1_probe": false,
+        "guest_qualification_by_this_audit": "not_run"
+      }
+    },
+    "complete_source_lists_location": "Each referenced system manifest contains all 2524 path-to-SHA256 entries; all entries were read and matched, not sampled.",
+    "git_mode_verification": "Git blob OID and mode matched every path in the execution tree, live checkout and, when supplied, publication tree.",
+    "source_map_digest_encoding": "UTF-8 JSON with sorted keys and compact separators",
+    "build_bindings_receipt": "build/final_build_bindings_v3.json",
+    "build_bindings_receipt_sha256": "3e307e16a26daad7fe7c69b508e50610eee37a68c252876fbc605b394e050305"
+  },
+  "H3_fresh_GNU_and_terminal": {
+    "gnu": {
+      "status": "PASS_IDENTITY_ONLY",
+      "build_status": "static_sdk_built",
+      "manifest": "build/final_glibc_extended_v3/manifest.json",
+      "manifest_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+      "H1_H2_manifest": "build/final_glibc_extended/manifest.json",
+      "H1_H2_manifest_sha256": "d8694147008e3fac9c6682ae17a223682254a7e2281cb79820aeb11688869587",
+      "new_manifest_differs_from_H1_H2": true,
+      "inputs": 411,
+      "source_list_sha256": "9a97d2b0d121ea5e147db5085176e7ea122c0fccb39a2a76e24d11c4127114e1",
+      "source_bytes_modes_and_blobs_sha256": "02ea54188fa02670edbd8b6dbc3cb64ad46121f2a929df7bf4ad5247956a8324",
+      "all_inputs_match_execution_commit_and_checkout": true,
+      "all_inputs_and_modes_match_publication": true,
+      "changed_source_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "artifacts": 1150,
+      "all_artifact_hashes_verified": true,
+      "artifact_records_sha256": "a86758e54e6b3f79ade71f84200e576bae87e0fa490c0a712d43eaabd3f2aba7",
+      "changed_artifacts_since_H1_H2": {
+        "usr/lib/Mcrt1.o": {
+          "H1_H2_sha256": "f8637a0578d9716729952bf31b131f8553f9e069f771c85ef8c6d1d97d28fb3f",
+          "H3_sha256": "874f73961ae1f9ffe3d990394d4ee8e21d0451ede403e214c56efd249eb86cc0"
+        },
+        "usr/lib/crt1.o": {
+          "H1_H2_sha256": "85ba5ca0d9cc55c2540fe951df51c30f0c9f3dec4e5b39f97b4e158be85cbadc",
+          "H3_sha256": "0022ddc5fea72c379f0817dcb7c58dfa11e4e5d0f72942fbc62c67a2e3eff75c"
+        },
+        "usr/lib/gcrt1.o": {
+          "H1_H2_sha256": "bdcd25845f15db7cc679fc8564355aa5c807ae164d48b9d02949e83d7a850258",
+          "H3_sha256": "58e9076c2b7e53ba0658d0280ea9ddf63e36abc9dbb386e4178e1e4ffb705760"
+        },
+        "usr/lib/libBrokenLocale.a": {
+          "H1_H2_sha256": "0056d25e161b275f1bd124f921e9b289b7d3b2947edf4abba7d355601b81d87a",
+          "H3_sha256": "0bbde0f7885a7b84d8987998484caf9dcc7c32f5cf597e4c20b6bf97380a83b4"
+        },
+        "usr/lib/libc.a": {
+          "H1_H2_sha256": "b91000db847e07c4838e1d5312af9687c16111ed4d67f1f84d114b5c8a1de4e1",
+          "H3_sha256": "00f1124288796ea7f89e1a2761ac6d69b16752db14aeb5573ddebea6919addb6"
+        },
+        "usr/lib/libg.a": {
+          "H1_H2_sha256": "7cc545ac60a8e3c4df8bf7001ac6fccc268c76db91a890806ff75df092f209d7",
+          "H3_sha256": "b98ba0eda57a31c2a30a805b7f28c8f035c783b039c1d41129f64489a9d07d82"
+        },
+        "usr/lib/libm.a": {
+          "H1_H2_sha256": "3e21c9fb3b9c6edf48266f9888697aeaced5d7a367bf1cf706f4dd7b68d1fd4c",
+          "H3_sha256": "722663c2e3ed9dcbc38533165bcf0d904df1c8af1bfb052542461e287b5f0313"
+        },
+        "usr/lib/libmcheck.a": {
+          "H1_H2_sha256": "bbe33ac88d5715a5085b093cc72781e7701eda09db47f3494c0f0243a20895d3",
+          "H3_sha256": "f8e4b0194f0b658fbcbb2f08e8caa32852392f4dec68958cd379422336212270"
+        },
+        "usr/lib/libxos_terminal.a": {
+          "H1_H2_sha256": "8e742ddd36889edfee72e57825e659022a294d33fb75435c4a25e4f9edbee590",
+          "H3_sha256": "b2ac954e509b4bcb552b91eb0b8646f136f950584752cb60f39f6d3f4279176d"
+        },
+        "usr/lib/xos_start.o": {
+          "H1_H2_sha256": "86062dfabfec38630ec3cdd22f72beeee56ff9a671ccbbbb1fdf4badef4d4d8d",
+          "H3_sha256": "a21c77bb6426e9f1b5b514f5db0fa24b74478f24019072048c5e1cdc196bf094"
+        },
+        "usr/lib/xos_start_c.o": {
+          "H1_H2_sha256": "80a8889111f27e5f51e4e2471f6195322a4d9a5ccb5fa37f53980cc56f10cc4e",
+          "H3_sha256": "1d6d2544bcae32ab806d278e42e0df599d447bf7a474dc97d214f5a785153835"
+        },
+        "usr/lib/xos_stdio_receiver.o": {
+          "H1_H2_sha256": "74c8c39aa4de752a0b7ee9fca54cef8269b26e80e0b92f1a1a4f6cf9901a0bfa",
+          "H3_sha256": "f4a9e1b1cd437a2aa18c281009799053762491142292892fd2137143285d570d"
+        },
+        "usr/share/xos-glibc/provenance.json": {
+          "H1_H2_sha256": "9b7a19b1f502f3357af0fb2f51876c87e721bce5adb65f7054138e053c2dd33a",
+          "H3_sha256": "c94e20a8862e1f5955fd00be50469abfbe6643509b71a0df0c5dcecff6958940"
+        },
+        "usr/share/xos/terminal-support/src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "successful_build_steps_with_verified_log_hashes": 53,
+      "steps_sha256": "552793239a33524eae22dccf030e583dff6ff37490424c3a64b0c2fc6b83a457",
+      "old_sdk_used_for_H3_qualification": false,
+      "guest_qualification_by_this_audit": "not_run",
+      "upstream_source_archive_sha256": "37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667",
+      "archive_digest_scope": "This unchanged field identifies the upstream glibc archive, not the project input graph or an SDK build identity. The complete input map and new manifest are verified separately."
+    },
+    "terminal": {
+      "status": "PASS_IDENTITY_ONLY",
+      "build_status": "terminal_support_built",
+      "manifest": "build/final_glibc_extended_v3/terminal_support/manifest.json",
+      "manifest_sha256": "23f033e1c313309a30f9ad4a66448f231b5310df3a40005a13da2dc3e46d592d",
+      "H1_H2_manifest": "build/final_glibc_extended/terminal_support/manifest.json",
+      "H1_H2_manifest_sha256": "98661cb3697b9747e4f71038ab29981fefb8005a1795140506ff37f9fa3e28b8",
+      "new_manifest_differs_from_H1_H2": true,
+      "inputs": 172,
+      "source_list_sha256": "b8fe09a5825fe9ebcaddbaedd0649be5ddec354627bb446d771674c35861feaa",
+      "source_bytes_modes_and_blobs_sha256": "a0269379cc10d8602dd42cf4673e82da1dfd412dbdf6adec9f927a5490152cd1",
+      "all_inputs_match_execution_commit_and_checkout": true,
+      "all_inputs_and_modes_match_publication": true,
+      "changed_source_inputs": {
+        "src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "artifacts": 173,
+      "all_artifact_hashes_verified": true,
+      "artifact_records_sha256": "f47805c43621bdc2984fff5463a8940ab754e056651cb9da1eddaf298d85dbf2",
+      "changed_artifacts_since_H1_H2": {
+        "usr/lib/libxos_terminal.a": {
+          "H1_H2_sha256": "8e742ddd36889edfee72e57825e659022a294d33fb75435c4a25e4f9edbee590",
+          "H3_sha256": "b2ac954e509b4bcb552b91eb0b8646f136f950584752cb60f39f6d3f4279176d"
+        },
+        "usr/share/xos/terminal-support/src/user/sdk/file_client.cpp": {
+          "H1_H2_sha256": "0be4e547cf074110f3596ce199fdc2062219c1a44788ad998140c6846b1fbf16",
+          "H3_sha256": "b4f454875d5d44276faf7366a4f5dfcb51a9ed03b3ffc871f0614a9d02ff243b"
+        }
+      },
+      "successful_build_steps_with_verified_log_hashes": 21,
+      "steps_sha256": "f9fa619f1835e31cc4d4a9f5181dbc935b1bc42f63eabd8cb6bf59d0667c17ff",
+      "old_sdk_used_for_H3_qualification": false,
+      "guest_qualification_by_this_audit": "not_run"
+    },
+    "matching_expanded_profile_headers": {
+      "build/final_system_extended_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "build/final_system_extended_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "build/final_system_virtio49_v3/resource_include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "build/final_system_virtio49_v3/sdk/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "build/final_glibc_extended_v3/sysroot/usr/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc",
+      "build/final_glibc_extended_v3/terminal_support/include/xos/resource_profile.h": "6d59505fb6b3f47cd933c2031630eae74c652078aa42bf7dd4d1f725a986abfc"
+    },
+    "binding_receipt": "build/h3_fresh_sdk_bindings.json",
+    "binding_receipt_sha256": "66c7f746f903df9b809f4eb8b130b8ad65132469b816af228ee3f017b02a2f80",
+    "scope": "Read-only verification of fresh H3 build manifests, every recorded input and artifact, and all successful step-log digests. No acceptance command or guest is executed by this audit."
+  },
+  "published_build_identity_copies": {
+    "status": "PASS_IDENTITY_ONLY",
+    "selected_files": 68,
+    "complete_manifests": 8,
+    "gnu_build_step_logs": 53,
+    "scope": "Immutable build/source identity copies and retained H2 rename receipts only; running target output and the changing overall export ledger are outside this selected-copy check. A later narrowly documented identity-redaction revision rechecks the two GPG public derivatives; their original pre-revision public hashes are retained in the revision receipt. All other selected copies and the source/build identity conclusions remain unchanged.",
+    "ledger": "original_hashes.json",
+    "ledger_binding": "Selected entries below are checked against originals and public copies. No snapshot digest of the still-growing whole ledger is asserted.",
+    "manifest_source_artifact_digest_status_fields_unchanged": true,
+    "files": [
+      {
+        "original": "build/final_system_extended_v3/manifest.json",
+        "published": "expanded_system_manifest.json.gz",
+        "original_sha256": "51b9e70b5ba6b11218ce127a98056054e2e7140d8c2b3f1e4a294a145d98a6e1",
+        "published_sha256": "cd9b409c33c2a63ab0c95e1baba30a2b4bb503b859be6309d54c1c70c8fb6ff9",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 533237,
+        "published_bytes": 147038,
+        "decompressed_public_sha256": "8d51dc60a0b5fd19326cbd3dd77b1261cea6ef5250439383ff1f77579c0df09e",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_system_extended_v3/sdk/manifest.json",
+        "published": "expanded_system_native_sdk_manifest.json.gz",
+        "original_sha256": "78976024ae6e7ea6c5c2ff22447640bd6145499cd180901e5c7aa0a760528075",
+        "published_sha256": "947eac7a36575489eb647c4153b5cee09a0f017db785357faeed71076a704e74",
+        "transformation": "deterministic gzip; byte-preserved",
+        "original_bytes": 12524,
+        "published_bytes": 3985,
+        "decompressed_public_sha256": "78976024ae6e7ea6c5c2ff22447640bd6145499cd180901e5c7aa0a760528075",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_system_vmprobe_v3/manifest.json",
+        "published": "vmprobe_system_manifest.json.gz",
+        "original_sha256": "584a3eb507f28c916f0d7ae4afaef5c084b573e6b2f57daf493bfecec044d014",
+        "published_sha256": "b24cec6f0d6f6b928fe1d775bfb621659fadd3aabf31f2dbcd444fdca3c4cde9",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 532541,
+        "published_bytes": 147022,
+        "decompressed_public_sha256": "6f1d702a18481dce59a677979724aa3a2af54a7fef3e752b0ed4ef8ca84a4f0e",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_system_vmprobe_v3/sdk/manifest.json",
+        "published": "vmprobe_system_native_sdk_manifest.json.gz",
+        "original_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+        "published_sha256": "73b5a233a95d3f7c261e1cd74145554361e2e24e6c2013283a9f38c88e65fa23",
+        "transformation": "deterministic gzip; byte-preserved",
+        "original_bytes": 12523,
+        "published_bytes": 3979,
+        "decompressed_public_sha256": "651f81bff1b754833b5a0a8817c6bc366d8b8b01d5c0531764820279bcb3759a",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_system_virtio49_v3/manifest.json",
+        "published": "virtio49_system_manifest.json.gz",
+        "original_sha256": "1c7aeff41d5fa986317deca70eee4991ce1246cef06c43e9a663e5f9b6e8b8ee",
+        "published_sha256": "b203a4cd7e9361a0beb498d585359230652ffa5e19b4e6f882d06ac0281b99f0",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 538327,
+        "published_bytes": 147176,
+        "decompressed_public_sha256": "250124934c2750d2b98d2f1d6578f2a8d0dca48d13511d8e6b4dd77766314430",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_system_virtio49_v3/sdk/manifest.json",
+        "published": "virtio49_system_native_sdk_manifest.json.gz",
+        "original_sha256": "588aa68aab3d0dfb9604d99a4eab633ddb3b1a97ea4929c0d099ea5a1cbc0181",
+        "published_sha256": "efe0cbc6425f7ca5e8e3de70fc5f5b544c765965ac63fb6278133953849e9c8d",
+        "transformation": "deterministic gzip; byte-preserved",
+        "original_bytes": 12524,
+        "published_bytes": 3984,
+        "decompressed_public_sha256": "588aa68aab3d0dfb9604d99a4eab633ddb3b1a97ea4929c0d099ea5a1cbc0181",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/manifest.json",
+        "published": "gnu_sdk_manifest.json.gz",
+        "original_sha256": "381b2e581b88781bfb3ef296d4d20b0a342eaf2e67f1d62b53b92d2ee2a2138b",
+        "published_sha256": "87483a5b40a11e18f9da2953ab530d91dfa74385a2f81c6cc29a695581467411",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 223351,
+        "published_bytes": 78288,
+        "decompressed_public_sha256": "4556588720775abf7c2b839b0f6e58828b835fe35fe918dcca405c8c969aef38",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/terminal_support/manifest.json",
+        "published": "gnu_terminal_manifest.json.gz",
+        "original_sha256": "23f033e1c313309a30f9ad4a66448f231b5310df3a40005a13da2dc3e46d592d",
+        "published_sha256": "50b7034067aea399521afa04701eeb087255dc442081ae657602b9aca48a25ae",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 77246,
+        "published_bytes": 18496,
+        "decompressed_public_sha256": "8a2767d381fd239ed1ab7f7034ab5ae9123356e1003636cb6bfb37eb4c19571e",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_build_bindings_v3.json",
+        "published": "final_build_bindings_v3.json",
+        "original_sha256": "3e307e16a26daad7fe7c69b508e50610eee37a68c252876fbc605b394e050305",
+        "published_sha256": "3e307e16a26daad7fe7c69b508e50610eee37a68c252876fbc605b394e050305",
+        "transformation": "byte-preserved",
+        "original_bytes": 7796,
+        "published_bytes": 7796,
+        "decompressed_public_sha256": "3e307e16a26daad7fe7c69b508e50610eee37a68c252876fbc605b394e050305",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/h3_fresh_sdk_bindings.json",
+        "published": "h3_fresh_sdk_bindings.json",
+        "original_sha256": "66c7f746f903df9b809f4eb8b130b8ad65132469b816af228ee3f017b02a2f80",
+        "published_sha256": "66c7f746f903df9b809f4eb8b130b8ad65132469b816af228ee3f017b02a2f80",
+        "transformation": "byte-preserved",
+        "original_bytes": 4192,
+        "published_bytes": 4192,
+        "decompressed_public_sha256": "66c7f746f903df9b809f4eb8b130b8ad65132469b816af228ee3f017b02a2f80",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/h2_report_pre_move_inventory.json",
+        "published": "h2_report_pre_move_inventory.json",
+        "original_sha256": "b7b3e4da13e69fa33597684c9a8615a3712fbeb8080a35c862104b14a0042ae8",
+        "published_sha256": "b7b3e4da13e69fa33597684c9a8615a3712fbeb8080a35c862104b14a0042ae8",
+        "transformation": "byte-preserved",
+        "original_bytes": 51301,
+        "published_bytes": 51301,
+        "decompressed_public_sha256": "b7b3e4da13e69fa33597684c9a8615a3712fbeb8080a35c862104b14a0042ae8",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/h2_report_rename_receipt.json",
+        "published": "h2_report_rename_receipt.json",
+        "original_sha256": "a6bb15025d24aef56fc6226f1577f279e95c933079f12f9cb33ee8c6603f8620",
+        "published_sha256": "a6bb15025d24aef56fc6226f1577f279e95c933079f12f9cb33ee8c6603f8620",
+        "transformation": "byte-preserved",
+        "original_bytes": 51513,
+        "published_bytes": 51513,
+        "decompressed_public_sha256": "a6bb15025d24aef56fc6226f1577f279e95c933079f12f9cb33ee8c6603f8620",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/source_verification/report.json",
+        "published": "gnu_source_verification_report.json",
+        "original_sha256": "368e2706a6a195e40296d7143f8331a64353aaf25f769a7303966911a6e0ce80",
+        "published_sha256": "368e2706a6a195e40296d7143f8331a64353aaf25f769a7303966911a6e0ce80",
+        "transformation": "byte-preserved",
+        "original_bytes": 3343,
+        "published_bytes": 3343,
+        "decompressed_public_sha256": "368e2706a6a195e40296d7143f8331a64353aaf25f769a7303966911a6e0ce80",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/source_verification/gpgv.status",
+        "published": "gnu_source_gpgv_status.log",
+        "original_sha256": "de364219bbe0d40c97531335b39d5e9b3f398d761923a8ab4174e78df8d10c68",
+        "published_sha256": "d977f24e10c4edbb0c48d5f7a3570aa69af657a4819624b0b79cf63e78813896",
+        "transformation": "identity-redacted public derivation; GOODSIG signer UID payload only; all other bytes unchanged",
+        "original_bytes": 528,
+        "published_bytes": 501,
+        "decompressed_public_sha256": "d977f24e10c4edbb0c48d5f7a3570aa69af657a4819624b0b79cf63e78813896",
+        "only_declared_path_substitutions_and_optional_gzip": false,
+        "documented_signer_UID_redaction_verified": true,
+        "identity_redaction_receipt": "gpg_identity_redaction.json"
+      },
+      {
+        "original": "build/final_glibc_extended_v3/source_verification/gpgv.log",
+        "published": "gnu_source_gpgv.log",
+        "original_sha256": "e9958246cf981fc50b42287a023894ec2ea0fb2e65c831d4e091e9d5c3e96573",
+        "published_sha256": "0aee7142b06d183116008f91c4c3b182070780e2bc0837a2368623eb546dd27e",
+        "transformation": "identity-redacted public derivation; quoted signer UID payloads on the good-signature and alias lines; all other bytes unchanged",
+        "original_bytes": 1155,
+        "published_bytes": 776,
+        "decompressed_public_sha256": "0aee7142b06d183116008f91c4c3b182070780e2bc0837a2368623eb546dd27e",
+        "only_declared_path_substitutions_and_optional_gzip": false,
+        "documented_signer_UID_redaction_verified": true,
+        "identity_redaction_receipt": "gpg_identity_redaction.json"
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0001-config-sub-xos.log",
+        "published": "gnu_step_patch_0001_config_sub_xos.log",
+        "original_sha256": "b6551048bb2810e42f14d90c81e35951e567f61615178703e48f3ac41bf6a2bf",
+        "published_sha256": "b6551048bb2810e42f14d90c81e35951e567f61615178703e48f3ac41bf6a2bf",
+        "transformation": "byte-preserved",
+        "original_bytes": 33,
+        "published_bytes": 33,
+        "decompressed_public_sha256": "b6551048bb2810e42f14d90c81e35951e567f61615178703e48f3ac41bf6a2bf",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0002-xos-abi-note.log",
+        "published": "gnu_step_patch_0002_xos_abi_note.log",
+        "original_sha256": "81ae8607900a18b4167650db29b9207706e22aeb701d3eb21a496f28d317a987",
+        "published_sha256": "81ae8607900a18b4167650db29b9207706e22aeb701d3eb21a496f28d317a987",
+        "transformation": "byte-preserved",
+        "original_bytes": 27,
+        "published_bytes": 27,
+        "decompressed_public_sha256": "81ae8607900a18b4167650db29b9207706e22aeb701d3eb21a496f28d317a987",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0003-xos-tls-init.log",
+        "published": "gnu_step_patch_0003_xos_tls_init.log",
+        "original_sha256": "524d59b8a851b03161c15c4c102d2801b8d2a76eeb0203bf7cdd145f45785593",
+        "published_sha256": "524d59b8a851b03161c15c4c102d2801b8d2a76eeb0203bf7cdd145f45785593",
+        "transformation": "byte-preserved",
+        "original_bytes": 40,
+        "published_bytes": 40,
+        "decompressed_public_sha256": "524d59b8a851b03161c15c4c102d2801b8d2a76eeb0203bf7cdd145f45785593",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0004-sigset-error-pointer.log",
+        "published": "gnu_step_patch_0004_sigset_error_pointer.log",
+        "original_sha256": "56e013daebe400a09363e915c13ae705b5d1dd9290b24193c87cb52d1c2737dc",
+        "published_sha256": "56e013daebe400a09363e915c13ae705b5d1dd9290b24193c87cb52d1c2737dc",
+        "transformation": "byte-preserved",
+        "original_bytes": 30,
+        "published_bytes": 30,
+        "decompressed_public_sha256": "56e013daebe400a09363e915c13ae705b5d1dd9290b24193c87cb52d1c2737dc",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0005-raise-hidden-alias.log",
+        "published": "gnu_step_patch_0005_raise_hidden_alias.log",
+        "original_sha256": "00e1e189b29d87b5f57b3d012fa5690f1ead103b837bf1a58b982891335a9df4",
+        "published_sha256": "00e1e189b29d87b5f57b3d012fa5690f1ead103b837bf1a58b982891335a9df4",
+        "transformation": "byte-preserved",
+        "original_bytes": 29,
+        "published_bytes": 29,
+        "decompressed_public_sha256": "00e1e189b29d87b5f57b3d012fa5690f1ead103b837bf1a58b982891335a9df4",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0006-sigwait-failure.log",
+        "published": "gnu_step_patch_0006_sigwait_failure.log",
+        "original_sha256": "cc1ff215430721ab130f92a6e260313c459fa418101ea86a7ea09a3288b3f2db",
+        "published_sha256": "cc1ff215430721ab130f92a6e260313c459fa418101ea86a7ea09a3288b3f2db",
+        "transformation": "byte-preserved",
+        "original_bytes": 31,
+        "published_bytes": 31,
+        "decompressed_public_sha256": "cc1ff215430721ab130f92a6e260313c459fa418101ea86a7ea09a3288b3f2db",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0007-arc4random-atomic-include.log",
+        "published": "gnu_step_patch_0007_arc4random_atomic_include.log",
+        "original_sha256": "a349982d9d60f757c4f449431ae5e40cc4fa3aca051dd9303dba7e84b88d3055",
+        "published_sha256": "a349982d9d60f757c4f449431ae5e40cc4fa3aca051dd9303dba7e84b88d3055",
+        "transformation": "byte-preserved",
+        "original_bytes": 34,
+        "published_bytes": 34,
+        "decompressed_public_sha256": "a349982d9d60f757c4f449431ae5e40cc4fa3aca051dd9303dba7e84b88d3055",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0008-freopen-no-fd-path.log",
+        "published": "gnu_step_patch_0008_freopen_no_fd_path.log",
+        "original_sha256": "3186d41210a229afa2c2ffd20d8b39b45eae112e9bba08ef814c21579a84e763",
+        "published_sha256": "3186d41210a229afa2c2ffd20d8b39b45eae112e9bba08ef814c21579a84e763",
+        "transformation": "byte-preserved",
+        "original_bytes": 62,
+        "published_bytes": 62,
+        "decompressed_public_sha256": "3186d41210a229afa2c2ffd20d8b39b45eae112e9bba08ef814c21579a84e763",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0009-dlerror-errno-include.log",
+        "published": "gnu_step_patch_0009_dlerror_errno_include.log",
+        "original_sha256": "93748a6cae4af7e91bc1c33ac496bc0d42681a31aba5dbb540cf64e868d47148",
+        "published_sha256": "93748a6cae4af7e91bc1c33ac496bc0d42681a31aba5dbb540cf64e868d47148",
+        "transformation": "byte-preserved",
+        "original_bytes": 30,
+        "published_bytes": 30,
+        "decompressed_public_sha256": "93748a6cae4af7e91bc1c33ac496bc0d42681a31aba5dbb540cf64e868d47148",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0010-sem-init-private-only.log",
+        "published": "gnu_step_patch_0010_sem_init_private_only.log",
+        "original_sha256": "de0c79f4742e1c2fc21bd94664974e9c46f26ecd29fe73780e285cad918ea59b",
+        "published_sha256": "de0c79f4742e1c2fc21bd94664974e9c46f26ecd29fe73780e285cad918ea59b",
+        "transformation": "byte-preserved",
+        "original_bytes": 30,
+        "published_bytes": 30,
+        "decompressed_public_sha256": "de0c79f4742e1c2fc21bd94664974e9c46f26ecd29fe73780e285cad918ea59b",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0011-nptl-explicit-includes.log",
+        "published": "gnu_step_patch_0011_nptl_explicit_includes.log",
+        "original_sha256": "1b5d09e497f4d5f96caa14a8734adf4cf74019559ea8f43c620a7955306daffa",
+        "published_sha256": "1b5d09e497f4d5f96caa14a8734adf4cf74019559ea8f43c620a7955306daffa",
+        "transformation": "byte-preserved",
+        "original_bytes": 73,
+        "published_bytes": 73,
+        "decompressed_public_sha256": "1b5d09e497f4d5f96caa14a8734adf4cf74019559ea8f43c620a7955306daffa",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0012-socket-include-types.log",
+        "published": "gnu_step_patch_0012_socket_include_types.log",
+        "original_sha256": "4d44c2b33d6bf195cdf05e192ed1798d4332e7a336e0f597cad9ee90404744eb",
+        "published_sha256": "4d44c2b33d6bf195cdf05e192ed1798d4332e7a336e0f597cad9ee90404744eb",
+        "transformation": "byte-preserved",
+        "original_bytes": 34,
+        "published_bytes": 34,
+        "decompressed_public_sha256": "4d44c2b33d6bf195cdf05e192ed1798d4332e7a336e0f597cad9ee90404744eb",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0013-thread-db-sigset-include.log",
+        "published": "gnu_step_patch_0013_thread_db_sigset_include.log",
+        "original_sha256": "db801f380c143b0225b41b2923fa4198a4bb4f3332d56c8467ac76af3ae48ff4",
+        "published_sha256": "db801f380c143b0225b41b2923fa4198a4bb4f3332d56c8467ac76af3ae48ff4",
+        "transformation": "byte-preserved",
+        "original_bytes": 39,
+        "published_bytes": 39,
+        "decompressed_public_sha256": "db801f380c143b0225b41b2923fa4198a4bb4f3332d56c8467ac76af3ae48ff4",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0014-xos-reserved-dtv.log",
+        "published": "gnu_step_patch_0014_xos_reserved_dtv.log",
+        "original_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "published_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "transformation": "byte-preserved",
+        "original_bytes": 27,
+        "published_bytes": 27,
+        "decompressed_public_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0015-xos-initial-thread-id.log",
+        "published": "gnu_step_patch_0015_xos_initial_thread_id.log",
+        "original_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "published_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "transformation": "byte-preserved",
+        "original_bytes": 44,
+        "published_bytes": 44,
+        "decompressed_public_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0016-xos-initial-pthread-exit.log",
+        "published": "gnu_step_patch_0016_xos_initial_pthread_exit.log",
+        "original_sha256": "fad36533420aa135adceb91120a62bc33f10f9d2df4913c27eab6c8de63ba7fa",
+        "published_sha256": "fad36533420aa135adceb91120a62bc33f10f9d2df4913c27eab6c8de63ba7fa",
+        "transformation": "byte-preserved",
+        "original_bytes": 50,
+        "published_bytes": 50,
+        "decompressed_public_sha256": "fad36533420aa135adceb91120a62bc33f10f9d2df4913c27eab6c8de63ba7fa",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0017-xos-shared-object-build.log",
+        "published": "gnu_step_patch_0017_xos_shared_object_build.log",
+        "original_sha256": "7e1e4bb41e686d452c1f6c0f212a394c9a418b2736ad8beefeb12866b4b374e6",
+        "published_sha256": "7e1e4bb41e686d452c1f6c0f212a394c9a418b2736ad8beefeb12866b4b374e6",
+        "transformation": "byte-preserved",
+        "original_bytes": 57,
+        "published_bytes": 57,
+        "decompressed_public_sha256": "7e1e4bb41e686d452c1f6c0f212a394c9a418b2736ad8beefeb12866b4b374e6",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0018-xos-static-generated-headers.log",
+        "published": "gnu_step_patch_0018_xos_static_generated_headers.log",
+        "original_sha256": "7c58bb2402a900cc1fd3a903d3e14cae39bc3da3d5adf38aa6c787063ab6ac2c",
+        "published_sha256": "7c58bb2402a900cc1fd3a903d3e14cae39bc3da3d5adf38aa6c787063ab6ac2c",
+        "transformation": "byte-preserved",
+        "original_bytes": 119,
+        "published_bytes": 119,
+        "decompressed_public_sha256": "7c58bb2402a900cc1fd3a903d3e14cae39bc3da3d5adf38aa6c787063ab6ac2c",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0019-generic-opendir-signature.log",
+        "published": "gnu_step_patch_0019_generic_opendir_signature.log",
+        "original_sha256": "e8789060713320b5aa26244260fb9703985ab6c7ea2ea3a35af7d0a8513f3a1f",
+        "published_sha256": "e8789060713320b5aa26244260fb9703985ab6c7ea2ea3a35af7d0a8513f3a1f",
+        "transformation": "byte-preserved",
+        "original_bytes": 31,
+        "published_bytes": 31,
+        "decompressed_public_sha256": "e8789060713320b5aa26244260fb9703985ab6c7ea2ea3a35af7d0a8513f3a1f",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0020-generic-static-build-includes.log",
+        "published": "gnu_step_patch_0020_generic_static_build_includes.log",
+        "original_sha256": "80a8ad8617dbfe1081b1b745ae0a3f07c57761bb0d7e0995f478eac11a9064a2",
+        "published_sha256": "80a8ad8617dbfe1081b1b745ae0a3f07c57761bb0d7e0995f478eac11a9064a2",
+        "transformation": "byte-preserved",
+        "original_bytes": 476,
+        "published_bytes": 476,
+        "decompressed_public_sha256": "80a8ad8617dbfe1081b1b745ae0a3f07c57761bb0d7e0995f478eac11a9064a2",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0021-xos-process-exit-barrier.log",
+        "published": "gnu_step_patch_0021_xos_process_exit_barrier.log",
+        "original_sha256": "7da2093321df042a38e38588f4d16ff8b3989c750032dfa490c8024ca89f3b80",
+        "published_sha256": "7da2093321df042a38e38588f4d16ff8b3989c750032dfa490c8024ca89f3b80",
+        "transformation": "byte-preserved",
+        "original_bytes": 28,
+        "published_bytes": 28,
+        "decompressed_public_sha256": "7da2093321df042a38e38588f4d16ff8b3989c750032dfa490c8024ca89f3b80",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0022-xos-initial-errno.log",
+        "published": "gnu_step_patch_0022_xos_initial_errno.log",
+        "original_sha256": "721228601094a2279394c854be419816415274848a44c21656e2071bfbe08285",
+        "published_sha256": "721228601094a2279394c854be419816415274848a44c21656e2071bfbe08285",
+        "transformation": "byte-preserved",
+        "original_bytes": 31,
+        "published_bytes": 31,
+        "decompressed_public_sha256": "721228601094a2279394c854be419816415274848a44c21656e2071bfbe08285",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0023-generic-open-variadic-signature.log",
+        "published": "gnu_step_patch_0023_generic_open_variadic_signature.log",
+        "original_sha256": "011ad158b9665cc7e4f9b0eb87efc38e749f8222c5ed381aa8f58581daa6026d",
+        "published_sha256": "011ad158b9665cc7e4f9b0eb87efc38e749f8222c5ed381aa8f58581daa6026d",
+        "transformation": "byte-preserved",
+        "original_bytes": 50,
+        "published_bytes": 50,
+        "decompressed_public_sha256": "011ad158b9665cc7e4f9b0eb87efc38e749f8222c5ed381aa8f58581daa6026d",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0024-nptl-lowlevellock-hidden-declarations.log",
+        "published": "gnu_step_patch_0024_nptl_lowlevellock_hidden_declarations.log",
+        "original_sha256": "cb2108988828b96f9f1ede4de30641869d943222abc95a7ab25b8b76a74a94dd",
+        "published_sha256": "cb2108988828b96f9f1ede4de30641869d943222abc95a7ab25b8b76a74a94dd",
+        "transformation": "byte-preserved",
+        "original_bytes": 34,
+        "published_bytes": 34,
+        "decompressed_public_sha256": "cb2108988828b96f9f1ede4de30641869d943222abc95a7ab25b8b76a74a94dd",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0025-strict-utf8-scalar-values.log",
+        "published": "gnu_step_patch_0025_strict_utf8_scalar_values.log",
+        "original_sha256": "e16c1589ec577b04b62fec2dd3cf73c2ba21fbf52a3bfc29d056f3325d667cf5",
+        "published_sha256": "e16c1589ec577b04b62fec2dd3cf73c2ba21fbf52a3bfc29d056f3325d667cf5",
+        "transformation": "byte-preserved",
+        "original_bytes": 71,
+        "published_bytes": 71,
+        "decompressed_public_sha256": "e16c1589ec577b04b62fec2dd3cf73c2ba21fbf52a3bfc29d056f3325d667cf5",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0026-generic-execstack-hidden-declaration.log",
+        "published": "gnu_step_patch_0026_generic_execstack_hidden_declaration.log",
+        "original_sha256": "a0c43c41d61ca11a80082b945aa2163c1394c845215b097f55745751db710f1a",
+        "published_sha256": "a0c43c41d61ca11a80082b945aa2163c1394c845215b097f55745751db710f1a",
+        "transformation": "byte-preserved",
+        "original_bytes": 33,
+        "published_bytes": 33,
+        "decompressed_public_sha256": "a0c43c41d61ca11a80082b945aa2163c1394c845215b097f55745751db710f1a",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0027-generic-fstatfs-hidden-definition.log",
+        "published": "gnu_step_patch_0027_generic_fstatfs_hidden_definition.log",
+        "original_sha256": "342b8af580919d4abe9d7de925ab80e05561a9b6dad06918b0326ab3267378b8",
+        "published_sha256": "342b8af580919d4abe9d7de925ab80e05561a9b6dad06918b0326ab3267378b8",
+        "transformation": "byte-preserved",
+        "original_bytes": 64,
+        "published_bytes": 64,
+        "decompressed_public_sha256": "342b8af580919d4abe9d7de925ab80e05561a9b6dad06918b0326ab3267378b8",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0028-generic-ttyname-r-hidden-definition.log",
+        "published": "gnu_step_patch_0028_generic_ttyname_r_hidden_definition.log",
+        "original_sha256": "ea9af946cfcdc8070f9bf4b28fc11391b2be68aed481279e859fa3e7012698a8",
+        "published_sha256": "ea9af946cfcdc8070f9bf4b28fc11391b2be68aed481279e859fa3e7012698a8",
+        "transformation": "byte-preserved",
+        "original_bytes": 29,
+        "published_bytes": 29,
+        "decompressed_public_sha256": "ea9af946cfcdc8070f9bf4b28fc11391b2be68aed481279e859fa3e7012698a8",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0029-generic-setsockopt-hidden-definition.log",
+        "published": "gnu_step_patch_0029_generic_setsockopt_hidden_definition.log",
+        "original_sha256": "965b6d76d7959a999ae94fc2d9739c0d444918a671c8682d21462e0ea4874caa",
+        "published_sha256": "965b6d76d7959a999ae94fc2d9739c0d444918a671c8682d21462e0ea4874caa",
+        "transformation": "byte-preserved",
+        "original_bytes": 34,
+        "published_bytes": 34,
+        "decompressed_public_sha256": "965b6d76d7959a999ae94fc2d9739c0d444918a671c8682d21462e0ea4874caa",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0029-xos-rtld-pinned-load.log",
+        "published": "gnu_step_patch_0029_xos_rtld_pinned_load.log",
+        "original_sha256": "d3d6c53264ee94a289f9b8c1e9661737a219d69046953b530813a822406076d6",
+        "published_sha256": "d3d6c53264ee94a289f9b8c1e9661737a219d69046953b530813a822406076d6",
+        "transformation": "byte-preserved",
+        "original_bytes": 654,
+        "published_bytes": 654,
+        "decompressed_public_sha256": "d3d6c53264ee94a289f9b8c1e9661737a219d69046953b530813a822406076d6",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0030-posix-fatal-include-errno.log",
+        "published": "gnu_step_patch_0030_posix_fatal_include_errno.log",
+        "original_sha256": "d4acb3cdf5e5e3fdd2210f35b4ce3248dd9d2fd5691b7c1b534a765e59f4198f",
+        "published_sha256": "d4acb3cdf5e5e3fdd2210f35b4ce3248dd9d2fd5691b7c1b534a765e59f4198f",
+        "transformation": "byte-preserved",
+        "original_bytes": 41,
+        "published_bytes": 41,
+        "decompressed_public_sha256": "d4acb3cdf5e5e3fdd2210f35b4ce3248dd9d2fd5691b7c1b534a765e59f4198f",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0030-xos-rtld-native-heap.log",
+        "published": "gnu_step_patch_0030_xos_rtld_native_heap.log",
+        "original_sha256": "db703016d7fc6615c20b9ce546331edeac22c453f2d0c81afd959d7a11b4482e",
+        "published_sha256": "db703016d7fc6615c20b9ce546331edeac22c453f2d0c81afd959d7a11b4482e",
+        "transformation": "byte-preserved",
+        "original_bytes": 38,
+        "published_bytes": 38,
+        "decompressed_public_sha256": "db703016d7fc6615c20b9ce546331edeac22c453f2d0c81afd959d7a11b4482e",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0031-pthread-self-native-tid.log",
+        "published": "gnu_step_patch_0031_pthread_self_native_tid.log",
+        "original_sha256": "3919d0a85e6d45a503f7a4cb428281ea17dce11ddae1325e03908d2499780d16",
+        "published_sha256": "3919d0a85e6d45a503f7a4cb428281ea17dce11ddae1325e03908d2499780d16",
+        "transformation": "byte-preserved",
+        "original_bytes": 37,
+        "published_bytes": 37,
+        "decompressed_public_sha256": "3919d0a85e6d45a503f7a4cb428281ea17dce11ddae1325e03908d2499780d16",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0032-xos-rtld-initial-tp.log",
+        "published": "gnu_step_patch_0032_xos_rtld_initial_tp.log",
+        "original_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "published_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "transformation": "byte-preserved",
+        "original_bytes": 44,
+        "published_bytes": 44,
+        "decompressed_public_sha256": "e15a57b08f67674a21e1978811d96e3f9a17b2fb21a2f9e0dbc9f3f6ad6e1571",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0033-xos-rtld-initial-tls.log",
+        "published": "gnu_step_patch_0033_xos_rtld_initial_tls.log",
+        "original_sha256": "8b7883ee627533295714ad4645b66fc3efaf8ef1e9fc7a6b5ac54dda3ade3ba9",
+        "published_sha256": "8b7883ee627533295714ad4645b66fc3efaf8ef1e9fc7a6b5ac54dda3ade3ba9",
+        "transformation": "byte-preserved",
+        "original_bytes": 25,
+        "published_bytes": 25,
+        "decompressed_public_sha256": "8b7883ee627533295714ad4645b66fc3efaf8ef1e9fc7a6b5ac54dda3ade3ba9",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0034-xos-rtld-fixed-startup-policy.log",
+        "published": "gnu_step_patch_0034_xos_rtld_fixed_startup_policy.log",
+        "original_sha256": "284f2c27cf7b5dd86b7f9f06917c793abc900a3a6a43aa07224a5c0157bef039",
+        "published_sha256": "284f2c27cf7b5dd86b7f9f06917c793abc900a3a6a43aa07224a5c0157bef039",
+        "transformation": "byte-preserved",
+        "original_bytes": 83,
+        "published_bytes": 83,
+        "decompressed_public_sha256": "284f2c27cf7b5dd86b7f9f06917c793abc900a3a6a43aa07224a5c0157bef039",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0035-xos-freeres-selected-subdirs.log",
+        "published": "gnu_step_patch_0035_xos_freeres_selected_subdirs.log",
+        "original_sha256": "bc844848328de0791dafba836ab685dcfea0387b108d188b123192b4124dd409",
+        "published_sha256": "bc844848328de0791dafba836ab685dcfea0387b108d188b123192b4124dd409",
+        "transformation": "byte-preserved",
+        "original_bytes": 73,
+        "published_bytes": 73,
+        "decompressed_public_sha256": "bc844848328de0791dafba836ab685dcfea0387b108d188b123192b4124dd409",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0036-xos-shared-tilde-without-nss.log",
+        "published": "gnu_step_patch_0036_xos_shared_tilde_without_nss.log",
+        "original_sha256": "ad3b19f7773fa427c6ead62d2e6e6feb7554feb3ef6afcb4ad48d16eff1cdd58",
+        "published_sha256": "ad3b19f7773fa427c6ead62d2e6e6feb7554feb3ef6afcb4ad48d16eff1cdd58",
+        "transformation": "byte-preserved",
+        "original_bytes": 57,
+        "published_bytes": 57,
+        "decompressed_public_sha256": "ad3b19f7773fa427c6ead62d2e6e6feb7554feb3ef6afcb4ad48d16eff1cdd58",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0037-xos-gcc-elf-extensions-on-verified-pins.log",
+        "published": "gnu_step_patch_0037_xos_gcc_elf_extensions_on_verified_pins.log",
+        "original_sha256": "a0a641f5f35d9226cec5ff753b50e066caf6e43f0783452e24e772898e96ce88",
+        "published_sha256": "a0a641f5f35d9226cec5ff753b50e066caf6e43f0783452e24e772898e96ce88",
+        "transformation": "byte-preserved",
+        "original_bytes": 28,
+        "published_bytes": 28,
+        "decompressed_public_sha256": "a0a641f5f35d9226cec5ff753b50e066caf6e43f0783452e24e772898e96ce88",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0038-xos-public-dlfcn-fixed-closure.log",
+        "published": "gnu_step_patch_0038_xos_public_dlfcn_fixed_closure.log",
+        "original_sha256": "465091eb5dff31838aa4ed1d6c733fada62c5aedbd45dd07c5329fbe18ec4aaa",
+        "published_sha256": "465091eb5dff31838aa4ed1d6c733fada62c5aedbd45dd07c5329fbe18ec4aaa",
+        "transformation": "byte-preserved",
+        "original_bytes": 89,
+        "published_bytes": 89,
+        "decompressed_public_sha256": "465091eb5dff31838aa4ed1d6c733fada62c5aedbd45dd07c5329fbe18ec4aaa",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0039-xos-fixed-closure-worker-dtv.log",
+        "published": "gnu_step_patch_0039_xos_fixed_closure_worker_dtv.log",
+        "original_sha256": "b4a65d7093560d1bd27e1d4c4958ad705d2767470b062e41efda5a28171b4352",
+        "published_sha256": "b4a65d7093560d1bd27e1d4c4958ad705d2767470b062e41efda5a28171b4352",
+        "transformation": "byte-preserved",
+        "original_bytes": 52,
+        "published_bytes": 52,
+        "decompressed_public_sha256": "b4a65d7093560d1bd27e1d4c4958ad705d2767470b062e41efda5a28171b4352",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0040-xos-resolve-existing-unwinder.log",
+        "published": "gnu_step_patch_0040_xos_resolve_existing_unwinder.log",
+        "original_sha256": "6163e1d851e80a133e48206e39148d61fd29b562ff782ee73835835c6bb57795",
+        "published_sha256": "6163e1d851e80a133e48206e39148d61fd29b562ff782ee73835835c6bb57795",
+        "transformation": "byte-preserved",
+        "original_bytes": 33,
+        "published_bytes": 33,
+        "decompressed_public_sha256": "6163e1d851e80a133e48206e39148d61fd29b562ff782ee73835835c6bb57795",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0041-xos-public-runtime-ready.log",
+        "published": "gnu_step_patch_0041_xos_public_runtime_ready.log",
+        "original_sha256": "e35718b9baa1baecc4318291bbd314189d9f5a60fbe0c30b327da790e46b55ab",
+        "published_sha256": "e35718b9baa1baecc4318291bbd314189d9f5a60fbe0c30b327da790e46b55ab",
+        "transformation": "byte-preserved",
+        "original_bytes": 74,
+        "published_bytes": 74,
+        "decompressed_public_sha256": "e35718b9baa1baecc4318291bbd314189d9f5a60fbe0c30b327da790e46b55ab",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0042-xos-online-worker-dtv-retirement.log",
+        "published": "gnu_step_patch_0042_xos_online_worker_dtv_retirement.log",
+        "original_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "published_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "transformation": "byte-preserved",
+        "original_bytes": 27,
+        "published_bytes": 27,
+        "decompressed_public_sha256": "7d3cdd3c2953f3503047724e020f8fd55fa0ca6676a70c9a0583f261e887166c",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/patch-0043-xos-sysconf-open-max.log",
+        "published": "gnu_step_patch_0043_xos_sysconf_open_max.log",
+        "original_sha256": "6d8f626f93cfdbb2dd2c208bcad47d429bf4283702d862a13f5ea6b69c1723cc",
+        "published_sha256": "6d8f626f93cfdbb2dd2c208bcad47d429bf4283702d862a13f5ea6b69c1723cc",
+        "transformation": "byte-preserved",
+        "original_bytes": 118,
+        "published_bytes": 118,
+        "decompressed_public_sha256": "6d8f626f93cfdbb2dd2c208bcad47d429bf4283702d862a13f5ea6b69c1723cc",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/configure.log",
+        "published": "gnu_step_configure.log",
+        "original_sha256": "79e3f28d69889604dc49d93eaa22b7bb6f3e02f8efeaf253d95d9d24bf5c59aa",
+        "published_sha256": "c41c863df4db3292a424e731d2c18816e84ae0fb9df39534fa7cb6824a1a8f89",
+        "transformation": "host path parameters only",
+        "original_bytes": 7728,
+        "published_bytes": 7732,
+        "decompressed_public_sha256": "c41c863df4db3292a424e731d2c18816e84ae0fb9df39534fa7cb6824a1a8f89",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/make-lib.log",
+        "published": "gnu_step_make_lib.log.gz",
+        "original_sha256": "de454b27b7fc634cc3c18bb35eba3141f95a6134e46d559ffb3da55047616f83",
+        "published_sha256": "a558cd494276cef9aa8a43f2074799ec36c3a00d4edcbd10fc8929b38c3e080e",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 2803571,
+        "published_bytes": 77324,
+        "decompressed_public_sha256": "82facbbbe8392acd591352803ecd5ed4fe6de0987d2d0050d381a38a421aa810",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/install-headers.log",
+        "published": "gnu_step_install_headers.log.gz",
+        "original_sha256": "ff839b0e783a40cf0ff3f742b3bffa1296ec66642835387d98dcb2dd7d383594",
+        "published_sha256": "7589ce52977a6737c5e65e7c4dae8cf655f84d0c9eddc9197ba16a2871c0a865",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 88996,
+        "published_bytes": 7293,
+        "decompressed_public_sha256": "6b1618d8e5bcff44170f43916aed857cc61b5c114d9089dbb68497c75e14b905",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/install-lib.log",
+        "published": "gnu_step_install_lib.log.gz",
+        "original_sha256": "0eaaa15c10ee0ecdd94a6e79386cf6796b852c133544a4a99f0c0c80dcd30a64",
+        "published_sha256": "7849fc7034219e1932abf9023136b4d36ff395c5aaa880cc769478f063bf0e4b",
+        "transformation": "deterministic gzip; host path parameters only",
+        "original_bytes": 1372444,
+        "published_bytes": 32974,
+        "decompressed_public_sha256": "ee7b7582c704680de0ff94b733e5c04df78cd455e9b4f0d5d183fa96f48c4fe6",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/crt-xos_start.log",
+        "published": "gnu_step_crt_xos_start.log",
+        "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transformation": "byte-preserved",
+        "original_bytes": 0,
+        "published_bytes": 0,
+        "decompressed_public_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/crt-xos_start_c.log",
+        "published": "gnu_step_crt_xos_start_c.log",
+        "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transformation": "byte-preserved",
+        "original_bytes": 0,
+        "published_bytes": 0,
+        "decompressed_public_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/crt-xos_stdio_receiver.log",
+        "published": "gnu_step_crt_xos_stdio_receiver.log",
+        "original_sha256": "b6dde62a076dcd1946228ca231d35a52fc3a27b5d3d4a2d8c76fed6fa961ab52",
+        "published_sha256": "cfc06e338482a821aad1351f26ec1bea3f3e8f42f488dfc7cae4146e23141f3c",
+        "transformation": "host path parameters only",
+        "original_bytes": 211,
+        "published_bytes": 209,
+        "decompressed_public_sha256": "cfc06e338482a821aad1351f26ec1bea3f3e8f42f488dfc7cae4146e23141f3c",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      },
+      {
+        "original": "build/final_glibc_extended_v3/terminal-support.log",
+        "published": "gnu_step_terminal_support.log",
+        "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "published_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "transformation": "byte-preserved",
+        "original_bytes": 0,
+        "published_bytes": 0,
+        "decompressed_public_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "only_declared_path_substitutions_and_optional_gzip": true
+      }
+    ]
+  },
+  "publication_verification": {
+    "status": "PASS_IDENTITY_ONLY",
+    "readback": {
+      "retrieved_at_utc": "2026-11-29T17:11:01.337Z",
+      "retrieval": "independent GitHub connector GET of immutable commit objects",
+      "commits": {
+        "source": {
+          "sha": "79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+          "tree": "845d3b72dad8f675f403e5b2556df8485a5808c9",
+          "url": "https://api.github.com/repos/Xiao-John/XylophoneOS/git/commits/79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+          "html_url": "https://github.com/Xiao-John/XylophoneOS/commit/79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+          "parents": [
+            "b5fc5ece455caf35ca93b97488ac4eb1fda5d114",
+            "8e6467a60f899ce085f83c929d7b2522516fcca1"
+          ]
+        },
+        "evidence_checkpoint": {
+          "sha": "f443574389cff6fd0254e9718c06b49b1b3c5c4b",
+          "tree": "062c63b80a69052cdb08cf7290ee33b76f89e94d",
+          "url": "https://api.github.com/repos/Xiao-John/XylophoneOS/git/commits/f443574389cff6fd0254e9718c06b49b1b3c5c4b",
+          "html_url": "https://github.com/Xiao-John/XylophoneOS/commit/f443574389cff6fd0254e9718c06b49b1b3c5c4b",
+          "parents": [
+            "79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e"
+          ]
+        }
+      }
+    },
+    "source_mapping": {
+      "execution_commit": "49ba054a014c30dd3ad7bb54613c1275c5e83125",
+      "execution_tree": "dca63bace8adacda422d48ff2c96f5724c950941",
+      "public_commit": "79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+      "public_tree": "845d3b72dad8f675f403e5b2556df8485a5808c9",
+      "local_publication_commit": "bfc6ff198091a5f2b2c754d15de5106472d8d6cf",
+      "local_publication_tree": "845d3b72dad8f675f403e5b2556df8485a5808c9",
+      "execution_and_publication_commits_are_distinct": true,
+      "identical_source_subtrees_and_top_level_inputs": {
+        "src": {
+          "mode": "040000",
+          "kind": "tree",
+          "oid": "126a8c4b91cd1dfc6114c23af9517f066f417d7b"
+        },
+        "scripts": {
+          "mode": "040000",
+          "kind": "tree",
+          "oid": "e745e8e8fd3d43340dbb8572b99897f667ac6ebe"
+        },
+        "tests": {
+          "mode": "040000",
+          "kind": "tree",
+          "oid": "d393fe7447ecf869176276f25844cc92de947dbb"
+        },
+        "licenses": {
+          "mode": "040000",
+          "kind": "tree",
+          "oid": "a87eaf33da800ddb227d20478aef09995c945214"
+        },
+        "config": {
+          "mode": "040000",
+          "kind": "tree",
+          "oid": "cd5442739c9f18282c2f3aae6eb20ac0fcdbd697"
+        },
+        "Makefile": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "80708bc5afd88b81efbd31299d9b8bb8f374c0d8"
+        },
+        "VERSION": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0eafbe2bb1f51fd989ac3f9790dd27a707e6d18d"
+        },
+        "LICENSE": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        },
+        "NOTICE": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c2574421b47e26562fc396ca248ed39b3df347c"
+        }
+      },
+      "mapping_leaf": "public_source_mapping.json"
+    },
+    "preserved_evidence_public_checkpoint": {
+      "public_commit": "f443574389cff6fd0254e9718c06b49b1b3c5c4b",
+      "public_tree": "062c63b80a69052cdb08cf7290ee33b76f89e94d",
+      "local_commit": "d88fa3bf9ec2a9ae1b5a84212a1e78671b12a347",
+      "public_parent": "79d0be61d13ce3bcd88eb3c598ef4dd7eac61f6e",
+      "directories": [
+        {
+          "directory": "foundation_source_audit_20261129",
+          "files_including_manifest": 23,
+          "root_manifest_sha256": "068f0efbdd4c7aa6b71ec946b247696f18240384b30fa570e734ed1504a10e6b"
+        },
+        {
+          "directory": "foundation_memory_combined_20261129",
+          "files_including_manifest": 12,
+          "root_manifest_sha256": "7506863ad1d9fab62ae948ffc29826dc2a9e8bf2e55286cb1d32dca9287e2a9c"
+        },
+        {
+          "directory": "foundation_vm_combined_20261129",
+          "files_including_manifest": 23,
+          "root_manifest_sha256": "953e51eaef90116452cfe7608e8b71885fca6d8c0c524a0cdb9780e47a7c1d01"
+        },
+        {
+          "directory": "foundation_block_combined_20261129",
+          "files_including_manifest": 40,
+          "root_manifest_sha256": "2df02df26048774fc361fffa56019a324eceef6b3eef88fcda960b0d7207adad"
+        },
+        {
+          "directory": "foundation_combined_first_20261129",
+          "files_including_manifest": 182,
+          "root_manifest_sha256": "9703613fdeebc0eb7c2bdde00f63eaf1d0bc6fe6164889c3e9653df03d560860"
+        },
+        {
+          "directory": "foundation_combined_second_20261129",
+          "files_including_manifest": 254,
+          "root_manifest_sha256": "b364ae6632a10836af5d86785fab620b38d90e70edf47e16aac9c6948d90c4df"
+        }
+      ],
+      "verified_current_files_matching_public_tree_bytes_and_modes": 534,
+      "file_bytes_modes_and_blobs_sha256": "fe9df2a75c7314ee2b27b88b31f32d2820d6983519ce07a90579b5adc707e675",
+      "scope": "This later public checkpoint preserves all six existing H1/H2 evidence directories. It adds a present public Git anchor; it does not alter their original outcomes or fabricate earlier timestamp anchors."
+    }
+  },
+  "public_identity_redaction_revision": {
+    "recorded_utc": "2026-11-29T17:44:10.098868+00:00",
+    "reason": "Automatic publication review rejected unnecessary third-party signer UID identity metadata.",
+    "previous_audit_sha256": "e268635ba2b3c81250a7b822f69432f52c63ddd7b7e3f00d54746c3e385326cb",
+    "previous_audit_bytes": 85467,
+    "receipt": "gpg_identity_redaction.json",
+    "public_copies_rechecked": [
+      "gnu_source_gpgv.log",
+      "gnu_source_gpgv_status.log"
+    ],
+    "original_SDK_logs_and_all_source_build_artifacts_changed": false,
+    "original_signature_verification_evidence_hashes_retain_original_meaning": true,
+    "runtime_results_changed": false,
+    "scope": "The original audit verified the then-current public bytes. This amendment updates only the two affected derivative records and explicitly records the privacy revision; it does not relabel a redacted file as raw gpgv output or rerun runtime acceptance."
+  }
+}

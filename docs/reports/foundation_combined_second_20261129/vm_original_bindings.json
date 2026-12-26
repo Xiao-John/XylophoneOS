@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "source_commit": "2a620d80ec5d5b8241d4a6dc87b38f76a2f34234",
+  "source_tree": "dd988ab212d021bceb54fcb5bfde5003e8cb87fb",
+  "external_original_files": [
+    {
+      "source": "build/final_vm2_pages_v2/report.json",
+      "bytes": 1262,
+      "sha256": "0204a6b9515c9eaf23f68ab69ead67041d0f05bd500d0a42430803743d94c103",
+      "published_as": "vm_pages_report.json",
+      "transformation": "qemu_paths_only"
+    },
+    {
+      "source": "build/final_vm2_pages_v2/guest.serial.log",
+      "bytes": 7465,
+      "sha256": "222637e57502d0a37444baeccc51cc0a977af04d3acac67f1adac93051ab7b11",
+      "published_as": "vm_pages_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm2_pages_v2/guest_qemu.log",
+      "bytes": 67,
+      "sha256": "b24d0a08866296cf7bfdc303066d184e15faeea72da1fe6096f9457211ef88fe",
+      "published_as": "vm_pages_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm_review_v2/vm2_pages_runner.log",
+      "bytes": 34,
+      "sha256": "8696e72c4ffa1f81485437610d650342634ddd91c955a6b5fff056fe9b5d2bd2",
+      "published_as": "vm_pages_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/report.json",
+      "bytes": 1695,
+      "sha256": "4014cb4ed39e4c90902e8adb587900772abd31b9f1a965bde0919f7d8f7f8425",
+      "published_as": "vm_foundation_report.json",
+      "transformation": "qemu_paths_only"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/guest.serial.log",
+      "bytes": 8201,
+      "sha256": "8590e99e51f87e7701b431754c86320970af95607b9af2a1313a049fd3cc4f40",
+      "published_as": "vm_foundation_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/guest_qemu.log",
+      "bytes": 67,
+      "sha256": "1519b8ac5bb4e7384284371999b80254b6beea468a2d81a4ddc4f287094ce370",
+      "published_as": "vm_foundation_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm_review_v2/vm2_foundation_runner.log",
+      "bytes": 40,
+      "sha256": "4f67af4bd5fc6e6a0caf2b5ed990cdaf33961b82e364c93e59b331faae4ecfdc",
+      "published_as": "vm_foundation_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm3_lifecycle_v2/report.json",
+      "bytes": 1232,
+      "sha256": "10e95be83207e853eee62e0be9f5ede534270e8e1b4ea5c55ffdc0e9eb64c9a9",
+      "published_as": "vm_lifecycle_report.json",
+      "transformation": "qemu_paths_only"
+    },
+    {
+      "source": "build/final_vm3_lifecycle_v2/guest.serial.log",
+      "bytes": 6337,
+      "sha256": "cfb57240219abe0fee91d9cb33133554126c759c903417f0d116f870ffb0b13f",
+      "published_as": "vm_lifecycle_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm3_lifecycle_v2/guest_qemu.log",
+      "bytes": 68,
+      "sha256": "8f89edb1db143ec3bc60fdf51868da1a45aea38520ad3c88cd1bd607c900c7ef",
+      "published_as": "vm_lifecycle_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm_review_v2/vm3_lifecycle_runner.log",
+      "bytes": 41,
+      "sha256": "d8c993e9b1294bef9f12d14f61db089abbd8a2a29347cca6e3276e2fb5b9553f",
+      "published_as": "vm_lifecycle_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm3_libc_v2/report.json",
+      "bytes": 1126,
+      "sha256": "2faff31109957a972f431ffcadc6a5b1d105377d4cf84a384baf73a8278210a1",
+      "published_as": "vm_libc_report.json",
+      "transformation": "qemu_paths_only"
+    },
+    {
+      "source": "build/final_vm3_libc_v2/guest.serial.log",
+      "bytes": 5844,
+      "sha256": "3d34a33f2f6fbac0e84192652eaddfcd18dc426307c64fe845578a56ece040d4",
+      "published_as": "vm_libc_serial.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm3_libc_v2/guest_qemu.log",
+      "bytes": 68,
+      "sha256": "4a834f5bc92d0f49ca0194614980fb2308ff6c34c25827a901899a4f56fb1951",
+      "published_as": "vm_libc_qemu.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm_review_v2/vm3_libc_runner.log",
+      "bytes": 28,
+      "sha256": "8098261ac88afb20ab31f91c7684381b781cb1ab15ddd6b3b39fa63146c9b1b5",
+      "published_as": "vm_libc_runner.log",
+      "transformation": "none_byte_for_byte"
+    },
+    {
+      "source": "build/final_vm_review_v2/execution.json",
+      "bytes": 6165,
+      "sha256": "d0e1576358eb81e1302b516f2139e5101332766d20e77ef6bf6a82bc7f7f9d5d",
+      "published_as": "vm_execution.json",
+      "transformation": "none_byte_for_byte"
+    }
+  ],
+  "external_build_manifests": [
+    {
+      "source": "build/final_system_vmprobe_v2/manifest.json",
+      "bytes": 532541,
+      "sha256": "a1f27c4f9ae5fb5ad371081efa188c8c2df6a7a2034c72fa122dae18e67ec11b"
+    },
+    {
+      "source": "build/final_system_vmprobe_v2/sdk/manifest.json",
+      "bytes": 12523,
+      "sha256": "4528830767af30efc37675fe694fd2b22c01e2983396dba272753241ad23a4e5"
+    }
+  ],
+  "raw_probe_artifacts": [
+    {
+      "source": "build/final_vm2_pages_v2/probe.elf",
+      "bytes": 65768,
+      "sha256": "82ba15022c460791e0140227a21c47358d9add638c996c02c092b9700b9ca203"
+    },
+    {
+      "source": "build/final_vm2_pages_v2/probe.o",
+      "bytes": 83912,
+      "sha256": "786b60c69635a88fb1a9e1bb4c7e34596c7b3092e493df10851c655cca97f4e3"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/probe.elf",
+      "bytes": 384960,
+      "sha256": "3a6310c5fefaeb6aec51ad60a789dcf52f057a20c15fa9bcccb2b81692ddb3aa"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/probe.o",
+      "bytes": 39848,
+      "sha256": "16e3c4b0bfd4898dff47de0cac4dffcf97d27cd87880b5511b29b59e3eafd33e"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/thread_probe.elf",
+      "bytes": 52760,
+      "sha256": "bd071abb021032da711256ffcaf2891ef3d48554adea917d21edb459e94695fe"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/thread_probe.o",
+      "bytes": 43896,
+      "sha256": "5e9327bab2f2b9d2e412aea3f913fdcc827bdabce9732c40e1e146cd3a74c2da"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/wait_pin_probe.elf",
+      "bytes": 408448,
+      "sha256": "5e6b4f35770174fedf8ab6cc3221669cb66a020fb3c18c6434d73728e5ec7163"
+    },
+    {
+      "source": "build/final_vm2_foundation_v2/wait_pin_probe.o",
+      "bytes": 73560,
+      "sha256": "a049cfcde8086d66f22d4602766bcb359ebb1f1cf536e1e3363519d3405872c4"
+    },
+    {
+      "source": "build/final_vm3_lifecycle_v2/probe.elf",
+      "bytes": 401848,
+      "sha256": "bdaf7001e512edc7ebe3d6860416ba2d67e998a87184c69203f0c196823d7a68"
+    },
+    {
+      "source": "build/final_vm3_lifecycle_v2/probe.o",
+      "bytes": 89168,
+      "sha256": "cd0d01db7954f194e7d93c86e556b413f536031a7b28b745c142a666d24f555f"
+    },
+    {
+      "source": "build/final_vm3_libc_v2/probe.elf",
+      "bytes": 967280,
+      "sha256": "8eb38f34f6d80304c3b0cb0537dbb48073eb51f6ea8f82c377161744e0193ebf"
+    },
+    {
+      "source": "build/final_vm3_libc_v2/probe.o",
+      "bytes": 3184,
+      "sha256": "8b79fd489dfd05b332419027c5a3f88188df51e1023000bf49f13671b5919306"
+    }
+  ],
+  "meaning": "Hashes identify the original external build outputs. Published leaf hashes belong to the single combined root manifest."
+}

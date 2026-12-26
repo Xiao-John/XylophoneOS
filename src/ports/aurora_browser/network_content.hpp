@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "content.hpp"
 #include "network_policy.hpp"
@@ -68,68 +68,58 @@ public:
     content_source& operator=(const content_source&) = delete;
     void begin() { finish(); finished_ = false; budget_ = {}; }
     void finish() { network_.close(); connected_ = false; finished_ = true; }
-    bool load(QString& location, QByteArray& bytes, int limit, QString& error) {
+    bool load(QString& location, QByteArray& bytes, int limit, QString& error,
+              load_kind kind = load_kind::resource) {
         if (!remote(location)) return read(location, bytes, limit, error);
         bytes.clear();
         if (!service_pid_) { error = QStringLiteral("Start with --network from a configured shell"); return false; }
         if (finished_) { error = QStringLiteral("Resource was not loaded during navigation"); return false; }
-        const auto now = xos::sdk::syscall(xos::sys_clock_monotonic);
-        if ((!budget_.deadline && !budget_.begin(now)) || !budget_.request(now)) {
-            error = QStringLiteral("Navigation time or request budget exceeded"); return false;
-        }
-        if (limit < 0 || budget_.remaining_bytes() <= browser_http::max_headers + 1) {
-            error = QStringLiteral("Navigation byte budget exceeded"); return false;
-        }
-        const size_t body_limit = static_cast<size_t>(limit) < browser_http::max_body
-            ? static_cast<size_t>(limit) : browser_http::max_body;
-        const size_t wanted = browser_http::max_headers + body_limit;
-        const size_t capacity = wanted < budget_.remaining_bytes() - 1
-            ? wanted : budget_.remaining_bytes() - 1;
-        // Reserve before I/O. Malformed optional resources spend their whole
-        // reservation, even when the transport cannot report a partial length.
-        const size_t reservation = capacity + 1;
-        if (!budget_.consume(reservation)) { error = QStringLiteral("Navigation byte budget exceeded"); return false; }
         const auto encoded = location.toUtf8();
-        browser_http::url requested{}, final_url{};
-        if (remote_location(encoded.constData(), static_cast<size_t>(encoded.size()), nullptr, false, requested) != browser_http::error::ok) {
+        browser_http::url target{};
+        if (remote_location(encoded.constData(), static_cast<size_t>(encoded.size()), nullptr, false, target) != browser_http::error::ok) {
             error = QStringLiteral("Only numeric IPv4 HTTP addresses are available"); return false;
         }
         QByteArray response_bytes;
-        response_bytes.resize(static_cast<qsizetype>(capacity));
         browser_http::response response{};
-        const bool secure = requested.protocol == browser_http::scheme::https;
+        const bool secure = target.protocol == browser_http::scheme::https;
         const auto protocol = secure ? QStringLiteral("HTTPS") : QStringLiteral("HTTP");
-        xos::i64 result = 0;
-        // One request per resource makes the document-wide request budget exact.
-        if (secure) {
+        auto fetch_one = [&](const browser_http::url& requested, size_t capacity, xos::u64 deadline,
+                              browser_http::response& reply, browser_http::url& supplied) {
+            response_bytes.resize(static_cast<qsizetype>(capacity));
+            auto* data = reinterpret_cast<xos::u8*>(response_bytes.data());
+            xos::i64 result = 0;
+            if (secure) {
 #ifdef XOS_CLARKE_HTTPS
-            result = fetch_https(service_pid_, requested,
-                reinterpret_cast<xos::u8*>(response_bytes.data()), capacity, budget_.deadline, response);
-            final_url = requested;
+                result = fetch_https(service_pid_, requested, data, capacity, deadline, reply);
+                supplied = requested;
 #else
-            error = QStringLiteral("HTTPS requires a configured trust profile");
-            return false;
+                error = QStringLiteral("HTTPS requires a configured trust profile");
+                return false;
 #endif
-        } else {
-            if (!connected_) {
-                result = network_.connect(service_pid_);
-                if (result) { error = QStringLiteral("Network service unavailable (%1)").arg(static_cast<qlonglong>(result)); return false; }
-                connected_ = true;
+            } else {
+                if (!connected_) {
+                    result = network_.connect(service_pid_);
+                    if (result) { error = QStringLiteral("Network service unavailable (%1)").arg(static_cast<qlonglong>(result)); return false; }
+                    connected_ = true;
+                }
+                result = browser_http::fetch(network_, requested, data, capacity, deadline, reply, supplied, 0);
             }
-            result = browser_http::fetch(network_, requested,
-                reinterpret_cast<xos::u8*>(response_bytes.data()), capacity,
-                budget_.deadline, response, final_url, 0);
-        }
-        if (result) { error = QStringLiteral("%1 request failed (%2)").arg(protocol).arg(static_cast<qlonglong>(result)); return false; }
-        if (response.body_offset > capacity || response.body_length > capacity - response.body_offset ||
-            response.body_length > body_limit) { error = QStringLiteral("HTTP response exceeds resource budget"); return false; }
-        const size_t received = response.body_offset + response.body_length;
-        budget_.bytes -= reservation - received;
-        if (response.status < 200 || response.status >= 300) {
-            error = QStringLiteral("HTTP status %1; redirects are not followed").arg(response.status); return false;
+            if (result) { error = QStringLiteral("%1 request failed (%2)").arg(protocol).arg(static_cast<qlonglong>(result)); return false; }
+            return true;
+        };
+        auto now = [] { return xos::sdk::syscall(xos::sys_clock_monotonic); };
+        switch (load_remote(budget_, kind, limit, target, response, now, fetch_one)) {
+        case load_result::ok: break;
+        case load_result::transport_error: return false; // The transport supplied its diagnostic.
+        case load_result::request_budget: error = QStringLiteral("Navigation time or request budget exceeded"); return false;
+        case load_result::byte_budget: error = QStringLiteral("Navigation byte budget exceeded"); return false;
+        case load_result::oversized_response: error = QStringLiteral("HTTP response exceeds resource budget"); return false;
+        case load_result::rejected_origin: error = QStringLiteral("HTTP response origin rejected"); return false;
+        case load_result::rejected_redirect: error = QStringLiteral("HTTP redirect rejected"); return false;
+        case load_result::http_status: error = QStringLiteral("HTTP status %1").arg(response.status); return false;
         }
         char formatted[browser_http::max_url + 1]{};
-        if (!same_origin(requested, final_url) || !format_location(final_url, formatted, sizeof(formatted))) {
+        if (!format_location(target, formatted, sizeof(formatted))) {
             error = QStringLiteral("HTTP response origin rejected"); return false;
         }
         location = QString::fromLatin1(formatted);

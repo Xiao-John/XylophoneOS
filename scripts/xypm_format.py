@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """XPK v1: bounded, deterministic ustar packages. No installation or code execution."""
 import hashlib
 import io
@@ -98,7 +98,7 @@ def path_name(value, managed=True):
     parts = value.split('/')
     for part in parts:
         require(part not in ('', '.', '..') and len(part) <= 100, 'invalid path component')
-        require(re.fullmatch(r'[A-Za-z0-9_.+-]+', part) is not None, 'unsupported path characters or short-name alias')
+        require(re.fullmatch(r'[A-Za-z0-9_.+()\-]+', part) is not None, 'unsupported path characters or short-name alias')
         require(not part.endswith(('.', ' ')), 'trailing dot/space')
         require(not (part.upper().startswith('XOS') and part.upper().endswith('.TMP')), 'reserved recovery name')
     if managed:

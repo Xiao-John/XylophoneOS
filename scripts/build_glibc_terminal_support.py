@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Build the native terminal, ELF and process support against an isolated glibc SDK."""
 import argparse
 import hashlib
@@ -10,15 +10,18 @@ import shutil
 import subprocess
 
 from glibc_g1_probe import clean_build_environment, tool_identity
+from resource_capacity_manifest import copy_resource_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ('src/ports/glibc/terminal_support.cpp', 'src/user/sdk/terminal_client.cpp',
            'src/user/arch/x86_64/syscall.cpp', 'src/user/loader/elf.cpp',
            'src/ports/glibc/wait_support.cpp', 'src/user/sdk/launch_control.cpp',
+           'src/user/sdk/mixed_wait.cpp', 'src/ports/glibc/mixed_wait_fd.cpp',
            'src/ports/glibc/spawn_support.cpp', 'src/user/loader/load.cpp',
            'src/user/sdk/file_client.cpp', 'src/user/sdk/text.cpp', 'src/user/arch/x86_64/tls.cpp',
            'src/user/loader/dynamic/identity.cpp', 'src/user/loader/dynamic/generation.cpp',
            'src/user/loader/dynamic/elf.cpp', 'src/user/loader/dynamic/closure.cpp',
+           'src/user/loader/dynamic/authority.cpp',
            'src/user/loader/dynamic/startup.cpp', 'src/user/loader/dynamic/spawn.cpp')
 HEADER_ROOTS = ('src/shared/include/xos', 'src/user/include/xos')
 
@@ -34,7 +37,10 @@ def input_paths():
     paths += list((ROOT / 'src/user/loader').rglob('*.hpp'))
     paths += list((ROOT / 'src/ports/glibc/sysdeps/xos').rglob('*.h'))
     paths += [Path(__file__).resolve(), ROOT / 'scripts/glibc_g1_probe.py',
-              ROOT / 'LICENSE', ROOT / 'licenses/mit_legacy.txt']
+              ROOT / 'scripts/resource_capacity_manifest.py',
+              ROOT / 'LICENSE', ROOT / 'NOTICE', ROOT / 'licenses/mit_legacy.txt',
+              ROOT / 'licenses/legacy_mit_files.json', ROOT / 'licenses/apache_2_0_legacy.txt',
+              ROOT / 'licenses/mitnc_exceptions.json']
     return sorted(set(paths))
 
 
@@ -91,6 +97,10 @@ def main():
                 if target.exists() and target.read_bytes() != path.read_bytes():
                     raise RuntimeError('conflicting native header: ' + str(target))
                 shutil.copyfile(path, target)
+        # The native adapter keeps the SDK's complete FD/VMA policy when its
+        # private include root otherwise contains the source default header.
+        profile = copy_resource_profile(sdk / 'usr/include', private_headers.parent)
+        report['resource_profile_sha256'] = sha(profile)
         flags = [tools['x86_64-elf-g++']['path'], '--sysroot=' + str(sdk),
                  '-std=gnu++20', '-O2', '-g', '-mno-red-zone', '-fno-pie',
                  '-fno-omit-frame-pointer', '-ffreestanding', '-fno-builtin',

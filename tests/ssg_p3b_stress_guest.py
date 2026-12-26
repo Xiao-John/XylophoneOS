@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Repeat complete dual-provider sessions inside a single XOS boot."""
 import argparse
 import hashlib
@@ -79,7 +79,7 @@ def main():
                 started = time.monotonic()
                 item = {'run': i, 'status': 'FAILED', 'timeout': False}
                 try:
-                    send_bytes(guest, b'exec-driver /bin/multi.elf /web/ssg.html /synthetic.txt --browser-text --notes-text\r')
+                    send_bytes(guest, b'interactium-session /bin/multi.elf /web/ssg.html /synthetic.txt --browser-text --notes-text\r')
                     guest.expect(b'P3B_BOTH_STARTED', start=start, timeout=150)
                     guest.expect(b'P3B_CAPTURE_COMPLETE', start=start, timeout=360)
                     key(guest, 'esc')

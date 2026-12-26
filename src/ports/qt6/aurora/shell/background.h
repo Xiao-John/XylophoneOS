@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef BACKGROUND_H
 #define BACKGROUND_H
 

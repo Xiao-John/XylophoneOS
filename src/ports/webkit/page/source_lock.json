@@ -56,6 +56,74 @@
     {
       "path": "page/custom_function_registry_include.patch",
       "sha256": "91a7c085e13f259d459fb4adfcee364ad566740f5ff9a2b9effd8d0d5da50724"
+    },
+    {
+      "path": "page/software_theme.patch",
+      "sha256": "07cc45c145a1c92600344b72f7cf5d098aea9b3a61a012689c229c197d8bcddf"
+    },
+    {
+      "path": "page/icu_locale.patch",
+      "sha256": "d766d837d6e057de9859a6421791163d33aab48ab314cb1f45d37c35ff514246"
+    },
+    {
+      "path": "page/offline_resource_handle.patch",
+      "sha256": "5dff41273976f10dc11cc6f68e455020f4217ec9e329030d224e05629dee51b5"
+    },
+    {
+      "path": "page/generic_keyed_coding.patch",
+      "sha256": "95cb8798136638f133197409f510e5604ad9be4de43b0cc9252bbe6afc1cfd79"
+    },
+    {
+      "path": "page/software_system_fonts.patch",
+      "sha256": "681bcb6eeaa91faee536138b39b99e7c78f20afe6b8ecab5c130426c759bc14f"
+    },
+    {
+      "path": "page/upstream_pal_services.patch",
+      "sha256": "bcf8373a813d9201b92ac1ae65a03aa6f13c72f800a5ddb551e6278528cffd74"
+    },
+    {
+      "path": "page/keyboard_events.patch",
+      "sha256": "5eb1eff9672a37e65663b9ccfd6176a76f27e09ef24772af92516792d6e380a8"
+    },
+    {
+      "path": "page/mime_registry.patch",
+      "sha256": "cef8a8b40b9f7385c7aa9d4600d3fa09596ee1f25948cb8bc05cc35076839337"
+    },
+    {
+      "path": "page/screen_properties.patch",
+      "sha256": "3ee9467c249098ab73445d605c314afbbbc7b7bd03cc185bf270773628b2c15a"
+    },
+    {
+      "path": "page/text_hyphenation.patch",
+      "sha256": "5dd3d0061bb5d327a01c3991a69b69ee3025d390da19dee42c37dc3920bc81ac"
+    },
+    {
+      "path": "page/local_accessibility.patch",
+      "sha256": "8a6845ed19913de29e334f5ebb005cff85a7e22d853c631a5f973ab7e0d1eec8"
+    },
+    {
+      "path": "page/image_resources.patch",
+      "sha256": "19b4d3eb4a4ab8f975cd1ded5b3b403d415660734bbdc706a5702ac5e1636ebf"
+    },
+    {
+      "path": "page/network_state.patch",
+      "sha256": "25125f34984c17da7a326ae2e44c991995534fe1cdc448aaaad1aae0f6c908dc"
+    },
+    {
+      "path": "page/font_features.patch",
+      "sha256": "71dc15713c669faf7a40ad15bcba7dc263fb4628a65db67c70d20ed312cab6cd"
+    },
+    {
+      "path": "page/local_pasteboard.patch",
+      "sha256": "4e3ce668a1db022f88e0248f6a43aeb8101fd29d14dadb3cea8aaebe3aebbc57"
+    },
+    {
+      "path": "page/clip_reset.patch",
+      "sha256": "2579585518f664120d14d097e0672ed9db98f3bde3a673bdeb27364707218170"
+    },
+    {
+      "path": "page/skia_encoders.patch",
+      "sha256": "f4fafb9cdc01d28ac419c715c7035bd9602bbb08b7a2eacea1c5aeb996d7d1d6"
     }
   ]
 }

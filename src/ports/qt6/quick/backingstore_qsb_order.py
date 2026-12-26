@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Restore the published QtBase 6.8.3 fragment binding order in a rebuilt QSB v6 pack."""
 
 import argparse

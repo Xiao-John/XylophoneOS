@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
         auto *label=new QLabel("Drop files here; drag them back to Desktop.",&peer);layout->addWidget(label);
         QObject::connect(&store,&FileStore::changed,surface,&FileSurface::refreshDesktop);
         surface->refreshDesktop();peer.show();
-        std::printf("[mobius-file-peer] ready directory=/Users/Developer/Downloads\n");
+        std::printf("[mobius-file-peer] ready directory=%s\n", qPrintable(surface->directory));
         return app.exec();
     }
     Background desktop;

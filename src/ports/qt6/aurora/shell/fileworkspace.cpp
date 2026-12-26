@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "fileworkspace.h"
 #include "contextmenu.h"
 #include <QApplication>
@@ -166,7 +167,7 @@ FileStore::FileStore(QObject *parent,const QString &diskRoot) : QObject(parent),
     if(diskBacked()) {
         m_diskRoot=QDir(m_diskRoot).absolutePath();
         const bool newUser=!isDirectory(home());
-        for(const QString &path:{QString("/Users"),home(),desktopPath(),home()+"/Applications",home()+"/Documents",home()+"/Videos",home()+"/Pictures",home()+"/Downloads"})
+        for(const QString &path:{usersRoot(),home(),desktopPath(),home()+"/Applications",home()+"/Documents",home()+"/Videos",home()+"/Pictures",home()+"/Downloads"})
             if(!QDir(diskPath(path)).exists() && !QDir().mkdir(diskPath(path)))std::printf("[mobius-files] mkdir failed %s\n",qPrintable(path));
         if(newUser)createText(desktopPath(),"Welcome.txt","Welcome to Mobius! This file is on the XOS work disk.\n");
         auto *timer=new QTimer(this);timer->setInterval(2000);
@@ -254,7 +255,7 @@ bool FileStore::createFolder(const QString &parent, const QString &name) {
 bool FileStore::renameEntry(const QString &id, const QString &name) {
     const auto source = entry(id);
     const QString oldPath = source.value("path").toString();
-    if (source.isEmpty() || oldPath.isEmpty() || oldPath == "/" || oldPath == "/Users" || oldPath == home() ||
+    if (source.isEmpty() || oldPath.isEmpty() || oldPath == "/" || oldPath == usersRoot() || oldPath == home() ||
         parentPath(oldPath) == home() || name.trimmed().isEmpty() || name == "." || name == ".." ||
         name.contains('/') || name.contains('\\') || name.contains(QChar(0)))
         return false;
@@ -300,7 +301,7 @@ bool FileStore::renameEntry(const QString &id, const QString &name) {
 bool FileStore::removeEntry(const QString &id) {
     const auto source = entry(id);
     const QString path = source.value("path").toString();
-    if (source.isEmpty() || path.isEmpty() || path == "/" || path == "/Users" || path == home() ||
+    if (source.isEmpty() || path.isEmpty() || path == "/" || path == usersRoot() || path == home() ||
         parentPath(path) == home())
         return false;
 
@@ -402,7 +403,7 @@ bool FileStore::diskTransfer(const QStringList &ids,const QString &destination,b
     QStringList roots,targets;
     for(const auto &id:ids) {
         const auto e=entry(id);const auto path=e.value("path").toString();
-        if(e.isEmpty()||path=="/"||path=="/Users"||path==home()||parentPath(path)==home())return fail("Reserved folder");
+        if(e.isEmpty()||path=="/"||path==usersRoot()||path==home()||parentPath(path)==home())return fail("Reserved folder");
         if(within(destination,path))return fail("Cannot transfer into itself");
         for(const auto &root:roots)if(within(path,root)||within(root,path))return fail("Nested selection");
         const auto target=(destination=="/"?QString():destination)+'/'+e.value("name").toString();

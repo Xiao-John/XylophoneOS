@@ -10,7 +10,7 @@ The port preserves the custom sidebar/delegates, icons/list options, suffix disp
 
 On XOS, FileStore uses the existing POSIX/Qt filesystem adapter backed by the XOS file service and FatFs. The **System disk** sidebar entry opens /, the root of the attached QEMU work disk. The kernel currently exposes one work volume, not a multi-disk mount registry. This is a filesystem browser, not a partition editor or formatter. It never exposes Windows host drives.
 
-On first use, /Users/Developer is created on that volume with Desktop, Applications, Documents, Videos, Pictures, and Downloads. Welcome.txt is seeded only when the user namespace is first created. These are real disk directories/files and survive restarting QEMU. Applications remains a reserved software directory and is hidden from directory listings and the sidebar. Quick Access contains Home, Desktop, Documents, Pictures, Videos, and Downloads. System disk appears under the separate Storage heading. Desktop and Downloads use monochrome SVG artwork matching Pictures and Videos; the build converts these vectors to target-compatible pixels.
+On first use, the Developer home under the guest Users directory is created on that volume with Desktop, Applications, Documents, Videos, Pictures, and Downloads. Welcome.txt is seeded only when the user namespace is first created. These are real disk directories/files and survive restarting QEMU. Applications remains a reserved software directory and is hidden from directory listings and the sidebar. Quick Access contains Home, Desktop, Documents, Pictures, Videos, and Downloads. System disk appears under the separate Storage heading. Desktop and Downloads use monochrome SVG artwork matching Pictures and Videos; the build converts these vectors to target-compatible pixels.
 
 The host preview defaults to the in-memory provider for safe design testing. Tests explicitly construct FileStore with a temporary directory as the disk root. Virtual absolute paths translate under that root; dot components, oversized paths and symlink traversal are rejected. XOS uses / as its disk root.
 
@@ -37,7 +37,7 @@ Enumeration and transfers currently run on the GUI thread. Asynchronous I/O, cap
 MIME: `application/vnd.mobius.file-offer+json`.
 
 ```json
-{"version":1,"provider":"mobius.mock-user","revision":"1","items":[{"id":"mock-9","path":"/Users/Developer/Desktop/Welcome.txt"}]}
+{"version":1,"provider":"mobius.mock-user","revision":"1","items":[{"id":"mock-9","path":"/Shared/Welcome.txt"}]}
 ```
 
 The offer contains references, never raw pointers or instructions. The receiving provider validates version/provider, a decimal-string revision, nonempty unique identities, and paths against current entries. Limits: 64 KiB and 128 items. For the mock provider, any intervening model mutation invalidates an outstanding offer. The disk provider validates the current per-item metadata instead of a process-local global revision. A storage destination chooses Move or Copy, validates the complete batch, commits atomically, then notifies views. Moving preserves IDs; copying gives the entire subtree new IDs. An application receiver resolves references to contents and does not imply source deletion.

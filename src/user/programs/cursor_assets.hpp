@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Generated from GUI-Desktop/assets/cursor SVGs. Do not edit by hand.
 #pragma once
 #include <xos/abi_types.hpp>

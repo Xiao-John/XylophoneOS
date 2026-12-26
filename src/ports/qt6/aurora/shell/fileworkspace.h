@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include <QObject>
 #include <QJsonObject>
@@ -16,7 +17,8 @@ class FileStore : public QObject {
 public:
     explicit FileStore(QObject *parent = nullptr, const QString &diskRoot = {});
     bool diskBacked() const { return !m_diskRoot.isEmpty(); }
-    QString home() const { return QStringLiteral("/Users/Developer"); }
+    static QString usersRoot() { return QStringLiteral("/Users"); }
+    QString home() const { return usersRoot() + QStringLiteral("/Developer"); }
     QString desktopPath() const { return home() + "/Desktop"; }
     QJsonObject settings() const;
     QJsonArray entries(const QString &directory) const;

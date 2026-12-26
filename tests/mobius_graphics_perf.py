@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Measure visible pointer response and menu animation in QEMU (host wall time).
 
 Uses an ephemeral QEMU snapshot; never changes the supplied work disk. Screenshot

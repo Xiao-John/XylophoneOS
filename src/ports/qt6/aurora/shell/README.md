@@ -102,8 +102,8 @@ Python when updating PATH so MSYS Python is not selected accidentally.
 $Python = (Get-Command python).Source
 $env:PATH = "$PWD/build/qt_enabled/cross/bin;C:/msys64/ucrt64/bin;C:/msys64/usr/bin;" + $env:PATH
 & $Python src/ports/qt6/aurora/build_desktop.py --sdk build/interactium_aurora/current_thread_sdk --qt-build build/interactium_aurora/qt_widgets_build2 --core-build build/interactium_aurora/qt_widgets_build2 --qt-source build/interactium_aurora/qt_widgets_source --host-qt build/qt_enabled/host_qt --binutils build/interactium_aurora/system5/target_tools --generated-qt-build build/interactium_aurora/qt_widgets_build2 --output build/mobius_target/MOBIUS_DESKTOP.ELF
-$env:NASM = 'C:/Users/d2015/AppData/Local/bin/NASM/nasm.exe'
-& $Python scripts/build.py --output-dir build/mobius_target/system
+$env:NASM = (Get-Command nasm).Source
+C:/msys64/usr/bin/python.exe scripts/build.py --output-dir build/mobius_target/system
 ```
 
 The build does not replace an ELF already on a disk. To update it, close QEMU using

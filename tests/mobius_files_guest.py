@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise the Mobius file workspace through real QEMU PS/2 input and QMP.
 
 Works on Windows as well as POSIX: serial output uses a reader thread, not
@@ -5,7 +6,7 @@ selectors on Windows anonymous pipes. Never imports into or edits a live disk.
 """
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import socket
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import threading
 import time
 from PIL import Image, ImageChops
 
+GUEST_HOME = PurePosixPath("/Users") / "Developer"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_qemu import qemu_command
@@ -206,7 +208,7 @@ def main():
             assert not blue_pixels(renamed,(left,top,right,bottom)), 'rename box still visible'
             assert ImageChops.difference(renamed,idle).getbbox(), 'renamed label did not update'
             start=len(output)
-            serial('cat /Users/Developer/Desktop/new.txt')
+            serial(f'cat {GUEST_HOME}/Desktop/new.txt')
             expect('Welcome to Mobius! This file is on the XOS work disk.', start=start)
 
             (out/'result.json').write_text(json.dumps({'result':'PASS','selection_bands':bands,
@@ -215,10 +217,10 @@ def main():
             print('PASS: desktop caption geometry and selection in QEMU',flush=True)
             return
         click(316,570)
-        expect('[mobius-file] directory=/Users/Developer')
+        expect(f'[mobius-file] directory={GUEST_HOME}')
         snapshot('02-file-home')
         click(105,213)
-        expect('[mobius-file] directory=/Users/Developer/Documents')
+        expect(f'[mobius-file] directory={GUEST_HOME}/Documents')
         snapshot('03-documents')
         right_click(445,165)
         snapshot('04-file-context')
@@ -292,7 +294,7 @@ def main():
         event('rel',{'axis':'y','value':55})
         time.sleep(.4)
         event('btn',{'button':'left','down':False})
-        expect('[mobius-files] move items=1 destination=/Users/Developer/Desktop')
+        expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Desktop')
         snapshot('04-document-to-desktop')
         # Double-click another text document to open Notes through association.
         click(445,165)
@@ -301,7 +303,7 @@ def main():
         time.sleep(.10)
         event('btn',{'button':'left','down':True})
         event('btn',{'button':'left','down':False})
-        expect('[mobius-files] open path=/Users/Developer/Documents/archive.notes.txt')
+        expect(f'[mobius-files] open path={GUEST_HOME}/Documents/archive.notes.txt')
         time.sleep(2)
         snapshot('05-open-notes')
         # Hide both apps, then inspect the desktop and its configurable menu.

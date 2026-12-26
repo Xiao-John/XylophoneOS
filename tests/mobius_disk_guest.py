@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Exercise persistent storage and independent-process file drag through real QEMU PS/2 input and QMP.
 
 Works on Windows as well as POSIX: serial output uses a reader thread, not
@@ -6,7 +7,7 @@ selectors on Windows anonymous pipes. Never imports into or edits a live disk.
 import argparse
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import socket
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import threading
 import time
 from PIL import Image
 
+GUEST_HOME = PurePosixPath("/Users") / "Developer"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_qemu import qemu_command
@@ -120,7 +122,7 @@ def main():
         baseline=snapshot('01-desktop')
         if not args.verify_only:
             click(316,570)
-            expect('[mobius-file] directory=/Users/Developer')
+            expect(f'[mobius-file] directory={GUEST_HOME}')
             snapshot('02-file-home')
             click(105,363)
             expect('[mobius-file] directory=/')
@@ -149,38 +151,38 @@ def main():
             snapshot('04b-rejected-target')
             marker=len(output)
             drag((50,50),(590,385))
-            expect('[mobius-files] move items=1 destination=/Users/Developer/Downloads',marker,timeout=60)
+            expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Downloads',marker,timeout=60)
             expect('[qpa-drop] serial=',marker)
             expect('accepted=1',marker)
             snapshot('05-desktop-to-process')
             marker=len(output)
             drag((500,335),(150,150))
-            expect('[mobius-files] move items=1 destination=/Users/Developer/Desktop',marker,timeout=60)
+            expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Desktop',marker,timeout=60)
             expect('accepted=1',marker)
             snapshot('06-process-to-desktop')
             # A separate Notes process receives references, then exports the
             # opened file through the same protocol to the desktop.
             marker=len(output)
             drag((50,50),(590,385))
-            expect('[mobius-files] move items=1 destination=/Users/Developer/Downloads',marker)
+            expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Downloads',marker)
             serial('interactium-run --background /MOBIUS_DESKTOP.ELF --notes-peer')
             expect('[mobius-notes-peer] ready',timeout=120)
             snapshot('07-independent-notes')
             marker=len(output)
             drag((500,335),(590,130))
-            expect('[mobius-notes-peer] opened=/Users/Developer/Downloads/Welcome.txt',marker)
+            expect(f'[mobius-notes-peer] opened={GUEST_HOME}/Downloads/Welcome.txt',marker)
             expect('accepted=1',marker)
             snapshot('08-process-to-notes')
             marker=len(output)
             drag((500,250),(150,150))
-            expect('[mobius-files] move items=1 destination=/Users/Developer/Desktop',marker)
+            expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Desktop',marker)
             expect('accepted=1',marker)
             snapshot('09-notes-to-desktop')
             pids=re.findall(rb'xsh: started pid=(\d+)',output)
             assert len(set(pids))>=3, 'Expected shell, File and Notes in separate processes'
         else:
             marker=len(output)
-            serial('cat /Users/Developer/Desktop/Welcome.txt')
+            serial(f'cat {GUEST_HOME}/Desktop/Welcome.txt')
             expect('Welcome to Mobius! This file is on the XOS work disk.',marker)
             assert b'EDITOR_SAVE_STAGE' not in output, 'Existing user files must not be seeded again'
             snapshot('07-reboot-persistence')

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef APPLICATION_MANAGER_H
 #define APPLICATION_MANAGER_H
 

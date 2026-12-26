@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <QToolTip>
 #include <QPointer>
 #include <QShowEvent>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "application_manager.h"
 #include "fileworkspace.h"
 #include "filewindow.h"

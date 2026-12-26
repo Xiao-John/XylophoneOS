@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #ifndef FILEWINDOW_H
 #define FILEWINDOW_H
 

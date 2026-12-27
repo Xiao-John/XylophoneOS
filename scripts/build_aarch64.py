@@ -124,8 +124,10 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
             obj = scratch / (source.replace("/", "_") + ".o")
             flags = [*COMMON, "-fno-pic", "-fno-pie", "-Wshadow", "-Wconversion",
                      "-I", scratch] if source.endswith(".cpp") else []
+            # Clang gives the last matching prefix priority. Generated headers
+            # must have the same DWARF directory inside and outside the tree.
             run([clang], *TARGET, *flags, "-g", "-gdwarf-4", f"-ffile-prefix-map={ROOT}=.",
-                "-c", source, "-o", obj)
+                f"-ffile-prefix-map={scratch}=./generated", "-c", source, "-o", obj)
             objects.append(obj)
         kernel = scratch / "kernel.elf"
         run(ld, *LINK, "-T", KERNEL_LINK, *objects, "-o", kernel)

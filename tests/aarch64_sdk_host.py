@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-from aarch64_boot_smoke import bind_native, sha256
+from aarch64_boot_smoke import ROOT, bind_native, sha256
 from aarch64_cxx import verify
 from aarch64_users import BOOTSTRAP, segments
 
@@ -44,6 +44,23 @@ class native_inputs(unittest.TestCase):
             self.assertEqual(entry, 0x40000000)
             self.assertTrue(any(rights == 5 for *_, rights in loads))
         self.assertEqual(sha256(paths[0]), sha256(paths[1]))
+
+    def test_rebuild_in_another_directory(self):
+        # A fresh staging directory must not change DWARF, the kernel CRC or
+        # the ESP while the sources, profile and tools remain identical.
+        output = self.root / "rebuilt system"
+        command = [sys.executable, ROOT / "scripts/build_aarch64.py", "--build-dir", output]
+        if self.manifest["trusted_virtio"]:
+            command.append("--trusted-virtio")
+        result = subprocess.run(command, cwd=self.root, capture_output=True, text=True, timeout=240)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rebuilt = bind_native(output)
+        self.assertEqual(rebuilt["build_id"], self.manifest["build_id"])
+        self.assertEqual(rebuilt["artifacts"].keys(), self.manifest["artifacts"].keys())
+        for name, expected in self.manifest["artifacts"].items():
+            with self.subTest(artifact=name):
+                self.assertEqual(rebuilt["artifacts"][name], expected)
+        self.assertEqual(sha256(output / "manifest.json"), sha256(self.system / "manifest.json"))
 
     def test_wrong_profile_and_modified_inventory(self):
         manifest_path = self.sdk / "manifest.json"

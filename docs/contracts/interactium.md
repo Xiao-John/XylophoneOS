@@ -65,7 +65,8 @@ Display Service -> VBE or VirtIO-GPU
 - `src/ports/qt6/qpa/qxos.cpp` connects to Interactium through the name service. Each
   QPA window maps to a window ID, and the backing store packs dirty regions into tiles
   no larger than the endpoint capacity. Each top-level window has its own ID, pixel
-  surface, lifecycle, and input polling thread. Mouse input is routed by hit testing;
+  surface and lifecycle. One polling thread per Qt process serves its windows.
+  Mouse input is routed by hit testing;
   initial keyboard presses go to the focused window while repeats and releases
   return to the window that took the press. Qt child widgets are still drawn in
   their parent window's backing store.

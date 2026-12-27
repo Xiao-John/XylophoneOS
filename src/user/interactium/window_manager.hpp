@@ -24,6 +24,7 @@ struct window_state {
     i32 y = 0;
     u32 width = 0;
     u32 height = 0;
+    window_role role = window_role::normal;
     u32 flags = 0;
     u32 z_order = 0;
     u64 accepted_frame = 0;

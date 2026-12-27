@@ -219,6 +219,7 @@ bool service::configure_window(session_token token, window_id id, const configur
                         surfaces_[i].pixels[y * surface_stride + x] = 0xff101820;
         }
     }
+    if ((request.flags & flag_visible) == 0 && (drag_.source == id || drag_.target == id)) drag_ = {};
     // A hidden window cannot receive the event that proves the pointer left it.
     if ((request.flags & flag_visible) == 0) {
         if (pointer_target_ == id) pointer_target_ = {};
@@ -335,8 +336,37 @@ void project_pointer_outside(display_event& event, const window_state& window) {
 }
 }
 
+i64 service::begin_file_drag(session_token token,window_id source,const u8* bytes,u32 length) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||!w->visible||pointer_capture_!=source||!(mouse_buttons_&1)||!bytes||!length||length>max_file_offer)return -2;
+    if(drag_.active||(drag_.target.valid()&&drag_.result==1))return -3;
+    drag_={};drag_.source=source;drag_.active=true;drag_.drop.serial=next_drag_++;
+    drag_.drop.length=length;for(u32 i=0;i<length;++i)drag_.drop.offer[i]=bytes[i];return 0;
+}
+i64 service::cancel_file_drag(session_token token,window_id source) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.source!=source)return -2;
+    drag_={};return 0;
+}
+i64 service::file_drag_status(session_token token,window_id source) const {
+    const auto* owner_session=find(token);const auto* w=manager_.get(source);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.source!=source)return -2;
+    return drag_.result;
+}
+bool service::take_file_drop(session_token token,window_id target,file_drop_payload& drop) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(target);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.target!=target||drag_.delivered||drag_.result!=1)return false;
+    drag_.delivered=true;drop=drag_.drop;return true;
+}
+i64 service::complete_file_drop(session_token token,window_id target,u64 serial,i64 result) {
+    const auto* owner_session=find(token);const auto* w=manager_.get(target);
+    if(!owner_session||!w||w->owner!=owner_session->owner||drag_.target!=target||!drag_.delivered||drag_.drop.serial!=serial||drag_.result!=1)return -2;
+    drag_.result=result==0?2:-1;return 0;
+}
+
 bool service::queue_input(const display_event& source) {
     last_modifiers_ = source.modifiers;
+    if (source.kind == 4 || (source.kind == 1 && source.code == 1)) drag_ = {};
     window_id target{};
     if (source.kind == 4) {
         pointer_capture_ = {};
@@ -368,6 +398,14 @@ bool service::queue_input(const display_event& source) {
             return false;
         }
         const auto hit = manager_.hit_test(source.x, source.y);
+        if(drag_.active && (mouse_buttons_&1) && !(source.buttons&1)) {
+            drag_.active=false;
+            const auto* from=manager_.get(drag_.source);const auto* to=manager_.get(hit.id);
+            if(from&&to&&from->owner!=to->owner) {
+                drag_.target=hit.id;drag_.drop.x=source.x;drag_.drop.y=source.y;
+                drag_.drop.modifiers=source.modifiers;drag_.result=1;
+            }
+        }
         const bool new_press = source.buttons != 0 && mouse_buttons_ == 0;
         if (new_press) pointer_capture_ = hit.id;
         target = pointer_capture_.valid() ? pointer_capture_ : hit.id;
@@ -559,6 +597,7 @@ void service::reset_window_state(window_id id) {
 // entries are kept so a later release is dropped instead of falling through
 // to the window that inherited focus.
 void service::release_window(window_id id, u32 slot) {
+    if (drag_.source == id || drag_.target == id) drag_ = {};
     if (pointer_target_ == id) pointer_target_ = {};
     if (pointer_capture_ == id) {
         pointer_capture_ = {};

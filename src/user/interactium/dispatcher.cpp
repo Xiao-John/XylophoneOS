@@ -113,6 +113,15 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::cursor_shape: {
+        if (header.object != 0 || !payload_is<cursor_shape_payload>(header, request_size)) break;
+        cursor_shape_payload cursor{};
+        copy_bytes(&cursor, payload, sizeof(cursor));
+        if (cursor.reserved != 0 || static_cast<u32>(cursor.shape) > static_cast<u32>(cursor_shape::zoom_out)) break;
+        service_->set_cursor_shape(cursor.shape);
+        result = 0;
+        break;
+    }
     case message_type::acquire_shared_buffer: {
         if (header.object || !empty_payload(header, request_size)) break;
         if (!(capabilities_ & capability_shared_tiles)) {
@@ -182,6 +191,29 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         }
         result = static_cast<i64>(dispatch_result::busy);
         break;
+    }
+    case message_type::file_drag_begin:
+        if(!object.valid()||!header.payload_length||header.payload_length>max_file_offer)break;
+        result=service_->begin_file_drag(session_,object,payload,header.payload_length);break;
+    case message_type::file_drag_cancel:
+        if(!empty_payload(header,request_size))break;
+        result=service_->cancel_file_drag(session_,object);break;
+    case message_type::file_drag_status:
+        if(!empty_payload(header,request_size))break;
+        result=service_->file_drag_status(session_,object);break;
+    case message_type::file_drop_poll: {
+        if(!empty_payload(header,request_size))break;
+        file_drop_payload drop{};
+        if(service_->take_file_drop(session_,object,drop)) {
+            last_sequence_=header.sequence;
+            return write_reply(header,message_type::file_drop_poll,object,0,&drop,sizeof(drop),response,response_capacity,response_size);
+        }
+        result=static_cast<i64>(dispatch_result::busy);break;
+    }
+    case message_type::file_drop_complete: {
+        if(header.payload_length!=16)break;
+        u64 serial{};i64 outcome{};copy_bytes(&serial,payload,8);copy_bytes(&outcome,payload+8,8);
+        result=service_->complete_file_drop(session_,object,serial,outcome);break;
     }
     case message_type::begin_frame: {
         if (!object.valid() || !payload_is<frame_payload>(header, request_size) || frame_.active) break;

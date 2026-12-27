@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
 """Explicit OFFLINE file transfer to a regular XOS disk image. Never run with QEMU open."""
 import argparse
-import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -11,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST_CACHE = f'{sys.platform}-{platform.machine().lower()}'
@@ -50,6 +50,19 @@ def _cache_valid(output, stamp, source_digest):
     return _sha256_file(output) == fields[1]
 
 
+@contextmanager
+def _cache_lock(path):
+    with path.open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def host_tool(*, build=True):
     sources = [ROOT / 'scripts/work_disk_host.cpp', ROOT / 'src/third_party/fatfs/ff.c',
                ROOT / 'src/user/services/fatfs_unicode.cpp']
@@ -59,7 +72,7 @@ def host_tool(*, build=True):
         snapshots['xos/' + name] = (ROOT / 'src/shared/include/xos' / name).read_bytes()
     digest = hashlib.sha256(b''.join(name.encode() + b'\0' + hashlib.sha256(data).digest()
                                    for name, data in sorted(snapshots.items()))).hexdigest()
-    output = ROOT / 'build/host_tools' / HOST_CACHE / 'work_disk_host'
+    output = ROOT / 'build/host_tools' / HOST_CACHE / ('work_disk_host.exe' if os.name == 'nt' else 'work_disk_host')
     stamp = output.with_suffix('.sha256')
     if _cache_valid(output, stamp, digest):
         return output
@@ -67,8 +80,7 @@ def host_tool(*, build=True):
         raise FileNotFoundError(f'prepare the FAT host tool for {HOST_CACHE} first')
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.with_suffix('.lock').open('ab') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with _cache_lock(output.with_suffix('.lock')):
         if _cache_valid(output, stamp, digest):
             return output
         with tempfile.TemporaryDirectory(dir=output.parent) as folder:
@@ -77,9 +89,15 @@ def host_tool(*, build=True):
             for name, data in snapshots.items():
                 (snapshot / name).write_bytes(data)
             temporary = snapshot / output.name
-            subprocess.run([shutil.which('clang++') or 'c++', '-std=c++17', '-O2', '-w',
-                            '-I', str(snapshot), *[str(snapshot / path.name) for path in sources],
-                            '-o', str(temporary)], check=True)
+            sources = [snapshot / path.name for path in sources]
+            include = str(snapshot)
+            cxx = shutil.which('clang++') or shutil.which('g++') or 'c++'
+            cc = shutil.which('clang') if 'clang' in Path(cxx).name else shutil.which('gcc')
+            fatfs_object = Path(folder) / 'fatfs.o'
+            subprocess.run([cc or 'cc', '-std=c11', '-O2', '-w', '-I', include,
+                            '-c', sources[1], '-o', fatfs_object], check=True)
+            subprocess.run([cxx, '-std=c++17', '-O2', '-w', '-I', include,
+                            sources[0], sources[2], fatfs_object, '-o', temporary], check=True)
             stamp_tmp = temporary.with_suffix('.sha256')
             stamp_tmp.write_text(digest + '\n' + _sha256_file(temporary) + '\n')
             os.replace(temporary, output)

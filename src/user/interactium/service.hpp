@@ -84,6 +84,14 @@ class service {
     u64 surface_capacity_denials_ = 0;
     u64 input_queue_evictions_ = 0;
     u32 mouse_buttons_ = 0;
+    struct file_drag {
+        window_id source{}, target{};
+        file_drop_payload drop{};
+        bool active = false, delivered = false;
+        i64 result = 0;
+    } drag_{};
+    u64 next_drag_ = 1;
+    cursor_shape cursor_shape_ = cursor_shape::arrow;
     bool damaged_ = false;
     dirty_rect damage_{};
     // Input state the router keeps so recovered or redirected events stay
@@ -140,6 +148,13 @@ public:
                     const u8* pixels, u32 length);
     bool queue_input(const display_event& event);
     bool take_input(session_token token, window_id target, input_payload& event);
+    i64 begin_file_drag(session_token token, window_id source, const u8* bytes, u32 length);
+    i64 cancel_file_drag(session_token token, window_id source);
+    i64 file_drag_status(session_token token, window_id source) const;
+    bool take_file_drop(session_token token, window_id target, file_drop_payload& drop);
+    i64 complete_file_drop(session_token token, window_id target, u64 serial, i64 result);
+    cursor_shape current_cursor_shape() const { return cursor_shape_; }
+    void set_cursor_shape(cursor_shape shape) { cursor_shape_ = shape; }
     void invalidate(i64 x, i64 y, u32 width, u32 height);
     bool take_damage(dirty_rect& region) {
         if (!damaged_) return false;

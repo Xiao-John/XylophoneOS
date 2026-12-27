@@ -41,6 +41,14 @@ SDK 使用 `available_shared_pages` 验证 sys128 op31 的 v8/192 字节回执�
 建立、共享与释放，bit9 允许 op7 在空槽上直接发布私有 NONE 页。
 旧查询及原 flags=0 的语义保持。详见[共享页契约](contracts/mwh_shared_pages.md)。
 
+## F13-D1 受控进程快照与单次等待
+
+SDK 通过 `available_processes` 校验 sys128 op35 的 v9/208 字节回执。
+控制者用 op1 flags=2 预留空白目标，代理确认后按父进程已交付 token
+调用 op36 逐批复制私有页与用户现场。成功时子进程从原系统调用返回零，
+父 token 保留。op37 以真实子 PID 单次领取 48 字节 `process_status`。
+预算、亲子关系、单主上下文与错误回滚见[受控进程契约](contracts/mwh_controlled_processes.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

@@ -15,10 +15,17 @@ void domain_notify_activity(u64 binding, i64 result) {
             ready_with(thread, result);
     }
 }
+void domain_finish(process_record* target, process_outcome outcome, i64 code);
 void domain_retire(execution_binding& item) {
     const u64 binding = item.id;
     item = {};
     domain_notify_activity(binding, static_cast<i64>(domain::result::stale));
+    // A snapshot is still owned by the controller until publication. Retire
+    // it explicitly if the blocked source times out or loses its binding.
+    if (auto* staging = domains.copying_from(binding)) {
+        auto* child = task_by_pid(staging->target);
+        if (child) domain_finish(child, process_outcome::killed, -9);
+    }
 }
 void domain_finish_wait(thread_record& thread, i64 result) {
     if (thread.domain_request.wait.claim()) ready_with(thread, result);
@@ -89,13 +96,20 @@ bool domain_shape(domain::request request) {
         request.flags = 0;
         break;
     case domain::operation::bind:
-        if (request.flags > domain::bind_contexts || (!request.flags && request.length) ||
-            (request.flags && (!request.length || request.length > domain::context_limit))) return false;
+        if (request.flags > domain::bind_process_child ||
+            (request.flags == domain::bind_contexts ? (!request.length || request.length > domain::context_limit)
+                                                    : request.length != 0)) return false;
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
     case domain::operation::query_contexts: case domain::operation::query_waits:
     case domain::operation::query_frames: case domain::operation::query_interrupts:
     case domain::operation::query_deadlines: case domain::operation::query_updates:
-    case domain::operation::query_shared_pages: break;
+    case domain::operation::query_shared_pages: case domain::operation::query_processes: break;
+    case domain::operation::process_clone:
+        if (!request.value) return false;
+        request.binding = request.token = request.value = 0; break;
+    case domain::operation::process_wait:
+        if (!request.target_pid || request.length != sizeof(process_status)) return false;
+        request.binding = request.token = request.target_pid = request.buffer = request.length = 0; break;
     case domain::operation::context_delay:
         request.binding = request.token = request.timeout_ns = request.value = 0; break;
     case domain::operation::wait_activity:
@@ -376,6 +390,8 @@ domain::result domain_remove_page(process_record* owner, u64 address, const vma:
     return result::ok;
 }
 
+#include "execution_processes.inc"
+
 i64 domain_call(interrupt_frame* frame) {
     using result = domain::result;
     domain::request request{};
@@ -390,7 +406,8 @@ i64 domain_call(interrupt_frame* frame) {
         request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
         request.action != domain::operation::query_frames && request.action != domain::operation::query_interrupts &&
         request.action != domain::operation::query_deadlines && request.action != domain::operation::query_updates &&
-        request.action != domain::operation::query_shared_pages && frame->rsi)
+        request.action != domain::operation::query_shared_pages &&
+        request.action != domain::operation::query_processes && frame->rsi)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -419,7 +436,8 @@ i64 domain_call(interrupt_frame* frame) {
         if ((frame->rsi & 7) || !user_range_ok(frame->rsi,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->rsi,&output,sizeof(output)); return 0;
     }
-    const bool shared_pages = request.action == domain::operation::query_shared_pages;
+    const bool processes = request.action == domain::operation::query_processes;
+    const bool shared_pages = processes || request.action == domain::operation::query_shared_pages;
     const bool updates = shared_pages || request.action == domain::operation::query_updates;
     const bool deadlines = updates || request.action == domain::operation::query_deadlines;
     if (request.action == domain::operation::query_frames ||
@@ -431,21 +449,24 @@ i64 domain_call(interrupt_frame* frame) {
             sizeof(domain::wait_seed),1,0}, sizeof(domain::frame_state),512,domain::frame_mxcsr_mask,0};
         if (request.action == domain::operation::query_interrupts || deadlines) {
             auto& base = output.base.base.base;
-            base.version = shared_pages ? 8 : updates ? 7 : deadlines ? 6 : 5;
-            base.size = shared_pages ? sizeof(domain::information_shared_pages) :
+            base.version = processes ? 9 : shared_pages ? 8 : updates ? 7 : deadlines ? 6 : 5;
+            base.size = processes ? sizeof(domain::information_processes) :
+                        shared_pages ? sizeof(domain::information_shared_pages) :
                         updates ? sizeof(domain::information_updates) :
                         deadlines ? sizeof(domain::information_deadlines) : sizeof(domain::information_interrupts);
             base.features |= domain::feature_interrupts;
             if (deadlines) base.features |= domain::feature_deadlines;
             if (updates) base.features |= domain::feature_updates;
             if (shared_pages) base.features |= domain::feature_shared_pages | domain::feature_initial_none;
+            if (processes) base.features |= domain::feature_processes;
             const domain::information_interrupts expanded{output, sizeof(domain::interrupt_event), 1, 0};
             if ((frame->rsi & 15) || !user_range_ok(frame->rsi, base.size, true))
                 return static_cast<i64>(result::address);
-            const domain::information_shared_pages profile{
+            const domain::information_shared_pages pages{
                 {{expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
                  sizeof(domain::update_seed), 2, 0},
                 page_size, domain::share_writable, 0};
+            const domain::information_processes profile{pages, domain::clone_batch_pages, sizeof(process_status), 0};
             copy_to_user(frame->rsi, &profile, base.size);
             return 0;
         }
@@ -465,6 +486,8 @@ i64 domain_call(interrupt_frame* frame) {
             target->block_access || target->supervisor || target->io_window_length || target->pc_speaker_io || target->pc_speaker_controller ||
             domains.target(target->pid) || domains.target(broker->pid) || domains.actor(target->pid))
             return static_cast<i64>(result::state);
+        if (request.flags == domain::bind_process_child && !domain_empty_child(*target))
+            return static_cast<i64>(result::state);
         if (!request.timeout_ns || request.timeout_ns > domain::timeout_limit_ns) return static_cast<i64>(result::shape);
         auto* item = domains.reserve(broker->pid);
         if (!item) return static_cast<i64>(result::resources);
@@ -472,6 +495,7 @@ i64 domain_call(interrupt_frame* frame) {
         item->broker=broker->pid; item->broker_generation=broker->image_generation;
         item->target=target->pid; item->target_generation=target->image_generation;
         item->timeout_ns=request.timeout_ns;
+        item->process_child=request.flags == domain::bind_process_child;
         item->multiple_contexts=request.flags == domain::bind_contexts;
         item->contexts=item->multiple_contexts ? static_cast<u32>(request.length) : 1;
         if (item->multiple_contexts) {
@@ -505,6 +529,10 @@ i64 domain_call(interrupt_frame* frame) {
         if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
         item->confirmed=true; return 0;
     }
+    // No broker operation may change the snapshot between copy batches.
+    // Revoking either binding remains possible even when the child is blocked.
+    if (domains.copying_from(item->id) && request.action != domain::operation::process_clone)
+        return static_cast<i64>(result::state);
     if (request.action == domain::operation::context_interrupt)
         return static_cast<i64>(domain_request_interrupt(*item, *target, request.value));
     if (request.action == domain::operation::wait_activity) {
@@ -564,6 +592,15 @@ i64 domain_call(interrupt_frame* frame) {
         copy_to_user(frame->rsi, &output, size);
         pending.delivered = true;
         return 0;
+    }
+    if (request.action == domain::operation::process_clone || request.action == domain::operation::process_wait) {
+        if (pending.kind != domain::event_kind::syscall || thread.state != thread_state::blocked ||
+            thread.wait_kind != thread_wait_kind::execution_domain ||
+            thread.wake_generation == thread.scheduler_wait.generation || target->closing)
+            return static_cast<i64>(result::state);
+        if (request.action == domain::operation::process_wait)
+            return static_cast<i64>(domain_process_wait(*target, request));
+        return domain_process_clone(*item, *target, thread, *saved, request);
     }
     if (request.action == domain::operation::context_snapshot || request.action == domain::operation::context_restore) {
         // kernel_gate and domain_trap -> schedule guarantee that the blocked

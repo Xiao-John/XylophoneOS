@@ -742,4 +742,20 @@ op7 flags=1 专用于请求 value=0 的初始 NONE 页。原 flags=0 语义保�
 op32–34 沿用 request96。
 同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
 op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
-op35 以上未分配。
+## F13-D1 受控进程与单次等待
+
+2026-12-27 为受控进程组登记 sys128 **35–37**。旧查询、操作及 request96
+保持兼容。op35 `query_processes` 使用独立 v9/208 字节回执，在 v8 基础上
+追加 feature bit10、`clone_batch_pages:u32=16`、`status_bytes:u32=48`、
+`reserved:u64=0`。调用方须先核验整个回执。
+
+op1 flags=2 `bind_process_child` 与 length=0 用于同一 controller 为同一 broker
+预留空白子目标，只允许经确认后由 op36 启动。op36 `process_clone` 以父 binding
+及已交付的 syscall token、value=子 binding 分批复制单主上下文的私有页与现场。
+返回 -8 表示需用原 token 继续，成功返回子原生 PID 并保留父 token，子返回值为
+零。发布时转移真实亲子及完成记录归属，遵守同一预算并拒绝原生特权继承。
+op37 `process_wait` 以父 binding、token、target_pid 和 buffer/length=48
+单次领取已有 `process_status`，未完成返回 -8，复制失败不消费结果。
+共享映射、多活上下文、身份不符和普通 start 均拒绝。失败、撤销与退出必须完整
+回收预留和复制中的对象。Linux PID、FD、fork 及 wait4 语义属于用户态消费者。
+回滚先停止相应消费者，再替换内核及 SDK。op38 以上未分配。

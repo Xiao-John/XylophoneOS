@@ -84,7 +84,8 @@ void cancel_granted_memory_pins(void*, u64 pid, u64 begin, u64 end) {
 bool device_grant_authorized(void*, u64 issuer, u64 target) {
     if (!active_process() || issuer != active_process()->pid || !active_process()->supervisor || active_process()->closing) return false;
     const auto* child = owned_process(target);
-    return child && child->state == task_state::building && !child->closing && !child->replacement_pending;
+    return child && child->state == task_state::building && !child->closing && !child->replacement_pending &&
+           !domains.process_child(child->pid);
 }
 bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
     return active_process() && files_pid && active_process()->pid == files_pid && issuer == files_pid && target == files_pid &&

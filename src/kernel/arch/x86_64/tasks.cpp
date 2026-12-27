@@ -6368,7 +6368,7 @@ void* process_syscall(interrupt_frame* frame) {
             process_record* receiver = task_by_pid(request.receiver_pid);
             auto controlled = [](const process_record* task) {
                 return task != nullptr && task->state != task_state::dead && !task->closing &&
-                    !task->replacement_pending &&
+                    !task->replacement_pending && !domains.process_child(task->pid) &&
                     (task == active_process() || (task->parent == active_process()->pid &&
                      completion_for(active_process()->pid, task->pid) != nullptr));
             };
@@ -7012,6 +7012,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (task == nullptr) { result = process_error_denied; break; }
         const bool is_parent = task->parent == active_process()->pid;
         if (mode == process_authority_mode::budget_set) {
+            if (domains.process_child(task->pid)) { result = process_error_state; break; }
             result = budget_set(*task, third); break;
         }
         if (mode == process_authority_mode::budget_query) {
@@ -7069,6 +7070,7 @@ void* process_syscall(interrupt_frame* frame) {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
         if (task->state != task_state::building) { result = process_error_state; break; }
+        if (domains.process_child(task->pid)) { result = process_error_state; break; }
         if (second < process_tls_begin || second > process_tls_end - 16 || second % 16 != 0 ||
             !space_range_ok(task->cr3, second, 16, true)) { break; }
         main_thread(task).thread_pointer = second;
@@ -7246,7 +7248,8 @@ void* process_syscall(interrupt_frame* frame) {
         if (second == process_pipe_transfer_mode) {
             process_record* child = owned_process(first);
             if (child == nullptr) { result = process_error_denied; break; }
-            if (child->state != task_state::building || child->replacement_pending || child->fork_pending) {
+            if (child->state != task_state::building || child->replacement_pending || child->fork_pending ||
+                domains.process_child(child->pid)) {
                 result = process_error_state; break;
             }
             if (!user_range_ok(third, sizeof(process_pipe_transfer), false)) { break; }
@@ -7312,7 +7315,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (second >= 3) { break; }
         process_record* child = owned_process(first);
         if (child == nullptr) { result = process_error_denied; break; }
-        if (child->state != task_state::building || child->replacement_pending) {
+        if (child->state != task_state::building || child->replacement_pending || domains.process_child(child->pid)) {
             result = process_error_state; break;
         }
         auto& destination = child->stdio[second];
@@ -7384,6 +7387,7 @@ void* process_syscall(interrupt_frame* frame) {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
         if (task->state != task_state::building) { result = process_error_state; break; }
+        if (domains.process_child(task->pid)) { result = process_error_state; break; }
         if (!user_range_ok(second, sizeof(process_page), false)) { break; }
         process_page page{}; copy_from_user(&page, second, sizeof(page));
         const bool stack_or_startup = page.address >= process_stack_bottom &&
@@ -7405,7 +7409,7 @@ void* process_syscall(interrupt_frame* frame) {
     case sys_process_start: {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
-        if (auto* binding = domains.target(first); binding && !binding->confirmed) { result=process_error_state; break; }
+        if (auto* binding = domains.target(first); binding && (!binding->confirmed || binding->process_child)) { result=process_error_state; break; }
         // A copied continuation must use fork_commit after authenticated files
         // cloning; the ordinary ELF start API cannot bypass that barrier.
         if (task->state != task_state::building || task->fork_pending || task->replacement_pending) {

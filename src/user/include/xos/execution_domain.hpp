@@ -125,5 +125,21 @@ inline bool available_shared_pages(information_shared_pages& output) {
     output = candidate;
     return true;
 }
+inline bool available_processes(information_processes& output) {
+    information_processes candidate{};
+    const auto& pages = candidate.base;
+    const auto& info = pages.base.base.base.base.base.base.base;
+    if (invoke(make_request(operation::query_processes), &candidate) ||
+        !valid_update_profile(pages.base, 9, sizeof(candidate),
+                              feature_shared_pages | feature_initial_none | feature_processes) ||
+        info.bindings_system != bindings_system || info.bindings_per_broker != bindings_per_broker ||
+        info.copy_limit != copy_limit || info.request_copy_limit != request_copy_limit ||
+        info.timeout_limit_ns != timeout_limit_ns ||
+        pages.page_bytes != 4096 || pages.view_flags != share_writable || pages.reserved ||
+        candidate.clone_batch_pages != clone_batch_pages || candidate.status_bytes != sizeof(process_status) ||
+        candidate.reserved) return false;
+    output = candidate;
+    return true;
+}
 
 }

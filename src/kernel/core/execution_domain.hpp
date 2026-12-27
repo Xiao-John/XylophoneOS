@@ -24,7 +24,10 @@ struct execution_binding {
     u64 id, controller, controller_generation, broker, broker_generation;
     u64 target, target_generation, timeout_ns;
     u32 contexts = 1;
-    bool confirmed, multiple_contexts;
+    bool confirmed, multiple_contexts, process_child;
+    // Only a reserved child owns a cursor. Identities survive slot reuse.
+    u64 clone_source = 0, clone_token = 0, copy_cursor = 0;
+    u64 published_token = 0;
 };
 // Stored with its owning thread. A binding owns policy and identities; each
 // admitted context owns a preallocated request and its own copy/deadline state.
@@ -60,6 +63,14 @@ struct execution_bindings {
     execution_binding* target(u64 pid) {
         for (auto& item : slots) if (item.id && item.target == pid) return &item;
         return nullptr;
+    }
+    execution_binding* copying_from(u64 binding) {
+        for (auto& item : slots) if (item.id && item.clone_source == binding) return &item;
+        return nullptr;
+    }
+    bool process_child(u64 pid) {
+        const auto* item = target(pid);
+        return item && item->process_child;
     }
     bool actor(u64 pid) const {
         for (const auto& item : slots)

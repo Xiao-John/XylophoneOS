@@ -320,6 +320,7 @@ static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
     check_value(sdk::write(2,line,length),static_cast<i64>(length),"live VM record");
 }
 #include "shared_pages_broker.hpp"
+#include "controlled_processes_broker.hpp"
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -622,6 +623,11 @@ static int broker(const char* mode) {
     check(ed::invoke(request)==0,"confirm");
     const u64 ack=1; check(sdk::write(1,&ack,8)==8,"ack");
     if (!strcmp(mode,"broker_exit_building")) return 0;
+    if (!strcmp(mode, "foreign_probe")) {
+        check_value(fd_read(0), 0, "process foreign shutdown");
+        return 0;
+    }
+    if(!strncmp(mode,"process_",8))return controlled_processes::broker(binding,mode);
     if(!strncmp(mode,"shared_pages",12))return shared_pages::broker(binding,mode);
     if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
@@ -732,12 +738,17 @@ static int broker(const char* mode) {
         check(ed::invoke(complete)==static_cast<i64>(ed::result::stale),"complete once");
     }
 }
-struct setup { u64 broker, binding; u32 send, ack; const char* mode; };
+struct setup { u64 broker, binding; u32 send, ack; const char* mode; u64 reserved_child = 0; };
 static i64 bind_target(u64 target,void* context) {
     auto& s=*static_cast<setup*>(context);
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
     if(!strncmp(s.mode,"contexts",8) || !strncmp(s.mode,"word_",5) || !strncmp(s.mode,"live_vm",7) || !strcmp(s.mode,"context_frames")) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
+    if (!strncmp(s.mode, "process_", 8)) {
+        request.flags = ed::bind_contexts;
+        request.length = 2;
+        request.timeout_ns = !strcmp(s.mode, "process_timeout") ? 1000000000ull : 10000000000ull;
+    }
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
     check(ed::invoke(ed::make_request(ed::operation::confirm,bound))==static_cast<i64>(ed::result::denied),"foreign broker");
@@ -765,7 +776,10 @@ static i64 bind_target(u64 target,void* context) {
         }
     }
     check(sdk::syscall(sys_process_authority,target,1)==process_error_state,"bound authority frozen");
-    pipe_send(s.send,bound); check(pipe_read(s.ack)==1,"confirmed ack"); return 0;
+    pipe_send(s.send,bound); check(pipe_read(s.ack)==1,"confirmed ack");
+    if (!strncmp(s.mode, "process_", 8))
+        s.reserved_child = controlled_processes::reserve(s.broker, s.binding, s.send, s.ack);
+    return 0;
 }
 static void run_one(const char* path,const char* mode) {
     pipe_handles input{},output{};
@@ -782,6 +796,13 @@ static void run_one(const char* path,const char* mode) {
     if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit") || !strcmp(mode,"word_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit") || !strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     if (!strcmp(mode, "word_delay_broker_exit")) expect_kill = true;
+    if (!strncmp(mode, "process_", 8)) {
+        check(target > 0, "process start target");
+        expect_kill = !strcmp(mode, "process_broker_exit") || !strcmp(mode, "process_timeout") ||
+                      !strcmp(mode, "process_parent_revoke");
+        if (!expect_kill && strcmp(mode, "process_revoke"))
+            controlled_processes::controller(s.reserved_child, s.send, s.ack, mode);
+    }
     const bool shared = !strncmp(mode, "shared_pages", 12);
     const bool shared_write = !strcmp(mode, "shared_pages_write_fault");
     const bool shared_exec = !strcmp(mode, "shared_pages_exec_fault");
@@ -842,6 +863,10 @@ extern "C" int xos_user_main(const startup_info* startup) {
     const int argc=static_cast<int>(startup->argc);
     const auto* argv=reinterpret_cast<const char* const*>(startup->argv);
     if(argc>=3 && !strcmp(argv[1],"broker")) return broker(argv[2]);
+    if (argc == 3 && !strcmp(argv[2], "process_budget")) {
+        controlled_processes::run_budget(argv[1], argv[2]);
+        return 0;
+    }
     ed::information info{}; check(ed::available(info),"query feature");
     check(ed::available_extended(info),"query extended feature");
     ed::information_contexts contexts{};check(ed::available_contexts(contexts),"query contexts feature");

@@ -112,6 +112,38 @@ shared_modes = ('shared_pages', 'shared_pages_write_fault', 'shared_pages_none_f
                 'shared_pages_exec_fault', 'shared_pages_revoke')
 
 
+process_modes = ('process_normal', 'process_fault', 'process_kill', 'process_budget', 'process_abort', 'process_revoke',
+                 'process_broker_exit', 'process_parent_revoke', 'process_timeout')
+
+
+def verify_processes(reply, case):
+    mode = case.split()[-1]
+    events = [line for line in reply.splitlines() if b'F13_PROCESS_' in line]
+    budget = None
+    if mode == 'process_budget':
+        assert len(events) == 3, events
+        observed = re.fullmatch(rb'F13_PROCESS_BUDGET (\d+) (\d+) (\d+) (\d+)', events.pop(1))
+        assert observed, events
+        budget = list(map(int, observed.groups()))
+        assert 0 < budget[0] == budget[3] < budget[1] == budget[2], budget
+    assert len(events) == 2 and events[0] == b'F13_PROCESS_PROFILE 9 208 2047 16 48', events
+    if mode in process_modes[:4]:
+        status = re.fullmatch(rb'F13_PROCESS_STATUS (\d+) (\d+) (\d+) (\d+) (-?\d+) (\d+) (\d+)', events[1])
+        assert status, events
+        parent, child, calls, outcome, code, vector, address = map(int, status.groups())
+        assert parent != child and min(parent, child, calls) > 1, events
+        expected = {'process_normal': (1, 37, 0, 0), 'process_fault': (2, 0, 14, 0x52000000),
+                    'process_kill': (3, -9, 0, 0), 'process_budget': (1, 37, 0, 0)}[mode]
+        assert (outcome, code, vector, address) == expected, events
+        if mode == 'process_fault':
+            assert re.search(fr'event=fault pid={child} vector=14 rip=0x[0-9a-f]+ cr2=0x0*52000000'.encode(), reply)
+        return {'case': case, 'parent': parent, 'child': child, 'batches': calls, 'budget': budget,
+                'outcome': outcome, 'code': code, 'vector': vector, 'address': address}
+    rollback = 1 if mode in ('process_abort', 'process_revoke') else 2 if mode == 'process_broker_exit' else 3
+    assert events[1] == f'F13_PROCESS_ROLLBACK {rollback}'.encode(), events
+    return {'case': case, 'rollback': rollback}
+
+
 def verify_shared_pages(reply, case):
     action = shared_modes.index(case.split()[-1])
     events = [line for line in reply.splitlines() if b'F14_SHARED_' in line or b'event=fault' in line]
@@ -179,6 +211,10 @@ def main():
         env['LC_ALL'] = 'C'
         report['sanitized_environment'] = removed
         sdk = system / 'sdk'
+        domain_profile = json.loads((sdk / 'manifest.json').read_text())['execution_domain']
+        assert domain_profile['processes'] == {
+            'query_operation': 35, 'information_version': 9, 'information_bytes': 208, 'operations': [36, 37],
+            'bind_process_child': 2, 'clone_batch_pages': 16, 'status_bytes': 48}, domain_profile
         compiler = 'x86_64-elf-g++'
         report['tools'] = {name: subprocess.check_output([name, '--version'], text=True, env=env).splitlines()[0]
                            for name in (compiler, 'x86_64-elf-as', 'x86_64-elf-ld', 'qemu-system-x86_64')}
@@ -187,12 +223,13 @@ def main():
         archives = [sdk / ('lib/' + name) for name in ('libxos.a', 'libxos_loader.a', 'libc.a', 'libm.a')]
         report['link_inputs'] = {path.name: sha(path) for path in [*archives, libgcc, sdk / 'crt0.o', sdk / 'user.ld']}
         names = ['write_exit', 'unknown_call', 'copy_roundtrip', 'native_bypass', 'bad_stack', 'pages_tls',
-                 'contexts', 'word_wait', 'live_vm', 'context_frames', 'shared_pages']
+                 'contexts', 'word_wait', 'live_vm', 'context_frames', 'shared_pages', 'controlled_processes']
         sources = [Path(__file__), root / 'tests/fixtures/mwh/domain_probe.cpp', root / 'tests/fixtures/mwh/linux_probe.ld']
         sources += [root / f'tests/fixtures/mwh/{name}.S' for name in names]
         sources += [root / 'tests/fixtures/mwh/context_frames_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/word_updates_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/shared_pages_broker.hpp']
+        sources += [root / 'tests/fixtures/mwh/controlled_processes_broker.hpp']
         sources += [root / 'src/user/mwh/page_update.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
@@ -260,6 +297,8 @@ def main():
             cases.extend(update_cases)
             shared_cases = [f'/bin/shared_pages {mode}' for mode in shared_modes]
             cases.extend(shared_cases)
+            process_cases = [f'/bin/controlled_processes {mode}' for mode in process_modes]
+            cases.extend(process_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -298,6 +337,8 @@ def main():
                     assert b'F13_CONTEXT_FRAMES_HEARTBEAT' in reply, 'no actual computing context peer'
                 if arguments in update_cases:
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply
+                if arguments in process_cases:
+                    report.setdefault('processes', []).append(verify_processes(reply, arguments))
                 if arguments in shared_cases:
                     report.setdefault('shared_pages', []).append(verify_shared_pages(reply, arguments))
                 if arguments in async_word_cases or arguments in update_cases:

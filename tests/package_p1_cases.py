@@ -106,6 +106,41 @@ class ImageCases(unittest.TestCase):
         for step in (1,5,receipt['mutations']-1,receipt['mutations']):
             with self.subTest(step=step):self.assert_preserved_failure(self.source,'install',package,kind=RuntimeError,fault_after=step)
 
+    def test_pending_guest_recovery_prevents_candidate_exports(self):
+        installed, _ = self.transaction(self.source, 'install', self.package())
+        other, upgrade = self.package('friends.beta'), self.package(revision=1)
+        marker = self.root / 'marker'
+        marker.write_bytes(b'XYPPRE1\0')
+        for leaf in ('transaction', 'transaction_commit', 'txdata', 'txdata/prepare'):
+            with self.subTest(marker=leaf):
+                trial = self.root / 'pending.img'
+                shutil.copyfile(installed, trial)
+                path = '/var/lib/xypm/' + leaf
+                with Disk(trial, self.root) as disk:
+                    if leaf.startswith('txdata'):
+                        disk.command('mkdir', '/var/lib/xypm/txdata')
+                    if leaf != 'txdata':
+                        disk.command('import', path, marker)
+                # Diagnostics remain available even when mutation is blocked.
+                self.assertEqual(query_image(trial, PROFILE, 'verify-installed')['files'], 3)
+                before = sha_file(trial)
+                output = self.root / 'candidate.img'
+                for operation, args in [('install', {'package': other}), ('upgrade', {'package': upgrade}),
+                                        ('remove', {'package_id': 'friends.alpha'})]:
+                    with self.assertRaisesRegex(PackageError, 'unfinished transaction requires guest recovery'):
+                        transact(trial, output, PROFILE, operation, **args)
+                    self.assertEqual(sha_file(trial), before)
+                    self.assertFalse(output.exists())
+
+    def test_unpublished_guest_stage_is_preserved_and_does_not_block(self):
+        installed, _ = self.transaction(self.source, 'install', self.package())
+        with Disk(installed, self.root) as disk:
+            disk.command('mkdir', '/var/lib/xypm/txprep')
+        upgraded, _ = self.transaction(installed, 'upgrade', self.package(revision=1))
+        with Disk(upgraded, self.root, True) as disk:
+            self.assertTrue(disk.info('/var/lib/xypm/txprep')['directory'])
+        self.assertEqual(query_image(upgraded, PROFILE, 'info', 'friends.alpha')['manifest']['revision'], 1)
+
     def test_output_refusal_symlinks_and_image_lock(self):
         package=self.package()
         with self.assertRaises(PackageError):transact(self.source,self.source,PROFILE,'install',package=package)

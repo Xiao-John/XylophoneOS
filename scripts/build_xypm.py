@@ -89,7 +89,13 @@ def native_glibc_inputs():
         'src/native_console.cpp': ROOT / 'src/user/sdk/text.cpp',
         'src/native_syscall.cpp': ROOT / 'src/user/arch/x86_64/syscall.cpp',
     }
-    for scope, names in (('shared', ('abi_types', 'file_abi', 'process_abi', 'observation_abi', 'process_budget_abi')),
+    # The glibc SDK supplies its selected resource_capacity.h, resource_profile.h
+    # and resource_limits.h. Stage the other native headers alongside the
+    # Files, console and syscall sources so the receiver is self-contained.
+    files['src/xos/pipe_capacity.h'] = ROOT / 'src/shared/include/xos/pipe_capacity.h'
+    for scope, names in (('shared', ('abi_types', 'file_abi', 'process_abi', 'observation_abi',
+                                     'process_budget_abi', 'application_file_abi', 'ipc_peer_budget_abi',
+                                     'thread_abi', 'device_abi')),
                          ('user', ('sdk', 'spawn', 'elf', 'file_client', 'read_chunks'))):
         for name in names:
             relative = f'xos/{name}.hpp'

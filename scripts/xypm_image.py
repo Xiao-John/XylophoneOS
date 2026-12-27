@@ -214,6 +214,16 @@ def profile_file_for(profile_id):
     return None
 
 
+def require_recovered(disk):
+    """Match the resident supervisor's persistent recovery gate on the locked snapshot."""
+    # txprep is private, unpublished staging. Only the guest recovery worker
+    # may decide whether a published txdata tree is safe to discard.
+    disk.check_parents(DB_PATH)
+    for leaf in ('transaction', 'txdata', 'transaction_commit'):
+        path = '/var/lib/xypm/' + leaf
+        require(disk.info(path) is None, 'unfinished transaction requires guest recovery: ' + path)
+
+
 def load_db(disk, profile, *, require_initialized=False):
     # Refuse parallel ownership databases left by pre-rename development images.
     for old_name in ('xpm', 'xpkg'):
@@ -353,6 +363,7 @@ def transact(image, output, profile, operation, package=None, package_id=None, e
             require(size==before.st_size,'source image size changed while copying')
             source_sha=digest.hexdigest();mutations=0
             with Disk(candidate,folder) as disk:
+                require_recovered(disk)
                 db=load_db(disk,profile,require_initialized=require_initialized);old=db['packages'].get(package_id)
                 require((operation=='install' and old is None) or (operation in ('upgrade','remove') and old is not None),'package already installed or missing; choose explicit install/upgrade/remove')
                 # Preserve all locally modified managed files, including unrelated ones.

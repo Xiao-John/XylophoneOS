@@ -1,0 +1,126 @@
+{
+  "build_id": "114787866495cdef",
+  "binary": "502a351698d3571dfbd7a1a76ab17b9c9245999bb901ffa92bbfa6c830ec622a",
+  "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697",
+  "status": "passed",
+  "cold": [
+    {
+      "status": "passed",
+      "exit": 0,
+      "output": "ARM_INDIRECT_PASS blr=ok br=ok ticks>=64"
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "output": "ARM_INDIRECT_PASS blr=ok br=ok ticks>=64"
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "output": "ARM_INDIRECT_PASS blr=ok br=ok ticks>=64"
+    }
+  ],
+  "resident": [
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 2
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 3
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 4
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 5
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 6
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 7
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 8
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 9
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 10
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 11
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 12
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 13
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 14
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 15
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 16
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 17
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 18
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 19
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 20
+    },
+    {
+      "status": "passed",
+      "exit": 0,
+      "sequence": 21
+    }
+  ],
+  "exit": "generation=C5B00D93-55F8-4263-B5E2-DDB4E838A30E mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=73148628021333"
+}

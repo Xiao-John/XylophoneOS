@@ -5,7 +5,8 @@
 单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
 `make run_aarch64_work` 启动可持久化的独立工作盘。默认 `make run_aarch64`
 禁用工作盘 DMA，进入维护环境。共享调度、IPC、VM/COW、用户态串口、
-Files/Virtio 和独立静态 SDK 已通过 5 次启动、13 项原生检查。
+Files/Virtio 和独立静态 SDK 已通过 5 次启动、14 项原生检查，
+包括在 Apple VZ 复现并修复的[间接分支抢占回归](reports/aarch64_indirect_preemption/README.md)。
 
 `make smoke_boot_work` 对 ARM 和 PC 各使用两份独立构建。直接 EFI、GRUB EFI、
 双向回退、拒绝坏输入、返回固件和 PC BIOS 共 44 个用例通过。

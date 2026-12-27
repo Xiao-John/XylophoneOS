@@ -50,6 +50,9 @@ IRQ 和同步异常均经向量入口保存线程现场。PL031 在启动时提�
 `[0x72000000,0x74000000)`，前一页放置 v1 交接与私有设备记录。
 EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路径识别 ESP。
 两个 AArch64 平台共用 48 位 VA、36 位 PA 和高半区启动检查。
+异常返回也由两者共用的架构后端校验。EL0 在间接分支目标处被抢占时，
+`SPSR_EL1` 可带有尚未消费的 `BTYPE`。向量入口保存该值，返回时连同条件码一起恢复。
+见 [EL0 返回校验](contracts/aarch64_virt.md#时间与异常返回)。
 Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
 启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
 Apple 的交互拓扑进入 Xsh。提供唯一 Virtio socket 时启动独立命令拓扑，

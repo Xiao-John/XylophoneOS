@@ -1,0 +1,281 @@
+UEFI firmware (version edk2-stable202408-prebuilt.qemu.org built at 16:28:50 on Sep 12 2024)
+ArmTrngLib could not be correctly initialized.
+Error: Image at 0005FDB6000 start failed: 00000001
+Error: Image at 0005FD6D000 start failed: Not Found
+Error: Image at 0005FCBA000 start failed: Unsupported
+Error: Image at 0005FC3F000 start failed: Not Found
+Error: Image at 0005FB65000 start failed: Aborted
+Tpm2SubmitCommand - Tcg2 - Not Found
+Tpm2GetCapabilityPcrs fail!
+Tpm2SubmitCommand - Tcg2 - Not Found
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+[uefi] XOS UEFI loader starting
+[uefi] exiting boot services
+[boot] event=kernel_enter arch=aarch64 build=379d5648eb01a1f9
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[arm] el=1 mmu=on wx=verified regions=11 identity=off
+[arm] probe=ro_write origin=4 esr=0x000000009600004f far=0xffff000042034000 elr=0xffff0000420020d0
+[arm] probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff00004208f000 elr=0xffff00004208f000
+[arm] probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff00004226c000 elr=0xffff0000420020d0
+[mem] event=initialized pages=121469 free_pages=120717 high=0x0000000060000000
+[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x00000000422f0000 managed_bytes=497537024 metadata_bytes=520192
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[cow1-probe] page_tables=pass
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x00000000422f0000
+[virt] pci=ecam functions=2 dma=trusted-files
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=created pid=9 name=console bootstrap=trusted_segments
+[task] event=ready count=9
+[virt] gic=v2 timer=cntv ppi=27 tick_ns=10000000
+[boot] result=ready stage=E04
+[sched] event=start tasks=9
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[virt] pl011 owner=el0
+[arm] el0 ipc=length+pointer rejected
+[task] event=fault pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+[arm] el0 context=tls+simd+gpr pass fpcr+fpsr=preserved
+[task] event=reclaimed pid=1 pages=11
+[arm] el0 ipc=ping
+[arm] el0 exit=clean
+[task] event=reclaimed pid=6 pages=11
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> ps
+pid=2 name=spinner state=r ticks=53
+pid=7 name=supervisor state=R ticks=7
+pid=8 name=files state=r ticks=21
+pid=9 name=console state=r ticks=13
+xsh> stats
+[resources] free=120201 tasks=4 completions=0
+xsh> ps
+pid=2 name=spinner state=r ticks=61
+pid=7 name=supervisor state=R ticks=8
+pid=8 name=files state=r ticks=22
+pid=9 name=console state=r ticks=16
+xsh> stats
+[resources] free=120201 tasks=4 completions=0
+xsh> demo quiet
+[sup] demo tasks stopped
+xsh> trace on
+xsh: trace on
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> elftest
+[elf] cases=24 result=pass resources=stable
+xsh> primtest
+[task] event=reclaimed pid=10 pages=6
+[task] event=reclaimed pid=11 pages=6
+[task] event=reclaimed pid=12 pages=6
+[task] event=reclaimed pid=13 pages=6
+[task] event=reclaimed pid=14 pages=6
+[task] event=reclaimed pid=15 pages=6
+[task] event=reclaimed pid=16 pages=6
+[task] event=reclaimed pid=17 pages=6
+[task] event=reclaimed pid=18 pages=6
+[task] event=reclaimed pid=19 pages=6
+[task] event=reclaimed pid=20 pages=6
+[task] event=reclaimed pid=21 pages=6
+[task] event=reclaimed pid=22 pages=2
+[task] event=reclaimed pid=23 pages=2
+[task] event=reclaimed pid=24 pages=2
+[task] event=reclaimed pid=25 pages=2
+[task] event=reclaimed pid=26 pages=2
+[task] event=reclaimed pid=27 pages=2
+[task] event=reclaimed pid=28 pages=2
+[task] event=reclaimed pid=29 pages=2
+[task] event=reclaimed pid=30 pages=2
+[task] event=reclaimed pid=31 pages=2
+[task] event=reclaimed pid=32 pages=2
+[task] event=reclaimed pid=33 pages=2
+[task] event=reclaimed pid=34 pages=2
+[task] event=reclaimed pid=35 pages=2
+[task] event=reclaimed pid=36 pages=2
+[task] event=reclaimed pid=37 pages=2
+[task] event=reclaimed pid=38 pages=2
+[task] event=reclaimed pid=39 pages=2
+[task] event=reclaimed pid=40 pages=2
+[task] event=reclaimed pid=41 pages=2
+[task] event=reclaimed pid=42 pages=2
+[task] event=reclaimed pid=43 pages=2
+[task] event=reclaimed pid=44 pages=2
+[task] event=reclaimed pid=45 pages=2
+[task] event=reclaimed pid=46 pages=2
+[task] event=reclaimed pid=47 pages=2
+[task] event=reclaimed pid=48 pages=2
+[task] event=reclaimed pid=49 pages=2
+[task] event=reclaimed pid=50 pages=2
+[task] event=reclaimed pid=51 pages=2
+[task] event=reclaimed pid=52 pages=2
+[task] event=reclaimed pid=53 pages=2
+[task] event=reclaimed pid=54 pages=2
+[task] event=reclaimed pid=55 pages=2
+[task] event=reclaimed pid=56 pages=2
+[task] event=reclaimed pid=57 pages=2
+[task] event=reclaimed pid=58 pages=2
+[task] event=reclaimed pid=59 pages=2
+[task] event=reclaimed pid=60 pages=2
+[task] event=reclaimed pid=61 pages=2
+[task] event=reclaimed pid=62 pages=2
+[task] event=reclaimed pid=63 pages=2
+[task] event=reclaimed pid=64 pages=2
+[task] event=reclaimed pid=65 pages=2
+[task] event=reclaimed pid=66 pages=2
+[task] event=reclaimed pid=67 pages=2
+[task] event=reclaimed pid=68 pages=2
+[task] event=reclaimed pid=69 pages=2
+[task] event=reclaimed pid=70 pages=2
+[task] event=reclaimed pid=71 pages=2
+[task] event=reclaimed pid=72 pages=2
+[task] event=reclaimed pid=73 pages=2
+[task] event=reclaimed pid=74 pages=2
+[task] event=reclaimed pid=75 pages=2
+[task] event=reclaimed pid=76 pages=2
+[task] event=reclaimed pid=77 pages=2
+[task] event=reclaimed pid=78 pages=2
+[task] event=reclaimed pid=79 pages=2
+[task] event=reclaimed pid=80 pages=2
+[task] event=reclaimed pid=81 pages=2
+[task] event=reclaimed pid=82 pages=2
+[task] event=reclaimed pid=83 pages=65668
+[primitive] page_pressure=65536 ticks=677
+[primitive] bounds=w_x=source=duplicate=entry=stale=capacity checked rollback=stable
+xsh> filetest
+[filetest] result=pass short=read/eof handles=independent replaced=preserved write=actual invalid=rejected
+xsh> exec demo hello world
+[process] event=started pid=84 parent=7
+[process] pid=84 address_space=0x0000000042307000
+[loader] started pid=84 image=demo
+[process] event=wait_blocked parent=7 child=84
+[demo] bss=zero data=valid argc=3
+arg[0]=demo
+arg[1]=hello
+arg[2]=world
+[demo] stderr=valid
+[demo] handles=checked create=denied
+[task] event=reclaimed pid=84 pages=47
+[wait] pid=84 kind=exited code=42
+xsh> exec slow
+[process] event=started pid=85 parent=7
+[process] pid=85 address_space=0x0000000042307000
+[loader] started pid=85 image=slow
+[process] event=wait_blocked parent=7 child=85
+[slow] waiting ticks
+[task] event=reclaimed pid=85 pages=45
+[wait] pid=85 kind=exited code=-7
+xsh> exec ipc_probe
+[process] event=started pid=86 parent=7
+[process] pid=86 address_space=0x0000000042307000
+[loader] started pid=86 image=ipc_probe
+[process] event=wait_blocked parent=7 child=86
+IPC_ENDPOINT_PASS
+[task] event=reclaimed pid=86 pages=45
+[wait] pid=86 kind=exited code=0
+xsh> exec-file hello.elf
+[process] event=started pid=87 parent=7
+[process] pid=87 address_space=0x0000000042307000
+[loader] started pid=87 file=/hello.elf
+[process] event=wait_blocked parent=7 child=87
+hello from file
+[task] event=reclaimed pid=87 pages=45
+[wait] pid=87 kind=exited code=0
+xsh> exec bad_magic
+elf: rejected reason=header
+exec: error=-2
+xsh> exec bad_interp
+elf: rejected reason=unsupported
+exec: error=-2
+xsh> exec bad_overflow
+elf: rejected reason=bounds
+exec: error=-2
+xsh> exec wrong_isa
+elf: rejected reason=target
+exec: error=-2
+xsh> exec fault
+[process] event=started pid=88 parent=7
+[process] pid=88 address_space=0x0000000042307000
+[loader] started pid=88 image=fault
+[process] event=wait_blocked parent=7 child=88
+[fault] testing protected memory
+[task] event=fault pid=88 vector=14 elr=0x0000000040000114 far=0x0000000000000000 result=killed tid=88
+[task] event=reclaimed pid=88 pages=45
+[wait] pid=88 kind=faulted code=0 vector=14 address=0
+xsh> exec fault readonly
+[process] event=started pid=89 parent=7
+[process] pid=89 address_space=0x0000000042307000
+[loader] started pid=89 image=fault
+[process] event=wait_blocked parent=7 child=89
+[fault] testing protected memory
+[task] event=fault pid=89 vector=14 elr=0x00000000400000d0 far=0x00000000400000b0 result=killed tid=89
+[task] event=reclaimed pid=89 pages=45
+[wait] pid=89 kind=faulted code=0 vector=14 address=1073742000
+xsh> exec fault nx
+[process] event=started pid=90 parent=7
+[process] pid=90 address_space=0x0000000042307000
+[loader] started pid=90 image=fault
+[process] event=wait_blocked parent=7 child=90
+[fault] testing protected memory
+[task] event=fault pid=90 vector=14 elr=0x000000007fffbf80 far=0x000000007fffbf80 result=killed tid=90
+[task] event=reclaimed pid=90 pages=45
+[wait] pid=90 kind=faulted code=0 vector=14 address=2147467136
+xsh> spawn spin
+[process] event=started pid=91 parent=7
+[process] pid=91 address_space=0x0000000042307000
+[loader] started pid=91 image=spin
+xsh> [spin] alive
+ps
+pid=91 name=spin state=r ticks=4
+pid=7 name=supervisor state=R ticks=492
+pid=8 name=files state=r ticks=375
+pid=9 name=console state=r ticks=191
+xsh> kill 91
+[task] event=killed_by_supervisor pid=91
+[task] event=reclaimed pid=91 pages=45
+kill: accepted
+xsh> wait 91
+[wait] pid=91 kind=killed code=-9
+xsh> wait 91
+wait: error=-1
+xsh> exec spin
+[process] event=started pid=92 parent=7
+[process] pid=92 address_space=0x0000000042307000
+[loader] started pid=92 image=spin
+[process] event=wait_blocked parent=7 child=92
+[spin] alive
+[process] event=cancelled_by_escape pid=92
+[task] event=reclaimed pid=92 pages=45
+[wait] pid=92 kind=killed code=-27
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> mkdir /arm
+[files] directory created /arm
+xsh> mkdir /bin
+[files] directory created /bin
+xsh> ls
+arm/ size=0 version=0
+hello.elf size=13304 version=0
+bin/ size=0 version=0
+xsh> sync
+[files] sync=ok
+xsh> files-resources
+[files-resources] at_ns=12890000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535777280/535805952
+[storage] backend=virtio at_ns=12910000000 ready=1 failed=0 readonly=0 saturated=0 last_sectors_512=1048576 logical_bytes=512
+[storage-queue] descriptors=8 in_flight=0 avail=191 used=191 submitted=191 completed=191 failures=0
+[storage-flush] submitted=40 succeeded=40
+[storage-reset] attempts=1 confirmed=1 last_confirmed=1 last_io=0 last_close=unknown kernel_dma_reclamation=unobserved
+xsh> 

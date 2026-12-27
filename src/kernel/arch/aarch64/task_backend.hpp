@@ -28,10 +28,12 @@ inline void fpu_init(u8* state) {
     fpu_restore(state);
 }
 inline bool interrupted_user(const interrupt_frame& frame) { return (frame.status & 31) == 0; }
-inline bool valid_return_state(const interrupt_frame& frame) {
-    // EL0t, AArch64, NZCV only. User code may modify SP while in flight.
+inline constexpr bool valid_return_state(const interrupt_frame& frame) {
+    // An exception at the target of BR/BLR can save a live PSTATE.BTYPE.
+    // Keep those two bits for ERET along with NZCV. Require unmasked EL0t.
+    constexpr u64 nzcv = 0xfull << 28, btype = 3ull << 10;
     constexpr u64 end = 1ull << 47;
-    return !(frame.status & ~0xf0000000ull) && frame.instruction < end &&
+    return !(frame.status & ~(nzcv | btype)) && frame.instruction < end &&
            !(frame.instruction & 3) && frame.user_sp < end;
 }
 inline void initial_frame(interrupt_frame& frame, u64 pc, u64 sp, u64 argument) {

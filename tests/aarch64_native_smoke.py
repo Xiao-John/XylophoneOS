@@ -28,6 +28,7 @@ from task_smoke import send_bytes
 from work_disk import transfer
 
 PROBES = {"native": ROOT / "tests/fixtures/aarch64/sdk_probe.cpp",
+          "indirect": ROOT / "tests/fixtures/aarch64/indirect_preemption.cpp",
           "layout": ROOT / "tests/fixtures/aarch64/tls_layout.cpp", "demand": demand.SOURCE}
 SDK_MARKERS = (
     b"ARM_DEVICE_PASS bootstrap=denied block=denied",
@@ -102,20 +103,28 @@ def session(build, output, report, name, disk, *, usable):
 def check_preemption(guest, report):
     for marker in (b"el0 context=tls+simd+gpr pass fpcr+fpsr=preserved", b"el0 ipc=length+pointer rejected",
                    b"el0 ipc=ping", b"el0 exit=clean",
-                   b"pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed",
-                   b"event=reclaimed pid=5 pages="):
+                   b"pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed"):
         guest.expect(marker)
+    # The supervisor can disable lifecycle tracing before the faulting
+    # probe is reaped. Check both the live identities and task_total,
+    # which is decremented only after destroy_task releases the slot.
     counts = []
     for _ in range(5):
         listing = xsh(guest, "ps", b"name=files ", b"name=supervisor ", b"name=console ")
         match = re.search(rb"pid=2 name=spinner state=\w ticks=(\d+)", listing)
         require(match, "missing the non-yielding spinner")
         counts.append(int(match[1]))
-        if counts[-1] > counts[0]:
+        live = sorted(int(pid) for pid in re.findall(rb"(?m)^pid=(\d+) name=", listing))
+        snapshot = resources(guest)
+        if counts[-1] > counts[0] and live == [2, 7, 8, 9] and snapshot[1:] == (4, 0):
             break
     require(counts[-1] > counts[0], "the non-yielding spinner did not accrue timer ticks")
+    require(live == [2, 7, 8, 9] and snapshot[1:] == (4, 0),
+            f"boot tasks not reclaimed: live={live}, resources={snapshot}")
     report["checks"].append({"name": "el0_preemption_ipc_context_and_isolation",
-                             "spinner_ticks": counts, "status": "passed"})
+                             "spinner_ticks": counts, "live_pids": live, "resources": snapshot,
+                             "probe_reclaim_trace": b"event=reclaimed pid=5 pages=" in guest.output,
+                             "status": "passed"})
 
 
 def prepare(guest):
@@ -228,6 +237,7 @@ def install_checks(guest, report):
 
 def install_programs(disk, output, scratch):
     transfer(disk, "import", "/arm/native.elf", output / "native.elf")
+    transfer(disk, "import", "/arm/indirect.elf", output / "indirect.elf")
     transfer(disk, "import", "/arm/layout.elf", output / "layout.elf")
     transfer(disk, "import", demand.PROGRAM, output / "demand.elf")
     malformed = bytearray((output / "native.elf").read_bytes())
@@ -250,6 +260,9 @@ def execute_checks(guest, report, *, host_start_ns=None):
         guest, "exec-file /arm/native.elf bad_svc", b"ARM_SVC_NEGATIVE",
         b"kind=faulted code=0 vector=13", b"event=reclaimed"))
     check(guest, report, "relocated_sdk", lambda row: probe(guest, row, host_start_ns=host_start_ns))
+    check(guest, report, "indirect_branch_preemption",
+          lambda row: check_result(xsh(guest, "exec-file /arm/indirect.elf"), 0,
+                                   (b"ARM_INDIRECT_PASS blr=ok br=ok ticks>=64",)))
     check(guest, report, "mixed_tls_alignment_and_worker_reuse",
           lambda row: check_result(xsh(guest, "exec-file /arm/layout.elf"), 0,
                                    (b"ARM_TLS_LAYOUT_PASS tdata=8 tbss=64 reuse=3",)))

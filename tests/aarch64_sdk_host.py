@@ -13,8 +13,9 @@ import tempfile
 import unittest
 
 from aarch64_boot_smoke import ROOT, bind_native, sha256
-from aarch64_cxx import verify
+from aarch64_cxx import TARGET, compiler, verify
 from aarch64_users import BOOTSTRAP, segments
+from build_aarch64 import COMMON
 
 
 class native_inputs(unittest.TestCase):
@@ -29,6 +30,10 @@ class native_inputs(unittest.TestCase):
         self.root = Path(temporary.name)
         self.sdk = self.root / "native kit"
         shutil.copytree(self.system / "sdk", self.sdk)
+
+    def test_exception_return_state(self):
+        subprocess.run([compiler(), *TARGET, *COMMON, "-fsyntax-only", "tests/fixtures/aarch64/return_state.cpp"],
+                       cwd=ROOT, check=True, timeout=30)
 
     def test_relocated_link_and_no_host_runtime(self):
         main = self.root / "main.cpp"

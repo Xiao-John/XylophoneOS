@@ -15,6 +15,11 @@ PL031 闹钟、写时和校时策略不在此接口内。错误与精度见[时�
 
 `svc #0` 使用 x8 和 x0–x2。异常向量保存通用寄存器、ELR、SPSR、用户 SP、
 TPIDR_EL0、FPCR、FPSR 和 SIMD 寄存器。返回用户态前由架构后端校验现场。
+virt 和 Apple VZ 共用这一校验。返回状态须为 AArch64 EL0t，允许保留
+`NZCV[31:28]` 及 `BTYPE[11:10]`。在实现 FEAT_BTI 的机器上，中断可能发生在
+`BLR` 或 `BR` 已经更新分支类型、目标指令尚未执行时。此时 `eret` 必须恢复原分支类型。
+其他状态位为零，指令地址须按 4 字节对齐，指令地址和用户 SP 均低于 2⁴⁷。
+实测见[间接分支抢占](../reports/aarch64_indirect_preemption/README.md)。
 无效 SVC 和用户访问故障终止相应进程，父进程通过原有 wait 接口消费退出记录。
 架构专属的 x86-64 执行域在此 profile 返回 unsupported。
 

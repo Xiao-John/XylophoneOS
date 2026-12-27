@@ -325,6 +325,12 @@ sys90 绑定两端映像代际。版本、保留位、容量和错误语义见
 [会话契约](mobius_session_control.md#9-xsh-预览实现)。
 独立于 Interactium 的 owner/launcher 准入和窗口协议。
 
+### MU3 安装应用声明 v1
+
+2026-12-27 登记 [Mobius 应用目录](mobius_installed_apps.md)。XPK 内普通 data 文件
+`usr/share/<id>/mobius.json` 使用独立的版本 1，图标可选。桌面和会话控制器沿用
+MU1 的 launch 请求，线路上只传应用 ID。xypm v1 数据库、包布局和 syscall 沿用现有分配。
+
 ## Mobius / Interactium copied multiwindow v1
 
 P1-G preserves existing user-space wire version 1, message types 1–14, 48-byte

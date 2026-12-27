@@ -799,4 +799,21 @@ op37 `process_wait` 以父 binding、token、target_pid 和 buffer/length=48
 单次领取已有 `process_status`，未完成返回 -8，复制失败不消费结果。
 共享映射、多活上下文、身份不符和普通 start 均拒绝。失败、撤销与退出必须完整
 回收预留和复制中的对象。Linux PID、FD、fork 及 wait4 语义属于用户态消费者。
-回滚先停止相应消费者，再替换内核及 SDK。op38 以上未分配。
+回滚先停止相应消费者，再替换内核及 SDK。
+
+## F13-D3 受控进程映像替换
+
+2026-12-27 预留 sys128 **38–39**，沿用 request96 与 x86-64 profile。
+op38 `query_images` 独立返回 v10/224 字节，在 v9 基础上增加 feature bit11，
+追加 `entry_bytes:u32=24`、`stage_flags:u32=3`、`reserved:u64=0`。
+旧查询、操作及其精确长度保持原义。仅在新查询完整通过后启用。
+
+op1 flags=3 `bind_image`、length=0 为同一控制者构建的受限、无原生授权及
+无标准流的未启动目标预留新映像。确认后只允许替换，禁止作为普通进程启动。
+op39 `process_replace` 由同一 broker 使用单主上下文已交付的系统调用
+binding 与 token，value 为同一控制者、同一 broker 和同一预算下已确认的
+新映像 binding。buffer/length 指向 24 字节 `process_entry`。预检通过后
+原子替换用户映像、入口现场和映像代次，保持 PID、TID、亲子、完成槽与原绑定。
+成功消费 token 并释放暂存对象，失败保持旧映像与 token，遵守原撤销和超时规则。
+ELF、参数、描述符及信号策略由用户态实现。回滚先关闭新消费者再更换 SDK 和内核。
+op40 以上未分配。

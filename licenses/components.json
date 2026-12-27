@@ -1139,6 +1139,27 @@
         "src/ports/vim/LICENSE.upstream": "0b3f1f330cb1b179bb17c7c687d4cec601e0aa3462bc7f890ad4c3888d37d720",
         "src/ports/vim/source_lock.json": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372"
       }
+    },
+    {
+      "name": "Public Suffix List and libpsl lookup for the ClarkE offline page",
+      "version": "QtBase 6.8.3; PSL 47264b57765919188b9f4144de8d95cf77e1b6dc; libpsl 664f3dc85259ec65e30248a61fa1c45b7b0e4c3f",
+      "path": "src/ports/webkit/page/offline_platform",
+      "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz",
+      "source_archive_sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80",
+      "license": "MPL-2.0 for the Public Suffix List; BSD-3-Clause for the Chromium-derived lookup in Qt's libpsl snapshot",
+      "notices": [
+        "src/ports/webkit/page/offline_platform/notices/public_suffix_list.txt",
+        "src/ports/webkit/page/offline_platform/notices/lookup_string_in_fixed_set.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/page/offline_platform/notices/public_suffix_list.txt": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+        "src/ports/webkit/page/offline_platform/notices/lookup_string_in_fixed_set.txt": "1d7f52747a9169751cdf2641a8299c0098e9ecdf9429296ffd55bdb14c9ed5b3"
+      },
+      "modifications": "Use Qt's psl_data.cpp and src/lookup_string_in_fixed_set.c unchanged. XOS supplies its own WebCore adapter.",
+      "used_in": [
+        "local XOS glibc WebCore offline page and public suffix tests"
+      ],
+      "distribution_status": "Local qualification. Preserve the corresponding list source and notices in any future binary distribution."
     }
   ]
 }

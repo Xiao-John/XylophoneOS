@@ -122,7 +122,7 @@ def commands(env, scratch, output, report):
 
     run("quiet_first_command", "ping", stdout=b"pong\n", instance=fresh)
     expected = (f"profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build={build_id} "
-                "capabilities=ping,query,exec,import,export,shutdown,console max_file=61440\n").encode()
+                "capabilities=ping,query,exec,import,export,shutdown,console,stdin max_file=61440 max_stdin=61440\n").encode()
     run("query_profile", "query", stdout=expected)
     run("template_hello", "exec", "hello", stdout=b"hello from file\n")
     run("argv_and_exit", "exec", "demo", "a b", "", "中文🪕", rc=42,
@@ -165,9 +165,10 @@ def commands(env, scratch, output, report):
     for directory in ("/var", "/var/lib", "/var/lib/xypm"):
         transfer(disk, "mkdir", directory)
     transfer(disk, "import", "/var/lib/xypm/transaction", scratch / "in_limit")
-    for op, args in (("exec", ["demo"]), ("import", [scratch / "in_empty", "demo"]),
+    for op, args in (("exec", ["demo"]), ("exec", ["-i", "demo"]), ("import", [scratch / "in_empty", "demo"]),
                      ("export", ["demo", absent])):
-        run("recovery_" + op, op, *args, rc=125, stderr=b"xew: agent recovery_required\n", instance=fresh)
+        run("recovery_" + ("stdin" if args[0] == "-i" else op), op, *args, rc=125,
+            stderr=b"xew: agent recovery_required\n", instance=fresh)
     require(not absent.exists(), "recovery gate exported a file")
     saved = scratch / "saved_demo"
     transfer(disk, "export", "/xew/demo", saved)

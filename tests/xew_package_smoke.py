@@ -63,9 +63,9 @@ def run(output, report):
         env["XEW_INSTANCE"] = str(instance)
         runtime = dict(env, PATH="/usr/bin:/bin:/usr/sbin:/sbin")
 
-        def cli(*args, rc=0, error=None):
+        def cli(*args, rc=0, error=None, data=b""):
             p = subprocess.run([installed, *args], env=runtime, cwd=scratch, capture_output=True,
-                               input=b"", timeout=35)
+                               input=data, timeout=35)
             require(p.returncode == rc and (not p.stderr if error is None else error in p.stderr),
                     f"relocated {args[0]} rc={p.returncode} stderr={p.stderr[-512:]!r}")
             return p.stdout
@@ -112,6 +112,12 @@ def run(output, report):
         subprocess.run([sys.executable, guest / "sdk/xos_cxx.py", bundle / "examples/command_probe.cpp",
                         "-o", probe], cwd=scratch, env=env, timeout=90, check=True)
         report["probe"] = sha256(probe)
+        copied = scratch / "cat.elf"
+        subprocess.run([sys.executable, guest / "sdk/xos_cxx.py", bundle / "examples/cat.cpp",
+                        "-o", copied], cwd=scratch, env=env, timeout=90, check=True)
+        require(sha256(copied) == sha256(guest / "user_cat.elf") == system["cat"],
+                "SDK example differs from the packaged binary")
+        sample = bytes(range(256)) * 240
         ready = cli("start")
         try:
             require(re.fullmatch(rb"state=running generation=[0-9A-F-]{36} pid=\d+ activity=idle\n", ready),
@@ -132,9 +138,13 @@ def run(output, report):
                         "relocated CLI did not attach to the original VM")
             require(cli("status") == ready.replace(b"activity=idle", b"activity=detached"),
                     "terminal detach restarted the VM")
-            require(cli("exec", "hello") == b"hello from file\n" and cli("status") == ready,
-                    "relocated command after Xsh handoff")
+            require(cli("exec", "-i", "cat", data=sample) == sample and cli("status") == ready,
+                    "relocated stdin command after Xsh handoff")
             passed("relocated_resident_terminal_handoff")
+            cli("import", copied, "mycat")
+            require(cli("exec", "-i", "mycat", data=sample) == sample and
+                    cli("exec", "mycat", data=sample) == b"", "rebuilt filter did not honor stdin mode")
+            passed("relocated_sdk_stdin_filter_and_default_eof")
             require(b"sync=confirmed" in cli("stop"), "missing shutdown ack")
         finally:
             subprocess.run([installed, "stop", "--force"], cwd=scratch, env=runtime,
@@ -154,6 +164,7 @@ def run(output, report):
         saved = seed.rename(scratch / "unused.seed")
         try:
             require(cli("exec", "hello") == b"hello from file\n", "existing instance required a new seed")
+            require(cli("exec", "-i", "mycat", data=sample) == sample, "cold filter after relocation")
             require([path.stat().st_ino for path in managed] == identity, "existing instance replaced")
         finally:
             saved.rename(seed)

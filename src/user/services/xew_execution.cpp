@@ -18,10 +18,10 @@ struct streams {
             release(pipe.write_token);
         }
     }
-    bool prepare(sdk::spawn_options& options) {
+    bool prepare(sdk::spawn_options& options, bool has_input) {
         for (auto& pipe : handles)
             if (sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&pipe))) return false;
-        release(handles[0].write_token); // Non-interactive v1 gives the program EOF.
+        if (!has_input) release(handles[0].write_token);
         options.stdio[0] = handles[0].read_token;
         options.stdio[1] = handles[1].write_token;
         options.stdio[2] = handles[2].write_token;
@@ -32,18 +32,34 @@ struct streams {
         release(handles[1].write_token);
         release(handles[2].write_token);
     }
+    bool feed(command& request, bool& progress) {
+        auto& token = handles[0].write_token;
+        if (!token) return true;
+        const i64 n = sdk::syscall(sys_pipe_write, token, reinterpret_cast<u64>(request.input), request.input_bytes);
+        if (n == process_error_would_block) return true;
+        // The program is allowed to consume only a prefix or close fd 0.
+        // Still collect its real output, wait status and Files sync.
+        if (n == pipe_error_broken) { release(token); return true; }
+        if (n <= 0 || static_cast<u64>(n) > request.input_bytes) return false;
+        request.input += n;
+        request.input_bytes -= static_cast<u32>(n);
+        if (!request.input_bytes) release(token);
+        progress = true;
+        return true;
+    }
 };
 u8 error_output[sizeof(response::bytes)];
 u8 scratch[4096];
 
 }
 
-result execute(const u8* data, u32 length, response& out) {
-    arguments args{};
-    if (!args.parse(data, length)) return result::invalid;
+result execute(operation op, const u8* data, u32 length, response& out) {
+    command request{};
+    if (!request.parse(op, data, length)) return result::invalid;
+    const auto& args = request.args;
     sdk::spawn_options options{};
     streams channels;
-    if (!channels.prepare(options)) return result::unavailable;
+    if (!channels.prepare(options, request.input_bytes != 0)) return result::unavailable;
     const i64 child = sdk::spawn_file_options(args.path, args.count, args.values, options);
     if (child <= 0) return result::launch;
     channels.started();
@@ -53,6 +69,9 @@ result execute(const u8* data, u32 length, response& out) {
     const auto start = static_cast<u64>(sdk::syscall(sys_clock_monotonic));
     for (;;) {
         bool progress = false;
+        // Advance all three bounded pipes once per round. A program may
+        // fill stdout and stderr before making its first read from stdin.
+        if (!reaped && !channels.feed(request, progress)) return result::io;
         // Drain both streams before waiting again, including after the child
         // exits. Keep draining after overflow so writers cannot deadlock.
         for (u32 index = 0; index < 2; ++index) {

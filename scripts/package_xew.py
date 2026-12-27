@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 from aarch64_cxx import verify as verify_sdk
-from build_xew import host, host_sources, host_tools, package, root, sha256, system
+from build_xew import cat_source, host, host_sources, host_tools, package, root, sha256, system
 from run_aarch64 import ESP_NAME
 
 bundle_name = "xew_apple_silicon"
@@ -75,6 +75,8 @@ def inventory():
     files = {name: verified_file(root / name) for name in notices}
     files["xew"] = verified_file(host, receipt["binary"])
     files["README.md"] = verified_file(package / "package_readme.md")
+    files["examples/cat.cpp"] = verified_file(cat_source, receipt["sources"][cat_source.relative_to(root).as_posix()])
+    files["xew_guest/user_cat.elf"] = verified_file(system / "user_cat.elf", receipt["cat"])
     files["examples/command_probe.cpp"] = verified_file(root / "tests/fixtures/xew/command_probe.cpp")
     for name in (ESP_NAME, "user_hello.elf", "user_demo.elf", "sdk/manifest.json"):
         files["xew_guest/" + name] = verified_file(system / name, guest["artifacts"][name]["sha256"])

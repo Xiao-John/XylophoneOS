@@ -22,6 +22,8 @@ void messages() {
     assert(!h.valid(1));
     h.type = 7;
     assert(h.valid(1) && static_cast<operation>(h.type) == operation::open_console);
+    h.type = 8;
+    assert(h.valid(1) && static_cast<operation>(h.type) == operation::exec_stdin);
     ++h.type;
     assert(!h.valid(1));
     h.type = 1;
@@ -34,6 +36,27 @@ void messages() {
     assert(args.parse(valid, sizeof(valid)) && !std::strcmp(args.path, "/xew/demo") &&
            args.count == 3 && !std::strcmp(args.values[1], "a b") && !*args.values[2]);
     for (u32 i = 0; i < sizeof(valid); ++i) assert(!args.parse(valid, i));
+    command request{};
+    u8 body[max_payload + 1]{sizeof(valid)};
+    std::memcpy(body + 4, valid, sizeof(valid));
+    const u32 prefix = 4 + sizeof(valid);
+    for (u32 i = 0; i < prefix; ++i) assert(!request.parse(operation::exec_stdin, body, i));
+    assert(request.parse(operation::exec_stdin, body, prefix) && !request.input_bytes);
+    body[prefix] = 0xff;
+    body[prefix + max_stdin - 1] = 0xa5;
+    assert(request.parse(operation::exec_stdin, body, prefix + max_stdin));
+    assert(request.input_bytes == max_stdin && request.input[0] == 255 && request.input[1] == 0 &&
+           request.input[max_stdin - 1] == 0xa5 && !std::strcmp(request.args.values[1], "a b"));
+    assert(!request.parse(operation::exec_stdin, body, prefix + max_stdin + 1));
+    assert(!request.parse(operation::exec_stdin, body, sizeof(body)));
+    assert(!request.parse(operation::execute, body, prefix + 1));
+    assert(!request.parse(operation::query, body, prefix));
+    assert(request.parse(operation::execute, valid, sizeof(valid)) && !request.input && !request.input_bytes);
+    const u32 bad_sizes[]{0, 1, sizeof(valid) + 1, ~u32{0}};
+    for (u32 size : bad_sizes) {
+        std::memcpy(body, &size, 4);
+        assert(!request.parse(operation::exec_stdin, body, prefix + 1));
+    }
     valid[0] = 2;
     assert(!args.parse(valid, sizeof(valid)));
     valid[0] = 3;

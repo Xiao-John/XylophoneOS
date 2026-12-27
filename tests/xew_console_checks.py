@@ -204,7 +204,7 @@ def exercise(env, scratch, output, report):
         invoke(bound, "status", stdout=detached)
         passed(report, "attach_exclusive_tty_partial_line_history_and_same_generation")
         fresh = scratch / "unsaved"
-        for args in (("stop",), ("exec", "hello"), ("export", "draft.txt", fresh),
+        for args in (("stop",), ("exec", "hello"), ("exec", "-i", "cat"), ("export", "draft.txt", fresh),
                      ("import", source, "draft.txt")):
             invoke(bound, *args, rc=1, stdout=b"", error=b"busy")
         require(not fresh.exists(), "busy export published an output")

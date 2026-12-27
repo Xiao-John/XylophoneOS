@@ -92,7 +92,7 @@ final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDeleg
         input.append(contentsOf: bytes.prefix(count))
         do {
             guard let reply = try request.decode(input, id: sequence) else { return }
-            if request.operation == .exec && (reply.result == 7 || reply.result == 3) {
+            if request.operation.runs_program && (reply.result == 7 || reply.result == 3) {
                 fail(reply.result == 7 ? "timeout guest process" : "agent_closed wait failed")
                 return
             }

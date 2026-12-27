@@ -26,6 +26,8 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 Swift 6、macOS SDK、Virtualization.framework 与 codesign。运行 `make xew` 构建
 `build/xew`、`build/xew_guest/` 下的成套固件、内核、原生 SDK、ESP 与稀疏工作盘模板。
 `make run_xew` 启动交互 Xsh，`build/xew start` 启动常驻命令实例。
+工作盘上的 `/xew/cat` 用导出的 SDK 另行编译，可用
+`printf 'XOS\n' | build/xew exec -i cat` 检查双向字节。
 常驻后用 `build/xew attach` 接入同一代 Xsh，Ctrl-] 断开，`build/xew stop` 同步停机。
 `make package_xew` 进一步校验构建回执、签名、虚拟化权限与 SDK 配对，将宿主、只读 ESP、
 初始盘数据、原生 SDK、示例和许可打包为 `build/xew_apple_silicon.zip`。

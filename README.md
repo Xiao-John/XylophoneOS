@@ -79,7 +79,9 @@ make clean        # 只删除 build/（含验证产物）
 ./xew stop
 ```
 
-`hello` 输出 `hello from file`。想在停机前进入同一台 VM，运行 `./xew attach`。
+`hello` 输出 `hello from file`。新实例还可以用
+`printf '来自 macOS\n' | ./xew exec -i cat` 把管道内容传给 XOS 程序。
+想在停机前进入同一台 VM，运行 `./xew attach`。
 在 `xsh>` 下试试 `exec demo hello world`，按 Ctrl-] 回到 macOS，
 再运行 `./xew` 可接回刚才的 Xsh。用 `./xew import` 和 `./xew export` 交换文件。
 

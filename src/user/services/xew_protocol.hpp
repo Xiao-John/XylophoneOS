@@ -4,15 +4,18 @@
 
 namespace xos::xew {
 constexpr u32 signature = 0x31574558, version = 1, max_payload = 65536, response_bit = 1u << 31;
-constexpr u32 agent_port = 4050, max_file = 60 * 1024;
-enum class operation : u32 { ping = 1, query, execute, import_file, export_file, shutdown, open_console };
+constexpr u32 agent_port = 4050, max_file = 60 * 1024, max_stdin = 60 * 1024;
+enum class operation : u32 { ping = 1, query, execute, import_file, export_file, shutdown, open_console, exec_stdin };
+constexpr bool runs_program(operation op) {
+    return op == operation::execute || op == operation::exec_stdin;
+}
 enum class result : i32 { ok, invalid, unavailable, io, launch, overflow, recovery, timeout, busy };
 struct header {
     u32 magic, wire_version, type, flags;
     u64 id, length;
     bool valid(u64 expected) const {
         return magic == signature && wire_version == version && type >= 1 &&
-               type <= static_cast<u32>(operation::open_console) &&
+               type <= static_cast<u32>(operation::exec_stdin) &&
                !flags && id == expected && id && id != ~u64{0} && length <= max_payload;
     }
 };

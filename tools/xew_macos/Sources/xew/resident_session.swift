@@ -15,7 +15,6 @@ final class resident_session {
     private var phase = "starting"
     private var active: control_peer?
     private var stop_client: control_peer?
-    private var console_supported: Bool?
     private var forced = false
     private var failure: xew_error?
 
@@ -71,25 +70,7 @@ final class resident_session {
         stop_client = nil
     }
 
-    // Older XEW1 guests reject unknown operation numbers by closing the
-    // channel. Negotiate before the first attachment to this generation.
     private func open_console(_ vm: vm_session, _ client: control_peer) {
-        if console_supported == nil {
-            vm.perform(agent_request(.query)) { [weak self, weak vm, weak client] reply, _, _ in
-                guard let self, let client, let vm else { return }
-                let fields = String(decoding: reply.output, as: UTF8.self).split(whereSeparator: \.isWhitespace)
-                self.console_supported = reply.result == 0 && fields.contains {
-                    $0.hasPrefix("capabilities=") && $0.dropFirst("capabilities=".count).split(separator: ",").contains("console")
-                }
-                self.open_console(vm, client)
-            }
-            return
-        }
-        guard console_supported == true else {
-            active = nil
-            client.respond(control_reply("unsupported_profile guest does not offer a resident console", 1))
-            return
-        }
         console.capture()
         // The terminal can vanish during the exchange. Finish it in order
         // so a replacement terminal can still use this generation.
@@ -135,7 +116,15 @@ final class resident_session {
         case .attach:
             guard phase == "running" else { client.respond(control_reply("invalid_state paused", 1)); return }
             active = client
-            open_console(vm, client)
+            vm.supports("console") { [weak self, weak vm, weak client] available in
+                guard let self, let client, let vm else { return }
+                guard available else {
+                    self.active = nil
+                    client.respond(control_reply("unsupported_profile guest does not offer a resident console", 1))
+                    return
+                }
+                self.open_console(vm, client)
+            }
         case .perform:
             guard phase == "running" else { client.respond(control_reply("invalid_state paused", 1)); return }
             guard let op = agent_operation(rawValue: request.operation), op != .shutdown, op != .open_console else {
@@ -145,10 +134,20 @@ final class resident_session {
             active = client
             client.disconnected = { [weak vm] in vm?.abort(xew_error("agent_closed client disconnected", 125)) }
             client.finished = { [weak self] in self?.active = nil }
-            vm.perform(agent_request(op, request.payload)) { [weak self, weak client] reply, frame, id in
-                guard let self, let client else { return }
-                if op != .ping && op != .query && reply.result != 8 { self.console.parked() }
-                client.respond(control_reply(self.description, frame: frame, sequence: id))
+            let submit = { [weak self, weak vm, weak client] in
+                vm?.perform(agent_request(op, request.payload)) { [weak self, weak client] reply, frame, id in
+                    guard let self, let client else { return }
+                    if op != .ping && op != .query && reply.result != 8 { self.console.parked() }
+                    client.respond(control_reply(self.description, frame: frame, sequence: id))
+                }
+            }
+            if op == .exec_stdin {
+                vm.supports("stdin") { [weak client] available in
+                    if available { submit() }
+                    else { client?.respond(control_reply("unsupported_profile guest does not offer stdin", 1)) }
+                }
+            } else {
+                submit()
             }
         case .pause, .resume:
             transition(request.action, client)

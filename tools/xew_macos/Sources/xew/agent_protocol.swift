@@ -6,9 +6,12 @@ import Foundation
 private let signature: UInt32 = 0x31574558
 private let reply_bit: UInt32 = 0x80000000
 private let max_file = 60 * 1024
+private let max_stdin = 60 * 1024
 
 enum agent_operation: UInt32 {
-    case ping = 1, query, exec, import_file, export_file, shutdown, open_console
+    case ping = 1, query, exec, import_file, export_file, shutdown, open_console, exec_stdin
+
+    var runs_program: Bool { self == .exec || self == .exec_stdin }
 }
 
 extension Data {
@@ -32,7 +35,27 @@ struct agent_request {
         self.destination = destination
     }
 
-    static func parse(_ command: String, _ args: [String]) throws -> agent_request? {
+    // Read through EOF before provisioning or submitting a command. One
+    // extra byte distinguishes an exact-limit input from a truncated one.
+    private static func with_input(_ arguments: Data, fd: Int32) throws -> agent_request {
+        let limit = min(max_stdin, 65536 - 4 - arguments.count)
+        var body = Data()
+        body.put(UInt32(arguments.count))
+        body.append(arguments)
+        var remaining = limit
+        var chunk = [UInt8](repeating: 0, count: 8192)
+        while true {
+            let n = Darwin.read(fd, &chunk, min(chunk.count, remaining + 1))
+            if n < 0 && errno == EINTR { continue }
+            guard n >= 0 else { throw xew_error("disk_io reading stdin errno=\(errno)") }
+            guard n <= remaining else { throw xew_error("invalid_config stdin exceeds \(limit) bytes for these arguments", 2) }
+            if n == 0 { return agent_request(.exec_stdin, body) }
+            body.append(contentsOf: chunk.prefix(n))
+            remaining -= n
+        }
+    }
+
+    static func parse(_ command: String, _ args: [String], input: Int32 = STDIN_FILENO) throws -> agent_request? {
         func file_name(_ name: String) throws -> Data {
             let bytes = Array(name.utf8)
             guard (1...96).contains(bytes.count), bytes.first != 46, bytes.last != 46,
@@ -48,16 +71,20 @@ struct agent_request {
             guard args.isEmpty else { throw xew_error(usage, 2) }
             return agent_request(command == "ping" ? .ping : .query)
         case "exec":
-            guard let program = args.first, args.count <= 64 else { throw xew_error(usage, 2) }
+            let redirected = args.first == "-i"
+            var argv = args.dropFirst(redirected ? 1 : 0)
+            if argv.first == "--" { argv = argv.dropFirst() }
+            guard let program = argv.first, argv.count <= 64 else { throw xew_error(usage, 2) }
             _ = try file_name(program)
             var payload = Data()
-            payload.put(UInt32(args.count))
-            for arg in args {
-                guard arg.utf8.count < 256 else { throw xew_error("invalid_config argument too long", 2) }
+            payload.put(UInt32(argv.count))
+            for arg in argv {
+                guard arg.utf8.count < 256, !arg.utf8.contains(0) else { throw xew_error("invalid_config argument", 2) }
                 payload.append(contentsOf: arg.utf8)
                 payload.append(0)
             }
             guard payload.count <= 15 * 1024 else { throw xew_error("invalid_config argument list too long", 2) }
+            if redirected { return try with_input(payload, fd: input) }
             return agent_request(.exec, payload)
         case "import":
             guard args.count == 2 else { throw xew_error(usage, 2) }
@@ -113,9 +140,9 @@ struct agent_request {
         let result: UInt32 = data.number(32), outcome: UInt32 = data.number(36)
         let code: Int64 = data.number(40), pid: UInt64 = data.number(48)
         let out = Int(data.number(56) as UInt32), err = Int(data.number(60) as UInt32)
-        let child = operation == .exec && result == 0
+        let child = operation.runs_program && result == 0
         guard result <= 8, 32 + out + err == size,
-              result != 8 || [.exec, .import_file, .export_file, .shutdown].contains(operation),
+              result != 8 || operation.runs_program || [.import_file, .export_file, .shutdown].contains(operation),
               child ? ((1...3).contains(outcome) && pid > 0) : (outcome == 0 && pid == 0 && code == 0 && err == 0),
               result == 0 || out + err == 0,
               ![.shutdown, .import_file, .open_console].contains(operation) || out == 0,
@@ -135,6 +162,13 @@ struct agent_reply {
     let output: Data
     let errors: Data
 
+    var capabilities: Set<String> {
+        guard result == 0 else { return [] }
+        let fields = String(decoding: output, as: UTF8.self).split(whereSeparator: \.isWhitespace)
+        guard let field = fields.first(where: { $0.hasPrefix("capabilities=") }) else { return [] }
+        return Set(field.dropFirst("capabilities=".count).split(separator: ",").map(String.init))
+    }
+
     func deliver(_ request: agent_request) throws -> Int32 {
         if result == 8 { throw xew_error("busy Xsh is running a command or has unwaited children") }
         guard result == 0 else {
@@ -148,7 +182,7 @@ struct agent_reply {
             try FileHandle.standardOutput.write(contentsOf: output)
             try FileHandle.standardError.write(contentsOf: errors)
         }
-        guard request.operation == .exec else { return 0 }
+        guard request.operation.runs_program else { return 0 }
         if outcome != 1 {
             diagnostic("guest pid=\(pid) outcome=\(outcome == 2 ? "faulted" : "killed") code=\(code)")
             return 126

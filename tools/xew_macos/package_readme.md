@@ -11,6 +11,7 @@ Virtualization.framework。包内的 `xew` 使用本地 ad hoc 签名，首次�
 ./xew start
 ./xew query
 ./xew exec hello
+printf '来自 macOS 的输入\n' | ./xew exec -i cat
 ./xew exec demo "来自 macOS" ""
 echo $?
 ./xew stop
@@ -20,6 +21,23 @@ echo $?
 `hello` 输出 `hello from file`，`demo` 返回 42。常驻时可以用 `./xew status`、
 `./xew pause` 和 `./xew resume`。一次处理一条命令。单独执行 `./xew exec hello`
 也可按次启动并自动同步停机。
+
+## 把管道接到 XOS 程序
+
+新工作盘里的 `cat` 是用包内 SDK 构建的标准输入示例，原样复制字节。
+如果沿用旧实例，可用 `./xew import xew_guest/user_cat.elf cat` 安装它。
+以下示例把含零字节的数据交给客体，再由 macOS 比较两份文件。
+
+```sh
+tmp=$(mktemp -d)
+printf 'XOS\000Everywhere\n' > "$tmp/in.bin"
+./xew exec -i cat < "$tmp/in.bin" > "$tmp/out.bin"
+cmp "$tmp/in.bin" "$tmp/out.bin"
+```
+
+`exec -i` 先从宿主读取到 EOF，再运行程序。输入最多 60 KiB，参数区和输入合计
+须装入一帧。省略 `-i` 时程序直接读到 EOF。程序名若为 `-i` 或 `--`，请在名称前写 `--`。
+在终端实时交互可使用 `./xew attach`。
 
 ## 进入 Xsh
 
@@ -54,7 +72,7 @@ cmp "$tmp/in.txt" "$tmp/out.txt"
 
 导入会替换客体 `/xew` 下指定的文件。导出目标必须是新文件。文件最大 60 KiB，
 名称限 1–96 个 ASCII 字母、数字、短横线、下划线和点，首尾不能为点，
-`XOS*.TMP` 留给文件服务。执行时 stdin 为 EOF，两路输出合计最多 65504 字节，
+`XOS*.TMP` 留给文件服务。执行时标准输出和错误合计最多 65504 字节，
 程序运行期限 30 秒。
 
 ## 编译示例

@@ -24,6 +24,7 @@ import xew_agent_checks as agent
 import xew_console_checks as console
 from xew_console_checks import controlling_terminal, tty_shell, xew_guest
 import xew_resident_checks as resident
+import xew_stdin_checks as stdin_checks
 from aarch64_boot_smoke import bind_native, sha256
 from aarch64_native_smoke import require, xsh
 from build_xew import host, host_sources, host_tools, root, system
@@ -43,14 +44,15 @@ def binding():
     package = json.loads((system / "host.json").read_text())
     require(package["tools"] == host_tools() and package["sources"] == host_sources() and package["binary"] == sha256(host)
             and package["profile"] == profile and package["guest_manifest"] == sha256(system / "manifest.json")
-            and package["template"] == sha256(system / "work_template.img"), "stale XEW package")
+            and package["template"] == sha256(system / "work_template.img")
+            and package["cat"] == sha256(system / "user_cat.elf"), "stale XEW package")
     subprocess.run(["codesign", "--verify", "--strict", host], check=True)
     entitlements = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", host],
                                           stderr=subprocess.DEVNULL)
     require(plistlib.loads(entitlements).get("com.apple.security.virtualization") is True,
             "missing virtualization entitlement")
     tests = [Path(__file__), Path(agent.__file__), Path(resident.__file__), Path(console.__file__),
-             Path(native.__file__), Path(native.demand.__file__),
+             Path(stdin_checks.__file__), Path(native.__file__), Path(native.demand.__file__),
              *[root / "tests" / name for name in ("aarch64_boot_smoke.py", "process_smoke.py",
                                                    "task_smoke.py", "shell_launch_support.py")],
              root / "scripts/work_disk.py"]
@@ -61,7 +63,7 @@ def binding():
             "runners": {p.name: sha256(p) for p in tests},
             "sdk": sha256(system / "sdk/manifest.json"), "manifest": package["guest_manifest"],
             "esp": sha256(esp), "efi": sha256(system / "BOOTAA64.EFI"), "kernel": sha256(system / "kernel.elf"),
-            "disk_template": package["template"], "virtualization_entitlement": True}
+            "disk_template": package["template"], "cat": package["cat"], "virtualization_entitlement": True}
 
 
 def invoke(env, *arguments, error=None):
@@ -186,6 +188,7 @@ def run(output, report):
         env.pop("XEW_GENERATION", None)
         configuration(scratch, env, report)
         agent.local_checks(env, scratch, report)
+        stdin_checks.local_checks(env, report)
         native.compile_probes(system, scratch, output, report, probes=probes)
         with session(output, report, env, "terminal", tty=True) as (guest, _):
             for line, marker in ((b"demo quiet", b"demo tasks stopped"),
@@ -212,6 +215,7 @@ def run(output, report):
             agent.commands(env, scratch, output, report)
         console.recovery(env, scratch / "command first run", report)
         resident.exercise(env, scratch, output, report)
+        stdin_checks.exercise(env, output, report)
         console.exercise(env, scratch, output, report)
         with session(output, report, env, "install") as (guest, _):
             xsh(guest, "cat /xew/proof.txt", agent.proof)

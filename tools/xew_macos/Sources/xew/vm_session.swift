@@ -49,6 +49,8 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
     private let request: agent_request?
     private var channel: agent_channel?
     private var answer: Result<agent_reply, xew_error>?
+    private var capabilities: Set<String>?
+    private var sync_confirmed = false
     private var stopping = false
     private var status: Int32?
     let history: exit_history?
@@ -111,7 +113,19 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
         channel.perform(command, then: then)
     }
 
-    func sync_and_stop(_ response: agent_reply? = nil) {
+    // Older guests close the connection on an unknown opcode. Query once
+    // per VM generation before sending any optional operation.
+    func supports(_ name: String, then: @escaping (Bool) -> Void) {
+        if let capabilities { then(capabilities.contains(name)); return }
+        perform(agent_request(.query)) { [weak self] reply, _, _ in
+            guard let self else { return }
+            let available = reply.capabilities
+            self.capabilities = available
+            then(available.contains(name))
+        }
+    }
+
+    func sync_and_stop(_ response: Result<agent_reply, xew_error>? = nil) {
         perform(agent_request(.shutdown)) { [weak self] ack, _, _ in
             guard let self else { return }
             if ack.result == 8, let resident = self.resident {
@@ -119,14 +133,25 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
                 return
             }
             guard ack.result == 0 else { self.abort(xew_error("disk_io guest sync failed", 125)); return }
-            self.answer = .success(response ?? ack)
+            self.sync_confirmed = true
+            self.answer = response ?? .success(ack)
             self.stop_if_ready()
         }
     }
 
     private func connected() {
         if let request {
-            perform(request) { [weak self] reply, _, _ in self?.sync_and_stop(reply) }
+            if request.operation == .exec_stdin {
+                supports("stdin") { [weak self] available in
+                    guard available else {
+                        self?.sync_and_stop(.failure(xew_error("unsupported_profile guest does not offer stdin")))
+                        return
+                    }
+                    self?.run_once(request)
+                }
+            } else {
+                run_once(request)
+            }
         } else if let resident {
             perform(agent_request(.ping)) { [weak self] reply, _, _ in
                 guard let self else { return }
@@ -141,6 +166,10 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
         }
     }
 
+    private func run_once(_ request: agent_request) {
+        perform(request) { [weak self] reply, _, _ in self?.sync_and_stop(.success(reply)) }
+    }
+
     func stop_if_ready() {
         guard (requested_signal != nil || answer != nil), status == nil, !stopping, machine.canStop else { return }
         stopping = true
@@ -152,7 +181,7 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
             code = 128 + number
             reason = .forced_stop
             event("state=stopping mode=force signal=\(number)")
-        } else if case .success = answer {
+        } else if sync_confirmed {
             code = 0
             reason = .agent_stop
             event("state=stopping mode=agent")

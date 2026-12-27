@@ -15,6 +15,7 @@
 shasum -a 256 -c SHA256SUMS
 ./xew start
 ./xew exec hello
+printf 'XOS Everywhere\n' | ./xew exec -i cat
 ./xew stop
 ./xew last-exit
 ```
@@ -64,7 +65,7 @@ Ctrl-C、Escape 和普通输入交给客体。宿主退出时恢复终端设置�
 
 ## 在 macOS 终端直接运行 XOS 程序
 
-先运行 `make xew`。新实例的工作盘在 `/xew` 下预装了两个普通 XOS 文件程序。
+先运行 `make xew`。新实例的工作盘在 `/xew` 下预装了 `hello`、`demo` 和 `cat`。
 这些命令在 macOS 终端中运行。
 
 ```sh
@@ -78,6 +79,26 @@ echo $?
 `ping` 输出 `pong`。最后一条程序显示原样收到的两个参数，并返回 42。
 默认按次启动，复用实例的磁盘和 EFI 变量。独立实例可以同时运行。
 `build/xew run` 单独占用实例，恢复维护和直接连接管道时可使用这个入口。
+
+### 通过标准输入传入数据
+
+在 macOS 里用 `-i` 把管道或文件送给 XOS 程序。既可按次启动，也可复用常驻 VM。
+示例 [cat.cpp](examples/cat.cpp) 是一个只读标准输入的普通 XOS 程序。沿用旧实例时，
+可以执行 `build/xew import build/xew_guest/user_cat.elf cat` 补装。
+
+```sh
+printf '来自 macOS\n' | build/xew exec -i cat
+tmp=$(mktemp -d)
+printf 'XOS\000Everywhere\n' > "$tmp/in.bin"
+build/xew exec -i cat < "$tmp/in.bin" > "$tmp/out.bin"
+cmp "$tmp/in.bin" "$tmp/out.bin"
+```
+
+宿主先读到 EOF，再提交一次命令。输入允许任意字节，至多 61440 字节。
+参数区为 4 字节 argc 加每个 UTF-8 参数和结尾的 NUL，程序名计入其中。
+输入、参数区和 4 字节长度之和最多 65536 字节。超限时 CLI 返回 2 并报告这组参数的输入上限。
+若程序提前关闭 stdin，XEW 仍收集它的输出和实际退出码。程序名为 `-i` 或 `--`
+时用 `exec -- <名称>` 或 `exec -i -- <名称>`。实时交互见[常驻 Xsh](#接入常驻-xsh)。
 
 ### 让多条命令复用同一台 VM
 
@@ -162,7 +183,8 @@ cat "$tmp/proof.txt"
   FAT 名称大小写等价，`XOS*.TMP` 为恢复保留名。导入和执行仅按文件名查找。
   程序运行时持有自己的普通 Files 会话。
 - `exec` 直接传入 UTF-8 参数。程序名计入最多 64 项，每项至多 255 字节。
-  标准输入为 EOF，标准输出和错误分开缓存，程序结束时写回，合计最多 65504 字节。
+  默认标准输入为 EOF，`-i` 接入[有限输入](#通过标准输入传入数据)。
+  标准输出和错误分开缓存，程序结束时写回，合计最多 65504 字节。
   正常退出返回低八位，超出 0–255 时另报原始值。客体进程异常返回 126，
   装载失败返回 127，输出超限、恢复要求、30 秒运行超时和协议错误返回 125。
 - 程序结束后等待 Files 同步，按次启动的 VM 还会在交付结果前同步停机。
@@ -206,4 +228,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 [命令实测](../../docs/reports/xew_agent/README.md) ·
 [常驻会话与用时](../../docs/reports/xew_resident/README.md) ·
 [独立包与稀疏盘](../../docs/reports/xew_package/README.md) ·
-[常驻终端接入](../../docs/reports/xew_console/README.md)
+[常驻终端接入](../../docs/reports/xew_console/README.md) ·
+[标准输入与三路管道](../../docs/reports/xew_stdin/README.md)

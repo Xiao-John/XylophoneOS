@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
+from aarch64_cxx import build as build_program
 from build_aarch64 import build, sha256
 from make_work_disk import create_fat32
 from work_disk import transfer
@@ -17,12 +18,14 @@ root = Path(__file__).resolve().parents[1]
 package = root / "tools/xew_macos"
 system = root / "build/xew_guest"
 host = root / "build/xew"
+cat_source = package / "examples/cat.cpp"
 
 
 def host_sources():
     files = [Path(__file__).resolve(), root / "scripts/build_xew_macos.sh", root / "scripts/make_work_disk.py",
              root / "scripts/work_disk.py", root / "scripts/work_disk_host.cpp",
-             package / "Package.swift", package / "xew.entitlements", *sorted((package / "Sources").rglob("*.swift"))]
+             cat_source, package / "Package.swift", package / "xew.entitlements",
+             *sorted((package / "Sources").rglob("*.swift"))]
     return {path.relative_to(root).as_posix(): sha256(path) for path in files}
 
 
@@ -42,11 +45,15 @@ def main():
     build(system, trusted_virtio=True, platform="apple_vz")
     with tempfile.TemporaryDirectory(dir=system) as folder:
         stage = Path(folder)
+        # This example lives solely on the work disk and uses the exported SDK.
+        cat = stage / "user_cat.elf"
+        build_program(system / "sdk", [cat_source], cat)
         image = stage / "work_template.img"
         create_fat32(image, 512)
         transfer(image, "mkdir", "/xew")
         for name in ("demo", "hello"):
             transfer(image, "import", "/xew/" + name, system / f"user_{name}.elf")
+        transfer(image, "import", "/xew/cat", cat)
         executable = stage / "xew"
         shutil.copy2(binary, executable)
         subprocess.run(["codesign", "--verify", "--strict", executable], check=True)
@@ -54,10 +61,11 @@ def main():
             raise RuntimeError("XEW sources or tools changed during build")
         record = {"profile": "apple_vz_aarch64_v1", "sources": sources, "binary": sha256(executable),
                   "tools": tools,
-                  "guest_manifest": sha256(system / "manifest.json"), "template": sha256(image)}
+                  "guest_manifest": sha256(system / "manifest.json"), "template": sha256(image), "cat": sha256(cat)}
         receipt = stage / "host.json"
         receipt.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
         image.replace(system / image.name)
+        cat.replace(system / cat.name)
         executable.replace(host)
         receipt.replace(system / receipt.name)
     print(f"[xew] start with {host.relative_to(root)}")

@@ -2,11 +2,11 @@
 
 # XEW Apple Virtualization guest profile v1
 
-常驻命令和 Xsh 终端接入已通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
+常驻命令、标准输入和 Xsh 终端接入已通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
 文件交换、进程返回和工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) ·
 [控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md) ·
 [常驻实例](../reports/xew_resident/README.md) · [独立包](../reports/xew_package/README.md) ·
-[常驻终端](../reports/xew_console/README.md)
+[常驻终端](../reports/xew_console/README.md) · [标准输入](../reports/xew_stdin/README.md)
 
 XEW 表示 **XOS Everywhere**。`xew` 是 macOS 宿主侧命令和服务名称。
 本契约只定义 Apple Silicon macOS 宿主上的 AArch64 XOS guest。Intel Mac、x86-64
@@ -167,6 +167,7 @@ v1 消息类型：
 | 5 | `export` | 从 guest 文件服务读取有限文件内容 |
 | 6 | `shutdown` | 交还成功后停止接单并同步 Files，回执后由宿主停止 VM |
 | 7 | `open_console` | 唤醒或刷新同一代 Xsh 的控制台 |
+| 8 | `exec_stdin` | 传入有界标准输入，启动普通 XOS 程序并交付 wait 结果 |
 
 agent 对每个 `request_id` 只发送一个最终结果。宿主断开或 guest agent 退出时，
 所有未完成请求返回 `agent_closed`，迟到的消息不得匹配新实例。
@@ -226,6 +227,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 5. guest agent 完成 `ping`、`query` 和 `exec`，验证真实退出码。
 6. guest agent 完成受限 `import/export`。
 7. 常驻实例接入 Xsh，断开重连，交还后执行命令，用同步停机和冷启动读回复核。
+8. 标准输入与两路输出交替读写，跨管道容量、提前关闭、运行超时和旧客体兼容均有独立验证。
 
 每一阶段绑定 XOS kernel、SDK、ESP、工作盘、macOS host binary 和 Apple 系统版本。
 未运行的 Apple framework 行为不得借用 QEMU virt 证据。
@@ -271,16 +273,16 @@ queue，以 STREAM 确认、credit 计数、复位事件和长度检查维护同
 XEW1 帧沿用第 7 节，request_id 从 1 起逐次加一。响应的 message_type 为请求类型
 与 0x80000000 按位或的结果。响应体前 32 字节为 i32 result、u32 outcome、i64 code、u64 pid、
 u32 stdout_bytes、u32 stderr_bytes，随后顺序携带两个字节串。所有结构均小端，
-payload 包括固定前缀在内最多 65536 字节。exec 的成功结果来自 wait，outcome 沿用
+payload 包括固定前缀在内最多 65536 字节。两种 exec 的成功结果来自 wait，outcome 沿用
 process_outcome。其他响应的 outcome、code 和 pid 为零。请求方先等到当前响应才可发下一帧。
-ping、query、shutdown、open_console 的请求体为空。exec 为 u32 argc 加 argc 个 NUL 结尾的 UTF-8
+ping、query、shutdown、open_console 的请求体为空。请求 3 为 u32 argc 加 argc 个 NUL 结尾的 UTF-8
 字符串。import 为单个文件名、NUL 和原始字节。export 为单个文件名和 NUL。
 文件传输限 /xew 下的单个普通文件，工作盘由 Files 服务读写。
 
 启动类型由宿主是否提供该设备选择。关闭应答表示受控会话已停止接单且 Files 同步成功，
 宿主随后调用 VZ stop。没有应答时明确返回通道错误或超时。宿主强停与客体自行断电另计。
 
-按次启动时发送一个操作，收到完整响应后另发 shutdown。文件名、参数和文件上限
+按次启动时先完成所需能力查询，再发送一个操作，收到完整响应后另发 shutdown。文件名、参数和文件上限
 见[用户接口](../../tools/xew_macos/README.md#编译传入执行取回)。四字节 argc 与所有
 NUL 计入 exec 的 15360 字节上限。回复 result 取值定义如下。
 
@@ -296,9 +298,10 @@ NUL 计入 exec 的 15360 字节上限。回复 result 取值定义如下。
 | 7 | timeout | 程序运行达到 30 秒，125 |
 | 8 | busy | Xsh 未交还，保留会话。命令和正常停机均返回 1 |
 
-错误响应只含 result，其余字段和输出长度清零。成功 exec 的 outcome 为 exited、
+错误响应只含 result，其余字段和输出长度清零。两种 exec 成功时的 outcome 为 exited、
 faulted 或 killed。exited 返回 code 低 8 位，超范围另报完整有符号值，另两者返回 126。
-stdin 为 EOF，两个输出管道交替排空，响应体不携带终端诊断。exec 的 io 或 timeout
+请求 3 的 stdin 为 EOF，[请求 8](#16-命令标准输入)可传入字节。两个输出管道交替排空，
+响应体不携带终端诊断。两种 exec 的 io 或 timeout
 可能仍有活动子进程，立即关闭会话，宿主强停并记录同步未确认。
 宿主连接、首个响应和关闭应答分别有 15、45 和 10 秒期限。
 
@@ -333,8 +336,8 @@ incomplete 记录报告未知退出码和未确认同步。交互终端的手动
 
 `xew attach` 要求 stdin 是 TTY 和当前实例正在运行。TTY 下的裸 `xew` 优先接入
 已有常驻实例，无服务时启动独占 Xsh。`xew run` 显式选择独占模式。常驻接入沿用
-第 14 节的身份和 generation 检查。每一代首次接入前通过 query 检查
-`capabilities` 的 `console` 项。缺少此能力返回 `unsupported_profile`，旧客体仍可处理命令。
+第 14 节的身份和 generation 检查。每一代首次使用可选操作前通过 query 查询能力，
+接入终端要求 `capabilities` 中有 `console` 项。缺少此能力返回 `unsupported_profile`，旧客体仍可处理命令。
 
 成功的 `open_console` 回复只有固定结果头。本机服务先回复 `console_attached`，
 随后在同一连接上传送原始双向字节。客户端精确读到响应帧末尾，把紧随其后的字节交给终端。
@@ -354,9 +357,38 @@ incomplete 记录报告未知退出码和未确认同步。交互终端的手动
 agent 在连接宿主前等待这条回复，期限为 3 秒。后续 id 沿用当前 XEW1 request_id。
 零期限唤醒或刷新 Xsh，首次唤醒前检查 xypm 事务。重连时提示符和编辑器重绘当前已回显的输入。
 
-终端离开后，ping 与 query 可直接执行。exec、import、export 和 shutdown
+终端离开后，ping 与 query 可直接执行。两种 exec、import、export 和 shutdown
 先给 Xsh 一秒交还时间。仅在命令提示符且只剩四个常驻任务、没有待回收结果时交还。
 编辑器拒绝交还，前台程序可能使等待到期。Xsh 丢弃过期请求，agent 忽略较早的回复。
 未交还时返回 busy，宿主保持运行态，未取得同步回执。重新接入后可继续编辑、用 Escape
 取消前台任务或用 wait 收集后台结果。Xsh 的命令历史和未提交行保留在客体内存中，
 仅随当前 VM 存续。需独占维护时，先同步停止常驻实例，再用 `xew run`。
+
+## 16. 命令标准输入
+
+`xew exec [-i] [--] <name> [arg ...]` 默认按原请求 3 执行，子进程直接读到 EOF。
+`-i` 选择请求 8。程序名为 `-i` 或 `--` 时在名称前使用 `--`。程序名之后的参数原样传入。
+宿主在创建实例或提交请求之前读取标准输入，直到 EOF。读取失败返回 1，超过上限返回 2。
+输入阶段不计入客体的 30 秒程序期限。实时键盘输入由第 15 节的终端提供。
+
+请求 8 的 payload 由三段组成，长度单位为字节。
+
+| 起始偏移 | 内容 |
+|---:|---|
+| 0 | 小端 u32 参数区长度 A |
+| 4 | 完整的请求 3 参数区，含 argc、程序名、所有参数与每项的结尾 NUL |
+| 4 + A | 剩余原始输入，可为空，可含任意字节 |
+
+A 最大为 15360。输入上限为 `min(61440, 65536 - 4 - A)`。客体独立校验帧长、
+参数区边界、argc、每项 UTF-8 与名称。格式错误返回 result 1。回复与请求 3 相同，
+stdout 和 stderr 的总上限为 65504 字节。超限后仍排空管道并回收程序，再返回 result 5。
+
+agent 用既有三条 4096 字节管道作为子进程的标准流。每轮向 stdin 尝试一次非阻塞写入，
+再分别读取 stdout、stderr，检查非阻塞 wait 和单调期限。短写只推进成功的字节。
+输入耗尽立即关闭写端。若子进程先关闭读端，丢弃尚未送入的字节，继续交付真实输出与退出码。
+收到 wait 结果后仍读完两条输出管道。同步、恢复门禁、Xsh 交还和异常退出同请求 3。
+
+query 在 `capabilities` 中追加 `stdin`，并报告 `max_stdin=61440`。
+宿主按当前 VM 缓存一次可选能力查询。缺少能力时返回 `unsupported_profile`，
+常驻实例继续接受已有操作，按次实例完成同步停机。旧宿主仍可使用请求 3。
+新实例预装由独立 SDK 构建的 `/xew/cat`。旧工作盘可显式导入该 ELF。

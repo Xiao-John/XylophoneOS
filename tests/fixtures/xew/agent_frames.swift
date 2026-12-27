@@ -65,8 +65,37 @@ struct agent_frames {
             rejected { _ = try agent_request.parse("exec", [name]) }
         }
 
-        // A destination created between parse and publish must win atomically.
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let source = directory.appendingPathComponent("stdin")
+        let data = Data([0, 255, 13, 10, 0x1d]) + Data(repeating: 101, count: 61435)
+        try data.write(to: source)
+        let file = try FileHandle(forReadingFrom: source)
+        defer { try? file.close() }
+        let fed = try agent_request.parse("exec", ["-i", "--", "demo", "a b", "", "中文"],
+                                          input: file.fileDescriptor)!
+        let piped = fed.frame(18)
+        precondition(fed.operation == .exec_stdin && piped.number(8) == UInt32(8))
+        precondition(piped.number(32) == UInt32(exec.payload.count))
+        precondition(piped.dropFirst(36) == exec.payload + data)
+        let empty = try agent_request.parse("exec", ["-i", "cat"], input: file.fileDescriptor)!
+        precondition(empty.payload.count == 12 && empty.payload.number(0) == UInt32(8))
+        let literal = try agent_request.parse("exec", ["--", "-i", "-i"], input: -1)!
+        precondition(literal.operation == .exec && literal.payload.dropFirst(4) == Data("-i\0-i\0".utf8))
+        rejected { _ = try agent_request.parse("exec", ["-i"], input: -1) }
+        rejected { _ = try agent_request.parse("exec", ["-i", "cat"], input: -1) }
+        rejected { _ = try agent_request.parse("exec", ["cat", "a\0b"], input: -1) }
+        try file.seek(toOffset: 0)
+        let large = ["-i", "cat"] + Array(repeating: String(repeating: "x", count: 255), count: 16)
+        rejected { _ = try agent_request.parse("exec", large, input: file.fileDescriptor) }
+        frame[8] = 8
+        let child = try fed.decode(frame, id: 17)
+        precondition(child?.code == -7 && child?.output == decoded.output && child?.errors == decoded.errors)
+        let query = agent_reply(result: 0, outcome: 0, code: 0, pid: 0,
+                                output: Data("capabilities=exec,console,stdin_extra max_stdin=61440\n".utf8),
+                                errors: Data())
+        precondition(query.capabilities.contains("console") && !query.capabilities.contains("stdin"))
+
+        // A destination created between parse and publish must win atomically.
         let destination = directory.appendingPathComponent("race")
         let request = try agent_request.parse("export", ["a", destination.path])!
         let reply = agent_reply(result: 0, outcome: 0, code: 0, pid: 0, output: Data([1]), errors: Data())

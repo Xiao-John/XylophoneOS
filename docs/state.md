@@ -28,12 +28,14 @@ PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复
 
 `make package_xew` 生成 `build/xew_apple_silicon.zip`。解压后可依次执行
 `./xew start`、`./xew attach`，断开后执行 `./xew exec hello`、`./xew stop`。
-512 MiB 工作盘首次实占 2 MiB。[常驻终端实测](reports/xew_console/README.md)
-记录 32 组 Apple 回归、7 组独立包检查以及沿用上一版实例的结果。
+新实例可用 `printf 'hello\n' | ./xew exec -i cat` 传入标准输入，按次和常驻均可用。
+输入先读到 EOF，最多 60 KiB。旧工作盘可用 `./xew import xew_guest/user_cat.elf cat` 补装。
+512 MiB 工作盘首次实占 2 MiB。[最新实机结果](reports/xew_stdin/README.md)包含 36 组 Apple
+回归、8 组独立包检查，以及同一代 VM 的 72 次 60 KiB 往返和旧实例升级回退。
 
 [使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·
 [命令实测](reports/xew_agent/README.md) · [常驻会话](reports/xew_resident/README.md) ·
-[独立包](reports/xew_package/README.md)
+[独立包](reports/xew_package/README.md) · [常驻终端实测](reports/xew_console/README.md)
 
 ## 2026-12-25 · 双目标启动与 virt A1
 
@@ -624,7 +626,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令、独立包和专项验收。已完成常驻 Xsh 接入、重连与交还，见 [1937c3ce](work_log/1937c3ce_xew_resident_xsh_console_attachment.md)。 |
+| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令、独立包和专项验收。常驻 Xsh、交还、有限标准输入和 SDK 示例已完成。见 [1937c3ce](work_log/1937c3ce_xew_resident_xsh_console_attachment.md) 与 [3303a41e](work_log/3303a41e_xew_bounded_stdin_for_native_commands.md)。 |
 | F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
 | F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
 | F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |

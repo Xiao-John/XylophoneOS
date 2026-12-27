@@ -49,4 +49,25 @@ struct arguments {
         return pos == length;
     }
 };
+
+struct command {
+    arguments args{};
+    const u8* input{};
+    u32 input_bytes{};
+
+    bool parse(operation op, const u8* data, u32 length) {
+        input = nullptr;
+        input_bytes = 0;
+        if (op == operation::execute) return args.parse(data, length);
+        if (op != operation::exec_stdin || length < 4 || length > max_payload) return false;
+        // Keep binary stdin outside the original, strictly parsed argv area.
+        u32 arg_bytes;
+        __builtin_memcpy(&arg_bytes, data, sizeof(arg_bytes));
+        if (arg_bytes > length - 4 || length - 4 - arg_bytes > max_stdin ||
+            !args.parse(data + 4, arg_bytes)) return false;
+        input = data + 4 + arg_bytes;
+        input_bytes = length - 4 - arg_bytes;
+        return true;
+    }
+};
 }

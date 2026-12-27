@@ -153,7 +153,9 @@ ELF 各段逐页清零，再复制实际文件字节；BSS 与段尾保持零。
 独立系统清单和启动身份。用户态程序仍由通用 ELF 装载器启动。用
 `make smoke_xew` 从复制出的 SDK 构建五个程序并跨启动检查文件、线程、时钟和 VM。
 其中 `command_probe.cpp` 由 macOS CLI 经 Virtio socket 导入，使用已有
-`spawn_file_options` 启动。三个管道分别提供 stdin EOF、stdout 与 stderr。
+`spawn_file_options` 启动。三个管道分别提供 stdin、stdout 与 stderr。默认 stdin 为 EOF。
+`xew exec -i` 将宿主输入写入标准输入管道，同时排空两路输出。
+[cat 示例](../tools/xew_macos/examples/cat.cpp)使用同一 SDK 单独编译，作为文件放入工作盘。
 普通子进程无法枚举 agent 与 Xsh 之间的两条私有通道。它通过 Files 写入
 `/xew/proof.txt`，可供下次命令导出、常驻 Xsh 接入和交互 Xsh 冷启动读回。
 命令和介质位置见 [XEW 使用说明](../tools/xew_macos/README.md)。

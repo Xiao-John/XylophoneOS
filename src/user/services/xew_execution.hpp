@@ -3,5 +3,5 @@
 #include "xew_protocol.hpp"
 
 namespace xos::xew {
-result execute(const u8* data, u32 length, response& out);
+result execute(operation op, const u8* data, u32 length, response& out);
 }

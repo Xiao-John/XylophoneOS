@@ -52,7 +52,7 @@ result dispatch(operation op, u32 length, u64 id) {
     if (op == operation::ping) return text("pong\n");
     if (op == operation::query)
         return text("profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build=" XEW_BUILD_ID
-                    " capabilities=ping,query,exec,import,export,shutdown,console max_file=61440\n");
+                    " capabilities=ping,query,exec,import,export,shutdown,console,stdin max_file=61440 max_stdin=61440\n");
     if (op == operation::open_console) {
         if (!shell.active && !user::transaction_absent(files)) return result::recovery;
         return shell.open(id) ? result::ok : result::unavailable;
@@ -60,8 +60,8 @@ result dispatch(operation op, u32 length, u64 id) {
     if (!shell.park(id)) return result::busy;
     if (op == operation::shutdown) return files.sync() == 0 ? result::ok : result::io;
     if (!user::transaction_absent(files)) return result::recovery;
-    if (op == operation::execute) {
-        const auto status = execute(input, length, output);
+    if (runs_program(op)) {
+        const auto status = execute(op, input, length, output);
         // A resident session may keep running after this reply. Commit a
         // completed child's writes before releasing the client.
         if ((status == result::ok || status == result::overflow) && files.sync()) {
@@ -88,7 +88,7 @@ int serve() {
         if (!virtio_socket::write(&answer, sizeof(answer)) || !virtio_socket::write(&output, size)) return 4;
         // A lost wait or deadline may leave a child active. Never send a
         // synchronized shutdown acknowledgment in this case.
-        if (op == operation::execute &&
+        if (runs_program(op) &&
             (output.info.status == result::timeout || output.info.status == result::io)) return 6;
         if (op == operation::shutdown && output.info.status != result::busy)
             return output.info.status == result::ok ? 0 : 5;

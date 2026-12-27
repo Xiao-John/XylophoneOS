@@ -13,7 +13,7 @@ usage: xew                               attach to a running VM or boot Xsh
        xew last-exit                     read the last managed VM exit record
        xew stop [--force]                sync and stop, or explicitly force a stop
        xew ping | query                  check the guest or show its capabilities
-       xew exec <name> [arg ...]         run /xew/<name> and return its exit status
+       xew exec [-i] [--] <name> [arg ...]  run /xew/<name>, -i reads up to 60 KiB of stdin
        xew import <local_file> <name>    write /xew/<name> (up to 60 KiB)
        xew export <name> <new_file>      read /xew/<name> (up to 60 KiB)
        xew init <efi_variables> <machine_id>

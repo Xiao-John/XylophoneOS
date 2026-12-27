@@ -31,6 +31,12 @@ xypm文件缺失仍可启动；也可使用`maint-recover /usr/bin/xypm recover`
 或无法确认不存在时进入恢复门禁。读取和诊断仍可用；成功worker退出后重新检查，
 必要时运行内置恢复器。损坏的材料会保留，不能通过删除标记代替恢复。
 
+PC 安装介质带有 `DASH.ELF` 时，启动检查通过后会在此门禁下运行内置
+`boot_install`。出现 `boot installer released maintenance session` 表示写租约
+和准入屏障已释放。可用 `maint-status` 核对 owner 和 worker 均为 0。
+载荷被拒绝时查看此前的 `[files]` 诊断。已有恢复材料时优先恢复，跳过安装和
+`hello.elf` 初始化。详见[载荷契约](../../contracts/xos_bundle_v1.md)。
+
 客体写命令示例：`maint-run /usr/bin/xypm install /out/package.xpk`、
 `maint-run /usr/bin/xypm upgrade /out/package.xpk`、`maint-run /usr/bin/xypm remove ID`。
 可为install/upgrade追加`--sha256`和预期摘要。当前验证不承诺任意断电或扇区撕裂安全。

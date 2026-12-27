@@ -29,6 +29,7 @@
 #include "xypm_ghcr_catalog.hpp"
 #endif
 #include "../services/shell_terminal.hpp"
+#include "../services/boot_install.hpp"
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
 #include "../services/files_private_broker.hpp"
 #endif
@@ -332,6 +333,32 @@ u32 image_named(const char* name) {
         if (equal(name, info.name)) { return id; }
     }
     return 0;
+}
+
+// Use the same single-worker admission and Files writer lease as package
+// maintenance. Resolve the immutable worker in the boot catalog, never on disk.
+void install_startup_payload() {
+    const i64 size = syscall(sys_boot_payload);
+    if (size == 0) return;
+    const u32 worker = image_named("boot_install");
+    file::client files;
+    if (size < 0 || !worker || !files.init()) {
+        print("[files] boot installer unavailable\n");
+        return;
+    }
+    if (!demo_quiet) quiet_boot_demos();
+    if (syscall(sys_process_guard, static_cast<u64>(process_guard_action::begin)) != 0) {
+        print("[files] boot installer could not acquire admission guard\n");
+        return;
+    }
+    if (!ui::run_boot_installer(worker, static_cast<u64>(size)) || !marker_is_absent() ||
+        files.maintenance_release() != 0 ||
+        syscall(sys_process_guard, static_cast<u64>(process_guard_action::end)) != 0) {
+        persistent_recovery_gate = true;
+        print("maintenance: retained; boot installation requires recovery\n");
+        return;
+    }
+    print("[files] boot installer released maintenance session\n");
 }
 
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
@@ -702,6 +729,7 @@ i64 start_audio_service() {
 }
 
 i64 ensure_audio_service(bool force = false) {
+    if (persistent_recovery_gate) return process_error_busy;
     if (!force && !audio_autostart) return process_error_would_block;
     if (audio_service_pid != 0) {
         process_status status{};
@@ -1603,19 +1631,10 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         image_named("p2_anchor_proxy"), private_storage_grant, holder, broker);
 #endif
 #endif
-    // Bootstrap installation must not run when marker inspection or guard
-    // establishment fails; doing so could modify a disk awaiting recovery.
-    process_guard_info startup_gate{};
-    const i64 gate_query = syscall(sys_process_guard, static_cast<u64>(process_guard_action::query),
-                                   reinterpret_cast<u64>(&startup_gate));
-    const bool ui_ran = !persistent_recovery_gate ||
-                        (gate_query == 0 && startup_gate.owner_pid == pid());
-    if (ui_ran) {
-        // Every installation payload can be large, including a raw ELF.
-        // Quiesce the same boot demos before either streaming install path.
-        if (!demo_quiet && syscall(sys_boot_payload, 0, 0, 0) > 0) { quiet_boot_demos(); }
-        ui::init();
-    }
+    // A pre-existing recovery gate takes priority over the installation medium.
+    // Keep Files available to the diagnostic commands while writes are barred.
+    if (!persistent_recovery_gate) install_startup_payload();
+    ui::init(!persistent_recovery_gate);
     print("\nWelcome to Xshell | XylophoneOS\n"
 #if defined(XOS_FREESTANDING_NATIVE)
           "AArch64 native   help: commands   trace on: diagnostics\n\n");
@@ -1623,7 +1642,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
           "help: commands   dash -i: POSIX shell   trace on: diagnostics\n\n");
 #endif
     // The P2 guard needs exclusive admission before ordinary services start.
-    if (ui_ran && ui::bundle_install_ok() && ui::staged_count() > 0 &&
+    if (!persistent_recovery_gate && ui::bundle_install_ok() && ui::staged_count() > 0 &&
         !ui::bundle_marker_present()) {
         if (!demo_keep && !demo_quiet) {
             for (u64 demo = 1; demo <= 4; ++demo) { (void)syscall(10, demo); }

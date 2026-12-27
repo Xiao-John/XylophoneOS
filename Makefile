@@ -148,7 +148,7 @@ smoke_boot: boot_grub
 	$(PYTHON) tests/boot_manager_smoke.py
 
 # Distinct work and recovery builds per ISA. Keep all stages serial under -j.
-.PHONY: boot_work boot_grub_work smoke_boot_work
+.PHONY: boot_work boot_grub_work smoke_boot_work smoke_boot_delivery
 BOOT_WORK ?= build/boot_work
 BOOT_RESCUE ?= $(BOOT_WORK)/rescue
 boot_work:
@@ -164,3 +164,8 @@ smoke_boot_work: boot_grub_work
 	$(PYTHON) tests/uefi_host.py
 	$(PYTHON) tests/boot_manager_host.py --inputs "$(BOOT_WORK)"
 	$(PYTHON) tests/boot_manager_smoke.py --inputs "$(BOOT_WORK)" --arm-rescue "$(BOOT_RESCUE)/aarch64" --pc-rescue "$(BOOT_RESCUE)/x86_64" --output "$(BOOT_WORK)/matrix"
+
+# Use a fresh BOOT_WORK for the complete boot and installation evidence.
+smoke_boot_delivery: smoke_boot_work
+	$(PYTHON) tests/boot_identical_kernel_guest.py --inputs "$(BOOT_WORK)" --rescue-inputs "$(BOOT_RESCUE)" --output "$(BOOT_WORK)/identical_kernel"
+	$(PYTHON) tests/boot_payload_guest.py --inputs "$(BOOT_WORK)" --rescue-inputs "$(BOOT_RESCUE)" --output "$(BOOT_WORK)/payload"

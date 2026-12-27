@@ -87,6 +87,8 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         }
         u32 granted = hello.capabilities;
         if (!(shared_ && shared_->enabled())) granted &= ~capability_shared_tiles;
+        if (!service_->has_clipboard() || !admission_ || !admission_->valid(ticket_))
+            granted &= ~capability_text_clipboard;
         if ((granted & capability_shell_windows) && (!admission_ || !admission_->desktop(ticket_, owner_)))
             granted &= ~capability_shell_windows;
         const auto session = service_->connect(owner_, launch_activation_, granted, admission_, ticket_);
@@ -117,6 +119,32 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::clipboard_write:
+    case message_type::clipboard_read: {
+        if (!(capabilities_ & capability_text_clipboard)) {
+            result = static_cast<i64>(dispatch_result::unsupported);
+            break;
+        }
+        if (!object.valid() || header.payload_length < sizeof(clipboard_part)) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        clipboard_part part{};
+        copy_bytes(&part, payload, sizeof(part));
+        if (header.type == message_type::clipboard_write) {
+            result = service_->write_clipboard(session_, object, part, payload + sizeof(part),
+                                               header.payload_length - u32(sizeof(part)));
+            break;
+        }
+        if (header.payload_length != sizeof(part)) break;
+        clipboard_packet packet;
+        u32 length = 0;
+        result = service_->read_clipboard(session_, object, part, packet,
+                                          response_capacity - u32(sizeof(wire_header)), length);
+        if (result) break;
+        last_sequence_ = header.sequence;
+        return write_reply(header, header.type, object, 0, &packet, length,
+                           response, response_capacity, response_size);
+    }
     case message_type::application_windows: {
         if (header.object || !payload_is<application_windows_payload>(header, request_size)) break;
         application_windows_payload query{};

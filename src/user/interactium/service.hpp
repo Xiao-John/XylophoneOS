@@ -41,6 +41,11 @@ struct surface_pool {
 
 struct session_token { u64 value = 0; };
 
+// Production keeps the published and pending UTF-8 snapshots outside its stack.
+struct clipboard_storage {
+    u8 bytes[2][clipboard_limit];
+};
+
 // Producer-local observation. Read only from the service's serialized event
 // loop; this is not a client reply or a reservation of any resource.
 struct resource_observation {
@@ -70,6 +75,21 @@ class service {
     };
     session sessions_[max_sessions]{};
     u64 next_session_ = 1;
+    clipboard_storage* clipboard_ = nullptr;
+    u32 published_slot_ = 0, published_length_ = 0;
+    session_token clipboard_desktop_{};
+    u64 clipboard_clock_ = 0;
+    struct transfer {
+        session_token client, desktop;
+        window_id window;
+        u64 sequence, focus_epoch, started;
+        u32 offset, total;
+        bool writing, delivered;
+    } transfer_{};
+    session_token eligible_desktop(const session& app) const;
+    bool authorized_transfer(session_token token, window_id id, u64 sequence, bool writing) const;
+    void arm_transfer(window_id target, const input_payload& event);
+    void clear_clipboard();
     window_manager manager_{};
     compositor compositor_;
     surface_buffer* surfaces_ = nullptr;
@@ -124,7 +144,7 @@ class service {
     queued_input remove_input(u32 offset);
     bool evict_input(u64 owner);
     bool put_input(window_id target, const input_payload& payload);
-    bool enqueue_event(window_id target, const display_event& source);
+    bool enqueue_event(window_id target, const display_event& source, bool first_press = false);
     input_payload make_resync(u32 lost, window_id target);
     void flush_pending_resyncs();
     void purge_input(window_id target, bool keep_close = false);
@@ -140,6 +160,12 @@ public:
     explicit service(surface_pool& pool)
         : compositor_(manager_), surfaces_(pool.fronts), staging_(pool.staging) {}
 
+    void attach_clipboard(clipboard_storage& storage) { clipboard_ = &storage; clear_clipboard(); }
+    bool has_clipboard() const { return clipboard_ != nullptr; }
+    void advance_clock(u64 now);
+    i64 write_clipboard(session_token token, window_id id, const clipboard_part& part, const u8* bytes, u32 length);
+    i64 read_clipboard(session_token token, window_id id, const clipboard_part& request,
+                       clipboard_packet& reply, u32 capacity, u32& length);
     resource_observation observe_resources() const;
 
     session_token connect(u64 owner, bool launch_activation = true, u32 capabilities = 0,

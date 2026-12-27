@@ -25,8 +25,10 @@ object, type, sizes and reserved fields.
 The wire header remains 48 bytes, little-endian, with messages at most 4096 bytes.
 Header flags and reserved fields are zero. Legacy capability requests are zero;
 bit0 explicitly requests F29 shared uploads. Bits 1 through 3 opt into the
-[MU2 desktop and close protocols](#resident-desktop-window-control-mu2). Unknown bits are rejected;
-the only pixel format is premultiplied ARGB8888. Titles are not transmitted in
+[MU2 desktop and close protocols](#resident-desktop-window-control-mu2).
+Bit 4 enables [MU4 text transfers](mobius_clipboard.md) for eligible application
+windows. The service rejects unknown bits.
+The only pixel format is premultiplied ARGB8888. Titles are not transmitted in
 the current fixed create payload, so `title_length` must be zero. Each session
 has at most eight window records. The deployed drawable pool is **eight surfaces
 globally**. The allocator reserves one first drawable for each of the four
@@ -40,15 +42,18 @@ separate. The service has one 800×600 front buffer per drawable, one private
 thirteen buffers use 24,960,000 bytes of pixel storage in total. Smaller windows
 use that bounded pool. Legacy copied tiles use
 no shared mapping. The optional F29 upload mapping is connection-scoped and
-never the accepted front buffer. No GPU queue, screen capture, clipboard or
-cross-application readback is provided.
+never the accepted front buffer. No GPU queue, screen capture or cross-application
+pixel readback is provided. The independent text clipboard uses two bounded
+1 MiB buffers inside Interactium, one published and one for pending writes.
 
 The Qt Widgets QPA uses zero flags and reserved fields. It requests shared
 uploads at hello and retains copied tiles when the service advertises no
 shared support. Its ordinary named connection binds to the kernel-reported
 peer on both endpoints before hello. The client rechecks that peer around
-each exchange. Launcher admission remains mandatory. Each call has one
-absolute five-second deadline, shared by send and receive. A lost connection
+each exchange. Launcher admission remains mandatory. Drawing and window calls
+share a five-second deadline across send and receive. An opted-in clipboard
+operation shares a single twelve-second client deadline across all fragments
+and expires at the service fifteen seconds after the shortcut is routed. A lost connection
 is closed without retry. See the [Qt guest results](../work_log/06b4381e_qt_shared_interactium.md).
 Legacy `display_client` and
 `gfxdemo` keep their exclusive v1 path: a direct second display client remains

@@ -640,6 +640,15 @@ sys65=display控制/认证channel/等待，sys66=服务角色对已接收request
 保持不变；新模块追加目录，不改变原image ID。boot_info v1仍64字节，v2为112
 字节，保留reserved的ISO payload语义。旧内核不能消费新v2引导器。
 
+## MU4 会话文本剪贴板
+
+原生客户端在 Interactium hello 申请 bit4。只有同一受管桌面的普通应用窗口
+能在收到对应的 Ctrl+C 或 Ctrl+V 按下事件后，使用其序号调用
+`write_clipboard` 或 `read_clipboard`。操作 28 逐片写入，末片验证并一次发布。
+操作 29 逐片读取，调用方检查各次回复的总长和最终 UTF-8。两者传入同一操作的
+绝对期限。切焦点、下一次按下、输入丢失或到期后须重新取得事件。源应用退出
+保留已提交文本，桌面退出即清空。详见[传输与资格](contracts/mobius_clipboard.md)。
+
 ## N2 原生网络服务 SDK（2026-11-25）
 
 普通/线程SDK均导出`xos/net_service_abi.hpp`和`xos/net_service_client.hpp`。

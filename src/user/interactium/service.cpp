@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "service.hpp"
+#include <xos/text.hpp>
 
 namespace xos::interactium {
 
@@ -112,6 +113,8 @@ session_token service::connect(u64 owner, bool launch_activation, u32 capabiliti
 bool service::disconnect(session_token token) {
     auto* item = find(token);
     if (!item) return false;
+    if (clipboard_desktop_.value == token.value) clear_clipboard();
+    if (transfer_.client.value == token.value || transfer_.desktop.value == token.value) transfer_ = {};
     for (u32 i = 0; i < window_table_capacity; ++i) {
         const auto* window = manager_.at(i);
         if (window && window->id.valid() && window->owner == item->owner) {
@@ -464,7 +467,100 @@ i64 service::complete_file_drop(session_token token,window_id target,u64 serial,
     drag_.result=result==0?2:-1;return 0;
 }
 
+void service::clear_clipboard() {
+    transfer_ = {};
+    clipboard_desktop_ = {};
+    published_slot_ = published_length_ = 0;
+    if (clipboard_) __builtin_memset(clipboard_, 0, sizeof(*clipboard_));
+}
+
+void service::advance_clock(u64 now) {
+    if (now < clipboard_clock_ || now - transfer_.started >= 15000000000ULL) transfer_ = {};
+    clipboard_clock_ = now;
+}
+
+session_token service::eligible_desktop(const session& app) const {
+    if (!clipboard_ || !(app.capabilities & capability_text_clipboard) || !app.admission) return {};
+    for (const auto& desktop : sessions_)
+        if (desktop.token.value && (desktop.capabilities & capability_shell_windows) &&
+            managed_application(desktop.token, app.owner, app.ticket.generation) == &app)
+            return desktop.token;
+    return {};
+}
+
+void service::arm_transfer(window_id target, const input_payload& event) {
+    if (!clipboard_ || (event.modifiers & 7u) != 2 || event.lost ||
+        (event.code != 46 && event.code != 47)) return;
+    const auto* origin = manager_.get(target);
+    if (!origin || !origin->focused || !origin->visible || origin->role != window_role::normal) return;
+    for (const auto& app : sessions_) {
+        if (app.owner != origin->owner) continue;
+        const auto desktop = eligible_desktop(app);
+        if (!desktop.value) return;
+        if (clipboard_desktop_.value && clipboard_desktop_.value != desktop.value) clear_clipboard();
+        transfer_ = {app.token, desktop, target, event.input_sequence, manager_.focus_epoch(),
+                     clipboard_clock_, 0, 0, event.code == 46, false};
+        return;
+    }
+}
+
+bool service::authorized_transfer(session_token token, window_id id, u64 sequence, bool writing) const {
+    if (!sequence || !transfer_.delivered || transfer_.sequence != sequence || transfer_.writing != writing ||
+        transfer_.client.value != token.value || transfer_.window != id ||
+        manager_.focus_epoch() != transfer_.focus_epoch || manager_.focused() != id) return false;
+    const auto* app = find(token);
+    const auto* window = manager_.get(id);
+    return app && window && window->visible && window->owner == app->owner &&
+           eligible_desktop(*app).value == transfer_.desktop.value;
+}
+
+i64 service::write_clipboard(session_token token, window_id id, const clipboard_part& part,
+                             const u8* bytes, u32 length) {
+    if (!authorized_transfer(token, id, part.input_sequence, true)) return -2;
+    if (part.total > clipboard_limit || part.offset > part.total || part.offset != transfer_.offset ||
+        (part.offset && part.total != transfer_.total) || length != clipboard_amount(part.offset, part.total) ||
+        (length && !bytes)) {
+        transfer_ = {};
+        return -1;
+    }
+    transfer_.total = part.total;
+    auto* staged = clipboard_->bytes[1 - published_slot_];
+    for (u32 i = 0; i < length; ++i) {
+        if (!bytes[i]) { transfer_ = {}; return -1; }
+        staged[part.offset + i] = bytes[i];
+    }
+    transfer_.offset += length;
+    if (transfer_.offset < part.total) return 0;
+    if (!text::valid(reinterpret_cast<const char*>(staged), part.total)) {
+        transfer_ = {};
+        return -1;
+    }
+    clipboard_desktop_ = transfer_.desktop;
+    published_length_ = part.total;
+    published_slot_ = 1 - published_slot_;
+    transfer_ = {};
+    return 0;
+}
+
+i64 service::read_clipboard(session_token token, window_id id, const clipboard_part& request,
+                            clipboard_packet& reply, u32 capacity, u32& length) {
+    length = 0;
+    if (!authorized_transfer(token, id, request.input_sequence, false)) return -2;
+    if (request.total || request.offset != transfer_.offset || request.offset > published_length_) return -1;
+    const u32 amount = clipboard_amount(request.offset, published_length_);
+    if (capacity < sizeof(clipboard_part) + amount) return -5;
+    reply.part = {request.input_sequence, request.offset, published_length_};
+    for (u32 i = 0; i < amount; ++i) reply.bytes[i] = clipboard_->bytes[published_slot_][request.offset + i];
+    length = sizeof(clipboard_part) + amount;
+    transfer_.offset += amount;
+    if (transfer_.offset == published_length_) transfer_ = {};
+    return 0;
+}
+
 bool service::queue_input(const display_event& source) {
+    bool first_press = false;
+    if (source.kind == 1 || source.kind == 4 || source.lost ||
+        (source.kind == 3 && (source.buttons & ~mouse_buttons_))) transfer_ = {};
     last_modifiers_ = source.modifiers;
     if (source.kind == 4 || (source.kind == 1 && source.code == 1)) drag_ = {};
     window_id target{};
@@ -542,6 +638,8 @@ bool service::queue_input(const display_event& source) {
     } else {
         target = manager_.focused();
         if (source.kind == 1) {
+            first_press = true;
+            for (const auto& key : pressed_) if (key.used && key.code == source.code) first_press = false;
             target = note_key_press(target, source.code);
         } else if (source.kind == 2) {
             const window_id pressed_at = take_press_target(source.code);
@@ -554,10 +652,10 @@ bool service::queue_input(const display_event& source) {
             }
         }
     }
-    return enqueue_event(target, source);
+    return enqueue_event(target, source, first_press);
 }
 
-bool service::enqueue_event(window_id target, const display_event& source) {
+bool service::enqueue_event(window_id target, const display_event& source, bool first_press) {
     const auto* window = manager_.get(target);
     if (!window || !window->visible) return false;
     const u32 slot = window_slot(target);
@@ -575,7 +673,9 @@ bool service::enqueue_event(window_id target, const display_event& source) {
     }
     input_payload payload = make_payload(source);
     payload.input_sequence = assign_sequence(target, source.sequence);
-    return put_input(target, payload);
+    if (!put_input(target, payload)) return false;
+    if (first_press) arm_transfer(target, payload);
+    return true;
 }
 
 // Resync payloads reuse the pointer branch of the client, so they carry the
@@ -625,6 +725,7 @@ u64 service::assign_sequence(window_id target, u64 preferred) {
 }
 
 void service::record_loss(window_id target, u32 count) {
+    if (transfer_.window == target) transfer_ = {};
     const u32 slot = window_slot(target);
     if (slot >= window_table_capacity) return;   // window gone: nobody to notify
     const u32 current = pending_lost_[slot];
@@ -772,6 +873,9 @@ bool service::take_input(session_token token, window_id target, input_payload& e
         const u32 index = (input_head_ + offset) % display_event_capacity;
         if (!inputs_[index].ready || inputs_[index].target != target) continue;
         event = remove_input(offset).payload;
+        if (event.kind == input_kind::key_press && transfer_.client.value == token.value &&
+            transfer_.window == target && transfer_.sequence == event.input_sequence)
+            transfer_.delivered = true;
         return true;
     }
     return false;

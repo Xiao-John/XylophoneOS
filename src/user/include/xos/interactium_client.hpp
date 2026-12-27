@@ -269,6 +269,42 @@ public:
         const commit_payload request{serial, 0, 0};
         return status(message_type::commit_frame, object, &request, sizeof(request), deadline);
     }
+    i64 write_clipboard(u64 object, u64 input_sequence, const u8* data, u32 size, u64 deadline) {
+        if (!(capabilities_ & capability_text_clipboard)) return -4;
+        if (!object || !input_sequence || size > clipboard_limit || (size && !data)) return process_error_invalid;
+        u32 offset = 0;
+        do {
+            const clipboard_part part{input_sequence, offset, size};
+            const u32 count = clipboard_amount(offset, size);
+            const i64 result = status(message_type::clipboard_write, object, &part, sizeof(part), deadline,
+                                      count ? data + offset : nullptr, count);
+            if (result) return result < 0 ? result : fail(process_error_invalid);
+            offset += count;
+        } while (offset < size);
+        return 0;
+    }
+    // The caller publishes the assembled text only after the last valid part.
+    i64 read_clipboard(u64 object, u64 input_sequence, u32 offset, clipboard_packet& packet, u64 deadline) {
+        if (!(capabilities_ & capability_text_clipboard)) return -4;
+        if (!object || !input_sequence || offset >= clipboard_limit) return process_error_invalid;
+        const clipboard_part request{input_sequence, offset, 0};
+        wire_header reply{};
+        u32 bytes = 0;
+        const i64 result = exchange(message_type::clipboard_read, object, &request, sizeof(request),
+                                    nullptr, 0, reply, &packet, sizeof(packet), bytes, deadline);
+        if (result) return result;
+        if (reply.type == message_type::ack && bytes == sizeof(status_payload)) {
+            status_payload ack{};
+            copy(&ack, &packet, sizeof(ack));
+            return ack.result < 0 ? ack.result : fail(process_error_invalid);
+        }
+        const auto& part = packet.part;
+        if (reply.type != message_type::clipboard_read || bytes < sizeof(part) ||
+            part.input_sequence != input_sequence || part.offset != offset || part.total > clipboard_limit ||
+            (offset && part.total <= offset) || bytes != sizeof(part) + clipboard_amount(offset, part.total))
+            return fail(process_error_invalid);
+        return 0;
+    }
     i64 input_state(u64 object, input_state_reply& state, u64 deadline) {
         if (!(capabilities_ & capability_input_state)) return -4;
         wire_header reply{};

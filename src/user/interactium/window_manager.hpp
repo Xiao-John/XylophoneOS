@@ -49,6 +49,7 @@ class window_manager {
     u64 next_id_ = 1;
     u32 next_z_ = 1;
     window_id focused_{};
+    u64 focus_epoch_ = 1;
 
     window_state* find_mut(window_id id);
     const window_state* find(window_id id) const;
@@ -69,6 +70,7 @@ public:
     const window_state* at(u32 index) const;
     const window_state* get(window_id id) const { return find(id); }
     window_id focused() const { return focused_; }
+    u64 focus_epoch() const { return focus_epoch_; }
 };
 
 struct composition_item { window_id id{}; u32 z_order = 0; };

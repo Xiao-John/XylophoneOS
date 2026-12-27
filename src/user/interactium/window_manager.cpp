@@ -30,6 +30,7 @@ const window_state* window_manager::find(window_id id) const {
 }
 
 void window_manager::refocus_top() {
+    ++focus_epoch_;
     for (auto& window : windows_) window.focused = false;
     focused_ = {};
     const window_state* best = nullptr;
@@ -117,6 +118,7 @@ bool window_manager::set_minimized(window_id id, u64 owner, bool minimized) {
 bool window_manager::raise_and_focus(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || !window->visible) return false;
+    if (focused_ != id) ++focus_epoch_;
     for (auto& candidate : windows_) candidate.focused = false;
     if (window->role != window_role::desktop) window->z_order = next_z_++;
     window->focused = true;

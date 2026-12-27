@@ -21,6 +21,11 @@
 #include <qpa/qplatformwindow.h>
 #include <qpa/qplatformbackingstore.h>
 #include <qpa/qwindowsysteminterface.h>
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+#include <qpa/qplatformclipboard.h>
+#include <QtCore/QMimeData>
+#include <xos/text.hpp>
+#endif
 #include <private/qfreetypefontdatabase_p.h>
 #include "qeventdispatcher_xos_p.h"
 #include <xos/interactium_client.hpp>
@@ -135,6 +140,96 @@ Key mapKey(xos::u32 code, xos::u32 mods) {
 }
 std::atomic<xos::u64> pauseUntil{0};
 
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+// Qt calls the platform clipboard synchronously during shortcut processing.
+// Keep transfer authority and fetched data within that one GUI delivery.
+class text_clipboard final : public QPlatformClipboard {
+    xos::interactium::client& transport_;
+    QMutex& lock_;
+    xos::u64 window_ = 0, sequence_ = 0;
+    bool copying_ = false;
+    QMimeData incoming_;
+
+    xos::i64 fetch() {
+        using namespace xos;
+        using namespace xos::interactium;
+        QMutexLocker guard(&lock_);
+        const auto deadline = thread::clock() + 12000000000ULL;
+        clipboard_packet packet;
+        QByteArray assembled;
+        u32 total = 0, offset = 0;
+        do {
+            const auto rc = transport_.read_clipboard(window_, sequence_, offset, packet, deadline);
+            if (rc) return rc;
+            if (!offset) {
+                total = packet.part.total;
+                assembled.reserve(total);
+            } else if (packet.part.total != total) return process_error_invalid;
+            const auto count = clipboard_amount(offset, total);
+            assembled.append(reinterpret_cast<const char*>(packet.bytes), count);
+            offset += count;
+        } while (offset < total);
+        if (assembled.contains('\0') || !text::valid(assembled.constData(), total)) return process_error_invalid;
+        if (total) incoming_.setText(QString::fromUtf8(assembled));
+        std::printf("[qpa-clipboard] pasted bytes=%u\n", total);
+        return 0;
+    }
+public:
+    text_clipboard(xos::interactium::client& transport, QMutex& lock) : transport_(transport), lock_(lock) {}
+    QMimeData* mimeData(QClipboard::Mode mode) override {
+        if (mode == QClipboard::Clipboard && window_ && !copying_) return &incoming_;
+        return QPlatformClipboard::mimeData(mode);
+    }
+    void setMimeData(QMimeData* data, QClipboard::Mode mode) override {
+        if (mode != QClipboard::Clipboard || !window_ || !copying_) {
+            QPlatformClipboard::setMimeData(data, mode);
+            return;
+        }
+        if (data == &incoming_) return;
+        std::unique_ptr<QMimeData> owner(data);
+        if (data && !data->hasText()) return;
+        const QString text = data ? data->text() : QString();
+        if (!text.isValidUtf16() || text.size() > xos::interactium::clipboard_limit ||
+            text.contains(QChar::Null)) {
+            qWarning("XOS QPA: clipboard text is invalid or too large");
+            return;
+        }
+        const auto bytes = text.toUtf8();
+        if (bytes.size() > xos::interactium::clipboard_limit) {
+            qWarning("XOS QPA: clipboard text is too large");
+            return;
+        }
+        xos::i64 rc;
+        {
+            QMutexLocker guard(&lock_);
+            rc = transport_.write_clipboard(window_, sequence_,
+                reinterpret_cast<const xos::u8*>(bytes.constData()), xos::u32(bytes.size()),
+                xos::thread::clock() + 12000000000ULL);
+        }
+        if (rc) {
+            qWarning("XOS QPA: clipboard copy failed (%lld)", (long long)rc);
+            return;
+        }
+        std::printf("[qpa-clipboard] copied bytes=%u\n", unsigned(bytes.size()));
+        // Qt owns the process-local copy. Other processes receive only UTF-8.
+        QPlatformClipboard::setMimeData(owner.release(), mode);
+    }
+    void shortcut(QWindow* window, xos::u64 object, xos::u64 sequence, ulong time, int key) {
+        if (window_) return;
+        window_ = object;
+        sequence_ = sequence;
+        copying_ = key == Qt::Key_C;
+        const auto rc = copying_ ? 0 : fetch();
+        if (!rc) {
+            WSI::handleKeyEvent<WSI::SynchronousDelivery>(window, time, QEvent::KeyPress, key, Qt::ControlModifier);
+        } else qWarning("XOS QPA: clipboard paste failed (%lld)", (long long)rc);
+        incoming_.clear();
+        window_ = sequence_ = 0;
+        copying_ = false;
+    }
+};
+#endif
+
 class interactium_connection {
     xos::interactium::client transport_;
     QMutex transaction_;
@@ -149,6 +244,9 @@ class interactium_connection {
     }
 
 public:
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+    text_clipboard clipboard{transport_, transaction_};
+#endif
     ~interactium_connection() {
         QMutexLocker lock(&transaction_);
         if (transport_.shared_buffer_handle()) (void)transport_.release_shared_buffer(deadline());
@@ -159,6 +257,9 @@ public:
         using namespace xos;
         using namespace xos::interactium;
         u32 requested = capability_shared_tiles;
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+        requested |= capability_text_clipboard;
+#endif
 #ifdef XOS_RESIDENT_SHELL
         requested |= capability_shell_windows | capability_input_state;
 #elif defined(XOS_QPA_WINDOW_CONTROL)
@@ -368,6 +469,13 @@ class window final : public QPlatformWindow {
                 if(e.kind==xos::interactium::input_kind::key_press) held[e.code]=key;
                 else { if(held[e.code].key) key=held[e.code]; held[e.code]={}; }
             }
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+            if (e.kind == xos::interactium::input_kind::key_press && mods == Qt::ControlModifier &&
+                (key.key == Qt::Key_C || key.key == Qt::Key_V)) {
+                client_->clipboard.shortcut(QPlatformWindow::window(), id_, e.input_sequence, time, key.key);
+                return;
+            }
+#endif
             if(key.key) WSI::handleKeyEvent(QPlatformWindow::window(),time,
                 e.kind==xos::interactium::input_kind::key_press?QEvent::KeyPress:QEvent::KeyRelease,
                 key.key,mods,key.text);
@@ -660,6 +768,11 @@ public:
     QPlatformBackingStore *createPlatformBackingStore(QWindow *w) const override { return new backing_store(w); }
     QAbstractEventDispatcher *createEventDispatcher() const override { return new gui_dispatcher; }
     QPlatformFontDatabase *fontDatabase() const override { return &fonts; }
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+    QPlatformClipboard *clipboard() const override {
+        return &const_cast<interactium_connection&>(client_).clipboard;
+    }
+#endif
 };
 }
 #ifdef XOS_RESIDENT_SHELL

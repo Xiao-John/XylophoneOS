@@ -14,8 +14,9 @@ inline constexpr u32 capability_shared_tiles = 1u << 0;
 inline constexpr u32 capability_shell_windows = 1u << 1;
 inline constexpr u32 capability_close_event = 1u << 2;
 inline constexpr u32 capability_input_state = 1u << 3;
+inline constexpr u32 capability_text_clipboard = 1u << 4;
 inline constexpr u32 known_capabilities = capability_shared_tiles | capability_shell_windows |
-                                          capability_close_event | capability_input_state;
+                                          capability_close_event | capability_input_state | capability_text_clipboard;
 inline constexpr u32 shared_buffer_bytes = 65536;
 
 enum class message_type : u32 {
@@ -45,6 +46,8 @@ enum class message_type : u32 {
     application_windows = 25,
     manage_window = 26,
     input_state = 27,
+    clipboard_write = 28,
+    clipboard_read = 29,
 };
 
 enum class cursor_shape : u32 {
@@ -183,6 +186,22 @@ struct input_state_reply {
     input_payload event;
 };
 static_assert(sizeof(input_state_reply) == 56);
+
+inline constexpr u32 clipboard_limit = 1u << 20;
+struct clipboard_part {
+    u64 input_sequence;
+    u32 offset, total;
+};
+static_assert(sizeof(clipboard_part) == 16);
+inline constexpr u32 clipboard_chunk = 4096 - sizeof(wire_header) - sizeof(clipboard_part);
+inline constexpr u32 clipboard_amount(u32 offset, u32 total) {
+    return offset >= total ? 0 : (total - offset < clipboard_chunk ? total - offset : clipboard_chunk);
+}
+struct clipboard_packet {
+    clipboard_part part;
+    u8 bytes[clipboard_chunk];
+};
+static_assert(sizeof(clipboard_packet) + sizeof(wire_header) == 4096);
 
 enum class window_action : u32 { activate = 1, minimize = 2, restore = 3, request_close = 4 };
 inline constexpr u32 window_visible = 1u << 0;

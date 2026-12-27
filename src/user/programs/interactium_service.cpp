@@ -14,6 +14,7 @@ using namespace xos;
 using namespace xos::interactium;
 
 surface_pool surfaces;
+clipboard_storage clipboard;
 u32 display_pixels[800 * 600];
 // The event loop is serialized: one private snapshot suffices for all sessions.
 u8 shared_snapshot[shared_buffer_bytes];
@@ -96,6 +97,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::sdk;
     service manager(surfaces);
+    manager.attach_clipboard(clipboard);
     admission_table admission;
     control_server control(admission, manager);
     if (!control.open()) return 14;
@@ -150,6 +152,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         const i64 sampled = syscall(sys_clock_monotonic);
         if (sampled < 0 || !control.poll(static_cast<u64>(sampled))) return shutdown(14);
         const u64 now = static_cast<u64>(sampled);
+        manager.advance_clock(now);
         // Revocations and expired handshakes release their windows and slot
         // before considering another connection or delivering hardware input.
         for (auto& client : clients) {

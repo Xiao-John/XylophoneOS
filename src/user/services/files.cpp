@@ -12,6 +12,7 @@
 #include "application_files_service.hpp"
 #endif
 #include "files_resource_observation.hpp"
+#include "files_read_sweep.hpp"
 #include <xos/thread_abi.hpp>
 #if XOS_FILES_UNCERTAIN_PROBE
 #include "files_uncertain_probe.hpp"
@@ -2709,9 +2710,11 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     u64 last_resource_sample = 0;
     constexpr u64 resource_interval_ns = 1000000000;
 #endif
+    user::files::read_sweep sweep;
     for (;;) {
         retry_description_cleanup();
         for (u32 index = 0; index < max_sessions; ++index) {
+            if (!sweep.visit(sessions[index].pid != 0)) continue;
             file_session_info info{};
             if (sdk::syscall(sys_file_session, index, reinterpret_cast<u64>(&info)) != 0) { continue; }
             if (info.pid == own_pid) { continue; }
@@ -2734,6 +2737,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
             namespace storage = user::files_private_storage;
             if (received == sizeof(storage::grant_request) && private_broker.bootstrap_session(info)) {
+                sweep.served(false);
                 storage::grant_request grant;
                 __builtin_memcpy(static_cast<void*>(&grant), &in, sizeof(grant));
                 const auto offered = private_broker.grant(grant, info, index, mounted && !recovery_failed);
@@ -2754,10 +2758,16 @@ extern "C" int xos_user_main(const xos::startup_info*) {
                 handle(in, out, session, index);
             }
 #if XOS_FILES_UNCERTAIN_PROBE
-            if (files_uncertain_probe::drop(index, session.pid, in, out)) continue;
+            if (files_uncertain_probe::drop(index, session.pid, in, out)) {
+                sweep.served(false);
+                continue;
+            }
 #endif
-            (void)sdk::ipc_send(session.response_handle, &out, sizeof(out));
+            const auto sent = sdk::ipc_send(session.response_handle, &out, sizeof(out));
+            sweep.served(sent == 0 && received == sizeof(in) && in.operation == static_cast<u16>(op::read_at) &&
+                         out.status_code == 0 && out.length != 0);
         }
+        sweep.finish();
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
         private_broker.poll(mounted && !recovery_failed);
 #endif

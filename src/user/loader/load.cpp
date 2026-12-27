@@ -28,6 +28,36 @@ bool file_client_ready;
 using loader::file_read;
 using loader::opened_file;
 
+// A PT_LOAD spans consecutive bytes on the held file. Carry the tail of
+// one Files response into the next page, bounded by this segment's file
+// extent. The buffered bytes never cross into padding, BSS or a new segment.
+struct segment_stream {
+    u64 offset, remaining;
+    u32 consumed = 0, available = 0;
+
+    bool copy(void* source, u8* buffer, u8* output, u32 length) {
+        constexpr u32 capacity = file::response_data_size;
+        static_assert(capacity > 0 && capacity <= sizeof(startup_page));
+        while (length != 0) {
+            if (consumed == available) {
+                const u32 chunk = remaining < capacity
+                    ? static_cast<u32>(remaining) : capacity;
+                if (!chunk || !file_read(source, offset, buffer, chunk)) return false;
+                offset += chunk;
+                remaining -= chunk;
+                consumed = 0;
+                available = chunk;
+            }
+            const u32 count = length < available - consumed ? length : available - consumed;
+            __builtin_memcpy(output, buffer + consumed, count);
+            consumed += count;
+            output += count;
+            length -= count;
+        }
+        return true;
+    }
+};
+
 class verified_image_snapshot {
 public:
     ~verified_image_snapshot() { (void)release(); }
@@ -582,8 +612,13 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
                    reinterpret_cast<u64>(page + index * 4096), 4096, map_read | map_write};
         result = syscall(sys_process_map, static_cast<u64>(child), reinterpret_cast<u64>(&mapping));
     }
+    // sys_process_map has copied the startup pages into the child. Reuse
+    // their scratch space only after that copy. Terminal startup defers it
+    // until the send handle is ready and must keep the pages intact.
+    const bool stream_file = !terminal_startup && read_exact == file_read;
     for (u32 i = 0; result >= 0 && i < plan.count; ++i) {
         const auto& segment = plan.segments[i];
+        segment_stream stream{segment.offset, segment.file_bytes};
         const u64 first = segment.address & ~u64{4095};
         const u64 end = (segment.address + segment.memory_bytes + 4095) & ~u64{4095};
         for (u64 address = first; address < end; address += 4096) {
@@ -591,10 +626,11 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
             const u64 start = address > segment.address ? address : segment.address;
             u64 file_end = segment.address + segment.file_bytes;
             if (file_end > address + 4096) { file_end = address + 4096; }
-            if (start < file_end &&
-                !read_exact(read_context, segment.offset + start - segment.address,
-                            page_buffer + (start - address),
-                            static_cast<u32>(file_end - start))) {
+            u8* const output = page_buffer + (start - address);
+            const auto count = start < file_end ? static_cast<u32>(file_end - start) : 0u;
+            if (count && !(stream_file
+                    ? stream.copy(read_context, startup_page, output, count)
+                    : read_exact(read_context, segment.offset + start - segment.address, output, count))) {
                 result = static_cast<i64>(file::status::io);
                 if (diagnostic != nullptr) {
                     *diagnostic = {execution::launch_stage::file_setup, result, elf::error::io};
@@ -781,9 +817,13 @@ i64 spawn_file_diagnosed_impl(const char* path, u32 argc, const char* const* arg
     u8* const captured = snapshot.data();
     if (receipt != nullptr) {
         sha256 digest;
+        // Hash a continuous byte stream. A page exceeds the Files reply
+        // payload and would require a second exchange for every short tail.
+        constexpr u32 chunk = file::response_data_size;
+        static_assert(chunk > 0 && chunk <= sizeof(page_buffer));
         for (u32 offset = 0; offset < size;) {
             const u32 remaining = size - offset;
-            const u32 amount = remaining > sizeof(page_buffer) ? sizeof(page_buffer) : remaining;
+            const u32 amount = remaining > chunk ? chunk : remaining;
             u8* destination = captured == nullptr ? page_buffer : captured + offset;
             if (!file_read(&source, offset, destination, amount)) {
                 (void)file_client.close(handle);

@@ -99,7 +99,7 @@ public:
 private:
     i64 connect(u64 expected_service_pid, u64 deadline, u32 capabilities) {
         if (channel_.send != 0) return process_error_invalid;
-        if (capabilities & ~capability_shared_tiles) return process_error_invalid;
+        if (capabilities & ~known_capabilities) return process_error_invalid;
         const i64 cleanup = recover_shared_buffer();
         if (cleanup) return cleanup;
         i64 result = sdk::ipc_name_connect("interactium", channel_);
@@ -133,6 +133,52 @@ public:
     // the named channel's kernel-reported peer. This grants no management role.
     i64 open_named(u64 deadline, u32 capabilities = 0) {
         return connect(0, deadline, capabilities);
+    }
+
+    i64 application_windows(u64 pid, u64 generation, application_windows_reply& out, u64 deadline) {
+        out = {};
+        if (!(capabilities_ & capability_shell_windows)) return -4;
+        if (!pid || !generation) return process_error_invalid;
+        const application_windows_payload request{pid, generation};
+        application_windows_reply body{};
+        wire_header reply{};
+        u32 bytes = 0;
+        const i64 result = exchange(message_type::application_windows, 0, &request, sizeof(request),
+                                    nullptr, 0, reply, &body, sizeof(body), bytes, deadline);
+        if (result) return result;
+        if (reply.type == message_type::ack && bytes == sizeof(status_payload)) {
+            status_payload value{};
+            copy(&value, &body, sizeof(value));
+            return value.result < 0 ? value.result : fail(process_error_invalid);
+        }
+        if (reply.type != message_type::application_windows || bytes != sizeof(body) ||
+            body.count > max_windows_per_session || body.reserved) return fail(process_error_invalid);
+        for (u32 i = 0; i < max_windows_per_session; ++i) {
+            const auto& item = body.windows[i];
+            if (item.reserved) return fail(process_error_invalid);
+            if (i >= body.count) {
+                if (item.object || item.x || item.y || item.width || item.height || item.flags)
+                    return fail(process_error_invalid);
+                continue;
+            }
+            if (!item.object || !item.width || !item.height || item.width > 800 || item.height > 600 ||
+                (item.flags & ~(window_visible | window_active | window_minimized | window_accepts_close)) ||
+                ((item.flags & window_active) && !(item.flags & window_visible)) ||
+                ((item.flags & window_minimized) && (item.flags & window_visible)))
+                return fail(process_error_invalid);
+            for (u32 j = 0; j < i; ++j)
+                if (item.object == body.windows[j].object) return fail(process_error_invalid);
+        }
+        out = body;
+        return 0;
+    }
+
+    i64 manage_window(u64 object, u64 pid, u64 generation, window_action action, u64 deadline) {
+        if (!(capabilities_ & capability_shell_windows)) return -4;
+        if (!object || !pid || !generation || action < window_action::activate || action > window_action::request_close)
+            return process_error_invalid;
+        const manage_window_payload request{pid, generation, action, 0};
+        return status(message_type::manage_window, object, &request, sizeof(request), deadline);
     }
 
     i64 acquire_shared_buffer(u64 address, u64 deadline) {

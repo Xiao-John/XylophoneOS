@@ -364,6 +364,15 @@ file_drop_poll=20, file_drag_status=21, file_drop_complete=22 and cursor_shape=2
 The [file and cursor contract](mobius_multiwindow.md#file-offers-and-cursor-messages)
 describes the 3096-byte drop reply, owner checks and one-shot completion.
 
+### MU2 desktop window control
+
+Interactium wire v1 assigns hello bit1 `capability_shell_windows` to an
+authenticated desktop and bit2 `capability_close_event` for clients accepting
+a cancellable close notification. It assigns operations 25 `application_windows`
+and 26 `manage_window`, and input kind 6 `close`. These are user-space
+messages. See the [MU2 contract](mobius_multiwindow.md#resident-desktop-window-control-mu2).
+The existing owner-only focus and close messages keep their original meaning.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

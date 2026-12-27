@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "transport.hpp"
 #include <xos/interactium_control_abi.hpp>
 #include <xos/process_abi.hpp>
 
@@ -7,6 +8,7 @@ namespace xos::interactium {
 struct admission_ticket {
     u64 value = 0;
     bool activate = false;
+    u64 generation = 0;
     explicit operator bool() const { return value != 0; }
 };
 
@@ -23,6 +25,11 @@ class admission_table {
     struct grant {
         u64 issuer = 0, pid = 0, generation = 0, value = 0;
         bool attached = false, activation = false;
+        const session_transport* transport = nullptr;
+        bool live(admission_ticket ticket, u64 owner) const {
+            return ticket && attached && value == ticket.value && pid == owner && transport &&
+                transport->authenticates_image(pid, generation);
+        }
     };
     grant grants_[control_wire::admission_capacity]{};
     static constexpr u32 desktop_slots = 1;
@@ -71,16 +78,30 @@ public:
         }
         return process_error_denied;
     }
-    admission_ticket attach(u64 pid, u64 generation) {
+    admission_ticket attach(u64 pid, u64 generation, const session_transport* transport = nullptr) {
         for (auto& item : grants_) {
             if (item.pid != pid || item.generation != generation || item.attached) continue;
             item.attached = true;
-            const admission_ticket result{item.value, item.activation};
+            item.transport = transport;
+            const admission_ticket result{item.value, item.activation, item.generation};
             // Reconnecting cannot mint another activation from the same launch.
             item.activation = false;
             return result;
         }
         return {};
+    }
+    bool desktop(admission_ticket ticket, u64 owner) const {
+        return grants_[0].live(ticket, owner);
+    }
+    bool may_manage(admission_ticket desktop_ticket, u64 desktop_pid, admission_ticket app_ticket,
+                    u64 pid, u64 generation) const {
+        if (!desktop(desktop_ticket, desktop_pid)) return false;
+        for (u32 i = desktop_slots; i < control_wire::admission_capacity; ++i) {
+            const auto& item = grants_[i];
+            if (item.issuer == grants_[0].issuer && item.generation == generation && item.live(app_ticket, pid))
+                return true;
+        }
+        return false;
     }
     bool valid(admission_ticket ticket) const {
         if (!ticket) return false;
@@ -89,7 +110,10 @@ public:
     }
     void release(admission_ticket ticket) {
         if (!ticket) return;
-        for (auto& item : grants_) if (item.value == ticket.value) item.attached = false;
+        for (auto& item : grants_) if (item.value == ticket.value) {
+            item.attached = false;
+            item.transport = nullptr;
+        }
     }
     void revoke_issuer(u64 issuer) {
         for (auto& item : grants_) if (item.issuer == issuer) item = {};

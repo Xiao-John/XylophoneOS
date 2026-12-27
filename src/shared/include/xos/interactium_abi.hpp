@@ -11,6 +11,9 @@ inline constexpr u32 protocol_version = 1;
 inline constexpr u32 max_windows_per_session = 8;
 inline constexpr u32 max_dirty_rects = 16;
 inline constexpr u32 capability_shared_tiles = 1u << 0;
+inline constexpr u32 capability_shell_windows = 1u << 1;
+inline constexpr u32 capability_close_event = 1u << 2;
+inline constexpr u32 known_capabilities = capability_shared_tiles | capability_shell_windows | capability_close_event;
 inline constexpr u32 shared_buffer_bytes = 65536;
 
 enum class message_type : u32 {
@@ -37,6 +40,8 @@ enum class message_type : u32 {
     file_drag_status = 21,
     file_drop_complete = 22,
     cursor_shape = 24,
+    application_windows = 25,
+    manage_window = 26,
 };
 
 enum class cursor_shape : u32 {
@@ -57,7 +62,7 @@ enum class cursor_shape : u32 {
 
 enum class window_role : u32 { normal = 0, overlay = 1, desktop = 2 };
 enum class pixel_format : u32 { argb8888_premultiplied = 1 };
-enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4, pointer_motion = 5 };
+enum class input_kind : u32 { key_press = 1, key_release = 2, pointer = 3, resync = 4, pointer_motion = 5, close = 6 };
 
 enum wire_flags : u32 {
     flag_none = 0,
@@ -167,6 +172,26 @@ struct input_payload {
     i32 dy;
     u32 lost;
 };
+
+enum class window_action : u32 { activate = 1, minimize = 2, restore = 3, request_close = 4 };
+inline constexpr u32 window_visible = 1u << 0;
+inline constexpr u32 window_active = 1u << 1;
+inline constexpr u32 window_minimized = 1u << 2;
+inline constexpr u32 window_accepts_close = 1u << 3;
+
+struct application_windows_payload { u64 pid, generation; };
+struct application_window {
+    u64 object;
+    i32 x, y;
+    u32 width, height, flags, reserved;
+};
+struct application_windows_reply {
+    u32 count, reserved;
+    application_window windows[max_windows_per_session];
+};
+struct manage_window_payload { u64 pid, generation; window_action action; u32 reserved; };
+static_assert(sizeof(application_windows_payload) == 16 && sizeof(application_window) == 32);
+static_assert(sizeof(application_windows_reply) == 264 && sizeof(manage_window_payload) == 24);
 
 struct close_payload { u32 reason; u32 reserved; };
 struct cursor_shape_payload { cursor_shape shape; u32 reserved; };

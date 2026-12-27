@@ -31,8 +31,9 @@ public:
     explicit service_loop(service& service, shared_buffer_backend* shared = nullptr)
         : dispatcher_(service, 0, shared), service_(&service) {}
 
-    void bind(session_transport& transport, bool launch_activation = true) {
-        dispatcher_.bind(*service_, transport.authenticated_owner(), launch_activation);
+    void bind(session_transport& transport, bool launch_activation = true,
+              const admission_table* admission = nullptr, admission_ticket ticket = {}) {
+        dispatcher_.bind(*service_, transport.authenticated_owner(), launch_activation, admission, ticket);
         transport_ = &transport;
         closed_ = false;
         closing_ = false;

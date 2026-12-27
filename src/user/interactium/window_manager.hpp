@@ -28,6 +28,8 @@ struct window_state {
     u32 flags = 0;
     u32 z_order = 0;
     u64 accepted_frame = 0;
+    bool client_visible = false;
+    bool minimized = false;
     bool visible = false;
     bool focused = false;
 };
@@ -58,6 +60,7 @@ public:
     bool destroy(window_id id, u64 owner);
     bool configure(window_id id, u64 owner, const configure_payload& request);
     bool set_visible(window_id id, u64 owner, bool visible);
+    bool set_minimized(window_id id, u64 owner, bool minimized);
     bool raise_and_focus(window_id id, u64 owner);
     bool lower(window_id id, u64 owner);
     bool accept_frame(window_id id, u64 owner, u64 frame_serial);

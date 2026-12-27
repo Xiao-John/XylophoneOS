@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
+#include "admission.hpp"
 #include "window_manager.hpp"
 #include <xos/display_abi.hpp>
 
@@ -60,6 +61,9 @@ class service {
         session_token token{};
         u64 owner = 0;
         bool launch_activation = false;
+        u32 capabilities = 0;
+        const admission_table* admission = nullptr;
+        admission_ticket ticket{};
         surface_buffer* target = nullptr;
 
         bool staging_for(window_id id) const { return target && target->id == id; }
@@ -106,10 +110,14 @@ class service {
     u64 next_sequence_[window_table_capacity]{};
     struct pressed_key { u32 code = 0; window_id target{}; bool used = false; };
     pressed_key pressed_[pressed_key_capacity]{};
+    bool switching_windows_ = false;
+    bool switch_window();
     u32 pressed_next_ = 0;
 
     const session* find(session_token token) const;
     session* find(session_token token);
+    const session* managed_application(session_token desktop, u64 pid, u64 generation) const;
+    void hide_window(window_id id);
     u32 window_slot(window_id id) const;
     u64 assign_sequence(window_id target, u64 preferred);
     void record_loss(window_id target, u32 count);
@@ -119,7 +127,7 @@ class service {
     bool enqueue_event(window_id target, const display_event& source);
     input_payload make_resync(u32 lost, window_id target);
     void flush_pending_resyncs();
-    void purge_input(window_id target);
+    void purge_input(window_id target, bool keep_close = false);
     void reset_window_state(window_id id);
     void release_window(window_id id, u32 slot);
     window_id note_key_press(window_id target, u32 code);
@@ -134,7 +142,11 @@ public:
 
     resource_observation observe_resources() const;
 
-    session_token connect(u64 owner, bool launch_activation = true);
+    session_token connect(u64 owner, bool launch_activation = true, u32 capabilities = 0,
+                          const admission_table* admission = nullptr, admission_ticket ticket = {});
+    bool application_windows(session_token desktop, const application_windows_payload& request,
+                             application_windows_reply& reply) const;
+    i64 manage_window(session_token desktop, window_id id, const manage_window_payload& request);
     bool disconnect(session_token token);
     window_id create_window(session_token token, const create_window_payload& request);
     bool destroy_window(session_token token, window_id id);

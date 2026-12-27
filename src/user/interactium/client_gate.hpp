@@ -19,14 +19,14 @@ public:
               u64 peer, u64 generation, u64 now) {
         if (active() || !peer || !generation || transport.authenticated_owner() != peer ||
             now > ~u64{0} - control_wire::handshake_ns) return false;
-        const auto ticket = admission.attach(peer, generation);
+        const auto ticket = admission.attach(peer, generation, &transport);
         if (!ticket) return false;
         admission_ = &admission;
         ticket_ = ticket;
         accepted_at_ = now;
         hello_deadline_ = now + control_wire::handshake_ns;
         closing_deadline_ = 0; established_ = false;
-        loop_.bind(transport, ticket.activate);
+        loop_.bind(transport, ticket.activate, &admission, ticket);
         return true;
     }
     void close() {

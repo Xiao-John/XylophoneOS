@@ -15,6 +15,7 @@ public:
     void bind(ipc_channel channel) { channel_ = channel; }
 
     u64 authenticated_owner() const override;
+    bool authenticates_image(u64 pid, u64 generation) const override;
     i32 receive(u8* buffer, u32 capacity, u32& size) override;
     i32 send(const u8* buffer, u32 size) override;
     bool closed() const override;

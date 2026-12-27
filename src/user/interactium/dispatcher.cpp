@@ -81,15 +81,19 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         hello_payload hello{};
         copy_bytes(&hello, payload, sizeof(hello));
         if (hello.client_version != protocol_version || owner_ == 0 ||
-            (hello.capabilities & ~capability_shared_tiles) != 0 ||
+            (hello.capabilities & ~known_capabilities) != 0 ||
             hello.requested_width > 800 || hello.requested_height > 600) {
             return static_cast<i32>(dispatch_result::unsupported);
         }
-        const auto session = service_->connect(owner_, launch_activation_);
+        u32 granted = hello.capabilities;
+        if (!(shared_ && shared_->enabled())) granted &= ~capability_shared_tiles;
+        if ((granted & capability_shell_windows) && (!admission_ || !admission_->desktop(ticket_, owner_)))
+            granted &= ~capability_shell_windows;
+        const auto session = service_->connect(owner_, launch_activation_, granted, admission_, ticket_);
         if (session.value == 0) return static_cast<i32>(dispatch_result::resources);
         session_ = session;
         last_sequence_ = header.sequence;
-        capabilities_ = shared_ && shared_->enabled() ? hello.capabilities : 0;
+        capabilities_ = granted;
         const hello_reply_payload reply{protocol_version, capabilities_, 800, 600, session.value, 0};
         return write_reply(header, message_type::hello_reply, {}, 0, &reply,
                            sizeof(reply), response, response_capacity, response_size);
@@ -113,6 +117,31 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::application_windows: {
+        if (header.object || !payload_is<application_windows_payload>(header, request_size)) break;
+        application_windows_payload query{};
+        copy_bytes(&query, payload, sizeof(query));
+        if (!query.pid || !query.generation) break;
+        application_windows_reply windows{};
+        if (!service_->application_windows(session_, query, windows)) {
+            result = static_cast<i64>(dispatch_result::denied);
+            break;
+        }
+        last_sequence_ = header.sequence;
+        return write_reply(header, header.type, {}, 0, &windows, sizeof(windows),
+                           response, response_capacity, response_size);
+    }
+    case message_type::manage_window: {
+        if (!object.valid() || !payload_is<manage_window_payload>(header, request_size)) break;
+        manage_window_payload command{};
+        copy_bytes(&command, payload, sizeof(command));
+        if (!command.pid || !command.generation || command.reserved ||
+            command.action < window_action::activate || command.action > window_action::request_close) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        result = service_->manage_window(session_, object, command);
+        break;
+    }
     case message_type::cursor_shape: {
         if (header.object != 0 || !payload_is<cursor_shape_payload>(header, request_size)) break;
         cursor_shape_payload cursor{};
@@ -183,6 +212,8 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!object.valid() || !empty_payload(header, request_size)) break;
         const auto* window = service_->get_window(object);
         if (!window || window->owner != owner_) { result = static_cast<i64>(dispatch_result::denied); break; }
+        if (response_capacity < sizeof(wire_header) + sizeof(input_payload))
+            return static_cast<i32>(dispatch_result::resources);
         input_payload event{};
         if (service_->take_input(session_, object, event)) {
             last_sequence_ = header.sequence;

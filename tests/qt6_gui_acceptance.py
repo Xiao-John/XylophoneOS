@@ -64,7 +64,7 @@ def main():
    g.expect(b'xos64> ',timeout=40);send_bytes(g,b'run\r');g.expect_supervisor(trace=True);pump(g,1.5)
    baseline=resources(g);report['baseline']=baseline
    if a.case=='no-vga':
-    result=command(g,'exec-file /bin/qtgui.elf auto',b'kind=exited',timeout=90)
+    result=command(g,'exec-file /bin/qtgui.elf auto',b'kind=exited code=72',timeout=90)
     assert b'Interactium connect/hello failed' in result,result[-1500:]
     assert b'QT_GUI_READY' not in result
     assert resources(g)==baseline

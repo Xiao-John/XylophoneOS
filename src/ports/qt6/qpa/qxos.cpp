@@ -30,6 +30,7 @@
 #include <atomic>
 #include <memory>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <pthread.h>
 
@@ -621,7 +622,13 @@ class integration final : public QPlatformIntegration {
 public:
     integration() {
         const auto rc=client_.open();
-        if(rc) qFatal("XOS QPA: Interactium connect/hello failed (%lld)",(long long)rc);
+        if (rc) {
+            // The platform plugin is still being constructed. There is no Qt
+            // event loop to exit, and no screen or input thread to tear down.
+            std::fprintf(stderr, "XOS QPA: Interactium connect/hello failed (%lld)\n", (long long)rc);
+            std::fflush(stderr);
+            std::_Exit(72);
+        }
         screen_=new screen(client_.width(),client_.height(),&client_);
         WSI::handleScreenAdded(screen_);
         std::printf("[qpa] initialized Qt=6.8.3 backend=Interactium width=%u height=%u\n",client_.width(),client_.height());

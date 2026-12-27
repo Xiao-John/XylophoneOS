@@ -8405,9 +8405,8 @@ bool create_interactive_tasks() {
 }
 
 #if XOS_HOST_AGENT
-// One-shot host commands have no interactive shell or background demos.
-// Files receives no privileged bootstrap client. The agent uses an ordinary
-// per-process session and can construct only direct, unprivileged children.
+// The agent has an ordinary Files session and one level of child authority.
+// A separate bootstrap supervisor sleeps until a terminal is requested.
 bool create_host_session() {
     auto* files = create_files_service();
     if (!files) return false;
@@ -8425,6 +8424,19 @@ bool create_host_session() {
     agent->state = task_state::fresh;
     format::text("[task] event=created pid="); format::decimal(host_agent_pid);
     format::text(" name=xew_agent bootstrap=trusted_segments\r\n");
+    auto* shell = create_supervisor();
+    if (!shell) return false;
+    shell->send_handle = shell->session_request_handle = files->recv_handle =
+        endpoint_attach(files_pid, shell->pid, shell->pid, file_message_bytes);
+    shell->recv_handle = shell->session_response_handle = files->send_handle =
+        endpoint_attach(shell->pid, files_pid, shell->pid, file_message_bytes, true);
+    if (!shell->send_handle || !shell->recv_handle) return false;
+    // Two private sys81 channels. Terminal bytes stay on the console device.
+    const u32 request = endpoint_attach(shell->pid, agent->pid, agent->pid, default_message_bytes);
+    const u32 response = endpoint_attach(agent->pid, shell->pid, agent->pid, default_message_bytes);
+    if (!request || !response) return false;
+    endpoint_for(request)->generic_channel = true;
+    endpoint_for(response)->generic_channel = true;
     return true;
 }
 #endif

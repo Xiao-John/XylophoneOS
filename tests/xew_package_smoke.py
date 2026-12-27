@@ -18,6 +18,7 @@ import package_xew as package
 from aarch64_native_smoke import require, sha256, xsh
 from shell_launch_support import write_report
 from xew_agent_checks import child_output, proof
+from xew_console_checks import terminal
 from xew_macos_smoke import binding, session
 
 
@@ -122,6 +123,18 @@ def run(output, report):
                                                     error=b"[demo] stderr=valid"), "preinstalled demo")
             cli("import", probe, "probe")
             require(cli("exec", "probe", "normal") == child_output, "user program failed")
+            report["terminals"] = []
+            with terminal(runtime, output, report["terminals"], "relocated_attach",
+                          executable=installed, cwd=scratch, bare=True) as shell:
+                shell.expect(b"xsh> ")
+                shell.command("cat /xew/proof.txt", proof.rstrip())
+                require(cli("status") == ready.replace(b"activity=idle", b"activity=console"),
+                        "relocated CLI did not attach to the original VM")
+            require(cli("status") == ready.replace(b"activity=idle", b"activity=detached"),
+                    "terminal detach restarted the VM")
+            require(cli("exec", "hello") == b"hello from file\n" and cli("status") == ready,
+                    "relocated command after Xsh handoff")
+            passed("relocated_resident_terminal_handoff")
             require(b"sync=confirmed" in cli("stop"), "missing shutdown ack")
         finally:
             subprocess.run([installed, "stop", "--force"], cwd=scratch, env=runtime,

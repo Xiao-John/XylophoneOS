@@ -19,6 +19,9 @@
 #include <xos/file_client.hpp>
 #include <xos/text.hpp>
 #include "../services/persistent_recovery.hpp"
+#if XOS_HOST_AGENT
+#include "../services/xew_console.hpp"
+#endif
 #include <xos/thread_abi.hpp>
 #include <xos/device.hpp>
 #include <xos/net_client.hpp>
@@ -279,6 +282,34 @@ void display_started(i64 child,i64 result) {
     };
     append("[display-start] pid=");integer(child);append(" result=");integer(result);append("\n");
     (void)xos::sdk::write(1,output,used); // one serial write: service startup cannot split this receipt
+}
+
+// A newly runnable child can print or fault between any two syscalls. Keep
+// the launch prefix and PID together, and fit ordinary paths in that write.
+void report_started(u64 child, const char* label = "", const char* name = "", bool trace = true) {
+    char line[256];
+    const char* prefix = trace ? "[loader] started pid=" : "xsh: started pid=";
+    usize used = length(prefix);
+    memcpy(line, prefix, used);
+    char digits[20];
+    u32 count = 0;
+    do {
+        digits[count++] = static_cast<char>('0' + child % 10);
+        child /= 10;
+    } while (child);
+    while (count) line[used++] = digits[--count];
+    const usize key = length(label), size = length(name);
+    if (key + size + 2 > sizeof(line) - used) {
+        line[used] = 0;
+        print(line); print(label); print(name); print("\n");
+        return;
+    }
+    memcpy(line + used, label, key);
+    memcpy(line + used + key, name, size);
+    used += key + size;
+    line[used++] = '\n';
+    line[used] = 0;
+    print(line);
 }
 
 void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr,
@@ -1019,10 +1050,9 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         return;
     }
     if (verbose_trace && !terminal_session) {
-        print("[loader] started pid="); decimal(static_cast<u64>(child));
-        print(" file="); print(candidate.path); print("\n");
+        report_started(static_cast<u64>(child), " file=", candidate.path);
     } else if (background) {
-        print("xsh: started pid="); decimal(static_cast<u64>(child)); print("\n");
+        report_started(static_cast<u64>(child), "", "", false);
     }
     if (!background) { result_line(static_cast<u64>(child), false, diagnosed ? &diagnostic_receipt : nullptr,
                                    terminal_session); }
@@ -1438,7 +1468,7 @@ void execute(u32 argc, char** argv) {
             const i64 child = spawn_image_options(image, argc - first, argv + first, options);
             admission.finish(child);
             if (child < 0) { print("interactium: launch error="); signed_decimal(child); print("\n"); return; }
-            if (background || verbose_trace) { print("[loader] started pid="); decimal(static_cast<u64>(child)); print("\n"); }
+            if (background || verbose_trace) report_started(static_cast<u64>(child));
             if (!background) {
                 result_line(static_cast<u64>(child));
                 (void)desktop_control.revoke(static_cast<u64>(child), admission.generation);
@@ -1456,8 +1486,7 @@ void execute(u32 argc, char** argv) {
         const i64 child = spawn_image_options(image, argc - 1, argv + 1, options);
         if (child < 0) { print("exec: error="); signed_decimal(child); print("\n"); return; }
         if (verbose_trace || equal(argv[0], "spawn")) {
-            print("[loader] started pid="); decimal(static_cast<u64>(child));
-            print(" image="); print(argv[1]); print("\n");
+            report_started(static_cast<u64>(child), " image=", argv[1]);
         }
         if (equal(argv[0], "exec")) { result_line(static_cast<u64>(child)); }
     } else if (equal(argv[0], "wait") && argc == 2) {
@@ -1592,6 +1621,10 @@ void execute(u32 argc, char** argv) {
 extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::sdk;
+#if XOS_HOST_AGENT
+    if (!xew::host_console.begin()) return 22;
+    if (xew::host_console.incoming) demo_quiet = true;
+#endif
     const auto trace_result = syscall(sys_debug_trace, 0);
     if (trace_result < 0) { print("xsh: lifecycle trace control unavailable\n"); }
     start_persistent_recovery_gate();
@@ -1703,6 +1736,11 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             redraw_input(line, used, cursor);
         };
         for (;;) {
+#if XOS_HOST_AGENT
+            const int action = xew::host_console.poll(xew::input_phase::prompt);
+            if (action < 0) return 23;
+            if (action > 0) redraw_input(line, used, cursor);
+#endif
             char byte;
             const auto got = xos::sdk::read(0, &byte, 1);
             if (got <= 0) {

@@ -1,0 +1,13 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+[process] event=cancelled_by_escape pid=8
+xsh: program cancelled (code=-27)
+xsh> spawn spin
+[loader] started pid=9 image=spin
+xsh> [spin] alive
+ps
+pid=1 name=files state=r ticks=169
+pid=2 name=xew_agent state=W ticks=9
+pid=3 name=supervisor state=R ticks=10
+pid=4 name=console state=r ticks=3
+pid=9 name=spin state=r ticks=3
+xsh> 

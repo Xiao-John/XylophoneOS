@@ -3,6 +3,7 @@
 #include <xos/device.hpp>
 #include <xos/file_client.hpp>
 #include <xos/sdk.hpp>
+#include <xos/thread_abi.hpp>
 
 namespace {
 using namespace xos;
@@ -34,6 +35,8 @@ extern "C" int xos_user_main(const xos::startup_info* start) {
     device_output claim{};
     image_info image{};
     file_session_info session{};
+    channel_info channel{};
+    if (sdk::channel_get(0, channel) != thread_error_not_found) return 7;
     if (device::bootstrap_claim(claim) != device_denied || claim.token ||
         sdk::syscall(sys_process_create, 7) != process_error_denied ||
         sdk::syscall(sys_image_info, 1, reinterpret_cast<u64>(&image)) != process_error_denied ||

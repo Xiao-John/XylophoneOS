@@ -55,8 +55,9 @@ EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路�
 见 [EL0 返回校验](contracts/aarch64_virt.md#时间与异常返回)。
 Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
 启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
-Apple 的交互拓扑进入 Xsh。提供唯一 Virtio socket 时启动独立命令拓扑，
-由 Files、xew_agent 和 console 服务组成，后续程序均为用户态 Files 装载。
+Apple 的独占交互拓扑直接进入 Xsh。提供唯一 Virtio socket 时启动 Files、
+xew_agent、supervisor 和 console。supervisor 先在私有 sys81 通道上等待，
+收到常驻终端接入请求才启动 Xsh。agent 和 supervisor 各自使用独立 Files 会话。
 详见[Apple 平台契约](contracts/apple_virtualization.md#12-apple-机器交接与授权分配)。
 
 ## AArch64 A0 启动契约（阶段历史）

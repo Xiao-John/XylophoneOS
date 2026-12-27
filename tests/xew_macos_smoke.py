@@ -4,7 +4,6 @@
 
 import argparse
 from contextlib import contextmanager
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -12,7 +11,6 @@ import platform
 import plistlib
 import pty
 import re
-import select
 import signal
 import stat
 import subprocess
@@ -23,6 +21,8 @@ import time
 
 import aarch64_native_smoke as native
 import xew_agent_checks as agent
+import xew_console_checks as console
+from xew_console_checks import controlling_terminal, tty_shell, xew_guest
 import xew_resident_checks as resident
 from aarch64_boot_smoke import bind_native, sha256
 from aarch64_native_smoke import require, xsh
@@ -49,7 +49,7 @@ def binding():
                                           stderr=subprocess.DEVNULL)
     require(plistlib.loads(entitlements).get("com.apple.security.virtualization") is True,
             "missing virtualization entitlement")
-    tests = [Path(__file__), Path(agent.__file__), Path(resident.__file__),
+    tests = [Path(__file__), Path(agent.__file__), Path(resident.__file__), Path(console.__file__),
              Path(native.__file__), Path(native.demand.__file__),
              *[root / "tests" / name for name in ("aarch64_boot_smoke.py", "process_smoke.py",
                                                    "task_smoke.py", "shell_launch_support.py")],
@@ -106,41 +106,6 @@ def configuration(scratch, env, report):
     invoke(env, "validate", error=b"missing_image")
     require(not Path(env["XEW_INSTANCE"]).exists(), "validate created an instance")
     report["checks"].append({"name": "identity_config_aliases_and_partial_instance", "status": "passed"})
-
-
-class xew_guest:
-    def __init__(self, process, fd):
-        self.process = process
-        self.fd = fd
-        self.output = bytearray()
-
-    def expect(self, expected, *, start=0, timeout=12):
-        deadline = time.monotonic() + timeout
-        while self.output.find(expected, start) < 0:
-            if self.process.poll() is not None or time.monotonic() >= deadline:
-                raise AssertionError(f"XEW missing {expected!r}: {self.output[-1000:]!r}")
-            if select.select([self.fd], [], [], 0.1)[0]:
-                data = os.read(self.fd, 65536)
-                require(data, f"console closed waiting for {expected!r}")
-                self.output.extend(data)
-                require(len(self.output) <= 4 << 20, "unexpected console output volume")
-
-
-# A job-control shell remains the session leader so Darwin does not revoke
-# the PTY before we can read back the exact restored termios.
-tty_shell = """
-import signal, subprocess, sys, termios
-signal.signal(signal.SIGINT, signal.SIG_IGN)
-original = termios.tcgetattr(0)
-result = subprocess.run([sys.argv[1]])
-if termios.tcgetattr(0) != original: sys.exit(99)
-sys.exit(result.returncode)
-"""
-
-
-def controlling_terminal():
-    os.setsid()
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 
 @contextmanager
@@ -245,7 +210,9 @@ def run(output, report):
         report.update(machine=sha256(identity), initial_disk=sha256(disk), initial_store=sha256(store))
         with resident.idle_instance(env, scratch, report):
             agent.commands(env, scratch, output, report)
+        console.recovery(env, scratch / "command first run", report)
         resident.exercise(env, scratch, output, report)
+        console.exercise(env, scratch, output, report)
         with session(output, report, env, "install") as (guest, _):
             xsh(guest, "cat /xew/proof.txt", agent.proof)
             agent.passed(report, "agent_file_read_by_interactive_xsh")

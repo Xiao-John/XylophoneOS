@@ -79,15 +79,15 @@ make clean        # 只删除 build/（含验证产物）
 ./xew stop
 ```
 
-`hello` 输出 `hello from file`。停机后直接执行 `./xew` 进入交互 Xsh。
-`make run_xew` 构建并启动 XOS Everywhere。以后可直接运行 `build/xew`，
-复用当前用户的 EFI 变量、机器标识和工作盘。在 `xsh>` 下输入 `exec demo hello world`，
-执行 `sync` 并看到 `[files] sync=ok` 后按 Ctrl-] 强制停止。
-也可在 macOS 终端直接运行 `build/xew exec hello` 或 `build/xew exec demo "hello world"`。
-后者返回 42。用 `build/xew import` 和 `build/xew export` 交换工作盘中的文件。
-连续执行时先运行 `build/xew start`，完成后用 `build/xew stop` 同步停机。
+`hello` 输出 `hello from file`。想在停机前进入同一台 VM，运行 `./xew attach`。
+在 `xsh>` 下试试 `exec demo hello world`，按 Ctrl-] 回到 macOS，
+再运行 `./xew` 可接回刚才的 Xsh。用 `./xew import` 和 `./xew export` 交换文件。
+
+从源码运行可用 `make xew` 构建，随后用 `build/xew` 替换以上命令中的 `./xew`。
+没有常驻实例时，`build/xew` 直接启动独占 Xsh。这时先执行 `sync`，
+看到 `[files] sync=ok` 后再按 Ctrl-] 停机。
 [安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_resident/README.md) ·
-[独立包验收](docs/reports/xew_package/README.md)
+[独立包验收](docs/reports/xew_package/README.md) · [终端接入实测](docs/reports/xew_console/README.md)
 
 ### AArch64 virt 与统一引导
 

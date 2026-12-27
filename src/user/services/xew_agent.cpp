@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "xew_execution.hpp"
 #include "xew_command.hpp"
+#include "xew_console.hpp"
 #include "persistent_recovery.hpp"
 #include "../drivers/virtio_socket.hpp"
 #include <xos/sdk.hpp>
@@ -11,6 +12,7 @@ namespace {
 u8 input[max_payload];
 response output;
 file::client files;
+agent_gate shell;
 
 template<usize length>
 result text(const char (&data)[length]) {
@@ -43,13 +45,19 @@ result transfer(operation op, u32 length) {
     return files.sync() ? result::io : result::ok;
 }
 
-result dispatch(operation op, u32 length) {
-    if ((op == operation::ping || op == operation::query || op == operation::shutdown) && length)
+result dispatch(operation op, u32 length, u64 id) {
+    if ((op == operation::ping || op == operation::query || op == operation::shutdown ||
+         op == operation::open_console) && length)
         return result::invalid;
     if (op == operation::ping) return text("pong\n");
     if (op == operation::query)
         return text("profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build=" XEW_BUILD_ID
-                    " capabilities=ping,query,exec,import,export,shutdown max_file=61440\n");
+                    " capabilities=ping,query,exec,import,export,shutdown,console max_file=61440\n");
+    if (op == operation::open_console) {
+        if (!shell.active && !user::transaction_absent(files)) return result::recovery;
+        return shell.open(id) ? result::ok : result::unavailable;
+    }
+    if (!shell.park(id)) return result::busy;
     if (op == operation::shutdown) return files.sync() == 0 ? result::ok : result::io;
     if (!user::transaction_absent(files)) return result::recovery;
     if (op == operation::execute) {
@@ -66,7 +74,7 @@ result dispatch(operation op, u32 length) {
 }
 
 int serve() {
-    if (!files.init()) return 1;
+    if (!shell.begin() || !files.init()) return 1;
     if (!virtio_socket::connect(agent_port)) return 2;
     for (u64 expected = 1;; ++expected) {
         header request{};
@@ -74,7 +82,7 @@ int serve() {
             !virtio_socket::read(input, static_cast<u32>(request.length))) return 3;
         output.info = {};
         const auto op = static_cast<operation>(request.type);
-        output.info.status = dispatch(op, static_cast<u32>(request.length));
+        output.info.status = dispatch(op, static_cast<u32>(request.length), request.id);
         const u32 size = sizeof(reply) + output.info.output_bytes + output.info.error_bytes;
         const header answer{signature, version, request.type | response_bit, 0, request.id, size};
         if (!virtio_socket::write(&answer, sizeof(answer)) || !virtio_socket::write(&output, size)) return 4;
@@ -82,7 +90,8 @@ int serve() {
         // synchronized shutdown acknowledgment in this case.
         if (op == operation::execute &&
             (output.info.status == result::timeout || output.info.status == result::io)) return 6;
-        if (op == operation::shutdown) return output.info.status == result::ok ? 0 : 5;
+        if (op == operation::shutdown && output.info.status != result::busy)
+            return output.info.status == result::ok ? 0 : 5;
     }
 }
 }

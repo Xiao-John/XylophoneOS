@@ -4,7 +4,9 @@ import Darwin
 import Foundation
 
 let usage = """
-usage: xew [run]                         start or create the default instance
+usage: xew                               attach to a running VM or boot Xsh
+       xew run                           boot an exclusive interactive VM
+       xew attach                        join resident Xsh, Ctrl-] to detach
        xew validate                      check the existing default instance
        xew start | serve                 start a background or foreground command VM
        xew status | pause | resume       inspect or suspend a resident command VM

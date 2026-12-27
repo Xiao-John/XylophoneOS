@@ -782,3 +782,10 @@ Apple 构建包含一个可选的初始用户态 XEW 服务。仅存在唯一 mo
 `XEW1` 消息仅限宿主与服务之间，见 [XEW 通道](apple_virtualization.md#13-命令通道)。
 单次启动与常驻启动均为同一连接顺序请求，常驻时第一帧为 ping。guest 在 exec 后
 先同步 Files 再交付程序结果。macOS 本机控制接口和退出记录独立于 guest ABI。
+
+#### XEW 常驻控制台
+
+[XEW1 常驻终端](apple_virtualization.md#15-常驻控制台)已分配请求 7 `open_console` 和结果 8 `busy`。请求体为空，成功回复无输出。
+宿主和客体使用配对构建。通过 Apple 命令启动拓扑中的两条私有 sys81 v1 通道，
+Xsh 在提示符交还控制权后，agent 才执行程序、交换文件或确认停机。agent 保持普通
+Files 会话与一级创建额度。控制台字节走已有 Virtio console，控制通道不传输终端内容。

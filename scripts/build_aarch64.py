@@ -76,7 +76,7 @@ def input_hashes(clang: str, platform: str = "virt") -> dict:
         if source == LOADER:
             flags = [*flags, *loader_flags(platform)]
         if source in programs and source not in kernel:
-            flags = users.flags(source)
+            flags = users.flags(source, platform)
         dependencies = subprocess.check_output(
             [clang, *TARGET, *flags, "-MM", "-MG", "-MT", "inputs", source],
             cwd=ROOT, text=True)

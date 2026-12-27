@@ -23,17 +23,24 @@ echo $?
 
 ## 进入 Xsh
 
-停止常驻服务后运行 `./xew`。在 `xsh>` 下输入以下命令。
+运行 `./xew start` 后，用 `./xew attach` 或直接用 `./xew` 接入同一台 VM。
+在 `xsh>` 下试试以下命令。
 
 ```text
-demo quiet
 ps
 exec demo hello world
+ls /xew
 sync
 ```
 
-看到 `[files] sync=ok` 后按 Ctrl-] 强制停止，退出码为 130。
-宿主将交互强停记为未确认同步。交互模式独占实例。
+按 Ctrl-] 回到 macOS，VM 会保留当前输入、命令历史和编辑器。可以再次接入，
+也可在 Xsh 回到提示符后断开并执行 `./xew exec hello`。完成后用 `./xew stop`
+同步停机。一次只接入一个终端。若看到 `busy`，请重新接入，完成当前命令或保存
+并退出编辑器，用 `wait <pid>` 回收后台子进程，再按 Ctrl-]。
+
+没有常驻 VM 时，直接运行 `./xew` 会启动独占交互会话，`./xew run` 也使用这种模式。
+此时先运行 `sync`，看到 `[files] sync=ok` 后按 Ctrl-] 强制停止，退出码为 130。
+宿主将独占交互强停记为未确认同步。
 
 ## 交换文件
 

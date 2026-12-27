@@ -20,7 +20,7 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 `hello` 应输出 `hello from file`，停止记录应包含 `reason=agent_stop sync=confirmed`。
-需要交互时运行 `./xew`。下文命令中的 `build/xew` 在包中对应 `./xew`，
+常驻时可用 `./xew attach` [接入同一台 VM](#接入常驻-xsh)。下文命令中的 `build/xew` 在包中对应 `./xew`，
 `build/xew_guest` 对应 `./xew_guest`。包内 [使用说明](package_readme.md) 还包含编译示例。
 
 可以整体移动解压目录。`xew` 按可执行文件位置查找相邻的 `xew_guest/`，
@@ -39,7 +39,8 @@ shasum -a 256 -c SHA256SUMS
 make run_xew
 ```
 
-首次构建会签名本地宿主程序，然后创建默认实例。见到 `xsh>` 后试试这些命令。
+首次构建会签名本地宿主程序，然后创建默认实例。已有常驻实例时会接入它的控制台。
+新启动的独占实例出现 `xsh>` 后，试试这些命令。
 
 ```text
 demo quiet
@@ -50,7 +51,7 @@ ls
 sync
 ```
 
-`demo` 返回 42，`hello.elf` 输出 `hello from file`。等待 `[files] sync=ok`，
+`demo` 返回 42，`hello.elf` 输出 `hello from file`。独占模式下等待 `[files] sync=ok`，
 再按 **Ctrl-]** 强制停止 VM，退出码为 130。SIGTERM 停止返回 143。
 宿主把这两种情况都记作 `forced_stop sync=unconfirmed`。Xsh 的同步结果单独见客体输出。
 Ctrl-C、Escape 和普通输入交给客体。宿主退出时恢复终端设置。
@@ -75,8 +76,8 @@ echo $?
 ```
 
 `ping` 输出 `pong`。最后一条程序显示原样收到的两个参数，并返回 42。
-默认按次启动，复用实例的磁盘和 EFI 变量。交互 Xsh 和命令服务各自独占实例。
-用完交互会话后再对同一实例执行 macOS 命令。独立实例可以同时运行。
+默认按次启动，复用实例的磁盘和 EFI 变量。独立实例可以同时运行。
+`build/xew run` 单独占用实例，恢复维护和直接连接管道时可使用这个入口。
 
 ### 让多条命令复用同一台 VM
 
@@ -98,11 +99,46 @@ build/xew last-exit
 
 `stop` 等待 Files 同步后再停止 VM。暂停时执行 `stop` 会先恢复。
 `stop --force` 可以打断运行中的命令，此时同步状态为 `unconfirmed`。
-客户端在执行中断开时服务也会停止该 VM。切换回交互模式前先执行 `build/xew stop`。
+执行命令的客户端在收到结果前断开时服务也会停止该 VM。终端可以单独断开和重连。
 
 使用 `XEW_TRACE=1 build/xew serve` 可在前台运行命令服务并观察串口和 VM 事件，
 在另一个终端执行命令和 `stop`。客户端加 `XEW_TRACE=1` 会显示实例和请求序号。
 没有常驻服务时，`XEW_TRACE=1 build/xew exec hello` 在 stderr 显示完整启动过程。
+
+### 接入常驻 Xsh
+
+在 macOS 终端执行以下命令。
+
+```sh
+build/xew start
+build/xew attach
+```
+
+进入 `xsh>` 后，可以用 `ps` 查看四个服务，用 `exec demo hello world` 运行程序。
+按 **Ctrl-]** 只断开终端，退出码为 0。再次执行 `build/xew attach` 或直接执行
+`build/xew`，会接回同一代 Xsh。输入到一半的命令、历史记录和编辑器缓冲都保留。
+下面的例子在 Xsh 里新建文件。
+
+```text
+edit /xew/note.txt
+来自 XOS 的一行
+:wq
+```
+
+看到 `xsh>` 后按 Ctrl-]，回到 macOS 导出文件并同步停机。
+
+```sh
+tmp=$(mktemp -d)
+build/xew export note.txt "$tmp/note.txt"
+cat "$tmp/note.txt"
+build/xew stop
+```
+
+`status` 显示 `activity=console` 时有一个终端接入，`activity=detached` 表示终端已离开，
+客体仍保留交互现场。此时执行程序、交换文件或停机前，XEW 会请 Xsh 交还控制权。
+编辑器或前台程序仍在运行、有后台子进程或尚未 `wait` 时，这些操作返回 `busy`。
+重新接入即可继续操作。前台程序可用 Escape 取消，后台子进程用 `wait <pid>` 回收。
+宿主强停会让已接入终端返回 125。独占交互模式的 Ctrl-] 行为见上文。
 
 ### 编译、传入、执行、取回
 
@@ -169,4 +205,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 [控制台与持久化](../../docs/reports/xew_apple_vz/README.md) ·
 [命令实测](../../docs/reports/xew_agent/README.md) ·
 [常驻会话与用时](../../docs/reports/xew_resident/README.md) ·
-[独立包与稀疏盘](../../docs/reports/xew_package/README.md)
+[独立包与稀疏盘](../../docs/reports/xew_package/README.md) ·
+[常驻终端接入](../../docs/reports/xew_console/README.md)

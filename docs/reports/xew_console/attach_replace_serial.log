@@ -1,0 +1,8 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+text| new first[K line
+| :p
+new first line
+来自 Xsh 的文字
+| :wq
+[edit] saved /xew/draft.txt bytes=36
+xsh> 

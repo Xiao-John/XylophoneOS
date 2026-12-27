@@ -20,6 +20,10 @@ void messages() {
     h.flags = 0;
     h.type |= response_bit;
     assert(!h.valid(1));
+    h.type = 7;
+    assert(h.valid(1) && static_cast<operation>(h.type) == operation::open_console);
+    ++h.type;
+    assert(!h.valid(1));
     h.type = 1;
     h.id = ~u64{0};
     assert(!h.valid(h.id));

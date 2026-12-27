@@ -2,10 +2,11 @@
 
 # XEW Apple Virtualization guest profile v1
 
-状态：M4 与常驻命令会话通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
+常驻命令和 Xsh 终端接入已通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
 文件交换、进程返回和工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) ·
 [控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md) ·
-[常驻实例](../reports/xew_resident/README.md) · [独立包](../reports/xew_package/README.md)
+[常驻实例](../reports/xew_resident/README.md) · [独立包](../reports/xew_package/README.md) ·
+[常驻终端](../reports/xew_console/README.md)
 
 XEW 表示 **XOS Everywhere**。`xew` 是 macOS 宿主侧命令和服务名称。
 本契约只定义 Apple Silicon macOS 宿主上的 AArch64 XOS guest。Intel Mac、x86-64
@@ -32,7 +33,7 @@ EFI 变量、磁盘、控制台和 guest agent。XOS 内核不依赖 Apple API�
 | console | Virtio console，双向 |
 | storage | Virtio block，单个可写工作盘 |
 | network | v1 禁用 |
-| guest_agent | 命令启动使用 Virtio socket，交互启动使用控制台 |
+| guest_agent | 命令与常驻启动使用 Virtio socket，Xsh 字节走 Virtio console |
 
 该 profile 不复用 `aarch64_virt` 的 QEMU `virt-10.0`、GICv2、PL011 或固定 PCI
 BDF 假设。现有 QEMU virt 仍保留自己的 profile 和资格记录。
@@ -67,7 +68,7 @@ xew_instance_config_v1 {
 ## 4. 宿主 backend 接口
 
 下列接口描述目标服务。Swift CLI 已实现配置、实例初始化、启动、控制台、命令会话、同步停止和强停。
-常驻命令会话支持后台与前台启动、状态查询、暂停、恢复、停机和退出记录。
+常驻实例支持后台与前台启动、终端接入与断开、状态查询、暂停、恢复、停机和退出记录。
 宿主接口由 Swift 实现，错误分类独立于 Foundation 异常字符串。
 
 ```text
@@ -129,7 +130,8 @@ console_close(handle) -> ok
 ```
 
 Apple profile 通过 `configuration.serialPorts` 配置一个单端口 Virtio console。
-不协商 MULTIPORT。stdin 为 TTY 时以 Ctrl-] 触发宿主强停，其余控制键交给 XOS。
+不协商 MULTIPORT。stdin 为 TTY 时，Ctrl-] 在独占模式强停 VM，在[常驻模式](#15-常驻控制台)断开终端。
+其余控制键交给 XOS。
 管道模式透明转发，宿主生命周期日志单独写入 stderr。
 现有 AArch64 PL011 诊断服务只属于 QEMU virt
 profile。Apple 的 EL0 驱动使用 VERSION_1、两条 split queue 和轮询。
@@ -163,7 +165,8 @@ v1 消息类型：
 | 3 | `exec` | 启动一个用户态程序并返回退出码 |
 | 4 | `import` | 将有限文件内容写入 guest 文件服务 |
 | 5 | `export` | 从 guest 文件服务读取有限文件内容 |
-| 6 | `shutdown` | 停止接单并同步 Files，回执后由宿主停止 VM |
+| 6 | `shutdown` | 交还成功后停止接单并同步 Files，回执后由宿主停止 VM |
+| 7 | `open_console` | 唤醒或刷新同一代 Xsh 的控制台 |
 
 agent 对每个 `request_id` 只发送一个最终结果。宿主断开或 guest agent 退出时，
 所有未完成请求返回 `agent_closed`，迟到的消息不得匹配新实例。
@@ -222,7 +225,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 4. 通过 Virtio block 创建文件、`sync`、停止、重启并读回。
 5. guest agent 完成 `ping`、`query` 和 `exec`，验证真实退出码。
 6. guest agent 完成受限 `import/export`。
-7. 最后加入网络和图形能力。
+7. 常驻实例接入 Xsh，断开重连，交还后执行命令，用同步停机和冷启动读回复核。
 
 每一阶段绑定 XOS kernel、SDK、ESP、工作盘、macOS host binary 和 Apple 系统版本。
 未运行的 Apple framework 行为不得借用 QEMU virt 证据。
@@ -261,16 +264,16 @@ DMA。初始 console 和 Files 按内核认证身份分别取得唯一 modern Vi
 领取该功能，向宿主 CID 2 的 4050 端口发起 STREAM 连接。每次启动只承载一个有序会话。
 客体从配置空间读取 CID，源端口 4051。用户态服务持有 RX、TX、event 三条 split
 queue，以 STREAM 确认、credit 计数、复位事件和长度检查维护同一条连接。
-命令启动只有 Files、xew_agent、console 三个服务。agent 无 supervisor 身份，
-从单独的普通 Files 会话读取 ELF。一级创建额度只允许启动普通直接子进程。
-缺少设备的交互启动继续使用 M2 的拓扑，控制台只传送串口字节。
+命令启动创建 Files、xew_agent、supervisor 和 console。supervisor 持有 Files 启动会话，
+先等待控制台请求。agent 从单独的普通 Files 会话读取 ELF，一级创建额度只允许启动普通直接子进程。
+缺少 socket 设备的独占交互启动直接运行 Xsh。
 
 XEW1 帧沿用第 7 节，request_id 从 1 起逐次加一。响应的 message_type 为请求类型
 与 0x80000000 按位或的结果。响应体前 32 字节为 i32 result、u32 outcome、i64 code、u64 pid、
 u32 stdout_bytes、u32 stderr_bytes，随后顺序携带两个字节串。所有结构均小端，
 payload 包括固定前缀在内最多 65536 字节。exec 的成功结果来自 wait，outcome 沿用
 process_outcome。其他响应的 outcome、code 和 pid 为零。请求方先等到当前响应才可发下一帧。
-ping、query、shutdown 的请求体为空。exec 为 u32 argc 加 argc 个 NUL 结尾的 UTF-8
+ping、query、shutdown、open_console 的请求体为空。exec 为 u32 argc 加 argc 个 NUL 结尾的 UTF-8
 字符串。import 为单个文件名、NUL 和原始字节。export 为单个文件名和 NUL。
 文件传输限 /xew 下的单个普通文件，工作盘由 Files 服务读写。
 
@@ -291,6 +294,7 @@ NUL 计入 exec 的 15360 字节上限。回复 result 取值定义如下。
 | 5 | overflow | stdout 与 stderr 总量超过 65504 字节，排空后返回 125 |
 | 6 | recovery | xypm 事务未能确认缺席，125 |
 | 7 | timeout | 程序运行达到 30 秒，125 |
+| 8 | busy | Xsh 未交还，保留会话。命令和正常停机均返回 1 |
 
 错误响应只含 result，其余字段和输出长度清零。成功 exec 的 outcome 为 exited、
 faulted 或 killed。exited 返回 code 低 8 位，超范围另报完整有符号值，另两者返回 126。
@@ -313,14 +317,46 @@ STREAM 并严格递增序号。空闲时可等待下一帧，已开始的帧和�
 
 本机控制连接使用 Unix stream socket，按已加锁的 machine.id 的设备号和 inode
 命名。私有目录模式 0700，socket 模式 0600，连接两端均核对 peer uid。
-客户端可通过 `XEW_GENERATION` 指定期待的代次。每条连接传一个请求和一个响应，
+客户端可通过 `XEW_GENERATION` 指定期待的代次。每条连接先传一个请求和一个响应，
 4 字节小端长度后跟至多 128 KiB JSON，二进制字段使用 Base64。消息在 VZ 所在主队列
 以非阻塞方式收发。连接数上限为 8，未完整提交请求的连接 5 秒超时。
-接收中的客户端断开时，中止在途 VM 会话。实例持有者可在重新启动时清理同一身份遗留的
-socket。此端点与 guest 侧 XEW1 帧分别校验。
+命令执行中的客户端断开时，中止在途 VM 会话。成功接入的终端改用第 15 节的字节流。
+实例持有者可在重新启动时清理同一身份遗留的 socket。此端点与 guest 侧 XEW1 帧分别校验。
 
 受管启动在独占机器锁内原子发布 `last_exit.json`。启动前先写入新 generation 的
 incomplete 状态，停止回调按相同 generation 写入最终记录。`last-exit` 在实例空闲时
 按锁内身份读取，返回 mode、generation、单调 time_ns、reason、sync 和 vm_status。
 只有 agent_stop 表示收到 Files 同步应答且 VZ stop 成功。宿主进程意外终止留下的
 incomplete 记录报告未知退出码和未确认同步。交互终端的手动 sync 单独由 Xsh 报告。
+
+## 15. 常驻控制台
+
+`xew attach` 要求 stdin 是 TTY 和当前实例正在运行。TTY 下的裸 `xew` 优先接入
+已有常驻实例，无服务时启动独占 Xsh。`xew run` 显式选择独占模式。常驻接入沿用
+第 14 节的身份和 generation 检查。每一代首次接入前通过 query 检查
+`capabilities` 的 `console` 项。缺少此能力返回 `unsupported_profile`，旧客体仍可处理命令。
+
+成功的 `open_console` 回复只有固定结果头。本机服务先回复 `console_attached`，
+随后在同一连接上传送原始双向字节。客户端精确读到响应帧末尾，把紧随其后的字节交给终端。
+同时只允许一个终端。接入期间 `status` 可查询，`stop --force` 可中断 VM，
+其余操作返回 busy。终端接入、离开、宿主执行请求和交还完成分别显示
+`activity=console`、`detached`、`busy` 和 `idle`。
+
+常驻服务一直持有 VZ 串口。Ctrl-] 只断开本机终端，返回 0。终端收到 SIGTERM 返回
+143，服务强停导致连接关闭时返回 125。客户端退出时恢复 termios。断开后保留最近
+64 KiB 的串口输出，重连时先提示是否有省略，再发送保留字节。送往串口的待写队列
+上限为 64 KiB，送往终端的待写队列上限为 128 KiB。超限断开该终端。
+仍有待写输入时，服务仅接受重连、状态和强停。
+
+启动时内核为 agent 和 supervisor 分配两条私有单向 sys81 v1 通道，控制者是 agent。
+普通子进程不继承端点。请求为两个 u64 字段 `id, deadline_ns`，回复为
+`id, parked`。Xsh 在接触 Files 或输出提示符前发出 `{0,1}` 并阻塞。
+agent 在连接宿主前等待这条回复，期限为 3 秒。后续 id 沿用当前 XEW1 request_id。
+零期限唤醒或刷新 Xsh，首次唤醒前检查 xypm 事务。重连时提示符和编辑器重绘当前已回显的输入。
+
+终端离开后，ping 与 query 可直接执行。exec、import、export 和 shutdown
+先给 Xsh 一秒交还时间。仅在命令提示符且只剩四个常驻任务、没有待回收结果时交还。
+编辑器拒绝交还，前台程序可能使等待到期。Xsh 丢弃过期请求，agent 忽略较早的回复。
+未交还时返回 busy，宿主保持运行态，未取得同步回执。重新接入后可继续编辑、用 Escape
+取消前台任务或用 wait 收集后台结果。Xsh 的命令历史和未提交行保留在客体内存中，
+仅随当前 VM 存续。需独占维护时，先同步停止常驻实例，再用 `xew run`。

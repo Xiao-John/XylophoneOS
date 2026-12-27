@@ -36,7 +36,7 @@ def local_checks(env, scratch, report):
     bad = [(2, "exec", name) for name in ("..", "/xew/demo", ".hidden", "a/b", "a\\b",
                                           "a.", "Xos00000.TMP", "a" * 97)]
     bad.extend([(2, "exec", "demo", "🪕" * 64), (2, "exec", "demo", *(["x"] * 64)),
-                (2, "exec", "demo", *(["x" * 255] * 61)), (2, "ping", "extra"),
+                (2, "exec", "demo", *(["x" * 255] * 61)), (2, "ping", "extra"), (2, "attach"), (2, "attach", "extra"),
                 (2, "import", source, "large"), (2, "import", scratch, "folder"),
                 (1, "import", link, "link"), (1, "import", scratch / "missing", "missing")])
     bad.extend((1, "export", "demo", path) for path in (source, link, alias, dangling))
@@ -53,17 +53,17 @@ def local_checks(env, scratch, report):
 def verify_trace(trace, build_id, *, clean):
     ids = re.search(rb"pci=ecam esp=(\d+) work=(\d+) console=(\d+) socket=(\d+) dma=trusted", trace)
     require(ids and len(set(ids.groups())) == 4, f"wrong PCI inventory: {trace[-800:]!r}")
-    require(re.findall(rb"event=created pid=\d+ name=(\w+)", trace) == [b"files", b"xew_agent", b"console"],
+    require(re.findall(rb"event=created pid=\d+ name=(\w+)", trace) == [b"files", b"xew_agent", b"supervisor", b"console"],
             "unexpected bootstrap identities")
-    for marker in (f"arch=aarch64 build={build_id}".encode(), b"event=ready count=3", b"result=ready stage=E04",
-                   b"[process] event=started pid=4 parent=2"):
+    for marker in (f"arch=aarch64 build={build_id}".encode(), b"event=ready count=4", b"result=ready stage=E04",
+                   b"[process] event=started pid=5 parent=2"):
         require(marker in trace, f"missing command marker {marker!r}")
-    require(all(marker not in trace for marker in (b"[panic]", b"xsh> ", b"result=failed", b"name=supervisor")),
+    require(all(marker not in trace for marker in (b"[panic]", b"xsh> ", b"result=failed", b"Welcome to Xshell")),
             "command guest started an interactive session or failed")
     require(re.findall(rb"xew: state=(\w+)", trace) == [b"starting", b"running", b"stopping", b"stopped"],
             "command VM lifecycle")
     if clean:
-        require(b"event=reclaimed pid=4 pages=" in trace and b"mode=agent" in trace and
+        require(b"event=reclaimed pid=5 pages=" in trace and b"mode=agent" in trace and
                 b"reason=agent_stop sync=confirmed" in trace and b"sync=unconfirmed" not in trace,
                 "missing reap or guest acknowledgment")
     else:
@@ -77,7 +77,7 @@ def interrupted(env):
         trace = bytearray()
         try:
             deadline = time.monotonic() + 20
-            while b"event=started pid=4 parent=2" not in trace:
+            while b"event=started pid=5 parent=2" not in trace:
                 require(time.monotonic() < deadline and process.poll() is None, "spin did not start")
                 if select.select([process.stderr], [], [], 0.2)[0]:
                     trace.extend(os.read(process.stderr.fileno(), 65536))
@@ -122,7 +122,7 @@ def commands(env, scratch, output, report):
 
     run("quiet_first_command", "ping", stdout=b"pong\n", instance=fresh)
     expected = (f"profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build={build_id} "
-                "capabilities=ping,query,exec,import,export,shutdown max_file=61440\n").encode()
+                "capabilities=ping,query,exec,import,export,shutdown,console max_file=61440\n").encode()
     run("query_profile", "query", stdout=expected)
     run("template_hello", "exec", "hello", stdout=b"hello from file\n")
     run("argv_and_exit", "exec", "demo", "a b", "", "中文🪕", rc=42,
@@ -138,11 +138,11 @@ def commands(env, scratch, output, report):
             "wrong command proof or permissions")
     binary = bytes(range(256)) * 96
     run("back_pressure", "exec", "probe", "streams", rc=249, stdout=binary,
-        stderr=binary + b"xew: guest pid=4 exit_code=-7\n")
+        stderr=binary + b"xew: guest pid=5 exit_code=-7\n")
     run("output_limit", "exec", "probe", "overflow", rc=125, stderr=b"xew: agent output_limit\n")
     run("import_fault", "import", system / "user_fault.elf", "fault")
     run("guest_fault", "exec", "fault", rc=126, stdout=b"[fault] testing protected memory\n",
-        stderr=b"xew: guest pid=4 outcome=faulted code=0\n")
+        stderr=b"xew: guest pid=5 outcome=faulted code=0\n")
     passed(report, "sdk_child_authority_eof_reap_back_pressure_and_fault")
     for suffix, data in (("limit", bytes(range(256)) * 240), ("empty", b"")):
         source, target = scratch / ("in_" + suffix), scratch / ("out_" + suffix)

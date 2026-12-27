@@ -3,10 +3,10 @@
 import Darwin
 import Foundation
 
-// A local control connection carries one request and one response. Host file
-// paths never cross this boundary. The CLI alone reads and publishes files.
+// Only a successful attach continues as a raw duplex console after the reply.
+// The CLI alone reads and publishes local files.
 enum control_action: String, Codable {
-    case status, pause, resume, stop, force, perform
+    case status, pause, resume, stop, force, perform, attach
 }
 
 struct control_request: Codable {
@@ -58,6 +58,12 @@ struct control_reply: Codable {
 struct control_packet {
     private static let limit = 128 * 1024
     private var bytes = Data()
+
+    // Read exactly one frame. A console greeting can share the same socket
+    // read as the last bytes of a successful attach reply.
+    var remaining: Int {
+        bytes.count < 4 ? 4 - bytes.count : 4 + Int(bytes.number(0) as UInt32) - bytes.count
+    }
 
     static func encode<T: Encodable>(_ value: T) throws -> Data {
         let encoder = JSONEncoder()
@@ -144,7 +150,7 @@ struct control_endpoint {
         }
     }
 
-    func call(_ request: control_request) throws -> control_reply? {
+    func call(_ request: control_request, attached: ((Int32) throws -> Void)? = nil) throws -> control_reply? {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw xew_error("host_resource control socket") }
         defer { Darwin.close(fd) }
@@ -167,12 +173,21 @@ struct control_endpoint {
             if ready < 0 && errno == EINTR { continue }
             guard ready > 0 else { throw xew_error("timeout control request", 125) }
             let reading = output.isEmpty
-            let n = reading ? Darwin.read(fd, &buffer, buffer.count) :
+            let n = reading ? Darwin.read(fd, &buffer, min(buffer.count, input.remaining)) :
                 output.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!, $0.count) }
             if n < 0 && (errno == EINTR || errno == EAGAIN) { continue }
             guard n > 0 else { throw xew_error("agent_closed control connection", 125) }
             if reading {
-                if let reply = try input.accept(buffer.prefix(n), as: control_reply.self) { return reply }
+                if let reply = try input.accept(buffer.prefix(n), as: control_reply.self) {
+                    if let attached, reply.status == 0 {
+                        guard request.action == .attach, reply.message == "console_attached",
+                              reply.frame == nil, reply.sequence == 0 else {
+                            throw xew_error("console_closed invalid attach reply", 125)
+                        }
+                        try attached(fd)
+                    }
+                    return reply
+                }
             } else {
                 output.removeFirst(n)
             }

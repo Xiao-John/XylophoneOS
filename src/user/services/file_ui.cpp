@@ -5,6 +5,9 @@
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include "shell_terminal.hpp"
+#if XOS_HOST_AGENT
+#include "xew_console.hpp"
+#endif
 #include "boot_install.hpp"
 
 namespace xos::ui {
@@ -145,12 +148,22 @@ bool editor_end(const char* p) {
 }
 
 // Returns false for an entire rejected input; no caller mutates the buffer.
-bool editor_read_line(char* line, u32& used, bool& last_cr) {
+bool editor_read_line(char* line, u32& used, bool& last_cr, const char* prompt) {
+    print(prompt);
     used = 0;
     u32 echoed = 0;
     bool invalid = false;
     bool overflow = false;
     for (;;) {
+#if XOS_HOST_AGENT
+        const int action = xew::host_console.poll(xew::input_phase::editor);
+        if (action < 0) sdk::exit(23);
+        if (action > 0) {
+            print("\r"); print(prompt);
+            if (echoed) (void)write(1, line, echoed);
+            print("\x1b[K");
+        }
+#endif
         char byte = 0;
         const i64 got = read(0, &byte, 1);
         if (got <= 0) {
@@ -240,10 +253,9 @@ void run_editor(const char* name) {
     print(existed ? " (loaded)\n" : " (new)\n");
     editor_help();
     for (;;) {
-        print("| ");
         char line[160]{};
         u32 used = 0;
-        if (!editor_read_line(line, used, last_cr)) { continue; }
+        if (!editor_read_line(line, used, last_cr, "| ")) { continue; }
         if (line[0] == ':' && line[1] != ':') {
             if (equal(line, ":w") || equal(line, ":wq")) {
                 // A failed save of a clean buffer must not make :wq exit.
@@ -299,9 +311,8 @@ void run_editor(const char* name) {
                     if (editor_replace_range(start, end, "", 0, false)) { dirty = true; }
                     continue;
                 }
-                print("text| ");
                 char replacement[160]{}; u32 length = 0;
-                if (!editor_read_line(replacement, length, last_cr)) { continue; }
+                if (!editor_read_line(replacement, length, last_cr, "text| ")) { continue; }
                 const bool terminated = operation == 'i' || (end > start && editor_buffer[end - 1] == '\n');
                 // Appending after a non-LF final line needs a separate separator.
                 if (operation == 'i' && start == editor_length && editor_length && editor_buffer[editor_length - 1] != '\n') {

@@ -63,12 +63,13 @@ def headers():
     return result
 
 
-def flags(source):
+def flags(source, platform="virt"):
     if source.endswith(".S"):
         return []
     # Files uses the same user-space driver on both profiles. Without a kernel
     # grant its geometry query reports no device and cannot access another disk.
     return [*CXX_FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_BACKEND=1",
+            *(["-DXOS_HOST_AGENT=1"] if platform == "apple_vz" and source in PROGRAMS["supervisor"] else []),
             *(["-x", "c++", "-w"] if source.endswith(".c") else [])]
 
 
@@ -124,7 +125,7 @@ def build(scratch, clang, target, ld, ar, objcopy, run, build_id, platform="virt
     def compile_source(source, dest=None):
         obj = dest or scratch / (source.replace("/", "_") + ".o")
         identity = [f'-DXEW_BUILD_ID="{build_id}"'] if source == "src/user/services/xew_agent.cpp" else []
-        run([clang], *target, *flags(source), *identity, f"-ffile-prefix-map={ROOT}=.", "-c", source, "-o", obj)
+        run([clang], *target, *flags(source, platform), *identity, f"-ffile-prefix-map={ROOT}=.", "-c", source, "-o", obj)
         return obj
 
     crt = compile_source(START, sdk / "crt0.o")

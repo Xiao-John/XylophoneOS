@@ -156,7 +156,7 @@ def exercise(env, scratch, output, report):
             endpoint = endpoint_checks(bound)
             invoke(bound, "run", rc=1, stdout=b"", error=b"busy")
             invoke(bound, "query", stdout=(f"profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 "
-                   f"build={report['system']['build_id']} capabilities=ping,query,exec,import,export,shutdown "
+                   f"build={report['system']['build_id']} capabilities=ping,query,exec,import,export,shutdown,console "
                    "max_file=61440\n").encode())
             data["resident_hello"] = timing(bound)
             print(f"[xew] hello median: cold {data['cold_hello']['median_ms']} ms, "
@@ -200,7 +200,7 @@ def exercise(env, scratch, output, report):
     reaped = re.findall(rb"\[task\] event=reclaimed pid=(\d+) pages=", trace)
     require(len(started) == 74 and len(set(started)) == len(started) and started == reaped,
             f"expected 74 different children, got {len(started)} starts and {len(reaped)} reaps")
-    require(trace.count(b"event=kernel_enter") == 1 and trace.count(b"event=ready count=3") == 1 and
+    require(trace.count(b"event=kernel_enter") == 1 and trace.count(b"event=ready count=4") == 1 and
             b"reason=agent_stop sync=confirmed" in trace and b"[panic]" not in trace, "resident lifecycle")
     data["children_started_and_reaped"] = len(started)
     data["first_and_last_pid"] = [int(started[0]), int(started[-1])]

@@ -96,7 +96,7 @@ final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDeleg
                 fail(reply.result == 7 ? "timeout guest process" : "agent_closed wait failed")
                 return
             }
-            if request.operation == .shutdown && reply.result != 0 {
+            if request.operation == .shutdown && reply.result != 0 && reply.result != 8 {
                 fail("disk_io guest sync failed")
                 return
             }

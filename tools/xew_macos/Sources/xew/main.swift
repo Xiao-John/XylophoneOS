@@ -29,6 +29,12 @@ struct xew_command {
         throw xew_error("unsupported_profile Apple Silicon required")
         #else
         let args = Array(arguments.dropFirst())
+        if arguments.isEmpty || command == "attach" {
+            guard args.isEmpty else { throw xew_error(usage, 2) }
+            if let status = try attached_terminal().run(managed_instance(), optional: arguments.isEmpty) {
+                return status
+            }
+        }
         if command == "last-exit" && args.isEmpty { return try exit_history.show(managed_instance()) }
         if command == "start" && args.isEmpty { return try resident_client.start() }
         if command == "serve" && (args.isEmpty || args == ["--background"]) {
@@ -37,7 +43,7 @@ struct xew_command {
             }
             let instance = try managed_instance()
             try instance.prepare(announce: false)
-            let service = resident_session(instance, background: !args.isEmpty)
+            let service = try resident_session(instance, background: !args.isEmpty)
             let status = try boot(instance.paths, instance: instance, resident: service)
             service.complete(status)
             return status
@@ -76,7 +82,7 @@ struct xew_command {
                                         request: agent_request? = nil, resident: resident_session? = nil) throws -> Int32 {
         let files = try instance_files(paths)
         defer { withExtendedLifetime(files) {} }
-        let config = try files.configuration(agent: request != nil || resident != nil)
+        let config = try files.configuration(agent: request != nil || resident != nil, console: resident?.console)
         try config.validate()
         if validate {
             print("xew: configuration valid profile=\(profile) isa=aarch64")

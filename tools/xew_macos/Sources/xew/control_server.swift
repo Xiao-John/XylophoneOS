@@ -16,6 +16,8 @@ final class control_peer {
     private var dispatched = false
     private var closed = false
     private weak var server: control_server?
+    private var terminal_input: ((Data) -> Void)?
+    var attached: Bool { !closed && terminal_input != nil }
     var disconnected: (() -> Void)?
     var finished: (() -> Void)?
 
@@ -36,7 +38,9 @@ final class control_peer {
         var buffer = [UInt8](repeating: 0, count: 8192)
         let n = Darwin.read(fd, &buffer, buffer.count)
         if n < 0 && (errno == EAGAIN || errno == EINTR) { return }
-        guard n > 0, !dispatched else { close(); return }
+        guard n > 0 else { close(); return }
+        if let terminal_input { terminal_input(Data(buffer.prefix(n))); return }
+        guard !dispatched else { close(); return }
         do {
             guard let request = try packet.accept(buffer.prefix(n), as: control_request.self) else { return }
             dispatched = true
@@ -48,14 +52,34 @@ final class control_peer {
     }
 
     func respond(_ reply: control_reply) {
-        guard !closed && writer == nil else { return }
+        guard !closed && writer == nil && !attached else { return }
         disconnected = nil
         dispatched = true
         guard let data = try? control_packet.encode(reply) else { close(); return }
-        output = data
         timer.schedule(deadline: .now() + 5)
+        enqueue(data)
+    }
+
+    func attach(input: @escaping (Data) -> Void) {
+        guard !closed, writer == nil, !attached,
+              let reply = try? control_packet.encode(control_reply("console_attached")) else { close(); return }
+        timer.schedule(deadline: .distantFuture)
+        terminal_input = input
+        disconnected = nil
+        enqueue(reply)
+    }
+
+    func forward(_ data: Data) {
+        guard attached else { return }
+        // An unread terminal must never stall VZ or grow its service forever.
+        guard output.count + data.count <= 128 * 1024 else { close(); return }
+        enqueue(data)
+    }
+
+    private func enqueue(_ data: Data) {
+        output.append(data)
         flush()
-        if !closed {
+        if !closed && !output.isEmpty && writer == nil {
             let source = DispatchSource.makeWriteSource(fileDescriptor: fd, queue: .main)
             writer = source
             source.setEventHandler { [weak self] in self?.flush() }
@@ -69,15 +93,18 @@ final class control_peer {
             let n = output.withUnsafeBytes { Darwin.write(fd, $0.baseAddress!, $0.count) }
             if n < 0 && errno == EINTR { continue }
             if n < 0 && errno == EAGAIN { return }
-            guard n > 0 else { break }
+            guard n > 0 else { close(); return }
             output.removeFirst(n)
         }
-        close()
+        writer?.cancel()
+        writer = nil
+        if !attached { close() }
     }
 
     func close() {
         guard !closed else { return }
         closed = true
+        terminal_input = nil
         timer.cancel()
         writer?.cancel()
         reader.cancel()

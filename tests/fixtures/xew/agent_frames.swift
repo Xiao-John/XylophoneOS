@@ -41,6 +41,25 @@ struct agent_frames {
         }
         rejected { _ = try exec.decode(frame + Data([0]), id: 17) }
         rejected { _ = try exec.decode(frame, id: 18) }
+        let console = agent_request(.open_console)
+        var ack = console.frame(18)
+        precondition(ack.number(8) == UInt32(7) && ack.number(24) == UInt64(0))
+        ack[11] = 0x80
+        ack[24] = 32
+        ack.append(Data(repeating: 0, count: 32))
+        let ready = try console.decode(ack, id: 18)
+        precondition(ready?.result == 0 && ready?.output.isEmpty == true)
+        ack[32] = 8
+        rejected { _ = try console.decode(ack, id: 18) }
+        ack[8] = 6
+        let busy = try agent_request(.shutdown).decode(ack, id: 18)
+        precondition(busy?.result == 8)
+        ack[32] = 0
+        ack[8] = 7
+        ack[24] = 33
+        ack[56] = 1
+        ack.append(65)
+        rejected { _ = try console.decode(ack, id: 18) }
         for name in ["", ".", "..", "/abs", "a/b", "a\\b", ".hidden", "a.", "Xos.tmp", "A B",
                      "a\0b", String(repeating: "x", count: 97)] {
             rejected { _ = try agent_request.parse("exec", [name]) }

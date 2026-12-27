@@ -8,7 +8,7 @@ private let reply_bit: UInt32 = 0x80000000
 private let max_file = 60 * 1024
 
 enum agent_operation: UInt32 {
-    case ping = 1, query, exec, import_file, export_file, shutdown
+    case ping = 1, query, exec, import_file, export_file, shutdown, open_console
 }
 
 extension Data {
@@ -114,10 +114,11 @@ struct agent_request {
         let code: Int64 = data.number(40), pid: UInt64 = data.number(48)
         let out = Int(data.number(56) as UInt32), err = Int(data.number(60) as UInt32)
         let child = operation == .exec && result == 0
-        guard result <= 7, 32 + out + err == size,
+        guard result <= 8, 32 + out + err == size,
+              result != 8 || [.exec, .import_file, .export_file, .shutdown].contains(operation),
               child ? ((1...3).contains(outcome) && pid > 0) : (outcome == 0 && pid == 0 && code == 0 && err == 0),
               result == 0 || out + err == 0,
-              (operation != .shutdown && operation != .import_file) || out == 0,
+              ![.shutdown, .import_file, .open_console].contains(operation) || out == 0,
               operation != .export_file || out <= max_file else {
             throw xew_error("agent_closed invalid response body", 125)
         }
@@ -135,6 +136,7 @@ struct agent_reply {
     let errors: Data
 
     func deliver(_ request: agent_request) throws -> Int32 {
+        if result == 8 { throw xew_error("busy Xsh is running a command or has unwaited children") }
         guard result == 0 else {
             let reasons = ["ok", "invalid_request", "unavailable", "disk_io", "launch_failed",
                            "output_limit", "recovery_required", "timeout"]

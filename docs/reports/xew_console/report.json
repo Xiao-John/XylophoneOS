@@ -1,0 +1,555 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "212a23db2c62e7be",
+    "binary": "aace45e350b0d46bdb178c5a17ca57a63cfc37e36631be94a1f5e18baabef143",
+    "host_manifest": "3674dafe67b8183240ed9015f0b3e96a571b5c188c4582c378967bbd71585a85",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "b321d23d3b192567823c6233bbb44fb66cbbf14b75e27b0f1aaf1f08a81c730d",
+      "xew_agent_checks.py": "590e5714dd9d5134cdbe022b49f532b85193498a2034942fd89a0d71120ce2a3",
+      "xew_resident_checks.py": "0c92f93a5eb3714007d6e00448d640f67967c0d0d5723308e83a1a8c8a7383d9",
+      "xew_console_checks.py": "ba4dd29d8f21f6526bc1808663ac50a99c41856394850eca266958bd40d3c673",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "770cc7ebe0a52fc0b3076d8965a381c8b0749180e415d0507e8e1766d749c1e1",
+    "manifest": "d494ade52d9a9055c6ac4c1e76643540b975a5a57d959ea7a10340c82c3be339",
+    "esp": "804bd3a1781bb88750023e0cff116129adf3605cf2485d15f3a289451785d9ce",
+    "efi": "34871c1d1746b16df9137a2cc2ee5ec5756da38f90c5f6699cb8c865b5c9c144",
+    "kernel": "0290acb3a4b52103014d0ea6eb48026f0229abf54397224d8745f6252e7f1b2f",
+    "disk_template": "c50d76770c74406f29dc13da08086822f182d7c95e164543a176a2602aa14064",
+    "virtualization_entitlement": true
+  },
+  "status": "passed",
+  "checks": [
+    {
+      "name": "identity_config_aliases_and_partial_instance",
+      "status": "passed"
+    },
+    {
+      "name": "command_validation_before_provisioning",
+      "status": "passed"
+    },
+    {
+      "name": "first_run_tty_paste_busy_ctrl_bracket_and_restore",
+      "status": "passed"
+    },
+    {
+      "name": "agent_identity_argv_streams_and_exit",
+      "status": "passed"
+    },
+    {
+      "name": "sdk_child_authority_eof_reap_back_pressure_and_fault",
+      "status": "passed"
+    },
+    {
+      "name": "binary_limit_empty_replace_and_absent_export",
+      "status": "passed"
+    },
+    {
+      "name": "running_sigterm_deadline_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "xypm_recovery_blocks_launch_and_transfers",
+      "status": "passed"
+    },
+    {
+      "name": "isolated_resident_idle_pause_resume_and_graceful_stop",
+      "status": "passed"
+    },
+    {
+      "name": "recovery_blocks_console_and_preserves_running_agent",
+      "status": "passed"
+    },
+    {
+      "name": "resident_ordering_74_reaps_maximum_file_and_cold_readback",
+      "status": "passed"
+    },
+    {
+      "name": "stale_generation_busy_force_client_loss_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "crash_record_stale_socket_recovery_and_later_sync",
+      "status": "passed"
+    },
+    {
+      "name": "attach_exclusive_tty_partial_line_history_and_same_generation",
+      "status": "passed"
+    },
+    {
+      "name": "editor_utf8_draft_reconnect_busy_stop_and_signal_restore",
+      "status": "passed"
+    },
+    {
+      "name": "foreground_escape_background_wait_sync_and_cold_readback",
+      "status": "passed"
+    },
+    {
+      "name": "console_force_disconnect_restore_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "agent_file_read_by_interactive_xsh",
+      "status": "passed"
+    },
+    {
+      "name": "el0_preemption_ipc_context_and_isolation",
+      "spinner_ticks": [
+        33,
+        42
+      ],
+      "live_pids": [
+        2,
+        7,
+        8,
+        9
+      ],
+      "resources": [
+        121272,
+        4,
+        0
+      ],
+      "probe_reclaim_trace": true,
+      "status": "passed"
+    },
+    {
+      "name": "process_loader_wait_faults_and_reap",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "elf_rejections": 4,
+      "isolated_faults": 3,
+      "pressure_pages": 65536,
+      "killed_pid": 91,
+      "foreground_cancelled": true,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "reject_unassigned_svc",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "relocated_sdk",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "realtime_ns": 1798373818320000000,
+      "host_start_ns": 1798373817198202000,
+      "host_end_ns": 1798373819609375000,
+      "flushes": 14,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "indirect_branch_preemption",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "mixed_tls_alignment_and_worker_reuse",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "demand_zero_basic",
+      "mode": "basic",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_CPU_OK",
+        "F22_DEMAND_COPYIN_OK",
+        "F22_DEMAND_COPYOUT_OK",
+        "F22_DEMAND_BAD_TAIL_OK",
+        "F22_DEMAND_LIFECYCLE_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_budget",
+      "mode": "budget",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_BUDGET_ROLLBACK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_wait_word",
+      "mode": "wait_word",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_WAIT_WORD_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fork",
+      "mode": "fork",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FORK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_read_only",
+      "mode": "fault_read_only",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_READ_ONLY"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_nx",
+      "mode": "fault_nx",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_NX"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_decommit",
+      "mode": "fault_decommit",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_DECOMMIT"
+      ]
+    },
+    {
+      "name": "cold_restart_and_relaunch",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "realtime_ns": 1798373826820000000,
+      "host_start_ns": 1798373826251573000,
+      "host_end_ns": 1798373828167123000,
+      "flushes": 16,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    }
+  ],
+  "programs": {
+    "native": {
+      "source": "a127212402ce1c9d29414372fa3bea7b88d39949d8d54c298d5056e867ea10c4",
+      "elf": "57f4c14b06de7515fb9ed4e9ebe9460e9e3b90c69f937e8ba4dd9c2054873908"
+    },
+    "indirect": {
+      "source": "5efc5a8c05f2fb732a7f4544422b5da8f5df86b04ad073d0e527210def931d3c",
+      "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697"
+    },
+    "layout": {
+      "source": "fc5814570e577551d61fd9a74c866cdb5f148bf10102665003f4fdb7d9c9ce67",
+      "elf": "cf90ad7d46cbbfbd1064a8a794cd10b6521a373a24b6b4c9a7541820a64c3640"
+    },
+    "demand": {
+      "source": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15",
+      "elf": "3de89ccc3e448c4effb5d985d8f0cebe3d272497891aa76b1c91649ab1189136"
+    },
+    "command": {
+      "source": "9a94dbce7caad149e474a4bbc030614a5ad40f0234f8f1332e06529e9db43d8c",
+      "elf": "7f274f58a8c04076200d98d1a11433ff375fcd6566cca93d23693ebfdfcd3e7e"
+    }
+  },
+  "local_rejections": 22,
+  "terminal_exit": "generation=1C150AC2-0CC3-493C-8DF5-C3E7D3AB57C9 mode=interactive reason=forced_stop sync=unconfirmed vm_status=130 time_ns=77607598251250",
+  "console": {
+    "generation": "A0A4E18D-AC3F-4ED9-8CF2-8D332F593511",
+    "sessions": [
+      {
+        "name": "attach_first",
+        "status": "passed",
+        "serial": "attach_first_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_line",
+        "status": "passed",
+        "serial": "attach_line_serial.log",
+        "bare": true,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_edit",
+        "status": "passed",
+        "serial": "attach_edit_serial.log",
+        "bare": false,
+        "end": "term",
+        "exit": 143
+      },
+      {
+        "name": "attach_replace",
+        "status": "passed",
+        "serial": "attach_replace_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_foreground",
+        "status": "passed",
+        "serial": "attach_foreground_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_cancel",
+        "status": "passed",
+        "serial": "attach_cancel_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_kill",
+        "status": "passed",
+        "serial": "attach_kill_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_wait",
+        "status": "passed",
+        "serial": "attach_wait_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0
+      },
+      {
+        "name": "attach_force",
+        "status": "passed",
+        "serial": "attach_force_serial.log",
+        "bare": false,
+        "end": "forced",
+        "exit": 125
+      }
+    ],
+    "free_before": 121131,
+    "saved_sha256": "0a9fad953927fdc6dc289e8dcaea2e128cc8610884a012f1f60c034912065206",
+    "free_after": 121131,
+    "exit": "generation=A0A4E18D-AC3F-4ED9-8CF2-8D332F593511 mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=77696353768125",
+    "cold_sha256": "0a9fad953927fdc6dc289e8dcaea2e128cc8610884a012f1f60c034912065206",
+    "forced_exit": "generation=F97140DA-852A-4460-85F6-F6F3317A6C6C mode=resident reason=forced_stop sync=unconfirmed vm_status=143 time_ns=77697893349166"
+  },
+  "resident": {
+    "idle_ms": 49375,
+    "cold_hello": {
+      "samples_ms": [
+        840.41,
+        743.71,
+        855.33,
+        794.21,
+        853.77
+      ],
+      "median_ms": 840.41
+    },
+    "resident_hello": {
+      "samples_ms": [
+        175.26,
+        197.85,
+        240.78,
+        246.43,
+        188.97
+      ],
+      "median_ms": 197.85
+    },
+    "children_started_and_reaped": 74,
+    "first_and_last_pid": [
+      5,
+      78
+    ]
+  },
+  "boots": [
+    {
+      "name": "terminal",
+      "status": "passed",
+      "tty": true,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 130
+    },
+    {
+      "name": "install",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    },
+    {
+      "name": "execute",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    },
+    {
+      "name": "restart",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    }
+  ]
+}

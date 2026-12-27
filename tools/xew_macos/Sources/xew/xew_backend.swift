@@ -91,7 +91,7 @@ final class instance_files {
         return file_identity(info)
     }
 
-    func configuration(agent: Bool) throws -> VZVirtualMachineConfiguration {
+    @MainActor func configuration(agent: Bool, console: resident_console?) throws -> VZVirtualMachineConfiguration {
         let configuration = VZVirtualMachineConfiguration()
         let platform = VZGenericPlatformConfiguration()
         guard let data = try handles[2].read(upToCount: 4097), data.count <= 4096,
@@ -115,9 +115,13 @@ final class instance_files {
         let port = VZVirtioConsoleDeviceSerialPortConfiguration()
         if agent {
             configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
-            let log = trace_agent ? FileHandle.standardError : FileHandle(forWritingAtPath: "/dev/null")
-            guard let log else { throw xew_error("host_resource command console") }
-            port.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil, fileHandleForWriting: log)
+            if let console {
+                port.attachment = console.attachment
+            } else {
+                let log = trace_agent ? FileHandle.standardError : FileHandle(forWritingAtPath: "/dev/null")
+                guard let log else { throw xew_error("host_resource command console") }
+                port.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil, fileHandleForWriting: log)
+            }
         } else {
             port.attachment = VZFileHandleSerialPortAttachment(
                 fileHandleForReading: .standardInput, fileHandleForWriting: .standardOutput)

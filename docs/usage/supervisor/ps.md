@@ -8,5 +8,8 @@
 已退出的任务会从列表消失。容量根据[系统构建策略](../../contracts/resource_capacity.md)确定。
 ARM 工作槽在 `demo quiet` 后仍可看到 `supervisor`、`files` 和 `console`。
 
+Apple Silicon 上用 `xew attach` 接入常驻 Xsh 时，还可看到受保护的 `xew_agent`。
+后台程序退出后由 `wait <pid>` 收集结果，再交还常驻会话。
+
 [返回索引](../index.md)
 

@@ -4,10 +4,10 @@ import Darwin
 import Foundation
 import Virtualization
 
-private struct terminal_state {
+struct terminal_state {
     private var saved: termios?
 
-    mutating func enter() throws {
+    mutating func enter(attached: Bool = false) throws {
         guard isatty(STDIN_FILENO) == 1 else { return }
         var mode = termios()
         guard tcgetattr(STDIN_FILENO, &mode) == 0 else { throw xew_error("console_closed tcgetattr") }
@@ -24,7 +24,8 @@ private struct terminal_state {
             bytes[Int(VDSUSP)] = 0xff
         }
         guard tcsetattr(STDIN_FILENO, TCSANOW, &mode) == 0 else { throw xew_error("console_closed tcsetattr") }
-        diagnostic("Ctrl-] stops the VM forcibly. Run sync in Xsh first.")
+        diagnostic(attached ? "Ctrl-] detaches this terminal. The VM keeps running."
+                            : "Ctrl-] stops the VM forcibly. Run sync in Xsh first.")
     }
 
     mutating func restore() {
@@ -113,6 +114,11 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
     func sync_and_stop(_ response: agent_reply? = nil) {
         perform(agent_request(.shutdown)) { [weak self] ack, _, _ in
             guard let self else { return }
+            if ack.result == 8, let resident = self.resident {
+                resident.stop_refused()
+                return
+            }
+            guard ack.result == 0 else { self.abort(xew_error("disk_io guest sync failed", 125)); return }
             self.answer = .success(response ?? ack)
             self.stop_if_ready()
         }

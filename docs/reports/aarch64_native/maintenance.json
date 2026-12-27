@@ -1,0 +1,62 @@
+{
+  "maintenance": {
+    "baseline": [
+      129441,
+      2,
+      0
+    ],
+    "checks": [
+      "ordinary_controls_denied_and_normal_writes_allowed",
+      "missing_program_releases_empty_session",
+      "live_ordinary_process_blocks_maintenance",
+      "exclusive_worker_write_lease_and_no_spawn",
+      "c1_c3_abi_and_new_creation_paths_guarded",
+      "fail_retains_barrier_recovery_restores_admission",
+      "fault_retains_barrier_recovery_restores_admission",
+      "spin_retains_barrier_recovery_restores_admission",
+      "persisted_effects_and_blocked_paths_verified"
+    ],
+    "final_resources": [
+      129441,
+      2,
+      0
+    ],
+    "image_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "not_run": [
+      "guest_package_install_upgrade_remove",
+      "multi_file_journal_recovery",
+      "power_loss",
+      "old_stress",
+      "P3"
+    ],
+    "probe_sha256": "38ca05c76414b26ddf400d73c4bac7967cd94301eceacfe7f130bfef29d38974",
+    "status": "passed",
+    "system_build_id": "0ecae54bd3606f7f"
+  },
+  "persistent_guard": {
+    "baseline": [
+      129441,
+      2,
+      0
+    ],
+    "checks": [
+      "boot_marker_blocks_process_and_writes_but_allows_reads",
+      "successful_worker_cannot_unlock_while_marker_remains",
+      "marker_survives_reboot_and_prevents_bootstrap_writes",
+      "cleared_marker_allows_guard_release",
+      "normal_start_after_clean_restart",
+      "worker_created_marker_retains_guard_until_cleared",
+      "unreadable_disk_fails_closed"
+    ],
+    "image_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "not_run": [
+      "actual_package_journal",
+      "package_recovery",
+      "power_loss"
+    ],
+    "probe_sha256": "f7dae1b651b0bd265d50f807a10df5ab76386fba78c72a8233af8934d00bc9e1",
+    "status": "passed",
+    "system_build_id": "0ecae54bd3606f7f",
+    "test_sha256": "d696fea37f56b6955b8238110c2219557aa36e79e947cd8a5d3d34ee17d75583"
+  }
+}

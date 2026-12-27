@@ -1,0 +1,169 @@
+{
+  "checked_git_inputs": {
+    "count": 3202,
+    "source_union_sha256": "32b97c9409e67aa86f27df657f32fe75e1c56d522c2cfcd1a8e285129c98cd96"
+  },
+  "original_receipts_sha256": {
+    "aarch64/boot_smoke.json": "a2e1314fc170b037fc5033ba3a5bdb10a1f3078ada2622d569600601a2cb3e89",
+    "compat/report.json": "0ff7e2bbb910f516e4df9acb8ddd0eda2dc4e1932174ef41f36e1f87971ae2dd",
+    "domain_1/report.json": "5968673ac8580709b4849a6b37691a7b72dba956766e730d86621876e7e3c5bf",
+    "domain_4/report.json": "eb0a9b3b0fd4d2426e6ff69547770cbf7fc2d178f61f53d1b145b81bb42d24bd",
+    "edd/report.json": "0c5400e161c78239ec6a93cdb5e86e46647f5248800a00b6fa0a9c12d02a46a1",
+    "identical_kernel/report.json": "fa14f393f183785c3517a76d9d38c98f49c9ce41cb33373c714e8c2a1b6de007",
+    "maintenance/maintenance_report.json": "31352ae0f439429b7d829012854b430bee2d3f9fc5b623e007465ab52b20642d",
+    "matrix/boot_matrix.json": "36502847d812df975db804a7e0a646a300f10f17882ae5bb3a3a4fd32817e523",
+    "native/report.json": "d4f76039fc5e848bcae6055b57b4711aed0acc33de8373b0b7285696d5e73bc6",
+    "optical/bundle.json": "66c27bb0441cf4d2a7582d6484f155c22a16d02d21cf26b7f3cd65efff6e53c3",
+    "optical/raw.json": "e3b59cd6707c07bb3438641e9253eeea569ea51455b5a56d579f4e8b3d7538ba",
+    "payload/report.json": "cf723d3c7ed191b17c59f8374cc3eb78770dab7d9b2e5e466c70be084af3084c",
+    "pc_f22/report.json": "6b85cda9c3c91541268e558a9f36a62a30e314314965e0e2d36ab2282e525d16",
+    "pc_install_before_fix": "13894d35564a555977db002c49027e6c98268431df31f570ea0eb7a28f0eea4e",
+    "pc_time/report.json": "1a8cf60aab09201dafd14ef6fc5646274e526d3cc7a1de5546ef6843a4c8dc7e",
+    "persistent_guard/gate_report.json": "b3045b7421d3b4ce40880c2b26934685c16039c14f773e48eb8b43feb51c1a20",
+    "rescue/aarch64/boot_smoke.json": "3cc0fbbee7fb1dbfb3edde993d370fd9fed8646f63b588eadc8c526bae02db74",
+    "smoke_boot_work_output": "731de1d99ca5b12e60153f631f94bc016a4a7e71a9b5bcc7ab540ef6c5f6ee63",
+    "streamed/report.json": "f495fde078b7a59d18bcd88e17a30f0ed292dedb5417e51410096730274f6fbb",
+    "task_capacity_sanitized/report.json": "c5c739c8539cae6c4aae045fe2e32332ab9b46d6824a5406decf521c43cc84ca",
+    "vma_capacity/report.json": "ef7bad533af7ba7a2b5b9b732f3f17ef036b714c76f7aa2f7be4d68aa1927f70",
+    "wait_host/report.json": "6c363ddd3c99f54f3f10a4c04f72bf9815b1abbd63dd3ca9a4742c1f7b014d7a",
+    "x86_64/smp_1_report.json": "f4f3d59f068c2097c90279cd10a3c67ceaad69316e322036f09937104e3e4bdc",
+    "x86_64/smp_2_report.json": "dad5cd8988ae4f8605530f2de6c098dd5eb517fb9b45a5f027fbc93676bd11dc",
+    "x86_64/smp_4_report.json": "04ce31dc2a236e2cb783957f3e183ff2ca1d542edc39f5c53a439b90c5943f03",
+    "xpk_compat/report.json": "cf165540e847b8a3ac6cb319945307c2e4a9eaf5459b380681b54f8f642d1bff"
+  },
+  "slots": {
+    "aarch64_A": {
+      "build_id": "05e73b1237a11415",
+      "kernel": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+      "manifest": "7d02023c735c73748bc8de1210819f2d912d802b5bcd9e16fe8c6cf58b01b1f5",
+      "sdk": "07df6adc20bcbb4d5e0de3cbd6aaa4826109f9d7718adebe522d50fcfb5ed9ef",
+      "sdk_files": 84,
+      "source_files": 206,
+      "source_index_sha256": "f2ce9bb7f548a18beabe613ef174fa4361f6ca7222081702aad99dd75825d89a",
+      "target": [
+        "aarch64",
+        "virt",
+        "uefi",
+        "native"
+      ],
+      "tools": {
+        "ar": {
+          "name": "llvm-ar",
+          "sha256": "5837fdec748784ad1361f89e65f5bb9ece9edf7dbd7332f587691dc5381940ff",
+          "version": "Homebrew LLVM version 23.1.8"
+        },
+        "clang": {
+          "name": "clang",
+          "sha256": "df41a74d5e0c1c814c8884b6687f5ee1a7227ff8207483578165c8b3634899c1",
+          "version": "Homebrew clang version 23.1.8"
+        },
+        "ld": {
+          "name": "rust-lld",
+          "sha256": "be0baf1c8913d528772846c3775cc8e4fb8e585a0b8d5d7290c6bb0984ddc64f",
+          "version": "LLD 23.1.1 (https://github.com/rust-lang/llvm-project.git 1b9c0d5ff9bbe7634aead059efe6b11a7eeba145) (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "name": "llvm-objcopy",
+          "sha256": "74a81180f8a50ccd9487378b126f1419077ccc968282c8edaa81f6c065306550",
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        }
+      },
+      "trusted_virtio": true
+    },
+    "aarch64_B": {
+      "build_id": "3dbe700b5ac02473",
+      "kernel": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+      "manifest": "0aecd905fd9a992033a5639873852df4bc87b4acc26a91e7e8aba9f76daee242",
+      "sdk": "1395a89df764a3cb11b29fecd3d40cf1ee3e4108a072566bfd3edc7bfedc717f",
+      "sdk_files": 84,
+      "source_files": 206,
+      "source_index_sha256": "f2ce9bb7f548a18beabe613ef174fa4361f6ca7222081702aad99dd75825d89a",
+      "target": [
+        "aarch64",
+        "virt",
+        "uefi",
+        "native"
+      ],
+      "tools": {
+        "ar": {
+          "name": "llvm-ar",
+          "sha256": "5837fdec748784ad1361f89e65f5bb9ece9edf7dbd7332f587691dc5381940ff",
+          "version": "Homebrew LLVM version 23.1.8"
+        },
+        "clang": {
+          "name": "clang",
+          "sha256": "df41a74d5e0c1c814c8884b6687f5ee1a7227ff8207483578165c8b3634899c1",
+          "version": "Homebrew clang version 23.1.8"
+        },
+        "ld": {
+          "name": "rust-lld",
+          "sha256": "be0baf1c8913d528772846c3775cc8e4fb8e585a0b8d5d7290c6bb0984ddc64f",
+          "version": "LLD 23.1.1 (https://github.com/rust-lang/llvm-project.git 1b9c0d5ff9bbe7634aead059efe6b11a7eeba145) (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "name": "llvm-objcopy",
+          "sha256": "74a81180f8a50ccd9487378b126f1419077ccc968282c8edaa81f6c065306550",
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        }
+      },
+      "trusted_virtio": false
+    },
+    "x86_64_A": {
+      "build_id": "0ecae54bd3606f7f",
+      "kernel": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe",
+      "manifest": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "sdk": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a",
+      "source_files": 3198,
+      "source_index_sha256": "2fffad36acbd65dee62194421c02137604a722e8044476d880a0cbb3e9750eed",
+      "source_sha256": "0ecae54bd3606f7f3c87769c0b9d3ad80943f63685078225609bb67f330f93f1",
+      "tools": {
+        "executables": {
+          "ar": "3b91d5228f03db4ac45253a46a5452289593a185c13460da01c408a0fa0844ac",
+          "as": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c",
+          "cc1": "ac8edcabeb79e97837066066d46d6a6a03b7eab40204fcdef3edd128de4fccb0",
+          "cc1plus": "13085889a10fdcfd9cd55b3cadb802b8866fe3d1875dcdb2e3abdfb028e0b8a5",
+          "g++": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+          "gcc": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+          "ld": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+          "nasm": "5d22db7ed80aee4eb0e1cb5ff8a87e40294012f6ddf943601556922d5128b725",
+          "nm": "a7eebf858a985c75e1ca9ec669cf6b46b4ec5abb616b61e31c245d6ddf08286e",
+          "objcopy": "9d97b69af734fd8bc78ef88ffe2d623b050233d5c74a0cfed798b203f807484c"
+        },
+        "g++": "16.2.0",
+        "gcc": "16.2.0",
+        "ld": "GNU ld (GNU Binutils) 2.47.20260726",
+        "nasm": "NASM version 3.02 compiled on Jun 29 2026",
+        "target": "x86_64-elf"
+      }
+    },
+    "x86_64_B": {
+      "build_id": "a3cdd633ec51da99",
+      "kernel": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4",
+      "manifest": "d87a6ce123c8a3cbd75aa1f86992da4b51c13ac2b0992e1fc43dc7e5667b2814",
+      "sdk": "b570cb18984f2117774fe6ff3849895801d28372c4adcbaada9aad564a6218d8",
+      "source_files": 3198,
+      "source_index_sha256": "2fffad36acbd65dee62194421c02137604a722e8044476d880a0cbb3e9750eed",
+      "source_sha256": "a3cdd633ec51da9906531c97d20d0d8bbc8a85df9ec1735f4fe87a8a8e4239a0",
+      "tools": {
+        "executables": {
+          "ar": "3b91d5228f03db4ac45253a46a5452289593a185c13460da01c408a0fa0844ac",
+          "as": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c",
+          "cc1": "ac8edcabeb79e97837066066d46d6a6a03b7eab40204fcdef3edd128de4fccb0",
+          "cc1plus": "13085889a10fdcfd9cd55b3cadb802b8866fe3d1875dcdb2e3abdfb028e0b8a5",
+          "g++": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+          "gcc": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+          "ld": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+          "nasm": "5d22db7ed80aee4eb0e1cb5ff8a87e40294012f6ddf943601556922d5128b725",
+          "nm": "a7eebf858a985c75e1ca9ec669cf6b46b4ec5abb616b61e31c245d6ddf08286e",
+          "objcopy": "9d97b69af734fd8bc78ef88ffe2d623b050233d5c74a0cfed798b203f807484c"
+        },
+        "g++": "16.2.0",
+        "gcc": "16.2.0",
+        "ld": "GNU ld (GNU Binutils) 2.47.20260726",
+        "nasm": "NASM version 3.02 compiled on Jun 29 2026",
+        "target": "x86_64-elf"
+      }
+    }
+  },
+  "source_commit": "fecad076526b672e23f5cb9d078060e97ee77916"
+}

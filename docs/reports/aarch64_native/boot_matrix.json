@@ -1,0 +1,713 @@
+{
+  "cases": {
+    "bios_x86_64_1cpu": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "image": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+      "log": "bios_x86_64_1cpu.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "bios_x86_64_4cpu": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 4,
+      "image": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+      "log": "bios_x86_64_4cpu.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_aarch64_activated": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "8e1665c078fa6783f63592560fa0223be71c4db54c164ae1ffc76e1192361e7e",
+      "log": "direct_aarch64_activated.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_bad_policy": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "6bd0b50bc6af55e315971d77780c30d7f190ab26da98e3e79965374cdc8396e5",
+      "log": "direct_aarch64_bad_policy.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_both_bad": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "900228f5593b13f5b4261b66878b82de7f4e390c0a3c9476f29c3222333a2f6a",
+      "log": "direct_aarch64_both_bad.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_default": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_aarch64_default.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_escape": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_aarch64_escape.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_fallback": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "0b59aea94745bbf3b4a246cb955f4ce5dd49b968853811326d5573757538601d",
+      "log": "direct_aarch64_fallback.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_fallback_from_b": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "e0ea39db77276055ef5b04fc41c56188da5c307d4a893124bce6aa9aaec5becc",
+      "log": "direct_aarch64_fallback_from_b.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_missing_a": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "068cd9ceb6e28144433d3cdfea65381d82347f18dac40d20debf069b31dc224c",
+      "log": "direct_aarch64_missing_a.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_select_b": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_aarch64_select_b.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_aarch64_wrong_machine": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "b9c4d01e21c5cddd93365de30530ab2fe1484ce3ae0ca2868893c6fb764572a5",
+      "log": "direct_aarch64_wrong_machine.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "direct_x86_64_activated": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "8e1665c078fa6783f63592560fa0223be71c4db54c164ae1ffc76e1192361e7e",
+      "log": "direct_x86_64_activated.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_bad_policy": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "e7ff8a49a089872f67b9d2180adef385d9324bc4a617fb5e90d2e1c8a52be373",
+      "log": "direct_x86_64_bad_policy.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_both_bad": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "7874a77ea694dc0684d9b27a80d7c2771c74fa99701b55fe72b35741b30a868a",
+      "log": "direct_x86_64_both_bad.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_default": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_x86_64_default.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_escape": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_x86_64_escape.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_fallback": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "5cca1d578067bd0a9c4b29a4748e5f1aca7a35200d1e38e505c84be0f007b6d4",
+      "log": "direct_x86_64_fallback.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_fallback_from_b": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "8084e0835411c9b47f469c171aeb64cf90291d160e60e5d9558fc502ec8cce65",
+      "log": "direct_x86_64_fallback_from_b.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_missing_a": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "c63ab734f9119e3770721c396e902f84f343e9dc54792f7a8f7e91882feec511",
+      "log": "direct_x86_64_missing_a.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_select_b": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_x86_64_select_b.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_smp": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 4,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "log": "direct_x86_64_smp.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "direct_x86_64_wrong_machine": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "3315720301f04330517bb1b15560761dcf7fd71b9606c29f0d07ac6354d38478",
+      "log": "direct_x86_64_wrong_machine.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_aarch64_activated": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "4ee4b76419009f707376e6c4d975ab019b321ce49eee91c0d439866bd6870e76",
+      "log": "grub_aarch64_activated.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_bad_policy": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "44e2d74d7c23947a4dae5fe0872af3e42a77b8a8a843d6f07db2bf03b9b75447",
+      "log": "grub_aarch64_bad_policy.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_both_bad": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "cc312c0f821b644e75b5724d8d2007f83a41523dea1958d1b4ec34652e544f4c",
+      "log": "grub_aarch64_both_bad.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_default": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_aarch64_default.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_fallback": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "b4bbfdbb1558bca427aac3534ff75a1472329b0eccc6e776e6a60d67f9755c8b",
+      "log": "grub_aarch64_fallback.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_fallback_from_b": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "cf673a675614deb84125a9a11b16d7e6263cbdb2220b3546cc48e80656e6ab8f",
+      "log": "grub_aarch64_fallback_from_b.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_firmware": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_aarch64_firmware.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_missing_a": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "15e359c575c1a400e41aacf56fd662b792058d6f7fbd956e50f1e10011922c49",
+      "log": "grub_aarch64_missing_a.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_select_b": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_aarch64_select_b.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_aarch64_wrong_machine": {
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "image": "b2a63e6c11d9a7145cef2934e49db756b4b78dc5b4e8388bdea4c88cecea9b18",
+      "log": "grub_aarch64_wrong_machine.log",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "status": "passed"
+    },
+    "grub_x86_64_activated": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "4ee4b76419009f707376e6c4d975ab019b321ce49eee91c0d439866bd6870e76",
+      "log": "grub_x86_64_activated.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_bad_policy": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "867d4926fae57cb8924b40499a25d90848eafb3d42682fab329e796152bd0166",
+      "log": "grub_x86_64_bad_policy.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_both_bad": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "ff7fff968f9da08ce98949b15a43f0ef9907b8290d7547ea853cae2439934fd8",
+      "log": "grub_x86_64_both_bad.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_default": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_x86_64_default.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_fallback": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "3ac67e8ec75460e5089758bd96fa219c65428a7b0291423a911b162196ca3ae0",
+      "log": "grub_x86_64_fallback.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_fallback_from_b": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "39456e533bd8518432d13deed05bba6c537f648b2bdc61a4dd7589a3c64db6d7",
+      "log": "grub_x86_64_fallback_from_b.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_firmware": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_x86_64_firmware.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_missing_a": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "74cf864b3a26c927996a44d75485f136de52a734702932735d9b86b93c79d480",
+      "log": "grub_x86_64_missing_a.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_select_b": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_x86_64_select_b.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_smp": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 4,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "log": "grub_x86_64_smp.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    },
+    "grub_x86_64_wrong_machine": {
+      "cpu": "qemu64,+rdrand",
+      "cpus": 1,
+      "firmware": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+      "image": "aa8ec7a1386b0d9ffe57458d8c051c8d7041d07e7235c93f698506a1c0c9b25b",
+      "log": "grub_x86_64_wrong_machine.log",
+      "machine": "pc-i440fx-10.0",
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "status": "passed"
+    }
+  },
+  "inputs": {
+    "aarch64_A": {
+      "build_id": "05e73b1237a11415",
+      "kernel": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+      "manifest": "7d02023c735c73748bc8de1210819f2d912d802b5bcd9e16fe8c6cf58b01b1f5",
+      "sdk": "07df6adc20bcbb4d5e0de3cbd6aaa4826109f9d7718adebe522d50fcfb5ed9ef"
+    },
+    "aarch64_B": {
+      "build_id": "3dbe700b5ac02473",
+      "kernel": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+      "manifest": "0aecd905fd9a992033a5639873852df4bc87b4acc26a91e7e8aba9f76daee242",
+      "sdk": "1395a89df764a3cb11b29fecd3d40cf1ee3e4108a072566bfd3edc7bfedc717f"
+    },
+    "aarch64_loader": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "pc_uefi_manifest": "c8c4f4123c39802353e920680c7b0ab1d47083e4b3dd9b6ae5f68772c3db3af9",
+    "x86_64_A": {
+      "build_id": "0ecae54bd3606f7f",
+      "kernel": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe",
+      "manifest": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "sdk": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a"
+    },
+    "x86_64_B": {
+      "build_id": "a3cdd633ec51da99",
+      "kernel": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4",
+      "manifest": "d87a6ce123c8a3cbd75aa1f86992da4b51c13ac2b0992e1fc43dc7e5667b2814",
+      "sdk": "b570cb18984f2117774fe6ff3849895801d28372c4adcbaada9aad564a6218d8"
+    },
+    "x86_64_loader": "c6d550c0357c579e72162f2cb2cb7f0946b3f3a76908c07be40ac49869330499"
+  },
+  "packages": {
+    "direct": {
+      "sha256": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "targets": {
+        "aarch64": {
+          "default": "A",
+          "seconds": 3,
+          "slots": {
+            "A": {
+              "build_id": "05e73b1237a11415",
+              "sha256": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+              "storage": "trusted-virtio"
+            },
+            "B": {
+              "build_id": "3dbe700b5ac02473",
+              "sha256": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+              "storage": "denied"
+            }
+          },
+          "tag": "AA64"
+        },
+        "x86_64": {
+          "default": "A",
+          "seconds": 3,
+          "slots": {
+            "A": {
+              "build_id": "0ecae54bd3606f7f",
+              "sha256": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe"
+            },
+            "B": {
+              "build_id": "a3cdd633ec51da99",
+              "sha256": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4"
+            }
+          },
+          "tag": "X64"
+        }
+      }
+    },
+    "direct_activated": {
+      "maintenance": "pack_update_activate_rollback_export_passed",
+      "sha256": "8e1665c078fa6783f63592560fa0223be71c4db54c164ae1ffc76e1192361e7e",
+      "targets": {
+        "aarch64": {
+          "default": "B",
+          "seconds": 0,
+          "slots": {
+            "A": {
+              "build_id": "05e73b1237a11415",
+              "sha256": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+              "storage": "trusted-virtio"
+            },
+            "B": {
+              "build_id": "3dbe700b5ac02473",
+              "sha256": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+              "storage": "denied"
+            }
+          },
+          "tag": "AA64"
+        },
+        "x86_64": {
+          "default": "B",
+          "seconds": 0,
+          "slots": {
+            "A": {
+              "build_id": "0ecae54bd3606f7f",
+              "sha256": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe"
+            },
+            "B": {
+              "build_id": "a3cdd633ec51da99",
+              "sha256": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4"
+            }
+          },
+          "tag": "X64"
+        }
+      }
+    },
+    "grub": {
+      "sha256": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f",
+      "targets": {
+        "aarch64": {
+          "default": "A",
+          "seconds": 3,
+          "slots": {
+            "A": {
+              "build_id": "05e73b1237a11415",
+              "sha256": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+              "storage": "trusted-virtio"
+            },
+            "B": {
+              "build_id": "3dbe700b5ac02473",
+              "sha256": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+              "storage": "denied"
+            }
+          },
+          "tag": "AA64"
+        },
+        "x86_64": {
+          "default": "A",
+          "seconds": 3,
+          "slots": {
+            "A": {
+              "build_id": "0ecae54bd3606f7f",
+              "sha256": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe"
+            },
+            "B": {
+              "build_id": "a3cdd633ec51da99",
+              "sha256": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4"
+            }
+          },
+          "tag": "X64"
+        }
+      }
+    },
+    "grub_activated": {
+      "maintenance": "pack_update_activate_rollback_export_passed",
+      "sha256": "4ee4b76419009f707376e6c4d975ab019b321ce49eee91c0d439866bd6870e76",
+      "targets": {
+        "aarch64": {
+          "default": "B",
+          "seconds": 0,
+          "slots": {
+            "A": {
+              "build_id": "05e73b1237a11415",
+              "sha256": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+              "storage": "trusted-virtio"
+            },
+            "B": {
+              "build_id": "3dbe700b5ac02473",
+              "sha256": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+              "storage": "denied"
+            }
+          },
+          "tag": "AA64"
+        },
+        "x86_64": {
+          "default": "B",
+          "seconds": 0,
+          "slots": {
+            "A": {
+              "build_id": "0ecae54bd3606f7f",
+              "sha256": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe"
+            },
+            "B": {
+              "build_id": "a3cdd633ec51da99",
+              "sha256": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4"
+            }
+          },
+          "tag": "X64"
+        }
+      }
+    }
+  },
+  "runner": "b363dc17fb7b0d6ee6a448f1cfcc2da308398759aa3905f3084bbaf0e50bf9c1",
+  "status": "passed"
+}

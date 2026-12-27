@@ -1,0 +1,360 @@
+{
+  "boots": [
+    {
+      "build_id": "3dbe700b5ac02473",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "disk": true,
+      "esp": "6efd4adf97ba85b36347c1102da6f0145706d6f1736c5622ece0778bb11a4d53",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "name": "denied",
+      "profile": "denied",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "serial": "denied_serial.log",
+      "status": "passed"
+    },
+    {
+      "build_id": "05e73b1237a11415",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "disk": false,
+      "esp": "99db40779be54d33ccf0d00fa1c0b493064844ff5987afcfe7bcf33cf996daa2",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "name": "absent",
+      "profile": "trusted-files",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "serial": "absent_serial.log",
+      "status": "passed"
+    },
+    {
+      "build_id": "05e73b1237a11415",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "disk": true,
+      "esp": "99db40779be54d33ccf0d00fa1c0b493064844ff5987afcfe7bcf33cf996daa2",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "name": "install",
+      "profile": "trusted-files",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "serial": "install_serial.log",
+      "status": "passed"
+    },
+    {
+      "build_id": "05e73b1237a11415",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "disk": true,
+      "esp": "99db40779be54d33ccf0d00fa1c0b493064844ff5987afcfe7bcf33cf996daa2",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "name": "execute",
+      "profile": "trusted-files",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "serial": "execute_serial.log",
+      "status": "passed"
+    },
+    {
+      "build_id": "05e73b1237a11415",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "disk": true,
+      "esp": "99db40779be54d33ccf0d00fa1c0b493064844ff5987afcfe7bcf33cf996daa2",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "memory": "512M",
+      "name": "restart",
+      "profile": "trusted-files",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "serial": "restart_serial.log",
+      "status": "passed"
+    }
+  ],
+  "checks": [
+    {
+      "name": "el0_preemption_ipc_context_and_isolation",
+      "spinner_ticks": [
+        46,
+        49
+      ],
+      "status": "passed"
+    },
+    {
+      "after": [
+        120223,
+        3,
+        0
+      ],
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "elf_rejections": 4,
+      "foreground_cancelled": true,
+      "isolated_faults": 3,
+      "killed_pid": 91,
+      "name": "process_loader_wait_faults_and_reap",
+      "pressure_pages": 65536,
+      "status": "passed"
+    },
+    {
+      "after": [
+        120223,
+        3,
+        0
+      ],
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "name": "reject_unassigned_svc",
+      "status": "passed"
+    },
+    {
+      "after": [
+        120223,
+        3,
+        0
+      ],
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "flushes": 14,
+      "name": "relocated_sdk",
+      "realtime_ns": 1704067206520000000,
+      "status": "passed"
+    },
+    {
+      "after": [
+        120223,
+        3,
+        0
+      ],
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "name": "mixed_tls_alignment_and_worker_reuse",
+      "status": "passed"
+    },
+    {
+      "entrance": "exec-file",
+      "exit_code": 0,
+      "markers": [
+        "F22_DEMAND_CPU_OK",
+        "F22_DEMAND_COPYIN_OK",
+        "F22_DEMAND_COPYOUT_OK",
+        "F22_DEMAND_BAD_TAIL_OK",
+        "F22_DEMAND_LIFECYCLE_OK"
+      ],
+      "mode": "basic",
+      "name": "demand_zero_basic",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "entrance": "exec-driver",
+      "exit_code": 0,
+      "markers": [
+        "F22_DEMAND_BUDGET_ROLLBACK_OK"
+      ],
+      "mode": "budget",
+      "name": "demand_zero_budget",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "entrance": "exec-file",
+      "exit_code": 0,
+      "markers": [
+        "F22_DEMAND_WAIT_WORD_OK"
+      ],
+      "mode": "wait_word",
+      "name": "demand_zero_wait_word",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "entrance": "exec-driver",
+      "exit_code": 0,
+      "markers": [
+        "F22_DEMAND_FORK_OK"
+      ],
+      "mode": "fork",
+      "name": "demand_zero_fork",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "address": 17592186044416,
+      "entrance": "exec-file",
+      "markers": [
+        "F22_DEMAND_FAULT_READ_ONLY"
+      ],
+      "mode": "fault_read_only",
+      "name": "demand_zero_fault_read_only",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed",
+      "vector": 14
+    },
+    {
+      "address": 17592186044416,
+      "entrance": "exec-file",
+      "markers": [
+        "F22_DEMAND_FAULT_NX"
+      ],
+      "mode": "fault_nx",
+      "name": "demand_zero_fault_nx",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed",
+      "vector": 14
+    },
+    {
+      "address": 17592186044416,
+      "entrance": "exec-file",
+      "markers": [
+        "F22_DEMAND_FAULT_DECOMMIT"
+      ],
+      "mode": "fault_decommit",
+      "name": "demand_zero_fault_decommit",
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "status": "passed",
+      "vector": 14
+    },
+    {
+      "after": [
+        120223,
+        3,
+        0
+      ],
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "flushes": 16,
+      "name": "cold_restart_and_relaunch",
+      "realtime_ns": 1704067205850000000,
+      "status": "passed"
+    }
+  ],
+  "disabled": {
+    "build_id": "3dbe700b5ac02473",
+    "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "kernel": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+    "manifest": "0aecd905fd9a992033a5639873852df4bc87b4acc26a91e7e8aba9f76daee242",
+    "sdk": "1395a89df764a3cb11b29fecd3d40cf1ee3e4108a072566bfd3edc7bfedc717f",
+    "trusted": false
+  },
+  "disk_after_sync": "4eda83746324917c16f874cd2c0b7d431bfe520b515449015d1b20e13e0a6208",
+  "initial_flushes": 40,
+  "programs": {
+    "demand": {
+      "elf": "3de89ccc3e448c4effb5d985d8f0cebe3d272497891aa76b1c91649ab1189136",
+      "source": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15"
+    },
+    "layout": {
+      "elf": "cf90ad7d46cbbfbd1064a8a794cd10b6521a373a24b6b4c9a7541820a64c3640",
+      "source": "fc5814570e577551d61fd9a74c866cdb5f148bf10102665003f4fdb7d9c9ce67"
+    },
+    "native": {
+      "elf": "25eb515bc135eb8ca679d3c383f9c84dca2424bd58fc8c6b4fd1108fd354a6e6",
+      "source": "11a7c5c7e1630bda8765e8882452e9eabce192a86d06b76a3546bc74a5854bff"
+    }
+  },
+  "runner": "89dc0c672361e166f5a68453f3a28333761bb32d7339990a79b507f4dbe29a98",
+  "status": "passed",
+  "system": {
+    "build_id": "05e73b1237a11415",
+    "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "kernel": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+    "manifest": "7d02023c735c73748bc8de1210819f2d912d802b5bcd9e16fe8c6cf58b01b1f5",
+    "sdk": "07df6adc20bcbb4d5e0de3cbd6aaa4826109f9d7718adebe522d50fcfb5ed9ef",
+    "trusted": true
+  },
+  "ungranted_disk_sha256": "4dab6c86e68e7f5ef0e060c7d7bd6004278d1c34af957f5e4faac401538d1912"
+}

@@ -1,0 +1,98 @@
+{
+  "cases": {
+    "first": {
+      "esp_sha256": "21f95db246c25ba2d3a7ec3a83fc2d9f0f6d04b21391c08be1148266150a3b2f",
+      "installed_files": {
+        "/usr/bin/dash": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+        "/usr/bin/xypm": "70bde017a18ab542387d280135795c5b88124c1ccf1f7ff205031a7f96cc6c70",
+        "/usr/share/xos.xypm-smoke/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "/usr/share/xos.xypm-smoke/marker.txt": "b3c1c0b264a3322b12bace487de0378593e8cc594b221fb8b5b1d777af694ea4",
+        "/usr/share/xos.xypm-smoke/receipt.json": "bf8f8225c55a16bfb97075b695ab102cf4b727c6ff55fd881d949b1ccbb795d0",
+        "/var/cache/xypm/du4_bundle.installed": "8cfcbd47e8a80c13d2a987db3726183ff2c6975090f03e9c7d0a3c669e88fb7d",
+        "/var/cache/xypm/incoming/smoke.xpk": "ac5ebd3839a58d2992d769b6aa5816a218f80777856101f001cd38ce9530b795"
+      },
+      "log": "first.log",
+      "package_transaction": true,
+      "status": "passed"
+    },
+    "removed": {
+      "esp_sha256": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+      "installed_files": {
+        "/usr/bin/dash": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+        "/usr/bin/xypm": "70bde017a18ab542387d280135795c5b88124c1ccf1f7ff205031a7f96cc6c70",
+        "/usr/share/xos.xypm-smoke/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "/usr/share/xos.xypm-smoke/marker.txt": "b3c1c0b264a3322b12bace487de0378593e8cc594b221fb8b5b1d777af694ea4",
+        "/usr/share/xos.xypm-smoke/receipt.json": "bf8f8225c55a16bfb97075b695ab102cf4b727c6ff55fd881d949b1ccbb795d0",
+        "/var/cache/xypm/du4_bundle.installed": "8cfcbd47e8a80c13d2a987db3726183ff2c6975090f03e9c7d0a3c669e88fb7d",
+        "/var/cache/xypm/incoming/smoke.xpk": "ac5ebd3839a58d2992d769b6aa5816a218f80777856101f001cd38ce9530b795"
+      },
+      "log": "removed.log",
+      "package_transaction": false,
+      "status": "passed"
+    },
+    "repeat": {
+      "esp_sha256": "21f95db246c25ba2d3a7ec3a83fc2d9f0f6d04b21391c08be1148266150a3b2f",
+      "installed_files": {
+        "/usr/bin/dash": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+        "/usr/bin/xypm": "70bde017a18ab542387d280135795c5b88124c1ccf1f7ff205031a7f96cc6c70",
+        "/usr/share/xos.xypm-smoke/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "/usr/share/xos.xypm-smoke/marker.txt": "b3c1c0b264a3322b12bace487de0378593e8cc594b221fb8b5b1d777af694ea4",
+        "/usr/share/xos.xypm-smoke/receipt.json": "bf8f8225c55a16bfb97075b695ab102cf4b727c6ff55fd881d949b1ccbb795d0",
+        "/var/cache/xypm/du4_bundle.installed": "8cfcbd47e8a80c13d2a987db3726183ff2c6975090f03e9c7d0a3c669e88fb7d",
+        "/var/cache/xypm/incoming/smoke.xpk": "ac5ebd3839a58d2992d769b6aa5816a218f80777856101f001cd38ce9530b795"
+      },
+      "log": "repeat.log",
+      "package_transaction": false,
+      "status": "passed"
+    }
+  },
+  "inputs": {
+    "aarch64_A": {
+      "build_id": "05e73b1237a11415",
+      "kernel": "c3860c842fd07c5a46fab131099a1a094b9df16be849622e5c7122cd5088cbb8",
+      "manifest": "7d02023c735c73748bc8de1210819f2d912d802b5bcd9e16fe8c6cf58b01b1f5",
+      "sdk": "07df6adc20bcbb4d5e0de3cbd6aaa4826109f9d7718adebe522d50fcfb5ed9ef"
+    },
+    "aarch64_B": {
+      "build_id": "3dbe700b5ac02473",
+      "kernel": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+      "manifest": "0aecd905fd9a992033a5639873852df4bc87b4acc26a91e7e8aba9f76daee242",
+      "sdk": "1395a89df764a3cb11b29fecd3d40cf1ee3e4108a072566bfd3edc7bfedc717f"
+    },
+    "aarch64_loader": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "pc_uefi_manifest": "c8c4f4123c39802353e920680c7b0ab1d47083e4b3dd9b6ae5f68772c3db3af9",
+    "x86_64_A": {
+      "build_id": "0ecae54bd3606f7f",
+      "kernel": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe",
+      "manifest": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "sdk": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a"
+    },
+    "x86_64_B": {
+      "build_id": "a3cdd633ec51da99",
+      "kernel": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4",
+      "manifest": "d87a6ce123c8a3cbd75aa1f86992da4b51c13ac2b0992e1fc43dc7e5667b2814",
+      "sdk": "b570cb18984f2117774fe6ff3849895801d28372c4adcbaada9aad564a6218d8"
+    },
+    "x86_64_loader": "c6d550c0357c579e72162f2cb2cb7f0946b3f3a76908c07be40ac49869330499"
+  },
+  "installer": {
+    "elf_sha256": "70bde017a18ab542387d280135795c5b88124c1ccf1f7ff205031a7f96cc6c70",
+    "original_receipt_sha256": "bfa64adc28f9e90e24fa0e4a4fa6920a77e12162a3012a526cea16e72d7d80ef",
+    "profile": "xos-x86_64-glibc-ghcr-smoke-v1",
+    "sdk_manifest_sha256": "baed587fdbf4addd18c3957919a232e0dcdb3740126ef68940006446bd97688e"
+  },
+  "module_bytes": 4609836,
+  "module_sha256": "d9a9364b188775f35002c968431874c93a331cb349670c900d89f979a848b6be",
+  "not_run": [
+    "network",
+    "publication",
+    "building_xypm_with_the_new_SDK"
+  ],
+  "package": {
+    "id": "xos.xypm-smoke",
+    "original_oci_manifest_sha256": "cffcf1a0c10178a5b72df199a23382ecfa58927f00c8fe11478b9ee7470658c7",
+    "sha256": "ac5ebd3839a58d2992d769b6aa5816a218f80777856101f001cd38ce9530b795"
+  },
+  "scope": "existing_glibc_xypm_smoke_fixture_local_install_only",
+  "status": "passed"
+}

@@ -1,5 +1,20 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-27 · AArch64 原生环境与双目标引导
+
+单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
+`make run_aarch64_work` 启动可持久化的独立工作盘。默认 `make run_aarch64`
+禁用工作盘 DMA，进入维护环境。共享调度、IPC、VM/COW、用户态串口、
+Files/Virtio 和独立静态 SDK 已通过 5 次启动、13 项原生检查。
+
+`make smoke_boot_work` 对 ARM 和 PC 各使用两份独立构建。直接 EFI、GRUB EFI、
+双向回退、拒绝坏输入、返回固件和 PC BIOS 共 44 个用例通过。
+`make smoke_boot_delivery` 另测 4 项 BIOS 完整内核和 13 项安装介质行为。
+PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复检查先于安装。
+操作见[引导管理](boot_manager.md)与[独立程序示例](e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)。
+[计划对照](plans/aarch64.md) · [工作记录](work_log/102f8278_aarch64_native.md) ·
+[构建与串口证据](reports/aarch64_native/README.md)
+
 ## 2026-12-25 · 双目标启动与 virt A1
 
 AArch64 virt 已进入高地址 EL1，真实权限异常、物理页、共享 VM 与 COW 页表自检通过。

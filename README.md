@@ -1,7 +1,8 @@
 # XylophoneOS / XOS
 
 给自己和朋友玩的独立操作系统，采用受限 C++ 微内核。x86-64 支持 BIOS 和 UEFI 启动，
-可在系统内编辑、保存、编译和运行程序。AArch64 已在 QEMU virt 上通过 UEFI 启动到共享内核入口。
+可在系统内编辑、保存、编译和运行程序。AArch64 可在 QEMU virt 上启动 Xsh，读写工作盘并运行原生静态程序。
+两种架构共用一套支持直接 EFI 和 GRUB EFI 的 A/B 引导管理器。
 
 ## SDK 预发布
 
@@ -67,17 +68,36 @@ make clean        # 只删除 build/（含验证产物）
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。
 
-### AArch64 开发版
+### AArch64 virt 与统一引导
 
-安装支持 AArch64 的 Clang、LLVM LLD、QEMU 和 AAVMF 后，在仓库根目录执行下列命令。
+安装 Python 3.11+、Clang、LLD、`llvm-ar`、`llvm-objcopy`、QEMU 和 AAVMF，
+在仓库根目录运行 `make run_aarch64_work`。首次运行会创建独立的 512 MiB
+稀疏 FAT32 工作盘 `work_disk_aarch64.img`。后续启动复用这张盘。
+看到 `xsh>` 后可以依次输入以下命令。
 
-```sh
-make smoke_aarch64    # 构建独立 ESP，验证正常启动、错误架构和内核数据损坏
-make run_aarch64      # 在当前终端查看 PL011 输出，Ctrl-C 退出 QEMU
+```text
+demo quiet
+ps
+ls
+exec-file hello.elf
+sync
 ```
 
-A0 到达 `[boot] result=ready stage=A0` 后等待中断。此阶段提供 EL1 启动和页权限自检，
-Xsh 和用户程序仍使用 x86-64。详见[工具链](docs/toolchain.md)和[启动记录](docs/work_log/188cec61_aarch64_a0_uefi_virt.md)。
+`hello.elf` 应输出 `hello from file`。同步完成后按 Ctrl-C 退出 QEMU。
+用 `AARCH64_WORK_DISK=另一个路径` 选择自己的 ARM 工作盘。
+工作盘模式在单核 `virt-10.0` 上只向初始 Files 服务授予 Virtio 块设备的 DMA 权限。
+默认 `make run_aarch64` 启动恢复环境，禁用工作盘 DMA。
+
+```sh
+make smoke_aarch64_native  # 两种 ARM 配置、独立 SDK、用户程序和冷启动
+make boot_grub_work        # 构建双架构直接 EFI 和 GRUB EFI 工作包
+make smoke_boot_work       # 四个独立槽位、故障回退和 PC BIOS 回归
+make smoke_boot_delivery   # 完整复验，另含 BIOS 完整 ELF 和安装介质测试，选用新输出目录
+```
+
+双架构构建还需要 [PC 工具链](docs/toolchain.md)。参见
+[编译并导入 ARM 程序](docs/e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)、
+[引导管理](docs/boot_manager.md)和[移植验收](docs/plans/aarch64.md)。
 
 ## 稳定版系统能力
 

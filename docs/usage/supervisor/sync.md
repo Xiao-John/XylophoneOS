@@ -4,8 +4,9 @@
 - 语法：`sync`
 - 实现：`src/user/services/file_ui.cpp`、`src/user/services/files.cpp`
 
-对所有以写方式打开的文件执行 FatFs `f_sync`，再对块设备执行 `CTRL_SYNC`
-（ATA FLUSH CACHE）。只有全部成功才输出：
+对所有以写方式打开的文件执行 FatFs `f_sync`，再对块设备执行 `CTRL_SYNC`。
+PC ATA 后端使用 FLUSH CACHE，AArch64 工作槽的用户态 Virtio 块驱动
+提交 FLUSH。可用 `files-resources` 查看完成数。全部成功后输出以下回执。
 
 ```text
 [files] sync=ok

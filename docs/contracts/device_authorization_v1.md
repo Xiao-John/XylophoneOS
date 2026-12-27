@@ -74,7 +74,7 @@ i64 sys_device(u64 request_address);   // request_address: 调用者64字节请�
 | 9 | IRQ_ACK | 事件 owner | 对应序号；校验 owner/代际/序号，重复与过期拒绝 |
 | 10 | REVOKE | 设备授权者 | grant token；停止新操作、唤醒 WAIT、进入 §5 终止序 |
 | 11 | CLOSE | owner | 关闭自身 grant；语义同 REVOKE |
-| 12 | BOOTSTRAP_CLAIM | 内核创建的初始 Files 身份 | 无输入、object_token=0 → 封存存储设备的 `token,generation,rights`；见 §10 |
+| 12 | BOOTSTRAP_CLAIM | 启动 Files 或 virt 控制台身份 | 无输入、object_token=0 → 各自封存设备的 `token,generation,rights`；见 §10 |
 
 ### 2.4 权利位（冻结）
 
@@ -179,7 +179,7 @@ DMA_ALLOC 失败引起自身 grant 终止且撤掉输出窗口时，清 pin、�
 所有 reserved 必须为零。device_instance 编码为 `1 + (bus<<8 | slot<<3 | function)`，
 范围 1..65536。GRANT 授权仅限真实 bootstrap supervisor 对其 owned building child；不支持
 任意活进程转授，PID、名称、路径均不能替代主体认证。issuer/owner 任一退出或成功 exec
-均触发统一撤销。另有 §10 的封存初始 Files 授权。当前接收未启用 bus mastering 的
+均触发统一撤销。另有 §10 的封存启动设备授权。当前接收未启用 bus mastering 的
 network-class PCI type-0 function，以及 storage-class 的 `1af4:1042` / `1af4:1001`
 现代 Virtio 块设备、class/subclass/prog-if 为 `01/08/02` 的 NVMe 控制器，
 以及 class/subclass 精确为 `04/01`、vendor/product 精确为
@@ -261,7 +261,7 @@ operation 12 `BOOTSTRAP_CLAIM` 是 v1 的追加操作。`object_token/input_addr
 `xos::device::bootstrap_claim(device_output&)`。旧 operations 1–11 与结构尺寸不变，
 旧内核拒绝未知 operation，调用方不得用旧 GRANT 伪造替代授权。
 
-内核只允许当前进程等于其启动时建立的初始 `files_pid`，同时具有 Files 角色标记、
+存储认领要求当前进程等于内核在启动时建立的初始 `files_pid`，同时具有 Files 角色标记、
 非 supervisor、非 closing、无 pending replacement。调用者无法指定设备、PID、
 权利或程序名。`XOS_BLOCK_VIRTIO_INSTANCE` 或互斥的 `XOS_BLOCK_NVME_INSTANCE`
 由系统构建封存；两者均为 0 的默认 ATA 构建没有
@@ -286,6 +286,18 @@ C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
 内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。
 
+### virt 串口服务
+
+AArch64 virt 的启动控制台也使用 operation 12。内核按启动身份和映像代次选择
+PL011，固定授予 QUERY | MMIO，窗口为一个 4 KiB 页。该非 PCI 资源的内部编号
+为 65536。调用者不能选择地址、资源编号或权利。普通 GRANT 无法获得此资源。
+串口服务负责轮询和字节传输，退出时关闭反向标准流并撤销映射。
+此身份没有 DMA 权限。Files 的存储身份也不能认领串口。
+
+virt 的 `--trusted-virtio` 配置只给初始 Files 封存 PCI 00:02.0 的现代块设备，
+使用 QUERY | MMIO | DMA。默认配置拒绝工作盘 DMA。两种配置均不允许通过普通
+GRANT 选择任意 PCI 功能。启动和撤销范围见[virt 契约](aarch64_virt.md)。
+
 ## 11. F29 modern Virtio sound 授予
 
 F29 的受信用户态 PCM 驱动需要同一 QUERY/MMIO/DMA 生命周期，但此前平台只接纳
@@ -295,7 +307,7 @@ header、完整页 BAR、BME/MSI/MSI-X 未启用及 modern common capability 检
 权利位或结构；旧内核对这个音频 profile 返回 DENIED，调用者须如实报告不可用。
 
 普通 GRANT 仍由真实 bootstrap supervisor 授予其 owned building child；音频服务
-不能自行认领设备，§10 的 BOOTSTRAP_CLAIM 仍仅限封存 Files 块设备。队列发现、
+不能自行认领设备，§10 的 BOOTSTRAP_CLAIM 不支持音频设备。队列发现、
 特性协商、PCM 控制/传输、欠载和停止策略在用户态。内核只复用现代 Virtio reset
 观察器，设备 status=0 且 BME 清除读回成功才构成原有 DMA 回收条件；失败继续
 quarantine，不把清 CPU 映射或停止客户端当作设备已经停止。

@@ -18,11 +18,11 @@
 | 84 | 86 | allocated | Interactium IPC channel readiness and service-name registration/connection |
 | 87 | 87 | allocated | SL1 创建能力；P1-B 显式 modes 4/5 为版本 1 进程树累计预算和归因查询，见 [契约](process_tree_budget.md)。旧 modes 0–3 保持。 |
 | 88 | 88 | allocated | 通用 IPC v1；IP2/IP3 有既有客体记录，IP4 bulk 可调用但本组合 guest 未运行，IP5 性能资格独立 |
-| 89 | 89 | allocated | 自身进程/当前线程 CPU 时间；版本 1，已实现但未客体验收 |
+| 89 | 89 | allocated | 自身进程/当前线程 CPU 时间，版本 1。计时来源和客体范围见[时间域](time_domains.md) |
 | 90 | 90 | allocated | `sys_observe` v1：自身/直接子进程、持有 IPC 端点的有界只读观测；[契约](native_observation.md)，资格见专项记录 |
 | 91 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；其余接口尚未登记 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
-| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
+| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
 | 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
@@ -303,7 +303,9 @@ create/delegate/map/unmap/close（delegate 保持同值句柄），supported mas
 输出仍为 56 字节，无输入且 token=0；不增加错误数值。授权为内核初始 Files 身份与
 构建封存设备实例，固定 QUERY | MMIO | DMA；普通进程和 supervisor 均无此权利。
 SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方失败关闭。
-设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
+存储设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
+virt 初始控制台另有固定 QUERY | MMIO 的单页认领，使用同一操作与结构，
+与 Files 的授权分离，见[启动设备与控制台](#virt-启动设备与控制台)。
 
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。

@@ -41,7 +41,7 @@ Files 由内核启动流程创建，既不是该 supervisor 的 building child�
 用户态包装、程序路径或请求自报身份无法补足这一权限。因此在已有设备授权入口
 登记 operation **12，BOOTSTRAP_CLAIM**，不增加新的块 I/O 系统调用。
 
-它只接受内核保存的初始 `files_pid` 对应的当前 Files 进程，且要求已有 Files 角色标记、
+存储认领只接受内核保存的初始 `files_pid` 对应的当前 Files 进程，且要求已有 Files 角色标记、
 非 supervisor、非 closing、无 pending replacement。进程名、可执行文件路径与请求
 均不参与认证。输入必须为空，object_token 必须为 0；调用者无法选择 BDF、目标 PID
 或权利。设备实例来自系统构建，权利固定为 QUERY | MMIO | DMA。

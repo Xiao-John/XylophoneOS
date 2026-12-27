@@ -30,6 +30,48 @@ static void complete(const ed::event& event, u64 value, bool exit = false) {
     request.flags = exit ? ed::complete_exit : 0;
     expect(request, result::ok, "process resume");
 }
+static ed::event interrupt_wait(const ed::event& previous, ed::event_kind kind) {
+    auto request = ed::make_request(op::context_interrupt, previous.binding);
+    request.value = previous.target_tid;
+    expect(request, result::ok, "child interrupt wait");
+    ed::interrupt_event captured{};
+    const auto get = ed::make_request(op::receive_interrupts, previous.binding);
+    check_value(ed::invoke(get, &captured), 0, "child typed capture");
+    const auto& current = captured.base;
+    check(current.version == 2 && current.size == sizeof(captured) && captured.kind == kind &&
+          current.target_pid == previous.target_pid && current.target_tid == previous.target_tid &&
+          current.binding == previous.binding && current.token && current.token != previous.token &&
+          !current.number && !captured.reserved && !captured.reserved_tail, "child wait identity");
+    expect(ed::make_request(op::complete, previous.binding, previous.token), result::stale,
+           "child old token retired");
+    return current;
+}
+static ed::event check_child_waits(const ed::event& event, u64 address) {
+    auto wake = ed::make_request(op::context_wake, event.binding, event.token);
+    wake.address = address;
+    wake.length = 1;
+    expect(wake, result::ok, "child wake empty");
+    ed::update_seed update{1, sizeof(update), 0, address, address, 222, 223, 1, 1};
+    auto change = ed::make_request(op::word_update_wake, event.binding, event.token);
+    change.buffer = reinterpret_cast<u64>(&update);
+    change.length = sizeof(update);
+    expect(change, result::ok, "child private update");
+    ed::wait_seed seed{1, sizeof(seed), 0, address, ed::deadline_infinite, 222, 0, 0, -110, -14};
+    auto park = ed::make_request(op::context_park, event.binding, event.token);
+    park.buffer = reinterpret_cast<u64>(&seed);
+    park.length = sizeof(seed);
+    expect(park, result::again, "child mismatched wait");
+    seed.expected = 223;
+    expect(park, result::ok, "child park on private word");
+    const auto word = interrupt_wait(event, ed::event_kind::word_wait);
+    auto delay = ed::make_request(op::context_delay, event.binding, word.token);
+    delay.timeout_ns = ed::deadline_infinite;
+    expect(delay, result::ok, "child park until IO");
+    const auto captured = interrupt_wait(word, ed::event_kind::deadline_wait);
+    live_vm_record("F13_PROCESS_WAITS", {static_cast<i64>(event.target_pid),
+                                        static_cast<i64>(event.target_tid), 2});
+    return captured;
+}
 static void check_profile() {
     ed::information_processes profile{};
     ed::information_shared_pages previous{};
@@ -290,6 +332,11 @@ static int broker(u64 binding, const char* mode) {
     auto spawned = receive(child, 342);
     check(spawned.target_pid == pid && spawned.target_pid != source.target_pid &&
           spawned.target_tid != source.target_tid && spawned.arguments[0] == 222, "process child state");
+    // A clone supports broker-managed waits, but never additional threads.
+    prepare.binding = child;
+    prepare.token = spawned.token;
+    expect(prepare, result::state, "child remains single context");
+    if (!strcmp(mode, "process_normal")) spawned = check_child_waits(spawned, start.arguments[0]);
     process_status status{};
     auto wait = ed::make_request(op::process_wait, binding, source.token);
     wait.target_pid = pid;

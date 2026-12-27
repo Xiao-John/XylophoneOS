@@ -120,6 +120,12 @@ def verify_processes(reply, case):
     mode = case.split()[-1]
     events = [line for line in reply.splitlines() if b'F13_PROCESS_' in line]
     budget = None
+    captures = None
+    if mode == 'process_normal':
+        assert len(events) == 3, events
+        observed = re.fullmatch(rb'F13_PROCESS_WAITS (\d+) (\d+) 2', events.pop(1))
+        assert observed, events
+        captures = list(map(int, observed.groups()))
     if mode == 'process_budget':
         assert len(events) == 3, events
         observed = re.fullmatch(rb'F13_PROCESS_BUDGET (\d+) (\d+) (\d+) (\d+)', events.pop(1))
@@ -132,12 +138,14 @@ def verify_processes(reply, case):
         assert status, events
         parent, child, calls, outcome, code, vector, address = map(int, status.groups())
         assert parent != child and min(parent, child, calls) > 1, events
+        if captures:
+            assert captures[0] == child and captures[1] > 0, captures
         expected = {'process_normal': (1, 37, 0, 0), 'process_fault': (2, 0, 14, 0x52000000),
                     'process_kill': (3, -9, 0, 0), 'process_budget': (1, 37, 0, 0)}[mode]
         assert (outcome, code, vector, address) == expected, events
         if mode == 'process_fault':
             assert re.search(fr'event=fault pid={child} vector=14 rip=0x[0-9a-f]+ cr2=0x0*52000000'.encode(), reply)
-        return {'case': case, 'parent': parent, 'child': child, 'batches': calls, 'budget': budget,
+        return {'case': case, 'parent': parent, 'child': child, 'batches': calls, 'budget': budget, 'wait_pid_tid': captures,
                 'outcome': outcome, 'code': code, 'vector': vector, 'address': address}
     rollback = 1 if mode in ('process_abort', 'process_revoke') else 2 if mode == 'process_broker_exit' else 3
     assert events[1] == f'F13_PROCESS_ROLLBACK {rollback}'.encode(), events

@@ -28,6 +28,9 @@ struct execution_binding {
     // Only a reserved child owns a cursor. Identities survive slot reuse.
     u64 clone_source = 0, clone_token = 0, copy_cursor = 0;
     u64 published_token = 0;
+    // A published process child may block its single main context while
+    // the broker services its parent. This never admits a second context.
+    bool supports_waits() const { return multiple_contexts || process_child; }
 };
 // Stored with its owning thread. A binding owns policy and identities; each
 // admitted context owns a preallocated request and its own copy/deadline state.

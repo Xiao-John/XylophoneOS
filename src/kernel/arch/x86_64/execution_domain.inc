@@ -653,14 +653,14 @@ i64 domain_call(interrupt_frame* frame) {
         return 0;
     }
     if (request.action == domain::operation::context_delay) {
-        if (!item->multiple_contexts) return static_cast<i64>(result::state);
+        if (!item->supports_waits()) return static_cast<i64>(result::state);
         if (!domain_return_valid(target, *saved)) return static_cast<i64>(result::address);
         const execution_wait wait{0, 0, request.timeout_ns, 0, 0, static_cast<i64>(request.value), 0,
                                   true, domain::event_kind::deadline_wait};
         return static_cast<i64>(domain_park(thread, *saved, wait));
     }
     if (request.action == domain::operation::word_update_wake) {
-        if (!item->multiple_contexts) return static_cast<i64>(result::state);
+        if (!item->supports_waits()) return static_cast<i64>(result::state);
         domain::update_seed seed{};
         if (request.length != sizeof(seed)) return static_cast<i64>(result::shape);
         if ((request.buffer & 7) || !user_range_ok(request.buffer, sizeof(seed), false))
@@ -684,7 +684,7 @@ i64 domain_call(interrupt_frame* frame) {
     if (request.action == domain::operation::word_atomic || request.action == domain::operation::context_wake ||
         request.action == domain::operation::context_park) {
         const bool park = request.action == domain::operation::context_park;
-        if ((park || request.action == domain::operation::context_wake) && !item->multiple_contexts)
+        if ((park || request.action == domain::operation::context_wake) && !item->supports_waits())
             return static_cast<i64>(result::state);
         domain::wait_seed seed{};
         if (park) {

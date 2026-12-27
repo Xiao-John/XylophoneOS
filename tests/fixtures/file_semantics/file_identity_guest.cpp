@@ -139,6 +139,128 @@ int retained_pin() {
     return failures == 0 ? 0 : 1;
 }
 
+constexpr auto exists = static_cast<xos::i64>(xos::file::status::exists);
+
+bool missing(const char* name) {
+    struct stat info{};
+    return stat(name, &info) < 0 && errno == ENOENT;
+}
+
+void race_for_target(xos::file::client& files) {
+    constexpr char left[] = "/move-left";
+    constexpr char right[] = "/move-right";
+    constexpr char target[] = "/move-destination";
+    put(left, "left");
+    put(right, "right");
+    struct stat a{}, b{};
+    check(stat(left, &a) == 0 && stat(right, &b) == 0 && a.st_ino != b.st_ino, "race source identities");
+
+    int report[2], start[2];
+    if (pipe(report)) { check(false, "race result pipe"); return; }
+    if (pipe(start)) {
+        close(report[0]);
+        close(report[1]);
+        check(false, "race start pipe");
+        return;
+    }
+    const pid_t child = fork();
+    if (child == 0) {
+        close(start[1]);
+        close(report[0]);
+        char token = 0;
+        if (!missing(target) || write(report[1], "r", 1) != 1 ||
+            read(start[0], &token, 1) != 1 || token != 's') _exit(41);
+        const auto result = files.rename_noreplace(right, target);
+        const char outcome = result == 0 ? 'w' : result == exists ? 'l' : '?';
+        _exit(write(report[1], &outcome, 1) == 1 ? 0 : 42);
+    }
+    close(start[0]);
+    close(report[1]);
+    if (child < 0) {
+        close(start[1]);
+        close(report[0]);
+        check(false, "race fork");
+        return;
+    }
+    char token = 0;
+    // Both processes observed a missing name before either request was sent.
+    const bool ready = read(report[0], &token, 1) == 1 && token == 'r' && missing(target);
+    check(ready && write(start[1], "s", 1) == 1, "release two contenders after preflight");
+    close(start[1]);
+    const auto parent = files.rename_noreplace(left, target);
+    char outcome = 0;
+    check(read(report[0], &outcome, 1) == 1, "receive competing rename result");
+    close(report[0]);
+    int result = 0;
+    check(waitpid(child, &result, 0) == child && result == 0, "reap contender");
+    const bool won = parent == 0;
+    check((won && outcome == 'l') || (parent == exists && outcome == 'w'),
+          "exactly one rename succeeds and the other sees exists");
+    const char* loser = won ? right : left;
+    struct stat moved{}, stayed{};
+    check(missing(won ? left : right) && stat(target, &moved) == 0 && stat(loser, &stayed) == 0 &&
+          moved.st_ino == (won ? a.st_ino : b.st_ino) && stayed.st_ino == (won ? b.st_ino : a.st_ino),
+          "winning inode at destination and losing source retained");
+    const int winner_fd = open(target, O_RDONLY);
+    const int loser_fd = open(loser, O_RDONLY);
+    check(winner_fd >= 0 && loser_fd >= 0 && contents(winner_fd, won ? "left" : "right") &&
+          contents(loser_fd, won ? "right" : "left"), "both race payloads preserved");
+    if (winner_fd >= 0) close(winner_fd);
+    if (loser_fd >= 0) close(loser_fd);
+    check(unlink(target) == 0 && unlink(loser) == 0, "release race names");
+}
+
+int rename_noreplace(bool legacy) {
+    xos::file::client files;
+    if (!files.init()) { check(false, "initialize rename client"); return 1; }
+    put("/original", "before");
+    put("/occupied", "existing");
+    struct stat original{}, occupied{}, info{};
+    check(stat("/original", &original) == 0 && stat("/occupied", &occupied) == 0,
+          "record both source and target identities");
+    if (legacy) {
+        constexpr auto invalid = static_cast<xos::i64>(xos::file::status::invalid);
+        check(files.rename_noreplace("/original", "/occupied") == invalid &&
+              files.rename_noreplace("/original", "/free") == invalid && missing("/free") &&
+              stat("/original", &info) == 0 && info.st_ino == original.st_ino &&
+              stat("/occupied", &info) == 0 && info.st_ino == occupied.st_ino,
+              "legacy service rejects new operation without an overwriting retry");
+        if (!failures) puts("FILE_IDENTITY_RENAME_LEGACY_OK");
+        return failures ? 1 : 0;
+    }
+    check(files.rename_noreplace("/original", "/occupied") == exists &&
+          files.rename_noreplace("/original", "/Original") == exists &&
+          stat("/occupied", &info) == 0 && info.st_ino == occupied.st_ino,
+          "existing target and alias are protected");
+    const int fd = open("/original", O_RDWR);
+    check(fd >= 0 && files.rename_noreplace("/original", "/free") == 0 && missing("/original") &&
+          stat("/free", &info) == 0 && info.st_ino == original.st_ino && contents(fd, "before") &&
+          write(fd, "!", 1) == 1 && stat("/free", &info) == 0 && info.st_size == 7,
+          "open regular file keeps identity, contents and write access across move");
+    if (fd >= 0) close(fd);
+    check(files.rename("/free", "/occupied") == 0 && stat("/occupied", &info) == 0 &&
+          info.st_ino == original.st_ino, "ordinary rename retains replacement semantics");
+
+    check(mkdir("/tree", 0777) == 0 && mkdir("/parent", 0777) == 0 &&
+          mkdir("/parent/empty", 0777) == 0 && chdir("/tree") == 0, "create directory tree");
+    put("child.txt", "nested");
+    const int child = open("child.txt", O_RDONLY);
+    struct stat tree{}, nested{};
+    check(stat("/tree", &tree) == 0 && child >= 0 && fstat(child, &nested) == 0 &&
+          files.rename_noreplace("/tree", "/parent/empty") == exists &&
+          files.rename_noreplace("/tree", "/parent/tree") == 0 &&
+          files.rename_noreplace("/parent/tree", "/parent/renamed tree") == 0 &&
+          current("/parent/renamed tree") && stat(".", &info) == 0 && info.st_ino == tree.st_ino &&
+          stat("child.txt", &info) == 0 && info.st_ino == nested.st_ino && contents(child, "nested"),
+          "move and rename nonempty cwd with an open descendant");
+    if (child >= 0) close(child);
+    check(chdir("/") == 0, "leave moved directory");
+    for (int round = 0; !failures && round < 4; ++round) race_for_target(files);
+    check(files.sync() == 0, "sync moved entries");
+    if (!failures) puts("FILE_IDENTITY_RENAME_NOREPLACE_OK races=4");
+    return failures ? 1 : 0;
+}
+
 int near_full() {
     const int fd = open("/nearfull.bin", O_RDWR);
     check(fd >= 0, "near-full existing file");
@@ -299,6 +421,8 @@ int main(int argc, char** argv) {
     if (argc == 4 && strcmp(argv[1], "cwd_move") == 0) {
         return rename(argv[2], argv[3]) == 0 && mkdir(argv[2], 0777) == 0 && current(argv[3]) ? 0 : 34;
     }
+    if (argc == 2 && strcmp(argv[1], "rename_noreplace") == 0) { return rename_noreplace(false); }
+    if (argc == 2 && strcmp(argv[1], "rename_legacy") == 0) { return rename_noreplace(true); }
     if (argc == 2 && strcmp(argv[1], "retain_pin") == 0) { return retained_pin(); }
     if (argc == 2 && strcmp(argv[1], "near_full") == 0) { return near_full(); }
     if (argc == 2 && strcmp(argv[1], "run") == 0) { return normal(argv[0]); }

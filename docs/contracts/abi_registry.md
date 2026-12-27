@@ -277,7 +277,7 @@ claimed必须位于对应reserved段，不能与现有接口或其他认领重�
 
 | 命名空间 | 当前分配/版本 | 下一项登记责任 |
 |---|---|---|
-| files op | wire v2、op1–36、44；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；34 retain_pin；35 storage_snapshot；36 application_volume；44 storage_recover；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)、[op35](block_backend.md#f27-生产块设备观测)、[op36](application_files_service.md)；37–43 保留供在途 F26 协调，下一未分配操作从45协调登记 |
+| files op | wire v2、op1–36、44、45；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；34 retain_pin；35 storage_snapshot；36 application_volume；44 storage_recover；45 rename_noreplace；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)、[op35](block_backend.md#f27-生产块设备观测)、[op36](application_files_service.md)；37–43 保留供在途 F26 协调，下一未分配操作从46协调登记 |
 | application volume payload | Files op36 内层 v1；request3760/response3760，metadata104；actions1–17，read/write64位offset，data3600；状态0–16，17仅SDK本地transport_error | F26；父子认证会话授权、持久UUID/对象/代次、打开引用和恢复失效见[应用卷服务](application_files_service.md)；旧服务拒绝未支持操作，原Files v2外层不变 |
 | display action / operation | v1控制action0–9、request operation1–6 | 显示负责人；Qt通过用户态display_client接入，不另造同名内核接口 |
 | startup/exec | startup1/2/3、.xos.exec/v3身份标记；试行 startup2 flag bit16 与 reserved 承载 terminal send handle，仅限只读 `.xos.tty` v1 opt-in | loader/SDK负责人，升级须说明旧二进制准入/拒绝与迁移；glibc 终端接收 v2/v3 的受限客体资格见 [e6b8c410](../work_log/e6b8c410_glibc_terminal.md)，出站继承单独推进 |
@@ -307,6 +307,15 @@ SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方�
 
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
+
+## Files wire v2 · 目标不存在时改名
+
+2026-12-27，Files op45 `rename_noreplace` 已分配给真实工作盘的无覆盖移动。
+沿用 op16 双路径布局，handle、flags、reserved 和 offset 均为零。
+在 Files 服务的同一次变更中确认目标不存在并保留源对象身份。
+目标已存在（包括与源同一对象）返回 `exists`（-9）。授权、维护、恢复和
+目录祖先限制沿用 op16。旧服务返回 `invalid`（-2），客户端不得回退到可覆盖
+的 op16。普通 rename 的既有行为保持。详见[文件身份契约](file_identity.md)。
 
 ## Mobius desktop session control v1（MU1 xsh 与 Pumpkin 预览）
 

@@ -1855,7 +1855,7 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         operation == op::clone_session || operation == op::write || operation == op::write_at || operation == op::replace_begin ||
         operation == op::replace_chunk || operation == op::replace_commit || operation == op::replace_abort ||
         operation == op::remove || operation == op::remove_directory || operation == op::mkdir ||
-        operation == op::rename || operation == op::sync ||
+        operation == op::rename || operation == op::rename_noreplace || operation == op::sync ||
         operation == op::truncate || operation == op::set_metadata ||
         (operation == op::open && ((in.flags & open_access_mask) != read_only ||
                                   (in.flags & open_option_mask) != 0));
@@ -2506,7 +2506,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         reply(out, in, from_fr(f_mkdir(resolved.path)));
         break;
     }
-    case op::rename: {
+    case op::rename:
+    case op::rename_noreplace: {
+        const bool no_replace = operation == op::rename_noreplace;
+        if (no_replace && (in.handle || in.flags || in.reserved || in.offset)) {
+            reply(out, in, status::invalid); break;
+        }
         path_reference source, target;
         if (!request_path(in, session, source)) { reply(out, in, source.error); break; }
         target.error = resolve_service_path(session, reinterpret_cast<const char*>(in.data), in.length, target);
@@ -2523,12 +2528,22 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
             (same_path_object(staging_path, old_path) || same_path_object(staging_path, new_path))) {
             reply(out, in, status::busy); break;
         }
+        // The virtual device namespace has no matching FAT entry. Do not
+        // install an invisible disk object behind a name that stat resolves.
+        if (no_replace && (is_dev_directory(old_path) || is_null_device(old_path))) {
+            reply(out, in, status::not_supported); break;
+        }
         FILINFO old_info{}, new_info{};
         const FRESULT old_result = f_stat(old_path, &old_info);
         if (old_result != FR_OK) { reply(out, in, from_fr(old_result)); break; }
+        if (no_replace && (is_dev_directory(new_path) || is_null_device(new_path))) {
+            reply(out, in, status::exists); break;
+        }
         const FRESULT new_result = f_stat(new_path, &new_info);
         if (new_result != FR_OK && !missing(new_result)) { reply(out, in, from_fr(new_result)); break; }
         const bool exists = new_result == FR_OK;
+        // Reject aliases too, before the ordinary rename same-object fast path.
+        if (no_replace && exists) { reply(out, in, status::exists); break; }
         const bool directory = (old_info.fattrib & AM_DIR) != 0;
         const u32 moving = find_object(identity_key(old_info));
         if (exists && same_identity_key(identity_key(old_info), identity_key(new_info))) {

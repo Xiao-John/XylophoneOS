@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
-#include <cstdlib>
-#include <cstdio>
-#include <cerrno>
+#include <stdlib.h>
+#include <stdio.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <xos/resource_capacity.h>
 
 #define capacity_check(expression) do { if (!(expression)) { \
-    std::printf("capacity check failed at %s:%d: %s\n", __FILE__, __LINE__, #expression); std::abort(); \
+    ::printf("capacity check failed at %s:%d: %s\n", __FILE__, __LINE__, #expression); ::abort(); \
 } } while (false)
 
 // Runs against the production native or glibc FD runtime and the real Files
@@ -31,7 +31,7 @@ template<class Runtime> void descriptor_capacity_cases() {
     capacity_check(Runtime::read(seed, bytes, 2) == 2 && bytes[0] == 'k' && bytes[1] == 'e');
     capacity_check(Runtime::read(high, bytes, 2) == 2 && bytes[0] == 'e' && bytes[1] == 'p');
     capacity_check(Runtime::close(high) == 0);
-    std::puts("PASS capacity high_fd_alias_cloexec_and_failed_growth");
+    ::puts("PASS capacity high_fd_alias_cloexec_and_failed_growth");
 
     int held[32]{};
     int held_count = 0;
@@ -48,14 +48,14 @@ template<class Runtime> void descriptor_capacity_cases() {
     for (int i = 0; i < held_count; ++i) capacity_check(Runtime::close(held[i]) == 0);
     capacity_check(Runtime::seek(seed, 0) == 0 && Runtime::read(seed, bytes, 4) == 4);
     capacity_check(bytes[0] == 'k' && bytes[1] == 'e' && bytes[2] == 'e' && bytes[3] == 'p');
-    std::puts("PASS capacity object_growth_failure_before_destructive_open");
+    ::puts("PASS capacity object_growth_failure_before_destructive_open");
 
     // Populate genuinely different inodes and open descriptions, crossing both
     // the old local object table and the old FatFs lock budget of 32.
     constexpr int independent_count = XOS_DESCRIPTOR_CAPACITY == 512 ? 508 : 48;
     int independent[independent_count]{};
     for (int i = 0; i < independent_count; ++i) {
-        char path[24]; std::snprintf(path, sizeof(path), "/cap%02d", i);
+        char path[24]; ::snprintf(path, sizeof(path), "/cap%02d", i);
         independent[i] = static_cast<int>(Runtime::open(path, O_CREAT | O_TRUNC | O_RDWR | O_CLOEXEC));
         capacity_check(independent[i] >= 0 && independent[i] != seed);
         const char value = static_cast<char>('A' + i % 26);
@@ -69,10 +69,10 @@ template<class Runtime> void descriptor_capacity_cases() {
         capacity_check(Runtime::close(independent[i]) == 0);
         // The historical host fixture uses a FAT16 root with 512 directory
         // entries. Release these test names before unrelated lifecycle cases.
-        char path[24]; std::snprintf(path, sizeof(path), "/cap%02d", i);
+        char path[24]; ::snprintf(path, sizeof(path), "/cap%02d", i);
         capacity_check(Runtime::remove(path) == 0);
     }
-    std::printf("PASS capacity %d_distinct_open_descriptions_read_write_close\n", independent_count);
+    ::printf("PASS capacity %d_distinct_open_descriptions_read_write_close\n", independent_count);
 
     int aliases[XOS_DESCRIPTOR_CAPACITY]{};
     int count = 0;
@@ -91,7 +91,7 @@ template<class Runtime> void descriptor_capacity_cases() {
     capacity_check(Runtime::close(seed) == 0);
     const int reused = static_cast<int>(Runtime::open("/capseed", O_RDONLY));
     capacity_check(reused == seed && Runtime::close(reused) == 0);
-    std::puts("PASS capacity exhaustion_preserves_file_and_slots_reuse");
+    ::puts("PASS capacity exhaustion_preserves_file_and_slots_reuse");
 }
 
 #undef capacity_check

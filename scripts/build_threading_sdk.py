@@ -423,6 +423,7 @@ def main():
                'file_identity': {'version': 1, 'wire_version': 2, 'status': 'implemented_unverified',
                                  'cwd_operations': [26, 27, 28], 'directory_flag': 1024, 'pin_flag': 2048,
                                  'list_identity_flag': 4096, 'list_identity_record_bytes': 13,
+                                 'rename_noreplace_operation': 45,
                                  'positioned_operations': [30, 31], 'positioned_preserves_offset': True},
                'file_storage_observation': {'wire_version': 2, 'operation': 35, 'version': 1,
                                             'snapshot_bytes': 128, 'read_only': True,

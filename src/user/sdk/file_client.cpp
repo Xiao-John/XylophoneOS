@@ -136,6 +136,12 @@ i64 client::call(op operation) {
                 fallback_poisoned = true;
                 return status_value(status::io);
             }
+            if (operation == op::rename_noreplace && response_.status_code == 0 &&
+                (response_.handle || response_.flags || response_.reserved || response_.value ||
+                 response_.length || response_.name_length)) {
+                fallback_poisoned = true;
+                return status_value(status::io);
+            }
             if (operation == op::retain_pin && response_.status_code == 0 &&
                 (!response_.handle || response_.handle == request_.handle || response_.flags ||
                  response_.reserved < 2 || response_.reserved > 65533 ||
@@ -1033,6 +1039,14 @@ i64 client::mkdir(const char* path) {
 }
 
 i64 client::rename(const char* old_path, const char* new_path) {
+    return rename_impl(op::rename, old_path, new_path);
+}
+
+i64 client::rename_noreplace(const char* old_path, const char* new_path) {
+    return rename_impl(op::rename_noreplace, old_path, new_path);
+}
+
+i64 client::rename_impl(op operation, const char* old_path, const char* new_path) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;
     request_ = request{};
@@ -1047,7 +1061,7 @@ i64 client::rename(const char* old_path, const char* new_path) {
     }
     request_.length = new_length;
     request_.data[new_length] = 0;
-    return call(op::rename);
+    return call(operation);
 }
 
 i64 client::block_bench(u32 length) {

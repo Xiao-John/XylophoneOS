@@ -102,6 +102,7 @@ controller 当前策略决定；执行字节须由加载器独立验证。SDK、
 | `read_at` | 30 |
 | `write_at` | 31 |
 | `remove_directory` | 32 |
+| `rename_noreplace` | 45 |
 
 ## 谁负责什么
 
@@ -231,6 +232,11 @@ Files 双端点，普通客户端返回 access_denied，旧服务返回 invalid�
 ATA 明示未观测。`files-resources` 显示它，原生和 threading SDK 的 manifest
 登记 `file_storage_observation`；格式与限定范围见
 [块设备观测](contracts/block_backend.md#f27-生产块设备观测)。
+
+Files v2 op45 `file::client::rename_noreplace` 沿用 op16 双路径布局。服务在同一次
+请求中检查目标并移动源对象。目标存在返回 `exists`，旧服务返回 `invalid`，调用方
+须保留源和目标，禁止回退到可覆盖的 op16。原生与线程 SDK 的 `file_identity` 清单
+登记 `rename_noreplace_operation=45`。详见[文件身份契约](contracts/file_identity.md#renameunlink-与原子替换)。
 
 files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
 cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。

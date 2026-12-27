@@ -45,6 +45,7 @@ enum class op : u16 {
     storage_snapshot = 35, // read-only block provider state on the bootstrap pair.
     application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
     storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
+    rename_noreplace = 45, // rename layout; an existing destination always returns exists.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };

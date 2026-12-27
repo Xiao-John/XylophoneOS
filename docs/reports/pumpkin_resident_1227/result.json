@@ -1,0 +1,103 @@
+{
+  "status": "passed",
+  "system_build_id": "0ceed7110eee3a80",
+  "system_manifest_sha256": "f3088f21cc18ee0f13c13a1f408598d3ad66a523435f6772f5881e15c777ddda",
+  "artifacts": {
+    "xos-install.iso": "0845ce85fddf14e0d5471048806befb350ce1432fe6cac57539e62a4addb3799",
+    "user_files.image.elf": "db8162a6f4bf42d6c6a1323e79d19440207183b9129954d9a8b7e321a333973f",
+    "user_supervisor.image.elf": "a19da5baa4976242b30c475fca349f6bf2a49d814db56051e280e8edb0f4824e",
+    "user_pumpkin_durable.image.elf": "2df75ae2a0173e1b3f6103ff7c0aac76bb56547a38ebc9a3b901a1232ca833aa",
+    "user_p2_anchor_proxy.image.elf": "14ac5d9d8b69e251723330311a296eb7bead818b0a996cb1b42932b06e218906",
+    "user_pumpkin_holder.image.elf": "6f9ef767eb46618ac5c6cf47cbc6ff440d424d7f2717517837d253c4e1707087",
+    "user_display.image.elf": "ae4bff6aa1c5918ce8a61474cf1ddaf9a889c28e559aa08ec670c2d5a5f1ce5b",
+    "user_interactiumd.image.elf": "f47d09912e63182b118780d8a9cb828f6c993a78d6c542ccfc397cb51a6797d7"
+  },
+  "installed_packages": {
+    "packages": {
+      "xos.mobius": "6418953d138314321efa6bb5fd51679372c5c7848ff6af2877159aed91c7aa91",
+      "xos.notes": "b560e57207de6684193e06f0ae8d107dc381654fbd7038e94b836e5e0151c39c",
+      "friends.qt_demo": "415aff80ad5eafd9727c75aa19989d8479ce1782f53751e0432281a63944f592"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+      "/usr/bin/mobius-session.elf": "5873fb611c7e5636c27103bee6b56609a82c988d67cc115c4de5f7f3b41f957c",
+      "/usr/bin/notes.elf": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db",
+      "/usr/bin/qt_demo.elf": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e",
+      "desktop": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+      "notes": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "work_disk_sha256": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+  "inputs": {
+    "pumpkin_mu2_qt_guest.py": "5e5e198fc1f0ac3e1e044742f1d8339526cf917f3badac1d9b302060f0cd5a9e",
+    "pumpkin_mu1_qt_guest.py": "c759515ed721c9963c6cfd51b22c7eb616f8f4c5c11de634e3d3090127fdb730",
+    "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+    "pumpkin_mobius_guest.py": "f136ae498138399f0d763452978100d8b3bb9fd9e918440db0d794331d14b6ba",
+    "pumpkin_user_login.py": "a59df7fd11b131981afbfe5073df06d3feb4bf313955beff5ae67e89e9cc0cdb",
+    "profile.json": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "mobius.receipt.json": "a1d779b62d1640504989aa263c138eb1d985397b9488150c169776f94dd5be16",
+    "mobius_session.receipt.json": "e6d6575a63bf6b00bce68b4efdb10881ab74f5088849cd4c422889521c71db3f",
+    "notes.receipt.json": "6e0c59a33675b22d04b02bd755c7de5e6e70aded50a98c427465fa6382479625",
+    "qt_demo.receipt.json": "509872a21b87b233eaedf5029aeba53e882a87b27e7c7f6f8915ba5aaf5c7a4e",
+    "mobius.xpk": "6418953d138314321efa6bb5fd51679372c5c7848ff6af2877159aed91c7aa91",
+    "notes.xpk": "b560e57207de6684193e06f0ae8d107dc381654fbd7038e94b836e5e0151c39c",
+    "qt_demo.xpk": "415aff80ad5eafd9727c75aa19989d8479ce1782f53751e0432281a63944f592",
+    "mobius.elf": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+    "mobius_session.elf": "5873fb611c7e5636c27103bee6b56609a82c988d67cc115c4de5f7f3b41f957c",
+    "notes.elf": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db",
+    "qt_demo.elf": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e",
+    "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a"
+  },
+  "frames": {
+    "desktop": {
+      "wait_s": 213.502
+    },
+    "demo": {
+      "wait_s": 437.768
+    },
+    "increment": {
+      "file": "increment.png",
+      "wait_s": 4.084
+    },
+    "notes": {
+      "wait_s": 249.757
+    },
+    "edited": {
+      "wait_s": 4.826
+    },
+    "unsaved": {
+      "wait_s": 3.854
+    },
+    "cancelled": {
+      "file": "cancelled.png",
+      "wait_s": 6.048
+    },
+    "confirm_again": {
+      "wait_s": 5.941
+    },
+    "demo_survived": {
+      "file": "demo_survived.png",
+      "wait_s": 5.467
+    },
+    "counter_only": {
+      "wait_s": 3.52
+    },
+    "dock_after_close": {
+      "wait_s": 1.177
+    }
+  },
+  "checks": [
+    "fresh account enrollment on a separate private volume",
+    "desktop logout and launcher resource recovery",
+    "same account re-login at the original generation"
+  ],
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "derivation": "Three original scanouts retained. Frame digests omitted in this export. Original measurements in the work log."
+}

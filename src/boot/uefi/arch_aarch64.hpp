@@ -2,19 +2,30 @@
 #pragma once
 #include <xos/boot_info.hpp>
 #include "elf_loader.hpp"
+#if XOS_APPLE_VZ
+#include "apple_vz.hpp"
+#endif
 
 namespace xos::uefi::arch_aarch64 {
-// QEMU virt. The handoff page sits immediately below the physical image.
+// The handoff page sits immediately below the profile-specific physical image.
 inline constexpr u16 elf_machine = 183;
+#if XOS_APPLE_VZ
+inline constexpr u64 kernel_expected_entry = 0x72000000;
+#else
 inline constexpr u64 kernel_expected_entry = 0x42000000;
+#endif
 inline constexpr u64 kernel_limit = kernel_expected_entry + 0x2000000;
 inline constexpr u64 kernel_virtual_bias = 0xffff000000000000ull;
 inline constexpr u64 handoff_address = kernel_expected_entry - 4096;
 
+#if XOS_APPLE_VZ
+using boot_data_page = apple_vz::handoff;
+#else
 struct boot_data_page {
     boot_info header;
     memory_region regions[max_memory_regions];
 };
+#endif
 static_assert(sizeof(boot_data_page) <= 4096);
 static_assert(__builtin_offsetof(boot_data_page, regions) == sizeof(boot_info));
 
@@ -32,7 +43,7 @@ inline boot_data_page* allocate_handoff(efi_boot_services* bs) {
     return reinterpret_cast<boot_data_page*>(address);
 }
 
-// AAVMF runs identity mapped at EL1. After ExitBootServices, clean and
+// Both firmware profiles run identity mapped at EL1. After ExitBootServices, clean and
 // invalidate every line that kernel_entry will read or rewrite uncached.
 // The final transition uses only registers, never the firmware stack.
 [[noreturn]] inline void install_and_enter_kernel(const loaded_kernel& kernel) {

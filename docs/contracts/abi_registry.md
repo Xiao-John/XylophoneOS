@@ -765,3 +765,10 @@ profile 显式检查支持范围。原有 x86-64 ABI、编号和二进制解释�
 可信 virtio-blk 配置访问 00:02.0（instance 17），默认禁用 DMA。两者使用既有
 device_request 与 device_output，无用户可选的地址或权利字段。详见
 [virt 设备契约](aarch64_virt.md)。
+
+### Apple Virtualization AArch64 启动身份
+
+`apple_vz_aarch64_v1` 复用上述 EL0 约定和 sys112 v1 op12。初始 console、Files
+各领取经验证的单个 PCI function，独占 QUERY、MMIO 和 DMA，禁止转授。控制台走现有
+反向标准流。EFI 在 v1 交接页偏移 1600 放置 32 字节私有设备与时钟记录。字段、
+兼容和回退见 [Apple 平台交接](apple_virtualization.md#12-apple-机器交接与授权分配)。

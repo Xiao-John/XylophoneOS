@@ -44,6 +44,16 @@ IRQ 和同步异常均经向量入口保存线程现场。PL031 在启动时提�
 与可写 Virtio 工作盘分别处于 PCI 00:01.0 和 00:02.0。授权、失败和撤销边界见
 [virt 契约](contracts/aarch64_virt.md)，双目标 ESP 布局和选槽见[引导管理](boot_manager.md)。
 
+## AArch64 Apple Virtualization
+
+`apple_vz_aarch64_v1` 的固件和内核成套选择物理窗口
+`[0x72000000,0x74000000)`，前一页放置 v1 交接与私有设备记录。
+EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路径识别 ESP。
+两个 AArch64 平台共用 48 位 VA、36 位 PA 和高半区启动检查。
+Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
+启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
+详见[Apple 平台契约](contracts/apple_virtualization.md#12-apple-机器交接与授权分配)。
+
 ## AArch64 A0 启动契约（阶段历史）
 
 首个目标为 QEMU `virt-10.0`、Cortex-A57、单核、512 MiB、非安全 EL1。

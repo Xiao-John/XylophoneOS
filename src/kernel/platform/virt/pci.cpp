@@ -16,29 +16,8 @@ constexpr u64 ecam = 0x3f000000, mmio_begin = 0x10000000, mmio_end = 0x3eff0000;
 constexpr u64 reset_mapping_begin = arch::translation::direct + 0x05000000;
 constexpr u32 host_identity = 0x00081b36;
 bool host_resources_unchanged() { return read32({0, 0, 0}, 0) == host_identity; }
-u64 config(function f, u16 offset) {
-    return arch::translation::direct + ecam + (u64{f.slot} << 15) + (u64{f.number} << 12) + offset;
 }
-}
-#include "../pci_resources.inc"
-
-u32 read32(function f, u16 offset) {
-    if (f.bus || f.slot > 31 || f.number > 7 || offset > 252) return ~u32{0};
-    return *reinterpret_cast<volatile u32*>(config(f, offset & 0xfc));
-}
-u16 read16(function f, u16 offset) {
-    return static_cast<u16>(read32(f, offset) >> ((offset & 2) * 8));
-}
-void write32(function f, u16 offset, u32 value) {
-    if (f.bus || f.slot > 31 || f.number > 7 || offset > 252 || (offset & 3)) return;
-    *reinterpret_cast<volatile u32*>(config(f, offset)) = value;
-    arch::device_barrier();
-}
-void write16(function f, u16 offset, u16 value) {
-    if (f.bus || f.slot > 31 || f.number > 7 || offset > 254 || (offset & 1)) return;
-    *reinterpret_cast<volatile u16*>(config(f, offset)) = value;
-    arch::device_barrier();
-}
+#include "../aarch64_ecam.inc"
 bool initialize_resources(const boot_info& info, const memory_region* regions) {
     if (state != resource_state::empty || !regions || !info.region_count) return false;
     state = resource_state::building;
@@ -78,7 +57,7 @@ bool pci_mmio_page(u64 physical) {
     return !(physical % page_size) && physical >= pci::mmio_begin && physical < pci::mmio_end;
 }
 namespace {
-constexpr u64 work_instance = 17;
+constexpr u64 work_instance = 17, console_instance = 65536;
 static_assert(!XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_VIRTIO_INSTANCE == work_instance);
 bool exclusive_irq(pci::function, u8) { return false; } // Only polling grants on virt.
 #include "../pci_grants.inc"
@@ -87,6 +66,9 @@ bool storage(u64 instance) {
         pci::read32({0, 2, 0}, 0) == 0x10421af4;
 }
 }
+u64 console_device_instance() { return console_instance; }
+u64 console_device_rights() { return device_right_query | device_right_mmio; }
+u64 work_device_instance() { return XOS_BLOCK_VIRTIO_INSTANCE; }
 bool dma_unisolated_compatibility_enabled() { return XOS_BLOCK_VIRTIO_INSTANCE == work_instance; }
 bool dma_isolation_required() { return false; }
 bool dma_isolation_active() { return false; }

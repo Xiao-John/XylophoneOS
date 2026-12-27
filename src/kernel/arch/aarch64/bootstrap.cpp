@@ -24,7 +24,10 @@ u32 leaf_count;
 constexpr u64 mmu = 1, dcache = 1ull << 2, icache = 1ull << 12, wxn = 1ull << 19;
 constexpr u64 enabled = mmu | dcache | icache | wxn;
 constexpr u64 half = 16 | (1ull << 8) | (1ull << 10) | (3ull << 12);
-constexpr u64 tcr = half | (half << 16) | (2ull << 30) | (2ull << 32); // 48-bit VA, 40-bit PA
+// 48-bit VA, 36-bit PA covers the entire 64 GiB managed budget, including
+// the Apple VZ 64-bit PCI aperture. Reject hosts with only 32 physical bits.
+static_assert(max_managed_phys <= (1ull << 36));
+constexpr u64 tcr = half | (half << 16) | (2ull << 30) | (1ull << 32);
 
 u64* leaf_slot(u64 physical, bool before_mmu) {
     if (physical >= max_managed_phys) return nullptr;
@@ -102,6 +105,7 @@ u64 kernel_address_space() { return pa(&empty_lower); }
 
 bool bootstrap_verified(const boot_info& info) {
     const u64 start = pa(kernel_start);
+    const u64 uart = platform::debug_uart_address();
     u64 el, control, upper_root, lower_root, sp, identity;
     asm volatile("mrs %0, CurrentEL\n mrs %1, sctlr_el1\n mrs %2, ttbr1_el1\n"
                  "mrs %3, ttbr0_el1\n mov %4, sp\n at s1e1r, %6\n isb\n mrs %5, par_el1"
@@ -111,7 +115,7 @@ bool bootstrap_verified(const boot_info& info) {
         lower_root != pa(&empty_lower) || !(identity & 1) || sp < (direct | pa(kernel_stack_bottom)) ||
         sp >= (direct | pa(kernel_stack_top)) || (sp & 15) ||
         info.kernel_start != start || info.kernel_end != pa(kernel_end) ||
-        !verified(start - page_size, ro) || !verified(platform::debug_uart_address(), device) ||
+        !verified(start - page_size, ro) || (uart && !verified(uart, device)) ||
         !verified(0, 0)) return false;
     for (u64 p = start; p < pa(kernel_end); p += page_size)
         if (!verified(p, image_flags(p))) return false;
@@ -159,13 +163,13 @@ extern "C" [[noreturn]] void aarch64_bootstrap(const boot_info* info, const memo
     asm volatile("mrs %0, sctlr_el1\n mrs %1, id_aa64mmfr0_el1" : "=r"(control), "=r"(features));
     const u64 start = pa(kernel_start), boot = start - page_size;
     const u64 uart = platform::debug_uart_address();
-    if ((control & (mmu | dcache | icache)) || (features & 15) < 2 || uart % page_size ||
+    if ((control & (mmu | dcache | icache)) || (features & 15) < 1 || uart % page_size ||
         reinterpret_cast<u64>(info) != boot || reinterpret_cast<u64>(regions) != boot + sizeof(boot_info) ||
         info->version != boot_version || info->firmware != firmware_kind::uefi ||
         info->reserved || info->reserved_low_end != start) arch::halt();
     static_assert(sizeof(boot_info) + max_memory_regions * sizeof(memory_region) <= page_size);
     upper.slots[0] = table_link(level_one);
-    if (!install(boot, ro, true) || !install(uart, device, true)) arch::halt();
+    if (!install(boot, ro, true) || (uart && !install(uart, device, true))) arch::halt();
     for (u64 p = start; p < pa(kernel_end); p += page_size) {
         const u64 flags = image_flags(p);
         if (flags && !install(p, flags, true)) arch::halt();

@@ -20,6 +20,15 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 泄漏给宿主Clang。manifest记录源码/配置、完整命令、工具可执行文件哈希、布局/符号与产物。
 同版本字符串不等于同二进制。只验证同宿主同输入重建时，不声称跨宿主逐字节可复现。
 
+## XEW Apple Silicon
+
+沿用下节的 Python、Clang 交叉工具和 LLD。在 Apple Silicon Mac 上还需要
+Swift 6、macOS SDK、Virtualization.framework 与 codesign。运行 `make xew` 构建
+`build/xew`、`build/xew_guest/` 下的成套固件、内核、原生 SDK、ESP 与稀疏工作盘模板。
+`make run_xew` 启动持久实例，`make smoke_xew` 使用临时实例。
+只构建客体可调用 `python3 scripts/build_aarch64.py --platform apple_vz --trusted-virtio`。
+配置和使用见 [XEW](../tools/xew_macos/README.md)。
+
 ## AArch64 virt 原生构建
 
 `scripts/build_aarch64.py` 使用 Python 3.11+、Clang 的 `aarch64-none-elf` 目标、

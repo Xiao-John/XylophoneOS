@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+
+import Darwin
+import Foundation
+import Virtualization
+
+let profile = "apple_vz_aarch64_v1"
+
+struct xew_error: Error {
+    let message: String
+    let status: Int32
+    init(_ message: String, _ status: Int32 = 1) {
+        self.message = message
+        self.status = status
+    }
+}
+
+func error_summary(_ error: Error) -> String {
+    let original = error as NSError
+    return "domain=\(original.domain) code=\(original.code)"
+}
+
+private struct file_identity: Hashable {
+    let device: dev_t
+    let inode: ino_t
+    init(_ info: stat) {
+        device = info.st_dev
+        inode = info.st_ino
+    }
+}
+
+func initialize_identity(variables: URL, identifier: URL) throws {
+    guard variables.standardizedFileURL != identifier.standardizedFileURL else {
+        throw xew_error("invalid_config duplicate identity files")
+    }
+    for url in [variables, identifier] {
+        var info = stat()
+        guard lstat(url.path, &info) != 0 && errno == ENOENT else {
+            throw xew_error("invalid_config path already exists or cannot be inspected: \(url.lastPathComponent)")
+        }
+    }
+    // O_EXCL also refuses dangling links and racing creators. If the store
+    // creation fails, roll back only the still-owned identifier.
+    let fd = open(identifier.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+    guard fd >= 0 else { throw xew_error("disk_io cannot create machine identifier errno=\(errno)") }
+    let output = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    do {
+        try output.write(contentsOf: VZGenericMachineIdentifier().dataRepresentation)
+        try output.synchronize()
+        _ = try VZEFIVariableStore(creatingVariableStoreAt: variables, options: [])
+        guard chmod(variables.path, 0o600) == 0 else { throw xew_error("disk_io EFI permissions") }
+    } catch {
+        var created = stat(), current = stat()
+        if fstat(fd, &created) == 0 && lstat(identifier.path, &current) == 0 &&
+            file_identity(created) == file_identity(current) {
+            _ = unlink(identifier.path)
+        }
+        throw xew_error("disk_io identity creation failed \(error_summary(error))")
+    }
+    withExtendedLifetime(output) {}
+}
+
+// Keep the identities and advisory locks alive through the final VM callback.
+// Distinct strings can refer to the same inode, including through hard links.
+final class instance_files {
+    private let paths: [URL]
+    private var handles: [FileHandle] = []
+
+    init(_ paths: [URL]) throws {
+        self.paths = paths
+        var identities = Set<file_identity>()
+        for (index, url) in paths.enumerated() {
+            var before = stat(), opened = stat()
+            guard lstat(url.path, &before) == 0 else {
+                throw xew_error("missing_image \(url.lastPathComponent)")
+            }
+            guard before.st_mode & S_IFMT == S_IFREG else {
+                throw xew_error("image_not_regular \(url.lastPathComponent)")
+            }
+            guard identities.insert(file_identity(before)).inserted else {
+                throw xew_error("invalid_config duplicate instance files")
+            }
+            let access = (index == 1 || index == 3) ? O_RDWR : O_RDONLY
+            let fd = open(url.path, access | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw xew_error("disk_io open failed errno=\(errno)") }
+            handles.append(FileHandle(fileDescriptor: fd, closeOnDealloc: true))
+            guard fstat(fd, &opened) == 0 && file_identity(before) == file_identity(opened) else {
+                throw xew_error("invalid_config instance path changed")
+            }
+            // VZ takes its own whole-file locks on the EFI store and disks.
+            // A separate lock on the opaque machine identity serializes XEW.
+            guard index != 2 || flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+                throw xew_error("busy instance file in use: \(url.lastPathComponent)")
+            }
+            guard opened.st_size > 0 && (index != 2 || opened.st_size <= 4096) else {
+                throw xew_error("invalid_config invalid file size: \(url.lastPathComponent)")
+            }
+        }
+    }
+
+    func configuration() throws -> VZVirtualMachineConfiguration {
+        let configuration = VZVirtualMachineConfiguration()
+        let platform = VZGenericPlatformConfiguration()
+        guard let data = try handles[2].read(upToCount: 4097), data.count <= 4096,
+              let machine_id = VZGenericMachineIdentifier(dataRepresentation: data) else {
+            throw xew_error("invalid_config invalid machine identifier")
+        }
+        platform.machineIdentifier = machine_id
+        configuration.platform = platform
+        let loader = VZEFIBootLoader()
+        loader.variableStore = VZEFIVariableStore(url: paths[1])
+        configuration.bootLoader = loader
+        configuration.cpuCount = 1
+        configuration.memorySize = 512 * 1024 * 1024
+        configuration.storageDevices = try [0, 3].map { index in
+            let disk = try VZDiskImageStorageDeviceAttachment(url: paths[index], readOnly: index == 0)
+            return VZVirtioBlockDeviceConfiguration(attachment: disk)
+        }
+
+        // Match the guest's two-queue, single-port Virtio console. Apple's
+        // multiport configuration expects a separate control handshake.
+        let port = VZVirtioConsoleDeviceSerialPortConfiguration()
+        port.attachment = VZFileHandleSerialPortAttachment(
+            fileHandleForReading: .standardInput, fileHandleForWriting: .standardOutput)
+        configuration.serialPorts = [port]
+        return configuration
+    }
+}

@@ -136,7 +136,7 @@ extern "C" int xos_user_main(const xos::startup_info* start) {
         asm volatile("mov x8, #6\n svc #1" ::: "x0", "x8", "memory", "cc");
         fail("unexpected_svc_return", 0);
     }
-    require(sdk::equal(mode, "virt"), "arguments");
+    require(sdk::equal(mode, "virt") || sdk::equal(mode, "apple_vz"), "arguments");
     expect(sdk::syscall(sys_execution_domain), static_cast<i64>(execution_domain::result::unsupported),
            "foreign_execution_domain");
     require(constructor_value == 42 && sdk::target_elf_machine() == 183, "crt");

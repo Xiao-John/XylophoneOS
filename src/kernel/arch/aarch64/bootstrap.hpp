@@ -4,6 +4,8 @@
 
 namespace xos::platform {
 u64 debug_uart_address();
+using early_writer = bool (*)(const char*);
+early_writer begin_early_console();
 bool pci_observer_slot(u64 address);
 bool pci_mmio_page(u64 physical);
 }

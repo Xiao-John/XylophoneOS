@@ -1,5 +1,12 @@
 # Files 块后端、现代 Virtio 与 NVMe
 
+## AArch64 平台选择
+
+AArch64 为 Files 显式选择用户态 Virtio 后端。内核依据平台和启动身份决定 op12
+对应的工作盘。virt 的显式可信配置绑定 00:02.0。Apple VZ 按 EFI 设备路径排除
+只读 ESP 后要求唯一 modern 块盘，拒绝歧义。单个工作盘使用 DMA32，64 位 MMIO
+可位于 4 GiB 以上。命令与冷启动证据见 [XEW](../reports/xew_apple_vz/README.md)。
+
 ## 实现范围
 
 F09 将 Files 的块访问统一到 `src/user/services/block_backend.hpp`：FatFs `diskio`、

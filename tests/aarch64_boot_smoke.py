@@ -80,14 +80,16 @@ def capture(command: list[str], markers: list[str], serial: Path, stderr: Path,
                 proc.wait(timeout=3)
 
 
-def bind_native(build: Path) -> dict:
+def bind_native(build: Path, *, platform: str = "virt") -> dict:
+    if platform not in ("virt", "apple_vz"):
+        raise ValueError("Unknown native platform")
     manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
     build_id = manifest["build_id"]
     if not re.fullmatch(r"[0-9a-f]{16}", build_id):
         raise ValueError("Invalid AArch64 build_id")
     if (manifest["arch"], manifest["platform"], manifest["firmware"], manifest["stage"]) != (
-            "aarch64", "virt", "uefi", "native"):
-        raise ValueError("Expected the AArch64 virt native profile")
+            "aarch64", platform, "uefi", "native"):
+        raise ValueError(f"Expected the AArch64 {platform} native profile")
     identity = {key: manifest[key] for key in ("arch", "platform", "firmware", "stage",
                                                 "trusted_virtio", "tools", "sources")}
     if hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16] != build_id:

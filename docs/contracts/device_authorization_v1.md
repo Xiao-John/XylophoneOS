@@ -74,7 +74,7 @@ i64 sys_device(u64 request_address);   // request_address: 调用者64字节请�
 | 9 | IRQ_ACK | 事件 owner | 对应序号；校验 owner/代际/序号，重复与过期拒绝 |
 | 10 | REVOKE | 设备授权者 | grant token；停止新操作、唤醒 WAIT、进入 §5 终止序 |
 | 11 | CLOSE | owner | 关闭自身 grant；语义同 REVOKE |
-| 12 | BOOTSTRAP_CLAIM | 启动 Files 或 virt 控制台身份 | 无输入、object_token=0 → 各自封存设备的 `token,generation,rights`；见 §10 |
+| 12 | BOOTSTRAP_CLAIM | 启动 Files 或平台控制台身份 | 无输入、object_token=0 → 各自封存设备的 `token,generation,rights`；见 §10 |
 
 ### 2.4 权利位（冻结）
 
@@ -285,6 +285,13 @@ grant 返回时 DMA 尚未激活；用户驱动 reset 并读回 status=0 后，�
 C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 [Files 块后端契约](block_backend.md)。新增代码不把 Virtio 初始化、队列或块请求放入
 内核，Files 服务自身持有用户态驱动。原 ATA BIOS 路径继续作为明确的兼容 profile。
+
+### Apple VZ 启动设备
+
+Apple profile 的初始 console 与 Files 分别认领唯一 Virtio console 与唯一非 ESP
+现代块设备。设备选择和权限由平台封存，op12 无参数，各自独占 QUERY | MMIO | DMA。
+只交付 BAR0，不交付 MSI-X 表或 IRQ。首次 DMA 前必须在清除 BME 后观察 reset，
+撤权走既有停止验证及隔离流程。实际边界见 [Apple 契约](apple_virtualization.md)。
 
 ### virt 串口服务
 

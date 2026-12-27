@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Build the freestanding AArch64 virt kernel, UEFI application and ESP."""
+"""Build the freestanding AArch64 kernel, UEFI application and ESP."""
 
 import argparse
 import hashlib
@@ -21,12 +21,10 @@ UEFI = "src/boot/uefi"
 KERNEL = [
     f"{ARCH}/entry.S", f"{ARCH}/vectors.S", f"{ARCH}/bootstrap.cpp", f"{ARCH}/exceptions.cpp",
     f"{ARCH}/cpu.cpp", "src/kernel/core/clock.cpp", "src/kernel/runtime/tasks.cpp",
-    "src/kernel/platform/virt/interrupts.cpp", "src/kernel/platform/virt/pci.cpp",
-    "src/kernel/platform/virt/rtc.cpp",
     "src/kernel/core/memory.cpp", "src/kernel/core/self_check.cpp",
     "src/kernel/core/cow1_self_check.cpp", f"{ARCH}/paging.cpp",
     "src/kernel/core/kernel_main.cpp", "src/kernel/core/boot_info.cpp",
-    "src/kernel/platform/virt/boot.cpp", "src/kernel/platform/virt/pl011.cpp",
+    "src/kernel/platform/aarch64_boot.cpp", "src/kernel/platform/console_transport.cpp",
     "src/shared/runtime/memory.cpp",
 ]
 LOADER = f"{UEFI}/efi_main.cpp"
@@ -55,16 +53,29 @@ def tool_identity(command: list[str]) -> dict:
     return {"name": Path(path).name, "version": version, "sha256": sha256(Path(path))}
 
 
-def input_hashes(clang: str) -> dict:
+def kernel_sources(platform):
+    devices = ("clock", "interrupts", "pci") if platform == "apple_vz" else ("rtc", "interrupts", "pci", "pl011")
+    return [*KERNEL, *[f"src/kernel/platform/{platform}/{name}.cpp" for name in devices]]
+
+
+def loader_flags(platform):
+    return ["-DXOS_APPLE_VZ=1"] if platform == "apple_vz" else []
+
+
+def input_hashes(clang: str, platform: str = "virt") -> dict:
     # Ask the cross compiler for the active include closure, without including
     # a stale generated build_info.hpp or unrelated backends in the build ID.
     inputs = {KERNEL_LINK, LOADER_LINK, "scripts/build_aarch64.py", "scripts/build_uefi.py",
               "scripts/elf_to_efi.py", "scripts/run_aarch64.py"}
     inputs.update({"scripts/aarch64_users.py", *users.SDK_FILES.values(),
                    *users.headers().values()})
-    for source in dict.fromkeys([*KERNEL, LOADER, *users.SOURCES]):
+    kernel = kernel_sources(platform)
+    programs = users.sources(platform)
+    for source in dict.fromkeys([*kernel, LOADER, *programs]):
         flags = COMMON if source.endswith(".cpp") else []
-        if source in users.SOURCES and source not in KERNEL:
+        if source == LOADER:
+            flags = [*flags, *loader_flags(platform)]
+        if source in programs and source not in kernel:
             flags = users.flags(source)
         dependencies = subprocess.check_output(
             [clang, *TARGET, *flags, "-MM", "-MG", "-MT", "inputs", source],
@@ -94,14 +105,19 @@ def llvm_tool(clang: str, name: str) -> str:
     raise SystemExit(f"Install {name} alongside Clang")
 
 
-def build(output: Path, trusted_virtio: bool = False) -> None:
+def build(output: Path, trusted_virtio: bool = False, platform: str = "virt") -> None:
+    if platform not in ("virt", "apple_vz") or (platform == "apple_vz" and not trusted_virtio):
+        raise ValueError("apple_vz requires explicit --trusted-virtio for console and Files")
+    previous_manifest = output / "manifest.json"
+    if previous_manifest.is_file() and json.loads(previous_manifest.read_text()).get("platform") != platform:
+        raise ValueError("use a distinct build directory for each AArch64 platform")
     clang = find_clang()
     ld = linker()
     ar, objcopy = (llvm_tool(clang, name) for name in ("llvm-ar", "llvm-objcopy"))
     tools = {"clang": tool_identity([clang]), "ld": tool_identity(ld),
              "ar": tool_identity([ar]), "objcopy": tool_identity([objcopy])}
-    sources = input_hashes(clang)
-    identity = {"arch": "aarch64", "platform": "virt", "firmware": "uefi",
+    sources = input_hashes(clang, platform)
+    identity = {"arch": "aarch64", "platform": platform, "firmware": "uefi",
                 "stage": "native", "trusted_virtio": trusted_virtio, "tools": tools, "sources": sources}
     build_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
     commands = []
@@ -110,7 +126,7 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
         scratch = Path(folder)
         (scratch / "build_info.hpp").write_text(
             f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_CAPACITY_PROBE 0\n#define XOS_COW_SELF_CHECK 1\n'
-            f'#define XOS_BLOCK_VIRTIO_INSTANCE {17 if trusted_virtio else 0}u\n', encoding="ascii")
+            f'#define XOS_BLOCK_VIRTIO_INSTANCE {17 if trusted_virtio and platform == "virt" else 0}u\n', encoding="ascii")
 
         def run(tool: list[str], *args) -> None:
             cmd = [*tool, *map(str, args)]
@@ -118,9 +134,9 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
                              .replace(str(ROOT), "$ROOT") for arg in cmd[1:]]])
             subprocess.run(cmd, cwd=ROOT, check=True)
 
-        user_images = users.build(scratch, clang, TARGET, ld, ar, objcopy, run, build_id)
+        user_images = users.build(scratch, clang, TARGET, ld, ar, objcopy, run, build_id, platform)
         objects = []
-        for source in KERNEL:
+        for source in kernel_sources(platform):
             obj = scratch / (source.replace("/", "_") + ".o")
             flags = [*COMMON, "-fno-pic", "-fno-pie", "-Wshadow", "-Wconversion",
                      "-I", scratch] if source.endswith(".cpp") else []
@@ -130,12 +146,13 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
                 f"-ffile-prefix-map={scratch}=./generated", "-c", source, "-o", obj)
             objects.append(obj)
         kernel = scratch / "kernel.elf"
-        run(ld, *LINK, "-T", KERNEL_LINK, *objects, "-o", kernel)
+        platform_link = ["--defsym=apple_vz=1"] if platform == "apple_vz" else []
+        run(ld, *LINK, *platform_link, "-T", KERNEL_LINK, *objects, "-o", kernel)
         check_image(kernel)
 
         loader = scratch / "bootaa64.elf"
         efi = scratch / "BOOTAA64.EFI"
-        run([clang], *TARGET, *COMMON, "-fPIC", "-fvisibility=hidden", "-fshort-wchar",
+        run([clang], *TARGET, *COMMON, *loader_flags(platform), "-fPIC", "-fvisibility=hidden", "-fshort-wchar",
             "-c", LOADER, "-o", scratch / "efi_main.o")
         # Keep RELATIVE addends in their slots for the PE DIR64 fixups.
         run(ld, *LINK, "-shared", "-Bsymbolic", "--apply-dynamic-relocs", "-T", LOADER_LINK,
@@ -145,7 +162,7 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
         esp = scratch / ESP_NAME
         build_fat32_esp_image(esp, {("EFI", "BOOT", efi.name): efi.read_bytes(),
                                     ("KERNEL.ELF",): kernel.read_bytes()})
-        if sources != input_hashes(clang):
+        if sources != input_hashes(clang, platform):
             raise RuntimeError("AArch64 inputs changed during build")
         sdk = scratch / "sdk"
         files = (kernel, loader, efi, esp, *sorted(scratch.glob("user_*.elf")))
@@ -168,14 +185,18 @@ def build(output: Path, trusted_virtio: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD)
+    parser.add_argument("--build-dir", type=Path)
+    parser.add_argument("--platform", choices=("virt", "apple_vz"), default="virt")
     parser.add_argument("--trusted-virtio", action="store_true",
-                        help="enable the sealed, unisolated Files DMA profile at PCI 00:02.0")
+                        help="enable trusted DMA for the selected platform’s sealed boot services")
     args = parser.parse_args()
-    output = args.build_dir.resolve()
+    if args.platform == "apple_vz" and not args.trusted_virtio:
+        parser.error("apple_vz requires --trusted-virtio")
+    default = ROOT / "build/xew_guest" if args.platform == "apple_vz" else DEFAULT_BUILD
+    output = (args.build_dir or default).resolve()
     if output in (ROOT, ROOT / "build"):
         parser.error("use a dedicated AArch64 output directory")
-    build(output, args.trusted_virtio)
+    build(output, args.trusted_virtio, args.platform)
 
 
 if __name__ == "__main__":

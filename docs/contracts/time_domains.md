@@ -62,7 +62,10 @@ PPI 27 经 GICv2 递送，EOI 与单调时间推进是独立操作。单调等�
 ### UTC 起点与单调经过时间
 
 PC 使用 RTC 日历，virt 在确认 PL031 部件号后读取 32 位 UTC 秒数。
-两者经 `core/realtime.hpp` 保存启动采样点，后续读取返回纪元纳秒加单调经过时间。
+Apple VZ 从 EFI GetTime 取得秒级 UTC。此 profile 接受 UTC 或固件的未指定时区
+2047，拒绝非零时差、夏令时标志和无效日期。实测对照每次启动前后的宿主 UTC。
+Apple 沿用 CNTVCT 记账和 10 ms CNTV 时钟事件，经 GICv3 的 PPI 27 递送。
+各平台经 `core/realtime.hpp` 保存启动采样点，后续读取返回纪元纳秒加单调经过时间。
 秒值转换或加法超过有符号 64 位上界、采样无效、当前单调时刻早于采样时刻时，
 返回 `realtime_error_io`。RTC 初始采样为秒级，后续精度受系统 tick 限制。
 接口不写 RTC。固定 QEMU UTC 与 sleep 的实测配置见

@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -58,7 +59,7 @@ def check(guest, report, name, exercise):
     row["after"] = resources(guest)
     require(row["before"] == row["after"], f"{name}: resource leak {row}")
     row["status"] = "passed"
-    print(f"[virt] {name} PASS", flush=True)
+    print(f"[aarch64] {name} PASS", flush=True)
 
 
 @contextmanager
@@ -169,14 +170,21 @@ def storage(guest):
     return int(flush[1])
 
 
-def probe(guest, row):
-    data = xsh(guest, "exec-file /arm/native.elf virt")
+def probe(guest, row, *, host_start_ns=None):
+    mode = "virt" if host_start_ns is None else "apple_vz"
+    data = xsh(guest, "exec-file /arm/native.elf " + mode)
     check_result(data, 0, SDK_MARKERS)
     match = re.search(rb"ARM_CLOCK_PASS realtime_ns=(\d+)", data)
     require(match, "missing wall clock sample")
     row["realtime_ns"] = int(match[1])
-    require(RTC_EPOCH <= row["realtime_ns"] // 1_000_000_000 < RTC_EPOCH + 300,
-            "PL031 did not supply the configured UTC epoch")
+    if host_start_ns is None:
+        require(RTC_EPOCH <= row["realtime_ns"] // 1_000_000_000 < RTC_EPOCH + 300,
+                "PL031 did not supply the configured UTC epoch")
+    else:
+        # EFI supplies whole seconds. Compare only to this actual boot interval.
+        row.update(host_start_ns=host_start_ns, host_end_ns=time.time_ns())
+        require(host_start_ns - 1_000_000_000 <= row["realtime_ns"] <= row["host_end_ns"] + 1_000_000_000,
+                "EFI UTC did not match the host clock")
     require(data.count(b"ARM_SDK_FINI") == 1, "unexpected CRT cleanup count")
     xsh(guest, "cat /arm/proof.txt", PROOF)
     xsh(guest, "sync", b"[files] sync=ok")
@@ -207,6 +215,59 @@ def bind(build):
             "kernel": sha256(build / "kernel.elf"), "efi": sha256(build / "BOOTAA64.EFI")}
 
 
+def install_checks(guest, report):
+    check_preemption(guest, report)
+    prepare(guest)
+    check(guest, report, "process_loader_wait_faults_and_reap", lambda row: processes(guest, row))
+    for name in ("arm", "bin"):
+        xsh(guest, "mkdir /" + name, b"[files] directory created")
+    xsh(guest, "ls", b"arm/", b"bin/")
+    xsh(guest, "sync", b"[files] sync=ok")
+    report["initial_flushes"] = storage(guest)
+
+
+def install_programs(disk, output, scratch):
+    transfer(disk, "import", "/arm/native.elf", output / "native.elf")
+    transfer(disk, "import", "/arm/layout.elf", output / "layout.elf")
+    transfer(disk, "import", demand.PROGRAM, output / "demand.elf")
+    malformed = bytearray((output / "native.elf").read_bytes())
+    malformed[24] |= 1
+    (scratch / "unaligned.elf").write_bytes(malformed)
+    transfer(disk, "import", "/arm/unaligned.elf", scratch / "unaligned.elf")
+    bad = bytearray((output / "native.elf").read_bytes())
+    struct.pack_into("<H", bad, 18, 62)
+    (scratch / "pc.elf").write_bytes(bad)
+    transfer(disk, "import", "/arm/pc.elf", scratch / "pc.elf")
+
+
+def execute_checks(guest, report, *, host_start_ns=None):
+    prepare(guest)
+    rejected = xsh(guest, "exec-file /arm/pc.elf", b"elf: rejected reason=target")
+    require(b"started pid=" not in rejected, "foreign ELF started")
+    rejected = xsh(guest, "exec-file /arm/unaligned.elf", b"elf: rejected reason=entry")
+    require(b"started pid=" not in rejected, "misaligned ELF started")
+    check(guest, report, "reject_unassigned_svc", lambda row: xsh(
+        guest, "exec-file /arm/native.elf bad_svc", b"ARM_SVC_NEGATIVE",
+        b"kind=faulted code=0 vector=13", b"event=reclaimed"))
+    check(guest, report, "relocated_sdk", lambda row: probe(guest, row, host_start_ns=host_start_ns))
+    check(guest, report, "mixed_tls_alignment_and_worker_reuse",
+          lambda row: check_result(xsh(guest, "exec-file /arm/layout.elf"), 0,
+                                   (b"ARM_TLS_LAYOUT_PASS tdata=8 tbss=64 reuse=3",)))
+    for case in demand.CASES:
+        row = {"name": "demand_zero_" + case[0]}
+        report["checks"].append(row)
+        demand.run_case(guest, case, row)
+        print(f"[aarch64] {row['name']} PASS", flush=True)
+    xsh(guest, "sync", b"[files] sync=ok")
+
+
+def restart_checks(guest, report, *, host_start_ns=None):
+    prepare(guest)
+    xsh(guest, "ls /arm", b"proof.txt size=26 ", b"native.elf size=")
+    xsh(guest, "cat /arm/proof.txt", PROOF)
+    check(guest, report, "cold_restart_and_relaunch", lambda row: probe(guest, row, host_start_ns=host_start_ns))
+
+
 def run(build, denied, output, report):
     report.update(system=bind(build), disabled=bind(denied), runner=sha256(Path(__file__)))
     require(report["system"]["trusted"] and not report["disabled"]["trusted"], "wrong storage profiles")
@@ -225,52 +286,15 @@ def run(build, denied, output, report):
         require(sha256(disk) == before, "ungranted device was modified")
         report["ungranted_disk_sha256"] = before
         with session(build, output, report, "install", disk, usable=True) as guest:
-            check_preemption(guest, report)
-            prepare(guest)
-            check(guest, report, "process_loader_wait_faults_and_reap", lambda row: processes(guest, row))
-            for name in ("arm", "bin"):
-                xsh(guest, "mkdir /" + name, b"[files] directory created")
-            xsh(guest, "ls", b"arm/", b"bin/")
-            xsh(guest, "sync", b"[files] sync=ok")
-            report["initial_flushes"] = storage(guest)
-        transfer(disk, "import", "/arm/native.elf", output / "native.elf")
-        transfer(disk, "import", "/arm/layout.elf", output / "layout.elf")
-        transfer(disk, "import", demand.PROGRAM, output / "demand.elf")
-        malformed = bytearray((output / "native.elf").read_bytes())
-        malformed[24] |= 1
-        (scratch / "unaligned.elf").write_bytes(malformed)
-        transfer(disk, "import", "/arm/unaligned.elf", scratch / "unaligned.elf")
-        bad = bytearray((output / "native.elf").read_bytes())
-        struct.pack_into("<H", bad, 18, 62)
-        (scratch / "pc.elf").write_bytes(bad)
-        transfer(disk, "import", "/arm/pc.elf", scratch / "pc.elf")
+            install_checks(guest, report)
+        install_programs(disk, output, scratch)
         with session(build, output, report, "execute", disk, usable=True) as guest:
-            prepare(guest)
-            rejected = xsh(guest, "exec-file /arm/pc.elf", b"elf: rejected reason=target")
-            require(b"started pid=" not in rejected, "foreign ELF started")
-            rejected = xsh(guest, "exec-file /arm/unaligned.elf", b"elf: rejected reason=entry")
-            require(b"started pid=" not in rejected, "misaligned ELF started")
-            check(guest, report, "reject_unassigned_svc", lambda row: xsh(
-                guest, "exec-file /arm/native.elf bad_svc", b"ARM_SVC_NEGATIVE",
-                b"kind=faulted code=0 vector=13", b"event=reclaimed"))
-            check(guest, report, "relocated_sdk", lambda row: probe(guest, row))
-            check(guest, report, "mixed_tls_alignment_and_worker_reuse",
-                  lambda row: check_result(xsh(guest, "exec-file /arm/layout.elf"), 0,
-                                           (b"ARM_TLS_LAYOUT_PASS tdata=8 tbss=64 reuse=3",)))
-            for case in demand.CASES:
-                row = {"name": "demand_zero_" + case[0]}
-                report["checks"].append(row)
-                demand.run_case(guest, case, row)
-                print(f"[virt] {row['name']} PASS", flush=True)
-            xsh(guest, "sync", b"[files] sync=ok")
+            execute_checks(guest, report)
         transfer(disk, "export", "/arm/proof.txt", scratch / "proof.txt")
         require((scratch / "proof.txt").read_bytes() == PROOF, "unexpected on-disk proof")
         report["disk_after_sync"] = sha256(disk)
         with session(build, output, report, "restart", disk, usable=True) as guest:
-            prepare(guest)
-            xsh(guest, "ls /arm", b"proof.txt size=26 ", b"native.elf size=")
-            xsh(guest, "cat /arm/proof.txt", PROOF)
-            check(guest, report, "cold_restart_and_relaunch", lambda row: probe(guest, row))
+            restart_checks(guest, report)
     require(bind(build) == report["system"] and bind(denied) == report["disabled"], "input changed")
     require(sha256(Path(__file__)) == report["runner"], "runner changed")
     for name, source in PROBES.items():

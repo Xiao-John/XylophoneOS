@@ -9,7 +9,7 @@ PHDRS {
 }
 SECTIONS {
     kernel_bias = 0xffff000000000000;
-    . = kernel_bias + 0x42000000;
+    . = kernel_bias + (DEFINED(apple_vz) ? 0x72000000 : 0x42000000);
     kernel_start = .;
     .text : AT(ADDR(.text) - kernel_bias) { KEEP(*(.text.entry)) *(.text .text.*) } :text
     . = ALIGN(4096);
@@ -32,6 +32,6 @@ SECTIONS {
     } :data
     kernel_end = .;
     ASSERT(kernel_entry == kernel_start, "entry must start kernel text")
-    ASSERT(kernel_end <= kernel_start + 0x2000000, "kernel exceeds virt load window")
+    ASSERT(kernel_end <= kernel_start + 0x2000000, "kernel exceeds platform load window")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

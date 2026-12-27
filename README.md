@@ -68,6 +68,13 @@ make clean        # 只删除 build/（含验证产物）
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。
 
+### 在 Apple Silicon Mac 上使用 XEW
+
+`make run_xew` 构建并启动 XOS Everywhere。以后可直接运行 `build/xew`，
+复用当前用户的 EFI 变量、机器标识和工作盘。在 `xsh>` 下输入 `exec demo hello world`，
+执行 `sync` 并看到 `[files] sync=ok` 后按 Ctrl-] 强制停止。
+[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_apple_vz/README.md)
+
 ### AArch64 virt 与统一引导
 
 安装 Python 3.11+、Clang、LLD、`llvm-ar`、`llvm-objcopy`、QEMU 和 AAVMF，

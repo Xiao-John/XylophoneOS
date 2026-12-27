@@ -160,6 +160,9 @@ F09 存储后端记录：[f03281e5 — Files block backend and user-space modern
 | 0c4c263f | [0c4c263f_glibc_g3_static_threads.md](0c4c263f_glibc_g3_static_threads.md) | glibc G3-T：私有同步、TID 属性生命周期及实际公共 API 探针 |
 | efc3a5ff | [efc3a5ff_xos_integration_campaign.md](efc3a5ff_xos_integration_campaign.md) | 整合阶段合并、候选资格和最终主线复验入口 |
 | 062b26e7 | [062b26e7_f24_smp_foundation_contract.md](062b26e7_f24_smp_foundation_contract.md) | F24 x86-64 SMP 基础契约前置（docs-only；无 ABI/代码，2026-12-03） |
+| 4d04ef05 | `4d04ef05_xew_apple_virtualization_interface_design.md` | XEW Apple Virtualization.framework 宿主与 AArch64 guest 接口设计及 M0 配置验证 |
+| 8da74a9e | `8da74a9e_xew_apple_silicon_native_console_and_storage.md` | XEW Apple Silicon 原生 Xsh、EL0 控制台、SDK 和工作盘实测 |
+| fb3781a9 | `fb3781a9_xew_apple_virtualization_runtime_m0.md` | XEW Apple Virtualization.framework 最小 VM runtime 与真实启动探针 |
 
 音频记录在 #96 合入时由 0217–0219 改为 0220–0222：0217/0218 已被 VM1/VM2 占用，
 0219 已由 WebEngine M0 审计占用。新记录自 **0223** 起继续唯一，不得复用 0216–0222。

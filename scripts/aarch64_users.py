@@ -39,7 +39,16 @@ PROGRAMS = {
 BOOTSTRAP = ("supervisor", "files", "console")
 BLOBS = ("heartbeat", "spinner", "receiver", "sender", "probe", "quitter")
 INCLUDES = [f"-I{ARCH}/include", "-Isrc/user/include", "-Isrc/shared/include", "-Isrc/third_party/fatfs"]
-SOURCES = [START, DEMO, *SDK, *LOADER, *[name for group in PROGRAMS.values() for name in group]]
+
+
+def programs(platform):
+    if platform == "apple_vz":
+        return dict(PROGRAMS, console=["src/user/drivers/virtio_console.cpp"])
+    return PROGRAMS
+
+
+def sources(platform):
+    return [START, DEMO, *SDK, *LOADER, *[name for group in programs(platform).values() for name in group]]
 
 
 def headers():
@@ -57,7 +66,7 @@ def flags(source):
         return []
     # Files uses the same user-space driver on both profiles. Without a kernel
     # grant its geometry query reports no device and cannot access another disk.
-    return [*CXX_FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_INSTANCE=17u",
+    return [*CXX_FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_BACKEND=1",
             *(["-x", "c++", "-w"] if source.endswith(".c") else [])]
 
 
@@ -100,7 +109,7 @@ def emit_bytes(name, data):
     return f"inline constexpr u8 {name}[] = {{" + ",".join(map(str, data)) + "};"
 
 
-def build(scratch, clang, target, ld, ar, objcopy, run, build_id):
+def build(scratch, clang, target, ld, ar, objcopy, run, build_id, platform="virt"):
     sdk = scratch / "sdk"
     (sdk / "lib").mkdir(parents=True)
     (sdk / "include/xos").mkdir(parents=True)
@@ -143,7 +152,7 @@ def build(scratch, clang, target, ld, ar, objcopy, run, build_id):
               "struct segment { u64 address, offset, files, memory; u32 permissions; };",
               "struct module { const char* name; const u8* bytes; u64 size; };"]
     catalog, metadata = [], {}
-    for name, sources in PROGRAMS.items():
+    for name, sources in programs(platform).items():
         elf = scratch / f"user_{name}.elf"
         run(ld, *LINK, "-T", sdk / "user.ld", crt, *[compile_source(src) for src in sources],
             "--start-group", *libs, "--end-group", "-o", elf)

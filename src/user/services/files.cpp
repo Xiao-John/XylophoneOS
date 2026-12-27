@@ -1643,7 +1643,7 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
         in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
     for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
     for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
-#if !(XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+#if !(XOS_BLOCK_VIRTIO_BACKEND || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
     // ATA has no reset proof. A private-slot broker must revoke its independent
     // leases before participating in this administrative operation.
     reply(out, in, status::not_supported);

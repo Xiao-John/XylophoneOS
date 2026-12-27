@@ -185,12 +185,13 @@ i64 device_bootstrap_claim(device_output& out) {
     bootstrap_backend.inspect = device_bootstrap_inspect_backend;
 #if XOS_USER_CONSOLE
     if (active_process()->pid == console_pid) {
-        const device_grant_input serial{console_pid, platform::console_instance,
-            device_right_query | device_right_mmio, 0};
+        const u64 console = platform::console_device_instance();
+        if (!console) return device_no_device;
+        const device_grant_input serial{console_pid, console, platform::console_device_rights(), 0};
         return device_store.grant(bootstrap_backend, console_pid, serial, out);
     }
-#endif
-#if XOS_BLOCK_NVME_INSTANCE
+    const u64 instance = platform::work_device_instance();
+#elif XOS_BLOCK_NVME_INSTANCE
     constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;
 #else
     constexpr u64 instance = XOS_BLOCK_VIRTIO_INSTANCE;

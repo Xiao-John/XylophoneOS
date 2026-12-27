@@ -15,6 +15,13 @@ PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复
 [计划对照](plans/aarch64.md) · [工作记录](work_log/102f8278_aarch64_native.md) ·
 [构建与串口证据](reports/aarch64_native/README.md)
 
+## 2026-12-27 · XEW Apple Silicon
+
+在 Apple Silicon macOS 上运行 `make run_xew` 进入 AArch64 Xsh。独立 Apple EFI
+配置、EL0 Virtio console、Files 工作盘同步和冷启动读回已在 Virtualization.framework
+上完成 4 次启动和 15 项检查。交互时先在 Xsh 执行 `sync`，再用 Ctrl-] 强制停止。
+[使用说明](../tools/xew_macos/README.md) · [实测](reports/xew_apple_vz/README.md)
+
 ## 2026-12-25 · 双目标启动与 virt A1
 
 AArch64 virt 已进入高地址 EL1，真实权限异常、物理页、共享 VM 与 COW 页表自检通过。
@@ -604,6 +611,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令和专项验收。工作记录 [8da74a9e](work_log/8da74a9e_xew_apple_silicon_native_console_and_storage.md)。 |
 | F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
 | F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
 | F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |

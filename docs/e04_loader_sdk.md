@@ -147,6 +147,13 @@ ELF 各段逐页清零，再复制实际文件字节；BSS 与段尾保持零。
 `src/user/arch/x86_64/` 与 `src/user/arch/aarch64/`。跨架构文件在创建子进程前
 被拒绝。通用内核负责地址空间、映射权限、启动和回收，程序段的解释在用户态完成。
 
+### XEW 的 AArch64 SDK
+
+`make xew` 产生自己的 `build/xew_guest/sdk`。同一原生 ABI 在 Apple 后端使用
+独立系统清单和启动身份。用户态程序仍由通用 ELF 装载器启动。用
+`make smoke_xew` 从复制出的 SDK 构建三个程序并跨启动检查文件、线程、时钟和 VM。
+命令和介质位置见 [XEW 使用说明](../tools/xew_macos/README.md)。
+
 ### 在 AArch64 工作盘上运行独立程序
 
 `sdk/` 可以整个搬到其他目录。驱动 `xos_cxx.py` 先检查 ABI、编译与链接选项、文件清单及

@@ -34,7 +34,7 @@ bool append(resource_record candidate){
  }
  resources[resource_count++]=candidate;return true;
 }
-bool snapshot(function owner){
+bool snapshot(function owner, u64 mmio_limit = dma32_physical_limit){
  const u32 identity=read32(owner,0),header=read32(owner,12);
  if(static_cast<u16>(identity)==0xffff)return true;
  const u8 kind=static_cast<u8>((header>>16)&0x7f);
@@ -61,10 +61,10 @@ bool snapshot(function owner){
   const u64 mask=(u64{mask_high}<<32)|mask_low,size=~mask+1;
   const u64 base=(u64{high}<<32)|(low&~15u);
   // A zero BAR is unimplemented. Every implemented aperture must have a
-  // canonical power-of-two mask, aligned immutable base and fit in DMA32.
+  // canonical power-of-two mask, aligned immutable base and fit in the platform MMIO window.
   if(!base){if(type==2)++index;continue;}
   if(!size || (size&(size-1)) || mask!=~(size-1) || (base&(size-1)) ||
-     base>=dma32_physical_limit || size>dma32_physical_limit-base){valid=false;break;}
+     base>=mmio_limit || size>mmio_limit-base){valid=false;break;}
   candidates[candidate_count++]={owner,index,base,size,false};
   if(type==2)++index;
  }

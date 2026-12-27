@@ -323,6 +323,13 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
         print_ascii(st, "BOOT_ERROR: uefi_handoff_page\n");
         return efi_invalid_parameter;
     }
+#if XOS_APPLE_VZ
+    if (!apple::prepare(st, loaded->device_handle, boot_data->record)) {
+        print_ascii(st, "BOOT_ERROR: apple_vz_boot_device\n");
+        return efi_invalid_parameter;
+    }
+    const auto* acpi_root = find_rsdp(st);
+#endif
     boot_data->header.version = boot_version;
     boot_data->header.size = sizeof(boot_info);
 #else
@@ -405,6 +412,10 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
                                   boot_data->regions, &region_count)) {
             return efi_invalid_parameter;
         }
+#if XOS_APPLE_VZ
+        if (!apple::acpi_view{boot_data->regions, region_count}.matches(acpi_root))
+            return efi_invalid_parameter;
+#endif
         boot_data->header.region_count = region_count;
         if (bs->exit_boot_services(image_handle, map_key) == efi_success) {
 #if defined(__aarch64__)

@@ -3,7 +3,7 @@
 #include <xos/memory.hpp>
 #include <xos/task.hpp>
 #include <xos/pci.hpp>
-#include "../../arch/aarch64/bootstrap.hpp"
+#include "../arch/aarch64/bootstrap.hpp"
 
 namespace xos {
 const u8* boot_payload;
@@ -45,7 +45,7 @@ namespace {
         release_user_page(physical) != memory_result::invalid ||
         memory_status().free_pages != stats.free_pages) fail("arm_page_lifetime");
     if (!memory_self_check()) fail("arm_vm");
-    if (!pci::initialize_resources(info, regions)) fail("virt_pci");
+    if (!pci::initialize_resources(info, regions)) fail("platform_pci");
     if (!tasks_init()) fail("tasks_init");
     interrupts_init();
     format::text("[boot] result=ready stage=E04\r\n");

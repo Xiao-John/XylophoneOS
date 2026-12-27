@@ -805,10 +805,11 @@ op37 `process_wait` 以父 binding、token、target_pid 和 buffer/length=48
 
 2026-12-27 预留 sys128 **38–39**，沿用 request96 与 x86-64 profile。
 op38 `query_images` 独立返回 v10/224 字节，在 v9 基础上增加 feature bit11，
-追加 `entry_bytes:u32=24`、`stage_flags:u32=3`、`reserved:u64=0`。
+追加 `entry_bytes:u32=24`、`stage_flags:u32=4`、`reserved:u64=0`。
 旧查询、操作及其精确长度保持原义。仅在新查询完整通过后启用。
 
-op1 flags=3 `bind_image`、length=0 为同一控制者构建的受限、无原生授权及
+op1 flags=3 继续拒绝已有标志的非法组合。独立使用 flags=4 `bind_image`、
+length=0 为同一控制者构建的受限、无原生授权及
 无标准流的未启动目标预留新映像。确认后只允许替换，禁止作为普通进程启动。
 op39 `process_replace` 由同一 broker 使用单主上下文已交付的系统调用
 binding 与 token，value 为同一控制者、同一 broker 和同一预算下已确认的

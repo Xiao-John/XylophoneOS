@@ -23,6 +23,7 @@ import time
 
 import aarch64_native_smoke as native
 import xew_agent_checks as agent
+import xew_resident_checks as resident
 from aarch64_boot_smoke import bind_native, sha256
 from aarch64_native_smoke import require, xsh
 from build_xew import host, host_sources, host_tools, root, system
@@ -48,7 +49,8 @@ def binding():
                                           stderr=subprocess.DEVNULL)
     require(plistlib.loads(entitlements).get("com.apple.security.virtualization") is True,
             "missing virtualization entitlement")
-    tests = [Path(__file__), Path(agent.__file__), Path(native.__file__), Path(native.demand.__file__),
+    tests = [Path(__file__), Path(agent.__file__), Path(resident.__file__),
+             Path(native.__file__), Path(native.demand.__file__),
              *[root / "tests" / name for name in ("aarch64_boot_smoke.py", "process_smoke.py",
                                                    "task_smoke.py", "shell_launch_support.py")],
              root / "scripts/work_disk.py"]
@@ -216,6 +218,7 @@ def run(output, report):
         instance = scratch / "fresh instance"
         disk, identity, store = (instance / name for name in ("work.img", "machine.id", "efi.store"))
         env = dict(os.environ, XEW_INSTANCE=str(instance), XEW_SYSTEM=str(system), XEW_TRACE="0")
+        env.pop("XEW_GENERATION", None)
         configuration(scratch, env, report)
         agent.local_checks(env, scratch, report)
         native.compile_probes(system, scratch, output, report, probes=probes)
@@ -233,13 +236,16 @@ def run(output, report):
             for efi, work in ((store, scratch / "config.img"), (other / "efi.store", disk)):
                 invoke(env, "run", esp, efi, other / "machine.id", work, error=b"guest_start_failed")
         report["checks"].append({"name": "first_run_tty_paste_busy_ctrl_bracket_and_restore", "status": "passed"})
+        report["terminal_exit"] = resident.exit_check(env, "interactive", "forced_stop", "unconfirmed", 130)
         invoke(env, "validate")
         require(stat.S_IMODE(instance.stat().st_mode) == 0o700 and stat.S_IMODE(disk.stat().st_mode) == 0o600,
                 "managed directory or disk permissions")
         require(disk.stat().st_size == 512 << 20, "wrong work disk size")
         owners = [item.stat().st_ino for item in (disk, identity, store)]
         report.update(machine=sha256(identity), initial_disk=sha256(disk), initial_store=sha256(store))
-        agent.commands(env, scratch, output, report)
+        with resident.idle_instance(env, scratch, report):
+            agent.commands(env, scratch, output, report)
+        resident.exercise(env, scratch, output, report)
         with session(output, report, env, "install") as (guest, _):
             xsh(guest, "cat /xew/proof.txt", agent.proof)
             agent.passed(report, "agent_file_read_by_interactive_xsh")

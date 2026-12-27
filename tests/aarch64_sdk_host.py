@@ -21,7 +21,7 @@ class native_inputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.system = system
-        cls.manifest = bind_native(system)
+        cls.manifest = bind_native(system, platform=platform)
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -49,12 +49,13 @@ class native_inputs(unittest.TestCase):
         # A fresh staging directory must not change DWARF, the kernel CRC or
         # the ESP while the sources, profile and tools remain identical.
         output = self.root / "rebuilt system"
-        command = [sys.executable, ROOT / "scripts/build_aarch64.py", "--build-dir", output]
+        command = [sys.executable, ROOT / "scripts/build_aarch64.py", "--build-dir", output,
+                   "--platform", platform]
         if self.manifest["trusted_virtio"]:
             command.append("--trusted-virtio")
         result = subprocess.run(command, cwd=self.root, capture_output=True, text=True, timeout=240)
         self.assertEqual(result.returncode, 0, result.stderr)
-        rebuilt = bind_native(output)
+        rebuilt = bind_native(output, platform=platform)
         self.assertEqual(rebuilt["build_id"], self.manifest["build_id"])
         self.assertEqual(rebuilt["artifacts"].keys(), self.manifest["artifacts"].keys())
         for name, expected in self.manifest["artifacts"].items():
@@ -95,7 +96,7 @@ class native_inputs(unittest.TestCase):
                 self.assertIn("compile or link options", result.stderr)
 
     def test_bootstrap_geometry(self):
-        for name in BOOTSTRAP:
+        for name in BOOTSTRAP + (("xew_agent",) if platform == "apple_vz" else ()):
             with self.subTest(name=name):
                 data = (self.system / f"user_{name}.elf").read_bytes()
                 entry, loads = segments(data)
@@ -120,5 +121,7 @@ class native_inputs(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", type=Path, required=True)
-    system = parser.parse_args().system.resolve()
+    parser.add_argument("--platform", choices=("virt", "apple_vz"), default="virt")
+    args = parser.parse_args()
+    system, platform = args.system.resolve(), args.platform
     unittest.main(argv=[sys.argv[0]])

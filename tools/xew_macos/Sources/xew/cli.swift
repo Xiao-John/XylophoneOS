@@ -6,6 +6,10 @@ import Foundation
 let usage = """
 usage: xew [run]                         start or create the default instance
        xew validate                      check the existing default instance
+       xew start | serve                 start a background or foreground command VM
+       xew status | pause | resume       inspect or suspend a resident command VM
+       xew last-exit                     read the last managed VM exit record
+       xew stop [--force]                sync and stop, or explicitly force a stop
        xew ping | query                  check the guest or show its capabilities
        xew exec <name> [arg ...]         run /xew/<name> and return its exit status
        xew import <local_file> <name>    write /xew/<name> (up to 60 KiB)
@@ -31,4 +35,24 @@ struct xew_error: Error {
 func error_summary(_ error: Error) -> String {
     let original = error as NSError
     return "domain=\(original.domain) code=\(original.code)"
+}
+
+// Only XEW's own lifecycle record permits replacement. An export always
+// yields to a concurrent creator, including a new symlink.
+func publish_private(_ data: Data, to target: URL, replacing: Bool = false) throws {
+    let tmp = target.deletingLastPathComponent().appendingPathComponent(".xew-\(UUID().uuidString)")
+    let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { throw xew_error("disk_io cannot stage file errno=\(errno)") }
+    var published = false
+    defer { if !published { _ = unlink(tmp.path) } }
+    do {
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        try file.write(contentsOf: data)
+        try file.synchronize()
+        try file.close()
+    } catch { throw xew_error("disk_io write failed \(error_summary(error))") }
+    guard renamex_np(tmp.path, target.path, replacing ? 0 : UInt32(RENAME_EXCL)) == 0 else {
+        throw xew_error("disk_io cannot publish file errno=\(errno)")
+    }
+    published = true
 }

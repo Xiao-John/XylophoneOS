@@ -25,7 +25,8 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 沿用下节的 Python、Clang 交叉工具和 LLD。在 Apple Silicon Mac 上还需要
 Swift 6、macOS SDK、Virtualization.framework 与 codesign。运行 `make xew` 构建
 `build/xew`、`build/xew_guest/` 下的成套固件、内核、原生 SDK、ESP 与稀疏工作盘模板。
-`make run_xew` 启动持久实例，`make smoke_xew` 使用临时实例。
+`make run_xew` 启动交互 Xsh，`build/xew start` 启动常驻命令实例。
+`make smoke_xew` 校验独立路径重建和 SDK 清单，在临时实例上复测交互与两种命令模式。
 只构建客体可调用 `python3 scripts/build_aarch64.py --platform apple_vz --trusted-virtio`。
 配置和使用见 [XEW](../tools/xew_macos/README.md)。
 

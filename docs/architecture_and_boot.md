@@ -52,6 +52,8 @@ EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路�
 两个 AArch64 平台共用 48 位 VA、36 位 PA 和高半区启动检查。
 Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
 启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
+Apple 的交互拓扑进入 Xsh。提供唯一 Virtio socket 时启动独立命令拓扑，
+由 Files、xew_agent 和 console 服务组成，后续程序均为用户态 Files 装载。
 详见[Apple 平台契约](contracts/apple_virtualization.md#12-apple-机器交接与授权分配)。
 
 ## AArch64 A0 启动契约（阶段历史）

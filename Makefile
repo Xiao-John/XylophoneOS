@@ -49,6 +49,7 @@ run_xew: xew
 
 smoke_xew: xew
 	$(PYTHON) tests/xew_host.py
+	$(PYTHON) tests/aarch64_sdk_host.py --system build/xew_guest --platform apple_vz
 	$(PYTHON) tests/xew_macos_smoke.py
 
 .PHONY: candidate

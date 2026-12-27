@@ -90,13 +90,19 @@ bool connect(u32 host_port) {
     stream.port = host_port;
     return stream.cid && send(operation::request) && next_packet(now() + 5 * timeout_ns) && stream.established;
 }
-bool read(void* bytes, u32 count) {
+bool read(void* bytes, u32 count, bool wait_for_first) {
     auto* destination = static_cast<u8*>(bytes);
-    const u64 deadline = now() + 30 * timeout_ns;
+    // Idle sessions can outlive a pause. Once a frame starts, its header
+    // and payload each have a finite assembly deadline.
+    u64 deadline = wait_for_first ? ~u64{0} : now() + 30 * timeout_ns;
     while (count) {
         if (!remaining) {
             if (!next_packet(deadline)) return false;
             continue;
+        }
+        if (wait_for_first) {
+            deadline = now() + 30 * timeout_ns;
+            wait_for_first = false;
         }
         const u32 part = count < remaining ? count : remaining;
         __builtin_memcpy(destination, transport.rx.memory->data + offset, part);

@@ -134,26 +134,6 @@ struct agent_reply {
     let output: Data
     let errors: Data
 
-    // Stage a complete private file beside the target. A concurrent creator
-    // wins over this export, including when the new target is a symlink.
-    private func publish(_ data: Data, to target: URL) throws {
-        let tmp = target.deletingLastPathComponent().appendingPathComponent(".xew-\(UUID().uuidString)")
-        let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
-        guard fd >= 0 else { throw xew_error("disk_io cannot stage export errno=\(errno)") }
-        var published = false
-        defer { if !published { _ = unlink(tmp.path) } }
-        do {
-            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-            try file.write(contentsOf: data)
-            try file.synchronize()
-            try file.close()
-        } catch { throw xew_error("disk_io export failed \(error_summary(error))") }
-        guard renamex_np(tmp.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
-            throw xew_error("disk_io cannot publish export errno=\(errno)")
-        }
-        published = true
-    }
-
     func deliver(_ request: agent_request) throws -> Int32 {
         guard result == 0 else {
             let reasons = ["ok", "invalid_request", "unavailable", "disk_io", "launch_failed",
@@ -161,7 +141,7 @@ struct agent_reply {
             throw xew_error("agent \(reasons[Int(result)])", result == 4 ? 127 : 125)
         }
         if let target = request.destination {
-            try publish(output, to: target)
+            try publish_private(output, to: target)
         } else {
             try FileHandle.standardOutput.write(contentsOf: output)
             try FileHandle.standardError.write(contentsOf: errors)

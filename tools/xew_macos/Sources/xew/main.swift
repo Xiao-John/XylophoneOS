@@ -28,31 +28,62 @@ struct xew_command {
         #if !arch(arm64)
         throw xew_error("unsupported_profile Apple Silicon required")
         #else
-        let request = try agent_request.parse(command, Array(arguments.dropFirst()))
-        var paths = request == nil ? arguments.dropFirst().map { URL(fileURLWithPath: $0) } : []
-        if request != nil || (paths.isEmpty && (command == "run" || command == "validate")) {
+        let args = Array(arguments.dropFirst())
+        if command == "last-exit" && args.isEmpty { return try exit_history.show(managed_instance()) }
+        if command == "start" && args.isEmpty { return try resident_client.start() }
+        if command == "serve" && (args.isEmpty || args == ["--background"]) {
+            guard ProcessInfo.processInfo.environment["XEW_GENERATION"] == nil else {
+                throw xew_error("invalid_state serve requires a new generation")
+            }
             let instance = try managed_instance()
-            if command != "validate" { try instance.prepare(announce: request == nil || trace_agent) }
-            paths = instance.paths
+            try instance.prepare(announce: false)
+            let service = resident_session(instance, background: !args.isEmpty)
+            let status = try boot(instance.paths, instance: instance, resident: service)
+            service.complete(status)
+            return status
         }
-        switch (request == nil ? command : "run", paths.count) {
+        if let action = control_action(rawValue: command), action != .force && action != .perform {
+            let force = action == .stop && args == ["--force"]
+            guard args.isEmpty || force else { throw xew_error(usage, 2) }
+            return try resident_client.call(managed_instance(), force ? .force : action) ?? 1
+        }
+        if let request = try agent_request.parse(command, args) {
+            let instance = try managed_instance()
+            if let result = try resident_client.call(instance, .perform, request: request) { return result }
+            try instance.prepare(announce: trace_agent)
+            return try boot(instance.paths, instance: instance, request: request)
+        }
+        let paths = args.map { URL(fileURLWithPath: $0) }
+        if paths.isEmpty && (command == "run" || command == "validate") {
+            let instance = try managed_instance()
+            if command == "run" { try instance.prepare(announce: true) }
+            return try boot(instance.paths, instance: instance, validate: command == "validate")
+        }
+        switch (command, paths.count) {
         case ("init", 2):
             try initialize_identity(variables: paths[0], identifier: paths[1])
             print("xew: instance identity initialized")
             return 0
         case ("run", 4), ("validate", 4):
-            let files = try instance_files(paths)
-            defer { withExtendedLifetime(files) {} }
-            let config = try files.configuration(agent: request != nil)
-            try config.validate()
-            if command == "validate" {
-                print("xew: configuration valid profile=\(profile) isa=aarch64")
-                return 0
-            }
-            return try vm_session(config, request: request).run()
+            return try boot(paths, validate: command == "validate")
         default:
             throw xew_error(usage, 2)
         }
         #endif
+    }
+
+    @MainActor private static func boot(_ paths: [URL], instance: managed_instance? = nil, validate: Bool = false,
+                                        request: agent_request? = nil, resident: resident_session? = nil) throws -> Int32 {
+        let files = try instance_files(paths)
+        defer { withExtendedLifetime(files) {} }
+        let config = try files.configuration(agent: request != nil || resident != nil)
+        try config.validate()
+        if validate {
+            print("xew: configuration valid profile=\(profile) isa=aarch64")
+            return 0
+        }
+        let mode: session_mode = resident != nil ? .resident : request != nil ? .command : .interactive
+        let history = try instance.map { exit_history($0, machine: try files.locked_identity(), mode: mode) }
+        return try vm_session(config, request: request, resident: resident, history: history).run()
     }
 }

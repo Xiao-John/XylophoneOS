@@ -4,23 +4,27 @@ import Darwin
 import Foundation
 import Virtualization
 
+// One Virtio stream per boot, with at most one in-flight request. The channel
+// owns wire ordering and deadlines. VM policy decides when to send shutdown.
 @MainActor
 final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDelegate {
+    typealias completion = (agent_reply, Data, UInt64) -> Void
     private let listener = VZVirtioSocketListener()
     private var connection: VZVirtioSocketConnection?
     private var reader: DispatchSourceRead?
     private var writer: DispatchSourceWrite?
     private let timer = DispatchSource.makeTimerSource(queue: .main)
-    private let request: agent_request
+    private var pending: (agent_request, completion)?
+    private var sequence: UInt64 = 0
     private var input = Data()
     private var output = Data()
-    private var response: agent_reply?
     private var done = false
-    private let completion: (Result<agent_reply, xew_error>) -> Void
+    private let ready: () -> Void
+    private let failure: (xew_error) -> Void
 
-    init(_ request: agent_request, completion: @escaping (Result<agent_reply, xew_error>) -> Void) {
-        self.request = request
-        self.completion = completion
+    init(ready: @escaping () -> Void, failure: @escaping (xew_error) -> Void) {
+        self.ready = ready
+        self.failure = failure
         super.init()
         timer.setEventHandler { [weak self] in self?.fail("timeout") }
         timer.resume()
@@ -45,17 +49,23 @@ final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDeleg
         reader = source
         source.setEventHandler { [weak self] in self?.receive(fd) }
         source.resume()
-        send(request.frame(1), fd: fd)
-        timer.schedule(deadline: .now() + 45)
+        ready()
         return true
     }
 
-    private func send(_ frame: Data, fd: Int32) {
-        output = frame
+    func perform(_ request: agent_request, then: @escaping completion) {
+        guard !done, pending == nil, let fd = connection?.fileDescriptor, sequence < UInt64.max - 1 else {
+            fail("agent_closed invalid command state")
+            return
+        }
+        sequence += 1
+        pending = (request, then)
+        output = request.frame(sequence)
         let source = DispatchSource.makeWriteSource(fileDescriptor: fd, queue: .main)
         writer = source
         source.setEventHandler { [weak self] in self?.flush(fd) }
         source.resume()
+        timer.schedule(deadline: .now() + (request.operation == .shutdown ? 10 : 45))
     }
 
     private func flush(_ fd: Int32) {
@@ -75,25 +85,26 @@ final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDeleg
         var bytes = [UInt8](repeating: 0, count: 8192)
         let count = Darwin.read(fd, &bytes, bytes.count)
         if count < 0 && (errno == EAGAIN || errno == EINTR) { return }
-        guard count > 0, output.isEmpty else { fail("agent_closed read"); return }
+        guard count > 0, output.isEmpty, let (request, then) = pending else {
+            fail("agent_closed read")
+            return
+        }
         input.append(contentsOf: bytes.prefix(count))
         do {
-            if let response {
-                guard let stopped = try agent_request(.shutdown).decode(input, id: 2) else { return }
-                guard stopped.result == 0 else { fail("disk_io guest sync failed"); return }
-                close()
-                completion(.success(response))
-            } else {
-                guard let reply = try request.decode(input, id: 1) else { return }
-                if request.operation == .exec && (reply.result == 7 || reply.result == 3) {
-                    fail(reply.result == 7 ? "timeout guest process" : "agent_closed wait failed")
-                    return
-                }
-                response = reply
-                input.removeAll()
-                send(agent_request(.shutdown).frame(2), fd: fd)
-                timer.schedule(deadline: .now() + 10)
+            guard let reply = try request.decode(input, id: sequence) else { return }
+            if request.operation == .exec && (reply.result == 7 || reply.result == 3) {
+                fail(reply.result == 7 ? "timeout guest process" : "agent_closed wait failed")
+                return
             }
+            if request.operation == .shutdown && reply.result != 0 {
+                fail("disk_io guest sync failed")
+                return
+            }
+            let frame = input
+            input = Data()
+            pending = nil
+            timer.schedule(deadline: .distantFuture)
+            then(reply, frame, sequence)
         } catch let error as xew_error { fail(error.message) }
         catch { fail("agent_closed invalid frame") }
     }
@@ -101,12 +112,13 @@ final class agent_channel: NSObject, @preconcurrency VZVirtioSocketListenerDeleg
     private func fail(_ message: String) {
         guard !done else { return }
         close()
-        completion(.failure(xew_error(message, 125)))
+        failure(xew_error(message, 125))
     }
 
     func close() {
         guard !done else { return }
         done = true
+        pending = nil
         timer.cancel()
         reader?.cancel()
         writer?.cancel()

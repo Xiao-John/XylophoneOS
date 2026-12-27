@@ -7,7 +7,7 @@ import Virtualization
 let profile = "apple_vz_aarch64_v1"
 let trace_agent = ProcessInfo.processInfo.environment["XEW_TRACE"] == "1"
 
-private struct file_identity: Hashable {
+struct file_identity: Hashable, Codable {
     let device: dev_t
     let inode: ino_t
     init(_ info: stat) {
@@ -83,6 +83,12 @@ final class instance_files {
                 throw xew_error("invalid_config invalid file size: \(url.lastPathComponent)")
             }
         }
+    }
+
+    func locked_identity() throws -> file_identity {
+        var info = stat()
+        guard fstat(handles[2].fileDescriptor, &info) == 0 else { throw xew_error("disk_io machine identity") }
+        return file_identity(info)
     }
 
     func configuration(agent: Bool) throws -> VZVirtualMachineConfiguration {

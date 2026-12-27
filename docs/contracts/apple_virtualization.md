@@ -2,9 +2,10 @@
 
 # XEW Apple Virtualization guest profile v1
 
-状态：M4 通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
+状态：M4 与常驻命令会话通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
 文件交换、进程返回和工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) ·
-[控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md)
+[控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md) ·
+[常驻实例](../reports/xew_resident/README.md)
 
 XEW 表示 **XOS Everywhere**。`xew` 是 macOS 宿主侧命令和服务名称。
 本契约只定义 Apple Silicon macOS 宿主上的 AArch64 XOS guest。Intel Mac、x86-64
@@ -66,8 +67,8 @@ xew_instance_config_v1 {
 ## 4. 宿主 backend 接口
 
 下列接口描述目标服务。Swift CLI 已实现配置、实例初始化、启动、控制台、命令会话、同步停止和强停。
-常驻实例服务、暂停与恢复接口另行验收。接口是 Swift/Objective-C 宿主层的
-版本化协议，字段使用固定宽度类型，错误不得依赖 Foundation 异常字符串。
+常驻命令会话支持后台与前台启动、状态查询、暂停、恢复、停机和退出记录。
+宿主接口由 Swift 实现，错误分类独立于 Foundation 异常字符串。
 
 ```text
 validate_config(config) -> validation_result
@@ -264,7 +265,7 @@ ping、query、shutdown 的请求体为空。exec 为 u32 argc 加 argc 个 NUL 
 启动类型由宿主是否提供该设备选择。关闭应答表示受控会话已停止接单且 Files 同步成功，
 宿主随后调用 VZ stop。没有应答时明确返回通道错误或超时。宿主强停与客体自行断电另计。
 
-单次 CLI 调用发送一个操作，收到完整响应后另发 shutdown。文件名、参数和文件上限
+按次启动时发送一个操作，收到完整响应后另发 shutdown。文件名、参数和文件上限
 见[用户接口](../../tools/xew_macos/README.md#编译传入执行取回)。四字节 argc 与所有
 NUL 计入 exec 的 15360 字节上限。回复 result 取值定义如下。
 
@@ -284,3 +285,30 @@ faulted 或 killed。exited 返回 code 低 8 位，超范围另报完整有符�
 stdin 为 EOF，两个输出管道交替排空，响应体不携带终端诊断。exec 的 io 或 timeout
 可能仍有活动子进程，立即关闭会话，宿主强停并记录同步未确认。
 宿主连接、首个响应和关闭应答分别有 15、45 和 10 秒期限。
+
+## 14. 常驻命令会话
+
+`start` 启动后台命令实例，`serve` 提供前台入口。完成 XEW1 ping 后开放本机控制端点。
+每次启动分配新的 generation。控制端点只接受本机相同 uid 的连接。每条连接发出一次
+有界请求，可携带期望 generation，不匹配时拒绝；已经提交的请求不得自动重放。
+宿主本地路径由 CLI 自行处理，实例只接收操作号和传输字节。实例持有机器锁到 VZ 停止。
+无常驻服务时普通命令仍按次启动。
+
+`status` 查询状态，`pause` 和 `resume` 串行调用 VZ，对正在执行的命令返回 busy。
+`stop` 在暂停时先恢复，等待 Files 同步回执和 VZ 停止。显式 `stop --force` 中断
+活动请求并记录未确认同步。任意时刻仅允许一个在途 XEW1 请求，连续请求共用一条
+STREAM 并严格递增序号。空闲时可等待下一帧，已开始的帧和活动程序继续受期限约束。
+
+本机控制连接使用 Unix stream socket，按已加锁的 machine.id 的设备号和 inode
+命名。私有目录模式 0700，socket 模式 0600，连接两端均核对 peer uid。
+客户端可通过 `XEW_GENERATION` 指定期待的代次。每条连接传一个请求和一个响应，
+4 字节小端长度后跟至多 128 KiB JSON，二进制字段使用 Base64。消息在 VZ 所在主队列
+以非阻塞方式收发。连接数上限为 8，未完整提交请求的连接 5 秒超时。
+接收中的客户端断开时，中止在途 VM 会话。实例持有者可在重新启动时清理同一身份遗留的
+socket。此端点与 guest 侧 XEW1 帧分别校验。
+
+受管启动在独占机器锁内原子发布 `last_exit.json`。启动前先写入新 generation 的
+incomplete 状态，停止回调按相同 generation 写入最终记录。`last-exit` 在实例空闲时
+按锁内身份读取，返回 mode、generation、单调 time_ns、reason、sync 和 vm_status。
+只有 agent_stop 表示收到 Files 同步应答且 VZ stop 成功。宿主进程意外终止留下的
+incomplete 记录报告未知退出码和未确认同步。交互终端的手动 sync 单独由 Xsh 报告。

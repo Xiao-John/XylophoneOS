@@ -28,13 +28,19 @@ struct managed_instance {
          directory.appendingPathComponent("machine.id"), directory.appendingPathComponent("work.img")]
     }
 
-    func prepare(announce: Bool) throws {
+    func exists() throws -> Bool {
         var info = stat()
         if lstat(directory.path, &info) == 0 {
             guard info.st_mode & S_IFMT == S_IFDIR else { throw xew_error("invalid_config instance directory") }
-            return
+            return true
         }
         guard errno == ENOENT else { throw xew_error("disk_io cannot inspect instance directory") }
+        return false
+    }
+
+    func prepare(announce: Bool) throws {
+        if try exists() { return }
+        var info = stat()
         let template = system.appendingPathComponent("work_template.img")
         guard lstat(paths[0].path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0,
               lstat(template.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,

@@ -52,7 +52,16 @@ result dispatch(operation op, u32 length) {
                     " capabilities=ping,query,exec,import,export,shutdown max_file=61440\n");
     if (op == operation::shutdown) return files.sync() == 0 ? result::ok : result::io;
     if (!user::transaction_absent(files)) return result::recovery;
-    if (op == operation::execute) return execute(input, length, output);
+    if (op == operation::execute) {
+        const auto status = execute(input, length, output);
+        // A resident session may keep running after this reply. Commit a
+        // completed child's writes before releasing the client.
+        if ((status == result::ok || status == result::overflow) && files.sync()) {
+            output.info = {};
+            return result::io;
+        }
+        return status;
+    }
     return transfer(op, length);
 }
 
@@ -61,7 +70,7 @@ int serve() {
     if (!virtio_socket::connect(agent_port)) return 2;
     for (u64 expected = 1;; ++expected) {
         header request{};
-        if (!virtio_socket::read(&request, sizeof(request)) || !request.valid(expected) ||
+        if (!virtio_socket::read(&request, sizeof(request), true) || !request.valid(expected) ||
             !virtio_socket::read(input, static_cast<u32>(request.length))) return 3;
         output.info = {};
         const auto op = static_cast<operation>(request.type);

@@ -49,8 +49,34 @@ echo $?
 ```
 
 `ping` 输出 `pong`。最后一条程序显示原样收到的两个参数，并返回 42。
-命令模式按次启动，使用同一实例的磁盘和 EFI 变量。交互会话占用同一实例时返回
-`busy`。使用 `XEW_TRACE=1 build/xew exec hello` 可在 stderr 查看客体串口与宿主事件。
+默认按次启动，复用实例的磁盘和 EFI 变量。交互 Xsh 和命令服务各自独占实例。
+用完交互会话后再对同一实例执行 macOS 命令。独立实例可以同时运行。
+
+### 让多条命令复用同一台 VM
+
+```sh
+build/xew start
+build/xew status
+build/xew exec hello
+build/xew exec demo "second command"
+build/xew pause
+build/xew resume
+build/xew stop
+build/xew last-exit
+```
+
+`start` 等待 XOS 答复 ping 才返回。之后的 `ping`、`query`、`exec`、`import` 和
+`export` 自动复用这一代 VM。一次处理一条命令，并发请求返回 `busy`。
+`status` 给出当前状态、generation、宿主 PID 和忙闲状态。脚本可将 generation
+作为 `XEW_GENERATION` 传入下一条命令，过期编号会被拒绝。
+
+`stop` 等待 Files 同步后再停止 VM。暂停时执行 `stop` 会先恢复。
+`stop --force` 可以打断运行中的命令，此时同步状态为 `unconfirmed`。
+客户端在执行中断开时服务也会停止该 VM。切换回交互模式前先执行 `build/xew stop`。
+
+使用 `XEW_TRACE=1 build/xew serve` 可在前台运行命令服务并观察串口和 VM 事件，
+在另一个终端执行命令和 `stop`。客户端加 `XEW_TRACE=1` 会显示实例和请求序号。
+没有常驻服务时，`XEW_TRACE=1 build/xew exec hello` 在 stderr 显示完整启动过程。
 
 ### 编译、传入、执行、取回
 
@@ -77,8 +103,8 @@ cat "$tmp/proof.txt"
   标准输入为 EOF，标准输出和错误分开缓存，程序结束时写回，合计最多 65504 字节。
   正常退出返回低八位，超出 0–255 时另报原始值。客体进程异常返回 126，
   装载失败返回 127，输出超限、恢复要求、30 秒运行超时和协议错误返回 125。
-- 常规结果等待 Files 同步回执，再由宿主停止 VM。超时或信号强停记录
-  `sync=unconfirmed`。发现 xypm 事务标记时，先在交互模式完成恢复。
+- 程序结束后等待 Files 同步，按次启动的 VM 还会在交付结果前同步停机。
+  超时或信号强停记录 `sync=unconfirmed`。发现 xypm 事务标记时，先在交互模式完成恢复。
 
 ## 实例
 
@@ -92,6 +118,11 @@ XEW_INSTANCE="$HOME/xew-lab" build/xew
 XEW_INSTANCE="$HOME/xew-lab" build/xew validate
 XEW_SYSTEM="$PWD/build/xew_guest" build/xew
 ```
+
+`last-exit` 读取最近一次受管 VM 的 `last_exit.json`。运行中返回 `busy`。
+`vm_status` 是宿主 VM 生命周期的结果，程序自己的返回值由 `exec` 直接交给 shell。
+若宿主进程意外消失，记录为 `incomplete`、`sync=unconfirmed`、`vm_status=unknown`。
+显式四路径启动只使用传入的四个文件。
 
 `validate` 检查现有文件和 VZ 配置。同一机器标识同时只能运行一个实例。
 交互模式 stdout 传递客体字节，stderr 输出宿主事件。管道输入保留控制字节，
@@ -110,4 +141,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 
 [接口契约](../../docs/contracts/apple_virtualization.md) ·
 [控制台与持久化](../../docs/reports/xew_apple_vz/README.md) ·
-[命令实测](../../docs/reports/xew_agent/README.md)
+[命令实测](../../docs/reports/xew_agent/README.md) ·
+[常驻会话与用时](../../docs/reports/xew_resident/README.md)

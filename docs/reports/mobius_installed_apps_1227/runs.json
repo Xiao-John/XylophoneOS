@@ -1,0 +1,434 @@
+{
+  "derivation": "Selected fields from four runs. All screenshot and serial bytes checked before extracting milestones. Serial lines keep their original order with normalized LF endings and trailing blanks removed. Installed inventory captured before each fault injection.",
+  "status": "passed",
+  "system_build_id": "f790d941e2366007",
+  "iso_sha256": "c24938f721de0f9521a358a3657508674e04010f138cb9d349eb1bf842eeb881",
+  "manifest_sha256": "f4631190e66f99f7cbf5ac5c727ef703178b77d1428b0e6249c674c35d0f630e",
+  "runner_sha256": "8494e4c7aa93e1ad5244e9f3dd80f86d8d860f169862ced176f16391a2f29719",
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "65ac6cfd6a95b43d8d5aac7658c4e93dff31b32a8823930ce016de7d9262362b",
+  "external_xpk_sha256": [
+    "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+    "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+  ],
+  "qemu": "QEMU emulator version 11.1.2",
+  "bindings": {
+    "installed_build": {
+      "mobius.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "b321f51e8bd80bed6b19ece64fc45cab48b4c48cdb698023bd66ca00da680f5a"
+      },
+      "mobius_session.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "112d986a89109b2268d462fafca5f9cf063c61e8ddaa9fe1054b4902dcc9d38c"
+      },
+      "notes.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "d1402a89e708dca860b4d5aa46a43bdd87f500729c24436c0bfe332e08f43ba1"
+      },
+      "qt_demo.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "223e26d1f982bd1bb651065afbfbbc7f37ed08dc7d8a0f31eefebcfbfb1ee31e"
+      }
+    },
+    "base": "378ae731",
+    "system_source_count": 3213,
+    "source_differences_from_base": {
+      "src/user/loader/load.cpp": "d3899cd99b3f4c52c4ffd9299fd9c0c6111b88f1e23313f89d84a6d89ab849a3"
+    },
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "desktop": {
+    "packages": {
+      "xos.mobius": "73c46784869eeb4e604db504ffdfc434ac736226346b51cdb72c207f8611278f",
+      "xos.notes": "cf17808352a010e687ac6606a0a6e49e51727d4fa0c85e67745ea262e5c20768",
+      "friends.qt_demo": "4ca25f813d3a17e3d5b8d64fb03cdf377d5bd9a9a54254a6d939f480e787a30d"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "51f24278400c51b73e0923252bf2c25bded56988294714cf33b4f407fb693c75",
+      "/usr/bin/mobius-session.elf": "4a0d01300662e41d4797763cd3878c78bfb4cc0db8f1951d597f7d3a0a31aa17",
+      "/usr/bin/notes.elf": "de773849e3c4a4ff8bf1b9fdf030967987664c18be3380f02ea177c9f1fc0b1b",
+      "/usr/bin/qt_demo.elf": "bf568779d8bf90d97b8b18c0ade571b5bad7ed03e521503edc54578c1ebc4df3"
+    },
+    "controller_pins": {
+      "demo": "bf568779d8bf90d97b8b18c0ade571b5bad7ed03e521503edc54578c1ebc4df3",
+      "desktop": "51f24278400c51b73e0923252bf2c25bded56988294714cf33b4f407fb693c75",
+      "notes": "de773849e3c4a4ff8bf1b9fdf030967987664c18be3380f02ea177c9f1fc0b1b"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "cases": {
+    "install": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "install",
+        "id": "friends.palette",
+        "source_sha256": "65ac6cfd6a95b43d8d5aac7658c4e93dff31b32a8823930ce016de7d9262362b",
+        "output_sha256": "f2192118ec9d5b43fd2b9d179ab4eff5d6c0e7337ab0d760102d82998fb360c5",
+        "verified_files": 209,
+        "mutations": 80,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 1,
+      "frames": [
+        "desktop",
+        "catalog",
+        "opened",
+        "changed",
+        "returned"
+      ],
+      "boot_disk_sha256": "f2192118ec9d5b43fd2b9d179ab4eff5d6c0e7337ab0d760102d82998fb360c5",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [
+        [
+          "friends.palette",
+          "0",
+          "1"
+        ]
+      ],
+      "geometry": {
+        "x": 212,
+        "y": 128,
+        "w": 376,
+        "h": 288,
+        "drag_x": 399,
+        "drag_y": 142,
+        "resize_x": 578,
+        "resize_y": 406,
+        "close_x": 568,
+        "close_y": 142
+      },
+      "colors": [
+        "#0f766e",
+        "#1c6484"
+      ],
+      "launches": [
+        {
+          "id": "friends.palette",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "80854489cfab9b1aedacd598bbf352f40854e1f0fda6f8d2ccdab59fb9322f2e"
+    },
+    "upgrade": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "upgrade",
+        "id": "friends.palette",
+        "source_sha256": "80854489cfab9b1aedacd598bbf352f40854e1f0fda6f8d2ccdab59fb9322f2e",
+        "output_sha256": "1594d0dcdcae28be6916e8c756f18cede5e945efeab6bf07c7175f7df0fe020d",
+        "verified_files": 209,
+        "mutations": 108,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 2,
+      "frames": [
+        "desktop",
+        "catalog",
+        "opened",
+        "changed",
+        "returned"
+      ],
+      "boot_disk_sha256": "1594d0dcdcae28be6916e8c756f18cede5e945efeab6bf07c7175f7df0fe020d",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [
+        [
+          "friends.palette",
+          "0",
+          "1"
+        ]
+      ],
+      "geometry": {
+        "x": 212,
+        "y": 128,
+        "w": 376,
+        "h": 288,
+        "drag_x": 399,
+        "drag_y": 142,
+        "resize_x": 578,
+        "resize_y": 406,
+        "close_x": 568,
+        "close_y": 142
+      },
+      "colors": [
+        "#4c43a3",
+        "#813b82"
+      ],
+      "launches": [
+        {
+          "id": "friends.palette",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "7582466508366467377574b6238a53d15773957ac1d34b85f5810a3c3c48fa6a"
+    },
+    "remove": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "remove",
+        "id": "friends.palette",
+        "source_sha256": "7582466508366467377574b6238a53d15773957ac1d34b85f5810a3c3c48fa6a",
+        "output_sha256": "50506f38d34ef33a29111f118714d4a3e49fa31f75d3dd1693ef0475c7de22a8",
+        "verified_files": 157,
+        "mutations": 80,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 0,
+      "frames": [
+        "desktop",
+        "catalog",
+        "returned"
+      ],
+      "boot_disk_sha256": "50506f38d34ef33a29111f118714d4a3e49fa31f75d3dd1693ef0475c7de22a8",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [],
+      "launches": [],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "4d19a6df81bb7207362d9b88d3d59a0797b50e8cc3da9c891b54d4bedb97233b"
+    },
+    "image": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "install",
+        "id": "friends.palette",
+        "source_sha256": "65ac6cfd6a95b43d8d5aac7658c4e93dff31b32a8823930ce016de7d9262362b",
+        "output_sha256": "f2192118ec9d5b43fd2b9d179ab4eff5d6c0e7337ab0d760102d82998fb360c5",
+        "verified_files": 209,
+        "mutations": 80,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 1,
+      "frames": [
+        "desktop",
+        "catalog",
+        "rejected",
+        "returned"
+      ],
+      "fault": {
+        "path": "/usr/bin/palette.elf",
+        "original": "7517a63cebec88b35f59fbd34e89c618f0329491cd4688c12e61637c466119eb",
+        "modified": "a6204c4280621bd69e0c76c04f6769fcd11694d766541a51fd7a84c8bca13fb3"
+      },
+      "boot_disk_sha256": "f1293bc62c2371b5528fa22f8859d649e3abbf1c9be639e7a30e4730241ffb28",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [
+        [
+          "friends.palette",
+          "0",
+          "1"
+        ]
+      ],
+      "launches": [],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "286e4bac0f234dbb5bace336da3f0c73f6456bcb92c8c57e46ed7ad833d76e83"
+    },
+    "descriptor": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "install",
+        "id": "friends.palette",
+        "source_sha256": "65ac6cfd6a95b43d8d5aac7658c4e93dff31b32a8823930ce016de7d9262362b",
+        "output_sha256": "f2192118ec9d5b43fd2b9d179ab4eff5d6c0e7337ab0d760102d82998fb360c5",
+        "verified_files": 209,
+        "mutations": 80,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 1,
+      "frames": [
+        "desktop",
+        "catalog",
+        "returned"
+      ],
+      "fault": {
+        "path": "/usr/share/friends.palette/mobius.json",
+        "original": "1614d98a702287c3a3b22f9ff21a6ce172222787a2ded60b1fd1cfd08173ce35",
+        "modified": "5f52895807572dd0376729417cea9154fd4bc2627b93465ba899752fed53157b"
+      },
+      "boot_disk_sha256": "96ea22b774d9f2327a9e3274a7d1a7ed9f4eb632d2b2d6452056f451aa3b5f04",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [
+        [
+          "friends.palette",
+          "2",
+          "0"
+        ]
+      ],
+      "launches": [],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "58d8361644e87d012f4c79eed86529be923e65c035aee0d27725640d6e90350d"
+    },
+    "icon": {
+      "transaction": {
+        "status": "exported_candidate",
+        "operation": "install",
+        "id": "friends.palette",
+        "source_sha256": "65ac6cfd6a95b43d8d5aac7658c4e93dff31b32a8823930ce016de7d9262362b",
+        "output_sha256": "f2192118ec9d5b43fd2b9d179ab4eff5d6c0e7337ab0d760102d82998fb360c5",
+        "verified_files": 209,
+        "mutations": 80,
+        "backend_sha256": "39c1fb0f181b8ff7c8783d8e58068738624934a032f9c52e34122be949991c3b"
+      },
+      "revision": 1,
+      "frames": [
+        "desktop",
+        "catalog",
+        "opened",
+        "changed",
+        "returned"
+      ],
+      "fault": {
+        "path": "/usr/share/friends.palette/mobius.rgba",
+        "original": "3e771218c157ea18532e745df99580b0164310db135f156e74616796b45b258b",
+        "modified": "01e402c25b2fe94525ab599a527f90a94bb774517a2e4fba2e700ff1325f1f66"
+      },
+      "boot_disk_sha256": "6498ce8b901bcc28ba2bad28ccede230b82465b9d4ec6304e5edccdf0aa1e3d3",
+      "baseline": [
+        129436,
+        2,
+        0
+      ],
+      "with_graphics": [
+        123187,
+        4,
+        2
+      ],
+      "items": [
+        [
+          "friends.palette",
+          "0",
+          "0"
+        ]
+      ],
+      "geometry": {
+        "x": 212,
+        "y": 128,
+        "w": 376,
+        "h": 288,
+        "drag_x": 399,
+        "drag_y": 142,
+        "resize_x": 578,
+        "resize_y": 406,
+        "close_x": 568,
+        "close_y": 142
+      },
+      "colors": [
+        "#0f766e",
+        "#1c6484"
+      ],
+      "launches": [
+        {
+          "id": "friends.palette",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        123187,
+        4,
+        2
+      ],
+      "after_services": [
+        129436,
+        2,
+        0
+      ],
+      "after_disk_sha256": "66124662ef5a5d8f07c4b9b1fcc776684d72e169eb861c0c5309e2015fa9b644"
+    }
+  }
+}

@@ -3,7 +3,6 @@
 """Exercise native and GRUB boot selection, recovery and refusal on the same ESP."""
 
 import argparse
-import copy
 import json
 import os
 from pathlib import Path
@@ -110,6 +109,44 @@ def snapshot(inputs, arches, rescues):
     return records
 
 
+def exercise_maintenance(folder, inputs, arches, rescues, mode, original):
+    """Build the image used for the B boot via the public maintenance commands."""
+    def cli(*args):
+        subprocess.run([sys.executable, ROOT / "scripts/boot_manager.py", *args],
+                       stdout=subprocess.PIPE, check=True, timeout=60)
+
+    activated = folder / "activated"
+    with tempfile.TemporaryDirectory(dir=folder) as temporary:
+        scratch = Path(temporary)
+        current = scratch / "base"
+        # Begin with two copies of the primary kernel. Apply the real rescue
+        # inputs one by one, then reverse the selections back to the tested ESP.
+        cli("pack", "--inputs", inputs, "--arch", "both" if len(arches) == 2 else arches[0],
+            "--mode", mode, "--seconds", "0", "--output", current)
+        for index, arch in enumerate(arches):
+            output = activated if index == len(arches) - 1 else scratch / "partial"
+            cli("update", current, "--arch", arch, "--from-build", rescues.get(arch, inputs / arch),
+                "--activate", "--output", output)
+            current = output
+        _, receipt = bm.verify(activated)
+        for arch, target in receipt["targets"].items():
+            if target != dict(original["targets"][arch], default="B", seconds=0):
+                raise ValueError(f"activation changed unexpected {arch} boot inputs")
+        for arch in arches:
+            output = scratch / f"rollback_{arch}"
+            cli("select", current, "--arch", arch, "--default", "A", "--seconds", "3",
+                "--output", output)
+            current = output
+        files, rollback = bm.verify(current)
+        if rollback != original or bm.verify(folder)[1] != original:
+            raise ValueError("rollback did not restore the original boot package")
+        tree = scratch / "export"
+        cli("export", current, "--output", tree)
+        if files != {p.relative_to(tree).as_posix(): p.read_bytes() for p in tree.rglob("*") if p.is_file()}:
+            raise ValueError("export changed boot files")
+    return activated, receipt
+
+
 def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
     output.mkdir(parents=True, exist_ok=True)
     cases = {}
@@ -161,16 +198,10 @@ def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
                     if metadata["build_id"] != original["build_id"] or metadata["sha256"] != original["kernel"]:
                         raise ValueError(f"slot changed during packaging: {arch} {slot}")
             report["packages"][mode] = {"sha256": package["sha256"], "targets": targets}
-            # Exercise the same selection result as a persisted update with
-            # --activate, with firmware and GRUB both using an immediate boot.
-            active = copy.deepcopy(targets)
-            for target in active.values():
-                target.update(default="B", seconds=0)
-            alternate = files.copy()
-            bm.refresh(alternate, active, mode)
-            alternate_folder = folder / "activated"
-            activated = bm.package(alternate_folder, alternate, active, mode)
-            report["packages"][mode + "_activated"] = {"sha256": activated["sha256"], "targets": active}
+            alternate_folder, activated = exercise_maintenance(folder, inputs, arches, rescues, mode, package)
+            report["packages"][mode + "_activated"] = {
+                "sha256": activated["sha256"], "targets": activated["targets"],
+                "maintenance": "pack_update_activate_rollback_export_passed"}
             for arch in arches:
                 tag = bm.TAGS[arch]
                 slots = targets[arch]["slots"]
@@ -210,6 +241,13 @@ def run(inputs, output, modes, arches, arm_rescue=None, pc_rescue=None):
                 if mode == "direct":
                     boot("escape", [efi, "[bootmgr] default=A", b"\x1b", "[bootmgr] return=firmware", "Shell> "],
                          ["BOOT_ERROR:", "[bootmgr] slot=", "[boot] event=kernel_enter", "exiting boot services"])
+                else:
+                    # GRUB exits successfully, so edk2 enters its setup UI.
+                    # EFI_ABORTED from the native menu falls through to Shell.
+                    boot("firmware", ["GNU GRUB", "Return to firmware", 0.25, b"\x1b[B",
+                                      f"*XOS {arch} - slot B", b"\x1b[B", "*Return to firmware", b"\r",
+                                      '"UiApp"', "Boot Maintenance Manager"],
+                         ["BOOT_ERROR:", "XOS GRUB ", efi, "[boot] event=kernel_enter"])
                 boot("fallback", [*prefix, "[bootmgr] slot=A", "BOOT_ERROR: uefi_kernel_crc",
                                   "[bootmgr] fallback", "[bootmgr] slot=B", *runtime(arch, slots["B"])],
                      corrupt=[tag + "A.ELF"])

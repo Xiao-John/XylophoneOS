@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import struct
 
+from aarch64_cxx import CXX_FLAGS, LINK
+
 ROOT = Path(__file__).resolve().parents[1]
 ARCH = "src/user/arch/aarch64"
 START = f"{ARCH}/start.S"
@@ -37,13 +39,6 @@ PROGRAMS = {
 BOOTSTRAP = ("supervisor", "files", "console")
 BLOBS = ("heartbeat", "spinner", "receiver", "sender", "probe", "quitter")
 INCLUDES = [f"-I{ARCH}/include", "-Isrc/user/include", "-Isrc/shared/include", "-Isrc/third_party/fatfs"]
-FLAGS = ["-std=c++20", "-Os", "-ffreestanding", "-nostdinc++", "-fno-builtin", "-fno-exceptions",
-         "-fno-rtti", "-fno-stack-protector", "-fno-threadsafe-statics", "-fno-use-cxa-atexit",
-         "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-pie", "-fno-pic",
-         "-mstrict-align", "-mno-outline-atomics", "-ffunction-sections", "-fdata-sections",
-         "-ftls-model=local-exec", "-Wall", "-Wextra", "-Werror", "-DXOS_FREESTANDING_NATIVE=1"]
-LINK = ["-nostdlib", "-static", "--no-undefined", "--gc-sections", "-z", "max-page-size=4096",
-        "-z", "noexecstack", "--build-id=none", "--strip-all"]
 SOURCES = [START, DEMO, *SDK, *LOADER, *[name for group in PROGRAMS.values() for name in group]]
 
 
@@ -62,7 +57,7 @@ def flags(source):
         return []
     # Files uses the same user-space driver on both profiles. Without a kernel
     # grant its geometry query reports no device and cannot access another disk.
-    return [*FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_INSTANCE=17u",
+    return [*CXX_FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_INSTANCE=17u",
             *(["-x", "c++", "-w"] if source.endswith(".c") else [])]
 
 
@@ -129,7 +124,7 @@ def build(scratch, clang, target, ld, ar, objcopy, run, build_id):
     profile = {"version": 1, "target": "aarch64-none-elf", "profile": "xos-native-static",
                "build_id": build_id, "machine": 183, "page_size": 4096, "svc": 0,
                "number": "x8", "arguments": ["x0", "x1", "x2"], "result": "x0",
-               "tls": "tpidr_el0-variant-i", "compile": [*target, *FLAGS], "link": LINK,
+               "tls": "tpidr_el0-variant-i", "compile": [*target, *CXX_FLAGS], "link": LINK,
                "files": {str(p.relative_to(sdk)): hashlib.sha256(p.read_bytes()).hexdigest()
                          for p in sorted(sdk.rglob("*")) if p.is_file()}}
     (sdk / "manifest.json").write_text(json.dumps(profile, sort_keys=True, indent=2) + "\n")

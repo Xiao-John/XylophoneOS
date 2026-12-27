@@ -11,7 +11,7 @@ import tempfile
 
 import aarch64_users as users
 from build_uefi import build_fat32_esp_image, find_clang
-from aarch64_cxx import linker, verify as verify_sdk
+from aarch64_cxx import TARGET, linker, verify as verify_sdk
 from elf_to_efi import EM_AARCH64, convert_elf_to_efi, parse_elf64
 from run_aarch64 import DEFAULT_BUILD, ESP_NAME
 
@@ -32,7 +32,6 @@ KERNEL = [
 LOADER = f"{UEFI}/efi_main.cpp"
 KERNEL_LINK = f"{ARCH}/kernel.ld"
 LOADER_LINK = f"{UEFI}/uefi_aarch64.ld"
-TARGET = ["--target=aarch64-none-elf", "-march=armv8-a"]
 COMMON = [
     "-std=c++20", "-O2", "-ffreestanding", "-nostdinc++", "-fno-builtin",
     "-fno-exceptions", "-fno-rtti", "-fno-stack-protector", "-fno-threadsafe-statics",

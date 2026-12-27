@@ -78,14 +78,29 @@ def read_kernel(folder, arch):
         raise ValueError(f"kernel does not match the {arch} build manifest")
     check_kernel(data, arch)
     info = {"build_id": manifest["build_id"], "sha256": digest(data)}
-    if arch == "aarch64" and manifest.get("stage") == "native":
-        identity = {key: manifest[key] for key in ("arch", "platform", "firmware", "stage",
-                                                    "trusted_virtio", "tools", "sources")}
-        if ((manifest["arch"], manifest["platform"], manifest["firmware"]) != (arch, "virt", "uefi") or
-                type(manifest["trusted_virtio"]) is not bool or
+    if arch == "aarch64":
+        # Earlier virt kernels are usable as rescue images. Missing or unknown
+        # stages must never bypass native profile validation.
+        stage = manifest.get("stage")
+        fields = ("arch", "platform", "firmware", "stage", "tools", "sources")
+        identity = {key: manifest.get(key) for key in fields}
+        if stage == "native":
+            trusted = manifest.get("trusted_virtio")
+            if type(trusted) is not bool:
+                raise ValueError("missing native virt storage profile")
+            identity["trusted_virtio"] = trusted
+            info["storage"] = "trusted-virtio" if trusted else "denied"
+        elif stage not in ("A0", "A1") or "trusted_virtio" in manifest:
+            raise ValueError("unknown AArch64 boot profile")
+        if ((identity["arch"], identity["platform"], identity["firmware"]) != (arch, "virt", "uefi") or
+                not all(isinstance(identity[k], dict) and identity[k] for k in ("tools", "sources")) or
                 digest(json.dumps(identity, sort_keys=True).encode())[:16] != info["build_id"]):
-            raise ValueError("incomplete native virt profile")
-        info["storage"] = "trusted-virtio" if manifest["trusted_virtio"] else "denied"
+            raise ValueError("inconsistent AArch64 virt profile")
+    else:
+        source = manifest.get("source_sha256")
+        if (not isinstance(source, str) or not re.fullmatch(r"[0-9a-f]{64}", source) or
+                source[:16] != info["build_id"]):
+            raise ValueError("inconsistent PC build identity")
     return data, info
 
 
@@ -100,6 +115,8 @@ def read_loader(folder, arch, kernel):
     name = f"BOOT{TAGS[arch]}.EFI"
     data = build_member(folder, name)
     manifest = json.loads(build_member(folder, "manifest.json" if arch == "aarch64" else "uefi_manifest.json"))
+    if arch == "aarch64" and manifest.get("stage") not in ("A1", "native"):
+        raise ValueError("the A0 EFI loader only accepts KERNEL.ELF, use its kernel in a rescue slot")
     if (manifest.get("arch") != arch or (arch == "x86_64" and manifest.get("version") != 1) or
             manifest["artifacts"].get(name) != {"bytes": len(data), "sha256": digest(data)} or
             manifest["artifacts"].get("kernel.elf") != {"bytes": len(kernel), "sha256": digest(kernel)}):

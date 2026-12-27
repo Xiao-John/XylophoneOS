@@ -66,6 +66,17 @@ class native_inputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mismatch"):
             verify(self.sdk)
 
+    def test_relocated_driver_checks_tool_options(self):
+        profile = verify(self.sdk)
+        for name, value in (("compile", profile["compile"] + ["--target=x86_64-none-elf"]),
+                            ("link", [flag for flag in profile["link"] if flag != "-static"])):
+            with self.subTest(field=name):
+                (self.sdk / "manifest.json").write_text(json.dumps(dict(profile, **{name: value})))
+                result = subprocess.run([sys.executable, self.sdk / "xos_cxx.py", "--verify"],
+                                        cwd=self.root, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("compile or link options", result.stderr)
+
     def test_bootstrap_geometry(self):
         for name in BOOTSTRAP:
             with self.subTest(name=name):

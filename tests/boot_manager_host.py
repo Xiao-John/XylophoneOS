@@ -47,8 +47,9 @@ class boot_package_tests(unittest.TestCase):
         # Modify a non-loaded trailing byte to distinguish both images.
         data = files["AA64A.ELF"] + b"candidate"
         (folder / "kernel.elf").write_bytes(data)
-        (folder / "manifest.json").write_text(json.dumps({
-            "build_id": "cafe123456789abc", "artifacts": {"kernel.elf": {"bytes": len(data), "sha256": bm.digest(data)}}}))
+        manifest = json.loads((inputs / "aarch64/manifest.json").read_text())
+        manifest["artifacts"]["kernel.elf"] = {"bytes": len(data), "sha256": bm.digest(data)}
+        (folder / "manifest.json").write_text(json.dumps(manifest))
         self.cli("update", self.root / "base", "--arch", "aarch64", "--from-build", folder,
                  "--activate", "--output", self.root / "next")
         updated, receipt = bm.verify(self.root / "next")
@@ -139,11 +140,41 @@ class boot_package_tests(unittest.TestCase):
     def test_virt_manifest_profile_binding(self):
         source = inputs / "aarch64"
         manifest = json.loads((source / "manifest.json").read_text())
-        manifest["trusted_virtio"] = not manifest["trusted_virtio"]
-        (self.root / "manifest.json").write_text(json.dumps(manifest))
         (self.root / "kernel.elf").write_bytes((source / "kernel.elf").read_bytes())
-        with self.assertRaisesRegex(ValueError, "profile"):
-            bm.read_kernel(self.root, "aarch64")
+        for changes in ({"trusted_virtio": not manifest["trusted_virtio"]}, {"trusted_virtio": 1},
+                        {"stage": "A1"}, {"stage": None}, {"stage": "unknown"}, {"sources": {}}):
+            with self.subTest(changes=changes):
+                (self.root / "manifest.json").write_text(json.dumps(dict(manifest, **changes)))
+                with self.assertRaisesRegex(ValueError, "profile"):
+                    bm.read_kernel(self.root, "aarch64")
+
+    def test_rescue_build_identity(self):
+        pc = inputs / "x86_64"
+        manifest = json.loads((pc / "manifest.json").read_text())
+        (self.root / "kernel.elf").write_bytes((pc / "kernel.elf").read_bytes())
+        for source in (None, manifest["build_id"], "0" * 64):
+            (self.root / "manifest.json").write_text(json.dumps(dict(manifest, source_sha256=source)))
+            with self.assertRaisesRegex(ValueError, "identity"):
+                bm.read_kernel(self.root, "x86_64")
+
+        arm = inputs / "aarch64"
+        manifest = json.loads((arm / "manifest.json").read_text())
+        for name in ("kernel.elf", "BOOTAA64.EFI"):
+            (self.root / name).write_bytes((arm / name).read_bytes())
+        for stage in ("A0", "A1"):
+            identity = {key: manifest[key] for key in ("arch", "platform", "firmware", "tools", "sources")}
+            identity["stage"] = stage
+            legacy = dict(identity, artifacts=manifest["artifacts"],
+                          build_id=bm.digest(json.dumps(identity, sort_keys=True).encode())[:16])
+            (self.root / "manifest.json").write_text(json.dumps(legacy))
+            kernel, metadata = bm.read_kernel(self.root, "aarch64")
+            self.assertNotIn("storage", metadata)
+            if stage == "A0":
+                with self.assertRaisesRegex(ValueError, "A0"):
+                    bm.read_loader(self.root, "aarch64", kernel)
+            else:
+                self.assertEqual(bm.read_loader(self.root, "aarch64", kernel),
+                                 (arm / "BOOTAA64.EFI").read_bytes())
 
     def test_invalid_names_capacity_and_directories(self):
         for name in ("..", "A.", "A/B", "bad name", "TOOLONGGG", ".hidden", "a.b.c", "ß"):

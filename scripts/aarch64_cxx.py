@@ -13,6 +13,19 @@ import struct
 import subprocess
 import tempfile
 
+# This module travels with the SDK. The builder and the relocated driver
+# agree on one set of ABI and freestanding tool options.
+TARGET = ["--target=aarch64-none-elf", "-march=armv8-a"]
+CXX_FLAGS = [
+    "-std=c++20", "-Os", "-ffreestanding", "-nostdinc++", "-fno-builtin", "-fno-exceptions",
+    "-fno-rtti", "-fno-stack-protector", "-fno-threadsafe-statics", "-fno-use-cxa-atexit",
+    "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-pie", "-fno-pic",
+    "-mstrict-align", "-mno-outline-atomics", "-ffunction-sections", "-fdata-sections",
+    "-ftls-model=local-exec", "-Wall", "-Wextra", "-Werror", "-DXOS_FREESTANDING_NATIVE=1",
+]
+LINK = ["-nostdlib", "-static", "--no-undefined", "--gc-sections", "-z", "max-page-size=4096",
+        "-z", "noexecstack", "--build-id=none", "--strip-all"]
+
 
 def sha256(path):
     with path.open("rb") as stream:
@@ -24,19 +37,21 @@ def verify(sdk):
     if (sdk / "manifest.json").is_symlink():
         raise ValueError("expected a local SDK manifest")
     manifest = json.loads((sdk / "manifest.json").read_text())
-    if (manifest.get("version") != 1 or manifest.get("machine") != 183 or
+    if (not isinstance(manifest, dict) or manifest.get("version") != 1 or manifest.get("machine") != 183 or
             manifest.get("target") != "aarch64-none-elf" or manifest.get("profile") != "xos-native-static"):
         raise ValueError("expected an XOS AArch64 native SDK")
-    if (not re.fullmatch(r"[0-9a-f]{16}", manifest.get("build_id", "")) or
+    if (not isinstance(manifest.get("build_id"), str) or not re.fullmatch(r"[0-9a-f]{16}", manifest["build_id"]) or
             manifest.get("page_size") != 4096 or manifest.get("svc") != 0 or
             manifest.get("number") != "x8" or manifest.get("arguments") != ["x0", "x1", "x2"] or
             manifest.get("result") != "x0" or manifest.get("tls") != "tpidr_el0-variant-i"):
         raise ValueError("unexpected AArch64 ABI profile")
-    files = manifest["files"]
+    if manifest.get("compile") != [*TARGET, *CXX_FLAGS] or manifest.get("link") != LINK:
+        raise ValueError("unexpected AArch64 compile or link options")
+    files = manifest.get("files")
     expected = {"user.ld", "xos_cxx.py", "crt0.o", "lib/libxos.a", "lib/libxos_loader.a",
                 "include/xos/sdk.hpp", "include/xos/thread_core.hpp", "include/xos/vm.hpp",
                 "LICENSE", "NOTICE", "licenses/mit_legacy.txt", "licenses/apache_2_0_legacy.txt"}
-    if not expected <= files.keys():
+    if not isinstance(files, dict) or not expected <= files.keys():
         raise ValueError("incomplete native SDK")
     actual = set()
     for member in sdk.rglob("*"):

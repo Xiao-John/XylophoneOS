@@ -20,6 +20,7 @@ class resident_window final : public QWidget {
         explicit close_button(QWidget* parent) : QAbstractButton(parent) {
             setObjectName(QStringLiteral("resident_close"));
             setAccessibleName(QStringLiteral("Close window"));
+            setCursor(Qt::ArrowCursor);
             setFocusPolicy(Qt::NoFocus);
         }
     protected:

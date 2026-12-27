@@ -65,6 +65,39 @@ class receipt_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no recipe root"):
             packaged_build_binding(receipt, "a" * 64)
 
+    def test_catalogue_order_and_relocation(self):
+        def selected(root):
+            receipt = receiver_receipt(root)
+            receipt["commands"][0].extend(["-DXOS_RESIDENT_SHELL=ON", "-DXOS_INSTALLED_CATALOG=ON"])
+            receipt["catalog_packages"] = ["5" * 64, "6" * 64]
+            receipt["inputs"][receipt["relocation_paths"]["build"] + "/mobius_approved.hpp"] = "7" * 64
+            for i, pin in enumerate(receipt["catalog_packages"]):
+                package = f"{root}/releases/tiles-{i}.xpk"
+                receipt["relocation_paths"][f"catalog_{i}"] = package
+                receipt["inputs"][package] = pin
+            return receipt
+
+        first, second = selected("/a"), selected("/receiver/b")
+        expected = packaged_build_binding(first, "a" * 64)
+        self.assertEqual(expected, packaged_build_binding(second, "b" * 64))
+        second["catalog_packages"].reverse()
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            packaged_build_binding(second, "b" * 64)
+        for change in (lambda r: r["catalog_packages"].clear(),
+                       lambda r: r["catalog_packages"].extend(["7" * 64] * 15),
+                       lambda r: r["commands"][0].pop(),
+                       lambda r: r["relocation_paths"].pop("catalog_0"),
+                       lambda r: r["inputs"].pop(r["relocation_paths"]["build"] + "/mobius_approved.hpp")):
+            candidate = selected("/a")
+            change(candidate)
+            with self.assertRaises(ValueError):
+                packaged_build_binding(candidate, "a" * 64)
+        del first["relocation_paths"]
+        self.assertEqual(packaged_build_binding(first, "a" * 64), {"build_receipt_sha256": "a" * 64})
+        del first["inputs"]["/a/releases/tiles-1.xpk"]
+        with self.assertRaisesRegex(ValueError, "Unbound"):
+            packaged_build_binding(first, "a" * 64)
+
     def test_original_receipt_digest(self):
         digest = "a" * 64
         self.assertEqual(packaged_build_binding({}, digest), {"build_receipt_sha256": digest})

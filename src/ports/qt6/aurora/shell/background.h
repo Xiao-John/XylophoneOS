@@ -23,6 +23,7 @@ public:
 
 signals:
     void external_application_requested(const QString &name);
+    void package_requested(const QString &id, const QString &label, const QImage &icon);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

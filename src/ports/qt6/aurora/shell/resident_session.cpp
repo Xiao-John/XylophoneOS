@@ -12,6 +12,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <cstdio>
+#include <list>
 
 namespace mobius {
 using namespace xos::interactium;
@@ -20,8 +21,11 @@ xos::i64 manage_window(QWindow*, xos::u64, xos::u64, xos::u64, window_action);
 
 namespace {
 struct application {
-    const char* name;
-    const char* id;
+    QString name;
+    QByteArray id;
+    bool packaged = false;
+    QImage icon{};
+    QString key() const { return packaged ? QStringLiteral("xpk/") + QString::fromLatin1(id) : name; }
     session::record identity{};
     xos::u64 selected = 0;
 };
@@ -30,7 +34,7 @@ class resident_session final : public QObject {
     Background& desktop;
     Docker& dock;
     session::client& runtime;
-    application apps[2]{{"Aurora Notes", "xos.notes"}, {"Qt Demo", "friends.qt_demo"}};
+    std::list<application> apps{{"Aurora Notes", "xos.notes"}, {"Qt Demo", "friends.qt_demo"}};
     QLabel notice;
     QTimer expiry, poll;
     QPointer<QMenu> menu;
@@ -50,15 +54,22 @@ class resident_session final : public QObject {
         std::printf("MU2_NOTICE %s\n", qPrintable(text));
     }
     void marker(application& app, Docker::ApplicationState state) {
-        dock.setApplicationState(QString::fromLatin1(app.name), state);
+        dock.setApplicationState(app.key(), state);
+    }
+    void bind_button(application& app, QToolButton* button) {
+        if (!button) qFatal("Missing resident Dock button");
+        button->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(button, &QWidget::customContextMenuRequested, this, [this, &app] { actions(app); });
     }
     void accept(application& app, const session::record& record) {
         if (record.request_id < app.identity.request_id) return;
         if (record.phase == session::state::running) {
             if (app.identity.request_id != record.request_id) {
                 app.selected = 0;
+                if (app.packaged)
+                    bind_button(app, dock.add_package(QString::fromLatin1(app.id), app.name, app.icon));
                 marker(app, Docker::ApplicationState::Running);
-                std::printf("MU2_RUNNING id=%s pid=%llu generation=%llu\n", app.id,
+                std::printf("MU2_RUNNING id=%s pid=%llu generation=%llu\n", app.id.constData(),
                             (unsigned long long)record.pid, (unsigned long long)record.generation);
             }
             app.identity = record;
@@ -66,12 +77,13 @@ class resident_session final : public QObject {
             app.identity = record;
             app.selected = 0;
             marker(app, Docker::ApplicationState::Closed);
-            if (menu && menu->property("application").toString() == app.id) menu->close();
-            std::printf("MU2_EXIT id=%s outcome=%u\n", app.id, record.outcome);
+            if (app.packaged) dock.remove_package(QString::fromLatin1(app.id));
+            if (menu && menu->property("application").toString() == QString::fromLatin1(app.id)) menu->close();
+            std::printf("MU2_EXIT id=%s outcome=%u\n", app.id.constData(), record.outcome);
             if (record.phase == session::state::failed)
-                inform(QString::fromLatin1(app.name) + " could not start");
+                inform(app.name + " could not start");
             else if (record.outcome == session::u32(xos::process_outcome::faulted))
-                inform(QString::fromLatin1(app.name) + " stopped unexpectedly");
+                inform(app.name + " stopped unexpectedly");
         }
     }
     void tick() {
@@ -126,7 +138,7 @@ class resident_session final : public QObject {
         for (auto& app : apps) {
             bool found = false;
             for (session::u32 i = 0; i < reply.count; ++i) {
-                if (!session::same_text(app.id, reply.records[i].app_id)) continue;
+                if (!session::same_text(app.id.constData(), reply.records[i].app_id)) continue;
                 accept(app, reply.records[i]);
                 found = true;
             }
@@ -142,7 +154,7 @@ class resident_session final : public QObject {
         const auto rc = application_windows(desktop.windowHandle(), app.identity.pid, app.identity.generation, result);
         if (rc || !result.count) {
             refresh = true;
-            inform(QString::fromLatin1(app.name) + " has no available window yet");
+            inform(app.name + " has no available window yet");
             return false;
         }
         bool any_visible = false;
@@ -155,7 +167,7 @@ class resident_session final : public QObject {
         if (app.identity.phase != session::state::running ||
             app.identity.request_id != owner.request_id) return;
         const auto rc = manage_window(desktop.windowHandle(), object, owner.pid, owner.generation, action);
-        std::printf("MU2_ACTION id=%s object=%llu action=%u result=%lld\n", app.id,
+        std::printf("MU2_ACTION id=%s object=%llu action=%u result=%lld\n", app.id.constData(),
                     (unsigned long long)object, unsigned(action), (long long)rc);
         if (rc) {
             inform("The window is no longer available");
@@ -176,12 +188,12 @@ class resident_session final : public QObject {
                 queued = &app;
                 return;
             }
-            if (runtime.busy() || launching || !runtime.request(session::operation::launch, app.id)) {
+            if (runtime.busy() || launching || !runtime.request(session::operation::launch, app.id.constData())) {
                 inform("Waiting for the previous launch");
                 return;
             }
             launching = &app;
-            inform("Opening " + QString::fromLatin1(app.name));
+            inform("Opening " + app.name);
             return;
         }
         application_windows_reply result{};
@@ -238,18 +250,19 @@ class resident_session final : public QObject {
             inform("All windows are hidden by the application");
             return;
         }
-        const auto icon = dock.applicationIconGeometry(QString::fromLatin1(app.name));
+        const auto icon = dock.applicationIconGeometry(app.key());
         const auto size = popup->sizeHint();
         popup->popup({qBound(0, icon.center().x() - size.width()/2, qMax(0, desktop.width() - size.width())),
                       qMax(0, icon.top() - size.height() - 8)});
         for (auto* item : popup->actions()) {
             const auto at = popup->mapToGlobal(popup->actionGeometry(item).center());
-            std::printf("MU2_MENU id=%s action=%u xy=%d,%d\n", app.id, item->data().toUInt(), at.x(), at.y());
+            std::printf("MU2_MENU id=%s action=%u xy=%d,%d\n", app.id.constData(), item->data().toUInt(), at.x(), at.y());
         }
     }
 public:
     resident_session(Background& background, Docker& docker, session::client& client)
         : QObject(&background), desktop(background), dock(docker), runtime(client), notice(&background) {
+        notice.setTextFormat(Qt::PlainText);
         notice.setStyleSheet("QLabel{background:#17243c;color:white;padding:5px 14px;border-radius:12px;}");
         notice.setAttribute(Qt::WA_TransparentForMouseEvents);
         notice.hide();
@@ -257,22 +270,41 @@ public:
         connect(&expiry, &QTimer::timeout, &notice, &QLabel::hide);
         connect(&desktop, &Background::external_application_requested, this, [this](const QString& name) {
             if (name == "Log out") qApp->quit();
-            for (auto& app : apps) if (name == app.name) open(app);
+            for (auto& app : apps) if (name == app.key()) open(app);
+        });
+        connect(&desktop, &Background::package_requested, this,
+                [this](const QString& id, const QString& label, const QImage& icon) {
+            const auto bytes = id.toLatin1();
+            if (!session::valid_text(bytes.constData())) return;
+            for (auto& app : apps) {
+                if (app.id != bytes) continue;
+                if (app.packaged) {
+                    app.name = label;
+                    app.icon = icon;
+                    open(app);
+                }
+                return;
+            }
+            // Up to sixteen distinct approved package IDs. Node addresses are
+            // stable across later selections, including during open menus.
+            if (apps.size() >= 18) {
+                inform("Application catalogue limit reached");
+                return;
+            }
+            apps.push_back({label, bytes, true, icon});
+            open(apps.back());
         });
         auto* logout = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q), &desktop);
         connect(logout, &QShortcut::activated, qApp, &QApplication::quit);
         for (auto& app : apps) {
-            auto* button = dock.findChild<QToolButton*>(QString::fromLatin1(app.name));
-            if (!button) qFatal("Missing resident Dock button");
-            button->setContextMenuPolicy(Qt::CustomContextMenu);
-            connect(button, &QWidget::customContextMenuRequested, this, [this, &app] { actions(app); });
+            bind_button(app, dock.findChild<QToolButton*>(app.key()));
         }
         connect(&poll, &QTimer::timeout, this, [this] { tick(); });
         poll.start(100);
         QTimer::singleShot(250, this, [this] {
             for (auto& app : apps) {
-                const auto at = dock.applicationIconGeometry(QString::fromLatin1(app.name)).center();
-                std::printf("MU2_DOCK id=%s xy=%d,%d\n", app.id, at.x(), at.y());
+                const auto at = dock.applicationIconGeometry(app.key()).center();
+                std::printf("MU2_DOCK id=%s xy=%d,%d\n", app.id.constData(), at.x(), at.y());
             }
         });
     }

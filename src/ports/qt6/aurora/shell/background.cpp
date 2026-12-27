@@ -105,6 +105,8 @@ Background::Background(QWidget *parent)
     connect(m_docker, &Docker::expansionRequested, this, [this] {
         if (!m_applicationBrowser) {
             m_applicationBrowser = new ApplicationBrowser(this, m_configPath);
+            connect(m_applicationBrowser, &ApplicationBrowser::package_requested,
+                    this, &Background::package_requested);
             connect(m_applicationBrowser, &ApplicationBrowser::applicationLaunched,
                     this, [this](const QString &appName) {
                         if (appName != QStringLiteral("Log out")) m_docker->addAppToDock(appName);

@@ -147,7 +147,8 @@ protected:
         QPainterPath clip;
         clip.addRoundedRect(image, width() * 0.18, height() * 0.18);
         painter.setClipPath(clip);
-        m_renderer.render(&painter, image);
+        if (icon().isNull()) m_renderer.render(&painter, image);
+        else icon().paint(&painter, image.toRect());
     }
 
 private:
@@ -285,6 +286,33 @@ void Docker::addAppToDock(const QString &appName)
                                       : std::distance(m_appButtons.cbegin(), trash);
     m_appButtons.insert(targetIndex, button);
     updateGeometryFromBackground(true, oldIndex < 0 ? button : nullptr);
+}
+
+QToolButton *Docker::add_package(const QString &id, const QString &label, const QImage &icon)
+{
+    const auto key = QStringLiteral("xpk/") + id;
+    m_iconPaths.insert(key, QStringLiteral("icon/unknown/unknown_%1.svg").arg(id.left(1).toUpper()));
+    addAppToDock(key);
+    auto *button = findChild<QToolButton *>(key);
+    if (button) {
+        button->setAccessibleName(label + "  ·  " + id);
+        button->setIcon(icon.isNull() ? QIcon() : QIcon(QPixmap::fromImage(icon)));
+    }
+    return button;
+}
+
+void Docker::remove_package(const QString &id)
+{
+    const auto key = QStringLiteral("xpk/") + id;
+    auto *button = findChild<QToolButton *>(key);
+    if (!button || !m_appButtons.removeOne(button)) return;
+    if (m_hoveredButton == button) hideNameLabel();
+    m_applicationStates.remove(key);
+    m_iconPaths.remove(key);
+    button->setObjectName({});
+    button->hide();
+    button->deleteLater();
+    updateGeometryFromBackground(true);
 }
 
 Docker::ApplicationState Docker::applicationState(const QString &appName) const

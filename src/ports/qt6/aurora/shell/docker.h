@@ -23,6 +23,8 @@ public:
     explicit Docker(QWidget *parent = nullptr);
     /** Insert an application before Trash and animate the resulting layout change. */
     void addAppToDock(const QString &appName);
+    QToolButton *add_package(const QString &id, const QString &label, const QImage &icon);
+    void remove_package(const QString &id);
     /** Animate the marker corresponding to an application's lifecycle state. */
     void setApplicationState(const QString &appName, ApplicationState state);
     /** Return the tracked state, defaulting to Closed for an unknown app. */

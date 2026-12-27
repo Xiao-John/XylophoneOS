@@ -183,6 +183,9 @@ public:
             if(resident && pending==Pending::Quit) resident->finish_close(true);
 #endif
             pending=Pending::None;confirmation->hide();text->setFocus();
+            if (uncertain) message("Save outcome unknown. Recover the file before saving again.");
+            else if (text->document()->isModified()) message("Modified — not saved");
+            else message("Editing resumed");
         });
         auto shortcut=[this](QKeySequence seq,auto callback){auto *s=new QShortcut(seq,this);connect(s,&QShortcut::activated,this,callback);};
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{saveFile(path->text());});

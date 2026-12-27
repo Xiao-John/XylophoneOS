@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Link the ClarkE local-page probe against a completed XOS WebCore build."""
+"""Compile the ClarkE local-page probe or link it against a completed XOS WebCore build."""
 
 import argparse
 from hashlib import sha256
@@ -102,9 +102,58 @@ def bind_graph_inputs(args, record, inputs, receipt):
     return args.prepared / manifest['source']
 
 
+def read_configuration(build, source, sdk):
+    cache = dict(re.findall(r'^([A-Za-z0-9_]+):[^=\n]+=(.*)$', (build / 'CMakeCache.txt').read_text(), re.M))
+    if cache['CMAKE_GENERATOR'] != 'Ninja' or cache['PORT'] != 'JSCOnly':
+        raise ValueError('Expected a JSCOnly Ninja graph')
+    for key, path in (('CMAKE_HOME_DIRECTORY', source), ('CMAKE_SYSROOT', sdk)):
+        if Path(cache[key]).resolve(strict=True) != path.resolve(strict=True):
+            raise ValueError(f'{key} differs from the requested input')
+    for key in ('ENABLE_STATIC_JSC', 'XOS_WEBCORE_SOFTWARE', 'USE_SKIA'):
+        if cache[key].upper() not in ('1', 'ON', 'TRUE', 'YES'):
+            raise ValueError(f'{key} is required')
+    if cache['USE_SKIA_ENCODERS'] not in ('ON', 'OFF'):
+        raise ValueError('Expected an explicit USE_SKIA_ENCODERS setting')
+    for key in ('ENABLE_JIT', 'ENABLE_WEBASSEMBLY', 'ENABLE_WEBGL', 'ENABLE_WEBGPU'):
+        if cache[key].upper() not in ('0', 'OFF', 'FALSE', 'NO'):
+            raise ValueError(f'{key} must be disabled')
+    return cache
+
+
+def configured_graph(args, inputs, receipt):
+    """Verify a configured software graph before any archive is available."""
+    path = args.build / 'xos/configure.json'
+    config, digest = metadata_snapshot(path)
+    receipt['configure_receipt_sha256'] = inputs.bind(path, digest)
+    if config['status'] != 'software_webcore_configured' or config['configure']['exit'] != 0:
+        raise ValueError('Expected a successfully configured software WebCore target')
+    receipt['configure_recipe_sha256'] = inputs.bind(page / 'configure_software.py', config['builder_sha256'])
+    # Configuration and archive receipts name these same files differently.
+    expected = {key: config[key] for key in ('sdk_profile_sha256', 'sdk_manifest_sha256', 'sdk_tree_sha256',
+                                            'prepared_source_manifest_sha256', 'source_archive_sha256')}
+    expected['software_source_lock_sha256'] = config['software_lock_sha256']
+    for name, key in graph_files.items():
+        expected[key] = config['graph'][name]
+    expected['cmake_config_header_sha256'] = inputs.bind(args.build / 'cmakeconfig.h', config['graph']['cmakeconfig.h'])
+    receipt['cmake_config_header_sha256'] = expected['cmake_config_header_sha256']
+    source = bind_graph_inputs(args, expected, inputs, receipt)
+    receipt['source_archive_sha256'] = expected['source_archive_sha256']
+    cache = read_configuration(args.build, source, args.sdk_kit / 'sdk/sysroot')
+    if config.get('skia_encoders', False) is not (cache['USE_SKIA_ENCODERS'] == 'ON'):
+        raise ValueError('Skia encoder mode differs from the CMake cache')
+    driver = Path(cache['CMAKE_CXX_COMPILER'])
+    if driver.name != 'cxx' or inputs.bind(driver) != inputs.bind(webkit / 'icu/xos-compiler'):
+        raise ValueError('The configured C++ compiler differs from the WebKit SDK driver')
+    return source, expected, config['libraries']
+
+
 def bind_graph(args, record, inputs, receipt):
     check_configuration(record)
     source = bind_graph_inputs(args, record, inputs, receipt)
+    return bind_page_fixture(source, inputs, receipt)
+
+
+def bind_page_fixture(source, inputs, receipt):
     test_page = source / 'Source/WebCore/testing/TestPage.cpp'
     receipt['test_page_sha256'] = inputs.bind(test_page)
     receipt['fixture_sha256'] = inputs.bind(fixtures / 'local_page.cpp')
@@ -392,6 +441,11 @@ def build_probe(args, record, inputs, receipt, program, test_page, libraries, *,
 def build_page(args, receipt):
     inputs = input_set()
     receipt['builder_sha256'] = inputs.bind(Path(__file__))
+    if args.compile_only:
+        source, record, _ = configured_graph(args, inputs, receipt)
+        test_page = bind_page_fixture(source, inputs, receipt)
+        build_probe(args, record, inputs, receipt, 'local_page', test_page, [], compile_only=True)
+        return
     receipt['archive_receipt_sha256'] = inputs.bind(args.archive_receipt)
     record = json.loads(args.archive_receipt.read_bytes())
     test_page = bind_graph(args, record, inputs, receipt)
@@ -399,23 +453,29 @@ def build_page(args, receipt):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     for name in ('sdk-kit', 'prepared', 'build', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).absolute(), required=True)
     parser.add_argument('--archive', type=lambda value: Path(value).absolute(), action='append', default=[],
                         help='additional target dependency archive (repeat for each library)')
-    parser.add_argument('--archive-receipt', type=Path, default=default_receipt)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--archive-receipt', type=Path, default=default_receipt)
+    mode.add_argument('--compile-only', action='store_true',
+                      help='compile local_page.cpp and upstream TestPage.cpp before building the engine archives')
     args = parser.parse_args()
+    if args.compile_only and args.archive:
+        parser.error('--compile-only does not take link archives')
     if any(args.output.resolve().is_relative_to(path.resolve()) for path in (args.sdk_kit, args.prepared, args.build)):
         parser.error('Choose a fresh output directory outside the SDK, source and WebCore build')
     args.output.mkdir(parents=True, exist_ok=False)
-    receipt = {'status': 'preflight_failed', 'guest': 'not_run'}
+    stage = 'compile' if args.compile_only else 'link'
+    receipt = {'status': 'preflight_failed', 'guest': 'not_run', 'compile_only': args.compile_only}
     try:
         build_page(args, receipt)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{receipt['status']}: {error}\n")
     finally:
-        (args.output / 'local_page_link.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
+        (args.output / f'local_page_{stage}.json').write_text(json.dumps(receipt, indent=2, sort_keys=True) + '\n')
 
 
 if __name__ == '__main__':

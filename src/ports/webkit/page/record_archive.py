@@ -13,6 +13,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 import link_local_page as link
+from link_local_page import read_configuration
 
 # Require real compiler dependencies for each of the five inputs, including
 # original units included through a generated UnifiedSource translation unit.
@@ -45,24 +46,6 @@ config_probe = '''#if !OS(XOS) || !CPU(X86_64) || !USE(SKIA) || !USE(HARFBUZZ) |
 #error Unexpected engine feature in the XOS software target
 #endif
 '''
-
-
-def read_configuration(build, source, sdk):
-    cache = dict(re.findall(r'^([A-Za-z0-9_]+):[^=\n]+=(.*)$', (build / 'CMakeCache.txt').read_text(), re.M))
-    if cache['CMAKE_GENERATOR'] != 'Ninja' or cache['PORT'] != 'JSCOnly':
-        raise ValueError('Expected a JSCOnly Ninja graph')
-    for key, path in (('CMAKE_HOME_DIRECTORY', source), ('CMAKE_SYSROOT', sdk)):
-        if Path(cache[key]).resolve(strict=True) != path.resolve(strict=True):
-            raise ValueError(f'{key} differs from the requested input')
-    for key in ('ENABLE_STATIC_JSC', 'XOS_WEBCORE_SOFTWARE', 'USE_SKIA'):
-        if cache[key].upper() not in ('1', 'ON', 'TRUE', 'YES'):
-            raise ValueError(f'{key} is required')
-    if cache['USE_SKIA_ENCODERS'] not in ('ON', 'OFF'):
-        raise ValueError('Expected an explicit USE_SKIA_ENCODERS setting')
-    for key in ('ENABLE_JIT', 'ENABLE_WEBASSEMBLY', 'ENABLE_WEBGL', 'ENABLE_WEBGPU'):
-        if cache[key].upper() not in ('0', 'OFF', 'FALSE', 'NO'):
-            raise ValueError(f'{key} must be disabled')
-    return cache
 
 
 def build_environment(args, cache, temporary, record, inputs):

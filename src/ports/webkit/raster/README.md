@@ -70,9 +70,9 @@ python3 -B src/ports/webkit/raster/build_target.py --webkit-archive "$WPE_ARCHIV
   --sdk-profile "$GLIBC_CXX_PROFILE" --icu-target "$ICU_OUT" \
   --webp-target "$WEBP_MUX_OUT" --output "$RASTER_ENCODERS_OUT"
 python3 -B tests/webkit_skia_encoders_test.py
-python3 -B tests/qt6_sdk_probe.py --image "$SYSTEM/xos-install.iso" \
-  --payload "$RASTER_ENCODERS_OUT/cmake/skia_encoders_probe" \
-  --marker XOS_SKIA_ENCODERS_PASS --report "$GUEST_OUT/skia_encoders.json"
+python3 -B tests/webkit_skia_raster_guest.py --system "$SYSTEM" \
+  --target "$RASTER_ENCODERS_OUT" --font-target "$FONTS_OUT" \
+  --webp-target "$WEBP_MUX_OUT" --sdk-kit "$XOS_SDK_KIT" --output "$GUEST_OUT"
 ```
 
 默认目标沿用上游关闭编码的 520 个单元。传入 WebP 目标时，构建器选用
@@ -87,7 +87,12 @@ libsharpyuv。发布回执前复核 WebP 安装、SDK、全部静态库成员的
 改指向 `"$RASTER_ENCODERS_OUT"`，并增加 `--webp-target "$WEBP_MUX_OUT"` 和
 `--sdk-profile "$GLIBC_CXX_PROFILE"`。三处必须使用同一份带 mux 的 WebP 构建。
 
+客体入口同时传入 `--webp-target` 和 `--sdk-kit` 时，核对带 mux 的安装、
+同一份 SDK 与栅格归档。将两个探针分别写入 FAT 再读回核对摘要。
+先执行原有栅格与可选字体检查，再运行 WebPMux 和 Skia 探针。
+`report.json` 的 `encoding.checks` 分别记录两个进程的结果。
+
 探针在内存中编码 16×16 色块。PNG 和无损 WebP 解码后按 RGBA 逐字节核对，
 并检查 WebP 容器中的 ICC 配置。JPEG 使用质量 100 和 4:4:4 采样，逐像素检查
 RGB 各通道误差不超过 5 及 alpha 为 255。最后用空像素图检查三个编码器都返回
-失败且未写入字节。客体通过条件为输出上述标记并退出 0，网页画布导出另验。
+失败且未写入字节。客体要求依次收到 `XOS_WEBP_MUX_PASS` 与完整的 `XOS_SKIA_ENCODERS_PASS` 结果行，两个进程均退出 0 且资源恢复。网页画布导出另验。

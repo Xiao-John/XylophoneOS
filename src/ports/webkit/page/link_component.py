@@ -71,32 +71,6 @@ def bind_component(name, source, inputs, receipt):
     return None
 
 
-def configuration(args, inputs, receipt):
-    path = args.build / 'xos/configure.json'
-    config, digest = link.metadata_snapshot(path)
-    receipt['configure_receipt_sha256'] = inputs.bind(path, digest)
-    if config['status'] != 'software_webcore_configured' or config['configure']['exit'] != 0:
-        raise ValueError('Expected a successfully configured software WebCore target')
-    receipt['configure_recipe_sha256'] = inputs.bind(link.page / 'configure_software.py', config['builder_sha256'])
-    # Configuration and archive receipts name these same files differently.
-    expected = {key: config[key] for key in ('sdk_profile_sha256', 'sdk_manifest_sha256', 'sdk_tree_sha256',
-                                            'prepared_source_manifest_sha256', 'source_archive_sha256')}
-    expected['software_source_lock_sha256'] = config['software_lock_sha256']
-    for name, key in link.graph_files.items():
-        expected[key] = config['graph'][name]
-    expected['cmake_config_header_sha256'] = inputs.bind(args.build / 'cmakeconfig.h', config['graph']['cmakeconfig.h'])
-    receipt['cmake_config_header_sha256'] = expected['cmake_config_header_sha256']
-    source = link.bind_graph_inputs(args, expected, inputs, receipt)
-    receipt['source_archive_sha256'] = expected['source_archive_sha256']
-    cache = record_archive.read_configuration(args.build, source, args.sdk_kit / 'sdk/sysroot')
-    if config.get('skia_encoders', False) is not (cache['USE_SKIA_ENCODERS'] == 'ON'):
-        raise ValueError('Skia encoder mode differs from the CMake cache')
-    driver = Path(cache['CMAKE_CXX_COMPILER'])
-    if driver.name != 'cxx' or inputs.bind(driver) != inputs.bind(link.webkit / 'icu/xos-compiler'):
-        raise ValueError('The configured C++ compiler differs from the WebKit SDK driver')
-    return source, expected, config['libraries']
-
-
 def archive_inputs(args, expected, libraries, inputs, receipt):
     record, digest = link.metadata_snapshot(args.archive_receipt)
     receipt['archive_receipt_sha256'] = inputs.bind(args.archive_receipt, digest)
@@ -124,7 +98,7 @@ def build_component(args, receipt):
     receipt['builder_sha256'] = inputs.bind(Path(__file__))
     receipt['link_recipe_sha256'] = inputs.bind(Path(link.__file__))
     receipt['archive_reader_sha256'] = inputs.bind(Path(record_archive.__file__))
-    source, record, libraries = configuration(args, inputs, receipt)
+    source, record, libraries = link.configured_graph(args, inputs, receipt)
     test_page = bind_component(args.component, source, inputs, receipt)
     paths = []
     if not args.compile_only:

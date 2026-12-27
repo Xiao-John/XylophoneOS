@@ -133,6 +133,17 @@ python3 tests/webkit_component_guest.py --component clip_reset --target "$COMPON
 
 ## 本地整页研究
 
+生成头和绑定后，可在编译整套引擎归档之前检查整页夹具和上游 `TestPage.cpp`。
+该步骤复核配置、生成头摘要、软件源锁和 SDK，使用实际 WebCore 编译选项。
+成功时 `local_page_compile.json` 记为 `compiled_only`，包含两个目标对象及其依赖摘要。
+链接和客体验收使用各自的新目录与回执。
+
+```sh
+python3 src/ports/webkit/page/link_local_page.py --compile-only \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --output "$PAGE_COMPILE_OUT"
+```
+
 使用同一份已准备源码、静态 glibc C/C++ kit 和保留了编译数据库的 Ninja 构建目录。
 默认归档回执来自 [2026-11-27 的静态构建](../../../../docs/reports/clarke_webcore_full_archive_20261127/archive.json)。
 新构建需给两个命令传入同一份匹配的 `--archive-receipt`，其中包含五个引擎归档、工具生成的

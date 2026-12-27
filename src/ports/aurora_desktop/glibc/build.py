@@ -29,6 +29,9 @@ def main():
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--build-mu1-apps", action="store_true",
                         help="build and pin Notes and the independent Aurora Qt demo from this Widgets kit")
+    parser.add_argument("--build-shell", action="store_true",
+                        help="build the independent Mobius desktop shell with the same Widgets kit")
+    parser.add_argument("--shell-python", type=Path, help="Python with the matching PySide6 for shell artwork")
     app_names = ("notes", "clarke", "studio", "demo")
     for name in app_names:
         parser.add_argument(f"--mu1-{name}", type=Path, metavar="ELF",
@@ -40,6 +43,10 @@ def main():
                   if (path := getattr(args, f"mu1_{name}")) is not None}
     if args.build_mu1_apps and ("notes" in app_inputs or "demo" in app_inputs or not args.widgets_kit):
         parser.error("--build-mu1-apps requires --widgets-kit and builds its own Notes and demo")
+    if args.build_shell and not args.widgets_kit:
+        parser.error("--build-shell requires --widgets-kit")
+    if args.shell_python and not args.build_shell:
+        parser.error("--shell-python requires --build-shell")
     original = (args.qt_build, args.qt_prefix, args.qt_source, args.host_qt)
     if args.widgets_kit is not None:
         if any(path is not None for path in original) or args.widgets_kit_sha256 is None:
@@ -83,6 +90,8 @@ def main():
         kit_digest = verify_kit(kit, args.widgets_kit_sha256, sha(sdk_manifest), sha(args.sdk_profile),
                                 profile_id=binding["profile_id"])
         qt_record = kit / "manifest.json"
+        if args.build_shell and not load_json(qt_record).get("target_receipt_sha256"):
+            parser.error("--build-shell requires a Widgets kit with a target receipt")
     else:
         qt_record = installed_build(qt_build, prefix, qt_source, sdk)
     qt_inputs = installed_inputs(prefix, host)
@@ -117,6 +126,15 @@ def main():
     if args.build_mu1_apps:
         product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp", QT / "editor/safe_file.hpp",
                                QT / "aurora/interactium_showcase.cpp", ROOT / "src/user/ssg/pipe_wire.hpp"])
+    if args.build_shell:
+        from shell_assets import prepare
+        shell = QT / "aurora/shell"
+        asset_paths, shell_receipt = prepare(shell, output / "shell_assets",
+                                             args.shell_python or sys.executable, version)
+        product_inputs.extend([PORT / "shell/CMakeLists.txt", PORT / "shell_assets.py", QT / "editor/safe_file.hpp",
+                               *sorted(shell.glob("*.h")), *sorted(p for p in shell.glob("*.cpp")
+                                                                  if not p.name.endswith("_test.cpp")),
+                               *asset_paths])
     xos_headers = [path for directory in (ROOT / "src/shared/include", ROOT / "src/user/include")
                    for path in sorted(directory.rglob("*")) if path.suffix in (".h", ".hpp")]
     paths = [sdk_manifest, args.sdk_profile.resolve(), qt_record, font,
@@ -134,6 +152,8 @@ def main():
                  f"-DXOS_GLIBC_AR={tools['ar']['path']}", f"-DXOS_GLIBC_RANLIB={tools['ranlib']['path']}"]
     if args.build_mu1_apps:
         configure.append("-DXOS_BUILD_MU1_APPS=ON")
+    if args.build_shell:
+        configure.append("-DXOS_BUILD_MOBIUS_SHELL=ON")
     configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))
@@ -161,6 +181,8 @@ def main():
     pinned = {"desktop": output / "mobius.elf", **app_inputs}
     if args.build_mu1_apps:
         pinned.update(notes=output / "notes.elf", demo=output / "qt_demo.elf")
+    if args.build_shell:
+        products.append("mobius_shell")
     for name in products:
         elf = output / f"{name}.elf"
         receipt = {"elf_sha256": sha(elf), "program_headers": verify_elf(elf),
@@ -168,6 +190,8 @@ def main():
                    "sdk_manifest_sha256": sha(sdk_manifest), "sdk_tree_sha256": binding["sdk_tree_sha256"],
                    "target_tools": {name: tool["sha256"] for name, tool in tools.items()},
                    "guest_qualification": "not_run"}
+        if name == "mobius_shell":
+            receipt["shell_assets"] = shell_receipt
         if name == "mobius_session":
             receipt["session_image_sha256"] = {app: sha(path) for app, path in pinned.items()}
             receipt["session_pins_header_sha256"] = sha(output / "mobius_session_pins.hpp")

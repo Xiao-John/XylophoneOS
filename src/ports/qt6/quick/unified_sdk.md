@@ -64,6 +64,69 @@ Core/Gui、Qml/Quick 及必要静态插件。沿用 XOS 软件渲染与原生 In
 发布到正式目录。若进程被强制终止，构建目录中遗留的隐藏暂存目录可以在构建停止后
 清理。
 
+## macOS arm64 上重建 Widgets
+
+使用区分大小写的工作卷。原生 QtBase 工具与目标前缀分开放置，XOS 仍使用
+SDK 指定的 x86-64 交叉工具。下列变量均为绝对路径，`HOST_SOURCE`、
+`HOST_BUILD`、`HOST_QT`、`WIDGETS_BUILD`、`WIDGETS_KIT` 和 `APP_BUILD`
+各取独立的新目录。使用 GNU patch 和 GNU make。只有 Command Line Tools
+的环境可设置 `QT_FORCE_WARN_APPLE_SDK_AND_XCODE_CHECK=ON`，先用
+`xcrun clang --version` 和 `xcrun --show-sdk-version` 核对本机编译环境。
+
+```sh
+set -eu
+qt=src/ports/qt6
+echo "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80  $QTBASE_ARCHIVE" | shasum -a 256 -c -
+mkdir -p "$HOST_SOURCE"
+tar -C "$HOST_SOURCE" --strip-components 1 -xf "$QTBASE_ARCHIVE"
+patch -d "$HOST_SOURCE" --batch --fuzz=0 -p1 -i "$PWD/$qt/patches/0010-xos-host-arm64-acle.patch"
+cmake -S "$HOST_SOURCE" -B "$HOST_BUILD" -GNinja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOST_QT" -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DQT_FORCE_WARN_APPLE_SDK_AND_XCODE_CHECK=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
+  -DBUILD_SHARED_LIBS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF -DQT_BUILD_BENCHMARKS=OFF \
+  -DQT_BUILD_TOOLS_BY_DEFAULT=ON -DFEATURE_dbus=OFF -DFEATURE_network=OFF -DFEATURE_sql=OFF \
+  -DFEATURE_xml=OFF -DFEATURE_testlib=OFF -DINPUT_opengl=no -DFEATURE_icu=OFF -DFEATURE_printsupport=OFF
+cmake --build "$HOST_BUILD" --parallel 4 --target moc rcc uic syncqt cmake_automoc_parser \
+  tracegen tracepointgen qvkgen qlalr qtpaths androiddeployqt androidtestrunner macdeployqt qmake
+host_sha=$(python3 -B "$qt/quick/stage_macos_widgets_host.py" --qt-build "$HOST_BUILD" --output "$HOST_QT")
+python3 -B "$qt/quick/build_target.py" --component widgets \
+  --host-qt "$HOST_QT" --host-qt-sha256 "$host_sha" --qtbase "$QTBASE_ARCHIVE" \
+  --sdk-build "$SDK" --sdk-profile "$PROFILE" --output "$WIDGETS_BUILD" --jobs 4
+python3 -B tests/qt6_widgets_host.py --qtbase "$QTBASE_ARCHIVE" \
+  --prepared-source "$WIDGETS_BUILD/qtbase_source"
+```
+
+打包工具仅复制 Qt 所导出的 14 个工具和对应的 CMake 包，重定位可执行文件路径。
+构建器核对三个主生成器的真实可执行位、Mach-O arm64 头、版本、整个前缀和源归档摘要。
+Linux x86-64 独立前缀仍使用 ELF64 检查。构建器绑定同一套交叉工具、SDK 和 profile，
+并检查目标归档与安装结果。重放测试独立解压源归档，应用 GUI、glibc 补丁并核对每个文件。
+
+### 从套件链接桌面与独立 Shell
+
+```sh
+desktop=src/ports/aurora_desktop/glibc
+python3 -B "$desktop/widgets_kit.py" --sdk-build "$SDK" --sdk-profile "$PROFILE" \
+  --target-receipt "$WIDGETS_BUILD/target_receipt.json" --qt-build "$WIDGETS_BUILD/qtbase_build" \
+  --qt-prefix "$WIDGETS_BUILD/target" --qt-source "$WIDGETS_BUILD/qtbase_source" \
+  --host-qt "$HOST_QT" --qtbase "$QTBASE_ARCHIVE" --output "$WIDGETS_KIT"
+```
+
+将上一步输出的 `widgets_kit_manifest_sha256` 作为独立输入 `KIT_SHA256`。
+`SHELL_PYTHON` 指向装有 PySide6 Essentials 6.8.3 的 Python。
+`--build-shell` 将 SVG、壁纸与配置文件复制到输出目录，调用原资源生成器，
+逐项核对别名、图标长度和输入摘要。资源文件位于 `$APP_BUILD/shell_assets`。
+接收方可同时使用 `--build-mu1-apps` 构建常驻桌面、会话控制器、Notes 和 Qt 示例。
+
+```sh
+python3 -B "$desktop/build.py" --sdk-build "$SDK" --sdk-profile "$PROFILE" \
+  --widgets-kit "$WIDGETS_KIT" --widgets-kit-sha256 "$KIT_SHA256" \
+  --build-mu1-apps --build-shell --shell-python "$SHELL_PYTHON" --jobs 4 --output "$APP_BUILD"
+```
+
+独立桌面入口为 `$APP_BUILD/mobius_shell.elf`。在新的 FAT32 测试盘上将其导入
+`/MOBIUS_DESKTOP.ELF`，通过 `interactium-run /MOBIUS_DESKTOP.ELF` 启动。
+常驻桌面与会话控制器继续使用 [MU1 安装和启动流程](../../aurora_desktop/README.md)。
+
 ## 在外部目录构建和搬移
 
 将 [软件场景](../../../../tests/fixtures/qt6/quick/)的三个源文件检出到独立应用目录。

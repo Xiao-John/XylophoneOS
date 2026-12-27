@@ -9,7 +9,7 @@
 
 ## 槽位与打开文件描述
 
-每实例 256 个槽位和 256 个打开文件描述。关闭释放槽位，复用递增 64 位
+每个进程有 256 个槽位，每实例共用 256 个打开文件描述。关闭释放槽位，复用递增 64 位
 generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕。槽位耗尽
 返回 EMFILE，有空槽但描述池已满返回 ENFILE。所有别名共享打开文件描述中的
 偏移和 O_NONBLOCK，各自保留 FD_CLOEXEC。用于 fstat 的身份是实例内合成值，
@@ -25,7 +25,8 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 
 约定参照 [dup(2)](https://man7.org/linux/man-pages/man2/dup.2.html)
 与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
-这里验证同一进程内的多个线程。fork 继承、exec 关闭及持久化目录仍待验收。
+[fork 继承](mwh_linux_processes.md)覆盖控制台、普通文件、管道及 eventfd。
+父子进程独立关闭槽位，最后一个引用释放对象。exec 关闭及持久化目录仍待验收。
 
 ## eventfd 与阻塞 I/O
 
@@ -147,7 +148,7 @@ sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
 普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
-socketpair 上 SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
+socketpair 上 SO_PEERCRED 返回创建进程的虚拟 PID，UID 和 GID 均为 1000。
 启动辅助向量和 getuid 等调用取自同一份配置。
 
 - 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。

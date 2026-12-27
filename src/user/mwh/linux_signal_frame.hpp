@@ -32,8 +32,8 @@ static_assert(sizeof(linux_signal_info) == 128);
 static_assert(__builtin_offsetof(linux_signal_info, sender_pid) == 16);
 static_assert(__builtin_offsetof(linux_signal_info, sender_uid) == 20);
 
-inline linux_signal_info make_signal_info(u32 number, i32 code) {
-    return {static_cast<i32>(number), 0, code, 0, 1, 1000, {}};
+inline linux_signal_info make_signal_info(u32 number, i32 code, i32 sender_pid = 1) {
+    return {static_cast<i32>(number), 0, code, 0, sender_pid, 1000, {}};
 }
 
 struct signal_delivery {
@@ -41,6 +41,7 @@ struct signal_delivery {
     u32 number;
     i32 code;
     bool onstack;
+    i32 sender_pid = 1;
 };
 
 struct signal_frame_location {

@@ -13,12 +13,13 @@ launcher 显式查询等待扩展并选择多上下文 bind，执行域额度包
 容纳主线程和 125 个工作线程。页数和系统余量可能使创建更早失败。clone
 返回 EAGAIN 时 broker 通过 sys87 查询自身所属树的进程数、线程数与上限，
 观测失败仍保留原始错误。失败创建不消耗 Linux 虚拟 TID。
-每个真实内核上下文对应一个不复用的 Linux 虚拟 TID；主线程/group PID 为1，
-后续 TID 从2分配。getpid、gettid、set_tid_address 与 prlimit64 使用同一虚拟身份。
+每个真实内核上下文对应一个不复用的 Linux 虚拟 TID。初始主线程和进程 PID 为 1，
+工作线程与[直接子进程](mwh_linux_processes.md)共用从 2 开始的号码。
+getpid、gettid、set_tid_address 与 prlimit64 使用同一虚拟身份。
 此身份限本实例，未开放跨实例进程操作。
 
-clone 必须包含 VM/FS/FILES/SIGHAND/THREAD；可附 SYSVSEM、SETTLS、
-PARENT_SETTID、CHILD_SETTID、CHILD_CLEARTID。未知或进程创建标志拒绝，clone3
+线程形式的 clone 必须包含 VM/FS/FILES/SIGHAND/THREAD，可附 SYSVSEM、SETTLS、
+PARENT_SETTID、CHILD_SETTID、CHILD_CLEARTID。进程形式由 F13-D2 单独解释，clone3
 返回 ENOSYS 供 glibc 正常回退。先准备未发布上下文，再以通用原子字操作写入
 parent/child TID，最后 start。失败以 CAS 恢复仍属本次发布的值并 abort；回滚
 失败结束实例。线程栈与 TLS 由 Linux 运行库拥有，退出不擅自释放 glibc 缓存页。

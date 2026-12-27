@@ -5,6 +5,13 @@
 #include <xos/file_client.hpp>
 namespace xos::mwh {
 
+// Private launcher protocol. The broker can request a new blank target,
+// never supply a native PID, an entry point, authorities or parentage.
+inline constexpr u64 reserve_process = 1;
+struct process_reservation {
+    u64 binding, target;
+};
+static_assert(sizeof(process_reservation) == 16);
 struct initial_area {
     u64 begin, end;
     u32 protection, reserved;

@@ -3,8 +3,9 @@
 #include <xos/abi_types.hpp>
 
 namespace xos::mwh {
-// One authenticated, controlled process per instance. Its threads share
-// the launcher credentials and can create only local pairs with each other.
+// Each launch owns a PID namespace. The initial process is PID 1, with
+// three independently waitable children and no shared IDs across launches.
+inline constexpr u32 linux_process_limit = 4;
 struct linux_credentials {
     i32 pid;
     u32 uid, gid;

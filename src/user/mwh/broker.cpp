@@ -4,11 +4,12 @@
 #include "linux_descriptors.hpp"
 #include "linux_display.hpp"
 #include "linux_identity.hpp"
+#include "linux_processes.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/interactium_client.hpp>
 #include <xos/thread_abi.hpp>
-#include <xos/vm_abi.hpp>
+#include <xos/vm.hpp>
 namespace xos::mwh {
 namespace ed = execution_domain;
 static file::client files;
@@ -28,12 +29,51 @@ struct mapped_page {
     bool may_write = false, no_execute = false;
 };
 static_assert(sizeof(mapped_page) == 32);
-static mapped_page pages[process_max_pages];
-static u32 page_count;
+static mapped_page root_pages[process_max_pages];
 static u8 previous_protection[process_max_pages];
-static u64 next_map = 0x48000000, heap_end = 0x44000000;
+struct process_slot {
+    u64 binding, target, next_map, heap_end;
+    u32 pid, page_count, capacity, exit_signal;
+    mapped_page* pages;
+    bool collected;
+    u32 status;
+
+    // The initial launch keeps its existing static ledger. A child reserves
+    // the same address capacity but commits only the entries it consumes.
+    bool ensure_pages(u32 count) {
+        if (count <= capacity) return true;
+        if (count > process_max_pages) return false;
+        const u64 length = (u64{count} * sizeof(mapped_page) + 4095) & ~u64{4095};
+        const u64 used = u64{capacity} * sizeof(mapped_page);
+        if (sdk::vm_change(vm_operation::commit, reinterpret_cast<u64>(pages) + used,
+                           length - used, vm_protection::read_write)) return false;
+        capacity = static_cast<u32>(length / sizeof(mapped_page));
+        return true;
+    }
+};
+static process_slot processes[linux_process_limit];
+static process_slot* active = processes;
+static bool processes_available;
+static bool has_children() {
+    for (u32 i = 1; i < linux_process_limit; ++i)
+        if (processes[i].pid) return true;
+    return false;
+}
+static void select_process(u32 index) {
+    active = &processes[index];
+    descriptors.select_process(index);
+    select_linux_process(index, !index && has_children());
+}
+static bool release_ledger(process_slot& slot) {
+    if (slot.pages && slot.pages != root_pages &&
+        sdk::vm_change(vm_operation::unmap, reinterpret_cast<u64>(slot.pages), sizeof(root_pages)))
+        return false;
+    slot.pages = nullptr;
+    slot.capacity = slot.page_count = 0;
+    return true;
+}
 static i64 copy(u64 address, void *bytes, u64 length, bool write) {
-    auto r = ed::make_request(ed::operation::copy, identity.binding, event.token);
+    auto r = ed::make_request(ed::operation::copy, active->binding, event.token);
     r.address = address;
     r.buffer = reinterpret_cast<u64>(bytes);
     r.length = length;
@@ -42,7 +82,7 @@ static i64 copy(u64 address, void *bytes, u64 length, bool write) {
 }
 static i64 page_action(ed::operation action, u64 address, u64 protection = 0, const void *data = nullptr,
                        u64 length = 0) {
-    auto r = ed::make_request(action, identity.binding, event.token);
+    auto r = ed::make_request(action, active->binding, event.token);
     if (action == ed::operation::page_map && protection == 0) r.flags = ed::map_initial_none;
     r.address = address;
     r.value = protection;
@@ -85,7 +125,7 @@ static i64 close_file(u32 handle) {
 }
 static i64 memory_page(u64 address, bool create) {
     const auto action = create ? ed::operation::backing_create : ed::operation::backing_release;
-    auto request = ed::make_request(action, identity.binding, create ? event.token : 0);
+    auto request = ed::make_request(action, active->binding, create ? event.token : 0);
     request.address = address;
     const auto result = ed::invoke(request);
     if (!result) return 0;
@@ -112,8 +152,8 @@ static i64 truncate_memory(u32 fd, u64 length) {
     if (!file) return -22;
     u64 mapped_end = 0;
     if (length < file->size()) {
-        for (u32 i = 0; i < page_count; ++i) {
-            const auto& page = pages[i];
+        for (u32 i = 0; i < active->page_count; ++i) {
+            const auto& page = active->pages[i];
             if (page.memory_slot == file->slot() && page.offset + 4096 > mapped_end)
                 mapped_end = page.offset + 4096;
         }
@@ -221,9 +261,9 @@ static i64 stat_file(u32 fd, u64 address) {
     return copy(address, &s, sizeof(s), true) == sizeof(s) ? 0 : -14;
 }
 static mapped_page *mapped(u64 address) {
-    for (u32 i = 0; i < page_count; ++i)
-        if (pages[i].address == address)
-            return &pages[i];
+    for (u32 i = 0; i < active->page_count; ++i)
+        if (active->pages[i].address == address)
+            return &active->pages[i];
     return nullptr;
 }
 static bool valid_range(u64 address, u64 length) {
@@ -244,7 +284,7 @@ static i64 remove_page(u64 address) {
     if (result) return -4096;
     if (page->memory_slot) diagnostic("MWH_MEMFD_UNMAP ", page->offset / 4096);
     if (!drop_view(*page)) return -4096;
-    *page = pages[--page_count];
+    *page = active->pages[--active->page_count];
     return 0;
 }
 static i64 protect(u64 address, u64 length, u64 protection) {
@@ -305,7 +345,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
         if (shared && protection == 3 && !memory->may_write()) return -1;
         if (offset > memory->size() || length > memory->size() - offset) return -95;
     }
-    u64 address = fixed ? hint : next_map;
+    u64 address = fixed ? hint : active->next_map;
     if (!valid_range(address, length) || (!fixed && (address >= 0x50000000 || length > 0x50000000 - address)))
         return -12;
     u64 additional = 0;
@@ -316,7 +356,8 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
         if (!old)
             ++additional;
     }
-    if (additional > process_max_pages - page_count)
+    if (additional > process_max_pages - active->page_count ||
+        !active->ensure_pages(active->page_count + static_cast<u32>(additional)))
         return -12;
     if (offset > ~u64{0} - length)
         return -22;
@@ -327,14 +368,14 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
             // Capture the permission ceiling at creation. FUTURE_WRITE
             // affects later views, including initially read-only mappings.
             const bool writable = memory->may_write();
-            auto request = ed::make_request(ed::operation::page_share, identity.binding, event.token);
+            auto request = ed::make_request(ed::operation::page_share, active->binding, event.token);
             request.address = at;
             request.buffer = memory->address(offset + made);
             request.value = protection;
             request.flags = writable ? ed::share_writable : 0;
             if (ed::invoke(request)) break;
             memory->retain_view(writable);
-            pages[page_count++] = {at, description->identity, offset + made, static_cast<u8>(protection),
+            active->pages[active->page_count++] = {at, description->identity, offset + made, static_cast<u8>(protection),
                                    false, memory->slot(), writable, true};
             diagnostic("MWH_MEMFD_SHARE ", (offset + made) / 4096);
             continue;
@@ -363,7 +404,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
         const u64 actual = hidden ? (shared_pages_available ? 0 : 1) : protection;
         if (page_action(ed::operation::page_map, at, actual, bytes ? buffer : nullptr, bytes))
             break;
-        pages[page_count++] = {at, description ? description->identity : 0, offset + made,
+        active->pages[active->page_count++] = {at, description ? description->identity : 0, offset + made,
                                static_cast<u8>(actual), anonymous, 0, false, memory != nullptr};
         // Older profiles require a separate downgrade.
         if (hidden && actual) {
@@ -387,7 +428,7 @@ static i64 map_memory(u64 hint, u64 length, u64 protection, u64 flags, u32 fd, u
         return -12;
     }
     if (!fixed)
-        next_map = address + length + 4096;
+        active->next_map = address + length + 4096;
     return static_cast<i64>(address);
 }
 static i64 dispatch() {
@@ -441,15 +482,15 @@ static i64 dispatch() {
     }
     case 12: {
         if (!a[0])
-            return heap_end;
+            return active->heap_end;
         if (a[0] < 0x44000000 || a[0] >= 0x47000000)
-            return heap_end;
-        u64 end = (a[0] + 4095) & ~u64{4095}, old = (heap_end + 4095) & ~u64{4095}, cursor = old;
+            return active->heap_end;
+        u64 end = (a[0] + 4095) & ~u64{4095}, old = (active->heap_end + 4095) & ~u64{4095}, cursor = old;
         for (; cursor < end; cursor += 4096) {
-            if (page_count == process_max_pages || mapped(cursor) ||
+            if (!active->ensure_pages(active->page_count + 1) || mapped(cursor) ||
                 page_action(ed::operation::page_map, cursor, 3))
                 break;
-            pages[page_count++] = {cursor, 0, 0, 3, true};
+            active->pages[active->page_count++] = {cursor, 0, 0, 3, true};
         }
         if (cursor < end) {
             while (cursor > old) {
@@ -457,13 +498,13 @@ static i64 dispatch() {
                 if (remove_page(cursor))
                     return -4096;
             }
-            return heap_end;
+            return active->heap_end;
         }
         for (cursor = end; cursor < old; cursor += 4096)
             if (remove_page(cursor))
                 return -4096;
-        heap_end = a[0];
-        return heap_end;
+        active->heap_end = a[0];
+        return active->heap_end;
     }
     case 16: {
         const auto* endpoint = descriptors.get(fd);
@@ -540,10 +581,10 @@ static i64 dispatch() {
     case 33:
         return descriptors.dup2(fd, static_cast<u32>(a[1]));
     case 41:
-        return identity.display_service ? display.socket(descriptors, fd, static_cast<u32>(a[1]),
+        return active == processes && identity.display_service ? display.socket(descriptors, fd, static_cast<u32>(a[1]),
                                                      static_cast<u32>(a[2])) : -38;
     case 42:
-        return identity.display_service ? display.connect(descriptors, fd, a[1], static_cast<u32>(a[2]), copy) : -38;
+        return active == processes && identity.display_service ? display.connect(descriptors, fd, a[1], static_cast<u32>(a[2]), copy) : -38;
     case 51: case 52:
         return display.socket_name(descriptors, fd, a[1], a[2], event.number == 52, copy);
     case 72:
@@ -590,7 +631,7 @@ static i64 dispatch() {
         return -95;
     }
     case 302: {
-        if (a[0] && a[0] != 1)
+        if (static_cast<u32>(a[0]) && static_cast<u32>(a[0]) != active->pid)
             return -3;
         if (a[2])
             return -1;
@@ -620,18 +661,328 @@ static i64 dispatch() {
         return -38;
     }
 }
+// A reservation is handed directly from the controller to this broker. An
+// empty reply is a resource refusal. A broken protocol ends this instance.
+static i64 reserve_child(process_slot& child) {
+    const u64 action = reserve_process;
+    if (sdk::syscall(sys_pipe_write, identity.ack_token, reinterpret_cast<u64>(&action),
+                     sizeof(action)) != sizeof(action)) return -4096;
+    const auto now = sdk::syscall(sys_clock_monotonic);
+    if (now < 0 || sdk::syscall(sys_pipe_wait, 0, 0, static_cast<u64>(now) + 5000000000ull)) return -4096;
+    process_reservation reply{};
+    if (sdk::read(0, &reply, sizeof(reply)) != sizeof(reply)) return -4096;
+    if (!reply.binding && !reply.target) return -11;
+    if (!reply.binding || !reply.target) return -4096;
+    child.binding = reply.binding;
+    child.target = reply.target;
+    return ed::invoke(ed::make_request(ed::operation::confirm, child.binding)) ? -4096 : 0;
+}
+static i64 clone_child(process_slot& child, const linux_fork_options& options, u32 pid) {
+    auto clone = ed::make_request(ed::operation::process_clone, active->binding, event.token);
+    clone.value = child.binding;
+    // The only runnable caller is trapped and all pages are private. Stage
+    // glibc's child TID in its TLS word before the snapshot and restore the
+    // parent before replying. No operation may interleave the copy batches.
+    auto word = ed::make_request(ed::operation::word_atomic, active->binding, event.token);
+    word.address = options.child_tid;
+    word.flags = ed::word_exchange;
+    word.value = pid;
+    i64 previous = 0;
+    if (options.set_tid) {
+        previous = ed::invoke(word);
+        if (previous < 0) return previous == static_cast<i64>(ed::result::address) ? -14 : -4096;
+    }
+    i64 result;
+    do {
+        result = ed::invoke(clone);
+    } while (result == static_cast<i64>(ed::result::again));
+    if (options.set_tid) {
+        word.flags = ed::word_compare_exchange;
+        word.length = pid;
+        word.value = static_cast<u64>(previous);
+        if (ed::invoke(word) != pid) return -4096;
+    }
+    if (result == static_cast<i64>(ed::result::resources)) return -11;
+    if (result == static_cast<i64>(ed::result::state)) return -95;
+    return result == static_cast<i64>(child.target) ? 0 : -4096;
+}
+static i64 fork_process() {
+    if (!processes_available) return -38;
+    linux_fork_options options{};
+    const auto error = decode_linux_fork(event.number, event.arguments, options);
+    if (error) return error;
+    const auto pid = prepare_linux_process(event);
+    if (pid < 0) return pid;
+    for (u32 i = 0; i < active->page_count; ++i)
+        if (active->pages[i].memory_slot) return -95;
+    u32 index = 1;
+    while (index < linux_process_limit && processes[index].pid) ++index;
+    if (index == linux_process_limit) return -11;
+    auto& child = processes[index];
+    auto result = descriptors.inherit(index);
+    if (result) return result;
+    const auto ledger = sdk::vm_reserve(0, sizeof(root_pages));
+    if (ledger <= 0) result = -12;
+    else {
+        child.pages = reinterpret_cast<mapped_page*>(ledger);
+        if (!child.ensure_pages(active->page_count)) result = -12;
+    }
+    if (!result) result = reserve_child(child);
+    if (!result) result = clone_child(child, options, static_cast<u32>(pid));
+    if (result) {
+        if (child.binding) {
+            const auto revoke = ed::invoke(ed::make_request(ed::operation::revoke, child.binding));
+            if (revoke && revoke != static_cast<i64>(ed::result::stale)) result = -4096;
+        }
+        descriptors.select_process(index);
+        if (descriptors.close_all()) result = -4096;
+        descriptors.select_process(0);
+        if (!release_ledger(child)) result = -4096;
+        child = {};
+        return result;
+    }
+    child.pid = static_cast<u32>(pid);
+    child.next_map = active->next_map;
+    child.heap_end = active->heap_end;
+    child.page_count = active->page_count;
+    memcpy(child.pages, active->pages, u64{child.page_count} * sizeof(mapped_page));
+    inherit_linux_process(index, child.binding, options.clear_tid ? options.child_tid : 0);
+    diagnostic("MWH_FORK_PID ", pid);
+    return pid;
+}
+static bool release_process(u32 index) {
+    select_process(index);
+    bool ok = release_linux_io_waits();
+    if (descriptors.close_all()) ok = false;
+    for (u32 i = 0; i < active->page_count; ++i)
+        if (!drop_view(active->pages[i])) ok = false;
+    if (!release_ledger(*active)) ok = false;
+    active->exit_signal = linux_exit_signal();
+    active->binding = 0;
+    return ok;
+}
+struct pending_wait {
+    linux_wait_options options;
+    u64 tid;
+    bool interrupted;
+};
+static pending_wait waiting;
+static thread_result wait_process() {
+    linux_wait_options options{};
+    const auto error = decode_linux_wait(event.arguments, options);
+    if (error) return {thread_action::reply, error};
+    if (active != processes) return {thread_action::reply, -10};
+    bool found = false;
+    for (u32 i = 1; i < linux_process_limit; ++i) {
+        auto& child = processes[i];
+        if (!options.matches(child.pid)) continue;
+        found = true;
+        if (!child.collected) {
+            alignas(8) process_status status{};
+            auto request = ed::make_request(ed::operation::process_wait, active->binding, event.token);
+            request.target_pid = child.target;
+            request.buffer = reinterpret_cast<u64>(&status);
+            request.length = sizeof(status);
+            const auto got = ed::invoke(request);
+            if (got == static_cast<i64>(ed::result::again)) continue;
+            if (got || status.pid != child.target) return {thread_action::fatal, -5};
+            if (child.binding) {
+                if (!release_process(i)) return {thread_action::fatal, -5};
+                select_process(0);
+            }
+            child.status = linux_wait_status(status, child.exit_signal);
+            child.collected = true;
+        }
+        // A failed Linux copyout leaves a waitable zombie, even after the
+        // native completion and its CPU accounting have been consumed.
+        if (options.address && copy(options.address, &child.status, sizeof(child.status), true) != sizeof(child.status))
+            return {thread_action::reply, -14};
+        const auto pid = child.pid;
+        child = {};
+        diagnostic("MWH_WAIT_PID ", pid);
+        return {thread_action::reply, pid};
+    }
+    if (!found || options.nohang) return {thread_action::reply, found ? 0 : -10};
+    auto park = ed::make_request(ed::operation::context_delay, active->binding, event.token);
+    park.timeout_ns = ed::deadline_infinite;
+    if (ed::invoke(park)) return {thread_action::fatal, -5};
+    waiting = {options, event.target_tid, false};
+    diagnostic("MWH_WAIT_PARK ", options.selector);
+    return {thread_action::consumed, 0};
+}
+static bool wake_waiter() {
+    if (!waiting.tid || waiting.interrupted) return true;
+    for (u32 i = 1; i < linux_process_limit; ++i) {
+        const auto& child = processes[i];
+        if (child.binding || !waiting.options.matches(child.pid)) continue;
+        auto wake = ed::make_request(ed::operation::context_interrupt, processes[0].binding);
+        wake.value = waiting.tid;
+        if (ed::invoke(wake)) return false;
+        waiting.interrupted = true;
+        break;
+    }
+    return true;
+}
+static bool retry_wait(ed::event_kind kind) {
+    // op37 requires a fresh syscall token. A parked wait has no watchdog.
+    // Re-enter the original SYSCALL with its original registers, as in the
+    // signal restart path, only after a matching child has retired.
+    if (kind != ed::event_kind::deadline_wait || !waiting.interrupted || event.target_tid != waiting.tid)
+        return false;
+    ed::frame_state state{};
+    auto request = ed::make_request(ed::operation::context_snapshot, active->binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&state);
+    request.length = sizeof(state);
+    if (ed::invoke(request) || state.rax != 61 || state.instruction < process_user_begin + 2) return false;
+    state.instruction -= 2;
+    request.action = ed::operation::context_restore;
+    if (ed::invoke(request)) return false;
+    waiting = {};
+    return true;
+}
+static bool service_syscall() {
+    diagnostic("MWH_SYSCALL ", event.number);
+    if (event.number == 271 && event.arguments[3])
+        diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[4]);
+    if ((event.number == 281 || event.number == 441) && event.arguments[4])
+        diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[5]);
+    if (event.number == 202) {
+        diagnostic("MWH_FUTEX_OP ", event.arguments[1]);
+        diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);
+        diagnostic("MWH_FUTEX_VALUE ", event.arguments[2]);
+    }
+    if (event.number == 9)
+        diagnostic("MWH_MMAP_FLAGS ", event.arguments[3]);
+    auto complete = ed::make_request(ed::operation::complete, active->binding, event.token);
+    auto handled = linux_thread_call(active->binding, event, copy);
+    if (handled.action == thread_action::unhandled) {
+        if (event.number == 56 || event.number == 57)
+            handled = {thread_action::reply, fork_process()};
+        else if (event.number == 61) handled = wait_process();
+    }
+    if (handled.action == thread_action::fatal || descriptors.backing_failed()) {
+        return false;
+    }
+    if (handled.action == thread_action::consumed)
+        return true;
+    const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
+    if ((event.number == 3 || event.number == 33 || event.number == 292 ||
+         (event.number == 42 && !result) ||
+         result == -23 || result == -28) &&
+        !notify_linux_pollers(active->binding)) {
+        return false;
+    }
+    if (result == -4096 || descriptors.backing_failed()) {
+        return false;
+    }
+    diagnostic("MWH_RESULT ", result);
+    if (event.number == 56 && result == -11) {
+        // A clone refusal can reflect the whole application tree. Sample
+        // our own inherited budget without changing the target's errno.
+        process_budget_snapshot budget{};
+        if (!sdk::query_process_budget(sdk::pid(), budget) && (budget.flags & process_budget_active)) {
+            diagnostic("MWH_CLONE_TREE_PROCESSES ", budget.usage.processes);
+            diagnostic("MWH_CLONE_TREE_THREADS ", budget.usage.threads);
+            diagnostic("MWH_CLONE_TREE_LIMIT ", budget.limits.threads);
+        }
+    }
+    const auto signal = linux_signal_on_reply(active->binding, event, copy, result);
+    if (signal.action == thread_action::consumed)
+        return true;
+    if (signal.action == thread_action::fatal) {
+        return false;
+    }
+    complete.value = static_cast<u64>(result);
+    return ed::invoke(complete) == 0;
+}
+enum class step { idle, progress, retired, failed };
+static step service_process(bool async_signals, u64& deadline) {
+    u64 next = ed::deadline_infinite;
+    if (!service_linux_deadlines(active->binding, next)) return step::failed;
+    if (next < deadline) deadline = next;
+    if (active == processes && display.active()) {
+        if (!display.service(active->binding, notify_linux_display)) return step::failed;
+        // Interactium input is independent of execution-domain events.
+        if (display.active()) {
+            const auto now = sdk::syscall(sys_clock_monotonic);
+            if (now < 0) return step::failed;
+            const auto sample = static_cast<u64>(now) + 10000000;
+            if (sample < deadline) deadline = sample;
+        }
+    }
+    auto kind = ed::event_kind::syscall;
+    i64 got;
+    if (async_signals) {
+        ed::interrupt_event packet{};
+        got = ed::invoke(ed::make_request(ed::operation::receive_interrupts, active->binding), &packet);
+        if (!got) {
+            const auto& base = packet.base;
+            if (base.version != 2 || base.size != sizeof(packet) || base.profile != ed::profile_x86_64 ||
+                base.reserved || base.reserved_profile || packet.reserved || packet.reserved_tail ||
+                base.binding != active->binding || base.target_pid != active->target ||
+                !base.target_tid || !base.token) return step::failed;
+            event = base;
+            kind = packet.kind;
+        }
+    } else {
+        got = ed::invoke(ed::make_request(ed::operation::receive, active->binding), &event);
+    }
+    if (got == static_cast<i64>(ed::result::again)) return step::idle;
+    if (got == static_cast<i64>(ed::result::stale)) return step::retired;
+    if (got) return step::failed;
+    if (kind == ed::event_kind::syscall) return service_syscall() ? step::progress : step::failed;
+    if (active == processes && waiting.tid) return retry_wait(kind) ? step::progress : step::failed;
+    const auto signal = linux_signal_on_interrupt(active->binding, event, kind, copy);
+    return signal.action == thread_action::consumed && !descriptors.backing_failed() ? step::progress : step::failed;
+}
+static bool service_peers(u32 origin) {
+    // Readiness changes include a last close on process exit. A waiter
+    // rechecks its own FD generation and pinned description after capture.
+    for (u32 index = 0; index < linux_process_limit; ++index) {
+        if (index == origin || !processes[index].binding) continue;
+        select_process(index);
+        if (!notify_linux_pollers(active->binding, 0, true)) return false;
+    }
+    return true;
+}
+static bool wait_for_activity(bool blocking, u64 deadline) {
+    if (!blocking) { sdk::yield(); return true; }
+    auto wait = ed::make_request(ed::operation::wait_activity, processes[0].binding);
+    // The native activity wait watches one binding. During a multi-process
+    // launch sample the others at a bounded interval without busy-waiting.
+    for (u32 i = 1; i < linux_process_limit; ++i) {
+        if (!processes[i].binding) continue;
+        const auto now = sdk::syscall(sys_clock_monotonic);
+        if (now < 0) return false;
+        const auto sample = static_cast<u64>(now) + 1000000;
+        if (sample < deadline) deadline = sample;
+        if (waiting.tid && waiting.options.matches(processes[i].pid)) wait.binding = processes[i].binding;
+        break;
+    }
+    wait.timeout_ns = deadline;
+    const auto result = ed::invoke(wait);
+    return !result || result == static_cast<i64>(ed::result::stale) ||
+           result == static_cast<i64>(ed::result::timeout);
+}
 int broker_main() {
     if (!files.init())
         return 125;
     descriptors.init(close_file);
-    u64 deadline = static_cast<u64>(sdk::syscall(sys_clock_monotonic)) + 5000000000ull;
+    const u64 handshake_deadline = static_cast<u64>(sdk::syscall(sys_clock_monotonic)) + 5000000000ull;
     while (sdk::read(0, &identity, sizeof(identity)) != sizeof(identity)) {
-        if (static_cast<u64>(sdk::syscall(sys_clock_monotonic)) >= deadline)
+        if (static_cast<u64>(sdk::syscall(sys_clock_monotonic)) >= handshake_deadline)
             return 125;
         sdk::syscall(3);
     }
     if (ed::invoke(ed::make_request(ed::operation::confirm, identity.binding)))
         return 125;
+    active->binding = identity.binding;
+    active->target = identity.target;
+    active->pid = 1;
+    active->next_map = 0x48000000;
+    active->heap_end = 0x44000000;
+    active->pages = root_pages;
+    active->capacity = process_max_pages;
     if (identity.area_count > 32)
         return 125;
     interactium::client desktop;
@@ -641,9 +992,9 @@ int broker_main() {
         if (area.end <= area.begin || !valid_range(area.begin, area.end - area.begin))
             return 125;
         for (u64 address = area.begin; address < area.end; address += 4096) {
-            if (page_count == process_max_pages || mapped(address))
+            if (active->page_count == process_max_pages || mapped(address))
                 return 125;
-            pages[page_count++] = {address, 0, 0, static_cast<u8>(area.protection), false};
+            active->pages[active->page_count++] = {address, 0, 0, static_cast<u8>(area.protection), false};
         }
     }
     if (sdk::syscall(sys_pipe_write, identity.ack_token, reinterpret_cast<u64>(&identity.binding), 8) != 8)
@@ -656,143 +1007,49 @@ int broker_main() {
     const bool signal_frames = ed::available_frames(frame_info);
     const bool async_signals = signal_frames && ed::available_interrupts(interrupt_info);
     ed::information_deadlines deadline_info{};
-    configure_linux_signal_frames(signal_frames, async_signals,
-                                  async_signals && ed::available_deadlines(deadline_info));
+    const bool deadlines = async_signals && ed::available_deadlines(deadline_info);
+    configure_linux_signal_frames(signal_frames, async_signals, deadlines);
+    ed::information_processes process_info{};
+    processes_available = deadlines && ed::available_processes(process_info);
     ed::information_updates update_info{};
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     ed::information_shared_pages page_info{};
     shared_pages_available = ed::available_shared_pages(page_info);
     configure_linux_descriptors(&descriptors);
-    for (;;) {
-        // Also service timers while another thread keeps the broker busy.
-        u64 next_deadline = ed::deadline_infinite;
-        if (!service_linux_deadlines(identity.binding, next_deadline)) {
-            status = 125;
-            break;
-        }
-        if (display.active()) {
-            if (!display.service(identity.binding, notify_linux_display)) {
+    bool done = false;
+    while (!done && !status) {
+        bool progress = false;
+        u64 deadline = ed::deadline_infinite;
+        for (u32 i = 0; i < linux_process_limit; ++i) {
+            if (!processes[i].binding) continue;
+            select_process(i);
+            const auto result = service_process(async_signals, deadline);
+            if (result == step::idle) continue;
+            if (result == step::failed) {
+                diagnostic("MWH_BROKER_FAILED_PID ", processes[i].pid);
                 status = 125;
                 break;
             }
-            // Interactium input is independent of execution-domain activity.
-            // Sample it while every Linux thread is parked, without moving an
-            // earlier timer or spinning on an empty display connection.
-            if (display.active()) {
-                const auto now = sdk::syscall(sys_clock_monotonic);
-                if (now < 0) { status = 125; break; }
-                const u64 sample = static_cast<u64>(now) + 10000000;
-                if (sample < next_deadline) next_deadline = sample;
+            if (result == step::retired) {
+                if (!i) { done = true; break; }
+                if (!release_process(i)) { status = 125; break; }
             }
+            progress = true;
+            if (!service_peers(i)) { status = 125; break; }
         }
-        auto kind = ed::event_kind::syscall;
-        i64 got;
-        if (async_signals) {
-            ed::interrupt_event packet{};
-            got = ed::invoke(ed::make_request(ed::operation::receive_interrupts, identity.binding), &packet);
-            if (!got) {
-                const auto& base = packet.base;
-                if (base.version != 2 || base.size != sizeof(packet) || base.profile != ed::profile_x86_64 ||
-                    base.reserved || base.reserved_profile || packet.reserved || packet.reserved_tail ||
-                    base.binding != identity.binding || base.target_pid != identity.target ||
-                    !base.target_tid || !base.token) {
-                    status = 125;
-                    break;
-                }
-                event = base;
-                kind = packet.kind;
-            }
-        } else {
-            got = ed::invoke(ed::make_request(ed::operation::receive, identity.binding), &event);
-        }
-        if (got == static_cast<i64>(ed::result::again)) {
-            if (blocking_activity) {
-                auto wait = ed::make_request(ed::operation::wait_activity,identity.binding);
-                wait.timeout_ns = next_deadline;
-                const auto result = ed::invoke(wait);
-                if (result == static_cast<i64>(ed::result::stale)) break;
-                if (result == static_cast<i64>(ed::result::timeout)) continue;
-                if (result) { status = 125; break; }
-            } else sdk::syscall(3);
-            continue;
-        }
-        if (got == static_cast<i64>(ed::result::stale))
-            break;
-        if (got) {
-            status = 125;
-            break;
-        }
-        if (kind != ed::event_kind::syscall) {
-            const auto signal = linux_signal_on_interrupt(identity.binding, event, kind, copy);
-            if (signal.action != thread_action::consumed || descriptors.backing_failed()) { status = 125; break; }
-            continue;
-        }
-        diagnostic("MWH_SYSCALL ", event.number);
-        if (event.number == 271 && event.arguments[3])
-            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[4]);
-        if ((event.number == 281 || event.number == 441) && event.arguments[4])
-            diagnostic("MWH_PWAIT_SIGSETSIZE ", event.arguments[5]);
-        if (event.number == 202) {
-            diagnostic("MWH_FUTEX_OP ", event.arguments[1]);
-            diagnostic("MWH_FUTEX_ADDRESS ", event.arguments[0]);
-            diagnostic("MWH_FUTEX_VALUE ", event.arguments[2]);
-        }
-        if (event.number == 9)
-            diagnostic("MWH_MMAP_FLAGS ", event.arguments[3]);
-        auto complete = ed::make_request(ed::operation::complete, identity.binding, event.token);
-        const auto handled = linux_thread_call(identity.binding, event, copy);
-        if (handled.action == thread_action::fatal || descriptors.backing_failed()) {
-            status = 125;
-            break;
-        }
-        if (handled.action == thread_action::consumed)
-            continue;
-        const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
-        if ((event.number == 3 || event.number == 33 || event.number == 292 ||
-             (event.number == 42 && !result) ||
-             result == -23 || result == -28) &&
-            !notify_linux_pollers(identity.binding)) {
-            status = 125;
-            break;
-        }
-        if (result == -4096 || descriptors.backing_failed()) {
-            status = 125;
-            break;
-        }
-        diagnostic("MWH_RESULT ", result);
-        if (event.number == 56 && result == -11) {
-            // A clone refusal can reflect the whole application tree. Sample
-            // our own inherited budget without changing the target's errno.
-            process_budget_snapshot budget{};
-            if (!sdk::query_process_budget(sdk::pid(), budget) && (budget.flags & process_budget_active)) {
-                diagnostic("MWH_CLONE_TREE_PROCESSES ", budget.usage.processes);
-                diagnostic("MWH_CLONE_TREE_THREADS ", budget.usage.threads);
-                diagnostic("MWH_CLONE_TREE_LIMIT ", budget.limits.threads);
-            }
-        }
-        const auto signal = linux_signal_on_reply(identity.binding, event, copy, result);
-        if (signal.action == thread_action::consumed)
-            continue;
-        if (signal.action == thread_action::fatal) {
-            status = 125;
-            break;
-        }
-        complete.value = static_cast<u64>(result);
-        if (ed::invoke(complete)) {
-            status = 125;
-            break;
-        }
+        if (done || status) break;
+        if (!wake_waiter() || (!progress && !wait_for_activity(blocking_activity, deadline))) status = 125;
     }
-    if (!release_linux_io_waits())
-        status = 125;
-    if (descriptors.close_all())
-        status = 125;
-    // The execution domain retires the target PTEs independently. Balance
-    // the broker's remaining mapping references after a normal group exit.
-    for (u32 i = 0; i < page_count; ++i)
-        if (!drop_view(pages[i])) status = 125;
-    if (status)
-        ed::invoke(ed::make_request(ed::operation::revoke, identity.binding));
+    // The initial PID owns this namespace. Revoke any unjoined descendants
+    // before closing the last shared description or the launcher channel.
+    for (u32 i = 1; i < linux_process_limit; ++i) {
+        if (!processes[i].binding) continue;
+        const auto result = ed::invoke(ed::make_request(ed::operation::revoke, processes[i].binding));
+        if (result && result != static_cast<i64>(ed::result::stale)) status = 125;
+        if (!release_process(i)) status = 125;
+    }
+    if (status) ed::invoke(ed::make_request(ed::operation::revoke, identity.binding));
+    if (!release_process(0)) status = 125;
     return status;
 }
 } // namespace xos::mwh

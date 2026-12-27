@@ -159,6 +159,35 @@ static i64 prepare_broker(u64 child, void *context) {
         setup.target = request.entries[0].target;
     return result;
 }
+static bool serve_process_requests(u64 broker, u32 input, u32 output) {
+    for (;;) {
+        // Closing the launcher's duplicate write end makes broker exit an
+        // EOF here. There is no polling while Linux is idle or computing.
+        if (sdk::syscall(sys_pipe_wait, output)) return false;
+        u64 action = 0;
+        const auto got = sdk::syscall(sys_pipe_read, output, reinterpret_cast<u64>(&action), sizeof(action));
+        if (!got) return true;
+        if (got != sizeof(action) || action != reserve_process) return false;
+        process_reservation child{};
+        const auto target = sdk::syscall(sys_process_create, 0, 0, 0);
+        if (target > 0) {
+            auto bind = ed::make_request(ed::operation::bind);
+            bind.target_pid = static_cast<u64>(target);
+            bind.broker_pid = broker;
+            bind.flags = ed::bind_process_child;
+            bind.timeout_ns = ed::timeout_limit_ns;
+            const auto binding = ed::invoke(bind);
+            if (binding > 0)
+                child = {static_cast<u64>(binding), static_cast<u64>(target)};
+            else if (sdk::syscall(sys_process_abort, target))
+                return false;
+        }
+        if (sdk::syscall(sys_pipe_write, input, reinterpret_cast<u64>(&child), sizeof(child)) != sizeof(child)) {
+            if (child.binding) ed::invoke(ed::make_request(ed::operation::revoke, child.binding));
+            return false;
+        }
+    }
+}
 int launch(int argc, const char *const *argv, bool enable_x11) {
     ed::information_waits info{};
     if (!ed::available_waits(info) || !files.init())
@@ -195,6 +224,10 @@ int launch(int argc, const char *const *argv, bool enable_x11) {
     }
     if (broker < 0)
         goto done;
+    if (sdk::syscall(sys_pipe_close, output.write_token)) goto done;
+    output.write_token = 0;
+    if (sdk::syscall(sys_pipe_close, input.read_token)) goto done;
+    input.read_token = 0;
     target = sdk::syscall(sys_process_create, 0, 0, 0);
     if (target < 0)
         goto done;
@@ -244,6 +277,8 @@ int launch(int argc, const char *const *argv, bool enable_x11) {
             goto done;
         process_entry entry{interp.entry, sp, process_startup_begin};
         if (sdk::syscall(sys_process_start, target, reinterpret_cast<u64>(&entry)))
+            goto done;
+        if (!serve_process_requests(static_cast<u64>(broker), input.write_token, output.read_token))
             goto done;
         process_status status{};
         if (sdk::wait(target, status))

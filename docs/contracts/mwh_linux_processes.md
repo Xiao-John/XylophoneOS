@@ -1,0 +1,84 @@
+# MWH Linux 进程与 wait4
+
+F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc fork 和 wait4。
+每次启动对应一个 PID 命名空间。它依赖 [F13-D1 受控进程](mwh_controlled_processes.md)
+的 v9 回执、[现场恢复](mwh_context_frames.md)、[异步捕获](mwh_context_interrupts.md)
+和[期限等待](mwh_context_deadlines.md)。Linux 号码、映射账本、继承策略和状态字
+由用户态 broker 处理。沿用 sys128 的请求与权限边界。
+
+## 创建与身份
+
+| 调用 | 当前约定 |
+| --- | --- |
+| fork (57) | 从已交付的系统调用创建一个私有快照。父进程取得正 Linux PID，子进程取得 0 |
+| clone (56) 进程形式 | 退出信号 SIGCHLD，栈参数为零，允许 CHILD_SETTID 和 CHILD_CLEARTID。Ubuntu glibc 2.35 的 fork 使用 0x1200011 |
+| clone (56) 线程形式 | 见[线程契约](mwh_linux_threads.md)。存在未回收子进程时暂停创建工作线程 |
+| getpid、gettid、getppid | 初始 PID 和主 TID 均为 1，父 PID 为 0。每个直接子进程的主 TID 等于自身 PID，父 PID 为 1 |
+| wait4 (61) | 精确正 PID 或 −1，允许 WNOHANG 和空状态指针，rusage 须为空 |
+
+单实例最多三个直接子进程，已退出未领取的子进程仍占槽。根进程的工作线程和
+子进程共用单调、不复用的号码，超过 0x3fffffff 返回 EAGAIN。成功回收后可
+复用槽位。原生目标、绑定和线程号只用于执行域与诊断，应用得到 Linux 身份。
+prlimit64 查询限当前进程。kill、tkill 与 tgkill 限当前进程及自身线程。
+每个进程创建的本地 socketpair 返回本进程的凭据。
+
+仅根进程的唯一存活主线程在处理函数之外可创建子进程。要求 SIGCHLD 默认处置、
+未屏蔽且未设置 SA_NOCLDWAIT。存在子进程时拒绝把 SIGCHLD 设为非默认、开启
+SA_NOCLDWAIT 或用 rt_sigprocmask 阻塞它。子进程有自己的信号动作、掩码和
+备用信号栈，初始值从父调用线程继承。待处理队列、投递目标、活动帧与 robust
+头从空状态开始。子进程通过自己的首个系统调用绑定原生 TID。
+
+## 控制和资源
+
+launcher 建立两条私有管道，启动确认后等待 broker 请求或 EOF。broker 只可请求
+一个空白目标，launcher 以零 stdio 和原应用树预算创建，再以 flags=2 绑定至原
+broker。返回的原生 PID 和绑定只在这条私有通道传递。broker 确认、分批复制，
+目标由内核发布。确认前不装入用户指定的入口、页或句柄。Linux stdin 及其
+别名不能读取这条通道。
+
+CHILD_SETTID 必须在子进程首条指令前可见。broker 先检查单线程、私有映射及
+可继承的资源，再在已停止的父线程中用 op19 暂存新 TID。复制期间仅继续同一
+op36，结束后以比较交换恢复父字。失败时撤销预留、关闭临时别名并归还账本。
+父字恢复失败终止实例。子进程以 CHILD_CLEARTID 的地址开始，set_tid_address
+可重设。单上下文 sys_exit 完成普通 robust 和 clear_tid 清理后使用 complete_exit。
+
+私有页由内核逐批复制。broker 对每个子进程独立保存 mmap 游标、brk 和保护信息。
+每个子账本保留 2 MiB 虚拟容量，按实际条目数逐页提交。解除映射、改变保护和
+扩大子账本均独立于父进程。映射、文件和线程仍受上层应用树与系统实际资源限制。
+
+[文件描述符](mwh_linux_descriptors.md)按进程复制 256 个槽，整个实例共用 256 个
+打开文件描述。控制台、普通文件、管道、eventfd 可以继承。每个别名分别增加
+引用，独立保留 FD_CLOEXEC。共享项包括文件位置、O_NONBLOCK、管道队列和
+eventfd 计数。一个进程的 I/O 或退出释放最后引用时，broker 在各进程自己的
+描述符表中复查就绪条件，以 op25 捕获已停驻的等待。处理完成再释放独立的阻塞引用。
+
+## 等待与回收
+
+broker 每轮为各活动绑定各服务一次。多个绑定均无工作时使用 op20 阻塞等待，
+按最近的程序期限和 1 ms 上限复查其他绑定。单进程沿用原生等待与显示采样期限。
+
+wait4 先检查已缓存的 Linux 状态，再以父系统调用 token 和精确原生子 PID 调用
+op37。无匹配子进程返回 ECHILD，仍在运行且指定 WNOHANG 时返回 0 并保留输出。
+需要阻塞时以 op28 无限停驻父线程，释放当前 token 及其 30 秒看门狗。匹配子进程
+退休后，broker 捕获父线程、核对原调用号和 TID，用 op22/op23 将 RIP 回退至
+原两字节 SYSCALL。只有重新陷入取得的系统调用 token 才可进行 op37。
+
+原生完成记录和子 CPU 统计只领取一次。broker 缓存 Linux 状态字直到成功写回，
+故错误用户地址返回 EFAULT 后仍可用正确地址或空指针领取。正常退出取低八位
+左移八位。信号终止单独记录信号号，区分正常退出 139 与 SIGSEGV。原生 killed
+映射 SIGKILL。故障向量 0、16、19 映射 SIGFPE，1、3 映射 SIGTRAP，6 映射
+SIGILL，17 映射 SIGBUS，其余映射 SIGSEGV。当前处理终止状态，不向程序合成
+可恢复的同步异常帧。初始 PID 退出时由 broker 撤销本实例尚存的子绑定，
+归还各进程等待、描述符及映射账本。
+
+## 拒绝与后续
+
+未发现所需版本时 fork 返回 ENOSYS。子槽或原生进程预算耗尽返回 EAGAIN，
+账本分配失败返回 ENOMEM。非空 rusage、按进程组等待、嵌套 fork、并存工作线程、
+不支持的 SIGCHLD 策略和继承 socket、epoll、memfd 或共享页返回 EOPNOTSUPP。
+不支持的 wait 标志、进程 clone 的非空栈或额外标志返回 EINVAL。
+execve 替换、共享映射跨进程继承、多线程 fork、完整 SIGCHLD 投递和进程组
+仍需独立设计与客体验收。
+
+重放入口见[工作记录](../work_log/95a3c54b_mwh_linux_processes.md)。回滚时先结束
+活动实例，再一起更换 launcher 和 broker，内核与 SDK 版本按受控进程契约配套。

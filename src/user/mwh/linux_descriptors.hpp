@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "linux_identity.hpp"
 #include "linux_memfd.hpp"
 #include "linux_pipe.hpp"
 #include "linux_socket.hpp"
@@ -152,15 +153,38 @@ public:
         next_identity_ = 1;
         for (u32 fd = 0; fd < 3; ++fd) {
             descriptions_[fd] = {fd, 0, fd + 1, fd ? 1u : 0u, 1, 0, true};
-            slots_[fd] = {&descriptions_[fd], 1, false};
+            slots()[fd] = {&descriptions_[fd], 1, false};
         }
     }
 
+    bool select_process(u32 index) {
+        if (index >= linux_process_limit) return false;
+        selected_ = index;
+        return true;
+    }
+    // Each inherited FD adds one alias. Offset, status flags and the last
+    // endpoint close belong to the shared description, CLOEXEC to the slot.
+    i64 inherit(u32 index) {
+        if (index >= linux_process_limit || index == selected_) return -22;
+        for (u32 fd = 0; fd < limit; ++fd) {
+            if (tables_[index][fd].description) return -16;
+            const auto* description = get(fd);
+            if (description && (description->is_socket() || description->is_epoll() || description->memory))
+                return -95;
+        }
+        for (u32 fd = 0; fd < limit; ++fd) {
+            auto& target = tables_[index][fd];
+            target = slots()[fd];
+            if (target.description) ++target.description->references;
+        }
+        return 0;
+    }
+
     linux_description* get(u32 fd) const {
-        return fd < limit ? slots_[fd].description : nullptr;
+        return fd < limit ? slots()[fd].description : nullptr;
     }
     u64 generation(u32 fd) const {
-        return get(fd) ? slots_[fd].generation : 0;
+        return get(fd) ? slots()[fd].generation : 0;
     }
     bool backing_failed() const { return backing_failed_; }
 
@@ -249,7 +273,7 @@ public:
         for (u32 i = 0; i < count; ++i)
             if (!fds || fds[i] != expected[i]) return -22;
         for (u32 i = 0; i < count; ++i) {
-            auto& entry = slots_[static_cast<u32>(expected[i])];
+            auto& entry = slots()[static_cast<u32>(expected[i])];
             ++held.entries[i]->references;
             entry = {held.entries[i], entry.generation + 1, cloexec};
         }
@@ -386,8 +410,8 @@ public:
         auto* description = get(fd);
         if (!description)
             return -9;
-        slots_[fd].description = nullptr;
-        slots_[fd].cloexec = false;
+        slots()[fd].description = nullptr;
+        slots()[fd].cloexec = false;
         return release(*description);
     }
     i64 close_all() {
@@ -416,7 +440,7 @@ public:
         auto* source = get(fd);
         if (!source || target >= limit)
             return -9;
-        auto& entry = slots_[target];
+        auto& entry = slots()[target];
         if (entry.generation == ~u64{0})
             return -75;
         // Retain before replacing, including when target already aliases
@@ -446,9 +470,9 @@ public:
             return dup3(fd, static_cast<u32>(target), command == 1030 ? open_cloexec : 0);
         }
         case 1: // F_GETFD
-            return slots_[fd].cloexec ? 1 : 0;
+            return slots()[fd].cloexec ? 1 : 0;
         case 2: // F_SETFD
-            slots_[fd].cloexec = (value & 1) != 0;
+            slots()[fd].cloexec = (value & 1) != 0;
             return 0;
         case 3: // F_GETFL
             return description->flags;
@@ -503,7 +527,10 @@ private:
         u64 generation;
         bool cloexec;
     };
-    slot slots_[limit]{};
+    slot tables_[linux_process_limit][limit]{};
+    u32 selected_ = 0;
+    slot* slots() { return tables_[selected_]; }
+    const slot* slots() const { return tables_[selected_]; }
     linux_description descriptions_[limit]{};
     linux_socket_pair sockets_[socket_limit]{};
     linux_pipe pipes_[pipe_limit]{};
@@ -514,7 +541,7 @@ private:
 
     i64 vacant(u32 first) const {
         for (u32 fd = first; fd < limit; ++fd)
-            if (!slots_[fd].description && slots_[fd].generation != ~u64{0})
+            if (!slots()[fd].description && slots()[fd].generation != ~u64{0})
                 return fd;
         return -24;
     }
@@ -546,7 +573,7 @@ private:
     void commit(u32 fd, u32 index, linux_description description, u32 flags) {
         description.identity = next_identity_++;
         descriptions_[index] = description;
-        auto& entry = slots_[fd];
+        auto& entry = slots()[fd];
         entry = {&descriptions_[index], entry.generation + 1, (flags & open_cloexec) != 0};
     }
     i64 release(linux_description& description) {

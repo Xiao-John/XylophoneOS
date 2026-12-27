@@ -153,7 +153,7 @@ bool write_signal_frame(target_copy copy, ed::frame_state& state,
         state.stack, state.instruction, state.rflags, linux_segments, 0, 0, delivery.old_mask, 0,
         base + frame_fp_offset, {}
     };
-    frame.info = make_signal_info(delivery.number, delivery.code);
+    frame.info = make_signal_info(delivery.number, delivery.code, delivery.sender_pid);
     memcpy(frame.fp, state.fxsave, sizeof(frame.fp));
     if (copy(base, &frame, sizeof(frame), true) != sizeof(frame)) return false;
 

@@ -5,7 +5,7 @@
 状态：M4 与常驻命令会话通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
 文件交换、进程返回和工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) ·
 [控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md) ·
-[常驻实例](../reports/xew_resident/README.md)
+[常驻实例](../reports/xew_resident/README.md) · [独立包](../reports/xew_package/README.md)
 
 XEW 表示 **XOS Everywhere**。`xew` 是 macOS 宿主侧命令和服务名称。
 本契约只定义 Apple Silicon macOS 宿主上的 AArch64 XOS guest。Intel Mac、x86-64
@@ -201,6 +201,18 @@ XEW 宿主拥有实例磁盘句柄。运行中的工作盘不能由宿主文件�
 
 正常停止要求 guest 明确完成 `sync` 或关闭回执。强制停止只记录真实的 `forced_stop`
 状态。重新启动同一实例必须复用同一 EFI variable store 和工作盘 generation。
+
+### 首次创建工作盘
+
+源码构建提供 512 MiB 的 `work_template.img`。本地独立包携带
+`work_template.seed`，由原盘前 2 MiB 和这段数据的 32 字节 SHA-256 依序组成。
+打包器逐块确认其余 510 MiB 都为零，并将全盘摘要与构建回执比对。
+若有非零尾部则打包失败。包内 `profile.json` 记录 profile、build_id、盘长与原盘摘要。
+
+受管启动先查找原始模板，仅在其缺失时读取种子。种子必须是长度精确的普通文件，
+校验通过后才在私有暂存目录写入前缀、扩展到原盘长度并同步。
+EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿用其工作盘。
+这两种模板仅影响首次创建，交给 VZ 的工作盘格式相同。
 
 ## 10. 验收顺序
 

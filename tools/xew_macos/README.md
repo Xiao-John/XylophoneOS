@@ -5,7 +5,31 @@
 在 Apple Silicon Mac 的终端里运行 AArch64 XOS。后端为 Apple Virtualization.framework，
 使用 1 个虚拟 CPU、512 MiB 内存、UEFI、Virtio 控制台和独立工作盘。
 
-## 第一次启动
+## 使用独立包
+
+取得 `xew_apple_silicon.zip` 后，解压整个目录并在终端进入 `xew_apple_silicon`。
+直接运行只需要 Apple Silicon Mac 和 macOS 自带的 Virtualization.framework。
+本地包使用 ad hoc 签名，尚未经过 Developer ID 签名和公证。
+
+```sh
+shasum -a 256 -c SHA256SUMS
+./xew start
+./xew exec hello
+./xew stop
+./xew last-exit
+```
+
+`hello` 应输出 `hello from file`，停止记录应包含 `reason=agent_stop sync=confirmed`。
+需要交互时运行 `./xew`。下文命令中的 `build/xew` 在包中对应 `./xew`，
+`build/xew_guest` 对应 `./xew_guest`。包内 [使用说明](package_readme.md) 还包含编译示例。
+
+可以整体移动解压目录。`xew` 按可执行文件位置查找相邻的 `xew_guest/`，
+默认实例和工作盘保存在当前用户的 Application Support 目录。
+首次启动会校验初始数据并创建 512 MiB 的稀疏工作盘。替换程序包后会继续使用已有实例。
+在解压目录执行 `export PATH="$PWD:$PATH"`，之后本终端可从其他目录直接运行
+`xew exec hello`。文件导入、导出中的相对路径以调用时的当前目录为准。
+
+## 从源码构建
 
 在仓库根目录准备 Python 3.11+、Swift 6、macOS SDK、codesign 和
 [交叉工具链](../../docs/toolchain.md#xew-apple-silicon)。Swift 包的最低目标为 macOS 13，
@@ -32,8 +56,10 @@ sync
 Ctrl-C、Escape 和普通输入交给客体。宿主退出时恢复终端设置。
 
 以后直接运行 `build/xew`，只重新构建时使用 `make xew`。
-`make smoke_xew` 使用一次性实例执行固件、队列、交互、独立 SDK、命令与持久化验收，
-日志写入 `build/xew_guest/checks_*/`。
+`make package_xew` 生成 `build/xew_apple_silicon.zip`。
+`make smoke_xew` 使用临时实例执行固件、队列、交互、独立 SDK、命令与持久化验收，
+并在源码树外解压、验签、编译新程序和重启读回。两批回执分别写入
+`build/xew_guest/checks_*/` 和 `build/xew_guest/package_checks_*/`。
 
 ## 在 macOS 终端直接运行 XOS 程序
 
@@ -142,4 +168,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 [接口契约](../../docs/contracts/apple_virtualization.md) ·
 [控制台与持久化](../../docs/reports/xew_apple_vz/README.md) ·
 [命令实测](../../docs/reports/xew_agent/README.md) ·
-[常驻会话与用时](../../docs/reports/xew_resident/README.md)
+[常驻会话与用时](../../docs/reports/xew_resident/README.md) ·
+[独立包与稀疏盘](../../docs/reports/xew_package/README.md)

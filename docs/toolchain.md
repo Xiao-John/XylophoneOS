@@ -26,7 +26,12 @@ scripts/toolchain.py核工具版本、target与实际as/ld路径；构建进程�
 Swift 6、macOS SDK、Virtualization.framework 与 codesign。运行 `make xew` 构建
 `build/xew`、`build/xew_guest/` 下的成套固件、内核、原生 SDK、ESP 与稀疏工作盘模板。
 `make run_xew` 启动交互 Xsh，`build/xew start` 启动常驻命令实例。
-`make smoke_xew` 校验独立路径重建和 SDK 清单，在临时实例上复测交互与两种命令模式。
+`make package_xew` 进一步校验构建回执、签名、虚拟化权限与 SDK 配对，将宿主、只读 ESP、
+初始盘数据、原生 SDK、示例和许可打包为 `build/xew_apple_silicon.zip`。
+本地包采用 ad hoc 签名。在解压目录中可直接执行 `./xew start`、`./xew exec hello`
+和 `./xew stop`。仅重编译示例时才需要包外的 Python、Clang 和 LLD。
+`make smoke_xew` 校验独立路径重建和 SDK 清单，在临时实例上复测交互与两种命令模式，
+并用 macOS `ditto` 将 ZIP 解到源码树外，核对首次工作盘、SDK 编译、运行及冷启动读回。
 只构建客体可调用 `python3 scripts/build_aarch64.py --platform apple_vz --trusted-virtio`。
 配置和使用见 [XEW](../tools/xew_macos/README.md)。
 

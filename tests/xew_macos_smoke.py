@@ -144,14 +144,14 @@ def controlling_terminal():
 
 
 @contextmanager
-def session(output, report, env, name, *, tty=False):
+def session(output, report, env, name, *, tty=False, executable=host, cwd=None):
     row = {"name": name, "status": "failed", "serial": name + "_serial.log", "host": name + "_host.log"}
     report["boots"].append(row)
     master, slave = pty.openpty() if tty else (None, None)
-    arguments = [sys.executable, "-c", tty_shell, host] if tty else [host, "run"]
+    arguments = [sys.executable, "-c", tty_shell, executable] if tty else [executable, "run"]
     start_ns = time.time_ns()
     with (output / row["host"]).open("wb") as errors:
-        process = subprocess.Popen(arguments, env=env, stdin=slave if tty else subprocess.PIPE,
+        process = subprocess.Popen(arguments, env=env, cwd=cwd, stdin=slave if tty else subprocess.PIPE,
                                    stdout=slave if tty else subprocess.PIPE, stderr=errors,
                                    preexec_fn=controlling_terminal if tty else None)
         guest = xew_guest(process, master if tty else process.stdout.fileno())

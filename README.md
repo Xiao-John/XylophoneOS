@@ -70,13 +70,24 @@ make clean        # 只删除 build/（含验证产物）
 
 ### 在 Apple Silicon Mac 上使用 XEW
 
+`make package_xew` 生成 [XOS Everywhere 独立包](tools/xew_macos/README.md#使用独立包)
+`build/xew_apple_silicon.zip`。解压后进入 `xew_apple_silicon` 目录，然后在 macOS 终端执行以下命令。
+
+```sh
+./xew start
+./xew exec hello
+./xew stop
+```
+
+`hello` 输出 `hello from file`。停机后直接执行 `./xew` 进入交互 Xsh。
 `make run_xew` 构建并启动 XOS Everywhere。以后可直接运行 `build/xew`，
 复用当前用户的 EFI 变量、机器标识和工作盘。在 `xsh>` 下输入 `exec demo hello world`，
 执行 `sync` 并看到 `[files] sync=ok` 后按 Ctrl-] 强制停止。
 也可在 macOS 终端直接运行 `build/xew exec hello` 或 `build/xew exec demo "hello world"`。
 后者返回 42。用 `build/xew import` 和 `build/xew export` 交换工作盘中的文件。
 连续执行时先运行 `build/xew start`，完成后用 `build/xew stop` 同步停机。
-[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_resident/README.md)
+[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_resident/README.md) ·
+[独立包验收](docs/reports/xew_package/README.md)
 
 ### AArch64 virt 与统一引导
 

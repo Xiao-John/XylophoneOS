@@ -23,6 +23,9 @@ PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复
 上通过实测。支持 `build/xew exec hello`、文件导入导出和客体同步回执。
 `build/xew start` 启动可复用的命令 VM，支持暂停与恢复，`stop` 同步停机，
 `last-exit` 核对最终记录。交互时先在 Xsh 执行 `sync`，再用 Ctrl-] 强制停止。
+`make package_xew` 生成 `build/xew_apple_silicon.zip`。解压后依次执行
+`./xew start`、`./xew exec hello`、`./xew stop`。首次还原的 512 MiB 工作盘
+实占 2 MiB。[独立包实测](reports/xew_package/README.md)包含 27 组 Apple 回归与 6 组解压验证。
 [使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·
 [命令实测](reports/xew_agent/README.md) · [常驻会话 26 组检查](reports/xew_resident/README.md)
 
@@ -615,7 +618,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
-| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令和专项验收。工作记录 [dc4c79c9](work_log/dc4c79c9_xew_resident_command_sessions.md)。 |
+| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令、独立包和专项验收。工作记录 [611bd0f3](work_log/611bd0f3_xew_relocatable_apple_silicon_bundle.md)。 |
 | F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
 | F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
 | F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |

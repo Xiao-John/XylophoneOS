@@ -40,17 +40,21 @@ smoke_aarch64_native: smoke_aarch64
 	$(PYTHON) tests/aarch64_sdk_host.py --system "$(AARCH64_WORK_BUILD)"
 	$(PYTHON) tests/aarch64_native_smoke.py --system "$(AARCH64_WORK_BUILD)" --denied build/aarch64
 
-.PHONY: xew run_xew smoke_xew
+.PHONY: xew run_xew package_xew smoke_xew
 xew:
 	$(PYTHON) scripts/build_xew.py
 
 run_xew: xew
 	@build/xew
 
-smoke_xew: xew
+package_xew: xew
+	$(PYTHON) scripts/package_xew.py
+
+smoke_xew: package_xew
 	$(PYTHON) tests/xew_host.py
 	$(PYTHON) tests/aarch64_sdk_host.py --system build/xew_guest --platform apple_vz
 	$(PYTHON) tests/xew_macos_smoke.py
+	$(PYTHON) tests/xew_package_smoke.py
 
 .PHONY: candidate
 candidate:

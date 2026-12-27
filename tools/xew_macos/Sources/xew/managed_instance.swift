@@ -41,12 +41,10 @@ struct managed_instance {
     func prepare(announce: Bool) throws {
         if try exists() { return }
         var info = stat()
-        let template = system.appendingPathComponent("work_template.img")
-        guard lstat(paths[0].path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0,
-              lstat(template.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-              info.st_size == 512 * 1024 * 1024 else {
-            throw xew_error("missing_image build the XEW guest and disk template with make xew")
+        guard lstat(paths[0].path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0 else {
+            throw xew_error("missing_image build the XEW guest with make xew")
         }
+        let template = try work_template(system)
         let parent = directory.deletingLastPathComponent()
         let manager = FileManager.default
         try manager.createDirectory(at: parent, withIntermediateDirectories: true,
@@ -57,11 +55,7 @@ struct managed_instance {
         defer { if !published { try? manager.removeItem(at: stage) } }
         try initialize_identity(variables: stage.appendingPathComponent("efi.store"),
                                 identifier: stage.appendingPathComponent("machine.id"))
-        let disk = stage.appendingPathComponent("work.img")
-        let flags = copyfile_flags_t(COPYFILE_CLONE | COPYFILE_DATA_SPARSE | COPYFILE_EXCL | COPYFILE_NOFOLLOW)
-        guard copyfile(template.path, disk.path, nil, flags) == 0, chmod(disk.path, 0o600) == 0 else {
-            throw xew_error("disk_io cannot provision work disk errno=\(errno)")
-        }
+        try template.create(stage.appendingPathComponent("work.img"))
         guard renamex_np(stage.path, directory.path, UInt32(RENAME_EXCL)) == 0 else {
             throw xew_error(errno == EEXIST ? "busy instance creation" : "disk_io cannot publish instance")
         }

@@ -136,6 +136,17 @@ valid_response_shape (unsigned int operation, const struct xos_file_request *req
     return request->length <= sizeof (request->data) && response->value <= request->length
       && (response->value != 0 || request->length == 0);
   if (operation == 7) return response->value <= 0xfffffffeULL;
+  /* Files v2 replace_begin echoes the declared total.  replace_chunk
+     acknowledges the cumulative offset, including the just-written bytes.
+     The empty replace_commit request has no total to echo: Files verifies
+     that the full staging file was written before returning its size.  */
+  if (operation == 9)
+    return request->length <= 0xfffffffeU && response->value == request->length;
+  if (operation == 10)
+    return request->length <= sizeof (request->data)
+      && request->offset <= 0xfffffffeULL - request->length
+      && response->value == request->offset + request->length;
+  if (operation == 11) return response->value <= 0xfffffffeULL;
   /* Native block_bench reports the exact completed request, with no payload.
      Its limit is an ABI constant shared with file_abi.hpp, not an IPC length. */
   if (operation == 17)

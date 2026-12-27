@@ -512,7 +512,8 @@ bool Docker::eventFilter(QObject *watched, QEvent *event)
         if (m_appButtons.contains(button)) {
             if (event->type() == QEvent::Enter)
                 showNameLabel(button);
-            else if (event->type() == QEvent::Leave && button == m_hoveredButton)
+            else if ((event->type() == QEvent::Leave || event->type() == QEvent::ContextMenu)
+                     && button == m_hoveredButton)
                 hideNameLabel();
         }
     }

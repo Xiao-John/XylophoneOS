@@ -8,12 +8,21 @@ foreach(component IN ITEMS background docker applicationbrowser application_mana
 endforeach()
 set(file_sources "${user_source}/sdk/file_client.cpp" "${user_source}/sdk/text.cpp")
 set_source_files_properties(${file_sources} PROPERTIES COMPILE_OPTIONS "-ffreestanding;-fno-exceptions;-fno-rtti")
-qt6_add_executable(mobius_shell ${shell_files} ${file_sources})
+set(shell_target mobius_shell)
+if(XOS_RESIDENT_SHELL)
+    set(shell_target mobius)
+    list(APPEND shell_files "${shell_source}/resident_session.cpp")
+endif()
+qt6_add_executable(${shell_target} ${shell_files} ${file_sources})
 # RCC v1 stores the same zlib payloads without per-render modification times.
-set_target_properties(mobius_shell PROPERTIES
+set_target_properties(${shell_target} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     AUTOMOC ON AUTORCC ON AUTORCC_OPTIONS "--compress-algo;zlib;--format-version;1")
-target_link_libraries(mobius_shell PRIVATE Qt6::Widgets)
-target_link_options(mobius_shell PRIVATE "LINKER:--require-defined=xos_file_session_exchange")
-xos_link_qpa(mobius_shell "${XOS_MOBIUS_FONT}")
-target_compile_definitions(mobius_shell_xos_qpa PRIVATE XOS_QPA_QUIET_FRAMES)
+target_link_libraries(${shell_target} PRIVATE Qt6::Widgets)
+target_link_options(${shell_target} PRIVATE "LINKER:--require-defined=xos_file_session_exchange")
+xos_link_qpa(${shell_target} "${XOS_MOBIUS_FONT}")
+target_compile_definitions(${shell_target}_xos_qpa PRIVATE XOS_QPA_QUIET_FRAMES)
+if(XOS_RESIDENT_SHELL)
+    target_compile_definitions(mobius PRIVATE XOS_RESIDENT_SHELL)
+    target_compile_definitions(mobius_xos_qpa PRIVATE XOS_QPA_WINDOW_CONTROL XOS_RESIDENT_SHELL)
+endif()

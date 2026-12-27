@@ -39,21 +39,27 @@ add_library(mobius_aurora STATIC
 target_compile_features(mobius_aurora PUBLIC cxx_std_17)
 target_link_libraries(mobius_aurora PUBLIC Qt6::Widgets)
 
-qt6_add_executable(mobius ../main.cpp)
-qt6_add_resources(mobius xos_aurora PREFIX /xos BASE "${aurora}/assets"
-    FILES "${aurora}/assets/aurora.bmp")
-set(wallpaper "${aurora}/assets/curvive_wallpaper.bmp")
-set_source_files_properties("${wallpaper}" PROPERTIES QT_RESOURCE_ALIAS aurora-wallpaper.bmp)
-qt6_add_resources(mobius mobius_wallpaper PREFIX /xos FILES "${wallpaper}")
-target_link_libraries(mobius PRIVATE mobius_aurora)
-
 include("${qt_port}/glibc/xos_qpa.cmake")
 if(NOT XOS_MOBIUS_FONT)
     set(XOS_MOBIUS_FONT "${XOS_QTBASE_SOURCE}/src/3rdparty/wasm/DejaVuSans.ttf")
 endif()
-xos_link_qpa(mobius "${XOS_MOBIUS_FONT}")
-
 set(user_source "${XOS_SOURCE_ROOT}/src/user")
+
+if(XOS_RESIDENT_SHELL)
+    if(NOT XOS_BUILD_MOBIUS_SHELL OR NOT XOS_BUILD_MU1_APPS)
+        message(FATAL_ERROR "The resident shell requires the shell resources and matching applications")
+    endif()
+else()
+    qt6_add_executable(mobius ../main.cpp)
+    qt6_add_resources(mobius xos_aurora PREFIX /xos BASE "${aurora}/assets"
+        FILES "${aurora}/assets/aurora.bmp")
+    set(wallpaper "${aurora}/assets/curvive_wallpaper.bmp")
+    set_source_files_properties("${wallpaper}" PROPERTIES QT_RESOURCE_ALIAS aurora-wallpaper.bmp)
+    qt6_add_resources(mobius mobius_wallpaper PREFIX /xos FILES "${wallpaper}")
+    target_link_libraries(mobius PRIVATE mobius_aurora)
+    xos_link_qpa(mobius "${XOS_MOBIUS_FONT}")
+endif()
+
 set(loader_sources
     "${user_source}/loader/elf.cpp"
     "${user_source}/loader/load.cpp"
@@ -63,6 +69,9 @@ set(loader_sources
 )
 set_source_files_properties(${loader_sources} PROPERTIES COMPILE_OPTIONS "-ffreestanding;-fno-exceptions;-fno-rtti")
 add_executable(mobius_session ../session.cpp ${loader_sources})
+if(XOS_RESIDENT_SHELL)
+    target_compile_definitions(mobius_session PRIVATE XOS_RESIDENT_SHELL)
+endif()
 target_compile_features(mobius_session PRIVATE cxx_std_17)
 # Keep the loader and libc on the same file-service session.
 target_link_options(mobius_session PRIVATE "LINKER:--require-defined=xos_file_session_exchange")

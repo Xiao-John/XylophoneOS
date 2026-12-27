@@ -1,0 +1,499 @@
+{
+  "status": "PASSED",
+  "system_manifest_sha256": "f009037d9b800c0226adebb8b5fba8a8b0be19026a884fcc3742d8b91ffdf2ea",
+  "iso_sha256": "85c68ec95dfe6527bf91e9a10f316139767922c0adbb0b1926f2f7c1f9eb11c1",
+  "system_build_id": "e7419ed2ec229186",
+  "elf_sha256": {
+    "/usr/bin/mobius-session.elf": "6241490737e669d03316abeab47c4ff98cd1883b5bbbcf2dda54cc41d18de329",
+    "/usr/bin/mobius.elf": "4c9886c92b4b876e0ae86193ed234bd8949741f8e873030664ed38cc2d4865f0",
+    "/usr/bin/notes.elf": "9649751540fbdd576c4fb4e5285bebb4cf447ff9e3cca8986adc3ba04ad297db",
+    "/usr/bin/qt_demo.elf": "e8835fce06e46d48802747b00c84f3bd61ef07b855d5d1415e29ea39f86e9844"
+  },
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "installed_packages": {
+    "packages": {
+      "xos.mobius": "111214ef4762b4cb1b00e921ed2d446cb90cc737313e9ec53eac696c04fb5326",
+      "xos.notes": "e6638375c5647b5f4396ef0a82d7b8fd9e1ced1203a7491d0162b2a366e0c3e0",
+      "friends.qt_demo": "d69228ba7994163305834fe3d261056b60b61c4fd74cd016794d2f6470c55d54"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "4c9886c92b4b876e0ae86193ed234bd8949741f8e873030664ed38cc2d4865f0",
+      "/usr/bin/mobius-session.elf": "6241490737e669d03316abeab47c4ff98cd1883b5bbbcf2dda54cc41d18de329",
+      "/usr/bin/notes.elf": "9649751540fbdd576c4fb4e5285bebb4cf447ff9e3cca8986adc3ba04ad297db",
+      "/usr/bin/qt_demo.elf": "e8835fce06e46d48802747b00c84f3bd61ef07b855d5d1415e29ea39f86e9844"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "e8835fce06e46d48802747b00c84f3bd61ef07b855d5d1415e29ea39f86e9844",
+      "desktop": "4c9886c92b4b876e0ae86193ed234bd8949741f8e873030664ed38cc2d4865f0",
+      "notes": "9649751540fbdd576c4fb4e5285bebb4cf447ff9e3cca8986adc3ba04ad297db"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "work_disk_sha256": "cf0261454a7fdfa1403f578d617bb56aa0cf8fb05ae04e3a2208c0b92a5b93ce",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "baseline": [
+    129441,
+    2,
+    0
+  ],
+  "with_graphics": [
+    123193,
+    4,
+    2
+  ],
+  "rounds": [
+    {
+      "status": "PASSED",
+      "controls": {
+        "demo": [
+          399,
+          363
+        ],
+        "home": [
+          146,
+          554
+        ],
+        "notes": [
+          171,
+          447
+        ],
+        "apps": [
+          247,
+          554
+        ],
+        "reopen_notes": [
+          171,
+          315
+        ]
+      },
+      "frames": [
+        "ready",
+        "apps_initial",
+        "showcase",
+        "home_with_demo",
+        "notes",
+        "survivor",
+        "second_notes",
+        "together"
+      ],
+      "first_frame_wall_s": 225.77,
+      "desktop_ready_wall_s": 227.847,
+      "first_action_wall_s": 228.722,
+      "cycles": [
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 15,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 263.17,
+          "escape_to_exit_notice_wall_s": 5.043
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 16,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 260.008,
+          "escape_to_exit_notice_wall_s": 0.609
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 17,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 242.986,
+          "escape_to_exit_notice_wall_s": 0.226
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 18,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 214.611,
+          "escape_to_exit_notice_wall_s": 0.353
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 19,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 194.122,
+          "escape_to_exit_notice_wall_s": 0.446
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 20,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 292.544,
+          "escape_to_exit_notice_wall_s": 0.276
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 21,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 257.426,
+          "escape_to_exit_notice_wall_s": 0.581
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 22,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 216.361,
+          "escape_to_exit_notice_wall_s": 0.525
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 23,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 213.999,
+          "escape_to_exit_notice_wall_s": 0.403
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 24,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 203.469,
+          "escape_to_exit_notice_wall_s": 0.705
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 25,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 240.044,
+          "escape_to_exit_notice_wall_s": 0.663
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 26,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 234.054,
+          "escape_to_exit_notice_wall_s": 0.743
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 27,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 232.397,
+          "escape_to_exit_notice_wall_s": 0.563
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 28,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 199.911,
+          "escape_to_exit_notice_wall_s": 0.306
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 29,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 144.436,
+          "escape_to_exit_notice_wall_s": 0.318
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 30,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 232.994,
+          "escape_to_exit_notice_wall_s": 0.504
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 31,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 355.87,
+          "escape_to_exit_notice_wall_s": 0.32
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 32,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 351.52,
+          "escape_to_exit_notice_wall_s": 0.485
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 33,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 306.038,
+          "escape_to_exit_notice_wall_s": 0.309
+        },
+        {
+          "closed": {
+            "id": "xos.notes",
+            "pid": 34,
+            "generation": 1
+          },
+          "survivor": {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          "selection_to_ready_wall_s": 353.055,
+          "escape_to_exit_notice_wall_s": 0.419
+        }
+      ],
+      "notes_stride": 2696,
+      "unsaved_guard": {
+        "discard": [
+          572,
+          414
+        ]
+      },
+      "launches": [
+        {
+          "id": "friends.qt_demo",
+          "pid": 14,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 15,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 16,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 17,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 18,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 19,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 20,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 21,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 22,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 23,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 24,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 25,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 26,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 27,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 28,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 29,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 30,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 31,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 32,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 33,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 34,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 35,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        123193,
+        4,
+        2
+      ]
+    }
+  ],
+  "after_services": [
+    129441,
+    2,
+    0
+  ],
+  "derivation": "One uninterrupted session. Host command and raw frame digests omitted."
+}

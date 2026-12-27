@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Mobius shell: desktop components hosted by the Interactium Qt platform.
+#ifdef XOS_RESIDENT_SHELL
+#include "../../aurora_desktop/session_client.hpp"
+#include "shell/resident_session.h"
+#endif
 #include "shell/background.h"
 #include <QApplication>
 #include <QFont>
@@ -14,6 +18,16 @@
 Q_IMPORT_PLUGIN(QXosIntegrationPlugin)
 #endif
 int main(int argc, char **argv) {
+#ifdef XOS_RESIDENT_SHELL
+    mobius::session::client runtime;
+    if (argc < 2 || !xos::sdk::equal(argv[argc - 1], "--mu1")) return 2;
+    const auto result = runtime.open();
+    if (result) {
+        std::printf("MU1_DESKTOP_HELLO_FAILED error=%lld\n", static_cast<long long>(result));
+        return 1;
+    }
+    argv[--argc] = nullptr;
+#endif
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("Mobius"));
     app.setStyle(QStringLiteral("Fusion"));
@@ -63,6 +77,9 @@ int main(int argc, char **argv) {
     }
     Background desktop;
     desktop.show();
+#ifdef XOS_RESIDENT_SHELL
+    mobius::attach_session(desktop, runtime);
+#endif
     std::printf("[mobius] ready: Interactium desktop %dx%d\n", desktop.width(), desktop.height());
     return app.exec();
 }

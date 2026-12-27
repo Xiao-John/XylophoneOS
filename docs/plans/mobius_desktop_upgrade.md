@@ -2,7 +2,12 @@
 # Mobius 桌面升级计划
 
 2026-12-09。P 类实施方案；核对基线为主线 `4c5ff4ee`。阶段 MU0 完成本文设计，
-MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。MU2–MU8 处于计划阶段。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
+MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。
+2026-12-27 已用原 MU1 产品完成单会话连续 20 轮 Notes 开关。MU2 的常驻 Dock、
+三窗切换、移动、缩放、最小化、恢复与可取消关闭已在第二组实际产品上通过，
+详见[两组回执](../reports/mobius_resident_1227/README.md)。通用对话框与应用发现继续推进。
+MU7、MU8 已有分项实测，见[连续装载](../work_log/ea573233_loader_stream_and_files_sweep.md)
+及[共享上传与桌面回执](../reports/mobius_qpa_1227/checks.json)。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
 客体回执登记完成情况。本文为产品与实施路线；新增协议在对应专项契约中冻结。
 
 ## 目标与首个可玩里程碑

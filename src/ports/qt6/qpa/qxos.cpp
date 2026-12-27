@@ -158,8 +158,18 @@ public:
     xos::i64 open() {
         using namespace xos;
         using namespace xos::interactium;
-        const auto result = transport_.open_named(deadline(), capability_shared_tiles);
+        u32 requested = capability_shared_tiles;
+#ifdef XOS_RESIDENT_SHELL
+        requested |= capability_shell_windows | capability_input_state;
+#elif defined(XOS_QPA_WINDOW_CONTROL)
+        requested |= capability_close_event | capability_input_state;
+#endif
+        const auto result = transport_.open_named(deadline(), requested);
         if (result) return result;
+#ifdef XOS_QPA_WINDOW_CONTROL
+        if ((transport_.capabilities() & requested & ~capability_shared_tiles) !=
+            (requested & ~capability_shared_tiles)) return process_error_denied;
+#endif
         if (transport_.capabilities() & capability_shared_tiles) {
             // Keep the single connection-scoped mapping at the high end of the
             // arena, away from low first-fit allocations and net2. grant_map
@@ -214,6 +224,18 @@ public:
     xos::i64 focus(xos::u64 id) {
         return status_call(xos::interactium::message_type::focus, id, nullptr, 0);
     }
+#ifdef XOS_RESIDENT_SHELL
+    xos::i64 application_windows(xos::u64 pid, xos::u64 generation,
+                                 xos::interactium::application_windows_reply& result) {
+        QMutexLocker lock(&transaction_);
+        return transport_.application_windows(pid, generation, result, deadline());
+    }
+    xos::i64 manage_window(xos::u64 object, xos::u64 pid, xos::u64 generation,
+                           xos::interactium::window_action action) {
+        QMutexLocker lock(&transaction_);
+        return transport_.manage_window(object, pid, generation, action, deadline());
+    }
+#endif
     xos::i64 set_cursor_shape(xos::interactium::cursor_shape shape) {
         const xos::interactium::cursor_shape_payload payload{shape, 0};
         return status_call(xos::interactium::message_type::cursor_shape, 0, &payload, sizeof(payload));
@@ -245,10 +267,17 @@ public:
         QMutexLocker lock(&transaction_);
         return transport_.commit(id, serial, deadline());
     }
+#ifdef XOS_QPA_WINDOW_CONTROL
+    xos::i64 input_state(xos::u64 id, xos::interactium::input_state_reply& state) {
+        QMutexLocker lock(&transaction_);
+        return transport_.input_state(id, state, deadline());
+    }
+#else
     xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
         QMutexLocker lock(&transaction_);
         return transport_.input(id, event, deadline());
     }
+#endif
 };
 
 void cursor::changeCursor(QCursor *value, QWindow *) {
@@ -287,6 +316,29 @@ class window final : public QPlatformWindow {
     xos::u64 nextDrop=0;
     std::unique_ptr<QObject> delivery;
     bool connected=false, visible=false;
+#ifdef XOS_QPA_WINDOW_CONTROL
+    // GUI visibility changes invalidate samples collected before a hide/show.
+    std::atomic<unsigned> visibility_epoch{0};
+    unsigned sampled_epoch = 0;
+    bool last_focus = false;
+    void sync_focus(unsigned epoch, bool focused) {
+        if (sampled_epoch == epoch && last_focus == focused) return;
+        sampled_epoch = epoch;
+        last_focus = focused;
+        QMetaObject::invokeMethod(delivery.get(), [this, epoch, focused] {
+            if (!visible || visibility_epoch.load() != epoch || stopping.load()) return;
+            auto* target = QPlatformWindow::window();
+            if (focused) {
+                if (QGuiApplication::focusWindow() != target) WSI::handleFocusWindowChanged(target);
+            } else {
+                if (QGuiApplication::focusWindow() == target) WSI::handleFocusWindowChanged(nullptr);
+                if (target->type() == Qt::Popup) WSI::handleCloseEvent(target);
+            }
+            std::printf("[qpa-focus] object=%llu active=%u popup=%u\n",
+                        (unsigned long long)id_, unsigned(focused), unsigned(target->type() == Qt::Popup));
+        }, Qt::QueuedConnection);
+    }
+#endif
     bool pointer_inside=false;
     xos::u64 sequence=0;
     Key held[512];
@@ -303,6 +355,12 @@ class window final : public QPlatformWindow {
             (unsigned long long)e.input_sequence,unsigned(e.kind),e.code,e.modifiers,e.buttons,e.lost,e.x,e.y);
 #endif
         const auto mods=modifiers(e.modifiers);
+#ifdef XOS_QPA_WINDOW_CONTROL
+        if (e.kind == xos::interactium::input_kind::close) {
+            WSI::handleCloseEvent(QPlatformWindow::window());
+            return;
+        }
+#endif
         if(e.kind==xos::interactium::input_kind::key_press ||
            e.kind==xos::interactium::input_kind::key_release) {
             Key key=mapKey(e.code,e.modifiers);
@@ -386,11 +444,24 @@ class window final : public QPlatformWindow {
                 std::printf("[qpa-drop] serial=%llu accepted=%d\n",(unsigned long long)drop.serial,int(completion.result==0));
             },Qt::QueuedConnection);
         }
+#ifdef XOS_QPA_WINDOW_CONTROL
+        const auto epoch = visibility_epoch.load();
+        xos::interactium::input_state_reply state{};
+        const auto result = client_->input_state(id_, state);
+        if (!result) {
+            sync_focus(epoch, state.flags & xos::interactium::input_focused);
+            if (state.flags & xos::interactium::input_present)
+                queueInput(state.event, ulong(xos::thread::clock()/1000000));
+            return;
+        }
+#else
         xos::interactium::input_payload event{};
         const xos::i64 result=client_->input(id_,event);
         if(result==0) {
             queueInput(event,ulong(xos::thread::clock()/1000000));
-        } else if(result!=xos::process_error_would_block) {
+        }
+#endif
+        if(result && result!=xos::process_error_would_block) {
             QMetaObject::invokeMethod(delivery.get(),[]{
                 qWarning("XOS QPA: Interactium disconnected"); QCoreApplication::exit(72);
             },Qt::QueuedConnection);
@@ -412,6 +483,9 @@ class window final : public QPlatformWindow {
     }
 
 public:
+#ifdef XOS_RESIDENT_SHELL
+    interactium_connection& connection() { return *client_; }
+#endif
     xos::i64 fileCall(xos::interactium::message_type type,const void* bytes=nullptr,xos::u32 length=0) {
         return client_->fileCall(type,id_,bytes,length);
     }
@@ -479,14 +553,18 @@ public:
         visible=v;
         if(connected && client_->configure(id_,geometry(),v)!=0)
             qWarning("XOS QPA: Interactium visibility update failed");
-        if(v && client_->focus(id_)!=0) qWarning("XOS QPA: Interactium focus failed");
-        if(v || QGuiApplication::focusWindow()==QPlatformWindow::window())
-            WSI::handleFocusWindowChanged(v?QPlatformWindow::window():nullptr);
+        const bool activated = v && client_->focus(id_) == 0;
+        if(v && !activated) qWarning("XOS QPA: Interactium focus failed");
+#ifdef XOS_QPA_WINDOW_CONTROL
+        visibility_epoch.fetch_add(1);
+#endif
+        if(activated || (!v && QGuiApplication::focusWindow()==QPlatformWindow::window()))
+            WSI::handleFocusWindowChanged(activated?QPlatformWindow::window():nullptr);
         WSI::handleExposeEvent(QPlatformWindow::window(),v?QRegion(QRect(QPoint(),geometry().size())):QRegion());
     }
     bool isExposed() const override { return visible; }
     void requestActivateWindow() override {
-        if(visible) { (void)client_->focus(id_); WSI::handleFocusWindowChanged(QPlatformWindow::window()); }
+        if(visible && !client_->focus(id_)) WSI::handleFocusWindowChanged(QPlatformWindow::window());
     }
     xos::i64 flush(const QImage& image,const QRegion& region) {
         using namespace xos;
@@ -584,6 +662,22 @@ public:
     QPlatformFontDatabase *fontDatabase() const override { return &fonts; }
 };
 }
+#ifdef XOS_RESIDENT_SHELL
+namespace mobius {
+xos::i64 application_windows(QWindow *desktop, xos::u64 pid, xos::u64 generation,
+                             xos::interactium::application_windows_reply& result) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    auto& connection = static_cast<window*>(desktop->handle())->connection();
+    return connection.application_windows(pid, generation, result);
+}
+xos::i64 manage_window(QWindow *desktop, xos::u64 object, xos::u64 pid, xos::u64 generation,
+                       xos::interactium::window_action action) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    auto& connection = static_cast<window*>(desktop->handle())->connection();
+    return connection.manage_window(object, pid, generation, action);
+}
+}
+#endif
 extern "C" long long xos_file_drag_begin(QWindow *w,const char *bytes,unsigned length) {
     if(!w||!w->handle())return -1;
     return static_cast<window*>(w->handle())->fileCall(xos::interactium::message_type::file_drag_begin,bytes,length);

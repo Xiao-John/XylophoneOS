@@ -1,0 +1,524 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=cb82d125ababd8df
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x000000000022e070 vectors=32 double_fault_ist=1
+[dma] isolation=none dma=denied default=deny
+[pci] resources=immutable ownership=verified
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[virtio-gpu] DMA_backend_requires_explicit_trusted_compatibility
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129866 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x0000000000496000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+Abad length
+bad pointer
+tx
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+[task] event=reclaimed pid=6 pages=11
+Aping
+bad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Abad length
+bad pointer
+Aping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+AAping
+Abad length
+bad pointer
+tx
+[files] ready hello.elf bytes=9624
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+Aping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+AAping
+bad length
+bad pointer
+tx
+AAbad length
+bad pointer
+AAping
+bad length
+Abad pointer
+tx
+Axsh> traceping
+bad length
+bad pointer
+tx
+ on
+xsh: trace on
+xsh> deAmoA quiet
+[task] event=killed_by_supervisor pid=1
+[task] event=reclaimed pid=1 pages=11
+[task] event=killed_by_supervisor pid=2
+[task] event=reclaimed pid=2 pages=11
+ping
+[task] event=killed_by_supervisor pid=3
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[task] event=reclaimed pid=4 pages=11
+[sup] demo tasks stopped
+xsh> audio stop
+[task] event=reclaimed pid=9 pages=64
+audio: service stopped
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> display-start
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[display-service] ready file=denied block=denied spawn=denied
+[display-start] pid=10 result=0
+xsh> interactium-start existing-display
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x00000000004da000
+[interactium-start] pid=11 display=0
+[interactium-service] ready display=800x600
+xsh> stats
+[resources] free=123187 tasks=4 completions=2
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x0000000001eb8000
+[loader] started pid=12 file=/usr/bin/mobius-session.elf
+[process] event=wait_blocked parent=7 child=12
+[process] event=started pid=13 parent=12
+[process] pid=13 address_space=0x0000000001fec000
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, but has failed to switch to one.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[qpa] upload=shared capacity=65536
+[qpa] initialized Qt=6.8.3 backend=Interactium width=800 height=600
+EDITOR_SAVE_STAGE bytes=54
+EDITOR_SAVE_COMMIT
+EDITOR_SAVE_OK bytes=54
+[mobius-files] provider=xos.work-disk root=/
+[qpa] shared-input-thread-start
+[qpa] surface-created
+[mobius] ready: Interactium desktop 800x600
+[qpa-focus] object=1 active=1 popup=0
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU2_NOTICE Opening Qt Demo
+[process] event=started pid=14 parent=12
+[process] pid=14 address_space=0x00000000045db000
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU2_RUNNING id=friends.qt_demo pid=14 generation=1
+Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, but has failed to switch to one.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[qpa] upload=shared capacity=65536
+[qpa] initialized Qt=6.8.3 backend=Interactium width=800 height=600
+AURORA_THEME v=2 scheme=0 contrast=0 opaque=0 motion=0
+[qpa] shared-input-thread-start
+[qpa] surface-created
+[qpa-focus] object=1 active=0 popup=0
+AURORA_DESKTOP_CACHE bytes=665600 ns=810000000 wallpaper=0 requested=1 effective=1 fallback=0 budget=8388608 generations=1
+[qpa] surface-created
+AURORA_DESKTOP_CACHE bytes=921600 ns=290000000 wallpaper=0 requested=1 effective=1 fallback=0 budget=8388608 generations=1
+[qpa-frame] rects=1 stride=1280 ns=150000000
+[qpa-frame] rects=1 stride=1440 ns=260000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+[qpa-focus] object=2 active=0 popup=0
+[qpa-focus] object=3 active=1 popup=0
+[qpa-frame] rects=1 stride=1280 ns=180000000
+[qpa-frame] rects=1 stride=1440 ns=260000000
+[qpa-frame] rects=1 stride=1440 ns=150000000
+[qpa-frame] rects=1 stride=1280 ns=200000000
+[qpa-frame] rects=1 stride=1440 ns=230000000
+[qpa-frame] rects=2 stride=1280 ns=180000000
+[qpa-focus] object=1 active=1 popup=0
+[qpa-frame] rects=4 stride=1440 ns=340000000
+[qpa-focus] object=3 active=0 popup=0
+[qpa-frame] rects=4 stride=1440 ns=260000000
+[qpa-frame] rects=4 stride=1440 ns=310000000
+MU2_NOTICE Opening Aurora Notes
+[qpa-frame] rects=1 stride=1280 ns=250000000
+[qpa-frame] rects=1 stride=1280 ns=110000000
+[qpa-frame] rects=1 stride=1280 ns=230000000
+[qpa-frame] rects=1 stride=1280 ns=190000000
+[qpa-frame] rects=1 stride=1280 ns=210000000
+[qpa-frame] rects=4 stride=1440 ns=300000000
+[qpa] surface-created
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+MU2_MENU id=friends.qt_demo action=1 xy=461,391
+MU2_MENU id=friends.qt_demo action=2 xy=461,418
+MU2_MENU id=friends.qt_demo action=4 xy=461,445
+MU2_MENU id=friends.qt_demo action=1 xy=461,472
+MU2_MENU id=friends.qt_demo action=2 xy=461,499
+MU2_MENU id=friends.qt_demo action=4 xy=461,526
+[qpa-focus] object=1 active=0 popup=0
+[qpa-focus] object=4 active=1 popup=1
+[qpa-frame] rects=1 stride=1280 ns=210000000
+[qpa-frame] rects=4 stride=1440 ns=220000000
+[qpa-frame] rects=1 stride=1280 ns=170000000
+[qpa-frame] rects=1 stride=1280 ns=210000000
+[process] event=started pid=15 parent=12
+[process] pid=15 address_space=0x0000000005cb6000
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU2_RUNNING id=xos.notes pid=15 generation=1
+Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, but has failed to switch to one.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[qpa] upload=shared capacity=65536
+[qpa] initialized Qt=6.8.3 backend=Interactium width=800 height=600
+AURORA_THEME v=2 scheme=0 contrast=0 opaque=0 motion=0
+[qpa] shared-input-thread-start
+[qpa] surface-created
+[qpa-focus] object=4 active=0 popup=1
+[qpa] interactium-window-destroyed
+AURORA_CACHE bytes=2588160 ns=370000000
+[qpa-frame] rects=1 stride=2696 ns=370000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+[qpa-focus] object=5 active=1 popup=0
+[qpa-frame] rects=1 stride=2696 ns=200000000
+EDITOR_POINT save=658,84
+EDITOR_POINT exit=723,84
+EDITOR_POINT document=546,290
+EDITOR_POINT path=448,84
+QT_EDITOR_READY viewport=382x245
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=0
+[qpa-frame] rects=1 stride=2696 ns=60000000
+[qpa-frame] rects=1 stride=2696 ns=30000000
+EDITOR_KEY key=16777236 latency_ns=0
+[qpa-frame] rects=1 stride=2696 ns=20000000
+EDITOR_KEY key=65 latency_ns=0
+EDITOR_STATUS Modified — not saved
+EDITOR_CHANGE characters=1
+[qpa-frame] rects=3 stride=2696 ns=110000000
+[qpa-focus] object=2 active=1 popup=0
+[qpa-focus] object=5 active=0 popup=0
+EDITOR_KEY key=16777251 latency_ns=10000000
+[qpa-frame] rects=1 stride=1280 ns=60000000
+[qpa-frame] rects=1 stride=2696 ns=60000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-focus] object=2 active=0 popup=0
+[qpa-frame] rects=1 stride=1280 ns=20000000
+[qpa-focus] object=3 active=1 popup=0
+[qpa-frame] rects=1 stride=1440 ns=30000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=1440 ns=40000000
+[qpa-focus] object=5 active=1 popup=0
+[qpa-focus] object=3 active=0 popup=0
+[qpa-frame] rects=1 stride=1440 ns=60000000
+[qpa-frame] rects=1 stride=2696 ns=150000000
+[qpa-frame] rects=1 stride=1440 ns=70000000
+[qpa-frame] rects=1 stride=2696 ns=30000000
+EDITOR_KEY key=16777236 latency_ns=0
+[qpa-frame] rects=1 stride=2696 ns=30000000
+[qpa-frame] rects=1 stride=1280 ns=180000000
+[qpa-frame] rects=1 stride=1280 ns=200000000
+[qpa-frame] rects=1 stride=1280 ns=160000000
+[qpa-frame] rects=1 stride=2696 ns=370000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=1280 ns=270000000
+[qpa-frame] rects=1 stride=2696 ns=150000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-focus] object=5 active=0 popup=0
+[qpa-focus] object=1 active=1 popup=0
+MU2_ACTION id=friends.qt_demo object=2 action=1 result=0
+[qpa-focus] object=2 active=1 popup=0
+[qpa-frame] rects=1 stride=1280 ns=80000000
+[qpa-frame] rects=3 stride=2696 ns=340000000
+[qpa-focus] object=1 active=0 popup=0
+[qpa-frame] rects=3 stride=2696 ns=280000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=1280 ns=140000000
+[qpa-frame] rects=1 stride=1280 ns=50000000
+[qpa-frame] rects=1 stride=1280 ns=220000000
+[qpa-frame] rects=1 stride=1280 ns=340000000
+[qpa-frame] rects=1 stride=2696 ns=720000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-focus] object=1 active=1 popup=0
+[qpa-frame] rects=2 stride=1280 ns=190000000
+[qpa-focus] object=2 active=0 popup=0
+[qpa-frame] rects=1 stride=1280 ns=170000000
+[qpa-frame] rects=1 stride=1280 ns=70000000
+[qpa-frame] rects=1 stride=1280 ns=190000000
+MU2_ACTION id=xos.notes object=5 action=1 result=0
+[qpa-frame] rects=1 stride=2696 ns=530000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-focus] object=1 active=0 popup=0
+[qpa-frame] rects=1 stride=2696 ns=300000000
+[qpa-focus] object=5 active=1 popup=0
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+EDITOR_KEY key=16777236 latency_ns=820000000
+[qpa-frame] rects=1 stride=2696 ns=110000000
+[qpa-frame] rects=1 stride=2696 ns=230000000
+[qpa-frame] rects=1 stride=2696 ns=130000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=5 stride=2696 ns=200000000
+[qpa-frame] rects=1 stride=2696 ns=80000000
+MU2_WINDOW app=xos.notes window=editor event=moved x=60 y=44 w=674 h=480 drag_x=396 drag_y=58 resize_x=724 resize_y=514 close_x=714 close_y=58
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2696 ns=70000000
+[qpa-frame] rects=1 stride=2696 ns=530000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2696 ns=110000000
+[qpa-frame] rects=1 stride=2696 ns=240000000
+EDITOR_SAMPLE pages=8543 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=3 stride=2696 ns=60000000
+AURORA_CACHE bytes=2376920 ns=220000000
+[qpa-frame] rects=1 stride=2612 ns=340000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+MU2_WINDOW app=xos.notes window=editor event=resized x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+[qpa-frame] rects=1 stride=2612 ns=90000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=30000000
+[qpa-frame] rects=2 stride=2612 ns=130000000
+[qpa-frame] rects=1 stride=2612 ns=80000000
+[qpa-frame] rects=1 stride=2612 ns=40000000
+[qpa-focus] object=1 active=1 popup=0
+[qpa-frame] rects=1 stride=2612 ns=520000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa] surface-created
+This plugin does not support raise()
+[qpa-frame] rects=1 stride=2612 ns=90000000
+This plugin does not support grabbing the keyboard
+MU2_MENU id=xos.notes action=1 xy=420,472
+MU2_MENU id=xos.notes action=2 xy=420,499
+MU2_MENU id=xos.notes action=4 xy=420,526
+[qpa-focus] object=5 active=0 popup=0
+[qpa-focus] object=1 active=0 popup=0
+[qpa-focus] object=6 active=1 popup=1
+[qpa-frame] rects=1 stride=2612 ns=260000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=140000000
+[qpa-frame] rects=1 stride=2612 ns=210000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa] interactium-window-destroyed
+MU2_ACTION id=xos.notes object=5 action=2 result=0
+[qpa-focus] object=2 active=1 popup=0
+[qpa-frame] rects=1 stride=1280 ns=100000000
+[qpa-frame] rects=1 stride=2612 ns=380000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-focus] object=5 active=1 popup=0
+[qpa-focus] object=5 active=0 popup=0
+[qpa-frame] rects=1 stride=2612 ns=190000000
+[qpa-frame] rects=1 stride=1280 ns=180000000
+[qpa-frame] rects=2 stride=1280 ns=60000000
+[qpa-frame] rects=1 stride=2612 ns=30000000
+[qpa-frame] rects=1 stride=1280 ns=100000000
+[qpa-frame] rects=1 stride=1280 ns=130000000
+[qpa-frame] rects=2 stride=1280 ns=80000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=50000000
+[qpa-frame] rects=1 stride=1280 ns=50000000
+[qpa-frame] rects=4 stride=1440 ns=170000000
+[qpa-frame] rects=1 stride=1280 ns=140000000
+[qpa-focus] object=1 active=1 popup=0
+[qpa-frame] rects=1 stride=2612 ns=50000000
+[qpa-frame] rects=4 stride=1440 ns=200000000
+[qpa-focus] object=2 active=0 popup=0
+[qpa-frame] rects=1 stride=1280 ns=60000000
+MU2_ACTION id=xos.notes object=5 action=3 result=0
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=70000000
+[qpa-focus] object=5 active=1 popup=0
+[qpa-focus] object=1 active=0 popup=0
+[qpa-frame] rects=1 stride=2612 ns=60000000
+EDITOR_KEY key=16777236 latency_ns=10000000
+[qpa-frame] rects=1 stride=2612 ns=60000000
+[qpa-frame] rects=1 stride=2612 ns=320000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=130000000
+[qpa-frame] rects=3 stride=2612 ns=390000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-focus] object=5 active=0 popup=0
+[qpa-frame] rects=1 stride=2612 ns=130000000
+[qpa-focus] object=1 active=1 popup=0
+[qpa] surface-created
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+MU2_MENU id=xos.notes action=1 xy=420,472
+MU2_MENU id=xos.notes action=2 xy=420,499
+MU2_MENU id=xos.notes action=4 xy=420,526
+[qpa-focus] object=1 active=0 popup=0
+[qpa-focus] object=7 active=1 popup=1
+[qpa-frame] rects=1 stride=2612 ns=420000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=420000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-focus] object=5 active=1 popup=0
+[qpa] interactium-window-destroyed
+MU2_ACTION id=xos.notes object=5 action=4 result=0
+[qpa-frame] rects=1 stride=2612 ns=350000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=200000000
+MU2_WINDOW app=xos.notes window=editor event=close_requested x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+EDITOR_STATUS Unsaved changes: Save and continue, Discard, or Cancel
+EDITOR_UNSAVED_GUARD
+EDITOR_POINT discard=513,394
+EDITOR_POINT cancel=615,394
+[qpa-frame] rects=2 stride=2612 ns=180000000
+[qpa-frame] rects=1 stride=2612 ns=110000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=360000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=1 stride=2612 ns=110000000
+[qpa-frame] rects=3 stride=2612 ns=170000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=1
+[qpa-frame] rects=3 stride=2612 ns=90000000
+[qpa-frame] rects=4 stride=2612 ns=60000000
+[qpa-frame] rects=1 stride=2612 ns=20000000
+MU2_WINDOW app=xos.notes window=editor event=close_cancelled x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+[qpa-frame] rects=4 stride=2612 ns=120000000
+EDITOR_KEY key=66 latency_ns=160000000
+EDITOR_STATUS Modified — not saved
+EDITOR_CHANGE characters=2
+[qpa-frame] rects=3 stride=2612 ns=110000000
+[qpa-frame] rects=2 stride=2612 ns=350000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=2
+[qpa-frame] rects=1 stride=2612 ns=120000000
+[qpa-frame] rects=2 stride=2612 ns=160000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=2
+[qpa-frame] rects=1 stride=2612 ns=110000000
+[qpa-frame] rects=1 stride=2612 ns=10000000
+[qpa-frame] rects=1 stride=2612 ns=30000000
+[qpa-frame] rects=1 stride=2612 ns=30000000
+MU2_WINDOW app=xos.notes window=editor event=close_requested x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+EDITOR_STATUS Unsaved changes: Save and continue, Discard, or Cancel
+EDITOR_UNSAVED_GUARD
+EDITOR_POINT discard=513,394
+EDITOR_POINT cancel=615,394
+[qpa-frame] rects=2 stride=2612 ns=120000000
+[qpa-frame] rects=1 stride=2612 ns=50000000
+AURORA_REDUCED_MOTION paint_ns=40000000
+[qpa-frame] rects=1 stride=2612 ns=370000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=2
+[qpa-frame] rects=1 stride=2612 ns=100000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=2
+[qpa-frame] rects=1 stride=2612 ns=290000000
+EDITOR_SAMPLE pages=8833 threads=3 scroll=0 cursor=2
+[qpa-frame] rects=2 stride=2612 ns=100000000
+AURORA_REDUCED_MOTION paint_ns=40000000
+[qpa-frame] rects=2 stride=2612 ns=100000000
+[qpa-frame] rects=1 stride=2612 ns=30000000
+MU2_WINDOW app=xos.notes window=editor event=closed x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+MU2_WINDOW app=xos.notes window=editor event=close_requested x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+MU2_WINDOW app=xos.notes window=editor event=closed x=60 y=44 w=653 h=455 drag_x=386 drag_y=58 resize_x=703 resize_y=489 close_x=693 close_y=58
+[qpa-focus] object=2 active=1 popup=0
+[qpa] input-thread-exit
+[qpa] interactium-window-destroyed input-thread-joined
+[qpa-frame] rects=1 stride=1280 ns=100000000
+[task] event=reclaimed pid=15 pages=7130
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU2_EXIT id=xos.notes outcome=1
+[qpa-frame] rects=4 stride=1440 ns=140000000
+[qpa-frame] rects=1 stride=1280 ns=90000000
+[qpa-frame] rects=1 stride=1280 ns=80000000
+[qpa-frame] rects=1 stride=1280 ns=100000000
+[qpa-frame] rects=1 stride=1280 ns=40000000
+[qpa-frame] rects=1 stride=1280 ns=70000000
+[qpa-frame] rects=1 stride=1280 ns=30000000
+MU2_WINDOW app=friends.qt_demo window=counter event=close_requested x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=counter event=closed x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+[qpa] interactium-window-destroyed
+[qpa-focus] object=3 active=1 popup=0
+[qpa-frame] rects=1 stride=1440 ns=40000000
+[qpa-frame] rects=1 stride=1440 ns=60000000
+[qpa-frame] rects=1 stride=1440 ns=120000000
+[qpa-frame] rects=1 stride=1440 ns=20000000
+[qpa-focus] object=3 active=0 popup=0
+[qpa-focus] object=1 active=1 popup=0
+[qpa-frame] rects=1 stride=1440 ns=30000000
+[qpa] input-thread-exit
+[qpa-focus] object=3 active=1 popup=0
+[qpa] interactium-window-destroyed input-thread-joined
+[qpa-frame] rects=1 stride=1440 ns=100000000
+[task] event=reclaimed pid=13 pages=8714
+[task] event=reclaimed pid=14 pages=7888
+MU1_SESSION_REAPED children=1
+[task] event=reclaimed pid=12 pages=296
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=123187 tasks=4 completions=2
+xsh> interactium-resources
+[mobius-resources] sampled_at_ns=329280000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> kill 11
+[task] event=killed_by_supervisor pid=11
+[task] event=reclaimed pid=11 pages=6181
+kill: accepted
+xsh> wait 11
+[wait] pid=11 kind=killed code=-9
+xsh> exec gfxdemo stop
+[process] event=started pid=16 parent=7
+[process] pid=16 address_space=0x00000000004da000
+[loader] started pid=16 image=gfxdemo
+[process] event=wait_blocked parent=7 child=16
+[task] event=reclaimed pid=16 pages=516
+[wait] pid=16 kind=exited code=0
+xsh> [display-service] stopped
+[task] event=reclaimed pid=10 pages=44
+wait 10
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh>

@@ -2,6 +2,9 @@
 #include "safe_file.hpp"
 #include "../aurora/aurora.hpp"
 #include "../aurora/style.hpp"
+#ifdef XOS_RESIDENT_APP
+#include "../aurora/resident_window.hpp"
+#endif
 #include "../aurora/ssg.hpp"
 #include "../aurora/ssg_pipe_provider.hpp"
 #include <QtCore/QJsonDocument>
@@ -51,6 +54,9 @@ class editor final : public aurora::canvas {
     QPlainTextEdit *text;
     QLabel *status,*fileTitle,*sideFile,*position;
     QWidget *confirmation;
+#ifdef XOS_RESIDENT_APP
+    aurora::resident_window *resident = nullptr;
+#endif
     QPushButton *saveButton,*exitButton,*discardButton,*cancelButton;
     QByteArray original;
     QString loadedPath;
@@ -113,7 +119,13 @@ class editor final : public aurora::canvas {
     void perform(Pending action) {
         confirmation->hide();pending=Pending::None;
         if(action==Pending::Open) openFile();
-        else if(action==Pending::Quit){text->document()->setModified(false);QApplication::quit();}
+        else if(action==Pending::Quit){
+            text->document()->setModified(false);
+#ifdef XOS_RESIDENT_APP
+            if(resident) resident->finish_close();
+#endif
+            QApplication::quit();
+        }
     }
 protected:
     bool eventFilter(QObject *o,QEvent *e) override {
@@ -166,7 +178,12 @@ public:
             if(saveFile(target))perform(pending);
         });
         connect(discard,&QPushButton::clicked,this,[this]{perform(pending);});
-        connect(cancel,&QPushButton::clicked,this,[this]{pending=Pending::None;confirmation->hide();text->setFocus();});
+        connect(cancel,&QPushButton::clicked,this,[this]{
+#ifdef XOS_RESIDENT_APP
+            if(resident && pending==Pending::Quit) resident->finish_close(true);
+#endif
+            pending=Pending::None;confirmation->hide();text->setFocus();
+        });
         auto shortcut=[this](QKeySequence seq,auto callback){auto *s=new QShortcut(seq,this);connect(s,&QShortcut::activated,this,callback);};
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{saveFile(path->text());});
         shortcut(QKeySequence(Qt::CTRL|Qt::Key_O),[this]{path->setFocus();path->selectAll();});
@@ -187,6 +204,18 @@ public:
         // executable may keep the actual Notes widget tree hidden for IPC
         // qualification; it receives no display input in that mode.
         hidden_session=hidden_session || (!pipe_instance.isEmpty() && qApp->arguments().contains("--ssg-hidden-test"));
+#endif
+#ifdef XOS_RESIDENT_APP
+        if(windowed && !hidden_session) {
+            qApp->setProperty("xosCompositorCursor", true);
+            // Keep space for the title, the resize grip and the inline save
+            // prompt. A long path must not widen the window behind the Dock.
+            shell->setContentsMargins(32, 38, 32, 24);
+            nav->setSpacing(6);
+            column->setSpacing(12);
+            fileTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            resident = new aurora::resident_window(*this, "xos.notes", "editor", QSize(640, 434));
+        }
 #endif
         if(hidden_session) std::printf("SSG_NOTES_SESSION_HIDDEN no_surface=1 no_input=1\n");
         else if(windowed) show();

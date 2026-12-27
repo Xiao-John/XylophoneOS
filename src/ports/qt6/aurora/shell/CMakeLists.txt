@@ -19,3 +19,9 @@ target_link_libraries(aurora_shell_test PRIVATE aurora_shell Qt6::Test)
 
 add_executable(mobius_files_test fileworkspace_test.cpp shell.qrc)
 target_link_libraries(mobius_files_test PRIVATE aurora_shell Qt6::Test)
+
+set(resident_test "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../tests/resident_window_host.cpp")
+if(EXISTS "${resident_test}")
+    add_executable(resident_window_host "${resident_test}")
+    target_link_libraries(resident_window_host PRIVATE Qt6::Widgets)
+endif()

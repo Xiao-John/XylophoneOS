@@ -60,7 +60,7 @@ class canvas : public QWidget {
     }
 protected:
     bool eventFilter(QObject *object,QEvent *event) override {
-        if(event->type()==QEvent::MouseMove) {
+        if(event->type()==QEvent::MouseMove && !qApp->property("xosCompositorCursor").toBool()) {
             auto *widget=qobject_cast<QWidget*>(object);
             if(widget && widget->window()==this){auto *mouse=static_cast<QMouseEvent*>(event);pointer->move(mapFromGlobal(mouse->globalPosition().toPoint()));pointer->raise();pointer->show();}
         }

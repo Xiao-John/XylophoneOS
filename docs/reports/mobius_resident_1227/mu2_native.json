@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "frames": {
+    "ready": {
+      "samples": [
+        "228844",
+        "3344cc"
+      ]
+    },
+    "minimized": {
+      "samples": [
+        "101820",
+        "3344cc"
+      ]
+    },
+    "restored": {
+      "samples": [
+        "228844",
+        "3344cc"
+      ]
+    }
+  },
+  "build_id": "cb82d125ababd8df",
+  "iso_sha256": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+  "system_manifest_sha256": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+  "sdk_tree_sha256": "8ff29817dea318225e5ed374a5ecc639be94134cd83b6ebe71714ac37038f57d",
+  "runner_sha256": "0fe2bc135db2e576334e5c6a288d33fc4881d5c44fee4cfac58a7bfabf72bcfd",
+  "fixture_sha256": "bd326e1fa7883ed94ae6c3e2393049d7f2e69b7f7405791f66bfdd3135bd5b93",
+  "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+  "elf_sha256": "ffcc44564b9251c9eac037f00dbf06cb9b98aa6f41a7d1b26fa06340a64e64f5",
+  "qemu": "QEMU emulator version 11.1.2",
+  "initial": [
+    129436,
+    2,
+    0
+  ],
+  "services": [
+    123187,
+    4,
+    2
+  ],
+  "after_session": [
+    123187,
+    4,
+    2
+  ],
+  "final": [
+    129436,
+    2,
+    0
+  ],
+  "derivation": "Serial text normalized to LF without trailing spaces. Original reports and logs identified in the work log."
+}

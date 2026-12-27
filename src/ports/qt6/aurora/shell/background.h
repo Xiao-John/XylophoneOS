@@ -21,6 +21,9 @@ public:
     /** Create the configured desktop canvas and its shell components. */
     explicit Background(QWidget *parent = nullptr);
 
+signals:
+    void external_application_requested(const QString &name);
+
 protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;

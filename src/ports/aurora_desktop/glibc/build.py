@@ -31,6 +31,8 @@ def main():
                         help="build and pin Notes and the independent Aurora Qt demo from this Widgets kit")
     parser.add_argument("--build-shell", action="store_true",
                         help="build the independent Mobius desktop shell with the same Widgets kit")
+    parser.add_argument("--resident-shell", action="store_true",
+                        help="use the Dock shell as the pinned MU1 desktop with Notes and Qt Demo")
     parser.add_argument("--shell-python", type=Path, help="Python with the matching PySide6 for shell artwork")
     app_names = ("notes", "clarke", "studio", "demo")
     for name in app_names:
@@ -39,6 +41,10 @@ def main():
     parser.add_argument("--widgets-kit-sha256", help="expected manifest SHA-256 of the relocated Widgets kit")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    if args.resident_shell:
+        if args.build_shell:
+            parser.error("--resident-shell and --build-shell select different desktop layouts")
+        args.build_shell = args.build_mu1_apps = True
     app_inputs = {name: path.resolve(strict=True) for name in app_names
                   if (path := getattr(args, f"mu1_{name}")) is not None}
     if args.build_mu1_apps and ("notes" in app_inputs or "demo" in app_inputs or not args.widgets_kit):
@@ -154,6 +160,8 @@ def main():
         configure.append("-DXOS_BUILD_MU1_APPS=ON")
     if args.build_shell:
         configure.append("-DXOS_BUILD_MOBIUS_SHELL=ON")
+    if args.resident_shell:
+        configure.append("-DXOS_RESIDENT_SHELL=ON")
     configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))
@@ -181,7 +189,7 @@ def main():
     pinned = {"desktop": output / "mobius.elf", **app_inputs}
     if args.build_mu1_apps:
         pinned.update(notes=output / "notes.elf", demo=output / "qt_demo.elf")
-    if args.build_shell:
+    if args.build_shell and not args.resident_shell:
         products.append("mobius_shell")
     for name in products:
         elf = output / f"{name}.elf"
@@ -190,7 +198,7 @@ def main():
                    "sdk_manifest_sha256": sha(sdk_manifest), "sdk_tree_sha256": binding["sdk_tree_sha256"],
                    "target_tools": {name: tool["sha256"] for name, tool in tools.items()},
                    "guest_qualification": "not_run"}
-        if name == "mobius_shell":
+        if name == "mobius_shell" or (name == "mobius" and args.resident_shell):
             receipt["shell_assets"] = shell_receipt
         if name == "mobius_session":
             receipt["session_image_sha256"] = {app: sha(path) for app, path in pinned.items()}

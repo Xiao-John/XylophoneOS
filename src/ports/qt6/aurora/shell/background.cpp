@@ -107,7 +107,7 @@ Background::Background(QWidget *parent)
             m_applicationBrowser = new ApplicationBrowser(this, m_configPath);
             connect(m_applicationBrowser, &ApplicationBrowser::applicationLaunched,
                     this, [this](const QString &appName) {
-                        m_docker->addAppToDock(appName);
+                        if (appName != QStringLiteral("Log out")) m_docker->addAppToDock(appName);
                         activateApplication(appName);
                     });
             connect(m_applicationBrowser, &ApplicationBrowser::dismissed,
@@ -146,7 +146,11 @@ Background::Background(QWidget *parent)
 
 void Background::activateApplication(const QString &appName, bool toggleRunning)
 {
-    if (!m_applicationManager || !m_applicationManager->contains(appName)) return;
+    if (!m_applicationManager) return;
+    if (!m_applicationManager->contains(appName)) {
+        emit external_application_requested(appName);
+        return;
+    }
     m_applicationManager->activate(appName, toggleRunning,
                                    m_docker->applicationIconGeometry(appName));
     raiseShellLayers();

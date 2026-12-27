@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+  <defs>
+    <linearGradient id="background" x2="0.6" y2="1">
+      <stop stop-color="#3acfb0"/>
+      <stop offset="1" stop-color="#0a837c"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="92" height="92" rx="19" fill="url(#background)"/>
+  <rect x="15" y="19" width="51" height="41" rx="6" fill="#afeedc"/>
+  <path d="M21 30H60" stroke="#138783" stroke-width="4"/>
+  <rect x="29" y="36" width="52" height="42" rx="7" fill="#fff"/>
+  <path d="M45 57H65M55 47V67" stroke="#128376" stroke-width="6" stroke-linecap="round"/>
+</svg>

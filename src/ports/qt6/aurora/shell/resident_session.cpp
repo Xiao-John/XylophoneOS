@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#include "../../../aurora_desktop/session_client.hpp"
+#include <xos/interactium_abi.hpp>
+#include "resident_session.h"
+#include "background.h"
+#include "docker.h"
+#include <QApplication>
+#include <QLabel>
+#include <QMenu>
+#include <QPointer>
+#include <QShortcut>
+#include <QTimer>
+#include <QToolButton>
+#include <cstdio>
+
+namespace mobius {
+using namespace xos::interactium;
+xos::i64 application_windows(QWindow*, xos::u64, xos::u64, application_windows_reply&);
+xos::i64 manage_window(QWindow*, xos::u64, xos::u64, xos::u64, window_action);
+
+namespace {
+struct application {
+    const char* name;
+    const char* id;
+    session::record identity{};
+    xos::u64 selected = 0;
+};
+
+class resident_session final : public QObject {
+    Background& desktop;
+    Docker& dock;
+    session::client& runtime;
+    application apps[2]{{"Aurora Notes", "xos.notes"}, {"Qt Demo", "friends.qt_demo"}};
+    QLabel notice;
+    QTimer expiry, poll;
+    QPointer<QMenu> menu;
+    bool refresh = false;
+    bool reconciling = false;
+    bool listing = false;
+    application* queued = nullptr;
+    application* launching = nullptr;
+
+    void inform(const QString& text) {
+        notice.setText(text);
+        notice.adjustSize();
+        notice.move((desktop.width() - notice.width()) / 2, desktop.height() - 91);
+        notice.raise();
+        notice.show();
+        expiry.start(3600);
+        std::printf("MU2_NOTICE %s\n", qPrintable(text));
+    }
+    void marker(application& app, Docker::ApplicationState state) {
+        dock.setApplicationState(QString::fromLatin1(app.name), state);
+    }
+    void accept(application& app, const session::record& record) {
+        if (record.request_id < app.identity.request_id) return;
+        if (record.phase == session::state::running) {
+            if (app.identity.request_id != record.request_id) {
+                app.selected = 0;
+                marker(app, Docker::ApplicationState::Running);
+                std::printf("MU2_RUNNING id=%s pid=%llu generation=%llu\n", app.id,
+                            (unsigned long long)record.pid, (unsigned long long)record.generation);
+            }
+            app.identity = record;
+        } else if (record.phase == session::state::exited || record.phase == session::state::failed) {
+            app.identity = record;
+            app.selected = 0;
+            marker(app, Docker::ApplicationState::Closed);
+            if (menu && menu->property("application").toString() == app.id) menu->close();
+            std::printf("MU2_EXIT id=%s outcome=%u\n", app.id, record.outcome);
+            if (record.phase == session::state::failed)
+                inform(QString::fromLatin1(app.name) + " could not start");
+            else if (record.outcome == session::u32(xos::process_outcome::faulted))
+                inform(QString::fromLatin1(app.name) + " stopped unexpectedly");
+        }
+    }
+    void tick() {
+        if (!runtime.busy()) {
+            if (refresh) {
+                listing = runtime.request(session::operation::list_running);
+                refresh = !listing;
+            } else if (queued) {
+                auto* next = queued;
+                queued = nullptr;
+                open(*next);
+            }
+        }
+        session::response reply{};
+        session::u64 reconcile = 0;
+        const auto rc = runtime.poll(reply, reconcile);
+        if (!rc) return;
+        if (rc < 0) {
+            listing = false;
+            if (!runtime.connected()) {
+                poll.stop();
+                std::printf("MU2_DISCONNECTED\n");
+                qApp->exit(1);
+                return;
+            }
+            // A submitted launch may already have run. Only query its ID.
+            if (reconcile && runtime.request(session::operation::query_request, nullptr, reconcile)) {
+                reconciling = true;
+                inform("Checking whether the application opened");
+                return;
+            }
+            inform(reconciling || reconcile ? "Launch outcome unknown" : "Session request expired");
+            reconciling = false;
+            launching = nullptr;
+            refresh = true;
+            return;
+        }
+        const bool event = reply.action == session::operation::application_event;
+        const bool snapshot = reply.action == session::operation::running_snapshot;
+        if (!event) {
+            listing = reconciling = false;
+            launching = nullptr;
+        }
+        if (reply.result != session::error::ok) {
+            if (!snapshot) refresh = true;
+            inform(reply.result == session::error::denied ? "Application permission denied" :
+                   reply.result == session::error::resources ? "Session capacity reached" :
+                   reply.result == session::error::not_found ? "Application or request not found" :
+                   "Session request failed");
+            return;
+        }
+        for (auto& app : apps) {
+            bool found = false;
+            for (session::u32 i = 0; i < reply.count; ++i) {
+                if (!session::same_text(app.id, reply.records[i].app_id)) continue;
+                accept(app, reply.records[i]);
+                found = true;
+            }
+            if (snapshot && !found && app.identity.phase == session::state::running) {
+                auto gone = app.identity;
+                gone.phase = session::state::exited;
+                accept(app, gone);
+            }
+        }
+    }
+    bool windows(application& app, application_windows_reply& result) {
+        if (app.identity.phase != session::state::running) return false;
+        const auto rc = application_windows(desktop.windowHandle(), app.identity.pid, app.identity.generation, result);
+        if (rc || !result.count) {
+            refresh = true;
+            inform(QString::fromLatin1(app.name) + " has no available window yet");
+            return false;
+        }
+        bool any_visible = false;
+        for (session::u32 i = 0; i < result.count; ++i)
+            any_visible |= (result.windows[i].flags & window_visible) != 0;
+        marker(app, any_visible ? Docker::ApplicationState::Running : Docker::ApplicationState::Minimized);
+        return true;
+    }
+    void manage(application& app, session::record owner, xos::u64 object, window_action action) {
+        if (app.identity.phase != session::state::running ||
+            app.identity.request_id != owner.request_id) return;
+        const auto rc = manage_window(desktop.windowHandle(), object, owner.pid, owner.generation, action);
+        std::printf("MU2_ACTION id=%s object=%llu action=%u result=%lld\n", app.id,
+                    (unsigned long long)object, unsigned(action), (long long)rc);
+        if (rc) {
+            inform("The window is no longer available");
+            refresh = true;
+            return;
+        }
+        app.selected = object;
+        if (action == window_action::minimize) {
+            application_windows_reply after{};
+            windows(app, after);
+        } else if (action != window_action::request_close) {
+            marker(app, Docker::ApplicationState::Running);
+        }
+    }
+    void open(application& app) {
+        if (app.identity.phase != session::state::running) {
+            if (listing && !queued) {
+                queued = &app;
+                return;
+            }
+            if (runtime.busy() || launching || !runtime.request(session::operation::launch, app.id)) {
+                inform("Waiting for the previous launch");
+                return;
+            }
+            launching = &app;
+            inform("Opening " + QString::fromLatin1(app.name));
+            return;
+        }
+        application_windows_reply result{};
+        if (!windows(app, result)) return;
+        session::u32 start = 0;
+        for (session::u32 i = 0; i < result.count; ++i)
+            if (result.windows[i].object == app.selected) start = (i + 1) % result.count;
+        for (session::u32 i = 0; i < result.count; ++i) {
+            const auto& entry = result.windows[(start + i) % result.count];
+            if (!(entry.flags & (window_visible | window_minimized))) continue;
+            manage(app, app.identity, entry.object, (entry.flags & window_minimized) ?
+                   window_action::restore : window_action::activate);
+            return;
+        }
+        inform("All windows are hidden by the application");
+    }
+    void actions(application& app) {
+        if (app.identity.phase != session::state::running) {
+            open(app);
+            return;
+        }
+        application_windows_reply list{};
+        if (!windows(app, list)) return;
+        if (menu) menu->close();
+        auto* popup = new QMenu(&desktop);
+        menu = popup;
+        popup->setProperty("application", QString::fromLatin1(app.id));
+        popup->setAttribute(Qt::WA_DeleteOnClose);
+        connect(popup, &QMenu::aboutToHide, popup, &QObject::deleteLater);
+        popup->setStyleSheet("QMenu{background:#f4f6fb;color:#1d283d;border:1px solid #a0acbf;"
+                             "padding:5px;} QMenu::item{padding:6px 17px;}"
+                             "QMenu::item:selected{background:#215dc1;color:white;}");
+        const auto owner = app.identity;
+        for (session::u32 i = 0; i < list.count; ++i) {
+            const auto entry = list.windows[i];
+            if (!(entry.flags & (window_visible | window_minimized))) continue;
+            const auto suffix = list.count == 1 ? QString() : QString("  ·  %1").arg(i + 1);
+            auto add = [&, entry](const QString& text, window_action action) {
+                auto* item = popup->addAction(text + suffix);
+                item->setData(unsigned(action));
+                connect(item, &QAction::triggered, this, [this, &app, owner, entry, action] {
+                    manage(app, owner, entry.object, action);
+                });
+            };
+            if (entry.flags & window_minimized) add("Restore", window_action::restore);
+            else {
+                add("Bring to front", window_action::activate);
+                add("Minimize", window_action::minimize);
+                if (entry.flags & window_accepts_close) add("Close window", window_action::request_close);
+            }
+        }
+        if (popup->isEmpty()) {
+            delete popup;
+            inform("All windows are hidden by the application");
+            return;
+        }
+        const auto icon = dock.applicationIconGeometry(QString::fromLatin1(app.name));
+        const auto size = popup->sizeHint();
+        popup->popup({qBound(0, icon.center().x() - size.width()/2, qMax(0, desktop.width() - size.width())),
+                      qMax(0, icon.top() - size.height() - 8)});
+        for (auto* item : popup->actions()) {
+            const auto at = popup->mapToGlobal(popup->actionGeometry(item).center());
+            std::printf("MU2_MENU id=%s action=%u xy=%d,%d\n", app.id, item->data().toUInt(), at.x(), at.y());
+        }
+    }
+public:
+    resident_session(Background& background, Docker& docker, session::client& client)
+        : QObject(&background), desktop(background), dock(docker), runtime(client), notice(&background) {
+        notice.setStyleSheet("QLabel{background:#17243c;color:white;padding:5px 14px;border-radius:12px;}");
+        notice.setAttribute(Qt::WA_TransparentForMouseEvents);
+        notice.hide();
+        expiry.setSingleShot(true);
+        connect(&expiry, &QTimer::timeout, &notice, &QLabel::hide);
+        connect(&desktop, &Background::external_application_requested, this, [this](const QString& name) {
+            if (name == "Log out") qApp->quit();
+            for (auto& app : apps) if (name == app.name) open(app);
+        });
+        auto* logout = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q), &desktop);
+        connect(logout, &QShortcut::activated, qApp, &QApplication::quit);
+        for (auto& app : apps) {
+            auto* button = dock.findChild<QToolButton*>(QString::fromLatin1(app.name));
+            if (!button) qFatal("Missing resident Dock button");
+            button->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(button, &QWidget::customContextMenuRequested, this, [this, &app] { actions(app); });
+        }
+        connect(&poll, &QTimer::timeout, this, [this] { tick(); });
+        poll.start(100);
+        QTimer::singleShot(250, this, [this] {
+            for (auto& app : apps) {
+                const auto at = dock.applicationIconGeometry(QString::fromLatin1(app.name)).center();
+                std::printf("MU2_DOCK id=%s xy=%d,%d\n", app.id, at.x(), at.y());
+            }
+        });
+    }
+};
+}
+void attach_session(Background& desktop, session::client& runtime) {
+    auto* dock = desktop.findChild<Docker*>();
+    if (!dock) qFatal("Missing resident Dock");
+    new resident_session(desktop, *dock, runtime);
+}
+}

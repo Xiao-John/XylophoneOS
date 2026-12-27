@@ -81,7 +81,7 @@ protected:
         else p.drawImage(0,0,background);
     }
     bool eventFilter(QObject *object,QEvent *event) override {
-        if(event->type()==QEvent::MouseMove){auto *w=qobject_cast<QWidget*>(object);
+        if(event->type()==QEvent::MouseMove && !qApp->property("xosCompositorCursor").toBool()){auto *w=qobject_cast<QWidget*>(object);
             if(w && w->window()==this){auto *m=static_cast<QMouseEvent*>(event);pointer->move(mapFromGlobal(m->globalPosition().toPoint()));pointer->show();pointer->raise();}}
         return QWidget::eventFilter(object,event);
     }

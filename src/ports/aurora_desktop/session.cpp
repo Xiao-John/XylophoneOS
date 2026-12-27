@@ -311,8 +311,13 @@ int run() {
 int main(int argc, char** argv) {
     if (argc == 2 && xos::sdk::equal(argv[1], "--mu1"))
         return run();
+#ifdef XOS_RESIDENT_SHELL
+    if (argc == 1) return run();
+    ::printf("Usage: mobius-session.elf [--mu1]\n");
+#else
     if (argc == 1 || (argc == 2 && xos::sdk::equal(argv[1], "--legacy")))
         return mobius::legacy::run();
     ::printf("Usage: mobius-session.elf [--mu1|--legacy]\n");
+#endif
     return 2;
 }

@@ -12,12 +12,19 @@
 inline QJsonObject auroraSystemConfiguration()
 {
     const QSize size = QGuiApplication::primaryScreen()->geometry().size();
+#ifdef XOS_RESIDENT_SHELL
+    const QJsonArray dock{"file", "setting", "Aurora Notes", "Qt Demo", "trash"};
+    const QJsonArray apps{"file", "setting", "examplewindow", "notes", "Aurora Notes", "Qt Demo", "Log out"};
+#else
+    const QJsonArray dock{"file", "setting", "browser", "examplewindow", "notes", "trash"};
+    const QJsonArray apps{"examplewindow", "notes", "file", "setting", "browser"};
+#endif
     return {{"background", QJsonObject{{"width", size.width()}, {"height", size.height()},
                                       {"image", ":/aurora/wallpaper.bmp"}}},
             {"docker", QJsonObject{
-                {"frontapps", QJsonArray{"file", "setting", "browser", "examplewindow", "notes", "trash"}},
-                {"allapps", QJsonArray{"examplewindow", "notes", "file", "setting", "browser"}},
+                {"frontapps", dock}, {"allapps", apps},
                 {"icon", QJsonObject{{"file", "icon/file.svg"}, {"setting", "icon/setting.svg"},
+                                     {"Aurora Notes", "icon/aurora_notes.svg"}, {"Qt Demo", "icon/qt_demo.svg"},
                                      {"trash", "icon/trash.svg"},
                                      {"examplewindow", "icon/unknown/unknown_E.svg"},
                                      {"notes", "icon/unknown/unknown_N.svg"}}}}}};

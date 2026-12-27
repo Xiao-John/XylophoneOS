@@ -391,6 +391,12 @@ application window. The 16-byte prefix carries the delivered shortcut
 sequence, offset and total. See [the clipboard contract](mobius_clipboard.md)
 for consent, transfer bounds, atomic publication and session lifetime.
 
+MU6 reserves hello bit5 `capability_appearance` with bit3, operation 30
+`publish_appearance` for the authenticated desktop and operation 31
+`input_appearance` for an owner's input poll with a 16-byte appearance
+snapshot. The original operation 27 keeps its 56-byte reply. See
+[session appearance](mobius_appearance.md) for publication and persistence.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

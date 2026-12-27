@@ -1353,10 +1353,13 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         if (!result && !notify_linux_pollers(binding, thread->native_tid)) return fatal();
         return reply(result);
     }
-    case 53:
+    case 53: {
         if (!io_descriptors) return reply(-38);
+        auto creator = instance_credentials;
+        creator.pid = static_cast<i32>(group->pid);
         return reply(io_descriptors->socketpair(static_cast<u32>(args[0]), static_cast<u32>(args[1]),
-                                                static_cast<u32>(args[2]), args[3], copy));
+                                                static_cast<u32>(args[2]), args[3], copy, creator));
+    }
     case 7: case 271: return poll_call(binding, event, *thread, copy);
     case 213: case 232: case 233: case 281: case 291: case 441: return epoll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);
@@ -1374,8 +1377,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         i32 length = 0;
         if (!args[4] || copy(args[4], &length, sizeof(length), false) != sizeof(length)) return reply(-14);
         if (length < 0) return reply(-22);
-        auto peer = instance_credentials;
-        peer.pid = static_cast<i32>(group->pid);
+        auto peer = endpoint->socket_credentials();
         if (length > static_cast<i32>(sizeof(peer))) length = static_cast<i32>(sizeof(peer));
         if (length && (!args[3] || copy(args[3], &peer, static_cast<u32>(length), true) != length)) return reply(-14);
         return reply(copy(args[4], &length, sizeof(length), true) == sizeof(length) ? 0 : -14);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "linux_identity.hpp"
 #include <xos/abi_types.hpp>
 
 namespace xos::mwh {
@@ -26,6 +27,7 @@ struct linux_rights {
     linux_rights() = default;
     linux_rights(const linux_rights&) = delete;
     linux_rights& operator=(const linux_rights&) = delete;
+    bool has_memory() const;
     void discard();
 
 private:
@@ -183,6 +185,9 @@ class linux_socket_pair {
 
     stream incoming_[2]{};
     u32 endpoints_ = 0;
+    // Both endpoints of a socketpair have the identity of its creator.
+    // A virtual display socket has no Linux peer.
+    linux_credentials creator_{};
     linux_descriptors* table_ = nullptr;
     linux_display_link* display_ = nullptr;
     bool connected_ = false;
@@ -195,7 +200,16 @@ class linux_socket_pair {
         incoming_[0].closed = incoming_[1].closed = true;
     }
 
-    void open(linux_descriptors* table, bool sequenced) {
+    bool inheritable() const {
+        if (!creator_.pid || display_) return false;
+        // A queued memfd still belongs to its original execution binding,
+        // even when the sender has closed every visible descriptor for it.
+        for (const auto& direction : incoming_)
+            for (const auto& batch : direction.batches)
+                if (batch.rights.has_memory()) return false;
+        return true;
+    }
+    void open(linux_descriptors* table, bool sequenced, linux_credentials creator = {}) {
         // Reset metadata only. No byte is exposed until a write commits.
         for (auto& direction : incoming_) {
             direction.head = direction.used = 0;
@@ -205,6 +219,7 @@ class linux_socket_pair {
             direction.closed = false;
         }
         table_ = table;
+        creator_ = creator;
         display_ = nullptr;
         abstract_peer_ = false;
         connected_ = true;

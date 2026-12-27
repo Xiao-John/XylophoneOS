@@ -55,6 +55,8 @@ struct linux_description {
     bool is_epoll() const { return event_queue; }
     bool is_socket() const { return socket != nullptr; }
     bool is_display() const { return socket && socket->display_; }
+    linux_credentials socket_credentials() const { return socket ? socket->creator_ : linux_credentials{}; }
+    i64 check_rights(const linux_rights& held) const;
     u32 socket_bytes() const { return socket ? socket->incoming_[socket_side].used : 0; }
     template<class Copy>
     i64 socket_transfer_parts(bool write, u64 length, Copy copy) {
@@ -93,9 +95,8 @@ struct linux_description {
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy, linux_rights& held) {
         if (socket && !socket->connected_) return -107;
         if (!socket) return -88;
-        if (held.count && is_display()) return -95;
-        if (held.count > linux_rights::limit) return -90;
-        if (held.count && held.owner != socket->table_) return -22;
+        const auto error = check_rights(held);
+        if (error) return error;
         return socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false, &held);
     }
     i64 socket_peek(u64 count, const linux_rights*& attached) const {
@@ -133,8 +134,15 @@ struct linux_description {
     }
 };
 
+inline bool linux_rights::has_memory() const {
+    for (u32 i = 0; i < count; ++i)
+        if (entries[i]->memory) return true;
+    return false;
+}
+
 class linux_descriptors {
     friend class linux_display;
+    friend struct linux_description;
 public:
     static constexpr u32 limit = 256;
     static constexpr u32 socket_limit = 64;
@@ -169,8 +177,9 @@ public:
         for (u32 fd = 0; fd < limit; ++fd) {
             if (tables_[index][fd].description) return -16;
             const auto* description = get(fd);
-            if (description && (description->is_socket() || description->is_epoll() || description->memory))
-                return -95;
+            if (!description) continue;
+            if (description->is_epoll() || description->memory ||
+                (description->socket && !description->socket->inheritable())) return -95;
         }
         for (u32 fd = 0; fd < limit; ++fd) {
             auto& target = tables_[index][fd];
@@ -334,7 +343,8 @@ public:
         description.event_queue = true;
         return install(description, flags);
     }
-    i64 socketpair(u32 family, u32 type, u32 protocol, u64 address, socket_copy copy) {
+    i64 socketpair(u32 family, u32 type, u32 protocol, u64 address, socket_copy copy,
+                   linux_credentials creator = instance_credentials) {
         if (type & ~(0xfu | nonblock | open_cloexec))
             return -22;
         if (family != 1)
@@ -344,15 +354,15 @@ public:
             return -94;
         if (protocol)
             return -93;
-        return install_pair(type, address, copy, false);
+        return install_pair(type, address, copy, &creator);
     }
     i64 pipe(u32 flags, u64 address, socket_copy copy) {
         if (flags & ~(nonblock | open_cloexec)) return -22;
-        return install_pair(flags, address, copy, true);
+        return install_pair(flags, address, copy, nullptr);
     }
 
 private:
-    i64 install_pair(u32 flags, u64 address, socket_copy copy, bool pipe_ends) {
+    i64 install_pair(u32 flags, u64 address, socket_copy copy, const linux_credentials* creator) {
         if (!close_file_)
             return -5;
         if (!next_identity_ || next_identity_ == ~u32{0})
@@ -380,7 +390,7 @@ private:
         }
         linux_pipe* channel = nullptr;
         linux_socket_pair* socket = nullptr;
-        if (pipe_ends) {
+        if (!creator) {
             for (auto& candidate : pipes_)
                 if (!candidate.reader_ && !candidate.writer_) { channel = &candidate; break; }
         } else {
@@ -392,7 +402,7 @@ private:
             copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
             return -14;
         if (channel) channel->open();
-        else socket->open(this, (flags & 0xfu) == 5);
+        else socket->open(this, (flags & 0xfu) == 5, *creator);
         for (u32 side = 0; side < 2; ++side) {
             linux_description description{};
             description.flags = (channel ? side : 2u) | (flags & nonblock);
@@ -601,6 +611,27 @@ private:
         return file ? close_file_(handle) : 0;
     }
 };
+
+inline i64 linux_description::check_rights(const linux_rights& held) const {
+    if (!held.count) return 0;
+    if (!socket) return -88;
+    if (!socket->connected_) return -107;
+    if (is_display()) return -95;
+    if (held.count > linux_rights::limit) return -90;
+    if (held.owner != socket->table_) return -22;
+    if (!held.has_memory()) return 0;
+    // Backing pages cannot move between bindings. Both directions must be
+    // private, since closing either side can also retire a queued attachment.
+    // Each process has just one thread while children are live. It releases
+    // any outstanding I/O pins before dropping its slots on exit.
+    const auto& table = *held.owner;
+    for (u32 i = 0; i < linux_process_limit; ++i) {
+        if (i == table.selected_) continue;
+        for (const auto& slot : table.tables_[i])
+            if (slot.description && slot.description->socket == socket) return -95;
+    }
+    return 0;
+}
 
 inline void linux_rights::discard() {
     if (owner) (void)owner->drop_rights(*this);

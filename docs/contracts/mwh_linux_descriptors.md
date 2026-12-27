@@ -25,7 +25,8 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 
 约定参照 [dup(2)](https://man7.org/linux/man-pages/man2/dup.2.html)
 与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
-[fork 继承](mwh_linux_processes.md)覆盖控制台、普通文件、管道及 eventfd。
+[fork 继承](mwh_linux_processes.md)覆盖控制台、普通文件、管道、eventfd 及同一实例
+的 AF_UNIX 流式和有序分组 socketpair。
 父子进程独立关闭槽位，最后一个引用释放对象。exec 关闭及持久化目录仍待验收。
 
 ## eventfd 与阻塞 I/O
@@ -108,7 +109,10 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 [shutdown(2)](https://man7.org/linux/man-pages/man2/shutdown.2.html)、
 [send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
 [Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
-socketpair 的两端均属于同一实例。
+socketpair 的两端均属于同一实例。fork 只增加两端各描述的别名，继承端共享双向
+队列、分组边界、关闭方向和在途附件。队列中已有的数据和附件只能被消费一次。
+对端已关闭时仍可继承存活端，读完余下数据后返回 EOF。进程退出会释放其阻塞引用
+和槽位，最后一份端点引用的释放可以唤醒其他进程的读写、poll 和 epoll 等待。
 
 getsockname 和 getpeername 使用 x86-64 Linux 的 2 字节 AF_UNIX family 和
 4 字节 socklen_t。未绑定的本地端及 socketpair 两端只返回 family。未连接的
@@ -131,7 +135,8 @@ socket 和 connect 返回 ENOSYS。
   其他显示地址或第二个连接返回 ECONNREFUSED。连接建立失败可重试。
 - 双向队列、短读写、阻塞引用和就绪等待与本地流共用。支持无附件的
   sendmsg、recvmsg 和 FIONREAD。发送 SCM_RIGHTS 返回 EOPNOTSUPP，
-  查询 SO_PEERCRED 返回 ENOPROTOOPT。最后一个别名和阻塞引用释放后归还显示会话。
+  查询 SO_PEERCRED 返回 ENOPROTOOPT。显示套接字从创建起就不能被 fork 继承，
+  包括未连接及其别名。最后一个别名和阻塞引用释放后归还显示会话。
 - broker 每轮各处理一个连续的收发片段。所有线程停驻时，将下一次等待的绝对时限
   限制在当前单调时间加 10 ms 以内，保留原有较早时限。收到数据和腾出写空间会
   分别唤醒读写等待及相应的边沿订阅。对端断开后仍能读完队列，随后读返回 EOF，
@@ -148,8 +153,15 @@ sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
 普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
-socketpair 上 SO_PEERCRED 返回创建进程的虚拟 PID，UID 和 GID 均为 1000。
-启动辅助向量和 getuid 等调用取自同一份配置。
+socketpair 的两端在创建时保存同一份 SO_PEERCRED。fork 后查询仍返回创建进程
+的虚拟 PID，UID 和 GID 均为 1000。启动辅助向量和 getuid 等调用取自同一份配置。
+
+同一实例的进程可以通过继承的端点传递普通文件、管道端点及 eventfd。发送方
+关闭原 FD 后队列继续持有引用。接收方使用自己的空闲槽位，已占用的同号 FD 保持
+原值。memfd 的[共享页](mwh_shared_pages.md)归属于创建它的执行域绑定。任一方向
+排队的附件含 memfd 时，fork 在复制槽位之前返回 EOPNOTSUPP。任一端在其他进程
+仍有别名时，发送含 memfd 的整批附件同样返回 EOPNOTSUPP，先于等待队列空间。
+其他进程归还这对端点的全部引用后可继续本进程内传递。
 
 - 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。
   中断、重新进入、复制失败、接收端关闭及退出都按当前归属释放。

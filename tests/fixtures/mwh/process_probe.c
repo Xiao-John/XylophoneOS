@@ -166,10 +166,11 @@ static int scope(void) {
         sigaddset(&mask, SIGCHLD) || sigprocmask(SIG_BLOCK, &mask, &original) ||
         !refused() || sigprocmask(SIG_SETMASK, &original, NULL)) return 72;
     int pair[2];
-    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) || !refused() ||
-        close(pair[0]) || close(pair[1])) return 73;
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair)) return 73;
     int queue = epoll_create1(0);
-    if (queue < 0 || !refused() || close(queue)) return 74;
+    char byte;
+    if (queue < 0 || !refused() || close(queue) || write(pair[0], "x", 1) != 1 ||
+        read(pair[1], &byte, 1) != 1 || byte != 'x' || close(pair[0]) || close(pair[1])) return 74;
     long bad = syscall(nr_clone, 0x1200011L, 0L, 0L, 1L, 0L);
     if (!bad) _exit(75);
     if (bad != -1 || errno != EFAULT) return 76;
@@ -182,12 +183,18 @@ static int scope(void) {
 }
 
 #include "process_lifetime.h"
+#include "process_sockets.h"
 
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
     if (!strcmp(argv[1], "raw")) return identities(0);
     if (!strcmp(argv[1], "glibc")) return identities(1);
     if (!strcmp(argv[1], "pipe")) return pipes();
+    if (!strcmp(argv[1], "stream")) return process_stream();
+    if (!strcmp(argv[1], "seqpacket")) return process_seqpacket();
+    if (!strcmp(argv[1], "rights")) return process_rights();
+    if (!strcmp(argv[1], "pressure")) return process_pressure();
+    if (!strcmp(argv[1], "bound")) return process_bound();
     if (!strcmp(argv[1], "status")) return termination();
     if (!strcmp(argv[1], "reap")) return reap();
     if (!strcmp(argv[1], "capacity")) return capacity();

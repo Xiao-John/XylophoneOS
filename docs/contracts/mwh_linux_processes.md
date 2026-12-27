@@ -20,7 +20,8 @@ F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc for
 子进程共用单调、不复用的号码，超过 0x3fffffff 返回 EAGAIN。成功回收后可
 复用槽位。原生目标、绑定和线程号只用于执行域与诊断，应用得到 Linux 身份。
 prlimit64 查询限当前进程。kill、tkill 与 tgkill 限当前进程及自身线程。
-每个进程创建的本地 socketpair 返回本进程的凭据。
+本地 socketpair 的 SO_PEERCRED 在创建时确定。子进程继承的端点返回父进程
+凭据，子进程自行创建的端点返回子进程凭据。
 
 仅根进程的唯一存活主线程在处理函数之外可创建子进程。要求 SIGCHLD 默认处置、
 未屏蔽且未设置 SA_NOCLDWAIT。存在子进程时拒绝把 SIGCHLD 设为非默认、开启
@@ -47,10 +48,12 @@ op36，结束后以比较交换恢复父字。失败时撤销预留、关闭临�
 扩大子账本均独立于父进程。映射、文件和线程仍受上层应用树与系统实际资源限制。
 
 [文件描述符](mwh_linux_descriptors.md)按进程复制 256 个槽，整个实例共用 256 个
-打开文件描述。控制台、普通文件、管道、eventfd 可以继承。每个别名分别增加
-引用，独立保留 FD_CLOEXEC。共享项包括文件位置、O_NONBLOCK、管道队列和
-eventfd 计数。一个进程的 I/O 或退出释放最后引用时，broker 在各进程自己的
-描述符表中复查就绪条件，以 op25 捕获已停驻的等待。处理完成再释放独立的阻塞引用。
+打开文件描述。可继承控制台、普通文件、管道、eventfd 和 AF_UNIX socketpair
+的 SOCK_STREAM、SOCK_SEQPACKET 端点。每个别名分别增加引用，独立保留 FD_CLOEXEC。
+共享项包括文件位置、O_NONBLOCK、管道队列、eventfd 计数、套接字双向队列、
+半关闭状态及排队的 SCM_RIGHTS。一个进程的 I/O 或退出释放最后引用时，
+broker 在各进程自己的描述符表中复查就绪条件，以 op25 捕获已停驻的等待。
+处理完成再释放独立的阻塞引用。
 
 ## 等待与回收
 
@@ -75,10 +78,13 @@ SIGILL，17 映射 SIGBUS，其余映射 SIGSEGV。当前处理终止状态，�
 
 未发现所需版本时 fork 返回 ENOSYS。子槽或原生进程预算耗尽返回 EAGAIN，
 账本分配失败返回 ENOMEM。非空 rusage、按进程组等待、嵌套 fork、并存工作线程、
-不支持的 SIGCHLD 策略和继承 socket、epoll、memfd 或共享页返回 EOPNOTSUPP。
+不支持的 SIGCHLD 策略和继承显示套接字、epoll、memfd 或共享页返回 EOPNOTSUPP。
+套接字附件中仍持有 memfd 的情形也在预检中拒绝。跨进程传递范围和解除共享
+后的行为见[附件契约](mwh_linux_descriptors.md#消息身份与-scm_rights)。
 不支持的 wait 标志、进程 clone 的非空栈或额外标志返回 EINVAL。
 execve 替换、共享映射跨进程继承、多线程 fork、完整 SIGCHLD 投递和进程组
 仍需独立设计与客体验收。
 
-重放入口见[工作记录](../work_log/95a3c54b_mwh_linux_processes.md)。回滚时先结束
+重放入口见[进程工作记录](../work_log/95a3c54b_mwh_linux_processes.md)和
+[套接字继承对照](../work_log/77391719_mwh_fork_unix_sockets.md)。回滚时先结束
 活动实例，再一起更换 launcher 和 broker，内核与 SDK 版本按受控进程契约配套。

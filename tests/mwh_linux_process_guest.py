@@ -23,7 +23,8 @@ from process_wait_any_guest import sha, system_identity, verify_system_identity
 from task_smoke import pump, send_bytes
 from work_disk import transfer
 
-modes = ('true', 'raw', 'glibc', 'pipe', 'status', 'reap', 'capacity', 'scope',
+socket_modes = ('stream', 'seqpacket', 'rights', 'pressure', 'bound')
+modes = ('true', 'raw', 'glibc', 'pipe', *socket_modes, 'status', 'reap', 'capacity', 'scope',
          'memory', 'fault', 'orphan', 'long', 'true')
 
 
@@ -75,7 +76,7 @@ def verify_case(mode, reply, record):
         return
     marker = ('MWH_PROCESS_' + mode.upper() + '_PASS').encode()
     require(reply.count(marker) == 1, f'{mode}: missing or duplicate result')
-    require(calls[56 if mode in ('glibc', 'long') else 57] and (mode == 'orphan' or calls[61]),
+    require(calls[56 if mode in ('glibc', 'seqpacket', 'long') else 57] and (mode == 'orphan' or calls[61]),
             f'{mode}: missing process syscalls')
     require(not {56, 57, 61}.intersection(record['unsupported']), f'{mode}: unexpected fallback')
     if mode in ('raw', 'glibc'):
@@ -85,6 +86,40 @@ def verify_case(mode, reply, record):
         record['pipe_wakes'] = numbers(b'PIPE_WAKE')
         require(record['pipe_parks'] and Counter(record['pipe_parks']) == Counter(record['pipe_wakes']),
                 'pipe waits did not complete')
+    if mode in socket_modes:
+        required = {'stream': (7, 45, 48, 53, 55), 'seqpacket': (44, 45, 48, 53, 55, 232, 233),
+                    'rights': (46, 47, 53), 'pressure': (46, 47, 53), 'bound': (46, 47, 53, 319)}[mode]
+        record['socket_calls'] = {key: calls[key] for key in required}
+        require(all(calls[key] and key not in record['unsupported'] for key in required),
+                f'{mode}: missing socket syscall or fallback')
+        # The broker serializes one syscall through its park. Attribute the
+        # wait to that call, then match each wake to the same process.
+        pending = {}
+        events = record['socket_waits'] = []
+        syscall = None
+        for kind, raw in re.findall(rb'(?m)^MWH_(SYSCALL|SOCKET_PARK|SOCKET_WAKE|POLL_PARKED|POLL_WAKE|'
+                                    rb'EPOLL_PARKED|EPOLL_WAKE) (\d+)\r?$', reply):
+            number = int(raw)
+            if kind == b'SYSCALL':
+                syscall = number
+                continue
+            operation, action = kind.decode().split('_')
+            key = operation, number
+            if action == 'WAKE':
+                require(key in pending, f'{mode}: stray wake {key}')
+                events.append([operation, number, pending.pop(key)])
+            else:
+                require(key not in pending and number in (1, *forks), f'{mode}: unexpected park {key}')
+                pending[key] = syscall
+        require(not pending, f'{mode}: unfinished socket waits {pending}')
+        expected_waits = {'stream': [('POLL', 1, 7), ('SOCKET', forks[0], 45), ('SOCKET', 1, 0), ('SOCKET', 1, 0)],
+                          'seqpacket': [('EPOLL', 1, 232)], 'rights': [('SOCKET', 1, 47)],
+                          'pressure': [('SOCKET', 1, 46)], 'bound': []}[mode]
+        require(not (Counter(expected_waits) - Counter(map(tuple, events))),
+                f'{mode}: missing required cross-process waits {events}')
+        if mode == 'bound':
+            require(calls[57] == 3 and reply.count(b'MWH_RESULT -95\r\n') + reply.count(b'MWH_RESULT -95\n') >= 3,
+                    'missing binding-local fork or send refusals')
     if mode == 'capacity':
         require(waits == [forks[1], forks[3], forks[2], forks[0]], 'wrong child reaped after slot reuse')
     if mode == 'orphan':
@@ -129,7 +164,8 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
     report = {'status': 'failed', 'cpus': args.cpus, 'checks': [],
-              'scope': 'single-threaded leader, at most three direct children, wait4 without rusage',
+              'scope': 'single-threaded leader, at most three direct children, wait4 without rusage, '
+                       'inherited UNIX stream and seqpacket socketpairs',
               'not_run': ['execve replacement', 'nested fork', 'full SIGCHLD and process groups']}
     try:
         identity = report['system'] = system_identity(system)

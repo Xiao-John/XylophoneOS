@@ -49,7 +49,7 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
 
 1. F13 的 execve 替换、多线程 fork、进程组与 rusage 等等待语义、完整 SIGCHLD
    和可恢复的同步异常帧仍待验收。
-2. F14 的 socket、epoll 和 memfd 跨进程继承、跨实例 Unix IPC 与共享映射、
+2. F14 的显示套接字、epoll 和 memfd 跨进程继承、跨实例 Unix IPC 与共享映射、
    计时器与信号描述符。
 3. Linux 文件视图：相对路径/dirfd、目录/stat 完整属性、真实 inode 身份、软链接、
    持久 home/cache/tmp 与权限；F26 应用卷接入后独立验收。

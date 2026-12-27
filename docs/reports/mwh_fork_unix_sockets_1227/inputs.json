@@ -1,0 +1,46 @@
+{
+  "base_commit": "b151c41da4681893f9b02d8730e22493e3c27b32",
+  "overlay_sha256": {
+    "src/user/mwh/linux_descriptors.hpp": "f753bcdcfb405cf04cf9ea3a952d601aaa0802c768552dab6f9794e48350eb37",
+    "src/user/mwh/linux_message.hpp": "bb2e86decf0e192682c878db9b68d96ece147b25be07400a5ec39691b63c551a",
+    "src/user/mwh/linux_socket.hpp": "e9848c1977f23a666886d0384b2b7aed753bd25988be7950bfc0b799c38db1a0",
+    "src/user/mwh/linux_threads.cpp": "8d7304664d804bdd9332977e4ffc362202d5812d21d148a1e0d4dac522195785",
+    "tests/fixtures/mwh/process_probe.c": "62eb1b33ef7263df5d512cab6cefc52639bca21b7b7f4bf6e54c184680eb1925",
+    "tests/fixtures/mwh/process_sockets.h": "6421f4b96476cbcc60c8cd38fbcb42062b185d9b8db70789c4c378d3688d5e78",
+    "tests/mwh_linux_process_guest.py": "b702a32f5a1600a45293caae050ccc43b8dc91ebb90c733d01163376fa779f61",
+    "tests/mwh_linux_process_host.py": "b3fe5ee39ecfaa60a8c0a38fbb41afc4b04f9258228950b849218dafe66e64ad",
+    "tests/mwh_process_linux_control.py": "a5e7f3e4e2f63a634c5ffcaea996d6c9183888cf3160ae282d0b366b497eed92"
+  },
+  "system": {
+    "build_id": "15f43341875a9076",
+    "source_sha256": "15f43341875a9076efba8833778bee3ea0e94e441c48f89c946f20fb6857099d",
+    "system_manifest_sha256": "2452d4f05d5bdab954dc0a5a123bb87ad2594b3a4d4061e3c18adbcfa1988276",
+    "iso_sha256": "3cb2dfde5a3596f774a0b14c430d4c76915198cb68af86f113898984f0a8a8c7",
+    "sdk_manifest_sha256": "eb5749497832fce786d42fad09698da464fb77d62eb3a61902eca14fb43276f9"
+  },
+  "native_sha256": "5a6f72f95472b77025fad4af71d4ec3a59e456f9284c2804671eb26bff277723",
+  "probe_sha256": "b1bcd45e9c2099fd55d9ba836f149143dfa1d914c09f0f60bce96b53d0914156",
+  "receipts": {
+    "native": "7caeafbe76f95c7557a491ad0b267b3a550a75dc69eede20a01a42b65dbc4268",
+    "probe": "412654e288cd2c8bcc068d47920e36aa38bed01e3e1420717a180cbcfd1a1f71",
+    "runner": "b702a32f5a1600a45293caae050ccc43b8dc91ebb90c733d01163376fa779f61"
+  },
+  "runtime": {
+    "/mwh/rootfs/bin/true": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+    "/mwh/rootfs/lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+    "/mwh/rootfs/lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "control": {
+    "kernel_sha256": "f429529f3a54a26a737f8ff8d4087702e88218fe906da91fdc80c76a225ae31b",
+    "initramfs_sha256": "b3d5234f2448077c74979b4d88194094e1d55262263e3e237b383a8a941add6e",
+    "files": {
+      "bin/busybox": "3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5",
+      "bin/process_probe": "b1bcd45e9c2099fd55d9ba836f149143dfa1d914c09f0f60bce96b53d0914156",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "runner_sha256": "a5e7f3e4e2f63a634c5ffcaea996d6c9183888cf3160ae282d0b366b497eed92",
+    "writer_sha256": "ee2d069b6ca51c3a029b50b991c28e5eb04457407715ad9ab707b7771baa1fee"
+  }
+}
